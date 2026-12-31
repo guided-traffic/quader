@@ -30,9 +30,9 @@ type removedGem struct {
 	version formats.VersionID
 }
 
-// gemsOf resolves the .gem files among items by their gem's fold to their rows, in any state. A path of no held row is none: nothing of
+// gemsOf resolves the .gem files among items by their gem's key (keyOf) to their rows, in any state. A path of no held row is none: nothing of
 // the index names it.
-func gemsOf(ctx context.Context, st Store, tx formats.Tx, repoID int64, items []formats.RemovedItem) (map[string][]removedGem, error) {
+func gemsOf(ctx context.Context, st Store, tx formats.Tx, repo formats.RepoRef, items []formats.RemovedItem) (map[string][]removedGem, error) {
 	out := map[string][]removedGem{}
 	held := map[string][]rows.File{}
 	for _, it := range items {
@@ -40,11 +40,11 @@ func gemsOf(ctx context.Context, st Store, tx formats.Tx, repoID int64, items []
 		if !ok {
 			continue
 		}
-		fold := names.Fold(f.Name)
+		fold := keyOf(repo.Class, f.Name)
 		files, ok := held[fold]
 		if !ok {
 			var err error
-			if files, err = st.Files(ctx, tx, repoID, fold); err != nil {
+			if files, err = st.Files(ctx, tx, repo.ID, fold); err != nil {
 				return nil, err
 			}
 			held[fold] = files
@@ -101,7 +101,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 	if err != nil {
 		return err
 	}
-	groups, err := gemsOf(ctx, st, tx, e.Repo.ID, e.Items)
+	groups, err := gemsOf(ctx, st, tx, e.Repo, e.Items)
 	if err != nil {
 		return err
 	}
@@ -157,7 +157,7 @@ func keepsItsGem(ctx context.Context, st Store, tx formats.Tx, e formats.ItemsEv
 		if !ok {
 			continue
 		}
-		held, err := gemsOf(ctx, st, tx, e.Repo.ID, []formats.RemovedItem{{Item: formats.ItemRef{Path: gem}}})
+		held, err := gemsOf(ctx, st, tx, e.Repo, []formats.RemovedItem{{Item: formats.ItemRef{Path: gem}}})
 		if err != nil {
 			return err
 		}
@@ -219,7 +219,7 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 	if err != nil {
 		return err
 	}
-	groups, err := gemsOf(ctx, st, tx, e.Repo.ID, e.Items)
+	groups, err := gemsOf(ctx, st, tx, e.Repo, e.Items)
 	if err != nil {
 		return err
 	}

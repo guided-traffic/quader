@@ -131,6 +131,58 @@ func TestR_GEMS_013_ACopyKeepsAYankedPlatform(t *testing.T) {
 	}
 }
 
+// TestR_GEMS_013_ACopyOfARemotesSpelling: a gem a remote holds under a name with a capital is stored in a local repository with its version,
+// its row and its properties, and is refused where that repository holds the name in another spelling (R-GEMS-003). Milliseconds; the
+// in-memory twin, two gems of 4 KB.
+func TestR_GEMS_013_ACopyOfARemotesSpelling(t *testing.T) {
+	ctx := context.Background()
+	upstreams, own := gemtest.Spec{Name: "Acme", Version: "1.0.0"}, gemtest.Spec{Name: "acme", Version: "0.9.0"}
+	for _, tc := range []struct {
+		name string
+		held bool
+		code string
+	}{
+		{"into an empty repository", false, ""},
+		{"into one that holds the other spelling", true, errs.CodeRubyGemsNameTaken},
+	} {
+		t.Run("R-GEMS-013 "+tc.name, func(t *testing.T) {
+			o := hostOptions()
+			st := o.Data.(*twin)
+			remote := o
+			remote.Class, remote.RemoteURL, remote.Remote = formats.Remote, kitUpstream, kitRemote(kitKept)
+			src := formattest.NewHost(New(), remote)
+			o.RepoKey, o.RepoID, o.FirstID = "gems-release", 2, 1<<20
+			dst := formattest.NewHost(New(), o)
+			item := fillAt(t, src, gemtest.Path(upstreams), gemtest.Gem(upstreams), formats.Digests{})
+			if tc.held {
+				if err := pushed(own)(dst); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := copyGem(ctx, t, src, dst, upstreams); codeOf(err) != tc.code {
+				t.Fatalf("the copy answered %v, want %q", err, tc.code)
+			}
+			_, v, ok := dst.VersionRows("Acme", "1.0.0")
+			if ok != (tc.code == "") {
+				t.Fatalf("the target's version: %t", ok)
+			}
+			if !ok {
+				return
+			}
+			held, _, _ := st.Gem(ctx, nil, 2, "acme")
+			files, _ := st.Files(ctx, nil, 2, "acme")
+			if held.Name != "Acme" || len(files) != 1 || files[0].SHA256 != st.files[0].SHA256 || held.InfoMD5 == "" {
+				t.Errorf("the target holds %+v with the rows %+v", held, files)
+			}
+			want := src.ItemProperties(item.ID)
+			delete(want, propUnchecked)
+			if got := dst.ItemProperties(v.LeadItem); !maps.Equal(got, want) {
+				t.Errorf("the copy's properties %v, want %v", got, want)
+			}
+		})
+	}
+}
+
 // copyGem copies the version of s from src into dst as the platform does with overwrite: the closure's files linked at their paths,
 // Unchanged where dst holds the same bytes and Replaced where it holds others, then OnItemsCopied in dst's transaction.
 func copyGem(ctx context.Context, t *testing.T, src, dst *formattest.Host, s gemtest.Spec) error {

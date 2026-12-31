@@ -21387,10 +21387,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-78 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+79 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 78 questions</summary>
+<summary>Q-GEMS: 79 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21472,6 +21472,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-38880](spec/formats/rubygems.md#q-gems-38880--a-build-depends-on-the-claims-of-its-own-repositories-and-the-global-ones) | A build depends on the claims of its own repositories and the global ones | Decided by the development agent on 2026-12-31 | (a) The digest takes the claims of the repository, its nested ones and every member, and those of each RubyGems repository with a global claim | — |
 | [Q-GEMS-38890](spec/formats/rubygems.md#q-gems-38890--the-next-build-of-pushes-that-follow-each-other-waits-as-long-as-the-last-one-took) | The next build of pushes that follow each other waits as long as the last one took | Decided by the development agent on 2026-12-31 | (a) The pause is the length of the last build, at most `rubygems.virtual_index_interval` | — |
 | [Q-GEMS-38900](spec/formats/rubygems.md#q-gems-38900--the-tab-files-marks-the-file-of-a-platform-yanked-alone) | The tab Files marks the file of a platform yanked alone | Decided by the development agent on 2026-12-31 | (a) The mark **Yanked** of the version list under the file's name | — |
+| [Q-GEMS-38910](spec/formats/rubygems.md#q-gems-38910--a-remotes-gem-is-keyed-by-its-name-as-the-upstream-writes-it) | A remote's gem is keyed by its name as the upstream writes it | Decided by the development agent on 2026-12-31 | (a) The name's fold in a local repository, the name as written in a remote | — |
 
 </details>
 

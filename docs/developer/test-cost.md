@@ -12368,3 +12368,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Web unit | a case each of `package-version.spec.ts`, `rubygems-facts.spec.ts` and `deprecation-mark.spec.ts` | under 0.3 s together | a version of three files in the fake API | the job `web`: under 0.3 s |
 
 No new render: `package-version-rubygems` holds a platform yanked alone. Nothing for another format.
+
+## 754. What the key of a remote's gem adds (SRF-GEMUNREADSPELLING-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rubygems` | `TestR_GEMS_017_AnUnreadGemOfAnotherSpellingIsAVersionOfItsOwnName`, `TestR_GEMS_013_ACopyOfARemotesSpelling`, `TestR_GEMS_024_AFileOfANameWithACapitalIsNamedInEveryClass` | under 0.2 s together | gems of 4 KB | none measurable |
+| Integration, `test/integration/rubygemsremote` | in the case "a .gem at a content address and one under the gem's own spelling": a second spelling fetched, shown and deleted | about 0.2 s | one gem of 4 KB | about 0.2 s in the leg of `integration` that runs the area |
+
+No migration, and nothing for another format.

@@ -11,7 +11,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/index"
-	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 )
 
@@ -45,7 +44,7 @@ func (f *Format) handleInfo(ctx context.Context, rq *formats.Request, w http.Res
 		return err
 	}
 	repoID := rq.RepoRef().ID
-	g, found, err := st.Gem(ctx, nil, repoID, names.Fold(name))
+	g, found, err := st.Gem(ctx, nil, repoID, keyOf(rq.Repo.Class, name))
 	switch {
 	case err != nil:
 		return err

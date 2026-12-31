@@ -7,14 +7,25 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 )
 
+// keyOf is the key of a gem's rows in a repository of the class (R-GEMS-003, Q-GEMS-38910): the name's fold in a local one, which holds one
+// spelling of a name ignoring case, the name as written in a remote, which holds each name as its upstream writes it.
+func keyOf(class formats.Class, name string) string {
+	if class == formats.Remote {
+		return name
+	}
+	return names.Fold(name)
+}
+
 // Store is the format's data port (Q-ARCH-193): the tables rubygems_gems and rubygems_files, implemented by internal/formatdata/rubygems
 // and bound by the composition root. The commit of a push and the yank write through it in their transaction; the push, the compact
-// index, the specs files, the .rz and the screens read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
+// index, the specs files, the .rz and the screens read through it. Where a method takes a transaction, a nil one reads in a transaction of its
+// own. A fold it takes is the key of a gem's rows, keyOf.
 type Store interface {
-	// Gem reads the gem of a fold (names.Fold); found is false for a name the repository never took.
+	// Gem reads the gem of a key (keyOf); found is false for a name the repository never took.
 	Gem(ctx context.Context, tx formats.Tx, repoID int64, fold string) (g rows.Gem, found bool, err error)
 	// LockGem takes the row of the fold in tx, inserting it with the spelling name when the repository never held the fold, and returns
 	// the spelling it holds: a second push of another spelling waits for the first and then reads its spelling (R-GEMS-003).

@@ -126,7 +126,7 @@ func TestR_GEMS_015_ARemoteOfRubygemsOrg(t *testing.T) {
 	// R-GEMS-003, R-GEMS-004, R-GEMS-015: a file is served under the name the upstream lists, its content address or the gem's own spelling
 	// of its platform, and its row keeps that name; today's spelling is no file of the upstream's, 404 without a request, and a file at an
 	// address that is not its bytes' is 502. The version's page names the platforms and no address, and that file by its label
-	// (R-GEMS-024). Three gems of 4 KB.
+	// (R-GEMS-024). Four gems of 4 KB.
 	t.Run("a .gem at a content address and one under the gem's own spelling", func(t *testing.T) {
 		e := e.at(t)
 		file := func(platform string, ruby ...string) rubygemsstub.Version {
@@ -170,6 +170,26 @@ func TestR_GEMS_015_ARemoteOfRubygemsOrg(t *testing.T) {
 			if n := strings.Count(string(a.Body), `"label":`); n != 1 || !strings.Contains(string(a.Body), `"label":"arm64-darwin, Ruby 4.0"`) {
 				t.Errorf("%s has %d labels, want the one of the file at an address: %.900s", what, n, a.Body)
 			}
+		}
+
+		// Another gem of the same name in another spelling (R-GEMS-003): its row, its page and its delete are its own.
+		jruby := rubygemsstub.Version{Version: "1.0.0", Body: gemtest.Gem(gemtest.Spec{Name: "Native", Version: "1.0.0", Platform: "java", RequiredRuby: []string{"~> 3.4.0"}})}
+		sum = sha256.Sum256(jruby.Body)
+		jruby.Part, jruby.BuiltFor = hex.EncodeToString(sum[:4]), "java"
+		e.stub.Publish("Native", jruby)
+		p := gemPath("Native", "1.0.0-"+jruby.Part)
+		status(t, e.get(remote, p), http.StatusOK, "the .gem of Native")
+		a = e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+url.PathEscape(view.ID("rubygems", "Native"))+"/versions/1.0.0", e.admin, nil)
+		if status(t, a, http.StatusOK, "the page of Native 1.0.0"); !strings.Contains(string(a.Body), `"label":"java, Ruby 3.4"`) ||
+			!strings.Contains(string(a.Body), `"platform":"java"`) || strings.Contains(string(a.Body), "darwin") {
+			t.Errorf("the page of Native 1.0.0: %.900s", a.Body)
+		}
+		status(t, e.st.Do(e.r, http.MethodDelete, reposPath+"/"+remote+"/items?path="+url.QueryEscape(p), e.admin, nil), http.StatusNoContent, "the delete of Native")
+		if got, want := e.st.Text(`SELECT string_agg(g.name || ' ' || f.state, ', ' ORDER BY g.name COLLATE "C", f.platform) || '; ' ||
+				(SELECT string_agg(p.name, ', ') FROM package_versions v JOIN packages p ON p.id = v.package_id WHERE p.repo_id = $1 AND lower(p.name) = 'native')
+			FROM rubygems_files f JOIN rubygems_gems g USING (repo_id, name_fold) WHERE f.repo_id = $1 AND lower(g.name) = 'native'`,
+			e.repoID(remote)), "Native deleted, native live, native live; native"; got != want {
+			t.Errorf("after the delete of Native the rows and the versions are %q, want %q", got, want)
 		}
 	})
 

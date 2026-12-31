@@ -72,3 +72,31 @@ func TestR_GEMS_024_AFileAtAContentAddressIsNamedByWhatItIsBuiltFor(t *testing.T
 		t.Errorf("files with a name of their own: %v, error %v, %d reads, want none", got, err, st.asked-1)
 	}
 }
+
+// TestR_GEMS_024_AFileOfANameWithACapitalIsNamedInEveryClass: a local's rows are found by the name's fold, a remote's by the name as
+// written (R-GEMS-003), in one read; of two spellings a remote holds each file is named by its own. Unit, milliseconds, no .gem.
+func TestR_GEMS_024_AFileOfANameWithACapitalIsNamedInEveryClass(t *testing.T) {
+	const none = `[{"op":">=","version":"0"}]`
+	st := newTwin()
+	remote, local := qname.Repo{Project: "platform", Key: "gems"}, qname.Repo{Project: "platform", Key: "own"}
+	st.repos = map[int64]string{1: remote.String(), 2: local.String()}
+	of := func(repo int64, fold, name, platform string) rows.File {
+		f := addressed(repo, "aaaaaaa1", platform, none)
+		f.Fold, f.Name = fold, name
+		return f
+	}
+	st.files = []rows.File{of(1, "acme", "acme", "java"), of(1, "Acme", "Acme", "arm64-darwin"), of(2, "acme", "Acme", "x86_64-linux")}
+	want := map[formats.FileRef]string{
+		{Repo: remote, Path: "gems/acme-1.0-aaaaaaa1.gem"}: "java",
+		{Repo: remote, Path: "gems/Acme-1.0-aaaaaaa1.gem"}: "arm64-darwin",
+		{Repo: local, Path: "gems/Acme-1.0-aaaaaaa1.gem"}:  "x86_64-linux",
+	}
+	asked := []formats.FileRef{{Repo: local, Path: "gems/acme-1.0-aaaaaaa1.gem"}}
+	for r := range want {
+		asked = append(asked, r)
+	}
+	got, err := New().FileNames(context.Background(), twinPorts{st}, asked)
+	if err != nil || !maps.Equal(got, want) || st.asked != 1 {
+		t.Errorf("%v, error %v, %d reads, want %v in one", got, err, st.asked, want)
+	}
+}

@@ -284,7 +284,7 @@ func (s *Store) CopyFile(ctx context.Context, tx meta.Tx, c rows.CopiedFile) (bo
 		return false, err
 	}
 	n, err := qs.RubyGemsCopyFile(ctx, q.RubyGemsCopyFileParams{
-		ToRepoID: c.ToRepoID, Yanked: c.Yanked, YankReason: c.YankReason, FromRepoID: c.FromRepoID, NameFold: c.Fold, Version: c.Version,
+		ToRepoID: c.ToRepoID, Yanked: c.Yanked, YankReason: c.YankReason, FromRepoID: c.FromRepoID, FromFold: c.FromFold, ToFold: c.Fold, Version: c.Version,
 		Platform: c.Platform,
 	})
 	return n > 0, err

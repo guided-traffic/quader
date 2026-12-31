@@ -32,7 +32,7 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 	if err != nil {
 		return nil, err
 	}
-	files, err := st.Files(ctx, nil, repo.ID, names.Fold(v.Package))
+	files, err := st.Files(ctx, nil, repo.ID, keyOf(repo.Class, v.Package))
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +87,7 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	if err != nil {
 		return err
 	}
-	name, fold := e.TargetPackage, names.Fold(e.TargetPackage)
+	name, fold := e.TargetPackage, keyOf(e.Target.Class, e.TargetPackage)
 	pkg, _, err := e.Packages.EnsureLocked(ctx, e.Target, name, name)
 	if err != nil {
 		return err
@@ -159,7 +159,7 @@ func replacedAt(items []formats.CopiedItem, path string) bool {
 
 // copiedGems picks the copy's .gem files with the source's live rows of them; a .gem whose bytes are not the row's is refused.
 func copiedGems(ctx context.Context, st Store, tx formats.Tx, e formats.CopyEvent) ([]copiedGem, error) {
-	src, err := st.Files(ctx, tx, e.Source.ID, names.Fold(e.Package))
+	src, err := st.Files(ctx, tx, e.Source.ID, keyOf(e.Source.Class, e.Package))
 	if err != nil {
 		return nil, err
 	}
@@ -241,11 +241,11 @@ func joinCopied(ctx context.Context, e formats.CopyEvent, pkg formats.PackageRef
 // storeCopied writes the target's rows of the new files, which join the gem's files the target holds, their properties, the gem's info MD5,
 // the package's revision and package.published of each file.
 func storeCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, pkg formats.PackageRef, fresh []copiedGem, files []rows.File, claim string) error {
-	fold := names.Fold(e.TargetPackage)
+	from, fold := keyOf(e.Source.Class, e.Package), keyOf(e.Target.Class, e.TargetPackage)
 	for _, g := range fresh {
 		yanked, reason := copiedYank(files, e.TargetVersion, g.row)
 		found, err := st.CopyFile(ctx, tx, rows.CopiedFile{
-			FromRepoID: e.Source.ID, ToRepoID: e.Target.ID, Fold: fold, Version: g.row.Version, Platform: g.row.Platform,
+			FromRepoID: e.Source.ID, ToRepoID: e.Target.ID, FromFold: from, Fold: fold, Version: g.row.Version, Platform: g.row.Platform,
 			Yanked: yanked, YankReason: reason,
 		})
 		if err != nil {
@@ -254,7 +254,7 @@ func storeCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 		if !found {
 			return undescribed(e)
 		}
-		spec, err := keptSpec(ctx, st, e.Source.ID, names.Fold(e.Package), g.row)
+		spec, err := keptSpec(ctx, st, e.Source.ID, from, g.row)
 		if err != nil {
 			return err
 		}

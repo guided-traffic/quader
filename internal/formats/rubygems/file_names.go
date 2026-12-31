@@ -15,12 +15,10 @@ var _ formats.FileNamer = (*Format)(nil)
 
 // FileNames implements [formats.FileNamer] (R-GEMS-024, R-UI-283): a .gem, or the .rz beside it, whose name ends in a content address is
 // named by the platform and the Ruby its specification says it is built for (fileLabel). One statement for all files given, none for
-// files without an address.
+// files without an address. A FileRef states no class, so a name with a capital is asked for by the key of either class (keyOf), and the
+// file of the name as the path writes it answers.
 func (f *Format) FileNames(ctx context.Context, ports formats.DataPorts, files []formats.FileRef) (map[formats.FileRef]string, error) {
-	type file struct {
-		rows.VersionRef
-		address string
-	}
+	type file struct{ repo, name, version, address string }
 	asked := map[formats.FileRef]file{}
 	seen := map[rows.VersionRef]bool{}
 	var versions []rows.VersionRef
@@ -32,11 +30,13 @@ func (f *Format) FileNames(ctx context.Context, ports formats.DataPorts, files [
 		if !ok || !names.Address(full.Platform) {
 			continue
 		}
-		v := rows.VersionRef{Repo: r.Repo.String(), Fold: names.Fold(full.Name), Version: full.Version.String()}
-		asked[r] = file{VersionRef: v, address: full.Platform}
-		if !seen[v] {
-			seen[v] = true
-			versions = append(versions, v)
+		asked[r] = file{repo: r.Repo.String(), name: full.Name, version: full.Version.String(), address: full.Platform}
+		for _, class := range []formats.Class{formats.Local, formats.Remote} {
+			v := rows.VersionRef{Repo: r.Repo.String(), Fold: keyOf(class, full.Name), Version: full.Version.String()}
+			if !seen[v] {
+				seen[v] = true
+				versions = append(versions, v)
+			}
 		}
 	}
 	if len(asked) == 0 {
@@ -52,7 +52,7 @@ func (f *Format) FileNames(ctx context.Context, ports formats.DataPorts, files [
 	}
 	labels := make(map[file]string, len(held))
 	for i, l := range fileLabels(held) {
-		labels[file{VersionRef: held[i].VersionRef, address: held[i].Address}] = l
+		labels[file{repo: held[i].Repo, name: held[i].Name, version: held[i].Version, address: held[i].Address}] = l
 	}
 	out := make(map[formats.FileRef]string, len(asked))
 	for r, f := range asked {

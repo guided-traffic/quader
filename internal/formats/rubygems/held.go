@@ -120,7 +120,7 @@ func upstreamEntries(m *workmem.Meter, name string, doc []byte) ([]infoEntry, er
 // heldLines are the lines of the files the remote holds live of the gem's spelling that the upstream's lines do not list, in RubyGems'
 // order (R-GEMS-016). A file Quader did not read has none (R-GEMS-017).
 func heldLines(ctx context.Context, st Store, repoID int64, name string, upstream []infoEntry) ([]infoEntry, error) {
-	g, found, err := st.Gem(ctx, nil, repoID, names.Fold(name))
+	g, found, err := st.Gem(ctx, nil, repoID, keyOf(formats.Remote, name))
 	if err != nil || !found || g.Name != name {
 		return nil, err
 	}

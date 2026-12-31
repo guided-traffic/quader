@@ -1,8 +1,8 @@
 -- The statements of the RubyGems data port (internal/formatdata/rubygems; formats/rubygems.md R-GEMS-003, R-GEMS-005, R-GEMS-006,
 -- R-GEMS-009, R-GEMS-010, R-GEMS-012): a gem's spelling and info MD5, the lock that serializes the pushes of one name, a gem's files with
 -- their info lines, the row of a file a push writes, the yank of a version, the files a repository lists, a file's kept specification
--- and what the screens and the facts of a version read of its files (R-GEMS-024, R-GEMS-025). The fold, the info line and the MD5 are
--- built by the format.
+-- and what the screens and the facts of a version read of its files (R-GEMS-024, R-GEMS-025). The fold, which is the key of a gem's rows
+-- (a remote's is the name as written, Q-GEMS-38910), the info line and the MD5 are built by the format.
 
 -- name: RubyGemsGem :many
 -- The gem of a fold: its spelling and the MD5 of its info as served.
@@ -119,16 +119,17 @@ SELECT pv.id AS version_id, f.platform, f.sha256, f.size, f.unread, f.attestatio
 
 -- name: RubyGemsAddressFiles :many
 -- The files at a content address of the given versions (the three arrays name one version each by their place: the repository's qualified
--- name, the gem's fold and the version), a trashed one too, with the platform and the required Ruby of the kept specification: what a
+-- name, the gem's fold and the version), a trashed one too, with its gem's spelling, the platform and the required Ruby of the kept specification: what a
 -- screen names such a file by (R-GEMS-024, R-UI-283). In the order of their publish and then of their address, which numbers two files
 -- that would read alike. Read by the primary key, a prefix of it per version.
-SELECT k.repo::text AS repo, f.name_fold, f.version, f.platform AS address,
+SELECT k.repo::text AS repo, f.name_fold, g.name, f.version, f.platform AS address,
        COALESCE(f.spec ->> 'platform', '')::text AS platform, COALESCE(f.spec ->> 'requiredRuby', '')::text AS required_ruby
   FROM (SELECT DISTINCT unnest(sqlc.arg(repos)::text[]) AS repo, unnest(sqlc.arg(folds)::text[]) AS name_fold,
                unnest(sqlc.arg(versions)::text[]) AS version) k
   JOIN project rp ON rp.key = split_part(k.repo, '/', 1)
   JOIN repositories r ON r.project_id = rp.id AND r.key = split_part(k.repo, '/', 2)
   JOIN rubygems_files f ON f.repo_id = r.id AND f.name_fold = k.name_fold AND f.version = k.version
+  JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
  WHERE r.format = 'rubygems' AND f.state <> 'deleted' AND f.platform ~ '^[0-9a-f]{8,64}$'
  ORDER BY f.published_at, f.platform;
 
@@ -175,15 +176,15 @@ UPDATE rubygems_files
 
 -- name: RubyGemsCopyFile :execrows
 -- Records a file a copy stored in the target repository (R-GEMS-013, Q-GEMS-39): the source's live row with its specification, its info
--- line and its publish time, under the target, with the yank the format decided. The format checked under the gem's lock that the target
+-- line and its publish time, under the target and its key of the gem, with the yank the format decided. The format checked under the gem's lock that the target
 -- holds no live row of the file and that a tombstone there keeps the same bytes; no row is written when the source holds no live row, or
 -- one of a file Quader did not read, which the platform refuses before (storage.md Q-STOR-2210).
 INSERT INTO rubygems_files (repo_id, name_fold, version, platform, sha256, size, prerelease, spec, info_line,
                             attestations, yanked, yank_reason, published_at)
-SELECT sqlc.arg(to_repo_id)::bigint, s.name_fold, s.version, s.platform, s.sha256, s.size, s.prerelease, s.spec,
+SELECT sqlc.arg(to_repo_id)::bigint, sqlc.arg(to_fold)::text, s.version, s.platform, s.sha256, s.size, s.prerelease, s.spec,
        s.info_line, s.attestations, sqlc.arg(yanked)::boolean, sqlc.arg(yank_reason)::text, s.published_at
 FROM rubygems_files s
-WHERE s.repo_id = sqlc.arg(from_repo_id)::bigint AND s.name_fold = sqlc.arg(name_fold)::text AND s.version = sqlc.arg(version)::text
+WHERE s.repo_id = sqlc.arg(from_repo_id)::bigint AND s.name_fold = sqlc.arg(from_fold)::text AND s.version = sqlc.arg(version)::text
   AND s.platform = sqlc.arg(platform)::text AND s.state = 'live' AND NOT s.unread
 ON CONFLICT (repo_id, name_fold, version, platform) DO UPDATE
    SET sha256 = EXCLUDED.sha256, size = EXCLUDED.size,

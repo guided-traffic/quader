@@ -8,6 +8,9 @@
 //	rubygems_gems   (repo, fold)                    the spelling, the info MD5
 //	rubygems_files  (repo, fold, version, platform) the SHA-256, the specification, the info line, the yank, the state
 //
+// The fold is the key of a gem's rows, one of two: in a local repository the name folded to lower case, which holds one spelling of a name
+// ignoring case (Q-GEMS-6), in a remote the name as its upstream writes it (Q-GEMS-38910).
+//
 // It is a leaf: it imports the standard library only.
 package rows
 
@@ -27,8 +30,8 @@ const Ruby = "ruby"
 // NoSpec is the kept specification of a file Quader did not read (File.Unread): none of its members.
 const NoSpec = "{}"
 
-// Gem is a gem name a local repository holds or held: its spelling, the key that keeps one spelling per name ignoring case (Q-GEMS-6),
-// and the MD5 of its info file as served, "" while no file of it is listed.
+// Gem is a gem name a repository holds or held: its spelling, the key of its rows and the MD5 of its info file as served, "" while no file
+// of it is listed.
 type Gem struct {
 	RepoID  int64
 	Fold    string
@@ -39,7 +42,7 @@ type Gem struct {
 // File is a file of a gem version: the .gem of one platform, or of one platform and Ruby.
 type File struct {
 	RepoID int64
-	// Fold is the gem's key (names.Fold), Name its spelling.
+	// Fold is the gem's key, Name its spelling.
 	Fold, Name string
 	// Version is the version as RubyGems writes it; Platform the last part of its file name: Ruby for a pure gem, else its platform or
 	// the file's content address, in a remote and in what was copied from one also the upstream's own spelling of the platform (Q-GEMS-63).
@@ -119,15 +122,16 @@ type ViewFile struct {
 	Spec         []byte
 }
 
-// VersionRef is a version of a gem in a repository, by the repository's qualified name and the gem's fold.
+// VersionRef is a version of a gem in a repository, by the repository's qualified name and the gem's key.
 type VersionRef struct {
 	Repo, Fold, Version string
 }
 
-// AddressFile is a file whose name ends in a content address (names.Address) with what its specification says it is built for: the
-// platform and the required Ruby as JSON.
+// AddressFile is a file whose name ends in a content address (names.Address), its gem's spelling, and what its specification says it is
+// built for: the platform and the required Ruby as JSON.
 type AddressFile struct {
 	VersionRef
+	Name         string
 	Address      string
 	Platform     string
 	RequiredRuby []byte
@@ -138,13 +142,14 @@ type ShadowPair struct {
 	Virtual, Remote string
 }
 
-// CopiedFile is a file a copy stores in a target repository: the source's row of the gem's fold, version and platform, with the yank it
-// takes there.
+// CopiedFile is a file a copy stores in a target repository: the source's row of the gem's key there (FromFold), version and platform, with
+// the target's key (Fold) and the yank it takes there.
 type CopiedFile struct {
-	FromRepoID, ToRepoID    int64
-	Fold, Version, Platform string
-	Yanked                  bool
-	YankReason              string
+	FromRepoID, ToRepoID int64
+	FromFold, Fold       string
+	Version, Platform    string
+	Yanked               bool
+	YankReason           string
 }
 
 // Published is what package.published of a push or a copy records.

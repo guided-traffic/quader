@@ -53,7 +53,7 @@ func heldFile(ctx context.Context, rq *formats.Request, st Store, r names.Full) 
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return rows.File{}, err
 	}
-	row, found, err := st.Spec(ctx, rq.RepoRef().ID, names.Fold(r.Name), r.Version.String(), r.Platform)
+	row, found, err := st.Spec(ctx, rq.RepoRef().ID, keyOf(rq.Repo.Class, r.Name), r.Version.String(), r.Platform)
 	if err != nil {
 		return rows.File{}, err
 	}

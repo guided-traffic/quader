@@ -96,20 +96,54 @@ func TestR_GEMS_017_AGemQuaderDoesNotReadSaysSo(t *testing.T) {
 	}
 }
 
-// TestR_GEMS_017_AnUnreadGemOfAnotherSpellingIsNoVersion: a remote holds one spelling of a name (Q-GEMS-6): the unread .gem of another
-// keeps its mark and the path's name and version as properties, and gives no version and no row.
-func TestR_GEMS_017_AnUnreadGemOfAnotherSpellingIsNoVersion(t *testing.T) {
-	h := remoteHost(kitRemote(kitKept))
-	tw := h.FormatData(ID).(*twin)
-	fillAt(t, h, gemtest.Path(kitSpec(kitKept)), gemtest.Gem(kitSpec(kitKept)), formats.Digests{})
-	item := fillAt(t, h, "gems/KitCore-"+kitKept+".gem", unreadBody, formats.Digests{})
-	want := map[string]string{"gem.unread": errs.CodeRubyGemsInvalidGem, "gem.name": "KitCore", "gem.version": kitKept, propUnchecked: "true"}
-	if got := h.ItemProperties(item.ID); !maps.Equal(got, want) {
-		t.Errorf("properties %v, want %v", got, want)
+// TestR_GEMS_017_AnUnreadGemOfAnotherSpellingIsAVersionOfItsOwnName: a remote holds each name as its upstream writes it (R-GEMS-003), so of
+// two .gem files whose names differ in case alone each has its version, its properties and its row, whichever is stored first and whether
+// Quader read it, and the removal of one takes nothing of the other. In process, two files of at most 4 KB, milliseconds.
+func TestR_GEMS_017_AnUnreadGemOfAnotherSpellingIsAVersionOfItsOwnName(t *testing.T) {
+	const other = "KitCore"
+	read, unread := gemtest.Path(kitSpec(kitKept)), "gems/"+other+"-"+kitKept+".gem"
+	for _, first := range []string{read, unread} {
+		t.Run("R-GEMS-017 "+first+" first", func(t *testing.T) {
+			h := remoteHost(kitRemote(kitKept))
+			tw := h.FormatData(ID).(*twin)
+			bodies := map[string][]byte{read: gemtest.Gem(kitSpec(kitKept)), unread: unreadBody}
+			items := map[string]formats.ItemRef{first: fillAt(t, h, first, bodies[first], formats.Digests{})}
+			for p, body := range bodies {
+				if p != first {
+					items[p] = fillAt(t, h, p, body, formats.Digests{})
+				}
+			}
+			for name, p := range map[string]string{kitGem: read, other: unread} {
+				if _, v, ok := h.VersionRows(name, kitKept); !ok || v.LeadItem != items[p].ID {
+					t.Errorf("%s: version %+v %t, want one led by the item %d", name, v, ok, items[p].ID)
+				}
+				if got := h.ItemProperties(items[p].ID); got[propName] != name || got[propVersion] != kitKept || (got[propUnread] != "") != (p == unread) {
+					t.Errorf("%s: properties %v", name, got)
+				}
+				if i := rowOf(tw, name); i < 0 || tw.files[i].Unread != (p == unread) || !strings.HasPrefix(tw.files[i].Line, kitKept+" |checksum:") {
+					t.Errorf("%s: no row of its own with its line: %+v", name, tw.files)
+				}
+			}
+			if len(tw.files) != 2 {
+				t.Fatalf("the rows %+v, want one of each file", tw.files)
+			}
+
+			if err := h.Remove(context.Background(), nil, "delete", first); err != nil {
+				t.Fatal(err)
+			}
+			for name, p := range map[string]string{kitGem: read, other: unread} {
+				_, _, ok := h.VersionRows(name, kitKept)
+				if live := tw.files[rowOf(tw, name)].State == rows.StateLive; ok != (p != first) || live != (p != first) {
+					t.Errorf("%s after the removal of %s: a version %t, its row live %t", name, first, ok, live)
+				}
+			}
+		})
 	}
-	if _, _, ok := h.VersionRows("KitCore", kitKept); ok || len(tw.files) != 1 {
-		t.Errorf("a version %t and the rows %+v, want none of the other spelling", ok, tw.files)
-	}
+}
+
+// rowOf is the place of the only row of a gem's spelling, -1 for none.
+func rowOf(tw *twin, name string) int {
+	return slices.IndexFunc(tw.files, func(f rows.File) bool { return f.Name == name })
 }
 
 // TestR_GEMS_016_NoDocumentListsAnUnreadGem: of two .gem files the upstream no longer lists, info holds the line of the one Quader read

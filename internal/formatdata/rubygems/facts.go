@@ -189,8 +189,8 @@ func (s *Store) AddressFiles(ctx context.Context, versions []rows.VersionRef) ([
 		out = make([]rows.AddressFile, len(rs))
 		for i, r := range rs {
 			out[i] = rows.AddressFile{
-				VersionRef: rows.VersionRef{Repo: r.Repo, Fold: r.NameFold, Version: r.Version},
-				Address:    r.Address, Platform: r.Platform, RequiredRuby: []byte(r.RequiredRuby),
+				VersionRef: rows.VersionRef{Repo: r.Repo, Fold: r.NameFold, Version: r.Version}, Name: r.Name,
+				Address: r.Address, Platform: r.Platform, RequiredRuby: []byte(r.RequiredRuby),
 			}
 		}
 		return err

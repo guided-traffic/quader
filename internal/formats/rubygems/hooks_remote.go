@@ -153,7 +153,7 @@ func (g *filledGem) properties(c formats.CommitEvent) map[string]string {
 // row is the row of a filled .gem without its line, published at at.
 func (g *filledGem) row(c formats.CommitEvent, at time.Time) rows.File {
 	r := rows.File{
-		RepoID: c.Repo.ID, Fold: names.Fold(g.full.Name), Name: g.full.Name, Version: g.full.Version.String(), Platform: g.full.Platform,
+		RepoID: c.Repo.ID, Fold: keyOf(c.Repo.Class, g.full.Name), Name: g.full.Name, Version: g.full.Version.String(), Platform: g.full.Platform,
 		Size: c.Size, Prerelease: g.full.Version.Prerelease(), Spec: g.specJSON, State: rows.StateLive, PublishedAt: at,
 	}
 	if g.unread != "" {
@@ -164,8 +164,7 @@ func (g *filledGem) row(c formats.CommitEvent, at time.Time) rows.File {
 }
 
 // commitFill records a .gem a remote stored, one Quader did not read as the version its path names (Q-GEMS-2010). A .rz records nothing.
-// A gem whose name the remote holds in another spelling records nothing, or that it was not read (gem.unread): an upstream serves one
-// spelling per name, so it is a file of a name the upstream renamed.
+// The gem is the name as the path writes it: another spelling of it is another gem of the remote (R-GEMS-003).
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if classifyRemote(c.Path) != pathGem || c.Inspection == nil {
 		return nil
@@ -184,22 +183,17 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	// The package row lock, then the fold's row, in the order of a push.
+	// The package row lock, then the gem's row, in the order of a push.
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, name, name)
 	if err != nil {
 		return err
 	}
-	held, err := st.LockGem(ctx, tx, c.Repo.ID, names.Fold(name), name)
-	if err != nil {
+	key := keyOf(c.Repo.Class, name)
+	if _, err := st.LockGem(ctx, tx, c.Repo.ID, key, name); err != nil {
 		return err
 	}
-	if held == name || g.unread != "" {
-		if err := c.Packages.SetProperties(ctx, c.Item, g.properties(c)); err != nil {
-			return err
-		}
-	}
-	if held != name {
-		return nil
+	if err := c.Packages.SetProperties(ctx, c.Item, g.properties(c)); err != nil {
+		return err
 	}
 	live, err := c.Packages.Versions(ctx, pkg)
 	if err != nil {
@@ -214,7 +208,7 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		return err
 	}
 	if c.Reread {
-		if at, err = storedSince(ctx, st, tx, c.Repo.ID, g.full, at); err != nil {
+		if at, err = storedSince(ctx, st, tx, c.Repo, g.full, at); err != nil {
 			return err
 		}
 	}
@@ -225,13 +219,13 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	// What the version declares is what its live files declare together, read from the specifications the fills kept: no request to the
 	// upstream beyond the .gem's own (R-GEMS-025).
-	return st.PutVersionFacts(ctx, tx, int64(vid), c.Repo.ID, names.Fold(name), version)
+	return st.PutVersionFacts(ctx, tx, int64(vid), c.Repo.ID, key, version)
 }
 
 // storedSince is when the live file the remote holds was recorded, which a second read of it does not change (CommitEvent.Reread); at for one
 // without a row.
-func storedSince(ctx context.Context, st Store, tx formats.Tx, repoID int64, full names.Full, at time.Time) (time.Time, error) {
-	held, err := st.Files(ctx, tx, repoID, names.Fold(full.Name))
+func storedSince(ctx context.Context, st Store, tx formats.Tx, repo formats.RepoRef, full names.Full, at time.Time) (time.Time, error) {
+	held, err := st.Files(ctx, tx, repo.ID, keyOf(repo.Class, full.Name))
 	if err != nil {
 		return at, err
 	}

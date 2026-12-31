@@ -264,7 +264,7 @@ func (t *twin) AddressFiles(_ context.Context, versions []rows.VersionRef) ([]ro
 			RequiredRuby json.RawMessage `json:"requiredRuby"`
 		}
 		_ = json.Unmarshal(f.Spec, &s)
-		out = append(out, rows.AddressFile{VersionRef: ref, Address: f.Platform, Platform: s.Platform, RequiredRuby: s.RequiredRuby})
+		out = append(out, rows.AddressFile{VersionRef: ref, Name: f.Name, Address: f.Platform, Platform: s.Platform, RequiredRuby: s.RequiredRuby})
 	}
 	return out, nil
 }
@@ -325,12 +325,12 @@ func (t *twin) RestoreFile(_ context.Context, _ formats.Tx, repoID int64, fold, 
 func (t *twin) CopyFile(_ context.Context, _ formats.Tx, c rows.CopiedFile) (bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	i := t.file(c.FromRepoID, c.Fold, c.Version, c.Platform)
+	i := t.file(c.FromRepoID, c.FromFold, c.Version, c.Platform)
 	if i < 0 || t.files[i].State != rows.StateLive || t.files[i].Unread {
 		return false, nil
 	}
 	f := t.files[i]
-	f.RepoID, f.Yanked, f.YankReason = c.ToRepoID, c.Yanked, c.YankReason
+	f.RepoID, f.Fold, f.Yanked, f.YankReason = c.ToRepoID, c.Fold, c.Yanked, c.YankReason
 	if j := t.file(c.ToRepoID, c.Fold, c.Version, c.Platform); j >= 0 {
 		if t.files[j].State == rows.StateLive {
 			return false, fmt.Errorf("twin: %s %s %s is live", c.Fold, c.Version, c.Platform)

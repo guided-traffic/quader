@@ -229,7 +229,7 @@ A leaf `internal/formats/rubygems/gemver` holds RubyGems' grammar (Q-GEMS-7), an
 - **Names** follow `Gem::SpecificationPolicy` [V-doc]: `[a-zA-Z0-9._-]+`, at least one letter, not starting with `.`, `-` or `_`, at most
   128 characters (Quader's bound [I]). A name is its own identity, as written: RubyGems and Bundler ask `info/<name>` and `gems/<full>.gem`
   with the exact spelling. **A local holds one spelling per name ignoring case**: a push of `Rack` to a repository holding `rack` answers
-  `409` (Q-GEMS-6).
+  `409` (Q-GEMS-6). A remote holds each name as its upstream writes it: two spellings are two gems (Q-GEMS-38910).
 - **Versions** follow `Gem::Version` [V-doc]: the grammar above; a version holding a letter is a pre-release; ordering splits on `.` and on
   the boundary between digits and letters, compares numbers numerically and strings below numbers, ignores trailing zero segments, and
   reads `-` as `.pre.`. A version is identified by its string: `1.0` and `1.0.0` are equal in order, so a local refuses the second with
@@ -766,7 +766,8 @@ Status: **Built** (GEMS-6: `BeforeArtifact` of [remote.go](../../../internal/for
 [hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go); GEMS-RACE: `heldToLine` on `CommitEvent.Verified`;
 SRF-GEMUNREAD-1: the version of a `.gem` Quader does not read; unit
 `TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine`, `TestR_GEMS_017_AGemIsRecordedCheckedExactlyWhenItsFillWasHeldToItsLine`,
-`TestR_GEMS_017_AGemQuaderDoesNotReadSaysSo`, `TestR_GEMS_017_AnUnreadGemOfAnotherSpellingIsNoVersion`, integration `rubygemsremote`).
+`TestR_GEMS_017_AGemQuaderDoesNotReadSaysSo`, `TestR_GEMS_017_AnUnreadGemOfAnotherSpellingIsAVersionOfItsOwnName`, integration
+`rubygemsremote`).
 
 RubyGems checks no `.gem` against the index; Bundler does, against the `checksum` of the info line, and records it in `Gemfile.lock`
 [V-doc]. The remote announces the line's `checksum` in `BeforeArtifact` and the engine checks every `.gem` it fills against it,
@@ -793,8 +794,8 @@ have, or whose line names no checksum, is filled unchecked and carries the prope
   | a copy to a local repository | yes | refused, with the version it belongs to ([storage.md](../storage.md) Q-STOR-2210) |
   | the removal, the next fetch (R-GEMS-013) | by its row | by its row |
 
-  A gem whose name the remote holds in another spelling keeps the properties alone. One the reader takes when the task `describe` reads the
-  stored file again moves from the right column to the left ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)).
+  One the reader takes when the task `describe` reads the stored file again moves from the right column to the left
+  ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)).
 - **Checked is what the fill passed.** `gem.unchecked` is absent exactly when the engine held this fill to a SHA-256 equal to the stored
   one (`CommitEvent.Verified`), whatever the stored info file says by the commit; another request may refresh it in between (Q-GEMS-55).
 
@@ -810,7 +811,7 @@ Acceptance criteria:
   without `gem.unchecked`.
 - Unit: the info file refreshed between the gate and the commit changes neither the property nor the stored bytes' checksum in the line;
   bytes that are no gem carry `gem.unread`, and `gem.unchecked` exactly where no checksum held them, and have the version, the row and the
-  line of their path.
+  line of their path. Of two `.gem` files whose names differ in case alone each has its own, and a removal takes its own.
 - Integration (`rubygemsremote`): a `.gem` that is not read has the version of its path and that version's finding; a block of the finding
   refuses the stored download; no document lists the file; the delete takes the version, and the next fetch brings it back.
 
@@ -1469,7 +1470,7 @@ Status: **Decided by the development agent** on 2026-12-18 — selected from the
 | (b) Case-folded identity | One gem per folded name everywhere | `gems/Rack-1.0.gem` and `info/Rack` are other paths to clients |
 | (c) No check | Simplest | Look-alike names in one repository |
 
-**Choice:** (a). **Applied in the spec:** R-GEMS-003, R-GEMS-009.
+**Choice:** (a). In a remote the name as written is the key of a gem's rows (Q-GEMS-38910). **Applied in the spec:** R-GEMS-003, R-GEMS-009.
 
 ### Q-GEMS-7 · Versions, platforms and requirements in a leaf of the format
 
@@ -2795,6 +2796,26 @@ served (R-GEMS-012).
 it can still be downloaded." A version yanked whole carries the mark at its title and none at its files. **Applied in the spec:** R-GEMS-012,
 R-GEMS-024.
 
+### Q-GEMS-38910 · A remote's gem is keyed by its name as the upstream writes it
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMUNREADSPELLING-1) — selected from the options below; it stands
+until the owner objects. Built: `keyOf` of [store.go](../../../internal/formats/rubygems/store.go), which every call asks that
+addresses the rows of a repository of either class; a push and a yank reach a local repository alone and take its fold. Tests: unit
+`TestR_GEMS_017_AnUnreadGemOfAnotherSpellingIsAVersionOfItsOwnName`, `TestR_GEMS_013_ACopyOfARemotesSpelling`,
+`TestR_GEMS_024_AFileOfANameWithACapitalIsNamedInEveryClass`; integration `rubygemsremote`.
+
+Context: a gem's name is its identity as written (R-GEMS-003), and a gem's rows are found by one key per repository, `name_fold`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The name's fold in a local repository, the name as written in a remote (chosen) | Every `.gem` a remote stores has its version and its row, whichever spelling came first; the package row is keyed so already | Two keys: a caller asks `keyOf` with the repository's class |
+| (b) The fold in both; the spelling of a `.gem` Quader read takes the row over | One key | A takeover moves another file's row, version and removal, and one of two gems stays without a version |
+| (c) The name as written in both, and a unique index on the fold for a local | One key | A local's `409` would come from the database, after the checks that word it |
+
+**Choice:** (a). A copy into a local repository finds the source's row by the source's key and writes the target's. A screen that names a
+file by its path alone knows no class: it asks by both keys in one statement, and the file of the name as written answers. **Applied in the
+spec:** R-GEMS-003, R-GEMS-017, Q-GEMS-6.
+
 ## What this does not cover
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
@@ -2922,8 +2943,8 @@ answers `409`. What makes it real: a team that builds for two such systems on on
 Component: the remote (R-GEMS-017, Q-GEMS-2010). Subject: a `.gem` outside the bounds or the grammar of R-GEMS-004, stored with `gem.unread`.
 Live since GEMS-6; of 877 gems read on 2026-12-24 none is one. Its version is the one its path names, and a block holds for it. What Quader
 does not know of it stays unknown: its licence, its dependencies and its Ruby, so its page has none of them, it stands in no gem's **Used
-by**, and its runtime is not graded. `info` does not keep its line once the upstream drops it, and no copy takes it. Two cases have no
-version, and no block reaches their stored file: one stored before 2026-12-26 that the reader still refuses, until its cached file is deleted and fetched again, and one
-of a name the remote holds in another spelling. The task `describe` reads an unread gem again once per release and after a change of the
+by**, and its runtime is not graded. `info` does not keep its line once the upstream drops it, and no copy takes it. One case has no
+version: a `.gem` stored before 2026-12-26 that the reader still refuses, until its cached file is deleted and fetched again. The task
+`describe` reads an unread gem again once per release and after a change of the
 limits ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)),
 so one the reader takes by then gets all of it. What makes it real: an upstream whose gems the reader refuses. The property `gem.unread` finds them.

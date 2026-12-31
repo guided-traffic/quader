@@ -65,7 +65,7 @@ func (viewAdapter) Stored(ctx context.Context, ports formats.DataPorts, q format
 	if err != nil {
 		return formats.Stored{}, err
 	}
-	vs, err := st.StoredVersions(ctx, q.Repo.ID, names.Fold(q.Package), q.Limit)
+	vs, err := st.StoredVersions(ctx, q.Repo.ID, keyOf(q.Repo.Class, q.Package), q.Limit)
 	return formats.Stored{Versions: vs}, err
 }
 
