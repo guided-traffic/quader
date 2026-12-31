@@ -248,6 +248,9 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		if n := f.e.Number("SELECT count(*) FROM audit_event WHERE action = 'repository.upstream_terms.accepted' AND repository = 'web/conda-anaconda'"); n != 1 {
 			t.Errorf("the confirmed create recorded %d confirmations, want 1", n)
 		}
+		if server := f.e.Text("SELECT details->>'remote' FROM audit_event WHERE action = 'repository.upstream_terms.accepted' AND repository = 'web/conda-anaconda'"); server != "https://repo.anaconda.com" {
+			t.Errorf("the confirmation names the remote's address %q, want its server alone", server)
+		}
 		f.theRemoteNamesWhoConfirmed(created, erin)
 	})
 	t.Run("R-REPO-073 the level of one and of all; scanner-trivy's is fixed", func(t *testing.T) {

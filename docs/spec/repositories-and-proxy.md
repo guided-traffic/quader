@@ -15805,7 +15805,7 @@ a create, a replace, a patch, the switch and the address of R-REPO-073, a batch'
 | (c) A member of the repository's document | Kept with the repository | Stored configuration a client sends back on every replace; a confirmation is an act, not a setting |
 
 **Choice:** (a). A switched-off remote asks nothing: it uses no upstream; switching it on asks. The confirmation is the event
-`repository.upstream_terms.accepted` in the write's transaction (preset, version, the terms' URL, the remote's URL); the reconcile of the
+`repository.upstream_terms.accepted` in the write's transaction (preset, version, the terms' URL, the remote's server: scheme, host and port, never the path); the reconcile of the
 product's catalog writes the product's own address and is no person's act. The latest one is kept with the repository as a record the
 server writes (Q-REPO-121420).
 

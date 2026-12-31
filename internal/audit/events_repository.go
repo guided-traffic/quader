@@ -22,7 +22,9 @@ import "fmt"
 // repository comes from after quader migrate applied repositories.upstream_accounts
 // (R-REPO-077), never a value. membersAdded are the qualified names of the repositories
 // an update added to a virtual repository, and anotherAddress is true when an update gave a
-// remote another upstream address, never which (bastion.md R-BAS-015).
+// remote another upstream address (bastion.md R-BAS-015). upstream is the server of that change, from and to, and the
+// server of a created remote, to alone: the scheme, the host and the port. An address's path may hold a secret, so the
+// event does not hold it; pathChanged is true where the path alone differs.
 const repositoryEventSchema = `{
   "type": "object",
   "properties": {
@@ -38,6 +40,16 @@ const repositoryEventSchema = `{
     "accountRemoved": {"type": "boolean"},
     "membersAdded": {"type": "array", "maxItems": 1000, "items": {"type": "string"}},
     "anotherAddress": {"type": "boolean"},
+    "upstream": {
+      "type": "object",
+      "properties": {
+        "from": {"type": "string"},
+        "to": {"type": "string"},
+        "pathChanged": {"type": "boolean"}
+      },
+      "required": ["to"],
+      "additionalProperties": false
+    },
     "account": {
       "type": "object",
       "properties": {
@@ -250,8 +262,8 @@ func init() {
 
 // EventRepositoryUpstreamTermsAccepted is a person's confirmation of the terms a provider attaches to an upstream, made by a write that
 // lets a remote use it: a switch-on, a create, or a change of its URL onto the provider's host (repositories-and-proxy.md R-REPO-062,
-// Q-REPO-652). preset is the preset the terms come from, version and url the terms', remote the URL the repository uses. Not journaled:
-// it changes no access.
+// Q-REPO-652). preset is the preset the terms come from, version and url the terms', remote the server the repository
+// uses: scheme, host and port, never the path. Not journaled: it changes no access.
 const EventRepositoryUpstreamTermsAccepted = "repository.upstream_terms.accepted"
 
 func init() {

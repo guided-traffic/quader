@@ -166,6 +166,11 @@ func termsConfirmation(ctx context.Context, qs *q.Queries, id int64) (*TermsConf
 	return out, nil
 }
 
+// details is the audit details of the confirmation u: the terms, and the server of the remote.
+func (u termsUse) details() map[string]string {
+	return map[string]string{"preset": u.preset.ID, "version": u.terms.Version, "url": u.terms.URL, "remote": originOf(u.url)}
+}
+
 // recordTerms records the confirmation u of the write that left st: the event repository.upstream_terms.accepted and the record the
 // repository keeps, in the write's transaction.
 func (s *Service) recordTerms(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, st *Stored, u *termsUse) error {
@@ -173,7 +178,7 @@ func (s *Service) recordTerms(ctx context.Context, tx meta.Tx, qs *q.Queries, c 
 		return nil
 	}
 	r := st.Repository
-	raw, err := json.Marshal(map[string]string{"preset": u.preset.ID, "version": u.terms.Version, "url": u.terms.URL, "remote": u.url})
+	raw, err := json.Marshal(u.details())
 	if err != nil {
 		return err
 	}

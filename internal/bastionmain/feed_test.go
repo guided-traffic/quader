@@ -243,9 +243,10 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 		{"repository.updated with an empty list of members yields none", FeedEvent{
 			Action: "repository.updated", Repository: "web/npm-all", Details: []byte(`{"class":"virtual","format":"npm","changes":["virtual"],"membersAdded":[]}`),
 		}, nil},
-		{"repository.updated that gave a remote another upstream address drops every answer", FeedEvent{
+		{"repository.updated that gave a remote another upstream address drops every answer, and the entry names no address", FeedEvent{
 			Action: "repository.updated", Repository: "web/docker-hub",
-			Details: []byte(`{"class":"remote","format":"oci","changes":["description","remote"],"project":"web","anotherAddress":true}`),
+			Details: []byte(`{"class":"remote","format":"oci","changes":["description","remote"],"project":"web","anotherAddress":true,` +
+				`"upstream":{"from":"https://registry-1.docker.io","to":"https://mirror.example.org"}}`),
 		}, []rawEntry{{kind: iface.FeedGrants}}},
 		{"repository.updated that changed a remote's section and not its address, a secret sent again among it, yields none", FeedEvent{
 			Action: "repository.updated", Repository: "web/docker-hub", Details: []byte(`{"class":"remote","format":"oci","changes":["remote"],"project":"web"}`),

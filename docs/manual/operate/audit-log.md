@@ -41,6 +41,8 @@ for someone or choose a shorter range.
 Reading the log is recorded too: `audit.read` names the reader and the search, once per reader and search in 15 minutes. Every event
 type with its details: [Audit events](../reference/audit-events.md).
 
+The event of a changed remote repository names the old and the new server, not the path of the address.
+
 ## One act, one row
 
 Quader records every file it stores, serves or removes as an event of its own, but the log groups one caller's act into one row:

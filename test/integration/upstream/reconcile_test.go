@@ -44,6 +44,9 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		if f.events("repository.created", "npmjs") != 1 || f.detail("repository.created", "npmjs", "project") != "upstream" {
 			t.Errorf("repository.created of npmjs: %d", f.events("repository.created", "npmjs"))
 		}
+		if server := f.detail("repository.created", "npmjs", "upstream"); server != `{"to": "https://registry.npmjs.org"}` {
+			t.Errorf("repository.created of npmjs names the server %s", server)
+		}
 		if actor := f.e.Text("SELECT actor_type || ':' || coalesce(actor_name, '') FROM audit_event WHERE action = 'repository.created' AND repository = 'upstream/npmjs'"); actor != "system:catalog" {
 			t.Errorf("actor %s", actor)
 		}

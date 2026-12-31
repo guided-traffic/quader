@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"net/url"
 	"slices"
 )
 
@@ -26,6 +27,55 @@ func upstreamWidens(cur, nd *Document) bool {
 // the scheme included (R-REPO-048, Q-REPO-8380). No other member counts.
 func anotherAddress(cur, nd *Document) bool {
 	return remoteDiffers(cur, nd, func(stored, next RemoteSettings) bool { return next.URL != stored.URL })
+}
+
+// upstreamChange is the server a remote had and the one it has, each as scheme, host and port. The path of an address may hold a secret,
+// so it is never part of an event: PathChanged says that it alone differs.
+type upstreamChange struct {
+	From        string `json:"from,omitempty"`
+	To          string `json:"to"`
+	PathChanged bool   `json:"pathChanged,omitempty"`
+}
+
+// createdUpstream is the member upstream of a created repository: the server of a remote, nil for another class.
+func createdUpstream(d *Document) *upstreamChange {
+	to := upstreamOrigin(d)
+	if to == "" {
+		return nil
+	}
+	return &upstreamChange{To: to}
+}
+
+// changedUpstream is the member upstream of an update of cur to nd that gave a remote another address ([anotherAddress]). A stored section
+// that does not load names no server it had.
+func changedUpstream(cur, nd *Document) *upstreamChange {
+	c := createdUpstream(nd)
+	if c != nil {
+		c.From = upstreamOrigin(cur)
+		c.PathChanged = c.From == c.To
+	}
+	return c
+}
+
+// upstreamOrigin is the scheme, the host and the port of a remote's address, "" where the document names none.
+func upstreamOrigin(d *Document) string {
+	if d.Class != Remote {
+		return ""
+	}
+	s, err := parseStoredRemote(d.Remote)
+	if err != nil {
+		return ""
+	}
+	return originOf(s.URL)
+}
+
+// originOf is the scheme, the host and the port of an upstream address, all an audit event names of it; "" for no address.
+func originOf(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
 }
 
 // remoteDiffers compares the section remote of a remote's stored document cur and of nd with differs. A section that does not load compares

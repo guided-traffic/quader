@@ -3,6 +3,7 @@ package repository
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -73,5 +74,18 @@ func TestR_REPO_062_AWriteThatLetsARemoteUseTermsAsksForThem(t *testing.T) {
 	}
 	if got := s.withoutTerms([]string{"free", "paid-main", "paid-r"}); len(got) != 1 || got[0] != "free" {
 		t.Fatalf("Switch all on keeps %v, want [free]", got)
+	}
+}
+
+// TestR_OPS_016_AConfirmationNamesTheServerOfTheRemoteAndNotItsPath: the event of confirmed terms names the terms and the scheme, the
+// host and the port of the remote's address. A path may hold a secret, so it is not part of the event.
+func TestR_OPS_016_AConfirmationNamesTheServerOfTheRemoteAndNotItsPath(t *testing.T) {
+	u := termsUse{
+		terms: catalog.PresetTerms{URL: "https://terms.example/tos", Version: "2025-07-15"}, preset: catalog.UpstreamPreset{ID: "paid-main"},
+		url: "https://paid.example:8443/t/path-of-it/main/",
+	}
+	want := map[string]string{"preset": "paid-main", "version": "2025-07-15", "url": "https://terms.example/tos", "remote": "https://paid.example:8443"}
+	if got := u.details(); !maps.Equal(got, want) {
+		t.Errorf("details %v, want %v", got, want)
 	}
 }

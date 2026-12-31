@@ -470,7 +470,7 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 	if err := runCreateHooks(ctx, tx, CreatedRepo{ID: rows[0].ID, Name: qname.Repo{Project: project, Key: d.Key}, Format: d.Format}, string(d.Class)); err != nil {
 		return Stored{}, err
 	}
-	if err := s.afterWrite(ctx, tx, c, EventCreated, out.Repository, []string{"key", "class", "format"}); err != nil {
+	if err := s.recordAndNotify(ctx, tx, c, EventCreated, out.Repository, createDetails(out.Repository, &d), strings.TrimPrefix(EventCreated, "repository.")); err != nil {
 		return Stored{}, err
 	}
 	if err := s.writeSections(ctx, tx, c, out.Repository, d.sections); err != nil {
@@ -1062,9 +1062,11 @@ type eventDetails struct {
 	// MembersAdded are the qualified names of the repositories an update added to a virtual repository, at most [audit.MaxArrayItems] of
 	// them: what a Bastion keeps about its callers then goes (bastion.md R-BAS-015).
 	MembersAdded []string `json:"membersAdded,omitempty"`
-	// AnotherAddress says that an update gave a remote another upstream address, never which: a change of the section remote that leaves
-	// the address, a secret sent again among them, ends nothing a Bastion keeps about its callers (R-BAS-015).
+	// AnotherAddress says that an update gave a remote another upstream address, all a Bastion's feed reads of it: a change of the section
+	// remote that leaves the address, a secret sent again among them, ends nothing a Bastion keeps about its callers (R-BAS-015).
 	AnotherAddress bool `json:"anotherAddress,omitempty"`
+	// Upstream names the servers of that change, and the server of a remote that was created.
+	Upstream *upstreamChange `json:"upstream,omitempty"`
 }
 
 // membersAdded lists the members next has and cur lacks, compared by repository ID, so another order of the same members adds none. Both
@@ -1092,11 +1094,14 @@ func withSecretChange(changes []string, nd Document) []string {
 	return changes
 }
 
-// updateDetails is the audit details of an update: what changed, whether a remote has another upstream address, and, for a write that
+// updateDetails is the audit details of an update: what changed, the server of a remote that has another upstream address, and, for a write that
 // weakens the member `vulnerabilities`, `block: lifted` (Q-VULN-69).
 func updateDetails(r Repository, changes []string, cur, nd *Document) eventDetails {
 	d := eventDetails{
 		Class: r.Class, Format: r.Format, Changes: changes, Project: r.Name.Project, AnotherAddress: anotherAddress(cur, nd),
+	}
+	if d.AnotherAddress {
+		d.Upstream = changedUpstream(cur, nd)
 	}
 	if weak := weakenedVulnerabilities(cur, nd); len(weak) > 0 {
 		d.Block, d.Weakened = "lifted", weak
@@ -1114,16 +1119,15 @@ func updateDetails(r Repository, changes []string, cur, nd *Document) eventDetai
 	return d
 }
 
-// afterWrite records the audit event and the change-log row of a write in the
-// writer's transaction. r.Name.Project names the project in the event.
-func (s *Service) afterWrite(ctx context.Context, tx meta.Tx, c Caller, event string, r Repository,
-	changes []string,
-) error {
-	return s.recordAndNotify(ctx, tx, c, event, r, eventDetails{Class: r.Class, Format: r.Format, Changes: changes, Project: r.Name.Project},
-		strings.TrimPrefix(event, "repository."))
+// createDetails is the audit details of a created repository, with the server of a remote.
+func createDetails(r Repository, d *Document) eventDetails {
+	return eventDetails{
+		Class: r.Class, Format: r.Format, Changes: []string{"key", "class", "format"}, Project: r.Name.Project, Upstream: createdUpstream(d),
+	}
 }
 
-// recordAndNotify records the event and the change-log row of a write. repository.deleted, of either phase, carries the
+// recordAndNotify records the event and the change-log row of a write in the writer's transaction; r.Name.Project names the project in
+// the event. repository.deleted, of either phase, carries the
 // journal entry of R-AUTHZ-031: a deletion ends every access to the repository, and a restore to a point before it brings
 // the repository back, which the replay disables (Q-AUTHZ-239).
 func (s *Service) recordAndNotify(ctx context.Context, tx meta.Tx, c Caller, event string, r Repository,

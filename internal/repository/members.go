@@ -501,7 +501,8 @@ func (s *Service) detachReferences(ctx context.Context, tx meta.Tx, qs *q.Querie
 			return err
 		}
 		v, _ := toRepository(rows[0], project, s.cat)
-		if err := s.afterWrite(ctx, tx, c, EventUpdated, v, []string{"virtual"}); err != nil {
+		details := eventDetails{Class: v.Class, Format: v.Format, Changes: []string{"virtual"}, Project: v.Name.Project}
+		if err := s.recordAndNotify(ctx, tx, c, EventUpdated, v, details, strings.TrimPrefix(EventUpdated, "repository.")); err != nil {
 			return err
 		}
 	}

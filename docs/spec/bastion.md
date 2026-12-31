@@ -20882,9 +20882,8 @@ On a remote whose upstream gives a package two spellings, a pattern of either ad
 **Choice:** (a). An allowed project stays `settings`, since it distributes no repository. `repository.bastion.added` is also recorded when a
 repository is created with a Bastion; no kept answer is wrong then, and the entry is the same, because the event does not tell the two
 apart. Of the section `remote` only the address decides which spellings a package has, so another timeout, account or secret is no entry;
-`anotherAddress` says that the address changed, never which it was or is. The event names at most 1000 added members, the bound of an
-event's list; the entry needs one. It is not journaled: a restore
-replays no widening of a membership.
+a Bastion learns that the address changed, never which it was or is. The event names at most 1000 added members, the bound of an
+event's list; the entry needs one. It is not journaled: a restore replays no widening of a membership.
 
 **Applied in the spec:** R-BAS-012, R-BAS-015, Q-BAS-521; [operations-and-observability.md](operations-and-observability.md), the
 repository events. Code: `mapRepositoryUpdated` and `mapDistributionChanged` of [feed.go](../../internal/bastionmain/feed.go),

@@ -200,8 +200,8 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `repository.cache_deleted` | with the change | `bytes`, `files`, `job` |
 | `repository.cache_invalidated` | with the change | `count`, `path`, `scope` |
 | `repository.claims_changed` | with the change | `added`, `claimsVersion`, `part`, `parts`, `removed`, `reservations`, `source` |
-| `repository.created` | with the change | `account`, `accountRemoved`, `anotherAddress`, `block`, `bulkId`, `changes`, `class`, `format`, `membersAdded`, `phase`, `project`, `reason`, `weakened` |
-| `repository.deleted` | with the change | `account`, `accountRemoved`, `anotherAddress`, `block`, `bulkId`, `changes`, `class`, `format`, `membersAdded`, `phase`, `project`, `reason`, `weakened` |
+| `repository.created` | with the change | `account`, `accountRemoved`, `anotherAddress`, `block`, `bulkId`, `changes`, `class`, `format`, `membersAdded`, `phase`, `project`, `reason`, `upstream`, `weakened` |
+| `repository.deleted` | with the change | `account`, `accountRemoved`, `anotherAddress`, `block`, `bulkId`, `changes`, `class`, `format`, `membersAdded`, `phase`, `project`, `reason`, `upstream`, `weakened` |
 | `repository.disabled` | with the change | `class`, `format`, `project` |
 | `repository.moved` | with the change | `configVersion`, `epoch`, `from`, `fromId`, `repository`, `repositoryId`, `to`, `toId` |
 | `repository.moved_in` | with the change | `configVersion`, `epoch`, `from`, `fromId`, `repository`, `repositoryId`, `to`, `toId` |
@@ -211,7 +211,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `repository.signing_key.promoted` | with the change | `format`, `kind`, `newFingerprint`, `oldFingerprint` |
 | `repository.signing_key.reinstated` | with the change | `fingerprint`, `format`, `kind`, `state` |
 | `repository.signing_key.retired` | with the change | `fingerprint`, `format`, `kind` |
-| `repository.updated` | with the change | `account`, `accountRemoved`, `anotherAddress`, `block`, `bulkId`, `changes`, `class`, `format`, `membersAdded`, `phase`, `project`, `reason`, `weakened` |
+| `repository.updated` | with the change | `account`, `accountRemoved`, `anotherAddress`, `block`, `bulkId`, `changes`, `class`, `format`, `membersAdded`, `phase`, `project`, `reason`, `upstream`, `weakened` |
 | `repository.upstream_account.credential_changed` | with the change | `file`, `replaced`, `secretName` |
 | `repository.upstream_terms.accepted` | with the change | `preset`, `remote`, `url`, `version` |
 | `terraform.signing_key.created` | with the change | `algorithm`, `fingerprint`, `origin`, `state` |

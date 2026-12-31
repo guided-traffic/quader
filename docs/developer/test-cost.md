@@ -11973,3 +11973,15 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `upstream` | one more assertion in the second run of `TestR_REPO_067_Reconcile`: no step | none | none | none |
 
 No client and no end-to-end case. A new format adds nothing, a new system repository one row.
+
+## 721. What the server of a remote in the audit log adds (SRF-ADDRESSAUDIT-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_OPS_016_AnEventNamesTheServerOfARemoteAndNeverItsPath` (eleven cases), `TestR_OPS_016_AConfirmationNamesTheServerOfTheRemoteAndNotItsPath` | milliseconds | none | none measurable |
+| Unit, `internal/bastionmain` | the servers in the event of one case of the feed's mapping | none | none | none |
+| Integration, `upstream` | two more assertions, in `TestR_REPO_067_Reconcile` and beside the confirmed terms | none | none | none |
+
+No client and no end-to-end case. With 25 formats the same.

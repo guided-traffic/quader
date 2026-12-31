@@ -268,7 +268,7 @@ func TestR_BAS_015_AnUpdateNamesTheMembersItAdded(t *testing.T) {
 }
 
 // TestR_BAS_015_AnUpdateSaysThatItGaveARemoteAnotherAddress: the details of repository.updated say when an update gave a remote another
-// upstream address, and nothing of the address. A write that sends its secret again is a change of the section and says no such thing.
+// upstream address. A write that sends its secret again is a change of the section and says no such thing.
 func TestR_BAS_015_AnUpdateSaysThatItGaveARemoteAnotherAddress(t *testing.T) {
 	const stored = `{"url":"https://upstream.example.org/npm/","authMode":"basic","username":"reader"}`
 	r := Repository{Name: qname.Repo{Project: "web", Key: "npm-remote"}, Class: Remote, Format: "npm"}
@@ -280,7 +280,8 @@ func TestR_BAS_015_AnUpdateSaysThatItGaveARemoteAnotherAddress(t *testing.T) {
 		"the same section with its secret again": {stored, true, `{"class":"remote","format":"npm","changes":["remote"],"project":"web"}`},
 		"another address": {
 			`{"url":"https://elsewhere.example.org/npm/","authMode":"basic","username":"reader"}`, false,
-			`{"class":"remote","format":"npm","changes":["remote"],"project":"web","anotherAddress":true}`,
+			`{"class":"remote","format":"npm","changes":["remote"],"project":"web","anotherAddress":true,` +
+				`"upstream":{"from":"https://upstream.example.org","to":"https://elsewhere.example.org"}}`,
 		},
 	} {
 		cur := &Document{Class: Remote, Remote: json.RawMessage(stored)}
@@ -297,6 +298,76 @@ func TestR_BAS_015_AnUpdateSaysThatItGaveARemoteAnotherAddress(t *testing.T) {
 		if string(got) != u.want {
 			t.Errorf("%s: details %s, want %s", name, got, u.want)
 		}
+	}
+}
+
+// TestR_OPS_016_AnEventNamesTheServerOfARemoteAndNeverItsPath: the details of repository.updated name the scheme, the host and the port a
+// remote had and has when an update gave it another upstream address, those of repository.created the ones it has. A path may hold a
+// secret, so the event says that it changed and nothing of it.
+func TestR_OPS_016_AnEventNamesTheServerOfARemoteAndNeverItsPath(t *testing.T) {
+	section := func(url string) json.RawMessage {
+		return json.RawMessage(`{"url":"` + url + `","authMode":"none","timeoutSeconds":30}`)
+	}
+	const stored = "https://upstream.example.org/t/path-of-the-old/npm/"
+	r := Repository{Name: qname.Repo{Project: "web", Key: "npm-remote"}, Class: Remote, Format: "npm"}
+	const event = `{"class":"remote","format":"npm","changes":["remote"],"project":"web"`
+	for name, u := range map[string]struct {
+		cur, next json.RawMessage
+		want      string
+	}{
+		"another host and port": {
+			section(stored), section("http://elsewhere.example.org:8443/path-of-the-new/"),
+			event + `,"anotherAddress":true,"upstream":{"from":"https://upstream.example.org","to":"http://elsewhere.example.org:8443"}}`,
+		},
+		"another scheme": {
+			section(stored), section("http://upstream.example.org/t/path-of-the-old/npm/"),
+			event + `,"anotherAddress":true,"upstream":{"from":"https://upstream.example.org","to":"http://upstream.example.org"}}`,
+		},
+		"another path on the same server": {
+			section(stored), section("https://upstream.example.org/t/path-of-the-new/npm/"),
+			event + `,"anotherAddress":true,"upstream":{"from":"https://upstream.example.org","to":"https://upstream.example.org","pathChanged":true}}`,
+		},
+		"another timeout": {
+			section(stored), json.RawMessage(`{"url":"` + stored + `","authMode":"none","timeoutSeconds":60}`), event + `}`,
+		},
+		"a stored section that does not load": {
+			json.RawMessage(`{"url":7}`), section(stored),
+			event + `,"anotherAddress":true,"upstream":{"to":"https://upstream.example.org"}}`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := json.Marshal(updateDetails(r, []string{"remote"}, &Document{Class: Remote, Remote: u.cur}, &Document{Class: Remote, Remote: u.next}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != u.want {
+				t.Errorf("details %s, want %s", got, u.want)
+			}
+			if strings.Contains(string(got), "path-of-") {
+				t.Errorf("the event holds a path: %s", got)
+			}
+		})
+	}
+	for name, c := range map[string]struct {
+		d    Document
+		want string
+	}{
+		"a remote created":         {Document{Class: Remote, Remote: section(stored)}, `{"to":"https://upstream.example.org"}`},
+		"a local repository":       {Document{Class: Local}, `null`},
+		"a virtual one":            {Document{Class: Virtual}, `null`},
+		"a remote without a url":   {Document{Class: Remote, Remote: section("")}, `null`},
+		"an address in brackets":   {Document{Class: Remote, Remote: section("https://[2001:db8::7]:8443/path-of-it/")}, `{"to":"https://[2001:db8::7]:8443"}`},
+		"a section that is no one": {Document{Class: Remote, Remote: json.RawMessage(`{"url":7}`)}, `null`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := json.Marshal(createDetails(r, &c.d).Upstream)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != c.want {
+				t.Errorf("upstream %s, want %s", got, c.want)
+			}
+		})
 	}
 }
 
