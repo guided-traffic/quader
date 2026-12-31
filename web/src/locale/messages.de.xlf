@@ -1379,6 +1379,15 @@
         <target>Diese Version hat 16 Signaturen, mehr nimmt sie nicht. Entfernen Sie eine, bevor Sie eine weitere hinzufügen.</target>
       </segment>
     </unit>
+    <unit id="problem.apk_directory_full">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-apk.ts:13</note>
+      </notes>
+      <segment>
+        <source>The directory <ph id="0" equiv="directory" disp="directory"/> is full: its index holds at most <ph id="1" equiv="limit" disp="limit"/> of package data. The limit is Quader&apos;s own; no setting raises it. Nothing was changed. Delete packages the directory no longer needs, or publish into another directory.</source>
+        <target>Das Verzeichnis <ph id="0" equiv="directory" disp="directory"/> ist voll: Sein Index fasst höchstens <ph id="1" equiv="limit" disp="limit"/> Paketdaten. Die Grenze ist Quaders eigene; keine Einstellung hebt sie an. Es wurde nichts geändert. Löschen Sie Pakete, die das Verzeichnis nicht mehr braucht, oder veröffentlichen Sie in ein anderes Verzeichnis.</target>
+      </segment>
+    </unit>
     <unit id="problem.backup.hold-lost">
       <notes>
         <note category="location">src/app/core/http/problem-messages-backup.ts:10</note>
@@ -2115,6 +2124,15 @@
       <segment>
         <source>No snippet can be made for this mapping and client.</source>
         <target>Für diese Zuordnung und diesen Client lässt sich kein Snippet erzeugen.</target>
+      </segment>
+    </unit>
+    <unit id="problem.conda_name_full">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-conda.ts:13</note>
+      </notes>
+      <segment>
+        <source>The list of <ph id="0" equiv="name" disp="name"/> in <ph id="1" equiv="subdir" disp="subdir"/> is full: Quader reads at most 64 MiB or 2,000,000 values of one. The limit is Quader&apos;s own; no setting raises it. Nothing was stored. Delete builds of the package that nobody needs, by hand or with a cleanup rule.</source>
+        <target>Die Liste von <ph id="0" equiv="name" disp="name"/> in <ph id="1" equiv="subdir" disp="subdir"/> ist voll: Quader liest von einer höchstens 64 MiB oder 2.000.000 Werte. Die Grenze ist Quaders eigene; keine Einstellung hebt sie an. Es wurde nichts gespeichert. Löschen Sie Builds des Pakets, die niemand braucht, von Hand oder mit einer Bereinigungsregel.</target>
       </segment>
     </unit>
     <unit id="problem.deb_control_too_large">
@@ -2931,7 +2949,7 @@
     </unit>
     <unit id="problem.malformed_request-read">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:46</note>
+        <note category="location">src/app/core/http/problem-messages.ts:48</note>
       </notes>
       <segment>
         <source>The server does not take a value this page asked with, from its address or a filter; the server&apos;s message names it.</source>
@@ -2940,8 +2958,8 @@
     </unit>
     <unit id="problem.unauthenticated">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:57</note>
-        <note category="location">src/app/core/http/problem-messages.ts:324</note>
+        <note category="location">src/app/core/http/problem-messages.ts:59</note>
+        <note category="location">src/app/core/http/problem-messages.ts:336</note>
       </notes>
       <segment>
         <source>You are not signed in, or your session has ended.</source>
@@ -2950,7 +2968,7 @@
     </unit>
     <unit id="problem.reauthentication_required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:59</note>
+        <note category="location">src/app/core/http/problem-messages.ts:61</note>
       </notes>
       <segment>
         <source>This action needs a recent sign-in.</source>
@@ -2959,8 +2977,8 @@
     </unit>
     <unit id="problem.forbidden">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:61</note>
-        <note category="location">src/app/core/http/problem-messages.ts:326</note>
+        <note category="location">src/app/core/http/problem-messages.ts:63</note>
+        <note category="location">src/app/core/http/problem-messages.ts:338</note>
       </notes>
       <segment>
         <source>You do not have the permission for this.</source>
@@ -2969,7 +2987,7 @@
     </unit>
     <unit id="problem.csrf_failed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:63</note>
+        <note category="location">src/app/core/http/problem-messages.ts:65</note>
       </notes>
       <segment>
         <source>The request was refused as a possible forgery. Reload the page and try again.</source>
@@ -2978,8 +2996,8 @@
     </unit>
     <unit id="problem.not_found">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:65</note>
-        <note category="location">src/app/core/http/problem-messages.ts:328</note>
+        <note category="location">src/app/core/http/problem-messages.ts:67</note>
+        <note category="location">src/app/core/http/problem-messages.ts:340</note>
       </notes>
       <segment>
         <source>This does not exist, or you may not see it.</source>
@@ -2988,7 +3006,7 @@
     </unit>
     <unit id="problem.already_exists">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:67</note>
+        <note category="location">src/app/core/http/problem-messages.ts:69</note>
       </notes>
       <segment>
         <source>An object with this key or name already exists.</source>
@@ -2997,7 +3015,7 @@
     </unit>
     <unit id="problem.conflict">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:69</note>
+        <note category="location">src/app/core/http/problem-messages.ts:71</note>
       </notes>
       <segment>
         <source>The request conflicts with the current state.</source>
@@ -3006,7 +3024,7 @@
     </unit>
     <unit id="problem.idempotency_in_progress">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:71</note>
+        <note category="location">src/app/core/http/problem-messages.ts:73</note>
       </notes>
       <segment>
         <source>The same request is still being processed. Try again in a moment.</source>
@@ -3015,7 +3033,7 @@
     </unit>
     <unit id="problem.idempotency_key_reused">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:73</note>
+        <note category="location">src/app/core/http/problem-messages.ts:75</note>
       </notes>
       <segment>
         <source>This form was already submitted with different content. Reopen it and try again.</source>
@@ -3024,7 +3042,7 @@
     </unit>
     <unit id="problem.token_already_issued">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:75</note>
+        <note category="location">src/app/core/http/problem-messages.ts:77</note>
       </notes>
       <segment>
         <source>A token was already issued for this request.</source>
@@ -3033,7 +3051,7 @@
     </unit>
     <unit id="problem.precondition_failed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:77</note>
+        <note category="location">src/app/core/http/problem-messages.ts:79</note>
       </notes>
       <segment>
         <source>Changed by someone else since you opened it.</source>
@@ -3042,7 +3060,7 @@
     </unit>
     <unit id="problem.precondition_required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:79</note>
+        <note category="location">src/app/core/http/problem-messages.ts:81</note>
       </notes>
       <segment>
         <source>The request did not say which version it changes. Reload the page and try again.</source>
@@ -3051,7 +3069,7 @@
     </unit>
     <unit id="problem.authz_epoch_unknown">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:81</note>
+        <note category="location">src/app/core/http/problem-messages.ts:83</note>
       </notes>
       <segment>
         <source>Your last change may not have been saved.</source>
@@ -3060,7 +3078,7 @@
     </unit>
     <unit id="problem.payload_too_large-write">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:85</note>
+        <note category="location">src/app/core/http/problem-messages.ts:87</note>
       </notes>
       <segment>
         <source>What you sent is larger than Quader takes. The server&apos;s message names the limit.</source>
@@ -3069,8 +3087,8 @@
     </unit>
     <unit id="problem.payload_too_large">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:86</note>
-        <note category="location">src/app/core/http/problem-messages.ts:332</note>
+        <note category="location">src/app/core/http/problem-messages.ts:88</note>
+        <note category="location">src/app/core/http/problem-messages.ts:344</note>
       </notes>
       <segment>
         <source>The request is too large.</source>
@@ -3079,7 +3097,7 @@
     </unit>
     <unit id="problem.validation_failed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:90</note>
+        <note category="location">src/app/core/http/problem-messages.ts:92</note>
       </notes>
       <segment>
         <source>Some entries are not valid.</source>
@@ -3088,7 +3106,7 @@
     </unit>
     <unit id="problem.malformed_request">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:92</note>
+        <note category="location">src/app/core/http/problem-messages.ts:94</note>
       </notes>
       <segment>
         <source>The request could not be understood.</source>
@@ -3097,7 +3115,7 @@
     </unit>
     <unit id="problem.invalid_cursor">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:94</note>
+        <note category="location">src/app/core/http/problem-messages.ts:96</note>
       </notes>
       <segment>
         <source>The list changed while you were paging. Start again from the first page.</source>
@@ -3106,7 +3124,7 @@
     </unit>
     <unit id="problem.cleanup_queue_full">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:99</note>
+        <note category="location">src/app/core/http/problem-messages.ts:101</note>
       </notes>
       <segment>
         <source>As many cleanup runs are waiting as may wait. Try again once one has ended.</source>
@@ -3115,7 +3133,7 @@
     </unit>
     <unit id="problem.upstream_error">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:101</note>
+        <note category="location">src/app/core/http/problem-messages.ts:103</note>
       </notes>
       <segment>
         <source>An upstream service did not answer correctly.</source>
@@ -3124,7 +3142,7 @@
     </unit>
     <unit id="problem.unavailable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:104</note>
+        <note category="location">src/app/core/http/problem-messages.ts:106</note>
       </notes>
       <segment>
         <source>The service is temporarily unavailable.</source>
@@ -3133,7 +3151,7 @@
     </unit>
     <unit id="problem.database_timeout">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:107</note>
+        <note category="location">src/app/core/http/problem-messages.ts:109</note>
       </notes>
       <segment>
         <source>This request did not finish in time: the database was slow, or another change was in its way. Try again in a moment. If it keeps happening, an administrator should look at the database&apos;s load.</source>
@@ -3142,7 +3160,7 @@
     </unit>
     <unit id="problem.handler_timeout">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:109</note>
+        <note category="location">src/app/core/http/problem-messages.ts:111</note>
       </notes>
       <segment>
         <source>The server took too long over this request and stopped it. A change it had begun may have been kept or not: look at the current state before you try again.</source>
@@ -3151,7 +3169,7 @@
     </unit>
     <unit id="problem.database_unavailable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:111</note>
+        <note category="location">src/app/core/http/problem-messages.ts:113</note>
       </notes>
       <segment>
         <source>Quader cannot reach its database right now. Try again in a moment. If it stays, an administrator should check the database.</source>
@@ -3160,7 +3178,7 @@
     </unit>
     <unit id="problem.object_store_unavailable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:113</note>
+        <note category="location">src/app/core/http/problem-messages.ts:115</note>
       </notes>
       <segment>
         <source>Quader cannot reach its file storage right now. Try again in a moment. If it stays, an administrator should check the object store.</source>
@@ -3169,7 +3187,7 @@
     </unit>
     <unit id="problem.server_busy">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:115</note>
+        <note category="location">src/app/core/http/problem-messages.ts:117</note>
       </notes>
       <segment>
         <source>The server is handling as many requests as it can right now. Try again in a moment.</source>
@@ -3178,7 +3196,7 @@
     </unit>
     <unit id="problem.shutting_down">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:117</note>
+        <note category="location">src/app/core/http/problem-messages.ts:119</note>
       </notes>
       <segment>
         <source>This server is being restarted. Try again in a moment.</source>
@@ -3187,7 +3205,7 @@
     </unit>
     <unit id="problem.internal">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:119</note>
+        <note category="location">src/app/core/http/problem-messages.ts:121</note>
       </notes>
       <segment>
         <source>Something went wrong on the server.</source>
@@ -3196,7 +3214,7 @@
     </unit>
     <unit id="problem.repository_not_found">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:122</note>
+        <note category="location">src/app/core/http/problem-messages.ts:124</note>
       </notes>
       <segment>
         <source>This repository does not exist, or you may not see it.</source>
@@ -3205,7 +3223,7 @@
     </unit>
     <unit id="problem.repository_limit_reached">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:124</note>
+        <note category="location">src/app/core/http/problem-messages.ts:126</note>
       </notes>
       <segment>
         <source>The project holds 1,000 repositories, the most a project can hold. Delete one first, or use another project.</source>
@@ -3214,7 +3232,7 @@
     </unit>
     <unit id="problem.repository_disabled">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:126</note>
+        <note category="location">src/app/core/http/problem-messages.ts:128</note>
       </notes>
       <segment>
         <source>This repository is disabled.</source>
@@ -3223,7 +3241,7 @@
     </unit>
     <unit id="problem.repository_enabled">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:128</note>
+        <note category="location">src/app/core/http/problem-messages.ts:130</note>
       </notes>
       <segment>
         <source>This repository serves again, so its cache is kept: a client would fetch the files anew.</source>
@@ -3232,7 +3250,7 @@
     </unit>
     <unit id="problem.repository_busy">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:131</note>
+        <note category="location">src/app/core/http/problem-messages.ts:133</note>
       </notes>
       <segment>
         <source>The repository is busy with another change or upload, which did not end in time. Nothing was stored. Try again in a moment.</source>
@@ -3241,7 +3259,7 @@
     </unit>
     <unit id="problem.change_in_progress">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:134</note>
+        <note category="location">src/app/core/http/problem-messages.ts:136</note>
       </notes>
       <segment>
         <source>Another change was still being saved and did not end in time. Nothing was stored. Try again in a moment.</source>
@@ -3250,7 +3268,7 @@
     </unit>
     <unit id="problem.bastion_not_ready">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:137</note>
+        <note category="location">src/app/core/http/problem-messages.ts:139</note>
       </notes>
       <segment>
         <source>This Bastion has just started and has nothing to show yet. It reads its state from the main installation. Try again in a moment.</source>
@@ -3259,7 +3277,7 @@
     </unit>
     <unit id="problem.upstream_rate_limited">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:139</note>
+        <note category="location">src/app/core/http/problem-messages.ts:141</note>
       </notes>
       <segment>
         <source>The upstream asked Quader to wait before it sends more requests. Try again later.</source>
@@ -3268,7 +3286,7 @@
     </unit>
     <unit id="problem.fetch_queue_timeout">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:141</note>
+        <note category="location">src/app/core/http/problem-messages.ts:143</note>
       </notes>
       <segment>
         <source>Quader is fetching as much from upstreams as it may at the same time, so this request got no turn. Try again in a moment.</source>
@@ -3277,7 +3295,7 @@
     </unit>
     <unit id="problem.shadow_check_unavailable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:143</note>
+        <note category="location">src/app/core/http/problem-messages.ts:145</note>
       </notes>
       <segment>
         <source>Quader could not find out whether a remote repository serves this package name as well, so nothing was changed. Try again in a moment.</source>
@@ -3286,7 +3304,7 @@
     </unit>
     <unit id="problem.repository_referenced">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:145</note>
+        <note category="location">src/app/core/http/problem-messages.ts:147</note>
       </notes>
       <segment>
         <source>Other repositories still include this one.</source>
@@ -3295,7 +3313,7 @@
     </unit>
     <unit id="problem.invalid_certificate">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:147</note>
+        <note category="location">src/app/core/http/problem-messages.ts:149</note>
       </notes>
       <segment>
         <source>Paste the certificate, then its intermediate certificates, then its private key without a password, all in PEM form.</source>
@@ -3304,7 +3322,7 @@
     </unit>
     <unit id="problem.reserved_name">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:149</note>
+        <note category="location">src/app/core/http/problem-messages.ts:151</note>
         <note category="location">src/app/features/repositories/repository-model.ts:38</note>
       </notes>
       <segment>
@@ -3314,7 +3332,7 @@
     </unit>
     <unit id="problem.invalid_pattern">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:151</note>
+        <note category="location">src/app/core/http/problem-messages.ts:153</note>
       </notes>
       <segment>
         <source>This pattern is not valid.</source>
@@ -3323,7 +3341,7 @@
     </unit>
     <unit id="problem.not_applicable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:153</note>
+        <note category="location">src/app/core/http/problem-messages.ts:155</note>
       </notes>
       <segment>
         <source>This does not apply to a repository of this class or format.</source>
@@ -3332,7 +3350,7 @@
     </unit>
     <unit id="problem.unsupported_class">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:155</note>
+        <note category="location">src/app/core/http/problem-messages.ts:157</note>
       </notes>
       <segment>
         <source>This format does not support the chosen class.</source>
@@ -3341,7 +3359,7 @@
     </unit>
     <unit id="problem.invalid_path">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:157</note>
+        <note category="location">src/app/core/http/problem-messages.ts:159</note>
       </notes>
       <segment>
         <source>The path is not valid: it is too long, or it has an empty, dot or double-dot segment, a backslash or a control character.</source>
@@ -3350,7 +3368,7 @@
     </unit>
     <unit id="problem.path_conflict">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:159</note>
+        <note category="location">src/app/core/http/problem-messages.ts:161</note>
       </notes>
       <segment>
         <source>A file and a folder cannot share a path.</source>
@@ -3359,7 +3377,7 @@
     </unit>
     <unit id="problem.not_admitted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:161</note>
+        <note category="location">src/app/core/http/problem-messages.ts:163</note>
       </notes>
       <segment>
         <source>The include and exclude patterns of this repository do not admit this path.</source>
@@ -3368,7 +3386,7 @@
     </unit>
     <unit id="problem.content_unavailable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:163</note>
+        <note category="location">src/app/core/http/problem-messages.ts:165</note>
       </notes>
       <segment>
         <source>The content is temporarily unavailable. Try again later.</source>
@@ -3377,7 +3395,7 @@
     </unit>
     <unit id="problem.blob_unreadable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:166</note>
+        <note category="location">src/app/core/http/problem-messages.ts:168</note>
       </notes>
       <segment>
         <source>Every stored copy of this file is damaged in Quader&apos;s storage. This is not your fault, and trying again does not help: give the request ID to an administrator, who restores the file or has it uploaded again.</source>
@@ -3386,7 +3404,7 @@
     </unit>
     <unit id="problem.endpoint_not_configured">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:168</note>
+        <note category="location">src/app/core/http/problem-messages.ts:170</note>
       </notes>
       <segment>
         <source>This endpoint is no longer configured, so its rules cannot be created or replaced.</source>
@@ -3395,7 +3413,7 @@
     </unit>
     <unit id="problem.exposure_rule_limit_reached">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:170</note>
+        <note category="location">src/app/core/http/problem-messages.ts:172</note>
       </notes>
       <segment>
         <source>This endpoint has reached the maximum number of exposure rules.</source>
@@ -3404,7 +3422,7 @@
     </unit>
     <unit id="problem.invalid_audit_range">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:172</note>
+        <note category="location">src/app/core/http/problem-messages.ts:174</note>
       </notes>
       <segment>
         <source>The export needs a start and an end, at most 400 days apart.</source>
@@ -3413,7 +3431,7 @@
     </unit>
     <unit id="problem.key_ring_incompatible">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:174</note>
+        <note category="location">src/app/core/http/problem-messages.ts:176</note>
       </notes>
       <segment>
         <source>The replicas do not hold the same key IDs, so the secrets cannot be re-encrypted yet.</source>
@@ -3422,7 +3440,7 @@
     </unit>
     <unit id="problem.package_owned_by_other_owner">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:179</note>
+        <note category="location">src/app/core/http/problem-messages.ts:181</note>
       </notes>
       <segment>
         <source>This package name belongs to other owners. Ask one of them, or someone who manages the repository, to add you.</source>
@@ -3431,7 +3449,7 @@
     </unit>
     <unit id="problem.name_reserved">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:181</note>
+        <note category="location">src/app/core/http/problem-messages.ts:183</note>
       </notes>
       <segment>
         <source>This name lies under a reservation of the repository. Ask one of its owners, or someone who manages the repository, to publish it or to add you.</source>
@@ -3440,7 +3458,7 @@
     </unit>
     <unit id="problem.last_owner">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:183</note>
+        <note category="location">src/app/core/http/problem-messages.ts:185</note>
       </notes>
       <segment>
         <source>This is the only owner of the package. Add the new owner first, or release the name.</source>
@@ -3449,7 +3467,7 @@
     </unit>
     <unit id="problem.populate_not_permitted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:185</note>
+        <note category="location">src/app/core/http/problem-messages.ts:187</note>
       </notes>
       <segment>
         <source>This content is not in the cache, and you may not fetch it from the upstream.</source>
@@ -3458,7 +3476,7 @@
     </unit>
     <unit id="problem.quota_exceeded">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:276</note>
+        <note category="location">src/app/core/http/problem-messages.ts:288</note>
       </notes>
       <segment>
         <source>A storage quota is reached, so the upload was refused. Delete content, or ask whoever sets the quota to raise it.</source>
@@ -3467,7 +3485,7 @@
     </unit>
     <unit id="problem.quota_exceeded_system_crossing">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:284</note>
+        <note category="location">src/app/core/http/problem-messages.ts:296</note>
       </notes>
       <segment>
         <source>The upload would take the installation&apos;s storage to the level at which uploads are refused: it holds <ph id="0" equiv="used" disp="used"/>, and uploads are refused from <ph id="1" equiv="limit" disp="limit"/>. Delete content, or ask an administrator to raise the level or the capacity.</source>
@@ -3476,7 +3494,7 @@
     </unit>
     <unit id="problem.quota_exceeded_system">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:285</note>
+        <note category="location">src/app/core/http/problem-messages.ts:297</note>
       </notes>
       <segment>
         <source>The installation&apos;s storage is full: it holds <ph id="0" equiv="used" disp="used"/>, and uploads and new downloads into a cache are refused from <ph id="1" equiv="limit" disp="limit"/>. Delete content, or ask an administrator to raise the level or the capacity.</source>
@@ -3485,7 +3503,7 @@
     </unit>
     <unit id="problem.quota_exceeded_project_crossing">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:289</note>
+        <note category="location">src/app/core/http/problem-messages.ts:301</note>
       </notes>
       <segment>
         <source>The upload would take the project <ph id="0" equiv="name" disp="name"/> above its storage quota: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>. Delete content, or ask an administrator to raise the quota.</source>
@@ -3494,7 +3512,7 @@
     </unit>
     <unit id="problem.quota_exceeded_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:290</note>
+        <note category="location">src/app/core/http/problem-messages.ts:302</note>
       </notes>
       <segment>
         <source>The storage quota of the project <ph id="0" equiv="name" disp="name"/> is reached: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>, so the upload was refused. Delete content, or ask an administrator to raise the quota.</source>
@@ -3503,7 +3521,7 @@
     </unit>
     <unit id="problem.quota_exceeded_repository_crossing">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:293</note>
+        <note category="location">src/app/core/http/problem-messages.ts:305</note>
       </notes>
       <segment>
         <source>The upload would take the repository <ph id="0" equiv="name" disp="name"/> above its storage quota: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>. Delete content, or ask whoever configures the repository to raise the quota.</source>
@@ -3512,7 +3530,7 @@
     </unit>
     <unit id="problem.quota_exceeded_repository">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:294</note>
+        <note category="location">src/app/core/http/problem-messages.ts:306</note>
       </notes>
       <segment>
         <source>The storage quota of the repository <ph id="0" equiv="name" disp="name"/> is reached: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>, so the upload was refused. Delete content, or ask whoever configures the repository to raise the quota.</source>
@@ -3521,7 +3539,7 @@
     </unit>
     <unit id="problem.rate_limited">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:299</note>
+        <note category="location">src/app/core/http/problem-messages.ts:311</note>
       </notes>
       <segment>
         <source>Too many requests. Wait a moment and try again.</source>
@@ -3530,7 +3548,7 @@
     </unit>
     <unit id="problem.rate_limited_wait_one">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:300</note>
+        <note category="location">src/app/core/http/problem-messages.ts:312</note>
       </notes>
       <segment>
         <source>Too many requests. Try again in 1 second.</source>
@@ -3539,7 +3557,7 @@
     </unit>
     <unit id="problem.rate_limited_wait">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:301</note>
+        <note category="location">src/app/core/http/problem-messages.ts:313</note>
       </notes>
       <segment>
         <source>Too many requests. Try again in <ph id="0" equiv="seconds" disp="seconds"/> seconds.</source>
@@ -3548,7 +3566,7 @@
     </unit>
     <unit id="problem.fault">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:312</note>
+        <note category="location">src/app/core/http/problem-messages.ts:324</note>
       </notes>
       <segment>
         <source>Something went wrong in this page. Try again; if it fails again, report it with the details below.</source>
@@ -3557,7 +3575,7 @@
     </unit>
     <unit id="problem.unreadable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:315</note>
+        <note category="location">src/app/core/http/problem-messages.ts:327</note>
       </notes>
       <segment>
         <source>The server answered, but its answer could not be read.</source>
@@ -3566,7 +3584,7 @@
     </unit>
     <unit id="problem.network">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:319</note>
+        <note category="location">src/app/core/http/problem-messages.ts:331</note>
       </notes>
       <segment>
         <source>The server could not be reached. Check your connection and try again.</source>
@@ -3575,7 +3593,7 @@
     </unit>
     <unit id="problem.request_timeout">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:330</note>
+        <note category="location">src/app/core/http/problem-messages.ts:342</note>
       </notes>
       <segment>
         <source>The server waited too long for the request.</source>
@@ -3584,7 +3602,7 @@
     </unit>
     <unit id="problem.gateway">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:337</note>
+        <note category="location">src/app/core/http/problem-messages.ts:349</note>
       </notes>
       <segment>
         <source>The server did not answer through the gateway in front of it. It may be restarting or overloaded.</source>
@@ -3593,7 +3611,7 @@
     </unit>
     <unit id="problem.not_ready">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:340</note>
+        <note category="location">src/app/core/http/problem-messages.ts:352</note>
       </notes>
       <segment>
         <source>The server is not ready to answer. It may be starting or in maintenance.</source>
@@ -3602,7 +3620,7 @@
     </unit>
     <unit id="problem.server_failed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:342</note>
+        <note category="location">src/app/core/http/problem-messages.ts:354</note>
       </notes>
       <segment>
         <source>The server failed to answer this request.</source>
@@ -3611,7 +3629,7 @@
     </unit>
     <unit id="problem.refused">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:343</note>
+        <note category="location">src/app/core/http/problem-messages.ts:355</note>
       </notes>
       <segment>
         <source>The server refused this request.</source>
@@ -3620,7 +3638,7 @@
     </unit>
     <unit id="problem.unexpected">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:344</note>
+        <note category="location">src/app/core/http/problem-messages.ts:356</note>
       </notes>
       <segment>
         <source>The server gave an answer this page did not expect.</source>

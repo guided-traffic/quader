@@ -50630,3 +50630,21 @@ repository says `unlisted`, not by which right the reader reads.
 **Applied in the spec:** R-UI-052, R-CUR-005. Code: `unlistedQueue` of
 [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts). Tests: `R-UI-052 R-CUR-005 an unlisted remote …` of
 [repository-content.spec.ts](../../web/src/app/features/repositories/content/repository-content.spec.ts).
+
+### Q-UI-125475 · A full Alpine directory and a full Conda list are said by what is full, whose the limit is and what helps
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-FULLWORDS-1) — selected from the options below; it stands until the
+owner objects. R-UI-214, R-APK-009, R-CONDA-008.
+
+Context: `apk_directory_full` carries the directory and the limit in bytes. `conda_name_full` carries the package, the subdir and the limit,
+in bytes or in values; which of the two stands in its English text.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A sentence for each code from the members of its answer; Conda's names both bounds (chosen)** | The upload, the restore and a job say what is full and what helps; the words of a copy's report for the same bound | The reader is not told which of Conda's two bounds was met |
+| (b) A member of Conda's answer says the unit | The one bound met | A member of the API for a difference that changes nothing the reader does |
+
+**Choice:** (a). An answer without the members is worded as an unknown code. Code: `describeApkProblem` of
+[problem-messages-apk.ts](../../web/src/app/core/http/problem-messages-apk.ts), `describeCondaProblem` of
+[problem-messages-conda.ts](../../web/src/app/core/http/problem-messages-conda.ts). Tests: `R-APK-009 R-CONDA-008 a full Alpine directory …` of
+[problem-messages.spec.ts](../../web/src/app/core/http/problem-messages.spec.ts).

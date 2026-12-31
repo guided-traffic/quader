@@ -1119,7 +1119,7 @@ async function* pubLicense(page: Page): AsyncGenerator<string> {
 /**
  * Upload package on a local apk repository (formats/alpine.md R-APK-013, R-APK-022): the page with the act in the toolbar of its packages,
  * the dialog as it opens with the directory published last in its fields, the next release of acme-agent chosen, the refusal of a
- * package built for another architecture, and the result (the walk answers the upload token and the deploy, so the seed's repository
+ * directory that is full, and the result (the walk answers the upload token and the deploy, so the seed's repository
  * stays as it is).
  */
 async function* apkUploadWalk(page: Page): AsyncGenerator<string> {
@@ -1138,10 +1138,12 @@ async function* apkUploadWalk(page: Page): AsyncGenerator<string> {
   const tokenEnds = await answerUploadToken(page, `/files/${otherProject}/${apkRepos.local}/`);
   const deploy = `**/files/${otherProject}/${apkRepos.local}/**`;
   const path = `${apkUpload.directory}/${apkUpload.arch}/${file}`;
-  const detail = `The package is built for aarch64; it goes into a directory aarch64, not into ${apkUpload.arch}.`;
+  const directory = `${apkUpload.directory}/${apkUpload.arch}`;
+  const limit = 64 * 2 ** 20 - 2 ** 16;
+  const detail = `The directory ${directory} of this repository is full: its index APKINDEX.tar.gz would take ${limit + 212} bytes, more than the ${limit} Quader reads of one directory.`;
   await page.route(deploy, (r) =>
     r.request().method() === 'PUT'
-      ? problem(r, { type: '/api/v1/problems/apk_arch_mismatch', title: 'Unprocessable Content', status: 422, code: 'apk_arch_mismatch', detail }, {})
+      ? problem(r, { type: 'about:blank', title: 'apk directory is full', status: 409, code: 'apk_directory_full', detail, requestId: 'render', ...{ directory, list: 'v2', limit } })
       : r.fallback(),
   );
   await dialog.locator('.dialog-actions .btn-confirm').click();
@@ -1202,8 +1204,8 @@ async function* vsxUploadWalk(page: Page): AsyncGenerator<string> {
 
 /**
  * Upload package on a local Conda repository (formats/conda.md R-CONDA-008, R-CONDA-022): the page with the act in the toolbar of its
- * packages, the dialog as it opens, a new build of acme-proj chosen with its subdir typed, and the result (the walk answers the upload
- * token and the deploy, so the seed's repository stays as it is).
+ * packages, the dialog as it opens, a new build of acme-proj chosen with its subdir typed, the refusal of a package whose list is full,
+ * and the result (the walk answers the upload token and the deploy, so the seed's repository stays as it is).
  */
 async function* condaUploadWalk(page: Page): AsyncGenerator<string> {
   const act = page.locator('quader-repository-items .files-actions > button');
@@ -1220,6 +1222,16 @@ async function* condaUploadWalk(page: Page): AsyncGenerator<string> {
   const tokenEnds = await answerUploadToken(page, `/files/${otherProject}/${condaRepos.local}/`);
   const deploy = `**/files/${otherProject}/${condaRepos.local}/**`;
   const path = `${condaUpload.subdir}/${file}`;
+  const detail = `${condaUpload.name} in ${condaUpload.subdir} of this repository is full: its shard would pass what Quader reads of one shard (64 MiB).`;
+  await page.route(deploy, (r) =>
+    r.request().method() === 'PUT'
+      ? problem(r, { type: 'about:blank', title: 'Conda package is full', status: 409, code: 'conda_name_full', detail, requestId: 'render', ...{ name: condaUpload.name, subdir: condaUpload.subdir, limit: 64 * 2 ** 20 } })
+      : r.fallback(),
+  );
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('quader-error-notice')).toBeVisible();
+  yield 'refused';
+  await page.unroute(deploy);
   await page.route(deploy, (r) =>
     r.request().method() === 'PUT'
       ? answer<'Item'>(r, uploadedItem(new URL(`/api/v1/projects/${otherProject}/repositories/${condaRepos.local}/content/${path}`, r.request().url())), {
@@ -4111,8 +4123,24 @@ const rpmScreens: Screen[] = [
   { id: 'setup-rpm-virtual', path: `${rpmBase}/repositories/${rpmRepos.virtual}/setup?client=zypper`, kinds: ['power'] },
   { id: 'repository-rpm', path: `${rpmBase}/repositories/${rpmRepos.local}`, kinds: ['plain'] },
   // Upload package of a local apk and a local Conda repository (formats/alpine.md R-APK-022, formats/conda.md R-CONDA-022).
-  { id: 'repository-apk-upload', path: `/ui/projects/${otherProject}/repositories/${apkRepos.local}`, kinds: ['power'], walk: apkUploadWalk, de: true },
-  { id: 'repository-conda-upload', path: `/ui/projects/${otherProject}/repositories/${condaRepos.local}`, kinds: ['power'], walk: condaUploadWalk, de: true },
+  {
+    id: 'repository-apk-upload',
+    path: `/ui/projects/${otherProject}/repositories/${apkRepos.local}`,
+    kinds: ['power'],
+    walk: apkUploadWalk,
+    expected: [{ match: /^PUT \/files\/[^ ]+ answered 409$/, why: 'the refusal of a full directory the walk shows' }],
+    notices: [{ match: /apk_directory_full/, why: 'the refusal of a full directory, the state the walk renders' }],
+    de: true,
+  },
+  {
+    id: 'repository-conda-upload',
+    path: `/ui/projects/${otherProject}/repositories/${condaRepos.local}`,
+    kinds: ['power'],
+    walk: condaUploadWalk,
+    expected: [{ match: /^PUT \/files\/[^ ]+ answered 409$/, why: 'the refusal of a full list the walk shows' }],
+    notices: [{ match: /conda_name_full/, why: 'the refusal of a full list, the state the walk renders' }],
+    de: true,
+  },
   // Upload R package of a local CRAN repository (formats/cran.md R-CRAN-013, Q-CRAN-62): the dialog with each kind of package file.
   { id: 'repository-cran-upload', path: `/ui/projects/${otherProject}/repositories/${cranRepos.local}`, kinds: ['power'], walk: cranUploadWalk, de: true },
   // Upload extension of a local VS Code extension repository (formats/vsx.md R-VSX-034), refused and published; the virtual's page, whose upload

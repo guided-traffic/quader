@@ -12801,3 +12801,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | a state more of `repository-helm-upload`, in German too; on a push that changes Helm, and in the nightly | about 2 s each [I] | none, answered in the browser | none on another push |
 
 With 25 formats the same: Helm alone has a second file beside a package.
+
+## 798. What the words of a full directory and a full list add (SRF-FULLWORDS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `problem-messages.spec.ts` | one test, both codes | under 0.01 s | literals | none measurable |
+| Renders | a state more of `repository-conda-upload`, in German too; another answer in `repository-apk-upload` | about 2 s each [I] | none, answered in the browser | none on another push |
+
+With 25 formats: a case of the same test for a format with a bound of its own.

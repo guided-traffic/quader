@@ -94,6 +94,20 @@ describe('describeProblem', () => {
     });
   });
 
+  it('R-APK-009 R-CONDA-008 a full Alpine directory and a full Conda list say what is full, whose the limit is and what helps', () => {
+    const apk = { code: 'apk_directory_full', status: 409, detail: 'The server explains it in English.' };
+    expect(describeProblem(new ApiError(409, { ...apk, directory: 'v3.22/main/x86_64', list: 'v2', limit: 64 * 2 ** 20 - 2 ** 16 }, 'rid-1'))).toEqual({
+      text: "The directory v3.22/main/x86_64 is full: its index holds at most 63.9\u00a0MiB of package data. The limit is Quader's own; no setting raises it. Nothing was changed. Delete packages the directory no longer needs, or publish into another directory.",
+      known: true,
+    });
+    const conda = { code: 'conda_name_full', status: 409, detail: 'The server explains it in English.' };
+    expect(describeProblem(new ApiError(409, { ...conda, name: 'acme-proj', subdir: 'linux-64', limit: 2_000_000 }, 'rid-2'))).toEqual({
+      text: "The list of acme-proj in linux-64 is full: Quader reads at most 64\u00a0MiB or 2,000,000\u00a0values of one. The limit is Quader's own; no setting raises it. Nothing was stored. Delete builds of the package that nobody needs, by hand or with a cleanup rule.",
+      known: true,
+    });
+    for (const without of [apk, conda]) expect(describeProblem(new ApiError(409, without, 'rid-3')).known, without.code).toBe(false);
+  });
+
   it('R-REPO-011 a save, a delete or an upload that could not take its repository in time says what it waited for, that nothing was stored and what helps', () => {
     expect(describeProblem(new ApiError(503, { code: 'repository_busy', detail: 'The repository web/npm-local is being written to' }, 'rid-1', 1))).toEqual({
       text: 'The repository is busy with another change or upload, which did not end in time. Nothing was stored. Try again in a moment.',
