@@ -330,6 +330,7 @@ moves one of its tables states it on its own page.
 | `support_bundle`, `support_bundle_part` | operations-and-observability.md R-OPS-027 | `transient` | Diagnostic archives with logs; their blobs are not referenced by any other row |
 | `api_idempotency_keys` | [api-and-ui.md](api-and-ui.md) | `transient` | Retry protection for minutes |
 | `backup_run`, `backup_blob_pin`, `backup_pool_damage` | this page | `transient` | The target, not the database, is the record of backups |
+| `vuln_name_left` | vulnerability-scanning.md R-VULN-026 | `transient` | When the advisories of a package changed, as the sync saw it. The source does not hold it: after a restore it is empty, and `vuln_source_state.read_anew_at`, the end of the first import, is the time of every name |
 | `vuln_advisory`, `vuln_affected`, `vuln_kev` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-026 (from M4b) | `transient` | Public advisory data that the next sync fetches again, hundreds of megabytes in every export otherwise (Q-VULN-13) |
 | `vuln_source_state` | vulnerability-scanning.md R-VULN-026 (from M4b) | `transient` | After a restore every ecosystem is `empty`, so the next sync slot runs a full import, from the restored mirror repository in mode `repository` |
 | `vuln_pending_evaluation`, `vuln_claimed_match` | vulnerability-scanning.md R-VULN-026 (from M4b) | `transient` | Derived from the advisory data; the full evaluation after the first import recomputes them |

@@ -22,13 +22,22 @@ ORDER BY af.name, adv.canonical_id, adv.id, af.ord
 LIMIT @max_rows::int;
 
 -- name: AuditLastWithdrawnForNames :many
--- When a record of an ecosystem that names each of the (normalized) names was withdrawn last: the later of its withdrawal and its
--- modification (formats/pub.md R-PUB-020). A name without a withdrawn record has no row. Over the index vuln_affected_name.
-SELECT af.name, (EXTRACT(EPOCH FROM max(GREATEST(adv.withdrawn, adv.modified))) * 1000000)::bigint AS withdrawn_us
-FROM vuln_affected af
-JOIN vuln_advisory adv ON adv.ecosystem = af.ecosystem AND adv.id = af.advisory_id
-WHERE af.ecosystem = @ecosystem::text AND af.name = ANY(@names::text[]) AND adv.withdrawn IS NOT NULL
-GROUP BY af.name;
+-- The last of these times of each of the (normalized) names (formats/pub.md R-PUB-020): a record that names it was withdrawn (the later of
+-- its withdrawal and its modification), the time in vuln_name_left, and the time the ecosystem was read anew. A name without any has no
+-- row. Over the index vuln_affected_name and the primary keys of vuln_name_left and vuln_source_state.
+SELECT g.name, (EXTRACT(EPOCH FROM max(g.at)) * 1000000)::bigint AS withdrawn_us
+FROM (SELECT af.name, GREATEST(adv.withdrawn, adv.modified) AS at
+      FROM vuln_affected af
+      JOIN vuln_advisory adv ON adv.ecosystem = af.ecosystem AND adv.id = af.advisory_id
+      WHERE af.ecosystem = @ecosystem::text AND af.name = ANY(@names::text[]) AND adv.withdrawn IS NOT NULL
+      UNION ALL
+      SELECT l.name, l.left_at FROM vuln_name_left l
+      WHERE l.ecosystem = @ecosystem::text AND l.name = ANY(@names::text[])
+      UNION ALL
+      SELECT n.name, s.read_anew_at FROM unnest(@names::text[]) AS n(name)
+      JOIN vuln_source_state s ON s.source = 'osv' AND s.ecosystem = @ecosystem::text
+      WHERE s.read_anew_at IS NOT NULL) g
+GROUP BY g.name;
 
 -- name: AuditAllAdvisories :many
 -- Every non-withdrawn advisory of an ecosystem (the NuGet page, R-VULN-018).

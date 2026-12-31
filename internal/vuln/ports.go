@@ -72,8 +72,9 @@ type Advisories interface {
 	ForNames(ctx context.Context, ecosystem string, names []string) (map[string][]advisory.Advisory, error)
 	// All returns every non-withdrawn advisory of an ecosystem (the NuGet page).
 	All(ctx context.Context, ecosystem string) ([]advisory.Advisory, error)
-	// LastWithdrawn returns when a record of the ecosystem that names each of the names was withdrawn last (the later of its
-	// withdrawal and its modification), keyed by name, in one query; a name without a withdrawn record has no key.
+	// LastWithdrawn returns, keyed by name, in one query, the last of these times of each of the names: a record that names it was withdrawn
+	// (the later of its withdrawal and its modification), stopped naming it or arrived with a modified not later than such a time, and the
+	// ecosystem was read anew. A name without any has no key.
 	LastWithdrawn(ctx context.Context, ecosystem string, names []string) (map[string]time.Time, error)
 }
 

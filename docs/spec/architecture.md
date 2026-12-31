@@ -3438,8 +3438,9 @@ type VulnerabilityData interface {
 	ForNames(ctx context.Context, ecosystem string, names []string) (map[string][]advisory.Advisory, error)
 	// All returns every non-withdrawn advisory of the ecosystem (the NuGet page).
 	All(ctx context.Context, ecosystem string) ([]advisory.Advisory, error)
-	// LastWithdrawn returns when a record that names each of the names was withdrawn last, keyed by name, in one query; a name
-	// without a withdrawn record has no key. An answer that dates its advisories counts it (formats/pub.md R-PUB-020, ADR-929).
+	// LastWithdrawn returns the last time the advisories of each of the names changed otherwise than by a record's modified, keyed by
+	// name, in one query; a name without such a time has no key. An answer that dates its advisories counts it (formats/pub.md
+	// R-PUB-020, ADR-929).
 	LastWithdrawn(ctx context.Context, ecosystem string, names []string) (map[string]time.Time, error)
 	// InternalNames reports which names are internal for an audit through the repository (R-VULN-010): covered by a claim of
 	// a local repository the audit reaches, the repository itself or a local member of a virtual one. The audit withholds them.

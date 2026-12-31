@@ -184,11 +184,19 @@ func (q *Queries) AuditAllAdvisories(ctx context.Context, ecosystem string) ([]A
 }
 
 const auditLastWithdrawnForNames = `-- name: AuditLastWithdrawnForNames :many
-SELECT af.name, (EXTRACT(EPOCH FROM max(GREATEST(adv.withdrawn, adv.modified))) * 1000000)::bigint AS withdrawn_us
-FROM vuln_affected af
-JOIN vuln_advisory adv ON adv.ecosystem = af.ecosystem AND adv.id = af.advisory_id
-WHERE af.ecosystem = $1::text AND af.name = ANY($2::text[]) AND adv.withdrawn IS NOT NULL
-GROUP BY af.name
+SELECT g.name, (EXTRACT(EPOCH FROM max(g.at)) * 1000000)::bigint AS withdrawn_us
+FROM (SELECT af.name, GREATEST(adv.withdrawn, adv.modified) AS at
+      FROM vuln_affected af
+      JOIN vuln_advisory adv ON adv.ecosystem = af.ecosystem AND adv.id = af.advisory_id
+      WHERE af.ecosystem = $1::text AND af.name = ANY($2::text[]) AND adv.withdrawn IS NOT NULL
+      UNION ALL
+      SELECT l.name, l.left_at FROM vuln_name_left l
+      WHERE l.ecosystem = $1::text AND l.name = ANY($2::text[])
+      UNION ALL
+      SELECT n.name, s.read_anew_at FROM unnest($2::text[]) AS n(name)
+      JOIN vuln_source_state s ON s.source = 'osv' AND s.ecosystem = $1::text
+      WHERE s.read_anew_at IS NOT NULL) g
+GROUP BY g.name
 `
 
 type AuditLastWithdrawnForNamesParams struct {
@@ -201,8 +209,9 @@ type AuditLastWithdrawnForNamesRow struct {
 	WithdrawnUs int64
 }
 
-// When a record of an ecosystem that names each of the (normalized) names was withdrawn last: the later of its withdrawal and its
-// modification (formats/pub.md R-PUB-020). A name without a withdrawn record has no row. Over the index vuln_affected_name.
+// The last of these times of each of the (normalized) names (formats/pub.md R-PUB-020): a record that names it was withdrawn (the later of
+// its withdrawal and its modification), the time in vuln_name_left, and the time the ecosystem was read anew. A name without any has no
+// row. Over the index vuln_affected_name and the primary keys of vuln_name_left and vuln_source_state.
 func (q *Queries) AuditLastWithdrawnForNames(ctx context.Context, arg AuditLastWithdrawnForNamesParams) ([]AuditLastWithdrawnForNamesRow, error) {
 	rows, err := q.db.Query(ctx, auditLastWithdrawnForNames, arg.Ecosystem, arg.Names)
 	if err != nil {

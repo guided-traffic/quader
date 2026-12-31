@@ -23529,10 +23529,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-70 questions on [spec/formats/pub.md](spec/formats/pub.md).
+71 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 70 questions</summary>
+<summary>Q-PUB: 71 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23606,6 +23606,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-9490](spec/formats/pub.md#q-pub-9490--a-withdrawal-moves-the-time-of-the-advisories-that-are-left) | A withdrawal moves the time of the advisories that are left | Decided by the development agent on 2026-12-27 | (a) The later of the newest `modified` served and the last withdrawal of a record that names the package, the withdrawal's time being the later of the record's `withdrawn` and `modified` | [ADR-929](#adr-929--a-format-reads-when-an-advisory-of-a-package-was-withdrawn-and-the-internal-names-while-the-scanning-is-off) |
 | [Q-PUB-18940](spec/formats/pub.md#q-pub-18940--a-package-archive-holds-at-most-65536-entries) | A package archive holds at most 65,536 entries | Decided by the development agent on 2026-12-30 | (a) 65,536, the registry's number | — |
 | [Q-PUB-29510](spec/formats/pub.md#q-pub-29510--an-unread-archive-no-listing-names-is-the-version-of-its-path) | An unread archive no listing names is the version of its path | Decided by the development agent on 2026-12-31 (package SRF-PUBUNREAD-1) | (a) The version of the path with the mark, and no row | — |
+| [Q-PUB-29520](spec/formats/pub.md#q-pub-29520--the-time-of-the-advisories-moves-when-a-record-stops-naming-the-package) | The time of the advisories moves when a record stops naming the package | Decided by the development agent on 2026-12-31 (package SRF-PUBNAMEGONE-1) | (a) The time a name was left, one row per name, by Quader's clock | — |
 
 </details>
 

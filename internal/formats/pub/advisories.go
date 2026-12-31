@@ -26,8 +26,8 @@ import (
 // OSV source not off) or the ecosystem's data is not complete. The advisories are the name's records that are not withdrawn, one per
 // canonical identifier; of a name internal for the repository (R-VULN-010: a claim of a local the repository reaches) those alone that
 // affect a version copied from an upstream, each naming these versions only (ofCopies). advisoriesUpdated is the newest modified of them
-// or, when it is later, the time the last record of the name was withdrawn (Q-PUB-9490), the same in the listing and in the answer, so
-// that a client's cached answer follows a withdrawal too.
+// or, when it is later, the time a record of the name was withdrawn or stopped naming it last, or Quader read the data anew (Q-PUB-9490,
+// Q-PUB-29520), the same in the listing and in the answer, so that an answer a client keeps by its time follows that too.
 
 // The modes and outcomes of quader_vuln_audit_requests_total (R-VULN-024) for an answer of the route.
 const (
@@ -46,7 +46,7 @@ func renderServed(ctx context.Context, rq *formats.Request, l Listing) ([]byte, 
 }
 
 // advisoriesOf reads the advisories of a name the repository answers (the comment at the top of this file) and the newest time any of
-// them was modified or another record of the name was withdrawn; nil and nil for none.
+// them was modified, or another record of the name was withdrawn or stopped naming it; nil and nil for none.
 func advisoriesOf(ctx context.Context, rq *formats.Request, name string) ([]advisory.Advisory, *time.Time, error) {
 	d := rq.Host.Vulnerabilities()
 	if !d.LocalByDefault() || !d.State(advisoryEcosystem).Complete {
@@ -75,11 +75,11 @@ func advisoriesOf(ctx context.Context, rq *formats.Request, name string) ([]advi
 	if len(list) == 0 {
 		return nil, nil, nil
 	}
-	withdrawn, err := d.LastWithdrawn(ctx, advisoryEcosystem, []string{name})
+	gone, err := d.LastWithdrawn(ctx, advisoryEcosystem, []string{name})
 	if err != nil {
 		return nil, nil, err
 	}
-	updated := withdrawn[name]
+	updated := gone[name]
 	for _, a := range list {
 		if a.Modified.After(updated) {
 			updated = a.Modified

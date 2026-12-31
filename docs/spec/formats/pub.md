@@ -846,8 +846,10 @@ advisories are answered ([formats/composer.md](composer.md) Q-COMPOSER-25):
 - **When.** While the installation answers from its own data (`LocalByDefault` of the scanning, R-VULN-017's rule:
   `vulnerabilities.enabled` and the OSV source not `off`) and the ecosystem `Pub` is complete
   ([vulnerability.go](../../../internal/formats/vulnerability.go) `VulnerabilityData` [V]), a listing whose name has at least one
-  advisory carries `advisoriesUpdated`: the newest `modified` of those advisories, or the time a record that names the package was last
-  withdrawn where that is later ([Q-PUB-9490](#q-pub-9490--a-withdrawal-moves-the-time-of-the-advisories-that-are-left)). A name internal for the repository (R-VULN-010: a
+  advisory carries `advisoriesUpdated`: the newest `modified` of those advisories, or, where that is later, the last time a record that
+  names the package was withdrawn, a record stopped naming it, or Quader read the data anew: at the first import and after a restore
+  ([Q-PUB-9490](#q-pub-9490--a-withdrawal-moves-the-time-of-the-advisories-that-are-left),
+  [Q-PUB-29520](#q-pub-29520--the-time-of-the-advisories-moves-when-a-record-stops-naming-the-package)). A name internal for the repository (R-VULN-010: a
   claim of a local the repository reaches) has none, its public advisories are withheld, unless the caller reads a version of it copied
   from an upstream that an advisory affects: then the listing carries the time and the answer holds those advisories, with these versions
   alone and no range ([Q-VULN-41130](../vulnerability-scanning.md#q-vuln-41130--an-audit-names-the-upstreams-copies-under-a-claimed-name)).
@@ -2326,7 +2328,9 @@ a newer advisory left the time as it was, though the answer had changed.
 | (b) The time of the last import | No query per name | Every import moves the time of every package |
 | (c) A stored time per package | One read | A table to keep for one field |
 
-**Choice:** (a). A package whose only advisory was withdrawn names no time: it has no advisory, and the client asks nothing.
+**Choice:** (a). A package whose only advisory was withdrawn names no time: it has no advisory, and the client asks nothing. The time also
+moves when a record that stays stops naming the package, or is deleted
+([Q-PUB-29520](#q-pub-29520--the-time-of-the-advisories-moves-when-a-record-stops-naming-the-package)).
 **Applied in the spec:** R-PUB-020; [ADR-929](../../decisions.md#adr-929--a-format-reads-when-an-advisory-of-a-package-was-withdrawn-and-the-internal-names-while-the-scanning-is-off).
 
 ### Q-PUB-18940 · A package archive holds at most 65,536 entries
@@ -2366,6 +2370,30 @@ by the version a file belongs to.
 **Choice:** (a). A later fill that finds the listing's entry, or a release that takes the pubspec, writes the row. An archive of another
 spelling of the name than the remote holds is `502 upstream_package_mismatch` and is not stored; one whose
 commit finds the other spelling held only since its inspection stays without a version. **Applied in the spec:** R-PUB-013, R-PUB-016.
+
+### Q-PUB-29520 · The time of the advisories moves when a record stops naming the package
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-PUBNAMEGONE-1) — selected from the options below; it stands until
+the owner objects. Built: `VulnNamesLeft`, `VulnNamesLeftDeleted`, `VulnNamesBehind` and `VulnStateSave` of
+[vuln_sync.sql](../../../internal/meta/postgres/queries/vuln_sync.sql), the table `vuln_name_left` and the column
+`vuln_source_state.read_anew_at` ([00420](../../../internal/meta/postgres/migrations/00420_vuln_name_left.sql)),
+`AuditLastWithdrawnForNames`; tests `TestR_VULN_004_FullSyncDeletesWhatTheSourceNoLongerHas`,
+`TestR_VULN_026_AfterTheSyncAndTheFullEvaluation`.
+
+Context: the sync replaces a record's affected entries and deletes a record its source no longer has. Nothing stored then names the
+package, whose answer changed; a client that keeps the answer by its time has to learn of it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The time a name was left, one row per name, by Quader's clock (chosen) | The time moves when a record leaves; the sync writes it where it replaces the entries | A table of one row per name; a second clock beside the source's `modified` |
+| (b) The entries kept with a mark | No table | Every reader of the entries has to leave the marked ones out |
+| (c) The time of the last import | No query per name | Every import moves the time of every package |
+
+**Choice:** (a). A record whose `modified` is not later than a time of Quader's own the name has dates the name too, so that the second
+clock hides no record. A backup leaves the rows out, and no import brings them back: the import that takes the ecosystem from empty to
+complete, the first one or the one after a restore, sets one time for every name, `read_anew_at`, and each client asks once. What stays
+open is [H-5280](#h-5280--advisoriesupdated-does-not-move-for-a-record-with-an-earlier-modified-than-another-advisory-of-the-package).
+**Applied in the spec:** R-PUB-020, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-004, R-VULN-006.
 
 ## What this does not cover
 
@@ -2420,5 +2448,11 @@ the name to one member closes it.
 
 Component: R-PUB-020 with Q-VULN-41130. Subject: versions copied out of a remote into a local repository whose claims cover the name.
 Live. The answer names the copies as they are at the request; the time in the listing is the newest `modified` of the advisories the
-answer holds, or a later withdrawal, so a new copy that one of these advisories affects leaves it as it was. What makes it real: a
+answer holds, or a later time of Q-PUB-9490 or Q-PUB-29520, so a new copy that one of these advisories affects leaves it as it was. What makes it real: a
 client that asks for the advisories again only when that time moves.
+
+### H-5280 · `advisoriesUpdated` does not move for a record with an earlier `modified` than another advisory of the package
+
+Component: R-PUB-020. Subject: a record that reaches Quader after another of the same package and that its source modified earlier. Live.
+The listing's time is then the other's `modified`: the answer changes and the time does not. What makes it real: a client that asks for the
+advisories again only when that time moves.

@@ -13101,3 +13101,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `pubremote` | one subtest in the installation of `TestR_PUB_014_*`: a listing that drops a version during the fetch, its page and its delete | 0.2 s | two archives of a kilobyte, five requests | 0.2 s in the area's shard |
 
 With 25 formats the same: the case is pub's.
+
+## 826. What the time of a name that a record left adds (SRF-PUBNAMEGONE-1, 2026-12-31)
+
+Measured on a second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `vulnsync` | in `TestR_VULN_004_FullSyncDeletesWhatTheSourceNoLongerHas`: one record more in the import, its second import without one of its two names, a second record modified earlier, the times read | under 1.5 s of the test's run time [I] | two records of a few hundred bytes | under 1.5 s in the area's shard |
+| Integration, `vulnrestore` | in `TestR_VULN_026_AfterTheSyncAndTheFullEvaluation`: the time of one name read after the import | under 0.1 s [I] | none | none measurable |
+
+With 25 formats the same: the sync does not know the formats.
