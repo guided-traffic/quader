@@ -262,7 +262,7 @@ func currentBuild(ctx context.Context, rq *formats.Request, refresh []*formats.R
 	if err != nil {
 		return rows.Build{}, err
 	}
-	fp, _ := fingerprint(br, claims, states)
+	fp := fingerprint(configOf(br, claims), states)
 	id := rq.RepoRef().ID
 	asked := false
 	ask := func(now bool) error {

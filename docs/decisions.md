@@ -21387,10 +21387,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-74 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+75 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 74 questions</summary>
+<summary>Q-GEMS: 75 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21468,6 +21468,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-19941](spec/formats/rubygems.md#q-gems-19941--a-virtuals-info-rz-and-gem-come-from-the-member-the-build-chose) | A virtual's `info`, `.rz` and `.gem` come from the member the build chose | Decided by the development agent on 2026-12-27 | (a) The build writes the member of each name as a row, the changed names alone; a request reads one row and asks that member only | — |
 | [Q-GEMS-28260](spec/formats/rubygems.md#q-gems-28260--filtered-versions-and-names-are-kept-under-what-the-caller-reads) | Filtered `versions` and `names` are kept under what the caller reads | Decided by the development agent on 2026-12-29 | (a). | — |
 | [Q-GEMS-38490](spec/formats/rubygems.md#q-gems-38490--a-build-writes-its-files-gem-by-gem-and-charges-what-it-holds) | A build writes its files gem by gem and charges what it holds | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-GEMS-38870](spec/formats/rubygems.md#q-gems-38870--a-run-after-a-gems-change-asks-no-remote-member-for-its-versions) | A run after a gem's change asks no remote member for its `versions` | Decided by the development agent on 2026-12-31 | (a) A run asks the members without `versions` only where it has no build of the same configuration: a first build, a reindex, a changed member list, setting, rule or claim | — |
 
 </details>
 

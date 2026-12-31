@@ -473,8 +473,8 @@ func TestR_GEMS_020_AnOldBuildListsNoLineOfAMemberTheCallerMayNotRead(t *testing
 	}
 }
 
-// TestR_GEMS_020_ABuildIsHandedOutWholeOnlyToWhoReadsEveryMemberOfIt: a build is made with the members b and a; then b leaves the repository, or is
-// switched off in it. Until the next build, who reads a whole, all there is now, is listed no gem of b in versions and names, also after a
+// TestR_GEMS_020_ABuildIsHandedOutWholeOnlyToWhoReadsEveryMemberOfIt: a build is made with the members b and a; then b leaves the repository, is
+// switched off in it or is being deleted. Until the next build that succeeds, who reads a whole, all there is now, is listed no gem of b in versions and names, also after a
 // caller who reads b had them kept, and gets no specs file. The next build is handed out whole, and no line of b stays in its versions,
 // though the month's file is else appended to.
 func TestR_GEMS_020_ABuildIsHandedOutWholeOnlyToWhoReadsEveryMemberOfIt(t *testing.T) {
@@ -482,6 +482,10 @@ func TestR_GEMS_020_ABuildIsHandedOutWholeOnlyToWhoReadsEveryMemberOfIt(t *testi
 		"taken out": func(_, a repository.Repository) []repository.Repository { return []repository.Repository{a} },
 		"switched off": func(b, a repository.Repository) []repository.Repository {
 			b.Disabled = true
+			return []repository.Repository{b, a}
+		},
+		"being deleted": func(b, a repository.Repository) []repository.Repository {
+			b.Lifecycle = repository.Deleting
 			return []repository.Repository{b, a}
 		},
 	}
@@ -496,16 +500,27 @@ func TestR_GEMS_020_ABuildIsHandedOutWholeOnlyToWhoReadsEveryMemberOfIt(t *testi
 
 				specs := p != pathVersions && p != pathNames
 				reader, onlyA := memberCaller{by: map[string]formattest.Reader{"b": {Reads: among("acme", "boot"), Set: "b"}}}, memberCaller{lacks: []string{"b"}}
-				for _, c := range []memberCaller{onlyA, reader, onlyA} {
-					who = c
-					if specs {
-						answered(t, h, p, http.StatusNotFound, with("If-None-Match", stored))
-						continue
-					}
-					if r := answered(t, h, p, http.StatusOK, with("If-None-Match", stored)); !slices.Equal(lineGems(r.Body.String()), []string{"tool"}) {
-						t.Errorf("the build made with b lists:\n%s", r.Body)
+				withoutB := func(when string) {
+					t.Helper()
+					for _, c := range []memberCaller{onlyA, reader, onlyA} {
+						who = c
+						if specs {
+							answered(t, h, p, http.StatusNotFound, with("If-None-Match", stored))
+							continue
+						}
+						if r := answered(t, h, p, http.StatusOK, with("If-None-Match", stored)); !slices.Equal(lineGems(r.Body.String()), []string{"tool"}) {
+							t.Errorf("%s the build made with b lists:\n%s", when, r.Body)
+						}
 					}
 				}
+				withoutB("before the next build")
+				tw := h.FormatData(ID).(*twin)
+				tw.putErr = errors.New("the store does not answer")
+				if err := RunIndex(t.Context(), tw, claimedSource{hostSource{h}, nil}, h.Ref().ID, false, tw.clock()); !errors.Is(err, tw.putErr) {
+					t.Fatalf("the build that fails: %v", err)
+				}
+				withoutB("after a build that failed")
+				tw.putErr = nil
 
 				build()
 				body := answered(t, h, p, http.StatusOK).Body.Bytes()

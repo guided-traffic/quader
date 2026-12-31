@@ -12326,3 +12326,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | `package-version-conda-details` with its scripts opened and without their texts, `package-version-conda-no-scripts` | 14.4 s and 4.4 s | three scripts below 170 bytes | one leg of `ui-layout` about 11 s |
 
 With 25 formats the same: the job runs for Conda alone, and a format with scripts adds its names, its words and one fixture.
+
+## 750. What the runs that ask no upstream add (SRF-GEMSFETCHMISSING-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rubygems` | four more runs in `TestR_GEMS_020_AFirstBuildFetchesARemoteMembersVersions`; `TestR_GEMS_020_AMemberThatJoinsAppendsItsLines`; a member being deleted and a build that fails in `TestR_GEMS_020_ABuildIsHandedOutWholeOnlyToWhoReadsEveryMemberOfIt` | 0.05 s together | rows and files of a few hundred bytes | none measurable |
+
+No integration and no end-to-end case, and nothing for another format.

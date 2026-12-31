@@ -965,7 +965,8 @@ damaged input (SRF-GEMSIDX-1): [build_state.go](../../../internal/formats/rubyge
 - **A change builds at once** (Q-GEMS-19940). These enqueue the job in their own transaction, without delay:
   - a push, a yank and its withdrawal (of one platform too), a deletion, a restore and a copy in a local repository: for every virtual
     repository that contains it, directly or through a nested one;
-  - the creation of a virtual or a remote repository: for itself. The first run fetches the `versions` of a remote member that stored none;
+  - the creation of a virtual or a remote repository: for itself. The first run fetches the `versions` of a remote member that stored none; a
+    run after a gem's change does not ask it again: a read, a change of the settings and a reindex do (Q-GEMS-38870);
   - a change of a repository's settings, its delivery rules or its claims: for itself and every virtual repository that contains it, a
     global claim for every virtual RubyGems repository. A change of only its description or notes builds nothing (R-REPO-011); a remote
     that goes online does, and that build fetches its `versions`.
@@ -1008,7 +1009,8 @@ damaged input (SRF-GEMSIDX-1): [build_state.go](../../../internal/formats/rubyge
 - **Who is sent the stored files.** `versions`, `names` and the specs files go out as stored only to a caller who reads whole every member the
   repository has now and every member the build was made from, through an endpoint that exposes everything. A build may be older than the
   member list: a member that has left the repository or is switched off counts as one the caller does not read, so until the next build
-  every caller gets `versions` and `names` without its lines, and `404` for the specs files, as a caller whose names are filtered.
+  every caller gets `versions` and `names` without its lines, and `404` for the specs files, as a caller whose names are filtered. A build
+  that fails leaves it so until one succeeds.
 - **A caller whose names are filtered** (hidden existence, R-AUTHZ-016; `PathInfo.NameFiltered` [V]), or an endpoint that exposes a part
   (R-GEMS-026), gets the build with the names it may not see left out, written from the build's `state`, the lines of a
   version it may not see left out and the name's MD5 then the 32 zeros (as on every line of a gem but its last, Q-GEMS-56); the specs files
@@ -1040,8 +1042,10 @@ Acceptance criteria:
   line; a Bundler-shaped `Range` request returns only that line and its digest checks; a filtered caller's `versions` without the
   hidden name; a reindex answers `202` and the next `versions` is written anew, without the lines of a yanked gem.
 - Unit (`rubygems`): a reindex's run writes the build anew where a run of the same state does nothing.
-- Unit (`rubygems`): after a member left or was switched off, the build made with it lists none of its gems and its specs files are `404`; the
-  next build's `versions` holds no line of it.
+- Unit (`rubygems`): after a member left, was switched off or is being deleted, the build made with it lists none of its gems and its specs
+  files are `404`, also after a build that failed; the next build's `versions` holds no line of it. A member that joins appends its lines.
+- Unit (`rubygems`): a remote member without `versions` is asked by the first run, a changed configuration's and a reindex's, and by no run
+  after a gem's change.
 - Unit (`rubygems`, `index`): a gem in several pieces reads back whole at the next run and for a filtered caller, whose last line names
   the MD5 only when nothing was left out; a damaged state costs one whole run and a failing store none; the bounds of Q-GEMS-57 and
   Q-GEMS-58; the work grows in proportion to a gem's versions.
@@ -2701,6 +2705,24 @@ stops reading. A run the guard refuses says nothing of the members' state, so it
 being told that the index is being built, and the queue runs the job again.
 
 **Applied in the spec:** R-GEMS-020, H-4841.
+
+### Q-GEMS-38870 · A run after a gem's change asks no remote member for its `versions`
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMSFETCHMISSING-1) — selected from the options below; it stands
+until the owner objects. Built: `configOf`, `fetchMissing` and `RunIndex` of
+[build.go](../../../internal/formats/rubygems/build.go). Test: unit `TestR_GEMS_020_AFirstBuildFetchesARemoteMembersVersions`.
+
+Context: a remote member that stored no `versions` has to be asked once, or a new repository's first build lacks its gems. A build that a
+pushed gem starts should wait for no upstream.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A run asks the members without `versions` only where it has no build of the same configuration: a first build, a reindex, a changed member list, setting, rule or claim (chosen) | A pushed gem is listed as fast as its members read; a remote that went online is still asked at once | A member whose upstream did not answer waits for a read, which asks it anyway |
+| (b) Every run asks them | No read is needed | The gem somebody pushed to one member waits for another member's upstream |
+| (c) No run asks them, a read alone does | One place | A new repository's first build lacks the gems of its remotes |
+
+**Choice:** (a). A read brings the members' `versions` up to date itself and asks for the build at once when one appeared
+(Q-GEMS-19940). **Applied in the spec:** R-GEMS-020.
 
 ## What this does not cover
 

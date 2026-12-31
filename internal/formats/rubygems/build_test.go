@@ -282,8 +282,8 @@ func TestR_GEMS_020_AReindexRewritesTheBuildWhole(t *testing.T) {
 }
 
 // TestR_GEMS_020_AFirstBuildFetchesARemoteMembersVersions: the first run after a virtual repository's creation finds a remote member
-// that stored no versions and fetches it once, so the build lists its gems; a later run reads what is stored. An upstream that does not
-// answer leaves its gems out, and the first read that finds the versions stored waits for a build with them instead of serving the one
+// that stored no versions and fetches it once, so the build lists its gems; a later run reads what is stored, and only one after a change of
+// the settings or a reindex asks a member again that stored nothing. An upstream that does not answer leaves its gems out, and the first read that finds the versions stored waits for a build with them instead of serving the one
 // without (lacksMember). Unit, over the twin; milliseconds.
 func TestR_GEMS_020_AFirstBuildFetchesARemoteMembersVersions(t *testing.T) {
 	fx := newBuildFixture(t, nil)
@@ -318,6 +318,27 @@ func TestR_GEMS_020_AFirstBuildFetchesARemoteMembersVersions(t *testing.T) {
 		t.Errorf("the build with the stored versions: names %q after %d fetches", fx.file(b, rows.BuildNames), fetched)
 	}
 
+	// Without the versions stored, a run after a gem's change asks nobody; one after a change of the settings and a reindex do.
+	fx = newBuildFixture(t, nil)
+	fx.publish("acme", "1.0.0")
+	fetched = 0
+	fx.fetch = func(context.Context, formats.RepoRef) error {
+		fetched++
+		return errors.New("the upstream does not answer")
+	}
+	fx.run()
+	fx.publish("acme", "1.1.0")
+	if b = fx.run(); fetched != 1 || !strings.Contains(fx.file(b, rows.BuildVersions), "acme 1.1.0 ") {
+		t.Errorf("the run after a pushed gem: %d fetches in all, want the first run's one; versions:\n%s", fetched, fx.file(b, rows.BuildVersions))
+	}
+	fx.repo.Serving++
+	if fx.run(); fetched != 2 {
+		t.Errorf("the run after a change of the settings: %d fetches in all, want 2", fetched)
+	}
+	if fx.runAs(true); fetched != 3 {
+		t.Errorf("the reindex: %d fetches in all, want 3", fetched)
+	}
+
 	fx, away = newBuildFixture(t, nil), false
 	fetch := 0
 	fx.fetch = func(context.Context, formats.RepoRef) error {
@@ -327,6 +348,29 @@ func TestR_GEMS_020_AFirstBuildFetchesARemoteMembersVersions(t *testing.T) {
 	}
 	if got := fx.file(fx.run(), rows.BuildNames); got != "---\nrack\n" || fetch != 1 {
 		t.Errorf("the first build of a new repository: names %q after %d fetches", got, fetch)
+	}
+}
+
+// TestR_GEMS_020_AMemberThatJoinsAppendsItsLines: the run after a member joined the repository keeps versions as it was, its header too, and adds the
+// lines of the member's gems at its end. Unit, over the twin; milliseconds.
+func TestR_GEMS_020_AMemberThatJoinsAppendsItsLines(t *testing.T) {
+	fx := newBuildFixture(t, nil)
+	fx.publish("acme", "1.0.0")
+	fx.upstream(upHeader + "aaa 1.0.0 " + upMD5 + "\nrack 3.0.0 " + upMD5 + "\n")
+	both := fx.repo.Members()
+	fx.repo = repository.Assemble(fx.repo, both[:1], &both[0], 0)
+	before := fx.run()
+	if got := fx.file(before, rows.BuildNames); got != "---\nacme\n" {
+		t.Fatalf("the build before the member joined: names %q", got)
+	}
+	fx.now = fx.now.Add(time.Hour)
+	fx.repo = repository.Assemble(fx.repo, both, &both[0], 0)
+	b := fx.run()
+	if got, want := fx.file(b, rows.BuildVersions), fx.file(before, rows.BuildVersions)+"aaa 1.0.0 "+upMD5+"\nrack 3.0.0 "+upMD5+"\n"; got != want {
+		t.Errorf("versions after the member joined:\n%s\nwant:\n%s", got, want)
+	}
+	if got := fx.file(b, rows.BuildNames); got != "---\naaa\nacme\nrack\n" || !b.CreatedAt.Equal(before.CreatedAt) {
+		t.Errorf("names %q, created at %v, want the time of the build before, %v", got, b.CreatedAt, before.CreatedAt)
 	}
 }
 
@@ -371,8 +415,7 @@ func TestR_GEMS_019_ABuildKeepsTheMemberOfEachName(t *testing.T) {
 // TestR_GEMS_020_AChangeOfANestedVirtualIsAnotherState: the serving version of a nested virtual repository is part of the state a build is made
 // from, since its patterns and pin rules decide which member a name comes from.
 func TestR_GEMS_020_AChangeOfANestedVirtualIsAnotherState(t *testing.T) {
-	one, _ := fingerprint(BuildRepo{Nested: []string{"9:1"}}, "", nil)
-	if two, _ := fingerprint(BuildRepo{Nested: []string{"9:2"}}, "", nil); one == two {
+	if configOf(BuildRepo{Nested: []string{"9:1"}}, "") == configOf(BuildRepo{Nested: []string{"9:2"}}, "") {
 		t.Error("the state is the same after a change of the nested repository")
 	}
 }

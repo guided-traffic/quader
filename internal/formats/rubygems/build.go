@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"hash"
 	"io"
 	"maps"
 	"slices"
@@ -29,7 +30,7 @@ import (
 //
 //	asked  ─▶ at once by a change of a member's gems, a settings change and the creation of the repository; after the rest of
 //	          rubygems.virtual_index_interval by a read that finds the members moved on (Q-GEMS-19940, the data port's enqueue.go)
-//	run    ─▶ a remote member that stored no versions yet: fetched once (BuildRepo.Fetch)
+//	run    ─▶ a first build, a reindex or a changed configuration: a remote member that stored no versions yet is fetched (BuildRepo.Fetch)
 //	       ─▶ the members' states: a local's listed files, a remote's stored versions and the files it holds ─▶ fingerprint
 //	       ─▶ the build of the same state: nothing to do
 //	       ─▶ what changed: a local's names whole, what each remote member appended to its versions since the last run (its cursor),
@@ -177,36 +178,43 @@ func readStates(ctx context.Context, st Store, ms []BuildMember) ([]mstate, erro
 	return out, nil
 }
 
-// fingerprint names the state a build is made from: cfg the repository, its serving version and rules, the claims of the format and each
-// member's id, serving version and rules in the resolution order; fp cfg and each member's stored state. A build is current while fp is the same,
-// and a run reads the members whole when cfg changed.
-func fingerprint(r BuildRepo, claims string, ms []mstate) (fp, cfg string) {
+// configOf names the configuration a build is made under: the repository, its serving version and its nested ones', the claims, and each
+// member's id, serving version and rules in the resolution order. A run reads the members whole when it changed.
+func configOf(r BuildRepo, claims string) string {
 	h := sha256.New()
-	put := func(ss ...string) {
-		for _, s := range ss {
-			_, _ = io.WriteString(h, s)
-			_, _ = h.Write([]byte{0})
-		}
+	putAll(h, strconv.Itoa(buildRenderVersion), strconv.FormatInt(r.Ref.ID, 10), string(r.Ref.Class), strconv.FormatInt(r.Serving, 10), claims)
+	putAll(h, r.Nested...)
+	for _, m := range r.Members {
+		putAll(h, strconv.FormatInt(m.Ref.ID, 10), string(m.Ref.Class), strconv.FormatInt(m.Serving, 10), m.Rules.Fingerprint())
 	}
-	put(strconv.Itoa(buildRenderVersion), strconv.FormatInt(r.Ref.ID, 10), string(r.Ref.Class), strconv.FormatInt(r.Serving, 10), claims)
-	put(r.Nested...)
-	for _, s := range ms {
-		put(strconv.FormatInt(s.m.Ref.ID, 10), string(s.m.Ref.Class), strconv.FormatInt(s.m.Serving, 10), s.m.Rules.Fingerprint())
-	}
-	cfg = hex.EncodeToString(h.Sum(nil))
-	h.Reset()
-	put(cfg)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// fingerprint names the state a build is made from: the configuration (configOf) and each member's stored state. A build is current while
+// it is the same.
+func fingerprint(cfg string, ms []mstate) string {
+	h := sha256.New()
+	putAll(h, cfg)
 	for _, s := range ms {
 		for _, l := range s.listed {
-			put(l.Name, l.InfoMD5, l.Version, l.Platform)
+			putAll(h, l.Name, l.InfoMD5, l.Version, l.Platform)
 		}
-		put("|", strconv.FormatBool(s.hasVersions), hex.EncodeToString(s.versions.SHA256[:]), strconv.FormatInt(s.versions.Size, 10))
+		putAll(h, "|", strconv.FormatBool(s.hasVersions), hex.EncodeToString(s.versions.SHA256[:]), strconv.FormatInt(s.versions.Size, 10))
 	}
-	return hex.EncodeToString(h.Sum(nil)), cfg
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// putAll adds strings to a hash, each with its end marked.
+func putAll(h hash.Hash, ss ...string) {
+	for _, s := range ss {
+		_, _ = io.WriteString(h, s)
+		_, _ = h.Write([]byte{0})
+	}
 }
 
 // fetchMissing fetches the versions of each remote member that stored none yet, so that the first build of a new repository, or the one
-// after a remote joined it, lists the member's gems. A member that stored versions is read as stored: a read keeps it up to date
+// after a remote joined it, lists the member's gems. Only a run without an old build of the same configuration calls it: a run after a gem's
+// change asks no upstream. A member that stored versions is read as stored: a read keeps it up to date
 // (currentBuild). One whose upstream does not answer holds no name in this build, as in a read, and the first read that finds its
 // versions stored asks for the build at once (lacksMember).
 func fetchMissing(ctx context.Context, st Store, r BuildRepo) error {
@@ -251,25 +259,29 @@ func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, whol
 	if err != nil || !ok || !r.serves() {
 		return err
 	}
-	if err := fetchMissing(ctx, st, r); err != nil {
-		return err
-	}
 	claims, err := st.ClaimsFingerprint(ctx)
 	if err != nil {
 		return err
 	}
-	states, err := readStates(ctx, st, r.Members)
-	if err != nil {
-		return err
-	}
-	fp, cfg := fingerprint(r, claims, states)
+	cfg := configOf(r, claims)
 	old, found, err := st.Build(ctx, repoID)
 	switch {
 	case err != nil:
 		return err
 	case whole || !found || !old.Built():
 		old = rows.Build{}
-	case old.Fingerprint == fp:
+	}
+	if old.Config != cfg {
+		if err := fetchMissing(ctx, st, r); err != nil {
+			return err
+		}
+	}
+	states, err := readStates(ctx, st, r.Members)
+	if err != nil {
+		return err
+	}
+	fp := fingerprint(cfg, states)
+	if old.Fingerprint == fp {
 		return nil
 	}
 	b := &builder{
