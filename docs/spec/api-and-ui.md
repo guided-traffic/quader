@@ -9149,9 +9149,9 @@ The settings page follows the style guide's settings pages: one column of at mos
   [Q-UI-1730](#q-ui-1730--a-repositorys-names-are-a-closed-section-of-its-settings-one-row-per-claim)): after **Access details**, on a
   local repository whose format has claims (`pinsAndClaims`: npm, NuGet, OCI, Ansible Galaxy, Debian and every later one that declares
   it; never generic). It reads `GET …/claims` when first opened and again every 30 s while open (R-UI-213), with the spinner's
-  "Loading the names." until the first answer. Each manual claim is a row: **Name or prefix** (a field as wide as the column, a pattern's width), **Applies** (**In the
-  virtual repositories that contain this one**, the default and a value in the field, or **In every virtual repository**; a field only for
-  a holder of `repositories:write-config`, else read-only on a row of scope `global` and absent on the others) and **Reserved for**, the
+  "Loading the names." until the first answer. Each manual claim is a row: **Name or prefix** (a field as wide as the column, a pattern's width), **Applies** (**Where this
+  repository is a member**, the default and a value in the field, or **In every virtual repository**, with the whole sentence behind the
+  help sign; a field only for a holder of `repositories:write-config`, else read-only on a row of scope `global` and absent on the others) and **Reserved for**, the
   person field of R-UI-150 with many choices (users, groups, service accounts and the project's CI mappings; empty is no reservation),
   whose help sign says "Only these may publish a new name under the pattern; names that already have owners keep them." A stored
   reservation whose last owner was deleted says "No owner is left: only those who manage the repository publish a new name under it."
@@ -9163,7 +9163,9 @@ The settings page follows the style guide's settings pages: one column of at mos
   for** only on a row that holds a reservation, in the settings and in a Maintainer's reduced view alike, which carries `packageOwnership`
   ([Q-API-572](#q-api-572--the-reduced-view-of-a-local-repository-says-whether-package-ownership-is-on)). A caller without `repositories:write-config` while a claim of scope `global` is stored
   reads "A claim here applies in every virtual repository, so only an administrator changes the names of this repository." and no field
-  is editable. **Save changes** writes every manual claim (`PUT …/claims`) with the loaded `ETag`, through the shadowing confirmation of
+  is editable. A manager who was not told a reservation's owners reads that the names cannot be changed for that reason, and loads them
+  again ([Q-UI-125540](#q-ui-125540--a-manager-who-is-not-told-a-reservations-owners-reads-why-the-names-cannot-be-changed)); the row says "Reserved; for
+  whom is not shown.", to every reader. **Save changes** writes every manual claim (`PUT …/claims`) with the loaded `ETag`, through the shadowing confirmation of
   R-REPO-048 and the recent authentication the route asks; a 412 that only an automatic claim caused (the manual claims read again are
   those the person began with) is written again on the new tag, any other opens the conflict dialog of R-UI-042. An empty pattern is
   refused before the call ("Enter a name or a prefix."); a refused field stands at its row and in the error summary, a refused owner in
@@ -50497,3 +50499,24 @@ filtered has up to a hundred tags beside the one a reader typed.
 [package-reads.spec.ts](../../web/src/app/api/package-reads.spec.ts) and the reads of
 [bastion.spec.ts](../../web/src/bastion/bastion.spec.ts); rendered `repository-oci-commit-tags`,
 `bastion-repository-commit-tags` and `package-oci-tags-beyond`.
+
+### Q-UI-125540 · A manager who is not told a reservation's owners reads why the names cannot be changed
+
+Status: **Decided by the development agent** on 2026-12-31 (packages SRF-NAMESWHY-1, SRF-APPLIESCUT-1) — selected from the options below;
+it stands until the owner objects. R-UI-087, [Q-API-629](repositories-and-proxy.md#q-api-629--for-whom-a-prefix-is-reserved-is-configuration).
+
+Context: the server withholds a reservation's owners also when it could not read the caller's rights at that moment. A save writes every claim,
+so it would replace owners the section does not know.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A note above the rows with "Load again", and the reservation named at its row (chosen)** | Says why and what helps; the next answer with the owners opens the section | One line more in a rare case |
+| (b) The section editable, the withheld rows alone read-only | Other rows stay editable | The save has no body that keeps the reservation |
+| (c) Read again by itself until the owners come | No click | It does so every 30 s already; a person who waits wants the button |
+
+**Choice:** (a). Who may not manage reads the row's words and no note: no change was offered. The choice of **Applies** is as short as a
+phone's field; its sentence stands behind the help sign.
+
+**Applied in the spec:** R-UI-087. Code: [repository-names.ts](../../web/src/app/features/repositories/repository-names.ts). Tests:
+[repository-names.spec.ts](../../web/src/app/features/repositories/repository-names.spec.ts),
+[repository-names.states.spec.ts](../../web/src/app/features/repositories/repository-names.states.spec.ts).

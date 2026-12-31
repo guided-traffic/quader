@@ -12444,3 +12444,12 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/blob` | the look at the room in `TestR_STOR_004_ThePartOfAStagedFillIsHeldOnItsCallersShare` | milliseconds | none | none measurable |
 
 No integration and no end-to-end case. With 25 formats nothing grows: the engine is tested once.
+
+## 761. What the reason of a read-only section Names adds (SRF-NAMESWHY-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `repository-names.spec.ts` | the note, **Load again** and the row's words, in cases that were there | below 0.1 s | none | none measurable |
+| Component states, `repository-names.states.spec.ts` | the field **Applies** holds its longest choice; the section without the owners: two widths, two languages | 1.2 s a language | none | the component states, below 3 s |

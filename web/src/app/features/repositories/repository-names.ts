@@ -120,6 +120,20 @@ export function ownerProblemText(problem: FieldProblem): string {
               A claim here applies in every virtual repository, so only an administrator changes the names of this repository.
             </p>
           }
+          @if (canEdit() && withheld()) {
+            <p class="hint withheld" role="status" data-testid="names-withheld">
+              <span i18n="@@repo.names.withheld">The owners of a reservation could not be shown just now, so the names cannot be changed.</span>
+              <button
+                class="btn btn-default btn-sm"
+                type="button"
+                (click)="load()"
+                [disabled]="loading()"
+                [quaderBusy]="loading()"
+                i18n="@@repo.names.withheld-again"
+                >Load again</button
+              >
+            </p>
+          }
           @if (autoFull()) {
             <p class="banner-warning" role="status" data-testid="names-auto-full">
               <span class="material-icons inline warn" aria-hidden="true">warning</span>
@@ -171,6 +185,7 @@ export function ownerProblemText(problem: FieldProblem): string {
                             [options]="scopeOptions"
                             [value]="r.scope"
                             (valueChange)="setScope(r.id, $event)"
+                            [help]="scopeHelp"
                             [refusal]="failure()"
                             [pointer]="'/claims/' + i + '/scope'"
                           />
@@ -197,6 +212,9 @@ export function ownerProblemText(problem: FieldProblem): string {
                         [words]="ownerWords"
                         [help]="reservedHelp"
                       />
+                    }
+                    @if (r.withheld) {
+                      <p class="hint" data-testid="names-row-withheld" i18n="@@repo.names.row-withheld">Reserved; for whom is not shown.</p>
                     }
                     @if (r.closed && r.owners.length === 0) {
                       <p class="hint closed" data-testid="names-closed">
@@ -250,6 +268,12 @@ export function ownerProblemText(problem: FieldProblem): string {
   styles: `
     .hint {
       margin: 0 0 var(--quader-space-3);
+    }
+    .withheld {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--quader-space-2) var(--quader-space-3);
     }
     .empty-line {
       margin: 0 0 var(--quader-space-3);
@@ -325,8 +349,9 @@ export class RepositoryNamesSection {
   protected readonly heading = $localize`:@@repo.names.heading:Names`;
   protected readonly unsavedNote = $localize`:@@repo.settings.unsaved:Unsaved changes`;
   protected readonly reservedHelp = $localize`:@@repo.names.reserved-help:Only these may publish a new name under the pattern; names that already have owners keep them.`;
+  protected readonly scopeHelp = $localize`:@@repo.names.scope-help:The virtual repositories in which the claim keeps the name for this repository.`;
   protected readonly scopeOptions: readonly SelectOption[] = [
-    { value: 'members', label: $localize`:@@repo.names.scope.members:In the virtual repositories that contain this one` },
+    { value: 'members', label: $localize`:@@repo.names.scope.members:Where this repository is a member` },
     { value: 'global', label: $localize`:@@repo.names.scope.global:In every virtual repository` },
   ];
 
@@ -354,7 +379,7 @@ export class RepositoryNamesSection {
   /** A claim of scope `global` is stored and the caller may not keep it: every write would be refused (R-REPO-023). */
   protected readonly globalLocked = computed(() => this.canEdit() && !this.canGlobal() && holdsGlobal(this.claims() ?? []));
   /** The server did not tell the owners of a reservation here, which a write would replace (Q-API-629): nothing is edited. */
-  private readonly withheld = computed(() => holdsWithheld(this.rows()));
+  protected readonly withheld = computed(() => holdsWithheld(this.rows()));
   protected readonly editable = computed(() => this.canEdit() && !this.globalLocked() && !this.withheld());
   /** The repository holds as many automatic claims as it takes: a first publish claims its name no longer (Q-REPO-106). */
   protected readonly autoFull = computed(() => this.auto().count > 0 && this.auto().count >= this.auto().limit);

@@ -1,4 +1,4 @@
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ClaimsApi } from '../../api/claims-api';
 import { ProjectsApi } from '../../api/projects-api';
 import { RepositoriesApi, Repository } from '../../api/repositories-api';
@@ -50,8 +50,20 @@ function seedFull(get: Get): void {
   claims.autoLimit = 3;
 }
 
-async function names(setup: (get: Get) => void): Promise<void> {
-  const fixture = await openInPage(RepositoryDetail, { project: PROJECT, key: KEY }, { capabilities: [], setup });
+/** The same claims, one of every virtual repository, where the read tells no owner of the reservation (Q-API-629). */
+function seedWithheld(get: Get): void {
+  seed(get);
+  const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+  repos.repositories.push({ ...repos.repositories.pop()!, local: { packageOwnership: 'enforce' } } as unknown as Repository);
+  (get(ClaimsApi) as FakeClaimsApi).claims.set(`${PROJECT}/${KEY}`, [
+    claim({ pattern: '@vendored-with-patches/*', reservation: { owners: null } }),
+    claim({ pattern: 'left-pad-compat', scope: 'global' }),
+  ]);
+}
+
+/** Opens the section; `capabilities` empty is a Maintainer in the reduced view, absent the administrator, whose rows carry **Applies**. */
+async function names(setup: (get: Get) => void, capabilities?: readonly string[]): Promise<void> {
+  const fixture = await openInPage(RepositoryDetail, { project: PROJECT, key: KEY }, { ...(capabilities ? { capabilities } : {}), setup });
   const root = fixture.nativeElement as HTMLElement;
   const toggle = root.querySelector<HTMLButtonElement>('quader-repository-names quader-disclosure button.toggle');
   if (!toggle) throw new Error('the section Names did not show');
@@ -64,10 +76,29 @@ async function names(setup: (get: Get) => void): Promise<void> {
 
 describe("a repository's names in the reduced view in a browser (R-UI-087, R-REPO-010)", () => {
   it('a Maintainer of a repository with package ownership off: the sentence, Reserved for only on the kept reservation', async () => {
-    await expectState('names-maintainer-ownership-off', () => names(seed));
+    await expectState('names-maintainer-ownership-off', () => names(seed, []));
   });
 
   it('at the most names first publishes claim: the warning with the prefix that protects a new name', async () => {
-    await expectState('names-automatic-claims-full', () => names(seedFull));
+    await expectState('names-automatic-claims-full', () => names(seedFull, []));
+  });
+
+  it('an administrator reads the whole choice of Applies in its field, also on a phone', async () => {
+    await expectState('names-applies', async () => {
+      await names(seed);
+      const selects = [...document.querySelectorAll<HTMLSelectElement>('quader-repository-names select')];
+      expect(selects.length).toBe(3);
+      // A select cuts the line it shows without a sign, and no layout check sees that: its own width is that of its longest choice.
+      for (const select of selects) {
+        const width = select.offsetWidth;
+        select.style.cssText = 'inline-size: max-content; max-inline-size: none';
+        expect(select.offsetWidth).toBeLessThanOrEqual(width);
+        select.style.cssText = '';
+      }
+    });
+  });
+
+  it('a manager who is not told the owners of a reservation: why nothing can be changed, and Load again', async () => {
+    await expectState('names-owners-withheld', () => names(seedWithheld));
   });
 });

@@ -25254,10 +25254,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1319 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1320 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1319 questions</summary>
+<summary>Q-UI: 1320 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26580,6 +26580,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-104680](spec/api-and-ui.md#q-ui-104680--an-icons-box-is-as-wide-as-its-glyph-whether-the-font-is-there-or-not) | An icon's box is as wide as its glyph, whether the font is there or not | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-UI-114460](spec/api-and-ui.md#q-ui-114460--the-creation-form-shows-what-a-remote-of-files-delivers) | The creation form shows what a remote of files delivers | Decided by the development agent on 2026-12-29 (package SRF-FLUTTERRULES-1) | (a), with the modes in the words of the settings' section **Delivery**. | — |
 | [Q-UI-115200](spec/api-and-ui.md#q-ui-115200--an-opened-image-lists-the-images-a-name-names-first-and-a-filtered-row-names-the-tags-that-match) | An opened image lists the images a name names first, and a filtered row names the tags that match | Decided by the development agent on 2026-12-31 | (a) in each. | — |
+| [Q-UI-125540](spec/api-and-ui.md#q-ui-125540--a-manager-who-is-not-told-a-reservations-owners-reads-why-the-names-cannot-be-changed) | A manager who is not told a reservation's owners reads why the names cannot be changed | Decided by the development agent on 2026-12-31 (packages SRF-NAMESWHY-1, SRF-APPLIESCUT-1) | (a). | — |
 
 </details>
 

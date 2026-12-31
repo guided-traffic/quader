@@ -119,7 +119,9 @@ describe('The section Names of a repository (R-UI-087)', () => {
     expect(text(rows[0]!.querySelector('quader-principal-field')!)).toContain('team-web');
     expect(text(r.section.querySelector('[data-testid="names-auto"]')!)).toMatch(/^2\s+names were claimed by their first publish\.$/);
     // The administrator holds repositories:write-config: where a claim applies is a field of every row, its default a value in it.
-    expect(rows[1]!.querySelector<HTMLSelectElement>('select')!.value).toBe('members');
+    const scope = rows[1]!.querySelector<HTMLSelectElement>('select')!;
+    expect(scope.value).toBe('members');
+    expect([...scope.options].map((o) => o.label)).toEqual(['Where this repository is a member', 'In every virtual repository']);
     await expectAccessible(r.section);
   });
 
@@ -230,12 +232,29 @@ describe('The section Names of a repository (R-UI-087)', () => {
     expect(r.claims.writes.at(-1)!.input.claims).toEqual([{ pattern: '@old/*', scope: 'members', reservation: null }]);
   });
 
-  it('R-UI-087 a read that withholds the owners of a reservation leaves the section read-only: no save, and not "no owner is left"', async () => {
+  it('R-UI-087 a manager who is not told the owners of a reservation reads why nothing can be changed, and Load again opens the section', async () => {
     const r = await openNames({ claims: [claim({ pattern: '@acme/*', reservation: { owners: null } })] });
     expect(r.section.querySelector<HTMLInputElement>('input[name="claim-pattern-0"]')!.readOnly).toBe(true);
     expect(r.section.querySelector('[data-testid="names-closed"]')).toBeNull();
     expect(r.section.querySelector('[data-testid="names-add"]')).toBeNull();
     expect(r.section.querySelector('.row-tools')).toBeNull();
+    const note = (): Element | null => r.section.querySelector('[data-testid="names-withheld"]');
+    expect(text(note()!)).toContain('The owners of a reservation could not be shown just now, so the names cannot be changed.');
+    expect(text(r.section.querySelector('[data-testid="names-row"]')!)).toContain('Reserved; for whom is not shown.');
+    await expectAccessible(r.section);
+
+    // An answer that withholds them again leaves the note where it is.
+    button(r.section, 'Load again').click();
+    await settle(r.fixture);
+    expect(note()).not.toBeNull();
+
+    r.claims.claims.set(REF, [claim({ pattern: '@acme/*', reservation: { owners: [reservationOwner('group:team-web')] } })]);
+    button(r.section, 'Load again').click();
+    await settle(r.fixture);
+    expect(note()).toBeNull();
+    expect(text(r.section.querySelector('quader-principal-field')!)).toContain('team-web');
+    expect(r.section.querySelector<HTMLInputElement>('input[name="claim-pattern-0"]')!.readOnly).toBe(false);
+    expect(r.section.querySelector('[data-testid="names-add"]')).not.toBeNull();
     expect(r.claims.writes).toEqual([]);
   });
 
@@ -353,7 +372,7 @@ describe('The section Names of a repository (R-UI-087)', () => {
         const repos = get(RepositoriesApi) as FakeRepositoriesApi;
         repos.formatsResult = [GENERIC_FORMAT, NPM];
         repos.repositories.push(NPM_LOCAL);
-        (get(ClaimsApi) as FakeClaimsApi).claims.set(REF, [claim({ pattern: '@a/*' })]);
+        (get(ClaimsApi) as FakeClaimsApi).claims.set(REF, [claim({ pattern: '@a/*' }), claim({ pattern: '@b/*', reservation: { owners: null } })]);
         (get(SessionApi) as FakeSessionApi).allow = () => false;
       },
     });
@@ -362,6 +381,11 @@ describe('The section Names of a repository (R-UI-087)', () => {
     expect(section.querySelector<HTMLInputElement>('input[name="claim-pattern-0"]')!.readOnly).toBe(true);
     // A row without a reservation shows no empty owner field to a reader.
     expect(section.querySelector('quader-principal-field')).toBeNull();
+    // They are told that a name is reserved, and nothing of a change they were never offered.
+    const rows = section.querySelectorAll('[data-testid="names-row"]');
+    expect(text(rows[0]!)).not.toContain('Reserved');
+    expect(text(rows[1]!)).toContain('Reserved; for whom is not shown.');
+    expect(section.querySelector('[data-testid="names-withheld"]')).toBeNull();
     expect(section.querySelector('[data-testid="names-add"]')).toBeNull();
     expect([...section.querySelectorAll('button')].some((b) => /Save changes/.test(b.textContent ?? ''))).toBe(false);
   });

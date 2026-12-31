@@ -22682,7 +22682,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:40,43</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:82,84</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:53,55</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:242,244</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:260,262</note>
         <note category="location">src/app/features/repositories/repository-signatures.ts:233,235</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:57,59</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:105,107</note>
@@ -36197,7 +36197,7 @@
         <note category="location">src/app/features/repositories/repository-detail.ts:850</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:131</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:103</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:326</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:350</note>
         <note category="location">src/app/features/repositories/repository-signatures.ts:355</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:109</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:167</note>
@@ -49547,7 +49547,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:34,35</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:78,79</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:49,50</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:238,239</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:256,257</note>
         <note category="location">src/app/features/repositories/repository-signatures.ts:229,230</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:53,54</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:101,102</note>
@@ -52529,7 +52529,7 @@
     <unit id="repo.names.heading">
       <notes>
         <note category="location">src/app/features/repositories/repository-names.ts:98</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:325</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:349</note>
       </notes>
       <segment>
         <source>Names</source>
@@ -52567,9 +52567,25 @@
         <source> A claim here applies in every virtual repository, so only an administrator changes the names of this repository. </source>
       </segment>
     </unit>
+    <unit id="repo.names.withheld">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-names.ts:125,127</note>
+      </notes>
+      <segment>
+        <source>The owners of a reservation could not be shown just now, so the names cannot be changed.</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.withheld-again">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-names.ts:133,135</note>
+      </notes>
+      <segment>
+        <source>Load again</source>
+      </segment>
+    </unit>
     <unit id="repo.names.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:142,144</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:156,158</note>
       </notes>
       <segment>
         <source>No name or prefix is claimed by hand yet.</source>
@@ -52577,8 +52593,8 @@
     </unit>
     <unit id="repo.names.pattern">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:156,157</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:551</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:170,171</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:576</note>
       </notes>
       <segment>
         <source>Name or prefix</source>
@@ -52586,9 +52602,9 @@
     </unit>
     <unit id="repo.names.scope">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:170</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:178</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:553</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:184</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:193</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:578</note>
       </notes>
       <segment>
         <source>Applies</source>
@@ -52596,16 +52612,24 @@
     </unit>
     <unit id="repo.names.reserved-for">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:185,186</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:555</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:200,201</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:580</note>
       </notes>
       <segment>
         <source>Reserved for</source>
       </segment>
     </unit>
+    <unit id="repo.names.row-withheld">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-names.ts:217,219</note>
+      </notes>
+      <segment>
+        <source>Reserved; for whom is not shown.</source>
+      </segment>
+    </unit>
     <unit id="repo.names.closed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:203,204</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:221,222</note>
       </notes>
       <segment>
         <source>No owner is left: only those who manage the repository publish a new name under it.</source>
@@ -52613,7 +52637,7 @@
     </unit>
     <unit id="repo.names.lift">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:205,206</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:223,224</note>
       </notes>
       <segment>
         <source>Lift the reservation</source>
@@ -52621,7 +52645,7 @@
     </unit>
     <unit id="repo.names.remove">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:213,214</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:231,232</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -52629,7 +52653,7 @@
     </unit>
     <unit id="repo.names.add">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:228,229</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:246,247</note>
       </notes>
       <segment>
         <source>Add a name</source>
@@ -52637,23 +52661,31 @@
     </unit>
     <unit id="repo.names.reserved-help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:327</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:351</note>
       </notes>
       <segment>
         <source>Only these may publish a new name under the pattern; names that already have owners keep them.</source>
       </segment>
     </unit>
-    <unit id="repo.names.scope.members">
+    <unit id="repo.names.scope-help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:329</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:352</note>
       </notes>
       <segment>
-        <source>In the virtual repositories that contain this one</source>
+        <source>The virtual repositories in which the claim keeps the name for this repository.</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.scope.members">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-names.ts:354</note>
+      </notes>
+      <segment>
+        <source>Where this repository is a member</source>
       </segment>
     </unit>
     <unit id="repo.names.scope.global">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:330</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:355</note>
       </notes>
       <segment>
         <source>In every virtual repository</source>
@@ -52661,7 +52693,7 @@
     </unit>
     <unit id="repo.names.pattern-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:363</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:388</note>
       </notes>
       <segment>
         <source>A name, or the start of names followed by * or **, such as <ph id="0" equiv="example" disp="this.example()"/>.</source>
@@ -52669,7 +52701,7 @@
     </unit>
     <unit id="repo.names.auto-one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:378</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:403</note>
       </notes>
       <segment>
         <source>1 name was claimed by its first publish.</source>
@@ -52677,7 +52709,7 @@
     </unit>
     <unit id="repo.names.auto-many">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:379</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:404</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> names were claimed by their first publish.</source>
@@ -52685,7 +52717,7 @@
     </unit>
     <unit id="repo.names.auto-full">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:384</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:409</note>
       </notes>
       <segment>
         <source>The first publish of a new name no longer claims it: this repository already holds <ph id="0" equiv="count" disp="formatCount(this.auto().count)"/> such names, the most it takes. A prefix claimed by hand, such as <ph id="1" equiv="example" disp="this.example()"/>, protects every name under it.</source>
@@ -52693,7 +52725,7 @@
     </unit>
     <unit id="repo.names.row-new">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:545</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:570</note>
       </notes>
       <segment>
         <source>New name <ph id="0" equiv="n" disp="i + 1"/></source>
@@ -52701,7 +52733,7 @@
     </unit>
     <unit id="repo.names.problem.empty">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:579</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:604</note>
       </notes>
       <segment>
         <source>Enter a name or a prefix.</source>
@@ -52709,7 +52741,7 @@
     </unit>
     <unit id="repo.names.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:635</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:660</note>
       </notes>
       <segment>
         <source>Names saved.</source>
@@ -52717,7 +52749,7 @@
     </unit>
     <unit id="repo.names.conflict-reserved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:686</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:711</note>
       </notes>
       <segment>
         <source>Reserved for <ph id="0" equiv="owners" disp="names"/></source>
@@ -52725,7 +52757,7 @@
     </unit>
     <unit id="repo.names.conflict-closed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:687</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:712</note>
       </notes>
       <segment>
         <source>Reserved, no owner left</source>
