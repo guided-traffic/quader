@@ -11065,3 +11065,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 What a value costs was measured once and is no test; the number stands beside the constant. No integration and no end-to-end case. A
 further format whose documents are read into nodes takes the same function.
+
+## 642. What the bound of a list's rows adds (SRF-OLLREFS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/ollama` | three cases of `TestR_OLL_009_WhatAListNamesTogetherIsBounded`, with the bound lowered to 10; the copy of a list of two models, with the bound lowered to 5 | below 1 ms | below 3 KB | none measurable |
+
+The time of one transaction of 100,000 rows was measured once and is no test (Q-OLL-82). No integration and no end-to-end case.

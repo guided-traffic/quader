@@ -182,6 +182,7 @@ export interface DocPages {
     | 'a-models-page'
     | 'a-remotes-own-key'
     | 'configure-the-client'
+    | 'copy-a-model'
     | 'delete-a-model'
     | 'finding-a-model-of-the-library';
   'formats/pypi':

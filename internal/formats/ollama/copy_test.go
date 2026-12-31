@@ -1,6 +1,7 @@
 package ollama
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"slices"
 	"testing"
@@ -111,6 +112,46 @@ func TestR_STOR_119_TheClosureOfAnOllamaTag(t *testing.T) {
 	fx.h.PutItem(TagPath(wide, "latest"), TypeList, []byte("wide"))
 	if _, err := fx.closureOf(local, wide, "latest", wide, "latest"); !hasCode(err, errs.CodeCopyNotSupported) {
 		t.Errorf("a list of 4097 manifests: %v, want copy_not_supported", err)
+	}
+}
+
+// TestR_OLL_009_ACopyCountsWhatAListsModelsName: a list a remote cached was held against no bound of a push, so the copy of its tag counts
+// the configs and layers its models name, a file two of them share for each: at the bound it is taken whole, past it it is refused as the
+// push of such a list is, and a local source alike. Unit, microseconds; two models that share three files, with a lowered bound.
+func TestR_OLL_009_ACopyCountsWhatAListsModelsName(t *testing.T) {
+	const name = "team/shared"
+	fx := newFixture(t)
+	remote := fx.h.Ref()
+	remote.Class = formats.Remote
+	cfg, layers := model("shared")
+	first := manifestOf(cfg, layers)
+	second := bytes.Replace(first, []byte("{"), []byte(`{"n":1,`), 1)
+	list := listOf(first, second)
+	for body, mediaType := range map[string]string{string(first): TypeModel, string(second): TypeModel, string(list): TypeList} {
+		if err := fx.twin.PutManifest(t.Context(), nil, manifestInput(remote.ID, name, mustParse(t, []byte(body), mediaType))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fx.twin.listTag(-1, name, "latest", list)
+	fx.h.PutItem(TagPath(name, "local"), TypeList, list)
+	defer func(b listBounds) { pushBounds = b }(pushBounds)
+	for repo, tag := range map[*formats.RepoRef]string{&remote: "latest", new(fx.h.Ref()): "local"} {
+		pushBounds.blobs = 6
+		if items, err := fx.closureOf(*repo, name, tag, name, "copy"); err != nil || len(items) != 1+3+3 {
+			t.Errorf("%s at the bound: %d items, %v; want the tag, three manifests and three files", tag, len(items), err)
+		}
+		pushBounds.blobs = 5
+		items, err := fx.closureOf(*repo, name, tag, name, "copy")
+		if err != nil || len(items) != 1 || items[0].Source != TagPath(name, tag) {
+			t.Fatalf("%s past the bound: %+v, %v, want the tag alone", tag, items, err)
+		}
+		e, ok := errs.As(items[0].Refusal)
+		if !ok || e.Code != errs.CodeOllamaManifestInvalid || e.Detail != "The models of the list name more than 5 configs and layers together." {
+			t.Errorf("%s past the bound: %v, want the refusal of a push", tag, items[0].Refusal)
+		}
+		if b, _ := errs.BoundOf(items[0].Refusal); b != (errs.Bound{Key: errs.BoundModelLayers, Limit: 5, Value: 6}) {
+			t.Errorf("%s past the bound carries %+v", tag, b)
+		}
 	}
 }
 

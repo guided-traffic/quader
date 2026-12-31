@@ -31,6 +31,7 @@ describe('The copy dialog\'s refusals (R-STOR-019)', () => {
 
   it('R-STOR-019 Ollama\'s, Terraform\'s and Maven\'s refusals say what happened', () => {
     expect(refusalText('ollama_not_cached')).toBe("The source's cache does not hold every part of the model; pull it through the remote first.");
+    expect(refusalText('ollama_manifest_invalid')).toBe('The models this list names have more files together than Quader takes in one list, so nothing was copied.');
     // Terraform refuses a copy with copy_not_supported and conflict, each with its sentence.
     expect(refusalText('copy_not_supported')).toBe('Its format does not copy it between these two repositories.');
     expect(refusalText('conflict')).toBe('It conflicts with what the source or the target holds.');

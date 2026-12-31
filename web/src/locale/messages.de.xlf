@@ -44642,9 +44642,18 @@
         <target>Das Ziel nimmt diese Art von Image-Inhalt nicht an.</target>
       </segment>
     </unit>
-    <unit id="copy.refusal.ollama-manifest-unknown">
+    <unit id="copy.refusal.ollama-manifest-invalid">
       <notes>
         <note category="location">src/app/features/repositories/content/copy-model.ts:362</note>
+      </notes>
+      <segment>
+        <source>The models this list names have more files together than Quader takes in one list, so nothing was copied.</source>
+        <target>Die Modelle dieser Liste haben zusammen mehr Dateien, als Quader in einer Liste annimmt; es wurde nichts kopiert.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.ollama-manifest-unknown">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:363</note>
       </notes>
       <segment>
         <source>A manifest the model needs is missing in the source.</source>
@@ -44653,7 +44662,7 @@
     </unit>
     <unit id="copy.refusal.ollama-not-cached">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:363</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:364</note>
       </notes>
       <segment>
         <source>The source&apos;s cache does not hold every part of the model; pull it through the remote first.</source>
@@ -44662,7 +44671,7 @@
     </unit>
     <unit id="copy.refusal.ollama-referenced">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:364</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:365</note>
       </notes>
       <segment>
         <source>Another model in the source still uses it, so the move cannot take it out of the source.</source>
@@ -44671,7 +44680,7 @@
     </unit>
     <unit id="copy.refusal.pub-name-taken">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:365</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:366</note>
       </notes>
       <segment>
         <source>The target holds this package, or held it, under another spelling of its name.</source>
@@ -44680,7 +44689,7 @@
     </unit>
     <unit id="copy.refusal.pub-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:366</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:367</note>
       </notes>
       <segment>
         <source>The target holds this package version with other content, or held it.</source>
@@ -44689,7 +44698,7 @@
     </unit>
     <unit id="copy.refusal.pypi-file-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:367</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:368</note>
       </notes>
       <segment>
         <source>The target holds a file of this name with other content, or held it.</source>
@@ -44698,7 +44707,7 @@
     </unit>
     <unit id="copy.refusal.pypi-page-stale">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:368</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:369</note>
       </notes>
       <segment>
         <source>The source&apos;s page of this project is out of date and could not be renewed, so whether this release was yanked since is not known.</source>
@@ -44707,7 +44716,7 @@
     </unit>
     <unit id="copy.refusal.rubygems-name-taken">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:369</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:370</note>
       </notes>
       <segment>
         <source>The target holds this gem, or held it, under another spelling of its name.</source>
@@ -44716,7 +44725,7 @@
     </unit>
     <unit id="copy.refusal.rubygems-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:370</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:371</note>
       </notes>
       <segment>
         <source>The target holds this gem version&apos;s file with other content, or held it.</source>
@@ -44725,7 +44734,7 @@
     </unit>
     <unit id="copy.refusal.terraform-version-deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:371</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:372</note>
       </notes>
       <segment>
         <source>This module or provider version was deleted in the target; its number is never taken again.</source>
@@ -44734,7 +44743,7 @@
     </unit>
     <unit id="copy.refusal.terraform-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:372</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:373</note>
       </notes>
       <segment>
         <source>The target holds this version with other files.</source>
@@ -44743,7 +44752,7 @@
     </unit>
     <unit id="copy.refusal.vsx-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:373</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:374</note>
       </notes>
       <segment>
         <source>The target holds this version of the extension with another file, or held it.</source>
@@ -44752,7 +44761,7 @@
     </unit>
     <unit id="copy.fetch.conan">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:386</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:387</note>
       </notes>
       <segment>
         <source>The source lacks a file of a revision and could not fetch it.</source>
@@ -44761,7 +44770,7 @@
     </unit>
     <unit id="copy.refusal.other">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:393</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:394</note>
       </notes>
       <segment>
         <source>The target refused it.</source>
@@ -44770,7 +44779,7 @@
     </unit>
     <unit id="copy.note.go-unverified">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:402</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:403</note>
       </notes>
       <segment>
         <source>No checksum database has verified it, so virtual repositories with this target treat its module as private (GONOSUMDB). To change that, download the version with the go command through a remote whose checksum database holds it, then copy it from there.</source>
@@ -44779,7 +44788,7 @@
     </unit>
     <unit id="copy.note.conan-metadata">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:403</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:404</note>
       </notes>
       <segment>
         <source>The copy may lack files below metadata/ (build logs, software bills of materials): the source could not read them all from its upstream. The package itself is whole. Copy the version again later to add them.</source>

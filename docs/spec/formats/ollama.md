@@ -285,7 +285,8 @@ CREATE INDEX ollama_references_target ON ollama_references (repo_id, name, targe
   (package ownership and, for the name's first version, the auto claim); a tag the target holds already stays its version. A move removes
   from the source what the tag alone holds: what another tag or a manifest the move leaves still names (a layer two models share, the
   manifest another tag names) stays there and is reported as `kept_in_source` (`KeptByMove` of [move.go](../../../internal/formats/ollama/move.go),
-  [storage.md](../storage.md) Q-STOR-778). A closure of more than 4096 manifests is refused (`copy_not_supported`), and a
+  [storage.md](../storage.md) Q-STOR-778). A closure of more than 4096 manifests is refused (`copy_not_supported`), a list whose models name more configs and layers
+  together than a push takes with `ollama_manifest_invalid` ([Q-OLL-82](#q-oll-82--what-a-model-list-names-together-is-bounded)), and a
   target name or tag outside the grammar with `invalid_name` or `invalid_version`. A remote copies only what its clients pulled: an item its cache does not hold is refused with `ollama_not_cached`
   ([Q-OLL-62](#q-oll-62--a-remote-copies-only-what-it-cached)).
 
@@ -440,9 +441,10 @@ one transaction for the manifest item, the tag item, the rows and the version.
   name (`MANIFEST_BLOB_UNKNOWN` naming the child otherwise); the list's commit records each child as `child` and the child's own references
   (Q-OLL-8). A child is never a version: the list's tag is.
 - **What a push costs** follows the different files it names, not how often it names them: a child named many times is read, checked and
-  recorded once ([Q-OLL-83](#q-oll-83--a-model-a-list-names-twice-is-read-and-recorded-once)), and what a list names together is bounded
-  ([Q-OLL-82](#q-oll-82--what-a-model-list-names-together-is-bounded)). Each parse, by its number of
-  values, and the children while the push holds them, are charged to the replica's memory guard first ([Q-ARCH-1080](../architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)).
+  recorded once ([Q-OLL-83](#q-oll-83--a-model-a-list-names-twice-is-read-and-recorded-once)), and what a list names together is bounded: 4,095
+  models, 64 MiB of their manifests and 100,000 configs and layers, a shared one counted for each model
+  ([Q-OLL-82](#q-oll-82--what-a-model-list-names-together-is-bounded)). Each parse, by its number of values, and what the push holds of the
+  children, the files and their rows until it ends are charged to the replica's memory guard first ([Q-ARCH-1080](../architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)).
 - A new tag writes `package.published` with the tag as the version, the name's first with the auto claim's outcome and the
   shadowing check, as R-OCI-034 has it for an image; a moved tag is a write with `overwrite` (R-AUTHZ-029). A manifest pushed by its
   digest gives the name no version (R-OLL-002) and writes no `package.published`.
@@ -1695,7 +1697,7 @@ What multiplies by the bound, and what holds it:
 |---|---|---|
 | Rows of a push or a fill | one of `ollama_references` per layer | one statement for all |
 | The check of a push | the items of the config and the layers | one statement for all |
-| The children of a pushed list | one read and one parse per different child | 4,095 children, 64 MiB of manifests, 100,000 blobs (Q-OLL-82) |
+| The children of a pushed list | one read and one parse per different child | 4,095 children, 64 MiB of manifests, 100,000 configs and layers, a shared one counted for each model (Q-OLL-82) |
 | The fill of a small blob asks whether it is a list's child | one read of an index; before, every reference of every manifest that names the blob | `OllamaIsChild` |
 | A removal asks which manifests name each blob | one statement for all targets; before, one per blob | `OllamaReferencedByAny` |
 | A removal takes the items of a model, each with its event | 3.8 ms a layer, all in one transaction under the model's lock | none; measured below |
@@ -2015,7 +2017,7 @@ to read and 100 million layers to check in one push.
 | What a list names together | Bound | Answer past it | Bound's key | Holds for |
 |---|---|---|---|---|
 | Different models | 4,095, with the list 4,096 manifests | 400 `MANIFEST_INVALID` | `model_list_children` | a push and a remote's fetch |
-| Different configs and layers of all its models | 100,000 | 400 `MANIFEST_INVALID` | `model_layers` | a push |
+| Configs and layers of all its models, a file two models share counted for each | 100,000 | 400 `MANIFEST_INVALID`; a copy refuses the tag with `ollama_manifest_invalid` | `model_layers` | a push and the copy of a tag |
 | Bytes of its models' manifests | 64 MiB | 413 `SIZE_INVALID` | `model_manifest_bytes` | a push |
 
 | Option for the number of models | For | Against |
@@ -2024,8 +2026,19 @@ to read and 100 million layers to check in one push.
 | (b) 10,000, the entries of one document | One number | A list is stored that no copy takes |
 | (c) A few hundred | A smaller worst case | A guess: nothing in the product needs it |
 
-**Choice:** (a). A real list names a handful of models. A remote fetches each child when a client asks for it, one blob at a time, so only the
+| Option for the rows of models that share their files (package SRF-OLLREFS-1, 2026-12-31; it stands until the owner objects) | For | Against |
+|---|---|---|
+| (a) Bound them: a file counts for each model that names it (chosen) | One number, checked before the first row; ten models of the most layers one manifest may have fit | A list past it is refused |
+| (b) Write them in several transactions | No bound | A list could be read, and swept, half recorded; every reader of the rows would have to know that |
+
+**Choice:** (a) for both. The rows are written in the push's one transaction; the bound was chosen so that this transaction stays short, measured once and
+not a test. A real list names a handful of models. A remote fetches each child when a client asks for it, one blob at a time, so only the
 first bound meets a fetch; its failure in the download queue is Quader's bound and is not retried (R-CUR-034).
+
+A copy writes the same rows in one transaction, and a remote never held a list it cached against the second bound. So the walk of the
+closure counts them too and refuses the tag past it with the push's code and sentence, before anything is written; other tags of the
+same copy are taken (`takes` of
+[references.go](../../../internal/formats/ollama/references.go), `TestR_OLL_009_ACopyCountsWhatAListsModelsName`).
 
 ### Q-OLL-83 · A model a list names twice is read and recorded once
 

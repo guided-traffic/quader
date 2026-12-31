@@ -16,10 +16,17 @@ import (
 const (
 	// maxListModels bounds the different models of a list, which with the list itself are the manifests a copy takes (Q-OLL-61).
 	maxListModels = maxClosureManifests - 1
-	// maxListBlobs bounds the different configs and layers of all of them.
+	// maxListBlobs bounds the configs and layers of all of them, a file two models share counted for each: the rows a push writes, and a
+	// copy with them.
 	maxListBlobs = 100_000
 	// maxListBytes bounds the length of their manifests.
 	maxListBytes = 64 << 20
+)
+
+// What a push holds of each file it names until it ends, charged to the memory guard.
+const (
+	refBytes = 600 // a different file: its digest, its path in both checks and the row that answers it
+	rowBytes = 200 // a row a model writes for it
 )
 
 // noSize is the size of a list's child that names none.
@@ -82,7 +89,7 @@ type contents struct {
 	children []*Manifest
 	// refs are the files that must be stored under the name: a model's config and layers, or a list's children with theirs.
 	refs []reference
-	// release gives back what the children are charged to the memory guard.
+	// release gives back what the children, their files and rows are charged to the memory guard.
 	release func()
 }
 
@@ -90,6 +97,16 @@ type contents struct {
 type listBounds struct {
 	blobs int
 	bytes int64
+}
+
+// takes refuses a list whose models name n configs and layers together, past the bound.
+func (b listBounds) takes(n int) error {
+	if n <= b.blobs {
+		return nil
+	}
+	return errs.E(errs.Invalid, errs.CodeOllamaManifestInvalid,
+		"The models of the list name more than "+strconv.Itoa(b.blobs)+" configs and layers together.",
+		errs.WithBound(errs.BoundModelLayers, int64(b.blobs), int64(n)))
 }
 
 var pushBounds = listBounds{blobs: maxListBlobs, bytes: maxListBytes}
@@ -105,17 +122,20 @@ func readContents(ctx context.Context, name string, m *Manifest, b listBounds, r
 	if err != nil {
 		return nil, err
 	}
-	if !m.IsList() {
-		return &contents{refs: refs.list, release: func() {}}, nil
-	}
 	held := workmem.NewMeter(ctx, 1) // exact: each charge is known before its work
 	defer func() {
 		if err != nil {
 			held.Release()
 		}
 	}()
-	c := &contents{release: held.Release}
-	named := refs.list
+	if err := held.Add(int64(len(refs.list)) * (refBytes + rowBytes)); err != nil {
+		return nil, err
+	}
+	c := &contents{refs: refs.list, release: held.Release}
+	if !m.IsList() {
+		return c, nil
+	}
+	named, blobs := refs.list, 0
 	var total int64
 	for _, x := range named {
 		data, found, err := read(ctx, BlobPath(name, x.digest))
@@ -136,11 +156,20 @@ func readContents(ctx context.Context, name string, m *Manifest, b listBounds, r
 			return nil, errs.E(errs.Invalid, errs.CodeOllamaManifestBlobUnknown,
 				"The model list names the child "+x.digest+", which is no model stored under "+name+".")
 		}
+		own, err := namedBy(child)
+		if err != nil {
+			return nil, err
+		}
+		blobs += len(own.list)
+		if err := b.takes(blobs); err != nil {
+			return nil, err
+		}
+		before := len(refs.list)
 		if err := refs.addBlobs(child); err != nil {
 			return nil, err
 		}
-		if n := len(refs.list) - len(named); n > b.blobs {
-			return nil, overBound("a model list", "different configs and layers over all its models", errs.BoundModelLayers, b.blobs, n)
+		if err := held.Add(int64(len(refs.list)-before)*refBytes + int64(len(own.list))*rowBytes); err != nil {
+			return nil, err
 		}
 		c.children = append(c.children, child)
 	}

@@ -80,6 +80,11 @@ A tag's page opens on the tab **Model** (**Models** for a model list): the param
 
 Both read only what the repository stored, never the upstream.
 
+## Copy a model
+
+A tag is copied with every file it needs, also under another name. From a remote it can be copied once all of them were pulled through it.
+A model list whose models name more than 100,000 files together is not copied, as it could not be pushed.
+
 ## Delete a model
 
 Delete a tag on its page; the model goes with its last tag, to the [trash can](../use/trash-can.md).

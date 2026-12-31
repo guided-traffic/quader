@@ -2603,6 +2603,7 @@ const (
 	CopyCodeOciReferenced             CopyCode = "oci_referenced"
 	CopyCodeOciTagInvalid             CopyCode = "oci_tag_invalid"
 	CopyCodeOciUnsupported            CopyCode = "oci_unsupported"
+	CopyCodeOllamaManifestInvalid     CopyCode = "ollama_manifest_invalid"
 	CopyCodeOllamaManifestUnknown     CopyCode = "ollama_manifest_unknown"
 	CopyCodeOllamaNotCached           CopyCode = "ollama_not_cached"
 	CopyCodeOllamaReferenced          CopyCode = "ollama_referenced"
@@ -2752,6 +2753,8 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeOciTagInvalid:
 		return true
 	case CopyCodeOciUnsupported:
+		return true
+	case CopyCodeOllamaManifestInvalid:
 		return true
 	case CopyCodeOllamaManifestUnknown:
 		return true

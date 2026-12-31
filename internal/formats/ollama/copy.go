@@ -30,7 +30,8 @@ const maxClosureManifests = 4096
 // child's config and layers. Each item lands at the same place under v.TargetPackage, the tag as v.TargetVersion.
 //
 // A local repository holds every item its manifests name. A remote holds what its clients pulled: an item of the closure its cache does
-// not hold is refused with ollama_not_cached, and so is the copy (Q-OLL-62). A remote's tag is a cached document, no item: the target's
+// not hold is refused with ollama_not_cached, and so is the copy (Q-OLL-62). A list whose models name more files together than a push takes
+// is refused at its tag, so that the copy of other tags beside it goes on (Q-OLL-82). A remote's tag is a cached document, no item: the target's
 // tag item is linked to the manifest item the document names.
 func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, repo formats.RepoRef, v formats.CopyVersion) ([]formats.ClosureItem, error) {
 	name, tag, err := copySource(v)
@@ -57,6 +58,9 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 	w := &closureWalk{st: st, repo: repo, name: name, seen: map[[32]byte]bool{}, blobSeen: map[[32]byte]bool{}}
 	if err := w.walk(ctx, root); err != nil {
 		return nil, err
+	}
+	if w.listed > pushBounds.blobs {
+		return []formats.ClosureItem{{Source: path, Target: TagPath(toName, toTag), Refusal: pushBounds.takes(w.listed)}}, nil
 	}
 	return w.items(ctx, path, root, toName, toTag)
 }
@@ -97,9 +101,12 @@ type closureWalk struct {
 	child         map[[32]byte]bool
 	blobs         [][32]byte
 	blobSeen      map[[32]byte]bool
+	// listed counts the configs and layers the models of a list name, a shared one for each: the rows the copy writes for them.
+	listed int
 }
 
-// walk reads the graph from root breadth first: per manifest its row and its references.
+// walk reads the graph from root breadth first: per manifest its row and its references. What a list's models name together is held to the
+// bound of a push (Q-OLL-82), since a remote cached the list and each model apart.
 func (w *closureWalk) walk(ctx context.Context, root [32]byte) error {
 	w.child = map[[32]byte]bool{}
 	queue := [][32]byte{root}
@@ -131,10 +138,17 @@ func (w *closureWalk) walk(ctx context.Context, root [32]byte) error {
 			case r.Kind == rows.KindChild:
 				w.child[r.Target] = true
 				queue = append(queue, r.Target)
+				continue
 			case !w.blobSeen[r.Target]:
 				w.blobSeen[r.Target] = true
 				w.blobs = append(w.blobs, r.Target)
 			}
+			if w.child[d] {
+				w.listed++
+			}
+		}
+		if w.listed > pushBounds.blobs {
+			return nil // VersionClosure refuses the tag
 		}
 	}
 	return nil

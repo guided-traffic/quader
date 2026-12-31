@@ -30,7 +30,7 @@ names, however often it names them (R-OLL-009, [references.go](../../internal/fo
 flowchart LR
   L["list, at most 4 MiB<br/>10,000 entries"] --> D["different models<br/>at most 4,095"]
   D --> R["each read and parsed once<br/>64 MiB together"]
-  R --> B["different configs and layers<br/>at most 100,000"]
+  R --> B["configs and layers, counted for each model<br/>at most 100,000"]
   B --> C["one check, one commit"]
 ```
 
@@ -38,7 +38,8 @@ flowchart LR
 |---|---|
 | The memory of a parse | charged to the replica's memory guard by its number of values before it starts, at a push, at a remote's fetch and on a screen; no room answers 503 ([Q-ARCH-1080](../spec/architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)) |
 | The memory of a list's models | twice their bytes, charged until the push ends |
-| What a list names together | the bounds of [Q-OLL-82](../spec/formats/ollama.md#q-oll-82--what-a-model-list-names-together-is-bounded); nothing is stored past one |
+| The memory of the check | a fixed amount for each file and each row, charged until the push ends, for a single model too |
+| What a list names together | the bounds of [Q-OLL-82](../spec/formats/ollama.md#q-oll-82--what-a-model-list-names-together-is-bounded); nothing is stored past one. The rows a list writes are bounded with it: its models name at most 100,000 configs and layers together, a shared one counted for each model. The copy of a tag, from a remote too, is held to the same number |
 | A false size | a stored file must have the declared size; one digest with two sizes is refused; a sum stops at the largest number ([Q-OLL-84](../spec/formats/ollama.md#q-oll-84--one-digest-has-one-size-and-a-sum-of-sizes-stops-at-the-largest-number)) |
 
 ## After a restore
@@ -77,13 +78,6 @@ The job `ollama-sweep` runs hourly on a `worker` replica ([sweep.go](../../inter
   trash can off, the deletion of a whole name can cost an earlier deletion its restore.
 - [H-4735](oci-content.md#h-4735--a-manifest-without-its-row-waits-for-a-person): a model whose row is lost and cannot be read
   again keeps its name from the sweep until somebody pushes it again.
-
-### H-4882 · The rows of a list's models are bounded only by their manifests' bytes
-
-A push writes one row for each file each model of a list names, so models that share their layers write a row per model and layer. The
-100,000 different files do not bound that; the 64 MiB do, at about 600,000 rows [derived: 112 bytes a layer at the least], in one
-transaction. The memory of the check's paths is not charged either. **Live today**, for who may deploy and has pushed those models one by
-one before. What makes it real: thousands of small manifests made for it. Not measured.
 
 ### H-4731 · A layer reused after the grace can be swept before its manifest arrives
 

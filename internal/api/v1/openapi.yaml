@@ -38726,6 +38726,7 @@ components:
             - oci_referenced
             - oci_tag_invalid
             - oci_unsupported
+            - ollama_manifest_invalid
             - ollama_manifest_unknown
             - ollama_not_cached
             - ollama_referenced

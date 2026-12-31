@@ -116,8 +116,8 @@ func TestR_OLL_009_AListReadsAndRecordsEachModelItNamesOnce(t *testing.T) {
 }
 
 // TestR_OLL_009_APushChargesWhatItReadsToTheMemoryGuard: the parse of the manifest and of each child is charged by its values before it
-// starts and given back when it ends; twice the bytes of the children stay charged until the request ends, a child named twice once; and a
-// refused charge answers 503 and stores nothing. Milliseconds; two models of three blobs of bytes.
+// starts and given back when it ends; twice the bytes of the children, and what their files and rows hold, stay charged until the request
+// ends, a child named twice once; and a refused charge answers 503 and stores nothing. Milliseconds; two models of three blobs of bytes.
 func TestR_OLL_009_APushChargesWhatItReadsToTheMemoryGuard(t *testing.T) {
 	const name = "team/llama"
 	fx := newFixture(t)
@@ -145,8 +145,8 @@ func TestR_OLL_009_APushChargesWhatItReadsToTheMemoryGuard(t *testing.T) {
 		t.Fatalf("the push: %d %s", r.Code, r.Body)
 	}
 	la, lb := int64(len(a)), int64(len(b))
-	cost := workmem.JSONCost
-	if want := []int64{cost(list), 2 * la, cost(a), 2 * lb, cost(b)}; !slices.Equal(c.asked, want) {
+	cost, file := workmem.JSONCost, int64(refBytes+rowBytes)
+	if want := []int64{cost(list), 2 * file, 2 * la, cost(a), 3 * file, 2 * lb, cost(b), 3 * file}; !slices.Equal(c.asked, want) {
 		t.Errorf("charged %v, want %v", c.asked, want)
 	}
 	if c.held != 0 || c.most < 2*la+2*lb+cost(b) {
@@ -209,19 +209,24 @@ func TestR_OLL_004_TheSizesOfAModelNeverWrap(t *testing.T) {
 	}
 }
 
-// TestR_OLL_009_WhatAListNamesTogetherIsBounded: the different configs and layers of a list's models and the length of their manifests are
-// bounded over all of them, a file two models share counting once; at the bound the list is read, one past it is refused with the bound's
+// TestR_OLL_009_WhatAListNamesTogetherIsBounded: the configs and layers of a list's models and the length of their manifests are bounded
+// over all of them, a file two models share counted for each, as each writes its row; at the bound the list is read, one past it is refused with the bound's
 // key, and every charge is given back. A blob two models name with different sizes refuses the list. Microseconds, with lowered bounds.
 func TestR_OLL_009_WhatAListNamesTogetherIsBounded(t *testing.T) {
 	const name = "team/llama"
 	cfgA, layersA := model("a")
 	cfgB, layersB := model("b")
-	a, b := manifestOf(cfgA, layersA), manifestOf(cfgB, append(layersB, layersA[0])) // six files, one of them shared
+	a, b := manifestOf(cfgA, layersA), manifestOf(cfgB, append(layersB, layersA[0])) // seven rows of six files
 	shared := `"digest":"` + layersA[0].digest() + `","size":`
 	lying := []byte(strings.Replace(string(b), shared, shared+"1", 1))
 	stored := map[string][]byte{BlobPath(name, digest(a)): a, BlobPath(name, digest(b)): b, BlobPath(name, digest(lying)): lying}
+	same := make([][]byte, 4) // four models of the same three files
+	for i := range same {
+		same[i] = bytes.Replace(a, []byte("{"), fmt.Appendf(nil, `{"n":%d,`, i), 1)
+		stored[BlobPath(name, digest(same[i]))] = same[i]
+	}
 	read := func(_ context.Context, path string) ([]byte, bool, error) { d, ok := stored[path]; return d, ok, nil }
-	both := int64(len(a) + len(b))
+	both, three := int64(len(a)+len(b)), int64(3*len(same[0]))
 	for _, c := range []struct {
 		what    string
 		list    []byte
@@ -229,21 +234,24 @@ func TestR_OLL_009_WhatAListNamesTogetherIsBounded(t *testing.T) {
 		code    string
 		bound   errs.Bound
 		further string
+		held    int64 // until the release, where the list is read
 	}{
-		{"at both bounds", listOf(a, b, a), listBounds{6, both}, "", errs.Bound{}, ""},
-		{"a blob past the bound", listOf(a, b), listBounds{5, both}, errs.CodeOllamaManifestInvalid, errs.Bound{Key: errs.BoundModelLayers, Limit: 5, Value: 6}, "more than 5"},
-		{"a byte past the bound", listOf(a, b), listBounds{6, both - 1}, errs.CodeOllamaSizeInvalid, errs.Bound{Key: errs.BoundModelManifestBytes, Limit: both - 1, Value: both}, "together"},
-		{"one blob with two sizes", listOf(a, lying), pushBounds, errs.CodeOllamaManifestInvalid, errs.Bound{}, "two sizes"},
-		{"a child that is not stored", listOf(a, []byte("none")), pushBounds, errs.CodeOllamaManifestBlobUnknown, errs.Bound{}, digest([]byte("none"))},
+		{"at both bounds", listOf(a, b, a), listBounds{7, both}, "", errs.Bound{}, "", 2*both + (2+6)*refBytes + (2+7)*rowBytes},
+		{"three models that share their files", listOf(same[:3]...), listBounds{10, 1 << 20}, "", errs.Bound{}, "", 2*three + (3+3)*refBytes + (3+9)*rowBytes},
+		{"a fourth", listOf(same...), listBounds{10, 1 << 20}, errs.CodeOllamaManifestInvalid, errs.Bound{Key: errs.BoundModelLayers, Limit: 10, Value: 12}, "The models of the list name more than 10 configs and layers together.", 0},
+		{"a file past the bound", listOf(a, b), listBounds{6, both}, errs.CodeOllamaManifestInvalid, errs.Bound{Key: errs.BoundModelLayers, Limit: 6, Value: 7}, "more than 6", 0},
+		{"a byte past the bound", listOf(a, b), listBounds{7, both - 1}, errs.CodeOllamaSizeInvalid, errs.Bound{Key: errs.BoundModelManifestBytes, Limit: both - 1, Value: both}, "together", 0},
+		{"one blob with two sizes", listOf(a, lying), pushBounds, errs.CodeOllamaManifestInvalid, errs.Bound{}, "two sizes", 0},
+		{"a child that is not stored", listOf(a, []byte("none")), pushBounds, errs.CodeOllamaManifestBlobUnknown, errs.Bound{}, digest([]byte("none")), 0},
 	} {
 		ch := &charger{}
 		got, err := readContents(workmem.With(t.Context(), ch), name, mustParse(t, c.list, TypeList), c.bounds, read)
 		if c.code == "" {
-			if err != nil || len(got.children) != 2 || len(got.refs) != 2+6 {
-				t.Fatalf("%s: %v, %+v; want two children and eight files", c.what, err, got)
+			if err != nil {
+				t.Fatalf("%s: %v", c.what, err)
 			}
-			if ch.held != 2*both {
-				t.Errorf("%s: %d bytes held, want %d until the release", c.what, ch.held, 2*both)
+			if ch.held != c.held {
+				t.Errorf("%s: %d bytes held for %d models and %d files, want %d until the release", c.what, ch.held, len(got.children), len(got.refs), c.held)
 			}
 			got.release()
 		} else {

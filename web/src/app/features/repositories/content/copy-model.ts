@@ -359,6 +359,7 @@ export function copyRefusals(): Record<CopyCode, string> {
     oci_referenced: $localize`:@@copy.refusal.oci-referenced:Another image in the source still uses it, so the move cannot take it out of the source.`,
     oci_tag_invalid: $localize`:@@copy.refusal.oci-tag-invalid:The tag is not valid in the target.`,
     oci_unsupported: $localize`:@@copy.refusal.oci-unsupported:The target does not take this kind of image content.`,
+    ollama_manifest_invalid: $localize`:@@copy.refusal.ollama-manifest-invalid:The models this list names have more files together than Quader takes in one list, so nothing was copied.`,
     ollama_manifest_unknown: $localize`:@@copy.refusal.ollama-manifest-unknown:A manifest the model needs is missing in the source.`,
     ollama_not_cached: $localize`:@@copy.refusal.ollama-not-cached:The source's cache does not hold every part of the model; pull it through the remote first.`,
     ollama_referenced: $localize`:@@copy.refusal.ollama-referenced:Another model in the source still uses it, so the move cannot take it out of the source.`,
