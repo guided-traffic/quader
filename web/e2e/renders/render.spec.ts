@@ -8,7 +8,7 @@ import { awaitAnswersOnUnroute, endScreen } from './routes';
 import { watchWrites } from './writes';
 import { watchPresses } from './presses';
 import { egressDenied } from './egress';
-import { debug, resizeAndSettle, settleAct, settleLoad } from './settle';
+import { debug, resizeAndSettle, settleAct, settleLoad, settlePictures } from './settle';
 import { staleDocsShots, uncomparedDocsShots } from './docs-shots';
 import { TALL_PAGE_MARGIN, tallPage } from './tall-page';
 import { lowContrast } from './contrast';
@@ -236,6 +236,8 @@ async function shoot(
   grown: Shot['regions'] | null,
 ): Promise<{ shot: Shot; first: Shot['regions'] }> {
   const view = page.viewportSize() ?? { width, height: 900 };
+  // The scheme's own pictures, and those below the window, before anything is measured.
+  const missing = await settlePictures(page);
   // Before the window grows to the page's length: a box that scrolls by itself has its scrollbar now.
   const first = grown ?? (view.height <= heightOf(width) ? await page.evaluate(sidewaysRegions) : []);
   let height = view.height;
@@ -344,6 +346,7 @@ async function shoot(
       }
     }
   }
+  findings.push(...missing.map((detail) => ({ check: 'picture', what: 'img', text: '', detail, count: 1 })));
   // Every text and icon against what it is painted on (R-UI-044, Q-UI-2147), in each scheme: the colours are the scheme's.
   findings.push(...(await page.evaluate(lowContrast)));
   const judged = judge(screen.id, findings);

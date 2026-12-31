@@ -6,7 +6,7 @@ import { locale } from './paths';
 import { trackRequests, watchCalls } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
 import { KEEP_OPEN, screens } from './screens';
-import { settle } from './settle';
+import { settle, settlePictures } from './settle';
 
 /**
  * `make docs-shots [GREP=<id>]` (R-UI-276, Q-UI-1674; docs-shots.ts): each screenshot of the documentation, taken from the render seed
@@ -70,6 +70,7 @@ for (const shot of docsShots) {
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await settle(page);
+      expect(await settlePictures(page), `the pictures of the docs shot ${shot.id}`).toEqual([]);
       await shootRegion(page, region, shot, scheme);
     }
     await page.emulateMedia({ colorScheme: 'light' });

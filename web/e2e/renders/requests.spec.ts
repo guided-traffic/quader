@@ -7,7 +7,7 @@ import { DOCUMENT_HEADER, callsBegun, openCalls, trackRequests, watchCalls } fro
 import { problem } from './answer';
 import { egressDenied } from './egress';
 import { awaitAnswersOnUnroute, endScreen, holdCalls, isHeld, replaceRoutes } from './routes';
-import { resizeAndSettle, settle, settleAct, settleLoad } from './settle';
+import { resizeAndSettle, settle, settleAct, settleLoad, settlePictures } from './settle';
 
 /**
  * The calls `settle` of the render run waits for (requests.ts), and what a screen's load (`settleLoad`), a resize (`resizeAndSettle`)
@@ -489,6 +489,59 @@ test('a load does not wait for a call the walk holds', async ({ context }) => {
   expect(Date.now() - t0).toBeLessThan(5_000);
   expect([...openCalls(page)].some((r) => isHeld(r))).toBe(true);
   await release();
+});
+
+// A picture below the window's first screen that loads lazily was missing in a pass's picture of a documentation page: the window grew to
+// the page's length and the screenshot was taken before the picture had come.
+test.describe('the pictures of a page', () => {
+  const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8"/></svg>';
+  /** A page with a lazy picture far below the window, one of the other scheme that is not shown, and the pictures of `more`. */
+  async function pictured(context: BrowserContext, more: string, low: (route: Route) => Promise<void>): Promise<{ page: Page; asked: string[] }> {
+    const page = await context.newPage();
+    const asked: string[] = [];
+    await page.route('http://pictures.test/**', (route) => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname !== '/') asked.push(pathname);
+      if (pathname === '/low.svg') return low(route);
+      if (pathname === '/gone.svg') return route.fulfill({ status: 404 });
+      // answer-untyped: the test's own page of HTML, no call of the API.
+      return route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html><title>pictures</title><div style="block-size: 20000px"></div>
+          <img id="low" src="/low.svg" alt="" width="8" height="8" loading="lazy" decoding="async"><img src="/dark.svg" alt="" loading="lazy" hidden>${more}`,
+      });
+    });
+    await page.goto('http://pictures.test/');
+    return { page, asked };
+  }
+
+  test('the pictures stand only once a lazy one below the window has come, and one that is not shown is not asked for', async ({ context }) => {
+    let release = (): void => undefined;
+    const held = new Promise<void>((done) => (release = done));
+    // answer-untyped: a picture, no call of the API.
+    const { page, asked } = await pictured(context, '', (route) => held.then(() => route.fulfill({ contentType: 'image/svg+xml', body: PICTURE })));
+    let ended = false;
+    const wait = settlePictures(page).then((missing) => ((ended = true), missing));
+    await expect.poll(() => asked).toEqual(['/low.svg']);
+    // A round trip to the page, whose wait began before it.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+    expect(ended, 'the wait ended while the picture was held').toBe(false);
+    release();
+    expect(await wait).toEqual([]);
+    expect(await page.locator('#low').evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBe(8);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    expect(asked).toEqual(['/low.svg']);
+    await page.close();
+  });
+
+  test('a picture that fails, and one that does not come in time, are named by their address', async ({ context }) => {
+    let release = (): void => undefined;
+    const held = new Promise<void>((done) => (release = done));
+    const { page } = await pictured(context, '<img src="/gone.svg?v=1" alt="">', (route) => held.then(() => route.abort()));
+    expect(await settlePictures(page, 200)).toEqual(['the picture /low.svg had not come after 0.2 s', 'the picture /gone.svg?v=1 did not load']);
+    release();
+    await page.close();
+  });
 });
 
 test('a load on a page that does not watch its calls waits as settle does', async ({ context }) => {

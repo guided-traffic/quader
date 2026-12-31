@@ -11322,3 +11322,14 @@ No render, no stack. With 25 formats the same.
 No test. Measured on the development machine (`darwin/arm64`) with other work running beside it [V]: a reload of a walk waits 105 to 191 ms
 (median) where it waited 502 to 623 ms, and four screens with many reloads take 2 to 10 s less each
 ([build-and-test.md](build-and-test.md#a-screens-loads)). With 25 formats nothing grows.
+
+## 664. What a render that waits for its pictures adds (SRF-DOCSPAGERENDER-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Layout fixture, three engines | the two cases of `the pictures of a page` (`requests.spec.ts`) | 0.2 and 0.3 s in Chromium, 1.0 and 1.1 s in Firefox, 0.5 and 0.5 s in WebKit | a page of 500 bytes and a picture of 100 | `ui-layout-fixtures` about 2 s on its two workers |
+| Renders | `settlePictures` before each picture | 7 ms a picture (median), 23 ms at the 95th percentile | none | nothing on a push; the nightly's render parts together 217 s of browser time for 23,160 pictures, divided by their workers |
+
+With 25 formats the same: the wait is per picture taken, and a page without a picture answers at once.

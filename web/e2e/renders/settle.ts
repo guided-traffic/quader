@@ -193,6 +193,46 @@ export async function settleAct(page: Page): Promise<'calls' | 'frames'> {
 }
 
 /**
+ * Waits until every picture the page shows has come and is decoded, also one below the window that loads lazily: each is told to load at
+ * once, so the page is not scrolled. One that is not shown (the other scheme's) is neither loaded nor waited for, so a change of the
+ * scheme asks again. Answers a sentence for each picture still shown that failed or had not come after `bound` ms, by its address; one
+ * the app replaced after its error is the app's own answer to it. Without it a pass pictured a documentation page whose screenshot had
+ * not come: the window had just grown to the page's length.
+ */
+export async function settlePictures(page: Page, bound = 10_000): Promise<string[]> {
+  const t0 = Date.now();
+  const missing = await page.evaluate(pictures, bound);
+  debug(`pictures: ${Date.now() - t0} ms`);
+  return missing;
+}
+
+/** The wait of `settlePictures` in the page. */
+async function pictures(bound: number): Promise<string[]> {
+  const shown = [...document.images].filter((img) => (img.getAttribute('src') ?? img.getAttribute('srcset') ?? '') !== '' && img.checkVisibility());
+  const state = new Map<HTMLImageElement, string>();
+  let timer = 0;
+  const late = new Promise<string>((done) => (timer = window.setTimeout(done, bound, `had not come after ${bound / 1000} s`)));
+  await Promise.all(
+    shown.map(async (img) => {
+      img.loading = 'eager';
+      img.decoding = 'sync';
+      state.set(img, await Promise.race([img.decode().then(() => '', () => 'did not load'), late]));
+    }),
+  );
+  // A timer left behind is one of the page's, which the next look of `settle` would wait for.
+  clearTimeout(timer);
+  if (![...state.values()].some((why) => why !== '')) return [];
+  // The app puts something else in the place of a picture that failed, a frame after its error; a changed address fails the first decode.
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  return shown
+    .filter((img) => state.get(img) !== '' && img.isConnected && img.checkVisibility() && !(img.complete && img.naturalWidth > 0))
+    .map((img) => {
+      const url = new URL(img.currentSrc || img.src, location.href);
+      return `the picture ${url.pathname}${url.search} ${state.get(img)}`;
+    });
+}
+
+/**
  * Sets the window's size and waits until the screen stands still in it. A change of the window's height begins no call of the app's
  * API: its observers of the window lay out and measure, and its breakpoints are widths. So when the resize began no call (watchCalls of
  * requests.ts counts them in the page) and none is open, the screen stands still once its document changed in none of three frames in a
