@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/netip"
@@ -127,7 +128,14 @@ func WithResolved(ctx context.Context, info RequestInfo) context.Context {
 // so a refusal of the chain's own stages - authentication, the host check, the
 // in-flight limit, a rate limit - reaches a package client in the form it parses
 // (R-ARCH-023, Q-ARCH-214).
+//
+// The error a handler ends with after [Bound] cut it off is an answer nobody gets: it is logged at debug level, beside the cut's own
+// line, and nothing is written.
 func Problem(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(context.Cause(r.Context()), ErrHandlerTimeout) {
+		errs.LogDropped(Logger(r.Context()), r, RequestID(r.Context()), err, "the handler ended after its bound")
+		return
+	}
 	if sh := shapeFor(r); sh != nil {
 		sh(w, r, err)
 		return

@@ -1,16 +1,20 @@
 package httpserver
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 // TestR_API_017_ASlowHandlerIsCutOffAtItsBound: a synchronous handler that has not answered within its bound gets 503
@@ -122,5 +126,51 @@ func TestR_API_017_ABoundedHandlerReadsItsCutFromItsContext(t *testing.T) {
 	}
 	if _, ok := read(true); ok {
 		t.Error("an exempt handler read a cut")
+	}
+}
+
+// TestR_API_017_ACutIsOneFailureInTheLog: the cut of a handler is one line at Error, the 503 the client got; the error the handler ends
+// with after it is a line at Debug that says where it waited. A handler that answers in time logs its failure at Error.
+func TestR_API_017_ACutIsOneFailureInTheLog(t *testing.T) {
+	type line struct{ Level, Msg, Code, Op, Cause string }
+	serve := func(h http.HandlerFunc, bound time.Duration) (int, []line) {
+		var buf bytes.Buffer
+		log := slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+		ended := make(chan struct{})
+		r := httptest.NewRequest(http.MethodGet, "/api/v1/slow", nil)
+		r = r.WithContext(observability.ContextWithLogger(r.Context(), log))
+		rec := httptest.NewRecorder()
+		Bound(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			defer close(ended)
+			h(w, r)
+		}), bound, nil).ServeHTTP(rec, r)
+		<-ended
+		var lines []line
+		for dec := json.NewDecoder(&buf); dec.More(); {
+			var l line
+			if err := dec.Decode(&l); err != nil {
+				t.Fatal(err)
+			}
+			lines = append(lines, l)
+		}
+		slices.SortFunc(lines, func(a, b line) int { return strings.Compare(b.Level, a.Level) }) // the cut and the handler race for the log
+		return rec.Code, lines
+	}
+	fails := func(w http.ResponseWriter, r *http.Request) {
+		Problem(w, r, errs.Wrap(errors.New("the wait for a row ended"), "tokens.List"))
+	}
+	status, lines := serve(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+		fails(w, r)
+	}, 20*time.Millisecond)
+	if status != http.StatusServiceUnavailable || len(lines) != 2 || lines[0].Level != "ERROR" || lines[0].Code != errs.CodeHandlerTimeout {
+		t.Fatalf("status %d, log %+v", status, lines)
+	}
+	if want := (line{"DEBUG", "the handler ended after its bound", errs.CodeInternal, "tokens.List", "the wait for a row ended"}); lines[1] != want {
+		t.Fatalf("the handler's own end is logged as %+v, want %+v", lines[1], want)
+	}
+	status, lines = serve(fails, time.Minute)
+	if status != http.StatusInternalServerError || len(lines) != 1 || lines[0].Level != "ERROR" || lines[0].Msg != "request failed" {
+		t.Fatalf("status %d, log %+v", status, lines)
 	}
 }

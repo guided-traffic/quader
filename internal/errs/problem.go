@@ -365,6 +365,22 @@ func FailureLevel(r *http.Request, status int, e *Error) (slog.Level, bool) {
 // LogAnswer logs an answered error: a failure at the level of [FailureLevel] with the cause, a refusal at debug level (R-ARCH-023), each
 // with the error's Cache-Status where it carries one. A nil log logs nothing.
 func LogAnswer(log *slog.Logger, r *http.Request, requestID string, p Problem, e *Error) {
+	level, failed := FailureLevel(r, p.Status, e)
+	msg := "request rejected"
+	if failed {
+		msg = "request failed"
+	}
+	logError(log, r, requestID, p, e, level, msg)
+}
+
+// LogDropped logs at debug level, with the message msg, an error whose request was answered without it, with the members a failure's
+// line has. A nil log logs nothing.
+func LogDropped(log *slog.Logger, r *http.Request, requestID string, err error, msg string) {
+	p, e := ProblemFor(r, err, requestID)
+	logError(log, r, requestID, p, e, slog.LevelDebug, msg)
+}
+
+func logError(log *slog.Logger, r *http.Request, requestID string, p Problem, e *Error, level slog.Level, msg string) {
 	if log == nil {
 		return
 	}
@@ -384,11 +400,6 @@ func LogAnswer(log *slog.Logger, r *http.Request, requestID string, p Problem, e
 	// to it: a fetch's fwd-status=404 or a negative entry's hit (repositories-and-proxy.md R-REPO-047).
 	if cs := e.Headers["Cache-Status"]; cs != "" {
 		attrs = append(attrs, "cache_status", cs)
-	}
-	level, failed := FailureLevel(r, p.Status, e)
-	msg := "request rejected"
-	if failed {
-		msg = "request failed"
 	}
 	ctx := context.Background()
 	if r != nil {

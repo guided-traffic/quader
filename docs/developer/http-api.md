@@ -504,7 +504,8 @@ they call `pre.Require()` themselves, where a resource behind the generated wrap
      operation whose success answer can reach it is never compressed (`TestR_API_017_EveryAnswerTheDocumentSaysHoldsASecretIsMarked`
      fails for a `no-store` secret note that reaches no mark);
    - an export or a download whose size decides its time gets `x-quader-duration: transfer`, which also keeps it
-     uncompressed, an event stream `stream`; any other operation is cut off after `api.handler_timeout`.
+     uncompressed, an event stream `stream`; any other operation is cut off after `api.handler_timeout`. The cut is one line of the
+     log at the level Error; what the handler ends with afterwards is a line at Debug, "the handler ended after its bound".
    Run `make generate`.
 4. **Handlers** in `internal/api/v1/<resource>_api.go` (they implement the generated method; the authorization step has run):
 

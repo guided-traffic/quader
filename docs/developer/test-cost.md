@@ -13317,3 +13317,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/api/v1` | an assertion in `TestIdempotencyKeyAndBodyHash`: a refused body is not decoded | under 0.1 s | a body of 500 KB made in the test | none measurable |
 
 With 25 formats the same: a format adds no body of its own.
+
+## 844. What the one line of a cut handler adds (SRF-HANDLERCUTLOG-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/httpserver` | `TestR_API_017_ACutIsOneFailureInTheLog`: a handler cut after 20 ms, one that answers in time | under 0.1 s | none | none measurable |
+
+With 25 formats the same: a format's routes are not cut.
