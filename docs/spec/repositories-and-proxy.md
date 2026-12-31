@@ -7324,7 +7324,8 @@ a remote member's cache), `upstream` (an artifact fetched from, or a merge that 
 document from, an upstream) and `none` (404 or a failure). A format that walks the members itself (OCI) counts its walk the same
 way through `Resolver.Resolved` (ADR-321). `quader_shadow_checks_total` counts the
 checks that ran: a write that the check does not apply to (L already holds a version, or a claim of
-L covers the name) is not counted (Q-REPO-115).
+L covers the name) is not counted (Q-REPO-115). It counts checks, not names: a check repeated in a job or in a transaction that runs
+again counts again.
 
 - Metrics: the remote-repository metrics of [operations-and-observability.md](operations-and-observability.md)
   apply as defined there (`quader_remote_cache_lookups_total`, `quader_remote_upstream_requests_total`,

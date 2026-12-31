@@ -11112,3 +11112,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/oci` | `TestR_OCI_012_TheClientsMountAloneIsMarkedAsOne` | under 0.01 s | a blob and a manifest under a kilobyte | none measurable |
 
 With 25 formats the same: one format takes a mount that names its source.
+
+## 646. What the target's refusals before a copy's fetch add (SRF-COPYFETCHORDER-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/files` | `TestR_STOR_019_ATargetsRefusalComesBeforeTheFetch`, eight cases and one | under 0.01 s | rows in memory | none measurable |
+| Unit, `internal/files` | `TestR_AUTHZ_029_ALookAtARepositoryRecordsNoRefusal`, `TestR_AUTHZ_029_ATrashRequestRecordsTheRefusalItGives` | under 0.01 s | rows in memory | none measurable |
+
+With 25 formats the same: the target's questions know no format.

@@ -27,15 +27,42 @@ func (c Caller) sees(ctx context.Context, at authz.Coordinate, dec authz.Decisio
 	if dec.Status() != 403 {
 		return dec.Err()
 	}
-	at.Actions = []authz.Action{authz.Manage}
-	if c.Access.Decide(ctx, at).Allowed() {
+	return c.mayKnow(ctx, at)
+}
+
+// mayKnow is what sees asks of a caller who may not write at the coordinate: `manage` there, then the read of the repository. Both are
+// asked without a record, because the answer only chooses what the caller is told (R-AUTHZ-029, Q-AUTHZ-134); a refused read is decided
+// once more by Decide, which records it and says whether the caller may know the repository: only a 403 says so, a hidden repository is
+// its 404 and a caller without a credential the 401 it gets for a missing one too. A question that is not answered goes on to that
+// decision too.
+func (c Caller) mayKnow(ctx context.Context, at authz.Coordinate) error {
+	if ok, err := c.quietly(ctx, at, authz.Manage); err == nil && ok {
 		return nil
 	}
 	read := authz.Coordinate{Repository: at.Repository, Kind: authz.KindMetadata, Actions: []authz.Action{authz.Read}}
-	if d := c.Access.Decide(ctx, read); d.Outcome == authz.DenyHidden {
+	if ok, err := c.quietly(ctx, read, authz.Read); err == nil && ok {
+		return nil
+	}
+	if d := c.Access.Decide(ctx, read); !d.Allowed() && d.Status() != 403 {
 		return d.Err()
 	}
 	return nil
+}
+
+// quietly decides one action at the coordinate, its package and version included, without a record.
+func (c Caller) quietly(ctx context.Context, at authz.Coordinate, a authz.Action) (bool, error) {
+	ok, err := c.Access.PathsAllowed(ctx, at, a, []string{at.Path}, func(string) (string, string) { return at.Package, at.Version })
+	return err == nil && len(ok) == 1 && ok[0], err
+}
+
+// writesOrKnows passes a caller who may deploy at the coordinate or may know its repository, without a record of the refused write, which
+// is no answer to anybody; writes says which of the two it is. The error is the 404 of a missing repository, or that of a question that
+// is not answered.
+func (c Caller) writesOrKnows(ctx context.Context, at authz.Coordinate) (writes bool, err error) {
+	if writes, err = c.quietly(ctx, at, authz.Deploy); err != nil || writes {
+		return writes, err
+	}
+	return false, c.mayKnow(ctx, at)
 }
 
 // readable answers for each path of a repository whether the caller may read the file and find it in a listing: a copy and a

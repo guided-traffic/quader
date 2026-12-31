@@ -5197,8 +5197,9 @@ writer kept the old grants. (2) The rate-limit exemption of administrators and t
 with `context.Background()` and an error became 401.
 
 **Choice:** (1) the hint requests a `message` build that is skipped only when the index label equals the epochs the hint read;
-(2) `Engine.Holds` / `v1.Holds` answer without an audit event, with `authz.ContentBypass`; (3) `Options.AnonymousAccess` takes the
-request's context and is read once per request, an error is 503 `authz_stale`.
+(2) `Engine.Holds` / `v1.Holds` answer without an audit event, with `authz.ContentBypass`, and so do the questions by which a copy or the
+trash learns whether a caller may know a repository (`Caller.mayKnow`), of which only a refused read of the repository is recorded;
+(3) `Options.AnonymousAccess` takes the request's context and is read once per request, an error is 503 `authz_stale`.
 
 **Rationale:** each follows from R-AUTHZ-028, R-AUTHZ-029 and R-AUTH-037 as written. The development agent would revisit (2) if a
 probe must be counted.

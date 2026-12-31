@@ -63,15 +63,23 @@ func (s *Service) trashStore() (TrashStore, error) {
 // TrashRepo resolves the repository a trash request names: a repository the caller cannot see is the 404 of a missing one, as for a
 // copy's target. It asks for the repository as a whole, which a grant on some of its packages or paths passes, and not for the path a
 // request narrows to: the path may be a folder above what the caller holds, and what it may see and do there is decided per entry
-// (Q-STOR-9230).
+// (Q-STOR-9230). The write is asked without a record: its refusal is no answer.
 func (s *Service) TrashRepo(ctx context.Context, c Caller, name qname.Repo) (int64, error) {
 	at := coordinate(name, "", PathClass{}, authz.KindWrite, authz.Deploy)
-	if err := c.sees(ctx, at, c.Access.Decide(ctx, at)); err != nil {
+	writes, err := c.writesOrKnows(ctx, at)
+	if err != nil {
 		return 0, err
 	}
 	repo, err := s.repos.ByName(ctx, name)
 	if err != nil {
 		return 0, err
+	}
+	if _, target := repo.DeployTarget(); repo.Class == repository.Virtual && !target && !writes {
+		// A virtual repository without a deploy target takes no write of anybody its gate lets through; that refusal is the answer.
+		if through, err := c.quietly(ctx, at, authz.Read); err == nil && through {
+			c.Access.Decide(ctx, at) // for its record
+			return 0, repository.NoDeployTarget()
+		}
 	}
 	return repo.NumericID(), nil
 }
@@ -365,7 +373,7 @@ func nothingInTrash() error {
 
 // decideTrash decides the right on every file of the units. A unit it refuses in a repository the caller cannot see is left out, as an
 // unknown id is (Q-STOR-868); any other refused unit refuses the whole request with 403, naming the deletion's repository and never the
-// refused entry.
+// refused entry, and is recorded once, for the first file the action was refused on.
 func (s *Service) decideTrash(ctx context.Context, c Caller, units []items.TrashUnit, right trashRight) ([]items.TrashUnit, error) {
 	var refs []trashRef
 	for _, u := range units {
@@ -376,12 +384,13 @@ func (s *Service) decideTrash(ctx context.Context, c Caller, units []items.Trash
 		return nil, err
 	}
 	refused := make([]authz.Action, len(units)) // the first action refused on a file of the unit
+	first := make([]trashRef, len(units))       // that file
 	var asked []trashRef
 	at := 0
 	for i, u := range units {
-		for _, a := range actions[at : at+len(u.Files)] {
-			if refused[i] == "" {
-				refused[i] = a
+		for j, a := range actions[at : at+len(u.Files)] {
+			if refused[i] == "" && a != "" {
+				refused[i], first[i] = a, refs[at+j]
 			}
 		}
 		if refused[i] != "" {
@@ -417,6 +426,7 @@ func (s *Service) decideTrash(ctx context.Context, c Caller, units []items.Trash
 			known = seen
 		}
 		if known {
+			s.recordRefused(ctx, c, first[i], refused[i])
 			return nil, errs.E(errs.Forbidden, errs.CodeForbidden,
 				"The action "+string(refused[i])+" is not permitted on every entry the request names in "+u.Repo.Name.String()+".")
 		}
@@ -432,12 +442,19 @@ func trashRefs(u items.TrashUnit) []trashRef {
 	return refs
 }
 
-// seesTrashed reports whether the caller may know the repository of a trashed file ([Caller.sees]); one that is gone is not there.
+// recordRefused records the refusal of an action on a trashed file, as Decide records it (R-AUTHZ-029): the caller is answered 403 after
+// questions that leave no record. The decision itself is not used.
+func (s *Service) recordRefused(ctx context.Context, c Caller, ref trashRef, a authz.Action) {
+	if repo, err := s.repos.ByID(ctx, ref.repo.ID); err == nil {
+		c.Access.Decide(ctx, coordinate(repo.Name, ref.path, s.classify(repo, ref.path, false), authz.KindWrite, a))
+	}
+}
+
+// seesTrashed reports whether the caller may know the repository of a trashed file ([Caller.mayKnow]); one that is gone is not there.
 func (s *Service) seesTrashed(ctx context.Context, c Caller, ref trashRef) (bool, error) {
 	repo, err := s.repos.ByID(ctx, ref.repo.ID)
 	if err == nil {
-		at := coordinate(repo.Name, ref.path, s.classify(repo, ref.path, false), authz.KindWrite, authz.Deploy)
-		err = c.sees(ctx, at, c.Access.Decide(ctx, at))
+		_, err = c.writesOrKnows(ctx, coordinate(repo.Name, ref.path, s.classify(repo, ref.path, false), authz.KindWrite, authz.Deploy))
 	}
 	if errs.KindOf(err) == errs.NotFound {
 		return false, nil

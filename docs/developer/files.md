@@ -285,7 +285,7 @@ flowchart TD
   D -- "a file to fetch, no engine here" --> J
   SH -- "a remote to probe, no engine here" --> J
   L --> RU["readUnits: read per unit;<br/>unreadable files counted, not named"]
-  RU --> F["remote source: fetchUnits fetches what<br/>CopyFetching names, plans the unit again"]
+  RU --> F["remote source: fetchUnits asks targetRefusal,<br/>fetches what CopyFetching names, plans the unit again"]
   F --> D["decideUnits: a move's delete, deploy, patterns,<br/>upload limit, overwrite, sourceGates, quota per unit"]
   D --> S["Store.Copy: one transaction; Extra holds the credential,<br/>a move's CheckRemoval, the recorded write"]
   D --> SH["claims format: shadowUnits,<br/>one check per name"] --> S
@@ -296,7 +296,8 @@ flowchart TD
   own format through its `ItemsCopier` (else `422 copy_not_supported` with the format's `NoCopy`) and refuses another format
   (`not_a_package`, Q-STOR-751). A copy runs its versions by package name (`planVersions`), and the result lists them so.
 - The source's side is [files/copy_source.go](../../internal/files/copy_source.go) (Q-STOR-865, Q-STOR-866). `Caller.sees` answers whether the
-  caller may know a repository, for the target and for `TrashRepo`, which asks it without the path a request names (Q-STOR-9230). `planSight` is `PlanSpec.See`: the store leaves out the rows it calls
+  caller may know the target's repository, through `mayKnow`, whose questions leave no record but the refused read's; the trash asks its write
+  without a record too (`writesOrKnows`), `TrashRepo` without the path a request names (Q-STOR-9230). `planSight` is `PlanSpec.See`: the store leaves out the rows it calls
   kept and names none it calls unread. `asDownload` asks of one file what `Stat` and the gates would answer, for a copy and for a deploy by
   checksum; `sourceGates` asks it once per source path and run, one read of the item each, and compares the digest with the plan's.
   `lockSources` of items/copy.go compares it again in the transaction. A `CopyFile` with `Document` is a remote's cache entry, not an item:
@@ -304,7 +305,8 @@ flowchart TD
 - A target path that breaks a rule of `repository.CheckPath`, in practice one that is too long, refuses the whole plan (`checkTarget`,
   `checkVersionTargets`; [Q-STOR-3800](../spec/storage.md#q-stor-3800--a-copy-or-a-move-whose-target-no-request-could-name-is-refused-whole)).
 - Out of a remote `fetchUnits` asks `CopyFetching.CopyFetches` (the host's `FilesSeam`, the source format's `formats.CopyFetcher`) which
-  files a version unit lacks (a `Listing` it names, an upstream's document, is read first and the format asked again; an `Optional` file's
+  files a version unit lacks, then the target what it refuses the unit for without a statement (`targetRefusal`, Q-STOR-79990); a refused unit
+  fetches nothing. It then fetches (a `Listing` the format names, an upstream's document, is read first and the format asked again; an `Optional` file's
   failed fetch refuses nothing), decides the caller's `read` on them, and fetches each through `CopyFetch`: a GET of the format's own route
   of the remote (at `DownloadPather`'s path, where the format has one) with the caller's subject and index, its body discarded; a fetch that brought a file has the unit planned again by
   `PlanVersion` (Q-STOR-808, Q-STOR-36070). The fetch is done when the remote holds the file afterwards, whatever the read answered (Q-STOR-21870).
@@ -394,8 +396,8 @@ flowchart TD
   and `vuln/evaluate` evaluates the restored versions again (Q-STOR-769).
 - `PurgeTrash` takes the package rows of each transaction's units first, as the restore does, purges whole units with `purgeRows` and records `artifact.purged`; `items.EmptyTrash` (the job `trash-purge`) purges every
   operation as the expiry does and records nothing per file.
-- `decideTrash` takes the operation's right (`mayRestore`, `mayRemove`) and drops a refused unit when `Caller.sees` says that the caller may
-  not know its repository and the listing shows it no file of the unit (Q-STOR-868). `enqueueRestore` stores only the ids the plan holds.
+- `decideTrash` takes the operation's right (`mayRestore`, `mayRemove`) and drops a refused unit when `seesTrashed` says that the caller may
+  not know its repository and the listing shows it no file of the unit (Q-STOR-868). It records the refusal of its `403` once (`recordRefused`). `enqueueRestore` stores only the ids the plan holds.
 - A batch of the job that fails is restored again unit by unit, so one that cannot come back stays alone; the attempt fails at its end
   (`jobs.Failures`, Q-STOR-859). A refusal of the whole request ends it (`endsRestore`).
 - A listing filters rows by `trashVisible` (`deploy`, then `manage`, one `PathsAllowed` per repository and action) and reads at most

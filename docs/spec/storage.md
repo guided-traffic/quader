@@ -3039,7 +3039,9 @@ flowchart LR
   R["copy or move: source path, target"] --> U["units: a version with its closure;<br/>a file where the format has no versions;<br/>without what the source keeps from the caller"]
   U --> RD{"per unit: read"}
   RD -- "not readable" --> N["counted, not named"]
-  RD --> F["out of a remote: fetch what the format<br/>names as missing, as the caller's read"]
+  RD --> T{"out of a remote and files missing:<br/>deploy, patterns, upload limit of the target"}
+  T -- "refused" --> NF["refused, nothing fetched"]
+  T --> F["out of a remote: fetch what the format<br/>names as missing, as the caller's read"]
   F --> C{"per unit: a move's delete, deploy, overwrite,<br/>patterns, upload limit, what a download from the<br/>source would answer, quota, shadowing"}
   F -- "fetch failed" --> M
   C -- "refused" --> M["per-item code; savepoint rolled back"]
@@ -3097,7 +3099,10 @@ Content-Type: application/json
   that is kept whole is a `404`. Every other refusal refuses its unit with the code the download would answer. A job asks again before each
   batch, and the transaction refuses a file whose bytes are not those that were asked about (`source_gone`)
   ([Q-STOR-865](#q-stor-865--a-copy-takes-only-what-the-caller-could-download-from-the-source-at-that-moment)).
-- A target the caller may not know is a `404`, before its class or format is told (R-AUTHZ-016).
+- A target the caller may not know is a `404`, before its class or format is told (R-AUTHZ-016). Whether the caller may know the
+  repository is asked without a record; a refusal is recorded only where the caller is refused the read of it.
+- The request and the job each decide, by the caller's rights at their time, and each records its refusals (R-AUTHZ-029): a copy refused in
+  the request and again in its job stands in the audit trail twice.
 - A file above the target's `storage.maxUploadSize` is refused as its deploy is (`payload_too_large`); a file Quader generates is not
   measured.
 - Every target path MUST be admitted by the target repository's include and exclude patterns
@@ -3115,7 +3120,11 @@ Content-Type: application/json
 - **A remote source fetches first.** A remote holds some files of a version only once a client asked for them (a Helm chart's `.prov`).
   Before the units are decided, a copy of versions out of a remote fetches each file the source's format names as missing from a unit
   through the remote, as a GET of the caller through the format's route: the caller's `read` on the path first, then the populate
-  decision, the delivery rules and the remote's engine with its limits, charged to the caller's budget key at the source. The upstream's
+  decision, the delivery rules and the remote's engine with its limits, charged to the caller's budget key at the source.
+  Before the first request for a unit the target is asked what costs nothing: `deploy` on every target path, its include and exclude
+  patterns, and its upload limit for the files the remote holds. A unit refused there is reported with that refusal, also where the
+  source would have refused it too, and nothing is fetched for it. After the fetch the whole unit is decided, the fetched files included
+  ([Q-STOR-79990](#q-stor-79990--a-copy-asks-what-the-target-refuses-before-it-fetches-and-a-look-at-a-repository-leaves-no-record)). The upstream's
   404 copies the unit as it is. A file the remote holds after the fetch is judged as every stored one
   ([Q-STOR-21870](#q-stor-21870--a-copys-fetch-is-done-exactly-when-the-remote-holds-the-file)); any other failure refuses the
   unit with the format's code, and its message says what the copy lacks, why the fetch failed, whose failure it was and whether copying again
@@ -3636,8 +3645,11 @@ flowchart LR
 - Restoring a trash operation restores exactly the items one delete call removed, so a folder
   comes back as it was. The audit records `artifact.restored` per file, and a permanent removal
   `artifact.purged` per file (Q-STOR-748).
-- Denied permissions answer `403`, before anything changes; a selection that names nothing in the trash can answers `404`. What lies in a
-  repository the caller cannot see is not in the trash can for it: it is left out of the selection as an unknown id is
+- Denied permissions answer `403`, before anything changes; a selection that names nothing in the trash can answers `404`. The refusal is
+  recorded once in the request, and once more in a job that decides again (R-AUTHZ-029); an entry left out because its repository is hidden
+  is recorded as the refused read of that repository and as no refused write; `authz.audit.reads: none` leaves that read out, as every
+  refused read. What lies in a repository the caller cannot see is not in the trash can for it: it is left out of the selection as an
+  unknown id is
   ([Q-STOR-868](#q-stor-868--what-lies-in-a-repository-the-caller-cannot-see-is-not-in-the-trash-can-for-it)).
   Whether it sees the repository is asked of the repository as a whole, also where a request names a path
   ([Q-STOR-9230](#q-stor-9230--a-trash-request-asks-whether-the-caller-sees-the-repository-not-the-path)).
@@ -15652,7 +15664,7 @@ unsigned ([formats/helm.md](formats/helm.md) Q-HELM-41). A fetch must not hold t
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The files layer asks the source's format (`formats.CopyFetcher`) per version unit, and fetches each named path through the format's own route of the remote as a GET of the caller, before the units are decided; a unit that gained a file is planned again from the rows (chosen)** | The fetch is decided, gated, limited and recorded as a client's read of it; nothing held open; the decisions and the quota see the whole unit | A unit the later decisions refuse may have fetched in vain; the fetches of a large copy run one after another |
+| **(a) The files layer asks the source's format (`formats.CopyFetcher`) per version unit, and fetches each named path through the format's own route of the remote as a GET of the caller, before the units are decided; a unit that gained a file is planned again from the rows (chosen)** | The fetch is decided, gated, limited and recorded as a client's read of it; nothing held open; the decisions and the quota see the whole unit | A unit the target refuses for its fetched files (size, quota) or that a source gate refuses has fetched in vain; the fetches of a large copy run one after another |
 | (b) A path of the remote engine for the copy, past the format's route | No synthetic request | A second way to the upstream that skips the route's read decision and the format's gate |
 | (c) The format's copier fetches in the transaction | One place | A network request holds the transaction; ADR-496 rules it out |
 
@@ -15661,7 +15673,7 @@ unsigned ([formats/helm.md](formats/helm.md) Q-HELM-41). A fetch must not hold t
 
 | Point | Rule |
 |---|---|
-| Who may | The caller's `read` on each path of the unit, decided before its first fetch: a path it may not read refuses its unit as `forbidden`. The route decides `read` again, and the engine the populate check (R-AUTHZ-008) |
+| Who may | The target's free refusals first (R-STOR-019), then the caller's `read` on each path of the unit, decided before its first fetch: a path it may not read refuses its unit as `forbidden`. The route decides `read` again, and the engine the populate check (R-AUTHZ-008) |
 | Who pays | The synchronous copy begins one charge of the caller's budget key at the source (`copyUpstream` of [copy_api.go](../../internal/api/v1/copy_api.go)), in which the engine's step 9a decides each upstream request and counts its uncached bytes, and the remote's own limits apply. A copy's job begins the same charge for the subject it carries ([Q-STOR-15190](#q-stor-15190--what-a-copys-job-fetches-is-charged-to-who-asked-for-the-copy)) |
 | Through which engine | The remote engine of the replica that runs the copy; for a job in a `worker` the worker's own ([Q-ARCH-26810](architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)). The role `api` has none for a caller's fetch: the copy becomes its job before a charge begins ([Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)) |
 | What tells "none" | The upstream's 404 copies the unit as it is; an offline remote's `not_cached_offline`, which asked no upstream, is a failure |
@@ -16253,6 +16265,11 @@ the list without the path showed the entry.
 | (b) Classify the path and decide at its package | One line | A folder above the packages (a scope, a group) belongs to none and stays a `404` |
 
 **Choice:** (a). An entry the caller does not see is left out of the list, and a restore of it is the `404` of a path that holds nothing.
+Whether the caller may know the repository is asked without a record; a refusal is recorded only where the caller is refused the read of it.
+The write on the whole repository, which a trash request asks first, is asked without a record as well: its refusal is no answer. A `403`
+for an entry is recorded once, with the action that was refused. A virtual repository without a deploy target answers a caller its gate
+lets through `405 no_deploy_target`, as it answers every write of that caller, and records it. A client certificate or a link that may
+read the repository is answered here as its reader.
 **Applied in the spec:** R-STOR-023.
 
 ### Q-STOR-869 · The projects take turns at the cleanup's waiting places, slots and dispatch
@@ -17284,6 +17301,28 @@ their length, a property holds 2,400 characters, and a longer one failed the com
 client's answer rests on a value that can be longer: those that are read back (a mark, a stamp, a kind, a checksum, a module's
 subdirectory of at most 255 bytes) are short.
 **Applied in the spec:** R-STOR-020.
+
+### Q-STOR-79990 · A copy asks what the target refuses before it fetches, and a look at a repository leaves no record
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-COPYFETCHORDER-1) — selected from the options below; it stands until
+the owner objects. **Built:** `targetRefusal` and `unitFetch.complete` of [files/copy.go](../../internal/files/copy.go), `Caller.mayKnow` and
+`Caller.writesOrKnows` of [files/copy_source.go](../../internal/files/copy_source.go), `TrashRepo` and `decideTrash` of
+[files/trash.go](../../internal/files/trash.go). Tests, all unit: `TestR_STOR_019_ATargetsRefusalComesBeforeTheFetch`,
+`TestR_AUTHZ_029_ALookAtARepositoryRecordsNoRefusal`, `TestR_AUTHZ_029_ATrashRequestRecordsTheRefusalItGives`.
+
+Context: a copy out of a remote fetches what a unit lacks and decides the unit whole. Some of the target's questions need no fetched file.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The order of the decisions alone, after every fetch | One place | The upstream's traffic and the caller's time for a certain refusal |
+| (b) The target's free questions per unit before its first fetch, the whole unit after it (chosen) | The refusal holds for every file more, so only its time changes | One more pass over rights already in memory |
+| (c) Everything before the fetch, the shadowing check included | Nothing fetched in vain | The shadowing check may ask other upstreams for a unit refused later |
+
+**Choice:** (b). A unit that lacks nothing is decided once, as before. The audit trail holds the refusals a caller was given, a refused read
+by the setting of refused reads: a question whose answer only chooses between two answers leaves none
+([Q-AUTHZ-134](authorization.md#q-authz-134--a-change-message-starts-a-build-of-its-own-a-capability-probe-records-nothing-the-anonymous-switch-is-read-once)), and the `403` of a trash request is
+recorded once per request and once per job.
+**Applied in the spec:** R-STOR-019, R-STOR-023, Q-STOR-808, Q-STOR-9230.
 
 ### Q-STOR-79970 · A file a format fetches for itself is fetched by a call that takes no writer
 

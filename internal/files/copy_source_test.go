@@ -102,10 +102,29 @@ type rights struct {
 	denied []string
 	hidden string
 	hides  string
+	// nobody is a caller without a credential: whatever is asked is a 401, for a missing repository as well.
+	nobody bool
+	// quiet are the coordinates asked without a record, and quietErr the refusal to answer such a question. What Decide was asked is in
+	// decides of access.
+	quiet    []authz.Coordinate
+	quietErr error
+}
+
+// records are the refusals Decide was asked for, as "<action> <repository key> <path>".
+func (r *rights) records() []string {
+	var out []string
+	for _, c := range r.decides {
+		for _, a := range c.Actions {
+			if !r.allows(a, c.Repository, c.Path) {
+				out = append(out, strings.TrimSpace(string(a)+" "+c.Repository.Key+" "+c.Path))
+			}
+		}
+	}
+	return out
 }
 
 func (r *rights) allows(a authz.Action, repo qname.Repo, path string) bool {
-	if repo.Key == r.hidden {
+	if repo.Key == r.hidden || r.nobody {
 		return false
 	}
 	for _, d := range r.denied {
@@ -118,9 +137,12 @@ func (r *rights) allows(a authz.Action, repo qname.Repo, path string) bool {
 }
 
 func (r *rights) Decide(_ context.Context, c authz.Coordinate) authz.Decision {
+	r.decides = append(r.decides, c)
 	for _, a := range c.Actions {
 		switch {
 		case r.allows(a, c.Repository, c.Path):
+		case r.nobody:
+			return authz.Decision{Outcome: authz.DenyUnauthenticated, Reason: authz.ReasonUnauthenticated}
 		case a == authz.Read && (c.Repository.Key == r.hidden || c.Repository.Key == r.hides):
 			return authz.Decision{Outcome: authz.DenyHidden}
 		default:
@@ -130,9 +152,17 @@ func (r *rights) Decide(_ context.Context, c authz.Coordinate) authz.Decision {
 	return authz.Decision{Outcome: authz.Allow}
 }
 
-func (r *rights) PathsAllowed(_ context.Context, base authz.Coordinate, a authz.Action, paths []string, _ authz.Classifier) ([]bool, error) {
+func (r *rights) PathsAllowed(_ context.Context, base authz.Coordinate, a authz.Action, paths []string, classify authz.Classifier) ([]bool, error) {
+	if r.quietErr != nil {
+		return nil, r.quietErr
+	}
 	out := make([]bool, len(paths))
 	for i, p := range paths {
+		at := base
+		if at.Actions, at.Path, at.Package, at.Version = []authz.Action{a}, p, "", ""; classify != nil {
+			at.Package, at.Version = classify(p)
+		}
+		r.quiet = append(r.quiet, at)
 		out[i] = r.allows(a, base.Repository, p)
 	}
 	return out, nil
@@ -497,6 +527,63 @@ func TestR_STOR_019_ACopyHoldsTheTargetsUploadLimit(t *testing.T) {
 	}
 }
 
+// TestR_AUTHZ_029_ALookAtARepositoryRecordsNoRefusal: whether the caller may know the repository a copy or the trash names is asked without
+// a record, manage at the coordinate of the write and then the read of the repository; only a caller who is refused that read leaves the
+// one record of it. A question that is not answered is decided as before. Unit tier, no data, microseconds.
+func TestR_AUTHZ_029_ALookAtARepositoryRecordsNoRefusal(t *testing.T) {
+	stale := errs.E(errs.Unavailable, errs.CodeAuthzStale, "stale")
+	part := []string{"deploy open own", "manage open"} // deploy is refused on the paths below own only
+	for name, tc := range map[string]struct {
+		r      rights
+		target func(*repository.Repository)
+		copied []string // the refusals a copy to "open" records, beside the one of deploy its result reports
+		trash  []string // those of the trash's repository
+		copyTo errs.Kind
+		kind   errs.Kind // of the trash's answer
+	}{
+		"a writer of a part":       {r: rights{denied: part}},
+		"a reader":                 {r: rights{denied: []string{"deploy open", "manage open"}}},
+		"a manager":                {r: rights{denied: []string{"deploy open", "read open"}}},
+		"refused the read, seen":   {r: rights{denied: []string{"deploy open", "manage open", "read open"}}, copied: []string{"read open"}, trash: []string{"read open"}},
+		"a hidden repository":      {r: rights{hidden: "open"}, copied: []string{"read open"}, trash: []string{"read open"}, copyTo: errs.NotFound, kind: errs.NotFound},
+		"a question not answered":  {r: rights{denied: []string{"deploy open"}, quietErr: stale}, copyTo: errs.Unavailable, kind: errs.Unavailable},
+		"a virtual without target": {r: rights{denied: []string{"deploy open", "manage open"}}, target: func(r *repository.Repository) { r.Class = repository.Virtual }, trash: []string{"deploy open"}, copyTo: errs.MethodNotAllowed, kind: errs.MethodNotAllowed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ask := func() *rights { r := tc.r; r.access = &access{}; return &r }
+			svc, _ := heldSource(t, items.Item{ID: 1}, nil, tc.target, false)
+			r := ask()
+			_, err := svc.Copy(t.Context(), caller2(r), CopyRequest{Source: qr("held"), SourcePath: "ui", Target: qr("open"), TargetPath: "own"})
+			if errs.KindOf(err) != tc.copyTo {
+				t.Errorf("the copy answers %v", err)
+			}
+			got := r.records()
+			if len(got) == 0 || got[0] != "deploy open own" || !slices.Equal(got[1:], tc.copied) {
+				t.Errorf("the copy recorded %q, want its deploy and %q", got, tc.copied)
+			}
+			r = ask()
+			if _, err := svc.TrashRepo(t.Context(), caller2(r), qr("open")); errs.KindOf(err) != tc.kind {
+				t.Errorf("the trash answers %v", err)
+			}
+			if got := r.records(); !slices.Equal(got, tc.trash) {
+				t.Errorf("the trash recorded %q, want %q", got, tc.trash)
+			}
+		})
+	}
+
+	// manage is asked on the coordinate of the write: a version copy's names the package and the version of its request.
+	r := &rights{access: &access{}, denied: []string{"deploy open"}}
+	at := coordinate(qr("open"), "ui", PathClass{Package: "ui", Version: "2.0.0"}, authz.KindWrite, authz.Deploy)
+	c := caller2(r)
+	if err := c.sees(t.Context(), at, c.Access.Decide(t.Context(), at)); err != nil {
+		t.Fatal(err)
+	}
+	if want := []authz.Action{authz.Manage}; len(r.quiet) != 1 || r.quiet[0].Package != "ui" || r.quiet[0].Version != "2.0.0" || r.quiet[0].Path != "ui" ||
+		r.quiet[0].Kind != authz.KindWrite || !slices.Equal(r.quiet[0].Actions, want) {
+		t.Errorf("asked %+v", r.quiet)
+	}
+}
+
 // TestR_AUTHZ_016_ARepositoryTheCallerMayNotKnowIsMissing: the target of a copy (SR-211) and the repository of a trash request (SR-212)
 // that is hidden from the caller answers as one that does not exist, whatever its class and format; one the caller sees and may not
 // deploy to does not. Unit tier, no data, microseconds.
@@ -522,6 +609,11 @@ func TestR_AUTHZ_016_ARepositoryTheCallerMayNotKnowIsMissing(t *testing.T) {
 		}
 		if errs.KindOf(trash) != errs.NotFound || text(trash) != text(wantTrash) {
 			t.Errorf("the trash of a hidden %s repository: %v, of a missing one: %v", name, trash, wantTrash)
+		}
+	}
+	for _, key := range []string{"open", "ghost"} { // without a credential both answer 401, so neither says which of them exists
+		if copied, trash := ask(caller2(&rights{access: &access{}, nobody: true}), nil, key); errs.KindOf(copied) != errs.Unauthenticated || errs.KindOf(trash) != errs.Unauthenticated {
+			t.Errorf("no credential, repository %s: copy %v, trash %v", key, copied, trash)
 		}
 	}
 	copied, trash := ask(caller2(&rights{access: &access{}, denied: []string{"deploy open", "manage open"}}), nil, "open")

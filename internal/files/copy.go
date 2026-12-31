@@ -552,7 +552,8 @@ func unitRefused(u items.CopyUnit, refusal error, code, text string) []items.Cop
 
 // fetchUnits completes the version units of a copy out of a remote repository before they are decided (R-STOR-019, Q-STOR-808): what the
 // source's format names as missing from a unit (CopyFetching) is fetched through the remote as the caller's read, each file once, and a
-// unit that gained one is planned again from the source's rows, so that the decisions, the quota and the transaction see it whole. A path
+// unit that gained one is planned again from the source's rows, so that the decisions, the quota and the transaction see it whole. What the
+// target refuses a unit for without a cost comes before its first fetch (targetRefusal); the whole unit is decided after it. A path
 // the caller may not read refuses its unit as forbidden, before any file of it is fetched; a fetch the upstream answers 404 leaves the unit
 // as it is; any other failure to bring a file the version needs refuses the unit, per item with the format's code and the failure
 // (Q-STOR-21860). It returns every unit as planned now (all), those that go on
@@ -618,15 +619,13 @@ func (f *unitFetch) fetch(ctx context.Context, w CopyWant) (bool, error) {
 	return f.seam.CopyFetch(f.in, f.op.source, f.c.Access.Index(), f.c.Subject, w)
 }
 
-// wanted is what the format wants for a unit, its listings read first: the caller's read of each is the route's to decide, and one that
-// cannot be read leaves the format to name the files without it (Q-STOR-36070). renewed says that a listing was asked for: what the unit's
-// plan read of it may be another by now.
-func (f *unitFetch) wanted(ctx context.Context, u items.CopyUnit) (wants []CopyWant, renewed bool, err error) {
-	paths := sourceFiles([]items.CopyUnit{u})
-	wants, err = f.seam.CopyFetches(ctx, f.op.source, paths)
+// wanted is what the format wants for a unit, the listings among wants read first: the caller's read of each is the route's to decide, and
+// one that cannot be read leaves the format to name the files without it (Q-STOR-36070). renewed says that a listing was asked for: what the
+// unit's plan read of it may be another by now.
+func (f *unitFetch) wanted(ctx context.Context, u items.CopyUnit, wants []CopyWant) (_ []CopyWant, renewed bool, err error) {
 	listing := func(w CopyWant) bool { return w.Listing }
-	if err != nil || !slices.ContainsFunc(wants, listing) {
-		return wants, false, err
+	if !slices.ContainsFunc(wants, listing) {
+		return wants, false, nil
 	}
 	if f.asks {
 		for _, w := range wants {
@@ -637,7 +636,7 @@ func (f *unitFetch) wanted(ctx context.Context, u items.CopyUnit) (wants []CopyW
 				return nil, false, err
 			}
 		}
-		if wants, err = f.seam.CopyFetches(ctx, f.op.source, paths); err != nil {
+		if wants, err = f.seam.CopyFetches(ctx, f.op.source, sourceFiles([]items.CopyUnit{u})); err != nil {
 			return nil, false, err
 		}
 	}
@@ -645,9 +644,21 @@ func (f *unitFetch) wanted(ctx context.Context, u items.CopyUnit) (wants []CopyW
 }
 
 // complete fetches what one unit lacks and plans it again when the remote holds a file of it that was fetched, or when a listing of it was
-// asked for; refused are the messages of a unit that cannot be completed.
+// asked for; refused are the messages of a unit that cannot be completed. A unit that lacks something is asked first what the target
+// refuses it for without a cost, before anything is asked of the remote.
 func (f *unitFetch) complete(ctx context.Context, u items.CopyUnit) (items.CopyUnit, []items.CopyMessage, error) {
-	wants, found, err := f.wanted(ctx, u)
+	wants, err := f.seam.CopyFetches(ctx, f.op.source, sourceFiles([]items.CopyUnit{u}))
+	if err != nil || len(wants) == 0 {
+		return u, nil, err
+	}
+	path, code, text, err := f.s.targetRefusal(ctx, f.c, f.op, u)
+	if err != nil {
+		return u, nil, err
+	}
+	if code != "" {
+		return u, refusedWith(u, path, code, text), nil
+	}
+	wants, found, err := f.wanted(ctx, u, wants)
 	if err != nil {
 		return u, nil, err
 	}
@@ -827,6 +838,21 @@ func (s *Service) refuseUnit(ctx context.Context, op copyOp, gates *sourceGates,
 		}
 	}
 	return nil, nil
+}
+
+// targetRefusal is refusedTarget for a unit whose source is not asked: `deploy` on its target paths and folders, the patterns and the
+// upload limit for the files it holds now. It costs no statement.
+func (s *Service) targetRefusal(ctx context.Context, c Caller, op copyOp, u items.CopyUnit) (path, code, text string, err error) {
+	targets := make([]string, 0, len(u.Files)+len(u.Folders))
+	for _, f := range u.Files {
+		targets = append(targets, f.Target)
+	}
+	tgtOK, err := c.allowedPaths(ctx, op.req.Target, authz.Deploy, append(targets, u.Folders...), s.classifier(op.target))
+	if err != nil {
+		return "", "", "", err
+	}
+	path, code, text = s.refusedTarget(op, u, slices.Repeat([]bool{true}, len(u.Files)), tgtOK)
+	return path, code, text, nil
 }
 
 // refusedTarget is the first item of the unit that the caller's rights, the target's patterns or the target's upload limit refuse: its

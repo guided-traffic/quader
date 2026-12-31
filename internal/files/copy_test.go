@@ -235,13 +235,13 @@ func (planStore) PlanVersion(_ context.Context, _ items.RepoRef, v items.CopyVer
 	return items.CopyPlan{Units: []items.CopyUnit{{Version: &v, Files: []items.CopyFile{{Source: a, Target: a}, {Source: a + ".prov", Target: a + ".prov"}}}}}, nil
 }
 
-// noProv may read everything but the .prov files of "hidden".
+// noProv holds every action but the read of the .prov files of "hidden".
 type noProv struct{ access }
 
 func (a *noProv) PathsAllowed(ctx context.Context, base authz.Coordinate, act authz.Action, paths []string, c authz.Classifier) ([]bool, error) {
 	out, err := a.access.PathsAllowed(ctx, base, act, paths, c)
 	for i, p := range paths {
-		out[i] = out[i] && !strings.HasPrefix(p, "charts/hidden/")
+		out[i] = out[i] && (act != authz.Read || !strings.HasPrefix(p, "charts/hidden/"))
 	}
 	return out, err
 }
@@ -308,6 +308,97 @@ func TestR_STOR_019_ACopyOutOfARemoteFetchesWhatItsFormatNamesBeforeItsTransacti
 	local.source.Class = repository.Local
 	if _, next, msgs, _ := s.fetchUnits(t.Context(), c, planStore{}, local, units); len(next) != 5 || msgs != nil || seam.fetched != nil {
 		t.Errorf("out of a local repository: %d units, %v, fetched %v", len(next), msgs, seam.fetched)
+	}
+}
+
+// TestR_STOR_019_ATargetsRefusalComesBeforeTheFetch: a unit that lacks a file of the remote is asked first what the target answers without
+// a cost: deploy on its paths, the patterns and the upload limit for the files the remote holds. A refused unit is reported with the
+// target's refusal, also where its source would have refused it too, and nothing is fetched for it, no list and no file, and no charge
+// begins; the unit beside it is fetched and goes on. A fetched file is decided afterwards. Unit tier, microseconds, no data.
+func TestR_STOR_019_ATargetsRefusalComesBeforeTheFetch(t *testing.T) {
+	unit := func(name string) items.CopyUnit {
+		a := "charts/" + name + "/" + name + "-1.0.0.tgz"
+		return items.CopyUnit{
+			Key: name, Version: &items.CopyVersion{Package: name, Version: "1.0.0", TargetPackage: name, TargetVersion: "1.0.0"},
+			Files: []items.CopyFile{{Source: a, Target: a, Size: 6}},
+		}
+	}
+	const prov = "charts/signed/signed-1.0.0.tgz.prov"
+	for name, tc := range map[string]struct {
+		denied   []string
+		config   string
+		limit    int64
+		listed   bool
+		asksNone bool
+		stop     bool
+		code     string // of the unit "no"; "" when it is not refused
+		text     string
+		fetched  []string
+	}{
+		"no deploy":                       {denied: []string{"deploy open charts/no/"}, code: errs.CodeForbidden, text: "deploy", fetched: []string{prov}},
+		"refused on both sides":           {denied: []string{"deploy open charts/no/", "read held charts/no/"}, code: errs.CodeForbidden, text: "deploy", fetched: []string{prov}},
+		"a path the patterns leave out":   {config: `{"excludePatterns":["charts/no/**"]}`, code: errs.CodeNotAdmitted, fetched: []string{prov}},
+		"a held file above the limit":     {limit: 5, code: errs.CodeTooLarge},
+		"a list named first":              {denied: []string{"deploy open charts/no/"}, listed: true, code: errs.CodeForbidden, text: "deploy", fetched: []string{"v2/files", "charts/signed-1.txz", "charts/down-log"}},
+		"stopOnError":                     {denied: []string{"deploy open charts/no/"}, stop: true, code: errs.CodeForbidden, text: "deploy"},
+		"a replica that asks no upstream": {denied: []string{"deploy open"}, asksNone: true, code: errs.CodeForbidden, text: "deploy"},
+		"a target that takes both":        {fetched: []string{"charts/no/no-1.0.0.tgz.prov", prov}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			seam, charged := &listedSeam{fetchSeam: fetchSeam{asksNone: tc.asksNone}}, 0
+			svc, _ := heldSource(t, items.Item{ID: 1}, func(r *repository.Repository) { r.Class = repository.Remote }, func(r *repository.Repository) {
+				if tc.config != "" {
+					b := built(t, "generic", tc.config)
+					b.ID, b.Name = r.ID, r.Name
+					*r = b
+				}
+			}, false, func(o *Options) {
+				if o.Formats = CopyFetching(&seam.fetchSeam).(Formats); tc.listed {
+					o.Formats = seam
+				}
+			})
+			op := copyOp{source: svc.repos.(repos)["held"], target: svc.repos.(repos)["open"], versions: true, limit: tc.limit}
+			op.req = CopyRequest{Source: op.source.Name, Target: op.target.Name, StopOnError: tc.stop}
+			c := caller2(&rights{access: &access{}, denied: tc.denied})
+			c.Upstream = func(ctx context.Context, _ repository.Repository) (context.Context, func()) {
+				charged++
+				return ctx, func() {}
+			}
+			_, next, msgs, err := svc.fetchUnits(t.Context(), c, planStore{}, op, []items.CopyUnit{unit("no"), unit("signed")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(seam.fetched, tc.fetched) || charged != min(len(tc.fetched), 1) {
+				t.Errorf("fetched %v in %d charges, want %v", seam.fetched, charged, tc.fetched)
+			}
+			if tc.code == "" {
+				if len(msgs) != 0 || len(next) != 2 {
+					t.Errorf("%d units go on, %+v", len(next), msgs)
+				}
+				return
+			}
+			if len(msgs) == 0 || msgs[0].Code != tc.code || msgs[0].Path != "charts/no/no-1.0.0.tgz" || !strings.Contains(msgs[0].Text, tc.text) {
+				t.Errorf("the refusal: %+v", msgs)
+			}
+			for _, u := range next {
+				if u.Key == "no" {
+					t.Error("the refused unit goes on")
+				}
+			}
+			if err := svc.asksElsewhere(t.Context(), op, next); err != nil {
+				t.Errorf("handed to a job: %v", err)
+			}
+		})
+	}
+
+	// What the fetch brought is decided with its unit: a file above the limit refuses it then.
+	svc, _ := heldSource(t, items.Item{ID: 1}, nil, nil, false)
+	op := copyOp{source: svc.repos.(repos)["held"], target: svc.repos.(repos)["open"], versions: true, limit: 10}
+	op.req = CopyRequest{Source: op.source.Name, Target: op.target.Name}
+	whole := unit("signed")
+	whole.Files = append(whole.Files, items.CopyFile{Source: prov, Target: prov, Size: 11})
+	if _, msgs, _, err := svc.decideUnits(t.Context(), caller2(&rights{access: &access{}}), op, []items.CopyUnit{whole}); err != nil || len(msgs) == 0 || msgs[0].Code != errs.CodeTooLarge || msgs[0].Path != prov {
+		t.Errorf("a fetched file above the limit: %+v, %v", msgs, err)
 	}
 }
 
