@@ -11554,3 +11554,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/api/v1` | `TestR_LIM_037_AnAdministratorsDownloadIsChargedAsOneWhateverTheToken`: four callers through the handler, on the real decision point and counters in memory | 0.01 s | a few rows in memory | none measurable |
 
 No integration and no end-to-end case, and nothing for another format.
+
+## 683. What a TLS failure that is named and sided adds (SRF-TLSALERT-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/outbound` | rows of the connection test's stages: a server and a proxy that refuse the client's certificate, a server that verifies it against another CA, TLS 1.2 and 1.3, and a table of the alerts | below 0.1 s together | certificates of the test's own CA | none measurable |
+| Unit, `internal/proxy` | `TestR_REPO_029_ATLSFailureIsNamedAndSided`: an upstream and a proxy, TLS 1.2 and 1.3, on the loopback interface, and the audit event of each | below 0.1 s | the same | none measurable |
+| Vitest | one sentence of a failed download, one of a connection test and a German word of it | below 0.1 s | none | none measurable |
+
+No integration and no end-to-end case, and nothing for another format.

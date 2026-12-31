@@ -344,7 +344,7 @@ export function auditActionLabel(action: string): string {
     case 'proxy.integrity_mismatch':
       return $localize`:@@audit.action.proxy.integrity_mismatch:Upstream file failed its integrity check`;
     case 'proxy.tls_untrusted':
-      return $localize`:@@audit.action.proxy.tls_untrusted:Upstream certificate not trusted`;
+      return $localize`:@@audit.action.proxy.tls_untrusted:TLS certificate not trusted`;
     case 'proxy.upstream_digest_changed':
       return $localize`:@@audit.action.proxy.upstream_digest_changed:Upstream changed a cached file's digest`;
     case 'proxy.upstream_replaced':

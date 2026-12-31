@@ -59,6 +59,7 @@ Quader checks the address a request goes to before it hands the request to a pro
 `proxy.outbound.address_policy.deny_cidrs` stays refused through a proxy too. An `https` upstream is reached through a tunnel
 (`CONNECT`), so the proxy sees the host and port, not the request. A proxy at an `https://` address must show a certificate Quader trusts
 ([TLS and certificates](../operate/tls-and-certificates.md)) and gets no client certificate: a proxy that insists on one cannot be used.
+A download that fails for either reason answers `outbound_proxy_tls_failed`; the server's log names the proxy.
 
 ## A contact address for registries that ask
 

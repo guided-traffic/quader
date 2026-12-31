@@ -15,7 +15,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
@@ -695,12 +694,7 @@ func (f *fetcher) failed(ctx context.Context, fail failure) flightResult {
 	if host == "" {
 		host = f.target0().Hostname()
 	}
-	switch fail.event {
-	case "egress":
-		e.securityEvent(ctx, rq, audit.EventProxyEgressDenied, host, map[string]string{"host": host})
-	case "tls":
-		e.securityEvent(ctx, rq, audit.EventProxyTLSUntrusted, host, map[string]string{"host": host})
-	}
+	e.failureEvent(ctx, rq, fail.event, host)
 	if fail.x.Step != "" {
 		if fail.x.Address == "" {
 			fail.x.Address = addressOf(f.target0())

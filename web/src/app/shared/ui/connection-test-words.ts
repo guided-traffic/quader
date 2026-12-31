@@ -50,13 +50,14 @@ const REASONS: Readonly<Record<string, string>> = {
   connection_refused: $localize`:@@conntest.reason.connection-refused:The server refused the connection: nothing listens on this port.`,
   unreachable: $localize`:@@conntest.reason.unreachable:The network has no route to the server.`,
   connect_failed: $localize`:@@conntest.reason.connect-failed:The connection could not be opened.`,
-  proxy_refused: $localize`:@@conntest.reason.proxy-refused:The outbound proxy refused to open a tunnel to the server.`,
+  proxy_refused: $localize`:@@conntest.reason.proxy-refused:The outbound proxy refused the connection or ended it.`,
   plain_http: $localize`:@@conntest.reason.plain-http:Plain http: the connection has no TLS.`,
   certificate_unknown_authority: $localize`:@@conntest.reason.unknown-authority:The server's certificate is issued by a CA Quader does not trust.`,
   certificate_expired: $localize`:@@conntest.reason.expired:The server's certificate has expired.`,
   certificate_name_mismatch: $localize`:@@conntest.reason.name-mismatch:The server's certificate is not issued for this name.`,
   certificate_rejected: $localize`:@@conntest.reason.certificate-rejected:The server refused the client certificate, or asked for one.`,
-  tls_failed: $localize`:@@conntest.reason.tls-failed:The TLS handshake failed.`,
+  proxy_certificate_untrusted: $localize`:@@conntest.reason.proxy-certificate-untrusted:Quader does not accept the outbound proxy's certificate: its CA is not trusted, it has expired, or it is not issued for the proxy's name. The server was not reached.`,
+  tls_failed: $localize`:@@conntest.reason.tls-failed:The secure connection failed.`,
   timeout: $localize`:@@conntest.reason.timeout:No answer in time.`,
   request_failed: $localize`:@@conntest.reason.request-failed:The request failed.`,
   agent_endpoint_insecure: $localize`:@@conntest.reason.agent-insecure:Plain http is allowed only to a loopback address: use https.`,
@@ -341,8 +342,13 @@ export function factLabel(name: string): string {
   return FACTS[name] ?? name;
 }
 
-/** A fact's value: a word of the server's in the reader's language, each part of a list on its own; data stays as it is. */
-export function factValue(value: string): { readonly text: string; readonly word: boolean } {
+/**
+ * A fact's value: a word of the server's in the reader's language, each part of a list on its own; data stays as it is. Of the address
+ * policy, "none" is a word of its own: another language bends it to the label.
+ */
+export function factValue(value: string, fact = ''): { readonly text: string; readonly word: boolean } {
+  if (fact === 'policy' && value === 'none')
+    return { text: $localize`:@@conntest.value.policy-none:None`, word: true };
   const parts = value.split(', ');
   const word = parts.some((p) => p in VALUES);
   return { text: parts.map((p) => VALUES[p] ?? p).join(', '), word };
@@ -388,7 +394,7 @@ export function connectionTestReport(run: ConnectionTestRun, at: Date, locale: s
     lines.push(`${i + 1}. ${stageTitle(s.name)}: ${stateText(s.state)}${time}`);
     const reason = stageReason(s);
     if (reason !== null) lines.push(`   ${w.reason}: ${reason}`);
-    for (const f of stageFacts(s)) lines.push(`   ${factLabel(f.name)}: ${factValue(f.value).text}`);
+    for (const f of stageFacts(s)) lines.push(`   ${factLabel(f.name)}: ${factValue(f.value, f.name).text}`);
     if (s.state === 'failed' && s.detail) lines.push(`   ${w.serverMessage}: ${s.detail}`);
     const ex = s.exchange;
     if (ex) {

@@ -647,7 +647,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 502 Bad Gateway
 
 <details>
-<summary>45 codes</summary>
+<summary>46 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -670,6 +670,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `insecure_redirect` | **Insecure redirect.** The upstream sent a request from https to http, by a redirect or by a URL in its metadata, which Quader refuses. |
 | `npm_invalid_upstream_document` | **Invalid npm upstream document.** The upstream package document failed validation and was not stored. |
 | `nuget_invalid_upstream_document` | **Invalid NuGet upstream document.** The upstream answered a NuGet metadata request (version list, registration index or page) with a document that is not what the request promises. The previous copy, if any, is kept and served. |
+| `outbound_proxy_tls_failed` | **Outbound proxy TLS failed.** The outbound proxy the remote repository's connections take ended its own TLS connection with an alert, or its certificate is not trusted. The failure does not count toward the upstream's circuit. An administrator checks the outbound proxy's settings. |
 | `rpm_upstream_signature_invalid` | **Upstream metadata not signed.** No key of rpm.upstreamKeys of the remote repository verifies the root's repomd.xml with its repomd.xml.asc, and no pair a key verified is stored for the root. Nothing was stored. Add the upstream's key to rpm.upstreamKeys if it signs with a new one; the detail names the key its signature names. |
 | `shrink_refused` | **Advisory data would shrink too much.** A full sync would delete more than max\_shrink of the stored records; the previous data stays in force. A manual run with acceptShrink overrides it once. |
 | `source_network_unavailable` | **Source network unavailable.** This replica has no interface address inside the remote repository's sourceNetwork, so it does not connect to the upstream. The failure does not count toward the circuit; another replica may have such an address. |

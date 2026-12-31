@@ -69,6 +69,7 @@ func Classify(err error) string {
 		verify *tls.CertificateVerificationError
 		ne     net.Error
 	)
+	_, alerted := outbound.RemoteAlert(err)
 	switch {
 	case err == nil:
 		return ""
@@ -88,7 +89,7 @@ func Classify(err error) string {
 		return CodeDNSError
 	case errors.As(err, &verify), errors.As(err, &unk), errors.As(err, &host), errors.As(err, &inval):
 		return CodeTLSUntrusted
-	case tlsAlert(err):
+	case alerted:
 		return CodeTLSFailed
 	case errors.Is(err, syscall.ECONNREFUSED):
 		return CodeConnectionRefused
@@ -110,21 +111,6 @@ func connectTimeout(err error) bool {
 		}
 		if op.Op == "dial" {
 			return op.Timeout()
-		}
-		err = op.Err
-	}
-}
-
-// tlsAlert reports a TLS alert the upstream sent, which crypto/tls returns as a *net.OpError of the operation "remote error": a
-// handshake the server ended, for a client certificate it requires and did not get or does not accept among other reasons.
-func tlsAlert(err error) bool {
-	for {
-		var op *net.OpError
-		if !errors.As(err, &op) {
-			return false
-		}
-		if op.Op == "remote error" {
-			return true
 		}
 		err = op.Err
 	}

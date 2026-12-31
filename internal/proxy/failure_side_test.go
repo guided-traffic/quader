@@ -245,6 +245,7 @@ func TestR_CUR_034_AFailureSaysWhoseItIs(t *testing.T) {
 		}{
 			{errs.CodeOllamaSizeInvalid, errs.TooLarge, remotecuration.ClassBound, remotecuration.RetryRepeats},
 			{errs.CodeUpstreamTLSFailed, errs.UpstreamFailed, remotecuration.ClassTLS, remotecuration.RetryRepeats},
+			{errs.CodeOutboundProxyTLSFailed, errs.UpstreamFailed, remotecuration.ClassTLS, remotecuration.RetryRepeats},
 			{errs.CodeUpstreamSSHHostKeyRefused, errs.UpstreamFailed, remotecuration.ClassTLS, remotecuration.RetryRepeats},
 			{errs.CodeUpstreamLoop, errs.UpstreamFailed, remotecuration.ClassConfiguration, remotecuration.RetryRepeats},
 			{errs.CodeUpstreamSecretUnavailable, errs.UpstreamFailed, remotecuration.ClassConfiguration, remotecuration.RetryRepeats},

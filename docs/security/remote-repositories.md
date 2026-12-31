@@ -392,12 +392,12 @@ Concurrent misses of one entry cause one upstream fetch per cluster ([flight.go]
 
 The classification of R-REPO-029 decides what counts toward the circuit ([classify.go](../../internal/proxy/classify.go) `classifyStatus`): `429`,
 `500`, `502`, `503` and `504`, connection failures, timeouts and a blocked content type count; `401` and `403` (`502 upstream_auth_failed`), every
-other status, other `5xx` answers included (`502 upstream_unexpected_status`), certificate failures (`502 tls_untrusted`), egress refusals (`502 egress_denied`), redirect violations, size
+other status, other `5xx` answers included (`502 upstream_unexpected_status`), certificate failures (`502 tls_untrusted`), a TLS alert of the upstream (`502 upstream_tls_failed`), the TLS of the outbound proxy (`502 outbound_proxy_tls_failed`), egress refusals (`502 egress_denied`), redirect violations, size
 and integrity refusals do not. Neither does a body that broke off after its fetch had waited for its own client for most of the time
 (`stream.slowed`, [Q-REPO-31370](../spec/repositories-and-proxy.md#q-repo-31370--a-transfer-its-own-client-slowed-does-not-count-toward-the-circuit)), nor a
 request Quader ended itself (`ownEnd`, [Q-REPO-53350](../spec/repositories-and-proxy.md#q-repo-53350--a-request-quader-ended-itself-counts-toward-no-circuit)). A `429`
 opens the circuit at once for its `Retry-After`, capped at `circuitOpenSeconds`. Egress and TLS refusals write the events `proxy.egress_denied`
-and `proxy.tls_untrusted`, at most once a minute per repository, kind and host ([engine.go](../../internal/proxy/engine.go) `securityEvent`).
+and `proxy.tls_untrusted` (of the outbound proxy's certificate with `via: outbound_proxy`), at most once a minute per repository, kind and host ([engine.go](../../internal/proxy/engine.go) `securityEvent`).
 
 - **The circuit is per repository and shared by all replicas**: a row of `remote_upstream_state`, counted with one statement while it is
   closed, opened at `failureThreshold` (5 by default) for `circuitOpenSeconds` (300 by default; 0 turns it off), and announced through the

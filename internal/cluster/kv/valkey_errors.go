@@ -111,7 +111,7 @@ func classifyReply(msg string) ErrorKind {
 	return KindOther
 }
 
-// isTLSError reports certificate and handshake failures.
+// isTLSError reports certificate and handshake failures. An alert the server sent carries crypto/tls's prefix in its text.
 func isTLSError(err error) bool {
 	var (
 		ua  x509.UnknownAuthorityError
@@ -119,11 +119,10 @@ func isTLSError(err error) bool {
 		ci  x509.CertificateInvalidError
 		cv  *tls.CertificateVerificationError
 		rh  tls.RecordHeaderError
-		al  tls.AlertError
 		sip x509.SystemRootsError
 	)
 	if errors.As(err, &ua) || errors.As(err, &he) || errors.As(err, &ci) || errors.As(err, &cv) ||
-		errors.As(err, &rh) || errors.As(err, &al) || errors.As(err, &sip) {
+		errors.As(err, &rh) || errors.As(err, &sip) {
 		return true
 	}
 	return strings.Contains(err.Error(), "tls: ")

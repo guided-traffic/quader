@@ -155,6 +155,10 @@ A remote repository that names a client certificate (R-REPO-034) presents it whe
 key come from the replica's snapshot of `client_certificates` at each handshake, so a stored certificate applies to the next handshake
 within 2 s; a handshake the upstream ends with an alert answers `502 upstream_tls_failed` and does not count toward the circuit
 ([repositories-and-proxy.md](../spec/repositories-and-proxy.md#q-repo-585--a-handshake-the-upstream-ends-is-upstream_tls_failed-and-does-not-count-toward-the-circuit)).
+An alert of the outbound proxy, or a certificate of its that Quader does not trust, is `outbound_proxy_tls_failed`. It counts toward no
+circuit, and the answer names no proxy. The untrusted certificate is also the event `proxy.tls_untrusted`, with the upstream's host and
+`via: outbound_proxy`
+([Q-REPO-131440](../spec/repositories-and-proxy.md#q-repo-131440--a-failure-of-the-outbound-proxys-tls-has-a-code-of-its-own)).
 
 ## What the chart renders
 

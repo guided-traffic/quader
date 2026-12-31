@@ -174,7 +174,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `npm.remote.version_removed` | with the change | `count`, `integrity`, `package`, `version`, `versions` |
 | `proxy.egress_denied` | after the request | `address`, `host`, `rule` |
 | `proxy.integrity_mismatch` | after the request | `announced`, `computedSha256`, `path` |
-| `proxy.tls_untrusted` | after the request | `host` |
+| `proxy.tls_untrusted` | after the request | `host`, `via` |
 | `proxy.upstream_digest_changed` | after the request | `announced`, `cachedSha256`, `fetchedSha256`, `path` |
 | `proxy.upstream_gone` | with the change | `path`, `variant` |
 | `proxy.upstream_replaced` | with the change | `announcedSha256`, `cachedEtag`, `cachedLastModified`, `cachedSha256`, `cachedSize`, `package`, `path`, `target`, `upstreamEtag`, `upstreamLastModified`, `upstreamSize`, `version` |

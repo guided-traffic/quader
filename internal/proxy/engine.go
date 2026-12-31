@@ -548,6 +548,18 @@ func (e *Engine) event(rq Request, typ string, details map[string]any) audit.Eve
 	}
 }
 
+// failureEvent writes the security event of a classified failure (failure.event) of a request to host, nothing for none.
+func (e *Engine) failureEvent(ctx context.Context, rq Request, event, host string) {
+	switch event {
+	case "egress":
+		e.securityEvent(ctx, rq, audit.EventProxyEgressDenied, host, map[string]string{"host": host})
+	case "tls":
+		e.securityEvent(ctx, rq, audit.EventProxyTLSUntrusted, host, map[string]string{"host": host})
+	case "tls_proxy": // host is the upstream asked; the proxy itself is named in the log alone
+		e.securityEvent(ctx, rq, audit.EventProxyTLSUntrusted, host, map[string]string{"host": host, "via": "outbound_proxy"})
+	}
+}
+
 // securityEvent writes a security event about a broken upstream at most once a
 // minute per repository, kind and host: a broken upstream fails every request.
 func (e *Engine) securityEvent(ctx context.Context, rq Request, typ, host string, details map[string]string) {

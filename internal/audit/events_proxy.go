@@ -80,7 +80,8 @@ func init() {
 	})
 	Register(EventType{
 		Name: EventProxyTLSUntrusted, Category: CategoryRepository, Mode: Async,
-		Schema: `{"type":"object","properties":{"host":{"type":"string"}},"required":["host"],"additionalProperties":false}`,
+		Schema: `{"type":"object","properties":{"host":{"type":"string"},"via":{"type":"string","enum":["outbound_proxy"]}},` +
+			`"required":["host"],"additionalProperties":false}`,
 	})
 	Register(EventType{
 		Name: EventProxyEgressDenied, Category: CategoryRepository, Mode: Async,

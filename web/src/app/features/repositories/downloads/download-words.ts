@@ -669,6 +669,8 @@ export function reachSentence(code: string): string | null {
       return $localize`:@@downloads.why.body-short:The connection ended before the whole answer of the upstream arrived, so nothing was stored. A later attempt may succeed.`;
     case 'upstream_tls_failed':
       return $localize`:@@downloads.why.tls-failed:The upstream ended the secure connection; it may require a client certificate the repository does not present. A Maintainer or Owner checks the client certificate in the repository's settings.`;
+    case 'outbound_proxy_tls_failed':
+      return $localize`:@@downloads.why.proxy-tls-failed:The outbound proxy ended the secure connection, or its certificate is not trusted. An administrator checks the outbound proxy's settings.`;
     case 'upstream_ssh_host_key_refused':
       return $localize`:@@downloads.why.ssh-host-key:The SSH host showed a key the repository does not pin for it, so nothing was sent. A Maintainer or Owner checks the host's key in the repository's settings.`;
     case 'upstream_secret_unavailable':

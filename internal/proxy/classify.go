@@ -213,7 +213,18 @@ func (e *Engine) classifyTransport(rem Remote, target *url.URL, err error, idle 
 		return failure{count: true, err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamBodyShort,
 			"The upstream of "+rem.Repo.Name.String()+" ended its answer before the bytes it announced.", errs.WithCause(err))}
 	}
-	switch upstream.Classify(err) {
+	why := upstream.Classify(err)
+	if pt := (*outbound.ProxyTLSError)(nil); errors.As(err, &pt) && (why == upstream.CodeTLSUntrusted || why == upstream.CodeTLSFailed) {
+		// The TLS of the outbound proxy, not of the upstream: nothing toward the upstream's circuit. The answer names no proxy; the cause,
+		// which the log holds, does.
+		fail := failure{err: errs.E(errs.UpstreamFailed, errs.CodeOutboundProxyTLSFailed,
+			"The outbound proxy of this connection ended the secure connection, or its certificate is not trusted.", errs.WithCause(err))}
+		if why == upstream.CodeTLSUntrusted {
+			fail.event = "tls_proxy"
+		}
+		return fail
+	}
+	switch why {
 	case upstream.CodeEgressDenied:
 		return failure{egress: true, event: "egress", err: errs.E(errs.UpstreamFailed, errs.CodeEgressDenied,
 			"The address of "+host+" is refused by the egress address policy.")}

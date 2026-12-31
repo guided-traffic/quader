@@ -126,7 +126,7 @@ export class ConnectionTest {
       time: s.state === 'not_reached' ? null : durationText(s.durationMs, this.locale),
       reason: reason === null ? null : valueText(() => reason),
       facts: stageFacts(s).map((f): StageFact => {
-        const v = factValue(f.value);
+        const v = factValue(f.value, f.name);
         return { label: factLabel(f.name), text: v.text, kind: v.word ? 'word' : 'code' };
       }),
       detail: s.detail ?? null,

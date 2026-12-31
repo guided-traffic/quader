@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
@@ -131,12 +130,7 @@ func (e *Engine) exchangeFailure(ctx context.Context, rem Remote, req *http.Requ
 	}
 	rq := Request{Remote: rem, Path: req.URL.Path, Caller: caller}
 	host := req.URL.Hostname()
-	switch fail.event {
-	case "egress":
-		e.securityEvent(ctx, rq, audit.EventProxyEgressDenied, host, map[string]string{"host": host})
-	case "tls":
-		e.securityEvent(ctx, rq, audit.EventProxyTLSUntrusted, host, map[string]string{"host": host})
-	}
+	e.failureEvent(ctx, rq, fail.event, host)
 	if fail.err == nil {
 		return err
 	}

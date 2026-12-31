@@ -3,13 +3,16 @@ package outbound
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -207,6 +210,72 @@ func TestR_UI_288_TheStagesOfAConnection(t *testing.T) {
 		}
 	})
 
+	t.Run("a server that refuses the client certificate, or wants one, is certificate_rejected", func(t *testing.T) {
+		cfg := allowLoopback()
+		cfg.TLS.CAFiles = []string{ca.WriteCA(t, t.TempDir(), "ca.crt")}
+		namesake := tlstest.NewCA(t, "quader-test")
+		refuses := func([][]byte, [][]*x509.Certificate) error { return errors.New("not this one") }
+		for _, tc := range []struct {
+			name    string
+			version uint16
+			client  []ClientOption
+			stage   string
+			reason  string
+		}{
+			// With TLS 1.2 the refusal ends the handshake; with TLS 1.3 the client's side of it has ended by then, and the request fails.
+			{"TLS 1.2, a certificate refused", tls.VersionTLS12, []ClientOption{WithClientCertificate(clientCert(t))}, StageTLS, ReasonCertificateRejected},
+			{"TLS 1.3, a certificate refused", tls.VersionTLS13, []ClientOption{WithClientCertificate(clientCert(t))}, "http", ReasonCertificateRejected},
+			{"TLS 1.3, no certificate", tls.VersionTLS13, nil, "http", ReasonCertificateRejected},
+			// TLS 1.2 has no alert that says a certificate is wanted: the server ends the handshake with handshake_failure (RFC 5246 7.4.6).
+			{"TLS 1.2, no certificate", tls.VersionTLS12, nil, StageTLS, ReasonTLSFailed},
+			// The server verifies against another CA of the name the certificate's issuer has, so the client presents it (unknown_ca).
+			{"TLS 1.2, a certificate of another CA", tls.VersionTLS12, []ClientOption{WithClientCertificate(clientCert(t))}, StageTLS, ReasonCertificateRejected},
+			{"TLS 1.3, a certificate of another CA", tls.VersionTLS13, []ClientOption{WithClientCertificate(clientCert(t))}, "http", ReasonCertificateRejected},
+		} {
+			srv := httptest.NewUnstartedServer(http.NotFoundHandler())
+			srv.TLS = &tls.Config{
+				Certificates: []tls.Certificate{ca.Issue(t, tlstest.Options{}).TLS}, ClientAuth: tls.RequireAnyClientCert,
+				VerifyPeerCertificate: refuses, MinVersion: tc.version, MaxVersion: tc.version,
+			}
+			if strings.HasSuffix(tc.name, "another CA") {
+				srv.TLS.ClientAuth, srv.TLS.ClientCAs, srv.TLS.VerifyPeerCertificate = tls.RequireAndVerifyClientCert, x509.NewCertPool(), nil
+				srv.TLS.ClientCAs.AddCert(namesake.Cert)
+			}
+			srv.StartTLS()
+			t.Cleanup(srv.Close)
+			r := runGet(t, New(cfg).Client(PurposeRemote, tc.client...), srv.URL, 5*time.Second)
+			if s := stageOf(t, r, tc.stage); s.State != StageFailed || s.Reason != tc.reason {
+				t.Errorf("%s: %+v, want %s in the stage %s", tc.name, r.Stages, tc.reason, tc.stage)
+			}
+		}
+	})
+
+	t.Run("the alerts about a certificate the client sent are certificate_rejected, another is not", func(t *testing.T) {
+		rejected := []uint8{42, 43, 44, 45, 46, 48, 116}
+		for _, n := range []uint8{40, 42, 43, 44, 45, 46, 48, 49, 51, 116} {
+			want := ReasonTLSFailed
+			if slices.Contains(rejected, n) {
+				want = ReasonCertificateRejected
+			}
+			if got := FailureReason(&net.OpError{Op: "remote error", Err: tls.AlertError(n)}); got != want {
+				t.Errorf("alert %d (%v): %s, want %s", n, tls.AlertError(n), got, want)
+			}
+		}
+	})
+
+	t.Run("an alert of another kind is tls_failed", func(t *testing.T) {
+		// A server of TLS 1.3 alone ends the handshake of a client of TLS 1.2 with protocol_version.
+		srv := httptest.NewUnstartedServer(http.NotFoundHandler())
+		srv.TLS = &tls.Config{Certificates: []tls.Certificate{ca.Issue(t, tlstest.Options{}).TLS}, MinVersion: tls.VersionTLS13}
+		srv.StartTLS()
+		t.Cleanup(srv.Close)
+		_, err := tls.Dial("tcp", srv.Listener.Addr().String(), &tls.Config{MinVersion: tls.VersionTLS12, MaxVersion: tls.VersionTLS12}) //nolint:noctx // loopback
+		alert, ok := RemoteAlert(fmt.Errorf("the request: %w", err))
+		if !ok || alert != 70 || FailureReason(err) != ReasonTLSFailed {
+			t.Errorf("%v: alert %d %v, reason %s", err, alert, ok, FailureReason(err))
+		}
+	})
+
 	t.Run("a refused port fails TCP with connection_refused", func(t *testing.T) {
 		l, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
@@ -306,7 +375,7 @@ func TestR_UI_288_TheStagesOfAConnection(t *testing.T) {
 		cfg.TLS.CAFiles = []string{tlstest.NewCA(t, "no chain's CA").WriteCA(t, t.TempDir(), "other.crt")}
 		r = runGet(t, New(cfg).Client(PurposeAgentModel, WithProxyURL(pu)), srv.URL, 5*time.Second)
 		wantStates(t, r, StagePassed, StageSkipped, StagePassed, StageFailed, StageNotReached)
-		if s := stageOf(t, r, StageTLS); s.Reason != ReasonUnknownAuthority || factOf(s, "issuer") != "test ca" || !strings.Contains(s.Detail, "outbound proxy "+pu.Host) {
+		if s := stageOf(t, r, StageTLS); s.Reason != ReasonProxyCertificateUntrusted || factOf(s, "issuer") != "test ca" || !strings.Contains(s.Detail, "outbound proxy "+pu.Host) {
 			t.Fatalf("tls: %+v", s)
 		}
 
@@ -321,7 +390,7 @@ func TestR_UI_288_TheStagesOfAConnection(t *testing.T) {
 					failed = s
 				}
 			}
-			if !strings.Contains(failed.Detail, "outbound proxy "+pu.Host) || failed.Name == "http" {
+			if !strings.Contains(failed.Detail, "outbound proxy "+pu.Host) || failed.Name == "http" || failed.Reason != ReasonProxyRefused {
 				t.Errorf("%s: a proxy that insists on a certificate: %+v", version, r.Stages)
 			}
 		}

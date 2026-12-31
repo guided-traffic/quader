@@ -20276,7 +20276,8 @@ type ConnectionTestStage struct {
 	// Reason Of a failed or skipped stage. The connection's: `egress_denied`, `proxy_unknown`, `client_unavailable`, `ip_address`,
 	// `name_not_found`, `resolver_timeout`, `resolver_failed`, `connection_refused`, `unreachable`, `connect_failed`,
 	// `proxy_refused`, `plain_http`, `certificate_unknown_authority`, `certificate_expired`, `certificate_name_mismatch`,
-	// `certificate_rejected`, `tls_failed`, `timeout`, `request_failed`, `source_network_unavailable`. The language model's:
+	// `certificate_rejected`, `proxy_certificate_untrusted`, `tls_failed`, `timeout`, `request_failed`,
+	// `source_network_unavailable`. The language model's:
 	// `agent_endpoint_insecure`, `server_error`, `not_found`, `http_status`, `key_required`, `key_refused`, `model_not_listed`,
 	// `no_model`, `no_tool_call`, `other_tool`. The upstream's (R-REPO-024, R-REPO-064): `offline`, `upstream_secret_unavailable`,
 	// `upstream_server_error`, `too_many_redirects`, `insecure_redirect`, `foreign_redirect`, `login_required`,
@@ -27671,9 +27672,10 @@ type ReleaseCheck struct {
 
 	// Reason Why the last check failed, `null` when it did not: a reason of a failed connection as in a connection test (R-UI-288:
 	// `egress_denied`, `proxy_unknown`, `name_not_found`, `resolver_timeout`, `resolver_failed`, `connection_refused`,
-	// `unreachable`, `timeout`, `certificate_…`, `tls_failed`, `source_network_unavailable`, `request_failed`), `http_status`
-	// (the repository answered `httpStatus`), `too_large` (the index is larger than Quader reads) or `unreadable` (the answer lists
-	// no released version).
+	// `unreachable`, `proxy_refused`, `timeout`, `certificate_…`, `proxy_certificate_untrusted`, `tls_failed`,
+	// `source_network_unavailable`, `request_failed`),
+	// `http_status` (the repository answered `httpStatus`), `too_large` (the index is larger than Quader reads) or `unreadable`
+	// (the answer lists no released version).
 	Reason  *string `json:"reason"`
 	Running struct {
 		// BuiltAt The time of the release's commit; `null` for a build that carries none.

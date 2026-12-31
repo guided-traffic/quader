@@ -240,6 +240,9 @@ describe('The sentence of a download failure', () => {
       'before the whole answer of the upstream arrived',
     );
     expect(says({ class: 'tls', code: 'upstream_tls_failed' })).toContain('client certificate');
+    expect(says({ class: 'tls', code: 'outbound_proxy_tls_failed' })).toBe(
+      "The outbound proxy ended the secure connection, or its certificate is not trusted. An administrator checks the outbound proxy's settings.",
+    );
     expect(says({ class: 'tls', code: 'upstream_ssh_host_key_refused' })).toContain('does not pin');
     expect(says({ class: 'storage', code: 'quota_exceeded' })).toContain(
       'Another attempt ends the same',
@@ -863,7 +866,7 @@ describe('The sentence of a download failure', () => {
     const translations = Object.fromEntries(
       [...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]),
     );
-    expect(Object.keys(translations)).toHaveLength(103 + BOUND_KEYS.length);
+    expect(Object.keys(translations)).toHaveLength(104 + BOUND_KEYS.length);
     const english = BOUND_KEYS.map((k) => boundWords(k));
     loadTranslations(translations);
     try {
@@ -875,6 +878,9 @@ describe('The sentence of a download failure', () => {
         }),
       ).toBe(
         'Der Upstream verweist auf hub.docker.com, der weder der Upstream noch einer der weiteren Hosts des Repositorys ist; Quader hat dorthin keine Anfrage gesendet. Wenn Sie diesem Host vertrauen, tragen Sie ihn bei den weiteren Hosts des Repositorys ein.',
+      );
+      expect(says({ class: 'tls', code: 'outbound_proxy_tls_failed' })).toBe(
+        'Der ausgehende Proxy hat die sichere Verbindung beendet, oder seinem Zertifikat wird nicht vertraut. Ein Administrator prüft die Einstellungen des ausgehenden Proxys.',
       );
       expect(
         says({ class: 'upstream_rate_limited', code: 'upstream_rate_limited', retryAfter: 90 }),

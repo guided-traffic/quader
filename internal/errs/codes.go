@@ -1071,6 +1071,9 @@ const (
 	// CodeUpstreamTLSFailed: upstream_tls_failed (UpstreamFailed), an upstream that ended the TLS handshake with an alert, such as
 	// one that requires a client certificate the repository does not present (R-REPO-034).
 	CodeUpstreamTLSFailed = "upstream_tls_failed"
+	// CodeOutboundProxyTLSFailed: outbound_proxy_tls_failed (UpstreamFailed), an outbound proxy that ended its own TLS connection with
+	// an alert, or whose certificate Quader does not trust (R-REPO-029, R-REPO-037).
+	CodeOutboundProxyTLSFailed = "outbound_proxy_tls_failed"
 	// CodeUpstreamSSHHostKeyRefused: upstream_ssh_host_key_refused (UpstreamFailed), an SSH host whose key is none of the keys the
 	// remote repository pins for it (formats/terraform.md Q-TF-105).
 	CodeUpstreamSSHHostKeyRefused = "upstream_ssh_host_key_refused"
@@ -2002,6 +2005,7 @@ var registry = []CodeInfo{
 	{CodeKeyMismatch, Unprocessable, "Key does not match", "The private key of the upload is not the key of its leaf certificate, the first certificate of the bundle."},
 	{CodeCertificateHostRefused, Invalid, "Host outside the client certificate", "The upstream host of the remote repository is outside the hosts its client certificate may be presented to; the field error names them. Choose a certificate stored for the host, or store the certificate again with it."},
 	{CodeUpstreamTLSFailed, UpstreamFailed, "Upstream TLS handshake failed", "The upstream ended the TLS handshake with an alert, for example because it requires a client certificate the repository does not present or does not accept the one it presents."},
+	{CodeOutboundProxyTLSFailed, UpstreamFailed, "Outbound proxy TLS failed", "The outbound proxy the remote repository's connections take ended its own TLS connection with an alert, or its certificate is not trusted. The failure does not count toward the upstream's circuit. An administrator checks the outbound proxy's settings."},
 	{CodeUpstreamSSHHostKeyRefused, UpstreamFailed, "SSH host key refused", "An SSH host the remote repository fetches from showed a host key that is none of the keys the repository pins for that host in its known hosts. Nothing was sent. The repository's administrator checks the host's key and pins the right one."},
 	{CodeSignatureInvalid, Unprocessable, "Signature invalid", "The posted signature is no OpenPGP signature within the bounds, names no issuer fingerprint, or does not match the content it signs."},
 	{CodeSignatureLimitReached, Conflict, "Signature limit reached", "The version holds 16 signatures, the most it takes; remove one first."},

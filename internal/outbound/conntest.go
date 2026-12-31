@@ -445,7 +445,9 @@ const (
 	ReasonTimeout             = "timeout"
 	ReasonRequestFailed       = "request_failed"
 	ReasonCertificateRejected = "certificate_rejected"
-	ReasonSourceNetwork       = "source_network_unavailable"
+	// ReasonProxyCertificateUntrusted is a certificate of an outbound proxy at an https address that Quader does not accept.
+	ReasonProxyCertificateUntrusted = "proxy_certificate_untrusted"
+	ReasonSourceNetwork             = "source_network_unavailable"
 )
 
 // reasonOf words a failure: the reason a StageError names, else one read from the error, with the error's sentence scrubbed of
@@ -498,13 +500,19 @@ func FailureReason(err error) string {
 	return ReasonRequestFailed
 }
 
-// certificateReason is the reason of a handshake that failed, or "".
+// certificateReason is the reason of a handshake that failed, or of an alert that ended the connection after it, or "".
 func certificateReason(err error) string {
 	var ua x509.UnknownAuthorityError
 	var ci x509.CertificateInvalidError
 	var he x509.HostnameError
-	var alert tls.AlertError
+	var proxy *ProxyTLSError
+	var refused *tls.CertificateVerificationError
+	alert, alerted := RemoteAlert(err)
 	switch {
+	case errors.As(err, &proxy) && errors.As(err, &refused):
+		return ReasonProxyCertificateUntrusted // the proxy's certificate, not the server's
+	case alerted && errors.As(err, &proxy):
+		return ReasonProxyRefused // whatever the alert says, no server of the target's sent it
 	case errors.As(err, &ua):
 		return ReasonUnknownAuthority
 	case errors.As(err, &ci) && ci.Reason == x509.Expired:
@@ -513,14 +521,27 @@ func certificateReason(err error) string {
 		return ReasonNameMismatch
 	case errors.As(err, &ci):
 		return ReasonTLSFailed
-	case errors.As(err, &alert) && (alert == 42 || alert == 43 || alert == 116): // bad_certificate, unsupported_certificate, certificate_required
+	case alerted && refusesCertificate(alert):
 		return ReasonCertificateRejected
+	case alerted:
+		return ReasonTLSFailed
 	}
 	var rec tls.RecordHeaderError
 	if errors.As(err, &rec) {
 		return ReasonTLSFailed
 	}
 	return ""
+}
+
+// refusesCertificate reports whether the alert is a server's word about the client certificate: bad, unsupported, revoked, expired,
+// unknown, of an unknown CA, or none sent (RFC 8446 6.2). A server receives no certificate but the client's. handshake_failure (40) and
+// access_denied (49) have other causes as well.
+func refusesCertificate(alert tls.AlertError) bool {
+	switch alert {
+	case 42, 43, 44, 45, 46, 48, 116:
+		return true
+	}
+	return false
 }
 
 // connection decides the stages Address, DNS, TCP and TLS from what the probe saw and the stage's error. It reports the time they

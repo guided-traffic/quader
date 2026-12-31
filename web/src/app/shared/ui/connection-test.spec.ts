@@ -1,9 +1,11 @@
+import german from '../../../locale/messages.de.xlf' with { loader: 'text' };
+import { clearTranslations, loadTranslations } from '@angular/localize';
 import { ConnectionTestRun, finishedRun } from '../../api/connection-test';
 import { agentTestPassed, testStage } from '../../api/testing/fakes-agent-settings';
 import { EXPIRED_KEYS, rpmUpstreamTest } from '../../api/testing/fakes-upstream-test';
 import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { ConnectionTest } from './connection-test';
-import { connectionTestReport, factValue } from './connection-test-words';
+import { connectionTestReport, factValue, stageReason } from './connection-test-words';
 
 const AT = new Date('2026-12-17T10:42:07Z');
 
@@ -164,5 +166,22 @@ describe('A connection test in stages (R-UI-288)', () => {
       text: '203.0.113.7, 2001:db8::7',
       word: false,
     });
+  });
+
+  it('R-UI-288 the German build says that no address policy applies in the gender of its label', () => {
+    const target = /<unit id="conntest\.value\.policy-none">[\s\S]*?<target>([^<]*)<\/target>/.exec(german);
+    loadTranslations({ 'conntest.value.policy-none': target?.[1] ?? '' });
+    try {
+      expect(factValue('none', 'policy')).toEqual({ text: 'Keine', word: true });
+    } finally {
+      clearTranslations();
+    }
+    expect(factValue('none', 'policy').text).toBe('None');
+  });
+
+  it('R-UI-288 the certificate of the outbound proxy is called its own', () => {
+    expect(stageReason(testStage('tls', { state: 'failed', reason: 'proxy_certificate_untrusted' }))).toBe(
+      "Quader does not accept the outbound proxy's certificate: its CA is not trusted, it has expired, or it is not issued for the proxy's name. The server was not reached.",
+    );
   });
 });

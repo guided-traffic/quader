@@ -162,15 +162,15 @@ func stepOf(err error, idle bool) remotecuration.FailureStep {
 		inval  x509.CertificateInvalidError
 		verify *tls.CertificateVerificationError
 		rec    tls.RecordHeaderError
-		alert  tls.AlertError
 	)
+	_, alerted := outbound.RemoteAlert(err)
 	switch {
 	case idle, errors.Is(err, io.ErrUnexpectedEOF):
 		return remotecuration.StepBody
 	case errors.As(err, &dns):
 		return remotecuration.StepResolve
 	case errors.As(err, &verify), errors.As(err, &unk), errors.As(err, &host), errors.As(err, &inval), errors.As(err, &rec),
-		errors.As(err, &alert):
+		alerted:
 		return remotecuration.StepTLS
 	case errors.Is(err, outbound.ErrEgressDenied), errors.Is(err, outbound.ErrSourceNetworkUnavailable), errors.Is(err, syscall.ECONNREFUSED):
 		return remotecuration.StepConnect
@@ -526,6 +526,7 @@ func codeRows() map[string]codeRow {
 
 		errs.CodeTLSUntrusted:              {class: remotecuration.ClassTLS, step: remotecuration.StepTLS},
 		errs.CodeUpstreamTLSFailed:         {class: remotecuration.ClassTLS, step: remotecuration.StepTLS},
+		errs.CodeOutboundProxyTLSFailed:    {class: remotecuration.ClassTLS, step: remotecuration.StepTLS},
 		errs.CodeUpstreamSSHHostKeyRefused: {class: remotecuration.ClassTLS, step: remotecuration.StepTLS},
 
 		errs.CodeEgressDenied: {class: remotecuration.ClassEgressDenied, step: remotecuration.StepConnect},

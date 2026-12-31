@@ -3259,8 +3259,8 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   | Address | `url` (the address asked), the address policy's verdict, the outbound proxy (`proxy`, `proxyName`, R-REPO-037), `privateAddresses` (R-GENERIC-033), `sourceNetwork` and `sourceAddress` (the address the replica bound), `clientCertificateName` (R-REPO-034) | `egress_denied`, `proxy_unknown`, `client_unavailable`, `source_network_unavailable`; before anything is sent: `offline`, `upstream_secret_unavailable`, `request_failed` (an address or a file that cannot be asked) |
   | DNS | `name`, `addresses`, or `resolvedByProxy` | `name_not_found`, `resolver_timeout`, `resolver_failed`; skipped for an IP address |
   | TCP | `address`, `failedFirst`, `proxyConnect` (the proxy's answer to `CONNECT`) | `connection_refused`, `unreachable`, `connect_failed`, `proxy_refused`, `timeout` |
-  | TLS | `version`, `alpn`, `names`, `issuer`, `notAfter`, `verifiedBy` or `trustStore`, `clientCertificate` (the subject presented) | `certificate_unknown_authority`, `certificate_expired`, `certificate_name_mismatch`, `certificate_rejected`, `tls_failed`; skipped over plain `http` |
-  | HTTP | `request` (`GET` and the address asked), `status`, `protocol`, `server` | `upstream_server_error` (an answer from 500 on), `too_many_redirects`, `insecure_redirect`, `foreign_redirect`, `timeout`, `request_failed`, `server_busy` (the replica has no memory free for the answer, Q-REPO-69060); any answer below 500 passes |
+  | TLS | `version`, `alpn`, `names`, `issuer`, `notAfter`, `verifiedBy` or `trustStore`, `clientCertificate` (the subject presented) | `certificate_unknown_authority`, `certificate_expired`, `certificate_name_mismatch`, `certificate_rejected`, `proxy_certificate_untrusted` (the certificate of an outbound proxy at an `https` address), `tls_failed`, `proxy_refused` (an outbound proxy at an `https` address ended the connection); skipped over plain `http` |
+  | HTTP | `request` (`GET` and the address asked), `status`, `protocol`, `server` | `upstream_server_error` (an answer from 500 on), `too_many_redirects`, `insecure_redirect`, `foreign_redirect`, `timeout`, `certificate_rejected` (with TLS 1.3 a server refuses a client certificate after the handshake), `tls_failed` (the server ended the connection after the handshake), `proxy_refused` (the outbound proxy did), `request_failed`, `server_busy` (the replica has no memory free for the answer, Q-REPO-69060); any answer below 500 passes |
   | Credential | `credential` (`none`, `basic`, `bearer`: how the probe carried it, never its value); for a Bearer challenge the facts of R-REPO-064 | `credential_refused` (`401` or `403` to the credential sent), `login_required` (`401` or `403` without one), the reasons of R-REPO-064 |
   | Format | `probePath` (`none`: the URL itself) or `file`, `contentType` | the format's `hint` code (below), `probe_not_found` (`404` or `410`), `probe_error` (another status from 400 on); a challenge followed to its token service passes |
   | Signature, only for a format that verifies its upstream with keys of its settings (apk, RPM, Debian) | the format's: apk's `signedBy` (the key's algorithm and size), `keyId`, `packages`; RPM's `dataFiles`, `request` and `status` of the `repomd.xml.asc` it asks beside the probe ([architecture.md](architecture.md) Q-ARCH-1339) and, without keys, of `repomd.xml.key` ([Q-REPO-678](#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key)), `upstreamKeys` (their number, or `none`), `signedBy` (the key's user ID; a fingerprint is a detail, R-UI-283), `signatureVersion`; Debian's `request` and `status` of `Release.gpg`, `upstreamKeys`, `signedBy`, `validUntil` ([Q-DEB-23062](formats/debian.md#q-deb-23062--the-connection-test-states-the-valid-until-and-fails-on-one-that-has-passed), [Q-DEB-1321](formats/debian.md#q-deb-1321--the-connection-test-of-a-debian-remote-judges-its-upstream-keys)); RPM's and Debian's `expiredKey` for each expired key; the stage's `offer` | the format's code (`apk_upstream_signature_invalid`, `apk_index_unreadable`, `rpm_upstream_signature_invalid`, `rpm_upstream_keys_missing`, `rpm_repomd_unreadable`, `deb_upstream_signature_invalid`, `deb_release_invalid`, `valid_until_passed`), `upstream_keys_expired` ([Q-RPM-1873](formats/rpm.md#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it)), `probe_error` (an answer that is not `2xx`), `response_too_large` (more than the format reads), `server_busy` (Q-REPO-69060), the request's reasons for the requests beside the probe ([Q-REPO-659](#q-repo-659--a-formats-own-stage-of-the-upstream-test-reads-the-whole-answer-with-the-formats-settings)) |
@@ -4397,6 +4397,8 @@ Outcome classification:
 | connection, DNS or TLS handshake failure (not certificate verification) | yes | stale if stored, else 502 `upstream_unreachable` | 502 `upstream_unreachable` |
 | connect or read timeout | yes | stale if stored, else 504 `upstream_timeout` | 504 `upstream_timeout` |
 | certificate verification, egress refusal, redirect violation, other 4xx, size limit, integrity failure | no | stale if stored, else 502 with the specific code | 502 with the specific code |
+| a TLS alert of the upstream ([Q-REPO-585](#q-repo-585--a-handshake-the-upstream-ends-is-upstream_tls_failed-and-does-not-count-toward-the-circuit)) | no | stale if stored, else 502 `upstream_tls_failed` | 502 `upstream_tls_failed` |
+| a TLS alert of the outbound proxy, or a certificate of its that Quader does not trust ([Q-REPO-131440](#q-repo-131440--a-failure-of-the-outbound-proxys-tls-has-a-code-of-its-own)) | no | stale if stored, else 502 `outbound_proxy_tls_failed` | 502 `outbound_proxy_tls_failed` |
 | a head above 256 KiB, where the transport names it ([Q-ARCH-1594](architecture.md#q-arch-1594--the-head-of-an-answer-is-read-up-to-256-kib)) | no | stale if stored, else 502 `upstream_item_too_large`, the bound `upstream_head_bytes`, never retried | 502, the same |
 | unexpected content type (R-REPO-042) | yes | stale if stored, else 502 | 502 |
 | none: Quader ended the request before the upstream answered ([Q-REPO-53350](#q-repo-53350--a-request-quader-ended-itself-counts-toward-no-circuit)) | no | stale if stored, else 503 `unavailable`, at the shutdown 503 `shutting_down` | the same 503 |
@@ -5003,6 +5005,7 @@ Priority: **P1** · Covers: RMT-008
   not count toward the circuit (R-REPO-029): a certificate that suddenly fails to verify may be an
   interception attempt, not an outage.
   The code is `tls_untrusted`, as in the result of the repository test, the event `proxy.tls_untrusted` and the registry (Q-REPO-251).
+  A certificate of the outbound proxy answers `outbound_proxy_tls_failed` and is the same event with `via: outbound_proxy` (Q-REPO-131440).
 - TLS 1.2 is the minimum version.
 
 Configuration:
@@ -14521,8 +14524,8 @@ name answers `422 secret`.
 ### Q-REPO-585 · A handshake the upstream ends is `upstream_tls_failed` and does not count toward the circuit
 
 Status: **Decided by the development agent** on 2026-12-14 (RS-3) — selected from the options below; it stands until the owner
-objects. Built: `tlsAlert` of [probe.go](../../internal/proxy/upstream/probe.go), `classifyTransport` of
-[classify.go](../../internal/proxy/classify.go).
+objects. Built: `RemoteAlert` of [alert.go](../../internal/outbound/alert.go), `Classify` of
+[probe.go](../../internal/proxy/upstream/probe.go), `classifyTransport` of [classify.go](../../internal/proxy/classify.go).
 
 Context: an upstream that requires a client certificate ends the handshake with a TLS alert (crypto/tls returns a `*net.OpError` of the
 operation `remote error`). Before, that read as a plain request failure, which counts toward the circuit (R-REPO-029).
@@ -14532,7 +14535,9 @@ operation `remote error`). Before, that read as a plain request failure, which c
 | (a) Any TLS alert from the upstream is `502 upstream_tls_failed`, also in the upstream test, and does not count toward the circuit (chosen) | The acceptance criterion's code; a refused certificate is the repository's configuration, which an open circuit would only hide behind `upstream_unavailable` | An upstream that ends handshakes for another reason (a protocol version) reads the same code, with the alert's text in the message |
 | (b) Only the alerts `certificate_required` and `bad_certificate` | Exact | TLS 1.2 servers send `handshake_failure` for a missing certificate, so the code would depend on the server's TLS version |
 
-**Choice:** (a). The message names the alert. **Applied in the spec:** R-REPO-034.
+**Choice:** (a). The message names the alert. An alert of the outbound proxy, or a certificate of its that Quader does not trust, is
+`outbound_proxy_tls_failed`. It counts toward no circuit
+([Q-REPO-131440](#q-repo-131440--a-failure-of-the-outbound-proxys-tls-has-a-code-of-its-own)). **Applied in the spec:** R-REPO-034.
 
 ### Q-REPO-586 · An Owner keeps the client certificate an administrator chose and names none
 
@@ -18534,6 +18539,37 @@ flowchart LR
   the runner runs it again by itself (R-ARCH-019).
 
 **Applied in the spec:** R-REPO-014, R-ARCH-017, Q-ARCH-97070.
+
+### Q-REPO-131440 · A failure of the outbound proxy's TLS has a code of its own
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-TLSALERT-1) — selected from the options below; it stands until
+the owner objects. **Built:** `ProxyTLSError` and `RemoteAlert` of [alert.go](../../internal/outbound/alert.go), `dialProxyTLS` of
+[route.go](../../internal/outbound/route.go), `certificateReason` of [conntest.go](../../internal/outbound/conntest.go),
+`classifyTransport` of [classify.go](../../internal/proxy/classify.go), `reachSentence` of
+[download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts). Tests (unit):
+`TestR_REPO_029_ATLSFailureIsNamedAndSided`, `TestR_CUR_034_AFailureSaysWhoseItIs`, `TestR_CUR_034_EveryUpstreamCodeHasItsClass`,
+`TestR_UI_288_TheStagesOfAConnection`.
+
+Context: Quader makes the TLS connection to a proxy at an `https` address itself
+([Q-REPO-2270](#q-repo-2270--quader-makes-the-tls-connection-to-an-https-proxy-itself-and-the-proxys-role-decides-what-a-dial-may-reach)).
+The proxy can end it with an alert, or show a certificate Quader does not trust. Who runs a proxy is the installation's administrator, not
+who runs the repository or its upstream.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `502 outbound_proxy_tls_failed`, class `tls`, side `connection`; it counts toward no circuit (chosen) | The failure says whose it is and who acts on it | One code more |
+| (b) `upstream_tls_failed` with other words | No code more | A client reads the code, and it names the upstream |
+| (c) `upstream_unreachable`, counted toward the circuit | As for a proxy that cannot be reached | The circuit hides a setting only an administrator corrects behind `upstream_unavailable` |
+
+**Choice:** (a). The answer says that it was the outbound proxy and names neither its name nor its address; the server's log does. In a
+connection test an alert of the proxy is `proxy_refused` and a certificate of the proxy that Quader does not accept is
+`proxy_certificate_untrusted`; the stage's detail names the proxy. An untrusted certificate of the proxy is the event
+`proxy.tls_untrusted` with the upstream's host and `via: outbound_proxy`, without the proxy's name or address; an alert is no event. An
+untrusted certificate of the upstream stays `tls_untrusted` with its event, also behind a proxy. A proxy that cannot be reached, or does
+not answer in time, keeps the codes of the connection.
+
+**Applied in the spec:** R-REPO-024, R-REPO-029, [remote-curation.md](remote-curation.md) R-CUR-034's words;
+[transport-encryption.md](../security/transport-encryption.md), [remote-repositories.md](../security/remote-repositories.md).
 
 ### Q-REPO-85600 · What a name server reads is of the address the remote has now
 

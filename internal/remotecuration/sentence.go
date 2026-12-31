@@ -65,8 +65,11 @@ func (f Failure) classSentence(where string) string {
 		}
 		return "The connection to " + orTheUpstream(where) + " failed at the step " + string(f.Step) + "; check the address, the network and the proxy settings."
 	case ClassTLS:
-		if f.Code == errs.CodeTLSUntrusted {
+		switch f.Code {
+		case errs.CodeTLSUntrusted:
 			return "The TLS certificate of " + orTheUpstream(where) + " is not trusted by this installation; add its CA to proxy.outbound.tls.ca_files."
+		case errs.CodeOutboundProxyTLSFailed:
+			return "The secure connection to the outbound proxy failed."
 		}
 		return "The secure connection to " + orTheUpstream(where) + " failed."
 	case ClassEgressDenied:

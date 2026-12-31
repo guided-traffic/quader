@@ -138,7 +138,7 @@ func (f *Factory) dialProxyTLS(ctx context.Context, conn net.Conn, leg *proxyLeg
 	err := pc.HandshakeContext(ctx)
 	if err != nil {
 		_ = conn.Close()
-		err = fmt.Errorf("TLS with the outbound proxy %s: %w", leg.addr, err)
+		err = &ProxyTLSError{Addr: leg.addr, Err: err}
 	}
 	if trace != nil && trace.TLSHandshakeDone != nil {
 		state := tls.ConnectionState{}
@@ -162,9 +162,8 @@ type proxyConn struct {
 
 func (c *proxyConn) Read(b []byte) (int, error) {
 	n, err := c.Conn.Read(b)
-	var op *net.OpError
-	if errors.As(err, &op) && op.Op == "remote error" { // crypto/tls's name for an alert it received
-		err = fmt.Errorf("TLS with the outbound proxy %s: %w", c.addr, err)
+	if _, ok := RemoteAlert(err); ok {
+		err = &ProxyTLSError{Addr: c.addr, Err: err}
 	}
 	return n, err
 }
