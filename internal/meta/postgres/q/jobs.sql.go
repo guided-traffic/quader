@@ -518,7 +518,7 @@ func (q *Queries) EnqueueCoalesced(ctx context.Context, arg EnqueueCoalescedPara
 
 const failOrRetryJob = `-- name: FailOrRetryJob :many
 WITH cur AS (
-    SELECT j.id,
+    SELECT j.id, j.dedup_key, j.checkpoint,
            CASE WHEN $2::bool OR j.attempt >= j.max_attempts THEN 'failed'
                 WHEN j.dedup_key IS NOT NULL AND EXISTS (
                        SELECT 1 FROM job o WHERE o.dedup_key = j.dedup_key AND o.state = 'queued' AND o.id <> j.id)
@@ -528,6 +528,13 @@ WITH cur AS (
      WHERE j.id = $3::text::uuid AND j.locked_by = $4::text::uuid
        AND j.attempt = $5::int AND j.state IN ('running', 'cancelling')
        FOR UPDATE
+), waiting AS (
+    SELECT o.id, cur.checkpoint
+      FROM cur JOIN job o ON o.dedup_key = cur.dedup_key AND o.state = 'queued' AND o.id <> cur.id
+     WHERE $6::bool AND cur.outcome = 'superseded' AND cur.checkpoint IS NOT NULL
+       FOR NO KEY UPDATE OF o SKIP LOCKED
+), handed AS (
+    UPDATE job SET checkpoint = waiting.checkpoint FROM waiting WHERE job.id = waiting.id
 )
 UPDATE job
    SET state = CASE cur.outcome WHEN 'failed' THEN 'failed'::job_state WHEN 'superseded' THEN 'cancelled'::job_state
@@ -549,6 +556,7 @@ type FailOrRetryJobParams struct {
 	ID        string
 	LockedBy  string
 	Attempt   int32
+	HandOver  bool
 }
 
 type FailOrRetryJobRow struct {
@@ -559,7 +567,9 @@ type FailOrRetryJobRow struct {
 // A handler failed. The job ends failed when the error is permanent or the
 // attempts are used up; otherwise it returns to queued after the backoff
 // min(2^attempt s, 1 h) +-20 % (R-ARCH-016). A coalesced job that would return
-// to queued while another waits ends cancelled, superseded.
+// to queued while another waits ends cancelled, superseded; with hand_over the
+// waiting job gets its checkpoint (KindSpec.HandsOver). Handing over never waits
+// for a lock: a waiting job whose row an enqueue holds starts at the beginning.
 func (q *Queries) FailOrRetryJob(ctx context.Context, arg FailOrRetryJobParams) ([]FailOrRetryJobRow, error) {
 	rows, err := q.db.Query(ctx, failOrRetryJob,
 		arg.Error,
@@ -567,6 +577,7 @@ func (q *Queries) FailOrRetryJob(ctx context.Context, arg FailOrRetryJobParams) 
 		arg.ID,
 		arg.LockedBy,
 		arg.Attempt,
+		arg.HandOver,
 	)
 	if err != nil {
 		return nil, err
@@ -1197,7 +1208,7 @@ func (q *Queries) LastJobByKey(ctx context.Context, dedupKey string) ([]Job, err
 
 const reapJobs = `-- name: ReapJobs :many
 WITH expired AS (
-    SELECT j.id,
+    SELECT j.id, j.kind, j.dedup_key, j.checkpoint,
            CASE WHEN j.state = 'cancelling' THEN 'cancelled'
                 WHEN j.attempt >= j.max_attempts THEN 'failed'
                 WHEN j.dedup_key IS NOT NULL AND EXISTS (
@@ -1209,6 +1220,13 @@ WITH expired AS (
      ORDER BY j.locked_until
        FOR UPDATE SKIP LOCKED
      LIMIT $1::int
+), waiting AS (
+    SELECT o.id, expired.checkpoint
+      FROM expired JOIN job o ON o.dedup_key = expired.dedup_key AND o.state = 'queued' AND o.id <> expired.id
+     WHERE expired.kind = ANY ($2::text[]) AND expired.outcome = 'superseded' AND expired.checkpoint IS NOT NULL
+       FOR NO KEY UPDATE OF o SKIP LOCKED
+), handed AS (
+    UPDATE job SET checkpoint = waiting.checkpoint FROM waiting WHERE job.id = waiting.id
 )
 UPDATE job
    SET state = CASE expired.outcome WHEN 'queued' THEN 'queued'::job_state WHEN 'failed' THEN 'failed'::job_state
@@ -1228,9 +1246,15 @@ UPDATE job
 RETURNING job.id, job.kind, job.queue, job.args, job.state, job.priority, job.run_at, job.attempt, job.max_attempts, job.dedup_key, job.dedup_mode, job.task, job.scheduled_for, job.target_kind, job.target_key, job.locked_by, job.locked_until, job.progress_done, job.progress_total, job.progress_unit, job.checkpoint, job.result, job.error, job.created_by, job.traceparent, job.created_at, job.started_at, job.finished_at, job.ran_by
 `
 
+type ReapJobsParams struct {
+	Batch         int32
+	HandOverKinds []string
+}
+
 // The reaper (R-ARCH-016): jobs whose lease ran out on the database's clock. The rows go to the hook of their kind (KindSpec.Reaped).
-func (q *Queries) ReapJobs(ctx context.Context, batch int32) ([]Job, error) {
-	rows, err := q.db.Query(ctx, reapJobs, batch)
+// A superseded job of one of hand_over_kinds hands its checkpoint over as in FailOrRetryJob.
+func (q *Queries) ReapJobs(ctx context.Context, arg ReapJobsParams) ([]Job, error) {
+	rows, err := q.db.Query(ctx, reapJobs, arg.Batch, arg.HandOverKinds)
 	if err != nil {
 		return nil, err
 	}
@@ -1281,7 +1305,7 @@ func (q *Queries) ReapJobs(ctx context.Context, batch int32) ([]Job, error) {
 
 const releaseJob = `-- name: ReleaseJob :many
 WITH cur AS (
-    SELECT j.id,
+    SELECT j.id, j.dedup_key, j.checkpoint,
            CASE WHEN j.state = 'cancelling' THEN 'cancelled'
                 WHEN j.dedup_key IS NOT NULL AND EXISTS (
                        SELECT 1 FROM job o WHERE o.dedup_key = j.dedup_key AND o.state = 'queued' AND o.id <> j.id)
@@ -1291,6 +1315,13 @@ WITH cur AS (
      WHERE j.id = $1::text::uuid AND j.locked_by = $2::text::uuid
        AND j.attempt = $3::int AND j.state IN ('running', 'cancelling')
        FOR UPDATE
+), waiting AS (
+    SELECT o.id, cur.checkpoint
+      FROM cur JOIN job o ON o.dedup_key = cur.dedup_key AND o.state = 'queued' AND o.id <> cur.id
+     WHERE $4::bool AND cur.outcome = 'superseded' AND cur.checkpoint IS NOT NULL
+       FOR NO KEY UPDATE OF o SKIP LOCKED
+), handed AS (
+    UPDATE job SET checkpoint = waiting.checkpoint FROM waiting WHERE job.id = waiting.id
 )
 UPDATE job
    SET state = CASE cur.outcome WHEN 'queued' THEN 'queued'::job_state ELSE 'cancelled'::job_state END,
@@ -1308,13 +1339,19 @@ type ReleaseJobParams struct {
 	ID       string
 	LockedBy string
 	Attempt  int32
+	HandOver bool
 }
 
 // Release on shutdown (R-ARCH-016): the job returns to queued without counting
 // the interrupted attempt, keeping its checkpoint. A job in cancelling ends
-// cancelled instead.
+// cancelled instead. hand_over as in FailOrRetryJob.
 func (q *Queries) ReleaseJob(ctx context.Context, arg ReleaseJobParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, releaseJob, arg.ID, arg.LockedBy, arg.Attempt)
+	rows, err := q.db.Query(ctx, releaseJob,
+		arg.ID,
+		arg.LockedBy,
+		arg.Attempt,
+		arg.HandOver,
+	)
 	if err != nil {
 		return nil, err
 	}

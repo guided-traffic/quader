@@ -14,6 +14,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	gomodformat "github.com/guided-traffic/quader/internal/formats/go"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -435,6 +437,59 @@ func TestR_VULN_027_ARescanResumesFromItsCheckpointWhileItsInputsAreUnchanged(t 
 	}
 	if got := e.findings("npm-mirror", "", "", ""); got != 5 {
 		t.Errorf("%d findings after a rescan whose inputs changed, want 5", got)
+	}
+}
+
+// R-VULN-011, Q-VULN-64190: an attempt of the full evaluation whose time ran out between two batches ends with that reason and leaves the
+// request, and the next one goes on after the last batch and clears it. A web replica, five versions of a few rows, about 0.6 s with its
+// stack.
+func TestR_VULN_011_AFullEvaluationGoesOnWhereItsTimeRanOut(t *testing.T) {
+	e := newEnvRole(t, "web")
+	e.setComplete("npm", true)
+	for i := range 5 {
+		name := fmt.Sprintf("quader-test-n%d", i)
+		id := fmt.Sprintf("MAL-2026-92%02d", i)
+		e.addAdvisory("npm", id, "", "malicious", "critical")
+		e.addAffected("npm", id, 0, name, everyVersionRange, nil, true, nil)
+		e.addVersion("npm-remote", name, "1.0.0")
+	}
+	e.st.Exec(`UPDATE vuln_source_state SET full_evaluation_requested_at = now() WHERE source = 'osv' AND ecosystem = 'npm'`)
+	requests := func() int64 {
+		return e.st.Number(`SELECT count(*) FROM vuln_source_state WHERE full_evaluation_requested_at IS NOT NULL`)
+	}
+	svc := e.service(evaluate.Options{
+		BatchNames: 2, Ecosystems: append(ecosystems(), evaluate.Ecosystem{Name: "Go", Formats: []string{"go"}, Adapter: gomodformat.New()}),
+	})
+
+	ctx, end := context.WithCancelCause(context.Background())
+	defer end(nil)
+	cut := &savingRun{fakeRun: fakeRun{afterBatch: func(int) { end(jobs.ErrTimeout) }}}
+	if err := svc.RunEvaluate(ctx, cut); !errors.Is(err, jobs.ErrTimeout) {
+		t.Fatalf("the attempt ended with %v, want %v", err, jobs.ErrTimeout)
+	}
+	if got := e.findings("npm-remote", "", "", ""); got != 2 || requests() != 1 {
+		t.Fatalf("%d findings and %d requests after the first batch, want 2 and 1", got, requests())
+	}
+	// The first batch's findings go; the next attempt does not write them again. A request made meanwhile, of an ecosystem ordered before
+	// the checkpoint's, is served by the same run.
+	e.st.Exec(`DELETE FROM vuln_finding`)
+	e.setComplete("Go", true)
+	e.st.Exec(`UPDATE vuln_source_state SET full_evaluation_requested_at = now() WHERE source = 'osv' AND ecosystem = 'Go'`)
+	if err := svc.RunEvaluate(context.Background(), &savingRun{loaded: cut.saved}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.findings("npm-remote", "", "", ""); got != 3 || requests() != 0 {
+		t.Errorf("%d findings and %d requests after the next attempt, want 3 (the names after the cursor) and none", got, requests())
+	}
+
+	// A request made after the attempt's checkpoint asks for every name: the checkpoint does not fit it.
+	e.st.Exec(`DELETE FROM vuln_finding`)
+	e.st.Exec(`UPDATE vuln_source_state SET full_evaluation_requested_at = now() WHERE source = 'osv' AND ecosystem = 'npm'`)
+	if err := svc.RunEvaluate(context.Background(), &savingRun{loaded: cut.saved}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.findings("npm-remote", "", "", ""); got != 5 || requests() != 0 {
+		t.Errorf("%d findings and %d requests after a run with the checkpoint of an earlier request, want 5 and none", got, requests())
 	}
 }
 

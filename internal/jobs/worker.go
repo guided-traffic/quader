@@ -136,6 +136,8 @@ type runningJob struct {
 	// trace is the trace ID of the run's context as the handler received it (WorkerOptions.Wrap's span, R-OPS-018): the lines that
 	// settle the run name it. Written before the handler runs and read after it returned, on the run's goroutine.
 	trace string
+	// handsOver is the kind's KindSpec.HandsOver, written before the handler runs.
+	handsOver bool
 }
 
 // NewWorker creates a worker. A role that does not run workers gets
@@ -526,6 +528,7 @@ func (w *Worker) execute(ctx context.Context, rj *runningJob) {
 	j := rj.job
 	started := time.Now()
 	spec, _ := w.o.Registry.Kind(j.Kind)
+	rj.handsOver = spec.HandsOver
 	if spec.Timeout > 0 {
 		var stop context.CancelFunc
 		ctx, stop = context.WithTimeoutCause(ctx, spec.Timeout, ErrTimeout)
@@ -693,7 +696,7 @@ func (w *Worker) settle(rj *runningJob, err error, cause error, took time.Durati
 		outcome = OutcomeReleased
 		var states []string
 		e := w.writeWithRetry(ctx, log, "release", func() (e error) {
-			states, e = qs.ReleaseJob(ctx, q.ReleaseJobParams{ID: j.ID, LockedBy: w.o.UID, Attempt: attempt})
+			states, e = qs.ReleaseJob(ctx, q.ReleaseJobParams{HandOver: rj.handsOver, ID: j.ID, LockedBy: w.o.UID, Attempt: attempt})
 			return e
 		})
 		if e != nil {
@@ -709,7 +712,7 @@ func (w *Worker) settle(rj *runningJob, err error, cause error, took time.Durati
 		body, _ := json.Marshal(map[string]any{"code": code, "detail": truncate(jobDetail(err), 2000), "attempt": j.Attempt})
 		var rows []q.FailOrRetryJobRow
 		e := w.writeWithRetry(ctx, log, "fail", func() (e error) {
-			rows, e = qs.FailOrRetryJob(ctx, q.FailOrRetryJobParams{Error: string(storedtext.JSON(body)), Permanent: perm, ID: j.ID, LockedBy: w.o.UID, Attempt: attempt})
+			rows, e = qs.FailOrRetryJob(ctx, q.FailOrRetryJobParams{Error: string(storedtext.JSON(body)), Permanent: perm, HandOver: rj.handsOver, ID: j.ID, LockedBy: w.o.UID, Attempt: attempt})
 			return e
 		})
 		switch {

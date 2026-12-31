@@ -194,9 +194,11 @@ UPDATE job
 -- A handler failed. The job ends failed when the error is permanent or the
 -- attempts are used up; otherwise it returns to queued after the backoff
 -- min(2^attempt s, 1 h) +-20 % (R-ARCH-016). A coalesced job that would return
--- to queued while another waits ends cancelled, superseded.
+-- to queued while another waits ends cancelled, superseded; with hand_over the
+-- waiting job gets its checkpoint (KindSpec.HandsOver). Handing over never waits
+-- for a lock: a waiting job whose row an enqueue holds starts at the beginning.
 WITH cur AS (
-    SELECT j.id,
+    SELECT j.id, j.dedup_key, j.checkpoint,
            CASE WHEN sqlc.arg(permanent)::bool OR j.attempt >= j.max_attempts THEN 'failed'
                 WHEN j.dedup_key IS NOT NULL AND EXISTS (
                        SELECT 1 FROM job o WHERE o.dedup_key = j.dedup_key AND o.state = 'queued' AND o.id <> j.id)
@@ -206,6 +208,13 @@ WITH cur AS (
      WHERE j.id = sqlc.arg(id)::text::uuid AND j.locked_by = sqlc.arg(locked_by)::text::uuid
        AND j.attempt = sqlc.arg(attempt)::int AND j.state IN ('running', 'cancelling')
        FOR UPDATE
+), waiting AS (
+    SELECT o.id, cur.checkpoint
+      FROM cur JOIN job o ON o.dedup_key = cur.dedup_key AND o.state = 'queued' AND o.id <> cur.id
+     WHERE sqlc.arg(hand_over)::bool AND cur.outcome = 'superseded' AND cur.checkpoint IS NOT NULL
+       FOR NO KEY UPDATE OF o SKIP LOCKED
+), handed AS (
+    UPDATE job SET checkpoint = waiting.checkpoint FROM waiting WHERE job.id = waiting.id
 )
 UPDATE job
    SET state = CASE cur.outcome WHEN 'failed' THEN 'failed'::job_state WHEN 'superseded' THEN 'cancelled'::job_state
@@ -223,9 +232,9 @@ RETURNING job.state, job.attempt;
 -- name: ReleaseJob :many
 -- Release on shutdown (R-ARCH-016): the job returns to queued without counting
 -- the interrupted attempt, keeping its checkpoint. A job in cancelling ends
--- cancelled instead.
+-- cancelled instead. hand_over as in FailOrRetryJob.
 WITH cur AS (
-    SELECT j.id,
+    SELECT j.id, j.dedup_key, j.checkpoint,
            CASE WHEN j.state = 'cancelling' THEN 'cancelled'
                 WHEN j.dedup_key IS NOT NULL AND EXISTS (
                        SELECT 1 FROM job o WHERE o.dedup_key = j.dedup_key AND o.state = 'queued' AND o.id <> j.id)
@@ -235,6 +244,13 @@ WITH cur AS (
      WHERE j.id = sqlc.arg(id)::text::uuid AND j.locked_by = sqlc.arg(locked_by)::text::uuid
        AND j.attempt = sqlc.arg(attempt)::int AND j.state IN ('running', 'cancelling')
        FOR UPDATE
+), waiting AS (
+    SELECT o.id, cur.checkpoint
+      FROM cur JOIN job o ON o.dedup_key = cur.dedup_key AND o.state = 'queued' AND o.id <> cur.id
+     WHERE sqlc.arg(hand_over)::bool AND cur.outcome = 'superseded' AND cur.checkpoint IS NOT NULL
+       FOR NO KEY UPDATE OF o SKIP LOCKED
+), handed AS (
+    UPDATE job SET checkpoint = waiting.checkpoint FROM waiting WHERE job.id = waiting.id
 )
 UPDATE job
    SET state = CASE cur.outcome WHEN 'queued' THEN 'queued'::job_state ELSE 'cancelled'::job_state END,
@@ -249,8 +265,9 @@ RETURNING job.state;
 
 -- name: ReapJobs :many
 -- The reaper (R-ARCH-016): jobs whose lease ran out on the database's clock. The rows go to the hook of their kind (KindSpec.Reaped).
+-- A superseded job of one of hand_over_kinds hands its checkpoint over as in FailOrRetryJob.
 WITH expired AS (
-    SELECT j.id,
+    SELECT j.id, j.kind, j.dedup_key, j.checkpoint,
            CASE WHEN j.state = 'cancelling' THEN 'cancelled'
                 WHEN j.attempt >= j.max_attempts THEN 'failed'
                 WHEN j.dedup_key IS NOT NULL AND EXISTS (
@@ -262,6 +279,13 @@ WITH expired AS (
      ORDER BY j.locked_until
        FOR UPDATE SKIP LOCKED
      LIMIT sqlc.arg(batch)::int
+), waiting AS (
+    SELECT o.id, expired.checkpoint
+      FROM expired JOIN job o ON o.dedup_key = expired.dedup_key AND o.state = 'queued' AND o.id <> expired.id
+     WHERE expired.kind = ANY (sqlc.arg(hand_over_kinds)::text[]) AND expired.outcome = 'superseded' AND expired.checkpoint IS NOT NULL
+       FOR NO KEY UPDATE OF o SKIP LOCKED
+), handed AS (
+    UPDATE job SET checkpoint = waiting.checkpoint FROM waiting WHERE job.id = waiting.id
 )
 UPDATE job
    SET state = CASE expired.outcome WHEN 'queued' THEN 'queued'::job_state WHEN 'failed' THEN 'failed'::job_state

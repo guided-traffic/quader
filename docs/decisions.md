@@ -26814,10 +26814,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-282 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+283 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 282 questions</summary>
+<summary>Q-VULN: 283 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -27103,6 +27103,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-64160](spec/vulnerability-scanning.md#q-vuln-64160--a-scan-that-spent-its-quick-attempts-is-tried-once-a-day) | A scan that spent its quick attempts is tried once a day | Decided by the development agent on 2026-12-31 | (a) After `max_attempts` quick attempts one every 24 hours, without an end | — |
 | [Q-VULN-64170](spec/vulnerability-scanning.md#q-vuln-64170--the-result-of-an-image-scan-is-recorded-under-the-settings-of-that-moment) | The result of an image scan is recorded under the settings of that moment | Decided by the development agent on 2026-12-31 | (a) The transaction that records a detection reads the settings again | — |
 | [Q-VULN-64180](spec/vulnerability-scanning.md#q-vuln-64180--the-analysers-version-carries-a-fingerprint-of-every-library-that-reads-an-image-and-trivys-the-revision-of-its-settings) | The analyser's version carries a fingerprint of every library that reads an image, and Trivy's the revision of its settings | Decided by the development agent on 2026-12-31 | (b) A fingerprint of a fixed list: the libraries that unpack or parse an image's files | — |
+| [Q-VULN-64190](spec/vulnerability-scanning.md#q-vuln-64190--an-attempt-of-the-evaluation-ends-after-an-hour-and-the-next-one-goes-on) | An attempt of the evaluation ends after an hour, and the next one goes on | Decided by the development agent on 2026-12-31 | (a), `EvaluationTimeout` of [jobs.go](../internal/vuln/jobs.go), on both kinds. | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

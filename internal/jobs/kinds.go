@@ -47,6 +47,9 @@ type KindSpec struct {
 	// DedupMode is the enqueue mode of the kind. With a mode, an enqueue without
 	// an explicit key uses the kind's name as the key.
 	DedupMode DedupMode
+	// HandsOver lets a job of the kind that ends superseded give its checkpoint to the job that waits behind it, which goes on from it. A
+	// kind says so only when a job can tell from its own reads that a checkpoint still holds for what it was enqueued for.
+	HandsOver bool
 	// Priority defaults to 100; lower runs first.
 	Priority int
 }
@@ -145,11 +148,11 @@ func checked(kind string, spec KindSpec) KindSpec {
 // sameSpec reports whether two specs agree in every member but the functions: what a job's row and its run take from the kind.
 func sameSpec(a, b KindSpec) bool {
 	return a.Queue == b.Queue && a.Timeout == b.Timeout && a.MaxAttempts == b.MaxAttempts && a.DedupMode == b.DedupMode &&
-		a.Priority == b.Priority
+		a.HandsOver == b.HandsOver && a.Priority == b.Priority
 }
 
 func describe(s KindSpec) string {
-	return fmt.Sprintf("queue %s, mode %q, %d attempts, priority %d, timeout %s", s.Queue, s.DedupMode, s.MaxAttempts, s.Priority, s.Timeout)
+	return fmt.Sprintf("queue %s, mode %q, hands over %v, %d attempts, priority %d, timeout %s", s.Queue, s.DedupMode, s.HandsOver, s.MaxAttempts, s.Priority, s.Timeout)
 }
 
 // Kind is a job kind declared by the package that owns it: its name and its spec without the handler (R-ARCH-016, Q-ARCH-1392). A
@@ -294,6 +297,19 @@ func (r *Registry) Kinds() []string {
 		out = append(out, k)
 	}
 	sort.Strings(out)
+	return out
+}
+
+// handingOver lists the registered kinds whose superseded job hands its checkpoint over ([KindSpec.HandsOver]), never nil.
+func (r *Registry) handingOver() []string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := []string{}
+	for k, s := range r.kinds {
+		if s.HandsOver {
+			out = append(out, k)
+		}
+	}
 	return out
 }
 

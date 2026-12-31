@@ -41,7 +41,7 @@ func (w *Worker) reaperLoop() {
 func (w *Worker) Reap(ctx context.Context) (reaped int, err error) {
 	ctx, cancel := context.WithTimeout(ctx, w.callTimeout())
 	defer cancel()
-	rows, err := q.New(w.o.Main).ReapJobs(ctx, reapBatch)
+	rows, err := q.New(w.o.Main).ReapJobs(ctx, q.ReapJobsParams{Batch: reapBatch, HandOverKinds: w.o.Registry.handingOver()})
 	if err != nil {
 		return 0, err
 	}

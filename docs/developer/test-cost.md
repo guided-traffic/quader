@@ -13542,3 +13542,13 @@ With 25 formats the same: only images are scanned.
 | Web unit | `tool-version.spec.ts` | below 0.01 s | none | none measurable |
 
 With 25 formats the same: only images are scanned.
+
+## 864. What the limit of the evaluation adds (SRF-EVALTIMEOUT-1, 2026-12-31)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/app` | `TestR_VULN_011_AnAttemptOfTheEvaluationHasALimit` | 0.01 s | none | none measurable |
+| Integration, `vulnfindings` | `TestR_VULN_011_AFullEvaluationGoesOnWhereItsTimeRanOut` | 0.6 s with its stack | five versions of a few rows | the integration leg 0.6 s |
+| Integration, `coordination` | `TestR_ARCH_016_TheWaitingJobGoesOnWhereTheOneItReplacesStopped` | 7.3 s with its stack, about 2 s past the replicas' start | eight jobs without data | the integration leg 7.3 s |
+
+With 25 formats the same: the evaluation is one for all formats.

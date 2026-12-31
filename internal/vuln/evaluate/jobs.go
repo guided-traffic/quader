@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"time"
 
@@ -66,14 +67,15 @@ func (s *Service) RunEvaluate(ctx context.Context, run JobRun) error {
 	}); err != nil {
 		return err
 	}
-	if cp.Ecosystem != "" && !hasRequest(requests, cp.Ecosystem) {
-		cp = evalCheckpoint{} // the request was served by another run
+	// The request the checkpoint names is taken first and then every other one, whatever its place in the order (Q-VULN-64190).
+	if i := slices.Index(requests, store.FullRequest{Ecosystem: cp.Ecosystem, RequestedUs: cp.RequestedUs}); i >= 0 {
+		first := requests[i]
+		requests = slices.Insert(slices.Delete(requests, i, i+1), 0, first)
+	} else {
+		cp = evalCheckpoint{} // the request was served by another run, or a later one asks for every name again
 	}
 	fullDone := 0
 	for _, req := range requests {
-		if cp.Ecosystem != "" && req.Ecosystem != cp.Ecosystem {
-			continue
-		}
 		if cp.Ecosystem == "" {
 			cp = evalCheckpoint{Ecosystem: req.Ecosystem, RequestedUs: req.RequestedUs}
 		}
@@ -91,15 +93,6 @@ func (s *Service) RunEvaluate(ctx context.Context, run JobRun) error {
 		return err
 	}
 	return run.SetResult(map[string]int{"fullEvaluations": fullDone, "advisories": advisories})
-}
-
-func hasRequest(list []store.FullRequest, eco string) bool {
-	for _, r := range list {
-		if r.Ecosystem == eco {
-			return true
-		}
-	}
-	return false
 }
 
 // fullEvaluation evaluates every stored version of the ecosystem in batches of package names, with a checkpoint after each, and

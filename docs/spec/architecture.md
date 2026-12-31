@@ -5965,7 +5965,9 @@ Normative rules:
     they share the key. Neither takes an advisory-lock lease: leases carry registered numbers only
     (R-ARCH-017).
   - If a coalesced job returns to `queued` (retry, reaper) while another waits, it ends
-    `cancelled` with `error.code = superseded`.
+    `cancelled` with `error.code = superseded`. Of a kind that says so, the waiting job gets its checkpoint and goes on from it; the
+    handler drops one that no longer fits what it reads
+    ([Q-VULN-64190](vulnerability-scanning.md#q-vuln-64190--an-attempt-of-the-evaluation-ends-after-an-hour-and-the-next-one-goes-on)).
   - A job that wakes itself for work that waits (a retry's time) reads the time of its next wake no later than its last read of the
     due work: a row whose time comes between two reads at two instants is in neither. A wake held back to bundle a burst of writes is
     owed at the end of its delay, never dropped, since the waiting job may have read before the write
@@ -6101,7 +6103,7 @@ Normative rules:
 | `vuln-sync-kev` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-008 (from M4b) | Queue `vuln` (Q-ARCH-296). `exclusive` under its name; `MaxAttempts: 1`, as every sync run of R-VULN-004 |
 | `vuln-sync-eol` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-056 | Queue `vuln` (Q-ARCH-296). `exclusive` under its name; `MaxAttempts: 1`, as every sync run of R-VULN-004. Compares the lines that have ended with the day on every run, the mode `off` included |
 | `vuln-sync-epss` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-030 | Queue `vuln` (Q-ARCH-296). `exclusive` under its name; `MaxAttempts: 1`, as every sync run of R-VULN-004 |
-| `vuln-evaluate` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011 (from M4b) | Queue `default`. Dedup key `vuln-evaluate`, `coalesce`. Its work is read from tables, never from `args`: the advisories queued in `vuln_pending_evaluation` and the full evaluations requested in `vuln_source_state`, so an enqueue that a waiting job absorbs loses nothing (Q-VULN-18). Checkpoints after each batch. |
+| `vuln-evaluate` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011 (from M4b) | Queue `default`. Dedup key `vuln-evaluate`, `coalesce`. Its work is read from tables, never from `args`: the advisories queued in `vuln_pending_evaluation` and the full evaluations requested in `vuln_source_state`, so an enqueue that a waiting job absorbs loses nothing (Q-VULN-18). Checkpoints after each batch; a superseded job hands its checkpoint to the one that waits (Q-VULN-64190). |
 | `vuln-claimed-names` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-010, Q-VULN-401 | Queue `default`, dedup key `vuln-claimed-names:<repository id>:<claims version>`, `exclusive`: one job per first publish whose automatic claims cover a name another local repository of the format stores, enqueued in the publish's transaction. It queues the advisories of the names in `vuln_pending_evaluation` and enqueues `vuln-evaluate`; a second run queues the same rows. |
 | `vuln-rescan` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011 (from M4b) | Dedup key `vuln-rescan:<repository id>`, `coalesce`; its manual trigger answers `409` with the waiting job. A run that finds other scanning inputs of its repository at its end than at its start runs again before it ends; a change after that waits as the job behind it (Q-VULN-18). |
 | `vuln-findings-retention` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-014 (from M4b) | `exclusive` under its name; deletes in batches |

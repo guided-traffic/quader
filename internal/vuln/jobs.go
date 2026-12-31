@@ -2,6 +2,7 @@ package vuln
 
 import (
 	"strconv"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/jobs"
 )
@@ -71,17 +72,29 @@ func ClaimedNamesKey(repoID, claimsVersion int64) string {
 	return KindClaimedNames + ":" + strconv.FormatInt(repoID, 10) + ":" + strconv.FormatInt(claimsVersion, 10)
 }
 
-// RescanKind is the kind KindRescan: queue default, coalesce, the default ten attempts. The application registers it with the handler
-// (internal/app/wire_vuln_eval.go), and a replay handler or a parse that starts a rescan in its own transaction writes it with
-// [jobs.EnqueueTx], so the rows are one (R-HA-054, Q-HA-180, Q-ARCH-1392).
+// EvaluationTimeout bounds one attempt of the evaluation and of a rescan, not the work: the next attempt of the job goes on after the last
+// batch. When another job waits, it takes the place of the one that ended: the evaluation goes on there too, a rescan starts at the first
+// name (Q-VULN-64190). A full evaluation of 20,000 names with 80,000 versions stays below 96 s, the time of the nightly's whole case with a
+// switch-over of the database in it (TestVulnLong_R_VULN_011_SwitchoverDuringEvaluation).
+const EvaluationTimeout = time.Hour
+
+// RescanKind is the kind KindRescan: queue default, coalesce, an hour per attempt, the default ten attempts. The application registers it
+// with the handler (internal/app/wire_vuln_eval.go), and a replay handler or a parse that starts a rescan in its own transaction writes it
+// with [jobs.EnqueueTx], so the rows are one (R-HA-054, Q-HA-180, Q-ARCH-1392).
 //
 // Coalesce, not exclusive: under an exclusive key a setting changed after a run's last read of its inputs, before the run ended,
 // found the running job and was never evaluated (Q-VULN-18). Two rescans of one repository still never run together.
-var RescanKind = jobs.DeclareKind(KindRescan, jobs.KindSpec{Queue: QueueDefault, DedupMode: jobs.Coalesce})
+// A superseded rescan does not hand its checkpoint over: what the waiting one was enqueued for, the suites a parse recorded for instance,
+// is not in the inputs the checkpoint names, so the names before the cursor are evaluated again.
+var RescanKind = jobs.DeclareKind(KindRescan, jobs.KindSpec{Queue: QueueDefault, DedupMode: jobs.Coalesce, Timeout: EvaluationTimeout})
 
-// EvaluateKind is the kind KindEvaluate: queue default, coalesce, the default ten attempts. The application registers it with the handler
-// (internal/app/wire_vuln_eval.go), and the replay of a repository's narrowings and claims writes it with [jobs.EnqueueTx] (R-REPO-061).
-var EvaluateKind = jobs.DeclareKind(KindEvaluate, jobs.KindSpec{Queue: QueueDefault, DedupMode: jobs.Coalesce})
+// EvaluateKind is the kind KindEvaluate: queue default, coalesce, an hour per attempt, the default ten attempts. The application registers
+// it with the handler (internal/app/wire_vuln_eval.go), and the replay of a repository's narrowings and claims writes it with
+// [jobs.EnqueueTx] (R-REPO-061). A superseded evaluation hands its checkpoint over: every enqueue puts its work into the tables, so the
+// handler sees in the request whether the cursor still holds.
+var EvaluateKind = jobs.DeclareKind(KindEvaluate, jobs.KindSpec{
+	Queue: QueueDefault, DedupMode: jobs.Coalesce, HandsOver: true, Timeout: EvaluationTimeout,
+})
 
 // The tasks (R-OPS-019) with their default schedules (R-VULN-004, R-VULN-014, R-VULN-025, R-VULN-031; cron, UTC). A task has the name
 // of its kind. maintenance.tasks.<name> overrides the schedule; the configuration's defaults (internal/config) hold

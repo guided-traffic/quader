@@ -251,6 +251,10 @@ the log says the write was given up and the lease is left to expire, which the r
 
 `attempt` counts claims. A release subtracts the interrupted claim, so a drain costs a job its progress since the last checkpoint and nothing else.
 A coalesced job that would return to `queued` while another waits ends `cancelled` with `error.code = superseded`.
+With `KindSpec.HandsOver` (today `vuln-evaluate` alone) the same statement (`FailOrRetryJob`, `ReleaseJob`, `ReapJobs`) gives its checkpoint to
+the waiting job. A kind sets it only when its handler can tell from its own reads that the checkpoint still holds. Handing over never waits for a
+lock: a waiting job whose row an enqueue holds at that moment starts at the beginning. A job that ends `failed` or is cancelled by a person hands
+nothing over.
 
 An enqueue of a `coalesce` kind that meets the waiting job of its key **adjusts** it (`insertJob` / `adjustWaiting` in
 [queue.go](../../internal/jobs/queue.go), Q-ARCH-384): under the row lock it runs `AdjustWaitingJob` (`run_at = LEAST(run_at,

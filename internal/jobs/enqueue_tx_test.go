@@ -98,6 +98,8 @@ func TestR_ARCH_016_ARegistryTakesADeclaredKindOnlyWithItsDeclaration(t *testing
 			v.SetString(v.String() + "-other")
 		case reflect.Int, reflect.Int64:
 			v.SetInt(v.Int() + 1)
+		case reflect.Bool:
+			v.SetBool(!v.Bool())
 		default:
 			t.Fatalf("KindSpec.%s of kind %s: teach this test and sameSpec the member", f.Name, v.Kind())
 		}
