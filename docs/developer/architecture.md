@@ -248,7 +248,7 @@ in-flight limit and no memory guard, so a probe is never refused because the req
 (`Chain.Memory`); [internal/app/memory.go](../../internal/app/memory.go) builds it at `Start` (R-ARCH-005,
 [Q-ARCH-240](../spec/architecture.md#q-arch-240--a-replica-admits-what-its-memory-holds-memory-slots-and-a-heap-gate-in-step-4)).
 
-1. `applyMemoryLimit` sets the Go memory limit of R-HA-036: `runtime.memory_limit_ratio` × `runtime.memory_limit_bytes`, unless
+1. `Runtime.ApplyGoMemoryLimit` ([runtime.go](../../internal/config/runtime.go), which the Bastion's `server.New` calls too) sets the Go memory limit of R-HA-036: `runtime.memory_limit_ratio` × `runtime.memory_limit_bytes`, unless
    `GOMEMLIMIT` is in the environment. No limit known means no guard (`NewMemoryGuard` returns nil, which admits everything), and a
    warning.
 2. `requestMemory` is what a download of a large object holds, the request bytes: `blob.DownloadBufferBytes` (the verified

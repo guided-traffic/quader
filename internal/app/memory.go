@@ -5,7 +5,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -37,26 +36,6 @@ const replicaOwnBytes = 64 << 20
 func ownMemoryLeft(goLimit int64) (left int64, short bool, least int64) {
 	left = int64(0.2 * float64(goLimit))
 	return left, left < replicaOwnBytes, int64(math.Ceil(replicaOwnBytes / 0.2))
-}
-
-// applyMemoryLimit applies R-HA-036: unless GOMEMLIMIT is set, the Go runtime's
-// limit is runtime.memory_limit_ratio × runtime.memory_limit_bytes. It returns
-// the limit in effect, 0 when none is known, and where it came from.
-func applyMemoryLimit(rt config.Runtime, environ []string) (int64, string) {
-	for _, kv := range environ {
-		if v, ok := strings.CutPrefix(kv, "GOMEMLIMIT="); ok && v != "" {
-			if l := debug.SetMemoryLimit(-1); l != math.MaxInt64 {
-				return l, "GOMEMLIMIT"
-			}
-			return 0, "GOMEMLIMIT"
-		}
-	}
-	if rt.MemoryLimitBytes <= 0 {
-		return 0, ""
-	}
-	l := rt.GoMemoryLimit()
-	debug.SetMemoryLimit(l)
-	return l, "runtime.memory_limit_bytes"
 }
 
 // retainedAtLowWater is what a replica keeps with full caches (its cache budgets and its own memory), the heap gate's low-water mark of
@@ -227,7 +206,7 @@ func (a *App) runMemoryGuard(ctx context.Context, g *httpserver.MemoryGuard) {
 // the budget and the guard are nil: they bound nothing and admit everything. A
 // worker has the guard for its jobs alone (startJobGuard), a scanner none.
 func (a *App) startMemoryGuard(ctx context.Context) *httpserver.MemoryGuard {
-	limit, source := applyMemoryLimit(a.cfg.Runtime, a.o.Environ)
+	limit, source := a.cfg.Runtime.ApplyGoMemoryLimit(a.o.Environ)
 	switch {
 	case len(a.eps) > 0:
 	case meta.RunsWorkers(a.id.Role):

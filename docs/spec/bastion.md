@@ -208,6 +208,8 @@ Priority: **MVP** · Covers: DIST-024
   stops startup with an error that names the key and the role.
   The role has `server.ops_tls` as well (R-BAS-044), is the only tree the binary `quader-bastion` loads, and takes `--log-level` as
   its one configuration flag ([Q-BAS-50](#q-bas-50--the-bastion-has-a-configuration-tree-of-its-own-the-only-one-its-binary-loads)).
+- A replica starts with the Go memory limit `runtime.memory_limit_ratio` × the container's limit, unless `GOMEMLIMIT` is set
+  ([ha-and-helm.md](ha-and-helm.md) R-HA-036), and says so in its log.
 - The client listener holds at most four times `server.max_in_flight` connections open, 4,096 with the role's default, and no more than
   the replica's memory holds ([Q-ARCH-40690](architecture.md#q-arch-40690--the-connections-of-a-process-share-a-tenth-of-its-go-memory-limit)), as the main
   installation's does ([architecture.md](architecture.md) R-ARCH-005,

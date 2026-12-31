@@ -6263,6 +6263,7 @@ Priority: **MVP** · Covers: HA-052
   `runtime.memory_limit_ratio` × that value ([SetMemoryLimit](https://pkg.go.dev/runtime/debug#SetMemoryLimit)).
   The garbage collector then works harder near the limit instead of the container being OOM-killed.
   The rest is headroom for non-heap memory. `GOMEMLIMIT=off` is an explicit setting too: no limit.
+  A Bastion's replica does the same: its chart passes the same two values (R-BAS-045).
 - **A worker's jobs follow it too.** On a `worker` the limit also sizes the guard of its jobs ([Q-ARCH-179560](architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)): what
   they read at the same time is charged, and a job without room waits and is tried again.
 - **Admission follows the memory.** The same limit sizes what a `web` replica admits: memory slots

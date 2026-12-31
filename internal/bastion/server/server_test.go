@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"testing"
@@ -317,6 +318,8 @@ func TestR_ARCH_005_TheBastionsClientListenerHoldsAtMostFourConnectionsPerReques
 	if got := h.srv.ops.MaxConnections(); got != 0 {
 		t.Errorf("ops listener: connection cap %d, want none", got)
 	}
+	before := debug.SetMemoryLimit(-1) // the replica sets its share of the 256 MiB (R-HA-036)
+	t.Cleanup(func() { debug.SetMemoryLimit(before) })
 	small := start(t, minimal(writeTokenFile(t, t.TempDir()), "")+"runtime:\n  memory_limit_bytes: 256MiB\n")
 	if got := small.srv.client.MaxConnections(); got != 675 {
 		t.Errorf("client listener with 256 MiB: connection cap %d, want the 675 its memory holds", got)

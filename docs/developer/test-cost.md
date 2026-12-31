@@ -12983,3 +12983,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | the state `tool-call-failed` of `admin-assistant`, as two administrators, in German too | about 2 s each [I] | none, answered in the browser | the leg of `ui-layout` that holds the screen about 8 s |
 
 With 25 formats the same: the assistant's test knows no format.
+
+## 815. What the Go memory limit of a Bastion's replica adds (SRF-BASTIONMEMLIMIT-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/server` | `TestR_HA_036_ABastionSetsTheGoMemoryLimit`: a replica built three times, none started | under 0.1 s | none | none measurable |
+
+With 25 formats the same: a Bastion's start knows no format.

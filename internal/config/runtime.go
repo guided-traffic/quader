@@ -1,6 +1,11 @@
 package config
 
-import "time"
+import (
+	"math"
+	"runtime/debug"
+	"strings"
+	"time"
+)
 
 // Runtime carries the values the chart derives per Deployment (R-HA-036,
 // R-OPS-028): they arrive as ordinary mapped environment variables.
@@ -13,4 +18,23 @@ type Runtime struct {
 // GoMemoryLimit is the Go runtime's share of the container memory limit in bytes; 0 when no limit is known.
 func (r Runtime) GoMemoryLimit() int64 {
 	return int64(r.MemoryLimitRatio * float64(r.MemoryLimitBytes))
+}
+
+// ApplyGoMemoryLimit applies R-HA-036 at the start of a process: unless environ sets GOMEMLIMIT, the Go runtime's limit becomes
+// GoMemoryLimit. It returns the limit in effect, 0 when none is known, and where it came from.
+func (r Runtime) ApplyGoMemoryLimit(environ []string) (limit int64, source string) {
+	for _, kv := range environ {
+		if v, ok := strings.CutPrefix(kv, "GOMEMLIMIT="); ok && v != "" {
+			if l := debug.SetMemoryLimit(-1); l != math.MaxInt64 {
+				return l, "GOMEMLIMIT"
+			}
+			return 0, "GOMEMLIMIT"
+		}
+	}
+	if r.MemoryLimitBytes <= 0 {
+		return 0, ""
+	}
+	l := r.GoMemoryLimit()
+	debug.SetMemoryLimit(l)
+	return l, "runtime.memory_limit_bytes"
 }

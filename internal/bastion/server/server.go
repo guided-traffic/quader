@@ -83,15 +83,17 @@ type Server struct {
 	cfg *config.BastionConfig
 
 	instance string
-	log      *slog.Logger
-	logging  *observability.Logging
-	metrics  *observability.Metrics
-	bm       *bmetrics.Metrics
-	tracer   *observability.Tracer
-	tlsm     *tlsfiles.Metrics
-	health   *health.Health
-	engine   engine.Engine
-	deps     engine.Deps
+	// goLimit is the Go memory limit in effect, 0 when none is known (R-HA-036): the connections are sized from it.
+	goLimit int64
+	log     *slog.Logger
+	logging *observability.Logging
+	metrics *observability.Metrics
+	bm      *bmetrics.Metrics
+	tracer  *observability.Tracer
+	tlsm    *tlsfiles.Metrics
+	health  *health.Health
+	engine  engine.Engine
+	deps    engine.Deps
 	// legal are the imprint and the privacy notice of the role's ui.legal, rendered in New (R-BAS-100); the web interface serves
 	// them.
 	legal *legal.Pages
@@ -162,6 +164,7 @@ func New(o Options) (*Server, error) {
 	s := &Server{o: o, cfg: cfg, instance: instanceName(environ), fatal: make(chan error, 1)}
 	s.logging = observability.NewLogging(cfg.Log, o.LogWriter, observability.WithIdentity(s.instance, config.BastionRole))
 	s.log = s.logging.Logger()
+	s.setMemoryLimit(environ)
 	s.metrics = observability.NewMetrics(config.BastionRole, observability.WithMetricsConfig(cfg.MetricsSection()))
 	var err error
 	if s.bm, err = bmetrics.New(s.metrics.Registry()); err != nil {
@@ -202,6 +205,17 @@ func New(o Options) (*Server, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// setMemoryLimit sets the Go memory limit (R-HA-036) before the replica builds what it holds, and logs it.
+func (s *Server) setMemoryLimit(environ []string) {
+	limit, source := s.cfg.Runtime.ApplyGoMemoryLimit(environ)
+	s.goLimit = limit
+	if limit <= 0 {
+		s.log.Warn("no memory limit is known (runtime.memory_limit_bytes, GOMEMLIMIT): the replica's memory is not bounded")
+		return
+	}
+	s.log.Info("memory limit", "go_memory_limit_bytes", limit, "source", source)
 }
 
 // newGUI builds the web interface over the catalogue, the legal pages and the guard, whose class gui counts every request of it
@@ -632,7 +646,7 @@ func (s *Server) newServer(name, addr string, h http.Handler, tls *httpserver.Li
 	conns := 0
 	var errLog *log.Logger // the ops listener: net/http's lines at WARN
 	if name == "client" {
-		conns = httpserver.ConnectionCap(sec.MaxInFlight, httpserver.NewConnectionBudget(s.cfg.Runtime.GoMemoryLimit()))
+		conns = httpserver.ConnectionCap(sec.MaxInFlight, httpserver.NewConnectionBudget(s.goLimit))
 		errLog = log.New(connLines{log: lg}, "", 0)
 	}
 	return httpserver.NewServer(httpserver.ServerConfig{
