@@ -77,14 +77,24 @@ func walkInfo(name string, doc []byte, fn func(raw []byte, l index.InfoLine, ok 
 // findLine is the line of a file in its gem's info file, as written and as read, and ends the walk there; found is false for a file that
 // lists none.
 func findLine(doc []byte, file listed) (raw string, line index.InfoLine, found bool, err error) {
+	raw, line, found, _, err = findFile(doc, file)
+	return raw, line, found, err
+}
+
+// findFile is findLine that also says whether a line names the file's version, on any platform.
+func findFile(doc []byte, file listed) (raw string, line index.InfoLine, found, named bool, err error) {
 	err = walkInfo(file.name, doc, func(b []byte, l index.InfoLine, ok bool) error {
-		if !ok || l.Version != file.version || platformOf(l.Platform) != file.platform {
+		if !ok || l.Version != file.version {
+			return nil
+		}
+		named = true
+		if platformOf(l.Platform) != file.platform {
 			return nil
 		}
 		raw, line, found = string(b), l, true
 		return errFound
 	})
-	return raw, line, found, err
+	return raw, line, found, named, err
 }
 
 // fullListed is a file's full name as a line lists it.

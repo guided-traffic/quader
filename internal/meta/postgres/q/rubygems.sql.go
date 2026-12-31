@@ -226,6 +226,28 @@ func (q *Queries) RubyGemsGem(ctx context.Context, arg RubyGemsGemParams) ([]Rub
 	return items, nil
 }
 
+const rubyGemsHoldRemoteDocument = `-- name: RubyGemsHoldRemoteDocument :one
+SELECT e.blob_sha256
+  FROM remote_cache_entries e
+ WHERE e.repo_id = $1::bigint AND e.path = $2::text AND e.variant = '' AND e.kind = 'metadata'
+   FOR SHARE OF e
+`
+
+type RubyGemsHoldRemoteDocumentParams struct {
+	RepoID int64
+	Path   string
+}
+
+// The blob of the document a remote stores at path, its row held for the fill of a .gem before the package's row is locked: a fill of the
+// document waits until the caller's transaction ended and then finds the version (architecture.md Q-ARCH-150140). It joins nothing: after a
+// wait the row is read anew and a joined blob would not be.
+func (q *Queries) RubyGemsHoldRemoteDocument(ctx context.Context, arg RubyGemsHoldRemoteDocumentParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, rubyGemsHoldRemoteDocument, arg.RepoID, arg.Path)
+	var blob_sha256 []byte
+	err := row.Scan(&blob_sha256)
+	return blob_sha256, err
+}
+
 const rubyGemsInsertGem = `-- name: RubyGemsInsertGem :exec
 INSERT INTO rubygems_gems (repo_id, name_fold, name)
 VALUES ($1::bigint, $2::text, $3::text)

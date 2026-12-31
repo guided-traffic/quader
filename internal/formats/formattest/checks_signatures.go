@@ -77,11 +77,11 @@ func (b byteContent) Bytes(max int64) ([]byte, error) {
 func (b byteContent) ReaderAt() (io.ReaderAt, error) { return bytes.NewReader(b), nil }
 
 // StoredVersion is a live version of the in-memory host with the path of its lead item, its attributes and its stored pre-release flag,
-// which the lists read (Q-ARCH-1507).
+// which the lists read (Q-ARCH-1507). Unlisted says that it was stored as one its upstream's document leaves out (formats.NewVersion).
 type StoredVersion struct {
 	Package, Version, LeadPath string
 	Attributes                 json.RawMessage
-	Prerelease                 bool
+	Prerelease, Unlisted       bool
 }
 
 // StoredVersions returns the live versions of the host's packages, for check 18, a format's own tests and a twin of a data port that
@@ -94,7 +94,7 @@ func (h *Host) StoredVersions() []StoredVersion {
 		if v.trashed || v.deleted {
 			continue
 		}
-		sv := StoredVersion{Version: v.version, Attributes: v.attrs, Prerelease: v.pre}
+		sv := StoredVersion{Version: v.version, Attributes: v.attrs, Prerelease: v.pre, Unlisted: v.unlisted}
 		if p, ok := h.pkgByID[v.pkg]; ok {
 			sv.Package = p.name
 		}

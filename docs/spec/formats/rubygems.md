@@ -749,7 +749,8 @@ GEMS-6: `versions` named append-only, the periods, the stored `versions` served 
 - **A line that does not read** (Q-GEMS-58): a line of `versions` or `names` longer than 1 MiB is passed, and the lines after it are read,
   by the build and for a filtered caller; rubygems.org's longest is 357,188 bytes. A caller from whom versions are hidden is not sent a
   line of `versions` Quader cannot parse. The stored file served whole is the upstream's bytes.
-- R-REPO-079: `info/<name>` names every version of the gem it lists (a remote that stored it: the gem; one it never stored: the gem).
+- R-REPO-079: `info/<name>` names every version of the gem it lists (a remote that stored it: the gem; one it never stored: the gem). A
+  `.gem` whose version the stored `info` names on no platform is stored with the mark.
 
 Acceptance criteria:
 

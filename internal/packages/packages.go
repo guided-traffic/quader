@@ -80,6 +80,9 @@ type NewVersion struct {
 	// of a package are read by them. The host sets both; an empty key is refused.
 	SortKey    []byte
 	Prerelease bool
+	// Unlisted stores the version with the mark that its upstream no longer offers it, which every other insert clears
+	// (repositories-and-proxy.md R-REPO-079, formats.NewVersion).
+	Unlisted bool
 }
 
 // Store reads the package rows. It asks PostgreSQL every time: the rows are the

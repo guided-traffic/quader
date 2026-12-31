@@ -20638,7 +20638,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-76](spec/formats/conan.md#q-conan-76--delete-on-the-tab-revisions-takes-a-recipe-revision-or-a-binary-whole-through-the-files-delete) | Delete on the tab Revisions takes a recipe revision or a binary whole, through the files' delete | Decided by the development agent on 2026-12-22 in building package CONAN-12 | (a) The row's part whole: a recipe revision with its binaries, a binary with its package revisions; the folder through the files' delete; the act only for a holder of `delete` in the one local repository that holds the version | — |
 | [Q-CONAN-77](spec/formats/conan.md#q-conan-77--a-revisions-signature-is-its-manifests-in-a-column-signature-of-the-tab-revisions) | A revision's signature is its manifest's, in a column Signature of the tab Revisions | Decided by the development agent on 2026-12-22 in building package CONAN-12 | (a) A column **Signature** in the recipe revisions' table and the binaries' while one of them carries a signature: the manifest's badge, or the muted word of a state without one, as a file's fact says it, with the method and provider under it | — |
 | [Q-CONAN-78](spec/formats/conan.md#q-conan-78--a-version-is-no-longer-upstream-while-its-upstream-lists-none-of-its-revisions) | A version is no longer upstream while its upstream lists none of its revisions | Decided by the development agent on 2026-12-22 in building package CONAN-13 | (c) No revision listed: the `404` of `latest` or `revisions`, or a `revisions` that lists none | — |
-| [Q-CONAN-79](spec/formats/conan.md#q-conan-79--a-remotes-revision-its-upstream-no-longer-lists-carries-the-fact-on-its-row) | A remote's revision its upstream no longer lists carries the fact on its row | Decided by the development agent on 2026-12-22 in building package CONAN-13 | (a) A column `upstream_gone_at` of `conan_revisions`, set and cleared from the stored lists and the `404`s, cleared by a fetched file | [ADR-915](#adr-915--the-format-contract-gains-the-deletion-of-single-revisions) |
+| [Q-CONAN-79](spec/formats/conan.md#q-conan-79--a-remotes-revision-its-upstream-no-longer-lists-carries-the-fact-on-its-row) | A remote's revision its upstream no longer lists carries the fact on its row | Decided by the development agent on 2026-12-22 in building package CONAN-13 | (a) A column `upstream_gone_at` of `conan_revisions`, set and cleared from the stored lists, the `404`s and a fetched file | [ADR-915](#adr-915--the-format-contract-gains-the-deletion-of-single-revisions) |
 | [Q-CONAN-80](spec/formats/conan.md#q-conan-80--resolving-the-links-of-an-archive-draws-on-one-budget-of-work) | Resolving the links of an archive draws on one budget of work | Decided by the development agent on 2026-12-23 (package SRF-CONANLINK-1) | (a) A budget of 1 GiB per archive: the bytes of each path looked up and joined, 64 more per step; the targets of an archive's links at most 16 MiB together; the context read once per link | — |
 | [Q-CONAN-82](spec/formats/conan.md#q-conan-82--a-line-of-a-recipe-without-a-token-is-no-line) | A line of a recipe without a token is no line | Decided by the development agent on 2026-12-24 (package SRL-CONANPARSE-1) | (a) The lexer hands on only a line with a token; a fuzz target asserts that no input panics | — |
 | [Q-CONAN-83](spec/formats/conan.md#q-conan-83--a-set-of-the-searchs-pattern-is-a-table-of-ascii) | A set of the search's pattern is a table of ASCII | Decided by the development agent on 2026-12-24 (package SRL-CONANPARSE-1) | (a) A set compiled once into 128 bits, case fold and negation included | — |
@@ -23618,10 +23618,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-441 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+442 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 441 questions</summary>
+<summary>Q-REPO: 442 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24066,6 +24066,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-111790](spec/repositories-and-proxy.md#q-repo-111790--a-failed-full-build-is-the-state-of-a-unit-without-changes-too) | A failed full build is the state of a unit without changes too | Decided by the development agent on 2026-12-30 (SRF-VIRTKEYSLATE-1, SRF-DEBNOKEYSTATE-1) | (a) of each table. | — |
 | [Q-REPO-121420](spec/repositories-and-proxy.md#q-repo-121420--the-latest-confirmation-of-a-providers-terms-is-kept-with-the-remote) | The latest confirmation of a provider's terms is kept with the remote | Decided by the development agent on 2026-12-31 (package SRF-TERMSEVENTKEEP-1) | (a) The latest confirmation is kept with the remote, written by the server in the write's transaction, read-only | — |
 | [Q-REPO-121430](spec/repositories-and-proxy.md#q-repo-121430--a-project-holds-at-most-1000-repositories) | A project holds at most 1,000 repositories | Decided by the development agent on 2026-12-31 (package SRF-REPOCOUNT-1) | (a) of each. | — |
+| [Q-REPO-131280](spec/repositories-and-proxy.md#q-repo-131280--the-format-that-read-the-document-for-a-file-says-that-it-leaves-the-version-out) | The format that read the document for a file says that it leaves the version out | Decided by the development agent on 2026-12-31 | (a) The format says in the file's commit that the document it read leaves the version out, and the host writes the mark | — |
 
 </details>
 

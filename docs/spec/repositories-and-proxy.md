@@ -6120,19 +6120,24 @@ Information gelangt."
    stays served, listed and installable as before ([Q-REPO-494](#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted)): the
    fact changes no answer of a client's protocol.
 2. **Learned only from what the remote fetches anyway**
-   ([Q-REPO-621](#q-repo-621--the-fact-is-read-from-the-documents-a-fill-stores-and-the-upstreams-404-for-a-document)). Two points of
+   ([Q-REPO-621](#q-repo-621--the-fact-is-read-from-the-documents-a-fill-stores-and-the-upstreams-404-for-a-document)). Three points of
    the remote engine, nothing else:
    - a fill that stores a metadata document (a client's read after the document's period, a mirror pass, a background download, a fetch
      of signatures): a held version that a document speaking for every version of its package leaves out is marked, and one any stored
      document names again loses its mark, in the fill's transaction;
-   - the upstream's 404 or 410 for a document: the versions that document took with it (one version, or every version of its package).
+   - the upstream's 404 or 410 for a document: the versions that document took with it (one version, or every version of its package);
+   - the commit of a file whose format read the package's document for it (RubyGems, Conan): a version that document leaves out is stored
+     with the mark ([Q-REPO-131280](#q-repo-131280--the-format-that-read-the-document-for-a-file-says-that-it-leaves-the-version-out)).
+
+   For the other formats a version stored after the document that left it out carries the mark from the document's next change on.
 
    Quader sends no request, job or poll of its own for it; a 304 says nothing new and changes nothing. A person's screen of the package
    is a trigger of the first point: it renews a page past its period as a client's read would (R-REPO-027,
    [Q-REPO-625](#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background)), never one within it, and
    never for the fact alone. A file's 404 is not read: a
    missing file is not a missing version (another classifier, another wheel), and a held file is never asked for again.
-3. **The mark clears** when a stored document names the version again, and when the version's row is written anew.
+3. **The mark clears** when a stored document names the version again, and when the version's row is written anew by a fill that read no
+   document leaving it out.
 4. **Per format** the remote adapter names what a document says ([ADR-684](../decisions.md#adr-684--the-format-contract-gains-the-versions-a-remotes-documents-name),
    `formats.VersionLister`); a format whose upstream cannot say it implements nothing:
 
@@ -18502,6 +18507,38 @@ age for the check (H-5204).
 **Applied in the spec:** R-REPO-011, R-REPO-026, R-REPO-028, R-REPO-029, R-REPO-048, H-10, H-5204; [architecture.md](architecture.md)
 R-ARCH-030, R-ARCH-033; [formats/debian.md](formats/debian.md) R-DEB-019, R-DEB-023, Q-DEB-41,
 Q-DEB-45090; [formats/rpm.md](formats/rpm.md) R-RPM-018, Q-RPM-70.
+
+### Q-REPO-131280 · The format that read the document for a file says that it leaves the version out
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-DELISTMARK-1) — selected from the options below; it stands until
+the owner objects. Built: `NewVersion.Unlisted` of [hooks.go](../../internal/formats/hooks.go), `InsertPackageVersion`
+([packages.sql](../../internal/meta/postgres/queries/packages.sql)), the fill hooks of
+[RubyGems](../../internal/formats/rubygems/hooks_remote.go) and [Conan](../../internal/formats/conan/fill.go). Tests:
+`TestR_REPO_079_AVersionStoredAfterItsListingCarriesTheMark` (integration, `postgres`),
+`TestR_GEMS_017_AGemIsRecordedCheckedExactlyWhenItsFillWasHeldToItsLine`,
+`TestR_CONAN_017_AFetchedFilesRevisionIsMarkedWhereTheStoredListLeavesItOut` (unit).
+
+Context: a document's fill marks the versions the remote holds at that moment. A file whose document is stored anew while it is on the way
+brings a version that document does not name.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format says in the file's commit that the document it read leaves the version out, and the host writes the mark (chosen) | RubyGems and Conan have the document in hand there: one field and no request | A format that reads no document for a file says nothing |
+| (b) A `304` compares the stored document with the held versions again | Every format | A read and a parse of the document at every revalidation |
+| (c) The mark comes with the document's next change | Nothing to build | A version may stay unmarked for good |
+
+**Choice:** (a). The document's row is held from the comparison to the file's commit
+([Q-ARCH-150140](architecture.md#q-arch-150140--a-file-fill-holds-the-row-of-the-document-its-facts-came-from)), so a
+fill of the document after it finds the version and judges it itself. A mark that is there keeps its time. What says that a version is left
+out:
+
+| Format | The document | Left out | Says nothing |
+|---|---|---|---|
+| RubyGems | the gem's info file | no line names the version, on any platform | no stored file, or one that does not read; a line with another checksum names the version |
+| Conan, a revision | the stored `latest` and `revisions` of its level | `revisions` does not name it and `latest` neither | no `revisions` stored, or one that does not read |
+| Conan, a version | the same of its recipe | `revisions` names no revision at all | as above |
+
+**Applied in the spec:** R-REPO-079, Q-ARCH-150140, [formats/conan.md](formats/conan.md) R-CONAN-017.
 
 ## What this does not cover
 

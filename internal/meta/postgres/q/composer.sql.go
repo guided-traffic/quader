@@ -193,6 +193,28 @@ func (q *Queries) ComposerEntries(ctx context.Context, arg ComposerEntriesParams
 	return items, nil
 }
 
+const composerHoldRemoteDocument = `-- name: ComposerHoldRemoteDocument :one
+SELECT e.blob_sha256
+  FROM remote_cache_entries e
+ WHERE e.repo_id = $1::bigint AND e.path = $2::text AND e.variant = '' AND e.kind = 'metadata'
+   FOR SHARE OF e
+`
+
+type ComposerHoldRemoteDocumentParams struct {
+	RepoID int64
+	Path   string
+}
+
+// The blob of the document a remote stores at path, its row held for the fill of an archive before the package's row is locked: a fill of the
+// document waits until the caller's transaction ended and then finds the version (architecture.md Q-ARCH-150140). It joins nothing: after a
+// wait the row is read anew and a joined blob would not be.
+func (q *Queries) ComposerHoldRemoteDocument(ctx context.Context, arg ComposerHoldRemoteDocumentParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, composerHoldRemoteDocument, arg.RepoID, arg.Path)
+	var blob_sha256 []byte
+	err := row.Scan(&blob_sha256)
+	return blob_sha256, err
+}
+
 const composerPutRemoteVersion = `-- name: ComposerPutRemoteVersion :exec
 INSERT INTO composer_versions (repo_id, name, version_normalized, version, sort_key, sha1, sha256, entry, readme, readme_file,
                                published_at)

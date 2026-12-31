@@ -178,7 +178,7 @@ func versionRows(vs []packages.Version) []formats.VersionRow {
 func (w *writer) InsertVersion(ctx context.Context, pkg formats.PackageRef, v formats.NewVersion) (formats.VersionID, error) {
 	nv := packages.NewVersion{
 		Version: v.Version, DisplayVersion: v.DisplayVersion, Attributes: v.Attributes, CreatedBy: v.CreatedBy,
-		SortKey: w.d.order.key(v.Version), Prerelease: w.d.order.pre(v.Version) || v.Prerelease,
+		SortKey: w.d.order.key(v.Version), Prerelease: w.d.order.pre(v.Version) || v.Prerelease, Unlisted: v.Unlisted,
 	}
 	if v.LeadItem != nil {
 		nv.LeadItem = v.LeadItem.ID

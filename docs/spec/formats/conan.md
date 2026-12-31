@@ -693,7 +693,7 @@ Status: **Built** (CONAN-6: the adapter [remote.go](../../../internal/formats/co
   | `latest` of a version or a binary, stored | nothing | the one it names |
   | `404` of `latest` or `revisions` | every held revision of the version or the binary | |
   | `404` of a revision's `files` | that revision | |
-  | a file of the revision, fetched | | that revision |
+  | a file of the revision, fetched | that revision, where the stored `revisions` leaves it out and the stored `latest` names another | that revision otherwise |
 
   The version is marked while its upstream lists none of its revisions: the `404` of its `latest` or `revisions`, or a `revisions` that
   lists none (Q-CONAN-78).
@@ -707,7 +707,8 @@ Acceptance criteria:
   time rendered with `Z`; a held revision listed after the stub dropped it; the stub's `401` answers `502`; of two held revisions the one
   the stub dropped carries `upstreamGone` in the answer of `GET /api/v1/packages/{id}/versions/{version}` and the version none, and
   listed again it loses it.
-- Unit `TestR_CONAN_017_ARevisionTheUpstreamNoLongerListsCarriesTheFactUntilItIsListedAgain`: each row of the table above.
+- Unit `TestR_CONAN_017_ARevisionTheUpstreamNoLongerListsCarriesTheFactUntilItIsListedAgain` and
+  `TestR_CONAN_017_AFetchedFilesRevisionIsMarkedWhereTheStoredListLeavesItOut`: each row of the table above.
 
 ### R-CONAN-018 · Remote: files stored once and checked
 Priority: **P2** · Covers: PKG-CONAN-011
@@ -2378,7 +2379,7 @@ and of a binary are stored documents; their fill runs the format's `OnFill`.
 
 | Option | For | Against |
 |---|---|---|
-| (a) A column `upstream_gone_at` of `conan_revisions`, set and cleared from the stored lists and the `404`s, cleared by a fetched file (chosen) | One row per revision already, recipe and package alike; read by the statements that list the revisions | A column only a remote fills |
+| (a) A column `upstream_gone_at` of `conan_revisions`, set and cleared from the stored lists, the `404`s and a fetched file (chosen) | One row per revision already, recipe and package alike; read by the statements that list the revisions | A column only a remote fills |
 | (b) Rows of `version_upstream_gone` keyed by `<version>#<rrev>` | The table of R-REPO-079 | A version key that is not a version: every reader of the table would have to tell them apart |
 | (c) Read from the stored `revisions` at each view | Nothing stored | The view would read and parse the upstream's documents; a `404` leaves no list to read |
 

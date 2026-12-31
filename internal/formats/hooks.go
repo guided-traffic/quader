@@ -304,6 +304,10 @@ type NewVersion struct {
 	// this with the row (architecture.md Q-ARCH-1507); a format that declares no PrereleaseFlag leaves it false, which the kit's check 11
 	// holds it to.
 	Prerelease bool
+	// Unlisted is a remote's fill saying that the package's document it read ([DocumentRead], held in this transaction) speaks for every
+	// version and does not name this one: the host stores the version with the mark that its upstream no longer offers it
+	// (repositories-and-proxy.md R-REPO-079). A format that read no such document leaves it false.
+	Unlisted bool
 }
 
 // OwnershipWrite says what a write is for the ownership rule of R-AUTHZ-018: a

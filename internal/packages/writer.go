@@ -246,7 +246,7 @@ func (w *Writer) InsertVersion(ctx context.Context, pkg Ref, v NewVersion) (int6
 	ids, err := w.qs.InsertPackageVersion(ctx, q.InsertPackageVersionParams{
 		PackageID: pkg.ID, Version: v.Version, DisplayVersion: v.DisplayVersion, LeadItemID: v.LeadItem,
 		Attributes: attrs, CreatedBy: v.CreatedBy, SortKey: v.SortKey, Prerelease: v.Prerelease, Document: w.documents,
-		Copied: w.copying, Upstream: w.upstream,
+		Copied: w.copying, Upstream: w.upstream, Unlisted: v.Unlisted,
 	})
 	if err != nil {
 		return 0, err

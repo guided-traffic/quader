@@ -9,6 +9,28 @@ import (
 	"context"
 )
 
+const conanHoldRemoteDocument = `-- name: ConanHoldRemoteDocument :one
+SELECT e.blob_sha256
+  FROM remote_cache_entries e
+ WHERE e.repo_id = $1::bigint AND e.path = $2::text AND e.variant = '' AND e.kind = 'metadata'
+   FOR SHARE OF e
+`
+
+type ConanHoldRemoteDocumentParams struct {
+	RepoID int64
+	Path   string
+}
+
+// The blob of the document a remote stores at path, its row held for the fill of a file before the package's row is locked: a fill of the
+// document waits until the caller's transaction ended and then finds the version (architecture.md Q-ARCH-150140). It joins nothing: after a
+// wait the row is read anew and a joined blob would not be.
+func (q *Queries) ConanHoldRemoteDocument(ctx context.Context, arg ConanHoldRemoteDocumentParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, conanHoldRemoteDocument, arg.RepoID, arg.Path)
+	var blob_sha256 []byte
+	err := row.Scan(&blob_sha256)
+	return blob_sha256, err
+}
+
 const conanStoredDocument = `-- name: ConanStoredDocument :one
 
 SELECT e.blob_sha256, b.size

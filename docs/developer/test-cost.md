@@ -11244,3 +11244,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `debremote` | one file more in the archive of the case of files below `dists/` | below 0.1 s | 1 KB | none measurable |
 
 No end-to-end case, and nothing a further format repeats.
+
+## 657. What the mark of a version stored after its list adds (SRF-DELISTMARK-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conan` | seven states of the stored `latest` and `revisions`, three files each | milliseconds | below 1 KB a file | none measurable |
+| Unit, `internal/formats/rubygems` | two rows and one assertion more in the table of a `.gem`'s check | milliseconds | one gem of a few hundred bytes | none measurable |
+| Unit, `internal/meta/postgres` | the text of three queries more | below a millisecond | none | none |
+| Integration, `postgres` | two versions stored before and after their list, one stored anew | 0.3 s alone, 1.0 s on the loaded machine | no bytes, one cloned database | 0.3 s |
+
+No end-to-end case. A further format that says it adds rows to its own fill's table.

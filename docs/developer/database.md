@@ -1662,7 +1662,7 @@ manifests stored before from their `blobs` ([formats/oci.md](../spec/formats/oci
 longer offers them ([repositories-and-proxy.md](../spec/repositories-and-proxy.md) R-REPO-079, Q-REPO-620). It is keyed by the package
 and the version string, not by a row of `package_versions`, so that a remote OCI or Ollama tag, which has none (`package_version_listing`),
 takes a mark too. The queries are [upstream_gone.sql](../../internal/meta/postgres/queries/upstream_gone.sql); `InsertPackageVersion`
-deletes the mark of the row it writes, and `PackageViewVersions` reads it. Data of the backup. Expand phase only.
+deletes the mark of the row it writes, or sets it for a fill whose document leaves the version out (`NewVersion.Unlisted`), and `PackageViewVersions` reads it. Data of the backup. Expand phase only.
 
 ## The identities of named locks (00291)
 
@@ -2273,7 +2273,7 @@ load and the runs per repository. Tested by [mirror/slots_test.go](../../test/in
 `conan_revisions.upstream_gone_at`: when a remote learned that its upstream no longer lists the recipe or package revision, NULL while it
 does and on every local revision ([formats/conan.md](../spec/formats/conan.md) Q-CONAN-79). `ConanUpstreamMark` and `ConanUpstreamClear` of
 [conan_remote.sql](../../internal/meta/postgres/queries/conan_remote.sql) set and clear it; `ConanTakeRevision` clears it with a fetched
-file. Expand phase only.
+file, or sets it where the stored lists leave the revision out. Expand phase only.
 
 ## The source of an npm tombstone (00341)
 
@@ -2577,9 +2577,10 @@ of `scripts.Put` outside `internal/packages`. Debian's job `deb-remote-describe`
 `deb_binaries` rows of other files of the same package, version and architecture, each with its row of `deb_contents` by the cascade, then
 writes the file's own `deb_binaries` row and the version's relations.
 
-**Lock order: a remote's document, then the package.** A fill of Cargo, Pub or PyPI that records a file holds the entry of the index file, the
-listing or the page it took the yank from (`CargoHoldRemoteIndex`, `PubHoldRemoteListing`, `PyPIHoldRemotePage`, `FOR SHARE`) and only then
-locks the package's row. The document's own fill takes its entry (`ProxyEntryLock`, `FOR UPDATE`) and then the package's row too. A hook that
+**Lock order: a remote's document, then the package.** A fill of Cargo, Composer, Conan, Pub, PyPI or RubyGems that records a file holds
+the entry of the document it took the file's facts from (`CargoHoldRemoteIndex`, `ComposerHoldRemoteDocument`, `ConanHoldRemoteDocument`,
+`PubHoldRemoteListing`, `PyPIHoldRemotePage`, `RubyGemsHoldRemoteDocument`, `FOR SHARE`) and only then locks the package's row. Conan holds
+two, `latest` before `revisions`. The document's own fill takes its entry (`ProxyEntryLock`, `FOR UPDATE`) and then the package's row too. A hook that
 holds a package's row takes no document's entry ([Q-ARCH-150140](../spec/architecture.md#q-arch-150140--a-file-fill-holds-the-row-of-the-document-its-facts-came-from)).
 
 ## The later check beside a clean malware verdict (00402)

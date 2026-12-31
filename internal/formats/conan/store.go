@@ -84,6 +84,10 @@ type remoteStore interface {
 	// StoredDocument reads the upstream's document a remote stores at path, outside every transaction, whole and verified against its
 	// digest; found is false when none is stored or it is larger than limit. sum is the digest of the stored document, zero for none.
 	StoredDocument(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, sum [32]byte, found bool, err error)
+	// HoldDocumentDigest is DocumentDigest for a file's fill: the document's row stays held until tx ends, against the document's next
+	// fill. It is called before the package's row is locked (architecture.md Q-ARCH-150140); a copy, which holds its target's by then,
+	// takes DocumentDigest.
+	HoldDocumentDigest(ctx context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error)
 	// DocumentDigest is the digest of the document StoredDocument reads, from its row and in tx, zero for none.
 	DocumentDigest(ctx context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error)
 	// StoredMetadata lists the stored paths of the metadata/ files a remote stores below folder, the folder of a reference, in their order.
@@ -94,6 +98,9 @@ type remoteStore interface {
 	FileDigest(ctx context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error)
 	// VersionFiles reads the files the repository holds of every revision of a version, recipe and package revisions.
 	VersionFiles(ctx context.Context, tx formats.Tx, repoID int64, name, version string) ([]rows.File, error)
+	// TakeFetched is TakeRevision for a file a remote fetched (Q-CONAN-79): the row loses the mark that the upstream no longer lists the
+	// revision, or with unlisted gets it, or keeps the one it has with its time.
+	TakeFetched(ctx context.Context, tx formats.Tx, k rows.Key, unlisted bool) (rows.Revision, error)
 	// UpstreamRevisions records in tx what the upstream said of the revisions of one level of a version (R-REPO-079, Q-CONAN-79): the key
 	// names the recipe revisions of its version, or with PackageID the package revisions of that binary of the recipe revision RRev, and
 	// with RRev of a recipe revision or PRev of a package revision that one alone. The revisions listed lose their mark; with gone every

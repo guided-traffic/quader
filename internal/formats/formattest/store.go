@@ -55,6 +55,8 @@ type verRec struct {
 	// pre is the stored pre-release flag, as the host writes it: the view adapter's answer or the flag of the version's data
 	// (formats.NewVersion.Prerelease, Q-ARCH-1507).
 	pre bool
+	// unlisted is NewVersion.Unlisted.
+	unlisted bool
 	// upstream marks an upstream's version, as the host marks a copied one (formats.VersionRow.Upstream): MarkUpstream.
 	upstream bool
 }
@@ -398,7 +400,7 @@ func (w *writer) InsertVersion(_ context.Context, pkg formats.PackageRef, v form
 		v.DisplayVersion = v.Version
 	}
 	rec := &verRec{id: formats.VersionID(w.h.id()), pkg: p.id, version: v.Version, display: v.DisplayVersion, attrs: v.Attributes, by: v.CreatedBy, at: w.h.opts.Now()}
-	rec.pre = v.Prerelease
+	rec.pre, rec.unlisted = v.Prerelease, v.Unlisted
 	if a := w.h.f.View(); a != nil && a.Prerelease(v.Version) {
 		rec.pre = true
 	}

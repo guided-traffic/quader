@@ -33,6 +33,16 @@ func (s *Store) DocumentDigest(ctx context.Context, tx meta.Tx, repoID int64, pa
 	return s.documentRow(ctx, tx, repoID, path).Digest()
 }
 
+// HoldDocumentDigest implements the port.
+func (s *Store) HoldDocumentDigest(ctx context.Context, tx meta.Tx, repoID int64, path string) ([32]byte, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return [32]byte{}, err
+	}
+	sum, err := qs.ConanHoldRemoteDocument(ctx, q.ConanHoldRemoteDocumentParams{RepoID: repoID, Path: path})
+	return stored.RowOf(sum, 0, err).Digest()
+}
+
 func (s *Store) documentRow(ctx context.Context, tx meta.Tx, repoID int64, path string) stored.Row {
 	var r q.ConanStoredDocumentRow
 	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {

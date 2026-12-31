@@ -102,6 +102,15 @@ SELECT e.blob_sha256, b.size
   JOIN blobs b ON b.sha256 = e.blob_sha256
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.variant = '' AND e.kind = 'metadata';
 
+-- name: ComposerHoldRemoteDocument :one
+-- The blob of the document a remote stores at path, its row held for the fill of an archive before the package's row is locked: a fill of the
+-- document waits until the caller's transaction ended and then finds the version (architecture.md Q-ARCH-150140). It joins nothing: after a
+-- wait the row is read anew and a joined blob would not be.
+SELECT e.blob_sha256
+  FROM remote_cache_entries e
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.variant = '' AND e.kind = 'metadata'
+   FOR SHARE OF e;
+
 -- name: ComposerAbandoned :many
 -- The abandoned mark of a package of a repository (R-COMPOSER-012); no row when it is not abandoned.
 SELECT COALESCE(replacement, '')::text AS replacement, COALESCE(abandoned_by, '')::text AS abandoned_by

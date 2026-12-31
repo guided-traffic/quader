@@ -264,7 +264,8 @@ func TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine(t *testing.T) {
 // announces the line's checksum; then the info file is refreshed (the injected step between the engine's check and the commit); then
 // the fill commits. A gem held to its line carries no gem.unchecked, also when the refreshed file no longer lists it or names another
 // checksum; a gem nothing held carries it, also when the file lists it by the commit; and every recorded line names the stored bytes.
-// One gem of a few hundred bytes per case.
+// The version is stored as one the upstream no longer offers exactly when the stored info file names it on no platform
+// (repositories-and-proxy.md R-REPO-079). One gem of a few hundred bytes per case.
 func TestR_GEMS_017_AGemIsRecordedCheckedExactlyWhenItsFillWasHeldToItsLine(t *testing.T) {
 	ctx := context.Background()
 	gem := gemtest.Gem(kitSpec(kitKept))
@@ -274,18 +275,22 @@ func TestR_GEMS_017_AGemIsRecordedCheckedExactlyWhenItsFillWasHeldToItsLine(t *t
 	// An info file that names another checksum for the version, and one whose line names none.
 	otherSum := []byte(index.Separator + "\n" + kitKept + " |checksum:" + strings.Repeat("ab", 32) + "\n")
 	noSum := []byte(index.Separator + "\n" + kitKept + " |created_at:2026-12-01T10:00:00Z\n")
+	otherPlatform := []byte(index.Separator + "\n" + kitKept + "-java |checksum:" + strings.Repeat("ab", 32) + "\n")
 	for _, c := range []struct {
 		name string
 		// gate is the info file the gate reads, nil for none at the upstream; refreshed is the stored info file by the commit.
 		gate, refreshed []byte
 		held            bool
 		line            string
+		unlisted        bool
 	}{
-		{"held, the refreshed file lists it as checked", kitInfo(kitKept), kitInfo(kitKept), true, kitLine(kitKept)},
-		{"held, the upstream yanked it before the commit", kitInfo(kitKept), kitInfo(kitRefused), true, ""},
-		{"held, the refreshed line names another checksum", kitInfo(kitKept), otherSum, true, ""},
-		{"not held, no info at the gate, listed by the commit", nil, kitInfo(kitKept), false, kitLine(kitKept)},
-		{"not held, the line names no checksum", noSum, noSum, false, ""},
+		{"held, the refreshed file lists it as checked", kitInfo(kitKept), kitInfo(kitKept), true, kitLine(kitKept), false},
+		{"held, the upstream yanked it before the commit", kitInfo(kitKept), kitInfo(kitRefused), true, "", true},
+		{"held, the refreshed line names another checksum", kitInfo(kitKept), otherSum, true, "", false},
+		{"held, the refreshed file lists another platform alone", kitInfo(kitKept), otherPlatform, true, "", false},
+		{"not held, no info at the gate, listed by the commit", nil, kitInfo(kitKept), false, kitLine(kitKept), false},
+		{"not held, no info at the gate and none stored", nil, nil, false, "", false},
+		{"not held, the line names no checksum", noSum, noSum, false, "", false},
 	} {
 		t.Run("R-GEMS-017 "+c.name, func(t *testing.T) {
 			up := kitRemote(kitKept)
@@ -322,6 +327,9 @@ func TestR_GEMS_017_AGemIsRecordedCheckedExactlyWhenItsFillWasHeldToItsLine(t *t
 			}
 			if got := h.ItemProperties(res.Item.ID)[propUnchecked]; (got == "true") == c.held {
 				t.Errorf("gem.unchecked %q, want it set %t", got, !c.held)
+			}
+			if vs := h.StoredVersions(); len(vs) != 1 || vs[0].Version != kitKept || vs[0].Unlisted != c.unlisted {
+				t.Errorf("stored %+v, want %s unlisted %t", vs, kitKept, c.unlisted)
 			}
 			files, _ := tw.Files(ctx, nil, h.Ref().ID, kitGem)
 			if len(files) != 1 || files[0].SHA256 != sum {

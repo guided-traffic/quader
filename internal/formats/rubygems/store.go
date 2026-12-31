@@ -58,10 +58,11 @@ type Store interface {
 	// RestoreFile brings a trashed file's row back live, unchanged, in tx; found is false when none is in the trash.
 	RestoreFile(ctx context.Context, tx formats.Tx, repoID int64, fold, version, platform string) (found bool, err error)
 	// StoredDocument reads the document a remote stores at path (its gem's info file), outside every transaction, whole and verified against
-	// its digest; found is false when none is stored or it is larger than limit (R-GEMS-017). sum is what DocumentDigest answers for it.
+	// its digest; found is false when none is stored or it is larger than limit (R-GEMS-017). sum is what HoldDocumentDigest answers for it.
 	StoredDocument(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, sum [32]byte, found bool, err error)
-	// DocumentDigest is the digest of the document a remote stores at path, in tx: zero when it is not stored.
-	DocumentDigest(ctx context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error)
+	// HoldDocumentDigest is the digest of the document a remote stores at path, in tx: zero when it is not stored. The document's row stays
+	// held until tx ends, against its next fill, and is asked for before the package's row is locked (architecture.md Q-ARCH-150140).
+	HoldDocumentDigest(ctx context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error)
 	// CopyFile records the source's live row of a file in the target in tx (R-GEMS-013, Q-GEMS-39), its specification, info line and
 	// publish time unchanged, with the yank given; found is false when the source holds no live row of it, or did not read the file.
 	CopyFile(ctx context.Context, tx formats.Tx, c rows.CopiedFile) (found bool, err error)

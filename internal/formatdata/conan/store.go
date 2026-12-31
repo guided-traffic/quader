@@ -110,12 +110,17 @@ func revision(ctx context.Context, qs *q.Queries, k rows.Key) (rows.Revision, bo
 
 // TakeRevision implements the port: the row written or its arrival noted, which locks it, then read again under the lock.
 func (s *Store) TakeRevision(ctx context.Context, tx meta.Tx, k rows.Key) (rows.Revision, error) {
+	return s.TakeFetched(ctx, tx, k, false)
+}
+
+// TakeFetched implements the port.
+func (s *Store) TakeFetched(ctx context.Context, tx meta.Tx, k rows.Key, unlisted bool) (rows.Revision, error) {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return rows.Revision{}, err
 	}
 	if err := qs.ConanTakeRevision(ctx, q.ConanTakeRevisionParams{
-		RepoID: k.RepoID, Name: k.Name, Version: k.Version, Rrev: k.RRev, PackageID: k.PackageID, Prev: k.PRev,
+		RepoID: k.RepoID, Name: k.Name, Version: k.Version, Rrev: k.RRev, PackageID: k.PackageID, Prev: k.PRev, Unlisted: unlisted,
 	}); err != nil {
 		return rows.Revision{}, err
 	}

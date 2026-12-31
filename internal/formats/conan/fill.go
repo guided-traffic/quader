@@ -160,30 +160,36 @@ type namedFacts struct {
 // fetchedRevision is the payload of a fetched file's inspection: what the commit completes the file's revision with. What the remote stores of
 // it is read here and not in the commit's transaction, which compares the digests (architecture.md R-ARCH-019).
 type fetchedRevision struct {
-	own   *namedFacts                       // the fetched file is the named file
-	named formats.DocumentRead[*namedFacts] // otherwise the stored one; nil where none is stored
-	times []formats.DocumentRead[time.Time] // of revisionDocs, up to the first that names the revision; zero for one that does not
+	complete bool                              // the revision is complete: own and named are not read
+	own      *namedFacts                       // the fetched file is the named file
+	named    formats.DocumentRead[*namedFacts] // otherwise the stored one; nil where none is stored
+	answers  []formats.DocumentRead[listing]   // of revisionDocs, up to the first that lists the revision
 }
 
-// fetchedRevisionOf reads what completes the revision of the location. It is nil for a revision that is complete and for a file that is
-// passed through.
+// listing is what a stored latest or revisions says of a revision: that it lists it, with its time, or, of a revisions, which speaks for
+// every revision of its level, that it leaves it out or lists none at all (R-REPO-079, Q-CONAN-79).
+type listing struct {
+	listed         bool
+	at             time.Time
+	unlisted, none bool
+}
+
+// fetchedRevisionOf reads what the commit needs of the revision of the location. It is nil for a file that is passed through.
 func fetchedRevisionOf(ctx context.Context, rc formats.RemoteContext, l location, own *namedFacts) *fetchedRevision {
 	st, ok := rc.Data.(Store)
 	if !ok || st == nil || rc.Repo == nil || rc.PassesThrough {
 		return nil
 	}
 	repoID := rc.Repo.NumericID()
-	if r, found, err := st.Revision(ctx, nil, l.key(repoID)); err == nil && found && r.Complete {
-		return nil
-	}
-	out := &fetchedRevision{own: own}
-	if own == nil {
+	r, found, err := st.Revision(ctx, nil, l.key(repoID))
+	out := &fetchedRevision{complete: err == nil && found && r.Complete, own: own}
+	if own == nil && !out.complete {
 		out.named = storedNamed(ctx, st, repoID, l)
 	}
 	for _, d := range revisionDocs(l) {
-		at := storedTime(ctx, st, repoID, d)
-		out.times = append(out.times, at)
-		if at.Err != nil || !at.Value.IsZero() {
+		says := storedListing(ctx, st, repoID, d)
+		out.answers = append(out.answers, says)
+		if says.Err != nil || says.Value.listed {
 			break
 		}
 	}
@@ -209,14 +215,17 @@ func storedNamed(ctx context.Context, st Store, repoID int64, l location) (out f
 	return out
 }
 
-// storedTime reads the time of the document's revision by the answer the remote stores.
-func storedTime(ctx context.Context, st Store, repoID int64, d document) (out formats.DocumentRead[time.Time]) {
+// storedListing reads what the answer the remote stores says of the document's revision; one that is not stored or does not read says
+// nothing.
+func storedListing(ctx context.Context, st Store, repoID int64, d document) (out formats.DocumentRead[listing]) {
 	body, sum, found, err := st.StoredDocument(ctx, repoID, d.l.document(d.seg()), maxAnswerBytes)
 	if out.SHA256, out.Err = sum, err; err != nil || !found {
 		return out
 	}
 	if a, err := readAnswer(d, body); err == nil {
-		out.Value, _ = a.timeOf(d.l.revision())
+		at, ok := a.timeOf(d.l.revision())
+		whole := d.kind == docRevisions
+		out.Value = listing{listed: ok, at: at, unlisted: whole && !ok, none: whole && len(a.revisions) == 0}
 	}
 	return out
 }
@@ -305,12 +314,21 @@ func commitFill(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEv
 	if !ok {
 		return nil
 	}
+	var read *fetchedRevision
+	if c.Inspection != nil {
+		read, _ = c.Inspection.Payload.(*fetchedRevision)
+	}
+	// The answers' rows before the package's, as their own fills take them: such a fill waits for this one and then finds the revision.
+	says, err := read.holdAnswers(ctx, tx, st, c.Repo.ID, l)
+	if err != nil {
+		return err
+	}
 	pkg, live, err := lockPackage(ctx, c, l)
 	if err != nil {
 		return err
 	}
 	key := l.key(c.Repo.ID)
-	r, err := st.TakeRevision(ctx, tx, key)
+	r, err := st.TakeFetched(ctx, tx, key, says.unlisted)
 	if err != nil {
 		return err
 	}
@@ -324,12 +342,12 @@ func commitFill(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEv
 	}
 	completed := false
 	if !r.Complete {
-		if r.Complete, err = completeFetched(ctx, tx, st, l, key, r.ID, c.Inspection); err != nil {
+		if r.Complete, err = completeFetched(ctx, tx, st, l, key, r.ID, read, says.at); err != nil {
 			return err
 		}
 		completed = r.Complete
 	}
-	if err := linkFetched(ctx, tx, st, c, l, pkg, live, r.Complete); err != nil {
+	if err := linkFetched(ctx, tx, st, c, l, linkage{pkg: pkg, live: live, complete: r.Complete, unlisted: says.none}); err != nil {
 		return err
 	}
 	if completed && l.isRecipe() {
@@ -355,10 +373,10 @@ func putVersionDependencies(ctx context.Context, tx formats.Tx, st Store, w form
 	return st.PutDependencies(ctx, tx, int64(live[i].ID))
 }
 
-// completeFetched completes a revision whose manifest and named file are stored, at the time the upstream's documents give it, with what
-// the fetched file's inspection read of both. The gate read that time from the documents a moment ago; a revision whose document went
+// completeFetched completes a revision whose manifest and named file are stored, at at, the time the upstream's documents give it, with
+// what the fetched file's inspection read of both. The gate read that time from the documents a moment ago; a revision whose document went
 // since has the time of its completion.
-func completeFetched(ctx context.Context, tx formats.Tx, st Store, l location, key rows.Key, id int64, ins *formats.Inspection) (bool, error) {
+func completeFetched(ctx context.Context, tx formats.Tx, st Store, l location, key rows.Key, id int64, read *fetchedRevision, at time.Time) (bool, error) {
 	files, err := st.Files(ctx, tx, id)
 	if err != nil {
 		return false, err
@@ -369,11 +387,7 @@ func completeFetched(ctx context.Context, tx formats.Tx, st Store, l location, k
 	if !holds(manifest.FileName) || !holds(l.named()) {
 		return false, nil
 	}
-	var read *fetchedRevision
-	if ins != nil {
-		read, _ = ins.Payload.(*fetchedRevision)
-	}
-	if read == nil {
+	if read == nil || read.complete {
 		return false, errs.DocumentChanged() // the inspection found the revision complete, which it is no more: it reads both now
 	}
 	named := read.own
@@ -389,34 +403,47 @@ func completeFetched(ctx context.Context, tx formats.Tx, st Store, l location, k
 	default:
 		return false, nil // a conaninfo.txt that does not read is no binary's
 	}
-	at, err := read.revisedAt(ctx, tx, st, key.RepoID, l)
-	if err != nil {
-		return false, err
+	if at.IsZero() {
+		at = time.Now().UTC().Truncate(time.Microsecond)
 	}
 	return true, st.Complete(ctx, tx, id, at, named.conaninfo, named.recipe)
 }
 
-// revisedAt is the time of the location's revision by the remote's stored latest or revisions.
-func (r *fetchedRevision) revisedAt(ctx context.Context, tx formats.Tx, st Store, repoID int64, l location) (time.Time, error) {
-	docs := revisionDocs(l)
-	for i, read := range r.times {
-		at, err := read.Of(st.DocumentDigest(ctx, tx, repoID, l.document(docs[i].seg())))
-		if err != nil || !at.IsZero() {
-			return at, err
-		}
+// holdAnswers holds the answers the inspection read until tx ends (architecture.md Q-ARCH-150140) and returns what they say of the
+// location's revision; nothing where the inspection read none. An answer replaced since gives the commit up (formats.DocumentRead).
+func (r *fetchedRevision) holdAnswers(ctx context.Context, tx formats.Tx, st Store, repoID int64, l location) (listing, error) {
+	var out listing
+	if r == nil {
+		return out, nil
 	}
-	return time.Now().UTC().Truncate(time.Microsecond), nil
+	docs := revisionDocs(l)
+	for i, read := range r.answers {
+		says, err := read.Of(st.HoldDocumentDigest(ctx, tx, repoID, l.document(docs[i].seg())))
+		if err != nil || says.listed {
+			return says, err
+		}
+		out = says
+	}
+	return out, nil
+}
+
+// linkage is what linkFetched knows of a fetched file's version: its locked package with the live versions, whether the file's revision is
+// complete, and whether the upstream lists no revision of the version (Q-CONAN-78).
+type linkage struct {
+	pkg                formats.PackageRef
+	live               []formats.VersionRow
+	complete, unlisted bool
 }
 
 // linkFetched links a fetched file to the version of its reference. A complete recipe revision creates the version where there is none,
 // with conanfile.py as its lead and every file stored before it; conanfile.py of the newest revision held is the lead from then on.
-func linkFetched(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, l location, pkg formats.PackageRef, live []formats.VersionRow, complete bool) error {
+func linkFetched(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, l location, k linkage) error {
 	item := func(f rows.File) formats.ItemRef { return formats.ItemRef{ID: f.ItemID, Repo: c.Repo, Path: f.Stored} }
-	v, found := versionOf(live, l)
-	if found && (!complete || !l.isRecipe()) {
+	v, found := versionOf(k.live, l)
+	if found && (!k.complete || !l.isRecipe()) {
 		return c.Packages.LinkItem(ctx, c.Item, v, false)
 	}
-	if !complete || !l.isRecipe() {
+	if !k.complete || !l.isRecipe() {
 		return nil // no recipe revision is complete: the version comes with it and takes this file then
 	}
 	newest, err := st.Revisions(ctx, tx, l.key(c.Repo.ID), 1)
@@ -440,7 +467,9 @@ func linkFetched(ctx context.Context, tx formats.Tx, st Store, c formats.CommitE
 		return c.Packages.LinkItem(ctx, c.Item, v, false)
 	}
 	ref, text := item(files[lead]), l.ref.VersionText()
-	v, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: text, DisplayVersion: text, LeadItem: &ref, CreatedBy: c.Actor})
+	v, err = c.Packages.InsertVersion(ctx, k.pkg, formats.NewVersion{
+		Version: text, DisplayVersion: text, LeadItem: &ref, CreatedBy: c.Actor, Unlisted: k.unlisted,
+	})
 	if err != nil {
 		return err
 	}

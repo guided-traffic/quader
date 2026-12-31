@@ -237,10 +237,10 @@ func (t *twin) StoredDocument(ctx context.Context, repoID int64, path string, li
 	return formattest.StoredDocument(ctx, t.docs[docKey{repo: repoID, path: path}], limit)
 }
 
-func (t *twin) DocumentDigest(_ context.Context, _ formats.Tx, repoID int64, path string) ([32]byte, error) {
+func (t *twin) HoldDocumentDigest(_ context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return formattest.StoredDigest(t.docs[docKey{repo: repoID, path: path}]), nil
+	return formattest.HeldDigest(tx, t.docs[docKey{repo: repoID, path: path}])
 }
 
 func (t *twin) MirrorAbandoned(_ context.Context, _ formats.Tx, repoID int64, name string, a *rows.Abandoned) (bool, error) {

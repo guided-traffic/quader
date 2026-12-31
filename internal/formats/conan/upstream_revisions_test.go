@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conan/conantest"
 	"github.com/guided-traffic/quader/internal/formats/conan/rows"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
 // TestR_CONAN_017_ARevisionTheUpstreamNoLongerListsCarriesTheFactUntilItIsListedAgain: a stored revisions answer marks the held revision
@@ -102,6 +103,56 @@ func TestR_CONAN_017_ARevisionTheUpstreamNoLongerListsCarriesTheFactUntilItIsLis
 	l, ok = (remoteAdapter{}).ListedVersions(formats.Path{}, "", answerOf(t, ref+"/revisions", []byte(`{"revisions":[]}`)))
 	if p := l.Packages; !ok || l.Partial || len(p) != 1 || len(p[0].Versions) != 0 || !p[0].Covers("1.0.0") || p[0].Covers("1.1.0") {
 		t.Errorf("a list of no revision: %+v %v", l, ok)
+	}
+}
+
+// TestR_CONAN_017_AFetchedFilesRevisionIsMarkedWhereTheStoredListLeavesItOut: a revision whose file is committed after a list of its level
+// that leaves it out carries the mark, and keeps its time over the next file, also of a complete revision; one that latest or the list
+// names, or of which nothing is stored, carries none; and the version is stored as one the upstream no longer offers only where the list
+// names no revision at all (R-REPO-079, Q-CONAN-78, Q-CONAN-79). In process, three files per case, below a kilobyte each.
+func TestR_CONAN_017_AFetchedFilesRevisionIsMarkedWhereTheStoredListLeavesItOut(t *testing.T) {
+	recipe, other := conantest.Recipe("acme-core/1.0.0", "one"), conantest.Recipe("acme-core/1.0.0", "two")
+	at := func(r conantest.Revision) conantest.Dated {
+		return conantest.Dated{Revision: r.RRev, Time: "2026-12-01T10:00:00Z"}
+	}
+	for _, c := range []struct {
+		name              string
+		latest, revisions []byte
+		marked, version   bool
+	}{
+		{"nothing stored", nil, nil, false, false},
+		{"latest names another, no list stored", conantest.LatestJSON(at(other)), nil, false, false},
+		{"the list names another", conantest.LatestJSON(at(other)), conantest.RevisionsJSON(at(other)), true, false},
+		{"the list names it", conantest.LatestJSON(at(other)), conantest.RevisionsJSON(at(other), at(recipe)), false, false},
+		{"latest names it, the list another", conantest.LatestJSON(at(recipe)), conantest.RevisionsJSON(at(other)), false, false},
+		{"the list names none", nil, []byte(`{"revisions":[]}`), true, true},
+		{"the list does not read", nil, []byte(`{"revisions":1}`), false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, st := remoteHost(t, &formattest.MemRemote{})
+			l, _ := parseStored(recipe.Stored("conanfile.py"))
+			for seg, body := range map[string][]byte{segLatest: c.latest, segRevisions: c.revisions} {
+				if body != nil {
+					st.documents[l.document(seg)] = body
+				}
+			}
+			var first time.Time
+			for i, name := range []string{"conanmanifest.txt", "conanfile.py", "conan_sources.tgz"} { // complete with the second
+				if err := fetched(recipe, name)(h); err != nil {
+					t.Fatal(err)
+				}
+				gone := st.revisions[0].goneAt
+				if i == 0 {
+					first = gone
+				}
+				if gone.IsZero() == c.marked || gone != first {
+					t.Errorf("after %s the mark is of %v, first of %v, want one %t", name, gone, first, c.marked)
+				}
+			}
+			if vs := h.StoredVersions(); len(vs) != 1 || vs[0].Unlisted != c.version {
+				t.Errorf("stored %+v, want the version unlisted %t", vs, c.version)
+			}
+		})
 	}
 }
 

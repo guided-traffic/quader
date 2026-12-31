@@ -16,11 +16,14 @@ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AN
 
 -- name: ConanTakeRevision :exec
 -- Takes the row of a revision for the rest of the transaction, pending when the repository never held it, and notes the arrival of a file.
--- A remote fetched the file from an upstream that lists the revision, so the row loses the mark of R-REPO-079 (Q-CONAN-79).
-INSERT INTO conan_revisions (repo_id, name, version, rrev, package_id, prev)
+-- A remote fetched the file from an upstream that lists the revision, so the row loses the mark of R-REPO-079 (Q-CONAN-79); with unlisted
+-- it gets the mark, or keeps the one it has with its time: the stored list the fill read leaves the revision out.
+INSERT INTO conan_revisions (repo_id, name, version, rrev, package_id, prev, upstream_gone_at)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(rrev)::text, sqlc.arg(package_id)::text,
-        sqlc.arg(prev)::text)
-ON CONFLICT (repo_id, name, version, rrev, package_id, prev) DO UPDATE SET last_file_at = clock_timestamp(), upstream_gone_at = NULL;
+        sqlc.arg(prev)::text, CASE WHEN sqlc.arg(unlisted)::boolean THEN clock_timestamp() END)
+ON CONFLICT (repo_id, name, version, rrev, package_id, prev) DO UPDATE
+   SET last_file_at = clock_timestamp(),
+       upstream_gone_at = CASE WHEN sqlc.arg(unlisted)::boolean THEN COALESCE(conan_revisions.upstream_gone_at, clock_timestamp()) END;
 
 -- name: ConanPutFile :exec
 -- Records an item as a file of a revision; an item written again keeps its row.

@@ -89,7 +89,11 @@ func (t *twin) Revision(_ context.Context, _ formats.Tx, k rows.Key) (rows.Revis
 	return rows.Revision{}, false, nil
 }
 
-func (t *twin) TakeRevision(_ context.Context, _ formats.Tx, k rows.Key) (rows.Revision, error) {
+func (t *twin) TakeRevision(ctx context.Context, tx formats.Tx, k rows.Key) (rows.Revision, error) {
+	return t.TakeFetched(ctx, tx, k, false)
+}
+
+func (t *twin) TakeFetched(_ context.Context, _ formats.Tx, k rows.Key, unlisted bool) (rows.Revision, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	r := t.at(k)
@@ -98,9 +102,20 @@ func (t *twin) TakeRevision(_ context.Context, _ formats.Tx, k rows.Key) (rows.R
 		r = &twinRevision{key: k, row: rows.Revision{ID: t.lastID}}
 		t.revisions = append(t.revisions, r)
 	}
-	r.goneAt = time.Time{}
+	switch {
+	case !unlisted:
+		r.goneAt = time.Time{}
+	case r.goneAt.IsZero():
+		r.goneAt = time.Now().UTC()
+	}
 	r.arrivals++
 	return t.read(r), nil
+}
+
+func (t *twin) HoldDocumentDigest(_ context.Context, tx formats.Tx, _ int64, path string) ([32]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return formattest.HeldDigest(tx, t.documents[path])
 }
 
 // UpstreamRevisions marks and clears as the statements ConanUpstreamMark and ConanUpstreamClear do.

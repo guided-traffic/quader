@@ -39,12 +39,12 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	name := addr.name
 	fa := filled(c)
-	// The package row lock first, in every hook: no two transactions wait on each other in a circle.
-	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, name, name)
+	// The document's row before the package's, as the document's own fill takes them: that fill waits for this one and then finds the version.
+	listed, err := fa.entry.Of(st.HoldDocumentDigest(ctx, tx, c.Repo.ID, documentPath(name, addr.dev)))
 	if err != nil {
 		return err
 	}
-	listed, err := fa.entry.Of(st.DocumentDigest(ctx, tx, c.Repo.ID, documentPath(name, addr.dev)))
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, name, name)
 	if err != nil {
 		return err
 	}

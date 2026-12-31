@@ -24,17 +24,22 @@ type BlobReader interface {
 // StoredDocument implements the port: the document a remote stores at path, read whole from the blob store, outside every transaction, and
 // verified against its digest; none when it is not stored or larger than limit.
 func (s *Store) StoredDocument(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, sum [32]byte, found bool, err error) {
-	return s.documentRow(ctx, nil, repoID, path).Read(ctx, s.o.Blobs, limit)
+	return s.documentRow(ctx, repoID, path).Read(ctx, s.o.Blobs, limit)
 }
 
-// DocumentDigest implements the port.
-func (s *Store) DocumentDigest(ctx context.Context, tx meta.Tx, repoID int64, path string) ([32]byte, error) {
-	return s.documentRow(ctx, tx, repoID, path).Digest()
+// HoldDocumentDigest implements the port.
+func (s *Store) HoldDocumentDigest(ctx context.Context, tx meta.Tx, repoID int64, path string) ([32]byte, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return [32]byte{}, err
+	}
+	sum, err := qs.ComposerHoldRemoteDocument(ctx, q.ComposerHoldRemoteDocumentParams{RepoID: repoID, Path: path})
+	return stored.RowOf(sum, 0, err).Digest()
 }
 
-func (s *Store) documentRow(ctx context.Context, tx meta.Tx, repoID int64, path string) stored.Row {
+func (s *Store) documentRow(ctx context.Context, repoID int64, path string) stored.Row {
 	var r q.ComposerStoredDocumentRow
-	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
 		r, err = qs.ComposerStoredDocument(ctx, q.ComposerStoredDocumentParams{RepoID: repoID, Path: path})
 		return err
 	})

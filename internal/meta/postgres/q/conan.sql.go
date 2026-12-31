@@ -741,10 +741,12 @@ func (q *Queries) ConanStoredVersions(ctx context.Context, arg ConanStoredVersio
 }
 
 const conanTakeRevision = `-- name: ConanTakeRevision :exec
-INSERT INTO conan_revisions (repo_id, name, version, rrev, package_id, prev)
+INSERT INTO conan_revisions (repo_id, name, version, rrev, package_id, prev, upstream_gone_at)
 VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::text,
-        $6::text)
-ON CONFLICT (repo_id, name, version, rrev, package_id, prev) DO UPDATE SET last_file_at = clock_timestamp(), upstream_gone_at = NULL
+        $6::text, CASE WHEN $7::boolean THEN clock_timestamp() END)
+ON CONFLICT (repo_id, name, version, rrev, package_id, prev) DO UPDATE
+   SET last_file_at = clock_timestamp(),
+       upstream_gone_at = CASE WHEN $7::boolean THEN COALESCE(conan_revisions.upstream_gone_at, clock_timestamp()) END
 `
 
 type ConanTakeRevisionParams struct {
@@ -754,10 +756,12 @@ type ConanTakeRevisionParams struct {
 	Rrev      string
 	PackageID string
 	Prev      string
+	Unlisted  bool
 }
 
 // Takes the row of a revision for the rest of the transaction, pending when the repository never held it, and notes the arrival of a file.
-// A remote fetched the file from an upstream that lists the revision, so the row loses the mark of R-REPO-079 (Q-CONAN-79).
+// A remote fetched the file from an upstream that lists the revision, so the row loses the mark of R-REPO-079 (Q-CONAN-79); with unlisted
+// it gets the mark, or keeps the one it has with its time: the stored list the fill read leaves the revision out.
 func (q *Queries) ConanTakeRevision(ctx context.Context, arg ConanTakeRevisionParams) error {
 	_, err := q.db.Exec(ctx, conanTakeRevision,
 		arg.RepoID,
@@ -766,6 +770,7 @@ func (q *Queries) ConanTakeRevision(ctx context.Context, arg ConanTakeRevisionPa
 		arg.Rrev,
 		arg.PackageID,
 		arg.Prev,
+		arg.Unlisted,
 	)
 	return err
 }

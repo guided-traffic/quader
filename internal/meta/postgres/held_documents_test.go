@@ -8,13 +8,14 @@ import (
 	"testing"
 )
 
-// TestR_ARCH_019_AFillHoldsTheDocumentItsFactsCameFrom: the statements by which a fill of Cargo, Pub and PyPI compares the stored document
-// it recorded lock the document's row, so that the document's next fill waits for the file's commit and finds its version
-// (docs/spec/architecture.md Q-ARCH-150140); and they join nothing, since a statement that waited reads the locked row alone anew. The
-// text of three queries, no database, milliseconds.
+// TestR_ARCH_019_AFillHoldsTheDocumentItsFactsCameFrom: the statements by which a file's fill compares the stored document it read lock the
+// document's row, so that the document's next fill waits for the file's commit and finds its version (docs/spec/architecture.md
+// Q-ARCH-150140); and they join nothing, since a statement that waited reads the locked row alone anew. The text of six queries, no
+// database, milliseconds.
 func TestR_ARCH_019_AFillHoldsTheDocumentItsFactsCameFrom(t *testing.T) {
 	for name, file := range map[string]string{
 		"CargoHoldRemoteIndex": "cargo.sql", "PubHoldRemoteListing": "pub_remote.sql", "PyPIHoldRemotePage": "pypi.sql",
+		"ComposerHoldRemoteDocument": "composer.sql", "ConanHoldRemoteDocument": "conan_remote.sql", "RubyGemsHoldRemoteDocument": "rubygems.sql",
 	} {
 		text, err := os.ReadFile(filepath.Join("queries", file))
 		if err != nil {

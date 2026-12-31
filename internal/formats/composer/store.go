@@ -49,10 +49,11 @@ type Store interface {
 	// earlier archive of a dev version, which no row names any more, two for two versions of one upstream archive (Q-COMPOSER-55).
 	VersionsBySHA256(ctx context.Context, tx formats.Tx, repoID int64, name string, sha256 [32]byte) ([]rows.Named, error)
 	// StoredDocument reads the upstream's document a remote stores at path, whole from the blob store, outside every transaction, and
-	// verified against its digest; none when it is not stored or larger than limit. sum is what DocumentDigest answers for it.
+	// verified against its digest; none when it is not stored or larger than limit. sum is what HoldDocumentDigest answers for it.
 	StoredDocument(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, sum [32]byte, found bool, err error)
-	// DocumentDigest is the digest of the document a remote stores at path, in tx: zero when it is not stored.
-	DocumentDigest(ctx context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error)
+	// HoldDocumentDigest is the digest of the document a remote stores at path, in tx: zero when it is not stored. The document's row stays
+	// held until tx ends, against its next fill, and is asked for before the package's row is locked (architecture.md Q-ARCH-150140).
+	HoldDocumentDigest(ctx context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error)
 	// MirrorAbandoned sets, changes or, for a nil a, clears a remote package's abandoned mark as its upstream's document states it, in tx
 	// and without an event (R-COMPOSER-012); changed is false when the package held that mark already.
 	MirrorAbandoned(ctx context.Context, tx formats.Tx, repoID int64, name string, a *rows.Abandoned) (changed bool, err error)

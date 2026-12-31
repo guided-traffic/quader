@@ -4689,6 +4689,7 @@ type PackageWriter interface {
 	Versions(ctx context.Context, pkg PackageRef) ([]VersionRow, error)
 	// NewVersion.Prerelease is the pre-release flag of the version's data, for a format that declares catalog.Facts.PrereleaseFlag; the
 	// writer stores it or the view adapter's Prerelease (Q-ARCH-1507, ADR-914). discover.FlagPrerelease is the catalogue's flag of it.
+	// NewVersion.Unlisted is a fill's word that the package's document it read leaves the version out: it is stored with R-REPO-079's mark.
 	InsertVersion(ctx context.Context, pkg PackageRef, v NewVersion) (VersionID, error)
 	TrashOrDeleteVersion(ctx context.Context, v VersionID, purge bool) error
 	SetPackageAttributes(ctx context.Context, pkg PackageRef, attrs json.RawMessage) error
@@ -23698,9 +23699,11 @@ rebuild of Terraform's rows reads the files of a step before the step's transact
 ### Q-ARCH-150140 · A file fill holds the row of the document its facts came from
 
 Status: **Decided by the development agent on 2026-12-30** — it stands until the owner objects. Built: `CargoHoldRemoteIndex`,
-`PubHoldRemoteListing` and `PyPIHoldRemotePage` ([queries](../../internal/meta/postgres/queries/)), the fill hooks of
-[Cargo](../../internal/formats/cargo/hooks_remote.go), [Pub](../../internal/formats/pub/fill.go) and
-[PyPI](../../internal/formats/pypi/hooks_remote.go). Test: `cargoremote` (integration), `TestR_ARCH_019_AFillHoldsTheDocumentItsFactsCameFrom`
+`ComposerHoldRemoteDocument`, `ConanHoldRemoteDocument`, `PubHoldRemoteListing`, `PyPIHoldRemotePage` and `RubyGemsHoldRemoteDocument`
+([queries](../../internal/meta/postgres/queries/)), the fill hooks of [Cargo](../../internal/formats/cargo/hooks_remote.go),
+[Composer](../../internal/formats/composer/hooks_remote.go), [Conan](../../internal/formats/conan/fill.go),
+[Pub](../../internal/formats/pub/fill.go), [PyPI](../../internal/formats/pypi/hooks_remote.go) and
+[RubyGems](../../internal/formats/rubygems/hooks_remote.go). Test: `cargoremote` (integration), `TestR_ARCH_019_AFillHoldsTheDocumentItsFactsCameFrom`
 and the contract kit's rule on the order, `formattest.HeldDigest` (unit).
 
 Context: the fill of an index file, a listing or a project page writes the upstream's yanks and retractions onto the versions the remote
@@ -23718,9 +23721,8 @@ version kept the older yank until the document's next change.
 the other in a circle. The cleanup of a remote's documents passes over a row that is held, and a dropped cache waits for it. A copy
 out of a remote locks its target's package before it compares, so it takes no lock on the source's page and stays the picture of one
 moment. A document whose entry the cleanup removed has no row to hold: one stored anew at that moment marks the version with its
-next fill. The other formats take no such hold: the fill of a document of Composer, Hugging Face and RubyGems mirrors no yank onto a
-version. The mark of a version the upstream no longer offers (R-REPO-079), Conan's revisions included, is set by a document's fill
-alone, so a file stored after that fill carries none until the document changes again.
+next fill. Composer, Conan and RubyGems hold it for the mark of R-REPO-079. Hugging Face takes no such hold: its documents leave no
+version out.
 
 ### Q-ARCH-150080 · An answer cut after its handler returned is a cut request
 

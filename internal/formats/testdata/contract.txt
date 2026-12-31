@@ -539,6 +539,7 @@ formats.NewVersion: field CreatedBy string
 formats.NewVersion: field DisplayVersion string
 formats.NewVersion: field LeadItem *ItemRef
 formats.NewVersion: field Prerelease bool
+formats.NewVersion: field Unlisted bool
 formats.NewVersion: field Version string
 formats.NoCompiledRows: method CompileRows(qname.Repo) (rowfilter.Repo, bool)
 formats.NoCompiledRows: method ReadSet(qname.Repo) (ReadSet, bool)
