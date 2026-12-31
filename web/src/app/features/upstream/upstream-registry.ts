@@ -516,37 +516,32 @@ export class UpstreamRegistry {
     }
   }
 
-  /** A stored answer is the page's new baseline: the address and the account show what is stored. */
-  private take(loaded: { readonly value: UpstreamRepository; readonly etag: string }): void {
+  /**
+   * A stored answer is the page's new baseline: the address and the account show what is stored, but for what is typed and not saved in
+   * the sections `keep` names, which stands (R-UI-188). A typed password stays in the page's memory alone.
+   */
+  private take(loaded: { readonly value: UpstreamRepository; readonly etag: string }, keep: readonly ('address' | 'account')[] = []): void {
     const r = loaded.value;
+    const address = keep.includes('address') && this.addressDirty() ? { url: this.url(), hosts: this.hosts(), pace: this.pace(), keys: this.keys() } : null;
+    const account = keep.includes('account') && this.accountDirty() ? { mode: this.authMode(), username: this.username(), password: this.password() } : null;
     this.etag = loaded.etag;
     this.item.set(r);
     this.clientsLevel.set(r.clients?.enabled ? r.visibility : 'public');
-    this.url.set(r.address.url);
-    this.hosts.set(r.address.extraHosts.map(row));
-    this.pace.set(paceText(r));
-    this.keys.set('');
-    this.authMode.set(r.account.authMode);
-    this.username.set(r.account.username ?? '');
-    this.password.set('');
+    this.url.set(address?.url ?? r.address.url);
+    this.hosts.set(address?.hosts ?? r.address.extraHosts.map(row));
+    this.pace.set(address?.pace ?? paceText(r));
+    this.keys.set(address?.keys ?? '');
+    this.authMode.set(account?.mode ?? r.account.authMode);
+    this.username.set(account?.username ?? r.account.username ?? '');
+    this.password.set(account?.password ?? '');
     this.testAbort?.abort();
     this.testRun.set(NO_RUN);
   }
 
-  /** The state or the level changed: the item is the answer, the ETag of the address and the account moved with it. */
+  /** The state, the level or the cache changed: the item is the answer, the ETag of the address and the account moved with it. */
   private async refreshAfter(saved: UpstreamRepository | null): Promise<void> {
     if (!saved) return;
-    const fresh = await this.api.get(this.key());
-    const keepUrl = this.url();
-    const keepHosts = this.hosts();
-    const keepPace = this.pace();
-    const dirty = this.addressDirty();
-    this.take(fresh);
-    if (dirty) {
-      this.url.set(keepUrl);
-      this.hosts.set(keepHosts);
-      this.pace.set(keepPace);
-    }
+    this.take(await this.api.get(this.key()), ['address', 'account']);
   }
 
   // ---- The cache of a registry that is off (Q-REPO-505, R-UI-188) ----
@@ -769,7 +764,8 @@ export class UpstreamRegistry {
       // another address of a registry virtual repositories list beside local packages asks for their names (R-REPO-048).
       const saved = await this.asked(r, (confirm, accepted) => this.api.setAddress(r.key, body, this.etag, confirm, accepted));
       if (!saved) return;
-      this.take(saved);
+      // The account that went with the address is the one of the answer.
+      this.take(saved, body.account === undefined ? ['account'] : []);
       this.addressMarks.clear();
       this.notifier.status($localize`:@@wellknown.address.saved:Address saved.`);
     } catch (e) {
@@ -788,7 +784,7 @@ export class UpstreamRegistry {
     try {
       const saved = await this.asked(r, (confirm, accepted) => this.api.resetAddress(r.key, this.etag, false, confirm, accepted));
       if (!saved) return;
-      this.take(saved);
+      this.take(saved, ['account']);
       this.notifier.status($localize`:@@wellknown.address.reset-done:The address is Quader's again.`);
     } catch (e) {
       const error = asApiError(e);
@@ -868,7 +864,7 @@ export class UpstreamRegistry {
     this.busy.set('account');
     this.accountError.set(null);
     try {
-      this.take(await this.api.setAccount(r.key, account, this.etag));
+      this.take(await this.api.setAccount(r.key, account, this.etag), ['address']);
       this.accountMarks.clear();
       this.notifier.status($localize`:@@wellknown.account.saved:Account saved.`);
     } catch (e) {
@@ -884,7 +880,7 @@ export class UpstreamRegistry {
     this.busy.set('remove');
     this.accountError.set(null);
     try {
-      this.take(await this.api.removeAccount(r.key, this.etag));
+      this.take(await this.api.removeAccount(r.key, this.etag), ['address']);
       this.notifier.status($localize`:@@wellknown.account.removed:Account removed.`);
     } catch (e) {
       this.accountError.set(asApiError(e));

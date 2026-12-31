@@ -271,6 +271,68 @@ describe("A well-known repository's page (R-UI-188)", () => {
     expect(pace().value).toBe('15');
   });
 
+  /** Types an address, a block of archive keys and an account into Debian's page and saves none of them. */
+  async function typedAll(setup: (api: FakeUpstreamApi) => void = () => undefined) {
+    const r = await render('debian', { setup });
+    const { fixture, root } = r;
+    type(urlField(root), 'https://mirror.example.com/debian/');
+    button(root, /Replace the keys/).click();
+    await settle(fixture);
+    type(root.querySelector<HTMLTextAreaElement>('#wk-keys')!, 'a key block');
+    type(root.querySelector<HTMLSelectElement>('select[name="wkAuth"]')!, 'basic');
+    await settle(fixture);
+    type(root.querySelector<HTMLInputElement>('input[name="wkUser"]')!, 'mirror-reader');
+    type(root.querySelector<HTMLInputElement>('input[name="wkPassword"]')!, 'typed');
+    await settle(fixture);
+    const address = () => [urlField(root).value, root.querySelector<HTMLTextAreaElement>('#wk-keys')!.value];
+    const account = () => ['wkAuth', 'wkUser', 'wkPassword'].map((n) => root.querySelector<HTMLInputElement | HTMLSelectElement>(`:is(input, select)[name="${n}"]`)?.value);
+    return { ...r, address, account };
+  }
+  const TYPED_ADDRESS = ['https://mirror.example.com/debian/', 'a key block'];
+  const TYPED_ACCOUNT = ['basic', 'mirror-reader', 'typed'];
+
+  it('R-UI-188 switching the registry off keeps what is typed in Address and Account, and Save address sends the keys', async () => {
+    const { fixture, root, api, address, account } = await typedAll((a) => a.set('debian', { state: 'active' }));
+    root.querySelector<HTMLElement>('[role="switch"]')!.click();
+    await settle(fixture);
+    expect(api.calls.at(-1)).toMatchObject({ op: 'state', body: { state: 'off' } });
+    expect({ address: address(), account: account() }).toEqual({ address: TYPED_ADDRESS, account: TYPED_ACCOUNT });
+    button(root, 'Save address').click();
+    await settle(fixture);
+    expect(api.calls.at(-1)).toMatchObject({ op: 'address', etag: '"2"', body: { url: TYPED_ADDRESS[0], upstreamKeys: TYPED_ADDRESS[1] } });
+  });
+
+  it('R-UI-188 R-REPO-048 Cancel of the question about names keeps what is typed in Address and Account', async () => {
+    const { fixture, root, api, address, account } = await typedAll((a) => (a.shadowing = { shadowed: ['curl'], unchecked: [], confirmation: 'c1' }));
+    root.querySelector<HTMLElement>('[role="switch"]')!.click();
+    await settle(fixture);
+    expect(overlay().querySelector('[data-testid="shadowing-dialog"]')).not.toBeNull();
+    buttonByText(overlay(), 'Cancel').click();
+    await settle(fixture);
+    expect(api.calls.filter((c) => c.op === 'state')).toHaveLength(1);
+    expect(address()).toEqual(TYPED_ADDRESS);
+    expect(account()).toEqual(TYPED_ACCOUNT);
+  });
+
+  it('R-UI-188 saving the address keeps a typed account, which is saved after it', async () => {
+    const { fixture, root, api, account } = await typedAll();
+    button(root, 'Save address').click();
+    await settle(fixture);
+    expect(api.calls.at(-1)).toMatchObject({ op: 'address' });
+    expect(account()).toEqual(TYPED_ACCOUNT);
+    button(root, 'Save account').click();
+    await settle(fixture);
+    expect(api.calls.at(-1)).toMatchObject({ op: 'account', body: { username: 'mirror-reader', password: { value: 'typed' } } });
+  });
+
+  it('R-UI-188 saving the account keeps a typed address with its keys', async () => {
+    const { fixture, root, api, address } = await typedAll();
+    button(root, 'Save account').click();
+    await settle(fixture);
+    expect(api.calls.at(-1)).toMatchObject({ op: 'account' });
+    expect(address()).toEqual(TYPED_ADDRESS);
+  });
+
   it('R-REPO-3270 R-UI-044 a pace the server refuses is named at its field', async () => {
     const { fixture, root, api } = await render('quay');
     const pace = root.querySelector<HTMLInputElement>('input[name="wkPace"]')!;

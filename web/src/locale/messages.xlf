@@ -57380,7 +57380,7 @@
     <unit id="upstream.password.stored">
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:382,384</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:940</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:936</note>
       </notes>
       <segment>
         <source>A password is stored and is not shown. Leave the field empty to keep it; type one to replace it.</source>
@@ -82987,7 +82987,7 @@
     </unit>
     <unit id="wellknown.cache.progress">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:557</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:552</note>
       </notes>
       <segment>
         <source>Deleting the cache</source>
@@ -82995,7 +82995,7 @@
     </unit>
     <unit id="wellknown.cache.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:581</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:576</note>
       </notes>
       <segment>
         <source>Delete the cache of <ph id="0" equiv="name" disp="r.displayName"/>?</source>
@@ -83003,7 +83003,7 @@
     </unit>
     <unit id="wellknown.cache.confirm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:583</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:578</note>
       </notes>
       <segment>
         <source>Delete cache</source>
@@ -83011,7 +83011,7 @@
     </unit>
     <unit id="wellknown.cache.done">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:606</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:601</note>
       </notes>
       <segment>
         <source>The cache is deleted.</source>
@@ -83019,7 +83019,7 @@
     </unit>
     <unit id="wellknown.address.held">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:756</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:751</note>
       </notes>
       <segment>
         <source>The account of this registry comes from the Helm configuration, so an address that sends it to other hosts is changed there too.</source>
@@ -83027,7 +83027,7 @@
     </unit>
     <unit id="wellknown.address.saved">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:774</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:770</note>
       </notes>
       <segment>
         <source>Address saved.</source>
@@ -83035,8 +83035,8 @@
     </unit>
     <unit id="wellknown.address.reset-done">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:792</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:813</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:788</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:809</note>
       </notes>
       <segment>
         <source>The address is Quader&apos;s again.</source>
@@ -83044,7 +83044,7 @@
     </unit>
     <unit id="wellknown.reset.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:804</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:800</note>
       </notes>
       <segment>
         <source>Reset the address and remove the account?</source>
@@ -83052,7 +83052,7 @@
     </unit>
     <unit id="wellknown.reset.text">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:805</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:801</note>
       </notes>
       <segment>
         <source>The account goes to <ph id="0" equiv="hosts" disp="hosts"/> only, and Quader&apos;s address uses other hosts. The reset removes it; enter it again afterwards if Quader&apos;s address needs one.</source>
@@ -83060,7 +83060,7 @@
     </unit>
     <unit id="wellknown.reset.confirm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:806</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:802</note>
       </notes>
       <segment>
         <source>Reset and remove the account</source>
@@ -83068,7 +83068,7 @@
     </unit>
     <unit id="wellknown.account.saved">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:873</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:869</note>
       </notes>
       <segment>
         <source>Account saved.</source>
@@ -83076,7 +83076,7 @@
     </unit>
     <unit id="wellknown.account.removed">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:888</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:884</note>
       </notes>
       <segment>
         <source>Account removed.</source>
@@ -83084,7 +83084,7 @@
     </unit>
     <unit id="wellknown.listed.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:950</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:946</note>
       </notes>
       <segment>
         <source>No virtual repository lists it.</source>
@@ -83092,7 +83092,7 @@
     </unit>
     <unit id="wellknown.listed.one">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:951</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:947</note>
       </notes>
       <segment>
         <source>1 virtual repository lists it.</source>
@@ -83100,7 +83100,7 @@
     </unit>
     <unit id="wellknown.listed.many-one-project">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:953</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:949</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> virtual repositories in 1 project list it.</source>
@@ -83108,7 +83108,7 @@
     </unit>
     <unit id="wellknown.listed.many">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:954</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:950</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> virtual repositories in <ph id="1" equiv="projects" disp="projects"/> projects list it.</source>
@@ -83116,7 +83116,7 @@
     </unit>
     <unit id="wellknown.listed.other">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:960</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:956</note>
       </notes>
       <segment>
         <source>And 1 more virtual repository.</source>
@@ -83124,7 +83124,7 @@
     </unit>
     <unit id="wellknown.listed.others">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:961</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:957</note>
       </notes>
       <segment>
         <source>And <ph id="0" equiv="count" disp="n"/> more virtual repositories.</source>

@@ -11889,8 +11889,9 @@ Priority: **MVP** · Covers: quader-only
   2. **Address**, open ([Q-UI-831](#q-ui-831--the-address-the-archive-keys-and-the-account-are-on-the-registrys-own-page)):
      **Upstream URL** (a URL field), **Further hosts** (the editor of R-UI-082), **Requests to the upstream per minute, at most** (the
      field of R-UI-082, empty for none) and, for a Debian or Ubuntu archive, **Archive keys**
-     (the fingerprints of the keys and a text area for an armored block, behind the fold **Replace the keys**). While the address is
-     Quader's, a muted line says "This is Quader's address."; while it is overridden, a `warn` badge **Differs from Quader's** and the
+     (the fingerprints of the keys and a text area for an armored block, behind the fold **Replace the keys**). A change of the state, the
+     level or the cache keeps what is typed in the sections **Address** and **Account**, and saving one of the two keeps what is typed in
+     the other. While the address is Quader's, a muted line says "This is Quader's address."; while it is overridden, a `warn` badge **Differs from Quader's** and the
      line "Quader's address is https://registry-1.docker.io/." with **Reset to Quader's address**. **Save address** sends
      `setUpstreamRepositoryAddress` with `If-Match`. When the hosts that receive the account change and an account is stored, the save
      asks "The account goes to registry-1.docker.io only. Enter it again for the new address, or remove it." with the account fields
@@ -11937,6 +11938,8 @@ Acceptance criteria (Vitest, `upstream-registry.spec.ts`, about 2 s; rendered un
 - On the page of `quay` with an overridden URL the badge **Differs from Quader's** and **Reset to Quader's address** show; the reset
   sends `DELETE …/quay/address` with `If-Match`.
 - Saving a new URL on `docker-hub` with an account stored asks for the account and sends one `PUT …/address` with `account`.
+- With an address, a key block and an account typed on the page of `debian`, switching it off, **Cancel** of the question about names and
+  a save of the other section leave them in their fields; **Save address** then sends the keys.
 
 ### R-UI-189 · A well-known repository as a member of a virtual repository
 Priority: **MVP** · Covers: quader-only

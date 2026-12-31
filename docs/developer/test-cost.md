@@ -12498,3 +12498,7 @@ Measured on the second development machine (`darwin/arm64`) [V]. No test asserts
 |---|---|---|---|---|
 | Lint, `lint-rules.test.mjs` | the rule on 16 texts; `check-rules.mjs` reads the shared style sheets once more | milliseconds | none | none measurable |
 | Component states, `data-table.states.spec.ts` | the space between a list and the section after it, as a table, with **Load more** and as cards | 0.4 s a language | none | the component states, below 1 s |
+
+## 769. What the typed address and account of a registry's page add (SRF-ADDRESSFORMKEPT-1, 2026-12-31)
+
+Web unit, `upstream-registry.spec.ts`: four cases with the fakes, 0.2 s together [V], no data. No leg of CI gains a measurable time.
