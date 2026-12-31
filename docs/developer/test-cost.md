@@ -11934,11 +11934,11 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/api/v1` | `TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt`: ten installations, and a subtest of the repository's tag | under 0.1 s | none | none measurable |
+| Unit, `internal/api/v1` | `TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt`: eleven installations, and a subtest of the repository's tag | under 0.1 s | none | none measurable |
 | Unit, `internal/ci` | `TestR_CI_027_TheSnippetNamesAHostForEachThingTheJobAsks` | under 0.1 s | literals | none measurable |
 | Integration, `ci` | `TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt`: one process with two endpoints, two repositories, one file | 2.2 s | one file of five bytes | the shard of `ci` 2.2 s |
-| Web unit | five tests and a case of a sixth: the page's address, the key file's, a file's on a deployment, the offline commands, the sentence of a snippet | 0.6 s [I] | literals | `web` 0.6 s of one worker |
-| Renders | a state more of `admin-ci-mapping-terraform`, in German too, and of `repository-npm-virtual-details` | about 5 s each [I] | none, answered in the browser | the legs of `ui-layout` that hold the screens about 15 s |
+| Web unit | eight tests and a case of a ninth: the page's address, the key file's, a file's on a deployment, the offline commands, the sentence of a snippet, of a file's link and of the ClamAV definitions | 1 s [I] | literals | `web` 1 s of one worker |
+| Renders | a state more of `admin-ci-mapping-terraform`, `files-share-link` and `admin-upstream-clamav`, in German too, and of `repository-npm-virtual-details` | about 5 s each [I] | none, answered in the browser | the legs of `ui-layout` that hold the screens about 35 s |
 
 With 25 formats the same: one function chooses the host, by the route family.
 

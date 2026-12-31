@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import { FileLinksApi } from '../../api/file-links-api';
 import { problem } from '../../api/testing/access-fakes';
 import { provideFakeApis } from '../../api/testing/fakes';
-import { FakeFileLinksApi, LINK_ADDRESS, fileLink } from '../../api/testing/fakes-file-links';
+import { FakeFileLinksApi, LINK_ADDRESS, LINK_URL, fileLink } from '../../api/testing/fakes-file-links';
 import { LIVE_SLOW_MS } from '../../core/live-refresh';
 import { DIALOG_DATA, DialogRef } from '../../shared/ui/dialog';
 import { expectAccessible, settle, text } from '../../testing/screen';
@@ -68,6 +68,22 @@ describe('Share by link (R-UI-278)', () => {
     const shown = d.root.querySelector('[data-testid="link-shown"]')!;
     expect(text(shown)).toContain('qdr_lnk_Own1');
     expect(shown.querySelector('input')?.value ?? text(shown)).toContain(LINK_ADDRESS);
+  });
+
+  it('R-UI-278 R-EP-005 says that this host opens no links where the new link has no address', async () => {
+    const d = await open((api) => (api.url = null));
+    d.root.querySelector<HTMLButtonElement>('[data-testid="link-create"]')!.click();
+    await settle(d.fixture);
+    const shown = d.root.querySelector('[data-testid="link-shown"]')!;
+    expect(shown.querySelector('quader-address-field')).toBeNull();
+    expect(text(shown.querySelector('[data-testid="link-nowhere"]')!)).toBe('This host opens no links. Ask an administrator which host does.');
+    await expectAccessible(d.root);
+    // A link with an address has no such sentence.
+    d.api.url = LINK_URL;
+    d.root.querySelector<HTMLButtonElement>('[data-testid="link-create"]')!.click();
+    await settle(d.fixture);
+    expect(d.root.querySelector('[data-testid="link-shown"] quader-address-field')).not.toBeNull();
+    expect(d.root.querySelector('[data-testid="link-nowhere"]')).toBeNull();
   });
 
   it('R-UI-278 shows no link and the failure when the link ended before the reveal', async () => {

@@ -9,6 +9,7 @@ import { Confirm } from '../../shared/confirm-dialog';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle, QuaderDialog } from '../../shared/ui/dialog';
 import { VisibilityLevel, VisibilityLevelControl, installationReasons, levelName, restrictedNotes } from '../../shared/ui/visibility-level';
 import { SystemClients } from '../../core/system-clients';
+import { servesNoPackages } from '../../views/setup/clients-elsewhere';
 import { repositoryWarningText } from '../repositories/repository-warnings';
 import { ShadowingConfirm } from '../repositories/shadowing-dialog';
 import { TermsConfirm } from '../repositories/terms-dialog';
@@ -141,22 +142,24 @@ export class UpstreamActions {
 
   /**
    * Switches **ClamAV definition updates** of `clamav` on or off (R-UI-187, R-UI-188, Q-UI-903), each after its question: on names
-   * the address the installations update from and who can read it (Public, or Internal where the installation allows no public
+   * the address the installations update from, or whom to ask for it (endpoints.md Q-EP-65420), and who can read it (Public, or Internal where the installation allows no public
    * level); off says that the installations get 404 and that Quader's own scan goes on. On asks for Public; the server lowers it
    * where it must and says so in a warning, which the status repeats after its confirmation.
    */
   async toggleClients(r: UpstreamRepository, on: boolean, publicAllowed: boolean): Promise<UpstreamRepository | null> {
-    const address = r.clients?.address ?? '';
+    const address = r.clients?.address ?? null;
     const answer = await this.confirm.ask(
       on
         ? {
             agentForm: 'setUpstreamRepositoryClients',
             title: $localize`:@@clamav.on.title:Offer the ClamAV definitions to your ClamAV installations?`,
             lines: [
-              valueText((a) => $localize`:@@clamav.on.address:They update from ${a}:address:.`, address),
-              publicAllowed
-                ? $localize`:@@clamav.on.public:Public: anyone who reaches this address can download them, without a credential.`
-                : clientsLoweredWarning(),
+              address === null ? servesNoPackages() : valueText((a) => $localize`:@@clamav.on.address:They update from ${a}:address:.`, address),
+              !publicAllowed
+                ? clientsLoweredWarning()
+                : address === null
+                  ? $localize`:@@clamav.on.public-nowhere:Public: anyone who reaches that host can download them, without a credential.`
+                  : $localize`:@@clamav.on.public:Public: anyone who reaches this address can download them, without a credential.`,
             ],
             confirmLabel: $localize`:@@clamav.on.confirm:Switch on`,
           }

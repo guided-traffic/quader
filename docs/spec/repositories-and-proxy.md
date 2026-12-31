@@ -3043,7 +3043,8 @@ in the OpenAPI document under the tag `upstream`, listed in [api-and-ui.md](api-
 
   `clients` is `null` but for a repository whose declaration lets clients in (`clamav`, R-REPO-075), and there `{"enabled": false,
   "address": "https://quader.example.com/api/clamav/upstream/clamav", "certificateAddresses": []}`, the address being the protocol base on
-  the default endpoint's base URL ([api-and-ui.md](api-and-ui.md#q-api-382--the-clients-of-the-clamav-definitions-are-an-operation-and-a-member-of-the-item) Q-API-382)
+  the host that serves packages, `null` where none can be named ([endpoints.md](endpoints.md) Q-EP-65420,
+  [api-and-ui.md](api-and-ui.md#q-api-382--the-clients-of-the-clamav-definitions-are-an-operation-and-a-member-of-the-item) Q-API-382)
   and `certificateAddresses` the protocol base on the base URL of every endpoint with `auth.client_certificates`, by endpoint name
   (`["https://clamav.quader.example.com/api/clamav/upstream/clamav"]` *(example)*; [formats/clamav.md](formats/clamav.md) R-CLAMAV-010);
   `state` is `null` and `inUse` a boolean for a system repository; `fixed` names what the product holds beyond the table of R-REPO-069

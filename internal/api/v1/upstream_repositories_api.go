@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -91,8 +92,8 @@ func (s *Server) upstreamCaller(r *http.Request) (repository.Caller, error) {
 }
 
 // toUpstream renders an item; inUse is answered for a system repository from the replica's configuration, and the address of the
-// clients of upstream/clamav is the protocol base on the base URL of the request (Q-API-382).
-func (s *Server) toUpstream(r *http.Request, it repository.UpstreamItem) gen.UpstreamRepository {
+// clients of upstream/clamav is the protocol base on the host that serves packages (Q-API-382, endpoints.md Q-EP-65420).
+func (s *Server) toUpstream(bases addressBases, it repository.UpstreamItem) gen.UpstreamRepository {
 	out := gen.UpstreamRepository{
 		Key: it.Key, Name: wellknown.ProjectKey + "/" + it.Key, Format: it.Format, Kind: gen.UpstreamRepositoryKind(it.Kind),
 		DisplayName: it.DisplayName, Visibility: gen.VisibilityLevel(it.Visibility), Fixed: make([]gen.UpstreamRepositoryFixed, 0, len(it.Fixed)),
@@ -114,7 +115,7 @@ func (s *Server) toUpstream(r *http.Request, it repository.UpstreamItem) gen.Ups
 	}
 	if it.Clients != nil {
 		out.Clients = &gen.UpstreamRepositoryClients{
-			Enabled: it.Clients.Enabled, Address: clientsAddress(r, it.Format, it.Key),
+			Enabled: it.Clients.Enabled, Address: clientsAddress(bases, it.Format, it.Key),
 			CertificateAddresses: s.certificateAddresses(it.Format, it.Key),
 		}
 	}
@@ -201,9 +202,13 @@ func genSecret(f *repository.SecretField) *gen.SecretField {
 }
 
 // clientsAddress is the address a ClamAV installation names in PrivateMirror: the format's protocol base of the repository on the
-// base URL of the request, without its trailing slash (R-CLAMAV-006).
-func clientsAddress(r *http.Request, format, key string) string {
-	return upstreamProtocolBase(httpserver.InfoFrom(r.Context()).BaseURL, format, key)
+// host that serves packages, without its trailing slash (R-CLAMAV-006); nil where no such host can be named.
+func clientsAddress(bases addressBases, format, key string) *string {
+	base := bases(config.SurfacePackages, qname.Repo{Project: wellknown.ProjectKey, Key: key})
+	if base == "" {
+		return nil
+	}
+	return optString(upstreamProtocolBase(base, format, key))
 }
 
 // certificateAddresses are the protocol base of a repository of the project upstream on the base URL of every endpoint that admits
@@ -231,7 +236,7 @@ func upstreamProtocolBase(baseURL, format, key string) string {
 // writeUpstream answers an item with its ETag.
 func (s *Server) writeUpstream(w http.ResponseWriter, r *http.Request, it repository.UpstreamItem) {
 	SetETag(w, it.ConfigVersion, "")
-	writeJSON(w, r, http.StatusOK, s.toUpstream(r, it))
+	writeJSON(w, r, http.StatusOK, s.toUpstream(s.addressBases(r.Context()), it))
 }
 
 // ListUpstreamRepositories implements GET /api/v1/upstream-repositories.
@@ -246,8 +251,9 @@ func (s *Server) ListUpstreamRepositories(w http.ResponseWriter, r *http.Request
 		return
 	}
 	out := gen.UpstreamRepositoryList{Items: make([]gen.UpstreamRepository, 0, len(items))}
+	bases := s.addressBases(r.Context())
 	for _, it := range items {
-		out.Items = append(out.Items, s.toUpstream(r, it))
+		out.Items = append(out.Items, s.toUpstream(bases, it))
 	}
 	writeJSON(w, r, http.StatusOK, out)
 }
@@ -290,10 +296,16 @@ func (s *Server) GetUpstreamRepository(w http.ResponseWriter, r *http.Request, k
 		httpserver.Problem(w, r, err)
 		return
 	}
-	if NotModified(w, r, ETag(it.ConfigVersion, "")) {
+	out := s.toUpstream(s.addressBases(r.Context()), it)
+	tag := ETag(it.ConfigVersion, "")
+	if out.Clients != nil {
+		tag = withAddresses(r.Context(), tag, slices.DeleteFunc([]string{derefStr(out.Clients.Address)}, func(a string) bool { return a == "" }))
+	}
+	if NotModified(w, r, tag) {
 		return
 	}
-	s.writeUpstream(w, r, it)
+	w.Header().Set("ETag", tag)
+	writeJSON(w, r, http.StatusOK, out)
 }
 
 // SetUpstreamRepositoryState implements PUT /api/v1/upstream-repositories/{key}/state.
@@ -448,8 +460,9 @@ func (s *Server) upstreamBulk(w http.ResponseWriter, r *http.Request, body []byt
 			}
 			out := map[string]any{"bulkId": bulkID}
 			list := make([]gen.UpstreamRepository, 0, len(items))
+			bases := s.uncommittedBases(ctx)
 			for _, it := range items {
-				list = append(list, s.toUpstream(r, it))
+				list = append(list, s.toUpstream(bases, it))
 			}
 			out["items"] = list
 			return Outcome{Status: http.StatusOK, Body: out}, nil

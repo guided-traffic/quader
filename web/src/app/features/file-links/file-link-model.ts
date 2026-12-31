@@ -12,8 +12,8 @@ export interface LinkAddress {
 /**
  * The addresses of a live link (R-UI-278, bastion.md R-BAS-139): each deployment of a Bastion that distributes the repository first, in
  * the member's order (they face the internet, where a link is usually sent), then this installation's. The installation's is the API's
- * `url`; a Bastion's is its base URL and the link's `address`. Where the repository's destinations could not be read, the installation's
- * alone.
+ * `url`, left out where no host of it can be named (endpoints.md Q-EP-65420); a Bastion's is its base URL and the link's `address`. Where the
+ * repository's destinations could not be read, the installation's alone.
  */
 export function linkAddresses(link: Pick<RevealedFileLink, 'url' | 'address'>, destinations: RepositoryDestinations | null): readonly LinkAddress[] {
   const { url, address } = link;
@@ -25,7 +25,7 @@ export function linkAddresses(link: Pick<RevealedFileLink, 'url' | 'address'>, d
     seen.add(base.toLowerCase());
     out.push({ label: destinationLabel(d), url: base + address, bastion: true });
   }
-  out.push({ label: mainDestinationLabel(destinations?.main ?? null), url, bastion: false });
+  if (url !== null) out.push({ label: mainDestinationLabel(destinations?.main ?? null), url, bastion: false });
   return out;
 }
 

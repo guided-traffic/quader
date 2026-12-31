@@ -52,11 +52,11 @@ choose another endpoint's ceiling and a decision on a detached context keeps it 
   signed-in caller, and never on an endpoint with exposure rules, to the certificate subject or through a Bastion. An endpoint with
   exposure rules is named only where its rules show the caller the repository, so never by the guide of a class. A token bound to endpoints
   is told of those alone, here and in the list of formats (Q-EP-64020; `TestR_EP_005_TheClientSetupNamesAHostThatServesPackages`).
-- A repository's `addresses`, a file's `downloadUrl`, a format's `clientsBaseUrl` and a CI snippet name another endpoint by the same rule
-  and to the same callers (`toldEndpoints` of [clients_host.go](../../internal/api/v1/clients_host.go)). Where none may be named, an
-  address is missing and a CI snippet answers `409 ci_host_unknown`; neither says whether no endpoint serves it or the caller may not be
-  told of one. Through a Bastion every address stays the Bastion's own (Q-EP-65420;
-  `TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt`).
+- A repository's `addresses`, a file's `downloadUrl`, the `url` of a file's link, the address ClamAV installations update from
+  (`clients.address`), a format's `clientsBaseUrl` and a CI snippet name another endpoint by the same rule and to the same callers
+  (`toldEndpoints` of [clients_host.go](../../internal/api/v1/clients_host.go)). Where none may be named, an address is missing and a CI
+  snippet answers `409 ci_host_unknown`; neither says whether no endpoint serves it or the caller may not be told of one. Through a
+  Bastion every address stays the Bastion's own (Q-EP-65420; `TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt`).
 - A write on an endpoint with exposure rules answers `403 endpoint_read_only` whether or not its target exists, so the
   refusal reveals nothing either.
 - A raw path of an npm repository under `/files/`, and an item of the items API, passes the ceiling with the package and the

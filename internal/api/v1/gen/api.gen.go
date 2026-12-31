@@ -29793,8 +29793,10 @@ type RevealedFileLink struct {
 	// `fileDeleted` ended with the delete of its file.
 	State RevealedFileLinkState `json:"state"`
 
-	// Url The link at the main installation's base URL of the request.
-	Url string `json:"url"`
+	// Url The link on the endpoint the request arrived on where that one serves files and takes links (`lnk` in `auth.token_types`),
+	// else on another one that serves the repository (endpoints.md Q-EP-65420). null where no such host can be named; `address`
+	// stands all the same.
+	Url *string `json:"url"`
 }
 
 // RevealedFileLinkState `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not read or deploy to the file, is no longer an
@@ -34357,11 +34359,13 @@ type UpstreamRepositoryBulkResult struct {
 }
 
 // UpstreamRepositoryClients The switch **ClamAV definition updates** of `clamav` (R-REPO-075, Q-API-382): whether the endpoint serves the company's ClamAV
-// installations, and its address, the protocol base of the repository on the base URL of the request; and the addresses on the
+// installations, and its address, the protocol base of the repository on the host that serves packages; and the addresses on the
 // endpoints that admit client certificates (`auth.client_certificates`, formats/clamav.md R-CLAMAV-010), by endpoint name, empty
 // while none does.
 type UpstreamRepositoryClients struct {
-	Address              string   `json:"address"`
+	// Address On the endpoint the request arrived on where that one serves packages, else on another one that serves the repository
+	// (endpoints.md Q-EP-65420). null where no such host can be named.
+	Address              *string  `json:"address"`
 	CertificateAddresses []string `json:"certificateAddresses"`
 	Enabled              bool     `json:"enabled"`
 }

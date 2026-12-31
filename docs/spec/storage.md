@@ -7537,8 +7537,8 @@ revocation of a removed file's links in [items/delete.go](../../internal/items/d
   and `deploy` on the file's path, decided at every request. Removal from the project, a group or policy change, a disable and a delete all close it with the
   refusal of an unknown link; it stays, listed as `creatorWithoutAccess`, and opens again when the access returns. A creator who is not a
   user, or unknown, opens nothing.
-- **The operations** ([api-and-ui.md](api-and-ui.md) R-API-088): create (`201` with `url` at the request's base URL and `address`, the path
-  for any base URL), list a file's or a repository's links page by page, those nobody revoked first
+- **The operations** ([api-and-ui.md](api-and-ui.md) R-API-088): create (`201` with `url` on a host that opens links, `null` where none can be
+  named, [endpoints.md](endpoints.md) Q-EP-65420, and `address`, the path for any base URL), list a file's or a repository's links page by page, those nobody revoked first
   ([Q-API-36300](api-and-ui.md#q-api-36300--the-links-of-a-file-are-a-paged-list-those-nobody-revoked-first); state
   `active`, `creatorWithoutAccess`, `revoked`, `fileDeleted`, who created
   and revoked, whether the caller created it, downloads, last use), read one as the list shows it, show a live one again to its creator

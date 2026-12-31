@@ -181,7 +181,7 @@ sits next to `FormatDescriptor`. Decisions Q-API-175 to Q-API-179 and Q-API-310.
 
 Every other answer with an address for a client takes its base from `addressBases` ([clients_host.go](../../internal/api/v1/clients_host.go),
 Q-EP-65420), one value per answer: `.addresses` for a repository, `.files` for the raw files (`edge.Links.Files`), the function itself for a
-family. It answers `""` where no host may be named, and the address is then left out or `null`. A write that has not committed uses
+family. `basesTaking` asks beside it whether an endpoint takes the token the address carries, as a file's link does (`takesLink`). It answers `""` where no host may be named, and the address is then left out or `null`. A write that has not committed uses
 `uncommittedBases`. A new answer never joins an address with `RequestInfo.BaseURL` itself.
 
 `exposureRules` reads the endpoint the addresses name (`clientsHost.endpoint`), so the `endpoint` section appears only on an

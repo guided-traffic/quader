@@ -351,6 +351,38 @@ describe("A well-known repository's page (R-UI-188)", () => {
     await expectAccessible(root);
   });
 
+  it('R-UI-188 R-EP-005 where no host serves the definitions, one sentence stands in place of the line and the script, and the question names no address', async () => {
+    const certAddress = 'https://clamav.quader.example.com/api/clamav/upstream/clamav';
+    const nowhere = 'This host serves no packages. Ask an administrator which host does.';
+    const off = await render('clamav', { setup: (a) => a.set('clamav', { clients: { enabled: false, address: null, certificateAddresses: [] } }) });
+    off.root.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
+    await settle(off.fixture);
+    expect(text(overlay())).toContain(nowhere);
+    expect(text(overlay())).toContain('Public: anyone who reaches that host can download them, without a credential.');
+    expect(text(overlay())).not.toContain('They update from');
+    buttonByText(overlay(), 'Cancel').click();
+    await settle(off.fixture);
+
+    const on = await render('clamav', {
+      setup: (a) => a.set('clamav', { clients: { enabled: true, address: null, certificateAddresses: [] }, visibility: 'public', fixed: ['state', 'address', 'account'] }),
+    });
+    const setup = on.root.querySelector<HTMLElement>('.clamav-setup')!;
+    expect(text(setup.querySelector('[data-testid="clamav-nowhere"]')!)).toBe(nowhere);
+    expect(setup.querySelector('quader-client-command')).toBeNull();
+    expect(text(setup)).not.toContain('freshclam');
+    await expectAccessible(on.root);
+
+    // An endpoint that admits client certificates has an address of its own: its lines stay.
+    const cert = await render('clamav', {
+      setup: (a) =>
+        a.set('clamav', { clients: { enabled: true, address: null, certificateAddresses: [certAddress] }, visibility: 'public', fixed: ['state', 'address', 'account'] }),
+    });
+    expect(cert.root.querySelector('[data-testid="clamav-nowhere"]')).not.toBeNull();
+    expect([...cert.root.querySelectorAll<HTMLInputElement>('.clamav-setup quader-address-field input')].map((i) => i.value)).toEqual([`PrivateMirror ${certAddress}`]);
+    expect(cert.root.querySelectorAll('.clamav-setup quader-client-command')).toHaveLength(3);
+    await expectAccessible(cert.root);
+  });
+
   it('R-UI-188 every line and script of the setup is a client\'s command with one copy button, and no address stands in a field of its own', async () => {
     const certAddress = 'https://clamav.quader.example.com/api/clamav/upstream/clamav';
     const { root } = await render('clamav', {

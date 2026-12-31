@@ -6466,7 +6466,7 @@ export interface paths {
         /**
          * Create a link to a stored file
          * @description Creates a link to the stored file at `path` (R-API-088, storage.md R-STOR-112): `url` opens the file to whoever holds it,
-         *     with no other credential, at `/files/-/<link>/<name>` below the main installation's base URL; `address` is the same path
+         *     with no other credential, at `/files/-/<link>/<name>` on a host that opens links; `address` is the same path
          *     for another base URL, such as a Bastion's that distributes the repository. The link is a token of the type `lnk`
          *     (R-AUTH-022); the file's own name follows it for the downloader and is no part of the secret. A link follows its file: an
          *     overwrite serves the new bytes, a delete ends it for good. It has no expiry; it opens the file only while its creator may
@@ -8393,8 +8393,9 @@ export interface paths {
         /**
          * Read one well-known repository
          * @description The item of `listUpstreamRepositories` for one key with `listedByNames`, the virtual repositories that list it (Q-API-363),
-         *     and its `ETag` (the repository's `config_version`), which the address and the account operations take in `If-Match`. A key
-         *     of no repository of the project `upstream` answers `404`.
+         *     and its `ETag` (the repository's `config_version`, with a mark of the address for clients where that one names another host),
+         *     which the address and the account operations take in `If-Match`. A key of no repository of the project `upstream` answers
+         *     `404`.
          */
         get: operations["getUpstreamRepository"];
         put?: never;
@@ -20933,14 +20934,18 @@ export interface components {
         };
         /**
          * @description The switch **ClamAV definition updates** of `clamav` (R-REPO-075, Q-API-382): whether the endpoint serves the company's ClamAV
-         *     installations, and its address, the protocol base of the repository on the base URL of the request; and the addresses on the
+         *     installations, and its address, the protocol base of the repository on the host that serves packages; and the addresses on the
          *     endpoints that admit client certificates (`auth.client_certificates`, formats/clamav.md R-CLAMAV-010), by endpoint name, empty
          *     while none does.
          */
         UpstreamRepositoryClients: {
             enabled: boolean;
-            /** @example https://quader.example.com/api/clamav/upstream/clamav */
-            address: string;
+            /**
+             * @description On the endpoint the request arrived on where that one serves packages, else on another one that serves the repository
+             *     (endpoints.md Q-EP-65420). null where no such host can be named.
+             * @example https://quader.example.com/api/clamav/upstream/clamav
+             */
+            address: string | null;
             /**
              * @example [
              *       "https://clamav.quader.example.com/api/clamav/upstream/clamav"
@@ -22022,8 +22027,12 @@ export interface components {
             downloads: number;
             /** Format: date-time */
             lastUsedAt: string | null;
-            /** @description The link at the main installation's base URL of the request. */
-            url: string;
+            /**
+             * @description The link on the endpoint the request arrived on where that one serves files and takes links (`lnk` in `auth.token_types`),
+             *     else on another one that serves the repository (endpoints.md Q-EP-65420). null where no such host can be named; `address`
+             *     stands all the same.
+             */
+            url: string | null;
             /** @description The link's path below a base URL: `/files/-/<link>/<name>`, for a Bastion's base URL as well. */
             address: string;
         };

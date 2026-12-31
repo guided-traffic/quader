@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -12,10 +13,12 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
 // TestR_EP_005_TheClientSetupNamesAHostThatServesPackages: the addresses of the client setup and of the guides lie on the endpoint of
@@ -236,9 +239,10 @@ func TestR_EP_005_TheClientSetupNamesAHostThatServesPackages(t *testing.T) {
 func oneBase(base string) addressBases { return func(string, qname.Repo) string { return base } }
 
 // TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt: the hosts of a CI snippet, a repository's client addresses, the download
-// address of a file and of a version's file, and each format's base address in the list of formats lie on an endpoint that serves them,
-// by the rule for who is told of another one (endpoints.md Q-EP-65420). A snippet names an endpoint only where it takes a CI token, for the
-// exchange, the API and the registry apart. No database; milliseconds.
+// address of a file and of a version's file, each format's base address in the list of formats, the address ClamAV installations update from
+// and a file's link lie on an endpoint that serves them, by the rule for who is told of another one (endpoints.md Q-EP-65420). A snippet
+// names an endpoint only where it takes a CI token, for the exchange, the API and the registry apart, and a link one that takes links,
+// also where that one takes only tokens bound to it: a link is bound to none. No database; milliseconds.
 func TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt(t *testing.T) {
 	endpoint := func(host, exposure string, types []string, surface ...string) config.ResolvedEndpoint {
 		return config.ResolvedEndpoint{
@@ -278,6 +282,7 @@ func TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt(t *testing.T) {
 		addresses           []string
 		npmBase, fileBase   string // the formats' base addresses, null as ""
 		fileURL, versionURL string // the download addresses, none as ""
+		clamav, link        string // the hosts of the address for ClamAV installations and of a file's link, null as ""
 	}{
 		"everything on the page's host": {
 			whole,
@@ -286,6 +291,7 @@ func TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt(t *testing.T) {
 			snippet{exchange: pageURL, api: pageURL, registry: pageURL},
 			[]string{pageURL + npm, pageURL + raw},
 			pageURL, pageURL, pageURL + raw + "a.tgz", pageURL + npm + "a.tgz",
+			pageURL, pageURL,
 		},
 		"a host for clients beside the page's": {
 			page,
@@ -294,6 +300,7 @@ func TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt(t *testing.T) {
 			snippet{exchange: clientsURL, api: pageURL, registry: clientsURL},
 			[]string{clientsURL + npm, clientsURL + raw},
 			clientsURL, clientsURL, clientsURL + raw + "a.tgz", clientsURL + npm + "a.tgz",
+			clientsURL, clientsURL,
 		},
 		"a host for each": {
 			page,
@@ -302,6 +309,7 @@ func TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt(t *testing.T) {
 			snippet{exchange: stsURL, api: stsURL, registry: clientsURL},
 			[]string{clientsURL + npm, filesURL + raw},
 			clientsURL, filesURL, filesURL + raw + "a.tgz", clientsURL + npm + "a.tgz",
+			clientsURL, filesURL,
 		},
 		"a host that takes no CI token": {
 			page,
@@ -310,6 +318,16 @@ func TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt(t *testing.T) {
 			snippet{},
 			[]string{clientsURL + npm, clientsURL + raw},
 			clientsURL, clientsURL, clientsURL + raw + "a.tgz", clientsURL + npm + "a.tgz",
+			clientsURL, "",
+		},
+		"a host that takes no link before one that does": {
+			page,
+			[]config.ResolvedEndpoint{noCI, files},
+			authed, true,
+			snippet{},
+			[]string{clientsURL + npm, clientsURL + raw},
+			clientsURL, clientsURL, clientsURL + raw + "a.tgz", clientsURL + npm + "a.tgz",
+			clientsURL, filesURL,
 		},
 		"a host that takes only tokens bound to it": {
 			page,
@@ -318,6 +336,7 @@ func TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt(t *testing.T) {
 			snippet{},
 			[]string{clientsURL + npm, clientsURL + raw},
 			clientsURL, clientsURL, clientsURL + raw + "a.tgz", clientsURL + npm + "a.tgz",
+			clientsURL, clientsURL,
 		},
 		"no host for the revocation": {
 			patOnly,
@@ -326,6 +345,7 @@ func TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt(t *testing.T) {
 			snippet{exchange: clientsURL, registry: clientsURL},
 			[]string{clientsURL + npm, clientsURL + raw},
 			clientsURL, clientsURL, clientsURL + raw + "a.tgz", clientsURL + npm + "a.tgz",
+			clientsURL, clientsURL,
 		},
 		"packages only on a host with exposure rules": {
 			page,
@@ -334,6 +354,7 @@ func TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt(t *testing.T) {
 			snippet{exchange: stsURL, api: stsURL, registry: rulesURL, readOnly: true},
 			[]string{rulesURL + npm, rulesURL + raw},
 			"", "", rulesURL + raw + "a.tgz", rulesURL + npm + "a.tgz",
+			rulesURL, rulesURL,
 		},
 		"a host whose rules do not show the repository": {
 			page,
@@ -342,9 +363,10 @@ func TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt(t *testing.T) {
 			snippet{exchange: stsURL, api: stsURL},
 			[]string{},
 			"", "", "", "",
+			"", "",
 		},
-		"no other host": {page, nil, authed, true, snippet{}, []string{}, "", "", "", ""},
-		"a visitor":     {page, []config.ResolvedEndpoint{clients}, visitor, true, snippet{}, []string{}, "", "", "", ""},
+		"no other host": {page, nil, authed, true, snippet{}, []string{}, "", "", "", "", "", ""},
+		"a visitor":     {page, []config.ResolvedEndpoint{clients}, visitor, true, snippet{}, []string{}, "", "", "", "", "", ""},
 	} {
 		t.Run("R-EP-005 "+name, func(t *testing.T) {
 			ep, err := httpserver.NewEndpoint(c.page, nil)
@@ -370,7 +392,7 @@ func TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt(t *testing.T) {
 
 			decider := packagesDecider{}
 			if c.reads {
-				decider.reads = []string{"it/npm-local"}
+				decider.reads = []string{"it/npm-local", "upstream/clamav"}
 			}
 			askOn(t, ep, c.caller, change, decider, func(ctx context.Context, s *Server) {
 				repo := qr("npm-local")
@@ -384,6 +406,8 @@ func TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt(t *testing.T) {
 				if got := derefStr(downloadURL(bases, "npm", repo, "a.tgz")); got != c.versionURL {
 					t.Errorf("the address of a version's file %q, want %q", got, c.versionURL)
 				}
+				checkClamavAddress(ctx, t, s, c.clamav)
+				checkLinkURL(ctx, t, s, repo, c.link)
 				hosts, err := s.snippetHosts(ctx)
 				if (err != nil) != (c.snippet.exchange == "") {
 					t.Fatalf("the snippet's hosts: %v, want the exchange at %q", err, c.snippet.exchange)
@@ -432,5 +456,46 @@ func askOn(t *testing.T, ep *httpserver.Endpoint, authn func(*http.Request) (htt
 	h := httpserver.Chain{Router: router, Endpoint: ep, Resolver: res, Authenticate: httpcaller.Stage(authn)}.Handler()
 	if w := get(h, "/api/v1/ask"); !asked {
 		t.Fatalf("the request did not arrive: %d %s", w.Code, w.Body)
+	}
+}
+
+// checkClamavAddress asks the item of the definitions' repository for the address ClamAV installations update from: on the host, null for "".
+func checkClamavAddress(ctx context.Context, t *testing.T, s *Server, host string) {
+	t.Helper()
+	w := httptest.NewRecorder()
+	s.writeUpstream(w, httptest.NewRequest(http.MethodGet, "/api/v1/upstream-repositories/clamav", nil).WithContext(ctx), repository.UpstreamItem{
+		Key: wellknown.ClamavKey, Format: "clamav", Kind: wellknown.KindSystem, Clients: &repository.UpstreamClients{Enabled: true},
+	})
+	var item struct{ Clients map[string]any }
+	if err := json.Unmarshal(w.Body.Bytes(), &item); err != nil {
+		t.Fatal(err)
+	}
+	want := any(nil)
+	if host != "" {
+		want = host + "/api/clamav/upstream/clamav"
+	}
+	if got, ok := item.Clients["address"]; !ok || got != want {
+		t.Errorf("the address for ClamAV installations %v, want %v", got, want)
+	}
+}
+
+// checkLinkURL asks for the url of a file's link: on the host, null for ""; its path stays.
+func checkLinkURL(ctx context.Context, t *testing.T, s *Server, repo qname.Repo, host string) {
+	t.Helper()
+	const address = "/files/-/qdr_lnk_7Hq2secret/a.tgz"
+	raw, err := json.Marshal(s.revealedFileLinkView(ctx, repo, filelinks.Link{Path: "a.tgz"}, "", "qdr_lnk_7Hq2secret"))
+	var link map[string]any
+	if err == nil {
+		err = json.Unmarshal(raw, &link)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := any(nil)
+	if host != "" {
+		want = host + address
+	}
+	if got, ok := link["url"]; !ok || got != want || link["address"] != address {
+		t.Errorf("the link's url %v at the path %v, want %v", got, link["address"], want)
 	}
 }

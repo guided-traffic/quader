@@ -167,7 +167,7 @@ async function linkShown(page: Page): Promise<void> {
 /**
  * The file's page with Share by link among its acts, the dialog with the file's links, a live link shown again, and the dialog after
  * Create link. Create link is answered with the live link the seed made, read again through the API, so that every run renders the same
- * list and no render adds a link to the seed.
+ * list and no render adds a link to the seed. Last the same link where no host that opens links can be named (endpoints.md Q-EP-65420).
  */
 export async function* shareByLink(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main .file-facts')).toBeVisible();
@@ -177,17 +177,24 @@ export async function* shareByLink(page: Page): AsyncGenerator<string> {
   await page.locator('quader-file-link-dialog .link-acts .btn-default').first().click();
   await linkShown(page);
   yield 'shown';
+  let nowhere = false;
   await page.route((url) => url.pathname === linksOf, async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     const api = await Api.of(page.context().request, edge);
     const live = (await listLinks(api)).find((l) => l.state === 'active' && l.createdByCaller);
     const shown = await api.post(`${linksOf}/${live?.id ?? ''}/reveal`, undefined);
-    await answer<'RevealedFileLink'>(route, await read<'RevealedFileLink'>(shown), { status: 201 });
+    const link = await read<'RevealedFileLink'>(shown);
+    await answer<'RevealedFileLink'>(route, nowhere ? { ...link, url: null } : link, { status: 201 });
   });
   await page.locator('quader-file-link-dialog [data-testid="link-create"]').click();
   await expect(page.locator('quader-file-link-dialog #link-shown-heading')).not.toContainText('qdr_lnk_');
   await linkShown(page);
   yield 'created';
+  nowhere = true;
+  await page.locator('quader-file-link-dialog [data-testid="link-create"]').click();
+  await expect(page.locator('quader-file-link-dialog [data-testid="link-nowhere"]')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  yield 'nowhere';
 }
 
 /** A file's row in a folder, or a version's file: Share by link at its end opens the dialog. */

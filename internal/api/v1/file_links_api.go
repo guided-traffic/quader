@@ -1,13 +1,13 @@
 package v1
 
 import (
+	"context"
 	"errors"
 	"maps"
 	"net/http"
 	"path"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -95,7 +95,7 @@ func (s *Server) CreateFileLink(w http.ResponseWriter, r *http.Request, projectK
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusCreated, revealedFileLinkView(r, created.Link, p.ID, created.Secret))
+	writeJSON(w, r, http.StatusCreated, s.revealedFileLinkView(ctx, repoKey, created.Link, p.ID, created.Secret))
 }
 
 // ListFileLinks implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/links (R-API-088): a page of the links of a file,
@@ -400,7 +400,7 @@ func (s *Server) RevealFileLink(w http.ResponseWriter, r *http.Request, projectK
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, revealedFileLinkView(r, l, p.ID, secret))
+	writeJSON(w, r, http.StatusOK, s.revealedFileLinkView(ctx, repoKey, l, p.ID, secret))
 }
 
 // mayOpenLink refuses the caller a link of its own that would open nothing: it may not read the file any more (Q-STOR-70150).
@@ -469,14 +469,18 @@ func fileLinkView(l filelinks.Link, caller string, state gen.FileLinkState) gen.
 	return v
 }
 
-// revealedFileLinkView is the form of a live link with the link itself, secret, at the request's base URL and as a path for any base URL:
-// the answer of a creation and of a reveal (Q-API-576).
-func revealedFileLinkView(r *http.Request, l filelinks.Link, caller, secret string) gen.RevealedFileLink {
+// revealedFileLinkView is the form of a live link with the link itself, secret, on the host that opens links and as a path for any base URL:
+// the answer of a creation and of a reveal (Q-API-576). Without a host to name the path stands alone (endpoints.md Q-EP-65420).
+func (s *Server) revealedFileLinkView(ctx context.Context, repo qname.Repo, l filelinks.Link, caller, secret string) gen.RevealedFileLink {
 	v := fileLinkView(l, caller, gen.FileLinkStateActive)
 	address := filelinks.Address(secret, l.Path)
+	var url *string
+	if base := s.basesTaking(ctx, takesLink).files(repo); base != "" {
+		url = optString(base + address)
+	}
 	return gen.RevealedFileLink{
 		Id: v.Id, Path: v.Path, Name: v.Name, Hint: v.Hint, State: gen.RevealedFileLinkState(v.State), CreatedAt: v.CreatedAt,
 		CreatedBy: v.CreatedBy, CreatedByCaller: v.CreatedByCaller, RevokedAt: v.RevokedAt, RevokedBy: v.RevokedBy, Downloads: v.Downloads,
-		LastUsedAt: v.LastUsedAt, Address: address, Url: strings.TrimSuffix(httpserver.InfoFrom(r.Context()).BaseURL, "/") + address,
+		LastUsedAt: v.LastUsedAt, Address: address, Url: url,
 	}
 }

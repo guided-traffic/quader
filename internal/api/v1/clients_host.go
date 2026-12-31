@@ -65,13 +65,22 @@ func takesCIToken(types []string, boundOnly bool) bool {
 	return !boundOnly && (len(types) == 0 || slices.Contains(types, string(token.TypeCIT)))
 }
 
+// takesLink reports whether an endpoint opens the link to a file. A link is bound to no endpoint, and an endpoint that takes only tokens
+// bound to it opens links all the same (R-EP-010, R-STOR-112).
+func takesLink(types []string, _ bool) bool {
+	return len(types) == 0 || slices.Contains(types, string(token.TypeLNK))
+}
+
 // addressBases answers the base URL, without a trailing slash, that an address of the route family of the repository is built on: that of
 // the request's endpoint where it serves the family, else that of the host clientsHost names, "" where none can be named
 // (endpoints.md Q-EP-65420). Through a Bastion every address is the Bastion's own, which serves what it shows.
 type addressBases func(family string, repo qname.Repo) string
 
 // addressBases are the bases for one answer: the choice that holds for every repository is made once.
-func (s *Server) addressBases(ctx context.Context) addressBases {
+func (s *Server) addressBases(ctx context.Context) addressBases { return s.basesTaking(ctx, anyToken) }
+
+// basesTaking is addressBases with an endpoint named only where it takes what the address carries (hostOf).
+func (s *Server) basesTaking(ctx context.Context, takes func(types []string, boundOnly bool) bool) addressBases {
 	own := strings.TrimSuffix(httpserver.InfoFrom(ctx).BaseURL, "/")
 	if SubjectFrom(ctx).Bastion != "" {
 		return func(string, qname.Repo) string { return own }
@@ -81,7 +90,7 @@ func (s *Server) addressBases(ctx context.Context) addressBases {
 		if b, ok := chosen[family]; ok {
 			return b
 		}
-		h := s.hostOf(ctx, family, repo, anyToken)
+		h := s.hostOf(ctx, family, repo, takes)
 		switch {
 		case h.none:
 			return ""

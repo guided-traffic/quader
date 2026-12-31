@@ -47,6 +47,13 @@ describe('Share by link (R-UI-278)', () => {
     expect(linkAddresses(LIVE, null).map((a) => a.url)).toEqual([LIVE.url]);
   });
 
+  it('R-EP-005 lists the Bastions alone where no host of the installation can be named', () => {
+    const bastions = [{ bastion: 'partners', address: 'https://packages.example.com', webInterface: true }];
+    const nowhere = { url: null, address: ADDRESS };
+    expect(linkAddresses(nowhere, destinations({ bastions })).map((a) => a.url)).toEqual([`https://packages.example.com${ADDRESS}`]);
+    expect(linkAddresses(nowhere, null)).toEqual([]);
+  });
+
   it('words the four states', () => {
     expect(['active', 'creatorWithoutAccess', 'revoked', 'fileDeleted'].map((s) => linkStateWord(s as FileLink['state']))).toEqual([
       'Active',

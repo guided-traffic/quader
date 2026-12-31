@@ -3,7 +3,7 @@ import { AddressField } from '../../shared/address-field';
 import { ShownLink } from './file-link-acts';
 import { LinkAddress } from './file-link-model';
 
-/** A live link with the copy button for each address it works at (R-UI-278): in the dialog of a file, and at its row in a list. */
+/** A live link with the copy button for each address it works at, or the sentence that its page's host opens none (R-UI-278, R-EP-005): in the dialog of a file, and at its row in a list. */
 @Component({
   selector: 'quader-file-link-shown',
   imports: [AddressField],
@@ -22,6 +22,9 @@ import { LinkAddress } from './file-link-model';
           <span class="field-label">{{ a.label }}</span>
           <quader-address-field [value]="a.url" [label]="a.label" [copyLabel]="copyLabel(a)" />
         </div>
+      }
+      @if (s.link.url === null) {
+        <p class="hint" data-testid="link-nowhere" i18n="@@file-links.nowhere">This host opens no links. Ask an administrator which host does.</p>
       }
     </section>
   `,

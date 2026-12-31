@@ -11,9 +11,14 @@ export function clientsElsewhere(host: ClientSetup['host'] | undefined, visitor:
   if (host.name === null) {
     return visitor
       ? $localize`:@@setup.host.visitor:This host serves no packages. Sign in, or ask an administrator, to learn which host does.`
-      : $localize`:@@setup.host.nowhere:This host serves no packages. Ask an administrator which host does.`;
+      : servesNoPackages();
   }
   return $localize`:@@setup.host.elsewhere:Clients use ${typedName(host.name)}:host:: this host serves no packages.`;
+}
+
+/** The sentence of a page whose host serves no packages where no other can be named to its reader (Q-EP-65420). */
+export function servesNoPackages(): string {
+  return $localize`:@@setup.host.nowhere:This host serves no packages. Ask an administrator which host does.`;
 }
 
 /** What stands in the place of the button that creates a token where the clients' host takes none a reader creates; null everywhere else. */

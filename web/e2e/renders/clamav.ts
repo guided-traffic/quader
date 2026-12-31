@@ -238,7 +238,7 @@ export const definitionsExpected = [
  * The switch's states the walks render: off as a fresh installation has it, on at Public, on at Internal where Public is not allowed,
  * and on at Internal with an endpoint that admits client certificates (R-CLAMAV-010).
  */
-export type SwitchState = 'off' | 'on' | 'lowered' | 'certificates';
+export type SwitchState = 'off' | 'on' | 'lowered' | 'certificates' | 'nowhere';
 
 /** The address of `upstream/clamav` on the endpoint of the client certificates the walk `certificates` names (example). */
 export const CERTIFICATE_ADDRESS = 'https://clamav.quader.example.com/api/clamav/upstream/clamav';
@@ -248,12 +248,13 @@ function patched(item: Schema<'UpstreamRepository'>, state: SwitchState): Schema
   const clients = item.clients && {
     ...item.clients,
     enabled: state !== 'off',
+    ...(state === 'nowhere' ? { address: null } : {}),
     certificateAddresses: state === 'certificates' ? [CERTIFICATE_ADDRESS] : [],
   };
   return {
     ...item,
     clients,
-    visibility: state === 'off' ? 'private' : state === 'on' ? 'public' : 'internal',
+    visibility: state === 'off' ? 'private' : state === 'on' || state === 'nowhere' ? 'public' : 'internal',
     fixed: state === 'off' ? ['state', 'visibility', 'address', 'account'] : ['state', 'address', 'account'],
   };
 }
@@ -319,7 +320,8 @@ async function switchOverSentence(page: Page): Promise<number> {
 /**
  * The page of `clamav` among the upstream registries (R-UI-188, Q-UI-903, Q-UI-905): off; on at Public with the fold **Visibility**, the
  * token's disclosure and **Without freshclam** open, no endpoint admitting client certificates; on at Internal with an endpoint of the
- * client certificates, every fold open; on at Internal where Public is not allowed, with the warning.
+ * client certificates, every fold open; on at Internal where Public is not allowed, with the warning; on where no host that serves
+ * packages can be named (endpoints.md Q-EP-65420).
  */
 export async function* clamavRegistry(page: Page): AsyncGenerator<string> {
   await switchState(page, 'off');
@@ -353,6 +355,9 @@ export async function* clamavRegistry(page: Page): AsyncGenerator<string> {
   await switchState(page, 'lowered');
   await expect(page.locator('main .clients-section .banner-warning')).toBeVisible();
   yield 'lowered';
+  await switchState(page, 'nowhere');
+  await expect(page.locator('main [data-testid="clamav-nowhere"]')).toBeVisible();
+  yield 'nowhere';
 }
 
 /**

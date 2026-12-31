@@ -30,6 +30,8 @@ export class FakeFileLinksApi extends FileLinksApi {
   readonly revokes: string[] = [];
   /** The IDs of links revoked since the list was read: their reveal answers 404. */
   readonly ended = new Set<string>();
+  /** The link's address where the page's host opens links or another one is named; null where none is (endpoints.md Q-EP-65420). */
+  url: string | null = LINK_URL;
   /** The failure the next read answers with. */
   fails: Error | null = null;
 
@@ -47,14 +49,14 @@ export class FakeFileLinksApi extends FileLinksApi {
   override async create(): Promise<RevealedFileLink> {
     const made = fileLink('new', 'qdr_lnk_New4', 'active', true, 'user:priya');
     this.links = [made, ...this.links];
-    return { ...made, address: LINK_ADDRESS, url: LINK_URL };
+    return { ...made, address: LINK_ADDRESS, url: this.url };
   }
 
   override async reveal(_repository: string, id: string): Promise<RevealedFileLink> {
     this.reveals.push(id);
     const l = this.links.find((x) => x.id === id);
     if (!l || this.ended.has(id)) throw problem(404, 'not_found');
-    return { ...l, address: LINK_ADDRESS, url: LINK_URL };
+    return { ...l, address: LINK_ADDRESS, url: this.url };
   }
 
   override async revoke(_repository: string, id: string): Promise<void> {

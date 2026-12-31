@@ -448,8 +448,9 @@ An endpoint serves only the route families of its `surface`:
   page offers no token there and says that an administrator issues one for that host (`host.personalTokens`)
   ([Q-EP-64020](#q-ep-64020--where-the-pages-host-serves-no-packages-the-client-setup-names-the-first-endpoint-that-does)).
   Every other address an answer gives a client follows the same choice, each by its own family: the addresses of a repository, the download
-  address of a file, the base URL of a format's clients, and in a CI snippet the exchange, the registry and the management API, each on a host
-  that also takes a CI token. An address no host can be named for is left out; a CI snippet answers `409 ci_host_unknown` instead
+  address of a file, the link to a file (on a host that takes links), the address ClamAV installations update from, the base URL of a
+  format's clients, and in a CI snippet the exchange, the registry and the management API, each on a host that also takes a CI token. An
+  address no host can be named for is left out or `null`; a CI snippet answers `409 ci_host_unknown` instead
   ([Q-EP-65420](#q-ep-65420--every-address-an-answer-gives-a-client-names-a-host-that-serves-it-by-the-rule-of-the-client-setup)).
 - **`api` on a further endpoint** serves the management API to token callers. Its content
   operations are subject to the endpoint's exposure (R-EP-014); its capability operations need the
@@ -3884,12 +3885,13 @@ not change.
 
 ### Q-EP-65420 · Every address an answer gives a client names a host that serves it, by the rule of the client setup
 
-Status: **Decided by the development agent** on 2026-12-31 (SRF-CLIENTADDRESSHOST-1); it stands until the owner objects. **Built:** `hostOf` and
+Status: **Decided by the development agent** on 2026-12-31 (SRF-CLIENTADDRESSHOST-1, SRF-LINKHOST-1); it stands until the owner objects. **Built:** `hostOf` and
 `addressBases` of [clients_host.go](../../internal/api/v1/clients_host.go), `snippetHosts` of
 [ci_snippets_api.go](../../internal/api/v1/ci_snippets_api.go), `SnippetHosts` of [services.go](../../internal/ci/services.go), `Links` of
 [links.go](../../internal/api/edge/links.go). Tests: `TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt` (unit, and integration area
 `ci`), `TestR_CI_027_TheSnippetNamesAHostForEachThingTheJobAsks` (unit), cases of `repository-content.spec.ts`,
-`repository-signing-keys.spec.ts`, `server-address.spec.ts` and `vulnerability-pages.spec.ts`.
+`repository-signing-keys.spec.ts`, `server-address.spec.ts`, `vulnerability-pages.spec.ts`, `file-link-dialog.spec.ts`,
+`file-link-model.spec.ts` and `upstream-registry.spec.ts`.
 
 Context: a page and an API answer give a client more than the setup's snippets: a repository's addresses, a file's download address, the address of a key
 file, the hosts of a CI job. With `surface: [ui, api]` on the page's host, each of them stands on another endpoint, and not all on one.
@@ -3906,22 +3908,26 @@ file, the hosts of a CI job. With `surface: [ui, api]` on the page's host, each 
 |---|---|---|
 | `addresses` of a repository, in both views | `packages`; `files` for `/files/…` | the address is left out |
 | `downloadUrl` of an item, a file hit and a version's file | the same, by its path | `null` |
+| `url` of a file's link, at its creation and shown again | `files`, on an endpoint that takes the token type `lnk` | `null`; `address`, the path, stays |
+| `clients.address` of the upstream registry `clamav` | `packages` | `null` |
 | `clientsBaseUrl` of a format in `GET /api/v1/formats`, beside `baseUrl`, the page's own host | the family of the format's address | `null` |
 | The exchange of a CI snippet | `ci_exchange` | `409 ci_host_unknown` |
 | The registry of a CI snippet, for each repository it names | `packages` | `409 ci_host_unknown` |
 | The revocation in a CI snippet, and the endpoint of its Terraform provider | `api`, on the exchange's host where that one serves it | the snippet says that the token ends with its lifetime; a provisioning job answers `409 ci_host_unknown` |
 
 An endpoint counts for a CI snippet only where it takes a token of the type `cit` that is bound to no endpoint. Where the registry's host has exposure
-rules, a sentence stands in place of the publish command.
+rules, a sentence stands in place of the publish command. A link is bound to no endpoint and opens on one with `bound_tokens_only` too, so
+that key passes no endpoint over for it. The page that shows a link or the line for `freshclam` says in one sentence that its host
+serves none where the address is `null`; a Bastion's address of the link stands beside it.
 
 **Rationale:** who is told of another endpoint is decided in one place (`toldEndpoints`), so no answer tells more than the setup does. A
 missing address is better than one that answers `404`, and a snippet is one text that works or not: one sentence stands in its place. The
 answer of a write names no endpoint with rules, because the rules are asked of the stored repository; the next read does. The tag of a repository's
-read holds the addresses where they are not the default endpoint's, so a reader revalidates to what its host is told. A page of a Bastion keeps the
-Bastion's own address, which serves what it shows.
+read, and of the read of `clamav`, holds the addresses where they are not the default endpoint's, so a reader revalidates to what its host is
+told. A page of a Bastion keeps the Bastion's own address, which serves what it shows.
 
-**Applied in the spec:** R-EP-005; [api-and-ui.md](api-and-ui.md) R-API-022, R-UI-035, R-UI-052; [ci-federation.md](ci-federation.md)
-R-CI-027; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-010.
+**Applied in the spec:** R-EP-005; [api-and-ui.md](api-and-ui.md) R-API-022, R-API-088, R-UI-035, R-UI-052, R-UI-188, R-UI-278; [ci-federation.md](ci-federation.md)
+R-CI-027; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-010, R-REPO-073; [storage.md](storage.md) R-STOR-112.
 
 ## What this does not cover
 

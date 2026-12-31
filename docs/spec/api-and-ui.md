@@ -3544,7 +3544,7 @@ The publisher's operations of the links of [storage.md](storage.md) R-STOR-112, 
 
 | Operation | Answer | Decided on |
 |---|---|---|
-| `POST …/links?path=` (`createFileLink`) | `201`, a `RevealedFileLink`: `url` at the request's base URL, `address` (`/files/-/<link>/<name>`) for any base URL, a Bastion's included | a session with a recent sign-in, every token `403 session_required` ([storage.md](storage.md) Q-STOR-644); `read` of the artifact and `deploy` on the path's coordinate ([storage.md](storage.md) Q-STOR-70150); `security-settings:write` too while `public` is restricted (R-AUTHZ-037) |
+| `POST …/links?path=` (`createFileLink`) | `201`, a `RevealedFileLink`: `url` on a host that opens links, `null` where none can be named ([endpoints.md](endpoints.md) Q-EP-65420), `address` (`/files/-/<link>/<name>`) for any base URL, a Bastion's included | a session with a recent sign-in, every token `403 session_required` ([storage.md](storage.md) Q-STOR-644); `read` of the artifact and `deploy` on the path's coordinate ([storage.md](storage.md) Q-STOR-70150); `security-settings:write` too while `public` is restricted (R-AUTHZ-037) |
 | `GET …/links?path=` (`listFileLinks`) | a page (R-API-010) of the file's links with their `total`, or without `path` of the repository's of the paths the caller may deploy to, without a total; those nobody revoked first, each half newest first ([Q-API-36300](#q-api-36300--the-links-of-a-file-are-a-paged-list-those-nobody-revoked-first)); never the link | `deploy` on the path, or on the repository and then per path |
 | `GET …/links/{linkId}` (`getFileLink`) | one link as the list shows it; never the link | `deploy` on the link's file |
 | `POST …/links/{linkId}/reveal` (`revealFileLink`) | a live link as a `RevealedFileLink`, `url` and `address` again; a revoked one or one whose file is gone `404`, as its revoke ([Q-API-577](#q-api-577--the-reveal-of-a-link-that-ended-answers-404)) | its creator alone, in a session with a recent sign-in, holding the creation's rights now (`read` of the artifact and `deploy`; without `read` `404`); another who may manage it `403 forbidden`, a token `403 session_required` ([storage.md](storage.md) Q-STOR-646) |
@@ -11875,8 +11875,9 @@ Priority: **MVP** · Covers: quader-only
      replicas of the kind `freshclam` of `GET /api/v1/system/scanners` in the settings' columns without a fold and without slots, the
      set its directory holds with "daily built" and the age of its newest `daily`
      ([Q-UI-913](#q-ui-913--the-updater-is-one-more-kind-of-scanner-row-without-slots-with-the-definitions-it-holds)). The one line of the
-     first section, without and with a token, is built from the item's `clients.address` as the format's snippet writes it, with the link to
-     the full client setup
+     first section, without and with a token, is built from the item's `clients.address` as the format's snippet writes it (where it is
+     `null`, the sentence of the client setup, "This host serves no packages. Ask an administrator which host does.", stands in its place
+     and in the question before switching on, [endpoints.md](endpoints.md) Q-EP-65420), with the link to the full client setup
      ([Q-UI-909](#q-ui-909--the-admin-page-shows-the-one-line-of-freshclam-from-the-items-address-and-links-the-full-guide)).
   2. **Address**, open ([Q-UI-831](#q-ui-831--the-address-the-archive-keys-and-the-account-are-on-the-registrys-own-page)):
      **Upstream URL** (a URL field), **Further hosts** (the editor of R-UI-082), **Requests to the upstream per minute, at most** (the
@@ -15608,7 +15609,8 @@ gefunden werden können." A publisher makes and ends a link ([storage.md](storag
   (R-UI-224). The server decides `read` of the file and `deploy` on its path when the link is made and answers its words where a grant refuses it.
 - **The dialog.** One sentence of what a link does; **Create link**; the new link at once, for each address it works at with the copy
   button of the product: every deployment of a Bastion that distributes the repository first, the internet-facing ones, then this
-  installation (the repository's member `bastions`, R-UI-271). Making a link needs a recent sign-in, which the session's re-authentication
+  installation (the repository's member `bastions`, R-UI-271); where no host of it can be named, "This host opens no links. Ask an
+  administrator which host does." ([endpoints.md](endpoints.md) Q-EP-65420). Making a link needs a recent sign-in, which the session's re-authentication
   asks as for any such act ([storage.md](storage.md) Q-STOR-644). Below, how many links the file has and the links, a page at a time with
   **Load more**, those nobody revoked first ([Q-UI-35810](#q-ui-35810--the-dialog-says-how-many-links-a-file-has-and-loads-more-on-demand)): the hint, the state
   (**Active**, **Paused**, **Revoked**, **File deleted**), who created it when, the downloads ("Not used yet") and the last use, who ended
