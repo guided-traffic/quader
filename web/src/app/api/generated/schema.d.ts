@@ -26384,13 +26384,14 @@ export interface components {
          *     deeply archives nest), `max_files` (the files of one part, those of archives inside included; `malware.scanner.max_files`),
          *     `max_scan_time` (the time for one part or for the members of a zip), `mail_structure` (a mail message's headers and parts), `other` (a bound this list does
          *     not name; `signature` names it). The scanner's own unpacking's:
-         *     `max_uncompressed_size`, `max_entries`, `unpack_depth` (how deeply it unpacks, eight tars or cpio archives inside one another), `unreadable_content` (the
+         *     `max_uncompressed_size`, `max_entries`, `unpack_depth` (how deeply it unpacks, eight tars or cpio archives inside one another),
+         *     `unpack_parts` (how many parts of one file it reads again; Quader's own bound, no setting), `unreadable_content` (the
          *     artifact's own compressed stream, tar, `ar` archive or zip member that breaks, and wherever it lies a stream that needs a zstd
          *     window above 128 MiB or an xz dictionary above 64 MiB, or a form of compression the scanner does not read). The scanner's own
          *     name of what tripped is `signature`.
          * @enum {string}
          */
-        MalwareLimit: "max_scan_size" | "max_file_size" | "max_stream_length" | "max_recursion" | "max_files" | "max_scan_time" | "mail_structure" | "max_uncompressed_size" | "max_entries" | "unpack_depth" | "unreadable_content" | "other";
+        MalwareLimit: "max_scan_size" | "max_file_size" | "max_stream_length" | "max_recursion" | "max_files" | "max_scan_time" | "mail_structure" | "max_uncompressed_size" | "max_entries" | "unpack_depth" | "unpack_parts" | "unreadable_content" | "other";
         MalwareSwitch: {
             /** @description `malware.enabled`: false means no scan, no verdict and no refusal for malware. */
             enabled: boolean;

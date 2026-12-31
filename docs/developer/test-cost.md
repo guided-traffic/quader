@@ -12164,3 +12164,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Vitest | one case of the details | 0.05 s | none | none measurable |
 
 No end-to-end case. With 25 formats the same.
+
+## 737. What a verdict that names the bound that was met adds (SRF-ENTRYBOUNDNAME-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/unpack` | two rows more in the test of the members' bound; three tests expect another name | below 0.01 s | a zip of 0.5 KiB | none measurable |
+| Unit, `internal/malware`, `internal/malware/scanner` | one limit more in the lists | below 0.01 s | none | none measurable |
+| Vitest | one limit more in two cases | below 0.01 s | none | none measurable |
+
+No integration and no end-to-end case. With 25 formats the same.

@@ -5822,6 +5822,7 @@ const (
 	MalwareLimitMaxUncompressedSize MalwareLimit = "max_uncompressed_size"
 	MalwareLimitOther               MalwareLimit = "other"
 	MalwareLimitUnpackDepth         MalwareLimit = "unpack_depth"
+	MalwareLimitUnpackParts         MalwareLimit = "unpack_parts"
 	MalwareLimitUnreadableContent   MalwareLimit = "unreadable_content"
 )
 
@@ -5849,6 +5850,8 @@ func (e MalwareLimit) Valid() bool {
 	case MalwareLimitOther:
 		return true
 	case MalwareLimitUnpackDepth:
+		return true
+	case MalwareLimitUnpackParts:
 		return true
 	case MalwareLimitUnreadableContent:
 		return true
@@ -24134,7 +24137,8 @@ type MalwareLanes struct {
 // deeply archives nest), `max_files` (the files of one part, those of archives inside included; `malware.scanner.max_files`),
 // `max_scan_time` (the time for one part or for the members of a zip), `mail_structure` (a mail message's headers and parts), `other` (a bound this list does
 // not name; `signature` names it). The scanner's own unpacking's:
-// `max_uncompressed_size`, `max_entries`, `unpack_depth` (how deeply it unpacks, eight tars or cpio archives inside one another), `unreadable_content` (the
+// `max_uncompressed_size`, `max_entries`, `unpack_depth` (how deeply it unpacks, eight tars or cpio archives inside one another),
+// `unpack_parts` (how many parts of one file it reads again; Quader's own bound, no setting), `unreadable_content` (the
 // artifact's own compressed stream, tar, `ar` archive or zip member that breaks, and wherever it lies a stream that needs a zstd
 // window above 128 MiB or an xz dictionary above 64 MiB, or a form of compression the scanner does not read). The scanner's own
 // name of what tripped is `signature`.
