@@ -523,8 +523,9 @@ Every upstream request of a fetch, a `HEAD`, a probe or a pass-through query tak
   [Q-REPO-38290](../spec/repositories-and-proxy.md#q-repo-38290--the-client-fetches-of-one-caller-hold-a-part-of-a-repositorys-fetches-and-of-the-replicas-slots)).
   The caller is the one of the spool's share; background fetches and the installation's own requests count on nobody.
 - **Waiting.** A request that joined a flight takes none. One that finds no free slot waits up to `proxy.queue_timeout_seconds` (10 s by default)
-  and then answers `503 fetch_queue_timeout` with `Retry-After: 5`. One that waits for its caller's part alone pre-empts no background fetch,
-  raises no signal, and gives way at once when another caller waits for the same file.
+  and then answers `503 fetch_queue_timeout` with `Retry-After: 5`. A slot that comes free goes to the request that came first among those
+  that can run; one that waits for its repository's share or its caller's part holds no other request back. One that waits for its caller's
+  part alone pre-empts no background fetch, raises no signal, and gives way at once when another caller waits for the same file.
 - **The mirror's background share** is `min(mirror.concurrency, max(1, floor(maxConcurrentFetches ÷ 4)))` of the repository
   (`BackgroundShare`, R-REPO-055, Q-REPO-140), returned with the share when its exchange ends. A client fetch that finds no free slot pre-empts
   the youngest background fetch of the repository that is still in its exchange (one that is storing is not pre-empted, Q-REPO-235), or of any

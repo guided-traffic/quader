@@ -1011,10 +1011,10 @@ const (
 // the repository id and its config_version: the repository, and which of its configuration
 // versions the change has made gone. A replica applies every change twice, at once and again
 // with the change-log poll (R-ARCH-018), so an entry of the version the change produced must
-// survive both. older reports true for the versions below the one the change left; for every
-// version on a deletion, and on a payload without a version, which does not say which version
-// it left. ok is false for a payload that names no repository, which the cache answers by
-// flushing (Q-NUGET-94).
+// survive both. older reports true for the versions below the one the change left, and for every
+// version on a deletion, whatever version it carries. ok is false for a payload that does not
+// name a repository, or, where it is no deletion, a version: the cache answers it by flushing
+// (Q-NUGET-94).
 func ChangeEviction(payload json.RawMessage) (id int64, older func(version int64) bool, ok bool) {
 	var p changePayload
 	if json.Unmarshal(payload, &p) != nil {
@@ -1024,8 +1024,11 @@ func ChangeEviction(payload json.RawMessage) (id int64, older func(version int64
 	if err != nil {
 		return 0, nil, false
 	}
-	if p.Version <= 0 || p.Op == ChangeOpDeleting || p.Op == ChangeOpDeleted {
+	if p.Op == ChangeOpDeleting || p.Op == ChangeOpDeleted {
 		return id, func(int64) bool { return true }, true
+	}
+	if p.Version <= 0 {
+		return 0, nil, false
 	}
 	return id, func(v int64) bool { return v < p.Version }, true
 }

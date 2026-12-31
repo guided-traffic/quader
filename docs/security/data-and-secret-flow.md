@@ -110,6 +110,14 @@ makes that repository's client fail with `502 upstream_secret_unavailable` and l
 and when the client reads it (`SecretRef.Valid`): a domain folder and a file name in it, no other path separator, no `..` and no
 leading dot, so the files of the key ring and Quader's own secrets cannot be routed to an upstream whatever a row says.
 
+The seal binds a value to its repository and field, not to the address it is sent to. That address is part of the stored
+configuration, which the database's writer is trusted with as with every role binding and token
+([H-543](ui-asset-store.md#h-543--a-writer-of-the-database-can-make-every-ui-replica-serve-a-script-of-its-choosing)). Through the
+API a changed destination asks for the secret again (below). Quader opens the value in two files, the build of the remote's client
+and the store of the repository's secrets. A test of the source refuses any other file of the binary that names the function which
+opens it or the sealed column; it does not look at test files or at files behind a build tag
+(`TestR_REPO_033_ARemotesSecretIsOpenedAtTwoPlaces`, [secretopeners.go](../../internal/archtest/secretopeners.go)).
+
 A sealed value goes only where it went when it was given, and only where the upstream it was given for directs it. The client that sends it
 is built with the address and the secrets of one stored configuration version (`buildSaved`,
 [Q-REPO-8400](../spec/repositories-and-proxy.md#q-repo-8400--a-client-of-a-remote-repository-is-built-only-for-the-configuration-version-that-is-stored)). Whoever writes, `{"set": true}` is refused (422 `secret_value_required`)

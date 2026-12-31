@@ -5357,8 +5357,12 @@ Priority: **MVP** · Covers: quader-only
   Requests that fetch outside a flight, shadowing-check probes and pass-through artifact requests (R-REPO-044), take
   theirs directly; a request that stores nothing returns both parts when it ends. In-process followers and
   cross-replica waiters take none, so a replica's share is never spent on waiting for another replica's transfer. A
-  fetch that finds no free slot waits up to `proxy.queue_timeout_seconds`, then answers 503 with `Retry-After: 5` and
-  releases its flight with `failed`. This bounds the burst a large invalidation can send to the upstream.
+  fetch that finds no free slot waits in the replica's line, up to `proxy.queue_timeout_seconds`, then answers 503 with
+  `Retry-After: 5` and releases its flight with `failed`. A slot that comes free goes to the fetch that came first among those that
+  can run: one that waits for its repository's share, the queries' part of it or its caller's part keeps its place and holds nobody
+  behind it back. A new fetch never passes a waiting one that could run
+  ([Q-REPO-131340](#q-repo-131340--a-freed-fetch-slot-goes-to-the-first-waiter-that-can-run)). This bounds the burst a large
+  invalidation can send to the upstream.
 - The slots bound how many requests run at once. How many start in a minute is the remote's pace, R-REPO-3270.
 - Spool admission and its failure answer are those of [R-STOR-004](storage.md).
 - The background fetches of the workers (mirror passes, downloads ahead of a client, reads of an index) take a lower-priority share of the
@@ -5425,6 +5429,9 @@ Acceptance criteria:
 - A caller's fetch beyond its part waits while another caller's gets a slot at once, takes the slot of the next fetch of its caller that ends,
   and disturbs no background fetch (`TestR_REPO_040_OneCallersFetchesHoldAPartOfTheSlots`); where another caller asks for the same file, the
   other gets it and the first reads the `503` (`TestR_REPO_040_ACallerAtItsPartDelaysNoOtherCallersFile`).
+- Three fetches wait for the only slot of a replica in a known order: each slot that comes free goes to the next of them, and a fetch that
+  arrives meanwhile goes last. One of them that waits for its repository's share or its caller's part does not keep the one behind it from
+  the slot (`TestR_REPO_040_WaitersGetSlotsInTheOrderTheyCame`).
 - On a replica of one slot, a client that takes nothing of a file that lies in the spool does not keep the next fetch from its slot
   (`TestR_REPO_040_AFileThatLiesInTheSpoolIsWrittenToItsClientWithoutASlot`).
 - Seven requests one after another for a file Quader refuses reach the upstream once where the class is `content_refused` or `bound`, twice
@@ -17661,6 +17668,32 @@ Context: a fetch waits for its slot inside its flight, so whoever asks for the s
 another replica is not seen (H-5150).
 
 **Applied in the spec:** R-REPO-040, H-5150.
+
+### Q-REPO-131340 · A freed fetch slot goes to the first waiter that can run
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-SLOTQUEUEORDER-1) — selected from the options below; it stands
+until the owner objects. **Built:** `slots.walk` and `slots.acquireFor` of [proxy/slots.go](../../internal/proxy/slots.go). Test:
+`TestR_REPO_040_WaitersGetSlotsInTheOrderTheyCame`.
+
+Context: the fetches that find no free slot wait for one, each up to `proxy.queue_timeout_seconds`. Which of them a freed slot goes to
+decides what that time bounds.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One line per replica, the first that fits (chosen) | The queue's time bounds the wait in front of a fetch; a full share of one repository holds no other back | A walk of the line at each release |
+| (b) Whoever asks first after a release | Nothing to keep | A fetch can reach the end of its wait while later ones were served |
+| (c) Turns per caller | Even shares | A caller's part bounds one caller already (Q-REPO-38290); a second rule for the same thing |
+
+**Choice:** (a). The line is walked from the front whenever something is given back, when a fetch arrives, and every 250 ms, since the
+number of the replicas changes without an event. The background fetches of a mirror stand in no line: they start when no client of their
+repository waits (R-REPO-055).
+
+**Rationale:** the first that fits, not the first: a waiter held by its repository's share or its caller's part says nothing about
+another repository's fetch. The line holds at most the fetches the replica's in-flight limits admit (`server.max_in_flight` and each
+further endpoint's, 1,024 each by default). A walk runs with the slots' lock held and costs 0.05 to 0.3 µs a waiting fetch: under a
+third of a millisecond at 1,024, one to two milliseconds at 16,384 (measured once, no test).
+
+**Applied in the spec:** R-REPO-040.
 
 ### Q-REPO-38640 · A mirror pass leaves the last tenth of its upstream's limit to the clients
 

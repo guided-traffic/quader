@@ -11340,3 +11340,15 @@ No test: the check is the profile's own (`deploy/ui-dev/compose.yaml`). It runs 
 2 s, and a fresh instance starts once the database answers. The integration stack's check (`test/integration/compose.yaml`) asks over TCP
 too, with the `pg_isready` it had, and so does the Compose setup's (`deploy/compose/compose.yaml`); the unit test of the compose files
 (`internal/tools/ciworkflows`, milliseconds) reads the address of each. With 25 formats the same.
+
+## 666. What the line of the waiting fetches adds (SRF-SLOTQUEUEORDER-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_REPO_040_WaitersGetSlotsInTheOrderTheyCame`: eight cases on the slots alone, each waiting for the state of the line | 0.04 s | none | none measurable |
+| Unit, `internal/repository`, `internal/proxy/upstream` | what a payload that carries no version evicts | milliseconds | none | none measurable |
+| Unit, `internal/archtest` | `TestR_REPO_033_ARemotesSecretIsOpenedAtTwoPlaces`: a fixture of four files, and the tree with the package's one typed load | 0.1 s | below 1 KB | none measurable |
+
+No integration, no client and no end-to-end case. With 25 formats the same.

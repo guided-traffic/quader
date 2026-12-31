@@ -23620,10 +23620,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-442 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+443 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 442 questions</summary>
+<summary>Q-REPO: 443 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24069,6 +24069,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-121420](spec/repositories-and-proxy.md#q-repo-121420--the-latest-confirmation-of-a-providers-terms-is-kept-with-the-remote) | The latest confirmation of a provider's terms is kept with the remote | Decided by the development agent on 2026-12-31 (package SRF-TERMSEVENTKEEP-1) | (a) The latest confirmation is kept with the remote, written by the server in the write's transaction, read-only | — |
 | [Q-REPO-121430](spec/repositories-and-proxy.md#q-repo-121430--a-project-holds-at-most-1000-repositories) | A project holds at most 1,000 repositories | Decided by the development agent on 2026-12-31 (package SRF-REPOCOUNT-1) | (a) of each. | — |
 | [Q-REPO-131280](spec/repositories-and-proxy.md#q-repo-131280--the-format-that-read-the-document-for-a-file-says-that-it-leaves-the-version-out) | The format that read the document for a file says that it leaves the version out | Decided by the development agent on 2026-12-31 | (a) The format says in the file's commit that the document it read leaves the version out, and the host writes the mark | — |
+| [Q-REPO-131340](spec/repositories-and-proxy.md#q-repo-131340--a-freed-fetch-slot-goes-to-the-first-waiter-that-can-run) | A freed fetch slot goes to the first waiter that can run | Decided by the development agent on 2026-12-31 | (a) One line per replica, the first that fits | — |
 
 </details>
 

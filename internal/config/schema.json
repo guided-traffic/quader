@@ -4567,7 +4567,7 @@
         },
         "queue_timeout_seconds": {
           "default": 10,
-          "description": "How long a fetch waits for a free slot before it answers 503 with Retry-After: 5; 0 refuses at once (R-REPO-040).",
+          "description": "How long a fetch waits in the line for a free slot before it answers 503 with Retry-After: 5; 0 refuses at once (R-REPO-040).",
           "maximum": 600,
           "minimum": 0,
           "type": "integer",

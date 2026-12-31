@@ -514,9 +514,9 @@ func pollNow(t *testing.T, r *replica) {
 	}
 }
 
-// TestR_ARCH_013_AChangeOfTheRepositoryFlushesItsCopies: a change whose payload does not say which configuration version it left drops
-// every copy of the repository, at the writer and again with the poll, and none of another repository (Q-NUGET-94).
-func TestR_ARCH_013_AChangeOfTheRepositoryFlushesItsCopies(t *testing.T) {
+// TestR_ARCH_013_ADeletionOfTheRepositoryDropsItsCopies: a deletion's change drops every copy of the repository, at the writer and again
+// with the poll, and none of another repository (Q-NUGET-94).
+func TestR_ARCH_013_ADeletionOfTheRepositoryDropsItsCopies(t *testing.T) {
 	e := newEnv(t)
 	up := e.upstream()
 	s := serveSearch(up, `{}`, 0)
@@ -537,7 +537,7 @@ func TestR_ARCH_013_AChangeOfTheRepositoryFlushesItsCopies(t *testing.T) {
 		t.Fatalf("entries = %v", entries())
 	}
 	err := r.db.InTx(context.Background(), func(tx meta.Tx) error {
-		return r.changes.Notify(tx, cluster.AreaRepoConfig, 1, map[string]string{"id": fmt.Sprint(rem.ID()), "key": "q-flush", "op": "update"})
+		return r.changes.Notify(tx, cluster.AreaRepoConfig, 1, map[string]string{"id": fmt.Sprint(rem.ID()), "key": "q-flush", "op": repository.ChangeOpDeleting})
 	})
 	if err != nil {
 		t.Fatal(err)

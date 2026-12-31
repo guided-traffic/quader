@@ -169,9 +169,9 @@ func New(o Options) (*Clients, error) {
 			// (R-ARCH-018), so only the versions below the one the change names go, and a
 			// client built after the first application survives the second (Q-NUGET-94). The
 			// change of a delivery rule names the version it found: no client goes, and no
-			// build of the stored version is refused. A deletion, and a payload that does not
-			// say which version it left, drop every client of the repository; an unreadable
-			// payload flushes the cache (OnFlush).
+			// build of the stored version is refused. A deletion drops every client of the
+			// repository; a payload that does not read, or carries no version, flushes the
+			// cache (OnFlush).
 			id, older, ok := repository.ChangeEviction(payload)
 			if !ok {
 				cc.Flush(cache.ReasonChange)

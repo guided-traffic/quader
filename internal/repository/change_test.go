@@ -6,8 +6,9 @@ import (
 )
 
 // TestChangeEviction: a change of repo_config drops the copies of the repository's configuration
-// versions below the one the change produced, every copy on a deletion and on a payload without a
-// version, and an unreadable payload names no repository, which flushes a cache (Q-NUGET-94).
+// versions below the one the change produced and every copy on a deletion; a payload that carries no
+// version and is no deletion's names no repository, as an unreadable one, which flushes a cache
+// (Q-NUGET-94).
 func TestChangeEviction(t *testing.T) {
 	for _, c := range []struct {
 		name, payload string
@@ -20,7 +21,9 @@ func TestChangeEviction(t *testing.T) {
 		{"an update drops the older versions", `{"id":"7","key":"r","op":"updated","version":2}`, true, 7, [3]bool{true, false, false}},
 		{"the mark for deletion drops every version", `{"id":"7","key":"r","op":"deleting","version":3}`, true, 7, [3]bool{true, true, true}},
 		{"the removal of the row drops every version", `{"id":"7","key":"r","op":"deleted","version":2}`, true, 7, [3]bool{true, true, true}},
-		{"a payload without a version drops every version", `{"id":"7","key":"r","op":"updated"}`, true, 7, [3]bool{true, true, true}},
+		{"the mark for deletion drops every version without one of its own", `{"id":"7","key":"r","op":"deleting"}`, true, 7, [3]bool{true, true, true}},
+		{"the removal of the row drops every version without one of its own", `{"id":"7","key":"r","op":"deleted"}`, true, 7, [3]bool{true, true, true}},
+		{"a payload without a version names no repository", `{"id":"7","key":"r","op":"updated"}`, false, 0, [3]bool{}},
 		{"a payload without an id names no repository", `{"type":"repository"}`, false, 0, [3]bool{}},
 		{"an id that is a number names no repository", `{"id":7,"op":"updated","version":2}`, false, 0, [3]bool{}},
 		{"an unreadable payload names no repository", `[`, false, 0, [3]bool{}},

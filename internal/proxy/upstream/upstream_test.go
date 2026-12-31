@@ -847,7 +847,7 @@ func TestClientCache(t *testing.T) {
 	t.Run("R-REPO-049 a repo_config change of the repository evicts its clients, not the others", func(t *testing.T) {
 		a, _ := f.clients.For(t.Context(), repo(71, "npm-cache", 2), s)
 		other, _ := f.clients.For(t.Context(), repo(72, "npm-cache2", 1), s)
-		f.caches.ApplyChange("repo_config", 1, json.RawMessage(`{"id":"71","key":"npm-cache","op":"updated"}`))
+		f.caches.ApplyChange("repo_config", 1, json.RawMessage(`{"id":"71","key":"npm-cache","op":"updated","version":3}`))
 		f.clients.mu.Lock()
 		_, kept := f.clients.latest[71]
 		f.clients.mu.Unlock()
@@ -926,12 +926,16 @@ func TestClientCache(t *testing.T) {
 		}
 	})
 
-	t.Run("R-ARCH-018 a payload without a version drops every client of the repository", func(t *testing.T) {
+	t.Run("R-ARCH-018 a payload without a version is unreadable and flushes the cache", func(t *testing.T) {
 		f.store.at(85, 5)
 		cur, _ := f.clients.For(t.Context(), repo(85, "npm-nover", 5), s)
+		other, _ := f.clients.For(t.Context(), repo(87, "npm-beside", 1), s)
 		f.caches.ApplyChange("repo_config", 1, json.RawMessage(`{"id":"85","key":"npm-nover","op":"updated"}`))
 		if got, _ := f.clients.For(t.Context(), repo(85, "npm-nover", 5), s); got == cur {
 			t.Fatal("the client survived a payload that does not say which version it made")
+		}
+		if got, _ := f.clients.For(t.Context(), repo(87, "npm-beside", 1), s); got == other {
+			t.Fatal("another repository's client survived a payload that does not read")
 		}
 	})
 

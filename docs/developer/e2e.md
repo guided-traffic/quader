@@ -1338,7 +1338,7 @@ profile after the fixes (`SET=push` and `SET=failover`, above): the measurements
    (the replica logs no poll, so this is inferred, not measured). Fix
    ([Q-NUGET-94](../spec/formats/nuget.md#q-nuget-94--a-forwarded-answer-fetched-under-the-remotes-current-configuration-outlives-both-applications-of-a-change)):
    the `repo_config` payload carries the `config_version` the write left, the cache drops only the copies of older versions
-   (every copy on a deletion or a payload without a version), and a fetched answer is stored with `Cache.Set`, because the key
+   (every copy on a deletion; a payload that carries no version is unreadable and flushes the cache), and a fetched answer is stored with `Cache.Set`, because the key
    holds the version. Regression: `TestR_ARCH_013_ACopyOfTheCurrentConfigurationOutlivesTheChange` in
    [test/integration/proxy/query_test.go](../../test/integration/proxy/query_test.go) (the creation, an update, another
    repository's change during a fill: all three fail on 17f0e54), `TestQueryEviction` (since F-31

@@ -15,6 +15,8 @@ import (
 // (Q-REPO-97, Q-ARCH-297). That share is capped at a quarter of the replica's limit
 // (Q-REPO-496).
 //
+// The client fetches that find no free slot stand in one line, in the order they came ([slots.walk], Q-REPO-131340).
+//
 // Background fetches of a mirror (R-REPO-055) count in the same replica limit and repository share, and in a counter
 // of their own per repository, which acquireBackground holds at the background share. A client fetch that finds no free slot
 // pre-empts the youngest background fetch that qualifies and takes its slot at once; a yield of another process
@@ -50,7 +52,10 @@ type slots struct {
 	// callers counts the replica's slots of a caller, callerRepo its share of a repository.
 	callers    map[string]int
 	callerRepo map[callerRepo]int
-	wake       chan struct{}
+	// line are the client fetches that wait, in the order they came; a fetch joins it, gets its slot and leaves it with mu held.
+	line []*slotWaiter
+	// wake tells the background fetches that wait to look again ([slots.wakeBackground]); the line has no part in it.
+	wake chan struct{}
 	// runs are the running background fetches of a repository in start order; a pre-empted one is removed at once.
 	runs map[int64][]*bgRun
 	seq  uint64
@@ -112,11 +117,14 @@ func (h *slotHold) exchanged() {
 	}
 	h.s.mu.Lock()
 	defer h.s.mu.Unlock()
-	h.exchangeLocked()
+	if !h.exchangedDone {
+		h.returnShare()
+		h.s.freed()
+	}
 }
 
-// exchangeLocked is exchanged with mu held.
-func (h *slotHold) exchangeLocked() {
+// returnShare is exchanged with mu held; the caller walks the line once it has returned everything it has to.
+func (h *slotHold) returnShare() {
 	if h.exchangedDone {
 		return
 	}
@@ -142,7 +150,6 @@ func (h *slotHold) exchangeLocked() {
 	if s.repo[h.repo]--; s.repo[h.repo] <= 0 {
 		delete(s.repo, h.repo)
 	}
-	s.broadcast()
 }
 
 // release returns the hold's remaining parts and the replica's slot.
@@ -154,14 +161,14 @@ func (h *slotHold) release() {
 	s.mu.Lock()
 	if !h.released {
 		h.released = true
-		h.exchangeLocked()
+		h.returnShare()
 		if h.run == nil || !h.run.gone {
 			s.inUse--
 		}
 		if h.caller != "" {
 			less(s.callers, h.caller)
 		}
-		s.broadcast()
+		s.freed() // after both parts: a waiter takes the slot given up here before it pre-empts a background fetch for one
 	}
 	s.mu.Unlock()
 	if h.cancel != nil {
@@ -224,49 +231,51 @@ func (s *slots) acquire(ctx context.Context, repoID int64, budget int, timeout t
 	return s.acquireFor(ctx, slotAsk{repo: repoID, budget: budget}, timeout)
 }
 
+// slotWaiter is a client's fetch in the line. Everything but ask and look is guarded by the slots' mu.
+type slotWaiter struct {
+	ask slotAsk
+	// hold is the slot the walk gave it, which is when it leaves the line; short is what kept it from one at the last look.
+	hold  *slotHold
+	short *slotRefusal
+	// queued: it counts in slots.waiting.
+	queued bool
+	// look tells it that hold is set, or that short changed in what the wait depends on.
+	look chan struct{}
+}
+
+// lineTick is how often the line is walked without an event: the number of the replicas and what a follower joined change without one.
+const lineTick = 250 * time.Millisecond
+
 // acquireFor takes a slot for a client's fetch, waiting up to timeout for
 // one to be free. The returned hold gives the slot back, its share when the upstream exchange ends and the rest when the
 // fetch ends; wait is how long the fetch queued. A timeout is 503 with Retry-After 5 (R-REPO-040), whose cause is a [*slotRefusal].
 //
-// A fetch that finds no free slot first pre-empts a background fetch when one qualifies (R-REPO-055: the youngest of the
-// repository, or of any repository when only the replica's limit is exhausted; never one a follower joined) and takes its
-// slot at once. Without such a fetch it queues, counts as waiting for the repository, which keeps background fetches of it
-// from starting, and tells the engine through onWait.
-//
-// A fetch that waits for a share of its own, its caller's part or the queries' share, does none of that: what is short is not the
-// downloads'. One that waits for its caller's part alone gives up at once when it is contested.
+// The fetch joins the end of the line and gets its slot from a walk of it ([slots.walk]): the one of its arrival when it can run at
+// once. While it waits for a slot that a download could use it counts as waiting for the repository, which keeps background fetches of
+// it from starting, and tells the engine through onWait. One that waits for a share of its own, its caller's part or the queries'
+// share, does neither: what is short is not the downloads'. One that waits for its caller's part alone gives up at once when it is
+// contested.
 func (s *slots) acquireFor(ctx context.Context, a slotAsk, timeout time.Duration) (hold *slotHold, wait time.Duration, err error) {
 	start := time.Now()
+	w := &slotWaiter{ask: a, look: make(chan struct{}, 1)}
+	s.mu.Lock()
+	s.line = append(s.line, w)
+	s.walk()
+	hold, short, queued := w.hold, w.short, w.queued
+	s.mu.Unlock()
+	if hold != nil {
+		return hold, hold.waited(start), nil
+	}
+	defer func() {
+		if hold == nil {
+			s.leave(w).release() // a slot that met the end of the wait goes to the next
+		}
+	}()
 	deadline := time.NewTimer(timeout)
 	defer deadline.Stop()
-	tick := time.NewTicker(250 * time.Millisecond) // n may change while a fetch queues
+	tick := time.NewTicker(lineTick)
 	defer tick.Stop()
-	queued, told := false, false
-	defer func() {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		s.queue(a.repo, &queued, false)
-	}()
-	for {
-		s.mu.Lock()
-		short := s.shortOf(a)
-		if short == nil {
-			s.inUse++
-			s.repo[a.repo]++
-			if a.query {
-				s.query[a.repo]++
-			}
-			if a.caller != "" {
-				s.callers[a.caller]++
-				s.callerRepo[callerRepo{a.caller, a.repo}]++
-			}
-			s.mu.Unlock()
-			wait = time.Since(start)
-			return &slotHold{s: s, repo: a.repo, query: a.query, caller: a.caller, wait: wait}, wait, nil
-		}
-		s.queue(a.repo, &queued, !short.own)
-		ch := s.wake
-		s.mu.Unlock()
+	for told := false; ; {
 		if queued && !told && s.onWait != nil {
 			told = true
 			s.onWait(a.repo)
@@ -276,16 +285,121 @@ func (s *slots) acquireFor(ctx context.Context, a slotAsk, timeout time.Duration
 			contested = a.contested
 		}
 		select {
-		case <-ch:
+		case <-w.look:
 		case <-tick.C:
+			s.tick(w)
 		case <-contested:
-			short.yielded = true
-			return nil, time.Since(start), short.answer(a, timeout)
+			if refusal := s.yieldPlace(w); refusal != nil {
+				return nil, time.Since(start), refusal.answer(a, timeout)
+			}
 		case <-ctx.Done():
 			return nil, time.Since(start), ctx.Err()
 		case <-deadline.C:
-			return nil, time.Since(start), short.answer(a, timeout)
+			if hold = s.leave(w); hold != nil {
+				return hold, hold.waited(start), nil
+			}
+			return nil, time.Since(start), w.short.answer(a, timeout) // out of the line, nobody writes short any more
 		}
+		s.mu.Lock()
+		hold, short, queued = w.hold, w.short, w.queued
+		s.mu.Unlock()
+		if hold != nil {
+			return hold, hold.waited(start), nil
+		}
+	}
+}
+
+// waited notes how long the fetch waited for the hold, and returns it.
+func (h *slotHold) waited(start time.Time) time.Duration {
+	h.wait = time.Since(start)
+	return h.wait
+}
+
+// walk goes through the line from the front and gives each fetch that can run its slot, so a slot that comes free goes to the fetch that
+// came first among those that can run. One that is short of something keeps its place and holds nobody behind it back: its repository's
+// share or its caller's part is no reason for another repository's fetch to wait. The caller holds mu, and no lock a [bgRun.joined]
+// takes: the look at a fetch may pre-empt a background fetch for it ([slots.shortOf]).
+func (s *slots) walk() {
+	kept := s.line[:0]
+	for _, w := range s.line {
+		short := s.shortOf(w.ask)
+		if short == nil {
+			s.give(w)
+			continue
+		}
+		kept = append(kept, w)
+		was := w.short
+		w.short = short
+		s.queue(w, !short.own)
+		if was != nil && (was.own != short.own || was.bound != short.bound) {
+			w.tell()
+		}
+	}
+	clear(s.line[len(kept):])
+	s.line = kept
+}
+
+// give counts a slot for w, which leaves the line with it. The caller holds mu.
+func (s *slots) give(w *slotWaiter) {
+	a := w.ask
+	s.inUse++
+	s.repo[a.repo]++
+	if a.query {
+		s.query[a.repo]++
+	}
+	if a.caller != "" {
+		s.callers[a.caller]++
+		s.callerRepo[callerRepo{a.caller, a.repo}]++
+	}
+	w.hold = &slotHold{s: s, repo: a.repo, query: a.query, caller: a.caller}
+	s.queue(w, false)
+	w.tell()
+}
+
+// tell makes the waiter look at what a walk left it.
+func (w *slotWaiter) tell() {
+	select {
+	case w.look <- struct{}{}:
+	default: // it has not looked yet, and will see this too
+	}
+}
+
+// tick walks the line for w when it stands first: one walk an interval, however many wait.
+func (s *slots) tick(w *slotWaiter) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.line) > 0 && s.line[0] == w {
+		s.walk()
+	}
+}
+
+// leave takes w out of the line and returns the slot it was given before that, nil for none.
+func (s *slots) leave(w *slotWaiter) *slotHold {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.dropWaiter(w)
+	return w.hold
+}
+
+// yieldPlace takes w, which is contested, out of the line and returns its refusal; nil when it has a slot by now or waits for more than
+// its caller's part, for which another caller would wait as well.
+func (s *slots) yieldPlace(w *slotWaiter) *slotRefusal {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if w.hold != nil || w.short.bound != boundCaller {
+		return nil
+	}
+	s.dropWaiter(w)
+	refusal := *w.short
+	refusal.yielded = true
+	return &refusal
+}
+
+// dropWaiter takes w out of the line, where it still stands there. The caller holds mu.
+func (s *slots) dropWaiter(w *slotWaiter) {
+	if i := slices.Index(s.line, w); i >= 0 {
+		s.line = slices.Delete(s.line, i, i+1)
+		s.queue(w, false)
 	}
 }
 
@@ -309,18 +423,18 @@ func (s *slots) shortOf(a slotAsk) *slotRefusal {
 	return part
 }
 
-// queue counts a fetch among those of the repository that wait for a slot, or no longer. The caller holds mu.
-func (s *slots) queue(repoID int64, queued *bool, waits bool) {
+// queue counts w among the fetches of its repository that wait for a slot, or no longer. The caller holds mu.
+func (s *slots) queue(w *slotWaiter, waits bool) {
 	switch {
-	case *queued == waits:
+	case w.queued == waits:
 		return
 	case waits:
-		s.waiting[repoID]++
+		s.waiting[w.ask.repo]++
 	default:
-		less(s.waiting, repoID)
-		s.broadcast() // a background fetch of the repository may start now
+		less(s.waiting, w.ask.repo)
+		s.wakeBackground() // a background fetch of the repository may start now
 	}
-	*queued = waits
+	w.queued = waits
 }
 
 // less takes one from the count at k and drops a count of none.
@@ -395,7 +509,7 @@ func (s *slots) preemptRun(r *bgRun, why error) bool {
 		return false
 	}
 	s.take(r, why)
-	s.broadcast()
+	s.freed()
 	return true
 }
 
@@ -429,7 +543,11 @@ func (s *slots) yield(repoID int64) int {
 	if _, known := s.yielding[repoID]; known || len(s.yielding) < maxYielding {
 		s.yielding[repoID] = now.Add(yieldFor)
 	}
-	return s.yieldRuns(repoID)
+	n := s.yieldRuns(repoID)
+	if n > 0 {
+		s.freed()
+	}
+	return n
 }
 
 // maxYielding bounds the yield windows kept at a time.
@@ -453,10 +571,14 @@ func (s *slots) yieldAll() int {
 	for id := range s.runs {
 		n += s.yieldRuns(id)
 	}
+	if n > 0 {
+		s.freed()
+	}
 	return n
 }
 
-// yieldRuns pre-empts the unjoined background fetches of a repository that do not ignore the signal. The caller holds mu.
+// yieldRuns pre-empts the unjoined background fetches of a repository that do not ignore the signal; the caller holds mu, and walks the
+// line for the slots it freed.
 func (s *slots) yieldRuns(repoID int64) int {
 	n := 0
 	for _, r := range append([]*bgRun(nil), s.runs[repoID]...) {
@@ -464,9 +586,6 @@ func (s *slots) yieldRuns(repoID int64) int {
 			s.take(r, ErrPreempted)
 			n++
 		}
-	}
-	if n > 0 {
-		s.broadcast()
 	}
 	return n
 }
@@ -485,8 +604,14 @@ func (s *slots) yieldOpen(repoID int64, now time.Time) bool {
 	return false
 }
 
-// broadcast wakes every waiter. The caller holds mu.
-func (s *slots) broadcast() {
+// freed hands out what was given back: to the line first, then to the background fetches. The caller holds mu.
+func (s *slots) freed() {
+	s.walk()
+	s.wakeBackground()
+}
+
+// wakeBackground makes every background fetch that waits look again. The caller holds mu.
+func (s *slots) wakeBackground() {
 	close(s.wake)
 	s.wake = make(chan struct{})
 }
