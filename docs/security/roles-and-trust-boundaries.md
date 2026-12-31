@@ -315,7 +315,7 @@ Live wherever a Bastion serves Hex, VS Code extensions or Cargo. The Bastion's i
 path as a read:
 it answers an anonymous caller `401` itself while the main installation has no public repository (`anonymousReads`,
 [R-BAS-019](../spec/bastion.md#r-bas-019--credentials-at-the-bastion)) and, once it has learned that the anonymous caller is refused,
-answers the challenge from then on ([Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)).
+answers the challenge of that client address for the answers' period ([Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)).
 Mix then prints its warning as before; a browser that opens Cargo's page shows the refusal; ovsx puts its token into the URL of its publish
 ([H-4685](../spec/formats/vsx.md#h-4685--behind-a-bastion-and-on-a-closed-endpoint-ovsx-still-puts-its-token-into-the-url)). No name
 leaks: an existing private and a missing repository get the same `401`.

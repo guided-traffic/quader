@@ -138,7 +138,7 @@ func (e *engine) held(q *rq) (half, bool) {
 	e.computeKey(q)
 	e.learnVaryFromCache(ctx, q)
 	if ent, ok := e.loadEntry(ctx, q.cacheKey); ok && ent.Kind == cache.EntryDocument {
-		shape, read := e.answers.shape(ctx, q.cred.key, q.repo), e.answers.url(ctx, q.cred.key, q.cacheKey)
+		shape, read := e.shapeFor(ctx, q), e.answers.url(ctx, q.cred.key, q.cacheKey)
 		if e.allowed(q, ent, shape, read) && !e.withdrawn(ent) && e.freshEntry(q, ent) {
 			return half{ent: &ent}, true
 		}

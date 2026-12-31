@@ -3,6 +3,8 @@ package engine
 import (
 	"context"
 	"net/http"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -224,6 +226,47 @@ func TestR_BAS_020_AnswersAreSharedThroughTheSharedStoreAndAnUnreadableRecordIsI
 	if _, ok, _ := st.Answers.Get(context.Background(), shared.AnswerShape, hashKey(key)); ok {
 		t.Fatal("the unreadable record was not deleted")
 	}
+}
+
+// listStore lists what is written to the shared store: "<key> <record>" of every answer.
+type listStore struct {
+	shared.AnswerStore
+	mu      sync.Mutex
+	written []string
+}
+
+func (l *listStore) Put(ctx context.Context, kind shared.AnswerKind, key string, record []byte, ttl time.Duration) error {
+	l.mu.Lock()
+	l.written = append(l.written, key+" "+string(record))
+	l.mu.Unlock()
+	return l.AnswerStore.Put(ctx, kind, key, record, ttl)
+}
+
+// TestR_BAS_020_TheSharedRecordOfAnAnonymousRefusalNamesNoAddress: the refusal kept for one client address (R-BAS-019) serves that
+// address on every replica, and neither its key nor its record in the shared store holds the address.
+func TestR_BAS_020_TheSharedRecordOfAnAnonymousRefusalNamesNoAddress(t *testing.T) {
+	const addr = "198.51.100.77"
+	st := shared.NewLocal(1, nil)
+	st.Shared = func() bool { return true }
+	list := &listStore{AnswerStore: st.Answers}
+	st.Answers = list
+	a := newPkgHarness(t, options{state: st})
+	tag := a.site.tag("team/app", "1")
+	a.askFrom(addr, http.MethodHead, tag)
+	if len(list.written) == 0 {
+		t.Fatal("the refusal was not shared")
+	}
+	for _, w := range list.written {
+		if strings.Contains(w, addr) {
+			t.Errorf("a shared answer holds the client address: %s", w)
+		}
+	}
+	b := newHarness(t, options{state: st, cache: a.cache, main: a.main, clock: a.clock})
+	m := a.mark()
+	if w := b.doFrom(addr, http.MethodHead, tag, nil); w.Code != http.StatusUnauthorized {
+		t.Fatalf("replica B: %d", w.Code)
+	}
+	a.wantCost(t, "the same address at replica B", m, 0, 0, 0)
 }
 
 // TestR_BAS_036_AStaleAnswerInMemoryDoesNotHideTheFreshOneAnotherReplicaShares: replica B keeps its own answers of

@@ -1526,11 +1526,14 @@ without sessions:
   (owner, [Q-BAS-12](#q-bas-12--anonymous-reads-as-on-the-main-installation-with-misses-absorbed-at-the-bastion)): with
   `anonymousReads: false` from the handshake the Bastion answers `401 credentials_required` with the challenge itself, without a
   request; before the first successful handshake the setting is not known and an anonymous request answers `503 unavailable`
-  ([Q-BAS-99](#q-bas-99--a-replica-that-has-not-handshaken-answers-an-anonymous-request-503)); with `true` the anonymous caller's answers are kept under the key `anonymous`, shared by every anonymous caller, since
-  the main installation's decision does not depend on the client address ([authorization.md](authorization.md) R-AUTHZ-029).
-  *Amended on 2026-12-03 ([Q-BAS-560](#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)):*
-  a `401` to a request the Bastion sent without a credential is followed by one check of the anonymous subject; its `none` answers every
-  anonymous request of the repository with `401 credentials_required` and the challenge, without a request, for `bastion.answers.period`.
+  ([Q-BAS-99](#q-bas-99--a-replica-that-has-not-handshaken-answers-an-anonymous-request-503)); with `true` what the anonymous caller may read is kept under the key
+  `anonymous`, shared by every anonymous caller, since the main installation's decision does not depend on the client address
+  ([authorization.md](authorization.md) R-AUTHZ-029). A refusal is kept for the address it was given to: a `401` to a request the
+  Bastion sent without a credential is followed by one check of the anonymous subject, and its `none` answers the later anonymous
+  requests of the repository from that client address (an IPv6 address as its `/64`) with `401 credentials_required` and the challenge,
+  without a request, for `bastion.answers.period`
+  ([Q-BAS-560](#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)).
+  What an anonymous caller is answered on a repository it may not read depends on the requests of its own address alone.
 - **Client address.** R-ARCH-006 with the Bastion's `server.trusted_proxies` and `server.forwarded_header`. For the limits and
   blocks of R-BAS-035 to R-BAS-037 an IPv6 address counts as its `/64`.
 
@@ -1760,7 +1763,8 @@ for the bound (owner, Q-BAS-7):
   the conditional request below at once, collapsed per credential and cache key: one request, as the forward of an uncached path
   costs, so no timing tells a cached path from a missing one. Its marking supplies the shape. A refusal carries none; one check of
   R-BAS-011 in the background, collapsed per credential and repository, then learns it, after the forward of an uncached path alike, and
-  a `none` shape refuses the caller's later reads without a request. A caller whose credential the main installation called `invalid`
+  a `none` shape refuses the caller's later reads without a request. For a request without a credential the check is collapsed per
+  client address as well, and its `none` is kept for that address (R-BAS-019). A caller whose credential the main installation called `invalid`
   gets the `401` of R-BAS-029; a `401` to a request sent without a credential is the anonymous caller's refusal, and the check follows it
   alike ([Q-BAS-560](#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)).
 - **Serve from the cache without a request** when the entry is fresh and the caller is allowed:
@@ -2765,7 +2769,7 @@ Quader's knowledge of credentials and misses:
 
 ```json
 "flood": {
-  "anonymous": {"requestsPerSecond": 50, "burst": 1000, "missesPerMinute": 1000},
+  "anonymous": {"requestsPerSecond": 50, "burst": 2500, "missesPerMinute": 2500},
   "authenticated": {"requestsPerSecond": 200, "burst": 4000, "missesPerMinute": 4000},
   "gui": {"requestsPerSecond": 20, "burst": 100}
 }
@@ -4193,7 +4197,7 @@ Priority: **MVP** · Covers: DIST-025
   [H-1242](#h-1242--every-pull-with-a-registry-token-costs-the-main-installation-its-token-request-and-one-check).
 - **An anonymous registry token is the anonymous caller** ([Q-BAS-168](#q-bas-168--an-anonymous-registry-token-is-the-anonymous-caller-at-the-bastion)).
   The Bastion decodes the payload of R-OCI-005 (`3:<key id>:<readable claims>:<sealed claims>`) without verifying it, and a token whose claims name the anonymous
-  principal is dropped from the request: its answers are those of `anonymous` (R-BAS-019), shared by every anonymous caller, and it is
+  principal is dropped from the request: its answers are those of the anonymous caller (R-BAS-019), and it is
   forwarded without `Authorization`, which the main installation serves as an anonymous request where artifacts are `public` (R-OCI-004
   step 1). Trusting the unverified bit can only lower what is read, because a client can always send no credential. A payload that does
   not decode is a registry token like any other. The reading is `iface.RegistryTokenAnonymous`: the member `a` true in the claims of
@@ -6412,7 +6416,7 @@ at 10 ms an answer is about 1,600 requests a second at the main installation fro
 | 1 | The forward of a miss | one per miss; a cold anonymous pull of an image of two blobs sent four forwards and nothing else (measured); since Q-BAS-531 none of them makes a remote repository fetch from its upstream |
 | 2 | A `404` not marked `absent` | one per request |
 | 3 | `pass` routes | the token service none (measured); search and npm's `-/whoami` one per request; the anonymous `/v2/_catalog` none since RS-22 (measured, [Q-BAS-565](#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off)) |
-| 4 | The check | none per request: one per repository and answer period for all anonymous callers together |
+| 4 | The check | none per request: one per repository and answer period for all anonymous callers together where the anonymous caller reads; one per repository, client address and answer period where it does not |
 | 5 | The background refresh | none per request; one per kept answer and period, counted by no guard |
 | 6 | The conditional request of a private document | none per request: one per document, replica and metadata period (measured: ten reads, one request) |
 | 7 | The probe of a write | one per distinct method and path and metadata period, until E15 |
@@ -7131,7 +7135,7 @@ it:
                       "administrator": "0193a0c6-…"}
       },
       "flood": {
-        "anonymous": {"requestsPerSecond": 50, "burst": 1000, "missesPerMinute": 1000},
+        "anonymous": {"requestsPerSecond": 50, "burst": 2500, "missesPerMinute": 2500},
         "authenticated": {"requestsPerSecond": 200, "burst": 4000, "missesPerMinute": 4000},
         "gui": {"requestsPerSecond": 20, "burst": 100},
         "failedAuth": {"maxFailures": 20, "windowSeconds": 600, "timeoutSeconds": 900},
@@ -19117,7 +19121,7 @@ version 8 (R-BAS-095), and the token request it preceded is forwarded once and k
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The `401` of a request sent without a credential is followed by one check of the anonymous subject, whose `none` is kept (chosen) | `learnShape` admits that `401`; the check answers `none` with `401` for a repository the anonymous caller may not read | The answer is the repository's, as the decision point computes it; an anonymous `401` of one route refuses nothing else | The first anonymous refusal of a repository costs one check more, once per repository and period for every anonymous caller together |
+| (a) The `401` of a request sent without a credential is followed by one check of the anonymous subject, whose `none` is kept for the client address (chosen) | `learnShape` admits that `401`; the check answers `none` with `401` for a repository the anonymous caller may not read | The answer is the repository's, as the decision point computes it; an anonymous `401` of one route refuses nothing else | The first anonymous refusal of a repository costs one check more, once per repository, client address and period |
 | (b) The `401` itself kept as the anonymous shape `none` on the repository | `recordAnswers` | No check | A `401` is one route's answer: a NuGet README or Ansible documentation route of a repository whose wiki is private and whose artifacts are public (R-AUTHZ-034) would refuse every anonymous read of the artifacts for the period |
 | (c) The main installation marks the anonymous refusal with a shape | | No check | A refusal's marking carries no shape (R-BAS-013); the wire changes |
 
@@ -19125,21 +19129,41 @@ version 8 (R-BAS-095), and the token request it preceded is forwarded once and k
 
 | Request | Until 2026-12-03 | Now |
 |---|---|---|
-| The first | one forward | one forward, then one check in the background |
-| Every later one within `bastion.answers.period`, any path, `HEAD` or `GET`, the Bastion's anonymous registry token alike | one forward each | none: the Bastion's `401 credentials_required` with the challenge of the path family |
+| The first of a client address | one forward | one forward, then one check in the background |
+| Every later one of that address within `bastion.answers.period`, any path, `HEAD` or `GET`, the Bastion's anonymous registry token alike | one forward each | none: the Bastion's `401 credentials_required` with the challenge of the path family |
 | A warm Docker pull of a private image with a registry token | 3: the token, the anonymous `HEAD`, the first read of the new token | 2 |
 
 The kept `none` ends at once on a `grants` entry, which a lowered level and every narrowing send (rule 3 of R-BAS-020), and at the end of
 `bastion.answers.period` (5 minutes by default): a raised level sends no `grants` entry and reaches the Bastion within the period, as every
-widening does. With `anonymousReads` off the Bastion answers the challenge before any answer is read (R-BAS-019). The anonymous caller
-learns nothing the main installation's `401` did not tell it. No setting, and no change of the interface.
+widening does. With `anonymousReads` off the Bastion answers the challenge before any answer is read (R-BAS-019). No setting, and no
+change of the interface.
+
+The `none` is kept per client address, with the key the limits count an address by (an IPv4 address, an IPv6 `/64`): what an anonymous
+caller is answered depends on the requests of its own address alone. Callers behind one address share it, as they share the limits, so a
+rollout behind one NAT still costs one forward and one check per repository and period. Clients with addresses of their own cost one
+forward and one check each, which the anonymous ceiling counts (R-BAS-094). A Bastion that sees every client under one address (no trusted
+proxy set) keeps one `none` for all. Requests in flight are still collapsed for all anonymous callers (R-BAS-025): a request that waits
+for another's learns only that the same path was being asked at that moment. The mark that keeps a refused path out of the collapse for a
+minute is the address's own as well.
+
+What the anonymous caller may read stays one answer for every address. A narrowing ends it on every replica with the feed's `grants`
+entry, within `bastion.feed.poll_interval` (rule 3 of R-BAS-020). A check that finds the repository narrowed before that entry arrives
+ends earlier what its replica holds: the shared shape, where it holds one that is not newer than the check, and with it the anonymous URL
+and package answers and copies of documents of the repository obtained no later. What another replica holds, or wrote to the shared store,
+ends with the entry.
 
 Tests (unit, `internal/bastion/engine`, milliseconds each, payloads of bytes):
 `TestR_BAS_085_AWarmDockerPullCostsTheTokenAndTheFirstReadOfItsRegistryToken` (3 requests before, 2 now),
 `TestR_BAS_022_TheAnonymousChallengeIsTheBastionsAfterTheFirst` and
-`TestR_BAS_022_AnAnonymousRefusalOfOnePathRefusesNoOtherOfARepositoryItReads`, which fails against option (b). **Applied in the spec:**
-R-BAS-019, R-BAS-022, H-1242; H-1420 closed; code: `learnShape` and `anonymousRefusal` in
-[background.go](../../internal/bastion/engine/background.go), `errShapeNone` in [respond.go](../../internal/bastion/engine/respond.go),
+`TestR_BAS_022_AnAnonymousRefusalOfOnePathRefusesNoOtherOfARepositoryItReads`, which fails against option (b);
+`TestR_BAS_022_AnAnonymousCallerLearnsNothingOfWhatAnotherAddressAsked`, `TestR_BAS_020_WhatTheAnonymousCallerReadsIsSharedByEveryAddress`,
+`TestR_BAS_022_ANarrowedRepositoryRefusesEveryAddress`, `TestR_BAS_025_AnAnonymousRefusalMarksItsPathForItsOwnAddressAlone` and
+`TestR_BAS_020_TheSharedRecordOfAnAnonymousRefusalNamesNoAddress`.
+**Applied in the spec:** R-BAS-019, R-BAS-022, R-BAS-094, H-1242; H-1420 closed; code: `learnShape`, `anonymousRefusal` and `checkOwner`
+in [background.go](../../internal/bastion/engine/background.go), `anonymousAt` in
+[credential.go](../../internal/bastion/engine/credential.go), `shapeFor`, `keepShape` and `dropAnonymous` in
+[answerstore.go](../../internal/bastion/engine/answerstore.go), `volatileKeyOf` in
+[readflow.go](../../internal/bastion/engine/readflow.go), `errShapeNone` in [respond.go](../../internal/bastion/engine/respond.go),
 whose `401` now says "A credential that may read this repository is needed." instead of "anonymous access is off".
 
 ### Q-BAS-561 · A Bastion reports its cache hits per content once a minute, and the cleanup condition waits for its reports

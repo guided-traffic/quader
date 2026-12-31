@@ -11783,3 +11783,13 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Chart, `test/chart` | `TestR_BAS_042_TheChartPassesTheTracePeersAndNamesNone`: three renders | 0.23 s | the chart | the chart leg, below 1 s |
 
 No unit, integration or end-to-end case. With 25 formats the same.
+
+## 703. What the anonymous refusal per client address adds (SRF-ASKEDLATELY-1, 2026-12-31)
+
+Measured on the first development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | `TestR_BAS_022_AnAnonymousCallerLearnsNothingOfWhatAnotherAddressAsked`, `TestR_BAS_020_WhatTheAnonymousCallerReadsIsSharedByEveryAddress`, `TestR_BAS_022_ANarrowedRepositoryRefusesEveryAddress`, `TestR_BAS_025_AnAnonymousRefusalMarksItsPathForItsOwnAddressAlone`, `TestR_BAS_020_TheSharedRecordOfAnAnonymousRefusalNamesNoAddress` | 0.05 s together | bytes | the unit leg, below 0.1 s |
+
+No integration or end-to-end case. With 25 formats the same.

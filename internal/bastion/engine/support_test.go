@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -711,8 +712,14 @@ func (h *harness) get(path string, hdr ...string) *httptest.ResponseRecorder {
 
 func (h *harness) do(method, path string, body io.Reader, hdr ...string) *httptest.ResponseRecorder {
 	h.t.Helper()
+	return h.doFrom("203.0.113.7", method, path, body, hdr...)
+}
+
+// doFrom sends a request as do, from the client address addr.
+func (h *harness) doFrom(addr, method, path string, body io.Reader, hdr ...string) *httptest.ResponseRecorder {
+	h.t.Helper()
 	r := httptest.NewRequest(method, "https://packages.example.com"+path, body)
-	r.RemoteAddr = "203.0.113.7:4711"
+	r.RemoteAddr = net.JoinHostPort(addr, "4711")
 	for i := 0; i+1 < len(hdr); i += 2 {
 		r.Header.Set(hdr[i], hdr[i+1])
 	}

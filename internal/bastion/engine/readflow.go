@@ -61,7 +61,7 @@ func (e *engine) attempt(q *rq) (again bool) {
 	ctx := q.ctx()
 	e.computeKey(q) // a fetch the request waited for may have taught the Vary of the target
 	e.learnVaryFromCache(ctx, q)
-	shape := e.answers.shape(ctx, q.cred.key, q.repo)
+	shape := e.shapeFor(ctx, q)
 	if shape != nil && shape.Read == iface.ReadNone {
 		e.refuseNone(q, shape)
 		return false
@@ -77,7 +77,7 @@ func (e *engine) attempt(q *rq) (again bool) {
 			return again
 		}
 	}
-	shape = e.answers.shape(ctx, q.cred.key, q.repo)
+	shape = e.shapeFor(ctx, q)
 	if e.fromNegative(q, shape) {
 		return false
 	}
@@ -444,13 +444,18 @@ func (e *engine) isVolatile(key string) bool {
 }
 
 // volatileKeyOf is the mark of the caller for the request's cache key; a cache key starts with "/", a
-// credential key never does, so the two kinds of mark cannot meet. The senders of a loop mark are callers of their own: every
-// anonymous caller has one credential key, and what one of them receives for a mark says nothing about the others' answers.
+// credential key never does, so the two kinds of mark cannot meet. An anonymous caller is its client address here, as for a kept
+// refusal (keepShape): how a path refused to one address is fetched for another says nothing about it (Q-BAS-560). The senders of a
+// loop mark are callers of their own: what one of them receives for a mark says nothing about the others' answers.
 func volatileKeyOf(q *rq) string {
-	if q.marked() {
-		return "marked|" + q.cred.key + "|" + q.cacheKey
+	owner := q.cred.key
+	if q.cred.anonymous {
+		owner = anonymousAt(q.addr)
 	}
-	return q.cred.key + "|" + q.cacheKey
+	if q.marked() {
+		return "marked|" + owner + "|" + q.cacheKey
+	}
+	return owner + "|" + q.cacheKey
 }
 
 // markVolatile marks the cache key for every caller: what the main installation answered does not depend on

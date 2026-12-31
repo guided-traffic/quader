@@ -27,8 +27,8 @@ func (e *engine) refreshShape(q *rq, shape *answerVal) {
 // credential the answer did not accept gets no check (recordAnswers keeps that answer), and neither does an answer that says
 // nothing about rights (a limit's 429, a failure), nor one whose marking carried the shape (recordAnswers kept it); a marking that
 // names another caller carried none of this one's (Q-BAS-15530). A 401 to a request the Bastion sent without a credential is the
-// anonymous caller's, whatever subject its marking states (R-BAS-013): its check answers the anonymous shape on the repository, which
-// every anonymous caller shares, and a none answers their challenge at the Bastion from then on (Q-BAS-560).
+// anonymous caller's, whatever subject its marking states (R-BAS-013): its check answers the anonymous shape on the repository, and a
+// none answers the challenge of the request's address at the Bastion from then on (keepShape, Q-BAS-560).
 func (e *engine) learnShape(q *rq, status int, m iface.Marking) {
 	accepted := m.Subject.Kind == iface.SubjectToken || m.Subject.Kind == iface.SubjectAnonymous || anonymousRefusal(q, status)
 	if q.repo == "" || q.fam == forwardable.FamilyLink || status == http.StatusTooManyRequests || status >= http.StatusInternalServerError ||
@@ -45,14 +45,14 @@ func anonymousRefusal(q *rq, status int) bool {
 }
 
 // checkInBackground sends one check for the caller's credential and the request's repository in the background, collapsed per
-// credential and repository, unless the shape answer kept now is usable and not in the last fifth of its period: a refresh or
+// credential and repository (checkOwner), unless the shape answer kept now is usable and not in the last fifth of its period: a refresh or
 // learn that ended meanwhile stored it (R-BAS-020). The token string outlives its request for the duration of that check only
 // (H-447).
 func (e *engine) checkInBackground(q *rq) {
 	if (q.cred.anonymous && !e.anonymousReads()) || !q.cred.keeps() || !e.d.Link.Reachable() || !e.shapeDue(q) {
 		return
 	}
-	key := "refresh|" + q.cred.key + "|" + q.repo
+	key := "refresh|" + e.checkOwner(q) + "|" + q.repo
 	c, leader := e.checks.join(key)
 	if !leader {
 		return
@@ -88,10 +88,19 @@ func (e *engine) checkInBackground(q *rq) {
 	}
 }
 
+// checkOwner is whose check of the request's repository one check in the background is: the credential's, and for an anonymous caller
+// the address's own unless the anonymous callers share a usable answer on the repository, which one check renews for them all.
+func (e *engine) checkOwner(q *rq) string {
+	if q.cred.anonymous && e.answers.shape(context.Background(), q.cred.key, q.repo) == nil {
+		return anonymousAt(q.addr)
+	}
+	return q.cred.key
+}
+
 // shapeDue reports whether the caller has no usable shape answer on the request's repository, or one in the last fifth of its
 // period.
 func (e *engine) shapeDue(q *rq) bool {
-	cur := e.answers.shape(context.Background(), q.cred.key, q.repo)
+	cur := e.shapeFor(context.Background(), q)
 	return cur == nil || e.now().Sub(cur.ObtainedAt) >= e.cfg.Answers.Period/5*4
 }
 
@@ -121,6 +130,6 @@ func (e *engine) recordCheck(ctx context.Context, cred credential, repo, addr st
 	}
 	rr.Read = capRead(cred, rr.Read)
 	shape = &answerVal{Answer: answerBase(answers.Shape, r.sentAt, sub, repo), Read: rr.Read, Status: rr.Status}
-	e.answers.put(ctx, answers.Shape, shapeKey(cred.key, repo), shape)
+	e.keepShape(ctx, cred, addr, repo, shape)
 	return shape
 }

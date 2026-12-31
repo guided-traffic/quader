@@ -15,8 +15,13 @@ import (
 )
 
 // anonymousKey is the credential key of every anonymous caller (R-BAS-019): the main installation's decision
-// does not depend on the client address, so the answers are shared.
+// does not depend on the client address, so what they may read is shared. A refusal is kept per address (anonymousAt).
 const anonymousKey = "anonymous"
+
+// anonymousAt is the key of the anonymous callers of one client address, under which the shape none and the mark of a
+// refused path are kept (R-BAS-019, Q-BAS-560). addr is the key the limits count the address by. No other credential key holds an "@", so the key of an address
+// meets none of them.
+func anonymousAt(addr string) string { return anonymousKey + "@" + addr }
 
 // credential is what a request presents (R-BAS-019). The token string is held for the duration of the request
 // only; every answer is keyed by [credential.key], the SHA-256 of the token string, for every presentation but Bearer with the

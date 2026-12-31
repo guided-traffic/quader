@@ -506,7 +506,7 @@ func (e *engine) followFill(q *rq, r *fillRun) (again bool) {
 	if q.fam == forwardable.FamilyLink {
 		q.repo = r.ent.Repository // a link names its repository only through what was kept for it (attemptLink)
 	}
-	shape := e.answers.shape(ctx, q.cred.key, q.repo)
+	shape := e.shapeFor(ctx, q)
 	if shape != nil && shape.Read == iface.ReadNone {
 		e.refuseNone(q, shape)
 		return false

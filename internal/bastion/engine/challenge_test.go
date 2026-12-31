@@ -4,8 +4,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
@@ -191,4 +194,221 @@ func TestR_BAS_022_AnAnonymousRefusalOfOnePathRefusesNoOtherOfARepositoryItReads
 	if checks != 1 || forwards != 1 {
 		t.Fatalf("the refused path cost %d checks and %d forwards, want one of each", checks, forwards)
 	}
+}
+
+// anonAnswer is what an anonymous caller sees of one answer, and what its request cost the main installation.
+type anonAnswer struct {
+	Code                          int
+	Header                        http.Header
+	Body                          string
+	Checks, Conditional, Forwards int
+}
+
+// askFrom sends one anonymous request from the client address and waits for what it started. The repository's name in the answer is
+// replaced, so that the answers for two repositories compare.
+func (p *pkgHarness) askFrom(addr, method, path string) anonAnswer {
+	p.t.Helper()
+	repo, m := pkgRepoOf(path), p.mark()
+	w := p.doFrom(addr, method, path, nil)
+	p.e.wg.Wait()
+	a := anonAnswer{Code: w.Code, Header: http.Header{}, Body: strings.ReplaceAll(w.Body.String(), repo, "<repo>")}
+	for k, vs := range w.Header() {
+		for _, v := range vs {
+			a.Header.Add(k, strings.ReplaceAll(v, repo, "<repo>"))
+		}
+	}
+	a.Checks, a.Conditional, a.Forwards = p.cost(m)
+	return a
+}
+
+// TestR_BAS_022_AnAnonymousCallerLearnsNothingOfWhatAnotherAddressAsked: what an anonymous caller is answered on a repository it may
+// not read, and what its requests cost, depend on the requests of its own address alone (R-BAS-019, Q-BAS-560): a repository another
+// address asked for answers it as one nobody asked for does, at its first request and at every later one. An IPv6 /64 is one
+// address, as the limits count it.
+func TestR_BAS_022_AnAnonymousCallerLearnsNothingOfWhatAnotherAddressAsked(t *testing.T) {
+	const asked, unasked = pkgRepo, "web/other"
+	const a, b = "198.51.100.1", "198.51.100.2"
+	paths := []struct{ name, method, path string }{
+		{"a path without an image's name", http.MethodGet, "/v2/<repo>/manifests/1"},
+		{"a tag by HEAD", http.MethodHead, "/v2/<repo>/team/app/manifests/1"},
+		{"a tag by GET", http.MethodGet, "/v2/<repo>/team/app/manifests/1"},
+		{"a file", http.MethodGet, "/files/<repo>/tools/app.bin"},
+	}
+	of := func(path, repo string) string { return strings.ReplaceAll(path, "<repo>", repo) }
+	for _, first := range paths {
+		t.Run("first "+first.name, func(t *testing.T) {
+			p := newPkgHarness(t, options{})
+			for _, c := range paths {
+				p.askFrom(a, c.method, of(c.path, asked))
+			}
+			// The first request of an address differs from its later ones, so each path is the first once.
+			order := []struct{ name, method, path string }{first}
+			order = append(order, paths...)
+			for i, c := range order {
+				got, want := p.askFrom(b, c.method, of(c.path, asked)), p.askFrom(b, c.method, of(c.path, unasked))
+				if !reflect.DeepEqual(got, want) {
+					t.Errorf("request %d, %s: the repository another address asked for answered\n%+v\nand the one nobody asked for\n%+v", i, c.name, got, want)
+				}
+				if want.Code != http.StatusUnauthorized {
+					t.Fatalf("request %d, %s: %d, want 401", i, c.name, want.Code)
+				}
+				if n := got.Checks + got.Conditional + got.Forwards; i > 0 && n != 0 {
+					t.Errorf("request %d, %s: a later request of the address cost %d requests, want none", i, c.name, n)
+				}
+			}
+		})
+	}
+	t.Run("an IPv6 /64 is one address", func(t *testing.T) {
+		p := newPkgHarness(t, options{})
+		tag := of(paths[1].path, asked)
+		p.askFrom("2001:db8:1:1::1", http.MethodHead, tag)
+		if got := p.askFrom("2001:db8:1:1::2", http.MethodHead, tag); got.Code != http.StatusUnauthorized || got.Checks+got.Forwards != 0 {
+			t.Errorf("another address of the /64: %+v, want the kept refusal", got)
+		}
+		if got := p.askFrom("2001:db8:1:2::1", http.MethodHead, tag); got.Code != http.StatusUnauthorized || got.Checks != 1 || got.Forwards != 1 {
+			t.Errorf("an address of another /64: %+v, want one forward and one check", got)
+		}
+	})
+}
+
+// TestR_BAS_025_AnAnonymousRefusalMarksItsPathForItsOwnAddressAlone: the mark that keeps a refused path out of the collapse for a
+// minute (Q-BAS-125) is the address's own for an anonymous caller: two requests of another address at once for a path that was refused
+// share one fetch, as they do for a path nobody asked for, and those of the refused address go side by side.
+func TestR_BAS_025_AnAnonymousRefusalMarksItsPathForItsOwnAddressAlone(t *testing.T) {
+	const a, b = "198.51.100.1", "198.51.100.2"
+	// atOnce is how many forwards two requests at once from the address send while the main installation holds its answers.
+	atOnce := func(t *testing.T, addr, repo string) (forwards int) {
+		synctest.Test(t, func(t *testing.T) {
+			p := newPkgHarness(t, options{})
+			p.askFrom(a, http.MethodGet, "/v2/"+pkgRepo+"/team/app/manifests/1")
+			// The refusal kept for the address would answer it without a request: its period ends, the mark's minute does not.
+			p.e.answers.DropAll()
+			answer, viaSite := make(chan struct{}), p.main.doFn
+			p.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+				<-answer
+				return viaSite(f)
+			}
+			m := p.mark()
+			var both sync.WaitGroup
+			for range 2 {
+				both.Go(func() { p.doFrom(addr, http.MethodGet, "/v2/"+repo+"/team/app/manifests/1", nil) })
+			}
+			synctest.Wait()
+			_, _, forwards = p.cost(m)
+			close(answer)
+			both.Wait()
+			p.e.wg.Wait()
+		})
+		return forwards
+	}
+	for _, c := range []struct {
+		name, addr, repo string
+		want             int
+	}{
+		{"another address, the refused path", b, pkgRepo, 1},
+		{"another address, a path nobody asked for", b, "web/other", 1},
+		{"the refused address, its path", a, pkgRepo, 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := atOnce(t, c.addr, c.repo); got != c.want {
+				t.Errorf("two requests at once sent %d forwards, want %d", got, c.want)
+			}
+		})
+	}
+}
+
+// TestR_BAS_020_WhatTheAnonymousCallerReadsIsSharedByEveryAddress: what the anonymous caller may read is one answer for every address
+// (R-BAS-019): an address that asks for the first time is served from the cache without a request, and in the last fifth of the
+// answers' period requests from several addresses renew the answer by one check.
+func TestR_BAS_020_WhatTheAnonymousCallerReadsIsSharedByEveryAddress(t *testing.T) {
+	p := newPkgHarness(t, options{})
+	blob := p.site.blob("team/app", "s", 16)
+	p.site.anon = &pkgReader{id: "anon", read: iface.ReadFull}
+	if got := p.askFrom("198.51.100.1", http.MethodGet, blob); got.Code != http.StatusOK {
+		t.Fatalf("the first address: %+v", got)
+	}
+	if got := p.askFrom("198.51.100.2", http.MethodGet, blob); got.Code != http.StatusOK || got.Checks+got.Conditional+got.Forwards != 0 {
+		t.Fatalf("the second address: %+v, want the cached bytes without a request", got)
+	}
+
+	p.clock.advance(p.cfg.Bastion.Answers.Period / 5 * 4)
+	answerCheck := make(chan struct{})
+	viaSite := p.main.checkFn
+	p.main.checkFn = func(r iface.CheckRequest) (iface.CheckAnswer, error) {
+		<-answerCheck
+		return viaSite(r)
+	}
+	m := p.mark()
+	for _, addr := range []string{"198.51.100.1", "198.51.100.2", "2001:db8::1"} {
+		if w := p.doFrom(addr, http.MethodGet, blob, nil); w.Code != http.StatusOK {
+			t.Errorf("%s in the last fifth of the period: %d", addr, w.Code)
+		}
+	}
+	close(answerCheck)
+	p.e.wg.Wait()
+	p.wantCost(t, "three addresses in the last fifth of the period", m, 1, 0, 0)
+}
+
+// TestR_BAS_022_ANarrowedRepositoryRefusesEveryAddress: a refusal is kept for the address it was given to, and yet no address is served
+// what the anonymous callers shared before it: the check that finds a repository narrowed ends their answers on it, those on a
+// path and the copies of a document alike; and a grants entry of the feed ends the kept refusals of every address at once.
+func TestR_BAS_022_ANarrowedRepositoryRefusesEveryAddress(t *testing.T) {
+	const a, b = "198.51.100.1", "198.51.100.2"
+	narrow := func(p *pkgHarness) {
+		p.site.mu.Lock()
+		p.site.anon = &pkgReader{id: "anon", read: iface.ReadNone}
+		p.site.mu.Unlock()
+	}
+	for _, read := range []iface.Read{iface.ReadFull, iface.ReadPartial} {
+		t.Run("a check that finds it narrowed, "+string(read)+" before", func(t *testing.T) {
+			p := newPkgHarness(t, options{})
+			blob, tag, other := p.site.blob("team/app", "n", 16), p.site.tag("team/app", "1"), p.site.tag("team/app", "2")
+			p.site.anon = &pkgReader{id: "anon", read: read}
+			p.read(t, blob, p.full) // the anonymous caller's read is then a conditional request, whose 304 keeps an answer on the path
+			for _, path := range []string{blob, tag} {
+				for range 2 {
+					if got := p.askFrom(b, http.MethodGet, path); got.Code != http.StatusOK {
+						t.Fatalf("%s before: %+v", path, got)
+					}
+				}
+			}
+			narrow(p)
+			p.clock.advance(time.Second)
+			if got := p.askFrom(a, http.MethodGet, other); got.Code != http.StatusUnauthorized && read == iface.ReadPartial {
+				t.Fatalf("an uncached path once narrowed: %+v", got)
+			}
+			// The check of the last fifth of the period, or of the refusal above, answers none.
+			ans, err := p.site.checkFn(iface.CheckRequest{Repository: pkgRepo})
+			if err != nil {
+				t.Fatal(err)
+			}
+			p.e.recordCheck(t.Context(), credential{anonymous: true, key: anonymousKey}, pkgRepo, a, checkResult{answer: ans, sentAt: p.clock.now()})
+			for _, path := range []string{blob, tag} {
+				if got := p.askFrom(b, http.MethodGet, path); got.Code != http.StatusUnauthorized {
+					t.Errorf("%s was served to another address after the check: %+v", path, got)
+				}
+			}
+		})
+	}
+	t.Run("a grants entry ends the refusals of two addresses", func(t *testing.T) {
+		p := newPkgHarness(t, options{})
+		tag := p.site.tag("team/app", "1")
+		for _, addr := range []string{a, b} {
+			p.askFrom(addr, http.MethodHead, tag)
+			if got := p.askFrom(addr, http.MethodHead, tag); got.Checks+got.Forwards != 0 {
+				t.Fatalf("%s: the refusal is not kept: %+v", addr, got)
+			}
+		}
+		p.site.mu.Lock()
+		p.site.anon = &pkgReader{id: "anon", read: iface.ReadFull}
+		p.site.mu.Unlock()
+		p.clock.advance(time.Second)
+		p.feed.Record(iface.FeedEntry{ID: "g1", Kind: iface.FeedGrants}, p.clock.now())
+		p.clock.advance(answersSkew)
+		for _, addr := range []string{a, b} {
+			if got := p.askFrom(addr, http.MethodHead, tag); got.Code != http.StatusOK {
+				t.Errorf("%s after the grants entry: %+v", addr, got)
+			}
+		}
+	})
 }

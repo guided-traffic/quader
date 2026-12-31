@@ -51,8 +51,10 @@ whose disagreement with the main installation could serve bytes.
   per-address miss budget (R-BAS-035), and anonymous misses can hold only a share of the concurrency budget towards the main
   installation (R-BAS-025). Spread over many addresses, they still take that share (H-388). An anonymous token request is answered by
   the Bastion itself, and a document filtered for the anonymous caller is kept for the metadata period, so neither reaches the main
-  installation per request (R-BAS-094). A repository the anonymous caller may not read costs one forward and one check per answer period,
-  for every anonymous caller together; the Bastion answers the challenge in between
+  installation per request (R-BAS-094). A repository the anonymous caller may not read costs one forward and one check per client
+  address and answer period; the Bastion answers that address's challenge in between, and what it answers one address does not depend on
+  another's requests. An address is what the Bastion sees: callers behind one NAT are one address, and behind a proxy that
+  `server.trusted_proxies` does not list every client is
   ([Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)).
 - **With guessed or stolen tokens.** A malformed token is refused without a request (R-AUTH-022's checksum). More than 20 tokens that
   the main installation rejected put their address into a timeout in which unverified credentials are refused without a request, while

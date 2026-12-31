@@ -130,8 +130,17 @@ func (s *pkgSite) checkFn(req iface.CheckRequest) (iface.CheckAnswer, error) {
 	return iface.CheckAnswer{Subject: sub, Repository: &rr}, nil
 }
 
+// pkgRepoOf is the repository a path names, which the marking of its answer names too: every repository answers as pkgRepo does.
+func pkgRepoOf(path string) string {
+	if p := strings.Split(path, "/"); len(p) > 4 && (p[1] == "v2" || p[1] == "files") {
+		return p[2] + "/" + p[3]
+	}
+	return pkgRepo
+}
+
 func (s *pkgSite) doFn(f mainclient.Forward) (*mainclient.Response, error) {
 	path := f.Request.URL.Path
+	repo := pkgRepoOf(path)
 	tok := tokenOf(f.Request.Header)
 	sub, r, ok := s.subject(tok)
 	s.mu.Lock()
@@ -141,8 +150,8 @@ func (s *pkgSite) doFn(f mainclient.Forward) (*mainclient.Response, error) {
 		// The coarse check refused the anonymous caller: the challenge, marked invalid like every 401, with the route's repository
 		// and no shape (R-BAS-013); its realm is the Bastion's, as the main installation renders it for the host it answers
 		// for (R-BAS-017).
-		return resp(http.StatusUnauthorized, marking(iface.ClassPass, "", pkgRepo, iface.Subject{Kind: iface.SubjectInvalid}),
-			http.Header{"Www-Authenticate": {registryChallengeOfTheBastion + appScope}}, ""), nil
+		return resp(http.StatusUnauthorized, marking(iface.ClassPass, "", repo, iface.Subject{Kind: iface.SubjectInvalid}),
+			http.Header{"Www-Authenticate": {registryChallengeOfTheBastion + strings.ReplaceAll(appScope, pkgRepo, repo)}}, ""), nil
 	}
 	if !ok {
 		return resp(http.StatusUnauthorized, marking(iface.ClassPass, "", "", sub), http.Header{"Www-Authenticate": {`Bearer realm="x"`}}, ""), nil
@@ -154,15 +163,15 @@ func (s *pkgSite) doFn(f mainclient.Forward) (*mainclient.Response, error) {
 	if r.read == iface.ReadNone {
 		// The coarse check refused: the main installation computes no shape for a refused read, so the marking carries none
 		// (R-BAS-013, Q-BAS-71).
-		return resp(http.StatusNotFound, marking(iface.ClassPass, "", pkgRepo, sub), nil, `{"errors":[{"code":"NAME_UNKNOWN"}]}`), nil
+		return resp(http.StatusNotFound, marking(iface.ClassPass, "", repo, sub), nil, `{"errors":[{"code":"NAME_UNKNOWN"}]}`), nil
 	}
 	if !found || (r.may != nil && !r.may[it.pkg]) {
-		return resp(http.StatusNotFound, marking(iface.ClassPass, r.read, pkgRepo, sub), nil, `{"errors":[{"code":"MANIFEST_UNKNOWN"}]}`), nil
+		return resp(http.StatusNotFound, marking(iface.ClassPass, r.read, repo, sub), nil, `{"errors":[{"code":"MANIFEST_UNKNOWN"}]}`), nil
 	}
 	if !overridden {
 		pkg = it.pkg
 	}
-	m := marking(iface.ClassArtifact, r.read, pkgRepo, sub)
+	m := marking(iface.ClassArtifact, r.read, repo, sub)
 	if pkg != "" {
 		m.Package, m.PackageRead = pkg, r.packageRead(pkg)
 	}

@@ -338,7 +338,7 @@ func (e *engine) recordAnswers(q *rq, resp *mainclient.Response, sent time.Time)
 		if read == iface.ReadNone {
 			status = resp.Status
 		}
-		e.answers.put(ctx, answers.Shape, shapeKey(q.cred.key, q.repo), &answerVal{Answer: answerBase(answers.Shape, sent, sub, q.repo), Read: read, Status: status})
+		e.keepShape(ctx, q.cred, q.addr, q.repo, &answerVal{Answer: answerBase(answers.Shape, sent, sub, q.repo), Read: read, Status: status})
 		if read == iface.ReadPartial && m.Package != "" {
 			e.putPackage(ctx, q.cred, q.repo, m.Package, m.PackageRead, sent, sub)
 		}

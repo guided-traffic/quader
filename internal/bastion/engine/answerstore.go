@@ -248,8 +248,47 @@ func (s *answerStore) credential(ctx context.Context, credKey string) *answerVal
 
 func shapeKey(credKey, repo string) string { return credKey + "|" + repo }
 
+// shape returns the usable shape answer under a credential key. The request flow asks shapeFor, which knows where the anonymous
+// caller's stands.
 func (s *answerStore) shape(ctx context.Context, credKey, repo string) *answerVal {
 	return s.get(ctx, answers.Shape, shapeKey(credKey, repo))
+}
+
+// shapeFor returns the usable shape answer of the request's caller on its repository, or nil. For the anonymous caller it is the one
+// every anonymous caller shares, and only where there is none the refusal of the request's own address (keepShape). The shared one is
+// asked first, so a repository the anonymous caller reads costs one look-up.
+func (e *engine) shapeFor(ctx context.Context, q *rq) *answerVal {
+	v := e.answers.shape(ctx, q.cred.key, q.repo)
+	if v == nil && q.cred.anonymous {
+		v = e.answers.shape(ctx, anonymousAt(q.addr), q.repo)
+	}
+	return v
+}
+
+// keepShape keeps a shape answer of a caller from the address addr. The anonymous caller's none is kept for that address alone: what an
+// anonymous caller is answered on a repository it may not read depends on the requests of its own address (R-BAS-019, Q-BAS-560).
+// A none that finds a usable answer the anonymous callers share, and not a newer one, says that the repository was narrowed: what they
+// share on it ends with that answer (dropAnonymous), and every address asks again.
+func (e *engine) keepShape(ctx context.Context, cred credential, addr, repo string, v *answerVal) {
+	if !cred.anonymous || v.Read != iface.ReadNone {
+		e.answers.put(ctx, answers.Shape, shapeKey(cred.key, repo), v)
+		return
+	}
+	e.answers.put(ctx, answers.Shape, shapeKey(anonymousAt(addr), repo), v)
+	if cur := e.answers.shape(ctx, cred.key, repo); cur != nil && !cur.ObtainedAt.After(v.ObtainedAt) {
+		e.answers.drop(ctx, answers.Shape, shapeKey(cred.key, repo))
+		e.answers.dropAnonymous(repo, v.ObtainedAt)
+	}
+}
+
+// dropAnonymous ends what this replica holds for every anonymous caller of a repository beside the shape: the URL and package answers
+// and the copies of documents obtained no later than at. The refusals kept per address stay. It walks every answer, so it runs only
+// where a shared answer ended, which no request for a repository nobody may read brings about. What another replica holds or wrote to
+// the shared store, and what this one holds where no shared shape stood, ends with the grants entry of the narrowing (R-BAS-020 rule 3).
+func (s *answerStore) dropAnonymous(repo string, at time.Time) {
+	s.dropWhere(func(a answers.Answer) bool {
+		return a.Repository == repo && a.TokenID == "" && a.Kind != answers.Shape && !a.ObtainedAt.After(at)
+	})
 }
 
 func urlKey(credKey, cacheKey string) string { return credKey + "|" + cacheKey }

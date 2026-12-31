@@ -22,7 +22,7 @@ that starts without reaching the main installation uses the figures it stored la
 | Blocking | 3,000 refusals in a minute block the address for 15 minutes, doubling up to 24 hours | Only a flood: twice the anonymous rate, or 1.25 times the rate with a credential |
 | `edgeLimit.requestsPerSecond`, `edgeLimit.connections` | 2,500 a second, 1,024 at once, refused `429` by the ingress | A warm `dotnet restore` of 1,000 packages: 2,001 in a second; a cold one: 1,000 at once |
 
-Every request counts, also a scanner's `/.env`, so a scanner is blocked like any flood. The figures
+Every request counts, a scanner's `/.env` too. The figures
 count per address, not per person: list a NAT of many build jobs under **Networks without flood protection** and in
 `edgeLimit.exemptCIDRs`. Keep the edge's figure above the figure with a credential; the card warns otherwise. Another ingress
 controller ignores the edge's annotations; behind a load balancer that hides client addresses, switch on its proxy protocol.
@@ -34,20 +34,19 @@ one, each still holds its part of the slots. Change the number of replicas in th
 
 All anonymous clients together may send the main installation 100 requests a second, a burst of 2,000 and 36,000 an hour by default.
 What the Bastion serves from its cache does not count. Above it an anonymous client gets `503` with a time to retry; signed-in
-clients and cached content are served. The hour holds about 75 cold `npm ci` of 475 packages.
+clients are served. The hour holds about 75 cold `npm ci` of 475 packages. Where a repository needs a credential, the
+first request without one from each address to that repository counts as two, once in five minutes.
 
 ## Anonymous clients and remote repositories
 
 An anonymous client never makes a remote repository fetch from its upstream: it gets what the remote holds, and a version nobody
-fetched yet answers `403 populate_not_permitted`. To give anonymous visitors new
-versions, make the remote a [mirror](../administer/remote-repositories.md#mirror) or give the clients a token.
+fetched yet answers `403 populate_not_permitted`. For new versions, make the remote a [mirror](../administer/remote-repositories.md#mirror) or give the clients a token.
 
 ## The throughput
 
 A Bastion reads at most 200 MB/s from the main installation and the object store together, its anonymous clients a quarter of it, by
 default. Set it to its share of the link between the two networks; what it serves from its cache does not cross it.
-At the cap running downloads share it. A new download that would wait longer than the queue time, 5 s, gets `503` with
-`Retry-After`.
+At the cap running downloads share it. A new one that would wait longer than 5 s gets `503` with `Retry-After`.
 
 ## Limits on the card
 
@@ -90,7 +89,7 @@ wait in words. On the ClamAV definitions it is `503`. NuGet, Ansible and Conan c
 at a time; the sentence names the whole wait.
 
 A token the installation rejected is refused by the Bastion itself for five minutes by default (`bastion.answers.period`), at
-`docker login` too. If you enable its owner again, it works there by then at the latest. Meanwhile it counts as one failed
+`docker login` too, also after you enable its owner again. Meanwhile it counts as one failed
 sign-in, however many requests a build sends, so colleagues behind the same address keep signing in. A missing or mistyped token, or
 an account password, does not count.
 With `auth.clients.basic.enabled` off, a Bastion refuses a token sent as a password itself, `401`, from its next handshake on: within a

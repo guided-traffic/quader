@@ -773,11 +773,12 @@ entry the URL answers of its repositories, not their package answers), and they 
 bucket backend and Valkey `shared.FlightLock` makes the other replicas wait (`waitRemote`, at most 30 s); a lock that cannot be asked
 returns `held` with an error and the replica fetches itself. A waiter of the replica's own flight waits at most `collapseWait` (30 s) and then answers `503 busy` (`waitLeader`). A miss decides on what it read from the cache before it joins, so `miss` closes two windows: a request whose cache key already carries the Vary waits for a flight still led under the plain key (a fetch that began before the replica knew the names and has not stored its entry yet), and a request that becomes the leader of a flight finds the entry the just-ended flight left (`leftEntry`) and decides again instead of fetching a second time (R-BAS-018, R-BAS-025).
 A key whose last fetch left nothing shareable is marked for a minute and not collapsed (Q-BAS-86): a mark that depends on the caller's rights (a refusal, a private document) is the caller's own
-(`markVolatileFor`, keyed by credential and cache key), a mark that does not (a search, a document or an artifact that cannot be kept) is the key's (`markVolatile`, Q-BAS-125).
+(`markVolatileFor`, keyed by credential and cache key, for an anonymous caller by its client address), a mark that does not (a search, a document or an artifact that cannot be kept) is the key's (`markVolatile`, Q-BAS-125).
 
 **Background**: `Start` runs the janitor (every minute: answers past period and grace, the feed entries no answer can depend on, the negative entries past their period, the registries' expired
 items); a shape answer used in the last fifth of its period is refreshed, and one an answer did not teach is learned (`learnShape`), by one check
-collapsed per credential and repository in a task `Drain` waits for (`checkInBackground`). No check asks a package: package answers come with the
+collapsed per credential and repository, and per client address for an anonymous caller whose repository has no shared answer, in a task
+`Drain` waits for (`checkInBackground`). No check asks a package: package answers come with the
 markings and renew by use, through the conditional request (Q-BAS-544). A request reads its answers before it reaches a collapse, so a check that
 ended in between has already stored its result: `checkInBackground` reads the answer again before it sends a check (`shapeDue`), and a late
 caller costs no second one. Nothing else
@@ -894,8 +895,8 @@ set-up's last feed entry (a younger entry makes every cached entry stale, R-BAS-
 | Docker, cold (for reference) | 16: 15 forwards (the token, the two `HEAD`s, the manifest, the config, ten layers), one probe | 16, the same | — |
 
 Since this measurement the probe is gone (interface version 8, R-BAS-095) and the anonymous `HEAD` is answered at the Bastion after one
-check per repository and answer
-period ([Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)):
+check per repository, client address and answer period
+([Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)):
 derived, a warm Docker pull costs 2 and a containerd pull 3 to 4. The Docker figure is held by the engine's unit test
 `TestR_BAS_085_AWarmDockerPullCostsTheTokenAndTheFirstReadOfItsRegistryToken`; the clients were not measured again.
 
