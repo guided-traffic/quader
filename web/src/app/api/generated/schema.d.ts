@@ -24723,7 +24723,8 @@ export interface components {
          *           "interfaceVersion": 9,
          *           "baseUrl": "https://packages.example.com",
          *           "edgeLimit": "rps=200; connections=1000",
-         *           "catalogueKept": null
+         *           "catalogueKept": null,
+         *           "tokenId": "0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e41"
          *         }
          *       ],
          *       "signs": []
@@ -25298,6 +25299,11 @@ export interface components {
             interfaceVersion: number;
             /** @description The base URL the Bastion reported; empty when it reported none. */
             baseUrl: string;
+            /**
+             * Format: uuid
+             * @description The token the replica's last recorded contact came with (R-BAS-006); null when none was recorded.
+             */
+            tokenId: string | null;
         };
         /**
          * @description The networks the Bastion connects from (R-BAS-017, R-UI-243): the main installation believes the caller's address and the

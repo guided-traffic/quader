@@ -17165,6 +17165,9 @@ type BastionContact struct {
 	Presence BastionReplicaPresence `json:"presence"`
 	Release  string                 `json:"release"`
 	Replica  string                 `json:"replica"`
+
+	// TokenId The token the replica's last recorded contact came with (R-BAS-006); null when none was recorded.
+	TokenId *openapi_types.UUID `json:"tokenId"`
 }
 
 // BastionDeclaration The declaration of a registration in the installation's configuration (R-BAS-127).

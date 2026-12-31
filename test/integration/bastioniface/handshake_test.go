@@ -119,15 +119,15 @@ func TestR_BAS_010_TheResponseBaseURLIsTheOneDerivedForTheRequest(t *testing.T) 
 }
 
 type contactRow struct {
-	replica, release, baseURL, addr string
-	version                         int
-	at                              time.Time
+	replica, release, baseURL, addr, token string
+	version                                int
+	at                                     time.Time
 }
 
 func contacts(t *testing.T, e *env, bid string) map[string]contactRow {
 	t.Helper()
 	rows, err := e.admin.Query(context.Background(),
-		"SELECT replica, release, base_url, coalesce(host(client_address), ''), interface_version, contact_at FROM bastion_contact WHERE bastion_id = $1::uuid", bid)
+		"SELECT replica, release, base_url, coalesce(host(client_address), ''), interface_version, contact_at, coalesce(token_id::text, '') FROM bastion_contact WHERE bastion_id = $1::uuid", bid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func contacts(t *testing.T, e *env, bid string) map[string]contactRow {
 	out := map[string]contactRow{}
 	for rows.Next() {
 		var c contactRow
-		if err := rows.Scan(&c.replica, &c.release, &c.baseURL, &c.addr, &c.version, &c.at); err != nil {
+		if err := rows.Scan(&c.replica, &c.release, &c.baseURL, &c.addr, &c.version, &c.at, &c.token); err != nil {
 			t.Fatal(err)
 		}
 		out[c.replica] = c
@@ -147,7 +147,8 @@ func contactEvents(s *site) int { return len(s.rec.named(audit.EventBastionConta
 
 // TestR_BAS_010_TheLastContactIsRecordedAtMostOncePerMinuteAndAnEventFollowsAChange: the contact row holds the
 // time, the client address, the release from the User-Agent, the interface version, the base URL and the replica;
-// bastion.contact is written when a reported value changes and not for a repeat.
+// bastion.contact is written when a reported value changes and not for a repeat. The row names the token of the last contact: another
+// token is written with the contact that brings it, not a minute later, and is no event (R-BAS-006).
 func TestR_BAS_010_TheLastContactIsRecordedAtMostOncePerMinuteAndAnEventFollowsAChange(t *testing.T) {
 	e := newEnv(t)
 	s := e.newSite(siteOpts{additional: []string{"https://packages.example.com"}})
@@ -196,6 +197,16 @@ func TestR_BAS_010_TheLastContactIsRecordedAtMostOncePerMinuteAndAnEventFollowsA
 		t.Errorf("rows = %v", rows)
 	}
 	waitFor(t, "bastion.contact for the second replica", 10*time.Second, func() bool { return contactEvents(s) == 3 })
+
+	// The renewed token in the Secret of that replica: nothing else it reports changes.
+	before := contacts(t, e, bid)["quader-bastion-7d9c-zzzzz"].token
+	handshake(t, s, s.registered("partners", bid), append([]string{iface.HeaderReplica, "quader-bastion-7d9c-zzzzz"}, host...)...)
+	if after := contacts(t, e, bid)["quader-bastion-7d9c-zzzzz"].token; before == "" || after == "" || after == before {
+		t.Errorf("the row names the token %q after a contact with another one, %q before", after, before)
+	}
+	if n := contactEvents(s); n != 3 {
+		t.Errorf("%d bastion.contact events after a contact with another token, want 3", n)
+	}
 }
 
 // TestR_BAS_010_AnotherReplicaOfTheMainInstallationWritesOnlyAfterAMinute: the rule is the statement's, so replicas

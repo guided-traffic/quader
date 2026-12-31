@@ -11191,3 +11191,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/bastion/engine`, `internal/api/v1` | Conan's path in `TestR_BAS_091_TheBastionsOwnRefusalsKeepTheFormatsLongestWait`, its row in `TestR_BAS_057_TheHandshakeCarriesTheFormatTable` | under 0.01 s | none | none measurable |
 
 With 25 formats the same: kit check 19 already asks every format for its longest wait.
+
+## 653. What the replicas of a Bastion's token add (SRF-TOKENREPLICA-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `bastioniface` | one contact more in `TestR_BAS_010_TheLastContactIsRecordedAtMostOncePerMinuteAndAnEventFollowsAChange` | 0.02 s | one row | none measurable |
+| Integration, `bastionreg` | two assertions in `TestR_BAS_004_TheListShowsTheTokensAndTheLastContacts` | none measurable | one row's value | none measurable |
+| Web unit, `bastions.spec.ts` | three `R-BAS-007` tests of the rows and the question | 0.2 s | literals | none measurable |
+| Renders | `admin-bastions-states`: one state more, the question before **Invalidate**, English and German | about 6 s of the screen's 40 to 46 s [I] | none, answered in the browser | the leg of `ui-layout` that holds the screen about 6 s |
+
+With 25 formats the same: a Bastion's token knows no format.

@@ -150,8 +150,8 @@ export interface BastionTokenDialogData {
       <div class="dialog-body">
         @if (data.rotate) {
           <p i18n="@@bastion.token.rotate-text">
-            The new token works beside the old one. Put it into the Bastion's Secret, and invalidate the old one once the new one shows a
-            recent Last used.
+            The new token works beside the old one. Put it into the Bastion's Secret, and invalidate the old one once the section Tokens says
+            that no replica uses it.
           </p>
         } @else {
           <p class="subject" translate="no">{{ data.name }}</p>

@@ -399,3 +399,80 @@ export function tokenHealth(bastion: Pick<Bastion, 'tokens'>, now: number): Toke
   if (first && tokenExpiry(first, now) === 'soon') return { kind: 'soon', token: first };
   return { kind: 'ok', next: first?.expiresAt ?? null };
 }
+
+/** The replicas of one token (R-BAS-007): those whose last contact came with it in the last five minutes, and those without a contact since. */
+export interface TokenReplicas {
+  readonly using: readonly BastionContact[];
+  readonly silent: readonly BastionContact[];
+}
+
+/**
+ * Which replicas a token matters to (R-BAS-007, Q-BAS-115910), each list the newest contact first. It goes by the last contact, which
+ * names the token it came with, never by a status report, which names none. A replica without a contact since then may
+ * start again with it, so it is no user and is not left out. An earlier replica said goodbye or was replaced and counts for nothing
+ * (R-UI-240).
+ */
+export function tokenReplicas(bastion: Pick<Bastion, 'contacts'>, token: string, now: number): TokenReplicas {
+  const known = standing(bastion.contacts)
+    .filter((c) => c.tokenId === token)
+    .sort((a, b) => Date.parse(b.contactAt) - Date.parse(a.contactAt));
+  const uses = (c: BastionContact): boolean => now - Date.parse(c.contactAt) <= REPORT_FRESH_MS;
+  return { using: known.filter(uses), silent: known.filter((c) => !uses(c)) };
+}
+
+/**
+ * What a token's row says of its replicas while the registration has more than one valid token (R-BAS-007): empty while it has one, for
+ * an expired token, for a token that was never used and that no replica holds, whose row says "Not used yet", and where a replica's
+ * contact names no token, so that nobody can say that none uses this one.
+ */
+export function tokenUseText(bastion: Pick<Bastion, 'contacts' | 'tokens'>, token: BastionTokenSummary, now: number, locale: string): string {
+  const valid = bastion.tokens.filter((t) => tokenExpiry(t, now) !== 'expired');
+  if (valid.length < 2 || !valid.includes(token)) return '';
+  const { using, silent } = tokenReplicas(bastion, token.id, now);
+  const [n, m] = [using.length, silent.length];
+  if (m === 0) {
+    const unknown = standing(bastion.contacts).some((c) => c.tokenId === null);
+    if (n === 0) return unknown || token.lastUsedAt === null ? '' : $localize`:@@bastion.token.use-none:No replica uses it`;
+    return n === 1 ? $localize`:@@bastion.token.use-one:Used by 1\u00a0replica` : $localize`:@@bastion.token.use:Used by ${n}:count:\u00a0replicas`;
+  }
+  const duration = sinceText(silent[0]!.contactAt, now, locale);
+  if (n === 0) {
+    return m === 1
+      ? $localize`:@@bastion.token.use-silent-one:Last used by 1\u00a0replica, without contact for ${duration}:duration:`
+      : $localize`:@@bastion.token.use-silent:Last used by ${m}:count:\u00a0replicas, without contact for ${duration}:duration:`;
+  }
+  return n === 1
+    ? $localize`:@@bastion.token.use-one-silent:Used by 1\u00a0replica, ${m}:silent: without contact for ${duration}:duration:`
+    : $localize`:@@bastion.token.use-some-silent:Used by ${n}:count:\u00a0replicas, ${m}:silent: without contact for ${duration}:duration:`;
+}
+
+/** The most replicas one sentence of the question before **Invalidate** names; the number of the rest follows. */
+const TOKEN_NAMES = 3;
+
+/**
+ * What the question before **Invalidate** says of the token's replicas, whatever the number of tokens (R-BAS-007): those that still use
+ * it, and those without a contact since, with what happens to one that starts again. Each names at most three, the newest contact first.
+ */
+export function tokenUseLines(bastion: Pick<Bastion, 'contacts'>, token: string, now: number, locale: string): string[] {
+  const { using, silent } = tokenReplicas(bastion, token, now);
+  const list = (names: readonly string[]): string => {
+    const more = names.length - TOKEN_NAMES;
+    const shown = more > 0 ? [...names.slice(0, TOKEN_NAMES), $localize`:@@bastion.invalidate-more:${more}:count:\u00a0more`] : names;
+    return new Intl.ListFormat(locale, { type: 'conjunction' }).format(shown);
+  };
+  const out: string[] = [];
+  if (using.length > 0) out.push($localize`:@@bastion.invalidate-using:Still used by ${list(using.map((c) => c.replica))}:replicas:.`);
+  if (silent.length > 0) {
+    const since = silent.map((c) => ({ replica: c.replica, duration: sinceText(c.contactAt, now, locale) }));
+    const duration = since[0]!.duration;
+    const heard = since.every((s) => s.duration === duration)
+      ? $localize`:@@bastion.invalidate-silent:Without contact for ${duration}:duration:: ${list(since.map((s) => s.replica))}:replicas:.`
+      : $localize`:@@bastion.invalidate-silent-each:Without contact: ${list(since.map((s) => `${s.replica} (${s.duration})`))}:replicas:.`;
+    const consequence =
+      silent.length === 1
+        ? $localize`:@@bastion.invalidate-restart-one:If it starts again with this token, it cannot reach the main installation until its Secret holds a valid one.`
+        : $localize`:@@bastion.invalidate-restart:If one of them starts again with this token, it cannot reach the main installation until its Secret holds a valid one.`;
+    out.push(`${heard} ${consequence}`);
+  }
+  return out;
+}

@@ -13426,7 +13426,9 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   (within 30 days), "“partners 2026” has expired.". Inside, **Rotate token** (a new token beside the old one for the overlap; unavailable
   on a declared registration, its reason "Its token is set in bastions.declared of the Helm configuration: put a new value into its
   Secret."), then the table **Token**, **Expires** (its relative time and, within 30 days, the mark **Expires soon**, past it
-  **Expired**), **Last used**, and **Invalidate** on every token; the declared one's is unavailable with the reason of **Rotate token**
+  **Expired**), **Last used** with, while two or more tokens are valid, which replicas use it under the time ("Used by 2 replicas, 1
+  without contact for 12 minutes", "No replica uses it"; [bastion.md](bastion.md) R-BAS-007), and **Invalidate** on every token, whose question
+  names the replicas that still use it and those without a contact since; the declared one's is unavailable with the reason of **Rotate token**
   ([bastion.md](bastion.md) Q-BAS-517, R-UI-270). The declared token is named "Token of the Helm configuration" with "Secret
   quader-bastion-token" beside its hint. Without a token, "No token yet." and **Issue token** in the section's place.
 - A section that turns into a warning opens by itself on that change; a live read never closes what the viewer opened, and the screen

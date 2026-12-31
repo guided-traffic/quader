@@ -3,10 +3,12 @@
 
 -- name: BastionContactUpsert :one
 -- Record the contact of a replica from the handshake, at most once a minute per replica: the row is written
--- when it is new, when its last write is a minute old, or when a reported value differs. written says
--- whether a row was written; changed says whether a reported value differs from the stored row (or there was
--- none), which is the condition of the asynchronous event bastion.contact (R-BAS-010). edge_limit is the edge figure the
--- replica reports ('' for none) and catalogue_kept whether its catalogue survives a restart (NULL for none, R-BAS-093, 00147).
+-- when it is new, when its last write is a minute old, when a reported value differs, or when it came with another
+-- token: the card says from the row which replicas use which token (R-BAS-006). written says whether a row was
+-- written; changed says whether a reported value differs from the stored row (or there was none), which is the
+-- condition of the asynchronous event bastion.contact (R-BAS-010); another token is no reported value, since the
+-- token's own events tell it. edge_limit is the edge figure the replica reports ('' for none) and catalogue_kept whether
+-- its catalogue survives a restart (NULL for none, R-BAS-093, 00147).
 -- base_url_moved says whether the replica reports a base URL that none of the registration's replicas reported within the last 24
 -- hours: a new deployment, or one back after a day's silence (R-BAS-135). Such a contact starts the builder of the public catalogue,
 -- whose base URL is the lexically first listed one among the base URLs heard within 24 hours (BastionRecentBaseURLs, Q-BAS-524), so a new
@@ -54,6 +56,7 @@ WITH old AS (
         OR c.client_address IS DISTINCT FROM excluded.client_address OR c.release <> excluded.release
         OR c.interface_version <> excluded.interface_version OR c.base_url <> excluded.base_url
         OR c.edge_limit <> excluded.edge_limit OR c.catalogue_kept IS DISTINCT FROM excluded.catalogue_kept
+        OR c.token_id IS DISTINCT FROM excluded.token_id
     RETURNING 1
 )
 SELECT (SELECT count(*) FROM up)::bigint AS written,

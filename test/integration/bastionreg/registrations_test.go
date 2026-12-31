@@ -176,7 +176,7 @@ func TestR_BAS_004_TheLimitOfRegistrations(t *testing.T) {
 }
 
 // TestR_BAS_004_TheListShowsTheTokensAndTheLastContacts: the list and the registration carry the tokens (ID,
-// hint, expiresAt, createdAt, lastUsedAt) and the last contact of each replica; revoked tokens are not shown.
+// hint, expiresAt, createdAt, lastUsedAt) and the last contact of each replica with the token it came with (R-BAS-006); revoked tokens are not shown.
 func TestR_BAS_004_TheListShowsTheTokensAndTheLastContacts(t *testing.T) {
 	e := newEnv(t)
 	r, c := e.newCast("web-1", replicaOpts{})
@@ -187,9 +187,9 @@ func TestR_BAS_004_TheListShowsTheTokensAndTheLastContacts(t *testing.T) {
 	want(t, r.call("DELETE", bastions+"/partners/tokens/"+revoked["id"].(string), c.admin, nil), http.StatusNoContent, "")
 
 	id := e.text(`SELECT id::text FROM principal WHERE kind = 'bastion' AND name = 'partners'`)
-	e.exec(`INSERT INTO bastion_contact (bastion_id, replica, contact_at, client_address, release, interface_version, base_url)
-	        VALUES ($1::uuid, 'quader-bastion-a', now() - interval '5 minutes', '198.51.100.20', '0.15.0', 1, 'https://packages.example.com'),
-	               ($1::uuid, 'quader-bastion-b', now(), NULL, '0.15.0', 1, '')`, id)
+	e.exec(`INSERT INTO bastion_contact (bastion_id, replica, contact_at, client_address, release, interface_version, base_url, token_id)
+	        VALUES ($1::uuid, 'quader-bastion-a', now() - interval '5 minutes', '198.51.100.20', '0.15.0', 1, 'https://packages.example.com', $2::uuid),
+	               ($1::uuid, 'quader-bastion-b', now(), NULL, '0.15.0', 1, '', NULL)`, id, tok["id"])
 
 	check := func(t *testing.T, reg map[string]any) {
 		t.Helper()
@@ -214,9 +214,12 @@ func TestR_BAS_004_TheListShowsTheTokensAndTheLastContacts(t *testing.T) {
 			t.Fatalf("contacts = %v", contacts)
 		}
 		newest, older := contacts[0].(map[string]any), contacts[1].(map[string]any)
+		if _, ok := newest["tokenId"]; !ok {
+			t.Errorf("a contact that names no token lacks tokenId: %v", newest)
+		}
 		if newest["replica"] != "quader-bastion-b" || newest["clientAddress"] != nil || older["replica"] != "quader-bastion-a" ||
 			older["clientAddress"] != "198.51.100.20" || older["release"] != "0.15.0" || older["interfaceVersion"] != float64(1) ||
-			older["baseUrl"] != "https://packages.example.com" {
+			older["baseUrl"] != "https://packages.example.com" || older["tokenId"] != tok["id"] || newest["tokenId"] != nil {
 			t.Errorf("contacts = %v", contacts)
 		}
 	}

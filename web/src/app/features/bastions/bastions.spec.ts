@@ -23,7 +23,7 @@ import { seriousViolations } from '../../testing/axe';
 import { DraftStore } from '../../shared/drafts';
 import { answerOf, browserStorage, button, buttonByText, renderScreen, settle, storedText, text, type, typeAndLeave, typeInto, unavailableReason } from '../../testing/screen';
 import { ADDRESS_MARKS, breakParts } from '../../shared/break-parts';
-import { BASTION_TOKEN_WARN_DAYS, contactHealth, deployments, headHosts, hostOf, tokenExpiry, tokenHealth } from './bastion-state';
+import { BASTION_TOKEN_WARN_DAYS, contactHealth, deployments, headHosts, hostOf, tokenExpiry, tokenHealth, tokenReplicas, tokenUseLines, tokenUseText } from './bastion-state';
 import { BastionState, bastionState, stateLines } from './bastion-shared-state';
 import { handoverRows } from './bastion-handover';
 import { formatTime } from '../../shared/time-format';
@@ -2026,6 +2026,79 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
     expect(tokenHealth({ tokens: [token('late', daysOn(300)), token('early', daysOn(100)), token('declared', null)] }, now)).toEqual({ kind: 'ok', next: daysOn(100) });
     expect(tokenHealth({ tokens: [token('far', daysOn(300)), token('soon', daysOn(21))] }, now)).toMatchObject({ kind: 'soon', token: { id: 'soon' } });
     expect(tokenHealth({ tokens: [token('soon', daysOn(21)), token('gone', daysOn(-1))] }, now)).toMatchObject({ kind: 'expired', token: { id: 'gone' } });
+  });
+
+  const OLD = '0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e41';
+  const NEW = '0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e42';
+  const oldToken = sampleBastionToken({ id: OLD, expiresAt: daysOn(20), lastUsedAt: minutesAgo(1) });
+  const newToken = sampleBastionToken({ id: NEW, description: 'partners 2027', expiresAt: daysOn(180), lastUsedAt: minutesAgo(1) });
+
+  it('R-BAS-007 while two tokens are valid each says which replicas use it, from their last contact, and which had no contact since', () => {
+    const said = (contacts: Bastion['contacts'], tokens = [oldToken, newToken]): string[] =>
+      tokens.map((t) => tokenUseText({ contacts, tokens }, t, now, 'en-US'));
+    const held = (replica: string, m: number, tokenId: string | null, over = {}) => contact(replica, m, { tokenId, ...over });
+    // One valid token says nothing, also beside an expired one; an issued beside the declared one is two.
+    expect(said([held('a', 1, OLD)], [oldToken])).toEqual(['']);
+    expect(said([held('a', 1, OLD)], [oldToken, { ...newToken, expiresAt: minutesAgo(1) }])).toEqual(['', '']);
+    expect(said([held('a', 1, NEW)], [oldToken, { ...newToken, declared: true, expiresAt: null }])).toEqual(['No replica uses it', 'Used by 1\u00a0replica']);
+    expect(said([held('a', 1, OLD), held('b', 5, OLD), held('c', 1, NEW)])).toEqual(['Used by 2\u00a0replicas', 'Used by 1\u00a0replica']);
+    expect(said([held('a', 1, OLD), held('b', 12, OLD), held('c', 1, NEW), held('d', 1, NEW), held('e', 180, NEW)])).toEqual([
+      'Used by 1\u00a0replica, 1 without contact for 12 minutes',
+      'Used by 2\u00a0replicas, 1 without contact for 3 hours',
+    ]);
+    expect(said([held('a', 12, OLD), held('b', 1, NEW)])[0]).toBe('Last used by 1\u00a0replica, without contact for 12 minutes');
+    expect(said([held('a', 12, OLD), held('b', 180, OLD)])[0]).toBe('Last used by 2\u00a0replicas, without contact for 12 minutes');
+    // A replica that said goodbye or was replaced counts for nothing; one whose token is not known is claimed for none.
+    expect(said([held('a', 1, OLD, { presence: 'earlier' }), held('b', 1, NEW)])[0]).toBe('No replica uses it');
+    expect(said([held('a', 1, null), held('b', 1, NEW)])).toEqual(['', 'Used by 1\u00a0replica']);
+    // A token nobody used yet says so in its row already.
+    expect(said([held('a', 1, OLD)], [oldToken, { ...newToken, lastUsedAt: null }])).toEqual(['Used by 1\u00a0replica', '']);
+    // The newest contact first, whatever the order of the answer.
+    expect(tokenReplicas({ contacts: [held('a', 30, OLD), held('b', 12, OLD)] }, OLD, now).silent.map((c) => c.replica)).toEqual(['b', 'a']);
+  });
+
+  it('R-BAS-007 the question before Invalidate names the replicas that use the token and those without a contact since, three of each', () => {
+    const asked = (...contacts: Bastion['contacts']): string[] => tokenUseLines({ contacts }, OLD, now, 'en-US');
+    const held = (replica: string, m: number) => contact(replica, m, { tokenId: OLD });
+    expect(asked(contact('a', 1, { tokenId: NEW }))).toEqual([]);
+    expect(asked(held('a', 1), held('b', 2))).toEqual(['Still used by a and b.']);
+    expect(asked(held('a', 12))).toEqual([
+      'Without contact for 12 minutes: a. If it starts again with this token, it cannot reach the main installation until its Secret holds a valid one.',
+    ]);
+    expect(asked(held('a', 1), held('b', 12), held('c', 13), held('d', 180), held('e', 180), held('f', 4320))).toEqual([
+      'Still used by a.',
+      'Without contact: b (12 minutes), c (13 minutes), d (3 hours), and 2\u00a0more. If one of them starts again with this token, it cannot reach the main installation until its Secret holds a valid one.',
+    ]);
+  });
+
+  it('R-BAS-007 the row and the question of a token in use, which is invalidated all the same', async () => {
+    const recent = (d: number): string => inDays(-d / 1440);
+    const { fixture, root, get } = await renderScreen(BastionList, {
+      setup: (get) => {
+        (get(BastionsApi) as FakeBastionsApi).bastions = [
+          sampleBastion({
+            tokens: [
+              sampleBastionToken({ id: OLD, description: 'partners 2026', lastUsedAt: recent(1) }),
+              sampleBastionToken({ id: NEW, description: 'partners 2027', lastUsedAt: recent(1) }),
+            ],
+            contacts: [
+              sampleBastionContact({ replica: 'quader-bastion-a', tokenId: OLD, contactAt: recent(1) }),
+              sampleBastionContact({ replica: 'quader-bastion-b', tokenId: NEW, contactAt: recent(1) }),
+              sampleBastionContact({ replica: 'quader-bastion-c', tokenId: OLD, contactAt: recent(20) }),
+            ],
+          }),
+        ];
+      },
+    });
+    const uses = [...section(root, 'partners', 'tokens').querySelectorAll('[data-testid="bastion-token-use"]')].map((e) => text(e));
+    expect(uses).toEqual(['Used by 1 replica, 1 without contact for 20 minutes', 'Used by 1 replica']);
+    buttonByText(card(root, 'partners'), 'Invalidate partners 2026').click();
+    await settle(fixture);
+    const dialog = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
+    expect(text(dialog)).toContain('Still used by quader-bastion-a.');
+    expect(text(dialog)).toContain('Without contact for 20 minutes: quader-bastion-c. If it starts again');
+    await answerOf(fixture, () => buttonByText(dialog, 'Invalidate').click());
+    expect((get(BastionsApi) as FakeBastionsApi).calls).toContain(`invalidateToken partners ${OLD}`);
   });
 
   it('R-UI-240 W-39 the sections are closed and one line while healthy; a warning opens its section by itself, and a live read does not close what the viewer opened', async () => {

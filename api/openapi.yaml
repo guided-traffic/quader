@@ -51594,6 +51594,7 @@ components:
             baseUrl: https://packages.example.com
             edgeLimit: rps=200; connections=1000
             catalogueKept: null
+            tokenId: 0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e41
         signs: []
     BastionSignRule:
       type: string
@@ -52174,7 +52175,7 @@ components:
           format: date-time
     BastionContact:
       type: object
-      required: [replica, presence, contactAt, clientAddress, release, interfaceVersion, baseUrl, edgeLimit, catalogueKept]
+      required: [replica, presence, contactAt, clientAddress, release, interfaceVersion, baseUrl, edgeLimit, catalogueKept, tokenId]
       properties:
         presence:
           $ref: "#/components/schemas/BastionReplicaPresence"
@@ -52198,6 +52199,10 @@ components:
         baseUrl:
           type: string
           description: The base URL the Bastion reported; empty when it reported none.
+        tokenId:
+          type: [string, "null"]
+          format: uuid
+          description: The token the replica's last recorded contact came with (R-BAS-006); null when none was recorded.
     BastionEgress:
       type: array
       maxItems: 32

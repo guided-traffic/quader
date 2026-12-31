@@ -30,7 +30,7 @@ import { BastionReplicas } from './bastion-replicas';
 import { BastionSigns } from './bastion-signs';
 import { BastionSwitches } from './bastion-switches';
 import { belowMinimumLines } from './bastion-shared-state';
-import { ContactHealth, TokenHealth, behindText, contactHealth, headHosts, judgedAt, newestContact, silentText, sinceText, tokenExpiry, tokenHealth } from './bastion-state';
+import { ContactHealth, TokenHealth, behindText, contactHealth, headHosts, judgedAt, newestContact, silentText, sinceText, tokenExpiry, tokenHealth, tokenUseLines, tokenUseText } from './bastion-state';
 import { ADDRESS_MARKS, PartsText } from '../../shared/break-parts';
 import { Busy } from '../../shared/ui/busy';
 import { AgentMarks, FillOutcome, lacks } from '../../shared/agent-fill';
@@ -340,6 +340,10 @@ export function stateBadge(state: Bastion['state']): StateBadge {
                       } @else {
                         <span class="muted no-time" i18n="@@bastion.token.unused">Not used yet</span>
                       }
+                      <!-- Which replicas hold it, while more than one token is valid (R-BAS-007). -->
+                      @if (useText(t); as use) {
+                        <span class="secondary" data-testid="bastion-token-use">{{ use }}</span>
+                      }
                     </td>
                     <td class="actions">
                       <!-- Every token; the declared one's unavailable with its reason: the values file rules it (Q-BAS-517, R-UI-270). -->
@@ -627,7 +631,7 @@ export class BastionCard {
     {
       id: 'lastUsed',
       label: $localize`:@@bastion.col.last-used:Last used`,
-      help: $localize`:@@bastion.help.last-used:The last time the token authenticated a request. When you rotate, invalidate the old token once the new one shows a recent time.`,
+      help: $localize`:@@bastion.help.last-used:The last time the token authenticated a request of any replica. While two tokens are valid, the line under it says which replicas still use it.`,
       width: '7.5rem',
     },
     { id: 'actions', label: $localize`:@@bastion.col.actions:Actions`, hideLabel: true },
@@ -939,11 +943,20 @@ export class BastionCard {
     await this.act(() => this.api.delete(name), $localize`:@@bastion.deleted:Bastion deleted.`);
   }
 
-  /** **Invalidate** a token issued on the screen (R-BAS-133): it stops working at once, for good. The declared one's is unavailable. */
+  /** Which replicas use the token, while more than one is valid (R-BAS-007); empty otherwise. */
+  protected useText(t: BastionTokenSummary): string {
+    return tokenUseText(this.bastion(), t, this.now(), this.locale);
+  }
+
+  /**
+   * **Invalidate** a token issued on the screen (R-BAS-133): it stops working at once, for good. The question names the replicas that
+   * still use it and those without a contact since (R-BAS-007), and refuses nothing. The declared one's is unavailable.
+   */
   protected async invalidate(t: BastionTokenSummary): Promise<void> {
     const description = this.tokenName(t);
     const lines = [
       $localize`:@@bastion.invalidate-text:“${description}:description:” stops working at once on every replica, for good. A replica that still uses it can no longer reach the main installation.`,
+      ...tokenUseLines(this.bastion(), t.id, this.now(), this.locale),
     ];
     const answer = await this.confirmer.ask({
       agentForm: 'revokeBastionToken',

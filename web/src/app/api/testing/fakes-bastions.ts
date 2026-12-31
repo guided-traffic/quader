@@ -91,6 +91,7 @@ export function sampleBastionContact(over: Partial<BastionContact> = {}): Bastio
     baseUrl: 'https://packages.example.com',
     edgeLimit: null,
     catalogueKept: null,
+    tokenId: '0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e41',
     ...over,
   };
 }

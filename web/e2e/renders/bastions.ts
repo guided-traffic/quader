@@ -56,6 +56,7 @@ function contact(replica: string, address: string, baseUrl: string, minutesAgo: 
     baseUrl,
     edgeLimit: 'rps=1000; connections=256',
     catalogueKept: null,
+    tokenId: null,
     ...over,
   };
 }
@@ -169,12 +170,17 @@ function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Rep
           token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e42', 'frankfurt 2026', 'qdr_bst_9Hd2', 345, 20),
         ],
         contacts: [
-          contact('quader-bastion-dmz-frankfurt-edge-partners-eu1-6f8b9c7d4f-x2k4q', '2001:0db8:85a3:0000:0000:8a2e:0370:7334', 'https://packages.dmz-frankfurt.partners.example.com', 1, { edgeLimit: 'rps=60; connections=256', catalogueKept: false }),
+          contact('quader-bastion-dmz-frankfurt-edge-partners-eu1-6f8b9c7d4f-x2k4q', '2001:0db8:85a3:0000:0000:8a2e:0370:7334', 'https://packages.dmz-frankfurt.partners.example.com', 1, {
+            edgeLimit: 'rps=60; connections=256',
+            catalogueKept: false,
+            tokenId: '0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e43',
+          }),
           // A replica still on the release before (Q-UI-1622): the section Replicas warns and opens by itself.
           contact('quader-bastion-dmz-frankfurt-edge-partners-eu1-6f8b9c7d4f-m8v2j', '198.51.100.21', 'https://packages.dmz-frankfurt.partners.example.com', 2, {
             edgeLimit: 'rps=60; connections=256',
             catalogueKept: false,
             release: '0.41.3',
+            tokenId: '0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e42',
           }),
         ],
       },
@@ -205,7 +211,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Rep
           { ...token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e44', '', 'qdr_bst_Lm4c', 2, 0), expiresAt: null, declared: true },
           token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e41', 'partners 2026', 'qdr_bst_3kQ9', 165, 21),
         ],
-        contacts: [contact('quader-bastion-7d9c5b8f6-p4r7t', '203.0.113.7', 'https://packages.example.com', 1)],
+        contacts: [contact('quader-bastion-7d9c5b8f6-p4r7t', '203.0.113.7', 'https://packages.example.com', 1, { tokenId: '0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e44' })],
       },
       {
         id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a42',
@@ -619,7 +625,7 @@ function bucketReport(replica: string, bytesPerSecond: number, operation: Report
  * disabled softly three minutes ago and not confirmed (its replicas silent since before), a warning its badge says; `dmz-cologne`, disabled
  * hard two hours ago and confirmed; `dmz-leipzig`, disabling softly with three downloads still running; `partners`, declared in the Helm
  * configuration, healthy: **Delete** unavailable with its reason; `dmz-dresden`, connected by its status reports beside a handshake 20
- * minutes old, whose one warning is inside: a token that expires in 12 days (Q-UI-1665).
+ * minutes old, whose one warning is inside: a token that expires in 12 days (Q-UI-1665), its successor beside it.
  */
 function stateRegistrations(): Schema<'BastionList'> {
   const soft = (minutes: number): Schema<'BastionDisable'> => ({ mode: 'soft', at: at(-minutes / 1440) });
@@ -668,10 +674,23 @@ function stateRegistrations(): Schema<'BastionList'> {
       }),
       // Connected, its one warning inside (Q-UI-1665): its token expires in 12 days, which the folded head names after the badge. Its
       // replica's handshake is 20 minutes old and its status a minute: heard, as the badge says (R-BAS-133), so no line warns of silence.
-      healthy('dmz-dresden', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a66', [contact('quader-bastion-2a4b6c8d7-d5r9t', '192.0.2.76', 'https://packages.dmz-dresden.example.com', 20, { presence: 'running' })], {
-        status: [bucketReport('quader-bastion-2a4b6c8d7-d5r9t', 6_000_000, { disabled: null, running: 0 }, shared(1))],
-        tokens: [token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e66', 'dresden 2026', 'qdr_bst_D7nq', 353, 12)],
-      }),
+      // The token is being renewed (R-BAS-007): one replica uses the new one, one the old one, and the one without a handshake since had it.
+      healthy(
+        'dmz-dresden',
+        '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a66',
+        [
+          contact('quader-bastion-2a4b6c8d7-k3m8w', '192.0.2.76', 'https://packages.dmz-dresden.example.com', 1, { tokenId: '0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e67' }),
+          contact('quader-bastion-2a4b6c8d7-p6t2v', '192.0.2.76', 'https://packages.dmz-dresden.example.com', 1, { tokenId: '0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e66' }),
+          contact('quader-bastion-2a4b6c8d7-d5r9t', '192.0.2.76', 'https://packages.dmz-dresden.example.com', 20, { presence: 'running', tokenId: '0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e66' }),
+        ],
+        {
+          status: ['k3m8w', 'p6t2v', 'd5r9t'].map((r) => bucketReport(`quader-bastion-2a4b6c8d7-${r}`, 2_000_000)),
+          tokens: [
+            token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e67', 'dresden 2027', 'qdr_bst_K2wr', 1, 365),
+            token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e66', 'dresden 2026', 'qdr_bst_D7nq', 353, 12),
+          ],
+        },
+      ),
     ],
   };
 }
@@ -679,7 +698,7 @@ function stateRegistrations(): Schema<'BastionList'> {
 /**
  * **Admin area › Bastions** with several Bastions (W-41, R-UI-240): the page as it opens, every card folded to its head (Q-UI-1665), the
  * warning states in their badge and `dmz-dresden`'s token about to expire named in its head; `dmz-dresden` opened (`warning-open`), its
- * section **Tokens** open by itself; `artifacts` opened, the healthy card whose default lines W-41's 3.1 counts; its **Disable…** dialog
+ * section **Tokens** open by itself, and the question before **Invalidate** of its old token (`invalidate`), cancelled; `artifacts` opened, the healthy card whose default lines W-41's 3.1 counts; its **Disable…** dialog
  * with the two ways, cancelled; the declared `partners`' **Delete** and its declared token's **Invalidate** tapped, each reason pinned (R-UI-270). Locators are the markup's: the
  * walk renders in German too. The viewer's folds are cleared first, so every run opens on the page's rule. Nothing is saved.
  */
@@ -703,6 +722,13 @@ export async function* bastionStates(page: Page): AsyncGenerator<string> {
   await expect(named('dmz-dresden').locator('[data-testid="bastion-tokens"] button[aria-expanded]')).toHaveAttribute('aria-expanded', 'true');
   await named('dmz-dresden').locator('[data-testid="bastion-tokens"]').scrollIntoViewIfNeeded();
   yield 'warning-open';
+  // The question before Invalidate names the replica that uses the old token and the one without a contact since (R-BAS-007).
+  await named('dmz-dresden').locator('[data-testid="bastion-tokens"] tbody tr').last().locator('td.actions button').click();
+  const question = page.locator('quader-confirm-dialog');
+  await expect(question).toBeVisible();
+  yield 'invalidate';
+  await question.locator('.dialog-actions button').first().click();
+  await expect(question).toHaveCount(0);
   await fold('dmz-dresden').click();
   await expect(fold('dmz-dresden')).toHaveAttribute('aria-expanded', 'false');
   // The closing card shortens the page, which moves the card above it: the press waits for it (Q-UI-2584).

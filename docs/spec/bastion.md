@@ -468,11 +468,13 @@ The renewal is manual (owner, [Q-BAS-19](#q-bas-19--the-bastion-token-is-renewed
    of the file is noticed by a check of its identity (the file behind the link, its size and its time) every second, so a
    rotation of the mounted Secret does not wait for the interval
    ([Q-BAS-77](#q-bas-77--the-token-file-is-watched-by-a-one-second-identity-check-besides-the-interval-read)).
-4. The administrator revokes the old token once every replica uses the new one. The new token's `lastUsedAt` on the screen of R-BAS-007
-   shows only that some replica did: it is one value per token, written at most once per `auth.tokens.last_used_granularity` (5 minutes by
-   default, R-AUTH-031). Which token a replica uses is told by the replica: its `quader_bastion_token_remaining_seconds` follows the token
-   in use, and its log line `bastion token reloaded` names the new token's hint. The contact a replica leaves records the token's ID, which
-   no answer and no screen shows. A replica that still uses a revoked token gets `401 bastion_token_invalid` to a call of its own
+4. The administrator revokes the old token once every replica uses the new one. The card says which replicas use which token while more
+   than one is valid (R-BAS-007, [Q-BAS-115910](#q-bas-115910--the-card-says-which-replicas-use-which-token-while-two-are-valid)),
+   from the token each replica's last contact came with (`contacts[].tokenId`); a changed token is written with the contact that brings
+   it, not a minute later. `lastUsedAt` shows only that some replica used a token: it is one value per token, written at most once per
+   `auth.tokens.last_used_granularity` (5 minutes by default, R-AUTH-031). The replica tells it too: its
+   `quader_bastion_token_remaining_seconds` follows the token in use, and its log line `bastion token reloaded` names the new token's
+   hint. A replica that still uses a revoked token gets `401 bastion_token_invalid` to a call of its own
    (handshake, feed, check, download batch) and treats the main installation as unreachable (R-BAS-027; the same answer to a forward is not
    that statement,
    [Q-BAS-121](#q-bas-121--a-path-is-classified-as-the-main-installations-router-will-read-it-and-a-token-refusal-on-a-forward-is-no-statement-about-the-bastions-token)),
@@ -525,7 +527,13 @@ Priority: **MVP** · Covers: quader-only
   replica made contact in 5 minutes while the registration is enabled, when the replicas heard in that time run more than one version or
   report more than one base URL, or when a token expires within 30 days or has expired; the interface version is no longer shown (every
   recorded contact shares it: a handshake with another one is refused); the column **Time** is **Last contact**; the warning mark is
-  **Expires soon**, without a number beside the cell's relative time.
+  **Expires soon**, without a number beside the cell's relative time. *Amended on 2026-12-31
+  ([Q-BAS-115910](#q-bas-115910--the-card-says-which-replicas-use-which-token-while-two-are-valid)):*
+  while a registration has more than one valid token, each token's row says how many replicas use it, from contacts of the last 5 minutes. A
+  replica whose last contact came with the token and that has been silent since is not counted as gone: the row and the question before
+  **Invalidate** say how long it had no contact. **No replica uses it** stands only where neither is the case; an earlier replica
+  (R-BAS-010) counts for nothing. The question names the replicas, at most three of each kind and the number of the rest; it refuses
+  nothing. The declared token (R-BAS-127) follows the same rule.
 - **Client setup.** `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/client-setup` ([api-and-ui.md](api-and-ui.md) R-API-030) accepts
   `bastion=<name>`: the snippets are rendered on the base URL the Bastion reported at its last handshake, provided it is an
   entry of `server.additional_base_urls` (else `409 bastion_base_url_unknown`, also while it has reported none; a name that is no
@@ -807,7 +815,8 @@ E9a (the chart's `bastion.edge_limit`), and the catalogue's since W-35's P7 (202
   is `audit.record_downloads` (R-BAS-039). `feed.cursor` is the feed position at the time of the answer (R-BAS-015).
 - The main installation records the last contact of the registration (time, client address, `release` from `User-Agent`,
   interface version, `responseBaseUrl`, replica) at most once a minute per replica, and writes `bastion.contact` (asynchronous)
-  when one of the reported values changes.
+  when one of the reported values changes. A changed value, or the token it came with, is written within the minute too; another token
+  alone writes no event, since the token's own events tell it (R-BAS-006).
   The contact is bounded: a registration keeps at most 256 replica rows, the newest, and a failure to record it does not fail the
   handshake ([Q-BAS-69](#q-bas-69--the-last-contact-is-remembered-per-replica-bounded-per-registration-and-its-event-is-asynchronous)).
   A row goes 7 days after its last contact. Two kinds stay longer: the newest row of each registration, and, while the registration is
@@ -21397,6 +21406,25 @@ is global at the main installation, no endpoint has one of its own, so the membe
 [credential.go](../../internal/bastion/engine/credential.go), `TokenAsPassword` of
 [configuration.go](../../internal/bastion/iface/configuration.go), `bastionConfiguration` of
 [wire_bastion.go](../../internal/app/wire_bastion.go).
+
+### Q-BAS-115910 · The card says which replicas use which token while two are valid
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-TOKENREPLICA-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: R-BAS-006, R-BAS-007. The old token may go once every replica uses the new one. **Last used** is one value per token and **Last
+contact** one per replica, so neither says it; the contact's row holds the token it came with.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The card says it, per token, and the question before **Invalidate** names the replicas (chosen) | The answer stands where the act is | One line per token during a renewal |
+| (b) The manual names the replica's metric and log line | Nothing to build | An administrator of the main installation may not read the Bastion's cluster |
+| (c) `409` for a token in use, with a way to force it | Nothing is cut off by mistake | It stands in the way of ending a leaked token |
+
+**Choice:** (a). Only what was heard is said: a contact of the last 5 minutes is a use; an older one is a replica without a contact since, which may
+start again with the token; a contact that names no token is claimed for none. It goes by the contact, not by a status report, which names
+no token. A replica that said goodbye or was replaced (Q-BAS-78240) counts for nothing, as in every line of the card. **Applied in the
+spec:** R-BAS-006, R-BAS-007, R-BAS-010; [api-and-ui.md](api-and-ui.md) R-UI-240.
 
 ## What this does not cover
 

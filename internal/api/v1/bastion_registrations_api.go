@@ -83,6 +83,9 @@ func toBastion(b bastionmain.Registration) gen.Bastion {
 			Replica: c.Replica, Presence: gen.BastionReplicaPresence(presences[c.Replica]), ContactAt: utc(c.ContactAt), ClientAddress: optString(c.ClientAddress), Release: c.Release,
 			InterfaceVersion: c.InterfaceVersion, BaseUrl: c.BaseURL, CatalogueKept: c.CatalogueKept,
 		}
+		if c.TokenID != "" {
+			ct.TokenId = refTo(uuidOf(c.TokenID))
+		}
 		if c.EdgeLimit != nil {
 			ct.EdgeLimit = refTo(c.EdgeLimit.Header())
 		}

@@ -171,8 +171,10 @@ A token issued on the screen is renewed with an overlap:
 1. Before it expires, choose **Rotate token** in the card's section **Tokens**. The new token works beside the old one.
 2. Put it into the Bastion's Secret (`secrets.mainToken`). Every replica re-reads the file within
    `bastion.main.token_reload_interval` of the change, without a restart; Kubernetes takes up to a minute to update the mount.
-3. Wait until the new token's **Last used** and every replica's **Last contact** are recent.
-4. Choose **Invalidate** on the old token.
+3. Watch the section **Tokens** of the card: while two tokens are valid, each says how many replicas use it. Wait until the old one says
+   **No replica uses it**. A replica that is down is counted as without contact, with the time; put the new token into its Secret too, or
+   make sure that it is gone for good.
+4. Choose **Invalidate** on the old token. The question names the replicas that still use it and those without contact since they did.
 
 The Bastion logs a warning daily, and `QuaderBastionTokenExpiresSoon` fires, once less than `bastion.token.warn_before` is left.
 
