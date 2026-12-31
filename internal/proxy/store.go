@@ -54,6 +54,8 @@ type entry struct {
 	ValidatedAt time.Time
 	ExpiresAt   time.Time
 	GoneAt      time.Time
+	// VoidedAt is the newest invalidation a metadata entry records, zero for none. Only documentEntries reads it.
+	VoidedAt time.Time
 	// TTL is the remaining lifetime of a metadata entry on the database clock;
 	// zero or negative when it has expired.
 	TTL time.Duration
@@ -100,6 +102,36 @@ func (e *Engine) getEntry(ctx context.Context, repoID int64, path, variant strin
 		return nil
 	})
 	return en, found, err
+}
+
+// agedEntry is what the state of a stored document goes by, and the time since the upstream confirmed it on the database clock.
+type agedEntry struct {
+	entry
+	age time.Duration
+}
+
+// documentEntries reads the stored metadata documents of a repository at paths, by path.
+func (e *Engine) documentEntries(ctx context.Context, repoID int64, paths []string) (out map[string]agedEntry, err error) {
+	err = e.o.Runner.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		rows, err := qs.ProxyDocumentStates(ctx, q.ProxyDocumentStatesParams{RepoID: repoID, Paths: paths})
+		out = make(map[string]agedEntry, len(rows))
+		for _, r := range rows {
+			en := entry{
+				Kind: entryMetadata, ValidatedAt: micro(r.ValidatedUs), TTL: time.Duration(r.TtlUs) * time.Microsecond, ContentStatus: r.BlobContentStatus,
+				VoidedAt: micro(r.VoidedUs),
+			}
+			if r.Gone {
+				en.GoneAt = en.ValidatedAt
+			}
+			out[r.Path] = agedEntry{entry: en, age: time.Duration(r.AgeUs) * time.Microsecond}
+		}
+		return err
+	})
+	return out, err
 }
 
 // entryState reads what the entries of a path say, any variant.

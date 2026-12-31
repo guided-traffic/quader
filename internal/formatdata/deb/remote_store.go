@@ -31,6 +31,9 @@ type ParseArgs struct {
 	// Components and Architectures are the scope of a job with an empty Path: the indexes it parses.
 	Components    []string `json:"components,omitempty"`
 	Architectures []string `json:"architectures,omitempty"`
+	// Renew, for a job with an empty Path, has it ask for the release documents although some are stored: the engine sends a request for
+	// what is past its period or covered by an invalidation (R-REPO-048).
+	Renew bool `json:"renew,omitempty"`
 }
 
 // parseDedupKey is the coalescing key of the parse of one index path of one release directory of one repository (Q-DEB-36).
@@ -43,6 +46,40 @@ func parseSpec(a ParseArgs) jobs.EnqueueSpec {
 	return jobs.EnqueueSpec{
 		Kind: RemoteParseJobKind, Args: a, DedupKey: parseDedupKey(a.RepoID, a.Dir, a.Path), TargetKind: "repository", TargetKey: id,
 	}
+}
+
+// scopeSpec is the job of a release directory of the shadowing check: a job that waits already takes the scope and Renew over, and one that
+// failed and waits for its retry keeps its run time, since the check asks at each of its questions while it waits (EnqueueSpec.KeepRetry,
+// Q-DEB-41).
+func scopeSpec(a ParseArgs) jobs.EnqueueSpec {
+	spec := parseSpec(a)
+	spec.KeepRetry = true
+	spec.MergeArgs = func(waiting json.RawMessage) (json.RawMessage, bool) {
+		var w ParseArgs
+		if json.Unmarshal(waiting, &w) != nil {
+			w = ParseArgs{RepoID: a.RepoID, Dir: a.Dir}
+		}
+		components, architectures := union(w.Components, a.Components), union(w.Architectures, a.Architectures)
+		changed := len(components) != len(w.Components) || len(architectures) != len(w.Architectures) || a.Renew && !w.Renew
+		w.Components, w.Architectures, w.Renew = components, architectures, w.Renew || a.Renew
+		out, err := json.Marshal(w)
+		if err != nil {
+			return waiting, false
+		}
+		return out, changed
+	}
+	return spec
+}
+
+// union is a with what b has besides.
+func union(a, b []string) []string {
+	out := slices.Clone(a)
+	for _, s := range b {
+		if !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func parseStamp(s string) time.Time {
@@ -327,7 +364,7 @@ func (s remoteStore) DropIndexes(ctx context.Context, tx meta.Tx, repoID int64, 
 	})
 }
 
-// Releases reads every stored document, 'absent' records included, of the directories (the candidates of an index path, the suites of a
+// Releases reads every stored document, 'absent' records in force included, of the directories (the candidates of an index path, the suites of a
 // scope), in the order of the directories and the documents.
 func (s remoteStore) Releases(ctx context.Context, repoID int64, dirs []string) ([]rows.Release, error) {
 	var list []q.DebRemoteReleasesOfDirsRow
@@ -342,7 +379,7 @@ func (s remoteStore) Releases(ctx context.Context, repoID int64, dirs []string) 
 	for _, r := range list {
 		rel := releaseOf(repoID, r.Dir, q.DebRemoteReleasesRow{
 			Document: r.Document, Sha256: r.Sha256, HasDate: r.HasDate, ReleaseDate: r.ReleaseDate, ByHash: r.ByHash, VerifiedBy: r.VerifiedBy,
-			StoredAt: r.StoredAt,
+			StoredAt: r.StoredAt, DocStored: r.DocStored,
 		})
 		rel.Upstream = r.Upstream
 		out = append(out, rel)
@@ -463,22 +500,26 @@ func (s remoteStore) Unverified(ctx context.Context, repoID int64) ([][2]string,
 }
 
 // ServesName answers the shadowing check in a scope (R-DEB-023, Q-DEB-37, Q-DEB-41): the remote serves the name when a parsed row of
-// an index in the scope lists it. known is false while a suite of the scope is neither settled by a stored usable release whose
-// indexes of the scope are all parsed nor recorded absent (the record counts for the remote's not-found period). A release and an absent
-// record count only at the address the remote has now.
-func (s remoteStore) ServesName(ctx context.Context, sc rows.NameScope) (served, known bool, err error) {
-	if sc, err = s.withRemote(ctx, sc); err != nil {
-		return false, false, err
+// an index in the scope lists it. It is not known while a suite of the scope is neither settled by a stored usable release whose
+// indexes of the scope are all parsed nor recorded absent (the record counts for the remote's not-found period, absentFloor at least, and
+// until the remote is asked with another credential or header). A release and an absent record count only at the address the remote has now. The answer names the release documents it goes by and the indexes parsed before.
+func (s remoteStore) ServesName(ctx context.Context, sc rows.NameScope) (rows.NameAnswer, error) {
+	sc, err := s.withRemote(ctx, sc)
+	if err != nil {
+		return rows.NameAnswer{}, err
 	}
 	dirs := scopeDirs(sc)
 	// The state of the parses first, the rows after: a parse that swaps its rows in between is then found by its rows, and never read as
 	// parsed without them.
-	unsettled, err := s.unsettled(ctx, sc, dirs)
+	st, err := s.settled(ctx, sc, dirs)
 	if err != nil {
-		return false, false, err
+		return rows.NameAnswer{}, err
 	}
-	served, err = s.listed(ctx, sc, dirs)
-	return served, err == nil && (served || len(unsettled) == 0), err
+	served, err := s.listed(ctx, sc, dirs)
+	if err != nil {
+		return rows.NameAnswer{}, err
+	}
+	return rows.NameAnswer{Served: served, Known: served || len(st.open) == 0, Releases: st.releases, Former: st.former}, nil
 }
 
 // listed reports whether a parsed row of an index of the scope below the directories lists the name.
@@ -531,13 +572,22 @@ func scopeDirs(sc rows.NameScope) []string {
 	return out
 }
 
-// unsettled lists the directories of a scope that the shadowing check cannot decide from rows: no stored usable release (and no
-// fresh 'absent' record) of the address the remote has now, or an index of the scope that the release lists and no rows of that hash
-// exist for.
-func (s remoteStore) unsettled(ctx context.Context, sc rows.NameScope, dirs []string) ([]string, error) {
+// scopeState is what the shadowing check has of a scope: open are the directories it cannot decide from rows, releases the stored release
+// documents of the others and of those open for their indexes alone, and former the indexes whose rows are of the file before
+// (rows.NameAnswer).
+type scopeState struct {
+	open     []string
+	releases []string
+	former   []rows.FormerIndex
+}
+
+// settled reads the state of the scope's directories. One is open without a stored usable release (and without a fresh 'absent' record) of
+// the address the remote has now, and while the release lists an index of the scope of which no rows of that hash exist. A record whose
+// document the cache cleanup removed (storage.md R-STOR-045) names no list to go by: every index of its directory counts as listed anew.
+func (s remoteStore) settled(ctx context.Context, sc rows.NameScope, dirs []string) (scopeState, error) {
 	rels, err := s.Releases(ctx, sc.RepoID, dirs)
 	if err != nil {
-		return nil, err
+		return scopeState{}, err
 	}
 	// What was fetched from another address, or from one the record does not name, says nothing about this one.
 	rels = slices.DeleteFunc(rels, func(r rows.Release) bool { return r.Upstream == "" || r.Upstream != sc.Upstream })
@@ -552,56 +602,83 @@ func (s remoteStore) unsettled(ctx context.Context, sc rows.NameScope, dirs []st
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return scopeState{}, err
 	}
-	now := time.Now()
-	var out []string
+	var out scopeState
+	unread := false // an open directory whose indexes parsed before do not stand for it
 	for _, dir := range dirs {
-		settled := false
-		for _, r := range rels {
-			if r.Dir != dir {
-				continue
-			}
-			switch {
-			case r.Document == rows.DocAbsent:
-				if sc.NotFoundTTL <= 0 || now.Sub(r.StoredAt) < sc.NotFoundTTL {
-					settled = true
-				}
-			case !sc.KeysSet || r.VerifiedBy != "":
-				settled = true
+		rel, absent := settledBy(sc, rels, dir, time.Now())
+		if rel != nil && rel.Stored {
+			out.releases = append(out.releases, join(dir, rel.Document))
+		}
+		if absent {
+			continue
+		}
+		if rel == nil {
+			out.open, unread = append(out.open, dir), true
+			continue
+		}
+		var list []rows.ReleaseFile
+		for _, f := range files {
+			if f.Dir == dir {
+				list = append(list, rows.ReleaseFile{Path: f.Path, SHA256: sum32(f.Sha256)})
 			}
 		}
-		if settled && !slices.ContainsFunc(rels, func(r rows.Release) bool { return r.Dir == dir && r.Document == rows.DocAbsent }) {
-			var list []rows.ReleaseFile
-			for _, f := range files {
-				if f.Dir == dir {
-					list = append(list, rows.ReleaseFile{Path: f.Path, SHA256: sum32(f.Sha256)})
-				}
-			}
-			for _, ref := range rows.PreferredIndexes(list, false) {
-				if !rows.InScope(ref.Path, sc.Components, sc.Architectures) {
-					continue
-				}
-				if !slices.ContainsFunc(parsed, func(p q.DebRemoteIndexesOfDirsRow) bool {
-					return p.Dir == dir && p.Path == ref.Path && sum32(p.Sha256) == ref.SHA256
-				}) {
-					settled = false
-					break
-				}
-			}
+		behind, all := behindOf(sc, dir, rows.PreferredIndexes(list, false), parsed, rel.Stored)
+		if len(behind) == 0 && all && rel.Stored {
+			continue
 		}
-		if !settled {
-			out = append(out, dir)
-		}
+		out.open, out.former = append(out.open, dir), append(out.former, behind...)
+		unread = unread || !all || len(behind) == 0
+	}
+	if unread {
+		out.former = nil
 	}
 	return out, nil
 }
 
+// absentFloor is the least time an 'absent' record settles a suite, as an RPM root's does (RpmRemoteAbsent): a remote that keeps no missing
+// file (notFoundTtlSeconds 0) would otherwise be asked for the suite at every question.
+const absentFloor = time.Minute
+
+// settledBy is the stored release document that names the indexes of a directory for the check, the InRelease before the Release, nil
+// without a usable one; absent says that a record of the upstream lacking the suite settles it, which counts for the not-found
+// period, absentFloor at least.
+func settledBy(sc rows.NameScope, rels []rows.Release, dir string, now time.Time) (rel *rows.Release, absent bool) {
+	for i, r := range rels { // by document: 'InRelease', 'Release', 'absent'
+		switch {
+		case r.Dir != dir:
+		case r.Document == rows.DocAbsent:
+			absent = now.Sub(r.StoredAt) < max(sc.NotFoundTTL, absentFloor)
+		case rel == nil && (!sc.KeysSet || r.VerifiedBy != ""):
+			rel = &rels[i]
+		}
+	}
+	return rel, absent
+}
+
+// behindOf are the indexes of the scope among refs, those the release of dir lists, whose rows are of another file than the one listed, or
+// every one that has rows where current is false; all is false when one of them has no rows.
+func behindOf(sc rows.NameScope, dir string, refs []rows.IndexRef, parsed []q.DebRemoteIndexesOfDirsRow, current bool) (behind []rows.FormerIndex, all bool) {
+	all = true
+	for _, ref := range refs {
+		if !rows.InScope(ref.Path, sc.Components, sc.Architectures) {
+			continue
+		}
+		i := slices.IndexFunc(parsed, func(p q.DebRemoteIndexesOfDirsRow) bool { return p.Dir == dir && p.Path == ref.Path })
+		switch {
+		case i < 0:
+			all = false
+		case !current || sum32(parsed[i].Sha256) != ref.SHA256:
+			behind = append(behind, rows.FormerIndex{Path: join(dir, ref.Path), ParsedAt: time.UnixMicro(parsed[i].ParsedUs).UTC()})
+		}
+	}
+	return behind, all
+}
+
 // EnsureParsed enqueues, through the background path, the release fetch and the parse of every suite of the scope that is not
 // settled (R-DEB-023, Q-DEB-41), and reports whether it enqueued any. The job of a suite without a usable release fetches the release
-// and then parses the indexes of the scope; the job of a suite with a release parses only the indexes that lack rows. The shadowing
-// check asks it at each of its questions while it waits (R-REPO-048), so the enqueue keeps the run time of a job that failed and waits
-// for its retry (EnqueueSpec.KeepRetry, Q-DEB-41).
+// and then parses the indexes of the scope; the job of a suite with a release parses only the indexes that lack rows.
 func (s remoteStore) EnsureParsed(ctx context.Context, sc rows.NameScope) (bool, error) {
 	if s.o.Jobs == nil {
 		return false, errNotBuilt("the queue of the remote's background jobs")
@@ -610,20 +687,31 @@ func (s remoteStore) EnsureParsed(ctx context.Context, sc rows.NameScope) (bool,
 	if err != nil {
 		return false, err
 	}
-	dirs := scopeDirs(sc)
-	todo, err := s.unsettled(ctx, sc, dirs)
-	if err != nil || len(todo) == 0 {
+	st, err := s.settled(ctx, sc, scopeDirs(sc))
+	if err != nil || len(st.open) == 0 {
 		return false, err
 	}
-	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		for _, dir := range todo {
-			spec := parseSpec(ParseArgs{RepoID: sc.RepoID, Dir: dir, Components: sc.Components, Architectures: sc.Architectures})
-			spec.KeepRetry = true
+	err = s.enqueueScope(ctx, sc, st.open, false)
+	return err == nil, err
+}
+
+// RenewReleases implements the port: the job of each directory asks for the release documents first (ParseArgs.Renew).
+func (s remoteStore) RenewReleases(ctx context.Context, sc rows.NameScope, dirs []string) error {
+	if s.o.Jobs == nil {
+		return errNotBuilt("the queue of the remote's background jobs")
+	}
+	return s.enqueueScope(ctx, sc, dirs, true)
+}
+
+// enqueueScope enqueues the job of each of the directories for the scope, in one transaction.
+func (s remoteStore) enqueueScope(ctx context.Context, sc rows.NameScope, dirs []string, renew bool) error {
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		for _, dir := range dirs {
+			spec := scopeSpec(ParseArgs{RepoID: sc.RepoID, Dir: dir, Components: sc.Components, Architectures: sc.Architectures, Renew: renew})
 			if _, err := s.o.Jobs.Enqueue(ctx, tx, spec); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
-	return err == nil, err
 }

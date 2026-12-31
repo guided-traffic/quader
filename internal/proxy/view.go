@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"context"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/items"
 )
@@ -45,6 +46,16 @@ func (v *View) CachedArtifacts(ctx context.Context, repoID int64, prefix string)
 // StoredIndex is [Engine.StoredIndex]: a stored document by its last path segment.
 func (v *View) StoredIndex(ctx context.Context, repoID int64, names []string) (string, bool, error) {
 	return v.e.StoredIndex(ctx, repoID, names)
+}
+
+// DocumentStates is [Engine.DocumentStates]: how the stored metadata documents at paths stand.
+func (v *View) DocumentStates(ctx context.Context, rem Remote, paths []string) (map[string]DocumentState, error) {
+	return v.e.DocumentStates(ctx, rem, paths)
+}
+
+// MetadataValid is [Engine.MetadataValid]: whether no invalidation covers what was read of a document at a time.
+func (v *View) MetadataValid(repoID int64, path string, at time.Time) bool {
+	return v.e.MetadataValid(repoID, path, at)
 }
 
 // Peek is [Engine.Peek]: a current negative entry, the offline mode and the remaining open time of the circuit.

@@ -351,8 +351,26 @@ type RemoteDoc struct {
 	Bytes     func(ctx context.Context) ([]byte, error)
 	ExpiresAt time.Time
 	Stale     bool
+	// Gone is true where the upstream no longer has the document: what is stored is what the member serves (R-REPO-029).
+	Gone bool
 	// Fetched is true when this call contacted the upstream.
 	Fetched bool
+	// Why and RetryAfter say of a stale document that is not gone why it was not renewed, where the engine tells it.
+	Why        Why
+	RetryAfter time.Duration
+}
+
+// IndexState is how a stored index of a remote repository stands (R-REPO-048 "Not served goes by a current index").
+type IndexState struct {
+	Stored bool
+	// Current: the remote serves the index without asking its upstream. One that is stored and not current is due.
+	Current bool
+	// Voided: an invalidation covers it (R-REPO-045), so it was read with settings the remote no longer has.
+	Voided bool
+	// Age is the time since the upstream confirmed it, on the database clock.
+	Age time.Duration
+	// VoidedAt is the newest invalidation the stored index records, zero for none: what was read of it before does not count.
+	VoidedAt time.Time
 }
 
 // EntryState is what the cache of a remote repository says of a path without contacting the
@@ -402,7 +420,7 @@ type ProbeResult struct {
 }
 
 // Remotes is what the virtual engine asks of the remote engine (plan section 3.4: Cached,
-// Metadata, EntryState, Probe, StoredIndex, CachedArtifacts). Each call is made on behalf of a caller, and none of
+// Metadata, EntryState, Probe, StoredIndex, IndexStates, CachedArtifacts). Each call is made on behalf of a caller, and none of
 // them stores a negative entry for a shadowing probe.
 type Remotes interface {
 	// Cached reports whether the path is stored in the cache of the remote member (an artifact
@@ -422,6 +440,12 @@ type Remotes interface {
 	// StoredIndex is the path of a stored metadata document of a remote member whose last segment is one of names, the one the upstream
 	// confirmed last and none it deleted: what a check asks the upstream for to see that the member reads it. ok is false for none.
 	StoredIndex(ctx context.Context, repoID int64, names []string) (path string, ok bool, err error)
+	// IndexStates reads how the stored indexes of a remote member at paths stand, in one read and without a request; a path without a
+	// stored document is not in the answer.
+	IndexStates(ctx context.Context, remote repository.Repository, paths []string) (map[string]IndexState, error)
+	// IndexValid says that no invalidation in force covers what the remote member read of the document at path at the given time; an earlier
+	// one the stored index records (IndexState.VoidedAt).
+	IndexValid(repoID int64, path string, at time.Time) bool
 	// CachedArtifacts lists the cached artifact paths below a prefix.
 	CachedArtifacts(ctx context.Context, repoID int64, prefix string) ([]string, error)
 }

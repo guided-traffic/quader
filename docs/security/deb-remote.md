@@ -170,10 +170,13 @@ An upstream that serves a crafted index therefore holds neither a transaction no
 
 A first upload of a name to a local repository that is a member of a virtual repository with a remote member asks the remote whether it
 serves the name in the scope of the virtual repository: the suites, components and architectures it serves. The answer is read from
-the parsed rows; a suite with no stored usable release, or whose indexes of the scope are not all parsed, makes it undetermined, and the
+the parsed rows; a suite with no stored usable release, or with an index of the scope that was never parsed, or not since the last
+invalidation, makes it undetermined, and the
 caller without `manage` gets 503 `shadow_check_unavailable` while the remote's job fetches and parses what is missing
 ([H-743](#h-743--the-shadowing-check-answers-undetermined-until-a-worker-has-fetched-and-parsed)). A suite the upstream answers 404 or 410
-for is recorded `absent` (for the remote's not-found period) and settles the check without a parse. Integration test:
+for is recorded `absent` (for the remote's not-found period, a minute at least, and until its credential or headers change) and settles the check without a parse. While the lists of a renewed release are
+not parsed yet, the names parsed before decide
+([Q-REPO-192010](../spec/repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served)). Integration test:
 `TestR_DEB_023_TheShadowingCheckAsksTheRowsOfTheScopeAndEnqueuesWhatSettlesIt`.
 
 ## What this does not cover
@@ -220,7 +223,8 @@ drops indexes; real as disk use until the unused-retention period.
 
 ### H-743 · The shadowing check answers undetermined until a worker has fetched and parsed
 
-A suite of the scope with no stored usable release, or with indexes that are not parsed, is undetermined (Q-DEB-41). The remote's job
+A suite of the scope with no stored usable release, or with an index that was never parsed or not since the last invalidation, is
+undetermined (Q-DEB-41). The remote's job
 settles it, and runs only on a replica that claims jobs. In an installation without a worker the check stays undetermined and an upload
 of a new name answers 503 `shadow_check_unavailable` for a caller without `manage`. Live for a virtual repository with a Debian remote
 member; real for an installation that runs only the web role.

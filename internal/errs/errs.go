@@ -219,6 +219,14 @@ func WithOp(op string) Option { return func(e *Error) { e.Op = op } }
 // WithFields attaches per-field validation errors.
 func WithFields(f ...FieldError) Option { return func(e *Error) { e.Fields = append(e.Fields, f...) } }
 
+// RetryAfterOf is the Retry-After hint of err, zero for an error without one.
+func RetryAfterOf(err error) time.Duration {
+	if e, ok := As(err); ok {
+		return e.RetryAfter
+	}
+	return 0
+}
+
 // WithRetryAfter sets the Retry-After hint of RateLimited and Unavailable errors.
 func WithRetryAfter(d time.Duration) Option { return func(e *Error) { e.RetryAfter = d } }
 

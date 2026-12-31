@@ -15,25 +15,52 @@ const (
 	NameServed    = "served"
 	NameNotServed = "not served"
 	NameUnknown   = "unknown"
+	// NameFormer is an answer that is not known while the names parsed before are there: none of them is the name.
+	NameFormer = "not among the names parsed before"
 )
 
-// NameAnswer asks the shadowing check of a remote's format on the replica about a name: NameServed, NameNotServed or NameUnknown.
+// NameAnswer asks the shadowing check of a remote's format on the replica about a name: NameServed, NameNotServed, NameFormer or NameUnknown.
 func (s *Stack) NameAnswer(r *Replica, q formats.NameQuery) string {
 	s.tb.Helper()
 	ns := formats.RemoteCapabilities(q.Remote.Format).Names
 	if ns == nil {
 		s.tb.Fatalf("the format %s declares no NameServer", q.Remote.Format)
 	}
-	served, known, err := ns.ServesName(context.Background(), r.App.FormatHost(), q)
+	a, err := ns.ServesName(context.Background(), r.App.FormatHost(), q)
 	switch {
 	case err != nil:
 		s.tb.Fatalf("the shadowing check of %s: %v", q.Name, err)
-	case served:
+	case a.Served:
 		return NameServed
-	case known:
+	case a.Known:
 		return NameNotServed
+	case len(a.Former) > 0:
+		return NameFormer
 	}
 	return NameUnknown
+}
+
+// NamesAfterHeader stores another description and then another header of a remote through the management API: what the upstream lacks
+// (ask, NameNotServed) stays known after the first, and is NameUnknown after the second, which changes what the upstream is asked with
+// (repositories-and-proxy.md R-REPO-048).
+func (s *Stack) NamesAfterHeader(r *Replica, token, key string, ask func() string) {
+	s.tb.Helper()
+	project, k := splitName(key)
+	for _, c := range []struct {
+		change map[string]any
+		want   string
+	}{
+		{map[string]any{"description": "changed"}, NameNotServed},
+		{map[string]any{"remote": map[string]any{"headers": []map[string]any{{"name": "X-Team", "value": "red"}}}}, NameUnknown},
+	} {
+		if a := s.Do(r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/"+k, token, c.change,
+			"Content-Type", "application/merge-patch+json", "If-Match", "*"); a.Status != http.StatusOK {
+			s.tb.Fatalf("change %s: %d %.300s", key, a.Status, a.Body)
+		}
+		if got := ask(); got != c.want {
+			s.tb.Errorf("a name of what the upstream lacks after the change %v: %s, want %s", c.change, got, c.want)
+		}
+	}
 }
 
 // MoveUpstream stores another upstream address of a remote through the management API.

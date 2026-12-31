@@ -22,6 +22,12 @@ import (
 // trash and its restore move the records and the shards (R-CONDA-011). The class remote's fixtures are remote_conformance_test.go's; the
 // core merges nothing of the class virtual, whose handlers choose each name's member (virtual.go).
 func conformance() formattest.Fixture {
+	storedOfEverySubdir := func() (out []string) {
+		for _, sd := range catalogueSubdirs() {
+			out = append(out, sd+"/"+FileRepodata)
+		}
+		return out
+	}
 	hello := condatest.Spec{Name: "acme-hello", Version: "1.0.0", Build: "py_0", Noarch: "python"}
 	hello2 := condatest.Spec{Name: "acme-hello", Version: "1.1.0", Build: "py_0", Noarch: "python"}
 	tool := condatest.Spec{Name: "acme-tool", Version: "2.0", Build: "h0_0", Subdir: "linux-64"}
@@ -61,6 +67,15 @@ func conformance() formattest.Fixture {
 	fx := formattest.Fixture{
 		Host:        hostOptions,
 		OptionNames: optionNames(),
+		NameAnswers: &formattest.NamesFixture{ // check 42
+			Seed: func(h *formattest.Host) error {
+				for _, sd := range catalogueSubdirs() {
+					h.FormatData(ID).(*twin).storeDocument(h.Ref().ID, sd+"/"+FileRepodata, []byte(`{"packages":{},"packages.conda":{}}`))
+				}
+				return nil
+			},
+			Query: formats.NameQuery{Name: "mine", Path: "linux-64/mine-1.0-0.conda"}, Stored: storedOfEverySubdir(),
+		},
 		Rejects: []string{
 			"noarch//acme-hello-1.0.0-py_0.conda", "acme-hello-1.0.0-py_0.conda", "noarch/../acme-hello-1.0.0-py_0.conda",
 			"Linux-64/acme-hello-1.0.0-py_0.conda", "noarch/sub/acme-hello-1.0.0-py_0.conda", "noarch/acme-hello-1.0.0-py_0.zip",

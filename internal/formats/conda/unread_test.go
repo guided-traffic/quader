@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -42,7 +43,7 @@ func TestR_CONDA_014_ARecordThatDoesNotReadCostsOnlyItself(t *testing.T) {
 
 	tw := newTwin()
 	tw.storeDocument(7, noarch+"/"+FileRepodata, []byte(doc))
-	served, known, err := remoteAdapter{}.ServesName(t.Context(), &portHost{st: tw}, formats.NameQuery{Remote: formats.RepoRef{ID: 7}, Name: "acme-bad"})
+	served, known, err := formattest.NameFacts(remoteAdapter{}.ServesName(t.Context(), &portHost{st: tw}, formats.NameQuery{Remote: formats.RepoRef{ID: 7}, Name: "acme-bad"}))
 	if err != nil || !known || !served {
 		t.Errorf("the shadowing check of the name: served %v, known %v, %v; want served", served, known, err)
 	}

@@ -69,7 +69,9 @@ WITH batch AS (
      WHERE repo_id = $2::bigint
        AND kind = 'metadata'
        AND validated_at < timestamptz 'epoch' + $1::bigint * interval '1 microsecond'
-       AND expires_at > timestamptz 'epoch' + $1::bigint * interval '1 microsecond'
+       AND (expires_at > timestamptz 'epoch' + $1::bigint * interval '1 microsecond'
+            OR voided_at IS NULL
+            OR voided_at < timestamptz 'epoch' + $1::bigint * interval '1 microsecond')
        AND ($3::text = ''
             OR path = $3::text COLLATE "C"
             OR (path >= $3::text COLLATE "C" || '/' AND path < $3::text COLLATE "C" || '0'))
@@ -78,7 +80,8 @@ WITH batch AS (
        FOR UPDATE
 )
 UPDATE remote_cache_entries e
-   SET expires_at = LEAST(e.expires_at, timestamptz 'epoch' + $1::bigint * interval '1 microsecond')
+   SET expires_at = LEAST(e.expires_at, timestamptz 'epoch' + $1::bigint * interval '1 microsecond'),
+       voided_at = GREATEST(e.voided_at, timestamptz 'epoch' + $1::bigint * interval '1 microsecond')
   FROM batch b
  WHERE e.repo_id = b.repo_id AND e.path = b.path AND e.variant = b.variant
 `
@@ -91,9 +94,11 @@ type InvalidationFoldBatchParams struct {
 }
 
 // One batch of the fold: the metadata entries under the prefix that were validated
-// before the invalidation and expire after it get the invalidation time as their
-// expiry. LEAST never extends an expiry; an entry refreshed after the invalidation
-// has a newer validated_at and is left alone. The rows are locked in key order, so
+// before the invalidation get its time as their voided_at, also those that had
+// expired, and as their expiry where they expire after it. LEAST never extends an
+// expiry and GREATEST never takes voided_at back, so an entry that has both is done;
+// an entry refreshed after the invalidation has a newer validated_at and is left
+// alone: its refresh took the time (ProxyMetadataRenew, ProxyMetadataUpsert). The rows are locked in key order, so
 // two folds and a fill cannot deadlock, and not skipped: a skipped entry would stay
 // fresh in the database once the row is gone.
 func (q *Queries) InvalidationFoldBatch(ctx context.Context, arg InvalidationFoldBatchParams) (int64, error) {

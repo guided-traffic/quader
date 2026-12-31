@@ -301,22 +301,27 @@ func (q *Queries) RpmRemotePackageAt(ctx context.Context, arg RpmRemotePackageAt
 }
 
 const rpmRemoteParsed = `-- name: RpmRemoteParsed :execrows
-UPDATE rpm_remote_roots SET parsed_sha256 = $1::bytea, packages = $2::int
- WHERE repo_id = $3::bigint AND root = $4::text AND repomd_sha256 = $1::bytea
+UPDATE rpm_remote_roots
+   SET parsed_sha256 = $1::bytea, packages = $2::int,
+       parsed_at = to_timestamp($3::bigint / 1000000.0)
+ WHERE repo_id = $4::bigint AND root = $5::text AND repomd_sha256 = $1::bytea
 `
 
 type RpmRemoteParsedParams struct {
 	RepomdSha256 []byte
 	Packages     int32
+	ReadUs       int64
 	RepoID       int64
 	Root         string
 }
 
-// Records that the rows of a root are of the repomd.xml with this SHA-256, only while the snapshot is still of it.
+// Records that the rows of a root are of the repomd.xml with this SHA-256, only while the snapshot is still of it. read_us is the time
+// they count for (RpmRemoteUnparsed).
 func (q *Queries) RpmRemoteParsed(ctx context.Context, arg RpmRemoteParsedParams) (int64, error) {
 	result, err := q.db.Exec(ctx, rpmRemoteParsed,
 		arg.RepomdSha256,
 		arg.Packages,
+		arg.ReadUs,
 		arg.RepoID,
 		arg.Root,
 	)
@@ -656,12 +661,23 @@ func (q *Queries) RpmRemoteRootStates(ctx context.Context, arg RpmRemoteRootStat
 }
 
 const rpmRemoteRootsParsed = `-- name: RpmRemoteRootsParsed :many
-SELECT root, (parsed_sha256 IS NOT DISTINCT FROM repomd_sha256)::boolean AS parsed FROM rpm_remote_roots
- WHERE repo_id = $1::bigint AND (cardinality($2::text[]) = 0 OR root = ANY($2::text[]))
+SELECT r.root, (r.parsed_sha256 IS NOT DISTINCT FROM r.repomd_sha256)::boolean AS parsed, true AS snapshot,
+       COALESCE((extract(epoch FROM r.parsed_at) * 1000000)::bigint, 0)::bigint AS parsed_us,
+       (r.refused_at IS NULL AND EXISTS (
+         SELECT 1 FROM remote_cache_entries e
+          WHERE e.repo_id = r.repo_id AND e.kind = 'metadata' AND e.variant = '' AND e.blob_sha256 <> r.repomd_sha256
+            AND e.path = CASE WHEN r.root = '' THEN '' ELSE r.root || '/' END || 'repodata/repomd.xml'))::boolean AS renewed
+  FROM rpm_remote_roots r
+ WHERE r.repo_id = $1::bigint AND (cardinality($2::text[]) = 0 OR r.root = ANY($2::text[]))
 UNION ALL
-SELECT root, true AS parsed FROM rpm_remote_absent_roots
- WHERE repo_id = $1::bigint AND (cardinality($2::text[]) = 0 OR root = ANY($2::text[]))
-   AND recheck_at > now()
+SELECT root, true AS parsed, false AS snapshot, 0::bigint AS parsed_us, false AS renewed FROM rpm_remote_absent_roots a
+ WHERE a.repo_id = $1::bigint AND (cardinality($2::text[]) = 0 OR a.root = ANY($2::text[]))
+   AND a.recheck_at > now()
+   AND NOT EXISTS (
+         SELECT 1 FROM remote_cache_invalidations i
+          WHERE i.repo_id = a.repo_id AND i.scope IN ('negative', 'all') AND i.created_at >= a.checked_at
+            AND (i.prefix = ''
+                 OR starts_with((CASE WHEN a.root = '' THEN '' ELSE a.root || '/' END || 'repodata/repomd.xml/') COLLATE "C", i.prefix || '/')))
  ORDER BY root
 `
 
@@ -671,12 +687,18 @@ type RpmRemoteRootsParsedParams struct {
 }
 
 type RpmRemoteRootsParsedRow struct {
-	Root   string
-	Parsed bool
+	Root     string
+	Parsed   bool
+	Snapshot bool
+	ParsedUs int64
+	Renewed  bool
 }
 
 // Whether each named root of a remote has a snapshot and rows of it: the shadowing lookup asks before it trusts an absence (R-RPM-018).
-// A root the upstream does not serve counts as parsed, with no rows, until its recheck (Q-RPM-70).
+// A root the upstream does not serve counts as parsed, with no rows, until its recheck (Q-RPM-70) or an invalidation of the remote's
+// missing files, such as that of another credential or header (R-REPO-045); it stores no document. parsed_us is the
+// time the rows count for, 0 for a root that was never parsed, whose rows then say nothing. renewed says that the remote stores another
+// repomd.xml than the snapshot's which it did not refuse: a request fetched it and has not taken the snapshot yet, or was cut before.
 func (q *Queries) RpmRemoteRootsParsed(ctx context.Context, arg RpmRemoteRootsParsedParams) ([]RpmRemoteRootsParsedRow, error) {
 	rows, err := q.db.Query(ctx, rpmRemoteRootsParsed, arg.RepoID, arg.Roots)
 	if err != nil {
@@ -686,7 +708,13 @@ func (q *Queries) RpmRemoteRootsParsed(ctx context.Context, arg RpmRemoteRootsPa
 	items := []RpmRemoteRootsParsedRow{}
 	for rows.Next() {
 		var i RpmRemoteRootsParsedRow
-		if err := rows.Scan(&i.Root, &i.Parsed); err != nil {
+		if err := rows.Scan(
+			&i.Root,
+			&i.Parsed,
+			&i.Snapshot,
+			&i.ParsedUs,
+			&i.Renewed,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -839,18 +867,27 @@ func (q *Queries) RpmRemoteStoresAny(ctx context.Context, arg RpmRemoteStoresAny
 }
 
 const rpmRemoteUnparsed = `-- name: RpmRemoteUnparsed :many
-SELECT root, repomd, repomd_sha256 FROM rpm_remote_roots
- WHERE repo_id = $1::bigint AND parsed_sha256 IS DISTINCT FROM repomd_sha256
- ORDER BY root
+SELECT r.root, r.repomd, r.repomd_sha256,
+       (extract(epoch FROM LEAST(clock_timestamp(), COALESCE((
+         SELECT e.validated_at FROM remote_cache_entries e
+          WHERE e.repo_id = r.repo_id AND e.kind = 'metadata' AND e.variant = '' AND e.blob_sha256 = r.repomd_sha256
+            AND e.path = CASE WHEN r.root = '' THEN '' ELSE r.root || '/' END || 'repodata/repomd.xml'), r.fetched_at))) * 1000000)::bigint AS read_us
+  FROM rpm_remote_roots r
+ WHERE r.repo_id = $1::bigint AND r.parsed_sha256 IS DISTINCT FROM r.repomd_sha256
+ ORDER BY r.root
 `
 
 type RpmRemoteUnparsedRow struct {
 	Root         string
 	Repomd       []byte
 	RepomdSha256 []byte
+	ReadUs       int64
 }
 
-// The roots of a remote whose rows are not of their stored repomd.xml, for the job rpm-remote-parse (R-RPM-016).
+// The roots of a remote whose rows are not of their stored repomd.xml, for the job rpm-remote-parse (R-RPM-016). read_us is the time the
+// rows of a parse that starts now count for (rpm_remote_roots.parsed_at): the database's clock before the parse reads the primary, or,
+// where it is earlier, when the upstream confirmed the repomd.xml the root's snapshot is of, or that was fetched where the remote stores
+// another one by now, so that an invalidation of that document covers the rows too (R-REPO-048).
 func (q *Queries) RpmRemoteUnparsed(ctx context.Context, repoID int64) ([]RpmRemoteUnparsedRow, error) {
 	rows, err := q.db.Query(ctx, rpmRemoteUnparsed, repoID)
 	if err != nil {
@@ -860,7 +897,12 @@ func (q *Queries) RpmRemoteUnparsed(ctx context.Context, repoID int64) ([]RpmRem
 	items := []RpmRemoteUnparsedRow{}
 	for rows.Next() {
 		var i RpmRemoteUnparsedRow
-		if err := rows.Scan(&i.Root, &i.Repomd, &i.RepomdSha256); err != nil {
+		if err := rows.Scan(
+			&i.Root,
+			&i.Repomd,
+			&i.RepomdSha256,
+			&i.ReadUs,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

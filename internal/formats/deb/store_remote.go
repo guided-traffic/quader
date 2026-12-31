@@ -31,7 +31,7 @@ type RemoteStore interface {
 	UpstreamNow(ctx context.Context, tx formats.Tx, repoID int64) (rows.Upstream, error)
 	// Release reads the stored release document that names a directory's index files; found is false when there is none.
 	Release(ctx context.Context, repoID int64, dir string) (r rows.Release, found bool, err error)
-	// Releases reads every stored document of the directories, 'absent' records included.
+	// Releases reads every stored document of the directories, 'absent' records in force included.
 	Releases(ctx context.Context, repoID int64, dirs []string) ([]rows.Release, error)
 	// StoredReleases lists the release directories the remote holds a release document of now, by name, each with the document that names its
 	// index files (R-DEB-014): at most limit. A directory whose document the cache cleanup removed is none.
@@ -43,9 +43,9 @@ type RemoteStore interface {
 	// index lists it. The item lookup reads the same fact with the item (servefacts.DebRemote).
 	EntryDigest(ctx context.Context, repoID int64, path string) (e rows.Entry, found bool, err error)
 	// ServesName answers the shadowing check in a scope (R-DEB-023, Q-DEB-37, Q-DEB-41): served when a parsed row of an index in the
-	// scope lists the name; known is false while a suite of the scope is neither settled by a stored release with parsed indexes nor
+	// scope lists the name; not known while a suite of the scope is neither settled by a stored release with parsed indexes nor
 	// recorded absent.
-	ServesName(ctx context.Context, q rows.NameScope) (served, known bool, err error)
+	ServesName(ctx context.Context, q rows.NameScope) (rows.NameAnswer, error)
 	// ServesStoredName answers the check of an offline remote whose scope ServesName leaves unknown, from what the remote stores (Q-DEB-300,
 	// Q-DEB-301): served when it holds a live package file of the name in the scope; known is false while an index of the scope is being
 	// parsed or is stored without rows.
@@ -80,6 +80,9 @@ type RemoteStore interface {
 	// EnsureParsed enqueues the release fetch and the parse of every index of a scope that is not settled, through the background
 	// path (R-DEB-023, Q-DEB-41), and reports whether any was enqueued.
 	EnsureParsed(ctx context.Context, q rows.NameScope) (enqueued bool, err error)
+	// RenewReleases enqueues, for the release directories dirs of a scope, the job EnsureParsed enqueues, which then has the remote renew the
+	// directory's release documents before it goes by them (R-DEB-023).
+	RenewReleases(ctx context.Context, q rows.NameScope, dirs []string) error
 	// SignatureFailed counts a release that failed the verification against deb.upstreamKeys in the counter Bind gave the port, and
 	// writes the security audit event at most once an hour for the repository and the release directory across the cluster (R-DEB-020,
 	// Q-DEB-146); it reports whether it wrote one. The request's handler and the remote's jobs call it wherever they meet the failure.

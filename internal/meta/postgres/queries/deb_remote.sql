@@ -18,14 +18,24 @@ SELECT document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
  ORDER BY r.document;
 
 -- name: DebRemoteReleasesOfDirs :many
--- The stored documents of several directories (the candidates of a path, the suites of a scope), 'absent' records included.
+-- The stored documents of several directories (the candidates of a path, the suites of a scope), 'absent' records included, each with
+-- whether its cache entry is stored, as DebRemoteReleases says it. An 'absent' record that an invalidation of the remote's missing files is
+-- newer than, such as that of another credential or header, is left out: a negative entry of the time counts no more either (R-REPO-045).
 SELECT dir, document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
        (release_date IS NOT NULL)::boolean AS has_date, to_char(COALESCE(release_date, 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS release_date,
        COALESCE(by_hash, false)::boolean AS by_hash, COALESCE(verified_by, '')::text AS verified_by,
-       to_char(stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at, COALESCE(upstream, '')::text AS upstream
-  FROM deb_remote_releases
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = ANY(sqlc.arg(dirs)::text[])
- ORDER BY dir, document;
+       to_char(stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at, COALESCE(upstream, '')::text AS upstream,
+       EXISTS (SELECT 1 FROM remote_cache_entries e
+                WHERE e.repo_id = r.repo_id AND e.kind = 'metadata'
+                  AND e.path = CASE WHEN r.dir = '' THEN r.document ELSE r.dir || '/' || r.document END)::boolean AS doc_stored
+  FROM deb_remote_releases r
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.dir = ANY(sqlc.arg(dirs)::text[])
+   AND NOT (r.document = 'absent' AND EXISTS (
+         SELECT 1 FROM remote_cache_invalidations i
+          WHERE i.repo_id = r.repo_id AND i.scope IN ('negative', 'all') AND i.created_at >= r.stored_at
+            AND (i.prefix = '' OR starts_with(r.dir COLLATE "C" || '/InRelease/', i.prefix || '/')
+                 OR starts_with(r.dir COLLATE "C" || '/Release/', i.prefix || '/'))))
+ ORDER BY r.dir, r.document;
 
 -- name: DebRemoteStoredReleases :many
 -- The release directories of which a remote holds a release document now, each with the document that names its index files (the
@@ -140,8 +150,19 @@ SELECT path, sha256, entries, skipped FROM deb_remote_indexes
  ORDER BY path;
 
 -- name: DebRemoteIndexesOfDirs :many
-SELECT dir, path, sha256 FROM deb_remote_indexes
+-- The parsed indexes of several directories, each with the file its rows are of and the time they count for (DebRemoteReadAt).
+SELECT dir, path, sha256, (extract(epoch FROM parsed_at) * 1000000)::bigint AS parsed_us FROM deb_remote_indexes
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = ANY(sqlc.arg(dirs)::text[]) AND generation > 0;
+
+-- name: DebRemoteReadAt :one
+-- The time the rows of a parse that starts now count for (deb_remote_indexes.parsed_at), in microseconds: the database's clock before the
+-- parse reads the release and the list, or, where it is earlier, when the upstream confirmed the release that names the list, so that an
+-- invalidation of that release covers the rows too (R-REPO-048).
+SELECT (extract(epoch FROM LEAST(clock_timestamp(), (
+         SELECT e.validated_at FROM remote_cache_entries e
+          WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.kind = 'metadata' AND e.variant = '' AND e.path = ANY (sqlc.arg(documents)::text[])
+          ORDER BY e.path COLLATE "C"
+          LIMIT 1))) * 1000000)::bigint AS read_us;
 
 -- name: DebRemoteIndexSha :one
 -- The digest of the file the live generation of an index path was parsed from; no row while none is live.
@@ -202,7 +223,8 @@ UPDATE deb_remote_index_generations
 
 -- name: DebRemoteSwapGeneration :execrows
 -- The swap (Q-DEB-175): the pending generation becomes the live one of its index path, the one it replaces is retired for the deletion of
--- its rows, and the pending row goes. No row: the generation was retired or taken over meanwhile, and nothing changes.
+-- its rows, and the pending row goes. parsed_at is the time the rows count for (DebRemoteReadAt), not the time of the swap. No row: the
+-- generation was retired or taken over meanwhile, and nothing changes.
 WITH pending AS (
   DELETE FROM deb_remote_index_generations
    WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text
@@ -216,7 +238,7 @@ WITH pending AS (
 )
 UPDATE deb_remote_indexes i
    SET generation = p.generation, sha256 = p.sha256, entries = sqlc.arg(entries)::integer, skipped = sqlc.arg(skipped)::integer,
-       parsed_at = now()
+       parsed_at = to_timestamp(sqlc.arg(read_us)::bigint / 1000000.0)
   FROM pending p
  WHERE i.repo_id = p.repo_id AND i.dir = p.dir AND i.path = p.path;
 

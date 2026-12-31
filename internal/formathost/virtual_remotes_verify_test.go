@@ -3,6 +3,7 @@ package formathost
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/deb"
@@ -107,3 +108,9 @@ func TestR_REPO_041_ARemoteMemberOfAVirtualBindsTheDigestsItsFormatBinds(t *test
 func (*askedEngine) StoredIndex(context.Context, int64, []string) (string, bool, error) {
 	return "", false, nil
 }
+
+func (*askedEngine) DocumentStates(context.Context, proxy.Remote, []string) (map[string]proxy.DocumentState, error) {
+	return nil, nil
+}
+
+func (*askedEngine) MetadataValid(int64, string, time.Time) bool { return true }

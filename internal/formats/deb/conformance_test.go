@@ -159,8 +159,16 @@ func conformance(t testing.TB) formattest.Fixture {
 		pool["pool/main/h/hello/hello_"+v+"_amd64.deb"] = d.Bytes
 	}
 	return formattest.Fixture{
-		Reread:     rereadFixture(),  // check 39
-		Scripts:    scriptsFixture(), // check 40
+		Reread:  rereadFixture(),  // check 39
+		Scripts: scriptsFixture(), // check 40
+		NameAnswers: &formattest.NamesFixture{ // check 42
+			Edit: func(o *formattest.HostOptions) {
+				o.Data = &namesPort{answer: rows.NameAnswer{Known: true, Releases: []string{"dists/stable/InRelease"}}}
+			},
+			Seed:   func(*formattest.Host) error { return nil },
+			Query:  formats.NameQuery{Name: "mine"},
+			Stored: []string{"dists/stable/InRelease"},
+		},
 		Signatures: signatureCases(t),
 		GateCases:  gateCases(),
 		Rejects:    []string{"pool/%2e%2e/x", "../pool/h/hello/hello_2.10-3_amd64.deb", "dists/stable/InRelease%00"},

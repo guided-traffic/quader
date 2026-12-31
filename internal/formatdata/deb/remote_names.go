@@ -45,12 +45,12 @@ func (s remoteStore) ServesStoredName(ctx context.Context, sc rows.NameScope) (s
 		return served, err == nil, err
 	}
 	dirs := scopeDirs(sc)
-	left, err := s.unsettled(ctx, sc, dirs)
+	st, err := s.settled(ctx, sc, dirs)
 	if err != nil {
 		return false, false, err
 	}
-	if len(left) > 0 {
-		if waits, err := s.storedUnparsed(ctx, sc, left); err != nil || waits {
+	if len(st.open) > 0 {
+		if waits, err := s.storedUnparsed(ctx, sc, st.open); err != nil || waits {
 			return false, false, err
 		}
 	}

@@ -117,6 +117,8 @@ type RemoteStore interface {
 	// EnqueueRemoteParse enqueues the job rpm-remote-parse of the repository in tx: it fetches the snapshots of the roots named that have
 	// none, then parses every root whose rows are not of its snapshot.
 	EnqueueRemoteParse(ctx context.Context, tx formats.Tx, repoID int64, fetch []string) error
+	// RenewRemoteRoots enqueues the same job, which asks for the repomd.xml of the roots named although a snapshot is stored.
+	RenewRemoteRoots(ctx context.Context, repoID int64, roots []string) error
 	// QueueDescribe enqueues in tx the job that reads the header of a package file the remote stored, the item of the package named, for
 	// the version screens (Describe).
 	QueueDescribe(ctx context.Context, tx formats.Tx, repoID, itemID int64, name string) error

@@ -1070,7 +1070,8 @@ Priority: **P2** · Covers: PKG-DEB-021
   verified `Release`; it is recorded in `deb_remote_releases` (R-DEB-023).
 - **An absent suite is recorded** (Q-DEB-41). When the upstream answers 404 or 410 for both `InRelease` and `Release` of a
   `dists/` directory, the remote writes a row with `document = 'absent'` in `deb_remote_releases`; a later successful release
-  fetch deletes it, and a record older than the remote's not-found period counts as unknown, so the next check fetches again.
+  fetch deletes it, and a record older than the remote's not-found period, a minute at least, or than an invalidation of the remote's
+  missing files (a change of the credential or the headers, R-REPO-045) counts as unknown, so the next check fetches again.
 - **A record is of one address.** `upstream` names the address a release or an `absent` record was fetched from. The shadowing check counts
   only the records of `remote.url` as it is now, and recording a release of it deletes the directory's records of other addresses
   ([Q-REPO-85600](../repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)).
@@ -1456,10 +1457,13 @@ CREATE INDEX deb_remote_coordinates_suite ON deb_remote_coordinates (repo_id, su
   parsed, or when R has recorded that its upstream at that address does not have the suite (a row with `document = 'absent'`
   in `deb_remote_releases`, written in PostgreSQL when the upstream
   answers 404 or 410 for the suite's release documents; a negative entry in Valkey never admits, R-REPO-048 step 2). A suite of
-  V's scope for which R has neither a stored release nor such a record, or whose indexes are not all parsed, makes the answer
+  V's scope for which R has neither a stored release nor such a record, or with an index that was never parsed, or not since the last
+  invalidation, makes the answer
   undetermined (Q-DEB-41): the check enqueues the release fetch and the parse through the background path (Q-REPO-272) and waits
   for them, at most 10 s (R-REPO-048); unsettled after that, the caller without `manage` gets 503 `shadow_check_unavailable`, and a
-  retry decides. A name that exists only in a component or architecture V does not serve is not served through V and does
+  retry decides. An index whose release was renewed and whose new file is not parsed yet is answered for by the names parsed before
+  (R-REPO-048): an upload does not wait for the parse. A stored release past its period is renewed first at a configuration change; a
+  publish queues the renewal (R-REPO-048). A name that exists only in a component or architecture V does not serve is not served through V and does
   not block the upload.
 - **The same check of an offline remote** (R-REPO-048 step 3). It serves what it stores and asks no upstream, so V's settings say what the
   scope is and the stored files say what is known of it
@@ -3450,6 +3454,10 @@ the last case of `TestR_DEB_023_TheShadowingCheckAsksTheRowsOfTheScopeAndEnqueue
 **Extended on 2026-12-29** by [Q-REPO-85600](../repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now):
 a release or an `absent` record settles a suite only at the address it was fetched from; one of another address, or without one, leaves it
 undetermined.
+
+**Revised on 2026-12-31** by [Q-REPO-192010](../repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served):
+names parsed before decide until the parse of a renewed release ended. An `absent` record counts a minute at least, also where
+`notFoundTtlSeconds` is 0, and no longer than until the remote's credential or headers change.
 
 **Applied in the spec:** R-DEB-019, R-DEB-023; Q-REPO-270.
 
@@ -5649,6 +5657,9 @@ suite of which nothing is stored from a suite whose stored index waits for its p
 - **The suite's release is stored:** each compression of a `Packages` index in V's components and architectures that this release lists, at
   its plain path or below `by-hash/`, with the listed SHA-256. An index of an earlier release does not count: no parse reads it.
 - **No release is stored:** any `Packages` file at a path the scope could have.
+
+Names parsed before decide until the parse of a renewed release ended, for an offline remote too
+([Q-REPO-192010](../repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served)).
 
 **Applied:** `ServesStoredName` of [remote_names.go](../../../internal/formatdata/deb/remote_names.go), `ServesName` of
 [remote_names.go](../../../internal/formats/deb/remote_names.go). What stays undetermined:

@@ -3,6 +3,7 @@ package formathost
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -101,3 +102,9 @@ func TestR_ARCH_001_VirtualRemotesOverAReadOnlyView(t *testing.T) {
 func (*viewOnly) StoredIndex(context.Context, int64, []string) (string, bool, error) {
 	return "", false, nil
 }
+
+func (*viewOnly) DocumentStates(context.Context, proxy.Remote, []string) (map[string]proxy.DocumentState, error) {
+	return nil, nil
+}
+
+func (*viewOnly) MetadataValid(int64, string, time.Time) bool { return true }

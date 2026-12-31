@@ -877,8 +877,8 @@ repository, integration `condavirtual` (CONDA-10)).
 
   Once every subdir is settled the names of the stored indexes decide. A `401` keeps the subdir undetermined, and so does a `403` without
   that proof ([H-5208](#h-5208--a-channel-that-refuses-every-subdir-the-check-asks-for-leaves-every-first-publish-of-a-name-undetermined)).
-  A stored index is not renewed for the check
-  ([H-5204](../repositories-and-proxy.md#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)). A stored index whose
+  A stored index past its period is renewed before a name counts as not served (R-REPO-048,
+  [H-5204](../repositories-and-proxy.md#h-5204--the-shadowing-check-goes-by-an-index-as-it-is-stored-where-it-cannot-be-renewed)). A stored index whose
   bytes the object store has lost counts as not read: the check has the remote fetch it again, as an index it stores none of. No other
   stored index of the subdir is read in its place. The first publish that finds the loss has it fetched, not only the next. While the
   remote cannot fetch it, a name no other subdir's index has stays undetermined
@@ -3263,7 +3263,8 @@ and a `deploy` holder's first upload of a public name passed. Alpine asks the up
 | (c) Every subdir | Finds a name anywhere, also for an upload to `noarch` | A fetch per platform at one upload |
 
 **Choice:** (a). The fill is the system's, `system:mirror`: the publisher needs no cache-fill right, and its budget pays nothing. A stored
-index of any age counts as read. A change of the configuration asks as a publish of the first file the local member holds of each name
+index of any age counts as read; since [Q-REPO-192010](../repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served)
+it is renewed first where it is past its period. A change of the configuration asks as a publish of the first file the local member holds of each name
 ([Q-REPO-8360](../repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings); until 2026-12-29 it read stored indexes alone).
 The names of a shard index come from the reading a client's request keeps (`shard-index`, Q-CONDA-28080): while the replica keeps that reading a further check
 decodes nothing; so do the names of a classic index (`classic-names`). An error of opening or reading a stored index in the check is that check's

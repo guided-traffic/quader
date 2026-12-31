@@ -343,6 +343,18 @@ func (f *Remote) StoredIndex(context.Context, int64, []string) (string, bool, er
 	return "", false, nil
 }
 
+// IndexStates implements virtual.Remotes: every index is stored and current.
+func (f *Remote) IndexStates(_ context.Context, _ repository.Repository, paths []string) (map[string]virtual.IndexState, error) {
+	out := make(map[string]virtual.IndexState, len(paths))
+	for _, p := range paths {
+		out[p] = virtual.IndexState{Stored: true, Current: true}
+	}
+	return out, nil
+}
+
+// IndexValid implements virtual.Remotes: nothing is invalidated.
+func (f *Remote) IndexValid(int64, string, time.Time) bool { return true }
+
 // CachedArtifacts implements virtual.Remotes.
 func (f *Remote) CachedArtifacts(_ context.Context, id int64, prefix string) ([]string, error) {
 	f.mu.Lock()

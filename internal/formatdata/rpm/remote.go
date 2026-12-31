@@ -285,7 +285,10 @@ func (s *Store) RemoteRootsParsed(ctx context.Context, repoID int64, roots []str
 		rs, err := qs.RpmRemoteRootsParsed(ctx, q.RpmRemoteRootsParsedParams{RepoID: repoID, Roots: orEmpty(roots)})
 		out = make([]rows.RootParsed, len(rs))
 		for i, r := range rs {
-			out[i] = rows.RootParsed{Root: r.Root, Parsed: r.Parsed}
+			out[i] = rows.RootParsed{Root: r.Root, Parsed: r.Parsed, Snapshot: r.Snapshot, Renewed: r.Renewed}
+			if r.ParsedUs > 0 {
+				out[i].ParsedAt = time.UnixMicro(r.ParsedUs).UTC()
+			}
 		}
 		return err
 	})
@@ -330,12 +333,21 @@ func (s *Store) EnqueueRemoteParse(ctx context.Context, tx meta.Tx, repoID int64
 	return s.runTx(ctx, tx, func(tx meta.Tx, _ *q.Queries) error { return s.enqueueParse(ctx, tx, repoID, fetch) })
 }
 
+// RenewRemoteRoots implements the port.
+func (s *Store) RenewRemoteRoots(ctx context.Context, repoID int64, roots []string) error {
+	return s.runTx(ctx, nil, func(tx meta.Tx, _ *q.Queries) error {
+		return s.enqueueParseArgs(ctx, tx, RemoteParseArgs{RepoID: repoID, Renew: roots})
+	})
+}
+
 // RemoteParseArgs are the arguments of the job rpm-remote-parse: the repository, the roots whose snapshot the run fetches first when it
-// has none (the shadowing lookup's, R-RPM-018), and the roots a read of the index parsed whose stored packages the run holds to their
+// has none (the shadowing lookup's, R-RPM-018), those it asks for although one is stored (Renew: the engine sends a request for what is
+// past its period or covered by an invalidation), and the roots a read of the index parsed whose stored packages the run holds to their
 // rows (ReadRemoteRoot).
 type RemoteParseArgs struct {
 	RepoID int64    `json:"repoId"`
 	Fetch  []string `json:"fetch,omitempty"`
+	Renew  []string `json:"renew,omitempty"`
 	Check  []string `json:"check,omitempty"`
 }
 
@@ -344,7 +356,7 @@ func (s *Store) enqueueParse(ctx context.Context, tx meta.Tx, repoID int64, fetc
 	return s.enqueueParseArgs(ctx, tx, RemoteParseArgs{RepoID: repoID, Fetch: fetch})
 }
 
-// enqueueParseArgs enqueues the job with args; a job that waits already takes their roots to fetch and to check as well.
+// enqueueParseArgs enqueues the job with args; a job that waits already takes their roots as well.
 func (s *Store) enqueueParseArgs(ctx context.Context, tx meta.Tx, args RemoteParseArgs) error {
 	if s.o.Jobs == nil {
 		return nil
@@ -357,14 +369,14 @@ func (s *Store) enqueueParseArgs(ctx context.Context, tx meta.Tx, args RemotePar
 				w = RemoteParseArgs{RepoID: args.RepoID}
 			}
 			changed := false
-			for _, r := range args.Fetch {
-				if !slices.Contains(w.Fetch, r) {
-					w.Fetch, changed = append(w.Fetch, r), true
-				}
-			}
-			for _, r := range args.Check {
-				if !slices.Contains(w.Check, r) {
-					w.Check, changed = append(w.Check, r), true
+			for _, l := range []struct {
+				waiting *[]string
+				more    []string
+			}{{&w.Fetch, args.Fetch}, {&w.Renew, args.Renew}, {&w.Check, args.Check}} {
+				for _, r := range l.more {
+					if !slices.Contains(*l.waiting, r) {
+						*l.waiting, changed = append(*l.waiting, r), true
+					}
 				}
 			}
 			out, err := json.Marshal(w)

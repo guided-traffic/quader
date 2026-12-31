@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/npm"
@@ -116,3 +117,9 @@ func (storedEngine) Probe(context.Context, proxy.Remote, string, proxy.Adapter) 
 func (*storedEntries) StoredIndex(context.Context, int64, []string) (string, bool, error) {
 	return "", false, nil
 }
+
+func (*storedEntries) DocumentStates(context.Context, proxy.Remote, []string) (map[string]proxy.DocumentState, error) {
+	return nil, nil
+}
+
+func (*storedEntries) MetadataValid(int64, string, time.Time) bool { return true }

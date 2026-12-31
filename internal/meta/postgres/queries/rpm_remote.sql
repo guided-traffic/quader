@@ -63,10 +63,18 @@ UPDATE rpm_remote_roots SET keys_sha256 = sqlc.arg(keys_sha256)::bytea, signed_b
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text AND repomd_sha256 = sqlc.arg(repomd_sha256)::bytea;
 
 -- name: RpmRemoteUnparsed :many
--- The roots of a remote whose rows are not of their stored repomd.xml, for the job rpm-remote-parse (R-RPM-016).
-SELECT root, repomd, repomd_sha256 FROM rpm_remote_roots
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND parsed_sha256 IS DISTINCT FROM repomd_sha256
- ORDER BY root;
+-- The roots of a remote whose rows are not of their stored repomd.xml, for the job rpm-remote-parse (R-RPM-016). read_us is the time the
+-- rows of a parse that starts now count for (rpm_remote_roots.parsed_at): the database's clock before the parse reads the primary, or,
+-- where it is earlier, when the upstream confirmed the repomd.xml the root's snapshot is of, or that was fetched where the remote stores
+-- another one by now, so that an invalidation of that document covers the rows too (R-REPO-048).
+SELECT r.root, r.repomd, r.repomd_sha256,
+       (extract(epoch FROM LEAST(clock_timestamp(), COALESCE((
+         SELECT e.validated_at FROM remote_cache_entries e
+          WHERE e.repo_id = r.repo_id AND e.kind = 'metadata' AND e.variant = '' AND e.blob_sha256 = r.repomd_sha256
+            AND e.path = CASE WHEN r.root = '' THEN '' ELSE r.root || '/' END || 'repodata/repomd.xml'), r.fetched_at))) * 1000000)::bigint AS read_us
+  FROM rpm_remote_roots r
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.parsed_sha256 IS DISTINCT FROM r.repomd_sha256
+ ORDER BY r.root;
 
 -- name: RpmRemoteDropPackages :exec
 -- Drops the rows of a root before its parse writes them again.
@@ -82,8 +90,11 @@ SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(root)::text, (sqlc.arg(paths)::text[]
 ON CONFLICT (repo_id, root, path) DO NOTHING;
 
 -- name: RpmRemoteParsed :execrows
--- Records that the rows of a root are of the repomd.xml with this SHA-256, only while the snapshot is still of it.
-UPDATE rpm_remote_roots SET parsed_sha256 = sqlc.arg(repomd_sha256)::bytea, packages = sqlc.arg(packages)::int
+-- Records that the rows of a root are of the repomd.xml with this SHA-256, only while the snapshot is still of it. read_us is the time
+-- they count for (RpmRemoteUnparsed).
+UPDATE rpm_remote_roots
+   SET parsed_sha256 = sqlc.arg(repomd_sha256)::bytea, packages = sqlc.arg(packages)::int,
+       parsed_at = to_timestamp(sqlc.arg(read_us)::bigint / 1000000.0)
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text AND repomd_sha256 = sqlc.arg(repomd_sha256)::bytea;
 
 -- name: RpmRemoteDropRoots :exec
@@ -126,13 +137,27 @@ SELECT root, signature::bytea AS signature FROM rpm_remote_roots
 
 -- name: RpmRemoteRootsParsed :many
 -- Whether each named root of a remote has a snapshot and rows of it: the shadowing lookup asks before it trusts an absence (R-RPM-018).
--- A root the upstream does not serve counts as parsed, with no rows, until its recheck (Q-RPM-70).
-SELECT root, (parsed_sha256 IS NOT DISTINCT FROM repomd_sha256)::boolean AS parsed FROM rpm_remote_roots
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND (cardinality(sqlc.arg(roots)::text[]) = 0 OR root = ANY(sqlc.arg(roots)::text[]))
+-- A root the upstream does not serve counts as parsed, with no rows, until its recheck (Q-RPM-70) or an invalidation of the remote's
+-- missing files, such as that of another credential or header (R-REPO-045); it stores no document. parsed_us is the
+-- time the rows count for, 0 for a root that was never parsed, whose rows then say nothing. renewed says that the remote stores another
+-- repomd.xml than the snapshot's which it did not refuse: a request fetched it and has not taken the snapshot yet, or was cut before.
+SELECT r.root, (r.parsed_sha256 IS NOT DISTINCT FROM r.repomd_sha256)::boolean AS parsed, true AS snapshot,
+       COALESCE((extract(epoch FROM r.parsed_at) * 1000000)::bigint, 0)::bigint AS parsed_us,
+       (r.refused_at IS NULL AND EXISTS (
+         SELECT 1 FROM remote_cache_entries e
+          WHERE e.repo_id = r.repo_id AND e.kind = 'metadata' AND e.variant = '' AND e.blob_sha256 <> r.repomd_sha256
+            AND e.path = CASE WHEN r.root = '' THEN '' ELSE r.root || '/' END || 'repodata/repomd.xml'))::boolean AS renewed
+  FROM rpm_remote_roots r
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND (cardinality(sqlc.arg(roots)::text[]) = 0 OR r.root = ANY(sqlc.arg(roots)::text[]))
 UNION ALL
-SELECT root, true AS parsed FROM rpm_remote_absent_roots
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND (cardinality(sqlc.arg(roots)::text[]) = 0 OR root = ANY(sqlc.arg(roots)::text[]))
-   AND recheck_at > now()
+SELECT root, true AS parsed, false AS snapshot, 0::bigint AS parsed_us, false AS renewed FROM rpm_remote_absent_roots a
+ WHERE a.repo_id = sqlc.arg(repo_id)::bigint AND (cardinality(sqlc.arg(roots)::text[]) = 0 OR a.root = ANY(sqlc.arg(roots)::text[]))
+   AND a.recheck_at > now()
+   AND NOT EXISTS (
+         SELECT 1 FROM remote_cache_invalidations i
+          WHERE i.repo_id = a.repo_id AND i.scope IN ('negative', 'all') AND i.created_at >= a.checked_at
+            AND (i.prefix = ''
+                 OR starts_with((CASE WHEN a.root = '' THEN '' ELSE a.root || '/' END || 'repodata/repomd.xml/') COLLATE "C", i.prefix || '/')))
  ORDER BY root;
 
 -- name: RpmRemoteStoresAny :one

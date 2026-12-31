@@ -401,7 +401,7 @@ func TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex(t *testing.T) {
 
 // TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead: a name's first publish has to have read the upload's own directory and those the
 // remote names (apk.mirror.directories, else its preset's, else Alpine's), whichever directory it goes to: NameIndexes names the indexes of
-// each of which the remote stores none, the name is open until then and served once any stored index lists it. An offline remote and a
+// each with the first the remote stores, on which the answer rests, the name is open until then and served once any stored index lists it. An offline remote and a
 // question without a path ask for none (R-APK-019, R-REPO-048, Q-APK-8190). Milliseconds, a few rows in memory.
 func TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead(t *testing.T) {
 	const (
@@ -418,23 +418,31 @@ func TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// check asks for q's unread directories and for its name, which is known exactly when none is unread, or as known says.
+	// check asks for q's directories, each with the stored index its answer rests on or as unread, and for its name, which is known exactly
+	// when none is unread, or as known says.
 	check := func(t *testing.T, h *formattest.Host, q formats.NameQuery, known bool, dirs ...string) {
 		t.Helper()
 		q.Remote = formats.RepoRef{ID: 1}
-		var want [][]formats.Path
+		var want []formats.IndexSet
+		var rests []formats.Path
 		for _, d := range dirs {
-			want = append(want, []formats.Path{{Path: d + "/" + IndexV2}, {Path: d + "/" + IndexV3}, {Path: d + "/" + IndexOpenWrt}})
+			d, stored, _ := strings.Cut(d, "=")
+			set := formats.IndexSet{Paths: []formats.Path{{Path: d + "/" + IndexV2}, {Path: d + "/" + IndexV3}, {Path: d + "/" + IndexOpenWrt}}}
+			if stored != "" {
+				set.Stored = d + "/" + stored
+				rests = append(rests, formats.Path{Path: set.Stored})
+			}
+			want = append(want, set)
 		}
 		got, err := ra.NameIndexes(t.Context(), h, q)
-		if err != nil || !slices.EqualFunc(got, want, slices.Equal) {
-			t.Errorf("the unread indexes: %v %v, want %v", got, err, want)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("the index sets: %v %v, want %v", got, err, want)
 		}
 		if q.Name == "" {
 			q.Name = "mine"
 		}
-		if served, is, err := ra.ServesName(t.Context(), h, q); err != nil || served || is != known {
-			t.Errorf("served %v, known %v, %v; want not served, known %v", served, is, err, known)
+		if a, err := ra.ServesName(t.Context(), h, q); err != nil || a.Served || a.Known != known || !slices.Equal(a.Rests, rests) {
+			t.Errorf("%+v, %v; want not served, known %v, resting on %v", a, err, known, rests)
 		}
 	}
 	two := json.RawMessage(`{"mirror":{"directories":["v3.25/main/aarch64","edge/testing/x86_64"]}}`)
@@ -474,15 +482,17 @@ func TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead(t *testing.T) {
 	t.Run("a stored index settles its directory", func(t *testing.T) {
 		h, q := newHost(t), formats.NameQuery{Upstream: alpine, Path: upload}
 		store(t, h, main, IndexV3)
-		check(t, h, q, false, own, community)
+		check(t, h, q, false, own, main+"="+IndexV3, community)
 		listed := q
 		listed.Remote, listed.Name = formats.RepoRef{ID: 1}, "libfoo"
-		if served, known, err := ra.ServesName(t.Context(), h, listed); err != nil || !served || !known {
+		if served, known, err := formattest.NameFacts(ra.ServesName(t.Context(), h, listed)); err != nil || !served || !known {
 			t.Errorf("a name another directory lists: served %v, known %v, %v; want served", served, known, err)
 		}
 		store(t, h, community, IndexV2)
 		store(t, h, own, IndexOpenWrt)
-		check(t, h, q, true)
+		check(t, h, q, true, own+"="+IndexOpenWrt, main+"="+IndexV3, community+"="+IndexV2)
+		store(t, h, main, IndexV2)
+		check(t, h, q, true, own+"="+IndexOpenWrt, main+"="+IndexV2, community+"="+IndexV2)
 	})
 }
 
@@ -499,7 +509,7 @@ func TestR_APK_019_TheShadowingCheckReadsWhatARemoteMemberHolds(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]bool{"libfoo": true, "tool": true, "mine": false} {
-		served, known, err := remoteAdapter{}.ServesName(context.Background(), h, formats.NameQuery{Remote: formats.RepoRef{ID: 1}, Name: name})
+		served, known, err := formattest.NameFacts(remoteAdapter{}.ServesName(context.Background(), h, formats.NameQuery{Remote: formats.RepoRef{ID: 1}, Name: name}))
 		if err != nil || !known || served != want {
 			t.Errorf("%s: served %v, known %v, %v; want served %v and known", name, served, known, err, want)
 		}

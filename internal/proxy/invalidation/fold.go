@@ -90,7 +90,7 @@ func NewFolder(o FolderOptions) (*Folder, error) {
 type FoldResult struct {
 	// FoldedRows are the invalidations whose fold finished (folded_at set).
 	FoldedRows int `json:"foldedRows"`
-	// ExpiredEntries are the metadata entries that got an earlier expiry.
+	// ExpiredEntries are the metadata entries that took the time of an invalidation, as their expiry where they expired after it.
 	ExpiredEntries int64 `json:"expiredEntries"`
 	// DeletedRows are the rows deleted.
 	DeletedRows int `json:"deletedRows"`
@@ -159,7 +159,7 @@ func (f *Folder) listUnfolded(ctx context.Context) ([]row, error) {
 	return out, err
 }
 
-// foldRow expires the metadata entries one row covers, batch by batch, each in a
+// foldRow writes one row's time into the metadata entries it covers, batch by batch, each in a
 // transaction of its own. A row of scope negative has nothing to fold: negative
 // entries are in Valkey and the readers apply the row.
 func (f *Folder) foldRow(ctx context.Context, r row) (int64, error) {

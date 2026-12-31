@@ -289,9 +289,9 @@ func TestR_DEB_023_TheShadowingCheckAsksTheRowsOfTheScopeAndEnqueuesWhatSettlesI
 		return rows.NameScope{RepoID: id, Name: name, Suites: suites, Components: comps, Architectures: []string{"amd64"}}
 	}
 	// Nothing is fetched yet: the answer is undetermined and the fetch and the parse are enqueued through the background path.
-	served, known, err := st.ServesName(ctx, scope("quader-hello", []string{"stable"}, "main"))
-	if err != nil || served || known {
-		t.Fatalf("before: served %v known %v err %v", served, known, err)
+	a, err := st.ServesName(ctx, scope("quader-hello", []string{"stable"}, "main"))
+	if err != nil || a.Served || a.Known || len(a.Releases) > 0 || len(a.Former) > 0 {
+		t.Fatalf("before: %+v %v", a, err)
 	}
 	if enq, err := st.EnsureParsed(ctx, scope("quader-hello", []string{"stable"}, "main")); err != nil || !enq {
 		t.Fatalf("EnsureParsed: %v %v", enq, err)
@@ -300,14 +300,14 @@ func TestR_DEB_023_TheShadowingCheckAsksTheRowsOfTheScopeAndEnqueuesWhatSettlesI
 	// as soon as that one index is parsed, while another index of the scope (the architecture-independent one is always in it) may
 	// still be queued, so the wait asks about a name nobody lists: it is known only when no index is left to parse.
 	eventually(t, 30*time.Second, "the scope to be settled", func() bool {
-		_, known, err := st.ServesName(ctx, scope("no-such-package", []string{"stable"}, "main"))
-		return err == nil && known
+		a, err := st.ServesName(ctx, scope("no-such-package", []string{"stable"}, "main"))
+		return err == nil && a.Known
 	})
-	if served, known, err := st.ServesName(ctx, scope("quader-hello", []string{"stable"}, "main")); err != nil || !served || !known {
-		t.Errorf("a name the stub lists: served %v known %v err %v", served, known, err)
+	if a, err := st.ServesName(ctx, scope("quader-hello", []string{"stable"}, "main")); err != nil || !a.Served || !a.Known {
+		t.Errorf("a name the stub lists: %+v %v", a, err)
 	}
-	if served, known, err := st.ServesName(ctx, scope("acme-tool", []string{"stable"}, "main")); err != nil || served || !known {
-		t.Errorf("a name the stub does not list: served %v known %v err %v", served, known, err)
+	if a, err := st.ServesName(ctx, scope("acme-tool", []string{"stable"}, "main")); err != nil || a.Served || !a.Known {
+		t.Errorf("a name the stub does not list: %+v %v", a, err)
 	}
 	// A suite the upstream does not have is recorded absent and settles the scope without a parse.
 	if err := e.stub.SetMode(debstub.Mode{NotFound: []string{"testing"}}); err != nil {
@@ -317,8 +317,8 @@ func TestR_DEB_023_TheShadowingCheckAsksTheRowsOfTheScopeAndEnqueuesWhatSettlesI
 		t.Fatal(err)
 	}
 	eventually(t, 30*time.Second, "the absent suite to be recorded", func() bool {
-		_, known, err := st.ServesName(ctx, scope("acme-tool", []string{"stable", "testing"}, "main"))
-		return err == nil && known
+		a, err := st.ServesName(ctx, scope("acme-tool", []string{"stable", "testing"}, "main"))
+		return err == nil && a.Known
 	})
 	if n := e.st.Number(`SELECT count(*) FROM deb_remote_releases WHERE repo_id = $1 AND dir = 'dists/testing' AND document = 'absent'`, id); n != 1 {
 		t.Errorf("absent records = %d", n)
@@ -355,6 +355,11 @@ func TestR_DEB_023_TheShadowingCheckAsksTheRowsOfTheScopeAndEnqueuesWhatSettlesI
 		e := e.at(t)
 		e.offlineNames()
 	})
+
+	t.Run("R-DEB-023 the names parsed before stay until the parse of a renewed release ended", func(t *testing.T) {
+		e := e.at(t)
+		e.renewedNames()
+	})
 }
 
 // movedNames asks the check of a remote whose suite stable is parsed and whose suite testing is absent at its upstream (Q-DEB-41,
@@ -385,11 +390,19 @@ func (e *denv) movedNames(repo string) {
 		for _, suite := range []string{"stable", "testing"} {
 			// The data port's question, which queues no fetch that would write the records anew.
 			sc := rows.NameScope{RepoID: id, Name: "no-such-package", Suites: []string{suite}, Components: []string{"main"}, Architectures: []string{"amd64"}}
-			if served, known, err := port.ServesName(t.Context(), sc); err != nil || served || known != c.known {
-				t.Errorf("the suite %s with a record of the address %v: served %v known %v err %v, want known %v", suite, c.of, served, known, err, c.known)
+			if a, err := port.ServesName(t.Context(), sc); err != nil || a.Served || a.Known != c.known {
+				t.Errorf("the suite %s with a record of the address %v: %+v %v, want known %v", suite, c.of, a, err, c.known)
 			}
 		}
 	}
+
+	e.st.NamesAfterHeader(e.r, e.admin, repo, func() string {
+		sc := rows.NameScope{RepoID: id, Name: "no-such-package", Suites: []string{"testing"}, Components: []string{"main"}, Architectures: []string{"amd64"}}
+		if a, err := port.ServesName(t.Context(), sc); err != nil || a.Served || !a.Known {
+			return testenv.NameUnknown
+		}
+		return testenv.NameNotServed
+	})
 
 	second := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/InRelease") {
@@ -444,16 +457,16 @@ func (e *denv) offlineNames() {
 	}
 	ask := func(id int64, name string) string {
 		t.Helper()
-		served, known, err := formats.RemoteCapabilities(debformat.ID).Names.ServesName(ctx, host, formats.NameQuery{
+		a, err := formats.RemoteCapabilities(debformat.ID).Names.ServesName(ctx, host, formats.NameQuery{
 			Remote: formats.RepoRef{ID: id}, Name: name, Offline: true,
 			ViaSettings: json.RawMessage(`{"suites":["stable","testing"],"components":["main"],"architectures":["amd64"]}`),
 		})
 		switch {
 		case err != nil:
 			t.Fatal(err)
-		case served:
+		case a.Served:
 			return "served"
-		case known:
+		case a.Known:
 			return "not served"
 		}
 		return "unknown"

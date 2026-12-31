@@ -111,6 +111,10 @@ const (
 	// PackageDocumentPath answers one: check 10. The writers of grants would refuse every path pattern on its repositories
 	// although its packages have a path (Q-AUTHZ-343).
 	ClaimsNoDocument Defect = "claims-no-document"
+	// RestsOnNothing lets the remote of a format with ClaimsNoDocument answer that it does not serve a name without the document it read, and
+	// RenewsOffline lets it name the document of an offline remote: check 42 (R-REPO-048).
+	RestsOnNothing Defect = "rests-on-nothing"
+	RenewsOffline  Defect = "renews-offline"
 	// AdminReadsPackages lets the tag route, which is an Admin route, answer with the
 	// bytes of a stored package: check 7. Only the kinds that serve content, and
 	// Volatile, may return package-derived bytes.
@@ -1393,11 +1397,19 @@ func (f Format) Remote() formats.RemoteAdapter {
 // for the shadowing check's NameServer (Q-ARCH-1342), so that the defect check 10 finds is the only one.
 type namingRemote struct{ remoteAdapter }
 
+// StoredIndex is the document the answers of a remote with ClaimsNoDocument rest on.
+const StoredIndex = "index.json"
+
 var _ formats.NameServer = namingRemote{}
 
-// ServesName implements formats.NameServer: the test format's remote serves no name.
-func (namingRemote) ServesName(context.Context, formats.Host, formats.NameQuery) (bool, bool, error) {
-	return false, true, nil
+// ServesName implements formats.NameServer: the test format's remote serves no name, by the document StoredIndex.
+func (n namingRemote) ServesName(_ context.Context, _ formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
+	a := formats.NameAnswer{Known: true}
+	if q.Offline && !n.f.has(string(RenewsOffline)) || n.f.has(string(RestsOnNothing)) {
+		return a, nil
+	}
+	a.Rests = []formats.Path{{Path: StoredIndex}}
+	return a, nil
 }
 
 // droppingRemote is the remote adapter with the hook that drops the rows of removed documents (DropsDocumentRows, DropsUndeclaredRows).

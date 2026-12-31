@@ -32,15 +32,20 @@ type unreadNameServer struct {
 	asked  atomic.Int32
 }
 
-func (s *unreadNameServer) ServesName(context.Context, formats.Host, formats.NameQuery) (served, known bool, err error) {
+func (s *unreadNameServer) ServesName(context.Context, formats.Host, formats.NameQuery) (formats.NameAnswer, error) {
 	n := s.asked.Add(1)
 	if s.fail {
-		return false, false, errors.New("the rows do not read")
+		return formats.NameAnswer{}, errors.New("the rows do not read")
 	}
 	if n <= s.unread {
-		return false, false, nil
+		return formats.NameAnswer{}, nil
 	}
-	return s.served, true, nil
+	return formats.NameAnswer{Served: s.served, Known: true}, nil
+}
+
+// rowServers are the name servers of a format whose names lie in rows, on a replica without the remote engine.
+func rowServers(s formats.NameServer, wait time.Duration) nameServers {
+	return nameServers{of: func(formats.ID) formats.NameServer { return s }, upstream: newNameIndexes(nil, nil, nil, slog.New(slog.DiscardHandler)), wait: wait}
 }
 
 // TestR_REPO_048_TheCheckWaitsForTheFillOfAnUnreadIndex: the shadowing check of a format without a package document asks its NameServer
@@ -53,8 +58,8 @@ func TestR_REPO_048_TheCheckWaitsForTheFillOfAnUnreadIndex(t *testing.T) {
 	}
 	ask := func(t *testing.T, s *unreadNameServer, wait time.Duration) (virtual.ProbeResult, error) {
 		t.Helper()
-		n := nameServers{of: func(formats.ID) formats.NameServer { return s }, wait: wait}
-		return n.ServesName(t.Context(), virtual.Caller{}, x, "acme-app", time.Time{})
+		n := rowServers(s, wait)
+		return n.ServesName(t.Context(), virtual.Caller{}, x, "acme-app", virtual.Asking{})
 	}
 	t.Run("an index filled while the check waits decides", func(t *testing.T) {
 		for _, served := range []bool{true, false} {
@@ -87,8 +92,8 @@ func TestR_REPO_048_TheCheckWaitsForTheFillOfAnUnreadIndex(t *testing.T) {
 		}{{0, func(n int32) bool { return n == 1 }}, {3 * time.Second, func(n int32) bool { return n > 1 }}} {
 			synctest.Test(t, func(t *testing.T) {
 				s, start := &unreadNameServer{unread: 1 << 30}, time.Now()
-				n := nameServers{of: func(formats.ID) formats.NameServer { return s }, wait: time.Hour}
-				pr, err := n.ServesName(t.Context(), virtual.Caller{}, x, "acme-app", start.Add(c.wait))
+				n := rowServers(s, time.Hour)
+				pr, err := n.ServesName(t.Context(), virtual.Caller{}, x, "acme-app", virtual.Asking{Mode: virtual.AskUntil, Since: start, End: start.Add(c.wait)})
 				if err != nil || pr.Outcome != virtual.Undetermined || time.Since(start) != c.wait || !c.asked(s.asked.Load()) {
 					t.Errorf("%+v %v after %s and %d questions, want undetermined at the end given, %s", pr, err, time.Since(start), s.asked.Load(), c.wait)
 				}
@@ -103,7 +108,7 @@ func TestR_REPO_048_TheCheckWaitsForTheFillOfAnUnreadIndex(t *testing.T) {
 	})
 	t.Run("a format without a NameServer is undetermined", func(t *testing.T) {
 		n := nameServers{of: func(formats.ID) formats.NameServer { return nil }, wait: 5 * time.Second}
-		if pr, err := n.ServesName(t.Context(), virtual.Caller{}, x, "acme-app", time.Time{}); err != nil || pr.Outcome != virtual.Undetermined {
+		if pr, err := n.ServesName(t.Context(), virtual.Caller{}, x, "acme-app", virtual.Asking{}); err != nil || pr.Outcome != virtual.Undetermined {
 			t.Errorf("%+v %v", pr, err)
 		}
 	})
@@ -122,22 +127,22 @@ type dirNameServer struct {
 	stored  map[string]bool
 }
 
-func (s *dirNameServer) ServesName(_ context.Context, _ formats.Host, q formats.NameQuery) (served, known bool, err error) {
+func (s *dirNameServer) ServesName(_ context.Context, _ formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
 	defer s.readOnce()
-	sets := s.unread(q)
+	sets := s.sets(q)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for d := range s.stored {
 		if s.lists[d] {
-			return true, true, nil
+			return formats.NameAnswer{Served: true, Known: true}, nil
 		}
 	}
-	return false, len(sets) == 0, nil
+	return formats.AnswerOfSets(sets), nil
 }
 
-func (s *dirNameServer) NameIndexes(_ context.Context, _ formats.Host, q formats.NameQuery) ([][]formats.Path, error) {
+func (s *dirNameServer) NameIndexes(_ context.Context, _ formats.Host, q formats.NameQuery) ([]formats.IndexSet, error) {
 	defer s.readOnce()
-	return s.unread(q), nil
+	return s.sets(q), nil
 }
 
 func (s *dirNameServer) readOnce() {
@@ -147,26 +152,44 @@ func (s *dirNameServer) readOnce() {
 	}
 }
 
-func (s *dirNameServer) unread(q formats.NameQuery) [][]formats.Path {
-	if q.Path == "" {
+// sets are the index sets of a question; the stored index of a directory is its first.
+func (s *dirNameServer) sets(q formats.NameQuery) []formats.IndexSet {
+	if q.Path == "" || q.Offline {
 		return nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var sets [][]formats.Path
+	var sets []formats.IndexSet
 	for _, d := range append([]string{q.Path}, s.dirs...) {
-		if !s.stored[d] {
-			var set []formats.Path
-			for _, f := range s.files {
-				set = append(set, formats.Path{Path: d + "/" + f})
-			}
-			if set == nil {
-				set = []formats.Path{{Path: d + "/v2"}, {Path: d + "/v3"}}
-			}
-			sets = append(sets, set)
+		var set formats.IndexSet
+		for _, f := range s.files {
+			set.Paths = append(set.Paths, formats.Path{Path: d + "/" + f})
 		}
+		if set.Paths == nil {
+			set.Paths = []formats.Path{{Path: d + "/v2"}, {Path: d + "/v3"}}
+		}
+		if s.stored[d] {
+			set.Stored = set.Paths[0].Path
+		}
+		sets = append(sets, set)
 	}
 	return sets
+}
+
+func (s *dirNameServer) holds(dir string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.stored[dir]
+}
+
+// list says whether the index of dir lists the name.
+func (s *dirNameServer) list(dir string, lists bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.lists == nil {
+		s.lists = map[string]bool{}
+	}
+	s.lists[dir] = lists
 }
 
 func (s *dirNameServer) store(dir string) {
@@ -199,6 +222,13 @@ type dirUpstream struct {
 	indexNames []string
 	// unseen says that the format's rows do not hold what a fetch stored.
 	unseen bool
+	// states say how a stored index stands, by its path; one without is current and was confirmed an hour ago. renew answers the renewal of
+	// an index of states, nil for one the upstream confirms; renewed are the renewals asked for.
+	states  map[string]virtual.IndexState
+	renew   func(ctx context.Context, path string) (*virtual.RemoteDoc, error)
+	renewed []string
+	// noPeriod: the remote's period of an index is 0, so none is ever current.
+	noPeriod bool
 
 	mu      sync.Mutex
 	probed  []virtual.RemoteCall
@@ -245,7 +275,49 @@ func (u *dirUpstream) StoredIndex(_ context.Context, _ int64, names []string) (s
 	return u.index, u.index != "", nil
 }
 
+// IndexStates tells of the indexes of states and of the directories the format's rows hold.
+func (u *dirUpstream) IndexStates(_ context.Context, _ repository.Repository, paths []string) (map[string]virtual.IndexState, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	out := map[string]virtual.IndexState{}
+	for _, p := range paths {
+		if st, ok := u.states[p]; ok {
+			out[p] = st
+		} else if u.s != nil && u.s.holds(path.Dir(p)) {
+			out[p] = virtual.IndexState{Stored: true, Current: true, Age: time.Hour}
+		}
+	}
+	return out, nil
+}
+
+// renewal answers the renewal of a stored index that is due, and says whether the index at p is one.
+func (u *dirUpstream) renewal(ctx context.Context, p string) (doc *virtual.RemoteDoc, due bool, err error) {
+	u.mu.Lock()
+	st, due := u.states[p]
+	if due {
+		u.renewed = append(u.renewed, p)
+	}
+	u.mu.Unlock()
+	if !due {
+		return nil, false, nil
+	}
+	doc = &virtual.RemoteDoc{}
+	if u.renew != nil {
+		doc, err = u.renew(ctx, p)
+	}
+	if err == nil && !doc.Stale {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		// A period of 0 leaves it due.
+		u.states[p] = virtual.IndexState{Stored: st.Stored, Current: !u.noPeriod}
+	}
+	return doc, true, err
+}
+
 func (u *dirUpstream) Metadata(ctx context.Context, c virtual.RemoteCall) (*virtual.RemoteDoc, error) {
+	if doc, due, err := u.renewal(ctx, c.Path); due {
+		return doc, err
+	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.fetched, u.charge = append(u.fetched, c), limits.FromContext(ctx)
@@ -318,7 +390,7 @@ func TestR_REPO_048_AnUnreadDirectoryIsAskedOfTheUpstream(t *testing.T) {
 	const served, not, open = virtual.Served, virtual.NotServed, virtual.Undetermined
 	ask := func(ctx context.Context, t *testing.T, u *dirUpstream, path string) (virtual.ProbeResult, error) {
 		t.Helper()
-		return dirServers(t, u, nil).ServesName(limits.WithCharge(ctx, &limits.Charge{}), virtual.Caller{Publish: path}, dirExposure(t, 1, 600), "mine", time.Time{})
+		return dirServers(t, u, nil).ServesName(limits.WithCharge(ctx, &limits.Charge{}), virtual.Caller{Publish: path}, dirExposure(t, 1, 600), "mine", virtual.Asking{})
 	}
 	for name, c := range map[string]struct {
 		has             map[string]virtual.ProbeOutcome
@@ -401,7 +473,7 @@ func TestR_REPO_048_EverySetAFormatNamesIsAskedOnce(t *testing.T) {
 	const served, not, open = virtual.Served, virtual.NotServed, virtual.Undetermined
 	ask := func(t *testing.T, n nameServers, x virtual.Exposure, name string, want virtual.ProbeOutcome) virtual.ProbeResult {
 		t.Helper()
-		pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, name, time.Time{})
+		pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, name, virtual.Asking{})
 		if err != nil || pr.Outcome != want {
 			t.Errorf("%s: %+v %v, want %v", name, pr, err, want)
 		}
@@ -559,32 +631,33 @@ func (f folderNames) in(q formats.NameQuery) (formats.NameQuery, bool) {
 	return q, true
 }
 
-func (f folderNames) NameIndexes(ctx context.Context, h formats.Host, q formats.NameQuery) ([][]formats.Path, error) {
+func (f folderNames) NameIndexes(ctx context.Context, h formats.Host, q formats.NameQuery) ([]formats.IndexSet, error) {
 	if q, ok := f.in(q); ok {
 		return f.dirNameServer.NameIndexes(ctx, h, q)
 	}
 	return nil, nil
 }
 
-func (f folderNames) ServesName(_ context.Context, _ formats.Host, q formats.NameQuery) (served, known bool, err error) {
+func (f folderNames) ServesName(_ context.Context, _ formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
 	in, ok := f.in(q)
-	sets := f.unread(in)
+	a := formats.AnswerOfSets(f.sets(in))
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for d := range f.stored {
 		if f.lists[d+"/"+q.Name] {
-			return true, true, nil
+			return formats.NameAnswer{Served: true, Known: true}, nil
 		}
 	}
-	return false, q.Offline || q.Path == "" || ok && len(sets) == 0, nil
+	a.Known = q.Offline || q.Path == "" || ok && a.Known
+	return a, nil
 }
 
 // stuckNames is folderNames whose rows are not read before the time ends.
 type stuckNames struct{ folderNames }
 
-func (stuckNames) ServesName(ctx context.Context, _ formats.Host, _ formats.NameQuery) (served, known bool, err error) {
+func (stuckNames) ServesName(ctx context.Context, _ formats.Host, _ formats.NameQuery) (formats.NameAnswer, error) {
 	<-ctx.Done()
-	return false, false, ctx.Err()
+	return formats.NameAnswer{}, ctx.Err()
 }
 
 // TestR_REPO_048_AConfigurationChangeHasTheDirectoriesOfHeldNamesRead: a configuration change has each index set the first files of the
@@ -760,9 +833,9 @@ func TestR_REPO_048_AConfigurationChangeHasTheDirectoriesOfHeldNamesRead(t *test
 // offlineSeen is a format's NameServer that records whether the question named the remote offline.
 type offlineSeen struct{ offline []bool }
 
-func (s *offlineSeen) ServesName(_ context.Context, _ formats.Host, q formats.NameQuery) (served, known bool, err error) {
+func (s *offlineSeen) ServesName(_ context.Context, _ formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
 	s.offline = append(s.offline, q.Offline)
-	return false, true, nil
+	return formats.NameAnswer{Known: true}, nil
 }
 
 // TestR_REPO_048_TheQuestionSaysWhetherTheRemoteIsOffline: the question to a format's NameServer names the remote offline in its own
@@ -779,14 +852,15 @@ func TestR_REPO_048_TheQuestionSaysWhetherTheRemoteIsOffline(t *testing.T) {
 	}
 	global := false
 	s := &offlineSeen{}
-	n := nameServers{of: func(formats.ID) formats.NameServer { return s }, wait: time.Second, globalOffline: func() bool { return global }}
+	n := rowServers(s, time.Second)
+	n.globalOffline = func() bool { return global }
 	virt := repository.Repository{Format: "cran", Class: repository.Virtual}
 	for _, c := range []struct {
 		mode   string
 		global bool
 	}{{repository.AvailabilityOnline, false}, {repository.AvailabilityOffline, false}, {repository.AvailabilityOnline, true}} {
 		global = c.global
-		if _, err := n.ServesName(t.Context(), virtual.Caller{}, virtual.Exposure{Virtual: virt, Remote: remote(c.mode)}, "acmehello", time.Time{}); err != nil {
+		if _, err := n.ServesName(t.Context(), virtual.Caller{}, virtual.Exposure{Virtual: virt, Remote: remote(c.mode)}, "acmehello", virtual.Asking{}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -798,9 +872,9 @@ func TestR_REPO_048_TheQuestionSaysWhetherTheRemoteIsOffline(t *testing.T) {
 // querySeen is a format's NameServer that records the questions it is asked.
 type querySeen struct{ asked []formats.NameQuery }
 
-func (s *querySeen) ServesName(_ context.Context, _ formats.Host, q formats.NameQuery) (served, known bool, err error) {
+func (s *querySeen) ServesName(_ context.Context, _ formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
 	s.asked = append(s.asked, q)
-	return false, true, nil
+	return formats.NameAnswer{Known: true}, nil
 }
 
 // TestR_REPO_048_TheQuestionCarriesTheRemotesSettingsAndUpstream: the question to a format's NameServer carries the remote's own member of
@@ -820,9 +894,9 @@ func TestR_REPO_048_TheQuestionCarriesTheRemotesSettingsAndUpstream(t *testing.T
 		"a repository without either": {repository.Repository{Format: "apk", Class: repository.Remote}, "", ""},
 	} {
 		s := &querySeen{}
-		n := nameServers{of: func(formats.ID) formats.NameServer { return s }, wait: time.Second}
+		n := rowServers(s, time.Second)
 		virt := repository.Repository{Format: "apk", Class: repository.Virtual, Config: []byte(`{"apk":{"of":"the virtual repository"}}`)}
-		if _, err := n.ServesName(t.Context(), virtual.Caller{}, virtual.Exposure{Virtual: virt, Remote: c.remote}, "mine", time.Time{}); err != nil {
+		if _, err := n.ServesName(t.Context(), virtual.Caller{}, virtual.Exposure{Virtual: virt, Remote: c.remote}, "mine", virtual.Asking{}); err != nil {
 			t.Fatal(err)
 		}
 		if len(s.asked) != 1 || string(s.asked[0].RemoteSettings) != c.settings || s.asked[0].Upstream != c.upstream {

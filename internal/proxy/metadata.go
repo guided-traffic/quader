@@ -344,7 +344,7 @@ func (e *Engine) fresh(rem Remote, path string, en entry, restoredAt time.Time) 
 	if en.TTL <= 0 {
 		return false
 	}
-	if e.o.Invalid != nil && !e.o.Invalid.MetadataValid(rem.id, path, en.ValidatedAt) {
+	if !e.MetadataValid(rem.id, path, en.ValidatedAt) {
 		return false
 	}
 	return restoredAt.IsZero() || en.ValidatedAt.After(restoredAt)
@@ -362,6 +362,52 @@ func (e *Engine) PageState(ctx context.Context, rem Remote, path, variant string
 	}
 	stored, current = e.pageState(rem, path, en, found)
 	return stored, current, nil
+}
+
+// DocumentState is how a stored metadata document stands, read without a request (R-REPO-048).
+type DocumentState struct {
+	// Stored: the repository stores the document, its variant "".
+	Stored bool
+	// Current: a read of it now would be answered without asking the upstream ([Engine.PageState]).
+	Current bool
+	// Voided: an invalidation covers it (R-REPO-045), so it was read with what the repository no longer goes by. A document marked gone is
+	// never voided.
+	Voided bool
+	// Age is the time since the upstream confirmed the document, on the database clock.
+	Age time.Duration
+	// VoidedAt is the time of the newest invalidation the entry records, zero for none: what was read of the document before it does not
+	// count. The entry records it before the invalidation's row is deleted; until then [Engine.MetadataValid] knows it.
+	VoidedAt time.Time
+}
+
+// DocumentStates reads how the metadata documents of a remote at paths stand, in one statement and asking nobody. A path without a
+// stored document is not in the answer.
+func (e *Engine) DocumentStates(ctx context.Context, rem Remote, paths []string) (map[string]DocumentState, error) {
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	entries, err := e.documentEntries(ctx, rem.id, paths)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]DocumentState, len(entries))
+	for path, en := range entries {
+		out[path] = e.documentState(rem, path, en.entry, en.age)
+	}
+	return out, nil
+}
+
+// documentState is DocumentStates' decision on one stored document of the given age.
+func (e *Engine) documentState(rem Remote, path string, en entry, age time.Duration) DocumentState {
+	stored, current := e.pageState(rem, path, en, true)
+	voided := en.VoidedAt.After(en.ValidatedAt) || !e.MetadataValid(rem.id, path, en.ValidatedAt)
+	return DocumentState{Stored: stored, Current: current, Voided: stored && !en.Gone() && voided, Age: age, VoidedAt: en.VoidedAt}
+}
+
+// MetadataValid says that no invalidation the replica holds covers what was read of the document at path at the given time of the database
+// clock (R-REPO-045). One whose row is deleted is told by the document (DocumentState.VoidedAt).
+func (e *Engine) MetadataValid(repoID int64, path string, at time.Time) bool {
+	return e.o.Invalid == nil || e.o.Invalid.MetadataValid(repoID, path, at)
 }
 
 // pageState is PageState's decision on the entry read: a negative or an artifact entry is no stored page.

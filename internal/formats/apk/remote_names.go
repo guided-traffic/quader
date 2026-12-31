@@ -17,36 +17,46 @@ var (
 // (R-APK-019): an apk tree has no document per package, so the check reads what the remote holds of the name, the rows of the indexes it
 // stored in any directory and the packages it stored. A name neither has is open while the remote stores no index of a directory a first
 // publish has to have read, whichever directory the publish goes to (checkedDirs, Q-APK-8190): the check then has the remote fetch it
-// (NameIndexes, Q-APK-53340). A further directory is not asked (H-4036), and a stored index is not renewed. An offline remote serves what
+// (NameIndexes, Q-APK-53340), and one whose stored index is due renew it. A further directory is not asked (H-4036). An offline remote serves what
 // it stores, and a question without a path names no directory; a path that is no package file's leaves the name open.
-func (ra remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (served, known bool, err error) {
+func (ra remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
 	st, err := hostPort(h)
 	if err != nil {
-		return false, false, err
+		return formats.NameAnswer{}, err
 	}
-	es, err := st.RemoteNameEntries(ctx, q.Remote.ID, q.Name, nil)
-	if err != nil || len(es) > 0 {
-		return len(es) > 0, true, err
+	served := formats.NameAnswer{Served: true, Known: true}
+	if es, err := st.RemoteNameEntries(ctx, q.Remote.ID, q.Name, nil); err != nil {
+		return formats.NameAnswer{}, err
+	} else if len(es) > 0 {
+		return served, nil
 	}
-	stored, err := st.StoredVersions(ctx, q.Remote.ID, q.Name, 1)
-	if err != nil || len(stored) > 0 {
-		return len(stored) > 0, true, err
+	if stored, err := st.StoredVersions(ctx, q.Remote.ID, q.Name, 1); err != nil {
+		return formats.NameAnswer{}, err
+	} else if len(stored) > 0 {
+		return served, nil
 	}
-	if q.Offline || q.Path == "" {
-		return false, true, nil
+	if q.Offline {
+		return formats.NameAnswer{Known: true}, nil
+	}
+	if q.Path == "" {
+		out := formats.NameAnswer{Known: true}
+		paths, err := st.RemoteIndexPaths(ctx, q.Remote.ID)
+		for _, p := range paths {
+			out.Rests = append(out.Rests, formats.Path{Path: p})
+		}
+		return out, err
 	}
 	if _, ok := checkedDirs(q); !ok {
-		return false, false, nil
+		return formats.NameAnswer{}, nil
 	}
-	unread, err := ra.NameIndexes(ctx, h, q)
-	return false, err == nil && len(unread) == 0, err
+	sets, err := ra.NameIndexes(ctx, h, q)
+	return formats.AnswerOfSets(sets), err
 }
 
-// NameIndexes implements [formats.NameIndexer]: the indexes of each directory a first publish has to have read (checkedDirs) and of which
-// the remote stores none, in the order a package file's fetch reads them (Q-APK-38); none for an offline remote, a question without a path
-// and a path that is no package file's. A directory counts as read once the remote stores an index of it, as the catalogue counts it
-// (indexDirs).
-func (remoteAdapter) NameIndexes(ctx context.Context, h formats.Host, q formats.NameQuery) ([][]formats.Path, error) {
+// NameIndexes implements [formats.NameIndexer]: the indexes of each directory a first publish has to have read (checkedDirs), in the order
+// a package file's fetch reads them (Q-APK-38), with the first of them the remote stores; none for an offline remote, a question without a
+// path and a path that is no package file's.
+func (remoteAdapter) NameIndexes(ctx context.Context, h formats.Host, q formats.NameQuery) ([]formats.IndexSet, error) {
 	dirs, ok := checkedDirs(q)
 	if q.Offline || !ok {
 		return nil, nil
@@ -55,20 +65,18 @@ func (remoteAdapter) NameIndexes(ctx context.Context, h formats.Host, q formats.
 	if err != nil {
 		return nil, err
 	}
-	read, err := st.RemoteDirs(ctx, q.Remote.ID)
+	stored, err := st.RemoteIndexPaths(ctx, q.Remote.ID)
 	if err != nil {
 		return nil, err
 	}
-	var sets [][]formats.Path
-	for _, d := range dirs {
-		if slices.Contains(read, d) {
-			continue
-		}
-		var set []formats.Path
+	sets := make([]formats.IndexSet, len(dirs))
+	for i, d := range dirs {
 		for _, ix := range directoryIndexes(d) {
-			set = append(set, formats.Path{Path: ix})
+			sets[i].Paths = append(sets[i].Paths, formats.Path{Path: ix})
+			if sets[i].Stored == "" && slices.Contains(stored, ix) {
+				sets[i].Stored = ix
+			}
 		}
-		sets = append(sets, set)
 	}
 	return sets, nil
 }

@@ -1692,8 +1692,11 @@ package formats
 // upload (usage-and-limits.md Q-LIM-34980): Route.UploadStep says that a route's request publishes nothing by itself.
 // Version 43 is a save that takes one lock for every format (Q-ARCH-180850): catalog.Facts.WritesHoldSettings goes; a write that goes by a
 // setting shares the settings' lock in its commit step.
+// Version 44 is the age of a stored index (ADR-953, repositories-and-proxy.md Q-REPO-192010): NameServer.ServesName answers a NameAnswer,
+// which names the stored documents a "not served" goes by and the lists parsed before; NameIndexer.NameIndexes answers every IndexSet of a
+// publish with its stored index. NameRenewer is an addition.
 // A format declares the literal it was written against.
-const ContractVersion = 43
+const ContractVersion = 44
 
 // The types of other packages under the names a format spells them: one type each, no mirrors
 // (Q-ARCH-188, Q-ARCH-189). A format imports this package and nothing else of the core.
@@ -2356,19 +2359,51 @@ type DocumentNamedArtifacts interface {
 // the rows of the indexes the remote repository holds through h, in the scope of the virtual repository whose exposure the check
 // decides. known is false when an index of that scope is not parsed yet; the format then enqueues its parse. A remote that may not
 // contact its upstream (Offline) serves only what it stores: a format whose unread scope means that nothing of it is stored answers it
-// known and not served, and queues no fill (Q-ARCH-1470).
+// known and not served, and queues no fill (Q-ARCH-1470). The format says nothing of the age of what it read, which it cannot see: it
+// names the documents, and the check has those past their period, or covered by an invalidation, renewed before it answers that the name
+// is not served (ADR-953).
 type NameServer interface {
-	ServesName(ctx context.Context, h Host, q NameQuery) (served, known bool, err error)
+	ServesName(ctx context.Context, h Host, q NameQuery) (NameAnswer, error)
+}
+
+// NameAnswer: Served is a name a stored index lists, whatever its age; Known, of one that is not served, says that every index of the scope
+// was read.
+type NameAnswer struct {
+	Served, Known bool
+	Rests  []Path       // of an answer that is not served, the stored documents it goes by: one at least where an index was read, none for an offline question
+	Former []FormerList // of an answer that is not known, the lists that keep it open although an earlier parse of each is stored: a renewed document names a new file for each; none where a list was never parsed or its time is not known
+}
+
+// FormerList: ParsedAt is the time its rows count for, on the database clock, before the list was read and no later than when the upstream
+// confirmed the document that named it.
+type FormerList struct {
+	Path     Path
+	ParsedAt time.Time
 }
 
 // NameIndexer: an optional interface of a NameServer whose indexes stand beside the packages, one set per directory (apk, Conda).
-// NameIndexes answers the index sets the remote has to have read before a publish at q.Path is decided and of which it stores none: each
-// set the indexes of one directory in the order they are asked; none where nothing is left to read, and for a query without a Path.
-// ServesName answers unknown while NameIndexes names a set. The shadowing check then asks the upstream for the indexes of each set in
-// turn, has the remote store the first that is there, and reads the rows once more; a set of which the upstream has no index adds nothing
-// to compare (ADR-945). The format queues no fill, and the check waits for none.
+// NameIndexes answers every index set the remote has to have read before a publish at q.Path is decided; none for a query without a Path.
+// ServesName answers unknown while one of them has no stored index. The shadowing check then asks the upstream for the indexes of each
+// such set in turn, has the remote store the first that is there, and reads the rows once more; a set of which the upstream has no index
+// adds nothing to compare (ADR-945). The format queues no fill, and the check waits for none.
 type NameIndexer interface {
-	NameIndexes(ctx context.Context, h Host, q NameQuery) ([][]Path, error)
+	NameIndexes(ctx context.Context, h Host, q NameQuery) ([]IndexSet, error)
+}
+
+// IndexSet: the indexes of one directory in the order they are asked, and the path of the stored one that is read of it, "" for none.
+// AnswerOfSets makes the answer for a name no stored index lists.
+type IndexSet struct {
+	Paths  []Path
+	Stored string
+}
+
+func AnswerOfSets(sets []IndexSet) NameAnswer
+
+// NameRenewer: an optional interface of a NameServer whose names lie in lists that a stored document names (Debian, RPM). RenewNames queues
+// the renewal of docs, documents of NameAnswer.Rests that are due, and the parse of what they name then. The check itself renews the
+// document of a format without it, with one conditional request (ADR-953).
+type NameRenewer interface {
+	RenewNames(ctx context.Context, h Host, q NameQuery, docs []Path) error
 }
 
 // NameQuery names the remote member, with its format settings and its upstream's address, from which a format reads the directories the
@@ -2446,6 +2481,7 @@ type RemoteCaps struct {
 	DocumentNamed DocumentNamedArtifacts // the document that alone gives an artifact's upstream address (Q-REPO-552, Q-REPO-570); nil for none
 	Names      NameServer    // the shadowing check from the rows of the remote's indexes, for a format without a package document; nil otherwise, and Register refuses nil for a format with package names, NoPackageDocument and the classes remote and virtual (Q-ARCH-1342)
 	NameIndexes NameIndexer  // the index sets a publish has to have read, which the shadowing check fetches where the remote stored none (ADR-945); nil for none
+	NameRenewals NameRenewer // the queued renewal of the documents that name the lists of a NameServer (ADR-953); nil: the shadowing check renews them itself
 	Folder     FolderDocument // the package documents that are folders, whose stored entries count as the document in the shadowing check; nil for none
 	Spellings  DocumentSpeller // the further paths of a package document under the name's other spellings, read and probed by the shadowing check; nil for none
 	ShadowProbe ShadowProber   // the shadowing probe asked and read by the format where the package document's status says nothing (ADR-731); nil: the status decides
@@ -4224,7 +4260,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 85: 45 on the format and 40 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 86: 45 on the format and 41 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from eleven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -4300,6 +4336,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `DocumentNamedArtifacts` | `DocumentNamed` | an artifact whose upstream address only a document gives, its package's or the repository's one, filled after that document | R-REPO-043, [Q-REPO-552](repositories-and-proxy.md#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document), [Q-REPO-570](repositories-and-proxy.md#q-repo-570--the-document-that-names-an-artifact-may-be-the-repositorys-one-document), [ADR-447](../decisions.md#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name) |
 | `NameServer` | `Names` | the shadowing check answered from the remote's indexes, for an upstream without a document per package; required of a format with package names, no package document and the classes `remote` and `virtual` | R-REPO-048, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote), [Q-ARCH-1342](#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) |
 | `NameIndexer` (of a `NameServer`) | `NameIndexes` | the index sets a publish has to have read, fetched for the shadowing check where the remote stored none (apk: the path's directory and the directories the remote names; Conda: `noarch`, the platforms and the path's subdir) | R-REPO-048, R-APK-019, R-CONDA-016, [ADR-945](../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read) |
+| `NameRenewer` (of a `NameServer`) | `NameRenewals` | the queued renewal of the stored documents an answer rests on, and the parse of the lists they name (Debian, RPM) | R-REPO-048, R-DEB-023, R-RPM-018, [ADR-953](../decisions.md#adr-953--a-name-server-names-the-documents-its-answer-rests-on) |
 | `FolderDocument` | `Folder` | a package document that is the folder of its versions' entries, stored when one of them is, for the shadowing check | R-REPO-048, [ADR-581](../decisions.md#adr-581--the-format-contract-gains-the-package-document-that-is-a-folder-of-entries) |
 | `DocumentSpeller` | `Spellings` | the paths of a package document under the name's other spellings, which the upstream may hold it at, for the shadowing check | R-REPO-048, [ADR-701](../decisions.md#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | `ShadowProber` | `ShadowProbe` | the shadowing check's probe asked at a document the format names and decided by the answer's body, where the package document's status says nothing (a NuGet v2 feed) | R-REPO-048, R-NUGET-045, [ADR-731](../decisions.md#adr-731--the-format-contract-gains-the-shadowing-probe-a-format-reads) |
@@ -5275,6 +5312,13 @@ built in [checks_membernames.go](../../internal/formats/formattest/checks_member
     `Exposure` fixture's virtual case, the documents on an endpoint without rules and on one whose rule exposes everything. Skipped by a
     format without the class virtual. In process, bytes, milliseconds.
 
+Check 42 is specified with the age of a stored index ([Q-REPO-192010](repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served),
+built in [checks_nameanswers.go](../../internal/formats/formattest/checks_nameanswers.go)):
+
+42. Name answers, for a format with a `NameServer`: over a remote that stores an index of the scope, a name no index lists is answered known
+    and not served, and the answer names the documents it rests on, one at least and none the remote does not store; the answer of the
+    same remote offline names none. Skipped by a format without the interface. In process, one question each, milliseconds.
+
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
 later class cannot pass a check vacuously. The kit also refuses a skip that the format contradicts:
@@ -5284,7 +5328,7 @@ answers `FirstMatch` for every path), check 6 with an `Upload` route, check 8 wi
 package names or a route that writes, check 10 with package names, check 11 with a view adapter, check 14 with a
 vulnerability adapter, check 15 with wiki content, checks 16 and 17 with a `Download` route, check 26 on a format that declares
 `ChecksumSidecars`, check 27 on one with package names and a route that writes or `PinsAndClaims`, check 34 on one that states
-`DocumentRows`, check 39 on one that states `MarksUnread`, check 40 on one with the interface `ScriptCarrier`, check 41 on one with a virtual adapter. Checks 2, 18, 29 and 35 are never
+`DocumentRows`, check 39 on one that states `MarksUnread`, check 40 on one with the interface `ScriptCarrier`, check 41 on one with a virtual adapter, check 42 on one with a `NameServer`. Checks 2, 18, 29 and 35 are never
 skipped. A check with nothing to run over (an empty fixture) fails unless it
 is skipped. npm and NuGet skip no check (`TestR_ARCH_010_NoCheckIsSkipped`); what a check of theirs does not look at
 is an entry of `NoRevision` or `NoContent`, each with its reason, in the format's `conformance_test.go`.

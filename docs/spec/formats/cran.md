@@ -2356,7 +2356,8 @@ index when a client or the catalogue reads it; a remote nobody read yet stores n
 
 **Choice:** (a). An offline remote (`NameQuery.Offline`, [Q-ARCH-1470](../architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline))
 fetches nothing, so the job could never fill its index: without a stored index it answers not served and queues nothing, as R-REPO-048
-step 3 answers a format with a package document. An online remote whose upstream fails stays unknown (H-4591). **Applied in the spec:**
+step 3 answers a format with a package document. A stored list past its period is renewed first (R-REPO-048). An online remote that
+stored none and whose upstream fails stays unknown (H-4591). **Applied in the spec:**
 R-CRAN-019's shadowing check; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048's list of formats.
 
 ### Q-CRAN-78 · No hint names a file host: a remote follows a redirect to any host

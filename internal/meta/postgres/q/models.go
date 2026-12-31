@@ -2480,6 +2480,7 @@ type RemoteCacheEntry struct {
 	Tag                  pgtype.Text
 	TagSortKey           []byte
 	TagPrerelease        pgtype.Bool
+	VoidedAt             pgtype.Timestamptz
 }
 
 type RemoteCacheInvalidation struct {
@@ -2836,6 +2837,7 @@ type RpmRemoteRoot struct {
 	RefusedKeys     []string
 	NewestAt        pgtype.Timestamptz
 	WentBackAt      pgtype.Timestamptz
+	ParsedAt        pgtype.Timestamptz
 }
 
 type RpmRoot struct {

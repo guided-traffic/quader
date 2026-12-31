@@ -119,8 +119,11 @@ import (
 // upload (usage-and-limits.md Q-LIM-34980): [Route.UploadStep] says that a route's request publishes nothing by itself.
 // Version 43 is a save that takes one lock for every format (Q-ARCH-180850): catalog.Facts.WritesHoldSettings goes; a write that goes by a
 // setting shares the settings' lock in its commit step.
+// Version 44 is the age of a stored index (repositories-and-proxy.md Q-REPO-192010, ADR-953): [NameServer.ServesName] answers a [NameAnswer],
+// which names the stored documents a "not served" goes by and the lists parsed before; [NameIndexer.NameIndexes] answers every
+// [IndexSet] of a publish with its stored index. [NameRenewer] is an addition.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 43
+const ContractVersion = 44
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and
@@ -795,6 +798,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.DocumentNamed, _ = ra.(DocumentNamedArtifacts)
 		c.Remote.Names, _ = ra.(NameServer)
 		c.Remote.NameIndexes, _ = ra.(NameIndexer)
+		c.Remote.NameRenewals, _ = ra.(NameRenewer)
 		c.Remote.Folder, _ = ra.(FolderDocument)
 		c.Remote.Spellings, _ = ra.(DocumentSpeller)
 		c.Remote.ShadowProbe, _ = ra.(ShadowProber)

@@ -162,6 +162,31 @@ func (q *Queries) ApkRemoteIndex(ctx context.Context, arg ApkRemoteIndexParams) 
 	return items, nil
 }
 
+const apkRemoteIndexPaths = `-- name: ApkRemoteIndexPaths :many
+SELECT path FROM apk_remote_indexes WHERE repo_id = $1::bigint ORDER BY path
+`
+
+// The paths of a remote's stored upstream indexes, by name: what the shadowing check goes by of a directory (R-APK-019).
+func (q *Queries) ApkRemoteIndexPaths(ctx context.Context, repoID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, apkRemoteIndexPaths, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		items = append(items, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const apkRemoteNameEntries = `-- name: ApkRemoteNameEntries :many
 SELECT dir, version, size FROM apk_remote_entries
  WHERE repo_id = $1::bigint AND name = $2::text

@@ -134,7 +134,11 @@ func TestR_ARCH_010_Defects(t *testing.T) {
 			"R-ARCH-010 a document path no GET route resolves fails check 10", testformat.WrongDocumentPath, formattest.CheckNames, "does not match a route",
 			[]formattest.Check{formattest.CheckRevision},
 		},
-		{"R-AUTHZ-005 a format that says its packages have no document and answers one fails check 10", testformat.ClaimsNoDocument, formattest.CheckNames, "says its packages have no document", nil},
+		{
+			// Check 42 fails with it: such a format has a formats.NameServer, for which the fixture has no remote.
+			"R-AUTHZ-005 a format that says its packages have no document and answers one fails check 10", testformat.ClaimsNoDocument, formattest.CheckNames, "says its packages have no document",
+			[]formattest.Check{formattest.CheckNameAnswers},
+		},
 		{"R-BAS-013 a package document that names the caller fails check 12", testformat.VariesByCaller, formattest.CheckShared, "the document differs between", nil},
 		{"R-BAS-013 a package document whose link carries its reader's grant fails check 12", testformat.GrantsInDocument, formattest.CheckShared, "the document differs between", nil},
 		{"R-BAS-013 a package document that varies by a request header it does not name in Vary fails check 12", testformat.VariesByHeader, formattest.CheckShared, "the document differs between", nil},

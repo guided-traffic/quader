@@ -94,10 +94,13 @@ type RemotePackage struct {
 	Checksum     []byte
 }
 
-// RootParsed says whether a root has a snapshot whose rows are parsed (R-RPM-018).
+// RootParsed says whether a root has a snapshot whose rows are parsed (R-RPM-018). Snapshot is false for a root the upstream does not
+// serve, which counts as parsed; ParsedAt is the time its rows count for (rpm_remote_roots.parsed_at), zero for a root never parsed.
+// Renewed says that the remote stores a later repomd.xml of which it has taken no snapshot yet.
 type RootParsed struct {
-	Root   string
-	Parsed bool
+	Root                      string
+	Parsed, Snapshot, Renewed bool
+	ParsedAt                  time.Time
 }
 
 // RootSignature is the stored repomd.xml.asc of a root of a remote (Q-UI-2379).

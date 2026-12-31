@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -27,7 +28,7 @@ func TestR_REPO_048_ASetThatWasNotSettledIsHeld(t *testing.T) {
 	// question asks for a publish into the directory a; retry is the wait an undetermined answer has to name.
 	question := func(t *testing.T, n nameServers, x virtual.Exposure, name string, want virtual.ProbeOutcome, retry time.Duration) {
 		t.Helper()
-		pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, name, time.Time{})
+		pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, name, virtual.Asking{})
 		if err != nil || pr.Outcome != want || want == open && pr.RetryAfter != retry {
 			t.Errorf("%s: %+v %v, want %v with Retry-After %s", name, pr, err, want, retry)
 		}
@@ -113,7 +114,7 @@ func TestR_REPO_048_ASetThatWasNotSettledIsHeld(t *testing.T) {
 		n, x := dirServers(t, u, nil), dirExposure(t, 1, 600)
 		ctx, leave := context.WithCancel(t.Context())
 		time.AfterFunc(time.Second, leave)
-		if _, err := n.ServesName(ctx, virtual.Caller{Publish: "a"}, x, "mine", time.Time{}); !errors.Is(err, context.Canceled) {
+		if _, err := n.ServesName(ctx, virtual.Caller{Publish: "a"}, x, "mine", virtual.Asking{}); !errors.Is(err, context.Canceled) {
 			t.Errorf("%v, want the end of the caller's request", err)
 		}
 		u.probe = nil
@@ -146,7 +147,7 @@ func TestR_REPO_048_ASetThatWasNotSettledIsHeld(t *testing.T) {
 		ctx, leave := context.WithCancel(t.Context())
 		time.AfterFunc(3*time.Second, leave)
 		var wg sync.WaitGroup
-		wg.Go(func() { _, _ = n.ServesName(ctx, virtual.Caller{Publish: "a"}, x, "mine", time.Time{}) })
+		wg.Go(func() { _, _ = n.ServesName(ctx, virtual.Caller{Publish: "a"}, x, "mine", virtual.Asking{}) })
 		time.Sleep(2 * time.Second)
 		question(t, n, x, "another", not, 0)
 		wg.Wait()
@@ -167,7 +168,7 @@ func TestR_REPO_048_ASetThatWasNotSettledIsHeld(t *testing.T) {
 		var wg sync.WaitGroup
 		for _, name := range []string{"mine", "another"} {
 			wg.Go(func() {
-				if pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, name, time.Time{}); err == nil || pr.Outcome != open {
+				if pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, name, virtual.Asking{}); err == nil || pr.Outcome != open {
 					t.Errorf("%s: %+v %v, want undetermined with the error", name, pr, err)
 				}
 			})
@@ -204,7 +205,7 @@ func TestR_REPO_048_ASetThatWasNotSettledIsHeld(t *testing.T) {
 // changingNames is a format whose stored indexes change while the check reads them: sets and rows are the answers to its reads in turn,
 // the last one for every further read.
 type changingNames struct {
-	sets               [][]string // the directories of which no index is stored
+	sets               [][]string // the directories, "=" at the end of one of which an index is stored
 	rows               []rowsAnswer
 	setsErr            int // the read of the sets that fails, 0 for none
 	setsRead, rowsRead int
@@ -212,22 +213,27 @@ type changingNames struct {
 
 type rowsAnswer struct{ served, known bool }
 
-func (c *changingNames) NameIndexes(context.Context, formats.Host, formats.NameQuery) ([][]formats.Path, error) {
+func (c *changingNames) NameIndexes(context.Context, formats.Host, formats.NameQuery) ([]formats.IndexSet, error) {
 	c.setsRead++
 	if c.setsRead == c.setsErr {
 		return nil, errors.New("the rows do not read")
 	}
-	var out [][]formats.Path
+	var out []formats.IndexSet
 	for _, d := range c.sets[min(c.setsRead, len(c.sets))-1] {
-		out = append(out, []formats.Path{{Path: d + "/v2"}, {Path: d + "/v3"}})
+		d, stored := strings.CutSuffix(d, "=")
+		set := formats.IndexSet{Paths: []formats.Path{{Path: d + "/v2"}, {Path: d + "/v3"}}}
+		if stored {
+			set.Stored = d + "/v2"
+		}
+		out = append(out, set)
 	}
 	return out, nil
 }
 
-func (c *changingNames) ServesName(context.Context, formats.Host, formats.NameQuery) (served, known bool, err error) {
+func (c *changingNames) ServesName(context.Context, formats.Host, formats.NameQuery) (formats.NameAnswer, error) {
 	c.rowsRead++
 	a := c.rows[min(c.rowsRead, len(c.rows))-1]
-	return a.served, a.known, nil
+	return formats.NameAnswer{Served: a.served, Known: a.known}, nil
 }
 
 // TestR_REPO_048_NotServedNeedsAReadingThatStayedTheSame: the check answers "not served" only where the index sets a format names were the
@@ -245,17 +251,17 @@ func TestR_REPO_048_NotServedNeedsAReadingThatStayedTheSame(t *testing.T) {
 		asked      []string // the requests, none but for a set that the second reading alone names
 	}{
 		"a set that is gone when the rows are read": {
-			format: &changingNames{sets: [][]string{{"b"}, {"a", "b"}}, rows: []rowsAnswer{unread}}, absent: []string{"b"}, want: open, sets: 3, rows: 2,
+			format: &changingNames{sets: [][]string{{"b"}, {"a", "b"}}, rows: []rowsAnswer{unread}}, absent: []string{"b"}, want: open, sets: 4, rows: 3,
 			asked: []string{"a/v2"},
 		},
 		"a set stored once the rows were read": {
-			format: &changingNames{sets: [][]string{{"a"}, {}}, rows: []rowsAnswer{unread, lists}}, absent: []string{"a"}, want: served, sets: 3, rows: 2,
+			format: &changingNames{sets: [][]string{{"a"}, {"a="}}, rows: []rowsAnswer{unread, lists}}, absent: []string{"a"}, want: served, sets: 3, rows: 2,
 		},
 		"nothing changes": {
 			format: &changingNames{sets: [][]string{{"a", "b"}, {"b", "a"}}, rows: []rowsAnswer{unread}}, absent: []string{"a", "b"}, want: not, sets: 2, rows: 1,
 		},
 		"a set stored while a format reads its rows first": {
-			format: &changingNames{sets: [][]string{{"a"}, {}}, rows: []rowsAnswer{listsNot, lists}}, want: served, sets: 2, rows: 2,
+			format: &changingNames{sets: [][]string{{"a"}, {"a="}}, rows: []rowsAnswer{listsNot, lists}}, want: served, sets: 2, rows: 2,
 		},
 		"a format that answers though it names a set": {
 			format: &changingNames{sets: [][]string{{"a"}}, rows: []rowsAnswer{listsNot}}, want: open, sets: 2, rows: 2,
@@ -271,7 +277,7 @@ func TestR_REPO_048_NotServedNeedsAReadingThatStayedTheSame(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			u := &dirUpstream{s: &dirNameServer{}}
+			u := &dirUpstream{s: &dirNameServer{stored: map[string]bool{"a": true}}}
 			n, x := dirServers(t, u, nil), dirExposure(t, 1, 600)
 			n.of, n.indexes = func(formats.ID) formats.NameServer { return c.format }, func(formats.ID) formats.NameIndexer { return c.format }
 			for _, d := range c.absent {
@@ -279,7 +285,7 @@ func TestR_REPO_048_NotServedNeedsAReadingThatStayedTheSame(t *testing.T) {
 					n.upstream.absent.Set(keyOfFile(x.Remote, formats.Path{Path: d + f}), time.Now().Add(time.Minute))
 				}
 			}
-			pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, "mine", time.Time{})
+			pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, "mine", virtual.Asking{})
 			if (err != nil) != c.fails || pr.Outcome != c.want || c.want == open && pr.RetryAfter != nameServersRetry {
 				t.Errorf("%+v %v, want %v, an error %v", pr, err, c.want, c.fails)
 			}
@@ -319,7 +325,7 @@ func TestR_REPO_048_AnAbsenceIsKeptFileByFile(t *testing.T) {
 		}
 		var last virtual.ProbeResult
 		for range 4 {
-			pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, "mine", time.Time{})
+			pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, "mine", virtual.Asking{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -401,7 +407,7 @@ func TestR_REPO_048_ARefusedDirectoryIsMissingOnlyWithAProof(t *testing.T) {
 				u := &dirUpstream{s: &dirNameServer{dirs: c.dirs}, has: c.has, forbids: c.forbids, took: c.took, index: c.index}
 				n, x := dirServers(t, u, nil), dirExposure(t, 1, 600)
 				for i := range 2 { // the second question asks nothing: the note, or the hold, answers it
-					pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, "mine", time.Time{})
+					pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, "mine", virtual.Asking{})
 					if err != nil || pr.Outcome != c.want || pr.Why != c.why {
 						t.Errorf("question %d: %+v %v, want %v for the reason %v", i+1, pr, err, c.want, c.why)
 					}
@@ -428,7 +434,7 @@ func TestR_REPO_048_ARefusedDirectoryIsMissingOnlyWithAProof(t *testing.T) {
 	}
 	ask := func(t *testing.T, n nameServers, x virtual.Exposure, want virtual.ProbeOutcome) {
 		t.Helper()
-		if pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, "mine", time.Time{}); err != nil || pr.Outcome != want {
+		if pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, "mine", virtual.Asking{}); err != nil || pr.Outcome != want {
 			t.Errorf("%+v %v, want %v", pr, err, want)
 		}
 	}
@@ -459,7 +465,7 @@ func TestR_REPO_048_ARefusedDirectoryIsMissingOnlyWithAProof(t *testing.T) {
 			u.has["a/v2"], u.has["a/v3"], u.once = served, served, forbids("a/v2", "a/v3")
 			n, x := dirServers(t, u, nil), dirExposure(t, 1, 600)
 			for i := range 2 { // the second question meets the hold
-				if pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, "mine", time.Time{}); err != nil || pr.Outcome != open || pr.Why != virtual.WhyLate {
+				if pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, "mine", virtual.Asking{}); err != nil || pr.Outcome != open || pr.Why != virtual.WhyLate {
 					t.Errorf("question %d: %+v %v, want undetermined and late: the directory's index is there", i+1, pr, err)
 				}
 			}
@@ -493,7 +499,7 @@ func TestR_REPO_048_ARefusedDirectoryIsMissingOnlyWithAProof(t *testing.T) {
 					return nil
 				}
 				n, x := dirServers(t, u, nil), dirExposure(t, 1, 600)
-				pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, "mine", time.Time{})
+				pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, "mine", virtual.Asking{})
 				if (err != nil) != c.fails || pr.Outcome != open || pr.Why != c.why || pr.RetryAfter != c.retry {
 					t.Errorf("%+v %v, want undetermined for the reason %v and %v, an error %v", pr, err, c.why, c.retry, c.fails)
 				}
@@ -560,7 +566,7 @@ func TestR_REPO_048_ARefusedDirectoryIsMissingOnlyWithAProof(t *testing.T) {
 			u := refused()
 			n, x := dirServers(t, u, nil), dirExposure(t, 1, 600)
 			n.upstream.remotes = unreadStore{u}
-			if pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, "mine", time.Time{}); err == nil || pr.Outcome != open || pr.Why != virtual.WhyUnknown {
+			if pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, "mine", virtual.Asking{}); err == nil || pr.Outcome != open || pr.Why != virtual.WhyUnknown {
 				t.Errorf("%+v %v, want undetermined with the error and no reason", pr, err)
 			}
 			n.upstream.remotes = u
@@ -574,7 +580,7 @@ func TestR_REPO_048_ARefusedDirectoryIsMissingOnlyWithAProof(t *testing.T) {
 			n, x := dirServers(t, u, nil), dirExposure(t, 1, 600)
 			ctx, leave := context.WithCancel(t.Context())
 			time.AfterFunc(s, leave)
-			if _, err := n.ServesName(ctx, virtual.Caller{Publish: "a"}, x, "mine", time.Time{}); !errors.Is(err, context.Canceled) {
+			if _, err := n.ServesName(ctx, virtual.Caller{Publish: "a"}, x, "mine", virtual.Asking{}); !errors.Is(err, context.Canceled) {
 				t.Errorf("%v, want the end of the caller's request", err)
 			}
 			ask(t, n, x, not)

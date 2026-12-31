@@ -218,13 +218,13 @@ func TestR_HELM_015_TheShadowingCheckReadsTheIndexRows(t *testing.T) {
 	ctx := context.Background()
 	ask := func(name string) (bool, bool) {
 		t.Helper()
-		served, known, err := remoteAdapter{}.ServesName(ctx, h, formats.NameQuery{Remote: h.Ref(), Name: name})
+		served, known, err := formattest.NameFacts(remoteAdapter{}.ServesName(ctx, h, formats.NameQuery{Remote: h.Ref(), Name: name}))
 		if err != nil {
 			t.Fatal(err)
 		}
 		return served, known
 	}
-	if served, known, err := (remoteAdapter{}).ServesName(ctx, h, formats.NameQuery{Remote: h.Ref(), Name: "dropped", Offline: true}); err != nil ||
+	if served, known, err := formattest.NameFacts((remoteAdapter{}).ServesName(ctx, h, formats.NameQuery{Remote: h.Ref(), Name: "dropped", Offline: true})); err != nil ||
 		served || !known || tw.fills != 0 {
 		t.Fatalf("an offline remote without an index: served %v known %v %v, %d fills queued, want not served and none", served, known, err, tw.fills)
 	}
@@ -236,6 +236,9 @@ func TestR_HELM_015_TheShadowingCheckReadsTheIndexRows(t *testing.T) {
 		if served, known := ask(name); served != want || !known {
 			t.Errorf("%s: served %v known %v, want served %v and known", name, served, known, want)
 		}
+	}
+	if a, err := (remoteAdapter{}).ServesName(ctx, h, formats.NameQuery{Remote: h.Ref(), Name: "absent"}); err != nil || !slices.Equal(a.Rests, []formats.Path{{Path: fileIndex}}) {
+		t.Errorf("the answer rests on %v, %v; want the stored index", a.Rests, err)
 	}
 	if err := hold(h, "dropped", "1.0.0", chartOf("dropped", "1.0.0", "x")); err != nil {
 		t.Fatal(err)

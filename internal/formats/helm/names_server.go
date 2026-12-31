@@ -14,20 +14,24 @@ var _ formats.NameServer = remoteAdapter{}
 // the upstream no longer lists (R-REPO-029). A name is compared as written, case and all (R-HELM-003). A remote that holds no index yet
 // is unknown: the fill of its index is queued, and the engine asks again until the fill has read it (R-REPO-048, at most 10 s). An offline
 // remote fetches nothing and serves only what it stores: without an index it does not serve the name, and nothing is queued
-// (Q-ARCH-1470).
-func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (served, known bool, err error) {
+// (Q-ARCH-1470). An answer that the name is not served rests on the stored index, which the engine renews first when it is due.
+func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
 	st, err := portOf(h.FormatData(ID))
 	if err != nil {
-		return false, false, err
+		return formats.NameAnswer{}, err
 	}
-	served, known, err = st.RemoteServesName(ctx, q.Remote.ID, q.Name)
+	served, known, err := st.RemoteServesName(ctx, q.Remote.ID, q.Name)
 	switch {
-	case err != nil || known || served:
-		return served, known, err
+	case err != nil:
+		return formats.NameAnswer{}, err
+	case served:
+		return formats.NameAnswer{Served: true, Known: true}, nil
 	case q.Offline:
-		return false, true, nil
+		return formats.NameAnswer{Known: true}, nil
+	case known:
+		return formats.NameAnswer{Known: true, Rests: []formats.Path{{Path: fileIndex}}}, nil
 	}
-	return false, false, st.QueueIndexFill(ctx, q.Remote.ID)
+	return formats.NameAnswer{}, st.QueueIndexFill(ctx, q.Remote.ID)
 }
 
 // FillIndex is the work of the job that fills a remote's index in the background (R-HELM-015): the stored index through up, fetched or

@@ -49,6 +49,15 @@ func conformance() formattest.Fixture {
 	fx := formattest.Fixture{
 		Host:        hostOptions,
 		OptionNames: optionNames(),
+		NameAnswers: &formattest.NamesFixture{ // check 42
+			Seed: func(h *formattest.Host) error {
+				h.FormatData(ID).(*twin).indexes[h.Ref().ID] = []twinIndex{
+					{path: "src/contrib/" + FilePackages, body: crantest.Index(crantest.Entry(win, crantest.Build(win), ""))},
+				}
+				return nil
+			},
+			Query: formats.NameQuery{Name: "mine"}, Stored: []string{"src/contrib/" + FilePackages},
+		},
 		Rejects: []string{
 			"src/contrib//acmehello_1.0.0.tar.gz", "acmehello_1.0.0.tar.gz", "src/acmehello_1.0.0.tar.gz", "src/contrib/../x.tar.gz",
 			"src/contrib/Meta/current.rds", "src/contrib/Meta/x/archive.rds", "PACKAGES", "src/PACKAGES", "bin/windows/contrib/4/x.zip",

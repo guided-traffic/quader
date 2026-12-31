@@ -78,14 +78,14 @@ func (e *venv) indexRead(remote string) {
 		Suites: []string{"stable"}, Components: []string{"main"}, Architectures: []string{"amd64"},
 	}
 	testenv.WaitFor(e.t, remote+" to read its indexes", hung, func() bool {
-		_, known, err := store.ServesName(ctx, scope)
-		if err == nil && !known {
+		a, err := store.ServesName(ctx, scope)
+		if err == nil && !a.Known {
 			_, err = store.EnsureParsed(ctx, scope)
 		}
 		if err != nil {
 			e.t.Fatal(err)
 		}
-		return known
+		return a.Known
 	})
 }
 

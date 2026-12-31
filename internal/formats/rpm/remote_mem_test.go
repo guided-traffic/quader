@@ -22,6 +22,10 @@ type remoteTwin struct {
 	rollbacks int
 	pkgs      []rows.RemotePackage
 	parses    [][]string
+	// parsedAt is when the rows of a root were read, by root as roots is; later are the roots of which the remote stores a later repomd.xml
+	// than the snapshot's, renewals the roots the port was asked to renew.
+	parsedAt        map[string]time.Time
+	later, renewals []string
 	// stored are the paths of the files the remote stores, held the names it holds a live package file of below remoteRoot.
 	stored, held []string
 	// describe are the files the port was asked to queue the description of, "<item> <package>".
@@ -211,7 +215,9 @@ func (t *twin) RemoteRootsParsed(_ context.Context, repoID int64, roots []string
 	var out []rows.RootParsed
 	for k, s := range t.remote.roots {
 		if k == rootKey(repoID, s.Root) && (len(roots) == 0 || slices.Contains(roots, s.Root)) {
-			out = append(out, rows.RootParsed{Root: s.Root, Parsed: s.Parsed()})
+			out = append(out, rows.RootParsed{
+				Root: s.Root, Parsed: s.Parsed(), Snapshot: true, Renewed: slices.Contains(t.remote.later, s.Root), ParsedAt: t.remote.parsedAt[k],
+			})
 		}
 	}
 	slices.SortFunc(out, func(a, b rows.RootParsed) int { return strings.Compare(a.Root, b.Root) })
@@ -222,6 +228,13 @@ func (t *twin) EnqueueRemoteParse(_ context.Context, _ formats.Tx, _ int64, fetc
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.remote.parses = append(t.remote.parses, fetch)
+	return nil
+}
+
+func (t *twin) RenewRemoteRoots(_ context.Context, _ int64, roots []string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.remote.renewals = append(t.remote.renewals, roots...)
 	return nil
 }
 
@@ -242,5 +255,9 @@ func (t *twin) parsed(repoID int64, root string, ps ...rows.RemotePackage) {
 	if r, ok := t.remote.roots[k]; ok {
 		r.ParsedSHA256, r.Packages = r.RepoMDSHA256, len(ps)
 		t.remote.roots[k] = r
+		if t.remote.parsedAt == nil {
+			t.remote.parsedAt = map[string]time.Time{}
+		}
+		t.remote.parsedAt[k] = time.Now()
 	}
 }

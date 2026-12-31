@@ -495,23 +495,75 @@ type DocumentNamedArtifacts interface {
 // NameServer is the optional interface of a [RemoteAdapter] whose upstream has no document per package: the shadowing check of
 // repositories-and-proxy.md R-REPO-048 asks it instead of probing a package document (ADR-172, Q-REPO-270, Q-DEB-37). It reads the
 // rows of the indexes the remote repository holds through h, in the scope of the virtual repository whose exposure the check decides.
-// known is false when an index of that scope is not parsed yet; the format then enqueues its parse, and the engine asks again while the
-// parse runs, at most 10 seconds (R-REPO-048). A remote that may not contact its upstream (NameQuery.Offline) serves only what it
+// The answer is not known when an index of that scope is not parsed yet; the format then enqueues its parse, and the engine asks again while
+// the parse runs, at most 10 seconds (R-REPO-048). A remote that may not contact its upstream (NameQuery.Offline) serves only what it
 // stores: a format whose unread scope means that nothing of it is stored answers it known and not served, and queues no fill (R-REPO-048
 // step 3, Q-ARCH-1470).
+//
+// The format says nothing of the age of what it read, which it cannot see: it names the documents (NameAnswer.Rests), and the engine has
+// those past their period, or covered by an invalidation, renewed before it answers that the name is not served.
 type NameServer interface {
-	ServesName(ctx context.Context, h Host, q NameQuery) (served, known bool, err error)
+	ServesName(ctx context.Context, h Host, q NameQuery) (NameAnswer, error)
+}
+
+// NameAnswer is what a [NameServer] answers. Served is a name a stored index lists, whatever its age. Known, of one that is not served, says
+// that every index of the scope was read.
+type NameAnswer struct {
+	Served, Known bool
+	// Rests names, of an answer that is not served, the stored documents it goes by, whose age decides whether it holds: only documents the
+	// remote stores, one at least where an index was read, and none for an offline question.
+	Rests []Path
+	// Former names, of an answer that is not known, the lists that keep it open although an earlier parse of each is stored: a renewed
+	// document names a new file for each, and its parse has not ended. None where a list of the scope was never parsed, or its time is not
+	// known. The names parsed before answer until the parse ends (R-REPO-048).
+	Former []FormerList
+}
+
+// FormerList is a list whose rows are of the file before the one its document names now: its path, and the time the rows count for, on the
+// database clock, before the list was read and no later than when the upstream confirmed the document that named it.
+type FormerList struct {
+	Path     Path
+	ParsedAt time.Time
 }
 
 // NameIndexer is the optional interface of a [NameServer] whose indexes stand beside the packages, one set per directory (apk's
-// APKINDEX.tar.gz, formats/alpine.md R-APK-019; Conda's subdirs, formats/conda.md R-CONDA-016). NameIndexes answers the index sets the
-// remote has to have read before a publish at q.Path is decided and of which it stores none: each set the indexes of one directory in
-// the order they are asked; none where nothing is left to read, and for a query without a Path. ServesName answers unknown while
-// NameIndexes names a set. The shadowing check then asks the upstream for the indexes of each set in turn, has the remote store the first
-// that is there, as a client's fetch does, and reads the rows once more; a set of which the upstream has no index adds nothing to
-// compare (repositories-and-proxy.md R-REPO-048, ADR-945). The format queues no fill, and the check waits for none.
+// APKINDEX.tar.gz, formats/alpine.md R-APK-019; Conda's subdirs, formats/conda.md R-CONDA-016). NameIndexes answers every index set the
+// remote has to have read before a publish at q.Path is decided; none for a query without a Path. ServesName answers unknown while one of
+// them has no stored index. The shadowing check then asks the upstream for the indexes of each such set in turn, has the remote store the
+// first that is there, as a client's fetch does, and reads the rows once more; a set of which the upstream has no index adds nothing to
+// compare (repositories-and-proxy.md R-REPO-048, ADR-945). A stored index that is due is renewed the same way. The format queues no fill,
+// and the check waits for none.
 type NameIndexer interface {
-	NameIndexes(ctx context.Context, h Host, q NameQuery) ([][]Path, error)
+	NameIndexes(ctx context.Context, h Host, q NameQuery) ([]IndexSet, error)
+}
+
+// IndexSet is the indexes of one directory in the order they are asked, and the path of the stored one that is read of it: "" for a set of
+// which the remote stores none it can read.
+type IndexSet struct {
+	Paths  []Path
+	Stored string
+}
+
+// AnswerOfSets is the answer of a [NameIndexer] for a name no stored index lists: known where the remote stores an index of every set, and
+// resting on those it stores.
+func AnswerOfSets(sets []IndexSet) NameAnswer {
+	a := NameAnswer{Known: true}
+	for _, s := range sets {
+		if s.Stored == "" {
+			a.Known = false
+			continue
+		}
+		a.Rests = append(a.Rests, Path{Path: s.Stored})
+	}
+	return a
+}
+
+// NameRenewer is the optional interface of a [NameServer] whose names lie in lists that a stored document names (Debian's Release, RPM's
+// repomd.xml): RenewNames queues the renewal of docs, documents of NameAnswer.Rests that are due, and the parse of what they name then. The
+// shadowing check waits for it at a configuration change; a publish goes by the names there are, and a later one meets the result
+// (R-REPO-048). The document of a format without it is renewed by the check itself, with one conditional request.
+type NameRenewer interface {
+	RenewNames(ctx context.Context, h Host, q NameQuery, docs []Path) error
 }
 
 // NameQuery names the remote member, with its format settings and its upstream's address (remote.url), from which a format reads the
@@ -622,9 +674,12 @@ type RemoteCaps struct {
 	// Names answers the shadowing check of a format without a package document from the rows of the remote's indexes (Q-DEB-37);
 	// nil for a format whose upstream has a document per package.
 	Names NameServer
-	// NameIndexes names the index sets a publish has to have read and of which the remote stores none, which the shadowing check has it
-	// fetch (ADR-945); nil for a format whose Names queues its own fill, or needs none.
+	// NameIndexes names the index sets a publish has to have read, which the shadowing check has the remote fetch or renew (ADR-945); nil
+	// for a format whose Names queues its own fill, or needs none.
 	NameIndexes NameIndexer
+	// NameRenewals queues the renewal of the stored documents the names of a format's lists hang on; nil for a format whose stored
+	// documents the shadowing check renews itself.
+	NameRenewals NameRenewer
 	// Folder names the package documents that are folders, whose stored entries below them count as the document in the shadowing
 	// check (ADR-581); nil for an adapter whose documents are stored at their own paths.
 	Folder FolderDocument

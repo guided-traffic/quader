@@ -93,11 +93,12 @@ func undeterminedBecause(w Why) string {
 // NameServers answers the shadowing check for a format without a package document (R-REPO-048, Q-REPO-270): it asks the remote member
 // whether it serves the name in the scope of the virtual repository of the pair x, from the rows of the indexes the remote holds
 // (the format's NameServer). Undetermined says the scope is not settled yet; the format enqueues what settles it, and the question is
-// asked again until end, or for the publish's own wait (R-REPO-048) where end is the zero time. An end that has passed asks once. For a
+// asked again as long as the asking allows. "Not served" goes by current indexes: one that is due is renewed first, and where that fails,
+// one past its period decides as it is and one an invalidation covers leaves the name undetermined, with why. For a
 // publish (Caller.Publish) of a format whose indexes stand beside the packages, the upstream itself is asked for them; an error with the
 // cause errs.ErrUpstreamElsewhere says that this replica cannot.
 type NameServers interface {
-	ServesName(ctx context.Context, c Caller, x Exposure, name string, end time.Time) (ProbeResult, error)
+	ServesName(ctx context.Context, c Caller, x Exposure, name string, as Asking) (ProbeResult, error)
 	// Directories reports whether the indexes of the format stand beside its packages (formats.NameIndexer): a configuration change then
 	// asks a pair by Held, since ServesName without a path reads stored indexes alone.
 	Directories(format string) bool
@@ -105,6 +106,29 @@ type NameServers interface {
 	// (Q-REPO-8360). x.Remote is the remote member as it is stored: its settings are what the upstream is asked with.
 	Held(ctx context.Context, x Exposure, names []HeldName) HeldQuestion
 }
+
+// Asking says for whom a name server is asked and how long it may ask the upstream; the zero value is a first publish.
+type Asking struct {
+	Mode AskMode
+	// Since is when the check of a configuration change began: an index the upstream confirmed later is current for it, whatever its period.
+	Since time.Time
+	// End is when the asking of AskUntil ends.
+	End time.Time
+}
+
+// AskMode is what a name server may do for an answer.
+type AskMode uint8
+
+const (
+	// AskPublish asks for what the answer lacks and waits for it as long as a publish waits (R-REPO-048).
+	AskPublish AskMode = iota
+	// AskLook reads what the remote stores once and sends no request: an index that is due leaves the name undetermined.
+	AskLook
+	// AskStored reads what the remote stores once and sends no request: an index past its period decides as it is.
+	AskStored
+	// AskUntil asks and waits until End, for a configuration change.
+	AskUntil
+)
 
 // HeldName is a package name a local member holds, with the path of the first file it holds of it, "" for none.
 type HeldName struct{ Name, Path string }
@@ -120,7 +144,7 @@ type HeldAnswer struct {
 
 // HeldQuestion is the question of a configuration change to one pair of a virtual repository and a remote member (NameServers.Held).
 type HeldQuestion interface {
-	// Sets is how many index sets the upstream has to be asked for.
+	// Sets is how many index sets the upstream has to be asked for: those the remote stores no index of, and those whose index is due.
 	Sets() int
 	// Ask asks the upstream for the first most of them, together and until end, has the remote store what it finds, and answers each
 	// name, in the order given, from what the remote stores then. After end it asks nothing. ctx is the request's own.
@@ -282,7 +306,7 @@ func (r *Resolver) serves(ctx context.Context, c Caller, x Exposure, name, docPa
 		if r.o.Names == nil {
 			return shadowResult{outcome: Undetermined}
 		}
-		pr, err := r.o.Names.ServesName(ctx, c, x, name, time.Time{})
+		pr, err := r.o.Names.ServesName(ctx, c, x, name, Asking{})
 		if err != nil {
 			if ctx.Err() != nil {
 				return shadowResult{err: ctx.Err()}

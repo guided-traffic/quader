@@ -123,6 +123,16 @@ func (s *Store) RemoteDirs(ctx context.Context, repoID int64) ([]string, error) 
 	return out, err
 }
 
+// RemoteIndexPaths implements the port.
+func (s *Store) RemoteIndexPaths(ctx context.Context, repoID int64) ([]string, error) {
+	var out []string
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		out, err = qs.ApkRemoteIndexPaths(ctx, repoID)
+		return err
+	})
+	return out, err
+}
+
 // RemoteNames implements the port.
 func (s *Store) RemoteNames(ctx context.Context, repoID int64, dirs []string, after string, limit int) ([]string, error) {
 	var out []string

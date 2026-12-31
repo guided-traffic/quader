@@ -2,9 +2,16 @@ package deb
 
 import (
 	"context"
+	"path"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+)
+
+var (
+	_ formats.NameServer  = remoteAdapter{}
+	_ formats.NameRenewer = remoteAdapter{}
 )
 
 // ServesName answers the shadowing check of repositories-and-proxy.md R-REPO-048 for a remote member: an APT archive has no document
@@ -12,31 +19,66 @@ import (
 // the name (R-DEB-023, Q-DEB-37, Q-REPO-270). The scope is read from the virtual repository's settings: the suites, components and
 // architectures it serves; the members a virtual repository merges are served in no other.
 //
-// served is true when a parsed row of an index in the scope lists the name. known is false while a suite of the scope is neither
+// The answer is served when a parsed row of an index in the scope lists the name. It is not known while a suite of the scope is neither
 // settled by a stored release whose indexes of the scope are all parsed nor recorded absent (Q-DEB-41); the check then asks the
 // remote to fetch and parse what is missing through the background path, so a retry decides, and the caller gets
-// shadow_check_unavailable until then. An offline remote serves only what it stores (R-REPO-048 step 3, Q-DEB-300): a scope of which it
+// shadow_check_unavailable until then, unless each index that keeps the scope open was parsed before (NameAnswer.Former): those names
+// answer until the parse of the renewed release ended. An offline remote serves only what it stores (R-REPO-048 step 3, Q-DEB-300): a scope of which it
 // stores no unparsed index is known, and only a stored index waits for its parse, which needs no upstream.
-func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (served, known bool, err error) {
+func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
+	var none formats.NameAnswer
 	st, err := storeOf(h.FormatData(ID))
 	if err != nil {
-		return false, false, err
+		return none, err
 	}
-	via := SettingsOf(q.ViaSettings)
-	scope := rows.NameScope{
-		RepoID: q.Remote.ID, Name: q.Name, Suites: via.Suites, Components: via.Components, Architectures: via.Architectures,
+	scope := nameScope(q)
+	a, err := st.ServesName(ctx, scope)
+	if err != nil || a.Served {
+		return formats.NameAnswer{Served: a.Served, Known: a.Served}, err
 	}
-	served, known, err = st.ServesName(ctx, scope)
-	if err != nil || served || known {
-		return served, known, err
-	}
-	if q.Offline {
-		if served, known, err = st.ServesStoredName(ctx, scope); err != nil || known {
-			return served, known, err
+	out := formats.NameAnswer{Known: a.Known}
+	if !q.Offline {
+		for _, r := range a.Releases {
+			out.Rests = append(out.Rests, formats.Path{Path: r})
 		}
 	}
-	if _, err := st.EnsureParsed(ctx, scope); err != nil {
-		return false, false, err
+	if a.Known {
+		return out, nil
 	}
-	return false, false, nil
+	if q.Offline {
+		if served, known, err := st.ServesStoredName(ctx, scope); err != nil || known {
+			return formats.NameAnswer{Served: served, Known: known}, err
+		}
+	}
+	for _, f := range a.Former {
+		out.Former = append(out.Former, formats.FormerList{Path: formats.Path{Path: f.Path}, ParsedAt: f.ParsedAt})
+	}
+	if _, err := st.EnsureParsed(ctx, scope); err != nil {
+		return none, err
+	}
+	return out, nil
+}
+
+// RenewNames implements [formats.NameRenewer]: the job of each suite whose release document is among docs asks for the release again, and
+// then has the indexes of the scope parsed that the release lists anew (R-DEB-023).
+func (remoteAdapter) RenewNames(ctx context.Context, h formats.Host, q formats.NameQuery, docs []formats.Path) error {
+	st, err := storeOf(h.FormatData(ID))
+	if err != nil {
+		return err
+	}
+	var dirs []string
+	for _, d := range docs {
+		if dir := path.Dir(d.Path); !slices.Contains(dirs, dir) {
+			dirs = append(dirs, dir)
+		}
+	}
+	return st.RenewReleases(ctx, nameScope(q), dirs)
+}
+
+// nameScope is the scope of a question of the shadowing check: the suites, components and architectures the virtual repository serves.
+func nameScope(q formats.NameQuery) rows.NameScope {
+	via := SettingsOf(q.ViaSettings)
+	return rows.NameScope{
+		RepoID: q.Remote.ID, Name: q.Name, Suites: via.Suites, Components: via.Components, Architectures: via.Architectures,
+	}
 }

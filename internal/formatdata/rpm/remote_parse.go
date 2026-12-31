@@ -83,7 +83,12 @@ func (p *RemoteParse) log() *slog.Logger {
 	return slog.New(slog.DiscardHandler)
 }
 
-// Run is the handler of the job: it takes the snapshots of the roots it is asked to fetch that have none, then parses every root whose
+// fetched are the roots the run may fetch: Fetch, then what Renew names besides.
+func (a RemoteParseArgs) fetched() []string {
+	return append(slices.Clone(a.Fetch), slices.DeleteFunc(slices.Clone(a.Renew), func(r string) bool { return slices.Contains(a.Fetch, r) })...)
+}
+
+// Run is the handler of the job: it takes the snapshots of the roots it is asked to fetch that have none and of those it is asked to renew, then parses every root whose
 // rows are not of its snapshot, and removes the package files the remote stored before its rows named them whose bytes the rows refuse.
 // A root whose primary cannot be read keeps its previous rows and fails the run, which the queue retries.
 func (p *RemoteParse) Run(ctx context.Context, run *jobs.Run) error {
@@ -102,23 +107,24 @@ func (p *RemoteParse) Run(ctx context.Context, run *jobs.Run) error {
 	if err != nil {
 		return err
 	}
-	for _, root := range args.Fetch {
-		if _, found, err := p.Store.RemoteRoot(ctx, nil, args.RepoID, root); err != nil {
+	for _, root := range args.fetched() {
+		_, found, err := p.Store.RemoteRoot(ctx, nil, args.RepoID, root)
+		if err != nil {
 			return err
-		} else if found {
+		} else if found && !slices.Contains(args.Renew, root) {
 			continue
 		}
-		err := p.Fetch(ctx, up, args.RepoID, root)
+		err = p.Fetch(ctx, up, args.RepoID, root)
 		switch {
 		case err == nil:
-		case errs.IsUpstreamNotFound(err):
+		case errs.IsUpstreamNotFound(err) && !found:
 			// The upstream does not serve the root: recorded, so that the lookup does not ask for it again at once (Q-RPM-70). An offline
 			// remote's miss is no such answer: recorded, it would outlive the offline mode and hide what the upstream lists (Q-RPM-202).
 			if err := p.Store.MarkRemoteRootAbsent(ctx, args.RepoID, up.Base().String(), root); err != nil {
 				return err
 			}
 		default:
-			p.log().InfoContext(ctx, "rpm remote: a root of the shadowing scope has no snapshot", "repo_id", args.RepoID, "root", root, "error", err)
+			p.log().InfoContext(ctx, "rpm remote: a root of the shadowing scope is not read", "repo_id", args.RepoID, "root", root, "error", err)
 		}
 	}
 	var todo []q.RpmRemoteUnparsedRow
@@ -207,7 +213,7 @@ func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read Roo
 		return 0, 0, err
 	}
 	workmem.Last(ctx).Release() // the file is read; the rows hold none of it
-	if err := s.putRemotePackages(ctx, repoID, r.Root, r.RepomdSha256, batch); err != nil {
+	if err := s.putRemotePackages(ctx, repoID, r, batch); err != nil {
 		return 0, 0, err
 	}
 	if unread.Count > 0 {
@@ -334,9 +340,10 @@ func remoteRow(root string, pr repodata.PackageRow) (rows.RemotePackage, error) 
 	}, nil
 }
 
-// putRemotePackages replaces the rows of a root and records them as of the snapshot with the SHA-256 repomd, in one transaction; errStale
+// putRemotePackages replaces the rows of the root of and records them as of its snapshot and for its time, in one transaction; errStale
 // when the root's snapshot changed meanwhile, which leaves the previous rows.
-func (s *Store) putRemotePackages(ctx context.Context, repoID int64, root string, repomd []byte, ps []rows.RemotePackage) error {
+func (s *Store) putRemotePackages(ctx context.Context, repoID int64, of q.RpmRemoteUnparsedRow, ps []rows.RemotePackage) error {
+	root := of.Root
 	return s.run(ctx, nil, func(qs *q.Queries) error {
 		if err := qs.RpmRemoteDropPackages(ctx, q.RpmRemoteDropPackagesParams{RepoID: repoID, Root: root}); err != nil {
 			return err
@@ -356,7 +363,9 @@ func (s *Store) putRemotePackages(ctx context.Context, repoID int64, root string
 			}
 			rest = rest[n:]
 		}
-		n, err := qs.RpmRemoteParsed(ctx, q.RpmRemoteParsedParams{RepomdSha256: repomd, Packages: lim(len(ps)), RepoID: repoID, Root: root})
+		n, err := qs.RpmRemoteParsed(ctx, q.RpmRemoteParsedParams{
+			RepomdSha256: of.RepomdSha256, Packages: lim(len(ps)), ReadUs: of.ReadUs, RepoID: repoID, Root: root,
+		})
 		if err == nil && n == 0 {
 			return errStale
 		}

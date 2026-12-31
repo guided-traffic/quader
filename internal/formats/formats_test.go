@@ -481,8 +481,8 @@ func TestR_REPO_048_RegisterRefusesAFormatWhoseRemoteCannotAnswerTheShadowingChe
 // namesRemote is a remote adapter that answers the shadowing check from its indexes.
 type namesRemote struct{ stubRemote }
 
-func (namesRemote) ServesName(context.Context, Host, NameQuery) (bool, bool, error) {
-	return false, true, nil
+func (namesRemote) ServesName(context.Context, Host, NameQuery) (NameAnswer, error) {
+	return NameAnswer{Known: true}, nil
 }
 
 type (

@@ -617,7 +617,9 @@ stored state first, at most `ConfigShadowProbes` probes), outside every transact
 asks under a context cancelled at that end (`askUntil`) and answers what is open then `ShadowLate` where a remote member was waited for on
 the name's account, `ShadowUnsettled` where a job was to read its index, else `ShadowUnread`; a probe that ended undetermined is `ShadowLate`
 or `ShadowFailed` by its `Why` (Q-REPO-153600); only the request's own end is an error. The names of a format with a `NameServer` are asked per
-pair: read without waiting while the index is read, else one wait for all of them (Q-REPO-45760). A remote member is asked as its
+pair: read without waiting while the index is read and current (`AskLook`), else one wait for all of them (`AskUntil`, Q-REPO-45760), which has a
+stored index that is due renewed; a pair the bound of the probes leaves out goes by what is stored (`AskStored`,
+[Q-REPO-192010](../spec/repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served)). A remote member is asked as its
 stored row, switched on, on every road (`asStored`, read after the write rolled back; Q-REPO-8370); one whose upstream settings the
 write changes, or for which it carries a credential value (the mark of `remoteUpdated`), is neither asked nor read, nor is one that is
 stored disabled and that the write does not enable. One the write enables is recorded in `remote_check_fills` in its stored version for

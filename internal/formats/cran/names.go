@@ -30,50 +30,64 @@ import (
 //	                a list lost, online ─▶ QueueIndexFill ─▶ job cran-remote-index ─▶ FillIndex ─▶ unknown until then
 //	                a list lost, offline, or one that does not read ─▶ that error: the check stays undetermined
 //	                the list left out, since the upstream deleted it and its bytes are lost ─▶ as if it had not been stored
-//	           ─▶ no list has the name, the source list stored or the remote offline ─▶ not served
+//	           ─▶ no list has the name, the source list stored or the remote offline ─▶ not served, which rests on the stored lists of a
+//	                remote online (NameAnswer.Rests): the engine renews one that is due first
 //	           ─▶ no list has the name, no source list, online ─▶ QueueIndexFill, unknown until then
 
 var _ formats.NameServer = remoteAdapter{}
 
 // ServesName implements [formats.NameServer]. A name is compared as written (R-CRAN-003). The virtual repository's settings name no
 // scope: R reads the source index of every repository it names.
-func (a remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (served, known bool, err error) {
+func (a remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
+	var none formats.NameAnswer
+	served := formats.NameAnswer{Served: true, Known: true}
 	st, err := portOf(h.FormatData(ID))
 	if err != nil {
-		return false, false, err
+		return none, err
 	}
-	held, err := st.StoredVersions(ctx, q.Remote.ID, q.Name, 1)
-	if err != nil || len(held) > 0 {
-		return len(held) > 0, err == nil, err
+	if held, err := st.StoredVersions(ctx, q.Remote.ID, q.Name, 1); err != nil {
+		return none, err
+	} else if len(held) > 0 {
+		return served, nil
 	}
 	lists, err := st.RemoteIndexes(ctx, q.Remote.ID)
 	if err != nil {
-		return false, false, err
+		return none, err
 	}
 	c := listCheck{c: h.Readings(), st: st, name: q.Name, asked: map[askedList]error{}}
-	served, err = c.any(ctx, lists)
-	if served || err != nil {
-		return served, err == nil, err
+	if listed, err := c.any(ctx, lists); err != nil {
+		return none, err
+	} else if listed {
+		return served, nil
 	}
 	if c.failed {
 		// A read that found a list's bytes lost has marked it: what is stored is asked once more.
 		if lists, err = st.RemoteIndexes(ctx, q.Remote.ID); err != nil {
-			return false, false, err
+			return none, err
 		}
-		if served, err = c.any(ctx, lists); served || err != nil {
-			return served, err == nil, err
+		if listed, err := c.any(ctx, lists); err != nil {
+			return none, err
+		} else if listed {
+			return served, nil
 		}
 		switch lost, unread := c.unread(lists); {
 		case lost && !q.Offline:
-			return false, false, st.QueueIndexFill(ctx, q.Remote.ID)
+			return none, st.QueueIndexFill(ctx, q.Remote.ID)
 		case unread != nil:
-			return false, false, unread
+			return none, unread
 		}
 	}
-	if hasSourceIndex(lists) || q.Offline {
-		return false, true, nil
+	switch {
+	case q.Offline:
+		return formats.NameAnswer{Known: true}, nil
+	case !hasSourceIndex(lists):
+		return none, st.QueueIndexFill(ctx, q.Remote.ID)
 	}
-	return false, false, st.QueueIndexFill(ctx, q.Remote.ID)
+	out := formats.NameAnswer{Known: true}
+	for _, l := range lists {
+		out.Rests = append(out.Rests, formats.Path{Path: l.Path})
+	}
+	return out, nil
 }
 
 // listCheck asks the stored lists of a remote for one name, each list once.

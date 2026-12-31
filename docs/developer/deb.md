@@ -431,7 +431,7 @@ file a release names (any file below `dists/` that is no by-hash file and no pdi
 | The package and version a fetched package file declares name its version row, read while it streams; one its index row of the same digest lists otherwise answers 502 `upstream_package_mismatch` (R-DEB-036) | `InspectFill` ([remote_fill.go](../../internal/formats/deb/remote_fill.go)) → `commitFill` (`fillIdentity`) |
 | A fetched package file the upload's reader refuses is stored, served and marked `deb.unread` with the refusal's code, listed or not; the platform refuses its copy (Q-DEB-1170, Q-STOR-2210) | `InspectFill` (`unreadPackage`) → `commitFill` (`markUnread`) |
 | A marked file the reader takes by now is read again from the store and described ([the second read](formats.md#the-second-read-of-an-unread-file), Q-STOR-8750) | the job `remote-reread` → the same two hooks, then `deb-remote-describe` |
-| The shadowing check in the scope of a virtual repository | `ServesName` ([remote_names.go](../../internal/formats/deb/remote_names.go)) → `RemoteStore.ServesName`, `EnsureParsed`; for an offline remote `ServesStoredName` ([remote_names.go](../../internal/formatdata/deb/remote_names.go), Q-DEB-300, Q-DEB-301); the bridge is [formathost/name_servers.go](../../internal/formathost/name_servers.go) |
+| The shadowing check in the scope of a virtual repository | `ServesName` ([remote_names.go](../../internal/formats/deb/remote_names.go)) → `RemoteStore.ServesName`, `EnsureParsed`; `RenewNames` queues the parse with `ParseArgs.Renew`, which fetches a stored release again; for an offline remote `ServesStoredName` ([remote_names.go](../../internal/formatdata/deb/remote_names.go), Q-DEB-300, Q-DEB-301); the bridge is [formathost/name_servers.go](../../internal/formathost/name_servers.go) |
 | A release no key verifies is revalidated with a HEAD that says "moved", so the GET carries no validators | `RevalidationRequest` |
 | The metrics `quader_deb_release_rollbacks_total`, `quader_deb_upstream_signature_failures_total`, `quader_deb_unverified_fills_total` and the event `deb.upstream_signature_invalid` | [bind.go](../../internal/formats/deb/bind.go) (hands the port its counter), [remote_audit.go](../../internal/formatdata/deb/remote_audit.go) (`SignatureFailed`, which the handler and the jobs call) |
 
@@ -445,7 +445,8 @@ a fill below it keeps the stored document, and is refused with `release.ErrRolle
 A release carries the address it came from (Q-DEB-45090): `OnFill` compares `FillEvent.Upstream` with the repository's and refuses a release
 of an address it has left (`upstreamMoved`); `RecordVerified` takes the address of the stored row and moves no floor for another one.
 An `absent` record carries the address that was asked (`RecordAbsent`). `record` deletes the directory's records of other addresses when it
-stores one of the address in force, and `unsettled` counts a record only at the address of `NameScope.Upstream`
+stores one of the address in force, and `unsettled` counts a record only at the address of `NameScope.Upstream`, for the not-found period and
+`absentFloor` at least; `Releases` leaves out one older than an invalidation of the remote's missing files
 ([Q-REPO-85600](../spec/repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)).
 
 **Jobs** ([remote_parse.go](../../internal/formatdata/deb/remote_parse.go), [housekeeping.go](../../internal/formatdata/deb/housekeeping.go),

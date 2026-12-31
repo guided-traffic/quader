@@ -927,7 +927,8 @@ Built (2026-12-17, package APK-5): `serveVirtualPackage` of [virtual.go](../../.
   upload's own directory and what the remote stored decide (H-4036). A directory the remote names that stays unsettled keeps the first
   publish of every name that no stored index lists and that the remote delivers undetermined, whichever directory it goes to
   ([H-5210](#h-5210--a-directory-an-apk-remote-names-that-cannot-be-settled-leaves-every-first-publish-of-a-name-undetermined)). A stored
-  index is not renewed for the check (H-5204).
+  index past its period is renewed before a name counts as not served (R-REPO-048,
+  [H-5204](../repositories-and-proxy.md#h-5204--the-shadowing-check-goes-by-an-index-as-it-is-stored-where-it-cannot-be-renewed)).
 
 - No entry is held back by the caller's grant on one path of a member: the merged indexes list what the members let in, as a local's list
   every live package (Q-APK-29); a package file the caller may not read answers `404`.
@@ -3075,7 +3076,8 @@ Context: by Q-APK-50 the shadowing check read stored rows alone. A remote nobody
 | (d) Every directory of the tree | Finds a name anywhere | A tree has no list of its directories |
 
 **Choice:** (a). The fill is the system's, `system:mirror` as for the other formats' index fills: the publisher needs no cache-fill right, and
-its budget pays nothing. A stored index of any age counts as read, as a stored package document does (R-REPO-048 step 1). A change of the
+its budget pays nothing. A stored index of any age counts as read; since [Q-REPO-192010](../repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served)
+it is renewed first where it is past its period. A change of the
 configuration asks as a publish of the first file the local member holds of each name
 ([Q-REPO-8360](../repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings); until 2026-12-29 it read stored rows alone). **Applied in the spec:** R-APK-019; R-REPO-048
 ([ADR-940](../../decisions.md#adr-940--a-name-server-names-the-indexes-beside-a-published-path), [ADR-945](../../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read)).

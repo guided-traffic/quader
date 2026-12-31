@@ -117,19 +117,19 @@ Names for a mirror: `discover.Lister.MirrorReach`, what the lines of its scope r
 
 | Format | What says that a remote member serves a name |
 |---|---|
-| `apk` | the rows of the remote's indexes; a directory the format names of which none is stored is fetched from the upstream first (`NameIndexer`) |
+| `apk` | the rows of the remote's indexes; a directory the format names of which none is stored is fetched from the upstream first (`NameIndexer`), and an index past its period is renewed before a name counts as not served |
 | `ansible` | the status of the package document |
 | `cargo` | a probe document of its own (`ShadowProber`); each spelling of the name |
 | `clamav` | – |
 | `composer` | the status of the package document |
 | `conan` | a probe document of its own (`ShadowProber`) |
-| `conda` | the rows of the remote's indexes; a directory the format names of which none is stored is fetched from the upstream first (`NameIndexer`) |
-| `cran` | the rows of the remote's indexes |
+| `conda` | the rows of the remote's indexes; a directory the format names of which none is stored is fetched from the upstream first (`NameIndexer`), and an index past its period is renewed before a name counts as not served |
+| `cran` | the rows of the remote's indexes; an index past its period is renewed before a name counts as not served |
 | `pub` | the status of the package document |
-| `deb` | the rows of the remote's indexes |
+| `deb` | the rows of the remote's indexes; an index past its period is renewed first at a configuration change, and a publish queues the renewal |
 | `generic` | – |
 | `go` | the status of the package document |
-| `helm` | the rows of the remote's indexes |
+| `helm` | the rows of the remote's indexes; an index past its period is renewed before a name counts as not served |
 | `hex` | the status of the package document |
 | `huggingface` | the status of the package document |
 | `maven` | the status of the package document |
@@ -138,7 +138,7 @@ Names for a mirror: `discover.Lister.MirrorReach`, what the lines of its scope r
 | `oci` | the status of the package document |
 | `ollama` | the status of the package document; the document is a folder |
 | `pypi` | the status of the package document |
-| `rpm` | the rows of the remote's indexes |
+| `rpm` | the rows of the remote's indexes; an index past its period is renewed first at a configuration change, and a publish queues the renewal |
 | `rubygems` | the status of the package document |
 | `terraform` | the status of the package document |
 | `vsx` | the status of the package document |

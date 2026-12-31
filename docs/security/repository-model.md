@@ -248,8 +248,10 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   lacks a directory is remembered by the replica that asked, in its memory alone. What is not asked:
   [H-4036](../spec/formats/alpine.md#h-4036--a-name-the-upstream-lists-only-in-a-directory-quader-does-not-ask-for-is-not-found-by-the-shadowing-check),
   [H-4110](../spec/formats/conda.md#h-4110--a-name-the-upstream-lists-only-in-a-subdir-quader-does-not-ask-for-is-not-found-by-the-shadowing-check);
-  a stored index is not renewed for the check
-  ([H-5204](../spec/repositories-and-proxy.md#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)).
+  a stored index is renewed before a name counts as not served, and decides as it is where that fails
+  ([H-5204](../spec/repositories-and-proxy.md#h-5204--the-shadowing-check-goes-by-an-index-as-it-is-stored-where-it-cannot-be-renewed)). One read before an invalidation, such as a change of
+  the credential, decides nothing until it is renewed, also once the invalidation's row is deleted
+  ([Q-REPO-192010](../spec/repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served)).
 - **Every remote format can answer the check.** A format whose packages have no document is asked through its `NameServer`, and `Register`
   refuses one with package names and the classes `remote` and `virtual` that has none, so no format lands whose check has nothing to ask
   ([formats.go](../../internal/formats/formats.go) `checkNameServer`;

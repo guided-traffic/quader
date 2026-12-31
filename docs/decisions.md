@@ -17884,6 +17884,30 @@ lookup of each format's own (the read decided once per format).
 **Spec:** [vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-010, R-VULN-017; [formats/pub.md](spec/formats/pub.md)
 R-PUB-020; [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-953 · A name server names the documents its answer rests on
+
+**Status:** Decided by the development agent on 2026-12-31, building package SRF-SHADOWINDEXAGE-1
+([Q-REPO-192010](spec/repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served)); it stands until
+the owner objects. A changed method of two interfaces: `ContractVersion` is 44.
+
+**Context.** The shadowing check answers "not served" from the indexes a remote stores, and an index counts only while it is current. A format reads
+its rows and does not see the age of the documents they came from; the host sees the age and does not know which documents an answer used.
+
+**Decision.** `NameServer.ServesName` answers a `NameAnswer`: `Served`, `Known`, the stored documents a "not served" goes by (`Rests`) and,
+of an answer that is not known, the lists whose earlier parse is stored with its time (`Former`). `NameIndexer.NameIndexes` answers every
+`IndexSet` a question needs, with the stored index that is read of it or none, in place of those of which nothing is stored; `AnswerOfSets`
+makes the answer of them. The optional interface `NameRenewer` queues a renewal together with the parse that follows from it; the host itself renews
+the document of a format without it. Kit check 42 holds every format with a `NameServer` to `Rests`.
+
+**Consequences.** apk, Conda, CRAN, Debian, Helm and RPM change with it, and every format's descriptor takes the new literal. Age, invalidations,
+failed renewals and their hold are decided once, in the host. `internal/formats/testdata/contract.txt` records the names.
+
+**Alternatives considered.** The age in the format's rows: six rules for one, and an invalidation is the engine's to know. The host reading
+which documents a remote stores: it would renew indexes outside the question's scope.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048; [architecture.md](spec/architecture.md) R-ARCH-008,
+R-ARCH-009, R-ARCH-010, R-ARCH-025.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -23684,10 +23708,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-454 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+455 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 454 questions</summary>
+<summary>Q-REPO: 455 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24145,6 +24169,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-166280](spec/repositories-and-proxy.md#q-repo-166280--a-part-behind-what-is-staged-takes-a-background-fetch-over) | A part behind what is staged takes a background fetch over | Decided by the development agent on 2026-12-31 | (b) A client that asks for a part behind the stage takes the fetch over | — |
 | [Q-REPO-166360](spec/repositories-and-proxy.md#q-repo-166360--changes-that-move-the-routing-run-one-after-the-other) | Changes that move the routing run one after the other | Decided by the development agent on 2026-12-31 (package SRF-SHADOWTWOCHANGES-1) | (b) A change whose check has something to compare takes the lock of virtual membership first | — |
 | [Q-REPO-179180](spec/repositories-and-proxy.md#q-repo-179180--a-batch-is-evaluated-whole-before-it-asks-a-remote-member-and-asks-once) | A batch is evaluated whole before it asks a remote member, and asks once | Decided by the development agent on 2026-12-31 (package SRF-SHADOWBATCHROUNDS-1) | (a) A run evaluates every entry and collects the questions; what it answers is decided at its end | — |
+| [Q-REPO-192010](spec/repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served) | The check renews a stored index before it answers "not served" | Decided by the development agent on 2026-12-31 (package SRF-SHADOWINDEXAGE-1) | — | [ADR-953](#adr-953--a-name-server-names-the-documents-its-answer-rests-on) |
 
 </details>
 

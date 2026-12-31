@@ -687,7 +687,8 @@ the account, which the engine sends; Quader's cache view of a remote, `<key>~cac
   the remote's stored index (Debian's way, Q-REPO-270). A remote whose index was never parsed answers `known: false`, and the format
   enqueues its fill: the job `helm-remote-index` (queue `index`, one per repository) fetches the index through the remote's background
   path, and the check waits for it, at most 10 s (R-REPO-048), so a first push is decided; a fill not ended by then answers
-  `503 shadow_check_unavailable`. An offline remote without an index serves no chart and queues no fill
+  `503 shadow_check_unavailable`. A stored index past its period is renewed first (R-REPO-048). An offline remote without an index serves no
+  chart and queues no fill
   ([Q-ARCH-1470](../architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline)).
 - **The cache view** (`<key>~cache/index.yaml`, R-REPO-032) is rendered from the versions the remote stores alone, never from the
   entries of the upstream's index.

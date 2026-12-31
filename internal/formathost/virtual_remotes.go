@@ -2,6 +2,7 @@ package formathost
 
 import (
 	"context"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
@@ -27,6 +28,8 @@ type RemotesReader interface {
 	Peek(ctx context.Context, rem proxy.Remote, path, variant string) (proxy.Peek, error)
 	CachedArtifacts(ctx context.Context, repoID int64, prefix string) ([]string, error)
 	StoredIndex(ctx context.Context, repoID int64, names []string) (path string, ok bool, err error)
+	DocumentStates(ctx context.Context, rem proxy.Remote, paths []string) (map[string]proxy.DocumentState, error)
+	MetadataValid(repoID int64, path string, at time.Time) bool
 }
 
 // RemotesEngine is the part of the remote engine the virtual engine's seam uses to fetch and probe on top of the
@@ -186,6 +189,9 @@ func (v *vremotes) Metadata(ctx context.Context, rc virtual.RemoteCall) (*virtua
 		return nil, err
 	}
 	rq.Kind = proxy.Metadata
+	if proxy.AttemptLogOf(ctx) == nil {
+		ctx = proxy.WithAttemptLog(ctx) // for why a stale document was not renewed
+	}
 	d, err := v.o.Engine.Metadata(ctx, rq)
 	if err != nil {
 		return nil, err
@@ -193,7 +199,13 @@ func (v *vremotes) Metadata(ctx context.Context, rc virtual.RemoteCall) (*virtua
 	if d.Status.Negative {
 		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The member does not know the package.")
 	}
-	return &virtual.RemoteDoc{Digest: d.Digest, Bytes: d.Bytes, ExpiresAt: d.ExpiresAt, Stale: d.Stale, Fetched: !d.Status.Hit}, nil
+	doc := &virtual.RemoteDoc{
+		Digest: d.Digest, Bytes: d.Bytes, ExpiresAt: d.ExpiresAt, Stale: d.Stale, Gone: d.GoneUpstream(), Fetched: !d.Status.Hit,
+	}
+	if err := proxy.AttemptLogOf(ctx).Unrenewed(); doc.Stale && err != nil {
+		doc.Why, doc.RetryAfter = whyOf(proxy.WhyOf(err)), errs.RetryAfterOf(err)
+	}
+	return doc, nil
 }
 
 // EntryState implements [virtual.Remotes]. A package document that the member's format declares a folder (formats.FolderDocument,
@@ -305,6 +317,28 @@ func whyOf(w proxy.ProbeWhy) virtual.Why {
 // StoredIndex implements [virtual.Remotes].
 func (v *vremotes) StoredIndex(ctx context.Context, repoID int64, names []string) (string, bool, error) {
 	return v.rd.StoredIndex(ctx, repoID, names)
+}
+
+// IndexStates implements [virtual.Remotes].
+func (v *vremotes) IndexStates(ctx context.Context, remote repository.Repository, paths []string) (map[string]virtual.IndexState, error) {
+	rem, err := proxy.NewRemote(remote)
+	if err != nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The member is not a usable remote repository.", errs.WithCause(err))
+	}
+	states, err := v.rd.DocumentStates(ctx, rem, paths)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]virtual.IndexState, len(states))
+	for p, st := range states {
+		out[p] = virtual.IndexState(st)
+	}
+	return out, nil
+}
+
+// IndexValid implements [virtual.Remotes].
+func (v *vremotes) IndexValid(repoID int64, path string, at time.Time) bool {
+	return v.rd.MetadataValid(repoID, path, at)
 }
 
 // CachedArtifacts implements [virtual.Remotes].

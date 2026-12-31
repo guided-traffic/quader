@@ -2,6 +2,7 @@ package apk
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 
@@ -67,6 +68,12 @@ func (t *twin) RemoteFileEntries(_ context.Context, _ formats.Tx, _ int64, keys 
 	return t.remoteRows(func(e rows.RemoteEntry) bool {
 		return e.Dir == dir && e.Name == name && e.Version == version && t.indexes[e.IndexPath].KeysSHA256 == keys
 	}), nil
+}
+
+func (t *twin) RemoteIndexPaths(context.Context, int64) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return slices.Sorted(maps.Keys(t.indexes)), nil
 }
 
 func (t *twin) RemoteDirs(_ context.Context, _ int64) ([]string, error) {

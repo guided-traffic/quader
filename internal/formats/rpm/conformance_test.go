@@ -3,6 +3,7 @@ package rpm
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -178,6 +180,16 @@ func conformance() formattest.Fixture {
 		Reread: &formattest.RereadFixture{
 			Path: file("1.0", "x86_64"), Taken: pkg(lib, "1.0", "1.el10", "x86_64"), Unread: []byte("no package"),
 			Rows: func(h *formattest.Host) any { return len(twinOf(h).rows) },
+		},
+		NameAnswers: &formattest.NamesFixture{ // check 42
+			Seed: func(h *formattest.Host) error {
+				tw := twinOf(h)
+				tw.remote.roots = map[string]rows.RemoteRoot{rootKey(h.Ref().ID, remoteRoot): {Root: remoteRoot}}
+				tw.parsed(h.Ref().ID, remoteRoot)
+				return nil
+			},
+			Query:  formats.NameQuery{Name: "mine", ViaSettings: json.RawMessage(`{"paths":["` + remoteRoot + `"]}`)},
+			Stored: []string{repoMDPath(remoteRoot)},
 		},
 		Scripts:    scriptsFixture(), // check 40
 		Signatures: signatureCases(),

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"maps"
 	"sync"
 	"time"
 
@@ -40,7 +41,10 @@ type nameServers struct {
 	of func(formats.ID) formats.NameServer
 	// indexes is the NameIndexer of a format, nil for one without; the registry's in the product.
 	indexes func(formats.ID) formats.NameIndexer
-	// upstream asks a remote member's upstream for the index sets of a NameIndexer; nil for a check without one.
+	// renewals is the NameRenewer of a format, nil for one without; the registry's in the product.
+	renewals func(formats.ID) formats.NameRenewer
+	// upstream asks a remote member's upstream for the index sets of a NameIndexer, has it renew a stored index that is due, and says how
+	// those stand.
 	upstream *nameIndexes
 	// wait bounds a publish's wait for an unread scope's fill (nameServersWait in the product).
 	wait time.Duration
@@ -67,7 +71,8 @@ func (h bindingHost) Readings() formats.ReadingCache { return h.b.Readings() }
 // those that could not be settled, and nil keeps none.
 func NewNameServers(b *Bindings, remotes virtual.Remotes, globalOffline func() bool, caches *cache.Registry, log *slog.Logger) virtual.NameServers {
 	n := nameServers{
-		h: bindingHost{b: b}, of: registeredNameServer, indexes: registeredNameIndexer, wait: nameServersWait, globalOffline: globalOffline,
+		h: bindingHost{b: b}, of: registeredNameServer, indexes: registeredNameIndexer, renewals: registeredNameRenewer, wait: nameServersWait,
+		globalOffline: globalOffline,
 	}
 	n.upstream = newNameIndexes(remotes, n.offline, caches, log)
 	return n
@@ -77,54 +82,45 @@ func registeredNameIndexer(id formats.ID) formats.NameIndexer {
 	return formats.RemoteCapabilities(id).NameIndexes
 }
 
+func registeredNameRenewer(id formats.ID) formats.NameRenewer {
+	return formats.RemoteCapabilities(id).NameRenewals
+}
+
 func registeredNameServer(id formats.ID) formats.NameServer {
 	return formats.RemoteCapabilities(id).Names
 }
 
 // ServesName implements [virtual.NameServers]. A scope the remote has not read yet is asked again until the fill the format queued has
-// settled it, until end, or for nameServersWait where end is the zero time (R-REPO-048, Q-REPO-270). A remote whose format has no
+// settled it, for nameServersWait at a publish and until its end at a configuration change (R-REPO-048, Q-REPO-270). A remote whose format has no
 // NameServer, whose answer fails, or whose scope is still unread then is undetermined: a publisher without manage gets 503
 // shadow_check_unavailable, and a configuration change confirms the name unchecked (Q-REPO-45760). The
 // question says whether the remote is offline (step 3, Q-ARCH-1470): it serves only what it stores, and no fill would ever settle its
 // scope. It carries the remote's own settings and its upstream's address, from which a format reads the directories the remote names
-// (ADR-946). A format whose indexes stand beside the packages queues no fill and is not waited for (besidePackages).
-func (n nameServers) ServesName(ctx context.Context, c virtual.Caller, x virtual.Exposure, name string, end time.Time) (virtual.ProbeResult, error) {
+// (ADR-946). A stored index that is due is renewed before it answers that the name is not served (rowsQuestion). A format whose indexes
+// stand beside the packages queues no fill and is not waited for (besidePackages).
+func (n nameServers) ServesName(ctx context.Context, c virtual.Caller, x virtual.Exposure, name string, as virtual.Asking) (virtual.ProbeResult, error) {
 	ns := n.of(formats.ID(x.Remote.Format))
 	if ns == nil {
 		return virtual.ProbeResult{Outcome: virtual.Undetermined}, nil
 	}
 	q := n.query(x)
 	q.Name, q.Path = name, c.Publish
-	if end.IsZero() {
-		end = time.Now().Add(n.wait)
+	ix := n.indexer(x.Remote)
+	switch {
+	case ix == nil:
+		return n.byRows(ctx, ns, x, q, as)
+	case as.Mode == virtual.AskPublish:
+		return n.besidePackages(ctx, ns, ix, x, q, time.Now().Add(n.wait))
 	}
-	if ix := n.indexer(x.Remote); ix != nil {
-		return n.besidePackages(ctx, ns, ix, x, q, end)
+	// A configuration change has the directories asked by Held; here it takes the names a stored index lists.
+	a, err := ns.ServesName(ctx, n.h, q)
+	switch {
+	case err != nil || !a.Served && !a.Known:
+		return undecided(), err
+	case a.Served:
+		return virtual.ProbeResult{Outcome: virtual.Served}, nil
 	}
-	pause := nameServersPoll
-	for {
-		served, known, err := ns.ServesName(ctx, n.h, q)
-		switch {
-		case err != nil:
-			return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: nameServersRetry}, err
-		case served:
-			return virtual.ProbeResult{Outcome: virtual.Served}, nil
-		case known:
-			return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
-		}
-		left := time.Until(end)
-		if left <= 0 {
-			return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: nameServersRetry}, nil
-		}
-		t := time.NewTimer(min(pause, left))
-		select {
-		case <-ctx.Done():
-			t.Stop()
-			return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: nameServersRetry}, ctx.Err()
-		case <-t.C:
-		}
-		pause = min(2*pause, nameServersPollMax)
-	}
+	return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
 }
 
 // query is the question to the format of the pair x, without a name and a path.
@@ -144,66 +140,165 @@ func (n nameServers) indexer(r repository.Repository) formats.NameIndexer {
 }
 
 // besidePackages is ServesName for a format whose indexes stand beside the packages (R-REPO-048, ADR-945): the rows decide once every
-// index set the publish has to have read is stored, or is one the upstream lacks. The upstream is asked at most once, for the sets that are
-// neither, and then sets and rows are read once more: a set that is still unread then, or a scope unread for another reason, is
-// undetermined at once, since no fill is queued that a wait could see end.
+// index set the publish has to have read is stored and current, or is one the upstream lacks. The upstream is asked for the sets that are
+// neither, each at most once, and then sets and rows are read once more: a set that is still unread then, or a scope unread for another
+// reason, is undetermined at once, since no fill is queued that a wait could see end.
 // What a reading decides is look's to say; one that decides nothing and names no set is made once more, since a reading that finds a stored
-// index lost names it only then. A name still open after the upstream was asked, or after two readings that name no set, is undetermined.
+// index lost names it only then.
 func (n nameServers) besidePackages(ctx context.Context, ns formats.NameServer, ix formats.NameIndexer, x virtual.Exposure, q formats.NameQuery, end time.Time,
 ) (virtual.ProbeResult, error) {
-	absent := map[setKey]bool{}
-	asked := false
-	for again := false; ; again = true {
-		outcome, left, err := n.look(ctx, ns, ix, x, q, absent)
-		if err != nil || outcome == virtual.Undetermined && (asked || again && len(left) == 0) {
-			return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: nameServersRetry}, err
+	got := map[setKey]setAnswer{}
+	for again := false; ; {
+		r, err := n.look(ctx, ns, ix, x, q, got, n.upstream.states(x.Remote), false)
+		switch {
+		case err != nil:
+			return undecided(), err
+		case r.outcome != virtual.Undetermined:
+			return virtual.ProbeResult{Outcome: r.outcome}, nil
+		case len(r.open) > 0 || len(r.left) == 0 && again || n.upstream.remotes == nil:
+			return undecided(r.open...), nil
+		case len(r.left) == 0:
+			again = true // what is stored changed while it was read, or the scope is unread for another reason
+			continue
 		}
-		if outcome != virtual.Undetermined {
-			return virtual.ProbeResult{Outcome: outcome}, nil
+		again = false
+		answers, delivered, err := n.upstream.ask(ctx, x, q.Name, r.left, end)
+		switch {
+		case err != nil || answers == nil && delivered:
+			return undecided(), err
+		case !delivered:
+			return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
 		}
-		if len(left) == 0 {
-			continue // what is stored changed while it was read, or the scope is unread for another reason
-		}
-		asked = true
-		if pr, err := n.upstream.ask(ctx, x, q.Name, left, end, absent); err != nil || pr.Outcome != virtual.Served {
-			return pr, err
-		}
+		maps.Copy(got, answers)
 	}
 }
 
+// nameReading is what one reading of the store says of a name: its outcome, and of an undetermined one the sets the upstream may be asked for
+// (left) and the answers of those that were asked in vain or are held in doubt (open). Without either, what is stored changed meanwhile, or
+// the scope is unread for another reason.
+type nameReading struct {
+	outcome virtual.ProbeOutcome
+	left    []askedSet
+	open    []setAnswer
+}
+
 // look is one reading of what the remote stores for a name, without a request: served where a row lists it; not served where every index
-// set the format names is stored or one the upstream lacks; else undetermined, with the sets the upstream may have.
+// set the format names is one the upstream lacks or has a stored index that decides (need); else undetermined. got are the answers of the
+// sets this question asked, and last says that it asks for no more.
 //
-// "Not served" is answered only on a reading that stayed the same. The sets are read before the rows, so that a set another publish stores
-// between the two reads is one the rows are read again for; and once more after the rows where every set they lack is one the upstream
-// lacks, so that a set that was stored or removed meanwhile is seen.
-func (n nameServers) look(ctx context.Context, ns formats.NameServer, ix formats.NameIndexer, x virtual.Exposure, q formats.NameQuery, absent map[setKey]bool,
-) (outcome virtual.ProbeOutcome, left [][]formats.Path, err error) {
+// "Not served" is answered only on a reading that stayed the same. The sets and how their indexes stand are read before the rows, so that a
+// set another publish stores between the two reads is one the rows are read again for, and no index counts as current that was renewed after
+// its rows were read; and the sets once more after the rows where every one that is unread is one the upstream lacks, so that a set that was
+// stored or removed meanwhile is seen.
+func (n nameServers) look(ctx context.Context, ns formats.NameServer, ix formats.NameIndexer, x virtual.Exposure, q formats.NameQuery, got map[setKey]setAnswer,
+	states *indexStates, last bool,
+) (nameReading, error) {
+	r := nameReading{outcome: virtual.Undetermined}
 	sets, err := ix.NameIndexes(ctx, n.h, q)
 	if err != nil {
-		return virtual.Undetermined, nil, err
+		return r, err
 	}
-	served, known, err := ns.ServesName(ctx, n.h, q)
+	stored, err := states.of(ctx, storedOf(sets))
+	if err != nil {
+		return r, err
+	}
+	a, err := ns.ServesName(ctx, n.h, q)
 	switch {
 	case err != nil:
-		return virtual.Undetermined, nil, err
-	case served:
-		return virtual.Served, nil, nil
-	case known && len(sets) == 0:
-		return virtual.NotServed, nil, nil
-	case known:
-		return virtual.Undetermined, nil, nil // a set was stored after the sets were read
+		return r, err
+	case a.Served:
+		return nameReading{outcome: virtual.Served}, nil
 	}
-	left = n.upstream.unsettled(x.Remote, sets, absent)
-	if len(sets) == 0 || len(left) > 0 {
-		return virtual.Undetermined, left, nil
+	lacking, changed := 0, false
+	for _, set := range sets {
+		if set.Stored == "" && a.Known { // stored after the sets were read
+			changed = true
+			continue
+		}
+		switch need, s, v := n.upstream.need(x.Remote, set, stored[set.Stored], got, last); need {
+		case needAsking:
+			r.left = append(r.left, s)
+		case needAnswer:
+			r.open = append(r.open, v)
+		case needReading:
+			changed = true
+		case needNone:
+			lacking++
+		case needMet:
+		}
 	}
-	// What is unread the upstream does not have.
-	after, err := ix.NameIndexes(ctx, n.h, q)
-	if err != nil || !sameSets(x.Remote, sets, after) {
-		return virtual.Undetermined, nil, err
+	switch {
+	case len(r.left) > 0 || len(r.open) > 0 || changed:
+	case a.Known:
+		r.outcome = virtual.NotServed
+	case lacking == 0: // the scope is unread for another reason
+	default:
+		// What is unread the upstream does not have.
+		after, err := ix.NameIndexes(ctx, n.h, q)
+		if err != nil {
+			return r, err
+		}
+		if sameSets(sets, after) {
+			r.outcome = virtual.NotServed
+		}
 	}
-	return virtual.NotServed, nil, nil
+	return r, nil
+}
+
+// storedOf are the paths of the stored indexes of sets.
+func storedOf(sets []formats.IndexSet) []string {
+	var out []string
+	for _, s := range sets {
+		if s.Stored != "" {
+			out = append(out, s.Stored)
+		}
+	}
+	return out
+}
+
+// setNeed is what an index set needs before a name counts as not served.
+type setNeed uint8
+
+const (
+	needMet     setNeed = iota // nothing: its stored index decides
+	needNone                   // nothing: the upstream has no index of it
+	needAsking                 // the upstream's answer
+	needAnswer                 // an answer it was asked for in vain, or that is held in doubt
+	needReading                // another reading: its index was removed since the sets were read
+)
+
+// need says what a set still needs, st being the state of its stored index, got the answers of this question and last that it asks for no
+// more. A stored index decides while it is current, or where this question renewed it. One past its period decides as it is once its
+// renewal failed, is held in doubt or is not to be asked for; one an invalidation covers never does (R-REPO-048).
+func (a *nameIndexes) need(r repository.Repository, set formats.IndexSet, st virtual.IndexState, got map[setKey]setAnswer, last bool) (setNeed, askedSet, setAnswer) {
+	s := askedSet{paths: set.Paths}
+	if set.Stored != "" {
+		s = renewalOf(set.Stored)
+		switch {
+		case !st.Stored:
+			return needReading, s, setAnswer{}
+		case st.Current:
+			return needMet, s, setAnswer{}
+		}
+	}
+	v, asked := got[keyOfSet(r, s)]
+	held, noted := setAnswer{}, false
+	if !asked {
+		held, noted = a.noted(r, s)
+	}
+	switch {
+	case set.Stored != "" && !st.Voided && (asked || noted || last):
+		return needMet, s, setAnswer{}
+	case set.Stored == "" && (v.outcome == virtual.NotServed || held.outcome == virtual.NotServed):
+		return needNone, s, setAnswer{}
+	case asked && v.outcome == virtual.Served:
+		return needAnswer, s, setAnswer{retry: nameServersRetry} // not what the remote stores
+	case asked:
+		return needAnswer, s, v
+	case last:
+		return needAnswer, s, held
+	}
+	return needAsking, s, setAnswer{}
 }
 
 // heldAtOnce is how many held names a replica reads at a time, whatever the number of pairs and of changes: each takes a connection to the
@@ -227,14 +322,17 @@ type heldQuestion struct {
 	ix    formats.NameIndexer
 	x     virtual.Exposure
 	names []heldName
-	sets  [][]formats.Path
+	sets  []askedSet
+	// stored are the stored indexes the names go by.
+	stored []string
 }
 
-// heldName is a held name: its question, the sets its path names that are neither stored nor known to be missing, and whether the member's
+// heldName is a held name: its question, the sets its path names, those of them the upstream may be asked for, and whether the member's
 // delivery rules keep it away.
 type heldName struct {
 	q           formats.NameQuery
-	left        [][]formats.Path
+	sets        []formats.IndexSet
+	left        []askedSet
 	undelivered bool
 }
 
@@ -248,13 +346,35 @@ func (n nameServers) Held(ctx context.Context, x virtual.Exposure, names []virtu
 		h.names[i].q = q
 		h.names[i].q.Name, h.names[i].q.Path = name.Name, name.Path
 	}
+	if n.upstream.remotes == nil {
+		return h
+	}
 	h.each(ctx, func(hn *heldName, _ int) {
-		sets, err := h.ix.NameIndexes(ctx, n.h, hn.q)
-		if err != nil {
-			return
+		if sets, err := h.ix.NameIndexes(ctx, n.h, hn.q); err == nil {
+			hn.sets = sets
 		}
-		left := n.upstream.unsettled(x.Remote, sets, nil)
-		if len(left) == 0 || n.upstream.remotes == nil {
+	})
+	seen := map[string]bool{"": true}
+	for _, hn := range h.names {
+		for _, set := range hn.sets {
+			if !seen[set.Stored] {
+				seen[set.Stored] = true
+				h.stored = append(h.stored, set.Stored)
+			}
+		}
+	}
+	states, err := n.upstream.states(x.Remote).of(ctx, h.stored)
+	if err != nil {
+		return h // every name is read again, and nothing is asked for it
+	}
+	h.each(ctx, func(hn *heldName, _ int) {
+		var left []askedSet
+		for _, set := range hn.sets {
+			if need, s, _ := n.upstream.need(x.Remote, set, states[set.Stored], nil, false); need == needAsking {
+				left = append(left, s)
+			}
+		}
+		if len(left) == 0 {
 			return
 		}
 		if x.Remote.Delivery().Restricts() { // the reads of a member without delivery rules are spared
@@ -265,14 +385,14 @@ func (n nameServers) Held(ctx context.Context, x virtual.Exposure, names []virtu
 		}
 		hn.left = left
 	})
-	seen := map[setKey]bool{}
+	asked := map[setKey]bool{}
 	for _, hn := range h.names {
 		for _, set := range hn.left {
 			k := keyOfSet(x.Remote, set)
-			if a, noted := n.upstream.noted(x.Remote, set); (!noted || !a.refusedAt.IsZero()) && !seen[k] {
+			if a, noted := n.upstream.noted(x.Remote, set); (!noted || !a.refusedAt.IsZero()) && !asked[k] {
 				h.sets = append(h.sets, set)
 			}
-			seen[k] = true
+			asked[k] = true
 		}
 	}
 	return h
@@ -281,53 +401,58 @@ func (n nameServers) Held(ctx context.Context, x virtual.Exposure, names []virtu
 // Sets implements [virtual.HeldQuestion].
 func (h *heldQuestion) Sets() int { return len(h.sets) }
 
-// Ask implements [virtual.HeldQuestion]. The sets are asked as a publish's are (nameIndexes.settle), and what the upstream lacks is
+// Ask implements [virtual.HeldQuestion]. The sets are asked as a publish's are (nameIndexes.settle), and what the upstream answered is
 // remembered for all names of the pair. Then each name is read once (look), for which a part of the time is kept; no set is asked for a
-// second time. A name the reading does not reach is late or failed where a set of its own is, else unread.
+// second time, and a stored index past its period that was not renewed decides as it is. A name the reading does not reach is late or
+// failed where a set of its own is, else unread.
 func (h *heldQuestion) Ask(ctx context.Context, most int, end time.Time) []virtual.HeldAnswer {
-	absent, waits := map[setKey]bool{}, map[setKey]setAnswer{}
+	got := map[setKey]setAnswer{}
 	// Asking until a time that has passed would hold every set without a request.
 	if sets := h.sets[:min(most, len(h.sets))]; len(sets) > 0 && time.Now().Before(end) {
 		// A failure that is no answer of the upstream, a replica that contacts none, leaves its sets open.
-		waits, _ = h.n.upstream.settle(ctx, h.x, sets, end.Add(-time.Until(end)/heldReadShare), absent)
-	}
-	// why says whether one of the sets was asked for in vain or is held in doubt, and why: failed where one of them failed, else late.
-	why := func(sets [][]formats.Path) (why virtual.Why, open bool) {
-		for _, set := range sets {
-			a, asked := waits[keyOfSet(h.x.Remote, set)]
-			if !asked {
-				a, asked = h.n.upstream.noted(h.x.Remote, set)
-			}
-			if asked && a.outcome == virtual.Undetermined {
-				why, open = max(why, a.why), true
-			}
+		if answers, _ := h.n.upstream.settle(ctx, h.x, sets, end.Add(-time.Until(end)/heldReadShare)); answers != nil {
+			got = answers
 		}
-		return why, open
 	}
 	out := make([]virtual.HeldAnswer, len(h.names))
 	for i, hn := range h.names { // what holds for a name the reading does not reach
-		w, open := why(hn.left)
-		out[i] = virtual.HeldAnswer{Outcome: virtual.Undetermined, Why: w, Unread: !open}
+		var why virtual.Why
+		open := false
+		for _, set := range hn.left {
+			v, asked := got[keyOfSet(h.x.Remote, set)]
+			if !asked {
+				v, asked = h.n.upstream.noted(h.x.Remote, set)
+			}
+			if asked && v.outcome == virtual.Undetermined {
+				why, open = max(why, v.why), true
+			}
+		}
+		out[i] = virtual.HeldAnswer{Outcome: virtual.Undetermined, Why: why, Unread: !open}
 	}
 	reading, stop := context.WithDeadline(ctx, end)
 	defer stop()
+	// How the indexes stand now, for all names, before their rows are read. A read that fails is made again for a name.
+	states := h.n.upstream.states(h.x.Remote)
+	_, _ = states.of(reading, h.stored)
 	h.each(reading, func(hn *heldName, i int) {
 		if hn.undelivered {
 			out[i] = virtual.HeldAnswer{Outcome: virtual.NotServed}
 			return
 		}
-		outcome, left, err := h.n.look(reading, h.ns, h.ix, h.x, hn.q, absent)
+		r, err := h.n.look(reading, h.ns, h.ix, h.x, hn.q, got, states, true)
 		if err != nil {
 			if reading.Err() == nil {
 				out[i] = virtual.HeldAnswer{Outcome: virtual.Undetermined}
 			}
 			return
 		}
-		if outcome == virtual.NotServed && hn.q.Path == "" && !hn.q.Offline {
-			outcome = virtual.Undetermined // no file says which directory to compare the name with
+		if r.outcome == virtual.NotServed && hn.q.Path == "" && !hn.q.Offline {
+			r.outcome = virtual.Undetermined // no file says which directory to compare the name with
 		}
-		w, _ := why(left)
-		out[i] = virtual.HeldAnswer{Outcome: outcome, Why: w}
+		out[i] = virtual.HeldAnswer{Outcome: r.outcome}
+		for _, v := range r.open {
+			out[i].Why = max(out[i].Why, v.why)
+		}
 	})
 	return out
 }

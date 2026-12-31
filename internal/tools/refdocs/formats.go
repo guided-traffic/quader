@@ -206,9 +206,12 @@ func shadowing(f formatFacts) string {
 	case !f.remote() || !f.d.PackageNames:
 		return no
 	case r.NameIndexes != nil:
-		return "the rows of the remote's indexes; a directory the format names of which none is stored is fetched from the upstream first (`NameIndexer`)"
+		return "the rows of the remote's indexes; a directory the format names of which none is stored is fetched from the upstream first (`NameIndexer`), and " +
+			"an index past its period is renewed before a name counts as not served"
+	case r.NameRenewals != nil:
+		return "the rows of the remote's indexes; an index past its period is renewed first at a configuration change, and a publish queues the renewal"
 	case r.Names != nil:
-		return "the rows of the remote's indexes"
+		return "the rows of the remote's indexes; an index past its period is renewed before a name counts as not served"
 	}
 	out := "the status of the package document"
 	if r.ShadowProbe != nil {

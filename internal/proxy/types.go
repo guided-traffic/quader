@@ -302,6 +302,11 @@ type Document struct {
 	Status CacheStatus
 }
 
+// GoneUpstream says that the document is served because the upstream no longer has it (R-REPO-029): nothing newer is to be had.
+func (d *Document) GoneUpstream() bool {
+	return !d.GoneAt.IsZero() || d.Status.Detail == detailUpstreamGone
+}
+
 // Currency says how current a document is after [Engine.EnsureCurrent] (Q-NPM-13).
 type Currency uint8
 

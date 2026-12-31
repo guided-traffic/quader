@@ -42,14 +42,15 @@ const (
 // nameIndexSetsAtOnce is how many index sets of one question are asked of the upstream at a time.
 const nameIndexSetsAtOnce = 4
 
-// nameIndexes asks a remote member's upstream for the index sets a [formats.NameIndexer] names (R-REPO-048, ADR-945).
+// nameIndexes asks a remote member's upstream for the index sets a [formats.NameIndexer] names, and for the stored indexes that are due,
+// whichever format they are of (R-REPO-048, ADR-945).
 type nameIndexes struct {
 	// remotes asks the upstream and has the member store an index; nil leaves every set open.
 	remotes virtual.Remotes
 	// offline says that a remote may not contact its upstream now.
 	offline func(repository.Repository) bool
 	// absent notes the end of the time for which a file counts as one the upstream lacks (404, 410), and a set it refused as one it lacks
-	// by the proof (setKey.refused, Q-REPO-153590). It is the replica's own observation: what Valkey holds admits no write (R-ARCH-030).
+	// by the proof (refusedKey, Q-REPO-153590). It is the replica's own observation: what Valkey holds admits no write (R-ARCH-030).
 	absent *cache.Cache[setKey, time.Time]
 	// doubt notes until when a set that was asked for and not settled is not asked for again, and why it was not settled (Q-REPO-8240).
 	// It only refuses: a set in doubt is undetermined, and no answer that lets a publish pass reads it.
@@ -61,29 +62,57 @@ type nameIndexes struct {
 	log     *slog.Logger
 }
 
-// setKey is a file of a remote as it is configured: the remote, its config_version and the path; an index set goes by its first path.
-// refused marks the note of a set as a whole, of which the upstream refused a file.
+// setKey is a file of a remote as it is configured: the remote, its config_version and the path; an index set goes by its first path. mark
+// says what else a note is of.
 type setKey struct {
 	remote  int64
 	version int64
 	path    string
-	refused bool
+	mark    keyMark
 }
+
+// keyMark is what a note of a path is of.
+type keyMark uint8
+
+const (
+	fileKey    keyMark = iota // the file, or the set whose first file it is
+	refusedKey                // a set as a whole, of which the upstream refused a file
+	renewalKey                // the renewal of the stored index at the path
+	queuedKey                 // the renewal a publish queued for documents of a scope (formats.NameRenewer)
+)
 
 func keyOfFile(r repository.Repository, p formats.Path) setKey {
 	return setKey{remote: r.NumericID(), version: r.Version, path: p.Path}
 }
 
-func keyOfSet(r repository.Repository, set []formats.Path) setKey { return keyOfFile(r, set[0]) }
-
-// refusedSet is the key of the note that the set of the key k is one the upstream lacks by the proof.
-func refusedSet(k setKey) setKey {
-	k.refused = true
+func keyOfSet(r repository.Repository, s askedSet) setKey {
+	k := keyOfFile(r, s.paths[0])
+	if s.renew {
+		k.mark = renewalKey
+	}
 	return k
 }
 
-// setAnswer is what the upstream said of a set: Served, the remote stores an index of it now; NotServed, it has none; Undetermined, with the
-// wait and the reason. The times are of this replica's clock and compared by its monotonic part.
+// refusedSet is the key of the note that the set of the key k is one the upstream lacks by the proof.
+func refusedSet(k setKey) setKey {
+	k.mark = refusedKey
+	return k
+}
+
+// askedSet is what an asking asks the upstream for: the indexes of a directory of which the remote stores none, in the order they are asked,
+// or, with renew, the one stored index that is due.
+type askedSet struct {
+	paths []formats.Path
+	renew bool
+}
+
+// renewalOf is the asking for the stored index at path again.
+func renewalOf(path string) askedSet {
+	return askedSet{paths: []formats.Path{{Path: path}}, renew: true}
+}
+
+// setAnswer is what the upstream said of a set: Served, the remote stores an index of it now, or a due one is renewed; NotServed, it has
+// none; Undetermined, with the wait and the reason. The times are of this replica's clock and compared by its monotonic part.
 type setAnswer struct {
 	outcome virtual.ProbeOutcome
 	retry   time.Duration
@@ -117,10 +146,11 @@ func newNameIndexes(remotes virtual.Remotes, offline func(repository.Repository)
 	return a
 }
 
-// lacks says that the upstream of r is noted to have none of a set: each of its files is missing, or the set is refused with the proof.
-func (a *nameIndexes) lacks(r repository.Repository, set []formats.Path) bool {
-	return a.missing(refusedSet(keyOfSet(r, set))) ||
-		!slices.ContainsFunc(set, func(p formats.Path) bool { return !a.missing(keyOfFile(r, p)) })
+// lacks says that the upstream of r is noted to have none of a set: each of its files is missing, or the set is refused with the proof. A
+// stored index is none it lacks: what is gone upstream is marked in the store.
+func (a *nameIndexes) lacks(r repository.Repository, set askedSet) bool {
+	return !set.renew && (a.missing(refusedSet(keyOfSet(r, set))) ||
+		!slices.ContainsFunc(set.paths, func(p formats.Path) bool { return !a.missing(keyOfFile(r, p)) }))
 }
 
 // missing says that the note of k holds.
@@ -134,14 +164,19 @@ func (a *nameIndexes) missing(k setKey) bool {
 
 // noted is the answer the replica gives for a set without a request: NotServed for one the upstream lacks, Undetermined with the rest of
 // the time and the reason for one held in doubt.
-func (a *nameIndexes) noted(r repository.Repository, set []formats.Path) (setAnswer, bool) {
+func (a *nameIndexes) noted(r repository.Repository, set askedSet) (setAnswer, bool) {
 	if a.lacks(r, set) {
 		return setAnswer{outcome: virtual.NotServed}, true
 	}
+	return a.held(keyOfSet(r, set))
+}
+
+// held is the answer of what is held in doubt under k, with the rest of the time.
+func (a *nameIndexes) held(k setKey) (setAnswer, bool) {
 	if a.doubt == nil {
 		return setAnswer{}, false
 	}
-	d, ok := a.doubt.Get(keyOfSet(r, set))
+	d, ok := a.doubt.Get(k)
 	d.v.retry = time.Until(d.end)
 	return d.v, ok && d.v.retry > 0
 }
@@ -163,82 +198,115 @@ func (a *nameIndexes) noteMissing(r repository.Repository, k setKey) {
 	a.absent.Set(k, time.Now().Add(time.Duration(s.Cache.NotFoundTTLSeconds)*time.Second))
 }
 
-// unsettled are the sets the upstream may have: those neither the note nor this question's own absent holds as absent.
-func (a *nameIndexes) unsettled(r repository.Repository, sets [][]formats.Path, absent map[setKey]bool) [][]formats.Path {
-	var out [][]formats.Path
-	for _, set := range sets {
-		if !absent[keyOfSet(r, set)] && !a.lacks(r, set) {
-			out = append(out, set)
-		}
-	}
-	return out
-}
-
-// sameSets says that two reads of what r stores none of named the same sets, in whatever order; no two sets share a first path.
-func sameSets(r repository.Repository, a, b [][]formats.Path) bool {
+// sameSets says that two reads of what r stores named the same sets with the same stored indexes, in whatever order; no two sets share a
+// first path.
+func sameSets(a, b []formats.IndexSet) bool {
 	if len(a) != len(b) {
 		return false
 	}
-	named := make(map[setKey]bool, len(a))
+	named := make(map[string]string, len(a))
 	for _, set := range a {
-		named[keyOfSet(r, set)] = true
+		named[set.Paths[0].Path] = set.Stored
 	}
 	for _, set := range b {
-		if !named[keyOfSet(r, set)] {
+		if stored, ok := named[set.Paths[0].Path]; !ok || stored != set.Stored {
 			return false
 		}
 	}
 	return true
 }
 
-// ask asks the upstream of a remote member for index sets the remote stores none of, for a publish of name (R-REPO-048). A name the
-// member's delivery rules do not deliver is NotServed and asks nobody. Else each set is asked once, those of questions that run at the
-// same time together, and what the upstream lacks is added to absent. Served says that every set is settled, not that one lists the
-// name: the format's rows decide that. Undetermined is a set in doubt or one whose answer was out at end, with the longest wait of those
-// sets and why: failed where one of them is, else late. The error is the end of ctx, or errs.ErrUpstreamElsewhere of a replica that contacts no upstream.
-func (a *nameIndexes) ask(ctx context.Context, x virtual.Exposure, name string, sets [][]formats.Path, end time.Time, absent map[setKey]bool,
-) (virtual.ProbeResult, error) {
-	open := virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: nameServersRetry}
-	if a.remotes == nil {
-		return open, nil
+// indexStates reads how the stored indexes of one remote stand, each once for a question.
+type indexStates struct {
+	a  *nameIndexes
+	r  repository.Repository
+	mu sync.Mutex
+	// read are the states read so far; a path without a stored document is in it as the zero state.
+	read map[string]virtual.IndexState
+}
+
+func (a *nameIndexes) states(r repository.Repository) *indexStates {
+	return &indexStates{a: a, r: r, read: map[string]virtual.IndexState{}}
+}
+
+// of are the states of the indexes at paths, those not read yet in one statement. Without the remote engine every index is as current as
+// can be known.
+func (s *indexStates) of(ctx context.Context, paths []string) (map[string]virtual.IndexState, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out, missing := make(map[string]virtual.IndexState, len(paths)), []string(nil)
+	for _, p := range paths {
+		if _, ok := s.read[p]; !ok {
+			missing = append(missing, p)
+		}
 	}
-	delivered, err := a.delivers(ctx, x, name, sets[0])
+	switch {
+	case len(missing) == 0:
+	case s.a.remotes == nil:
+		for _, p := range missing {
+			s.read[p] = virtual.IndexState{Stored: true, Current: true}
+		}
+	default:
+		states, err := s.a.remotes.IndexStates(ctx, s.r, missing)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range missing {
+			s.read[p] = states[p]
+		}
+	}
+	for _, p := range paths {
+		out[p] = s.read[p]
+	}
+	return out, nil
+}
+
+// undecided is the answer of a question some sets left open: the longest wait of them, in whole seconds, and why, failed where one of them
+// failed, else late; without one, the wait of a scope that did not settle.
+func undecided(open ...setAnswer) virtual.ProbeResult {
+	var wait time.Duration
+	var why virtual.Why
+	for _, v := range open {
+		wait, why = max(wait, v.retry), max(why, v.why)
+	}
+	if wait <= 0 {
+		wait = nameServersRetry
+	}
+	return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: (wait + time.Second - 1).Truncate(time.Second), Why: why}
+}
+
+// ask asks the upstream of a remote member for index sets, for a publish of name or a name a configuration change finds held (R-REPO-048).
+// A name the member's delivery rules do not deliver asks nobody (delivered false), and one that could not be decided is an answer without
+// sets. Else each set is asked once, those of questions that run at the same time together (settle). The error is the end of ctx, or
+// errs.ErrUpstreamElsewhere of a replica that contacts no upstream.
+func (a *nameIndexes) ask(ctx context.Context, x virtual.Exposure, name string, sets []askedSet, end time.Time,
+) (answers map[setKey]setAnswer, delivered bool, err error) {
+	delivered, err = a.delivers(ctx, x, name, sets[0])
 	switch {
 	case ctx.Err() != nil:
-		return open, ctx.Err()
+		return nil, true, ctx.Err()
 	case err != nil:
-		return open, nil //nolint:nilerr // a stored-state read that fails decides nothing: undetermined
+		return nil, true, nil //nolint:nilerr // a stored-state read that fails decides nothing: undetermined
 	case !delivered:
-		return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
+		return nil, false, nil
 	}
-	waits, err := a.settle(ctx, x, sets, end, absent)
-	if err != nil {
-		return open, err
-	}
-	if len(waits) > 0 {
-		var wait time.Duration // the longest of the sets that are not settled
-		var why virtual.Why
-		for _, w := range waits {
-			wait, why = max(wait, w.retry), max(why, w.why)
-		}
-		return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: (wait + time.Second - 1).Truncate(time.Second), Why: why}, nil
-	}
-	return virtual.ProbeResult{Outcome: virtual.Served}, nil
+	answers, err = a.settle(ctx, x, sets, end)
+	return answers, true, err
 }
 
 // delivers says whether the remote member's delivery rules deliver a name: no set is asked for the sake of one they do not. set is one the
 // name needs. The error is a stored-state read that failed.
-func (a *nameIndexes) delivers(ctx context.Context, x virtual.Exposure, name string, set []formats.Path) (bool, error) {
-	_, err := a.remotes.Cached(ctx, virtual.RemoteCall{Remote: x.Remote, Addressed: x.Virtual, Path: set[0].Path, Package: name})
+func (a *nameIndexes) delivers(ctx context.Context, x virtual.Exposure, name string, set askedSet) (bool, error) {
+	_, err := a.remotes.Cached(ctx, virtual.RemoteCall{Remote: x.Remote, Addressed: x.Virtual, Path: set.paths[0].Path, Package: name})
 	if errs.IsRuleRefusal(err) {
 		return false, nil
 	}
 	return err == nil, err
 }
 
-// settle asks the upstream for the sets until end, adds those it lacks to absent and returns those that are not settled, each with the time
-// until it is asked again and the reason. The error is the end of ctx, or the first failure that is no answer of the upstream.
-func (a *nameIndexes) settle(ctx context.Context, x virtual.Exposure, sets [][]formats.Path, end time.Time, absent map[setKey]bool) (map[setKey]setAnswer, error) {
+// settle asks the upstream for the sets until end and returns the answer of each, one that is not settled with the time until it is asked
+// again and the reason. The error is the end of ctx, or the first failure that is no answer of the upstream, whose set has none.
+func (a *nameIndexes) settle(ctx context.Context, x virtual.Exposure, sets []askedSet, end time.Time) (map[setKey]setAnswer, error) {
 	// A cancellation and no deadline: the remote engine counts no request its caller ended toward the circuit (R-REPO-029).
 	asking, stop := context.WithCancel(ctx)
 	defer stop()
@@ -248,29 +316,29 @@ func (a *nameIndexes) settle(ctx context.Context, x virtual.Exposure, sets [][]f
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	waits := map[setKey]setAnswer{}
+	out := make(map[setKey]setAnswer, len(sets))
 	for i, set := range sets {
 		k := keyOfSet(x.Remote, set)
 		switch err := failed[i]; {
 		case err != nil && !errors.Is(err, context.Canceled):
 			first = cmp.Or(first, err)
 		case err != nil:
-			waits[k] = setAnswer{outcome: virtual.Undetermined, retry: nameServersRetry, why: virtual.WhyLate}
+			out[k] = setAnswer{outcome: virtual.Undetermined, retry: nameServersRetry, why: virtual.WhyLate}
 		case answers[i].outcome == virtual.Undetermined:
 			answers[i].retry = max(answers[i].retry, time.Second)
-			waits[k] = answers[i]
-		case answers[i].outcome == virtual.NotServed:
-			absent[k] = true
+			out[k] = answers[i]
+		default:
+			out[k] = answers[i]
 		}
 	}
-	return waits, first
+	return out, first
 }
 
 // refusedSets decides the sets of an asking of which the upstream refused a file and has none, once all its sets ended (Q-REPO-153590): a set
 // is one the upstream lacks where the remote read the upstream after the last 403 of the asking, by the index of another set or else by one
 // control probe, and the upstream refuses the set's file again after that. Every other set stays undetermined.
 // The error is the first failure that is no answer of the upstream.
-func (a *nameIndexes) refusedSets(ctx, asking context.Context, x virtual.Exposure, sets [][]formats.Path, answers []setAnswer) error {
+func (a *nameIndexes) refusedSets(ctx, asking context.Context, x virtual.Exposure, sets []askedSet, answers []setAnswer) error {
 	var read, last setAnswer // the last read of the asking, and the set that was refused last
 	for _, v := range answers {
 		if v.readAt.After(read.readAt) {
@@ -348,7 +416,7 @@ func (a *nameIndexes) decided(ctx context.Context, r repository.Repository, k se
 // control asks the upstream whether the remote reads it now: one probe of the index at read, one this asking read before, or else of an index
 // the remote stores. Served is the proof; everything else is undetermined with its reason, and so is a remote that stores none. The probe
 // names no package and stores nothing.
-func (a *nameIndexes) control(asking context.Context, x virtual.Exposure, sets [][]formats.Path, read string) (setAnswer, error) {
+func (a *nameIndexes) control(asking context.Context, x virtual.Exposure, sets []askedSet, read string) (setAnswer, error) {
 	open := setAnswer{outcome: virtual.Undetermined, retry: nameServersRetry}
 	late, failed := open, open
 	late.why, failed.why = virtual.WhyLate, virtual.WhyFailed
@@ -382,10 +450,10 @@ func (a *nameIndexes) control(asking context.Context, x virtual.Exposure, sets [
 }
 
 // indexNames are the last segments of the sets' paths, each once.
-func indexNames(sets [][]formats.Path) []string {
+func indexNames(sets []askedSet) []string {
 	var out []string
 	for _, set := range sets {
-		for _, p := range set {
+		for _, p := range set.paths {
 			if n := path.Base(p.Path); !slices.Contains(out, n) {
 				out = append(out, n)
 			}
@@ -416,7 +484,7 @@ func (a *nameIndexes) atOnce(n int, do func(i int), failed func(i int, err error
 // askSets is the answer, or the error, for each of sets, asked nameIndexSetsAtOnce at a time until asking ends. A set that is not settled is
 // held in doubt, one the upstream refused with its refusal (refusedSets decides it) and one whose answer is out at the end as late; one
 // whose caller left (ctx) is not, since that says nothing about the upstream.
-func (a *nameIndexes) askSets(ctx, asking context.Context, x virtual.Exposure, sets [][]formats.Path) ([]setAnswer, []error) {
+func (a *nameIndexes) askSets(ctx, asking context.Context, x virtual.Exposure, sets []askedSet) ([]setAnswer, []error) {
 	answers, failed := make([]setAnswer, len(sets)), make([]error, len(sets))
 	hold := func(k setKey, v setAnswer) {
 		if v.outcome == virtual.Undetermined {
@@ -428,7 +496,11 @@ func (a *nameIndexes) askSets(ctx, asking context.Context, x virtual.Exposure, s
 		answers[i], failed[i] = a.asking.load(asking, "question for a directory's indexes", k,
 			func(setKey) (setAnswer, bool) { return a.noted(x.Remote, set) }, hold,
 			func(asking context.Context) (setAnswer, error) {
-				v, err := a.askSet(asking, x, set)
+				ask := a.askSet
+				if set.renew {
+					ask = a.renew
+				}
+				v, err := ask(asking, x, set)
 				if errors.Is(err, context.Canceled) && ctx.Err() == nil {
 					// Before the flight ends, so that a question that joined it meets the hold.
 					a.inDoubt(k, setAnswer{outcome: virtual.Undetermined, why: virtual.WhyLate})
@@ -444,9 +516,9 @@ func (a *nameIndexes) askSets(ctx, asking context.Context, x virtual.Exposure, s
 // at once and one that is noted is not asked for; one it refuses does not end the asking (setAnswer.refusedAt), every other answer does. The
 // probe names no package, since the answer holds for every name. The fetch is the system's, as every index fill of the check is: the
 // publisher needs no cache-fill right for it and pays nothing. The error is the end of ctx or errs.ErrUpstreamElsewhere.
-func (a *nameIndexes) askSet(ctx context.Context, x virtual.Exposure, set []formats.Path) (setAnswer, error) {
+func (a *nameIndexes) askSet(ctx context.Context, x virtual.Exposure, set askedSet) (setAnswer, error) {
 	refused := setAnswer{outcome: virtual.Undetermined, retry: nameServersRetry, why: virtual.WhyFailed}
-	for _, p := range set {
+	for _, p := range set.paths {
 		k := keyOfFile(x.Remote, p)
 		if a.missing(k) {
 			continue
@@ -483,4 +555,32 @@ func (a *nameIndexes) askSet(ctx context.Context, x virtual.Exposure, set []form
 		return refused, nil
 	}
 	return setAnswer{outcome: virtual.NotServed}, nil
+}
+
+// renew has the remote renew the stored index of set, which is due, as a client's read of it does: one conditional request, whose answer is
+// verified, bounded and stored alike, by the system as every index fill of the check. Served is an index the upstream confirmed or replaced,
+// or no longer has: what the remote stores then is what it serves. The answer decides and not the index's period, which can be zero. It is
+// undetermined where the remote answers with what it had, for a refusal, a failure, an open circuit or its pace.
+func (a *nameIndexes) renew(ctx context.Context, x virtual.Exposure, set askedSet) (setAnswer, error) {
+	p := set.paths[0]
+	doc, err := a.remotes.Metadata(limits.WithCharge(ctx, nil), virtual.RemoteCall{
+		Remote: x.Remote, Addressed: x.Virtual, Path: p.Path, Subject: mirrorSubject, MayFill: true,
+	})
+	failed := setAnswer{outcome: virtual.Undetermined, retry: nameServersRetry}
+	switch {
+	case ctx.Err() != nil:
+		return setAnswer{}, ctx.Err()
+	case errs.IsUpstreamElsewhere(err):
+		return setAnswer{}, err
+	case errs.KindOf(err) == errs.NotFound || err == nil && doc.Gone:
+		// Of a directory with another index, that one is asked for next.
+		a.noteMissing(x.Remote, keyOfFile(x.Remote, p))
+	case err != nil:
+		failed.retry, failed.why = max(failed.retry, errs.RetryAfterOf(err)), whyOf(proxy.WhyOf(err))
+		return failed, nil
+	case doc.Stale:
+		failed.retry, failed.why = max(failed.retry, doc.RetryAfter), doc.Why
+		return failed, nil
+	}
+	return setAnswer{outcome: virtual.Served}, nil
 }

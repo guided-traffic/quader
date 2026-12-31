@@ -554,7 +554,7 @@ func TestR_REPO_048_TheCheckReadsNoNoteOfTheCatalogue(t *testing.T) {
 			}
 			notes.put(folderKey{remote: 7, version: 1, folder: "a"}, folderNote{end: time.Now().Add(time.Hour), refusal: refusal})
 			n := dirServersOn(u, nil, caches)
-			pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, dirExposure(t, 1, 600), "mine", time.Time{})
+			pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, dirExposure(t, 1, 600), "mine", virtual.Asking{})
 			if err != nil || pr.Outcome != virtual.Undetermined || len(u.paths()) != 1 {
 				t.Errorf("%+v, %v after asking for %v; want the upstream's own answer", pr, err, u.paths())
 			}

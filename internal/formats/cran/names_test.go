@@ -26,7 +26,7 @@ func TestR_CRAN_019_TheShadowingCheckReadsTheSourceIndex(t *testing.T) {
 	ctx := context.Background()
 	ask := func(name string) (bool, bool) {
 		t.Helper()
-		served, known, err := ra.ServesName(ctx, h, formats.NameQuery{Remote: h.Ref(), Name: name})
+		served, known, err := formattest.NameFacts(ra.ServesName(ctx, h, formats.NameQuery{Remote: h.Ref(), Name: name}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -45,6 +45,10 @@ func TestR_CRAN_019_TheShadowingCheckReadsTheSourceIndex(t *testing.T) {
 	}
 	if len(tw.fills) != 1 {
 		t.Errorf("fills %v, want none past the first", tw.fills)
+	}
+	answer, err := ra.ServesName(ctx, h, formats.NameQuery{Remote: h.Ref(), Name: "absent"})
+	if want := []formats.Path{{Path: dirSources + "/" + FilePackages}}; err != nil || !slices.Equal(answer.Rests, want) {
+		t.Errorf("the answer rests on %v, %v; want %v", answer.Rests, err, want)
 	}
 	held := rows.File{
 		ItemID: 99, RepoID: h.Ref().ID, Dir: dirSources, File: "heldonly_1.0.tar.gz", Name: "heldonly", Version: "1.0",
@@ -76,7 +80,7 @@ func TestR_CRAN_019_AnOfflineRemoteServesOnlyWhatItStores(t *testing.T) {
 	ctx := context.Background()
 	ask := func(name string, offline bool) (bool, bool) {
 		t.Helper()
-		served, known, err := ra.ServesName(ctx, h, formats.NameQuery{Remote: h.Ref(), Name: name, Offline: offline})
+		served, known, err := formattest.NameFacts(ra.ServesName(ctx, h, formats.NameQuery{Remote: h.Ref(), Name: name, Offline: offline}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -146,7 +150,7 @@ func TestR_CRAN_019_TheShadowingCheckReadsEveryStoredList(t *testing.T) {
 			h := remoteHost(&formattest.MemRemote{})
 			tw := h.FormatData(ID).(*twin)
 			tw.indexes[h.Ref().ID] = c.lists
-			served, known, err := h.Format().Remote().(remoteAdapter).ServesName(t.Context(), h, formats.NameQuery{Remote: h.Ref(), Name: c.ask, Offline: c.offline})
+			served, known, err := formattest.NameFacts(h.Format().Remote().(remoteAdapter).ServesName(t.Context(), h, formats.NameQuery{Remote: h.Ref(), Name: c.ask, Offline: c.offline}))
 			if served != c.served || known != c.known || (err != nil) != c.fails || len(tw.fills) != c.fills {
 				t.Errorf("served %v known %v, %v, fills %v; want served %v known %v, an error %v, %d fills", served, known, err, tw.fills, c.served, c.known, c.fails, c.fills)
 			}
@@ -191,7 +195,7 @@ func TestR_CRAN_019_ALostListIsFetchedAgain(t *testing.T) {
 			h := remoteHost(&formattest.MemRemote{})
 			tw := h.FormatData(ID).(*twin)
 			ask := func() (served, known bool, err error) {
-				return h.Format().Remote().(remoteAdapter).ServesName(t.Context(), h, formats.NameQuery{Remote: h.Ref(), Name: c.ask, Offline: c.offline})
+				return formattest.NameFacts(h.Format().Remote().(remoteAdapter).ServesName(t.Context(), h, formats.NameQuery{Remote: h.Ref(), Name: c.ask, Offline: c.offline}))
 			}
 			tw.indexes[h.Ref().ID] = c.lists
 			fills := 0
@@ -215,7 +219,7 @@ func TestR_CRAN_019_ALostListIsFetchedAgain(t *testing.T) {
 		h := remoteHost(&formattest.MemRemote{})
 		tw := h.FormatData(ID).(*twin)
 		tw.indexes[h.Ref().ID], tw.beside = []twinIndex{source, gone(windows)}, []twinIndex{plain}
-		served, known, err := h.Format().Remote().(remoteAdapter).ServesName(t.Context(), h, formats.NameQuery{Remote: h.Ref(), Name: "plainonly"})
+		served, known, err := formattest.NameFacts(h.Format().Remote().(remoteAdapter).ServesName(t.Context(), h, formats.NameQuery{Remote: h.Ref(), Name: "plainonly"}))
 		if !served || !known || err != nil || len(tw.fills) != 0 {
 			t.Errorf("served %v known %v, %v, fills %v; want served", served, known, err, tw.fills)
 		}
@@ -229,7 +233,7 @@ func TestR_CRAN_019_TheCheckKeepsTheNamesOfAListNotTheList(t *testing.T) {
 	h := remoteHost(&formattest.MemRemote{})
 	tw := h.FormatData(ID).(*twin)
 	ask := func(name string) (served, known bool, err error) {
-		return h.Format().Remote().(remoteAdapter).ServesName(t.Context(), h, formats.NameQuery{Remote: h.Ref(), Name: name})
+		return formattest.NameFacts(h.Format().Remote().(remoteAdapter).ServesName(t.Context(), h, formats.NameQuery{Remote: h.Ref(), Name: name}))
 	}
 	other := crantest.Source(kitOther, "2.0.0")
 	lists := []twinIndex{{path: dirSources + "/" + FilePackages, body: crantest.Index(crantest.Entry(other, crantest.Build(other), ""))}}

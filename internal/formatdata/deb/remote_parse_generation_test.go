@@ -153,7 +153,7 @@ func parseFile(ctx context.Context, m *memGenerations, body []byte, file indexFi
 	tuning.BatchRows = 2
 	j := &RemoteJobs{gens: m, Tuning: tuning}
 	a := ParseArgs{RepoID: 1, Dir: "dists/stable", Path: "main/binary-amd64/Packages"}
-	return j.writeGeneration(ctx, a, rows.IndexRef{Path: a.Path, File: a.Path, SHA256: sha256.Sum256(body)}, file, kind)
+	return j.writeGeneration(ctx, a, rows.IndexRef{Path: a.Path, File: a.Path, SHA256: sha256.Sum256(body)}, file, kind, 1)
 }
 
 // TestR_DEB_023_ANewGenerationIsWrittenInBatchesAndSwappedInOnce: the parse commits the rows of a new generation in batches of its own

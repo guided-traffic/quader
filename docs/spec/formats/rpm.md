@@ -1090,8 +1090,9 @@ flowchart LR
   the URL with `repodata/repomd.xml` in it, and every stage asks there. After `rpm_root_absent` the form offers **Try a folder**.
 - **Shadowing** (R-REPO-048): a name a local member of a virtual holds is looked up in a remote's parsed rows of the roots the
   virtual's `rpm.paths` names (Q-RPM-58); with no paths the remote serves no name, and a root not parsed yet answers "not known" and
-  makes the parse job fetch it. A root the upstream lacks is recorded and counts as serving nothing until the remote's period of a
-  missing file has passed (Q-RPM-70). Roots and such records are of the address the remote has now: another `remote.url` drops them all,
+  makes the parse job fetch it. A root whose `repomd.xml` was renewed and whose new `primary` is not parsed yet is answered for by the names
+  parsed before. A stored root past its period is renewed first at a configuration change; a publish queues the renewal (R-REPO-048). A root the upstream lacks is recorded and counts as serving nothing until the remote's period of a
+  missing file has passed or its credential or headers change (Q-RPM-70). Roots and such records are of the address the remote has now: another `remote.url` drops them all,
   and neither a pair nor a `404` of an address the repository has left is recorded (R-REPO-011, [Q-REPO-85600](../repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)).
 - **Shadowing beside an offline remote** (R-REPO-048 step 3). It serves what it stores and asks no upstream: `rpm.paths` says which roots
   are asked, the stored files say what is known of them
@@ -2623,7 +2624,9 @@ only the virtual's `rpm.paths` says which of them it serves (R-RPM-019).
 | (b) The rows of every root the remote holds | No setting read | A name in any release shadows a local package of a release the virtual never serves |
 | (c) Fetch and parse on the lookup's path | Answers at once | A request waits for a parse of 16 MB |
 
-**Choice:** (a). **Applied in the spec:** R-RPM-018.
+**Choice:** (a). **Revised on 2026-12-31** by
+[Q-REPO-192010](../repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served): names
+parsed before decide until the parse of a renewed release ended. **Applied in the spec:** R-RPM-018.
 
 ### Q-RPM-59 · A cached package is a version: the `<EVR>` of its row, else of its file name
 
@@ -2843,6 +2846,10 @@ first publish of a name through the virtual, by a caller who may not shadow, wai
 
 **Extended on 2026-12-29** by [Q-REPO-85600](../repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now):
 the record is of the address that answered `404`; another `remote.url` deletes it.
+
+**Extended on 2026-12-31** by [Q-REPO-192010](../repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served):
+the record counts only where no invalidation of the remote's missing files is newer, such as that of a change of the credential or the
+headers.
 
 ### Q-RPM-71 · Any other path of a virtual is its first member's document
 
@@ -3409,6 +3416,8 @@ Context: a root without a snapshot or without rows is "not known" (Q-RPM-58). An
 | (c) Every unparsed root of an offline remote is not served | No read | A stored `primary` not parsed yet may list the name, and the check would let it be shadowed |
 
 **Choice:** (a). `primary_zck` and `primary_db` count as a `primary`, and a snapshot Quader cannot read counts as one that waits.
+Names parsed before decide until the parse of a renewed release ended, for an offline remote too
+([Q-REPO-192010](../repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served)).
 **Applied in the spec:** R-RPM-018. What stays "not known":
 [H-4665](../../security/repository-model.md#h-4665--an-offline-debian-or-rpm-remote-whose-stored-index-only-the-upstream-would-make-readable-refuses-a-first-upload-beside-it).
 
@@ -5087,8 +5096,8 @@ restore without the remote caches, a new address): the comparison starts with it
 Component: the remote (R-RPM-016, [Q-RPM-212](#q-rpm-212--a-repository-whose-metadata-send-its-clients-to-another-server-is-refused)).
 Subject: an upstream built with `createrepo_c --baseurl`, or whose `repomd.xml` or packages name an address of their own, also where that
 address is the upstream's own. Every file that does is `502`, its packages are not listed, and a virtual over it keeps the root's previous
-generation. The shadowing check (R-RPM-018) stays unknown for such a root, so a first upload beside it is `503 shadow_check_unavailable`
-without `manage`. The connection test reads `repomd.xml` alone, so it passes where only `primary` names the address. Live since SRF-RPMBASE-1.
+generation. The shadowing check (R-RPM-018) goes by the names of the root's last parse, and stays unknown for a root that never had one:
+a first upload beside such a root is `503 shadow_check_unavailable` without `manage`. The connection test reads `repomd.xml` alone, so it passes where only `primary` names the address. Live since SRF-RPMBASE-1.
 What makes it real: a vendor's repository built that way; none of the presets' is. What would end it: the packages at a base below the
 remote's URL read as paths of the remote, or a rebuild of the metadata (option (b) of Q-RPM-212).
 

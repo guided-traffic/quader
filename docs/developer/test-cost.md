@@ -13194,3 +13194,24 @@ Measured on the development machine and, for the integration, on the second one 
 | Integration, `genericremote` | two repositories and seven requests more in `TestR_GENERIC_026_TheFlutterPreset` | 0.4 s | none | the shard of `genericremote` 0.4 s |
 
 With 25 formats the same: the members a setup reads are those of its own format.
+
+## 834. What the renewal of a stored index before "not served" adds (SRF-SHADOWINDEXAGE-1, 2026-12-31)
+
+The unit tests were measured on the development machine, the integration tests on the second one with their stack in Docker there, beside
+other runs (both `darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | `TestR_REPO_048_ADueIndexIsRenewedBeforeANameCountsAsNotServed` (16 cases for two shapes of a format), `…_WhatEndsAFailedRenewal`, `…_AConfigurationChangeRenewsWhatItsHeldNamesRestOn`, `…_ListsOfARenewedDocument`, `…_ALookAsksForNothing`, on a fake clock | 0.01 s together | none | none measurable |
+| Unit, `internal/virtual` | `TestR_REPO_048_AConfigurationChangeRenewsADueIndexOncePerPair`: 51 pairs of one to four names in memory, one more than the bound of the probes | below 0.01 s | none | none measurable |
+| Unit, `internal/proxy` | the state `voided` in the cases of the page state | below 0.01 s | none | none measurable |
+| Unit, `internal/formats/*` | kit check 42 for apk, Conda, CRAN, Debian, Helm and RPM: two questions each; its self-test `TestR_REPO_048_KitCheck42`; one case each of Debian's and RPM's lists parsed before | 0.2 s, nearly all of it the self-test | indexes of one or two entries | 0.2 s |
+| Integration, area `virtual` | a subtest of `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent`, on its replica: five first publishes of a chart beside a Helm remote | 0.5 s | five charts of about 140 bytes, an index of at most four names | the `integration` leg 0.5 s |
+| Integration, area `debremote` | a subtest of the shadowing check: a renewed release whose list is missing, being read and parsed | 0.7 s | two lists of two entries | the `integration` leg 0.7 s |
+| Unit, `internal/formatdata/deb` | `TestR_DEB_023_ARecordOfAnAbsentSuiteCountsForTheNotFoundPeriod` | below 0.01 s | none | none measurable |
+| Integration, area `proxy` | `TestR_REPO_045_ADocumentStaysVoidedOnceTheInvalidationIsGone` | 0.3 s | four documents of 5 bytes | the `integration` leg 0.3 s |
+| Integration, areas `debremote` and `rpmremote` | in the subtest of another address: a suite and a root the upstream lacks, before and after another description and another header | 0.1 s | none | the `integration` leg 0.1 s |
+| Integration, area `rpmremote` | the same for a renewed `repomd.xml` | 2.6 s, most of it the pauses between a worker's looks at the queue | two primaries of three packages | the `integration` leg 2.6 s |
+
+No end-to-end case: no client does anything different. With 25 formats: kit check 42, milliseconds, for each format with a `NameServer`,
+and nothing in another format's leg.

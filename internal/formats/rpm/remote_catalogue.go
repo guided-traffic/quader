@@ -258,14 +258,16 @@ func (a remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, na
 // document per package, so the check reads the parsed rows of the roots the virtual repository serves of its remote members, its
 // rpm.paths (R-RPM-019). A virtual that lists none serves no package of the remote.
 //
-// served is true when a row of a root in the scope lists the name. known is false while a root of the scope has no snapshot or no rows
-// of its snapshot yet; the check then asks rpm-remote-parse to fetch and parse what is missing through the background path, so that a
-// retry decides. An offline remote serves only what it stores (R-REPO-048 step 3, Q-RPM-200, Q-RPM-201): a package file of the name it
+// The answer is served when a row of a root in the scope lists the name. It is not known while a root of the scope has no snapshot or no
+// rows of its snapshot yet; the check then asks rpm-remote-parse to fetch and parse what is missing through the background path, so that a
+// retry decides, unless each such root was parsed before (NameAnswer.Former): those names answer until the parse of the renewed repomd.xml
+// ended. An offline remote serves only what it stores (R-REPO-048 step 3, Q-RPM-200, Q-RPM-201): a package file of the name it
 // holds serves it, and a root it stores no index of serves nothing; a stored index waits for its parse, which needs no upstream.
-func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (served, known bool, err error) {
+func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
+	var none formats.NameAnswer
 	st, err := remotePortOf(h.FormatData(ID))
 	if err != nil {
-		return false, false, err
+		return none, err
 	}
 	var via struct {
 		Paths []string `json:"paths"`
@@ -273,35 +275,73 @@ func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.N
 	_ = json.Unmarshal(q.ViaSettings, &via) //nolint:errcheck // the service validated the member; one written around it lists no root
 	roots := via.Paths
 	if len(roots) == 0 {
-		return false, true, nil
+		return formats.NameAnswer{Known: true}, nil
 	}
 	// The state of the parses first, the rows after: a parse that ends in between is then found by its rows, and never read as parsed
 	// without them.
 	parsed, err := st.RemoteRootsParsed(ctx, q.Remote.ID, roots)
 	if err != nil {
-		return false, false, err
+		return none, err
 	}
-	rs, err := st.RemoteNameRows(ctx, q.Remote.ID, q.Name, roots, 1)
-	if err != nil || len(rs) > 0 {
-		return len(rs) > 0, err == nil, err
+	served := formats.NameAnswer{Served: true, Known: true}
+	if rs, err := st.RemoteNameRows(ctx, q.Remote.ID, q.Name, roots, 1); err != nil {
+		return none, err
+	} else if len(rs) > 0 {
+		return served, nil
 	}
-	done := map[string]bool{}
+	state := map[string]rows.RootParsed{}
 	for _, p := range parsed {
-		done[p.Root] = p.Parsed
+		state[p.Root] = p
 	}
-	missing := slices.DeleteFunc(slices.Clone(roots), func(r string) bool { return done[r] })
+	missing := slices.DeleteFunc(slices.Clone(roots), func(r string) bool { return state[r].Parsed && !state[r].Renewed })
 	if len(missing) > 0 && q.Offline {
 		if missing, err = storedUnparsed(ctx, st, q.Remote.ID, missing); err != nil {
-			return false, false, err
+			return none, err
 		}
-		if held, err := st.RemoteHoldsName(ctx, q.Remote.ID, q.Name, roots); err != nil || held {
-			return held, err == nil, err
+		if held, err := st.RemoteHoldsName(ctx, q.Remote.ID, q.Name, roots); err != nil {
+			return none, err
+		} else if held {
+			return served, nil
 		}
 	}
-	if len(missing) == 0 {
-		return false, true, nil
+	out := formats.NameAnswer{Known: len(missing) == 0}
+	if !q.Offline {
+		for _, r := range roots {
+			if state[r].Snapshot {
+				out.Rests = append(out.Rests, formats.Path{Path: repoMDPath(r)})
+			}
+		}
 	}
-	return false, false, st.EnqueueRemoteParse(ctx, nil, q.Remote.ID, missing)
+	if out.Known {
+		return out, nil
+	}
+	if !slices.ContainsFunc(missing, func(r string) bool { return state[r].ParsedAt.IsZero() }) {
+		for _, r := range missing {
+			out.Former = append(out.Former, formats.FormerList{Path: formats.Path{Path: repoMDPath(r)}, ParsedAt: state[r].ParsedAt})
+		}
+	}
+	// The parse of a repomd.xml no snapshot was taken of takes the snapshot first.
+	renewed := slices.DeleteFunc(slices.Clone(missing), func(r string) bool { return !state[r].Renewed })
+	if len(renewed) > 0 {
+		if err := st.RenewRemoteRoots(ctx, q.Remote.ID, renewed); err != nil {
+			return none, err
+		}
+	}
+	return out, st.EnqueueRemoteParse(ctx, nil, q.Remote.ID, missing)
+}
+
+// RenewNames implements [formats.NameRenewer]: rpm-remote-parse asks for the repomd.xml of each root among docs again and parses what it
+// names anew (R-RPM-018).
+func (remoteAdapter) RenewNames(ctx context.Context, h formats.Host, q formats.NameQuery, docs []formats.Path) error {
+	st, err := remotePortOf(h.FormatData(ID))
+	if err != nil {
+		return err
+	}
+	roots := make([]string, len(docs))
+	for i, d := range docs {
+		roots[i] = strings.TrimSuffix(strings.TrimSuffix(d.Path, repoMDPath("")), "/")
+	}
+	return st.RenewRemoteRoots(ctx, q.Remote.ID, roots)
 }
 
 // storedUnparsed keeps, of roots without parsed rows, those the remote stores an index of (Q-RPM-200): a root with a snapshot whose

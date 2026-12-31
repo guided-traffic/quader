@@ -147,6 +147,10 @@ func TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent(t *testing.T) {
 		st := st.For(t)
 		asksTheIndexOfTheStoredAddress(t, st, r, token)
 	})
+	t.Run("R-REPO-048 a stored index is renewed before a name counts as not served", func(t *testing.T) {
+		st := st.For(t)
+		renewsTheIndexBeforeNotServed(t, st, r, token)
+	})
 }
 
 // asksTheIndexOfTheStoredAddress: the remote member's index at its first upstream lists none of the local's two charts, at the second one

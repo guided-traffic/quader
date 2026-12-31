@@ -294,7 +294,7 @@ type Release struct {
 	// Upstream is the address the document was fetched from, or whose upstream has no such suite; "" when the record names none. Set by the
 	// read of several directories (RemoteStore.Releases).
 	Upstream string
-	// Stored is set by the read of one directory's release (RemoteStore.Release) when the document's cache entry is stored: the cache
+	// Stored is set by the reads of a directory's release (RemoteStore.Release, Releases) when the document's cache entry is stored: the cache
 	// cleanup removes the entry and keeps the record (storage.md R-STOR-045, Q-STOR-788), and
 	// the parse fetches the release again before it reads the indexes a record without its document names.
 	Stored bool
@@ -411,8 +411,25 @@ type NameScope struct {
 	KeysSet bool
 	// Upstream is the address the remote has now: only a release or an 'absent' record of it settles a suite.
 	Upstream string
-	// NotFoundTTL is the remote's not-found period: an 'absent' record older than it counts as unknown (Q-DEB-41). Zero: no limit.
+	// NotFoundTTL is the remote's not-found period: an 'absent' record older than it, and than a minute, counts as unknown (Q-DEB-41).
 	NotFoundTTL time.Duration
+}
+
+// NameAnswer is what the stored rows say of a name in a scope (R-DEB-023): Served, a parsed row of the scope lists it; Known, every suite is
+// settled. Releases are the stored release documents the settled suites go by, one each. Former are, of an answer that is not known, the
+// indexes the releases of the scope list anew and whose rows are of the file before; none where one of the scope never had rows or a suite
+// is unsettled for another reason.
+type NameAnswer struct {
+	Served, Known bool
+	Releases      []string
+	Former        []FormerIndex
+}
+
+// FormerIndex is a parsed index whose release lists another file by now: its path from the root of the archive, and the time its rows count
+// for (deb_remote_indexes.parsed_at).
+type FormerIndex struct {
+	Path     string
+	ParsedAt time.Time
 }
 
 // MirrorScope is what a mirror keeps of an archive (R-DEB-024): the suites, components and architectures of a pass.

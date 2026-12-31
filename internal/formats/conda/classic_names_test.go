@@ -39,7 +39,7 @@ func TestR_CONDA_016_AClassicIndexIsReadOnceForEveryName(t *testing.T) {
 	ask := func(what string, want map[string]bool) {
 		t.Helper()
 		for name, listed := range want {
-			served, known, err := remoteAdapter{}.ServesName(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: name})
+			served, known, err := formattest.NameFacts(remoteAdapter{}.ServesName(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: name}))
 			if err != nil || !known || served != listed {
 				t.Errorf("%s, %s: served %v, known %v, %v; want served %v and known", what, name, served, known, err, listed)
 			}
@@ -77,7 +77,7 @@ func TestR_CONDA_016_AClassicIndexThatEndsInTheMiddleAnswersWhatItLists(t *testi
 	h := &portHost{st: st}
 	for _, question := range []string{"the first question", "the second"} {
 		for _, name := range []string{"acme-first", "acme-last"} {
-			served, _, err := remoteAdapter{}.ServesName(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: name})
+			served, _, err := formattest.NameFacts(remoteAdapter{}.ServesName(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: name}))
 			e, _ := errs.As(err)
 			if listed := name == "acme-first"; served != listed || (e == nil) != listed || e != nil && e.Kind != errs.UpstreamFailed {
 				t.Errorf("%s, %s: served %v, %v; want the first served and the upstream's failure for the last", question, name, served, err)

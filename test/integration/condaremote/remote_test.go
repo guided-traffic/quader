@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda"
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/condastub"
@@ -580,7 +581,7 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 		e.stub.Reset()
 		ref := formats.RepoRef{ID: e.repoID("conda-remote"), Class: formats.Remote, Format: conda.ID}
 		for name, want := range map[string]bool{hello10.Name: true, tamper.Name: true, "acme-nowhere": false} {
-			served, known, err := ns.ServesName(t.Context(), e.r.App.FormatHost(), formats.NameQuery{Remote: ref, Name: name})
+			served, known, err := formattest.NameFacts(ns.ServesName(t.Context(), e.r.App.FormatHost(), formats.NameQuery{Remote: ref, Name: name}))
 			if err != nil || !known || served != want {
 				t.Errorf("%s: served %v known %v err %v, want served %v", name, served, known, err, want)
 			}

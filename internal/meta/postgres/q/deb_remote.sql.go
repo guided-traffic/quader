@@ -1007,7 +1007,7 @@ func (q *Queries) DebRemoteIndexSha(ctx context.Context, arg DebRemoteIndexShaPa
 }
 
 const debRemoteIndexesOfDirs = `-- name: DebRemoteIndexesOfDirs :many
-SELECT dir, path, sha256 FROM deb_remote_indexes
+SELECT dir, path, sha256, (extract(epoch FROM parsed_at) * 1000000)::bigint AS parsed_us FROM deb_remote_indexes
  WHERE repo_id = $1::bigint AND dir = ANY($2::text[]) AND generation > 0
 `
 
@@ -1017,11 +1017,13 @@ type DebRemoteIndexesOfDirsParams struct {
 }
 
 type DebRemoteIndexesOfDirsRow struct {
-	Dir    string
-	Path   string
-	Sha256 []byte
+	Dir      string
+	Path     string
+	Sha256   []byte
+	ParsedUs int64
 }
 
+// The parsed indexes of several directories, each with the file its rows are of and the time they count for (DebRemoteReadAt).
 func (q *Queries) DebRemoteIndexesOfDirs(ctx context.Context, arg DebRemoteIndexesOfDirsParams) ([]DebRemoteIndexesOfDirsRow, error) {
 	rows, err := q.db.Query(ctx, debRemoteIndexesOfDirs, arg.RepoID, arg.Dirs)
 	if err != nil {
@@ -1031,7 +1033,12 @@ func (q *Queries) DebRemoteIndexesOfDirs(ctx context.Context, arg DebRemoteIndex
 	items := []DebRemoteIndexesOfDirsRow{}
 	for rows.Next() {
 		var i DebRemoteIndexesOfDirsRow
-		if err := rows.Scan(&i.Dir, &i.Path, &i.Sha256); err != nil {
+		if err := rows.Scan(
+			&i.Dir,
+			&i.Path,
+			&i.Sha256,
+			&i.ParsedUs,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1487,6 +1494,29 @@ func (q *Queries) DebRemoteRaiseFloor(ctx context.Context, arg DebRemoteRaiseFlo
 	return err
 }
 
+const debRemoteReadAt = `-- name: DebRemoteReadAt :one
+SELECT (extract(epoch FROM LEAST(clock_timestamp(), (
+         SELECT e.validated_at FROM remote_cache_entries e
+          WHERE e.repo_id = $1::bigint AND e.kind = 'metadata' AND e.variant = '' AND e.path = ANY ($2::text[])
+          ORDER BY e.path COLLATE "C"
+          LIMIT 1))) * 1000000)::bigint AS read_us
+`
+
+type DebRemoteReadAtParams struct {
+	RepoID    int64
+	Documents []string
+}
+
+// The time the rows of a parse that starts now count for (deb_remote_indexes.parsed_at), in microseconds: the database's clock before the
+// parse reads the release and the list, or, where it is earlier, when the upstream confirmed the release that names the list, so that an
+// invalidation of that release covers the rows too (R-REPO-048).
+func (q *Queries) DebRemoteReadAt(ctx context.Context, arg DebRemoteReadAtParams) (int64, error) {
+	row := q.db.QueryRow(ctx, debRemoteReadAt, arg.RepoID, arg.Documents)
+	var read_us int64
+	err := row.Scan(&read_us)
+	return read_us, err
+}
+
 const debRemoteReleaseGeneration = `-- name: DebRemoteReleaseGeneration :execrows
 UPDATE deb_remote_index_generations SET writer = '', updated_at = now()
  WHERE repo_id = $1::bigint AND dir = $2::text AND path = $3::text
@@ -1587,10 +1617,18 @@ const debRemoteReleasesOfDirs = `-- name: DebRemoteReleasesOfDirs :many
 SELECT dir, document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
        (release_date IS NOT NULL)::boolean AS has_date, to_char(COALESCE(release_date, 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS release_date,
        COALESCE(by_hash, false)::boolean AS by_hash, COALESCE(verified_by, '')::text AS verified_by,
-       to_char(stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at, COALESCE(upstream, '')::text AS upstream
-  FROM deb_remote_releases
- WHERE repo_id = $1::bigint AND dir = ANY($2::text[])
- ORDER BY dir, document
+       to_char(stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at, COALESCE(upstream, '')::text AS upstream,
+       EXISTS (SELECT 1 FROM remote_cache_entries e
+                WHERE e.repo_id = r.repo_id AND e.kind = 'metadata'
+                  AND e.path = CASE WHEN r.dir = '' THEN r.document ELSE r.dir || '/' || r.document END)::boolean AS doc_stored
+  FROM deb_remote_releases r
+ WHERE r.repo_id = $1::bigint AND r.dir = ANY($2::text[])
+   AND NOT (r.document = 'absent' AND EXISTS (
+         SELECT 1 FROM remote_cache_invalidations i
+          WHERE i.repo_id = r.repo_id AND i.scope IN ('negative', 'all') AND i.created_at >= r.stored_at
+            AND (i.prefix = '' OR starts_with(r.dir COLLATE "C" || '/InRelease/', i.prefix || '/')
+                 OR starts_with(r.dir COLLATE "C" || '/Release/', i.prefix || '/'))))
+ ORDER BY r.dir, r.document
 `
 
 type DebRemoteReleasesOfDirsParams struct {
@@ -1608,9 +1646,12 @@ type DebRemoteReleasesOfDirsRow struct {
 	VerifiedBy  string
 	StoredAt    string
 	Upstream    string
+	DocStored   bool
 }
 
-// The stored documents of several directories (the candidates of a path, the suites of a scope), 'absent' records included.
+// The stored documents of several directories (the candidates of a path, the suites of a scope), 'absent' records included, each with
+// whether its cache entry is stored, as DebRemoteReleases says it. An 'absent' record that an invalidation of the remote's missing files is
+// newer than, such as that of another credential or header, is left out: a negative entry of the time counts no more either (R-REPO-045).
 func (q *Queries) DebRemoteReleasesOfDirs(ctx context.Context, arg DebRemoteReleasesOfDirsParams) ([]DebRemoteReleasesOfDirsRow, error) {
 	rows, err := q.db.Query(ctx, debRemoteReleasesOfDirs, arg.RepoID, arg.Dirs)
 	if err != nil {
@@ -1630,6 +1671,7 @@ func (q *Queries) DebRemoteReleasesOfDirs(ctx context.Context, arg DebRemoteRele
 			&i.VerifiedBy,
 			&i.StoredAt,
 			&i.Upstream,
+			&i.DocStored,
 		); err != nil {
 			return nil, err
 		}
@@ -1923,8 +1965,8 @@ func (q *Queries) DebRemoteSupersedeFiles(ctx context.Context, arg DebRemoteSupe
 const debRemoteSwapGeneration = `-- name: DebRemoteSwapGeneration :execrows
 WITH pending AS (
   DELETE FROM deb_remote_index_generations
-   WHERE repo_id = $3::bigint AND dir = $4::text AND path = $5::text
-     AND generation = $6::bigint AND writer = $7::text AND state = 'pending'
+   WHERE repo_id = $4::bigint AND dir = $5::text AND path = $6::text
+     AND generation = $7::bigint AND writer = $8::text AND state = 'pending'
   RETURNING repo_id, dir, path, generation, sha256
 ), old AS (
   INSERT INTO deb_remote_index_generations (repo_id, dir, path, generation, state, sha256, file)
@@ -1934,7 +1976,7 @@ WITH pending AS (
 )
 UPDATE deb_remote_indexes i
    SET generation = p.generation, sha256 = p.sha256, entries = $1::integer, skipped = $2::integer,
-       parsed_at = now()
+       parsed_at = to_timestamp($3::bigint / 1000000.0)
   FROM pending p
  WHERE i.repo_id = p.repo_id AND i.dir = p.dir AND i.path = p.path
 `
@@ -1942,6 +1984,7 @@ UPDATE deb_remote_indexes i
 type DebRemoteSwapGenerationParams struct {
 	Entries    int32
 	Skipped    int32
+	ReadUs     int64
 	RepoID     int64
 	Dir        string
 	Path       string
@@ -1950,11 +1993,13 @@ type DebRemoteSwapGenerationParams struct {
 }
 
 // The swap (Q-DEB-175): the pending generation becomes the live one of its index path, the one it replaces is retired for the deletion of
-// its rows, and the pending row goes. No row: the generation was retired or taken over meanwhile, and nothing changes.
+// its rows, and the pending row goes. parsed_at is the time the rows count for (DebRemoteReadAt), not the time of the swap. No row: the
+// generation was retired or taken over meanwhile, and nothing changes.
 func (q *Queries) DebRemoteSwapGeneration(ctx context.Context, arg DebRemoteSwapGenerationParams) (int64, error) {
 	result, err := q.db.Exec(ctx, debRemoteSwapGeneration,
 		arg.Entries,
 		arg.Skipped,
+		arg.ReadUs,
 		arg.RepoID,
 		arg.Dir,
 		arg.Path,

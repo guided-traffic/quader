@@ -234,14 +234,17 @@ func (j *RemoteJobs) runParse(ctx context.Context, run *jobs.Run) (parsed bool, 
 	return j.parseIndex(ctx, up, info, a, parseInJob)
 }
 
-// fetchScope is the job of the shadowing check for a suite the remote has no release of: it fetches the release documents, records
-// the suite as absent when the upstream has none, and enqueues the parse of the indexes of the scope.
+// fetchScope is the job of the shadowing check for a suite the remote has no release of, or one whose release is due (ParseArgs.Renew): it
+// fetches the release documents, records the suite as absent when the upstream has none, and enqueues the parse of the indexes of the scope.
 func (j *RemoteJobs) fetchScope(ctx context.Context, up discover.Upstream, info repoInfo, a ParseArgs) error {
-	rel, found, err := j.usableRelease(ctx, up, info, a.RepoID, a.Dir)
-	if err != nil || !found {
+	if a.Renew {
+		if err := j.fetchRelease(ctx, up, info, a.RepoID, a.Dir); err != nil {
+			return err
+		}
+	}
+	if _, found, err := j.usableRelease(ctx, up, info, a.RepoID, a.Dir); err != nil || !found {
 		return err
 	}
-	_ = rel
 	files, err := j.Store.Files(ctx, a.RepoID, a.Dir)
 	if err != nil {
 		return err
@@ -358,6 +361,10 @@ func (j *RemoteJobs) parseIndex(ctx context.Context, up discover.Upstream, info 
 
 // parseRound is one round of parseIndex; again asks for another (writeGeneration).
 func (j *RemoteJobs) parseRound(ctx context.Context, up discover.Upstream, info repoInfo, a ParseArgs, kind parseKind) (parsed, again bool, err error) {
+	readUS, err := j.readAt(ctx, a)
+	if err != nil {
+		return false, false, err
+	}
 	rel, ok, err := j.usableRelease(ctx, up, info, a.RepoID, a.Dir)
 	if err != nil || !ok {
 		return false, false, err
@@ -394,7 +401,18 @@ func (j *RemoteJobs) parseRound(ctx context.Context, up discover.Upstream, info 
 	if err != nil {
 		return false, false, err
 	}
-	return j.writeGeneration(ctx, a, ref, file, kind)
+	return j.writeGeneration(ctx, a, ref, file, kind, readUS)
+}
+
+// readAt is the time the rows of a parse count for that is about to read the release and the index, in microseconds (DebRemoteReadAt).
+func (j *RemoteJobs) readAt(ctx context.Context, a ParseArgs) (us int64, err error) {
+	err = j.Store.remoteStore.read(ctx, nil, func(qs *q.Queries) (err error) {
+		us, err = qs.DebRemoteReadAt(ctx, q.DebRemoteReadAtParams{
+			RepoID: a.RepoID, Documents: []string{join(a.Dir, rows.DocInRelease), join(a.Dir, rows.DocRelease)},
+		})
+		return err
+	})
+	return us, err
 }
 
 func (j *RemoteJobs) dropIndex(ctx context.Context, a ParseArgs) error {

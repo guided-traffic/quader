@@ -85,16 +85,16 @@ func TestR_CONDA_016_TheShadowingCheckReadsTheStoredIndexes(t *testing.T) {
 	}{
 		{"acme-sharded", true}, {"acme-tool", true}, {"acme-held", true}, {"acme-classic-only", false}, {"acme-none", false},
 	} {
-		served, known, err := remoteAdapter{}.ServesName(context.Background(), h, formats.NameQuery{
+		served, known, err := formattest.NameFacts(remoteAdapter{}.ServesName(context.Background(), h, formats.NameQuery{
 			Remote: formats.RepoRef{ID: repo}, Name: c.name,
-		})
+		}))
 		if err != nil || !known || served != c.served {
 			t.Errorf("%s: served %v, known %v, %v; want served %v and known", c.name, served, known, err, c.served)
 		}
 	}
-	served, known, err := remoteAdapter{}.ServesName(context.Background(), h, formats.NameQuery{
+	served, known, err := formattest.NameFacts(remoteAdapter{}.ServesName(context.Background(), h, formats.NameQuery{
 		Remote: formats.RepoRef{ID: repo + 1}, Name: "acme-sharded",
-	})
+	}))
 	if err != nil || !known || served {
 		t.Errorf("a remote that stores no index: served %v, known %v, %v; want known and not served", served, known, err)
 	}
@@ -103,6 +103,17 @@ func TestR_CONDA_016_TheShadowingCheckReadsTheStoredIndexes(t *testing.T) {
 // indexSet are the indexes of a subdir in the order they are asked.
 func indexSet(subdir string) []formats.Path {
 	return []formats.Path{{Path: subdir + "/" + FileShardIndex}, {Path: subdir + "/" + FileRepodataZst}, {Path: subdir + "/" + FileRepodata}}
+}
+
+// unreadOf are the indexes of the sets of which the remote stores none.
+func unreadOf(sets []formats.IndexSet, err error) ([][]formats.Path, error) {
+	var out [][]formats.Path
+	for _, s := range sets {
+		if s.Stored == "" {
+			out = append(out, s.Paths)
+		}
+	}
+	return out, err
 }
 
 // TestR_CONDA_016_AFirstPublishHasEverySubdirRead: whichever subdir an upload goes to, the shadowing check leaves its name open until the
@@ -154,7 +165,7 @@ func TestR_CONDA_016_AFirstPublishHasEverySubdirRead(t *testing.T) {
 		if c.q.Name == "" {
 			c.q.Name = "mine"
 		}
-		served, known, err := remoteAdapter{}.ServesName(t.Context(), c.h, c.q)
+		served, known, err := formattest.NameFacts(remoteAdapter{}.ServesName(t.Context(), c.h, c.q))
 		if err != nil || served != c.served || known != c.known {
 			t.Errorf("%s: served %v, known %v, %v; want %v, %v", what, served, known, err, c.served, c.known)
 		}
@@ -162,15 +173,19 @@ func TestR_CONDA_016_AFirstPublishHasEverySubdirRead(t *testing.T) {
 		for _, sd := range c.unread {
 			want = append(want, indexSet(sd))
 		}
-		got, err := remoteAdapter{}.NameIndexes(t.Context(), c.h, c.q)
+		got, err := unreadOf(remoteAdapter{}.NameIndexes(t.Context(), c.h, c.q))
 		if err != nil || !slices.EqualFunc(got, want, slices.Equal[[]formats.Path]) {
 			t.Errorf("%s: the unread index sets %v, %v; want %v", what, got, err, want)
 		}
 	}
 
 	h := storing(all...)
+	a, err := remoteAdapter{}.ServesName(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: "mine", Path: upload})
+	if len(a.Rests) != len(all) || err != nil || a.Rests[0].Path != "linux-64/"+FileShardIndex {
+		t.Errorf("the answer rests on %v, %v; want the stored index of every subdir, the upload's first", a.Rests, err)
+	}
 	for range 2 {
-		if _, _, err := (remoteAdapter{}).ServesName(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: "mine", Path: upload}); err != nil {
+		if _, _, err := formattest.NameFacts((remoteAdapter{}).ServesName(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: "mine", Path: upload})); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -180,7 +195,7 @@ func TestR_CONDA_016_AFirstPublishHasEverySubdirRead(t *testing.T) {
 	for _, file := range []string{FileRepodataZst, FileRepodata} {
 		h := storing()
 		h.st.(*twin).storeDocument(repo, "linux-64/"+file, nil)
-		got, err := remoteAdapter{}.NameIndexes(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: "mine", Path: upload})
+		got, err := unreadOf(remoteAdapter{}.NameIndexes(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: "mine", Path: upload}))
 		if err != nil || len(got) != len(all)-1 || slices.Equal(got[0], indexSet("linux-64")) {
 			t.Errorf("with the %s of linux-64 stored: %v, %v; want the other six subdirs", file, got, err)
 		}
@@ -233,9 +248,9 @@ func TestR_CONDA_016_AReadThatFailsLeavesTheNameOpen(t *testing.T) {
 		"the stored versions": {twin: tw, versions: failed}, "the stored indexes": {twin: tw, indexes: failed}, "an index's bytes": {twin: tw, open: failed},
 	} {
 		for _, offline := range []bool{false, true} {
-			served, known, err := remoteAdapter{}.ServesName(t.Context(), &portHost{st: st}, formats.NameQuery{
+			served, known, err := formattest.NameFacts(remoteAdapter{}.ServesName(t.Context(), &portHost{st: st}, formats.NameQuery{
 				Remote: formats.RepoRef{ID: repo}, Name: "acme-lib", Path: "linux-64/acme-lib-1.0-0.conda", Offline: offline,
-			})
+			}))
 			if !errors.Is(err, failed) || served || known {
 				t.Errorf("%s, offline %v: served %v, known %v, %v; want the error and nothing settled", what, offline, served, known, err)
 			}
@@ -285,21 +300,21 @@ func TestR_CONDA_016_ALostIndexIsAskedOfTheUpstreamAgain(t *testing.T) {
 			if c.unread != "" {
 				want = [][]formats.Path{indexSet(c.unread)}
 			}
-			served, known, err := remoteAdapter{}.ServesName(t.Context(), h, c.q)
+			served, known, err := formattest.NameFacts(remoteAdapter{}.ServesName(t.Context(), h, c.q))
 			if served != c.served || known != (c.served || want == nil && !c.fails) || (err != nil) != c.fails {
 				t.Errorf("served %v, known %v, %v; want served %v, an error %v", served, known, err, c.served, c.fails)
 			}
-			if got, err := (remoteAdapter{}).NameIndexes(t.Context(), h, c.q); err != nil || !slices.EqualFunc(got, want, slices.Equal[[]formats.Path]) {
+			if got, err := unreadOf((remoteAdapter{}).NameIndexes(t.Context(), h, c.q)); err != nil || !slices.EqualFunc(got, want, slices.Equal[[]formats.Path]) {
 				t.Errorf("the unread index sets %v, %v; want %v", got, err, want)
 			}
 			if c.unread == "" || c.served {
 				return
 			}
 			tw.lose(repo, c.lost, false)
-			if served, known, err := (remoteAdapter{}).ServesName(t.Context(), h, c.q); served || !known || err != nil {
+			if served, known, err := formattest.NameFacts((remoteAdapter{}).ServesName(t.Context(), h, c.q)); served || !known || err != nil {
 				t.Errorf("stored again: served %v, known %v, %v; want not served and known", served, known, err)
 			}
-			if got, err := (remoteAdapter{}).NameIndexes(t.Context(), h, c.q); err != nil || len(got) != 0 {
+			if got, err := unreadOf((remoteAdapter{}).NameIndexes(t.Context(), h, c.q)); err != nil || len(got) != 0 {
 				t.Errorf("stored again: the unread index sets %v, %v; want none", got, err)
 			}
 		})
@@ -335,10 +350,10 @@ func TestR_CONDA_016_AnIndexStoredWhileALostOneIsReadSettlesNothing(t *testing.T
 	tw.lose(repo, noarch+"/"+FileRepodata, true)
 	h := &portHost{st: &changingStore{twin: tw, meanwhile: func() { tw.storeDocument(repo, noarch+"/"+FileShardIndex, shardIndexOf(t, noarch, "mine")) }}}
 	q := formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: "mine", Path: "linux-64/mine-1.0-0.conda"}
-	if served, known, err := (remoteAdapter{}).ServesName(t.Context(), h, q); served || known {
+	if served, known, err := formattest.NameFacts((remoteAdapter{}).ServesName(t.Context(), h, q)); served || known {
 		t.Errorf("served %v, known %v, %v; want the name open, as the new index was not read", served, known, err)
 	}
-	if served, known, err := (remoteAdapter{}).ServesName(t.Context(), h, q); !served || !known || err != nil {
+	if served, known, err := formattest.NameFacts((remoteAdapter{}).ServesName(t.Context(), h, q)); !served || !known || err != nil {
 		t.Errorf("the next question: served %v, known %v, %v; want served", served, known, err)
 	}
 }
@@ -374,9 +389,9 @@ func TestR_CONDA_016_AFailedReadOfAStoredIndexIsTheChecksOwn(t *testing.T) {
 		"the parse of a packed classic index": {failingStore{twin: storing(FileRepodataZst, []byte("no index"))}, nil, false},
 	} {
 		h := &portHost{st: c.st}
-		served, known, err := remoteAdapter{}.ServesName(t.Context(), h, formats.NameQuery{
+		served, known, err := formattest.NameFacts(remoteAdapter{}.ServesName(t.Context(), h, formats.NameQuery{
 			Remote: formats.RepoRef{ID: repo}, Name: "acme-lib",
-		})
+		}))
 		if err == nil || served || known || (c.cause != nil && !errors.Is(err, c.cause)) {
 			t.Errorf("%s: served %v, known %v, %v; want the error and nothing settled", what, served, known, err)
 		}
@@ -403,7 +418,7 @@ func TestR_CONDA_016_TheCheckAndAClientShareAReading(t *testing.T) {
 		}
 		reads := []func() (bool, error){
 			func() (bool, error) {
-				served, _, err := remoteAdapter{}.ServesName(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: "acme-lib"})
+				served, _, err := formattest.NameFacts(remoteAdapter{}.ServesName(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: "acme-lib"}))
 				return served, err
 			},
 			func() (bool, error) {

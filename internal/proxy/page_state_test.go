@@ -18,7 +18,8 @@ func (invalidAfter) NegativeValid(int64, string, time.Time) bool { return true }
 // R-REPO-027, Q-REPO-625: a screen's read renews a remote's page only when it is stored and not current. PageState says which: a page
 // within its period is current; one past it, one an invalidation covers and one whose object is damaged are stored and not current; a
 // page the upstream deleted is current, since the engine serves it without asking (R-REPO-029); a negative entry, an artifact's entry and
-// no entry are no stored page.
+// no entry are no stored page. DocumentStates says of the same entries which an invalidation covers, never one that is only old or that the
+// upstream deleted (R-REPO-048). Microseconds, no data.
 func TestR_REPO_027_ThePageStateSaysWhetherAScreenRenewsThePage(t *testing.T) {
 	validated := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
 	page := func(change func(*entry)) entry {
@@ -34,10 +35,13 @@ func TestR_REPO_027_ThePageStateSaysWhetherAScreenRenewsThePage(t *testing.T) {
 		found           bool
 		invalidated     bool
 		stored, current bool
+		voided          bool
 	}{
 		{name: "stored and within its period", en: page(nil), found: true, stored: true, current: true},
 		{name: "past its period", en: page(func(e *entry) { e.TTL = 0 }), found: true, stored: true},
-		{name: "invalidated", en: page(nil), found: true, invalidated: true, stored: true},
+		{name: "invalidated", en: page(nil), found: true, invalidated: true, stored: true, voided: true},
+		{name: "past its period and invalidated", en: page(func(e *entry) { e.TTL = 0 }), found: true, invalidated: true, stored: true, voided: true},
+		{name: "gone upstream and invalidated", en: page(func(e *entry) { e.GoneAt = validated }), found: true, invalidated: true, stored: true, current: true},
 		{name: "its object damaged", en: page(func(e *entry) { e.ContentStatus = "missing" }), found: true, stored: true},
 		{name: "gone upstream, past its period", en: page(func(e *entry) { e.TTL, e.GoneAt = 0, validated }), found: true, stored: true, current: true},
 		{name: "a negative entry", en: page(func(e *entry) { e.Kind = "negative" }), found: true},
@@ -52,6 +56,12 @@ func TestR_REPO_027_ThePageStateSaysWhetherAScreenRenewsThePage(t *testing.T) {
 			stored, current := e.pageState(Remote{id: 7}, "simple/six", c.en, c.found)
 			if stored != c.stored || current != c.current {
 				t.Fatalf("stored, current = %v, %v; want %v, %v", stored, current, c.stored, c.current)
+			}
+			if c.found {
+				want := DocumentState{Stored: c.stored, Current: c.current, Voided: c.voided, Age: time.Hour}
+				if st := e.documentState(Remote{id: 7}, "simple/six", c.en, time.Hour); st != want {
+					t.Errorf("the state of the document %+v, want %+v", st, want)
+				}
 			}
 			if c.stored {
 				if d := e.viewedDocument(Request{Remote: Remote{id: 7}, Path: "simple/six", Mode: CacheView}, time.Time{}, c.en); d.Outdated == c.current {

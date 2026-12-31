@@ -54,6 +54,7 @@ var kitChecks = [...]Check{
 	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent, CheckSidecars,
 	CheckWriteRefusals, CheckVersionPlan, CheckExposure, CheckHidden, CheckCopy, CheckPassThrough, CheckFileProperties, CheckDocumentRows,
 	CheckExposedDocuments, CheckTrashTwice, CheckIdentity, CheckCaller, CheckReread, CheckScripts, CheckMemberNames,
+	CheckNameAnswers,
 }
 
 // checkNames are the short names of the checks, by number.
@@ -98,6 +99,7 @@ var checkNames = [...]string{
 	CheckReread:           "second read",
 	CheckScripts:          "package scripts",
 	CheckMemberNames:      "member names",
+	CheckNameAnswers:      "name answers",
 }
 
 // name is the short name of the check.
@@ -294,6 +296,9 @@ type Fixture struct {
 	// Scripts is the fixture of check 40: a package file and the scripts it carries, required of a format that implements
 	// formats.ScriptCarrier (R-UI-221).
 	Scripts *ScriptsFixture
+	// NameAnswers is the fixture of check 42: a remote that stores an index of everything a question of the shadowing check has to have read,
+	// required of a format that implements formats.NameServer (R-REPO-048).
+	NameAnswers *NamesFixture
 	// Skip lists the checks that do not apply to the format, each with the reason.
 	// A skip without a reason fails the check, and so does a skip the format
 	// contradicts (a skipped check 1 on a format that has routes).
@@ -708,6 +713,7 @@ func checkRun(c Check) func(*run) {
 		CheckReread:           (*run).reread,
 		CheckScripts:          (*run).scriptsCheck,
 		CheckMemberNames:      (*run).memberNames,
+		CheckNameAnswers:      (*run).nameAnswers,
 	}[c]
 }
 
@@ -868,6 +874,8 @@ func (r *run) declarationContradicts(c Check, reason string) string {
 		return fmt.Sprintf("%s is skipped (%s) and the format declares Descriptor.MarksUnread", c, reason)
 	case c == CheckScripts && formats.CapabilitiesOf(r.f).Scripts != nil:
 		return fmt.Sprintf("%s is skipped (%s) and the format implements formats.ScriptCarrier", c, reason)
+	case c == CheckNameAnswers && formats.CapabilitiesOf(r.f).Remote.Names != nil:
+		return fmt.Sprintf("%s is skipped (%s) and the format implements formats.NameServer", c, reason)
 	case c == CheckMemberNames && r.f.Virtual() != nil:
 		return fmt.Sprintf("%s is skipped (%s) and the format has a virtual adapter", c, reason)
 	case c == CheckDocumentRows && r.d.DocumentRows:

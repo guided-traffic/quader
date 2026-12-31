@@ -336,7 +336,7 @@ func TestR_RPM_018_TheShadowingLookupReadsTheVirtualsRoots(t *testing.T) {
 		return b
 	}
 	ask := func(name string, paths ...string) (bool, bool) {
-		served, known, err := ad.ServesName(context.Background(), h, formats.NameQuery{Remote: h.Ref(), ViaSettings: via(paths...), Name: name})
+		served, known, err := formattest.NameFacts(ad.ServesName(context.Background(), h, formats.NameQuery{Remote: h.Ref(), ViaSettings: via(paths...), Name: name}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -360,6 +360,56 @@ func TestR_RPM_018_TheShadowingLookupReadsTheVirtualsRoots(t *testing.T) {
 	}
 }
 
+// TestR_RPM_018_TheRowsParsedBeforeAreNamedForARenewedRoot: a name no row lists rests on the repomd.xml of each root of the scope. Where the
+// remote took a later one whose primary is not parsed, or stores one of which it has no snapshot, the answer is not known and names the
+// roots behind with the time of their rows; none where one of them never had rows or its time is not known. A renewal is asked for by the
+// roots of the documents (R-RPM-018, R-REPO-048). Microseconds, no upstream.
+func TestR_RPM_018_TheRowsParsedBeforeAreNamedForARenewedRoot(t *testing.T) {
+	const other = "10/AppStream/x86_64/os"
+	h, _ := remoteWorld(nil, nil)
+	tw, ad, id := twinOf(h), New().remote.(remoteAdapter), h.Ref().ID
+	q := formats.NameQuery{Remote: h.Ref(), ViaSettings: json.RawMessage(`{"paths":["` + remoteRoot + `","` + other + `"]}`), Name: "absent"}
+	docs := []formats.Path{{Path: repoMDPath(remoteRoot)}, {Path: repoMDPath(other)}}
+	tw.remote.roots = map[string]rows.RemoteRoot{}
+	for _, root := range []string{remoteRoot, other} {
+		tw.remote.roots[rootKey(id, root)] = rows.RemoteRoot{Root: root, RepoMDSHA256: [32]byte{1}}
+		tw.parsed(id, root)
+	}
+	first := tw.remote.parsedAt[rootKey(id, remoteRoot)]
+	behind := []formats.FormerList{{Path: docs[0], ParsedAt: first}}
+	ask := func(what string, known bool, former []formats.FormerList) {
+		t.Helper()
+		a, err := ad.ServesName(t.Context(), h, q)
+		if err != nil || a.Served || a.Known != known || !slices.Equal(a.Rests, docs) || !slices.Equal(a.Former, former) {
+			t.Errorf("%s: %+v, %v; want known %v, resting on %v, with the former lists %v", what, a, err, known, docs, former)
+		}
+	}
+	ask("both roots parsed", true, nil)
+
+	tw.remote.later = []string{remoteRoot}
+	ask("a repomd.xml without a snapshot", false, behind)
+	if !slices.Equal(tw.remote.renewals, []string{remoteRoot}) {
+		t.Errorf("the renewals %v, want the one of %s", tw.remote.renewals, remoteRoot)
+	}
+	tw.remote.later = nil
+
+	k := rootKey(id, remoteRoot)
+	r := tw.remote.roots[k]
+	r.RepoMDSHA256 = [32]byte{2}
+	tw.remote.roots[k] = r
+	ask("a snapshot whose primary is not parsed", false, behind)
+	if n := len(tw.remote.parses); n == 0 || !slices.Equal(tw.remote.parses[n-1], []string{remoteRoot}) {
+		t.Errorf("the parses asked for: %v, want the last one of %s alone", tw.remote.parses, remoteRoot)
+	}
+	delete(tw.remote.parsedAt, k)
+	ask("a root whose rows have no time", false, nil)
+
+	tw.remote.renewals = nil
+	if err := ad.RenewNames(t.Context(), h, q, docs); err != nil || !slices.Equal(tw.remote.renewals, []string{remoteRoot, other}) {
+		t.Errorf("the roots asked to be renewed: %v, %v; want those of both documents", tw.remote.renewals, err)
+	}
+}
+
 // TestR_RPM_018_AnOfflineRemoteServesOnlyWhatItStores: an offline remote that stores no index of a root the virtual lists does not serve
 // a name and asks for no parse, one that holds a package file of the name does; a stored primary without rows, in whichever form, leaves
 // the answer unknown until its parse, beside a root nothing is stored of as well; the parsed rows then decide. The same remote online is
@@ -371,9 +421,9 @@ func TestR_RPM_018_AnOfflineRemoteServesOnlyWhatItStores(t *testing.T) {
 	tw := twinOf(h)
 	ask := func(name string, offline bool) string {
 		t.Helper()
-		served, known, err := New().remote.(remoteAdapter).ServesName(context.Background(), h, formats.NameQuery{
+		served, known, err := formattest.NameFacts(New().remote.(remoteAdapter).ServesName(context.Background(), h, formats.NameQuery{
 			Remote: h.Ref(), ViaSettings: json.RawMessage(`{"paths":["` + remoteRoot + `","` + other + `"]}`), Name: name, Offline: offline,
-		})
+		}))
 		switch {
 		case err != nil:
 			t.Fatal(err)

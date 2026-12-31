@@ -2201,7 +2201,20 @@ for the time the answer named, a minute at most: a first publish that needs the 
 rest of that time as its `Retry-After`, and a holder of `manage` proceeds as on every undetermined answer. The hold refuses and admits
 nothing; it ends early with a stored change of R and once R stores an index of the set
 ([Q-REPO-8240](#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named)).
-A stored index is not renewed ([H-5204](#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)).
+
+**"Not served" goes by a current index.** An index R stores that lists the name answers at once, whatever its age. Before the check
+answers "not served" from an index past its period, or from one an invalidation covers (R-REPO-045), it has R renew it: one conditional
+request within the same 10 s, stored as a client's read stores it, and none again within the period. If the renewal fails or does not end in
+time, an index past its period decides as it is, so an upstream that is down stops no publish an index was read for; one that an
+invalidation covers decides nothing, and the name is undetermined: it was read with settings the remote no longer has. A failed renewal is
+not tried again for the time its answer named, a minute at most. The stored indexes of an offline R decide as they are.
+
+Debian and RPM, whose names lie in lists the renewed document names, are waited for at a configuration change; a publish queues the renewal,
+at most once a minute, and a later one sees its result. Their renewal ends with the parse of the lists. Until then, whoever renewed the
+document, the names parsed before decide, at a publish at once and at a configuration change when its time ends, provided each list not
+parsed yet has an earlier parse made after the last invalidation; otherwise the scope counts as not read yet
+([Q-REPO-192010](#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served),
+[H-5204](#h-5204--the-shadowing-check-goes-by-an-index-as-it-is-stored-where-it-cannot-be-renewed)).
 
 The probes of one publish run concurrently. They run after the format has read the declared
 identity and fine-grained authorization has passed (R-ARCH-014 steps 4 and 5), because the outcome
@@ -2321,7 +2334,7 @@ sequenceDiagram
   | Bound | Value | What it leaves |
   |---|---|---|
   | Reads of what Quader stores | 10,000 (remote member, name) pairs: a stored document, or the index a `NameServer` answers from | unchecked |
-  | Probes, 8 names or pairs (V, R) at once | 50: one per name of a format with a package document, one per pair whose index R has not read, waited for once for all its names, and one per index set a format whose indexes stand beside the packages has asked of an upstream: each index of the set is probed in turn and the first one found is fetched, four sets of a pair at a time | unchecked |
+  | Probes, 8 names or pairs (V, R) at once | 50: one per name of a format with a package document, one per pair whose index R has not read or has to renew, waited for once for all its names, and one per index set a format whose indexes stand beside the packages has asked of an upstream: each index of the set is probed in turn and the first one found is fetched, or the stored index past its period is renewed, four sets of a pair at a time | unchecked; what R stores decides where its index is past its period |
   | Time of the asking, from the first question, over all runs of the write | 10 s, at most half of what `api.handler_timeout` leaves the request | unchecked, and **late** where a remote member was waited for on the name's account, **unsettled** where a job was to read its index |
 
   A replica without the remote engine (role `api`) leaves its names unchecked too, and an undetermined probe does, late or **failed** by what
@@ -2334,8 +2347,8 @@ sequenceDiagram
 - A format whose indexes stand beside the packages is asked as at a first publish
   ([Q-REPO-8360](#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)):
   each held name with the path of the first file the local member holds of it. What R stores answers first. For the names that
-  leaves open, the index sets their paths name and of which R stores none are asked of R's upstream, once per pair (V, R); then the rows
-  decide. A name is not served where every set its path names is stored or missing upstream and no row lists it; it is unchecked where one
+  leaves open, the index sets their paths name and of which R stores none, or an index that has to be renewed, are asked of R's upstream,
+  once per pair (V, R); then the rows decide. A name is not served where every set its path names is stored or missing upstream and no row lists it; it is unchecked where one
   of them was not settled, late or failed as that set's answer was, also where the replica holds it in doubt. An index that is found is stored through
   R as the system's fill, also where the change is then not confirmed.
 - R is asked as it is stored, switched on: with its stored address, credentials and format settings, for a package's document, for the
@@ -2392,8 +2405,8 @@ sequenceDiagram
   have it asked first ([Q-REPO-131470](#q-repo-131470--the-question-of-a-change-that-shadows-has-one-wording-for-every-configuration-change)).
 - Not checked: a write of the product (the reconcile, R-REPO-067), switching off, a claim added (the warning `claim_overlaps` marks one that overlaps), every member of a remote member's
   `remote` section but `url`, and its format settings (another credential, header, client certificate or format setting can open other
-  names of the same upstream; another outbound proxy or source network is another way to the same address; an index the remote read with
-  the credential or the headers before stays what a `NameServer` answers from until it is renewed), and a change of a remote's
+  names of the same upstream; another outbound proxy or source network is another way to the same address; the next
+  check reads the remote's indexes again with the new credential and headers), and a change of a remote's
   delivery rules: a name whose block is lifted is offered beside the local one where no claim covers it (H-10).
 
 Acceptance criteria (`npm-all` = [`npm-local`, `npm-remote`], `nuget-all` = [`nuget-local`,
@@ -3976,6 +3989,7 @@ CREATE TABLE remote_cache_entries (
   fetched_at             timestamptz NOT NULL,   -- last 200 from the upstream
   validated_at           timestamptz NOT NULL,   -- last 200 or 304
   expires_at             timestamptz,            -- NULL for artifacts
+  voided_at              timestamptz,            -- metadata: the newest invalidation that covered it (R-REPO-045), NULL for none
   upstream_gone_at       timestamptz,            -- metadata: upstream answered 404/410 (R-REPO-029)
   last_used_at           timestamptz NOT NULL,   -- metadata use, written in batches (R-REPO-046)
   PRIMARY KEY (repo_id, path, variant),
@@ -6114,10 +6128,11 @@ because RMT-026 is. This requirement specifies its semantics and mechanism.
     Until 2026-10-28 this was `NOTIFY quader_cache_invalidation`; Quader issues no `NOTIFY` any
     more ([architecture.md](architecture.md) Q-ARCH-15).
   - A background job on the `worker` role later folds each invalidation into the metadata entries
-    validated before it, in batches, setting `expires_at` to the invalidation time and, when the
+    validated before it, in batches, setting `expires_at` and `voided_at` to the invalidation time and, when the
     last batch is done, `folded_at` on the row (Q-REPO-87). An entry
     refreshed after the invalidation keeps its own expiry, and no entry gets a later expiry than it
-    had. Invalidating a million entries is therefore one insert, not a long `UPDATE`. The task is
+    had. `voided_at` is written also where the entry had expired, taken over by a refresh and never set back: it tells
+    the shadowing check, after the row is deleted, what was read before the invalidation (R-REPO-048). Invalidating a million entries is therefore one insert, not a long `UPDATE`. The task is
     `proxy-invalidation-fold` ([operations-and-observability.md](operations-and-observability.md)
     R-OPS-019, Q-OPS-153); Q-REPO-103 has the batching and the last check before a deletion.
   - Negative entries live in Valkey and are never deleted to invalidate them. Readers apply the
@@ -8863,6 +8878,10 @@ Context: R-REPO-045 folds a row into the entries validated before it by setting 
 **Choice:** (b) with (ii): a folded `metadata` row is deleted one hour after `folded_at`, and every row is folded once more immediately before its deletion.
 
 **Rationale:** an hour is far above the 60 s default of `cache.metadataRefreshTimeoutSeconds` and its 600 s limit, which bound how long a request waits for a fill. A fold of one million entries takes about 70 s on the integration stack (200 batches); the call that created the row does not wait for it. The development agent would revisit the hour if a fill can outlive it, for example through a detached refresh with a longer limit.
+
+**Extended on 2026-12-31** by [Q-REPO-192010](#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served): the fold also
+writes the row's time as `voided_at`, into expired entries too, and never sets it back. An entry that carries both values is done, so a run
+stays resumable by the columns alone.
 
 **Applied in the spec:** the fold and deletion bullets of R-REPO-045.
 
@@ -18806,8 +18825,8 @@ be read counts as changed. Three parts belong to it:
   others. RPM drops every root and each record of a root the upstream lacks, and records such a root only for the address in force.
 
 Rows of a Debian index stay valid by the index's hash: an archive with the same bytes needs no second parse. Formats without a `NameServer`
-keep their documents, invalidated (R-REPO-011). An index read with other credentials or headers stays (H-10), and an index has no greatest
-age for the check (H-5204).
+keep their documents, invalidated (R-REPO-011). An index read with other credentials or headers stays stored and is
+renewed before the check answers "not served" from it ([Q-REPO-192010](#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served)).
 
 **Applied in the spec:** R-REPO-011, R-REPO-026, R-REPO-028, R-REPO-029, R-REPO-048, H-10, H-5204; [architecture.md](architecture.md)
 R-ARCH-030, R-ARCH-033; [formats/debian.md](formats/debian.md) R-DEB-019, R-DEB-023, Q-DEB-41,
@@ -19077,6 +19096,55 @@ Context: a client's own fetch continues what a background fetch has staged and g
 **Applied in the spec:** R-REPO-078 rule 1, Q-REPO-733, Q-REPO-734, H-2927; [architecture.md](architecture.md) R-ARCH-018;
 [isolation-and-coordination.md](../security/isolation-and-coordination.md).
 
+### Q-REPO-192010 · The check renews a stored index before it answers "not served"
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-SHADOWINDEXAGE-1) — selected from the options below; it stands
+until the owner objects. **Built:** `rowsQuestion` of [name_renewals.go](../../internal/formathost/name_renewals.go), `need` of
+[name_servers.go](../../internal/formathost/name_servers.go), `renew` of [name_indexes.go](../../internal/formathost/name_indexes.go),
+`askPair` of [shadow_config.go](../../internal/virtual/shadow_config.go), `DocumentStates` of
+[metadata.go](../../internal/proxy/metadata.go), `NameAnswer`, `IndexSet` and `NameRenewer` of
+[remote.go](../../internal/formats/remote.go) (ADR-953). Tests: `TestR_REPO_048_ADueIndexIsRenewedBeforeANameCountsAsNotServed`,
+`TestR_REPO_048_WhatEndsAFailedRenewal`, `TestR_REPO_048_ListsOfARenewedDocument`,
+`TestR_REPO_048_AConfigurationChangeRenewsADueIndexOncePerPair`, `TestR_DEB_023_ARecordOfAnAbsentSuiteCountsForTheNotFoundPeriod` (unit),
+`TestR_REPO_045_ADocumentStaysVoidedOnceTheInvalidationIsGone` (integration), kit check 42, `virtual`, `debremote` and `rpmremote` (integration).
+
+Context: a format with a `NameServer` answers the shadowing check from the indexes a remote stores (R-REPO-048). An index has a period
+(`metadataTtlSeconds`), and an invalidation covers what was read before it (R-REPO-045): a change of the credential or the headers, a
+cleared cache. A client's read renews such an index before it is served.
+
+| Question | Chosen | Not chosen |
+|---|---|---|
+| An index past its period | Renewed before "not served"; "served" is answered at once from the stored one. A renewal that fails, or does not end within the asking, leaves the stored one to decide | Left as it is; renewed at a configuration change only; undetermined when the renewal fails (an outage would stop first publishes beside a remote whose index was read); a longest age |
+| An index an invalidation covers | Renewed the same way; if that fails the answer is undetermined at a publish and unchecked at a change | Left as it is; dropped at a change of the credential (clients keep what is stored); a comparison of secrets |
+| Debian and RPM, whose names lie in lists the renewed document names | A configuration change waits for the renewal and its parse, a publish queues it | A wait at both: a parse can outlast every request |
+| Debian and RPM: the document is renewed, its lists are not parsed yet | The names parsed before decide where every such list was parsed after the last invalidation, at a publish at once, at a change when its time ends; else the scope is not read yet | "Not read yet" until the parse ended (the check's own renewal would refuse a publish); a publish that queues nothing |
+| Which formats | All six, by one change of the contract | apk and Conda first |
+
+What a renewal stores is what a client's read would store, so the check changes nothing a client sees but when.
+
+- **Renewed** is what the upstream confirmed, replaced or no longer has. The answer to the request decides, not the period, which can be
+  zero. An index the upstream no longer has is what the remote still serves (R-REPO-029), and decides.
+- **The time of a parse** is that of the reading and not of its end: the database's clock before the list was read, or the time the document that
+  names the list was confirmed where that is earlier. So a parse that ran while an invalidation came does not count as made after it.
+- **An invalidation outlives its row** in the document it covered (`voided_at`, R-REPO-045), so neither a document nor names read before it
+  count again when the row is deleted.
+- **A suite or a root recorded as one the upstream lacks** settles the check for the not-found period, a minute at least, and only where no
+  invalidation of the remote's missing files is newer: a change of the credential or the headers has the upstream asked again. A change that
+  asks the upstream nothing new, such as a description, writes no invalidation and leaves the record.
+- **A failed renewal** is held like a set that could not be settled
+  ([Q-REPO-8240](#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named)), under a key of
+  its own, for the remote's configuration as it stands: a stored change of the remote is asked at once.
+- **A pair beyond the 50 probes** of a configuration change goes by what is stored: not served from an index past its period, unchecked from
+  one an invalidation covers. A pair whose names lie in several stored lists (CRAN) renews each list that is due within its one probe, four
+  at a time.
+- **A replica that contacts no upstream** renews nothing. A publish there is sent on, as for an index that was never read; a configuration
+  change goes by what is stored.
+
+**Applied in the spec:** R-REPO-045, R-REPO-048, Q-REPO-103, H-10, H-5204; [architecture.md](architecture.md) R-ARCH-008, R-ARCH-009, R-ARCH-025;
+[formats/alpine.md](formats/alpine.md) R-APK-019, [formats/conda.md](formats/conda.md) R-CONDA-016, [formats/helm.md](formats/helm.md)
+R-HELM-015, [formats/cran.md](formats/cran.md) Q-CRAN-77, [formats/debian.md](formats/debian.md) R-DEB-023, Q-DEB-41, Q-DEB-300,
+[formats/rpm.md](formats/rpm.md) R-RPM-018, Q-RPM-58, Q-RPM-70, Q-RPM-200.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -19151,7 +19219,8 @@ remains, live with the MVP:
   until the caller confirms it, and each confirmed name is audited; so do switching on a well-known repository, removing or
   narrowing a claim, and deleting the repository that holds it ([Q-REPO-530](#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)).
   Another upstream address of a remote member asks too ([Q-REPO-8380](#q-repo-8380--another-upstream-address-of-a-remote-member-asks-first-and-the-new-upstream-is-not-asked-before-the-address-is-stored)).
-  What stays, confirmed unchecked: names beyond the 50 probes of an asking, an Alpine or Conda name also where the directories of other
+  What stays, confirmed unchecked: names beyond the 50 probes of an asking, except those of a remote whose stored index answers for them
+  ([H-5204](#h-5204--the-shadowing-check-goes-by-an-index-as-it-is-stored-where-it-cannot-be-renewed)), an Alpine or Conda name also where the directories of other
   names came first; names no remote member answered, or Quader did not get to, within the check's time; names of a remote
   member whose upstream settings the same change changes or for which it writes a credential value; the names in front of a remote
   member whose address changes, which are never compared in that request; a name an Alpine or Conda member's
@@ -19160,7 +19229,8 @@ remains, live with the MVP:
   the claims of a deleted repository, list only the names another local member holds, so a name under them that nobody else holds (an
   `@acme/` name not yet published, or one only the deleted repository held) reaches the remote members unasked. Every member of a
   remote member's `remote` section but `url` (a credential, a header, a client certificate, the outbound proxy and the source network
-  among them), its format settings, and the address a release of Quader brings for a well-known repository, ask nothing. A format with a `NameServer` answers from an index read with other credentials or headers until the remote renews it.
+  among them), its format settings, and the address a release of Quader brings for a well-known repository, ask nothing. The check that comes after reads the index of a format with a `NameServer`
+  again before it answers that a name is not served.
   A name that was let through unchecked, by a holder of `manage` or by a confirmed change, is not compared again when the remote member
   stores an index that lists it later.
 - **Unclaimed past the limit.** The first publish of a name into a repository that holds 10,000 automatic claims claims nothing, so a
@@ -19364,13 +19434,24 @@ What makes it real: many callers that fetch large files not yet cached at once.
 `quader_remote_fetch_slot_refusals_total{bound="repository"}` shows it, and the alert `QuaderFetchQueueFull` (R-HA-045) says so. What would end the first and the fourth: a count over all replicas,
 which would need Valkey for every fetch; the last ends with H-5145.
 
-### H-5204 · The shadowing check does not renew an index a remote has stored
+### H-5204 · The shadowing check goes by an index as it is stored where it cannot be renewed
 
-Component: the shadowing check of a format with a `NameServer` (R-REPO-048: apk, Conda, CRAN, Debian, Helm, RPM). Subject: a first
-publish of a name that the upstream lists since the remote last fetched the index that would name it. Live for each of them. A stored index
-of the address the remote has now counts as read whatever its age: the check asks the upstream only for an index the remote does not store.
-The name is not found and the publish passes without the confirmation. What makes it real: an index no client reads through the remote, which
-a first publish had stored, or a remote nobody reads for a while, a disabled one included: the change
-that enables it reads its stored indexes as they are; a client's read of the index renews it once the remote's period is over
-(`metadataTtlSeconds`). For apk and Conda, nor is a directory asked for again that the replica remembers as one the upstream lacks, until
-that note ends (`notFoundTtlSeconds`, 24 h at most): a name of a directory the upstream gained meanwhile is not found on that replica.
+Component: the shadowing check of a format that answers from its remote's index (R-REPO-048, `NameServer`: apk, Conda, CRAN, Debian, Helm,
+RPM). Subject: a first publish of a name, or a configuration change that puts a held name in front of the remote, where the upstream lists
+the name since the index was last fetched. Live with these formats. What happens: the check renews an index past its period before it
+answers "not served". If the upstream does not answer within the check's time, refuses, or the index takes longer to fetch, the index as it
+is stored decides, and it has no longest age. An index the upstream answered `404` or `410` for stays stored and marked (R-REPO-029). It
+counts as current: the check does not renew it and no invalidation covers it, so it decides as it is, also after a change of the remote's
+credential or headers, until a read of it is answered by the upstream again. For Debian and RPM a publish only queues the renewal, so the
+first publish after the period goes by the lists read before; a name the upstream added since the lists parsed before passes until the parse
+of the new ones ended. So does a name the upstream moved from one list of the scope to another, while one of the two is parsed and the other
+is not. The names parsed before have no longest age either: a list whose parse keeps failing leaves them to decide. At a configuration
+change a pair beyond the 50 probes is not renewed: its index past its period decides as it is, and such a name is neither listed nor
+confirmed. A directory the replica remembers as one the upstream lacks is not asked for again until that note ends (`notFoundTtlSeconds`, 24
+h at most). On another replica than the one that took a change of the remote, an index read before the change counts as current until the
+change arrives there, within `cluster.epoch_poll_interval` (R-REPO-045). A missing file remembered before the change answers there in that
+time as well, and a suite (Debian) or a root (RPM) recorded as missing from it counts for its period, 24 h at most.
+
+What remains possible: the name passes without the confirmation and is served from the local member; a claim set beforehand decides it. What
+makes it real: an upstream that is down or slow while a name it gained is published for the first time, or a Debian or RPM remote nobody
+read for a while. Why the limit stays: refusing would stop every first publish without `manage` while an upstream is down.

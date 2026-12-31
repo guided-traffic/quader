@@ -114,9 +114,11 @@ SELECT EXISTS (
 -- the entry follows its records whatever fetch time it has. validated_at is the database
 -- clock now, expires_at is that plus the period. A gone mark is cleared by a 2xx. media_type is the
 -- media type of the answer without parameters (RemoteDocument.MediaType), NULL when it sent none.
+-- voided_at takes the newest invalidation of the path there is and never goes back: the fold leaves
+-- a refreshed entry alone, and what was read of the document before the invalidation does not count.
 INSERT INTO remote_cache_entries
        (repo_id, path, variant, kind, blob_sha256, upstream_url, upstream_etag, media_type, upstream_last_modified,
-        fetched_at, validated_at, expires_at, upstream_gone_at, last_used_at)
+        fetched_at, validated_at, expires_at, voided_at, upstream_gone_at, last_used_at)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(variant)::text, 'metadata',
         sqlc.arg(blob_sha256)::bytea, sqlc.arg(upstream_url)::text, NULLIF(sqlc.arg(upstream_etag)::text, ''),
         NULLIF(sqlc.arg(media_type)::text, ''),
@@ -125,6 +127,9 @@ VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(variant)::text
         timestamptz 'epoch' + sqlc.arg(fetched_us)::bigint * interval '1 microsecond',
         clock_timestamp(),
         clock_timestamp() + sqlc.arg(ttl_seconds)::bigint * interval '1 second',
+        (SELECT max(i.created_at) FROM remote_cache_invalidations i
+          WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.scope IN ('metadata', 'all')
+            AND (i.prefix = '' OR starts_with(sqlc.arg(path)::text COLLATE "C" || '/', i.prefix || '/'))),
         NULL,
         timestamptz 'epoch' + sqlc.arg(fetched_us)::bigint * interval '1 microsecond')
 ON CONFLICT (repo_id, path, variant) DO UPDATE
@@ -132,7 +137,7 @@ ON CONFLICT (repo_id, path, variant) DO UPDATE
        upstream_etag = EXCLUDED.upstream_etag, media_type = EXCLUDED.media_type,
        upstream_last_modified = EXCLUDED.upstream_last_modified,
        fetched_at = EXCLUDED.fetched_at, validated_at = EXCLUDED.validated_at, expires_at = EXCLUDED.expires_at,
-       upstream_gone_at = NULL
+       voided_at = GREATEST(remote_cache_entries.voided_at, EXCLUDED.voided_at), upstream_gone_at = NULL
  WHERE remote_cache_entries.kind = 'metadata'
    AND (sqlc.arg(force)::boolean OR remote_cache_entries.fetched_at <= EXCLUDED.fetched_at)
 RETURNING (extract(epoch FROM validated_at) * 1000000)::bigint AS validated_us,
@@ -168,10 +173,14 @@ UPDATE remote_cache_entries e
 
 -- name: ProxyMetadataRenew :many
 -- A 304, or a 2xx the format kept the stored document for: only the freshness moves
--- (R-REPO-027). The stored validators stay unless the response sent new ones.
+-- (R-REPO-027). The stored validators stay unless the response sent new ones. voided_at as in
+-- ProxyMetadataUpsert.
 UPDATE remote_cache_entries
    SET validated_at = clock_timestamp(),
        expires_at = clock_timestamp() + sqlc.arg(ttl_seconds)::bigint * interval '1 second',
+       voided_at = GREATEST(voided_at, (SELECT max(i.created_at) FROM remote_cache_invalidations i
+          WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.scope IN ('metadata', 'all')
+            AND (i.prefix = '' OR starts_with(sqlc.arg(path)::text COLLATE "C" || '/', i.prefix || '/')))),
        upstream_etag = COALESCE(NULLIF(sqlc.arg(upstream_etag)::text, ''), upstream_etag),
        upstream_gone_at = NULL
  WHERE repo_id = sqlc.arg(repo_id)::bigint
@@ -262,6 +271,24 @@ SELECT path
    AND (sqlc.arg(range_to)::text = '' OR path < sqlc.arg(range_to)::text COLLATE "C")
  ORDER BY path
  LIMIT sqlc.arg(max_rows)::int;
+
+-- name: ProxyDocumentStates :many
+-- How the stored metadata documents of one repository at the given paths stand, one row for each that is stored (variant ''): the time left
+-- of its period and the time since the upstream confirmed it, both on the database clock, the newest invalidation it records (0 for none),
+-- whether it is marked gone, and the content status of its blob. The shadowing check reads it before it answers from an index (R-REPO-048).
+SELECT e.path,
+       b.content_status AS blob_content_status,
+       (e.upstream_gone_at IS NOT NULL)::boolean AS gone,
+       (extract(epoch FROM e.validated_at) * 1000000)::bigint AS validated_us,
+       (extract(epoch FROM (clock_timestamp() - e.validated_at)) * 1000000)::bigint AS age_us,
+       COALESCE((extract(epoch FROM e.voided_at) * 1000000)::bigint, 0)::bigint AS voided_us,
+       COALESCE((extract(epoch FROM (e.expires_at - clock_timestamp())) * 1000000)::bigint, 0)::bigint AS ttl_us
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint
+   AND e.path = ANY (sqlc.arg(paths)::text[] COLLATE "C")
+   AND e.variant = ''
+   AND e.kind = 'metadata';
 
 -- name: ProxyStoredIndex :one
 -- The metadata document of one repository that the upstream confirmed last among those whose last path segment is one of names, without

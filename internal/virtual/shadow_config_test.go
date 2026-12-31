@@ -117,7 +117,8 @@ func (*indexServer) Held(context.Context, virtual.Exposure, []virtual.HeldName) 
 	panic("a format without directories has no question of held names")
 }
 
-func (s *indexServer) ServesName(ctx context.Context, _ virtual.Caller, x virtual.Exposure, name string, end time.Time) (virtual.ProbeResult, error) {
+func (s *indexServer) ServesName(ctx context.Context, _ virtual.Caller, x virtual.Exposure, name string, as virtual.Asking) (virtual.ProbeResult, error) {
+	end := as.End // of a look none
 	s.mu.Lock()
 	s.asked++
 	s.of = append(s.of, x)
@@ -150,13 +151,13 @@ type slowReads struct {
 	took time.Duration
 }
 
-func (s slowReads) ServesName(ctx context.Context, c virtual.Caller, x virtual.Exposure, name string, end time.Time) (virtual.ProbeResult, error) {
+func (s slowReads) ServesName(ctx context.Context, c virtual.Caller, x virtual.Exposure, name string, as virtual.Asking) (virtual.ProbeResult, error) {
 	select {
 	case <-ctx.Done():
 		return virtual.ProbeResult{Outcome: virtual.Undetermined}, ctx.Err()
 	case <-time.After(s.took):
 	}
-	return s.indexServer.ServesName(ctx, c, x, name, end)
+	return s.indexServer.ServesName(ctx, c, x, name, as)
 }
 
 // shadowQuestions asks n names of the local member of one pair, "n-000" on, until end; names is nil for a format with a document per
@@ -346,7 +347,7 @@ type heldServer struct {
 
 func (s *heldServer) Directories(format string) bool { return format == cmp.Or(s.directories, "apk") }
 
-func (s *heldServer) ServesName(_ context.Context, c virtual.Caller, x virtual.Exposure, name string, _ time.Time) (virtual.ProbeResult, error) {
+func (s *heldServer) ServesName(_ context.Context, c virtual.Caller, x virtual.Exposure, name string, _ virtual.Asking) (virtual.ProbeResult, error) {
 	if c.Publish != "" {
 		panic("the stored indexes are read with a path")
 	}
@@ -531,6 +532,86 @@ func TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes(t *
 		}
 		if len(s.read) != 0 || len(s.asked) != 0 || len(rows.FirstAsked) != 0 {
 			t.Errorf("read indexes %d times, asked %d questions and read the files of %v, want none", len(s.read), len(s.asked), rows.FirstAsked)
+		}
+	})
+}
+
+// dueServer is a name server whose stored index is due: a look leaves every name open, a question that may ask answers by renewed, and one
+// that goes by what is stored by stored.
+type dueServer struct {
+	*indexServer
+	renewed, stored map[string]virtual.ProbeResult
+
+	mu        sync.Mutex
+	questions map[virtual.Asking]int
+}
+
+func (s *dueServer) ServesName(_ context.Context, _ virtual.Caller, _ virtual.Exposure, name string, as virtual.Asking) (virtual.ProbeResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.questions[as]++
+	switch as.Mode {
+	case virtual.AskUntil:
+		return s.renewed[name], nil
+	case virtual.AskStored:
+		return s.stored[name], nil
+	}
+	return virtual.ProbeResult{Outcome: virtual.Undetermined}, nil
+}
+
+// TestR_REPO_048_AConfigurationChangeRenewsADueIndexOncePerPair: a pair of a configuration change whose index is due is looked at without a
+// request, then asked with the time the change began and its end; a name the renewal failed for says why and leaves the others of its pair
+// their answers. A pair beyond the bound of the probes is answered by what is stored, and unchecked where that decides nothing (R-REPO-048).
+// On a test clock, no data.
+func TestR_REPO_048_AConfigurationChangeRenewsADueIndexOncePerPair(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		not, served := virtual.ProbeResult{Outcome: virtual.NotServed}, virtual.ProbeResult{Outcome: virtual.Served}
+		s := &dueServer{
+			renewed: map[string]virtual.ProbeResult{
+				"failed": {Outcome: virtual.Undetermined, Why: virtual.WhyFailed}, "late": {Outcome: virtual.Undetermined, Why: virtual.WhyLate},
+				"free": not, "gained": served,
+			},
+			stored:    map[string]virtual.ProbeResult{"free": not, "gained": not, "void": {Outcome: virtual.Undetermined}},
+			questions: map[virtual.Asking]int{},
+		}
+		r, err := virtual.New(virtual.Options{
+			Router: &vt.Router{}, Decider: vt.NewDecider(t, specs("read"), grants()), Locals: vt.NewRows(), Remotes: vt.NewRemote(), Names: s,
+			Documents: func(string, string) (string, bool) { return "", true },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var cands []repository.ShadowCandidate
+		pair := func(i int, names ...string) {
+			v := vt.VirtualRepo(int64(100+i), fmt.Sprintf("v-%02d", i), 7200, nil, local, remote)
+			for _, n := range names {
+				cands = append(cands, repository.ShadowCandidate{Virtual: v, Local: local, Name: n, Remotes: []repository.Repository{remote}, AsStored: asStored(remote)})
+			}
+		}
+		pair(0, "failed", "free", "gained", "late")
+		for i := 1; i < virtual.ConfigShadowProbes; i++ {
+			pair(i, "gained")
+		}
+		pair(virtual.ConfigShadowProbes, "free", "gained", "void")
+		start := time.Now()
+		end := start.Add(10 * time.Second)
+		answers, err := r.ShadowAnswers(t.Context(), cands, end)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, want := range map[int]repository.ShadowAnswer{
+			0: repository.ShadowFailed, 1: repository.ShadowNotServed, 2: repository.ShadowServed, 3: repository.ShadowLate, 4: repository.ShadowServed,
+			len(cands) - 3: repository.ShadowNotServed, len(cands) - 2: repository.ShadowNotServed, len(cands) - 1: repository.ShadowUnchecked,
+		} {
+			if got := answers[cands[i].Key(remote)]; got != want {
+				t.Errorf("%s in %s answered %v, want %v", cands[i].Name, cands[i].Virtual.Name, got, want)
+			}
+		}
+		if want := map[virtual.Asking]int{
+			{Mode: virtual.AskLook}: virtual.ConfigShadowProbes + 1, {Mode: virtual.AskStored}: 3,
+			{Mode: virtual.AskUntil, Since: start, End: end}: virtual.ConfigShadowProbes + 3,
+		}; !maps.Equal(s.questions, want) {
+			t.Errorf("asked %v, want %v", s.questions, want)
 		}
 	})
 }

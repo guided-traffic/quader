@@ -43,6 +43,7 @@ import (
 	rpmdata "github.com/guided-traffic/quader/internal/formatdata/rpm"
 	"github.com/guided-traffic/quader/internal/formats"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -540,6 +541,11 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		e := e.at(t)
 		e.moved048()
 	})
+
+	t.Run("R-RPM-018 the names parsed before stay until the parse of a renewed repomd.xml ended", func(t *testing.T) {
+		e := e.at(t)
+		e.renewedNames()
+	})
 }
 
 // moved048 gives a remote whose root is parsed, and of which another root is recorded absent, another upstream address (R-REPO-048,
@@ -573,6 +579,7 @@ func (e *env) moved048() {
 	if got := e.st.NameAnswer(e.r, ask(nowhere)); got != testenv.NameNotServed {
 		t.Fatalf("a root the upstream does not serve: %s, want %s", got, testenv.NameNotServed)
 	}
+	e.st.NamesAfterHeader(e.r, e.admin, key, func() string { return e.st.NameAnswer(e.r, ask(nowhere)) })
 	e.st.NamesAfterMove(e.r, e.admin, key, ask(rpmstub.Root), testenv.NameNotServed,
 		func() testenv.Answer { return e.get(key, rpmstub.Packages[0].File()) })
 	if err := port.MarkRemoteRootAbsent(ctx, id, before, nowhere); err != nil {
@@ -690,7 +697,7 @@ func (e *env) offlineNames(libfoo, libbar rpmstub.Package) {
 	ask := func(q formats.NameQuery, name string, off bool) string {
 		t.Helper()
 		q.Name, q.Offline = name, off
-		served, known, err := formats.RemoteCapabilities("rpm").Names.ServesName(ctx, host, q)
+		served, known, err := formattest.NameFacts(formats.RemoteCapabilities("rpm").Names.ServesName(ctx, host, q))
 		switch {
 		case err != nil:
 			t.Fatal(err)

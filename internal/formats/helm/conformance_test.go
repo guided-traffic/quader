@@ -75,6 +75,10 @@ func conformance() formattest.Fixture {
 			{Spellings: []string{"Nginx"}},
 			{Spellings: []string{"my_chart.v2"}},
 		},
+		NameAnswers: &formattest.NamesFixture{ // check 42
+			Seed:  func(h *formattest.Host) error { twinOf(h).indexStored = true; return nil },
+			Query: formats.NameQuery{Name: "mine"}, Stored: []string{fileIndex},
+		},
 		OtherPackage: &formattest.OtherPackage{Name: "redis", Seed: push("redis", "1.0.0")},
 		// Check 31 copies a signed version: the archive leads the target's version and the provenance file joins it (R-HELM-012).
 		Copy:    &formattest.CopyFixture{Package: "nginx", Version: "1.0.0", Seed: signed},

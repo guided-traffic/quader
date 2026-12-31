@@ -148,6 +148,8 @@ type claim struct {
 	from int64
 	// superseded says that the claim gave up a pending generation of another file.
 	superseded bool
+	// readUS is the time the rows count for once they are the live ones (RemoteJobs.readAt).
+	readUS int64
 }
 
 // generations is the store a parse writes a generation through; pgGenerations is PostgreSQL's, a unit test gives its own. Every method
@@ -192,8 +194,9 @@ func (j *RemoteJobs) batchRows() int {
 // retires the generation and drops its rows, any other leaves it for the next parse to continue; the live generation stays.
 //
 // A run of the job that meets a parse of the same file outside the job yields to it and leaves a job for the case that it stops; a parse
-// outside the job, whose caller reads the rows next, waits for the swap of the one it meets (Q-DEB-176).
-func (j *RemoteJobs) writeGeneration(ctx context.Context, a ParseArgs, ref rows.IndexRef, file indexFile, kind parseKind) (parsed, again bool, err error) {
+// outside the job, whose caller reads the rows next, waits for the swap of the one it meets (Q-DEB-176). readUS is the time the rows count
+// for (readAt).
+func (j *RemoteJobs) writeGeneration(ctx context.Context, a ParseArgs, ref rows.IndexRef, file indexFile, kind parseKind, readUS int64) (parsed, again bool, err error) {
 	g := j.generations()
 	cl, state, err := g.claim(ctx, a, ref, kind)
 	for ; err == nil && state == claimBusy; cl, state, err = g.claim(ctx, a, ref, kind) {
@@ -209,6 +212,7 @@ func (j *RemoteJobs) writeGeneration(ctx context.Context, a ParseArgs, ref rows.
 	if err != nil || state != claimed {
 		return false, state == claimOutdated, err
 	}
+	cl.readUS = readUS
 	j.claimedIndex(a, cl)
 	c, current, err := j.fillGeneration(ctx, g, a, ref, cl, file)
 	newer := false
@@ -579,6 +583,7 @@ func (p pgGenerations) swap(ctx context.Context, a ParseArgs, ref rows.IndexRef,
 		newer = !found || listed.SHA256 != ref.SHA256
 		n, err := qs.DebRemoteSwapGeneration(ctx, q.DebRemoteSwapGenerationParams{
 			RepoID: a.RepoID, Dir: a.Dir, Path: a.Path, Generation: cl.gen, Writer: cl.writer, Entries: clamp32(c.Entries), Skipped: clamp32(c.Skipped),
+			ReadUs: cl.readUS,
 		})
 		if err != nil || n == 0 {
 			return err
