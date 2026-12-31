@@ -11566,3 +11566,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Vitest | one sentence of a failed download, one of a connection test and a German word of it | below 0.1 s | none | none measurable |
 
 No integration and no end-to-end case, and nothing for another format.
+
+## 684. What the reason of an answer's head past the bound adds (SRF-HEADSTAGE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/outbound` | one case of `TestR_UI_288_TheStagesOfAConnection`: a server with one header above the bound | 0.01 s | 300 KiB over the loopback interface | none measurable |
+| Unit, `internal/outbound` | `TestR_ARCH_028_AServersWordsAreNoBoundOfQuader`: two answers of a stub | 0.01 s | below 1 KiB | none measurable |
+| Vitest | one sentence of a failed stage | below 0.01 s | none | none measurable |
+
+No integration and no end-to-end case, and nothing for another format.

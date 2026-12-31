@@ -448,6 +448,8 @@ const (
 	// ReasonProxyCertificateUntrusted is a certificate of an outbound proxy at an https address that Quader does not accept.
 	ReasonProxyCertificateUntrusted = "proxy_certificate_untrusted"
 	ReasonSourceNetwork             = "source_network_unavailable"
+	// ReasonResponseHeadTooLarge is a bound of Quader's own ([MaxResponseHeadBytes]), not a fault of the connection.
+	ReasonResponseHeadTooLarge = "response_head_too_large"
 )
 
 // reasonOf words a failure: the reason a StageError names, else one read from the error, with the error's sentence scrubbed of
@@ -462,8 +464,11 @@ func (t *ConnectionTest) reasonOf(err error, bound time.Duration) (string, strin
 	}
 	detail := t.scrubbed(sentence(err, t.handed))
 	reason := FailureReason(err)
-	if reason == ReasonTimeout {
+	switch reason {
+	case ReasonTimeout:
 		detail = "no answer within " + bound.String()
+	case ReasonResponseHeadTooLarge:
+		detail = "the head of the answer is larger than " + strconv.Itoa(MaxResponseHeadBytes) + " bytes, the most Quader reads of one"
 	}
 	return reason, detail
 }
@@ -493,6 +498,8 @@ func FailureReason(err error) string {
 		return ReasonConnectionRefused
 	case errors.Is(err, syscall.EHOSTUNREACH), errors.Is(err, syscall.ENETUNREACH):
 		return ReasonUnreachable
+	case errors.Is(err, ErrResponseHeadTooLarge):
+		return ReasonResponseHeadTooLarge
 	}
 	if r := certificateReason(err); r != "" {
 		return r

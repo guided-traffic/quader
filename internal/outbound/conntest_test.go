@@ -423,6 +423,22 @@ func TestR_UI_288_TheStagesOfAConnection(t *testing.T) {
 		}
 	})
 
+	t.Run("an answer whose head is larger than Quader reads fails HTTP with the bound", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("X-Long", strings.Repeat("v", 300<<10))
+		}))
+		t.Cleanup(srv.Close)
+		ct := NewConnectionTest(New(allowLoopback()).Client(PurposeRemote), []string{"http", "credential", "format"})
+		defer ct.Close()
+		ct.Run(t.Context(), "http", 5*time.Second, getStage(ct, srv.URL))
+		r := ct.Result()
+		wantStates(t, r, StagePassed, StageSkipped, StagePassed, StageSkipped, StageFailed, StageNotReached, StageNotReached)
+		s := stageOf(t, r, "http")
+		if s.Reason != "response_head_too_large" || s.Detail != "the head of the answer is larger than 262144 bytes, the most Quader reads of one" {
+			t.Fatalf("http: %+v", s)
+		}
+	})
+
 	t.Run("a failed stage carries its last exchange without a secret", func(t *testing.T) {
 		const secret = "s3cr3t-value"
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

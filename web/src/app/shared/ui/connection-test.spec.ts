@@ -5,7 +5,7 @@ import { agentTestPassed, testStage } from '../../api/testing/fakes-agent-settin
 import { EXPIRED_KEYS, rpmUpstreamTest } from '../../api/testing/fakes-upstream-test';
 import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { ConnectionTest } from './connection-test';
-import { connectionTestReport, factValue, stageReason } from './connection-test-words';
+import { connectionTestReport, factValue, reasonText, stageReason } from './connection-test-words';
 
 const AT = new Date('2026-12-17T10:42:07Z');
 
@@ -155,6 +155,12 @@ describe('A connection test in stages (R-UI-288)', () => {
     const report = connectionTestReport(run, AT, 'en-GB');
     expect(report).toContain(`Reason: These keys have expired: ${EXPIRED_KEYS.join(', ')}. Paste the distribution's current key: a distribution often publishes the same key again with a later expiry.`);
     expect(report.split(EXPIRED_KEYS[0])).toHaveLength(2);
+  });
+
+  it("R-UI-288 an answer whose head is too large is said as a bound of Quader's own", () => {
+    expect(reasonText('response_head_too_large')).toBe(
+      'Quader refused the answer: its status line and headers are larger than 256\u00a0KiB, the most Quader reads. The server sends too many headers, or one that is too long.',
+    );
   });
 
   it("R-UI-288 a server's word is said in the reader's language, data stays as it is", () => {

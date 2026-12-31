@@ -21749,7 +21749,8 @@ refuse the whole document or take the other of two members (SR-022, SR-194).
 Status: **Decided by the development agent on 2026-12-24** (package SRF-PROXY-1, SR-029) — selected from the options below; it stands until
 the owner objects. Built: `MaxResponseHeadBytes` of [factory.go](../../internal/outbound/factory.go), `ErrResponseHeadTooLarge` of
 [roundtripper.go](../../internal/outbound/roundtripper.go). Tests: `TestR_ARCH_028_TheHeadOfAnAnswerIsBounded`,
-`TestR_ARCH_038_TheHeadOfALinksAnswerIsBounded`, `TestR_REPO_029_AHeadAboveTheBoundIsQuadersRefusal` (unit, milliseconds).
+`TestR_ARCH_028_AServersWordsAreNoBoundOfQuader`, `TestR_ARCH_038_TheHeadOfALinksAnswerIsBounded`,
+`TestR_REPO_029_AHeadAboveTheBoundIsQuadersRefusal` (unit, milliseconds).
 
 Context: Go's transport reads up to 10 MiB of a head into memory for each request.
 
@@ -21760,10 +21761,11 @@ Context: Go's transport reads up to 10 MiB of a head into memory for each reques
 | (c) Go's 10 MiB | Nothing to build | 256 fetches at once may hold 2.5 GiB of heads |
 
 **Choice:** (a). The refusal is Quader's own: `502 upstream_item_too_large` with the bound `upstream_head_bytes`, not retried, not counted
-toward the circuit. Over HTTP/1.1 the transport always names the cause. Over HTTP/2 it does so only when a field in the last frame of the
+toward the circuit. Only the transport's own words name it, never what a server sent. Over HTTP/1.1 the transport always names the cause. Over HTTP/2 it does so only when a field in the last frame of the
 head crosses the bound; a longer head, or one value above it, ends as a broken connection (`upstream_unreachable`, retried and counted),
-since it cannot be told from a real one. **Applied in the spec:** R-ARCH-022, [repositories-and-proxy.md](repositories-and-proxy.md)
-R-REPO-029, [remote-curation.md](remote-curation.md) R-CUR-034.
+since it cannot be told from a real one. A connection test names the bound as `response_head_too_large` where the transport does, and says
+`request_failed` otherwise. **Applied in the spec:** R-ARCH-022, [repositories-and-proxy.md](repositories-and-proxy.md)
+R-REPO-024, R-REPO-029, [remote-curation.md](remote-curation.md) R-CUR-034, [api-and-ui.md](api-and-ui.md) R-UI-288.
 
 ### Q-ARCH-1596 · What Quader reads out of a package is cleaned where it is written
 

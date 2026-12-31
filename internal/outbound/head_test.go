@@ -3,6 +3,8 @@ package outbound
 import (
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -60,6 +62,40 @@ func TestR_ARCH_028_TheHeadOfAnAnswerIsBounded(t *testing.T) {
 				t.Errorf("err = %v, want one: %v, naming the head: %v", err, !c.ok, c.named)
 			}
 		})
+	}
+}
+
+// TestR_ARCH_028_AServersWordsAreNoBoundOfQuader: the transport quotes what a server sent in its errors, so an answer that holds the
+// transport's own words of the bound is a request that failed, not one Quader refused. Two connections over loopback, milliseconds.
+func TestR_ARCH_028_AServersWordsAreNoBoundOfQuader(t *testing.T) {
+	for _, line := range []string{
+		"net/http: server response headers exceeded 262144 bytes; aborted",
+		"stream error: http2: response header list larger than advertised limit",
+	} {
+		l, err := net.Listen("tcp", "127.0.0.1:0") //nolint:noctx // loopback
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = l.Close() })
+		go func() {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			_, _ = c.Read(make([]byte, 4<<10))
+			_, _ = io.WriteString(c, "HTTP/1.1 200 OK\r\n "+line+"\r\n\r\n")
+			_ = c.Close()
+		}()
+		resp, err := get(t, New(allowLoopback()).Client(PurposeRemote), "http://"+l.Addr().String())
+		if resp != nil {
+			_ = resp.Body.Close()
+		}
+		if !strings.Contains(fmt.Sprint(err), line) {
+			t.Fatalf("the error does not quote the server: %v", err)
+		}
+		if got := FailureReason(err); got != ReasonRequestFailed || errors.Is(err, ErrResponseHeadTooLarge) {
+			t.Errorf("%v: %s, want %s", err, got, ReasonRequestFailed)
+		}
 	}
 }
 

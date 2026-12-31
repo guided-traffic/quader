@@ -59,6 +59,7 @@ const REASONS: Readonly<Record<string, string>> = {
   proxy_certificate_untrusted: $localize`:@@conntest.reason.proxy-certificate-untrusted:Quader does not accept the outbound proxy's certificate: its CA is not trusted, it has expired, or it is not issued for the proxy's name. The server was not reached.`,
   tls_failed: $localize`:@@conntest.reason.tls-failed:The secure connection failed.`,
   timeout: $localize`:@@conntest.reason.timeout:No answer in time.`,
+  response_head_too_large: $localize`:@@conntest.reason.response-head-too-large:Quader refused the answer: its status line and headers are larger than 256\u00a0KiB, the most Quader reads. The server sends too many headers, or one that is too long.`,
   request_failed: $localize`:@@conntest.reason.request-failed:The request failed.`,
   agent_endpoint_insecure: $localize`:@@conntest.reason.agent-insecure:Plain http is allowed only to a loopback address: use https.`,
   server_error: $localize`:@@conntest.reason.server-error:The server answered with an error: the API does not answer at this address.`,

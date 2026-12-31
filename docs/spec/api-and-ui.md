@@ -16277,6 +16277,10 @@ bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich 
 - **The stages fit the connection**: a remote repository's upstream ends with its credential and the format's probe, a CI issuer with
   its discovery document and its keys, a language model with its models list and a real request to the model that offers one harmless
   tool and passes only when the model answers with a call of it.
+- **A bound of Quader's own is named as Quader's**: in every connection test, an answer whose status line and headers are larger than Quader
+  reads fails the stage that asked with the reason `response_head_too_large`
+  ([Q-ARCH-1594](architecture.md#q-arch-1594--the-head-of-an-answer-is-read-up-to-256-kib)); the language model's test and a remote's upstream
+  fail at HTTP.
 - **One component** shows every test (`<quader-connection-test>`); a connection test added later uses it from the start (CLAUDE.md,
   "A connection test shows its stages"). Its list of stages is the shared `<quader-stages>`
   ([stages.ts](../../web/src/app/shared/ui/stages.ts)), which a failed download's row shows too (R-UI-299,
