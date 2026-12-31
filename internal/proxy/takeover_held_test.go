@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -58,12 +59,23 @@ func (w *waitWorld) bothWait(t *testing.T) {
 	close(w.items.gate)
 }
 
+// raises is the signal of a flight whose one request is rq.
+func (e *Engine) raises(t *testing.T, f kv.FlightKey, rq Request, st *reqState) {
+	t.Helper()
+	fl := &flight{}
+	defer e.counts(fl, rq, st)()
+	e.raiseTakeover(t.Context(), f, rq, fl)
+}
+
 func isStored(t *testing.T, what string, results <-chan flightResult) {
 	t.Helper()
 	if res := within(t, what, 5*time.Second, results); !res.stored {
 		t.Fatalf("%s: %+v", what, res)
 	}
 }
+
+// windowed is an engine that keeps a window of the files it stages for a client.
+var windowed = &Engine{o: Options{Config: config.Proxy{StagedFills: config.ProxyStagedFills{ReadWindow: config.MiB}}}}
 
 func TestR_REPO_078_AClientThatIsHeldAnywayIsToldFromOneThatStreams(t *testing.T) {
 	whole := &reqState{stream: &stream{}, reader: &taker{}}
@@ -81,7 +93,7 @@ func TestR_REPO_078_AClientThatIsHeldAnywayIsToldFromOneThatStreams(t *testing.T
 		{"a document is no artifact", Request{Kind: Metadata, Adapter: sharingAdapter{}}, &reqState{}, client{spooled: true, staged: true}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got := clientOf(c.rq, c.st)
+			got := windowed.clientOf(c.rq, c.st)
 			if got != c.want {
 				t.Fatalf("%+v, want %+v", got, c.want)
 			}
@@ -94,42 +106,65 @@ func TestR_REPO_078_AClientThatIsHeldAnywayIsToldFromOneThatStreams(t *testing.T
 	}
 }
 
-// A client that asks for a part gets it as its own fetch receives it, so it takes a background fetch over like one that asks for the whole
-// file; not one of a file that is staged, of which no part lies in the spool.
-func TestR_REPO_078_AClientThatAsksForAPartTakesOverWhatItsOwnFetchWouldSpool(t *testing.T) {
+// A client that asks for a part gets it as its own fetch receives it, from the spooled file or from the window of a staged one, so it takes
+// a background fetch over like one that asks for the whole file; but not for a part of what is staged, which no fetch reads back, and of no
+// staged file where the replica keeps no window.
+func TestR_REPO_078_AClientThatAsksForAPartTakesOverWhatItsOwnFetchReachesFirst(t *testing.T) {
 	sum := make([]byte, 32)
 	bound := repository.RemoteSettings{Integrity: repository.RemoteIntegrity{ChecksumPolicy: repository.ChecksumVerifyIfAvailable}}
 	for _, c := range []struct {
-		name string
-		ask  ArrivingAnswer
-		rq   Request
-		want client
+		name   string
+		ask    ArrivingAnswer
+		begins int64
+		rq     Request
+		want   client
 	}{
-		{"a part", ArrivingAnswer{}, Request{}, client{spooled: true}},
-		{"the last bytes alone, which wait for the checks", ArrivingAnswer{Suffix: withheldTail}, Request{}, client{}},
-		{"more than the last bytes", ArrivingAnswer{Suffix: withheldTail + 1}, Request{}, client{spooled: true}},
-		{"a tag of a file without a digest", ArrivingAnswer{Tagged: true}, Request{}, client{}},
-		{"a tag of a file with one", ArrivingAnswer{Tagged: true}, Request{Remote: Remote{Settings: bound}, Expected: Digests{SHA256: sum}}, client{spooled: true}},
+		{"a part at the file's start", ArrivingAnswer{}, 0, Request{}, client{spooled: true, staged: true}},
+		{"a part behind it", ArrivingAnswer{}, 70_000, Request{}, client{spooled: true, staged: true, from: 70_000}},
+		{"the last bytes alone, which wait for the checks", ArrivingAnswer{Suffix: withheldTail}, 0, Request{}, client{}},
+		{"more than the last bytes", ArrivingAnswer{Suffix: withheldTail + 1}, 0, Request{}, client{spooled: true, staged: true}},
+		{"a tag of a file without a digest", ArrivingAnswer{Tagged: true}, 0, Request{}, client{}},
+		{"a tag of a file with one", ArrivingAnswer{Tagged: true}, 0, Request{Remote: Remote{Settings: bound}, Expected: Digests{SHA256: sum}}, client{spooled: true, staged: true}},
 	} {
-		t.Run(c.name, func(t *testing.T) {
+		t.Run("R-REPO-078 "+c.name, func(t *testing.T) {
 			rq := c.rq
 			rq.Kind, rq.Adapter, rq.Arriving = Artifact, sharingAdapter{}, &c.ask
-			got := clientOf(rq, &reqState{reader: &taker{}})
-			if got != c.want {
-				t.Fatalf("%+v, want %+v", got, c.want)
+			st, f := &reqState{reader: &taker{}, begins: c.begins}, kv.NewFlightKey(7, "", "file", "")
+			spooled := client{spooled: c.want.spooled}
+			for of, got := range map[client]client{c.want: windowed.clientOf(rq, st), spooled: (&Engine{}).clientOf(rq, st)} {
+				if got != of {
+					t.Errorf("%+v, want %+v", got, of)
+				}
+				if key, read := readTakeover(takeoverPayload(f, got)); key != f.String() || read != got {
+					t.Errorf("read back as %q %+v, want %q %+v", key, read, f.String(), got)
+				}
 			}
 		})
 	}
+	part := func(from int64) client { return client{spooled: true, staged: true, from: from} }
 	for _, c := range []struct {
 		name   string
-		staged bool
+		stages bool
+		staged int64
+		ranges bool
+		c      client
 		waits  bool
-	}{{"a spooled file is taken over", false, false}, {"a staged one is waited for", true, true}} {
-		t.Run(c.name, func(t *testing.T) {
+	}{
+		{"a spooled file is taken over", false, 0, true, client{spooled: true}, false},
+		{"a staged one is waited for where no window is kept", true, 0, true, client{spooled: true}, true},
+		{"one of which nothing is staged is taken over", true, 0, true, part(8 << 10), false},
+		{"a part behind what is staged takes it over", true, 4 << 10, true, part(4 << 10), false},
+		{"a part that begins in it waits", true, 4 << 10, true, part(4<<10 - 1), true},
+		{"a part whose begin is not known waits", true, 4 << 10, true, part(0), true},
+		{"one whose rest the upstream does not send alone is taken over", true, 4 << 10, false, part(1), false},
+	} {
+		t.Run("R-REPO-078 "+c.name, func(t *testing.T) {
 			w := newWaitWorld(t, 8<<10, true)
-			w.fl.transfer.Load().stages = c.staged
+			tr := w.fl.transfer.Load()
+			tr.stages, tr.ranges = c.stages, c.ranges
+			tr.keep(c.staged)
 			// as another replica's client asks: by the payload of the signal
-			w.e.onTakeover([]string{takeoverPayload(w.rem.flightKey("file", ""), client{spooled: true})}, false)
+			w.e.onTakeover([]string{takeoverPayload(w.rem.flightKey("file", ""), c.c)}, false)
 			if waits := len(w.timers.started()) == 1; waits != c.waits {
 				t.Fatalf("the client waits: %v, want %v", waits, c.waits)
 			}
@@ -162,7 +197,7 @@ func TestR_REPO_078_AHeldClientWaitsForABackgroundFetchAsLongAsItMoves(t *testin
 		{"R-REPO-078 any client waits for one whose stage its own fetch would continue", true, func(w *waitWorld) {
 			tr := w.fl.transfer.Load()
 			tr.ranges = true
-			tr.keep()
+			tr.keep(begun)
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -260,16 +295,16 @@ func TestR_REPO_078_TheSignalOfATakeOverSaysThatItsClientIsHeld(t *testing.T) {
 
 	sig := &raised{}
 	clients := &Engine{o: Options{Signals: sig, Flights: heldFlights{}, Now: w.clk.now}, slots: newSlots(64, nil), throttled: map[string]time.Time{}}
-	clients.raiseTakeover(t.Context(), f, w.artifact("file"), &reqState{})
+	clients.raises(t, f, w.artifact("file"), &reqState{})
 	rq := w.artifact("file")
 	rq.Arriving = &ArrivingAnswer{}
-	clients.raiseTakeover(t.Context(), f, rq, &reqState{stream: &stream{}, reader: &taker{}})
+	clients.raises(t, f, rq, &reqState{stream: &stream{}, reader: &taker{}})
 	if got, want := sig.all(), cluster.AreaFlightTakeover+" "+f.String(); len(got) != 2 || got[0] != want+".held" || got[1] != want {
 		t.Fatalf("signals %q, want the flight's key with the mark and without", got)
 	}
 
 	// What names no flight does nothing, a batch without payloads included.
-	w.e.onTakeover([]string{f.String() + ".held.held", f.String() + ".other", ".held", ""}, false)
+	w.e.onTakeover([]string{f.String() + ".held.held", f.String() + ".other", f.String() + ".from=", f.String() + ".from=0", f.String() + ".from=-1", ".held", ""}, false)
 	w.e.onTakeover(nil, true)
 	w.e.onTakeover([]string{f.String() + ".held"}, false)
 	if n := len(w.timers.started()); n != 1 {

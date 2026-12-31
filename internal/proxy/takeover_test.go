@@ -170,11 +170,11 @@ func TestR_REPO_055_AClientsTakeOverOfABackgroundFetchOpensNoYieldWindow(t *test
 		f, st := w.rem.flightKey("trickle-a", ""), &reqState{stream: &stream{}, reader: &taker{}}
 		rq := w.artifact("trickle-a")
 		rq.Arriving = &ArrivingAnswer{}
-		clients.raiseTakeover(t.Context(), f, rq, st)
-		clients.raiseTakeover(t.Context(), f, rq, st) // a second round within the second raises nothing
-		bgRq := w.artifact("trickle-a")
+		clients.raises(t, f, rq, st)
+		clients.raises(t, f, rq, st) // a second round within the second raises nothing
+		bgRq := rq
 		bgRq.Priority = PriorityBackground
-		clients.raiseTakeover(t.Context(), f, bgRq, st) // a background request takes nothing over
+		clients.raises(t, f, bgRq, st) // a background request takes nothing over
 		if got := bus.all(); len(got) != 1 || got[0] != cluster.AreaFlightTakeover+" "+f.String() {
 			t.Fatalf("signals %v, want one flight_takeover with the flight's key", got)
 		}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"sync"
@@ -24,7 +25,8 @@ import (
 //	                     └──takeoverGrace − settling is over──▶ cut, as above
 //
 // A client that is held, whose own fetch would send it no byte before the commit either, gains nothing by taking over (Q-REPO-733). It
-// waits as long as the fetch moves, and the fetch is cut when the upstream sent nothing for takeoverGrace.
+// waits as long as the fetch moves, and the fetch is cut when the upstream sent nothing for takeoverGrace. So does every client of a staged
+// file whose background fetch a client took over within the bound of a wait ([takenOver]).
 
 const (
 	// takeoverGrace is the longest a client waits for a background fetch it could take over. The shortest read timeout of the clients is
@@ -70,25 +72,42 @@ const (
 // takeover is the wait of the clients that asked for the file of a flight's background fetch; flight.mu guards it.
 type takeover struct {
 	stop func() bool // ends the timer that looks at the fetch or cuts it
-	// held says that every client that waits is held: they wait as long as the fetch moves, not for takeoverGrace.
+	// held says that every client that waits is held: they wait as long as the fetch moves, not for takeoverGrace. c is what they would get
+	// of a fetch of their own.
 	held bool
+	c    client
 	// outcome is what the wait came to when the fetch was cut, "" before.
 	outcome string
 }
 
 // client is what a request that asks for the file of a background fetch would get of a fetch of its own before the commit: bytes of a file
-// that is spooled ([readsEarly]), and of one that is staged ([fetcher.tees]). It gets neither, and is held, when it asks for the headers
-// alone or for what only the stored file answers, when the format's hook reads the file first, and when a gate judges the stored item.
-type client struct{ spooled, staged bool }
+// that is spooled ([readsEarly]), and of one that is staged, from its stream ([fetcher.tees]) or from the window ([fetcher.offerWindow]).
+// It gets neither, and is held, when it asks for the headers alone or for what only the stored file answers, when the format's hook reads
+// the file first, and when a gate judges the stored item.
+type client struct {
+	spooled, staged bool
+	// from is the first byte of the part of a staged file it reads, 0 for the whole file and where its headers do not say it
+	// ([reqState].begins).
+	from int64
+}
 
-func clientOf(rq Request, st *reqState) client {
+func (e *Engine) clientOf(rq Request, st *reqState) client {
 	if rq.Kind != Artifact {
 		return client{spooled: true, staged: true} // a document is waited for by nobody longer than its fetch
 	}
 	if inspectedHeld(rq) || rq.HoldFill {
 		return client{}
 	}
-	return client{spooled: readsEarly(rq, st), staged: st.stream != nil}
+	c := client{spooled: readsEarly(rq, st), staged: st.stream != nil}
+	if c.spooled && !c.staged && e.o.Config.StagedFills.ReadWindow > 0 {
+		c.staged, c.from = true, st.begins
+	}
+	return c
+}
+
+// with is what c or d would get, the part that begins last standing for the parts.
+func (c client) with(d client) client {
+	return client{spooled: c.spooled || d.spooled, staged: c.staged || d.staged, from: max(c.from, d.from)}
 }
 
 // held says that a fetch of the client's own would send it no byte of the file of t before the commit; t is nil for a fetch without an
@@ -97,7 +116,7 @@ func (c client) held(t *transfer) bool {
 	switch {
 	case t == nil:
 		return !c.spooled && !c.staged
-	case t.holdsClients():
+	case t.holdsClient(c.from):
 		return true
 	case t.stages:
 		return !c.staged
@@ -105,24 +124,91 @@ func (c client) held(t *transfer) bool {
 	return !c.spooled
 }
 
+// takenOver remembers the files whose background fetch a client took over on this replica, for proxy.fetch_wait_timeout_seconds: the
+// client's own fetch may end before it holds a slot, and the background fetch that runs again then is not cut a second time.
+type takenOver struct {
+	mu sync.Mutex
+	at map[string]time.Time // by flight key
+}
+
+// maxTakenOver bounds the files remembered. While that many are, every file counts as taken over: a client waits rather than cuts a fetch
+// nobody would remember.
+const maxTakenOver = 4096
+
+// note remembers the file of key.
+func (m *takenOver) note(key string, now time.Time, within time.Duration) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.full(now, within) {
+		return
+	}
+	if m.at == nil {
+		m.at = map[string]time.Time{}
+	}
+	m.at[key] = now
+}
+
+// has says that the file of key was taken over within the time.
+func (m *takenOver) has(key string, now time.Time, within time.Duration) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	at, ok := m.at[key]
+	return ok && now.Sub(at) < within || m.full(now, within)
+}
+
+// full drops what is over and says whether there is no room for one more. The caller holds mu.
+func (m *takenOver) full(now time.Time, within time.Duration) bool {
+	if len(m.at) < maxTakenOver {
+		return false
+	}
+	maps.DeleteFunc(m.at, func(_ string, at time.Time) bool { return now.Sub(at) >= within })
+	return len(m.at) >= maxTakenOver
+}
+
+// takenBefore says that the background fetch of fl is not cut for a client that asks for the file: another client did so within the bound of
+// a wait, and the file is staged, or the fetch that runs again has no answer yet that says so.
+func (e *Engine) takenBefore(fl *flight) bool {
+	t := fl.transfer.Load()
+	return fl.bg.kind == Artifact && (t == nil || t.stages) && e.taken.has(fl.key, e.now(), e.o.Config.FetchWaitTimeout())
+}
+
+// takes notes that a client took the background fetch of fl over.
+func (e *Engine) takes(fl *flight) {
+	if fl.bg.kind == Artifact {
+		e.taken.note(fl.key, e.now(), e.o.Config.FetchWaitTimeout())
+	}
+}
+
+// waitedFor is [Engine.moving] for a background fetch; one that runs again after a take-over is also waited for until it has its answer,
+// which the remote's own time limits bound.
+func (e *Engine) waitedFor(fl *flight) (left time.Duration, ok bool) {
+	if fl.transfer.Load() == nil && !e.draining.Load() && e.takenBefore(fl) {
+		return takeoverGrace, true
+	}
+	return e.moving(fl)
+}
+
 // takeOver answers a client's request for the file of the background fetch that leads fl. A fetch past its exchange is left, as ever.
 func (e *Engine) takeOver(fl *flight, c client) {
-	held := c.held(fl.transfer.Load())
+	held := c.held(fl.transfer.Load()) || e.takenBefore(fl)
 	run := fl.bg.hold.run
 	if !e.slots.exchanging(run) {
 		e.shorten(fl) // the client waits for the commit (H-2927)
 		return
 	}
 	limit, almost := e.almostDone(fl)
-	left, moves := e.moving(fl)
+	left, moves := e.waitedFor(fl)
 	fl.mu.Lock()
 	defer fl.mu.Unlock()
 	w := fl.takeover
 	switch {
 	case fl.ended, w != nil && (held || !w.held):
+		if w != nil {
+			w.c = w.c.with(c)
+		}
 		return // it waits with the clients before it, and no longer
 	case held && moves:
-		w = &takeover{held: true}
+		w = &takeover{held: true, c: c}
 		e.watch(fl, w, left)
 	case !held && almost:
 		if w != nil {
@@ -140,6 +226,7 @@ func (e *Engine) takeOver(fl *flight, c client) {
 			fl.takeover = w
 		}
 		w.outcome = takeoverCut
+		e.takes(fl)
 		return
 	default:
 		return // it ended its exchange meanwhile
@@ -157,7 +244,11 @@ func (e *Engine) watch(fl *flight, w *takeover, d time.Duration) {
 		if fl.ended || fl.takeover != w || !e.slots.exchanging(fl.bg.hold.run) {
 			return
 		}
-		if left, ok := e.moving(fl); ok {
+		if t := fl.transfer.Load(); t != nil && !t.stages && !w.c.held(t) {
+			e.cut(fl, w, takeoverOverdue, errTakenOver) // they waited for its answer: the file is spooled, and their own fetch sends it to them
+			return
+		}
+		if left, ok := e.waitedFor(fl); ok {
 			e.watch(fl, w, left)
 			return
 		}
@@ -169,6 +260,7 @@ func (e *Engine) watch(fl *flight, w *takeover, d time.Duration) {
 func (e *Engine) cut(fl *flight, w *takeover, outcome string, why error) {
 	if !fl.ended && fl.takeover == w && e.slots.preemptRun(fl.bg.hold.run, why) {
 		w.outcome = outcome
+		e.takes(fl)
 	}
 }
 
@@ -272,9 +364,10 @@ type transfer struct {
 	from, next mark
 	last       time.Time // when the last bytes arrived
 	asked      time.Time // since when a read waits for the upstream, zero while none does
-	// staged says that a fetch which takes over continues behind bytes this one staged, and so sends its client none (Q-STOR-856);
-	// ranges that the upstream answers the request of the rest.
-	staged, ranges bool
+	// staged is how much of the file is staged: a fetch that takes over continues behind it, and has none of it for a client
+	// (Q-STOR-856). ranges says that the upstream answers the request of the rest.
+	staged int64
+	ranges bool
 	// paced says whether the request that leads the fetch paces it now ([fetcher.pacedNow]), nil before the body is read.
 	paced func() bool
 }
@@ -323,22 +416,22 @@ func (t *transfer) isPaced() bool {
 	return by == nil || by()
 }
 
-// keep notes that a part of the file is staged for a later fetch to go on from.
-func (t *transfer) keep() {
+// keep notes that n more bytes of the file are staged for a later fetch to go on from.
+func (t *transfer) keep(n int64) {
 	if t == nil {
 		return
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.staged = true
+	t.staged += n
 }
 
-// holdsClients says that no fetch of this file sends a client a byte before the commit: one without an announced length is not streamed
-// (R-REPO-040), and one that continues a stage cannot read its first bytes back (Q-STOR-856).
-func (t *transfer) holdsClients() bool {
+// holdsClient says that no fetch of this file sends a client that reads it from a byte on anything before the commit: one without an
+// announced length is not streamed (R-REPO-040), and one that continues a stage cannot read that back (Q-STOR-856).
+func (t *transfer) holdsClient(from int64) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.rest < 0 || t.staged && t.ranges
+	return t.rest < 0 || t.ranges && from < t.staged
 }
 
 // add ends a read that brought n bytes.
@@ -471,7 +564,7 @@ func (f *fetcher) measure(resp *http.Response) io.ReadCloser {
 	}
 	f.transfer = newTransfer(f.e.now, begun, length, rest, class)
 	f.transfer.stages = stages
-	f.transfer.staged = f.res.continuing()
+	f.transfer.staged = f.res.from
 	f.transfer.ranges = f.res.continuing() || strings.EqualFold(resp.Header.Get("Accept-Ranges"), "bytes")
 	f.fl.transfer.Store(f.transfer)
 	if !background && rest >= 0 {

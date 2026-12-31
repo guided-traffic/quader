@@ -220,7 +220,7 @@ func (e *Engine) preemptFlight(rq Request, st *reqState, fl *flight) {
 	if fl.bg == nil || !e.mayTakeOver(rq) {
 		return
 	}
-	e.takeOver(fl, clientOf(rq, st))
+	e.takeOver(fl, e.clientOf(rq, st))
 }
 
 // onTakeover is the handler of flight_takeover: a payload is a flight's key, with the mark of its client, and the background fetch
@@ -262,44 +262,105 @@ func (e *Engine) acquireFlight(ctx context.Context, f kv.FlightKey, rq Request) 
 	return e.o.Flights.Acquire(ctx, f)
 }
 
-// raiseTakeover is rule 1 across replicas: a client's request that is about to wait for a flight another process holds for a background
-// fetch raises flight_takeover with the flight's key, at most once a second per flight, with the mark of its client. The holder pre-empts that fetch
-// unless it is past its exchange, and releases the flight failed, which ends the wait. A lock that cannot be read raises nothing: the
-// request waits as R-REPO-026 says.
-func (e *Engine) raiseTakeover(ctx context.Context, f kv.FlightKey, rq Request, st *reqState) {
-	if e.o.Signals == nil || !e.mayTakeOver(rq) {
+// raiseTakeover is rule 1 across replicas: a flight that is about to wait for another process's, held for a background fetch, raises
+// flight_takeover with the flight's key and the mark of its clients, at most once a second per flight and kind of mark. The holder pre-empts
+// that fetch unless it is past its exchange, and releases the flight failed, which ends the wait. The fetch that follows is that of rq,
+// which leads the flight: while it could not run ([Engine.mayTakeOver]), nothing is raised, whoever waits. A lock that cannot be read raises
+// nothing: the flight waits as R-REPO-026 says.
+func (e *Engine) raiseTakeover(ctx context.Context, f kv.FlightKey, rq Request, fl *flight) {
+	if e.o.Signals == nil || rq.background() {
 		return
 	}
-	payload := takeoverPayload(f, clientOf(rq, st))
-	if m, err := e.o.Flights.Marks(ctx, f); err == nil && m.Background && e.throttle("flight_takeover\x00"+payload, yieldEvery) {
-		e.o.Signals.Publish(cluster.AreaFlightTakeover, payload)
+	m, err := e.o.Flights.Marks(ctx, f)
+	fl.mu.Lock()
+	fl.behind, fl.told = err == nil && m.Background, nil
+	fl.mu.Unlock()
+	if err == nil && m.Background && e.mayTakeOver(rq) {
+		e.tellHolder(f, fl, e.takesOver(fl))
 	}
 }
 
+// tellHolder raises the signal for the clients c of fl, unless one of its kind went out within the second: [Engine.tellsMore] finds then
+// that the holder was not told.
+func (e *Engine) tellHolder(f kv.FlightKey, fl *flight, c client) {
+	if !e.throttle("flight_takeover\x00"+f.String()+c.mark(), yieldEvery) {
+		return
+	}
+	e.o.Signals.Publish(cluster.AreaFlightTakeover, takeoverPayload(f, c))
+	fl.mu.Lock()
+	defer fl.mu.Unlock()
+	fl.told = &c
+}
+
+// tellsMore says that a background fetch holds the lock fl waits for and that its process does not know yet what fl's clients would get of
+// the fetch of rq, which leads fl: the signal was left out, a client joined that gets more, or rq could not fetch before.
+func (e *Engine) tellsMore(rq Request, fl *flight) (c client, ok bool) {
+	fl.mu.Lock()
+	behind, told := fl.behind, fl.told
+	fl.mu.Unlock()
+	if !behind || !e.mayTakeOver(rq) {
+		return client{}, false
+	}
+	c = e.takesOver(fl)
+	if told != nil {
+		c = told.with(c)
+	}
+	return c, told == nil || c != *told
+}
+
+// takesOver is what the clients that wait for fl would get of a fetch that one of them leads, all in one.
+func (e *Engine) takesOver(fl *flight) (c client) {
+	fl.mu.Lock()
+	defer fl.mu.Unlock()
+	for st, rq := range fl.asks {
+		c = c.with(e.clientOf(rq, st))
+	}
+	return c
+}
+
 // The marks end the payload of a flight_takeover, by what the client would get early of a fetch of its own ([client]): nothing, only a file
-// that is spooled (it asks for a part), only one that is staged (it asks for the whole file with what the stored file answers).
+// that is spooled (it asks for a part, and the replica keeps no window of a staged file), only one that is staged (it asks for the whole
+// file with what the stored file answers), or a file from a byte on, whose number follows. Without a mark it is the file from its start.
 const (
 	heldMark   = ".held"
 	partMark   = ".part"
 	stagedMark = ".staged"
+	fromMark   = ".from="
 )
+
+// mark is the kind of the client's mark, "" for none.
+func (c client) mark() string {
+	switch {
+	case c.spooled && c.staged && c.from > 0:
+		return fromMark
+	case c.spooled && c.staged:
+		return ""
+	case c.spooled:
+		return partMark
+	case c.staged:
+		return stagedMark
+	}
+	return heldMark
+}
 
 // takeoverPayload is the payload of flight_takeover: the flight's key, and the mark of its client.
 func takeoverPayload(f kv.FlightKey, c client) string {
-	switch {
-	case c.spooled && c.staged:
-		return f.String()
-	case c.spooled:
-		return f.String() + partMark
-	case c.staged:
-		return f.String() + stagedMark
+	p := f.String() + c.mark()
+	if c.mark() == fromMark {
+		p += strconv.FormatInt(c.from, 10)
 	}
-	return f.String() + heldMark
+	return p
 }
 
 // readTakeover reads a payload of flight_takeover.
 func readTakeover(p string) (key string, c client) {
 	key, mark, marked := strings.Cut(p, ".")
+	if n, ok := strings.CutPrefix("."+mark, fromMark); ok {
+		if from, err := strconv.ParseInt(n, 10, 64); err == nil && from > 0 {
+			return key, client{spooled: true, staged: true, from: from}
+		}
+		return p, client{}
+	}
 	switch "." + mark {
 	case partMark:
 		return key, client{spooled: true}

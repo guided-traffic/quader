@@ -88,6 +88,8 @@ type flight struct {
 	// bg is the background slot of the request that leads the flight, nil for a client's: a client's request that finds the flight
 	// takes it over while its upstream exchange runs (R-REPO-078 rule 1). Set when the flight is made, never changed.
 	bg *bgSlot
+	// key is the flight's key, by which the replica remembers that its background fetch was taken over ([takenOver]).
+	key string
 	// runEnded says that the fetch was cancelled because the background request that led it has gone.
 	runEnded atomic.Bool
 	flightTakeover
@@ -104,6 +106,11 @@ type flight struct {
 	streams atomic.Int64
 	// near counts the requests that wait for the flight and are no part far into the file ([Engine.farPart]).
 	near atomic.Int64
+	// asks are the client's requests that wait for the flight, behind says that it waits for a background fetch of another process, and told
+	// what that process was told of them, nil for nothing ([Engine.raiseTakeover]). mu guards them.
+	asks   map[*reqState]Request
+	behind bool
+	told   *client
 
 	// The fetch's place while it waits (R-REPO-026): until the fetch holds its slot, it is cancelled with errAbandoned when the
 	// last request that waits for it has lost its client, so that a fetch nobody waits for does not queue outside
@@ -251,7 +258,7 @@ func (e *Engine) joinOrLead(key string, rq Request) (*flight, bool) {
 	}
 	fl := &flight{
 		done: make(chan struct{}), arrived: make(chan struct{}),
-		bg: slotLeader(rq), contest: newContest(rq.spoolKey()), version: rq.Remote.Repo.Version,
+		bg: slotLeader(rq), key: key, contest: newContest(rq.spoolKey()), version: rq.Remote.Repo.Version,
 	}
 	e.flights[key] = fl
 	return fl, true
@@ -468,9 +475,10 @@ func (e *Engine) runFlight(reqCtx context.Context, f kv.FlightKey, key string, f
 }
 
 // streamsTo counts a request that waits for the flight until left is called, if a fetch that began now would send its client the file from
-// the first byte on: a whole GET of an artifact that nothing holds. A part and a held request get nothing earlier from a second fetch.
-func (fl *flight) streamsTo(rq Request, st *reqState) (left func()) {
-	if c := clientOf(rq, st); rq.Kind != Artifact || !c.spooled || !c.staged {
+// the first byte on: a whole GET of an artifact that nothing holds (c is its [Engine.clientOf]). A second fetch begins at the file's start
+// and reaches a part no sooner than the first, and a held request gets nothing early of either.
+func (fl *flight) streamsTo(rq Request, st *reqState, c client) (left func()) {
+	if rq.Kind != Artifact || st.stream == nil || !c.spooled || !c.staged {
 		return func() {}
 	}
 	fl.streams.Add(1)
@@ -533,7 +541,7 @@ loop:
 			break loop
 		}
 		st.role = roleWaiter // another replica holds the flight: whatever follows, we waited
-		e.raiseTakeover(ctx, f, rq, st)
+		e.raiseTakeover(ctx, f, rq, fl)
 		res, decided, stop := e.waitOnce(ctx, f, rq, st, waitUntil, fl, follows)
 		if decided {
 			return res
@@ -606,7 +614,7 @@ func (e *Engine) waitOnce(ctx context.Context, f kv.FlightKey, rq Request, st *r
 	wctx, end := context.WithCancelCause(wctx)
 	defer end(nil)
 	if fl != nil && rq.Kind == Artifact {
-		e.lookBeside(wctx, f, fl, follows, end)
+		e.lookBeside(wctx, f, rq, fl, follows, end)
 	}
 	outcome, err := e.o.Flights.Wait(wctx, f)
 	switch {

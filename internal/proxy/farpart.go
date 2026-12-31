@@ -57,14 +57,32 @@ func (e *Engine) farPart(rq Request, st *reqState) bool {
 }
 
 // counts notes a request that waits for fl until left is called: as one that would read a fetch of its own as it comes
-// ([flight.streamsTo]), and as one that waits no longer than the bound.
+// ([flight.streamsTo]), as one that may take over a background fetch the flight waits for, and as one that waits no longer than the bound.
 func (e *Engine) counts(fl *flight, rq Request, st *reqState) (left func()) {
-	unstream := fl.streamsTo(rq, st)
+	unstream, unask := fl.streamsTo(rq, st, e.clientOf(rq, st)), fl.asksFor(rq, st)
 	if e.farPart(rq, st) {
-		return unstream
+		return func() { unask(); unstream() }
 	}
 	fl.near.Add(1)
-	return func() { fl.near.Add(-1); unstream() }
+	return func() { fl.near.Add(-1); unask(); unstream() }
+}
+
+// asksFor notes a client's request that waits for the flight until left is called.
+func (fl *flight) asksFor(rq Request, st *reqState) (left func()) {
+	if rq.background() {
+		return func() {}
+	}
+	fl.mu.Lock()
+	defer fl.mu.Unlock()
+	if fl.asks == nil {
+		fl.asks = map[*reqState]Request{}
+	}
+	fl.asks[st] = rq
+	return func() {
+		fl.mu.Lock()
+		defer fl.mu.Unlock()
+		delete(fl.asks, st)
+	}
 }
 
 // follow says on the lock of a client's flight whether its fetch moves and nothing of its own request paces it.

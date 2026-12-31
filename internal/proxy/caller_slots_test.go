@@ -298,7 +298,7 @@ func TestR_REPO_078_ACallerAtItsPartTakesNoBackgroundFetchOver(t *testing.T) {
 		t.Fatal("a caller at its part cancelled the background fetch")
 	}
 	f := w.rem.flightKey("trickle", "")
-	w.e.raiseTakeover(t.Context(), f, rq, &reqState{}) // the background fetch runs on another replica
+	w.e.raises(t, f, rq, &reqState{}) // the background fetch runs on another replica
 	if got := bus.all(); len(got) != 0 {
 		t.Fatalf("a caller at its part raised %v", got)
 	}
@@ -317,7 +317,7 @@ func TestR_REPO_078_ACallerAtItsPartTakesNoBackgroundFetchOver(t *testing.T) {
 		t.Errorf("alice's answer: %+v", res)
 	}
 	w.e.o.Flights = heldFlights{}
-	w.e.raiseTakeover(t.Context(), f, rq, &reqState{})
+	w.e.raises(t, f, rq, &reqState{})
 	if got := bus.all(); len(got) != 1 || !strings.HasPrefix(got[0], cluster.AreaFlightTakeover+" ") {
 		t.Errorf("another caller raised %v, want one take-over", got)
 	}

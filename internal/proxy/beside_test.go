@@ -443,7 +443,7 @@ func TestR_REPO_026_ALookAtTheHoldersLockIsOneRead(t *testing.T) {
 			}
 			ctx, end := context.WithCancelCause(context.Background())
 			defer end(nil)
-			w.e.lookBeside(ctx, f, fl, !c.stream, end)
+			w.e.lookBeside(ctx, f, w.artifact("file"), fl, !c.stream, end)
 			if cause := context.Cause(ctx); !errors.Is(cause, c.ends) || w.other.reads.Load() != 2 {
 				t.Errorf("the look: %v after %d reads, want %v after 1", cause, w.other.reads.Load()-1, c.ends)
 			}

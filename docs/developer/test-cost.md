@@ -12433,3 +12433,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `proxy` | `TestR_REPO_026_AnotherReplicaFollowsAFetchThatGoesOn` holds the lock itself and asserts its two counts in every run | 12.6 s for the whole case | as before, and two writes to Valkey | none measurable |
 
 With 25 formats nothing grows: a format's tests use the kit's cache and do not run the table.
+
+## 760. What a part that takes a background fetch over adds (SRF-RANGEBACKGROUND-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | seven tests of `takeover_part_test.go`, and the tables of `takeover_held_test.go` with seven cases of a fetch | 0.5 s with the race detector | 256 KiB a request, in memory | none measurable |
+| Unit, `internal/blob` | the look at the room in `TestR_STOR_004_ThePartOfAStagedFillIsHeldOnItsCallersShare` | milliseconds | none | none measurable |
+
+No integration and no end-to-end case. With 25 formats nothing grows: the engine is tested once.

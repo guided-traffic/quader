@@ -187,7 +187,9 @@ func (a slotAsk) at(rem Remote) slotAsk {
 }
 
 // mayTakeOver says that a client's request could fetch what a background fetch brings: one whose caller's part is held waits for that fetch
-// instead of cancelling it for a fetch of its own that finds no slot (R-REPO-078 rule 1).
+// instead of cancelling it for a fetch of its own that finds no slot, or no room for a part on its caller's share of the spool (R-REPO-078
+// rule 1). How large the file is only the background fetch's replica knows.
 func (e *Engine) mayTakeOver(rq Request) bool {
-	return !rq.background() && e.slots.roomFor(slotAsk{caller: rq.Caller.SpoolKey}.at(rq.Remote))
+	return !rq.background() && e.slots.roomFor(slotAsk{caller: rq.Caller.SpoolKey}.at(rq.Remote)) &&
+		(rq.Kind != Artifact || e.o.Stager == nil || e.o.Spool.PartFits(e.o.Stager.PartSize(), rq.Caller.SpoolKey))
 }

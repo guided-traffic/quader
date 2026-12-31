@@ -1,6 +1,9 @@
 package blob
 
-import "sync"
+import (
+	"slices"
+	"sync"
+)
 
 // PartHold is the part of a staged fill the spool holds at a time (storage.md R-STOR-118), on the share of the caller that fetches it
 // (R-STOR-004): from the start of the fill to its end, so that no part is refused in the middle of a file. The budget is taken by each
@@ -29,6 +32,27 @@ func (s *Spool) HoldPart(n int64, caller string) (*PartHold, error) {
 			return nil, no.err
 		}
 	}
+}
+
+// PartFits says whether [Spool.HoldPart] would find room for the part, and changes nothing: the windows that would give way to it count as
+// room. What another body of caller takes until then it does not know.
+func (s *Spool) PartFits(n int64, caller string) bool {
+	if s == nil || caller == "" || n <= s.memThreshold {
+		return true
+	}
+	s.mu.Lock()
+	short, windows := int64(0), slices.Clone(s.windows)
+	if s.beyondShare(n, caller, 0) {
+		held := s.byCaller[caller]
+		short = min(held, held+n-s.share)
+	}
+	s.mu.Unlock()
+	for _, w := range windows { // the lock is not held while a window is called ([Spool.yield])
+		if short > 0 && w.yields(true, caller) {
+			short -= w.room
+		}
+	}
+	return short <= 0
 }
 
 // KeepPart is [Spool.HoldPart] of a fill that has begun and refuses nothing: the body of unknown length that turned out longer than its

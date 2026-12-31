@@ -153,10 +153,17 @@ func TestR_STOR_004_ThePartOfAStagedFillIsHeldOnItsCallersShare(t *testing.T) {
 	first := hold(n, "alice")
 	w := window(t, s, 100*n, 0, n, "alice")
 	retain(t, w, "bob")
+	if !s.PartFits(n, "alice") {
+		t.Fatal("a look at the room does not count the window that gives way to a part")
+	}
+	wantHeld(t, s, "after the look", n, map[string]int64{"alice": 2 * n, "bob": n})
 	second := hold(n, "alice") // takes the window back from her alone
 	wantHeld(t, s, "with two parts", n, map[string]int64{"alice": 2 * n, "bob": n})
 	if _, err := s.HoldPart(n, "alice"); !errors.Is(err, ErrSpoolShare) {
 		t.Fatalf("a part beyond the share: %v", err)
+	}
+	if s.PartFits(n, "alice") || !s.PartFits(n, "bob") || !s.PartFits(n, "") {
+		t.Fatal("a look at the room says otherwise than the part finds it")
 	}
 	third := s.KeepPart(n, "alice")
 	wantHeld(t, s, "with a part no share refuses", n, map[string]int64{"alice": 3 * n, "bob": n})

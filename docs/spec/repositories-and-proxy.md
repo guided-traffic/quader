@@ -5731,7 +5731,7 @@ sequenceDiagram
   W->>V: AcquireBackground (token ends in .bg)
   C->>V: Acquire: held
   C->>V: Marks: a background fetch
-  C-->>W: flight_takeover (the flight's key; .held: the client gets no byte early, .part: only of a spooled file, .staged: only of a staged one)
+  C-->>W: flight_takeover (the flight's key; .from=<n>: the client asks for a part from byte n on, .held: it gets no byte early, .part: only of a spooled file, .staged: only of a staged one)
   alt received and stored within 2 s at its pace
     W->>V: the lock expires 1 s after its last renewal
     W->>V: Release stored
@@ -5759,14 +5759,18 @@ sequenceDiagram
    fetch of its own and streams it (R-REPO-041). Where the pre-empted fetch left a stage, the client's fetch continues it and the client is
    answered once the file is committed ([storage.md](storage.md) Q-STOR-856, H-4632). On the background fetch's own replica the
    client's request pre-empts it directly, a follower of another background request notwithstanding; on another replica it reads the flight
-   lock's mark of a background holder and raises the signal `flight_takeover` with the flight's key, marked `.held` for a held client,
-   `.part` for one that only a spooled file answers early and `.staged` for one that only a staged file does, at most once a second per flight, and
-   the holder's process pre-empts that fetch alone. The take-overs of one coalescing window reach it key by key, in as many messages as
+   lock's mark of a background holder and raises the signal `flight_takeover` with the flight's key, marked `.from=<n>` for a client
+   that asks for a part from byte n on, `.held` for a held client, `.part` for one that only a spooled file answers early (a part, where
+   `proxy.staged_fills.read_window` is 0) and `.staged` for one that only a staged file does, at most once a second per flight and kind of
+   mark, and the holder's process pre-empts that fetch alone. A client whose signal that limit left out, or that joined the waiting flight
+   and gets more of a fetch of its own, is told at the flight's next look at the lock, every 2 s. The take-overs of one coalescing window reach it key by key, in as many messages as
    they need; a batch that names no flight does nothing
    ([Q-ARCH-1299](architecture.md#q-arch-1299--a-batch-of-signals-too-large-for-one-message-is-sent-as-several)). A take-over opens no yield window and pre-empts no other background fetch
    ([Q-REPO-604](#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window)): the client waits for no slot, and its own
-   fetch takes one as any client fetch does, raising `mirror_yield` if it has to wait (R-REPO-055). A client whose caller holds its part of
-   the fetch slots (R-REPO-040) takes nothing over: its own fetch would find no slot, so it waits for the background fetch. A background
+   fetch takes one as any client fetch does, raising `mirror_yield` if it has to wait (R-REPO-055). A flight takes a
+   background fetch over only where the request that leads it has a free place among the fetch slots (R-REPO-040) and room for a part on its
+   share of the spool ([storage.md](storage.md) R-STOR-118): the fetch that follows is that request's own. Else it waits for the background
+   fetch. The mark names what all its waiting clients would get. A background
    fetch past its exchange (Q-REPO-235) is not pre-empted; a client then waits for its commit
    ([H-2927](#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing)).
    The end of a background run is no answer for a client that joined its download: it fetches for itself.
@@ -5790,11 +5794,13 @@ sequenceDiagram
    | Held | Who knows it |
    |---|---|
    | a `HEAD`, or a range that only the stored file answers: several, a suffix of at most 64 KiB, a condition of the table in R-REPO-026 | the client's replica: the signal's mark `.held` |
-   | a client that asks for a part, of a fetch above one part that would be staged: its own fetch would be too | the client's replica says that it asks for a part (the mark `.part`), the fetch's replica knows the size |
+   | a client that asks for a part that begins before the end of what the fetch has staged, or for the last bytes of a file whose length is not known | the client's replica says where the part begins (the mark `.from`), the fetch's replica knows its stage |
+   | a client that asks for a part of a file that is staged, where the replica keeps no window (`proxy.staged_fills.read_window: 0`) | the client's replica says so (the mark `.part`), the fetch's replica knows the size |
    | a client that asks for the whole file with a condition only the stored file answers, of a fetch that would be spooled | the client's replica says so (the mark `.staged`), the fetch's replica knows the size |
    | a format whose hook reads the file before a client gets it (Ansible Galaxy, Hex, NuGet, pub, Terraform) | the client's replica |
    | a strict malware gate or a signature gate | the client's replica |
-   | any client of a fetch that has staged a part, whose upstream answers `Accept-Ranges: bytes` or has answered a range: a take-over would continue the stage (H-4632) | the fetch's replica |
+   | any client of a fetch that has staged a part, whose upstream answers `Accept-Ranges: bytes` or has answered a range: a take-over would continue the stage (H-4632); except for a part behind the stage, which the client's own fetch reaches ([Q-REPO-166280](#q-repo-166280--a-part-behind-what-is-staged-takes-a-background-fetch-over)) | the fetch's replica |
+   | any client of a staged file whose background fetch a client took over on the same replica within `proxy.fetch_wait_timeout_seconds`, also while the fetch that runs again has no answer yet | the fetch's replica |
    | any client of a fetch whose answer has no length: it is streamed to nobody (R-REPO-040) | the fetch's replica |
 
    The fetch moves as long as no read waits 2 s for the upstream; the time in which it stores a part does not count. Then, or when its
@@ -5840,8 +5846,21 @@ Acceptance criteria:
 - Unit (`internal/proxy`, `TestR_REPO_078_AHeldClientWaitsForABackgroundFetchAsLongAsItMoves`), on the same clock: a held client waits for
   a fetch that has just begun, any client for one without a length or with a staged part; a fetch that stands still, has no answer yet or
   whose replica shuts down is cut, at once or at the next look; a client that is not held cuts it, or waits at most 2 s.
-- Unit (`internal/proxy`, `TestR_REPO_078_AClientThatAsksForAPartTakesOverWhatItsOwnFetchWouldSpool`): a client that asks for a part cuts
-  the background fetch of a file that is spooled and waits for one that is staged, as the signal of another replica says it.
+- Unit (`internal/proxy`, `TestR_REPO_078_AClientThatAsksForAPartTakesOverWhatItsOwnFetchReachesFirst`): a client that asks for a part cuts
+  the background fetch of a file that is spooled, and of one that is staged up to the part; it waits for one whose stage holds the part's
+  first byte and, without a window, for every staged one, as the signal of another replica says it.
+- Unit (`internal/proxy`, `TestR_REPO_078_APartBehindWhatABackgroundFetchHasStagedIsReadBeforeTheFileIsStored`): the client reads its part
+  before the upstream has sent the file's last bytes, the next part is read from the same fetch, the upstream was asked for the rest
+  only, and the file is stored although both clients have gone.
+- Unit (`internal/proxy`, `TestR_REPO_078_APartTakesNothingOverThatItsOwnFetchCouldNotBring`): a part that begins in the stage, and one
+  whose caller's share of the spool has no room, are served from the file the background fetch stores.
+- Unit (`internal/proxy`, `TestR_REPO_078_AWaitingFlightTellsTheHolderOfItsPartsAtItsNextLook`): a part that joins a waiting flight, and
+  one whose signal was left out, raise the signal at the next look, and nothing is raised again that the holder knows, nor while the
+  request that leads the flight could not fetch.
+- Unit (`internal/proxy`, `TestR_REPO_078_ABackgroundFetchIsTakenOverOnceWithinTheBoundOfAWait`): a client takes the fetch over and leaves
+  before its own holds a slot; the background fetch that runs again, before its answer and after it, continues the stage and serves the next
+  part from the stored file. `TestR_REPO_078_WhatWasTakenOverIsRememberedForTheBoundOfAWait`: after the bound, and for a spooled file, it is
+  taken over again; what is remembered is bounded.
 - Integration (`proxy`, `TestR_REPO_078_ARangeOfAFileAWorkerDownloadsWaitsForTheDownload`): a range asked of one replica while a worker
   downloads the file waits past the wait's bound and is served from the store; the upstream is asked once.
 - Integration (`proxy`, `TestR_REPO_078_AWorkerThatDiesWhileAClientWaitsHoldsItNoLonger`): a worker that let a client wait loses its
@@ -5864,7 +5883,8 @@ Acceptance criteria:
   verified against the SHA-256 its address fixes.
 
 Tests: `TestR_REPO_078_*` of [largefiles_test.go](../../internal/proxy/largefiles_test.go), of
-[takeover_wait_test.go](../../internal/proxy/takeover_wait_test.go), [takeover_held_test.go](../../internal/proxy/takeover_held_test.go) and of
+[takeover_wait_test.go](../../internal/proxy/takeover_wait_test.go), [takeover_held_test.go](../../internal/proxy/takeover_held_test.go),
+[takeover_part_test.go](../../internal/proxy/takeover_part_test.go) and of
 [signal_coalescer_test.go](../../internal/cluster/signal_coalescer_test.go), `TestR_REPO_055_AClientsTakeOver…` of
 [takeover_test.go](../../internal/proxy/takeover_test.go),
 [ratelimit_test.go](../../internal/proxy/upstream/ratelimit_test.go), [valkey_flight_test.go](../../internal/cluster/kv/valkey_flight_test.go)
@@ -16594,7 +16614,8 @@ reading while the object store takes a part.
 
 - **Not held is still first.** A client that streams cuts a fetch held ones wait for, unless it is almost done; the held ones then wait for
   its fetch (H-2927).
-- **A stage counts once it is sure to be continued:** a part is recorded, and the upstream said or showed that it answers ranges. One
+- **A stage counts once it is sure to be continued,** for what begins before its end
+  ([Q-REPO-166280](#q-repo-166280--a-part-behind-what-is-staged-takes-a-background-fetch-over)): a part is recorded, and the upstream said or showed that it answers ranges. One
   that ignores them gives the client the whole file from its first byte, which streams.
 - **A file of up to 64 KiB** is held back too (the withheld tail), and has no rule of its own: it is almost done by Q-REPO-731.
 - **No answer yet:** cut, as before. Nothing is received that could be lost.
@@ -16620,7 +16641,7 @@ How the holder learns it:
 
 | Option | For | Against |
 |---|---|---|
-| (a) The payload is the flight's key, with a mark behind it for a client that its own fetch would send no byte early: `.held`, `.part`, `.staged` (rule 1) (chosen) | One message; the holder adds what it knows itself | A second form to check |
+| (a) The payload is the flight's key, with a mark behind it for a client that its own fetch would send no byte early, or only a part: `.held`, `.part`, `.staged`, `.from=<n>` (rule 1) (chosen) | One message; the holder adds what it knows itself | A second form to check |
 | (b) A signal area of its own | The old payload stays | Two areas for one question, whose messages may cross |
 | (c) The holder derives it from its own request | No payload | It cannot know a range or a gate |
 
@@ -18962,6 +18983,40 @@ out:
 
 **Applied in the spec:** R-REPO-079, Q-ARCH-150140, [formats/conan.md](formats/conan.md) R-CONAN-017.
 
+### Q-REPO-166280 · A part behind what is staged takes a background fetch over
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-RANGEBACKGROUND-1) — selected from the options below; it stands
+until the owner objects. **Built:** `client`, `clientOf` and `transfer.holdsClient` of [takeover.go](../../internal/proxy/takeover.go),
+`takeoverPayload`, `readTakeover` and `tellsMore` of [background.go](../../internal/proxy/background.go), `mayTakeOver` of
+[caller_slots.go](../../internal/proxy/caller_slots.go), `takenOver` of [takeover.go](../../internal/proxy/takeover.go), `Spool.PartFits` of [spool_part.go](../../internal/blob/spool_part.go). Tests: the
+acceptance criteria of R-REPO-078 rule 1.
+
+Context: a client's own fetch continues what a background fetch has staged and gives its clients the window of what arrives
+(Q-REPO-102450). A part that begins behind the stage is read as soon as that fetch reaches it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A background fetch offers its file to the clients of its own process | Nothing is fetched twice | Helps only where one process has both roles; the chart runs the background fetches in the `worker`, apart from the pods that answer clients |
+| (b) A client that asks for a part behind the stage takes the fetch over (chosen) | Works in every installation, with what the client's own fetch does already | The part in flight is fetched again |
+| (c) Every part waits for the commit | One request | The client gets no byte for the whole transfer of a large file |
+
+**Choice:** (b).
+
+- **A background fetch offers its file to nobody.** With Compose, where one process has both roles, a take-over of a spooled file therefore
+  fetches it again, and a client of the whole file that meets a staged part waits for the commit.
+- **One take-over ends the background fetch.** The client's fetch continues the stage and, once it holds its fetch slot, runs to its end,
+  also when its clients leave; further parts join it and read its window. Where it does not come to that, the stage stays for the next fetch
+  of the file, and a background fetch of that file is not taken over again on the same replica within `proxy.fetch_wait_timeout_seconds`: a
+  part waits for the stored file. The replica remembers up to 4096 such files; while it remembers that many, every staged file counts as one.
+  A spooled file is not concerned: its client gets the bytes of its own fetch from the first one on.
+- **A part whose first byte the request does not say** (a range from the end, a condition whose digest is not known) counts as one from the
+  file's start.
+- **A fetch beside another replica's** (Q-REPO-85320) is begun for a client of the whole file alone: a second fetch starts at the file's
+  first byte and reaches a part no sooner.
+
+**Applied in the spec:** R-REPO-078 rule 1, Q-REPO-733, Q-REPO-734, H-2927; [architecture.md](architecture.md) R-ARCH-018;
+[isolation-and-coordination.md](../security/isolation-and-coordination.md).
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -19155,7 +19210,7 @@ every format:
 | asks for a file that is staged, at a place the fetch has passed by more than `proxy.staged_fills.read_window` (256 MiB), or before the first byte a continued fill fetches itself; or for one announced without a length | for the commit; a reader that had begun is silent until then and goes on from the stored file, the first client of the whole file never is |
 | asks for a staged file whose window the spool had no room for or took back for a body, or reads one while its caller's own bodies need the caller's share | for the commit |
 | of a fill held from its clients (R-REPO-041) | for the checks and the commit |
-| of a background fetch past its exchange, or held anyway (R-REPO-078 rule 1) | for the commit |
+| of a background fetch past its exchange, or for what it has staged already (R-REPO-078 rule 1) | for the commit |
 | has all but the last 64 KiB | for the checks, and for the commit unless the address fixes the digest (R-REPO-078 rule 2) |
 
 A resume after a dropped connection is such a request while the first fetch runs on, detached; a drain cancels a fill still running 5 s

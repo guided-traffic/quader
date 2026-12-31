@@ -265,7 +265,7 @@ func (f *fetcher) ingestStaged(ctx context.Context, body io.Reader, resp *http.R
 	o := uploads.FillOptions{
 		Path: f.rq.Path, Declared: resp.ContentLength, Facts: f.stageFacts(resp),
 		Refused:  func(err error) bool { return errors.Is(err, errTooLargeBody) },
-		Recorded: func(n int64) { AttemptLogOf(ctx).staged(n); f.transfer.keep() },
+		Recorded: func(n int64) { AttemptLogOf(ctx).staged(n); f.transfer.keep(n) },
 	}
 	var (
 		fill stagedFill

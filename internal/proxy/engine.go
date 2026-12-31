@@ -236,6 +236,7 @@ type Engine struct {
 
 	tmu       sync.Mutex
 	throttled map[string]time.Time
+	taken     takenOver
 
 	// umu guards unrepaired: when a fill of a lost item last left it lost, by item (Q-REPO-205).
 	umu        sync.Mutex
