@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -142,14 +143,15 @@ func TestR_SIG_070_ReleasesPreviewImpactAndTheAPI(t *testing.T) {
 	})
 
 	e.call("POST", "/api/v1/signatures/anchors", e.tokRita, map[string]any{
-		"key": "release-key", "title": "Release key", "kind": "openpgp", "openpgp": map[string]string{"keys": string(k1.public)},
+		"key": "second-key", "title": "Second key", "kind": "openpgp", "openpgp": map[string]string{"keys": string(k2.public)},
 	}, http.StatusCreated)
 	e.call("POST", "/api/v1/signatures/anchors", e.tokRita, map[string]any{
-		"key": "second-key", "title": "Second key", "kind": "openpgp", "openpgp": map[string]string{"keys": string(k2.public)},
+		"key": "release-key", "title": "Release key", "kind": "openpgp", "openpgp": map[string]string{"keys": string(k1.public)},
 	}, http.StatusCreated)
 	e.waitFor("the trust of a.bin", signedTrust, "1", "files-internal", "tools/a.bin")
 	e.waitFor("the trust of b.bin's two signatures", signedTrust, "2", "files-internal", "tools/b.bin")
 	e.waitFor("the trust of c.bin", signedTrust, "1", "files-second", "tools/c.bin")
+	e.gatePasses("files-internal", "tools/a.bin") // by the release key, whose anchor is the last created: the replica holds both
 
 	t.Run("R-SIG-070 a file the gate passes cannot be released", func(t *testing.T) {
 		e := e.at(t)
@@ -318,6 +320,20 @@ func TestR_SIG_070_ReleasesPreviewImpactAndTheAPI(t *testing.T) {
 	})
 }
 
+// gatePasses waits until the replica's gate passes a file, at most 10 s: a stored trust row counts once the replica's snapshot of anchors
+// and blocks holds its anchor, within the propagation bound (R-SIG-066). It reads the file's signatures answer, which records no refusal.
+func (e *trustEnv) gatePasses(repo, path string) {
+	e.t.Helper()
+	var gate any
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		gate = e.call("GET", "/api/v1/projects/web/repositories/"+repo+"/signatures?path="+path, e.tokRita, nil, http.StatusOK).JSON(e.t)["gate"]
+		if g, _ := gate.(map[string]any); g["decision"] == "pass" {
+			return
+		}
+	}
+	e.t.Fatalf("the gate of %s does not pass %s: %v", repo, path, gate)
+}
+
 // blockReleases: r.bin of files-internal was released while its signer (the release key) was unknown, d.bin of files-second is signed by a
 // third key no anchor knows and released. The impact of a block lists each apart with its release and counts neither (Q-SIG-424); the
 // installation's list answers both to a reader of web and an auditor, none to a caller without a grant, and filters by repository, by a
@@ -402,8 +418,10 @@ func blockReleases(t *testing.T, e *trustEnv, u gateUsers, k1 releaseKey, sha fu
 	if got := list(u.tokAuditor, "", http.StatusOK); len(got) != 1 || got[0]["sha256"] != dSum {
 		t.Fatalf("after the block that withdrew r.bin's release: %v", got)
 	}
-	if download("files-internal", "tools/r.bin") != http.StatusForbidden {
-		t.Fatal("r.bin is served after its release was withdrawn with the block")
+	// Without its release r.bin still passes by the release key's anchor until the replica's snapshot of anchors and blocks holds the block,
+	// within the propagation bound (R-SIG-066).
+	if p := e.eventually(e.r, "files-internal/tools/r.bin", http.StatusForbidden).JSON(t); p["reason"] != "blocked" {
+		t.Fatalf("r.bin after its release was withdrawn with the block: %v", p)
 	}
 	cause := e.st.Text(`SELECT details->>'cause' || ' ' || (details->>'block') FROM audit_event WHERE action = 'signature.release.withdrawn' AND details->>'sha256' = $1`, sha("tools/r.bin"))
 	if want := "signature.signer.blocked " + strconv.FormatFloat(blk["id"].(float64), 'f', 0, 64); cause != want {

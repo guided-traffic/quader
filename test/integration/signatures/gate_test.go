@@ -84,14 +84,14 @@ func (e *gateEnv) anchorRelease(k releaseKey) string {
 }
 
 // download is a GET (or HEAD) of /files/ on a replica.
-func (e *gateEnv) download(r *testenv.Replica, method, path string, hdr ...string) testenv.Answer {
+func (e *trustEnv) download(r *testenv.Replica, method, path string, hdr ...string) testenv.Answer {
 	e.t.Helper()
 	return e.st.Do(r, method, "/files/web/"+path, e.tokRita, nil, hdr...)
 }
 
 // eventually repeats a download until it answers the status, at most 10 s: a change reaches every replica within the propagation bound.
 // When the time is up it prints the file's signatures and the signature jobs (testenv.SignatureDiagnosis), which the gate decides by.
-func (e *gateEnv) eventually(r *testenv.Replica, path string, status int) testenv.Answer {
+func (e *trustEnv) eventually(r *testenv.Replica, path string, status int) testenv.Answer {
 	e.t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	var a testenv.Answer
