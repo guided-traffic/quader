@@ -63,7 +63,7 @@ describe("The screens' upload of a Helm chart (R-HELM-011)", () => {
     const file = await tgz(entry('gateway/Chart.yaml', 'name: gateway\nversion: 1.4.0\n'));
     const prov = new Blob(['-----BEGIN PGP SIGNED MESSAGE-----']);
     const t = api(async () => stored());
-    await expect(t.api.publish('web/charts', file, prov)).resolves.toEqual({ name: 'gateway', version: '1.4.0', provenance: true });
+    await expect(t.api.publish('web/charts', file, prov)).resolves.toEqual({ name: 'gateway', version: '1.4.0', provenance: true, provenanceFailure: null });
     expect(t.post).toHaveBeenCalledWith('/api/v1/projects/web/repositories/charts/upload-tokens');
     expect(t.put.mock.calls.map((c) => [c[1], c[2]])).toEqual([
       ['/files/web/charts/charts/gateway/gateway-1.4.0.tgz', file],
@@ -78,7 +78,7 @@ describe("The screens' upload of a Helm chart (R-HELM-011)", () => {
       if (n++ === 0) throw elsewhere;
       return stored();
     });
-    await expect(r.api.publish('web/charts', new Blob(['unread']), null)).resolves.toEqual({ name: 'nginx', version: '1.0.0', provenance: false });
+    await expect(r.api.publish('web/charts', new Blob(['unread']), null)).resolves.toEqual({ name: 'nginx', version: '1.0.0', provenance: false, provenanceFailure: null });
     expect(r.put.mock.calls.map((c) => c[1])).toEqual(['/files/web/charts/chart.tgz', '/files/web/charts/charts/nginx/nginx-1.0.0.tgz']);
 
     // Any other refusal is the answer, after one upload, and the token is revoked.
@@ -89,5 +89,24 @@ describe("The screens' upload of a Helm chart (R-HELM-011)", () => {
     await expect(x.api.publish('web/charts', file, prov)).rejects.toBe(exists);
     expect(x.put).toHaveBeenCalledOnce();
     expect(x.del).toHaveBeenCalledOnce();
+  });
+
+  it('R-HELM-011 a stored chart is published whatever becomes of its provenance file: a refusal is named beside it, a cancel is none', async () => {
+    const file = await tgz(entry('gateway/Chart.yaml', 'name: gateway\nversion: 1.4.0\n'));
+    const prov = new Blob(['another chart']);
+    const second = (failure: Error) => {
+      let n = 0;
+      return api(async () => {
+        if (n++ === 1) throw failure;
+        return stored();
+      });
+    };
+    const refusal = new ApiError(400, { code: 'invalid_provenance', status: 400 }, 'r-3');
+    const refused = second(refusal);
+    await expect(refused.api.publish('web/charts', file, prov)).resolves.toEqual({ name: 'gateway', version: '1.4.0', provenance: false, provenanceFailure: refusal });
+    expect(refused.put).toHaveBeenCalledTimes(2);
+    expect(refused.del).toHaveBeenCalledOnce();
+    const cancelled = second(new DOMException('The upload was cancelled.', 'AbortError'));
+    await expect(cancelled.api.publish('web/charts', file, prov)).resolves.toEqual({ name: 'gateway', version: '1.4.0', provenance: false, provenanceFailure: null });
   });
 });

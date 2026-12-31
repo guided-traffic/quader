@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { HelmApi } from '../../../api/helm-api';
 import { ApiError } from '../../../api/problem';
@@ -13,13 +14,14 @@ import { HelmUploadData, HelmUploadDialog } from './helm-upload-dialog';
 async function open(setup?: (api: FakeHelmApi) => void) {
   TestBed.resetTestingModule();
   const close = vi.fn();
+  const keys = new Subject<KeyboardEvent>();
   await TestBed.configureTestingModule({
     imports: [HelmUploadDialog],
     providers: [
       provideRouter([{ path: '**', children: [] }]),
       ...provideFakeApis(),
       { provide: DIALOG_DATA, useValue: { repository: 'web/charts' } satisfies HelmUploadData },
-      { provide: DialogRef, useValue: { close } },
+      { provide: DialogRef, useValue: { close, backdropClick: new Subject<MouseEvent>(), keydownEvents: keys } },
     ],
   }).compileComponents();
   const api = TestBed.inject(HelmApi) as FakeHelmApi;
@@ -38,7 +40,11 @@ async function open(setup?: (api: FakeHelmApi) => void) {
     buttonOf(root, 'Upload').click();
     await settle(fixture);
   };
-  return { fixture, root, api, close, choose, upload };
+  const escape = async (): Promise<void> => {
+    keys.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await settle(fixture);
+  };
+  return { fixture, root, api, close, choose, upload, escape };
 }
 
 function buttonOf(root: ParentNode, label: string): HTMLButtonElement {
@@ -71,5 +77,41 @@ describe('Upload chart of a Helm repository (R-HELM-011)', () => {
     expect(text(d.root.querySelector('quader-error-notice')!)).toContain('gateway 1.4.0 is published');
     expect(text(d.root.querySelector('.name')!)).toBe('gateway-1.4.0.tgz');
     await expectAccessible(d.root);
+  });
+
+  it('R-HELM-011 a chart stored without its refused provenance file is named as published with the reason, takes another .prov alone, and closes as published', async () => {
+    const refusal = new ApiError(400, { code: 'invalid_provenance', status: 400, detail: 'The provenance file names another archive.' }, 'r-2');
+    const d = await open((api) => (api.provenanceRefused = refusal));
+    await d.choose('gateway-1.4.0.tgz', 'other-1.0.0.tgz.prov');
+    await d.upload();
+    const outcome = (): string => text(d.root.querySelector('[data-testid="helm-upload-outcome"]')!);
+    expect(outcome()).toBe('The chart is published without its provenance file: gateway 1.4.0');
+    expect(d.root.querySelector('quader-error-notice')).not.toBeNull();
+    expect(text(d.root.querySelector('.name')!)).toBe('other-1.0.0.tgz.prov');
+    await expectAccessible(d.root);
+
+    // An archive is not taken again; the chosen .prov goes alone, and its refusal stands as the first one did.
+    await d.choose('gateway-1.4.0.tgz');
+    expect(text(d.root.querySelector('.name')!)).toBe('other-1.0.0.tgz.prov');
+    buttonOf(d.root, 'Upload provenance file').click();
+    await settle(d.fixture);
+    expect(d.root.querySelector('quader-error-notice')).not.toBeNull();
+    await d.escape();
+    expect(d.close).toHaveBeenLastCalledWith(true);
+
+    d.api.provenanceRefused = null;
+    await d.choose('gateway-1.4.0.tgz.prov');
+    expect(d.root.querySelector('quader-error-notice')).toBeNull();
+    buttonOf(d.root, 'Upload provenance file').click();
+    await settle(d.fixture);
+    expect(d.api.calls).toHaveLength(1);
+    expect(d.api.provenanceCalls).toEqual([
+      { ref: 'web/charts', chart: 'gateway 1.4.0', file: 512 },
+      { ref: 'web/charts', chart: 'gateway 1.4.0', file: 1024 },
+    ]);
+    expect(outcome()).toBe('The chart is published with its provenance file: gateway 1.4.0');
+    expect(d.root.querySelector('a.btn-confirm')?.getAttribute('href')).toBe('/projects/web/packages/helm/gateway@1.4.0');
+    buttonOf(d.root, 'Close').click();
+    expect(d.close).toHaveBeenLastCalledWith(true);
   });
 });

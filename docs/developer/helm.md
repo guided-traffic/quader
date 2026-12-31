@@ -146,8 +146,8 @@ same blocks for both, with **Images** and **Provenance** for Helm.
 
 | File | Responsibility |
 |---|---|
-| [helm-api.ts](../../web/src/app/api/helm-api.ts) | **Upload chart** (Q-HELM-36): reads `Chart.yaml` with `readTopEntry` of [tar-gz.ts](../../web/src/app/api/tar-gz.ts), puts the archive at its path through `/files/`, follows `canonicalPath` once, puts the `.prov` beside it |
-| [helm-upload-dialog.ts](../../web/src/app/features/repositories/content/helm-upload-dialog.ts) | The dialog of the repository's toolbar: an archive and its `.prov`, the outcome with a link to the version |
+| [helm-api.ts](../../web/src/app/api/helm-api.ts) | **Upload chart** (Q-HELM-36): reads `Chart.yaml` with `readTopEntry` of [tar-gz.ts](../../web/src/app/api/tar-gz.ts), puts the archive at its path through `/files/`, follows `canonicalPath` once, puts the `.prov` beside it; a `.prov` that fails is `provenanceFailure` of a published chart, and `publishProvenance` sends one alone (Q-HELM-31990) |
+| [helm-upload-dialog.ts](../../web/src/app/features/repositories/content/helm-upload-dialog.ts) | The dialog of the repository's toolbar: an archive and its `.prov`, the outcome with a link to the version, or with the reason why the `.prov` is not stored and a field for another |
 | [deprecation-dialog.ts](../../web/src/app/features/packages/deprecation-dialog.ts) | Helm's deprecation sets the flag alone, no message field (Q-UI-2060) |
 | [clients.ts](../../web/src/app/features/setup/clients.ts), [guide-titles.ts](../../web/src/app/features/guides/guide-titles.ts) | The setup's tabs and captions, the guide's titles |
 | [repository-create.html](../../web/src/app/features/repositories/repository-create.html) | The line to **New OCI repository** on Helm's form (Q-UI-2031) |

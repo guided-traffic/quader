@@ -1,4 +1,5 @@
 import { Injectable, forwardRef, inject } from '@angular/core';
+import { asFailure } from '../core/http/failure';
 import { ApiError } from './problem';
 import { encodePath } from './refs';
 import { readTopEntry } from './tar-gz';
@@ -14,6 +15,8 @@ export interface HelmPublished {
   readonly name: string;
   readonly version: string;
   readonly provenance: boolean;
+  /** Why the provenance file sent with the archive is not stored; null when it is, when there was none and when its upload was cancelled. */
+  readonly provenanceFailure: ApiError | null;
 }
 
 /** The name and the version a chart's Chart.yaml declares. */
@@ -35,10 +38,14 @@ export abstract class HelmApi {
    * goes with it as the raw body to that path under the repository's `/files/` address (`publishPath`), where the server runs every check
    * of an upload. When the server answers `invalid_chart` with the path the archive belongs at (a Chart.yaml the screen read otherwise, or
    * could not read), the archive goes once more to that path. A provenance file goes after the stored archive, to `<archive>.prov`. The
-   * token is revoked once the upload answered, and is never shown, logged, stored or put into an address. A refusal rejects with the
-   * `ApiError` of the files API's problem.
+   * token is revoked once the upload answered, and is never shown, logged, stored or put into an address. A refusal of the archive rejects
+   * with the `ApiError` of the files API's problem; once the archive is stored the chart is published, and what became of its provenance
+   * file is `provenance` with `provenanceFailure`.
    */
   abstract publish(ref: string, archive: Blob, provenance: Blob | null, options?: TransferOptions): Promise<HelmPublished>;
+
+  /** Puts a provenance file beside a published chart's archive, with a token of its own; a refusal rejects as `publish`'s does. */
+  abstract publishProvenance(ref: string, chart: ChartIdentity, file: Blob, options?: TransferOptions): Promise<void>;
 }
 
 @Injectable()
@@ -49,11 +56,7 @@ export class HttpHelmApi extends HelmApi {
   override async publish(ref: string, archive: Blob, provenance: Blob | null, options: TransferOptions = {}): Promise<HelmPublished> {
     const read = await readChartIdentity(archive);
     const first = read ? chartArchivePath(read.name, read.version) : UNREAD_PATH;
-    const issued = await this.tokens.issue(ref);
-    const headers = { 'Content-Type': 'application/octet-stream', Authorization: `Bearer ${issued.token}` };
-    const send = (path: string, body: Blob, o: TransferOptions): Promise<unknown> =>
-      this.transfer.sendForAnswer('PUT', `${issued.publishPath}${encodePath(path)}`, body, headers, o);
-    try {
+    return this.withToken(ref, async (send) => {
       let path = first;
       try {
         await send(path, archive, options);
@@ -63,9 +66,27 @@ export class HttpHelmApi extends HelmApi {
         path = canonical;
         await send(path, archive, options);
       }
-      if (provenance) await send(`${path}.prov`, provenance, { signal: options.signal });
       const stored = chartArchiveOf(path) ?? { name: read?.name ?? '', version: read?.version ?? '' };
-      return { ...stored, provenance: provenance !== null };
+      if (!provenance) return { ...stored, provenance: false, provenanceFailure: null };
+      try {
+        await send(`${path}.prov`, provenance, { signal: options.signal });
+        return { ...stored, provenance: true, provenanceFailure: null };
+      } catch (e) {
+        return { ...stored, provenance: false, provenanceFailure: isAbort(e) ? null : asFailure(e) };
+      }
+    });
+  }
+
+  override async publishProvenance(ref: string, chart: ChartIdentity, file: Blob, options: TransferOptions = {}): Promise<void> {
+    await this.withToken(ref, (send) => send(`${chartArchivePath(chart.name, chart.version)}.prov`, file, options));
+  }
+
+  /** Runs `act` with a sender to the paths of the repository's `/files/` address, by a token that lives as long as `act` runs. */
+  private async withToken<T>(ref: string, act: (send: (path: string, body: Blob, options: TransferOptions) => Promise<unknown>) => Promise<T>): Promise<T> {
+    const issued = await this.tokens.issue(ref);
+    const headers = { 'Content-Type': 'application/octet-stream', Authorization: `Bearer ${issued.token}` };
+    try {
+      return await act((path, body, options) => this.transfer.sendForAnswer('PUT', `${issued.publishPath}${encodePath(path)}`, body, headers, options));
     } finally {
       // The token served one upload: it is revoked once it answered, failed or was cancelled (Q-ANS-140).
       this.tokens.revoke(issued);
@@ -112,6 +133,11 @@ function topLevel(doc: string, key: string): string | null {
     v = v.replace(/\s+#.*$/, '').trim();
   }
   return v === '' ? null : v;
+}
+
+/** The transfer was stopped by its signal (`UploadTransfer`). */
+export function isAbort(e: unknown): boolean {
+  return e instanceof DOMException && e.name === 'AbortError';
 }
 
 /** The path an archive belongs at, as the server's `invalid_chart` names it; `null` for any other answer. */

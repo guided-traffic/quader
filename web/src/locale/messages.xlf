@@ -40831,7 +40831,7 @@
     </unit>
     <unit id="helm.upload.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:33,34</note>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:37,38</note>
       </notes>
       <segment>
         <source>Upload chart</source>
@@ -40839,15 +40839,23 @@
     </unit>
     <unit id="helm.upload.repository">
       <notes>
-        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:36,37</note>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:40,41</note>
       </notes>
       <segment>
         <source>Repository</source>
       </segment>
     </unit>
+    <unit id="helm.upload.completed-without">
+      <notes>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:47,48</note>
+      </notes>
+      <segment>
+        <source>The chart is published without its provenance file:</source>
+      </segment>
+    </unit>
     <unit id="helm.upload.completed-signed">
       <notes>
-        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:43,44</note>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:52,53</note>
       </notes>
       <segment>
         <source>The chart is published with its provenance file:</source>
@@ -40855,15 +40863,31 @@
     </unit>
     <unit id="helm.upload.completed">
       <notes>
-        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:48</note>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:57</note>
       </notes>
       <segment>
         <source>The chart is published:</source>
       </segment>
     </unit>
+    <unit id="helm.upload.choose-prov">
+      <notes>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:81,83</note>
+      </notes>
+      <segment>
+        <source>Choose another provenance file</source>
+      </segment>
+    </unit>
+    <unit id="helm.upload.prov-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:97,100</note>
+      </notes>
+      <segment>
+        <source>The .prov that helm package --sign writes beside this chart&apos;s archive.</source>
+      </segment>
+    </unit>
     <unit id="helm.upload.choose-other">
       <notes>
-        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:73,75</note>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:120,122</note>
       </notes>
       <segment>
         <source>Choose other files</source>
@@ -40871,7 +40895,7 @@
     </unit>
     <unit id="helm.upload.drop">
       <notes>
-        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:76,77</note>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:123,124</note>
       </notes>
       <segment>
         <source>Drop the chart archive here, with its provenance file if it has one, or</source>
@@ -40879,7 +40903,7 @@
     </unit>
     <unit id="helm.upload.choose">
       <notes>
-        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:77,79</note>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:124,126</note>
       </notes>
       <segment>
         <source>Choose files</source>
@@ -40887,7 +40911,7 @@
     </unit>
     <unit id="helm.upload.hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:94,97</note>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:141,144</note>
       </notes>
       <segment>
         <source>The .tgz that helm package makes, and its .prov if you signed it. Quader reads the name and the version from its Chart.yaml.</source>
@@ -40895,23 +40919,15 @@
     </unit>
     <unit id="helm.upload.close">
       <notes>
-        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:105,106</note>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:152,154</note>
       </notes>
       <segment>
         <source>Close</source>
       </segment>
     </unit>
-    <unit id="helm.upload.open">
-      <notes>
-        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:106,108</note>
-      </notes>
-      <segment>
-        <source>Open version</source>
-      </segment>
-    </unit>
     <unit id="helm.upload.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:109,111</note>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:155,157</note>
       </notes>
       <segment>
         <source>Cancel upload</source>
@@ -40919,15 +40935,31 @@
     </unit>
     <unit id="helm.upload.cancel-dialog">
       <notes>
-        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:111,114</note>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:157,160</note>
       </notes>
       <segment>
         <source>Cancel</source>
       </segment>
     </unit>
+    <unit id="helm.upload.start-prov">
+      <notes>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:169,171</note>
+      </notes>
+      <segment>
+        <source> Upload provenance file </source>
+      </segment>
+    </unit>
+    <unit id="helm.upload.open">
+      <notes>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:172,174</note>
+      </notes>
+      <segment>
+        <source>Open version</source>
+      </segment>
+    </unit>
     <unit id="helm.upload.start">
       <notes>
-        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:121,123</note>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:182,184</note>
       </notes>
       <segment>
         <source> Upload </source>
@@ -40935,15 +40967,23 @@
     </unit>
     <unit id="helm.upload.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:200</note>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:262</note>
       </notes>
       <segment>
         <source>Upload progress</source>
       </segment>
     </unit>
+    <unit id="helm.upload.announce.completed-without">
+      <notes>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:351</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="name" disp="r.name"/> <ph id="1" equiv="version" disp="r.version"/> is published without its provenance file.</source>
+      </segment>
+    </unit>
     <unit id="helm.upload.announce.completed">
       <notes>
-        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:269</note>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:352</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="r.name"/> <ph id="1" equiv="version" disp="r.version"/> is published.</source>
@@ -40951,10 +40991,26 @@
     </unit>
     <unit id="helm.upload.announce.refused">
       <notes>
-        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:277</note>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:361</note>
       </notes>
       <segment>
         <source>The upload was refused.</source>
+      </segment>
+    </unit>
+    <unit id="helm.upload.announce.prov-completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:383</note>
+      </notes>
+      <segment>
+        <source>The provenance file of <ph id="0" equiv="name" disp="chart.name"/> <ph id="1" equiv="version" disp="chart.version"/> is published.</source>
+      </segment>
+    </unit>
+    <unit id="helm.upload.announce.prov-refused">
+      <notes>
+        <note category="location">src/app/features/repositories/content/helm-upload-dialog.ts:387</note>
+      </notes>
+      <segment>
+        <source>The provenance file was refused.</source>
       </segment>
     </unit>
     <unit id="hex.upload.title">

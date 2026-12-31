@@ -817,7 +817,8 @@ async function* npmUpload(page: Page): AsyncGenerator<string> {
 
 /**
  * Upload chart on a local Helm repository (formats/helm.md R-HELM-011): the page with the act in the toolbar of its charts, the dialog
- * with an archive and its provenance file chosen, and the result (the walk answers the deploys, so the seed's repository stays as it is).
+ * with an archive and its provenance file chosen, the chart published without the file the server refuses, and the result with the right one
+ * (the walk answers the deploys, so the seed's repository stays as it is).
  */
 async function* helmUpload(page: Page): AsyncGenerator<string> {
   const act = page.locator('quader-repository-items .files-actions button');
@@ -835,15 +836,23 @@ async function* helmUpload(page: Page): AsyncGenerator<string> {
   const deploy = `**/files/${otherProject}/${helmRepos.local}/**`;
   const tokenEnds = await answerUploadToken(page, `/files/${otherProject}/${helmRepos.local}/`);
   const path = `charts/${helmChart.name}/${archive}`;
-  await page.route(deploy, (r) =>
-    r.request().method() === 'PUT'
-      ? answer<'Item'>(r, uploadedItem(new URL(`/api/v1/projects/${otherProject}/repositories/${helmRepos.local}/content/${path}`, r.request().url())), {
-          status: 201,
-        })
-      : r.fallback(),
-  );
+  let signed = false;
+  await page.route(deploy, (r) => {
+    const { url, method } = { url: r.request().url(), method: r.request().method() };
+    if (method !== 'PUT') return r.fallback();
+    if (url.endsWith('.prov') && !signed) {
+      return problem(r, { type: 'about:blank', title: 'Invalid provenance file', status: 400, code: 'invalid_provenance', detail: 'The provenance file signs gateway-1.4.0.tgz; deploy it beside that archive.', requestId: 'render' });
+    }
+    return answer<'Item'>(r, uploadedItem(new URL(`/api/v1/projects/${otherProject}/repositories/${helmRepos.local}/content/${path}`, url)), { status: 201 });
+  });
   await dialog.locator('.dialog-actions .btn-confirm').click();
-  await expect(dialog.locator('[data-testid="helm-upload-outcome"]')).toBeVisible();
+  await expect(dialog.locator('quader-error-notice')).toBeVisible();
+  yield 'without-provenance';
+  signed = true;
+  await dialog.locator('[data-testid="helm-provenance-file"]').setInputFiles({ name: `${archive}.prov`, mimeType: 'application/pgp-signature', buffer: Buffer.alloc(556, 2) });
+  await expect(dialog.locator('quader-error-notice')).toHaveCount(0);
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('.dialog-actions a.btn-confirm')).toBeVisible();
   yield 'completed';
   await page.unroute(deploy);
   await tokenEnds();
@@ -7535,7 +7544,15 @@ export const screens: readonly Screen[] = [
     de: true,
   },
   // Helm's Upload chart (formats/helm.md R-HELM-011): an archive and its provenance file, the deploys answered by the walk.
-  { id: 'repository-helm-upload', path: `${O}/repositories/${helmRepos.local}`, kinds: ['power'], walk: helmUpload, de: true },
+  {
+    id: 'repository-helm-upload',
+    path: `${O}/repositories/${helmRepos.local}`,
+    kinds: ['power'],
+    walk: helmUpload,
+    expected: [{ match: /^PUT \/files\/[^ ]+\.prov answered 400$/, why: 'the refusal of the provenance file the walk shows' }],
+    notices: [{ match: /invalid_provenance/, why: 'the refusal of the provenance file, the state the walk renders' }],
+    de: true,
+  },
   // Hugging Face's Upload files (formats/huggingface.md R-HF-037): a model's ID, the branch main and three files; the calls answered by the walk.
   { id: 'repository-huggingface-upload', path: `${O}/repositories/${localModel.key}`, kinds: ['power'], walk: hfUpload, de: true },
   // Go's Upload module (formats/go.md R-GO-006): the zip of a tag, its module and version read from its prefix; the deploy answered by the walk.

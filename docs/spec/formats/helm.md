@@ -444,9 +444,9 @@ answer's `canonicalPath` (Q-HELM-36), the screen's **Upload chart**
   archive and optionally its `.prov`. The browser reads the name and version of the archive's `Chart.yaml` and puts the archive at its
   canonical path, then the `.prov` beside it; an archive it cannot read goes to `chart.tgz`, and the server's `canonicalPath` sends it
   once more where it belongs. The dialog links the version it published.
-  These are two requests: when the server refuses the `.prov` (R-HELM-023), the dialog says so and the chart stays published without it. The
-  screen sends no `.prov` alone; the right one is added with a `PUT` of `<archive>.prov` through `/files/` or a `POST` to `api/prov`
-  (R-HELM-009).
+  The archive is stored first. A provenance file that is refused (R-HELM-023) leaves the chart published: the dialog says so, shows the
+  reason and takes another `.prov` for it ([Q-HELM-31990](#q-helm-31990--a-chart-whose-provenance-file-is-refused-is-published-and-the-dialog-takes-another)).
+  Later one is added with a `PUT` of `<archive>.prov` through `/files/` or a `POST` to `api/prov` (R-HELM-009).
 
 Acceptance criteria:
 
@@ -1965,6 +1965,24 @@ the kept index, and a `304` confirmed it, until the upstream's index changed. It
 **Choice:** (a). The refused names enter the key sealed with the installation's key
 ([Q-ARCH-88660](../architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)), as do the claim
 answers a virtual index is validated by, so an `ETag` tells nobody which chart is missing. **Applied in the spec:** R-HELM-013.
+
+### Q-HELM-31990 · A chart whose provenance file is refused is published, and the dialog takes another
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-HELMPROVRETRY-1) — selected from the options below; it stands until
+the owner objects. R-HELM-011.
+
+Context: the screen sends the archive, then its `.prov`. A chart version is published once, so the archive cannot be sent again.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The upload has succeeded once the archive is stored; the dialog names the published chart, shows why its `.prov` is not stored and takes one `.prov` alone (chosen)** | What happened is said as it is; the signature is added where its loss is seen | A second method of the client and a third state of the dialog |
+| (b) The `.prov` is checked before the archive is sent | One outcome | The server checks it against the archive it holds; the browser would need the check too |
+| (c) The chart is deleted again when its `.prov` is refused | All or nothing | A version that existed for a moment stays taken: a published version is never published with other bytes |
+
+**Choice:** (a). A cancel while the `.prov` goes ends the same way, without a reason. The dialog closes as published, by Escape too, so the
+list behind it is read again. **Applied in the spec:** R-HELM-011. Code: `publish` and `publishProvenance` of
+[helm-api.ts](../../../web/src/app/api/helm-api.ts), [helm-upload-dialog.ts](../../../web/src/app/features/repositories/content/helm-upload-dialog.ts).
+Tests: `helm-api.spec.ts`, `helm-upload-dialog.spec.ts`, the render `repository-helm-upload`.
 
 ## What this does not cover
 

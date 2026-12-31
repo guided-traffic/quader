@@ -12790,3 +12790,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | `repository-generic-remote-unlisted`, as one reader, in German too; on a push that changes generic, and in the nightly | about 5 s each [I] | none, answered in the browser | none on another push |
 
 With 25 formats the same: only a generic repository is unlisted.
+
+## 797. What a provenance file sent again adds (SRF-HELMPROVRETRY-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `helm-api.spec.ts`, `helm-upload-dialog.spec.ts` | two tests: the calls with a refused and a cancelled second request, and the dialog | 0.2 s | literals | `web` 0.2 s of one worker |
+| Renders | a state more of `repository-helm-upload`, in German too; on a push that changes Helm, and in the nightly | about 2 s each [I] | none, answered in the browser | none on another push |
+
+With 25 formats the same: Helm alone has a second file beside a package.
