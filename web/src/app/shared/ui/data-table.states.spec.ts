@@ -2,6 +2,7 @@ import { Component, input, signal } from '@angular/core';
 import { describe, expect, it } from 'vitest';
 import { openInPage, quiet, stable } from '../../testing/states';
 import { DataTable, TableColumn } from './data-table';
+import { Disclosure } from './disclosure';
 import { IdList } from './id-list';
 
 /** Three rows, each with its details in a row below it that a button opens, in a room their columns do not fit: the list stands as cards. */
@@ -248,5 +249,56 @@ describe('the least width of a card (R-UI-174)', () => {
     await stable(fixture);
     await quiet();
     expect(cards()).toEqual([358]);
+  });
+});
+
+/** A list that ends the component before a section, and one the section follows directly. */
+@Component({
+  selector: 'quader-list-before-a-section',
+  imports: [DataTable, Disclosure],
+  template: `
+    <div [style.inline-size.px]="room()">
+      <div class="around">
+        <quader-data-table caption="Tokens" [columns]="columns" [hasMore]="more()">
+          <tr><th scope="row">alpha</th><td>kept</td></tr>
+        </quader-data-table>
+        @if (note()) {
+          <p>A note under the list.</p>
+        }
+      </div>
+      <quader-disclosure class="after-component" heading="Advanced"><p>Text</p></quader-disclosure>
+      <quader-data-table caption="Versions" [columns]="columns" [hasMore]="more()">
+        <tr><th scope="row">alpha</th><td>kept</td></tr>
+      </quader-data-table>
+      <quader-disclosure class="after-list" heading="Advanced"><p>Text</p></quader-disclosure>
+    </div>
+  `,
+})
+class ListBeforeASection {
+  readonly columns: readonly TableColumn[] = [
+    { id: 'name', label: 'Name', width: '20rem' },
+    { id: 'note', label: 'Note', width: '20rem' },
+  ];
+  readonly room = signal(900);
+  readonly more = signal(false);
+  readonly note = signal(false);
+}
+
+describe('the space between a list and the section after it (R-UI-176)', () => {
+  it('R-UI-176 a section after cards or after Load more keeps 12 px, also where the list ends a component, and none after a table or after a note', async () => {
+    const fixture = await openInPage(ListBeforeASection);
+    const host = fixture.nativeElement as HTMLElement;
+    const gaps = async (change: () => void): Promise<string[]> => {
+      change();
+      await stable(fixture);
+      await quiet();
+      return ['.after-component', '.after-list'].map((s) => getComputedStyle(host.querySelector(s)!).marginBlockStart);
+    };
+    const { room, more, note } = fixture.componentInstance;
+    expect(await gaps(() => undefined), 'tables').toEqual(['0px', '0px']);
+    expect(await gaps(() => more.set(true)), 'tables with Load more').toEqual(['12px', '12px']);
+    expect(await gaps(() => (more.set(false), room.set(400))), 'cards').toEqual(['12px', '12px']);
+    expect(await gaps(() => note.set(true)), 'a note after the first list').toEqual(['0px', '12px']);
+    expect(await gaps(() => (note.set(false), room.set(900))), 'tables again').toEqual(['0px', '0px']);
   });
 });

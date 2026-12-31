@@ -11123,6 +11123,8 @@ renders, 2026-11-18).
   ([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)),
   and in a right-aligned column its lines end on one edge, the help sign beside the last
   ([Q-UI-2595](#q-ui-2595--the-lines-of-a-wrapped-number-header-end-on-one-edge-the-help-sign-beside-the-last)).
+- Measuring a list styles the list and what stands around it, never the page, so a page of many lists opens without a pause on a phone
+  ([Q-UI-125575](#q-ui-125575--a-shared-style-rule-asks-a-named-part-of-the-page-what-it-holds)).
 - Before it stacks, a list with a pair of columns joins them (`pair` of
   [data-table.ts](../../web/src/app/shared/ui/data-table.ts)): **Vulnerabilities** and **Malware scan** stand apart where the table fits
   with the two at their natural widths and every other column at its least, and as one column **Security** where it does not; only where
@@ -50524,3 +50526,26 @@ phone's field; its sentence stands behind the help sign.
 **Applied in the spec:** R-UI-087. Code: [repository-names.ts](../../web/src/app/features/repositories/repository-names.ts). Tests:
 [repository-names.spec.ts](../../web/src/app/features/repositories/repository-names.spec.ts),
 [repository-names.states.spec.ts](../../web/src/app/features/repositories/repository-names.states.spec.ts).
+
+### Q-UI-125575 · A shared style rule asks a named part of the page what it holds
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-BASTIONPAGEPACE-1) — selected from the options below; it stands
+until the owner objects. R-UI-174, R-UI-240.
+
+Context: a list measures itself as a table and stands as cards again, so its class changes several times while a page opens. A rule with
+`:has()` whose element has no name, or is the page's root, is asked again for every element at each change. Looked at once in Chromium, ten
+Bastions at 390 px (20 lists, 7,300 elements), the time the browser spends on styles while the page opens:
+
+| Option | For | Against |
+|---|---|---|
+| (a) The space under a list from a `:has()` without a name, the narrow top bar from one at the root | No code | 3.2 s; without the first 1.4 s |
+| **(b) The space from classes the list sets (`with-more` on itself, `ends-stacked` on the element it ends), the top bar asked for its own buttons; a lint rule keeps it so (chosen)** | 0.12 s; no list measures itself differently | One class on an element the list does not own |
+| (c) The measurements of a page's lists gathered, all reads after all writes | Fewer layouts | The layouts are 0.1 s of it; every list would wait for the others |
+
+**Choice:** (b). The spaces are those of [Q-UI-59600](#q-ui-59600--box-apart-measures-the-space-under-a-box-that-draws-its-edge). The rule
+holds the shared style sheets; a component's own rule with `:has()` loads with that component.
+
+**Applied in the spec:** R-UI-174. Code: [data-table.ts](../../web/src/app/shared/ui/data-table.ts),
+[_list-screens.scss](../../web/src/styles/_list-screens.scss), [_shell.scss](../../web/src/styles/_shell.scss),
+[open-has-rule.mjs](../../web/scripts/open-has-rule.mjs). Tests: `lint-rules.test.mjs`,
+[data-table.states.spec.ts](../../web/src/app/shared/ui/data-table.states.spec.ts).

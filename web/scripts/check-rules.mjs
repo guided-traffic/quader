@@ -58,6 +58,8 @@
 //  - R-UI-024: the sort of a list's filters is SortOf<'<path>'>, the values the API description names, and an address's text becomes a
 //    sort through knownSort, so a list that offers an order the server refuses does not compile; the columns of a table are typed by the
 //    keys of those sorts and sortValue puts the value together (Q-UI-2611, sort-rule.mjs).
+//  - R-UI-174: a rule of the shared style sheets that asks what an element holds (`:has()`) names the element, never the page's root
+//    (Q-UI-125575, open-has-rule.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -86,6 +88,7 @@ import { brokenCounts, brokenCountsInTargets, brokenTemplateLabels, brokenUnitsI
 import { looseSorts } from './sort-rule.mjs';
 import { untypedAnswers } from './render-answers-rule.mjs';
 import { englishLocators, pageWords } from './walk-words-rule.mjs';
+import { openHas } from './open-has-rule.mjs';
 import { componentsOf, failureComponents, narrowFailureDialogs, sharedWidth } from './dialog-width-rule.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
@@ -220,6 +223,14 @@ for (const file of sources.filter((p) => /\.(ts|scss|css)$/.test(p) && !p.endsWi
   for (const { line, text } of separatorsOutsideTheRules(readFileSync(file, 'utf8'))) {
     failed = true;
     console.error(`R-UI-171: ${relative(root, file)}:${line}: a separator drawn by CSS outside the separator rules; use .dot-before, .dot-separated or a breadcrumb's li + li::before: ${text}`);
+  }
+}
+
+// A shared rule asks a named part of the page what it holds, never every element and never the root (R-UI-174, Q-UI-125575).
+for (const file of sources.filter((p) => p.endsWith('.scss') && relative(root, p).split(sep).join('/').startsWith('src/styles/'))) {
+  for (const { line, text } of openHas(readFileSync(file, 'utf8'))) {
+    failed = true;
+    console.error(`R-UI-174: ${relative(root, file)}:${line}: a :has() without a named element, or at the page's root, asks the whole page each time a list measures itself; name the element, or set a class: ${text}`);
   }
 }
 

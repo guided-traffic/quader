@@ -12489,3 +12489,12 @@ Web unit, `problem-messages.spec.ts`: the four sentences, and every code of the 
 ## 767. What the comment after a YAML value adds (SRF-CODECOMMENT-1, 2026-12-31)
 
 Web unit, `code-syntax.spec.ts`: nine lines of YAML and one of an INI file, milliseconds [V], no data. No leg of CI gains a measurable time.
+
+## 768. What the pace of a page of many lists adds (SRF-BASTIONPAGEPACE-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V]. No test asserts a time: the lint rule keeps the cause out.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Lint, `lint-rules.test.mjs` | the rule on 16 texts; `check-rules.mjs` reads the shared style sheets once more | milliseconds | none | none measurable |
+| Component states, `data-table.states.spec.ts` | the space between a list and the section after it, as a table, with **Load more** and as cards | 0.4 s a language | none | the component states, below 1 s |

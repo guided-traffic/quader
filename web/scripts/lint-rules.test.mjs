@@ -31,6 +31,7 @@ import { TIME_FORMATTER, directTimeFormatting } from './time-format-rule.mjs';
 import { spacedWrappers, spacedWrappersInTargets, unwrappedStops, unwrappedStopsInTargets } from './with-stop-rule.mjs';
 import { untypedAnswers } from './render-answers-rule.mjs';
 import { englishLocators, pageWords } from './walk-words-rule.mjs';
+import { openHas } from './open-has-rule.mjs';
 import { componentsOf, failureComponents, narrowFailureDialogs, remOf, sharedWidth } from './dialog-width-rule.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -1042,4 +1043,29 @@ test('R-UI-042 a dialog that can show a failure opened narrower than the shared 
     { line: 2, component: 'BDialog', width: "width: '34rem'" },
     { line: 6, component: 'CDialog', width: "width: '32rem'" },
   ]);
+});
+
+test('R-UI-174 a shared rule that asks an element without a name, or the root of the page, what it holds fails the rule; a named part of the page passes', () => {
+  const bad = [
+    ':has(> .last) { margin: 0; }',
+    '.a :has(.b) { margin: 0; }',
+    '* > :has(.b) { margin: 0; }',
+    ':where(.list:is(.stacked, :has(.more)), :has(> .list:last-child)) + :where(quader-disclosure) { margin: 0; }',
+    ':not(.field, :has(> .label)) > p { margin: 0; }',
+    'quader-root:has(.button) .name { margin: 0; }',
+    'quader-root {\n  @media (max-width: 27rem) {\n    &:has(.button) { margin: 0; }\n  }\n}',
+  ];
+  for (const css of bad) assert.equal(openHas(css).length, 1, css);
+  const good = [
+    '.list:is(.stacked, :has(.more)) + p { margin: 0; }',
+    'tr:not(:has(> td.actions)) { margin: 0; }',
+    ':where(quader-checkbox, fieldset):where(:has(+ .field)) { margin: 0; }',
+    "$load: 'quader-loading';\nmain.content > :has(> #{$load}),\nmain.content > * > :has(> #{$load}) { margin: 0; }",
+    'quader-root {\n  .topbar:has(.button) { margin: 0; }\n}',
+    '.head {\n  &:has(h2) { margin: 0; }\n}',
+    "[role='group']:has(.on) { margin: 0; }",
+    '// a rule such as :has(.b) { is a comment\np { margin: 0; }',
+  ];
+  for (const css of good) assert.deepEqual(openHas(css), [], css);
+  assert.deepEqual(openHas('p { margin: 0; }\n\n:has(.b) { margin: 0; }'), [{ line: 3, text: ':has(.b)' }]);
 });

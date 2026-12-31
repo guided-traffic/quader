@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, LOCALE_ID, afterRenderEffect, computed, inject, input, output, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, LOCALE_ID, afterEveryRender, afterRenderEffect, computed, inject, input, output, untracked } from '@angular/core';
 import { relativeTimeWords } from '../../features/packages/format-time';
 import { isStamp, stampWords, timeFormat } from '../time-format';
 import { Help } from './help';
@@ -216,9 +216,20 @@ function standAs(host: HTMLElement, stacked: boolean, was: boolean): void {
   host.classList.remove('as-table');
   host.classList.toggle('stacking', begins);
   host.classList.toggle('stacked', stacked);
+  markEnd(host);
   if (!begins) return;
   host.getBoundingClientRect();
   host.classList.remove('stacking');
+}
+
+/**
+ * The element around a list that ends it with cards or with **Load more** says so by the class `ends-stacked`, so the space before the
+ * section after that element (_list-screens.scss, Q-UI-59600) is found from its class: a rule that asks what any element holds asks
+ * every element of the page again each time a list measures itself (Q-UI-125575).
+ */
+function markEnd(host: HTMLElement): void {
+  const around = host.parentElement;
+  around?.classList.toggle('ends-stacked', !!around.lastElementChild?.matches('.quader-data-table:is(.stacked, .with-more)'));
 }
 
 /** The event a list sends the lists inside its rows when it stacks or stops stacking: they measure again. */
@@ -315,7 +326,7 @@ const REMEASURE = 'quader-remeasure';
           </table>
         </div>
       </div>
-      @if (hasMore()) {
+      @if (withMore()) {
         <p class="table-more">
           <button class="btn btn-default"
             type="button"
@@ -336,6 +347,7 @@ const REMEASURE = 'quader-remeasure';
     '[class.stack]': 'stack()',
     '[class.stacked-elsewhere]': 'stackedElsewhere()',
     '[class.fact-cards]': 'factCards()',
+    '[class.with-more]': 'withMore()',
     '[attr.data-table-group]': 'group()',
     '[style.--quader-card-least]': 'leastCard()',
   },
@@ -363,6 +375,8 @@ export class DataTable<K extends string = string> {
   readonly empty = input(false);
   readonly emptyText = input($localize`:@@table.empty:Nothing to show.`);
   readonly hasMore = input(false);
+  /** **Load more** stands under the rows. */
+  protected readonly withMore = computed(() => this.hasMore() && this.loaded() && !this.empty());
 
   readonly sortChange = output<TableSort<K>>();
   readonly more = output<void>();
@@ -550,7 +564,10 @@ export class DataTable<K extends string = string> {
     const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
     void fonts?.ready.then(again);
     fonts?.addEventListener?.('loadingdone', again);
+    // What follows the list in its element, and **Load more**, change without a measurement.
+    afterEveryRender(() => markEnd(host));
     inject(DestroyRef).onDestroy(() => {
+      host.parentElement?.classList.remove('ends-stacked');
       observer?.disconnect();
       resized?.disconnect();
       host.removeEventListener(REMEASURE, again);

@@ -506,13 +506,14 @@ td.class-cell .material-icons {
 
 // Under a table whose rows stand as cards, or that ends in **Load more**, the rule of its commit tags keeps the cards' gap from the last
 // card or the button (Q-UI-2395).
-.quader-data-table:is(.stacked, :has(.table-more)) + quader-commit-tags-section {
+.quader-data-table:is(.stacked, .with-more) + quader-commit-tags-section {
   margin-block-start: var(--quader-space-3);
 }
 
 // The rule of any other section keeps that gap there too (Q-UI-59600): the versions a cleanup rule kept, the tokens' **Advanced**. The
-// table may end the component before the section. Without weight of its own (`:where`), so a page that gives a section more room keeps it.
-:where(.quader-data-table:is(.stacked, :has(.table-more)), :has(> .quader-data-table:last-child:is(.stacked, :has(.table-more)))) + :where(quader-disclosure) {
+// table may end the element before the section, which carries `ends-stacked` then (data-table.ts). Without weight of its own (`:where`), so a
+// page that gives a section more room keeps it.
+:where(.quader-data-table:is(.stacked, .with-more), .ends-stacked) + :where(quader-disclosure) {
   margin-block-start: var(--quader-space-3);
 }
 

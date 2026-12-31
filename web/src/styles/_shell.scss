@@ -144,9 +144,10 @@ quader-root {
 
   // The button Downloads of a holder of content:metadata-read (R-UI-210) takes 40 px more, and so does the assistant's (R-AGENT-013):
   // below 440 px such a bar (an administrator's needs 433 px with the name) gives up the name and half of its actions' gaps, as the
-  // bar below 360 px does for everybody. A bar without either button keeps its name.
+  // bar below 360 px does for everybody. A bar without either button keeps its name. The bar is asked for its buttons, never the
+  // application's root, which would ask the whole page (open-has-rule.mjs).
   @media (max-width: 27.49rem) {
-    &:has(.downloads-button, .assistant-toggle) {
+    .topbar:has(.downloads-button, .assistant-toggle) {
       .product-name {
         position: absolute;
         inline-size: 1px;
