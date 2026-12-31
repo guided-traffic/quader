@@ -12480,3 +12480,8 @@ a measurable time.
 
 Web unit, `cleanup.spec.ts`: the editor of an instance-wide rule and of a repository's, below 0.1 s [V], no data. No leg of CI gains a
 measurable time.
+
+## 766. What the words of four answers with status 503 add (SRF-BUSYSENTENCES-1, 2026-12-31)
+
+Web unit, `problem-messages.spec.ts`: the four sentences, and every code of the manual's 503 list against the web's sentences, milliseconds
+[V]; it reads the generated page, 0.14 MB. No leg of CI gains a measurable time.

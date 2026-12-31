@@ -1,5 +1,6 @@
 import { ApiError } from '../../api/problem';
 import { clearTranslations, loadTranslations } from '@angular/localize';
+import errorCodes from '../../../../../docs/manual/reference/error-codes.md' with { loader: 'text' };
 import { germanTranslations } from '../../testing/german';
 import { describeProblem } from './problem-messages';
 
@@ -111,10 +112,31 @@ describe('describeProblem', () => {
       object_store_unavailable: 'Quader cannot reach its file storage right now. Try again in a moment. If it stays, an administrator should check the object store.',
       server_busy: 'The server is handling as many requests as it can right now. Try again in a moment.',
       shutting_down: 'This server is being restarted. Try again in a moment.',
+      not_ready: 'This Bastion has just started and has nothing to show yet. It reads its state from the main installation. Try again in a moment.',
+      upstream_rate_limited: 'The upstream asked Quader to wait before it sends more requests. Try again later.',
+      fetch_queue_timeout: 'Quader is fetching as much from upstreams as it may at the same time, so this request got no turn. Try again in a moment.',
+      shadow_check_unavailable:
+        'Quader could not find out whether a remote repository serves this package name as well, so nothing was changed. Try again in a moment.',
     };
     for (const [code, text] of Object.entries(sentences)) {
       expect(describeProblem(new ApiError(503, { code, detail: 'The server says more.' }, 'rid-1', 1))).toEqual({ text, known: true });
     }
+  });
+
+  it('R-UI-042 every code the registry answers with 503 has a sentence of its own, or a reason why no screen reads it as an answer', () => {
+    const run = 'the failure of a stored sync run, which no request answers';
+    const without: Record<string, string> = {
+      bastion_disabled: 'answered to a Bastion, which passes it to nobody',
+      busy: "a Bastion's answer to a package client",
+      sync_interrupted: run,
+      sync_lease_lost: run,
+      worker_lost: run,
+    };
+    const section = /^## 503 [^\n]*\n(.*?)(?=^## |$(?![^]))/ms.exec(errorCodes)?.[1] ?? '';
+    const codes = Array.from(section.matchAll(/^\| `([a-z0-9_]+)` \|/gm), (m) => m[1] ?? '');
+    expect(codes.length).toBeGreaterThan(20);
+    const unsaid = codes.filter((code) => !describeProblem(new ApiError(503, { code, detail: 'The server says more.' }, 'rid-1')).known);
+    expect(unsaid.sort()).toEqual(Object.keys(without));
   });
 
   it('R-UI-042 R-ANS-036 a search text the documentation does not take is said with its bounds, in both languages', () => {

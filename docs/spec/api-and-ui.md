@@ -8178,7 +8178,8 @@ Priority: **MVP** · Covers: quader-only
 
 - One HTTP interceptor (R-ARCH-004 `core/http`) maps problem `code` values to translated messages and
   `errors[].pointer` to form controls. An unknown code, and an answer without a problem document, is said from its status in the
-  reader's language; the server's English `detail`, the `requestId` with a copy button and every other fact of the answer stand under
+  reader's language; every code the registry answers with 503 has a sentence of its own, which names what was waited for, unless no
+  screen reads it as an answer; the server's English `detail`, the `requestId` with a copy button and every other fact of the answer stand under
   that sentence (R-UI-216, which replaced "Unknown codes show the English `detail`" on 2026-11-25). A dialog that can show a failure is
   at least as wide as the shared dialog (40 rem), so the request ID keeps its line beside its Copy at 1,440 px in every language
   ([Q-UI-2559](#q-ui-2559--a-dialog-that-can-show-a-failure-takes-at-least-the-shared-width)).

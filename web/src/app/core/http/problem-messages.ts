@@ -132,6 +132,15 @@ export function describeProblem(error: ApiError): ProblemText {
     case 'change_in_progress':
       // The order of two changes; what was being changed stands in the server's sentence, under the technical details (Q-ARCH-48850).
       return known($localize`:@@problem.change_in_progress:Another change was still being saved and did not end in time. Nothing was stored. Try again in a moment.`);
+    // Four more answers with the status 503 whose cause is not this server's start: each says what was waited for (R-UI-042).
+    case 'not_ready':
+      return known($localize`:@@problem.bastion_not_ready:This Bastion has just started and has nothing to show yet. It reads its state from the main installation. Try again in a moment.`);
+    case 'upstream_rate_limited':
+      return known($localize`:@@problem.upstream_rate_limited:The upstream asked Quader to wait before it sends more requests. Try again later.`);
+    case 'fetch_queue_timeout':
+      return known($localize`:@@problem.fetch_queue_timeout:Quader is fetching as much from upstreams as it may at the same time, so this request got no turn. Try again in a moment.`);
+    case 'shadow_check_unavailable':
+      return known($localize`:@@problem.shadow_check_unavailable:Quader could not find out whether a remote repository serves this package name as well, so nothing was changed. Try again in a moment.`);
     case 'repository_referenced':
       return known($localize`:@@problem.repository_referenced:Other repositories still include this one.`);
     case 'invalid_certificate':
