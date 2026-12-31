@@ -715,7 +715,7 @@ Every artifact a user's repository receives gets Quader's signed receipt (R-SIG-
 | The malware scanning's word | [malware/store](../../internal/malware/store/store.go) `Options.VerdictChanged` |
 | The API: the route, the tab `verify` | [attestation_api.go](../../internal/api/v1/attestation_api.go), [setup_verify.go](../../internal/api/v1/setup_verify.go), [http-api.md](http-api.md#the-signing-identity-r-sig-055) |
 | The configuration `signing.attestations.*` | [config/signing.go](../../internal/config/signing.go) |
-| The wiring: the hooks on every role, the kind on the roles that run jobs with a format host of its own on a worker and the vulnerability report read over every repository | [app/wire_attestations.go](../../internal/app/wire_attestations.go), [wire_signing.go](../../internal/app/wire_signing.go), [wire_formats.go](../../internal/app/wire_formats.go), [wire_malware.go](../../internal/app/wire_malware.go) |
+| The wiring: the hooks on every role, the kind on the roles that run jobs, with the process's one format host (`App.seamHost`) and the vulnerability report read over every repository | [app/wire_attestations.go](../../internal/app/wire_attestations.go), [wire_signing.go](../../internal/app/wire_signing.go), [wire_formats.go](../../internal/app/wire_formats.go), [wire_malware.go](../../internal/app/wire_malware.go) |
 | The tab **Verify** of the client setup page | [client-setup.html](../../web/src/app/features/setup/client-setup.html), [clients.ts](../../web/src/app/features/setup/clients.ts) |
 
 #### The flow of an attestation
@@ -728,8 +728,8 @@ Every artifact a user's repository receives gets Quader's signed receipt (R-SIG-
    same bytes) write the same rows for their files through `Restored` and `Copied`, read by `SigningAttestArrivals`; a restore leaves out a
    file an attestation of a listed identity stands for (Q-SIG-507).
 2. **The operation** (`Attester.Sign`, in the job's transaction that holds the current identity's row): the item and its repository; the
-   format's subject (`AttestationSubjects` through the format host; a worker builds a host of the item store and the data ports at its first
-   operation); the checks: the malware verdicts of the blobs the subject names (an image's config and layers), the version's evaluation by
+   format's subject (`AttestationSubjects` through the process's format host, which a worker builds at its first question,
+   [Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)); the checks: the malware verdicts of the blobs the subject names (an image's config and layers), the version's evaluation by
    the report, stage 1's signatures attached in the repository. A new attestation whose checks are pending answers `signing.Later` until
    the bound of `wait_for_checks`. Otherwise the statement, the bundle, the placement (`ReferrerPlacement`; a referrer is committed by
    `PutReferrer` in transactions of its own before the rows), and the rows: through `RecordIssued` the object (`raw`), the signature

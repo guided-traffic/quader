@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 
@@ -10,7 +11,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/meta"
-	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/qname"
 	sigstore "github.com/guided-traffic/quader/internal/signatures/store"
 	"github.com/guided-traffic/quader/internal/signing"
@@ -24,7 +24,7 @@ import (
 )
 
 // The receipt attestations of the job signing (signatures.md R-SIG-051 to R-SIG-054): the hooks the storage and the malware scanning tell
-// the job through on every role, and on a role that runs jobs the kind attestation, which asks the item's format through a format host and
+// the job through on every role, and on a role that runs jobs the kind attestation, which asks the item's format through the replica's format host and
 // reads a version's vulnerability evaluation through the report of the scanning.
 
 // attestationHooks are the hooks of the receipt attestations, one per replica: the formats' storage hooks and the malware store take them,
@@ -72,7 +72,7 @@ func (w attestationWork) SignatureTagArrived(ctx context.Context, tx meta.Tx, re
 func (a *App) attestationKind(in infra) (job.Kind, error) {
 	c := a.cfg.Signing.Attestations
 	at, err := attest.New(attest.Options{
-		DB: in.db, Formats: &attestFormats{a: a, in: in}, Vulns: &attestVulns{a: a, in: in},
+		DB: in.db, Formats: &attestFormats{a: a}, Vulns: &attestVulns{a: a, in: in},
 		Signatures: sigstore.New(sigstore.Options{Runner: in.db}), Enabled: c.Enabled, Fills: c.Fills,
 		WaitForChecks: c.WaitForChecks, MalwareScanning: a.cfg.Malware.Enabled, BaseURL: a.cfg.Server.BaseURL,
 		Log: a.log.With("component", "signing"),
@@ -89,41 +89,20 @@ func (a *App) attestationKind(in infra) (job.Kind, error) {
 	}, nil
 }
 
-// attestFormats is attest.Formats over the replica's format host: the one of the client path where the role builds it, else a host of
-// the item store and the data ports without an engine, which a worker builds for the signing at its first operation.
-type attestFormats struct {
-	a    *App
-	in   infra
-	once sync.Once
-	h    *formathost.Host
-	err  error
-}
-
-var errNoAttestationHost = errors.New("signing: this replica has no item store and data ports to attest with")
+// attestFormats is attest.Formats over the replica's one format host (Q-ARCH-26810): the client path's where the role builds it, else the
+// worker's. A build that fails is the attempt's error, and the next attempt builds again.
+type attestFormats struct{ a *App }
 
 func (f *attestFormats) host() (*formathost.Host, error) {
-	if h, ok := f.a.host.get(); ok {
-		if fh, ok := h.(*formathost.Host); ok {
-			return fh, nil
-		}
+	h, err := f.a.seamHost()
+	if err != nil {
+		return nil, err
 	}
-	f.once.Do(func() {
-		fa, fm, repo := part[filesArea](f.a.parts), part[formatsArea](f.a.parts), part[repositoryArea](f.a.parts)
-		if fa.items == nil || fm.deps.Bindings == nil || repo.reader == nil {
-			f.err = errNoAttestationHost
-			return
-		}
-		pkgs, err := packages.NewStore(f.in.db)
-		if err != nil {
-			f.err = err
-			return
-		}
-		f.h, f.err = formathost.New(formathost.Options{
-			Runner: f.in.db, Decider: fa.decider, Items: fa.items, Packages: pkgs, Deps: fm.deps, Repos: repo.reader,
-			Log: f.a.log.With("component", "signing"),
-		})
-	})
-	return f.h, f.err
+	fh, ok := h.(*formathost.Host)
+	if !ok {
+		return nil, fmt.Errorf("signing: the format host is a %T, which writes no attestation", h)
+	}
+	return fh, nil
 }
 
 func repoRef(r attest.Repo) formats.RepoRef {

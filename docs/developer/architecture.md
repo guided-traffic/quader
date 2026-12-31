@@ -136,11 +136,11 @@ The area `mirror` (the mirror's counters and gauges and, at the first job of a p
 
 Which format host a process has, and who asks it ([Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)):
 
-| Role | `App.host` is set by | The files seam (`App.seamHost`) gets |
+| Role | `App.host` is set by | The files seam and the attestations of the signing (`App.seamHost`) get |
 |---|---|---|
 | `packages`, `web`, `all` | `wireFormatHost`, at the start | that host |
 | `api` | `wireManagementHost`, at the start; no remote engine | that host; what would need an upstream answers `errs.ErrUpstreamElsewhere`, and the files layer enqueues the job ([Q-ARCH-33160](../spec/architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)) |
-| `worker` | `mirrorHostBuilder.buildHost`, at the first question of a job, a pass or the signature gate | the builder's host, or the cause it cannot be built for |
+| `worker` | `mirrorHostBuilder.buildHost`, at the first question of a job, a pass, an attestation or the signature gate | the builder's host, or the cause it cannot be built for |
 
 A process binds one host: `Bind` registers a format's metrics.
 

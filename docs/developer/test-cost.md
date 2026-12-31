@@ -12728,3 +12728,11 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `test/integration/signatures` | `TestR_SIG_041_ADecisionEndsTheMarkOfASuspendedAnchor` | 1.2 s, most of it its database | three anchors | 1.2 s |
 
 With 25 formats the same: a trust anchor knows no format.
+
+## 791. What the format host of the attestations adds (SRF-ATTESTHOST-1, 2026-12-31)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/app` | one more question, asked twice, in `TestR_ARCH_001_EveryRoleThatClaimsJobsHasAHostForTheirCaller` | under 0.01 s [V] | none | none measurable |
+
+With 25 formats the same: the host is asked once, whatever the format.

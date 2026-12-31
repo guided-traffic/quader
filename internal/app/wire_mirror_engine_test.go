@@ -55,8 +55,8 @@ func TestMirrorEngineArea(t *testing.T) {
 // gatedStore is the signature gate's store in a test whose decision ends before it is read.
 type gatedStore struct{ sgate.Store }
 
-// TestR_ARCH_001_EveryRoleThatClaimsJobsHasAHostForTheirCaller: a copy, a move and a restore run wherever jobs are claimed and ask the
-// process's format host as the request they continue would (Q-ARCH-26810). A role that claims jobs builds the client path's host, or
+// TestR_ARCH_001_EveryRoleThatClaimsJobsHasAHostForTheirCaller: a copy, a move, a restore and the attestations of the signing run
+// wherever jobs are claimed and ask the process's one format host (Q-ARCH-26810). A role that claims jobs builds the client path's host, or
 // its mirror-engine area is the host; a host that cannot be built answers each question with its cause, so that the attempt fails and the
 // next one builds again (Q-ARCH-312), and the signature gate refuses with it. No infrastructure, milliseconds.
 func TestR_ARCH_001_EveryRoleThatClaimsJobsHasAHostForTheirCaller(t *testing.T) {
@@ -99,6 +99,8 @@ func TestR_ARCH_001_EveryRoleThatClaimsJobsHasAHostForTheirCaller(t *testing.T) 
 	for range 2 {
 		_, err := a.seamHost()
 		cause("the files layer's question", err)
+		_, err = (&attestFormats{a: a}).host()
+		cause("the attestations", err)
 	}
 	cause("the copy job", a.runCopyJob(t.Context(), func(context.Context, *jobs.Run) error {
 		t.Error("the copy ran without a host")

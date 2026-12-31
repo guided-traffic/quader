@@ -174,7 +174,7 @@ routes read them. The areas of the client listener are split by route family:
 | `ci_exchange` | the CI token exchange (`POST /api/v1/auth/oidc/token`, the npm exchange of R-NPM-022) | yes, npm's exchange below a registry URL excepted | npm's exchange below a registry URL only | no | yes |
 | `mirror` | the counters and the gauge source of R-REPO-057 (every role), the engine built at the first job of a process that claims one (R-REPO-053, Q-ARCH-312) | yes | yes | yes | yes |
 | `bastion-catalogue` | the builder of the Bastions' public catalogues and its trigger ([bastion.md](bastion.md) R-BAS-105): the job `bastion-catalogue` reads the management API in process through a router of its own (Q-BAS-355) | no | **no** | yes | `all` only |
-| `mirror-engine` | the remote engine and the format host behind `mirror.Host` and the upstream catalogue's lent upstream: in `web` and `all` the engine and host of the client path, in `worker` and `api` an engine of its own for background requests, built at its first use (Q-ARCH-316, Q-ARCH-317, [remote-curation.md](remote-curation.md) Q-CUR-60); in `worker` its host also answers the jobs that carry a caller, a copy, a move and a restore (Q-ARCH-26810) | yes | **no** | yes | yes |
+| `mirror-engine` | the remote engine and the format host behind `mirror.Host` and the upstream catalogue's lent upstream: in `web` and `all` the engine and host of the client path, in `worker` and `api` an engine of its own for background requests, built at its first use (Q-ARCH-316, Q-ARCH-317, [remote-curation.md](remote-curation.md) Q-CUR-60); in `worker` its host also answers the jobs that carry a caller, a copy, a move and a restore, and the attestations of the signing (Q-ARCH-26810) | yes | **no** | yes | yes |
 
 - A `packages` replica MUST NOT build the areas `sessions`, `login`, `packages-api` and `vuln-api`, registers of `ci_exchange` only npm's exchange below a registry URL, MUST NOT
   read the OIDC client-secret or local administrator files (the chart does not mount them, [ha-and-helm.md](ha-and-helm.md) R-HA-030),
@@ -22262,7 +22262,7 @@ background requests only (Q-ARCH-316), which the files layer did not find and wh
 
 | Option | For | Against |
 |---|---|---|
-| (A) The host the worker's `mirror-engine` area builds, completed with the shadowing check, the malware and the signature gate (chosen) | One host per process, so each format is bound once; no new area, cache, network path or setting; the copy's code and its decisions are those of the client path | The area builds more than its name says |
+| (A) The host the worker's `mirror-engine` area builds, completed with the shadowing check, the malware and the signature gate (chosen) | One host per process, for the files seam, the passes, the signature gate and the attestations of the signing, so each format is bound once; no new area, cache, network path or setting; the copy's code and its decisions are those of the client path | The area builds more than its name says |
 | (B) The areas `proxy-engine`, `virtual-engine` and `formathost` on the worker | The client path as it is | Refused by Q-ARCH-316 (b) and Q-ARCH-317: a client's cache sizes, a divided budget, and the listener's parts in a process without one |
 | (C) The job hands its questions to a replica of `packages` | The worker stays as it is | Replicas do not talk to each other (ADR-153): a new seam with its own authentication, for a check every file needs |
 | (D) A host without a remote engine | Small | A name's first version and a version a remote holds in part stay refused |
@@ -22282,6 +22282,7 @@ flowchart LR
   J["items-copy, items-move,<br/>trash-restore"] --> S["files seam"]
   B["mirror pass, downloads,<br/>remote jobs"] --> H
   G["signature gate:<br/>what is this item?"] --> H
+  A["signing:<br/>receipt attestations"] --> H
   S --> H["the worker's format host,<br/>built at the first question"]
   H --> V["virtual engine without a cache:<br/>shadowing check"]
   H --> E["the worker's remote engine"]

@@ -34,7 +34,7 @@ mirror pass, sync look, bulk step ──► quota.Service.Background(target, siz
   with the request's `Content-Length`.
 - **[Decide](../../internal/quota/quota.go)** is the arithmetic: refused at the quota, or when the declared length would cross it; a body of
   unknown length passes below the quota.
-- **What never asks:** the hosts whose writes are the product's own have no `Quota` (a mirror's, the attestations', the management host),
+- **What never asks:** the hosts whose writes are the product's own have no `Quota` (a mirror's, the management host),
   and `items.Spool` itself asks nothing, so the remote engine's fills, generated indexes, the ClamAV and Trivy databases and scan reports
   pass. A remote's fill is never refused by the owner's answer to O1 ([fill.go](../../internal/quota/fill.go), Q-STOR-575): that file is
   the one place that holds it.

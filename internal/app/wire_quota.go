@@ -13,7 +13,7 @@ import (
 // The storage quotas (storage.md R-STOR-029, docs/developer/quota.md): one service per process, built at its first use; the request
 // host of the formats and /files/ admit a client's upload with it, the API reads and writes a project's quota with it, and the task
 // quota-watch (queue maintenance, every minute) records the transitions to and from a quota. The hosts whose writes are the product's
-// own (a mirror's, the attestations', the management host) get none.
+// own (a mirror's, the management host) get none.
 
 type quotaState struct {
 	quotaOnce sync.Once

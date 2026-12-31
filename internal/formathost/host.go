@@ -99,7 +99,7 @@ type Options struct {
 	Runner  meta.Runner
 	Decider authz.Decider
 	// Credentials authenticates the credential of a request with a write again before the write is decided again (R-AUTHZ-015,
-	// Q-AUTH-612); nil asks nothing again: a host whose writes have no request behind them (a mirror's, a signing job's) or a test's.
+	// Q-AUTH-612); nil asks nothing again: a host whose writes have no request behind them (a mirror's) or a test's.
 	Credentials authz.Reauthenticator
 	Items       ItemOps
 	// Packages reads the package rows.
@@ -120,8 +120,7 @@ type Options struct {
 	// Uploads is the upload session service behind Host.Uploads (R-STOR-011); nil answers every call not_implemented.
 	Uploads SessionService
 	// Quota admits a client's upload before its body is read (storage.md R-STOR-029): Ingest's Spool and Link and the upload
-	// sessions ask it. nil admits every write: the hosts whose writes are the product's own (a mirror's, the attestations')
-	// have none.
+	// sessions ask it. nil admits every write: the hosts whose writes are the product's own (a mirror's) have none.
 	Quota *quota.Service
 	// DownloadBuffer is storage.download.buffer_size; below 4,096 uses 4,096.
 	DownloadBuffer int
