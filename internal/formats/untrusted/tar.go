@@ -50,7 +50,8 @@ const (
 )
 
 // Entry is an archive entry a reader hands out: a regular file, a directory, with [ContainedSymlinks] a symbolic link whose target stays
-// inside the archive, or with [HardLinks] a hard link to an earlier file.
+// inside the archive, or with [HardLinks] a hard link to an earlier file. Its names are strings of their own: a caller that keeps one
+// holds its length alone.
 type Entry struct {
 	// Name is the name as the archive spells it.
 	Name string
@@ -378,6 +379,9 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 		if err := t.work.Add(kept + t.entryBytes() + int64(len(target))); err != nil {
 			return Entry{}, err
 		}
+		if key != h.Name {
+			key = strings.Clone(key)
+		}
 		t.names[key] = struct{}{}
 	} else if !t.copies.holds(key, h) {
 		return Entry{}, Refused(fmt.Sprintf("the name %q is used by two entries", shorten(h.Name)))
@@ -458,7 +462,7 @@ func containedTarget(name, linkname string) (string, error) {
 	if target == ".." || strings.HasPrefix(target, "../") || strings.HasPrefix(target, "/") {
 		return "", Refused(fmt.Sprintf("entry %q is a link to %q, which leaves the archive", shorten(name), shorten(linkname)))
 	}
-	return target, nil
+	return strings.Clone(target), nil
 }
 
 // content is whether the current entry is a regular file.

@@ -54,7 +54,8 @@ func (g *GuardedTar) AdmitGlobalHeader() { g.globals = true }
 // Q-GEMS-62; CRAN, Q-ARCH-48930).
 func NoExtensionHeaders() TarOption { return func(t *TarReader) { t.noExt = true } }
 
-// Next is tar.Reader's Next. A refusal ends the walk: every later call and Read answer it again.
+// Next is tar.Reader's Next. A refusal ends the walk: every later call and Read answer it again. The name and the link name of the header
+// are strings of their own, so a caller that keeps one holds its length alone.
 func (g *GuardedTar) Next() (*tar.Header, error) {
 	if g.err != nil {
 		return nil, g.err
@@ -73,6 +74,8 @@ func (g *GuardedTar) Next() (*tar.Header, error) {
 		g.err = err
 		return nil, err
 	}
+	h.Name, h.Linkname = strings.Clone(h.Name), strings.Clone(h.Linkname)
+	g.last = h.Name
 	return h, nil
 }
 
@@ -107,7 +110,6 @@ func (g *GuardedTar) check(h *tar.Header) error {
 			return Refused("the PAX header of " + g.entry(h) + " " + flaw)
 		}
 	}
-	g.last = h.Name
 	switch h.Typeflag {
 	case tar.TypeLink, tar.TypeSymlink, tar.TypeChar, tar.TypeBlock, tar.TypeDir, tar.TypeFifo: // read without content, whatever their size
 	default:

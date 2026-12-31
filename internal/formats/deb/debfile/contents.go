@@ -276,7 +276,7 @@ func walk(r io.Reader, pkg string, c *Contents) error {
 			}
 		case tar.TypeSymlink:
 			if name == doc {
-				c.DocLink = text(h.Linkname, 256)
+				c.DocLink = strings.Clone(text(h.Linkname, 256))
 			}
 		}
 		c.FileCount++
@@ -308,7 +308,7 @@ func fileOf(h *tar.Header, name string) File {
 	case tar.TypeReg, tar.TypeRegA: //nolint:staticcheck // see walk
 		f.Size = max(h.Size, 0)
 	case tar.TypeSymlink:
-		f.Kind, f.Target = "link", text(h.Linkname, untrusted.MaxNameBytes)
+		f.Kind, f.Target = "link", strings.Clone(text(h.Linkname, untrusted.MaxNameBytes))
 	case tar.TypeLink:
 		f.Kind, f.Target = "hardlink", "/"+clean(h.Linkname)
 	default:

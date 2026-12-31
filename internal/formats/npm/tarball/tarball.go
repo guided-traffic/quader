@@ -641,7 +641,7 @@ func splitName(name string, isDir bool, maxBytes int) (first, install string, er
 	}
 	install = strings.Join(clean[1:], "/")
 	if len(clean) == 2 {
-		install = strings.Clone(install) // no part of name: what is kept is what is charged
+		install = strings.Clone(install) // of one component Join answers a piece of name; what is kept is what is charged
 	}
 	return clean[0], install, nil
 }

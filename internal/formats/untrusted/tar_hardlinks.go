@@ -92,7 +92,7 @@ func (p *filePlaces) add(key, file string, r *reservedSeen) (kept int64, err err
 		if place == key {
 			place = key // one string for both
 		} else {
-			kept = int64(len(place))
+			place, kept = strings.Clone(place), int64(len(place))
 		}
 	}
 	p.at[place] = file

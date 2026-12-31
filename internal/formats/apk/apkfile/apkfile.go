@@ -214,7 +214,7 @@ func readControl(tr *untrusted.GuardedTar, h *tar.Header, b *bounded, lim untrus
 				return nil, err
 			}
 		case strings.HasPrefix(name, ".") && h.Typeflag == tar.TypeReg:
-			pkg.Scripts = append(pkg.Scripts, name)
+			pkg.Scripts = append(pkg.Scripts, strings.Clone(name))
 		}
 		var err error
 		h, err = tr.Next()

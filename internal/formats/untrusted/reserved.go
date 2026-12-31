@@ -90,10 +90,13 @@ func (s *reservedSeen) check(own string, others ...string) error {
 				continue
 			}
 			key := foldName(segments)
-			if first, ok := s.spelled[key]; ok && first != name {
+			first, ok := s.spelled[key]
+			if ok && first != name {
 				return Refused(fmt.Sprintf("entry %q is another spelling of %q", shorten(name), shorten(first)))
 			}
-			s.spelled[key] = name
+			if !ok {
+				s.spelled[key] = name // own, the cleaned name its reader keeps: the others are equal to it
+			}
 		}
 	}
 	return nil

@@ -1217,7 +1217,8 @@ its own finite limits, as R-ARCH-028 allows a streaming pass) and the charge of 
 
 **Close the reader.** `NewTarGz`, `NewZip` and `NewZipDeclared` charge the entries they keep to the request's work memory
 ([Q-ARCH-169330](../spec/architecture.md#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads)). Defer `Close` where you open one:
-until then the entries of a zip, and of a tar whose walk you leave early, stay charged. Never turn the guard's refusal (`untrusted.NoRoom`)
+until then the entries of a zip, and of a tar whose walk you leave early, stay charged. A name a reader keeps is a string of its own, so its
+length is what it holds. Never turn the guard's refusal (`untrusted.NoRoom`)
 into a refusal of the file: return it as it is, before you map any other error. Checks 6 and 39 hold every format to both, and a read of the
 kit's own where every charge waits longer than the reader's time.
 

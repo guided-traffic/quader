@@ -11390,3 +11390,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/conan` | `TestR_CONAN_017_AnAnswerThatListsTooMuchNamesTheBound`: four lists, the bound lowered | below 0.01 s | bytes | none measurable |
 
 No integration and no end-to-end case, and nothing for another format.
+
+## 670. What the names an archive's reader keeps add (SRF-TARNAMES-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_AKeptNameHoldsItsOwnLengthAlone`: the heap in use after a walk, a table over the options | 0.09 s, 1.4 s with race and coverage | six archives of 2 MiB, generated | the unit leg, about 1 s |
+| Unit, `internal/formats/npm/tarball`, `deb/debfile`, `apk/apkfile` | the same of what each keeps by itself | 0.07 s, 0.5 s with race and coverage | 1 to 3 MiB each, generated | the unit leg, below 1 s |
+
+No integration and no end-to-end case. A further format reads through the shared reader and adds nothing.

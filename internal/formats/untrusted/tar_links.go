@@ -159,6 +159,9 @@ func (a *archiveLinks) record(name, key, target string) (judge []*archiveLink, o
 		a.steps, a.above, a.names = map[linkStep]int32{}, []int32{0}, map[int32]string{}
 		a.links, a.passed = map[int32][]*archiveLink{}, map[int32][]*archiveLink{}
 	}
+	if name != key {
+		a.kept += int64(len(name)) // each link holds the name beside the cleaned one
+	}
 	for _, n := range readings(key) {
 		at := a.add(n, key)
 		if at == 0 {
@@ -196,6 +199,7 @@ func (a *archiveLinks) place(folder int32, segment string) int32 {
 	step := linkStep{folder, segment}
 	at, known := a.steps[step]
 	if !known {
+		step.segment = strings.Clone(segment)
 		at = int32(len(a.above)) //nolint:gosec // the bound of the names ends the tree at some hundred thousand steps
 		a.steps[step], a.above = at, append(a.above, folder)
 		a.kept += int64(len(segment)) + linkStepBytes
