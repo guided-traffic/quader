@@ -36,7 +36,7 @@ const CodeAnonymousRefused = "anonymous_requests_refused"
 
 // revision is the builder's own part of every fingerprint: a change of what the builder makes of an answer (the strip, the paths)
 // raises it, and every registration's catalogue is rendered again at its next run.
-const revision = "catalogue/12"
+const revision = "catalogue/13"
 
 // indexPage is the number of packages of one page of the index (index/<n>).
 const indexPage = 100
@@ -865,7 +865,8 @@ func (r *run) docKeeping(ctx context.Context, path iface.CataloguePath, target s
 	return r.docWith(ctx, r.rw, path, target, times, omitted, keep)
 }
 
-// docWith is docKeeping with the links rewritten by rw.
+// docWith is docKeeping with the links rewritten by rw. A signature object is kept as its bytes are, whatever media type it was stored with
+// (R-BAS-107): what is signed is its bytes.
 func (r *run) docWith(ctx context.Context, rw Rewrite, path iface.CataloguePath, target string, times map[string]any, omitted *[]string,
 	keep func(string) bool,
 ) (*rendered, error) {
@@ -873,9 +874,11 @@ func (r *run) docWith(ctx context.Context, rw Rewrite, path iface.CataloguePath,
 	if err != nil || !ok {
 		return nil, err
 	}
-	p, err := prepare(a.Body, a.ContentType, rw, keep)
-	if err != nil {
-		return nil, errRender{target: target, status: a.Status, detail: err.Error()}
+	p := Prepared{Body: a.Body}
+	if path.Kind != iface.CatalogueSignatureObject {
+		if p, err = prepare(a.Body, a.ContentType, rw, keep); err != nil {
+			return nil, errRender{target: target, status: a.Status, detail: err.Error()}
+		}
 	}
 	if len(p.Body) > cataloguebounds.DocumentMaxBytes {
 		// A document above the bound is left out and named in its version's state (R-BAS-103's bound, the measurement's proposal 6).

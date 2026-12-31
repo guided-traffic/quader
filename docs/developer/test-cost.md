@@ -12636,3 +12636,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `testformat` | `TestR_BAS_086_TheKitJudgesEveryFormOfADocument`, five cases of the seven checks | 0.2 s | bytes | none measurable |
 
 With 25 formats the same per format that names `Forms`; one without gains nothing.
+
+## 783. What a signature object kept as its bytes are adds (BF-BASTIONSEARCH-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain/catalogue`, `internal/bastion/gui` | `TestR_BAS_107_ASignatureObjectIsKeptAsItsBytesAre`, `TestR_BAS_107_ASignatureObjectIsServedAsItsBytesAre` | under 0.1 s | one object of 150 bytes each | none measurable |
+
+With 25 formats the same: an object is kept by its digest and knows no format.

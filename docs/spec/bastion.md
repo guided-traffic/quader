@@ -7904,10 +7904,12 @@ The rule of B.13 for what the builder writes:
   hold links and are none. One table names the places by JSON pointer for every format (`cataloguebounds.QuotedText`). An origin of the main installation in it becomes the mark `[internal address]`; the answer counts the marks
   of a text (`masked`) and the page says it. Nothing else of the text changes, here and in a Bastion that replaces the base URL by its
   own ([Q-BAS-115920](#q-bas-115920--a-script-is-shown-as-the-package-carries-it-with-the-main-installations-address-masked)).
-- Text answers (a PEM chain) have their links rewritten the same way; bytes that are no text (a signature object) are kept as they are.
+- Text answers (a PEM chain) have their links rewritten the same way; a signature object is kept as its bytes are, whatever media type it
+  was stored with, here and in a Bastion that replaces the base URL by its own (tests: `TestR_BAS_107_ASignatureObjectIsKeptAsItsBytesAre`,
+  `TestR_BAS_107_ASignatureObjectIsServedAsItsBytesAre`).
 - *Amended on 2026-11-27 (W-41's E, R-BAS-135):* the base URL of the links is the registration's stable one (R-BAS-104), named in the
   state document's `baseUrl`. A Bastion whose own `server.base_url` is another (the other deployment of a pair) replaces that origin with
-  its own in every document it serves and every text a crawler reads, whole origins only; the main installation writes nothing per
+  its own in every document it serves but a signature object and in every text a crawler reads, whole origins only; the main installation writes nothing per
   deployment.
 
 *Built on 2026-11-26 (W-35's P6; a file's download through the package route by W-35's P9b):*
@@ -8616,7 +8618,7 @@ The priority is the one of R-BAS-101 to R-BAS-120.
   renders every document again (W-35's D1). A package's fingerprint reads the documentation built for each version (its generator, its
   entries and its bytes), so a rebuild that changes the search words renders the package again; a Terraform version's documentation
   unit reads its provider's set (source, pages, listed and ignored pages, licence and build) and its module's views (Q-BAS-586). The
-  builder's revision is `catalogue/12`; it rises with what the builder makes of an answer, which no stored fact shows, such as a quoted
+  builder's revision is `catalogue/13`; it rises with what the builder makes of an answer, which no stored fact shows, such as a quoted
   text's marks (R-BAS-107).
 
 *Built on 2026-11-26 (W-35's P11):* `publicWiki`, `withoutWiki`, `TreeWithSearchWords` and `SearchWords` of
@@ -21581,7 +21583,8 @@ name alone. **Applied in the spec:** R-BAS-113, R-BAS-125; [formats/ansible.md](
 Status: **Decided by the development agent on 2026-12-31** (package SRF-CATALOGSALT-1) — selected from the options below; it stands
 until the owner objects.
 
-Context: R-BAS-105, R-BAS-107. No document names an address of the main installation: the builder writes the Bastion's in its place. Which
+Context: R-BAS-105, R-BAS-107. No document but a signature object, which is kept as its bytes are,
+names an address of the main installation: the builder writes the Bastion's in its place. Which
 addresses those are is read from the configuration at a start.
 
 | Option | For | Against |

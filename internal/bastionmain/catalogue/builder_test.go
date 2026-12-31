@@ -71,6 +71,8 @@ type fakeAPI struct {
 	// scripts are the items of the package file's scripts, text the JSON string of its changelog and its copyright file, quoted what the
 	// version's metadata has beside the fake's own; "" for the fake's own.
 	scripts, text, quoted string
+	// object is a signature object stored as an in-toto statement, "" for one of bytes.
+	object string
 	// disabled marks the npm repository disabled, as the management API still lists it (R-REPO-004).
 	disabled bool
 }
@@ -98,6 +100,8 @@ func (f *fakeAPI) Get(_ context.Context, bastion, base, target string) (catalogu
 		return catalogue.Answer{Status: http.StatusServiceUnavailable, ContentType: "application/problem+json", Body: []byte(`{"status":503}`)}, nil
 	case !ok:
 		return catalogue.Answer{Status: http.StatusNotFound, ContentType: "application/problem+json", Body: []byte(`{"status":404}`)}, nil
+	case strings.HasPrefix(u.Path, "/api/v1/signatures/objects/") && f.object != "":
+		return catalogue.Answer{Status: http.StatusOK, ContentType: "application/vnd.in-toto+json", Body: []byte(f.object)}, nil
 	case strings.HasPrefix(u.Path, "/api/v1/signatures/objects/"):
 		return catalogue.Answer{Status: http.StatusOK, ContentType: "application/octet-stream", Body: []byte(body)}, nil
 	}
@@ -643,6 +647,18 @@ func TestR_BAS_105_ANewAddressOfTheMainInstallationRendersTheCatalogueWhole(t *t
 		if b := string(store.Raw(regID)["packages/"+pkgID+"/versions/1.0.0"]); !strings.Contains(b, `"`+bastionURL+"/api/npm/acme/npm-local/left-pad/") {
 			t.Errorf("the version's file beside the address %s: %s", short, b)
 		}
+	}
+}
+
+// TestR_BAS_107_ASignatureObjectIsKeptAsItsBytesAre: an object stored as JSON keeps the order of its members, its spaces, its links and
+// a member the strip takes out of an answer, so that the signature over its bytes verifies at a Bastion. Unit, milliseconds, 100 bytes.
+func TestR_BAS_107_ASignatureObjectIsKeptAsItsBytesAre(t *testing.T) {
+	store, api := cataloguetest.New(), newFake()
+	store.Packages[catalogue.PackageKey{Format: "npm", Name: "left-pad"}] = catalogue.Facts{Content: "f1", Checks: "c1"}
+	api.object = `{"subject":[], "_type":"x","uploader":"alice","note":"` + mainOrigin + `/api/v1/signatures/objects/` + strings.Repeat("ab", 32) + `"}`
+	run(t, builder(store, api), reg(true, true))
+	if b := string(store.Raw(regID)["signatures/objects/"+sigObject]); b != api.object {
+		t.Errorf("the object is kept as %q, want %q", b, api.object)
 	}
 }
 

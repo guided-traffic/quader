@@ -19,7 +19,7 @@ import (
 // catalogue, rendered on one of their base URLs, and each deployment names its own. Wherever the catalogue was rendered on another
 // base URL than the replica's own server.base_url, every document, summary, version, description and documentation hit it hands out
 // carries the replica's own in place of that one: whole origins only, so a host that merely begins with it is left. The catalogue's
-// kept copy is not touched, nor is a text a page quotes from a package's file (R-BAS-107); its SHA-256 stays what the main installation
+// kept copy is not touched, nor is a text a page quotes from a package's file or a signature object (R-BAS-107); its SHA-256 stays what the main installation
 // wrote, and a rewritten answer carries the SHA-256 of what is served. The sitemap's lists (Packages, DocEntries) are passed as they are: they are read for routes, and the sitemap's addresses are
 // on the replica's own base URL already.
 type rebased struct {
@@ -123,12 +123,15 @@ func (r rebased) SearchDocs(q catalogue.DocQuery) (catalogue.DocPage, error) {
 }
 
 // Document implements catalogue.Reader: a document that names the base URL it was rendered on is answered with the replica's own,
-// with the SHA-256, the size and the compressed form of the bytes served.
+// with the SHA-256, the size and the compressed form of the bytes served. A signature object is served as its bytes are (R-BAS-107).
 func (r rebased) Document(ctx context.Context, path string) (catalogue.Document, bool, error) {
 	d, ok, err := r.Reader.Document(ctx, path)
 	from := r.from()
 	if !ok || err != nil || from == "" {
 		return d, ok, err
+	}
+	if p, err := iface.ParseCataloguePath(path); err == nil && p.Kind == iface.CatalogueSignatureObject {
+		return d, ok, nil
 	}
 	raw, changed := rebaseDocument(d.Raw, from, r.own)
 	if !changed {

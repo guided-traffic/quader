@@ -161,7 +161,7 @@ func (rw Rewrite) replaceMain(s, to string) (string, int) {
 var signatureObjectRE = regexp.MustCompile(`/api/v1/signatures/objects/([0-9a-f]{64})`)
 
 // Prepare post-processes one rendered answer. A JSON answer is decoded, stripped and encoded again with its members in name order;
-// any other text has its links rewritten; bytes that are neither are kept as they are (a signature object).
+// any other text has its links rewritten; bytes that are neither are kept as they are. A signature object is not prepared (docWith).
 func Prepare(body []byte, contentType string, rw Rewrite) (Prepared, error) {
 	return prepare(body, contentType, rw, nil)
 }

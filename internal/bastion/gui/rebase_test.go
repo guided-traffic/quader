@@ -141,3 +141,18 @@ func TestR_BAS_107_AQuotedTextKeepsTheBaseURLItNames(t *testing.T) {
 		t.Errorf("a version's row: %s, want %s", row, want)
 	}
 }
+
+// TestR_BAS_107_ASignatureObjectIsServedAsItsBytesAre: a replica whose base URL is another than the catalogue's serves a signature
+// object that names the catalogue's with its bytes, under the tag of their SHA-256.
+func TestR_BAS_107_ASignatureObjectIsServedAsItsBytesAre(t *testing.T) {
+	r := newReader()
+	r.origin = "https://pkgs-eu.example.com"
+	path := "signatures/objects/" + strings.Repeat("ab", 32)
+	kept := `{"subject":[], "_type":"x","note":"` + r.origin + `/a"}`
+	r.docs[path] = []byte(kept)
+	sum := sha256.Sum256([]byte(kept))
+	rec := do(newGUI(t, r, nil), http.MethodGet, "/ui/data/v1/"+path)
+	if rec.Code != http.StatusOK || rec.Body.String() != kept || rec.Header().Get("ETag") != `"`+hex.EncodeToString(sum[:])+`"` {
+		t.Errorf("%d %s %s", rec.Code, rec.Header().Get("ETag"), rec.Body.String())
+	}
+}

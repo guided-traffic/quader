@@ -48,7 +48,7 @@ and nothing more. While the main installation admits no request without a creden
 | The malware scan and the signatures | Your own trust anchors' titles, the scanner's engine |
 | The vulnerability grade and open findings | Dismissed and resolved findings, triage notes, who triaged |
 | With **Documentation**: READMEs and documentation where the **Wiki visibility** is **Public** (a Terraform provider's pages and a module's examples included; the search finds a provider by a resource's name, such as `aws_s3_bucket`), a Debian package's changelog | Download counts |
-| Public files, and **Set up client** on the Bastion's address without a token | The main installation's addresses: every one is written as the Bastion's, in a package's own texts as `[internal address]` |
+| Public files, and **Set up client** on the Bastion's address without a token | The main installation's addresses: every one is written as the Bastion's, in a package's own texts as `[internal address]`; a signature file is offered unchanged, as it was signed |
 
 > [!WARNING]
 > A public remote repository shows what your builds pulled: every package and version its cache holds, also in the sitemap for search
