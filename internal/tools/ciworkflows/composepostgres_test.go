@@ -5,14 +5,16 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
 )
 
 // TestR_HA_051_APostgreSQLOfAComposeFileIsNotPID1: every PostgreSQL service of a compose file runs under an init and its health check
-// starts its client (pg_isready, psql) without a shell. As PID 1, PostgreSQL adopts what a killed shell leaves behind and restarts when that ends with
-// pg_isready's exit code 2 (Q-ARCH-1541). Unit, milliseconds.
+// starts its client (pg_isready, psql) without a shell and over TCP. As PID 1, PostgreSQL adopts what a killed shell leaves behind and
+// restarts when that ends with pg_isready's exit code 2; on the socket the temporary server answers that the image runs while it creates
+// the database (Q-ARCH-1541). Unit, milliseconds.
 func TestR_HA_051_APostgreSQLOfAComposeFileIsNotPID1(t *testing.T) {
 	t.Parallel()
 	composeFile := regexp.MustCompile(`^(docker-)?compose[^/]*\.ya?ml$`)
@@ -53,8 +55,13 @@ func TestR_HA_051_APostgreSQLOfAComposeFileIsNotPID1(t *testing.T) {
 					t.Errorf("%s: the service %s runs PostgreSQL as PID 1; set init: true", path, name)
 				}
 				// A test written as one string is a shell's too.
-				if check := s.Healthcheck.Test; !check.IsZero() && (len(check.Content) == 0 || check.Content[0].Value != "CMD") {
+				check := s.Healthcheck.Test
+				switch {
+				case check.IsZero():
+				case len(check.Content) == 0 || check.Content[0].Value != "CMD":
 					t.Errorf("%s: the health check of %s runs in a shell; write it as [\"CMD\", \"<client>\", ...]", path, name)
+				case !slices.ContainsFunc(check.Content, func(n *yaml.Node) bool { return n.Value == "127.0.0.1" }):
+					t.Errorf("%s: the health check of %s asks on the socket, which says yes before the database exists; add \"-h\", \"127.0.0.1\"", path, name)
 				}
 			}
 			return nil

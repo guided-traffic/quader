@@ -11338,4 +11338,5 @@ With 25 formats the same: the wait is per picture taken, and a page without a pi
 
 No test: the check is the profile's own (`deploy/ui-dev/compose.yaml`). It runs `psql` with one statement where it ran `pg_isready`, every
 2 s, and a fresh instance starts once the database answers. The integration stack's check (`test/integration/compose.yaml`) asks over TCP
-too, with the `pg_isready` it had. With 25 formats the same.
+too, with the `pg_isready` it had, and so does the Compose setup's (`deploy/compose/compose.yaml`); the unit test of the compose files
+(`internal/tools/ciworkflows`, milliseconds) reads the address of each. With 25 formats the same.

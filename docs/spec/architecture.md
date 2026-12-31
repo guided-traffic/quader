@@ -20958,6 +20958,11 @@ sequenceDiagram
 An adopted process that ends with 0 or 1 is only logged. Whatever a killed shell of `docker exec` leaves behind is adopted the same way,
 so the form of the check alone does not close it.
 
+**The check asks over TCP** (2026-12-31). At its first start the image runs a temporary server that listens on the socket alone, creates the
+database under it, stops it and starts the server proper. A check on the socket said yes to the temporary one, before the database existed;
+what waits for a healthy database, as the one-shot service `migrate` of [deploy/compose](../../deploy/compose/compose.yaml), could start
+then and end with an error. Nothing answers over TCP before the server proper. The same test holds every compose file to it.
+
 | Option | For | Against |
 |---|---|---|
 | (a) `init: true` and a check without a shell (chosen) | The init closes every way in, the check needs one process less; 0.4 MiB, a stop still ends in a clean shutdown | none found |

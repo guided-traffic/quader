@@ -85,8 +85,10 @@ services:
       - ./postgres/init-quader.sh:/docker-entrypoint-initdb.d/init-quader.sh:ro
       - postgres-data:/var/lib/postgresql
       - {type: volume, source: secrets, target: /run/secrets/postgres, read_only: true, volume: {subpath: postgres}}
+    # Over TCP: at the first start the image runs a temporary server on the socket alone while init-quader.sh creates the database, and a
+    # check on the socket says yes to it. The service migrate starts once this check passes, and runs once.
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "/var/run/postgresql", "-d", "quader", "-U", "postgres"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-d", "quader", "-U", "postgres"]
       interval: 5s
       timeout: 3s
       retries: 30
