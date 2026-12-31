@@ -44,12 +44,13 @@ type screenRef struct {
 	at                 time.Time
 }
 
-// describe is the format's metadata of the given commits: refs and committedAt always, declaredSizeBytes with ViewDetails, and with
-// ViewFacts the files of the commit's listing (filePrefix, files, fileCount); the model card's part is addCard's. A commit whose listing
+// describe is the format's metadata of the given commits: refs and committedAt always, declaredSizeBytes and movedTo with ViewDetails, and
+// with ViewFacts the files of the commit's listing (filePrefix, files, fileCount); the model card's part is addCard's. A commit whose listing
 // the remote does not store has no declared size and no files.
 func describe(ctx context.Context, st Store, vs []formats.ViewVersion, want formats.ViewFields) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	refsOf := map[string]map[string][]map[string]any{}
+	movedTo := map[string]string{} // the current ID of a renamed package, "" for one that did not move
 	ids := make([]int64, 0, len(vs))
 	for _, v := range vs {
 		ids = append(ids, int64(v.ID))
@@ -102,6 +103,16 @@ func describe(ctx context.Context, st Store, vs []formats.ViewVersion, want form
 		l, err := storedListing(ctx, st, int64(v.ID), v.Package, v.Version)
 		if err != nil {
 			return nil, err
+		}
+		current, ok := movedTo[key]
+		if !ok {
+			if current, err = storedMove(ctx, st, int64(v.ID), v.Package); err != nil {
+				return nil, err
+			}
+			movedTo[key] = current
+		}
+		if current != "" {
+			md["movedTo"] = current
 		}
 		if l != nil {
 			md["declaredSizeBytes"] = l.declaredSize()
@@ -224,6 +235,22 @@ func modelRefs(ctx context.Context, st Store, versionID int64, id string) ([]scr
 	m := readMeter(ctx)
 	defer m.Release()
 	return refsFrom(m, docs)
+}
+
+// storedMove is the ID the upstream has the package under now, from the name the remote stored for a former one (R-HF-002), whatever its
+// age; "" where it stored none, one that does not read, or the package's own.
+func storedMove(ctx context.Context, st Store, versionID int64, pkg string) (string, error) {
+	path := NamePath(pkg)
+	docs, err := st.Documents(ctx, versionID, path, func(p, variant string) bool { return p == path && variant == "" })
+	if err != nil {
+		return "", unreadable(err)
+	}
+	for _, d := range docs {
+		if current, err := checkName(pkg, d.Body); err == nil && current != pkg {
+			return nameOf(current).id, nil
+		}
+	}
+	return "", nil
 }
 
 // namingDocument keeps the stored documents of model id that name its commits: the refs, the default branch's model info and the

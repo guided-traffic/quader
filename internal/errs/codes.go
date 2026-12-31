@@ -901,6 +901,11 @@ const (
 // it (formats/generic.md R-GENERIC-021); its cause is [ErrUpstreamMoved].
 const CodeUpstreamMoved = "upstream_moved"
 
+// CodeUpstreamPackageRenamed is the 502 of a package the upstream has under another name now (formats/huggingface.md Q-HF-7510); its cause
+// is [ErrUpstreamMoved] and its detail names the current name. The download queue ends the package's waiting rows at it
+// (remote-curation.md R-CUR-011).
+const CodeUpstreamPackageRenamed = "upstream_package_renamed"
+
 // Codes of the OCI registry protocol (R-OCI-008): the format's WriteError renders each as the distribution specification's code
 // next to it, so a handler names the outcome and the shape of the answer stays the format's.
 const (
@@ -2040,6 +2045,7 @@ var registry = []CodeInfo{
 	{CodeNuGetInvalidUpstreamDocument, UpstreamFailed, "Invalid NuGet upstream document", "The upstream answered a NuGet metadata request (version list, registration index or page) with a document that is not what the request promises. The previous copy, if any, is kept and served."},
 	{CodeUpstreamPackageMismatch, UpstreamFailed, "Upstream served another package", "The upstream answered a package request with a package file or a package's metadata that declares another package or version: a NuGet .nupkg whose ID or version is not the one asked for (or whose archive Quader's reader refuses, so that they cannot be checked), a Debian package file whose control data names another package or version than the signed index that lists it, a Conda shard that lists a record of another package than the name its shard index gives it, or a VS Code extension's .vsix whose package.json or extension.vsixmanifest names another extension, version or target platform (or that Quader's reader refuses). Nothing is stored."},
 	{CodeUpstreamMoved, UpstreamFailed, "Upstream moved the path", "The upstream answers the path with a redirect to another of its own paths. A client's request follows it; a download in the background does not, so nothing is stored under this path. The file is stored under the other path when a client asks for it."},
+	{CodeUpstreamPackageRenamed, UpstreamFailed, "Upstream renamed the package", "The upstream has the model or dataset under another name now, which the answer's detail names. A client's request by the former name is redirected to the current one; a download in the background is not continued under it, because the repository's rules decide on the name that is asked for. Ask for the package by its current name."},
 	// <<< M3 nuget
 	{CodeTerraformInvalidName, Unprocessable, "Invalid Terraform module address", "A module namespace or name is 1 to 64 ASCII letters, digits, - and _, starting and ending with a letter or a digit; a target system is 1 to 64 lower-case letters and digits."},
 	{CodeTerraformInvalidVersion, Unprocessable, "Invalid Terraform version", "A version is a semantic version 2.0.0 of at most 128 characters without build metadata; a leading v of an upload is dropped."},

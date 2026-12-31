@@ -194,6 +194,7 @@ import { avatarCrop } from './avatar';
 import { debDownloadsWalk, downloadsWalk, genericDownloadsWalk, syncEditWalk } from './downloads';
 import { downloadsFailedWalk } from './downloads-failed';
 import { downloadsLimitsWalk } from './downloads-limits';
+import { downloadsRenamedWalk, modelRenamed } from './downloads-renamed';
 import { downloadsRunningWalk } from './downloads-running';
 import { downloadPreviewFailedExpected, downloadPreviewFailedWalk, mirrorFailureItems, upstreamUnknownHostWalk, upstreamVersionFailedWalk } from './downloads-why';
 import { cachedDeb, cachedNpm, goneNpm } from './cached';
@@ -7219,6 +7220,9 @@ export const screens: readonly Screen[] = [
   // The tab Downloads of a NuGet remote whose files crossed limits of Quader's own, each naming the limit and who raises it, if anyone
   // (R-UI-299, downloads-limits.ts).
   { id: 'remote-downloads-limits', path: `${O}/repositories/nuget-org/downloads`, kinds: ['admin'], walk: downloadsLimitsWalk, de: true },
+  // The tab Downloads of a Hugging Face remote after every version of a model was started that its upstream has under another name now
+  // (R-CUR-011, downloads-renamed.ts): one row and the run say so, the model's other rows were not tried.
+  { id: 'remote-downloads-renamed', path: `${O}/repositories/${hfModel.key}/downloads`, kinds: ['admin'], walk: downloadsRenamedWalk, de: true },
   // The tab Downloads of an Ollama remote while models download (R-CUR-018, the owner's report of 2026-12-21, downloads-running.ts): the
   // column Status says each row's present, a running retry never its earlier failure; Progress shows the bar with and without a whole
   // size, and each figure's tooltip says what it is (R-UI-300).
@@ -7754,7 +7758,7 @@ export const screens: readonly Screen[] = [
   // stored or not, with the longest name of a quantiser; a commit a moved branch named, its hash and refs in Details; the setup of its
   // remote.
   { id: 'package-huggingface-versions', path: pkg(O, hfModel), kinds: ['plain'], tables: versionList, de: true },
-  { id: 'package-version-huggingface-former', path: `${ver(O, hfModel, modelCommits.former)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-huggingface-former', path: `${ver(O, hfModel, modelCommits.former)}?tab=details`, kinds: ['plain'], walk: modelRenamed, de: true },
   { id: 'package-version-huggingface-files', path: `${ver(O, hfModel, modelCommits.main)}?tab=files`, kinds: ['plain'], de: true },
   { id: 'package-version-huggingface-held', path: `${ver(O, hfModel, modelCommits.quantized)}?tab=files`, kinds: ['plain'] },
   { id: 'package-version-huggingface-details', path: `${ver(O, hfModel, modelCommits.main)}?tab=details`, kinds: ['plain'] },

@@ -29,6 +29,13 @@ describe('A Hugging Face commit is named as a person knows it, never by its hash
     expect(commitName([{ name: 'refs/convert/', kind: 'branch' }], at, stored)).toBe('refs/convert/');
   });
 
+  it("R-HF-014 a ref's name is shown in the order of its characters: the invisible ones that change it are left out", () => {
+    const written = 'release\u202e-v1\u2069';
+    for (const kind of ['branch', 'tag'] as const) expect(commitName([{ name: written, kind }], at, stored)).toBe('release-v1');
+    expect(commitName([{ name: written, kind: 'former' }], at, stored)).toBe('formerly release-v1');
+    expect(commitName([{ name: 'refs/convert/par\u200fquet', kind: 'branch' }], at, stored)).toBe('parquet conversion');
+  });
+
   it('R-UI-283 a commit no ref names any more is named by the ref it was stored through', () => {
     expect(commitName([{ name: 'main', kind: 'former' }], at, stored)).toBe('formerly main');
   });

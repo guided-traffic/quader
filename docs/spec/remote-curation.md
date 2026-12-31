@@ -1225,7 +1225,18 @@ Priority: **P1** · Covers: RMT-027
   Export class `data` (R-BAK-004), so a backup holds the queue; a restore marks every `running` row `waiting` (R-CUR-021).
 - **States:** `waiting` (with `not_before` when an attempt failed and a next one comes), `running`, `done` (with `outcome`: `completed`,
   `bounded` at the bounds of R-REPO-065, `refused` when every file was refused by a gate before the fill, `skipped` when the repository
-  is gone, no longer remote, disabled or offline), `failed` (attempts spent, or a failure that no attempt can overcome), `cancelled`.
+  is gone, no longer remote, disabled or offline, or the package has another name at the upstream), `failed` (attempts spent, or a failure that no attempt can overcome), `cancelled`.
+- **Where the upstream has a package under another name, one row says so and the package's other rows are not tried**
+  ([Q-CUR-66930](#q-cur-66930--a-renamed-package-is-said-once-and-its-waiting-rows-are-not-tried)). A row that ends with
+  `upstream_package_renamed` ends the package's waiting rows of the repository with it, in the same transaction:
+
+  | Row or bulk | Ends as | Says |
+  |---|---|---|
+  | the row that was told | `failed`, not retried | the sentence of the code; its technical details name the current name |
+  | the package's `waiting` rows | `done`, outcome `skipped`, the same failure without an attempt | "Not tried: the upstream has the package under another name now." |
+  | the package's rows that run already | by themselves, at most `proxy.downloads.per_repository` | as the row that was told |
+  | an open bulk of the package | `done` when its rows have ended | the sentence once |
+  | rows of other packages | go on | |
 - **Execution.** At most `proxy.downloads.per_repository` (4) rows of a repository are `running` at once, and never more than the
   repository's background share B (R-REPO-055): a row above it would hold a worker's slot only to wait for the upstream
   ([Q-HA-586](ha-and-helm.md#q-ha-586--no-more-rows-of-a-repository-run-than-its-upstream-may-be-asked-at-once)); the rest wait, in the order of
@@ -2849,7 +2860,8 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
   an archive or a document a reader of Quader's refuses, and one a rule of the format refuses, is `content_refused` at `parse`, not
   retried, whatever code the format's answer carries, and the detail says the reader's own reason. A code with a class of its own keeps
   it: a digest, a signature, a gate, a format's code for an invalid document. The client reads the format's answer unchanged.
-- **A moved path** a background download does not follow is `upstream_moved`, class `upstream_unexpected`.
+- **A moved path** a background download does not follow is `upstream_moved`, class `upstream_unexpected`; a package the upstream has under
+  another name is `upstream_package_renamed`, the same class, step `status`, not retried (Q-CUR-66930).
 - **A failed integrity check** and a package that is another one say the address and the status of the answer that carried them.
 - **An error of Quader's database or of the replica's disk** while a file is checked or stored is `internal`, never the upstream's, and is
   retried.
@@ -4530,6 +4542,7 @@ an opened bulk, as the list's dash. The codes and their sentences:
 | `upstream_unexpected_status` | The upstream answered with a status Quader does not expect here. Check the upstream's address in the repository's settings; the start of its answer may say more. | Der Upstream hat mit einem Status geantwortet, den Quader hier nicht erwartet. Prüfen Sie die Adresse des Upstreams in den Einstellungen des Repositorys; der Anfang seiner Antwort kann mehr verraten. |
 | `too_many_redirects` | The upstream redirected the request more often than this installation allows. Check the upstream's address in the repository's settings. | Der Upstream hat die Anfrage öfter weitergeleitet, als diese Installation erlaubt. Prüfen Sie die Adresse des Upstreams in den Einstellungen des Repositorys. |
 | `upstream_package_mismatch` | The upstream answered with another package than the one asked for; nothing was stored. | Der Upstream hat mit einem anderen Paket als dem angefragten geantwortet; es wurde nichts gespeichert. |
+| `upstream_package_renamed` | The upstream has this package under another name now, so nothing was stored. The technical details name it; start the download by that name. | Der Upstream hat dieses Paket jetzt unter einem anderen Namen; es wurde nichts gespeichert. Die technischen Details nennen ihn; starten Sie den Download mit diesem Namen. |
 | `upstream_moved` | The upstream answers this path with a redirect to another of its paths. A download in the background does not follow it; the file is stored under the other path when someone asks for it. | Der Upstream antwortet für diesen Pfad mit einer Weiterleitung auf einen anderen seiner Pfade. Ein Download im Hintergrund folgt ihr nicht; die Datei wird unter dem anderen Pfad gespeichert, sobald jemand sie abruft. |
 | `npm_invalid_upstream_document`, `nuget_invalid_upstream_document` | The upstream's document of the package is not valid; nothing was stored. A later attempt succeeds once the upstream corrects it. | Das Dokument des Upstreams zu diesem Paket ist ungültig; es wurde nichts gespeichert. Ein späterer Versuch gelingt, sobald der Upstream es korrigiert. |
 | `upstream_timeout` | The upstream did not answer in time. A later attempt may succeed. | Der Upstream hat nicht rechtzeitig geantwortet. Ein späterer Versuch kann gelingen. |
@@ -7775,6 +7788,24 @@ of any bound (the engine's class, a wrapper that passes the reader's words on); 
 **Applied in the spec:** R-CUR-034, Q-CUR-330; [architecture.md](architecture.md) Q-ARCH-1587, Q-ARCH-1598; [formats/composer.md](formats/composer.md). Tested by
 `TestR_CUR_034_EveryLimitOfADocumentReaderNamesItself`, `TestR_CUR_034_ABoundReadsAsASizeOrACount`,
 `TestR_CUR_034_EveryBoundNamesAKeyOfTheList` (unit) and `download-words.spec.ts`.
+
+### Q-CUR-66930 · A renamed package is said once, and its waiting rows are not tried
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-HFMOVEDSHOWN-1) — selected from the options below; it stands until
+the owner objects. Code: `skipRenamed` of [service.go](../../internal/remotecuration/queue/service.go), `RemoteDownloadSkipWaiting` and
+`RemoteDownloadBulkNote` of [remote_downloads.sql](../../internal/meta/postgres/queries/remote_downloads.sql). Tests:
+`TestR_CUR_011_OneRowSaysThatThePackageHasAnotherName`, web units `download-words.spec.ts` and `remote-downloads.spec.ts`.
+
+Context: a bulk makes one row a version. The upstream's answer that a package has another name holds for all of them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The first row that is told ends the package's waiting rows as `skipped`; the bulk keeps the sentence (chosen) | One request and one sentence; the count of the rows stays whole | A code of its own for a renamed package |
+| (b) The rows go on under the current name | The files arrive | The current name is another package with rules, claims and an examination of its own, which nobody chose |
+| (c) The bulk is cancelled | No new rule | A person's cancellation and the upstream's answer read the same, and a row beside the bulk goes on |
+
+**Choice:** (a). `upstream_package_mismatch` stays for a file that names another package than the one asked for. A row that runs already ends
+by itself. **Applied in the spec:** R-CUR-011, R-CUR-034; [formats/huggingface.md](formats/huggingface.md) R-HF-002.
 
 ## What this does not cover
 

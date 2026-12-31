@@ -186,6 +186,8 @@ type memStore struct {
 	listings map[string]any
 	// docs are the stored documents Documents reads, those of every repository; a test of the screens sets them.
 	docs []rows.Document
+	// reads counts the calls of Documents by their prefix.
+	reads map[string]int
 	// files are the stored files File reads, by their stored path, those of every version; a test of the model card sets them.
 	files map[string][]byte
 	// attrs are the attributes of versions by row id that VersionAttributes reads; a test of the screens sets them.
@@ -209,6 +211,12 @@ func (m *memStore) File(_ context.Context, _ int64, path string, max int64) ([]b
 }
 
 func (m *memStore) Documents(_ context.Context, _ int64, prefix string, want func(path, variant string) bool) ([]rows.Document, error) {
+	m.mu.Lock()
+	if m.reads == nil {
+		m.reads = map[string]int{}
+	}
+	m.reads[prefix]++
+	m.mu.Unlock()
 	var out []rows.Document
 	for _, d := range m.docs {
 		if strings.HasPrefix(d.Path, prefix) && want(d.Path, d.Variant) {

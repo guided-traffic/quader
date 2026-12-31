@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
 // Store is the persistence of the queue. [PGStore] implements it over PostgreSQL; the unit tests over memory.
@@ -37,6 +38,9 @@ type Tx interface {
 	Get(ctx context.Context, id string, repoID int64) (Row, bool, error)
 	// Settle writes the end of an attempt, fenced by its job; false: the row is not running with that job any more.
 	Settle(ctx context.Context, id, jobID string, s settlement, res Result, now time.Time) (bool, error)
+	// SkipWaiting ends the waiting rows of a package done with the outcome skipped and row as their failure, and gives the package's
+	// open bulks the failure bulk; it answers the origins of the rows it ended.
+	SkipWaiting(ctx context.Context, repoID int64, name string, row, bulk *remotecuration.Failure, now time.Time) ([]remotecuration.Origin, error)
 	// InsertBulk adds a bulk in the state expanding.
 	InsertBulk(ctx context.Context, b Bulk) (Bulk, error)
 	// LockBulk reads an expanding bulk for its expansion's step; false when another step holds it or it ended.

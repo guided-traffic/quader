@@ -1898,7 +1898,7 @@
                      NuGet's with its frameworks and symbols, Debian's control fields with its source package and copyright
                      file, an Ansible collection's Ansible versions, a role's platforms, an image's annotations and labels, a Terraform provider's protocols
                      and the key ID of its signature. -->
-                @if (packageFacts().length > 0 || mavenMoved() || rolePlatforms().length > 0 || debSource() || frameworks().folders.length > 0 || frameworks().dependencies.length > 0 || symbols()) {
+                @if (packageFacts().length > 0 || mavenMoved() || modelMoved() || rolePlatforms().length > 0 || debSource() || frameworks().folders.length > 0 || frameworks().dependencies.length > 0 || symbols()) {
                   <h2 i18n="@@pkg.meta.facts">Package details</h2>
                   <dl class="facts" [attr.data-testid]="packageFactsId()">
                     @for (f of packageFacts(); track f[0]) {
@@ -1909,7 +1909,12 @@
                     <!-- An artifact its publisher moved: the new coordinates, a link where the project holds them (formats/maven.md Q-MVN-13650). -->
                     @if (mavenMoved(); as moved) {
                       <dt i18n="@@pkg.maven.relocation">Moved to</dt>
-                      <dd><quader-maven-moved [moved]="moved" [project]="project()" data-testid="maven-moved" /></dd>
+                      <dd><quader-package-moved format="maven" [moved]="moved" [project]="project()" data-testid="maven-moved" /></dd>
+                    }
+                    <!-- A model or dataset its upstream renamed: the current name, a link where its remote holds it (formats/huggingface.md R-HF-014). -->
+                    @if (modelMoved(); as moved) {
+                      <dt i18n="@@pkg.maven.relocation">Moved to</dt>
+                      <dd data-testid="model-moved"><quader-package-moved [format]="format()" [moved]="moved" [project]="project()" [repositories]="remotes()" /><p class="hint">{{ modelMovedNote() }}</p></dd>
                     }
                     <!-- The platforms a role's archive names, one a line with its releases (formats/ansible.md R-ANS-056). -->
                     @if (rolePlatforms().length > 0) {

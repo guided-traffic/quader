@@ -77,7 +77,7 @@ A text file of up to 10 MB travels inside the commit, a larger or binary one by 
 | **Kind** | **Model** # default, or **Dataset** |
 | **ID** | `organization/name`; a new one is created |
 | **Branch** | `main` # default |
-| **Summary** | `Upload files` # default; in English whatever the screen's language |
+| **Summary** | `Upload files` # default; always in English |
 
 The browser hashes each file before it is sent. A file by LFS above the repository's upload limit, 150 GiB by default, is refused before a byte is sent.
 
@@ -102,9 +102,11 @@ A dataset's pages say **Dataset card** where a model's say **Model card**, with 
 
 ## A model or dataset that was renamed
 
-A remote answers an old name (`gpt2`) with a redirect to the current one (`openai-community/gpt2`), as the Hub does. What was stored before a rename stays listed under the old name; its files are fetched again.
+A remote answers an old name (`gpt2`) with a redirect to the current one (`openai-community/gpt2`), a gated model's too. What was stored
+before stays listed under the old name, its **Details** naming the current one, a link once stored; its files are fetched again.
 
-A rule applies to the name a request carries: where only allowed packages are delivered, allow both names if clients use the old one. Start background downloads by the current name.
+A rule applies to the name a request carries: where only allowed packages are delivered, allow both names. Start background downloads by
+the current name: one by the old name fails and says so.
 
 ## Through a virtual repository
 
@@ -128,11 +130,9 @@ A model's page lists its commits newest first by their date (**Committed**), nam
 | Upload files, and the date | a commit of a local repository no branch or tag names any more: its summary and its date |
 | Commit from and the date, or "today 10:15" | a client fetched it by its hash; the date is the Hub's |
 
-A commit's **Details** tab shows its hash with a copy button.
+A commit's **Details** shows its hash with a copy button, its **Files** the first 1,000 files with their size and whether Quader stores them; the fingerprint button opens a file's digest. A stored file's path is its download.
 
-A commit's **Files** tab lists the first 1,000 files with their size and whether Quader stores them; the fingerprint button opens a file's digest. A stored file's path is its download.
-
-Both pages show only what the repository stored and refresh themselves.
+Both pages show only what is stored and refresh themselves.
 
 ## The model card
 
@@ -144,7 +144,7 @@ A model's card is the `README.md` of a commit, fetched with the files a client a
 | A commit's page | the tab **Model card**, and on the facts line the card's licence, **Base model** and **Task** |
 | The tab **Upstream** of the repository, for a model Quader does not hold | the card the Hub serves for the model's default branch, read when you open it and not kept |
 
-Quader shows the card's text, not its YAML header. A picture from another site is a link; one stored in the model is left out.
+The YAML header is not shown. A picture from another site is a link; one stored in the model is left out.
 
 The card's text is the repository's wiki: only a reader of the wiki sees it ([Visibility](../administer/repositories.md#visibility)). The
 facts line shows to every reader, and `README.md` downloads with the model's files.

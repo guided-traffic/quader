@@ -20875,10 +20875,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-209 questions on [spec/remote-curation.md](spec/remote-curation.md).
+210 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 209 questions</summary>
+<summary>Q-CUR: 210 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21091,6 +21091,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-46470](spec/remote-curation.md#q-cur-46470--what-a-reader-of-quaders-refuses-is-quaders-refusal-whatever-its-wrapper-says) | What a reader of Quader's refuses is Quader's refusal, whatever its wrapper says | Decided by the development agent on 2026-12-30 | (a) The verdict is read once, where a failure is described, through the cause chain, with one mark for a rule that has no reader's error as its cause | — |
 | [Q-CUR-46530](spec/remote-curation.md#q-cur-46530--a-lookup-says-whether-the-caller-may-download-the-package) | A lookup says whether the caller may download the package | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-CUR-56420](spec/remote-curation.md#q-cur-56420--a-reader-names-the-bound-it-means-and-the-last-word-of-a-key-is-its-unit) | A reader names the bound it means, and the last word of a key is its unit | Decided by the development agent on 2026-12-31 | (a) in each. | — |
+| [Q-CUR-66930](spec/remote-curation.md#q-cur-66930--a-renamed-package-is-said-once-and-its-waiting-rows-are-not-tried) | A renamed package is said once, and its waiting rows are not tried | Decided by the development agent on 2026-12-31 | (a) The first row that is told ends the package's waiting rows as `skipped`; the bulk keeps the sentence | — |
 
 </details>
 
@@ -22120,10 +22121,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-127 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+128 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 127 questions</summary>
+<summary>Q-HF: 128 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22254,6 +22255,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-7510](spec/formats/huggingface.md#q-hf-7510--a-former-name-is-answered-with-a-redirect-to-the-current-one) | A former name is answered with a redirect to the current one | Decided by the development agent on 2026-12-26 | (a) `307` to the same route under the current name; the remote stores the name alone under the former one | — |
 | [Q-HF-15490](spec/formats/huggingface.md#q-hf-15490--a-name-the-remote-learned-its-upstream-deleted-protects-no-commit) | A name the remote learned its upstream deleted protects no commit | Decided by the development agent on 2026-12-28 (GAP-71b) | (a) The newest statement about a name counts: refs confirmed after the name's own model info do not list it, or the upstream answered that the revision exists no longer while another document of the model was confirmed after that | [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
 | [Q-HF-25990](spec/formats/huggingface.md#q-hf-25990--a-file-whose-git-hash-shows-a-collision-attack-is-refused) | A file whose Git hash shows a collision attack is refused | Decided by the development agent on 2026-12-31 | (a) The SHA-1 of [Q-TF-15400](spec/formats/terraform.md#q-tf-15400--an-object-made-for-a-sha-1-collision-refuses-the-commit) at every place, and a file it reports is refused: a remote's with 502, a commit's with 400 | — |
+| [Q-HF-26000](spec/formats/huggingface.md#q-hf-26000--a-former-names-page-says-the-stored-current-name-and-a-gated-former-name-is-redirected) | A former name's page says the stored current name, and a gated former name is redirected | Decided by the development agent on 2026-12-31 | (a) in each. | — |
 
 </details>
 

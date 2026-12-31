@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { PackageVersion, PackageVersionScripts, PackagesApi } from '../../api/packages-api';
 import { PropertiesApi } from '../../api/properties-api';
 import { FakePropertiesApi } from '../../api/testing/fakes-properties';
-import { DEB_PACKAGE, FakePackagesApi, OCI_PACKAGE, ansibleFixture, datasetFixture, debFixture, modelFixture, ociFixture, ollamaFixture, pypiFixture, terraformModuleFixture, terraformProviderDocsFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
+import { DEB_PACKAGE, FakeClientSetupReads, FakePackagesApi, OCI_PACKAGE, ansibleFixture, datasetFixture, debFixture, modelFixture, ociFixture, ollamaFixture, pypiFixture, terraformModuleFixture, terraformProviderDocsFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
 import { clamavFixture } from '../../api/testing/fakes-clamav';
 import { CLAMAV_ENDPOINT, FakeUpstreamApi } from '../../api/testing/fakes-upstream';
 import { UpstreamApi } from '../../api/upstream-api';
@@ -21,6 +21,7 @@ import { Breadcrumbs } from '../../core/breadcrumbs';
 import { formatTime } from '../../shared/time-format';
 import { PackageVersionPage } from './package-version';
 import { relationsOf } from '../../views/packages/used-by';
+import { ClientSetupReads } from '../../api/package-reads';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { LIVE_FAST_MS, LIVE_IDLE_MS } from '../../core/live-refresh';
 import { SessionApi } from '../../api/session-api';
@@ -2467,6 +2468,65 @@ describe("A Hugging Face commit's page (formats/huggingface.md R-HF-014)", () =>
       ['Branches and tags', 'formerly main'],
       ['Committed', expect.stringContaining('07.11.2026')],
     ]);
+  });
+});
+
+describe('The page of a model or dataset its upstream has under another name (formats/huggingface.md R-HF-014)', () => {
+  const former = async (fixture: (fake: FakePackagesApi) => void, name: string, commit: string, movedTo: string, held?: string, holder = 'web/hf-remote') => {
+    const r = await open({ format: 'huggingface', version: commit, tab: 'details' }, (fake) => {
+      fixture(fake);
+      const v = fake.versionList.find((x) => x.version === commit)!;
+      v.metadata = { ...v.metadata, movedTo };
+      if (held) fake.packages.push({ ...fake.packages.find((p) => p.name === name)!, name: held, key: held, repositories: [holder] });
+    }, name);
+    return { ...r, fact: r.root.querySelector<HTMLElement>('[data-testid="model-moved"]')! };
+  };
+
+  it('R-HF-014 the page names the current name under Package details, as text where the remote does not hold it, as a link where it does', async () => {
+    const plain = await former(modelFixture, 'acme/tiny-llm', 'a'.repeat(40), 'acme-labs/tiny-llm');
+    expect([...plain.fact.children].map((c) => text(c))).toEqual(['acme-labs/tiny-llm', 'The upstream has this model under another name now. A download by the former name is redirected.']);
+    expect(plain.fact.closest('dl')!.previousElementSibling!.textContent).toContain('Package details');
+    expect(text(plain.fact.previousElementSibling!)).toBe('Moved to');
+    expect(plain.fact.querySelector('a')).toBeNull();
+    await expectAccessible(plain.root);
+
+    const held = await former(modelFixture, 'acme/tiny-llm', 'a'.repeat(40), 'acme-labs/tiny-llm', 'acme-labs/tiny-llm');
+    expect(held.fact.querySelector('a')!.getAttribute('href')).toBe('/projects/web/packages/huggingface/acme-labs/tiny-llm');
+  });
+
+  it('R-HF-014 a package of that name in another repository is not the renamed model: the name stays text, also beside a virtual repository that holds both', async () => {
+    const virtual = { key: 'web/hf-all', class: 'virtual', publishedAt: '2026-11-07T09:30:00Z', arrivedBy: 'fetch', available: true, badge: false } as const;
+    const inBoth = (fake: FakePackagesApi) => {
+      modelFixture(fake);
+      const v = fake.versionList.find((x) => x.version === 'a'.repeat(40))!;
+      v.repositories = [...v.repositories, virtual];
+    };
+    for (const holder of ['web/hf-local', 'web/hf-all']) {
+      const r = await former(inBoth, 'acme/tiny-llm', 'a'.repeat(40), 'acme-labs/tiny-llm', 'acme-labs/tiny-llm', holder);
+      expect(text(r.fact.children[0]!)).toBe('acme-labs/tiny-llm');
+      expect(r.fact.querySelector('a')).toBeNull();
+    }
+  });
+
+  it("R-HF-014 R-HF-049 a dataset's current name is its Hub ID, and its link leads to the dataset", async () => {
+    const r = await former(datasetFixture, 'datasets/acme/tickets', 'd'.repeat(40), 'acme-labs/tickets', 'datasets/acme-labs/tickets');
+    expect([...r.fact.children].map((c) => text(c))).toEqual(['acme-labs/tickets', 'The upstream has this dataset under another name now. A download by the former name is redirected.']);
+    expect(r.fact.querySelector('a')!.getAttribute('href')).toBe('/projects/web/packages/huggingface/datasets/acme-labs/tickets');
+  });
+
+  it("R-HF-014 a commit's commands name the commit, not its branch", async () => {
+    const commit = 'a'.repeat(40);
+    const r = await open({ format: 'huggingface', version: commit }, (fake) => {
+      modelFixture(fake);
+      const v = fake.versionList.find((x) => x.version === commit)!;
+      v.metadata = { ...v.metadata, refs: [{ name: 'release\u202e-v1', kind: 'branch' }] };
+    }, 'acme/tiny-llm');
+    commandButton(r)!.click();
+    await settle(r.fixture);
+    const asked = (r.get(ClientSetupReads) as FakeClientSetupReads).calls;
+    expect(asked.length).toBeGreaterThan(0);
+    for (const { query } of asked) expect(Object.values(query)).toContain(commit);
+    expect(JSON.stringify(asked)).not.toContain('release');
   });
 });
 

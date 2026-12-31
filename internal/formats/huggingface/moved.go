@@ -44,7 +44,7 @@ func (m *movedTo) Unwrap() error { return errs.ErrUpstreamMoved }
 // redirectMoved turns it into the client's redirect. It reaches a reader as it is where no route answers: a background download, a read
 // through Xet, whose address carries the current name.
 func movedAway(former, current string, stored bool) error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch,
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageRenamed,
 		"The upstream moved "+named(former)+" to the name "+quote(nameOf(current).id)+"; ask for it by that name.", errs.WithCause(&movedTo{pkg: current, stored: stored}))
 }
 
@@ -183,11 +183,15 @@ func askName(ctx context.Context, rq *formats.Request, pkg string) error {
 
 // redirectMoved answers a request by a former name with the redirect to its route under the current one. The handler refuses such a request
 // with movedAway: from the stored name (storedName), or because the upstream answered under another name, which asks for the name so that
-// the next request finds it stored; a failure of that question leaves what the refusal named.
+// the next request finds it stored; a failure of that question leaves what the refusal named. The upstream's refusal of a gated package
+// says nothing of a move, so the name is asked before that refusal is answered (R-HF-004): a request it refuses has passed the rules.
 func redirectMoved(h formats.HandlerFunc) formats.HandlerFunc {
 	return func(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 		err := h(ctx, rq, w)
 		m := moveIn(err)
+		if m == nil && isGated(err) {
+			m = moveIn(askName(ctx, rq, rq.Params.Get(paramModel)))
+		}
 		if m == nil {
 			return err
 		}

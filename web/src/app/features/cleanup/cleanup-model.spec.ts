@@ -200,6 +200,7 @@ describe('The cleanup rules in words and as a form (R-STOR-037, R-STOR-038)', ()
       [{ kind: 'dist-tag', detail: 'next' }, 'Named by the npm tag next'],
       [{ kind: 'suite-newest', detail: 'bookworm/main/amd64' }, 'The newest version in bookworm/main/amd64'],
       [{ kind: 'ref', detail: 'main' }, 'Named by the branch or tag main'],
+      [{ kind: 'ref', detail: 'release\u202e-v1' }, 'Named by the branch or tag release-v1'],
     ];
     for (const [r, want] of reasons) expect(keptReasonText(r, 'version')).toBe(want);
     expect(keptReasonText({ kind: 'latest', detail: '' }, 'tag')).toBe('The newest tag of its image');

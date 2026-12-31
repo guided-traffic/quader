@@ -88,6 +88,10 @@ describe('The sentence of a download failure', () => {
     expect(says({ class: 'upstream_unexpected', code: 'upstream_package_mismatch' })).toContain(
       'another package',
     );
+    // R-CUR-011: a renamed package is no other package; its name is in the technical details.
+    expect(says({ class: 'upstream_unexpected', code: 'upstream_package_renamed', status: 200 })).toBe(
+      'The upstream has this package under another name now, so nothing was stored. The technical details name it; start the download by that name.',
+    );
     // R-CUR-034: a path that moved is no status Quader does not expect.
     expect(says({ class: 'upstream_unexpected', code: 'upstream_moved', status: 302 })).toBe(
       'The upstream answers this path with a redirect to another of its paths. A download in the background does not follow it; the file is stored under the other path when someone asks for it.',
@@ -866,7 +870,7 @@ describe('The sentence of a download failure', () => {
     const translations = Object.fromEntries(
       [...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]),
     );
-    expect(Object.keys(translations)).toHaveLength(104 + BOUND_KEYS.length);
+    expect(Object.keys(translations)).toHaveLength(105 + BOUND_KEYS.length);
     const english = BOUND_KEYS.map((k) => boundWords(k));
     loadTranslations(translations);
     try {
@@ -1045,6 +1049,12 @@ describe("A bulk's status", () => {
     const bound = downloadFailure({ class: 'bound', code: 'bulk_max_versions' });
     expect(bulkStatus(downloadBulk({ state: 'bounded', failure: bound })).failure).toBe(bound);
   });
+
+  it('R-CUR-011 a bulk of a package the upstream has under another name says so once, while its last downloads run and after', () => {
+    const failure = downloadFailure({ class: 'upstream_unexpected', code: 'upstream_package_renamed', status: 200, attempt: 1 });
+    expect(bulkStatus(downloadBulk({ state: 'queued', failure, rows: { failed: 1, done: 2, running: 1 } })).failure).toBe(failure);
+    expect(bulkStatus(downloadBulk({ state: 'done', failure, versionsQueued: 4, rows: { failed: 1, done: 3 } })).failure).toBe(failure);
+  });
 });
 
 // Q-UI-2521: the column Status says each row's present in one sentence under its badge, and the attempt where it is news. Unit tier,
@@ -1064,6 +1074,12 @@ describe("A row's status", () => {
     expect(rowAttemptText(downloadRow({ state: 'running', attempts: 1, failure }))).toBeNull();
     expect(status({ state: 'running', attempts: 2, failure })).toBe('Download in progress…');
     expect(rowAttemptText(downloadRow({ state: 'running', attempts: 2, failure }))).toBe('Attempt 2 of 5');
+  });
+
+  it('R-CUR-011 a row that was not tried because the package has another name says that, any other skipped row its own reason', () => {
+    const renamed = downloadFailure({ class: 'upstream_unexpected', code: 'upstream_package_renamed', status: 200, attempt: 0 });
+    expect(status({ state: 'done', outcome: 'skipped', failure: renamed })).toBe('Not tried: the upstream has the package under another name now.');
+    expect(status({ state: 'done', outcome: 'skipped' })).toBe('Skipped: the repository is gone, disabled, offline or no longer remote');
   });
 
   it('R-UI-299 R-CUR-011 a waiting row says why it waits: its turn, the limit that holds the queue, or the last failure before its next attempt', () => {

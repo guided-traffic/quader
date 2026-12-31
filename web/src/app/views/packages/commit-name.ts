@@ -1,6 +1,7 @@
 import { PackageSummary, PackageVersionRef, PackageVersionSummary } from '../../api/packages-api';
 import { PageFetcher, collectAll } from '../../api/pagination';
 import { commitTagName, imageTitle, isCommitTag } from '../../shared/commit-tag';
+import { withoutDirectionMarks } from '../../shared/direction-marks';
 import { formatTime, isToday, stampParts } from '../../shared/time-format';
 import { MODEL_FORMAT } from './model-commit';
 
@@ -37,9 +38,11 @@ const CONVERT = 'refs/convert/';
 
 /**
  * A ref as a person names it (formats/huggingface.md R-HF-049): a convert ref by its convert, "parquet conversion" for
- * `refs/convert/parquet`; every other ref by its name.
+ * `refs/convert/parquet`; every other ref by its name. The name is the upstream's or a client's, so it is shown in the order of its
+ * characters, without the invisible ones that change it, as a file's path is (R-HF-014); a client's command names the commit.
  */
-export function refName(name: string): string {
+export function refName(written: string): string {
+  const name = withoutDirectionMarks(written);
   return name.startsWith(CONVERT) && name.length > CONVERT.length
     ? $localize`:@@pkg.commit.convert:${name.slice(CONVERT.length)}:convert: conversion`
     : name;

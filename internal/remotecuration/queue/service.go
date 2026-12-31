@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 )
@@ -239,10 +240,12 @@ func (s *Service) Claim(ctx context.Context, rowID, jobID string) (Row, bool, er
 }
 
 // Finish writes the end of an attempt of a row (R-CUR-011) and, in the same transaction, starts the repository's next waiting rows
-// in the place it frees. repo is the repository's qualified name for the metrics.
+// in the place it frees; where the row ended because the upstream has the package under another name, the package's waiting rows end with
+// it (skipRenamed). repo is the repository's qualified name for the metrics.
 func (s *Service) Finish(ctx context.Context, row Row, jobID, repo string, res Result) (settlement, error) {
 	now := s.o.Now()
 	set := settle(row, res, now, s.o.Jitter())
+	var skipped []remotecuration.Origin
 	err := s.o.Store.InTx(ctx, func(t Tx) error {
 		if found, err := t.LockRepository(ctx, row.RepoID); err != nil || !found {
 			return err
@@ -253,6 +256,9 @@ func (s *Service) Finish(ctx context.Context, row Row, jobID, repo string, res R
 		set.Failure.Fit() // what a row keeps is bounded (R-CUR-035)
 		ok, err := t.Settle(ctx, row.ID, jobID, set, res, now)
 		if err != nil || !ok {
+			return err
+		}
+		if skipped, err = skipRenamed(ctx, t, row, set, now); err != nil {
 			return err
 		}
 		_, err = s.fill(ctx, t, row.RepoID)
@@ -270,7 +276,23 @@ func (s *Service) Finish(ctx context.Context, row Row, jobID, repo string, res R
 	case remotecuration.StateFailed, remotecuration.StateCancelled:
 		s.o.Metrics.ended(repo, row.Origin, string(set.State))
 	}
+	for _, o := range skipped {
+		s.o.Metrics.ended(repo, o, string(remotecuration.OutcomeSkipped))
+	}
 	return set, nil
+}
+
+// skipRenamed ends the waiting rows of row's package where row failed because the upstream has the package under another name now
+// (R-CUR-011): each would be told the same. They end skipped with that failure, without the attempt that learned it; the open bulks of the
+// package keep it whole, so that one row and the bulk say it. The current name is another choice, which the queue does not make. It
+// answers the origins of the rows it ended; the caller holds the repository's lock.
+func skipRenamed(ctx context.Context, t Tx, row Row, set settlement, now time.Time) ([]remotecuration.Origin, error) {
+	if set.State != remotecuration.StateFailed || set.Failure.Code != errs.CodeUpstreamPackageRenamed {
+		return nil, nil
+	}
+	f := set.Failure.Brief("")
+	f.File, f.Attempt, f.At = "", 0, now
+	return t.SkipWaiting(ctx, row.RepoID, row.Name, &f, set.Failure, now)
 }
 
 // limitAfter writes what the end of an attempt tells of the repository's rate limit (Q-CUR-170): a limited attempt holds the

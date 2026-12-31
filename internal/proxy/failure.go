@@ -353,7 +353,8 @@ func byCode(f *remotecuration.Failure, ee *errs.Error, exchanged bool, last Answ
 		f.Class, f.Step = remotecuration.ClassUpstreamInvalid, remotecuration.StepParse
 		answerFacts(f, last)
 		refusedExcerpt(f, last)
-	case ee.Code == errs.CodeUpstreamBodyShort && seen, ee.Code == errs.CodeUpstreamMoved && seen:
+	case ee.Code == errs.CodeUpstreamBodyShort && seen, ee.Code == errs.CodeUpstreamMoved && seen,
+		ee.Code == errs.CodeUpstreamPackageRenamed && seen:
 		answerFacts(f, last)
 	case (f.Class == remotecuration.ClassIntegrity || ee.Code == errs.CodeUpstreamPackageMismatch) && !exchanged && seen && last.Success():
 		answerFacts(f, last) // the answer whose bytes do not hold
@@ -514,6 +515,7 @@ func codeRows() map[string]codeRow {
 		errs.CodeForeignHostDenied:        {class: remotecuration.ClassUpstreamUnexpected, step: remotecuration.StepStatus},
 		errs.CodeUpstreamPackageMismatch:  {class: remotecuration.ClassUpstreamUnexpected, step: remotecuration.StepStatus},
 		errs.CodeUpstreamMoved:            {class: remotecuration.ClassUpstreamUnexpected, step: remotecuration.StepStatus},
+		errs.CodeUpstreamPackageRenamed:   {class: remotecuration.ClassUpstreamUnexpected, step: remotecuration.StepStatus},
 
 		errs.CodeNPMInvalidUpstreamDocument:   {class: remotecuration.ClassUpstreamInvalid, step: remotecuration.StepParse},
 		errs.CodeNuGetInvalidUpstreamDocument: {class: remotecuration.ClassUpstreamInvalid, step: remotecuration.StepParse},

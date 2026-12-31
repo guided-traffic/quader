@@ -70,3 +70,9 @@ func gatedRepo(pkg string) *errs.Error {
 		"Access to "+what+" is restricted: the Hub account of this remote repository must accept its conditions on the Hub.",
 		errs.WithHeader(headerErrorCode, codeGatedRepo))
 }
+
+// isGated reports whether err is the refusal gatedRepo.
+func isGated(err error) bool {
+	e, ok := errs.As(err)
+	return ok && e.Kind == errs.Forbidden && e.Headers[headerErrorCode] == codeGatedRepo
+}

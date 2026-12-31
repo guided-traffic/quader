@@ -1,6 +1,7 @@
 import { PackageFile } from '../../api/packages-api';
 import { formatTime } from '../../shared/time-format';
 import { safeHttpUrl } from '../../features/packages/package-links';
+import type { Moved } from './package-moved';
 import { DependencyEntry, DependencyGroup, MetadataLink } from './version-metadata';
 
 /*
@@ -30,18 +31,11 @@ export function pinnedVersion(version: string, stamp: string): string {
   return version.replace(/-SNAPSHOT$/, '') + '-' + stamp;
 }
 
-/** Where the POM says the artifact moved (`distributionManagement/relocation`, formats/maven.md Q-MVN-13650). */
-export interface MavenRelocation {
-  /** The package's name `groupId:artifactId` the relocation leads to; null where it is the artifact's own, a move of the version alone. */
-  readonly name: string | null;
-  /** `groupId:artifactId:version`, '' where the relocation carries a message alone. */
-  readonly coordinates: string;
-  /** The publisher's message, '' for none. */
-  readonly message: string;
-}
-
-/** The relocation of the version `name` at `version`: a part the POM leaves out is the artifact's own; null where nothing moved. */
-export function mavenRelocation(m: Record<string, unknown>, name: string, version: string): MavenRelocation | null {
+/**
+ * Where the POM says the version `name` at `version` moved (`distributionManagement/relocation`, formats/maven.md Q-MVN-13650): a part
+ * the POM leaves out is the artifact's own, and the name is null where it stays the artifact's own; null where nothing moved.
+ */
+export function mavenRelocation(m: Record<string, unknown>, name: string, version: string): Moved | null {
   if (!isMavenArtifact(m)) return null;
   const r = rec(rec(m['pom'])['relocation']);
   const message = str(r['message']);

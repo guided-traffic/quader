@@ -186,6 +186,22 @@ func (t memTx) Settle(_ context.Context, id, jobID string, s settlement, res Res
 	return true, nil
 }
 
+func (t memTx) SkipWaiting(_ context.Context, repoID int64, name string, row, bulk *remotecuration.Failure, now time.Time) ([]remotecuration.Origin, error) {
+	var out []remotecuration.Origin
+	for _, x := range t.m.rows {
+		if x.RepoID == repoID && x.Name == name && x.State == remotecuration.StateWaiting {
+			x.State, x.Outcome, x.Failure, x.NotBefore, x.FinishedAt = remotecuration.StateDone, remotecuration.OutcomeSkipped, row, nil, &now
+			out = append(out, x.Origin)
+		}
+	}
+	for _, b := range t.m.bulks {
+		if b.RepoID == repoID && b.Level == LevelPackage && b.Subject == name && b.Active() {
+			b.Failure = bulk
+		}
+	}
+	return out, nil
+}
+
 func (t memTx) InsertBulk(_ context.Context, b Bulk) (Bulk, error) {
 	t.m.seq++
 	b.ID = fmt.Sprintf("bulk-%03d", t.m.seq)

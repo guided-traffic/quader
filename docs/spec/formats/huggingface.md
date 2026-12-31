@@ -268,7 +268,8 @@ to 193 bytes by [00276](../../../internal/meta/postgres/migrations/00276_hugging
   client's next request is decided on the current name. A redirect to another route, to `api/resolve-cache`, to the CDN or to another
   origin moves no name (R-REPO-039); one to the same route under a string that is no name is 502 `upstream_failed`.
   A document stored before the move is not answered stale once the upstream names the current one (R-REPO-029). A background download
-  or a pass that asks by a former name ends at once, and its failure names the current one. The tab **Upstream** finds a package by its
+  or a pass that asks by a former name ends at once with the code `upstream_package_renamed`, its failure names the current one, and the
+  package's waiting downloads are not tried (R-CUR-011). The tab **Upstream** finds a package by its
   former name under the current one.
 - **Revision.** A branch, a tag or a commit, one path segment; an encoded `/` stays inside it (`refs%2Fpr%2F1`) [V: `Params`]. A string of
   40 hexadecimal characters is a commit, compared in lower case; anything else names a branch or a tag and resolves to a commit by R-HF-004.
@@ -356,6 +357,10 @@ revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBra
   in the background ([Q-REPO-627](../repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)).
   A remote serves models and datasets (R-HF-043), whose pages a screen renews as a model's; `spaces/…` answers 404 (R-HF-008), so no
   Space is a package of it.
+- **A former name of a gated model is redirected before the refusal is answered**: where the upstream refuses a read with `GatedRepo`, the
+  remote asks for the name first, once a metadata period, and answers a name that moved with the redirect of R-HF-002, any other with the
+  refusal ([Q-HF-26000](#q-hf-26000--a-former-names-page-says-the-stored-current-name-and-a-gated-former-name-is-redirected)). A refusal by a
+  rule of Quader comes before any request to the upstream and names no other name.
 - **Refs** pass through with the metadata period; their `targetCommit` values are not rewritten. llama.cpp resolves `main` by them; the
   commit it then names reads by the rule above. They are a stored document of their own, so for up to one period after a push llama.cpp can
   fetch the commit before it while `hf` fetches the one after, each download consistent in itself.
@@ -762,9 +767,15 @@ By the owner's product rules ("simple by default, details on demand", 2026-11-12
   tab **Details**; the address keeps the hash. The tab **Files** lists the commit's files from its listing, each with path, size and
   whether it is stored, its digest (a large file's SHA-256, a small file's git blob ID) in the file's details; a file not stored is
   listed, not linked. A path is shown without the bidirectional controls the upstream's listing may give it, so it reads in the order of
-  its characters (Q-HF-184; `shownPath` of model-files.ts). The page lists the first 1,000 files by path and says how many the listing names
+  its characters (Q-HF-184; `shownPath` of model-files.ts), and so are the names of branches and tags (`refName` of commit-name.ts); a
+  client's commands name the commit. The page lists the first 1,000 files by path and says how many the listing names
   ([Q-HF-39](#q-hf-39--a-commits-page-lists-the-first-1000-files-of-its-listing)).
-- Both pages read only what the remote stored (the model infos, the refs and the listings): opening them sends no request upstream.
+- **The page of a package the upstream has renamed names the current name**, from the name the remote has stored
+  ([Q-HF-26000](#q-hf-26000--a-former-names-page-says-the-stored-current-name-and-a-gated-former-name-is-redirected)). The page says what
+  the remote stored last: it changes with the next request by the former name, which asks the upstream again once the name's period has
+  ended. The name is the fact **Moved to** under **Package details**, a link where the remote holds that package and the reader may read
+  it, else text, and under it "The upstream has this model under another name now. A download by the former name is redirected."
+- Both pages read only what the remote stored (the model infos, the refs, the listings and the current name of a renamed package): opening them sends no request upstream.
 - The page shows what it loads with the owner's spinner and reads itself again while a background download of the model runs
   (R-UI-213, R-UI-217; [Q-HF-41](#q-hf-41--a-models-pages-learn-of-its-background-download-from-the-remotes-queue)).
 - The creation form's largest file is the field every remote has in its **Upstream details**
@@ -4147,7 +4158,7 @@ or a tag stores in a local repository is now held to that rule. The options are 
 
 | Option | For | Against |
 |---|---|---|
-| (a) Local writes only; a listing keeps R-HF-016's rule (chosen) | One odd file name of an upstream takes no whole model away; the file itself is neither served nor stored, since a request's path and a background fill keep the rule | Such a name can stand in a listing; the screen shows it without its bidirectional controls (R-HF-014) |
+| (a) Local writes only; a listing keeps R-HF-016's rule (chosen) | One odd file name of an upstream takes no whole model away; the file itself is neither served nor stored, since a request's path and a background fill keep the rule | Such a name can stand in a listing; the screen shows it, and a branch's or tag's name, without its bidirectional controls (R-HF-014) |
 | (b) Refuse the listing | One rule | A model becomes unreadable for one name with a left-to-right mark, which real file names hold |
 | (c) Leave the entry out | A readable model | A client is told a model is complete that is not |
 
@@ -4505,7 +4516,7 @@ repository of the Hub was two packages of Quader, each with files and rules of i
 | (c) Store under the asked name and compare the `id` of the info | The smallest change | The documents still stand under two names, and a read by commit reads no info |
 | (d) Read the current name before the rules are asked | One round trip fewer than (a) | A rule on the former name silently stops holding |
 
-**Choice:** (a). A rule, a claim or a grant on the former name decides the request by it, before the upstream is asked, and a refusal does
+**Choice:** (a). A former name of a gated model is redirected before the refusal is answered (Q-HF-26000). A rule, a claim or a grant on the former name decides the request by it, before the upstream is asked, and a refusal does
 not tell the current name; nothing is delivered under the former name. A remote that delivers only what is allowed therefore needs both
 names allowed for a client that asks by the former one, the current one alone for every other client. What was stored under a name before
 the upstream moved it stays that package in the lists and the trash can; the format's routes redirect once the remote has learned the move.
@@ -4533,6 +4544,36 @@ regular files. The hash alone does not say whether another content has it too.
 **Choice:** (a). The refusal is Quader's own (R-CUR-034), so it carries `upstream_failed` and not `upstream_integrity_mismatch`: the file is
 the one the listing names. A file in LFS is held to its SHA-256 and asks nothing of the SHA-1. **Applied in the spec:** R-HF-007, R-HF-020,
 R-HF-025.
+
+### Q-HF-26000 · A former name's page says the stored current name, and a gated former name is redirected
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-HFMOVEDSHOWN-1, rows SRF-HFMOVEDREFS-1 and SRF-HFREFBIDI-1) —
+selected from the options below; it stands until the owner objects. Code: `storedMove` of
+[screens.go](../../../internal/formats/huggingface/screens.go), `redirectMoved` of [moved.go](../../../internal/formats/huggingface/moved.go),
+[package-moved.ts](../../../web/src/app/views/packages/package-moved.ts). Tests: `TestR_HF_014_APageNamesTheCurrentNameOfARenamedPackage`,
+`TestR_HF_004_AFormerNameOfAGatedModelIsRedirectedBeforeTheRefusal`, web unit `package-version.spec.ts`.
+
+Context: a remote stores the current name of a package its upstream renamed under the former one (Q-HF-7510). The former package keeps its
+page and its stored files (H-5103). A gated model's reads are refused by the upstream whatever name they carry.
+
+*What the page says*
+
+| Option | For | Against |
+|---|---|---|
+| (a) The current name the remote has stored, whatever its age (chosen) | No request for a page | Nothing until a client, a download or a pass has asked by the former name; a rename the upstream took back, or one of an upstream address the remote had before, stays on the page until the former name is asked for again |
+| (b) Ask the upstream when the page opens | Always current | A request upstream for every view, which no page of a format makes |
+| (c) Merge the two packages | One page | Two sets of rules and files under one name; Q-HF-7510 (a) keeps them apart |
+
+*Which answer a gated former name gets*
+
+| Option | For | Against |
+|---|---|---|
+| (a) The redirect, on every read route (chosen) | The client asks on by the name whose rules and whose access count; one question a metadata period | One `HEAD` before the first refusal of a period |
+| (b) The refusal, as the upstream gives it | No question | The reader asks for access to a name that is none any more |
+
+**Choice:** (a) in each. The stored name is a text of the upstream's, held to the grammar of a name; the page links it only where the
+package list, asked as the reader for the remote that tells of the rename, answers with it: a package of that name in another repository of
+the project is not the renamed one. **Applied in the spec:** R-HF-002, R-HF-004, R-HF-014, Q-HF-184, Q-HF-7510.
 
 ### H-5017 · A small shard can make a replica write a file of the largest size
 

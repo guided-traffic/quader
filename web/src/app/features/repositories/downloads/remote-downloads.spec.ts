@@ -601,6 +601,25 @@ describe('The tab Downloads of a remote repository', () => {
     await expectAccessible(root);
   });
 
+  it('R-CUR-011 a renamed package: its bulk says so without a list that could not be read, and a row that was not tried opens on its facts alone', async () => {
+    const renamed = wholeFailure({ class: 'upstream_unexpected', code: 'upstream_package_renamed', status: 200 });
+    const { root, fixture } = await open({
+      rows: (f) => {
+        f.rows = [downloadRow({ id: 'r-skip', state: 'done', outcome: 'skipped', attempts: 0, failure: { ...renamed, attempt: 0, file: null } })];
+        f.bulks = [downloadBulk({ id: 'b-ren', state: 'done', failure: renamed, versionsQueued: 2, rows: { failed: 1, done: 1 } })];
+      },
+    });
+    const bulks = root.querySelector<HTMLElement>('[data-testid="download-bulks"]')!;
+    expect(text(bulks)).toContain('The upstream has this package under another name now');
+    expect(text(bulks)).not.toContain('version list could not be read');
+    const rows = root.querySelector<HTMLElement>('[data-testid="download-rows"]')!;
+    expect(text(rows)).toContain('Not tried: the upstream has the package under another name now.');
+    rows.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await settle(fixture);
+    expect(rows.querySelector('.row-detail')).not.toBeNull();
+    expect(text(rows)).not.toContain('Failure of attempt');
+  });
+
   it('R-CUR-018 R-CUR-012 a reader sees a failed bulk with the upstream named plainly and cannot start it again; no bulk, no list', async () => {
     const { root } = await open({ rows: (f) => ((f.rows = []), (f.bulks = [refusedBulk()])) });
     const bulks = root.querySelector<HTMLElement>('[data-testid="download-bulks"]')!;

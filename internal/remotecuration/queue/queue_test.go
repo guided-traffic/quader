@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 )
@@ -669,5 +670,60 @@ func TestR_CUR_011_TheRunningRowsStayWithinTheRepositorysBackgroundShare(t *test
 	share = 0 // unknown: the configured bound alone
 	if d, e := f.add("d", remotecuration.OriginPerson), f.add("e", remotecuration.OriginPerson); state(d) != remotecuration.StateRunning || state(e) != remotecuration.StateRunning {
 		t.Fatal("without a share the bound is proxy.downloads.per_repository")
+	}
+}
+
+// TestR_CUR_011_OneRowSaysThatThePackageHasAnotherName: a row that ends because the upstream has the package under another name ends the
+// package's waiting rows with it, skipped with the same code and no attempt, whoever queued them; the open bulk of the package says it
+// once. The next row of another package starts in the freed place, and a row of the package that runs ends by itself. Unit tier,
+// milliseconds, no data.
+func TestR_CUR_011_OneRowSaysThatThePackageHasAnotherName(t *testing.T) {
+	f := newFixture(t, Settings{PerRepository: 2, MaxWaiting: 100, MaxAttempts: 5})
+	bulk, err := f.svc.StartBulk(context.Background(), nil, BulkSpec{RepoID: 1, Level: LevelPackage, Subject: "gpt2", MaxVersions: 10, MaxBytes: 1 << 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func(name, version string, origin remotecuration.Origin, bulkID string) Row {
+		r, err := f.svc.Add(context.Background(), nil, NewRow{RepoID: 1, Name: name, Version: version, Origin: origin, BulkID: bulkID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	first, second := add("gpt2", "a", remotecuration.OriginBulk, bulk.ID), add("gpt2", "b", remotecuration.OriginBulk, bulk.ID)
+	third, person := add("gpt2", "c", remotecuration.OriginBulk, bulk.ID), add("gpt2", "d", remotecuration.OriginPerson, "")
+	other := add("acme/tiny", "a", remotecuration.OriginBulk, "")
+
+	renamed := remotecuration.Failure{
+		Class: remotecuration.ClassUpstreamUnexpected, Step: remotecuration.StepStatus, Code: errs.CodeUpstreamPackageRenamed, Attempt: 1,
+		Detail: "The upstream moved the model \"gpt2\" to the name \"openai-community/gpt2\".", Address: "https://hub.example/gpt2",
+		Exchanges: []remotecuration.FailureExchange{{Status: 200}}, File: "names", Excerpt: "x",
+	}
+	f.finish(first, Result{Failed: true, Failure: &renamed})
+	if r := f.store.byID(first.ID); r.State != remotecuration.StateFailed || r.Failure.Code != errs.CodeUpstreamPackageRenamed {
+		t.Errorf("the row that learned it: %+v", r)
+	}
+	for _, id := range []string{third.ID, person.ID} {
+		r := f.store.byID(id)
+		if r.State != remotecuration.StateDone || r.Outcome != remotecuration.OutcomeSkipped || r.Attempts != 0 || r.FinishedAt == nil || r.Failure == nil ||
+			r.Failure.Code != errs.CodeUpstreamPackageRenamed || r.Failure.Detail != renamed.Detail || r.Failure.Attempt != 0 || r.Failure.File != "" ||
+			r.Failure.Excerpt != "" || r.Failure.Address != renamed.Address || len(r.Failure.Exchanges) != 1 {
+			t.Errorf("a row that waited: %+v, failure %+v", r, r.Failure)
+		}
+	}
+	for what, id := range map[string]string{"a row of the package that runs": second.ID, "another package's": other.ID} {
+		if s := f.store.byID(id).State; s != remotecuration.StateRunning {
+			t.Errorf("%s: %s, want running", what, s)
+		}
+	}
+	if b := f.store.bulks[bulk.ID]; b.Failure == nil || b.Failure.Code != errs.CodeUpstreamPackageRenamed || b.State != BulkExpanding {
+		t.Errorf("the package's bulk: %+v", b)
+	}
+
+	// Another refusal that repeats ends its own row alone.
+	last := add("acme/tiny", "b", remotecuration.OriginBulk, "")
+	f.finish(other, Result{Failed: true, Failure: &remotecuration.Failure{Class: remotecuration.ClassUpstreamUnexpected, Code: errs.CodeUpstreamPackageMismatch}})
+	if s := f.store.byID(last.ID).State; s != remotecuration.StateRunning {
+		t.Errorf("the row after another refusal: %s, want running", s)
 	}
 }

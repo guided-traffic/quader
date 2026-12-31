@@ -8772,7 +8772,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 |---|---|---|---|---|
 | Unit, `internal/mirror` | `TestR_REPO_056_TheVersionsAPlanSkipsAreKeptWithTheirReason`, `TestR_REPO_056_AtMostAThousandSkippedVersionsOfAPackageAreKept` | under 0.01 s each | the memory store; 1,001 versions of a few bytes | none measurable |
 | Unit, `internal/api/v1` | `TestR_REPO_056_TheVersionsAMirrorLeftOutAreListed` | under 0.01 s | three rows in memory | none measurable |
-| Unit, web | `mirror-skipped.spec.ts` (four cases), `maven-moved.spec.ts` (three), one case more in `maven-facts.spec.ts` | 0.3 s together | answers of at most 21 rows | `web`: under 1 s |
+| Unit, web | `mirror-skipped.spec.ts` (four cases), `package-moved.spec.ts` (three), one case more in `maven-facts.spec.ts` | 0.3 s together | answers of at most 21 rows | `web`: under 1 s |
 | Integration, `mirrorapi` | `TestR_REPO_056_TheVersionsAPassLeftOutAreListed` | 1.0 s | four rows through the store, no pass | `integration`: 1 s |
 | Integration, `postgres` | one subtest of `TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse` | 0.06 s | six images of two or three tags | none measurable |
 | Renders, on the development machine only | `mirror-skipped`, `package-version-maven-moved` | 7 s and 3 s in a language | answered in the browser | none |
@@ -12069,3 +12069,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/huggingface` | `TestR_HF_007_AFileMadeForACollisionIsNotStored`: a remote's fill and a commit with a hash that reports one | below 0.01 s | files of a few bytes | none measurable |
 
 No integration and no end-to-end case, and nothing for another format.
+
+## 729. What a renamed model or dataset adds (SRF-HFMOVEDSHOWN-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | `TestR_HF_014_APageNamesTheCurrentNameOfARenamedPackage`, `TestR_HF_004_AFormerNameOfAGatedModelIsRedirectedBeforeTheRefusal` | below 0.01 s each | documents of a few hundred bytes, a stub in process | none measurable |
+| Unit, `internal/remotecuration/queue` | `TestR_CUR_011_OneRowSaysThatThePackageHasAnotherName` | below 0.01 s | the memory store, a few rows | none measurable |
+| Web unit | the cases of `package-version.spec.ts`, `commit-name.spec.ts`, `download-words.spec.ts` and `remote-downloads.spec.ts` | below 0.4 s each, about 2 s together | the fake API | none measurable |
+
+No client and no end-to-end case, and nothing for another format.

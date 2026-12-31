@@ -182,6 +182,7 @@ func TestR_CUR_034_AFailureSaysWhoseItIs(t *testing.T) {
 			{"an integrity check", wrap(errs.CodeUpstreamIntegrityMismatch, reader), remotecuration.ClassIntegrity, remotecuration.StepVerify, "The wrapper's words."},
 			{"a format's invalid document", wrap(errs.CodeNPMInvalidUpstreamDocument, reader), remotecuration.ClassUpstreamInvalid, remotecuration.StepParse, "The wrapper's words."},
 			{"a path that moved", wrap(errs.CodeUpstreamMoved, errors.Join(errs.ErrUpstreamMoved, reader)), remotecuration.ClassUpstreamUnexpected, remotecuration.StepStatus, "The wrapper's words."},
+			{"a package of another name now", wrap(errs.CodeUpstreamPackageRenamed, errors.Join(errs.ErrUpstreamMoved, reader)), remotecuration.ClassUpstreamUnexpected, remotecuration.StepStatus, "The wrapper's words."},
 		} {
 			got := Describe(ctx, c.err)
 			if got.Class != c.class || got.Step != c.step || got.Side != c.class.Side() || !strings.Contains(got.Detail, c.detail) {

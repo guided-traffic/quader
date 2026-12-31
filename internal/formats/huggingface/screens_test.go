@@ -3,6 +3,7 @@ package huggingface
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -109,6 +110,38 @@ func TestR_HF_014_R_UI_283_TheScreensShowTheRefsTheDeclaredSizeAndTheFilesOfACom
 	}
 	if !reflect.DeepEqual(md["files"], files) || md["fileCount"] != 2 || md["filePrefix"] != FilePath(testModel, screenMain, "") {
 		t.Errorf("the files of main: %v, %v, %v", md["files"], md["fileCount"], md["filePrefix"])
+	}
+}
+
+// TestR_HF_014_APageNamesTheCurrentNameOfARenamedPackage: the metadata of a version names the name the upstream has the package under now,
+// from the name the remote stored, a model's and a dataset's; none where the stored name is the package's own, does not read, is a longer
+// name's or is not stored, and none in a summary. The versions of one package read it once. Unit tier, microseconds; names of a few bytes.
+func TestR_HF_014_APageNamesTheCurrentNameOfARenamedPackage(t *testing.T) {
+	name := func(pkg, id string) rows.Document { return rows.Document{Path: NamePath(pkg), Body: []byte(id)} }
+	st := &memStore{docs: []rows.Document{
+		name(formerModel, "acme/tiny"), name(formerDataset, "acme/tiny"), name("acme/same", "acme/same"), name("acme/broken", "a/b/c"), name("acme/long-name", "acme/x"),
+	}}
+	repo := formats.RepoRef{ID: 7, Class: formats.Remote, Format: ID}
+	want := map[formats.VersionID]any{1: "acme/tiny", 2: "acme/tiny", 3: "acme/tiny", 4: nil, 5: nil, 6: nil}
+	var vs []formats.ViewVersion
+	for i, pkg := range []string{formerModel, formerModel, formerDataset, "acme/same", "acme/broken", "acme/long"} {
+		vs = append(vs, formats.ViewVersion{ID: formats.VersionID(i + 1), Repo: repo, Package: pkg, Version: fmt.Sprintf("%040d", i)})
+	}
+	got, err := Format{}.View().Describe(context.Background(), portsOf{st}, vs, formats.ViewSummary|formats.ViewDetails, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, to := range want {
+		if got[id].Metadata["movedTo"] != to {
+			t.Errorf("version %d: movedTo %v, want %v", id, got[id].Metadata["movedTo"], to)
+		}
+	}
+	if n := st.reads[NamePath(formerModel)]; n != 1 {
+		t.Errorf("the name of a package of two versions was read %d times, want once", n)
+	}
+	summary, err := Format{}.View().Describe(context.Background(), portsOf{st}, vs[:1], formats.ViewSummary, nil)
+	if _, named := summary[1].Metadata["movedTo"]; err != nil || named {
+		t.Errorf("a summary: %v %v, want no name", summary[1].Metadata, err)
 	}
 }
 

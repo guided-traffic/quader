@@ -100,6 +100,14 @@ export function queueOriginText(origin: RemoteDownloadOrigin): string {
   }
 }
 
+/** The code of a package the upstream has under another name now (remote-curation.md R-CUR-011, Q-CUR-66930). */
+const PACKAGE_RENAMED = 'upstream_package_renamed';
+
+/** Whether a failure says that the package has another name now: one row's and its bulk's; the package's waiting rows were not tried. */
+export function packageRenamed(f: Pick<RemoteDownloadFailure, 'code'> | null): boolean {
+  return f?.code === PACKAGE_RENAMED;
+}
+
 /**
  * What a done row's outcome says beside its state (R-CUR-011): nothing for one that completed; why the others stored less than
  * they named.
@@ -644,6 +652,10 @@ export function answerSentence(code: string, host: string | null): ValueText | n
       return plain(
         $localize`:@@downloads.why.package-mismatch:The upstream answered with another package than the one asked for; nothing was stored.`,
       );
+    case PACKAGE_RENAMED:
+      return plain(
+        $localize`:@@downloads.why.package-renamed:The upstream has this package under another name now, so nothing was stored. The technical details name it; start the download by that name.`,
+      );
     case 'upstream_moved':
       return plain(
         $localize`:@@downloads.why.moved:The upstream answers this path with a redirect to another of its paths. A download in the background does not follow it; the file is stored under the other path when someone asks for it.`,
@@ -906,6 +918,8 @@ export function rowStatus(
     case 'failed':
       return r.failure ? { failure: r.failure, text: null } : { failure: null, text: $localize`:@@downloads.status.failed:The download failed.` };
     case 'done': {
+      if (r.outcome === 'skipped' && packageRenamed(r.failure))
+        return { failure: null, text: $localize`:@@downloads.outcome.renamed:Not tried: the upstream has the package under another name now.` };
       const outcome = downloadOutcomeText(r.outcome);
       if (outcome !== '') return { failure: null, text: outcome };
       return {
@@ -921,13 +935,14 @@ export function rowStatus(
 /**
  * What a bulk's column **Status** says under its state's badge (R-CUR-018, Q-UI-2553), as `rowStatus` for a row: what happens now while it
  * reads the upstream's list or its downloads run or wait (`limit`, the upstream's limit that holds them, in its place), what went wrong
- * (`failure`) once it failed or a bound stopped it, and how it ended.
+ * (`failure`) once it failed, a bound stopped it or its package turned out to have another name (R-CUR-011), and how it ended.
  */
 export function bulkStatus(
   b: Pick<RemoteDownloadBulk, 'state' | 'failure' | 'rows' | 'versionsQueued'>,
   limit: string | null = null,
 ): { readonly failure: RemoteDownloadFailure | null; readonly text: string | null } {
   const says = (text: string) => ({ failure: null, text });
+  if ((b.state === 'queued' || b.state === 'done') && packageRenamed(b.failure)) return { failure: b.failure, text: null };
   switch (b.state) {
     case 'expanding':
       return says(limit ?? $localize`:@@downloads.bulk.status.expanding:Quader reads the upstream's list.`);

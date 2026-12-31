@@ -223,6 +223,27 @@ func (q *Queries) RemoteDownloadBulkLock(ctx context.Context, id string) ([]stri
 	return items, nil
 }
 
+const remoteDownloadBulkNote = `-- name: RemoteDownloadBulkNote :execrows
+UPDATE remote_download_bulks
+   SET failure = $1::text::jsonb
+ WHERE repo_id = $2::bigint AND level = 'package' AND subject = $3::text AND state IN ('expanding', 'queued')
+`
+
+type RemoteDownloadBulkNoteParams struct {
+	Failure string
+	RepoID  int64
+	Subject string
+}
+
+// The open bulks of a package keep the failure that ended its rows (R-CUR-011), so that the bulk's line says it once.
+func (q *Queries) RemoteDownloadBulkNote(ctx context.Context, arg RemoteDownloadBulkNoteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, remoteDownloadBulkNote, arg.Failure, arg.RepoID, arg.Subject)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const remoteDownloadBulkStateCounts = `-- name: RemoteDownloadBulkStateCounts :many
 SELECT state, count(*)::bigint AS n FROM remote_download WHERE bulk_id = $1::text::uuid GROUP BY state
 `
@@ -1417,6 +1438,48 @@ func (q *Queries) RemoteDownloadSettle(ctx context.Context, arg RemoteDownloadSe
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const remoteDownloadSkipWaiting = `-- name: RemoteDownloadSkipWaiting :many
+UPDATE remote_download
+   SET state = 'done', outcome = 'skipped', failure = $1::text::jsonb, not_before = NULL,
+       updated_at = to_timestamp($2::bigint / 1000000.0), finished_at = to_timestamp($2::bigint / 1000000.0)
+ WHERE repo_id = $3::bigint AND name = $4::text AND state = 'waiting'
+RETURNING origin
+`
+
+type RemoteDownloadSkipWaitingParams struct {
+	Failure string
+	NowUs   int64
+	RepoID  int64
+	Name    string
+}
+
+// The waiting rows of a package end done with the outcome skipped and the failure that says why, as the upstream has the package under
+// another name (R-CUR-011); the answer is the origin of each, for the metrics.
+func (q *Queries) RemoteDownloadSkipWaiting(ctx context.Context, arg RemoteDownloadSkipWaitingParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, remoteDownloadSkipWaiting,
+		arg.Failure,
+		arg.NowUs,
+		arg.RepoID,
+		arg.Name,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var origin string
+		if err := rows.Scan(&origin); err != nil {
+			return nil, err
+		}
+		items = append(items, origin)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const remoteDownloadStart = `-- name: RemoteDownloadStart :execrows

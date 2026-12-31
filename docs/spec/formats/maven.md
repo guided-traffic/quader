@@ -908,7 +908,7 @@ version's file list carries (`PackageFile.sha1`, [storage.md](../storage.md) R-S
   ([Q-MVN-46](#q-mvn-46--a-file-is-named-by-its-coordinates-a-build-by-its-number-and-time)).
 - An artifact its POM relocates (`distributionManagement/relocation`) says **Moved to** with the new coordinates and the POM's message. The
   coordinates link to the artifact's page where the project holds it in a repository the reader may read; else they are text
-  ([Q-MVN-13650](#q-mvn-13650--moved-to-links-to-the-new-coordinates-wherever-the-project-holds-them); web unit `maven-moved.spec.ts`,
+  ([Q-MVN-13650](#q-mvn-13650--moved-to-links-to-the-new-coordinates-wherever-the-project-holds-them); web unit `package-moved.spec.ts`,
   render `package-version-maven-moved`).
 - A file's SHA-1, SHA-256 and the `.asc`'s fingerprint stand in the file's details with a copy action, never as a name or a column
   (R-UI-283). The views read again by themselves while a deploy runs (R-UI-213) and load with the spinner (R-UI-217).
@@ -2361,7 +2361,7 @@ need a scan of the repository's versions. A remote whose upstream's catalogue ca
 
 Status: **Decided by the development agent on 2026-12-28** (package GAP-71a) — selected from the options below; it stands until the owner
 objects. **Built:** `mavenRelocation` of [maven-facts.ts](../../../web/src/app/views/packages/maven-facts.ts),
-[maven-moved.ts](../../../web/src/app/views/packages/maven-moved.ts). Tests: `maven-facts.spec.ts`, `maven-moved.spec.ts` (web unit).
+[package-moved.ts](../../../web/src/app/views/packages/package-moved.ts). Tests: `maven-facts.spec.ts`, `package-moved.spec.ts` (web unit).
 
 Context: the version page named a relocated artifact's new coordinates as text. The dependencies' names link where a repository that holds
 the version holds them too, since a client resolves them there ([api-and-ui.md](../api-and-ui.md) R-UI-221).

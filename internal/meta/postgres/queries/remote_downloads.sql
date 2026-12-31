@@ -249,6 +249,21 @@ UPDATE remote_download
    SET state = 'cancelled', finished_at = now(), updated_at = now(), not_before = NULL
  WHERE bulk_id = sqlc.arg(bulk_id)::text::uuid AND state = 'waiting';
 
+-- name: RemoteDownloadSkipWaiting :many
+-- The waiting rows of a package end done with the outcome skipped and the failure that says why, as the upstream has the package under
+-- another name (R-CUR-011); the answer is the origin of each, for the metrics.
+UPDATE remote_download
+   SET state = 'done', outcome = 'skipped', failure = sqlc.arg(failure)::text::jsonb, not_before = NULL,
+       updated_at = to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0), finished_at = to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0)
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND state = 'waiting'
+RETURNING origin;
+
+-- name: RemoteDownloadBulkNote :execrows
+-- The open bulks of a package keep the failure that ended its rows (R-CUR-011), so that the bulk's line says it once.
+UPDATE remote_download_bulks
+   SET failure = sqlc.arg(failure)::text::jsonb
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND level = 'package' AND subject = sqlc.arg(subject)::text AND state IN ('expanding', 'queued');
+
 -- name: RemoteDownloadClientFailureLatest :many
 -- The row of a client's failed fetch of a download, by its name and version (an image's layers are one download,
 -- operations-and-observability.md R-OPS-049), locked for the next failure, which carries its failure as an earlier attempt (R-CUR-035).

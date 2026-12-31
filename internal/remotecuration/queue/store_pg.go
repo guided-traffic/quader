@@ -283,6 +283,27 @@ func (t *pgTx) Settle(ctx context.Context, id, jobID string, s settlement, res R
 	})
 }
 
+func (t *pgTx) SkipWaiting(ctx context.Context, repoID int64, name string, row, bulk *remotecuration.Failure, now time.Time) ([]remotecuration.Origin, error) {
+	rowText, err := jsonText(row)
+	if err != nil {
+		return nil, err
+	}
+	bulkText, err := jsonText(bulk)
+	if err != nil {
+		return nil, err
+	}
+	origins, err := t.qs.RemoteDownloadSkipWaiting(ctx, q.RemoteDownloadSkipWaitingParams{RepoID: repoID, Name: name, Failure: rowText, NowUs: us(now)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]remotecuration.Origin, 0, len(origins))
+	for _, o := range origins {
+		out = append(out, remotecuration.Origin(o))
+	}
+	_, err = t.qs.RemoteDownloadBulkNote(ctx, q.RemoteDownloadBulkNoteParams{RepoID: repoID, Subject: name, Failure: bulkText})
+	return out, err
+}
+
 func (t *pgTx) Limit(ctx context.Context, repoID int64) (Limit, bool, error) {
 	return firstLimit(t.qs.RemoteDownloadLimitGet(ctx, repoID))
 }

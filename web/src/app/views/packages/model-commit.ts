@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import type { Moved } from './package-moved';
 import { formatSize } from '../../features/packages/format-size';
 import { VersionSize } from './version-size';
 import { SortableColumn } from '../../shared/ui/data-table';
@@ -31,6 +32,16 @@ export function hubId(format: string, name: string): string {
 /** The kind of a Hugging Face package a version's commands ask for (Q-HF-152): `dataset` for a dataset, null for a model or another format. */
 export function hubKind(format: string, name: string): string | null {
   return isDataset(format, name) ? DATASET_KIND : null;
+}
+
+/**
+ * Where a package its upstream renamed went (`metadata.movedTo`, formats/huggingface.md R-HF-014): the current Hub ID, and the name of its
+ * package, which for a dataset begins with `datasets/`; null for a package that has its name.
+ */
+export function modelMove(metadata: Readonly<Record<string, unknown>> | null | undefined, format: string, name: string): Moved | null {
+  const id = metadata?.['movedTo'];
+  if (format !== MODEL_FORMAT || typeof id !== 'string' || id === '') return null;
+  return { name: isDataset(format, name) ? DATASET_PREFIX + id : id, coordinates: id, message: '' };
 }
 
 /** The size category of a dataset's card (`metadata.sizeCategory`, the Hub's `10K<n<100K`), as its bounds of rows. */

@@ -34,13 +34,13 @@ func TestR_REPO_053_AnIntegrityFailureOfAFillIsPermanentForThePass(t *testing.T)
 // at once, and a background download of it ends after one attempt with the sentence that names both names. Unit tier, no data.
 func TestR_REPO_041_AMovedNameIsPermanentForThePassAndTheQueue(t *testing.T) {
 	const sentence = `The upstream moved the model "gpt2" to the name "openai-community/gpt2"; ask for it by that name.`
-	err := errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, sentence, errs.WithCause(errs.ErrUpstreamMoved))
+	err := errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageRenamed, sentence, errs.WithCause(errs.ErrUpstreamMoved))
 	for name, mapped := range map[string]error{"mapFill": mapFill(err), "mapGate": mapGate(err)} {
 		if !errors.As(mapped, new(*mirror.PermanentError)) || !errors.Is(mapped, errs.ErrUpstreamMoved) {
 			t.Errorf("%s: %v, want a permanent failure", name, mapped)
 		}
 	}
-	if f := proxy.Describe(context.Background(), err); f.Recourse(false) != remotecuration.RetryRepeats || !strings.Contains(f.Detail, sentence) {
-		t.Errorf("a row of the download queue: recourse %s, %q", f.Recourse(false), f.Detail)
+	if f := proxy.Describe(context.Background(), err); f.Code != errs.CodeUpstreamPackageRenamed || f.Recourse(false) != remotecuration.RetryRepeats || !strings.Contains(f.Detail, sentence) {
+		t.Errorf("a row of the download queue: %s, recourse %s, %q", f.Code, f.Recourse(false), f.Detail)
 	}
 }

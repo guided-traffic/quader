@@ -50,7 +50,7 @@ import { cargoCrate, cargoDependencies, cargoFeatures, cargoLinks } from './carg
 import { composerDependencies, composerLinks, composerMetadataLinks, composerPackage, composerSuggests } from './composer-facts';
 import { MavenFileRow, mavenDependencies, mavenEarlierBuilds, mavenFacts, mavenFiles, mavenLicenseUrl, mavenLinks, mavenRelocation } from './maven-facts';
 import { MavenBuildsBlock } from './maven-builds';
-import { MavenMoved } from './maven-moved';
+import { PackageMoved } from './package-moved';
 import { ChartDependency, ImagePart, chartImages, chartOf, chartProvenanceStored, chartValues, heldReason, imageFact, imageFactList, imageLinks, imageParts, kindWord } from './image-facts';
 import { CodeWindow } from '../../shared/code/code-window';
 import { PackageReadmeView } from './package-readme';
@@ -123,7 +123,7 @@ import {
   VERSION_PROPERTIES,
   VersionPropertiesInputs,
 } from '../acts';
-import { MODEL_FORMAT, isDataset, rowsText } from './model-commit';
+import { MODEL_FORMAT, isDataset, modelMove, rowsText } from './model-commit';
 import { commitName, refsOf, summaryOf } from './commit-name';
 import { formatTime } from '../../shared/time-format';
 import { filesCommands } from '../../core/project-links';
@@ -351,7 +351,7 @@ interface TabEntry {
     DeprecationMark,
     EarlierImagesBlock,
     MavenBuildsBlock,
-    MavenMoved,
+    PackageMoved,
     HashDetails,
     Help,
     Loading,
@@ -955,6 +955,21 @@ export class PackageVersionView {
     const d = this.detail();
     return d?.format === 'maven' ? mavenRelocation(d.metadata, d.name, d.version) : null;
   });
+  /** The current name of a model or dataset its upstream renamed (formats/huggingface.md R-HF-014); null for every other version. */
+  protected readonly modelMoved = computed(() => {
+    const d = this.detail();
+    return d ? modelMove(d.metadata, d.format, d.name) : null;
+  });
+  /** The remotes that hold the version: a rename is theirs to tell, and the package under the current name is the one they hold. */
+  protected readonly remotes = computed(() => (this.detail()?.repositories ?? []).filter((r) => r.class === 'remote').map((r) => r.key), {
+    equal: (a, b) => a.join('\n') === b.join('\n'),
+  });
+  /** What a rename means for who still uses the former name. */
+  protected readonly modelMovedNote = computed(() =>
+    isDataset(this.format(), this.detail()?.name)
+      ? $localize`:@@pkg.dataset.moved:The upstream has this dataset under another name now. A download by the former name is redirected.`
+      : $localize`:@@pkg.model.moved:The upstream has this model under another name now. A download by the former name is redirected.`,
+  );
   /** The platforms a role's archive names, with their releases (R-ANS-056). */
   protected readonly rolePlatforms = computed(() => rolePlatforms(this.detail()));
   protected readonly platformReleases = platformReleases;

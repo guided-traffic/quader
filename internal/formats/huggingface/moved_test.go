@@ -139,6 +139,8 @@ type movingHub struct {
 	// stored are the names the cache holds, by the former one; the engine stores what it answers.
 	stored map[string]string
 	fail   error
+	// refusal is the answer to every document but a name, whatever its name; nil for none.
+	refusal error
 }
 
 func (m *movingHub) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, error) {
@@ -155,6 +157,9 @@ func (m *movingHub) Metadata(ctx context.Context, rq *formats.Request, p formats
 	}
 	if s.kind == kindName && known {
 		return (&formattest.MemRemote{Docs: map[string][]byte{p.Path: []byte(nameOf(name).id)}}).Metadata(ctx, rq, p, variant)
+	}
+	if m.refusal != nil && s.kind != kindName && !rq.CacheView {
+		return nil, m.refusal
 	}
 	if to, ok := m.moved[s.id]; ok && s.kind != kindName {
 		if rq.CacheView {
@@ -259,6 +264,46 @@ func TestR_HF_002_AFormerNameIsLearnedKeptAndAskedAgain(t *testing.T) {
 	hub.fail, hub.moved, hub.stored = nil, nil, map[string]string{testModel: "new-owner/tiny"}
 	if sha := shaOf(t, get(t, hub.host(), http.MethodGet, path)); sha != refusedCommit {
 		t.Errorf("a name given to a new repository: the commit %s, want %s", sha, refusedCommit)
+	}
+}
+
+// TestR_HF_004_AFormerNameOfAGatedModelIsRedirectedBeforeTheRefusal: where the upstream refuses the refs as gated, the package's name is
+// asked before the refusal is answered: a former name is redirected to the current one, any other keeps the 403 GatedRepo, also while the
+// question of the name fails. A delivery rule's refusal asks for no name and tells none. Unit tier, milliseconds; names of a few bytes.
+func TestR_HF_004_AFormerNameOfAGatedModelIsRedirectedBeforeTheRefusal(t *testing.T) {
+	path := RefsPath(testModel)
+	unreachable := errs.E(errs.UpstreamFailed, errs.CodeUpstreamUnreachable, "x")
+	gated, rule := gatedRepo(testModel), errs.E(errs.Forbidden, errs.CodeNotAllowedInRepository, "x")
+	former := map[string]string{testModel: "new-owner/tiny"}
+	for _, tc := range []struct {
+		name          string
+		moved         map[string]string
+		refusal, fail error
+		want          int
+		asked         bool
+	}{
+		{"a former name", former, gated, nil, http.StatusTemporaryRedirect, true},
+		{"the current name", nil, gated, nil, http.StatusForbidden, true},
+		{"a name that cannot be asked", former, gated, unreachable, http.StatusForbidden, false},
+		{"a former name a rule refuses", former, rule, nil, http.StatusForbidden, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			hub := newMovingHub(tc.moved)
+			hub.fail, hub.refusal = tc.fail, tc.refusal
+			resp := get(t, hub.host(), http.MethodGet, path)
+			if resp.Code != tc.want {
+				t.Fatalf("%d %v, want %d", resp.Code, resp.Header(), tc.want)
+			}
+			if at := resp.Header().Get("Location"); tc.want == http.StatusTemporaryRedirect && !strings.HasSuffix(at, "/api/models/new-owner/tiny/refs") {
+				t.Errorf("redirected to %q", at)
+			}
+			if code := resp.Header().Get(headerErrorCode); tc.want == http.StatusForbidden && (code == codeGatedRepo) != errors.Is(tc.refusal, gated) {
+				t.Errorf("X-Error-Code %q", code)
+			}
+			if asked := len(hub.stored) > 0; asked != tc.asked {
+				t.Errorf("asked for the name: %v, want %v", asked, tc.asked)
+			}
+		})
 	}
 }
 

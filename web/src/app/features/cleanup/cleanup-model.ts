@@ -9,6 +9,7 @@ import {
   CleanupSpec,
 } from '../../api/cleanup-api';
 import { FormatName, perFormat } from '../../shared/per-format';
+import { withoutDirectionMarks } from '../../shared/direction-marks';
 import { formatTime, isToday, stampSentence } from '../../shared/time-format';
 import { formatSize } from '../packages/format-size';
 import { commitName } from '../../views/packages/commit-name';
@@ -497,7 +498,7 @@ export function keptReasonText(r: CleanupKeptReason, unit: CleanupUnit): string 
     case 'suite-newest':
       return $localize`:@@cleanup.reason.suite-newest:The newest version in ${detail}:suite:`;
     case 'ref':
-      return $localize`:@@cleanup.reason.ref:Named by the branch or tag ${detail}:ref:`;
+      return $localize`:@@cleanup.reason.ref:Named by the branch or tag ${withoutDirectionMarks(detail)}:ref:`;
     default:
       return detail ? `${r.kind as string} ${detail}` : (r.kind as string);
   }

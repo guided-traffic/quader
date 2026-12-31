@@ -49,6 +49,7 @@ import {
   queueOriginText,
   rowAttemptText,
   bulkStatus,
+  packageRenamed,
   rowStatus,
   versionRangeText,
 } from './download-words';
@@ -591,11 +592,11 @@ export class RemoteDownloads {
 
   /**
    * The failure an opened row shows: the whole one read for it where it is of the attempt the list shows, else the list's, whose stages
-   * come with the next read.
+   * come with the next read. A row that ended done failed nothing: one that was not tried carries another row's failure (R-CUR-011).
    */
   protected wholeFailure(r: RemoteDownload): NonNullable<RemoteDownload['failure']> | null {
     const f = r.failure;
-    if (!f) return null;
+    if (!f || r.state === 'done') return null;
     const whole = this.details().get(r.id)?.failure;
     return whole && whole.at === f.at && whole.attempt === f.attempt ? whole : f;
   }
@@ -824,11 +825,11 @@ export class RemoteDownloads {
   /**
    * What failed of a bulk, in words (Q-CUR-168): its expansion reads the upstream's list of a package's versions or of a sub-section's
    * packages, so the failure says which list of which upstream could not be read; null for a bulk a bound stopped, whose note is no
-   * failure.
+   * failure, and for one whose package has another name, whose list was read.
    */
   protected bulkFailureLead(b: RemoteDownloadBulk): string | null {
     const f = b.failure;
-    if (!f || f.class === 'bound') return null;
+    if (!f || f.class === 'bound' || packageRenamed(f)) return null;
     // The page knows the preset from the full document; a reader without it gets the name in the failure (Q-CUR-325).
     const name = this.upstreamName() ?? f.upstreamName ?? null;
     if (b.level === 'package') {

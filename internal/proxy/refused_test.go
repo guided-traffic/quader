@@ -515,12 +515,12 @@ func TestR_REPO_025_ARememberedRefusalAndTheStoredCopy(t *testing.T) {
 // failure to remember: the next request asks again. Unit tier, two GETs of 80 KiB at a loopback upstream.
 func TestR_REPO_029_AMovedDocumentIsNotAnsweredStale(t *testing.T) {
 	w := newRefusedWorld(t)
-	moved := errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "The upstream moved it.", errs.WithCause(errs.ErrUpstreamMoved))
+	moved := errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageRenamed, "The upstream moved it.", errs.WithCause(errs.ErrUpstreamMoved))
 	rq := w.artifact("index")
 	rq.Kind, rq.Adapter = Metadata, refusingAdapter{accept: moved}
 	rq.Remote.Settings.Cache.MaxStaleSeconds = 0
 	for range 2 {
-		if got, _ := w.ask(t, http.MethodGet, rq); got == nil || got.Code != errs.CodeUpstreamPackageMismatch {
+		if got, _ := w.ask(t, http.MethodGet, rq); got == nil || got.Code != errs.CodeUpstreamPackageRenamed {
 			t.Fatalf("the moved document: %v", got)
 		}
 	}
