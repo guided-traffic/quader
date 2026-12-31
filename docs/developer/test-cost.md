@@ -11333,3 +11333,9 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Renders | `settlePictures` before each picture | 7 ms a picture (median), 23 ms at the 95th percentile | none | nothing on a push; the nightly's render parts together 217 s of browser time for 23,160 pictures, divided by their workers |
 
 With 25 formats the same: the wait is per picture taken, and a page without a picture answers at once.
+
+## 665. What the health check of a UI instance's database adds (SRF-UIDEVREADY-1, 2026-12-31)
+
+No test: the check is the profile's own (`deploy/ui-dev/compose.yaml`). It runs `psql` with one statement where it ran `pg_isready`, every
+2 s, and a fresh instance starts once the database answers. The integration stack's check (`test/integration/compose.yaml`) asks over TCP
+too, with the `pg_isready` it had. With 25 formats the same.

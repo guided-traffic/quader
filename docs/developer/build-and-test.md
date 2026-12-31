@@ -1382,7 +1382,7 @@ any test when a `QUADER_TEST_*` endpoint is plaintext or unverified or the CA fi
 
 What is not covered: the SeaweedFS master, volume and filer talk to each other plaintext inside the one
 container (loopback, not published on the host); the Unix socket of PostgreSQL inside its container
-uses `trust` for the image's init and `pg_isready`; and the certificates are RSA 2048 signed for 365 days,
+uses `trust` for the image's init; and the certificates are RSA 2048 signed for 365 days,
 fine for a test stack and not a model for production.
 
 PostgreSQL runs under Docker's init and its health check without a shell: as PID 1 it adopted the `pg_isready` of a check that timed out

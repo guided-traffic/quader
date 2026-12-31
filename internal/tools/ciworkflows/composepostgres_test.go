@@ -11,7 +11,7 @@ import (
 )
 
 // TestR_HA_051_APostgreSQLOfAComposeFileIsNotPID1: every PostgreSQL service of a compose file runs under an init and its health check
-// starts pg_isready without a shell. As PID 1, PostgreSQL adopts what a killed shell leaves behind and restarts when that ends with
+// starts its client (pg_isready, psql) without a shell. As PID 1, PostgreSQL adopts what a killed shell leaves behind and restarts when that ends with
 // pg_isready's exit code 2 (Q-ARCH-1541). Unit, milliseconds.
 func TestR_HA_051_APostgreSQLOfAComposeFileIsNotPID1(t *testing.T) {
 	t.Parallel()
@@ -54,7 +54,7 @@ func TestR_HA_051_APostgreSQLOfAComposeFileIsNotPID1(t *testing.T) {
 				}
 				// A test written as one string is a shell's too.
 				if check := s.Healthcheck.Test; !check.IsZero() && (len(check.Content) == 0 || check.Content[0].Value != "CMD") {
-					t.Errorf("%s: the health check of %s runs in a shell; write it as [\"CMD\", \"pg_isready\", ...]", path, name)
+					t.Errorf("%s: the health check of %s runs in a shell; write it as [\"CMD\", \"<client>\", ...]", path, name)
 				}
 			}
 			return nil

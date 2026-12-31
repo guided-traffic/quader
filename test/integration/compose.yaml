@@ -69,8 +69,10 @@ services:
       - ./conf/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
     ports:
       - "127.0.0.1:${IT_PG_PORT:?set by test/integration/up.sh}:5432"
+    # Over TCP: while the image creates the database it runs a temporary server that listens on the socket alone, and pg_isready there says
+    # yes before the database exists.
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "quader", "-d", "quader", "-h", "/var/run/postgresql"]
+      test: ["CMD", "pg_isready", "-U", "quader", "-d", "quader", "-h", "127.0.0.1"]
       interval: 2s
       timeout: 3s
       retries: 30

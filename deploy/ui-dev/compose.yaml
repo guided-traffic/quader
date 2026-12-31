@@ -23,6 +23,7 @@ services:
     environment:
       POSTGRES_USER: quader
       POSTGRES_PASSWORD: quader-ui-dev
+      PGPASSWORD: quader-ui-dev             # the health check's psql
       POSTGRES_DB: quader
       # The cluster orders and classifies text like C, as Quader requires (R-HA-013), not by the image's default en_US.utf8.
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --encoding=UTF8 --locale-provider=libc --lc-collate=C --lc-ctype=C
@@ -51,8 +52,10 @@ services:
       - postgres:/var/lib/postgresql
     ports:
       - "127.0.0.1:${UI_PG_PORT:-25432}:5432"
+    # Over TCP and with a statement: while the image creates the database it runs a temporary server that listens on the socket alone,
+    # and pg_isready there says yes before the database exists and while that server stops. up.sh goes on once this check passes.
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "quader", "-d", "quader", "-h", "/var/run/postgresql"]
+      test: ["CMD", "psql", "-h", "127.0.0.1", "-U", "quader", "-d", "quader", "-Atqc", "select 1"]
       interval: 2s
       timeout: 3s
       retries: 30
