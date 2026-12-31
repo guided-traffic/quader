@@ -45,6 +45,16 @@ describe('The cleanup rule editor (R-STOR-037, R-STOR-038)', () => {
     expect(deb.root.querySelector('[data-testid="cleanup-remote"]')).toBeNull();
   });
 
+  it('R-UI-282 says at the description of an instance-wide rule who reads it, and nothing at a repository\'s own', async () => {
+    const hint = (root: HTMLElement): string | undefined =>
+      root.querySelector('#cleanup-description .hint')?.textContent?.trim();
+    const instance = await renderScreen(CleanupRuleEditor);
+    expect(hint(instance.root)).toBe('Everyone who manages a repository the rule reaches can read this.');
+    const own = await renderScreen(CleanupRuleEditor, { inputs: { project: 'web', key: 'npm-internal' }, setup: (get) => withRepository(get, 'npm-internal', 'npm', 'local') });
+    expect(own.root.querySelector('#cleanup-description input')).not.toBeNull();
+    expect(hint(own.root)).toBeUndefined();
+  });
+
   it('R-STOR-037 warns on a remote repository that a version the upstream removed cannot come back', async () => {
     const { root } = await renderScreen(CleanupRuleEditor, { inputs: { project: 'web', key: 'npmjs' }, setup: (get) => withRepository(get, 'npmjs', 'npm', 'remote') });
     expect(text(root.querySelector('[data-testid="cleanup-remote"]')!)).toContain('a version the upstream no longer has is gone for good');

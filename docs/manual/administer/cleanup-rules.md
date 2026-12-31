@@ -18,9 +18,10 @@ instance-wide rules that reach the repository, with what they scheduled in it; t
 | **When** | **Permanently, on a schedule** (every day, every Sunday or a schedule of five fields, UTC) or **Once** (when saved, or at a date and time) | every day at 02:30 UTC |
 | **Then** | **Schedule them for deletion** (deleted by the button, or at a time, or N days after being scheduled) or **Delete them at once** | scheduled, deleted by the button |
 
-**Advanced settings** holds package, version or path patterns and a description. For Conan it also offers **All but the newest** N
-**revisions of each version**: the rule then deletes older recipe revisions with their binaries and keeps every version; it does not go
-together with the conditions that compare versions.
+**Advanced settings** holds package, version or path patterns and a description; that of an instance-wide rule can be read by everyone
+who manages a repository the rule reaches. For Conan it also offers **All but the newest** N **revisions of each version**: the rule
+then deletes older recipe revisions with their binaries and keeps every version; it does not go together with the conditions that
+compare versions.
 
 A condition the format cannot answer is not offered: a format without **Cleanup by major or minor** in
 [What works with which format](../reference/formats.md#packages-and-versions) has no major and minor order, a generic repository has files

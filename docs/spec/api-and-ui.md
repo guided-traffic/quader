@@ -15788,7 +15788,8 @@ description are **Advanced settings**, every help is behind its info sign.
   ([formats/conan.md](formats/conan.md) Q-CONAN-10510): ticked, it unticks the conditions that rank versions.
   **Preview** shows the count, the bytes and the first versions it would hit, nothing stored
   ([Q-UI-1703](#q-ui-1703--the-editor-previews-the-rule-its-form-says-through-the-engines-preview-of-an-unsaved-rule)); a rule that deletes
-  asks with the preview's numbers before it is saved enabled.
+  asks with the preview's numbers before it is saved enabled. The field for the description of an instance-wide rule says that the managers
+  of its repositories read it.
 - **A rule's page**: the rule in sentences, **Preview**, **Run now** (a rule that deletes asks with its preview's numbers), the scheduled
   versions with **Keep** and **Delete scheduled versions now** (asking with their count), the runs with **Details** (which holds the
   report) and **Stop**, the kept versions with **Remove**, **Edit**, **Disable** or **Enable**, **Delete rule**.

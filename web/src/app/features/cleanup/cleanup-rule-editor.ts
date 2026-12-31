@@ -246,6 +246,8 @@ export class CleanupRuleEditor implements HasUnsavedChanges, OnInit {
   protected readonly repositoriesHelp = $localize`:@@cleanup.editor.repositories-help:Selectors of repositories, one per line: @any-local, @any-remote, a project's repositories as web/*, one as web/npm-internal.`;
   protected readonly excludeRepositoriesLabel = $localize`:@@cleanup.editor.repositories-exclude:Repositories left out`;
   protected readonly descriptionLabel = $localize`:@@cleanup.editor.description:Description`;
+  /** Who reads the description of an instance-wide rule: the tab of every repository it reaches lists it with the rule (Q-STOR-1221). */
+  protected readonly descriptionReaders = $localize`:@@cleanup.editor.description-readers:Everyone who manages a repository the rule reaches can read this.`;
   protected readonly patternHint = $localize`:@@cleanup.editor.pattern-hint:One pattern per line; * stands for any characters`;
   protected readonly packagesIncludeLabel = $localize`:@@cleanup.editor.packages-include:Only these packages`;
   protected readonly packagesExcludeLabel = $localize`:@@cleanup.editor.packages-exclude:Never these packages`;

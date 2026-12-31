@@ -12475,3 +12475,8 @@ Measured on the second development machine (`darwin/arm64`) [V].
 
 Web unit, `problem-messages.spec.ts`: the sentence of `template_unanchored` in both languages, milliseconds [V], no data. No leg of CI gains
 a measurable time.
+
+## 765. What the hint at an instance-wide rule's description adds (SRF-RULEDESC-1, 2026-12-31)
+
+Web unit, `cleanup.spec.ts`: the editor of an instance-wide rule and of a repository's, below 0.1 s [V], no data. No leg of CI gains a
+measurable time.

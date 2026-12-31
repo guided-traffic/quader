@@ -355,6 +355,7 @@
       <div id="cleanup-description">
         <quader-text-field
           [label]="descriptionLabel"
+          [hint]="scope().kind === 'instance' ? descriptionReaders : ''"
           width="full"
           name="description"
           [value]="d.description"
