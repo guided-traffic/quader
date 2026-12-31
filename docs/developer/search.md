@@ -106,6 +106,8 @@ The top bar's field and the results page are the web UI's ([R-UI-095 to R-UI-099
   the relevance is 5000 to 1000 by the rung, plus the format's rank. `Service.read` sets the similarity threshold with the JIT switch.
 - **The length of the text**: 256 characters in a list (`edge.CheckFilter`), 100 in the suggestions; `textfold.Pattern`, which the formats'
   own texts are searched with, matches nothing above 1,024 code points (Q-API-640).
+- **What a format's own index serves.** `deb_binaries_control_trgm`: the text of a search in the control data of Debian packages
+  (`DebFindVersions`, [Q-DEB-73950](../spec/formats/debian.md#q-deb-73950--the-search-in-the-control-data-of-debian-packages-reads-a-trigram-index)).
 - **The vocabulary** (`search_words`, 00214): the words of every file's and package's folded names, added by triggers on `items` and
   `packages` (`search_words_of`), and of the documentation entries' names, added by `PutDocs`; 9,894 words for the 1,020,000 names below. It is what keeps the similar rung's cost independent of
   how many names hold a word.

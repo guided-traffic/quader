@@ -6446,6 +6446,24 @@ carries `altered` and a mark on its row; the filter compares the path as it is s
 [bidi-note.ts](../../../web/src/app/views/packages/bidi-note.ts),
 [deb-path-altered.ts](../../../web/src/app/views/packages/deb-path-altered.ts).
 
+### Q-DEB-73950 · The search in the control data of Debian packages reads a trigram index
+
+Status: **Decided by the development agent** on 2026-12-31 (SRF-DEBFINDCONTROL-1) — selected from the options below; it stands until the owner
+objects. **Built.** R-DEB-030.
+
+Context: the package list finds a Debian package by any text of its control data. The statement compares a pattern with the stored text.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A trigram index over the control text, the statement unchanged (chosen) | Every search finds what the control data holds; the extension is required already ([R-API-028](../api-and-ui.md)) | An index to write with each stored package |
+| (b) A second, shorter column of the fields a page shows, with an index | A smaller index | A package is no longer found by its other fields |
+
+**Choice:** (a). A text of fewer than three characters has no trigram and is answered from the rows, with the same result.
+
+**Applied:** [00418_deb_binaries_control_trgm.sql](../../../internal/meta/postgres/migrations/00418_deb_binaries_control_trgm.sql), read by
+`DebFindVersions` of [deb_local.sql](../../../internal/meta/postgres/queries/deb_local.sql);
+`TestR_DEB_030_TheSearchInTheControlDataReadsItsIndex` (integration, area `postgres`).
+
 ## What this does not cover
 
 ### H-5231 · A build holds the keys of its suite

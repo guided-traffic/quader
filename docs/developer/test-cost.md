@@ -12682,3 +12682,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Web unit | two cases of `package-version.spec.ts`, one assertion in another | 0.2 s | one answer | none measurable |
 
 With 25 formats the same: the operation is Debian's.
+
+## 787. What the index of the search in Debian control data adds (SRF-DEBFINDCONTROL-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `test/integration/postgres` | `TestR_DEB_030_TheSearchInTheControlDataReadsItsIndex`: the statement's plan, custom and generic, and what it finds | 1.5 s, most of it the clone of the database | ten rows | 1.5 s in the leg of `postgres` |
+
+With 25 formats the same: the index is Debian's.
