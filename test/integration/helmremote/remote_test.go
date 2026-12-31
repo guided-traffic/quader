@@ -62,6 +62,11 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	e.st.Repository("helm-local", "local", "helm", "")
 	e.repo("helm-shadow", "shadow")
 	e.virtual("helm-v", "helm-local", "helm-shadow")
+	// R-HELM-015: a remote that holds no index and is disabled by its subtest, in front of which a local holds a chart of its upstream.
+	e.stub.SetCharts("enabled", helmstub.Chart{Name: "acme-app", Version: "99.0.0", Body: chart(t, "acme-app", "99.0.0", "q")})
+	e.st.Repository("helm-own", "local", "helm", "")
+	e.repo("helm-off", "enabled")
+	e.virtual("helm-w", "helm-own", "helm-off")
 	alice := e.st.User("alice")
 	e.st.Policy("alice-deploys", []string{"read", "deploy"}, []string{"helm-local"}, alice)
 	tokA := e.st.Token(alice, scope.Default())
@@ -332,6 +337,11 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		}
 	})
 
+	t.Run("R-HELM-015 R-REPO-048 enabling a remote that holds no index is answered with the charts its upstream lists", func(t *testing.T) {
+		e := e.at(t)
+		enablingComparesNames(t, e)
+	})
+
 	t.Run("R-HELM-016 a mirror pass stores the archives of the charts its include names", func(t *testing.T) {
 		e := e.at(t)
 		e.st.Exec(`UPDATE mirror_state SET next_pass_at = now() - interval '1 second' WHERE repo_id = $1`, e.repoID("helm-mirror"))
@@ -436,6 +446,55 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		e := e.at(t)
 		purgeAndRefetch(t, e)
 	})
+}
+
+// enablingComparesNames disables the remote helm-off, which holds no index, publishes two charts beside it and enables it: the check's
+// fill reads the upstream's index while the remote is stored disabled, so the change is refused with the one chart the upstream lists and
+// nothing unchecked, at the first try or the second. A client is refused as before, and the upstream is asked once.
+func enablingComparesNames(t *testing.T, e *tenv) {
+	t.Helper()
+	save := func(disabled bool) testenv.Answer {
+		return e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/helm-off", e.admin, map[string]any{"disabled": disabled},
+			"Content-Type", "application/merge-patch+json", "If-Match", "*")
+	}
+	if a := save(true); a.Status != http.StatusOK {
+		t.Fatalf("the disabling: %d %s", a.Status, a.Body)
+	}
+	for _, name := range []string{"acme-app", "acme-own"} {
+		if a := e.st.Do(e.r, http.MethodPost, "/api/helm/"+project+"/helm-own/api/charts", e.admin, chart(t, name, "1.0.0", "r"),
+			"Content-Type", "application/octet-stream"); a.Status != http.StatusCreated {
+			t.Fatalf("the upload of %s: %d %.300s", name, a.Status, a.Body)
+		}
+	}
+	const asks = "/enabled/index.yaml"
+	if n := e.requests(helmstub.KindIndex, asks); n != 0 {
+		t.Fatalf("the index was asked %d times before the enabling, want never", n)
+	}
+	var got struct {
+		Code      string   `json:"code"`
+		Shadowed  []string `json:"shadowed"`
+		Unchecked []string `json:"unchecked"`
+		Late      int      `json:"uncheckedLate"`
+	}
+	for range 2 {
+		a := save(false)
+		got.Shadowed, got.Unchecked, got.Late = nil, nil, 0
+		if err := json.Unmarshal(a.Body, &got); err != nil || a.Status != http.StatusConflict {
+			t.Fatalf("the enabling: %d %s", a.Status, a.Body)
+		}
+		if len(got.Unchecked) == 0 {
+			break
+		}
+	}
+	if got.Code != "shadowing_unconfirmed" || !slices.Equal(got.Shadowed, []string{"acme-app"}) || len(got.Unchecked) != 0 {
+		t.Errorf("the enabling answers %+v; want the chart the upstream lists and nothing unchecked", got)
+	}
+	if n := e.requests(helmstub.KindIndex, asks); n != 1 {
+		t.Errorf("the index was asked %d times, want once", n)
+	}
+	if a := e.get("helm-off", "index.yaml"); a.Status != http.StatusNotFound || !strings.Contains(string(a.Body), "disabled") {
+		t.Errorf("a client's read of the disabled remote: %d %.200s, want 404", a.Status, a.Body)
+	}
 }
 
 // purgeAndRefetch is the purge of a restore that left the remote caches out (R-BAK-008, R-HELM-013): the cached archives, the stored

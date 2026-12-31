@@ -55,11 +55,12 @@ func (a *App) startRPMIndexer(ports map[formats.ID]any) {
 	})
 }
 
-// rpmRemoteParse is the runtime of the job rpm-remote-parse (formats/rpm.md R-RPM-016): the parse of a remote's primary through its
-// background upstream, and the removal of the stored packages its rows refuse through the item store, asked when a run needs it.
+// rpmRemoteParse is the runtime of the job rpm-remote-parse (formats/rpm.md R-RPM-016): the parse of a remote's primary through the
+// upstream of the shadowing check's fills, and the removal of the stored packages its rows refuse through the item store, asked when a run needs it.
 func (a *App) rpmRemoteParse(st *rpmdata.Store) *rpmdata.RemoteParse {
 	return &rpmdata.RemoteParse{
-		Store: st, Background: debBackground{a}, Read: rpmformat.ReadRootFile, Log: a.log.With("component", "rpm-index"),
+		Store: st, Background: debBackground{a}, Fills: checkFills{a}, Read: rpmformat.ReadRootFile,
+		Log: a.log.With("component", "rpm-index"),
 		Fetch: func(ctx context.Context, up discover.Upstream, repoID int64, root string) error {
 			return rpmformat.FetchRoot(ctx, st, up, repoID, root)
 		},

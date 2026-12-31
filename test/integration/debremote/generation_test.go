@@ -47,7 +47,7 @@ func TestR_DEB_023_AParseWritesItsGenerationInBatchesWhileReadersSeeTheEarlierOn
 	}
 	base, _ := url.Parse(e.srv.URL + "/debian/")
 	batches := 0
-	j := &debdata.RemoteJobs{Store: port, Background: backgroundOf{base: base}, Tuning: debdata.ParseTuning{BatchRows: 1, AfterBatch: func(context.Context, string, int64) {
+	j := &debdata.RemoteJobs{Store: port, Background: backgroundOf{base: base}, Fills: backgroundOf{base: base}, Tuning: debdata.ParseTuning{BatchRows: 1, AfterBatch: func(context.Context, string, int64) {
 		batches++
 		if got := live(); got != want {
 			t.Errorf("after batch %d a reader counts %d rows, want the earlier generation's %d", batches, got, want)

@@ -305,7 +305,11 @@ The gaps of the spec pages whose mechanism this page describes:
   a name listed as not checked may be one a remote member serves, and who confirms it decides without knowing.
   A remote member that is disabled is not asked; the change that enables it asks for the names published beside it meanwhile,
   every member with its stored settings. Another address of a remote member asks first; its names are confirmed without a comparison. An
-  address stored while the member is disabled asks nothing, and the change that enables the member asks with it.
+  address stored while the member is disabled asks nothing, and the change that enables the member compares the names with it, at that
+  try or a later one. For that check alone the index of a CRAN, Debian, Helm or RPM remote is read while the remote is stored disabled: in the
+  stored configuration version; a fill may begin until 15 minutes after the last try and runs to its own end, at most 10 minutes later;
+  no client is served by it
+  ([Q-REPO-142090](../spec/repositories-and-proxy.md#q-repo-142090--the-check-of-a-change-that-enables-a-remote-has-its-index-read-while-it-is-disabled)).
 - [H-4036](../spec/formats/alpine.md#h-4036--a-name-the-upstream-lists-only-in-a-directory-quader-does-not-ask-for-is-not-found-by-the-shadowing-check):
   an Alpine name the upstream lists only in a directory Quader does not ask for is not found by the shadowing check.
 - [H-4110](../spec/formats/conda.md#h-4110--a-name-the-upstream-lists-only-in-a-subdir-quader-does-not-ask-for-is-not-found-by-the-shadowing-check):

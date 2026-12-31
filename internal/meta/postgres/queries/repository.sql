@@ -157,6 +157,30 @@ SELECT t.preset, t.version, t.url, (extract(epoch FROM t.confirmed_at) * 1000000
   LEFT JOIN principal p ON p.id = t.confirmed_by
  WHERE t.repo_id = sqlc.arg(repo_id)::bigint;
 
+-- name: AllowRemoteCheckFills :exec
+-- The shadowing check of a change that enables these remotes may have their upstream read for keep_secs from now, in the version each is
+-- stored in (R-REPO-048, Q-REPO-142090). A row that was changed or enabled since it was read, or is being deleted, gets none. The records
+-- that have ended go with it.
+WITH ended AS (
+    DELETE FROM remote_check_fills
+     WHERE repo_id IN (SELECT f.repo_id FROM remote_check_fills f
+                        WHERE f.expires_at <= now() AND f.repo_id <> ALL (sqlc.arg(ids)::bigint[])
+                          FOR UPDATE SKIP LOCKED)
+)
+INSERT INTO remote_check_fills (repo_id, config_version, expires_at)
+SELECT r.id, r.config_version, now() + make_interval(secs => sqlc.arg(keep_secs)::float8)
+  FROM repositories r
+  JOIN (SELECT unnest(sqlc.arg(ids)::bigint[]) AS id, unnest(sqlc.arg(versions)::bigint[]) AS version) w
+    ON w.id = r.id AND w.version = r.config_version
+ WHERE r.lifecycle = 'active'
+ ORDER BY r.id
+   FOR KEY SHARE OF r
+ON CONFLICT (repo_id) DO UPDATE SET config_version = EXCLUDED.config_version, expires_at = EXCLUDED.expires_at;
+
+-- name: RemoteCheckFill :many
+-- The configuration version for which the fill of the shadowing check may read a disabled remote, none when no record holds now.
+SELECT config_version FROM remote_check_fills WHERE repo_id = sqlc.arg(repo_id)::bigint AND expires_at > now();
+
 -- name: RepositoryProjectKeys :many
 -- Every project's id and key: the readers resolve project_id of the rows they hold
 -- to the key (Q-REPO-212).

@@ -26,6 +26,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -44,6 +45,8 @@ import (
 	_ "github.com/guided-traffic/quader/internal/formats/all"
 	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/rpmstub"
@@ -585,6 +588,23 @@ func (e *env) moved048() {
 		+ (SELECT count(*) FROM rpm_remote_packages WHERE repo_id = $1)`, id); n != 0 {
 		t.Errorf("%d rows of the address before", n)
 	}
+	// The parse takes the upstream of the check's fills, which reads a remote that a change enables (Q-REPO-142090), not Background.
+	args, err := json.Marshal(rpmdata.RemoteParseArgs{RepoID: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (&rpmdata.RemoteParse{Store: port, Fills: noFills{}}).Run(ctx, &jobs.Run{Job: jobs.Job{ID: "it", Args: args}}); !errors.Is(err, errNoFills) {
+		t.Errorf("the parse ends with %v, want the error of its Fills", err)
+	}
+}
+
+// noFills is the upstream of the check's fills that no run gets.
+type noFills struct{}
+
+var errNoFills = errors.New("no upstream for a fill")
+
+func (noFills) Upstream(context.Context, int64, string) (discover.Upstream, error) {
+	return nil, errNoFills
 }
 
 // expiredKeys is R-RPM-017's case of an archive that no longer changes: the stub's repomd.xml with a signature by a key that has expired

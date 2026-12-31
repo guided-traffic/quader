@@ -7,8 +7,8 @@
 // purge of a restore, and another upstream address, which drops the index and its rows (R-HELM-013,
 // R-REPO-048); the search's statement over the rows (R-HELM-014); the cache view of what the remote stores, the
 // account sent to the index host and not to the CDN host, the shadowing check through a virtual repository, which waits for the fill it
-// queued of a remote that holds no index (R-HELM-015), a mirror pass of a named chart (R-HELM-016), and the catalogue's lookups and search
-// of a remote that stores no index, which read the upstream's index once and revalidate it (remote-curation.md R-CUR-008, Q-CUR-296). The parse, the changed-rows
+// queued of a remote that holds no index, also of one a change enables (R-HELM-015), a mirror pass of a named chart (R-HELM-016), and the
+// catalogue's lookups and search of a remote that stores no index, which read the upstream's index once and revalidate it (remote-curation.md R-CUR-008, Q-CUR-296). The parse, the changed-rows
 // decision, the URL map rows, the catalogue, the probe, the search's paging, the mirror's plans and the delivery rules are the unit tests' and the
 // kit's (internal/formats/helm). The stub runs in the test process on TLS as charts.localhost, cdn.charts.localhost and
 // elsewhere.localhost; the replica reaches them through app.Options.DialOverride, and the egress rules admit the loopback address the stub

@@ -11724,3 +11724,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/conda` | three tests of the names of a stored classic index and seven rows of `TestR_CONDA_016_AFailedReadOfAStoredIndexIsTheChecksOwn` | below 0.01 s | documents of under a kilobyte | none |
 
 No integration case: the check over stored indexes in `condaremote` shows the wiring. With 25 formats the same.
+
+## 698. What the index of a remote that a change enables adds (SRF-SHADOWFILLDISABLED-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | `TestR_REPO_048_AFillOfTheCheckReadsARemoteThatAChangeEnables`: the start of a fill in seven states of the remote, and three changes while it runs | below 0.01 s | none | none measurable |
+| Unit, `internal/app` | `TestR_REPO_048_OnlyTheFillsOfTheCheckReadADisabledRemote`: a table of the background runs | 0.02 s | none | none measurable |
+| Integration, `virtual` | `TestR_REPO_048_AnEnablingRecordsWhatItsFillsMayRead`: the record of a change's check | 0.6 s | four repositories, one name without content | the integration leg 0.6 s |
+| Integration, `helmremote` | a subtest: a remote without an index is enabled, the job's fill included | 0.3 s | an index of one chart, two charts of about 300 bytes | the integration leg 0.3 s |
+| Integration, `rpmremote` | one assertion on the parse's upstream | below 0.01 s | none | none measurable |
+
+With 25 formats the same. A further format whose name server queues a job adds one row to the table of `internal/app`.

@@ -57,6 +57,9 @@ type Background interface {
 type RemoteJobs struct {
 	Store      *Store
 	Background Background
+	// Fills is Background for the parse alone, which the shadowing check queues too: a remote that a change enables is read by it while
+	// it is stored disabled (Host.CheckFillUpstream, Q-REPO-142090).
+	Fills Background
 	// Items removes the by-hash files the housekeeping finds orphaned; the function is called when a run needs it, because the item
 	// store is built after the jobs are registered.
 	Items func() Remover
@@ -221,7 +224,7 @@ func (j *RemoteJobs) runParse(ctx context.Context, run *jobs.Run) (parsed bool, 
 	if info.Class != "remote" || info.Format != "deb" {
 		return false, nil
 	}
-	up, err := j.Background.Upstream(ctx, a.RepoID, run.ID)
+	up, err := j.Fills.Upstream(ctx, a.RepoID, run.ID)
 	if err != nil {
 		return false, err
 	}

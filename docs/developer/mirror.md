@@ -566,7 +566,7 @@ never answered with a stored document for a pass or a run (`metadataAnswer`).
 ### Background fetches outside a pass
 
 `Host.BackgroundUpstream(ctx, repo)` ([background_upstream.go](../../internal/formathost/background_upstream.go), Q-REPO-272) is for a job that fetches from a
-remote repository and is no pass: the Debian remote's index parse job (R-DEB-023), the virtual build's release fetch (R-DEB-026). It returns the
+remote repository and is no pass: the Debian remote's housekeeping, the virtual build's release fetch (R-DEB-026). It returns the
 `discover.Upstream` a lister reads in a pass, so a job and a pass share one vocabulary and one set of rules.
 
 - **Built from the pass's upstream.** `passUpstream` is built by `MirrorHost.newPassUpstream`, which `Upstream` and `BackgroundUpstream` both call; `Document`, `Artifact` (with `fillPath`,
@@ -577,6 +577,12 @@ remote repository and is no pass: the Debian remote's index parse job (R-DEB-023
   `formathost.WithJobID`. The ceiling is `proxy.BackgroundShare` of the repository's `maxConcurrentFetches` and `mirror.concurrency` at the time of the call.
 - **`Renew`** ([copy_renew.go](../../internal/formathost/copy_renew.go)) is `Document` for a copy, which has no use for a stored page past its
   period: it returns why the document was not renewed (Q-PYPI-7170). A caller asserts it, as `StoredDocument` and `DetectedDocument`.
+- **`Host.CheckFillUpstream`** is `BackgroundUpstream` for the fills the name servers queue for the shadowing check (the parses of Debian and
+  RPM, the index fills of Helm and CRAN). A remote that is stored disabled is taken as switched on where a change that enables it recorded
+  the stored version (`repository.ForCheckFill`, read at the start of the run and after a change of the repository;
+  [Q-REPO-142090](../spec/repositories-and-proxy.md#q-repo-142090--the-check-of-a-change-that-enables-a-remote-has-its-index-read-while-it-is-disabled)). A job whose
+  name server queues it for the check takes `checkFills` ([wire_deb_remote.go](../../internal/app/wire_deb_remote.go)); every other job
+  takes `debBackground`.
 - **What it leaves.** No pass, no fence, no `mirror_state` row, no event. `ReportStored` finds no tally in the context, so what `Artifact` stores is counted by no pass. A document is
   current only if it was validated after the upstream was created, as in a pass (`since`), so a run revalidates a stored document once.
 - **The window.** Every call goes through a `mirror.Window` of the run ([window.go](../../internal/mirror/window.go), Q-REPO-305, Q-ARCH-430): the pass's throttle

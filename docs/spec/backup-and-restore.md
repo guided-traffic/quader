@@ -336,6 +336,7 @@ moves one of its tables states it on its own page.
 | `mirror_state` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-058 (from phase 6b) | `data` | The cursor and summary of a mirror's last complete pass describe the cache of the same snapshot; R-BAK-022 clears the pass in progress (Q-REPO-147) |
 | `mirror_pending` | repositories-and-proxy.md R-REPO-058 (from phase 6b) | `transient` | The names an interrupted pass had pending; the first pass after the restore rediscovers them from the restored cursor |
 | `mirror_skipped` | repositories-and-proxy.md R-REPO-056 (Q-REPO-69110) | `transient` | The versions the passes left out; a package's next plan names them again |
+| `remote_check_fills` | repositories-and-proxy.md R-REPO-048 ([Q-REPO-142090](repositories-and-proxy.md#q-repo-142090--the-check-of-a-change-that-enables-a-remote-has-its-index-read-while-it-is-disabled)) | `transient` | Which disabled remote the shadowing check may have read, for minutes; the next try of the change writes it again |
 | `ui_assets` | [ha-and-helm.md](ha-and-helm.md) R-HA-020 (Q-HA-121) | `transient` | Names the UI files the replicas published to the blob store; every replica that serves the UI publishes its own build again at its next start or within the hour |
 | `schema_migration`, `schema_state` | [ha-and-helm.md](ha-and-helm.md) R-HA-018 | `schema` | Recreated by the migrations of R-BAK-023 |
 

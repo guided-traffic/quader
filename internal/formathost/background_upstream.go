@@ -31,7 +31,7 @@ func WithJobID(ctx context.Context, id string) context.Context {
 // BackgroundUpstream returns a [discover.Upstream] for one job run of one remote repository: the egress, credential, background
 // share (R-REPO-055) and throttling (R-REPO-054) rules of a mirror pass, without a pass, its fence or its window (Q-REPO-272). Its
 // Document and Artifact behave as they do for a pass: the same engine, the same slot, the same store. The jobs of the Debian format
-// use it: the parse of a remote's indexes (R-DEB-023), the fetch of the release documents a virtual repository's build merges
+// use it: the housekeeping of a remote, the fetch of the release documents a virtual repository's build merges
 // (R-DEB-026).
 //
 // What differs from a pass: the run has a window of its own, which starts at 1 and is held below the repository's background share
@@ -40,17 +40,28 @@ func WithJobID(ctx context.Context, id string) context.Context {
 // An artifact it stores is counted by no pass. The repository is read by its id (a move does not change it) and must be a remote
 // repository. The upstream is for one run; the run's goroutines may share it.
 func (h *Host) BackgroundUpstream(ctx context.Context, ref formats.RepoRef) (discover.Upstream, error) {
-	return h.newBackgroundUpstream(ctx, ref, false)
+	return h.newBackgroundUpstream(ctx, ref, backgroundRun{})
+}
+
+// CheckFillUpstream is [Host.BackgroundUpstream] for the fill a name server queues for the shadowing check (R-REPO-048): the read of
+// Helm's and CRAN's index, the parse of Debian's and RPM's. A remote that is stored disabled is read where a try of the change that
+// enables it recorded the stored version for it, for as long as the record holds (repository.ForCheckFill, Q-REPO-142090); without a
+// record it is refused as every other run's.
+func (h *Host) CheckFillUpstream(ctx context.Context, ref formats.RepoRef) (discover.Upstream, error) {
+	return h.newBackgroundUpstream(ctx, ref, backgroundRun{checkFill: true})
 }
 
 // BackgroundUpstreamIgnoringYield is [Host.BackgroundUpstream] for a run a client's download waits for, the background fetch of a
 // remote's signatures that a gated download asks for (signatures.md R-SIG-067, Q-SIG-501): its requests ignore the signal mirror_yield,
 // which would hold them back for 30 s after a client's fetch of the same remote (R-REPO-055). Everything else is a background run's.
 func (h *Host) BackgroundUpstreamIgnoringYield(ctx context.Context, ref formats.RepoRef) (discover.Upstream, error) {
-	return h.newBackgroundUpstream(ctx, ref, true)
+	return h.newBackgroundUpstream(ctx, ref, backgroundRun{ignoresYield: true})
 }
 
-func (h *Host) newBackgroundUpstream(ctx context.Context, ref formats.RepoRef, ignoresYield bool) (discover.Upstream, error) {
+// backgroundRun is what sets a run apart from a plain one of [Host.BackgroundUpstream].
+type backgroundRun struct{ ignoresYield, checkFill bool }
+
+func (h *Host) newBackgroundUpstream(ctx context.Context, ref formats.RepoRef, run backgroundRun) (discover.Upstream, error) {
 	eng, ok := h.o.Engine.(MirrorEngine)
 	if !ok {
 		return nil, errs.E(errs.NotImplemented, errs.CodeNotImplemented, "This process has no remote engine for background fetches.")
@@ -59,6 +70,9 @@ func (h *Host) newBackgroundUpstream(ctx context.Context, ref formats.RepoRef, i
 		return nil, errs.E(errs.NotImplemented, errs.CodeNotImplemented, "This process has no repository reader for background fetches.")
 	}
 	repo, err := h.o.Repos.ByID(ctx, ref.ID)
+	if err == nil && run.checkFill {
+		repo, err = repository.ForCheckFill(ctx, h.o.Repos, repo)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -73,11 +87,13 @@ func (h *Host) newBackgroundUpstream(ctx context.Context, ref formats.RepoRef, i
 	}
 	share := proxy.BackgroundShare(rem.Settings.Limits.MaxConcurrentFetches, rem.Settings.Mirror.Concurrency)
 	jobID, _ := ctx.Value(jobKey{}).(string)
-	pu, err := m.newPassUpstream(repo, rem, mirror.Pass{JobID: jobID, Ceiling: share, IgnoresYield: ignoresYield}, hostsOf)
+	pu, err := m.newPassUpstream(repo, rem, mirror.Pass{JobID: jobID, Ceiling: share, IgnoresYield: run.ignoresYield}, hostsOf)
 	if err != nil {
 		return nil, err
 	}
-	return newBackground(pu, mirror.NewWindow(nil, nil, share)), nil
+	b := newBackground(pu, mirror.NewWindow(nil, nil, share))
+	b.checkFill = run.checkFill
+	return b, nil
 }
 
 // backgroundUpstream is a pass's upstream whose requests go through a window of the run's own, and which goes on with the stored version of
@@ -94,6 +110,8 @@ type backgroundUpstream struct {
 	win *mirror.Window
 	// ends reports a repository the run would not have started with, beside those no run starts with; nil reports none.
 	ends func(repository.Repository) bool
+	// checkFill is a run of [Host.CheckFillUpstream]: the repository read again is taken as at its start.
+	checkFill bool
 
 	cur atomic.Pointer[passUpstream]
 	mu  sync.Mutex // held while the repository is read again
@@ -122,6 +140,9 @@ func (b *backgroundUpstream) renewed(ctx context.Context, held *passUpstream) (*
 		return held, nil
 	}
 	repo, err := repository.ReadStored(ctx, held.m.h.o.Repos, held.repo.NumericID(), held.repo.Version)
+	if err == nil && b.checkFill {
+		repo, err = repository.ForCheckFill(ctx, held.m.h.o.Repos, repo)
+	}
 	switch {
 	case errs.KindOf(err) == errs.NotFound:
 		return nil, fmt.Errorf("%w: %w", errRunOver, err)
@@ -273,6 +294,11 @@ func (b *backgroundUpstream) Open(ctx context.Context, path string) (a discover.
 // no format types (internal/formatdata/deb).
 func (m *MirrorHost) Background(ctx context.Context, repoID int64) (discover.Upstream, error) {
 	return m.h.BackgroundUpstream(ctx, formats.RepoRef{ID: repoID})
+}
+
+// CheckFill is [Host.CheckFillUpstream] for a repository named by its id.
+func (m *MirrorHost) CheckFill(ctx context.Context, repoID int64) (discover.Upstream, error) {
+	return m.h.CheckFillUpstream(ctx, formats.RepoRef{ID: repoID})
 }
 
 // BackgroundIgnoringYield is [Host.BackgroundUpstreamIgnoringYield] for a repository named by its id: the job signature-fetch's.

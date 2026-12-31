@@ -29,6 +29,9 @@ func init() {
 	tables.Register("repository_secrets", tables.Data, tables.Options{})
 	// The latest confirmation of a remote's provider's terms (00408, R-REPO-062).
 	tables.Register("repository_terms", tables.Data, tables.Options{})
+	// Which disabled remote the shadowing check's fill may read, for minutes (00411, R-REPO-048).
+	tables.Register("remote_check_fills", tables.Transient, tables.Options{})
+	meta.RegisterRevisionColumn("remote_check_fills", "config_version") // a copy of repositories.config_version
 
 	// Virtual repositories, claims and ownership (00015_virtual_claims_ownership,
 	// R-REPO-017 to R-REPO-023, R-AUTHZ-018).

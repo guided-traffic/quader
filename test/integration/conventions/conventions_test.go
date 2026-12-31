@@ -64,7 +64,7 @@ var (
 		"items", "mirror_pending", "mirror_skipped", "mirror_state", "npm_packages", "npm_remote_packages", "npm_tombstones", "nuget_symbol_file",
 		"nuget_tombstone", "nuget_version", "oci_manifests", "ollama_manifests", "packages", "pypi_files", "remote_cache_entries", "remote_download",
 		"maven_builds", "maven_files", "remote_download_bulks", "remote_download_limits", "remote_examinations",
-		"remote_cache_invalidations", "remote_upstream_state", "remote_url_map", "repository_terms", "repository_usage", "signature_attachments", "signature_fetches",
+		"remote_cache_invalidations", "remote_check_fills", "remote_upstream_state", "remote_url_map", "repository_terms", "repository_usage", "signature_attachments", "signature_fetches",
 		"signature_refusals", "status_badge", "tf_tombstones", "tf_versions", "trash_operations",
 		"upload_sessions", "upstream_download_finished", "usage_bucket", "usage_daily_summary", "usage_limit_event", "vuln_finding",
 		// The indexes an apk remote stored (formats/alpine.md R-APK-015, migration 00303).

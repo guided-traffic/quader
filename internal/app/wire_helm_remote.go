@@ -20,12 +20,13 @@ func (a *App) startHelmRemote(ports map[formats.ID]any) {
 	a.helmIndexFill.set(st.IndexFillHandler(helmBackground{a}, helmformat.FillIndex))
 }
 
-// helmBackground gives the job helm-remote-index the upstream of a remote repository for one run (Host.BackgroundUpstream, Q-REPO-272).
+// helmBackground gives the job helm-remote-index the upstream of a remote repository for one run (Host.CheckFillUpstream, Q-REPO-272,
+// Q-REPO-142090).
 type helmBackground struct{ a *App }
 
 var _ helmdata.Background = helmBackground{}
 
 // Upstream implements [helmdata.Background].
 func (b helmBackground) Upstream(ctx context.Context, repoID int64, jobID string) (discover.Upstream, error) {
-	return debBackground(b).Upstream(ctx, repoID, jobID)
+	return checkFills(b).Upstream(ctx, repoID, jobID)
 }

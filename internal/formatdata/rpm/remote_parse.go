@@ -58,8 +58,11 @@ type Remover interface {
 type RemoteParse struct {
 	Store      *Store
 	Background Background
-	Fetch      func(ctx context.Context, up discover.Upstream, repoID int64, root string) error
-	Read       func(ctx context.Context, up discover.Upstream, path string, max int64) ([]byte, bool, error)
+	// Fills is Background for the parse alone, which the shadowing check queues too: a remote that a change enables is read by it while
+	// it is stored disabled (Host.CheckFillUpstream, Q-REPO-142090).
+	Fills Background
+	Fetch func(ctx context.Context, up discover.Upstream, repoID int64, root string) error
+	Read  func(ctx context.Context, up discover.Upstream, path string, max int64) ([]byte, bool, error)
 	// Items removes the stored packages a parse finds different from its rows; asked when a run needs it, because the item store is
 	// built after the jobs are registered.
 	Items func() Remover
@@ -94,7 +97,7 @@ func (p *RemoteParse) Run(ctx context.Context, run *jobs.Run) error {
 	if !ok {
 		return nil
 	}
-	up, err := p.Background.Upstream(ctx, args.RepoID, run.ID)
+	up, err := p.Fills.Upstream(ctx, args.RepoID, run.ID)
 	if err != nil {
 		return err
 	}

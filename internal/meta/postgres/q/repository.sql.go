@@ -9,6 +9,38 @@ import (
 	"context"
 )
 
+const allowRemoteCheckFills = `-- name: AllowRemoteCheckFills :exec
+WITH ended AS (
+    DELETE FROM remote_check_fills
+     WHERE repo_id IN (SELECT f.repo_id FROM remote_check_fills f
+                        WHERE f.expires_at <= now() AND f.repo_id <> ALL ($2::bigint[])
+                          FOR UPDATE SKIP LOCKED)
+)
+INSERT INTO remote_check_fills (repo_id, config_version, expires_at)
+SELECT r.id, r.config_version, now() + make_interval(secs => $1::float8)
+  FROM repositories r
+  JOIN (SELECT unnest($2::bigint[]) AS id, unnest($3::bigint[]) AS version) w
+    ON w.id = r.id AND w.version = r.config_version
+ WHERE r.lifecycle = 'active'
+ ORDER BY r.id
+   FOR KEY SHARE OF r
+ON CONFLICT (repo_id) DO UPDATE SET config_version = EXCLUDED.config_version, expires_at = EXCLUDED.expires_at
+`
+
+type AllowRemoteCheckFillsParams struct {
+	KeepSecs float64
+	Ids      []int64
+	Versions []int64
+}
+
+// The shadowing check of a change that enables these remotes may have their upstream read for keep_secs from now, in the version each is
+// stored in (R-REPO-048, Q-REPO-142090). A row that was changed or enabled since it was read, or is being deleted, gets none. The records
+// that have ended go with it.
+func (q *Queries) AllowRemoteCheckFills(ctx context.Context, arg AllowRemoteCheckFillsParams) error {
+	_, err := q.db.Exec(ctx, allowRemoteCheckFills, arg.KeepSecs, arg.Ids, arg.Versions)
+	return err
+}
+
 const countProjectRepositories = `-- name: CountProjectRepositories :one
 SELECT count(*)::bigint FROM repositories WHERE project_id = $1::text::uuid AND lifecycle = 'active'
 `
@@ -543,6 +575,31 @@ func (q *Queries) MarkRepositoryDeleting(ctx context.Context, arg MarkRepository
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const remoteCheckFill = `-- name: RemoteCheckFill :many
+SELECT config_version FROM remote_check_fills WHERE repo_id = $1::bigint AND expires_at > now()
+`
+
+// The configuration version for which the fill of the shadowing check may read a disabled remote, none when no record holds now.
+func (q *Queries) RemoteCheckFill(ctx context.Context, repoID int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, remoteCheckFill, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var config_version int64
+		if err := rows.Scan(&config_version); err != nil {
+			return nil, err
+		}
+		items = append(items, config_version)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

@@ -318,7 +318,8 @@ read (R-REPO-010) and the object body of configuration as code
   member named after the format (`npm`, `nuget`), never under a generic name.
 - `disabled: true` MUST make every package-protocol and `/files/` request to the repository answer
   404 `repository_disabled`, MUST remove it from virtual resolution (R-REPO-019) and MUST leave the
-  management API working. The repository list shows it as inactive (R-REPO-012).
+  management API working. The repository list shows it as inactive (R-REPO-012). The shadowing check of a change that enables a remote
+  repository reads its upstream while it is still disabled (R-REPO-048, [Q-REPO-142090](#q-repo-142090--the-check-of-a-change-that-enables-a-remote-has-its-index-read-while-it-is-disabled)); no client is served by it.
 - A request without a credential reads the repository only when its artifacts are `public`
   ([R-AUTHZ-003](authorization.md)); otherwise it gets 401 and the challenge of R-AUTHZ-016, so a client that sends
   credentials only after a 401 (NuGet, the catalog's Maven case) authenticates on every repository that is not `public`.
@@ -2308,12 +2309,16 @@ sequenceDiagram
   carries counts, also one equal to the stored value; in a batch, an earlier entry's write counts), is not asked, and nothing it stores is
   read: its names are unchecked, and the answer's `detail` says to store those settings first and send the rest of the change again without
   them. A remote member the write creates is not asked either; its names are unchecked. One that is stored disabled is asked only by the
-  write that enables it.
+  write that enables it. Where the format's name server holds no index of it (CRAN, Debian, Helm, RPM), the fill the check queues reads
+  the upstream while the remote is disabled, for the configuration version that is stored; a fill may begin until 15 minutes after the last
+  try of the write and runs to its end ([Q-REPO-142090](#q-repo-142090--the-check-of-a-change-that-enables-a-remote-has-its-index-read-while-it-is-disabled)).
+  A try that ends before the index is read lists the names as late; one sent after it compares them. A client's request to the
+  remote answers 404 `repository_disabled` until it is enabled.
 - Another address counts the remote as new: every name a local member serves in front of it is asked about again, whatever decided it
   before, and no confirmation given before covers it, since the address is part of what a value counts for.
   In a batch an answer counts for the remote as it was asked; an entry that changes a remote an earlier entry was asked about asks
   for itself. A disabled remote takes no part, so its address is stored without a question; the change that enables it asks with the stored
-  address.
+  address, and its names are compared at that try or a later one.
 - A change with names that shadow or are unchecked answers `409 shadowing_unconfirmed`, stores nothing, and lists them in
   `shadowed` and `unchecked` (every name, each list sorted), `uncheckedLate`, how many of the unchecked names are late,
   `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes its upstream settings or writes a
@@ -18403,9 +18408,10 @@ or an earlier change decided them: the routing before counts the remote as not t
 it was asked: a later entry that changes the remote asks for itself. The address is part of what a confirmation counts for
 ([Q-REPO-53370](#q-repo-53370--a-confirmation-covers-the-names-its-sender-was-shown-in-whichever-list-and-answer)), so a value given
 before covers none of the names. A remote that is disabled takes no part, so its address is stored without a question, and the change that
-enables it asks about the names in front of it with what is stored
+enables it asks about the names in front of it with what is stored and compares them, at that try or a later one
 ([Q-REPO-502](#q-repo-502--a-configuration-change-that-would-shadow-asks-first),
-[Q-REPO-8370](#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)).
+[Q-REPO-8370](#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all),
+[Q-REPO-142090](#q-repo-142090--the-check-of-a-change-that-enables-a-remote-has-its-index-read-while-it-is-disabled)).
 
 **Applied in the spec:** R-REPO-048 "Configuration changes", H-10; [repository-model.md](../security/repository-model.md)
 H-1026; the API's `uncheckedUnsaved`.
@@ -18679,6 +18685,39 @@ age for the check (H-5204).
 R-ARCH-030, R-ARCH-033; [formats/debian.md](formats/debian.md) R-DEB-019, R-DEB-023, Q-DEB-41,
 Q-DEB-45090; [formats/rpm.md](formats/rpm.md) R-RPM-018, Q-RPM-70.
 
+### Q-REPO-142090 · The check of a change that enables a remote has its index read while it is disabled
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-SHADOWFILLDISABLED-1) — selected from the options below; it stands
+until the owner objects. **Built:** `allowCheckFills` and `ForCheckFill` of [check_fill.go](../../internal/repository/check_fill.go), called by
+`asStored` of [shadowing.go](../../internal/repository/shadowing.go) and by `Host.CheckFillUpstream` of
+[background_upstream.go](../../internal/formathost/background_upstream.go); the table `remote_check_fills` (migration 00411); `checkFills` of
+[wire_deb_remote.go](../../internal/app/wire_deb_remote.go). Tests: `TestR_REPO_048_AFillOfTheCheckReadsARemoteThatAChangeEnables`,
+`TestR_REPO_048_OnlyTheFillsOfTheCheckReadADisabledRemote` (unit), `TestR_REPO_048_AnEnablingRecordsWhatItsFillsMayRead` in `virtual` and
+the subtest of an enabled remote in `helmremote` (integration).
+
+Context: the change that enables a remote member is checked before it is stored, and asks the member as it is stored, switched on
+([Q-REPO-8370](#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)). The name servers of CRAN, Debian, Helm
+and RPM answer from an index that a job reads, and a job reads the stored row, which is still disabled.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The change records that the fills of its check may read the remote in the version that is stored, for a bounded time (chosen) | One rule in the host for four formats and every later one; the names are compared before the remote answers a client | A small table |
+| (b) Such a remote is not asked; its names are listed as not checked | Nothing to build | The administrator confirms without a comparison |
+| (c) The check reads the index itself, in the request | No job | The parse of a large Debian or RPM index does not fit the check's time and would begin again at each try |
+| (d) The job carries the permission in its arguments | No table | Four queues, four argument types and the merge of a job that waits already |
+| (e) Every background run may read a disabled remote | No record | "Disabled" would no longer keep the housekeeping and the builds from the upstream |
+
+**Choice:** (a), for 15 minutes from each try, which is longer than any of the four fills may run. The record names the repository and its
+configuration version: a remote that was changed since (another address, another credential) is not the one the change was checked with, and
+its fill is refused. A remote the check does not ask, and one that is disabled beside the change, gets none. A fill takes the record
+at its start and where the remote is stored again while it runs; one that began goes on to its end. Mirror passes, housekeeping, the
+builds of virtual repositories and every client's request find the remote disabled. Whether the change is confirmed plays no part: the
+index that was read stays stored, as the fills of a first publish's check do. A fill does to the remote's store what it does for an
+enabled remote: the parse of an RPM root removes the stored package files whose SHA-256 its rows do not name (R-RPM-016), also where the
+change is then not confirmed.
+
+**Applied in the spec:** R-REPO-004, R-REPO-048 "Configuration changes", Q-REPO-8380, H-10; [backup-and-restore.md](backup-and-restore.md) R-BAK-004.
+
 ### Q-REPO-131280 · The format that read the document for a file says that it leaves the version out
 
 Status: **Decided by the development agent on 2026-12-31** (package SRF-DELISTMARK-1) — selected from the options below; it stands until
@@ -18806,11 +18845,13 @@ remains, live with the MVP:
 - **Disabled remotes are not asked.** A remote member that is disabled is in no exposure set, whether an administrator disabled it, it is a
   well-known repository that is not switched on
   ([H-1026](../security/repository-model.md#h-1026--switching-a-well-known-repository-on-widens-every-virtual-repository-that-lists-it)) or
-  the replay of a restore closed it (R-REPO-061), and its upstream gets no request while it is disabled. A name published beside it
+  the replay of a restore closed it (R-REPO-061), and a first publish asks its upstream nothing while it is disabled. A name published beside it
   meanwhile is asked about by the change that enables it (Q-REPO-502), within that check's bounds and with the remote's stored settings
   ([Q-REPO-8370](#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)); a format whose indexes stand
   beside the packages has the directories of the held names read then
-  ([Q-REPO-8360](#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)). What
+  ([Q-REPO-8360](#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)), and one
+  whose name server reads an index has it filled then, before the remote is enabled
+  ([Q-REPO-142090](#q-repo-142090--the-check-of-a-change-that-enables-a-remote-has-its-index-read-while-it-is-disabled)). What
   that check cannot ask is confirmed unchecked.
 - **A disabled virtual repository is asked about when it is switched on.** A virtual repository that is disabled is in no exposure set,
   whether an administrator disabled it or the replay of a restore closed it (R-REPO-061), and a change of its members, patterns, pin rules

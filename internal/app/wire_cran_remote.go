@@ -21,12 +21,13 @@ func (a *App) startCranRemote(ports map[formats.ID]any) {
 	a.cranIndexFill.set(st.IndexFillHandler(cranBackground{a}, cranformat.FillIndex))
 }
 
-// cranBackground gives the job cran-remote-index the upstream of a remote repository for one run (Host.BackgroundUpstream, Q-REPO-272).
+// cranBackground gives the job cran-remote-index the upstream of a remote repository for one run (Host.CheckFillUpstream, Q-REPO-272,
+// Q-REPO-142090).
 type cranBackground struct{ a *App }
 
 var _ crandata.Background = cranBackground{}
 
 // Upstream implements [crandata.Background].
 func (b cranBackground) Upstream(ctx context.Context, repoID int64, jobID string) (discover.Upstream, error) {
-	return debBackground(b).Upstream(ctx, repoID, jobID)
+	return checkFills(b).Upstream(ctx, repoID, jobID)
 }

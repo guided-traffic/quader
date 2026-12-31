@@ -21,15 +21,35 @@ var _ debdata.Background = debBackground{}
 
 // Upstream implements [debdata.Background].
 func (b debBackground) Upstream(ctx context.Context, repoID int64, jobID string) (discover.Upstream, error) {
-	area := part[mirrorEngineArea](b.a.parts)
-	if area.b == nil {
-		return nil, fmt.Errorf("formats: this process has no remote engine for the background fetches of the Debian remote class")
-	}
-	mh, err := area.b.get()
+	mh, err := b.host()
 	if err != nil {
 		return nil, err
 	}
 	return mh.Background(formathost.WithJobID(ctx, jobID), repoID)
+}
+
+// host is the process's mirror host.
+func (b debBackground) host() (*formathost.MirrorHost, error) {
+	area := part[mirrorEngineArea](b.a.parts)
+	if area.b == nil {
+		return nil, fmt.Errorf("formats: this process has no remote engine for the background fetches of the remote class")
+	}
+	return area.b.get()
+}
+
+// checkFills is debBackground for the runs a name server queues for the shadowing check (Host.CheckFillUpstream, Q-REPO-142090): the
+// parse of a Debian or an RPM remote, the fill of a Helm or a CRAN index. Every other run takes debBackground.
+type checkFills struct{ a *App }
+
+var _ debdata.Background = checkFills{}
+
+// Upstream implements [debdata.Background].
+func (b checkFills) Upstream(ctx context.Context, repoID int64, jobID string) (discover.Upstream, error) {
+	mh, err := debBackground(b).host()
+	if err != nil {
+		return nil, err
+	}
+	return mh.CheckFill(formathost.WithJobID(ctx, jobID), repoID)
 }
 
 // startDebRemote builds the runtime of the jobs of the Debian remote class on a replica that claims jobs (R-DEB-021, R-DEB-023):
@@ -42,7 +62,8 @@ func (a *App) startDebRemote(ports map[formats.ID]any) error {
 	parses := a.tele.metrics.NewCounterVec("quader_deb_remote_parse_total",
 		"Runs of the job deb-remote-parse by outcome: parsed, skipped or failed (R-DEB-033).", "outcome")
 	a.debRemote.set(&debdata.RemoteJobs{
-		Store: st, Background: debBackground{a}, ByHashKeep: a.cfg.Deb.ByHashKeep, Log: a.log.With("component", "deb-remote"),
+		Store: st, Background: debBackground{a}, Fills: checkFills{a}, ByHashKeep: a.cfg.Deb.ByHashKeep,
+		Log:        a.log.With("component", "deb-remote"),
 		CountParse: func(outcome string) { parses.WithLabelValues(outcome).Inc() },
 		Items: func() debdata.Remover {
 			if s, ok := a.itemStore.get(); ok {

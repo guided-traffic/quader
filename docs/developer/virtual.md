@@ -616,7 +616,9 @@ the name's account, else `ShadowUnread`; only the request's own end is an error.
 pair: read without waiting while the index is read, else one wait for all of them (Q-REPO-45760). A remote member is asked as its
 stored row, switched on, on every road (`asStored`, read after the write rolled back; Q-REPO-8370); one whose upstream settings the
 write changes, or for which it carries a credential value (the mark of `remoteUpdated`), is neither asked nor read, nor is one that is
-stored disabled and that the write does not enable. A write that gives a remote member another `remote.url` gets a baseline in which the
+stored disabled and that the write does not enable. One the write enables is recorded in `remote_check_fills` in its stored version for
+`checkFillKeep` (`allowCheckFills` of [check_fill.go](../../internal/repository/check_fill.go)), so that the fill its name server queues may
+read it while it is disabled ([Q-REPO-142090](../spec/repositories-and-proxy.md#q-repo-142090--the-check-of-a-change-that-enables-a-remote-has-its-index-read-while-it-is-disabled); [mirror.md](mirror.md#background-fetches-outside-a-pass)). A write that gives a remote member another `remote.url` gets a baseline in which the
 remote takes no part (`shadowBase.apart`), so every name in front of it is a candidate; `ShadowKey` holds the remote's configuration
 version, so an answer decides only a candidate whose remote holds the version the answer was asked under (Q-REPO-8380). A batch with a refused entry asks nothing (`batchFailure.add`).
 A change that shadows answers 409 `shadowing_unconfirmed` with every name, unless `Caller.ConfirmShadowing` covers each of them:

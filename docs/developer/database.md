@@ -2626,3 +2626,13 @@ manifest is Quader's attestation of an image ([signatures.md](../spec/signatures
 that stores the manifest and never takes it back; a copy leaves a marked row behind (R-OCI-059). `OCIExposureManifests` reads it for the
 reach of an endpoint with exposure rules ([oci.md](oci.md#exposure-rules-r-oci-057)). A manifest a client pushed has `false`. Expand phase
 only, nothing is filled: a referrer stored before the step has `false`.
+
+## Which disabled remote the shadowing check may read (00411)
+
+[00411_remote_check_fills](../../internal/meta/postgres/migrations/00411_remote_check_fills.sql) creates `remote_check_fills`: one row per
+remote that a configuration change enables, with the `config_version` it is stored in and `expires_at`
+([Q-REPO-142090](../spec/repositories-and-proxy.md#q-repo-142090--the-check-of-a-change-that-enables-a-remote-has-its-index-read-while-it-is-disabled)). `AllowRemoteCheckFills` writes or
+renews the rows of one check and deletes those that have ended, in one statement; the rows of `repositories` are held `FOR KEY SHARE` in the
+order of their ids, so a repository deleted meanwhile gets none. `RemoteCheckFill` reads a row that has not ended.
+`upstream_repository_purge` names the table. `config_version` is registered as a revision column, as the column it repeats. Not exported
+(`transient`). Expand phase only, nothing is filled.

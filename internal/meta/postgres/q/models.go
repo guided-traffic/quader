@@ -2488,6 +2488,12 @@ type RemoteCacheInvalidation struct {
 	FoldedAt  pgtype.Timestamptz
 }
 
+type RemoteCheckFill struct {
+	RepoID        int64
+	ConfigVersion int64
+	ExpiresAt     pgtype.Timestamptz
+}
+
 type RemoteDeliveryRequest struct {
 	ID                 pgtype.UUID
 	RepoID             int64

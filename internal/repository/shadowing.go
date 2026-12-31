@@ -165,7 +165,8 @@ func (s *Service) WithShadowing(ctx context.Context, c Caller, write func(Caller
 }
 
 // asStored reads, after the write rolled back, how each remote member of the candidates may be asked (Q-REPO-8370). It reads the stored
-// rows and not the routing the write saw before it: an entry of a batch sees what the entries before it wrote.
+// rows and not the routing the write saw before it: an entry of a batch sees what the entries before it wrote. A remote member that is
+// stored disabled and asked, because the change enables it, is recorded for the fills the guard's name servers queue (allowCheckFills).
 func (s *Service) asStored(ctx context.Context, ask *shadowAsk) error {
 	if !slices.ContainsFunc(ask.cands, func(c ShadowCandidate) bool { return len(c.Remotes) > 0 }) {
 		return nil
@@ -176,16 +177,20 @@ func (s *Service) asStored(ctx context.Context, ask *shadowAsk) error {
 	}
 	stored, _ := buildSnapshot(sr, s.cat, s.log)
 	as := map[int64]AskedAs{}
+	var ids, versions []int64
 	for i := range ask.cands {
 		for _, r := range ask.cands[i].Remotes {
 			if _, done := as[r.rid]; !done {
 				was, ok := stored.byID(r.rid)
 				as[r.rid] = askedAsStored(was, r, ok && !ask.secrets[r.rid], ask.enabled[r.rid])
+				if was.Disabled && as[r.rid].Row != nil {
+					ids, versions = append(ids, r.rid), append(versions, was.Version)
+				}
 			}
 		}
 		ask.cands[i].AsStored = as
 	}
-	return nil
+	return s.allowCheckFills(ctx, ids, versions)
 }
 
 // askedAsStored is the stored row was of a remote member of a change, r after it, switched on. It is not asked where kept is false (no row
