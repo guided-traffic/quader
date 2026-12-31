@@ -33305,7 +33305,8 @@ export interface components {
         /**
          * @description The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
          *     read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-         *     member that serves the version document.
+         *     member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+         *     (R-EP-018).
          */
         DocRepository: string;
         /** @description The version string, percent-encoded. */
@@ -49311,7 +49312,8 @@ export interface operations {
                 /**
                  * @description The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
                  *     read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-                 *     member that serves the version document.
+                 *     member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+                 *     (R-EP-018).
                  */
                 repository?: components["parameters"]["DocRepository"];
                 /** @description The architecture of the package file (`amd64`, `all`, ...). */
@@ -49405,7 +49407,8 @@ export interface operations {
                 /**
                  * @description The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
                  *     read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-                 *     member that serves the version document.
+                 *     member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+                 *     (R-EP-018).
                  */
                 repository?: components["parameters"]["DocRepository"];
                 /** @description The path of the package file in the repository, as `files` names it. */
@@ -49479,7 +49482,8 @@ export interface operations {
                 /**
                  * @description The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
                  *     read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-                 *     member that serves the version document.
+                 *     member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+                 *     (R-EP-018).
                  */
                 repository?: components["parameters"]["DocRepository"];
                 /**
@@ -49529,7 +49533,8 @@ export interface operations {
                 /**
                  * @description The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
                  *     read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-                 *     member that serves the version document.
+                 *     member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+                 *     (R-EP-018).
                  */
                 repository?: components["parameters"]["DocRepository"];
             };
@@ -49577,7 +49582,8 @@ export interface operations {
                 /**
                  * @description The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
                  *     read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-                 *     member that serves the version document.
+                 *     member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+                 *     (R-EP-018).
                  */
                 repository?: components["parameters"]["DocRepository"];
             };
@@ -49625,7 +49631,8 @@ export interface operations {
                 /**
                  * @description The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
                  *     read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-                 *     member that serves the version document.
+                 *     member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+                 *     (R-EP-018).
                  */
                 repository?: components["parameters"]["DocRepository"];
             };
@@ -49664,7 +49671,8 @@ export interface operations {
                 /**
                  * @description The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
                  *     read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-                 *     member that serves the version document.
+                 *     member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+                 *     (R-EP-018).
                  */
                 repository?: components["parameters"]["DocRepository"];
             };
@@ -49712,7 +49720,8 @@ export interface operations {
                 /**
                  * @description The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
                  *     read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-                 *     member that serves the version document.
+                 *     member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+                 *     (R-EP-018).
                  */
                 repository?: components["parameters"]["DocRepository"];
             };

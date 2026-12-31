@@ -40,6 +40,8 @@ type providerDocsRead struct {
 	readme    *readme.Renderer
 	name, ver string
 	repo      repository.Repository
+	// shown is the name the answer gives the repository (repoName).
+	shown string
 }
 
 // resolveProviderDocs finds the repository a read of a provider version's documentation is answered from: the first that holds a set.
@@ -91,16 +93,27 @@ func (s *Server) resolveTerraformDocs(r *http.Request, id gen.PackageId, version
 	if err != nil {
 		return nil, err
 	}
+	read, err := firstProviderDocs(ctx, st, cands, repoParam, name, version, func(c repository.Repository) bool { return sc.MayReadWiki(c.Name, name, version) }, holds)
+	if err != nil {
+		return nil, err
+	}
+	read.readme = ps.Readme
+	return read, nil
+}
+
+// firstProviderDocs is the read of the first candidate that has what holds asks for and whose wiki mayRead admits: the wiki of the
+// repository the documentation would come from (R-AUTHZ-034), which the caller's read scope decides without an audit event.
+func firstProviderDocs(ctx context.Context, st TerraformDocStore, cands []repository.Repository, asked *gen.DocRepository, name, version string,
+	mayRead func(repository.Repository) bool, holds func(ctx context.Context, st TerraformDocStore, repoID int64, name string) (bool, error),
+) (*providerDocsRead, error) {
 	for _, c := range cands {
-		// The wiki of the repository the documentation would come from (R-AUTHZ-034): the caller's read scope decides, without an audit
-		// event.
-		if !sc.MayReadWiki(c.Name, name, version) {
+		if !mayRead(c) {
 			continue
 		}
 		if has, err := holds(ctx, st, c.NumericID(), name); err != nil {
 			return nil, err
 		} else if has {
-			return &providerDocsRead{st: st, readme: ps.Readme, name: name, ver: version, repo: c}, nil
+			return &providerDocsRead{st: st, name: name, ver: version, repo: c, shown: repoName(ctx, asked, c)}, nil
 		}
 	}
 	return nil, docsNotFound()
@@ -126,7 +139,7 @@ func (s *Server) GetTerraformProviderDocs(w http.ResponseWriter, r *http.Request
 		return
 	}
 	out := gen.TerraformProviderDocIndex{
-		Repository: repoName(d.repo), Source: gen.TerraformProviderDocSource(idx.Source), BuiltAt: idx.BuiltAt,
+		Repository: d.shown, Source: gen.TerraformProviderDocSource(idx.Source), BuiltAt: idx.BuiltAt,
 		Pages: int32(min(idx.Pages, 1<<30)), Ignored: int32(min(idx.Ignored, 1<<30)), //nolint:gosec // bounded
 		Listed: int32(min(idx.Listed, 1<<30)), FetchStopped: idx.FetchStopped, //nolint:gosec // bounded
 		Groups: []gen.TerraformProviderDocGroup{},
@@ -179,7 +192,7 @@ func (s *Server) GetTerraformProviderDocPage(w http.ResponseWriter, r *http.Requ
 	}
 	res := d.readme.Render(providerdocs.Callouts(p.Body))
 	out := gen.TerraformProviderDocPage{
-		Repository: repoName(d.repo), Kind: kind, Slug: slug, Title: p.Title, Name: providerdocs.Name(p.Kind, slug, providerType(d.name)),
+		Repository: d.shown, Kind: kind, Slug: slug, Title: p.Title, Name: providerdocs.Name(p.Kind, slug, providerType(d.name)),
 		Subcategory: p.Subcategory, Description: p.Description, Html: res.HTML, Truncated: p.Truncated || res.Truncated,
 		ExternalImagesBlocked: res.ExternalImagesBlocked,
 	}
@@ -222,7 +235,7 @@ func (s *Server) GetTerraformModuleView(w http.ResponseWriter, r *http.Request, 
 	if NotModified(w, r, tag) {
 		return
 	}
-	out := gen.TerraformModuleView{Repository: repoName(d.repo), Path: path, Kind: kind, Name: name, ReadmeFile: view.Readme.File}
+	out := gen.TerraformModuleView{Repository: d.shown, Path: path, Kind: kind, Name: name, ReadmeFile: view.Readme.File}
 	if view.Readme.Text != "" {
 		res := d.readme.Render(view.Readme.Text)
 		out.Html, out.Truncated, out.ExternalImagesBlocked = res.HTML, res.Truncated, res.ExternalImagesBlocked

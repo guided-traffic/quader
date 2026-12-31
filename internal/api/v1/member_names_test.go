@@ -16,11 +16,16 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/files"
+	"github.com/guided-traffic/quader/internal/formats"
+	ansrows "github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	debrows "github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/signatures"
@@ -299,6 +304,71 @@ func TestR_EP_018_AFileSearchShowsTheAddressedRepository(t *testing.T) {
 			shown := topo.ID(SubjectFrom(r.Context()).Shown(c.addressed, own))
 			if (fileSearch{project: "web"}).keeps(topo, 2, shown) != c.web || (fileSearch{classes: []string{"remote"}}).keeps(topo, 2, shown) != c.isLocal {
 				t.Errorf("rules %v through %q: a filter keeps what the row does not show", c.rules, c.addressed)
+			}
+		})
+	}
+}
+
+// scriptFiles answers one package file without a script in every repository.
+type scriptFiles struct{ PackageScriptReader }
+
+func (scriptFiles) Scripts(context.Context, formats.RepoRef, string, string, string) (formats.ScriptFile, []formats.ScriptFile, []scripttext.Script, bool, error) {
+	f := formats.ScriptFile{Path: "a.deb"}
+	return f, []formats.ScriptFile{f}, nil, true, nil
+}
+
+// changelogs is a documentation store whose versions have no documentation and a changelog.
+type changelogs struct{ AnsibleStore }
+
+func (changelogs) ChangelogHead(context.Context, int64, string, string) (ansrows.DocChangelog, bool, error) {
+	return ansrows.DocChangelog{Source: "file", Format: "markdown"}, true, nil
+}
+
+// TestR_EP_018_AVersionsScriptsNameTheAddressedRepository: the scripts, the contents, the documentation with its changelog and the provider
+// documentation of a version read through a virtual repository name the member that holds them on the default endpoint and the virtual
+// repository on one with exposure rules; asked of no repository or of the member itself they name the member on both. Unit, microseconds, no
+// payload.
+func TestR_EP_018_AVersionsScriptsNameTheAddressedRepository(t *testing.T) {
+	holder := repository.Repository{ID: "1", Name: qname.Repo{Project: "web", Key: "npm-local"}, Class: repository.Local}
+	cands, name, version := []repository.Repository{holder}, "ui", "1.0.0"
+	for _, c := range []struct {
+		asked *gen.DocRepository
+		rules bool
+		want  string
+	}{
+		{ptr("web/npm-all"), false, "web/npm-local"},
+		{ptr("web/npm-all"), true, "web/npm-all"},
+		{ptr("web/npm-local"), true, "web/npm-local"},
+		{nil, true, "web/npm-local"},
+	} {
+		onEndpoint(t, c.rules, func(_ http.ResponseWriter, r *http.Request) {
+			ctx, got := r.Context(), map[string]string{}
+			scripts, err := firstScripts(ctx, scriptFiles{}, "deb", cands, c.asked, name, version, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got["the scripts"] = scripts.Repository
+			contents, err := (&Server{}).contentsOf(ctx, nil, view.Scope{}, holder, []debrows.ContentsHead{{State: debrows.ContentsPending}}, name, version,
+				gen.GetPackageVersionContentsParams{Repository: c.asked}, "", 0, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got["the contents"] = contents.Repository
+			docs, err := (&docsRead{st: changelogs{}, ctx: ctx, name: name, ver: version, repo: holder, asked: c.asked}).tree(nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got["the documentation"], got["the changelog"] = docs.Repository, docs.Changelog.Repository
+			provider, err := firstProviderDocs(ctx, nil, cands, c.asked, name, version, func(repository.Repository) bool { return true },
+				func(context.Context, TerraformDocStore, int64, string) (bool, error) { return true, nil })
+			if err != nil {
+				t.Fatal(err)
+			}
+			got["the provider documentation"] = provider.shown
+			for what, repo := range got {
+				if repo != c.want {
+					t.Errorf("rules %v, want %s: %s: %s", c.rules, c.want, what, repo)
+				}
 			}
 		})
 	}

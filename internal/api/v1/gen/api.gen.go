@@ -37359,7 +37359,8 @@ type GetPackageVersionParams struct {
 type GetPackageVersionContentsParams struct {
 	// Repository The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
 	// read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-	// member that serves the version document.
+	// member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+	// (R-EP-018).
 	Repository *DocRepository `form:"repository,omitempty" json:"repository,omitempty"`
 
 	// Architecture The architecture of the package file (`amd64`, `all`, ...).
@@ -37388,7 +37389,8 @@ type ListPackageVersionDependentsParams struct {
 type GetPackageVersionDocsParams struct {
 	// Repository The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
 	// read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-	// member that serves the version document.
+	// member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+	// (R-EP-018).
 	Repository *DocRepository `form:"repository,omitempty" json:"repository,omitempty"`
 
 	// Q Search inside this version's documentation: split on white space into 1 to 8 terms of at most 64 characters; every term must match an
@@ -37404,7 +37406,8 @@ type GetPackageVersionDocsParams struct {
 type GetPackageVersionDocEntryParams struct {
 	// Repository The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
 	// read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-	// member that serves the version document.
+	// member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+	// (R-EP-018).
 	Repository *DocRepository `form:"repository,omitempty" json:"repository,omitempty"`
 
 	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
@@ -37415,7 +37418,8 @@ type GetPackageVersionDocEntryParams struct {
 type GetPackageVersionDocFileParams struct {
 	// Repository The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
 	// read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-	// member that serves the version document.
+	// member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+	// (R-EP-018).
 	Repository *DocRepository `form:"repository,omitempty" json:"repository,omitempty"`
 
 	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
@@ -37447,7 +37451,8 @@ type GetPackageVersionLicenseParams struct {
 type GetTerraformModuleViewParams struct {
 	// Repository The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
 	// read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-	// member that serves the version document.
+	// member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+	// (R-EP-018).
 	Repository *DocRepository `form:"repository,omitempty" json:"repository,omitempty"`
 
 	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
@@ -37458,7 +37463,8 @@ type GetTerraformModuleViewParams struct {
 type GetTerraformProviderDocsParams struct {
 	// Repository The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
 	// read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-	// member that serves the version document.
+	// member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+	// (R-EP-018).
 	Repository *DocRepository `form:"repository,omitempty" json:"repository,omitempty"`
 }
 
@@ -37466,7 +37472,8 @@ type GetTerraformProviderDocsParams struct {
 type GetTerraformProviderDocPageParams struct {
 	// Repository The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
 	// read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-	// member that serves the version document.
+	// member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+	// (R-EP-018).
 	Repository *DocRepository `form:"repository,omitempty" json:"repository,omitempty"`
 
 	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
@@ -37483,7 +37490,8 @@ type GetPackageVersionReadmeParams struct {
 type GetPackageVersionScriptsParams struct {
 	// Repository The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
 	// read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-	// member that serves the version document.
+	// member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+	// (R-EP-018).
 	Repository *DocRepository `form:"repository,omitempty" json:"repository,omitempty"`
 
 	// File The path of the package file in the repository, as `files` names it.

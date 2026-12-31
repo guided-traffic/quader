@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // PackageScriptReader reads the scripts the package files of a version carry (*formathost.PackageScripts, R-UI-221): rows only, never a
@@ -75,17 +76,24 @@ func (s *Server) versionScripts(r *http.Request, id gen.PackageId, version gen.P
 	if params.File != nil {
 		path = *params.File
 	}
+	return firstScripts(ctx, st, format, cands, params.Repository, name, version, path)
+}
+
+// firstScripts answers the scripts of the first candidate that holds the package file, named by the repository asked for as repoName says.
+func firstScripts(ctx context.Context, st PackageScriptReader, format string, cands []repository.Repository, asked *gen.DocRepository,
+	name, version, path string,
+) (gen.PackageVersionScripts, error) {
 	for i := range cands {
 		ref := formats.RepoRef{ID: cands[i].NumericID(), Name: cands[i].Name, Class: cands[i].Class, Format: formats.ID(format)}
 		file, files, scripts, ok, err := st.Scripts(ctx, ref, name, version, path)
 		if err != nil {
-			return out, errs.Wrap(err, "api.getPackageVersionScripts")
+			return gen.PackageVersionScripts{}, errs.Wrap(err, "api.getPackageVersionScripts")
 		}
 		if ok {
-			return scriptsOf(repoName(cands[i]), file, files, scripts), nil
+			return scriptsOf(repoName(ctx, asked, cands[i]), file, files, scripts), nil
 		}
 	}
-	return out, docsNotFound()
+	return gen.PackageVersionScripts{}, docsNotFound()
 }
 
 func scriptsOf(repo string, file formats.ScriptFile, files []formats.ScriptFile, scripts []scripttext.Script) gen.PackageVersionScripts {

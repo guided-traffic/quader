@@ -284,7 +284,8 @@ remote / virtual handler ─► merge or rewrite ─► the format's own filter 
   it. The virtual engine and the files service, whose answers do not all pass the boundary, ask the same function, `errs.AsAddressed`;
   the files service also lists a merged folder without `resolvedFrom`. No caller sets the mode: it is `Subject.ExposureRules`, which
   `edge.SubjectOf` fills from the listener's endpoint. An answer that names the repository of a read through a virtual one takes the name
-  from `Subject.Shown`. An operation that can name a member fails the sweep
+  from `Subject.Shown`; what a version's documentation, scripts and contents were read from is named by `repoName`
+  ([ansible_docs.go](../../internal/api/v1/ansible_docs.go)), which asks it. An operation that can name a member fails the sweep
   (`TestR_EP_018_NoReadOfTheAPINamesAVirtualRepositorysMember`) until it stands in its list.
 
   | The error | The answer | The log |

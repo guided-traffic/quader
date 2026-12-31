@@ -11136,3 +11136,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `signing` and `files` | the mark asked in `TestR_SIG_054_AnImagesAttestationIsAReferrerUntilAnOlderSignatureTagArrives` and in the copy of an image | two queries | none of its own | none measurable |
 
 With 25 formats the same: only OCI stores Quader's attestation beside the file.
+
+## 648. What the addressed repository's name on a version's documentation adds (SRF-OCIREFMEMBER-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_EP_018_AVersionsScriptsNameTheAddressedRepository`: five answers, asked four ways | under 0.01 s | literals | none measurable |
+
+With 25 formats the same: a format whose versions carry documentation takes the name from the same function.

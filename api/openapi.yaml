@@ -36100,7 +36100,8 @@ components:
       description: |
         The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
         read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
-        member that serves the version document.
+        member that serves the version document; the answer names that member, on an endpoint with exposure rules the virtual repository
+        (R-EP-018).
       schema:
         type: string
         pattern: "^[^/]+/[^/]+$"

@@ -90,7 +90,7 @@ func (s *Server) versionContents(r *http.Request, id gen.PackageId, version gen.
 		if len(heads) == 0 {
 			continue
 		}
-		return s.contentsOf(ctx, st, sc, cands[i], heads, name, version, params.Architecture, needle, offset, limit)
+		return s.contentsOf(ctx, st, sc, cands[i], heads, name, version, params, needle, offset, limit)
 	}
 	return out, docsNotFound()
 }
@@ -128,9 +128,9 @@ func contentsQuery(p gen.GetPackageVersionContentsParams) (needle string, offset
 // contentsOf answers the package file of the architecture asked for (the first one without), with the wiki rule of the repository for
 // the changelog and the copyright and the reason of a refusal for a reader of its configuration only.
 func (s *Server) contentsOf(ctx context.Context, st DebContentsStore, sc view.Scope, repo repository.Repository, heads []rows.ContentsHead,
-	name, version string, arch *string, needle string, offset, limit int,
+	name, version string, params gen.GetPackageVersionContentsParams, needle string, offset, limit int,
 ) (gen.PackageVersionContents, error) {
-	h := heads[0]
+	h, arch := heads[0], params.Architecture
 	archs := make([]string, 0, len(heads))
 	for _, x := range heads {
 		archs = append(archs, x.Architecture)
@@ -141,7 +141,7 @@ func (s *Server) contentsOf(ctx context.Context, st DebContentsStore, sc view.Sc
 	if arch != nil && h.Architecture != *arch {
 		return gen.PackageVersionContents{}, docsNotFound()
 	}
-	out := gen.PackageVersionContents{Repository: repoName(repo), Architecture: h.Architecture, Architectures: archs}
+	out := gen.PackageVersionContents{Repository: repoName(ctx, params.Repository, repo), Architecture: h.Architecture, Architectures: archs}
 	switch h.State {
 	case rows.ContentsPending:
 		out.State = gen.PackageVersionContentsStatePending

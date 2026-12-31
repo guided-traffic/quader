@@ -51,9 +51,11 @@ type docsRead struct {
 	ctx  context.Context //nolint:containedctx // the request's context, carrying the holder of its index
 	name string
 	// role is the display name of a role of its own, whose documentation is its one entry (R-ANS-056); "" for a collection.
-	role  string
-	ver   string
-	repo  repository.Repository
+	role string
+	ver  string
+	repo repository.Repository
+	// asked is the repository the caller named, nil for none; an answer on an endpoint with exposure rules names it (repoName).
+	asked *gen.DocRepository
 	state rows.DocState
 	// others are the further repositories that hold the version and whose wiki the caller may read, local before remote: one of them may
 	// keep the changelog repo does not (R-ANS-053). None for a read that names its repository.
@@ -145,6 +147,7 @@ func (s *Server) resolveDocs(r *http.Request, id gen.PackageId, version gen.Pack
 		return nil, err
 	}
 	out := s.docsReadOf(ctx, ps, scopeOf, name, version, repo, state, held)
+	out.asked = repoParam
 	if repoParam == nil {
 		out.others = slices.DeleteFunc(cands, func(c repository.Repository) bool { return c.Name == repo.Name || !mayRead(c) })
 	}
@@ -344,8 +347,16 @@ func (s *Server) docsPlan(ctx context.Context, v repository.Repository, name, ve
 	return s.o.Resolution.Plan(ctx, virtual.Caller{Subject: acc.Subject, Index: acc.Index()}, v, d)
 }
 
-// repoName is the name the answer gives the repository: <projectKey>/<repoKey>.
-func repoName(r repository.Repository) string { return r.Name.Project + "/" + r.Name.Key }
+// repoName is the name an answer read from holder gives its repository, <projectKey>/<repoKey>: the holder's, and on an endpoint with
+// exposure rules the one the caller asked for, where they named one (R-EP-018).
+func repoName(ctx context.Context, asked *gen.DocRepository, holder repository.Repository) string {
+	var addressed qname.Repo
+	if asked != nil {
+		addressed.Project, addressed.Key, _ = strings.Cut(*asked, "/")
+	}
+	shown := SubjectFrom(ctx).Shown(addressed, holder.Name)
+	return shown.Project + "/" + shown.Key
+}
 
 // GetPackageVersionDocs implements GET /api/v1/packages/{packageId}/versions/{version}/docs (R-ANS-036).
 func (s *Server) GetPackageVersionDocs(w http.ResponseWriter, r *http.Request, id gen.PackageId, version gen.PackageVersionPath, params gen.GetPackageVersionDocsParams) {
@@ -360,26 +371,35 @@ func (s *Server) GetPackageVersionDocs(w http.ResponseWriter, r *http.Request, i
 		httpserver.Problem(w, r, err)
 		return
 	}
-	out := gen.PackageDocTree{State: gen.PackageDocTreeState(d.state.State), Repository: repoName(d.repo)}
-	if d.state.State == rows.DocUnavailable && d.state.Reason != "" {
-		reason := gen.PackageDocTreeReason(d.state.Reason)
-		out.Reason = &reason
-	}
-	if d.state.State == rows.DocAvailable {
-		var tree rows.DocTree
-		if tree, err = d.st.DocTree(d.ctx, d.repo.NumericID(), d.name, d.ver, query); err == nil {
-			out = treeOf(out, tree, query != nil, d.canSeeWarnings())
-		}
-	}
-	// The changelog is read in every state: it comes with the archive, before or without the rest (R-ANS-053).
-	if err == nil && (query == nil || matchesChangelog(query)) {
-		out.Changelog, err = d.changelogHead()
-	}
+	out, err := d.tree(query)
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.getPackageVersionDocs"))
 		return
 	}
 	writeTagged(w, r, out)
+}
+
+// tree is the documentation tree of the version, cut to the entries query finds; nil finds every one.
+func (d *docsRead) tree(query *rows.DocQuery) (gen.PackageDocTree, error) {
+	out := gen.PackageDocTree{State: gen.PackageDocTreeState(d.state.State), Repository: repoName(d.ctx, d.asked, d.repo)}
+	if d.state.State == rows.DocUnavailable && d.state.Reason != "" {
+		reason := gen.PackageDocTreeReason(d.state.Reason)
+		out.Reason = &reason
+	}
+	if d.state.State == rows.DocAvailable {
+		tree, err := d.st.DocTree(d.ctx, d.repo.NumericID(), d.name, d.ver, query)
+		if err != nil {
+			return out, err
+		}
+		out = treeOf(out, tree, query != nil, d.canSeeWarnings())
+	}
+	// The changelog is read in every state: it comes with the archive, before or without the rest (R-ANS-053).
+	if query != nil && !matchesChangelog(query) {
+		return out, nil
+	}
+	var err error
+	out.Changelog, err = d.changelogHead()
+	return out, err
 }
 
 // changelog reads the changelog of the version with read, one of the store's two reads: the documentation's repository first, then the
@@ -400,7 +420,7 @@ func (d *docsRead) changelogHead() (*gen.PackageDocChangelogHead, error) {
 	if err != nil || !found {
 		return nil, err
 	}
-	return &gen.PackageDocChangelogHead{Name: gen.Changelog, Repository: repoName(from), Source: c.Source, Format: c.Format, Truncated: c.Truncated}, nil
+	return &gen.PackageDocChangelogHead{Name: gen.Changelog, Repository: repoName(d.ctx, d.asked, from), Source: c.Source, Format: c.Format, Truncated: c.Truncated}, nil
 }
 
 // matchesChangelog is the rule of a file's title for the changelog (R-ANS-036): every term is a substring of "changelog", whatever the case.

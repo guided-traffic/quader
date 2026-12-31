@@ -1603,7 +1603,8 @@ Three management operations under the package, read by the UI (api-and-ui.md, [Q
 are bound to the generic package and version (the ids of R-API-029), because the screen already holds them; a `repository` query parameter
 (`<projectKey>/<repoKey>`) selects the repository, and without it the first repository that may be read and holds the version with a state other than `none` is
 used (local before remote, the order of the repositories list); a virtual repository in `repository` is resolved to its winner member by the
-plan of R-ANS-022, whatever that member's documentation (R-ANS-041). The answer names the repository it was read from.
+plan of R-ANS-022, whatever that member's documentation (R-ANS-041). The answer names the repository it was read from, on an endpoint with exposure
+rules the one asked for ([endpoints.md](../endpoints.md) R-EP-018).
 
 | Operation | Method and path | Answer |
 |---|---|---|
