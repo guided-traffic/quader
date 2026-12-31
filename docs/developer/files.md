@@ -298,7 +298,8 @@ flowchart TD
 - The source's side is [files/copy_source.go](../../internal/files/copy_source.go) (Q-STOR-865, Q-STOR-866). `Caller.sees` answers whether the
   caller may know the target's repository, through `mayKnow`, whose questions leave no record but the refused read's; the trash asks its write
   without a record too (`writesOrKnows`), `TrashRepo` without the path a request names (Q-STOR-9230). `planSight` is `PlanSpec.See`: the store leaves out the rows it calls
-  kept and names none it calls unread. `asDownload` asks of one file what `Stat` and the gates would answer, for a copy and for a deploy by
+  kept and names none it calls unread. A version is planned without that question, so `readUnits` asks `visible` (the read, then `kept.clear`) of
+  every file, and once more of a version `fetchUnits` planned again. `asDownload` asks of one file what `Stat` and the gates would answer, for a copy and for a deploy by
   checksum; `sourceGates` asks it once per source path and run, one read of the item each, and compares the digest with the plan's.
   `Serve.HoldAsking` also asks for a pending check; `copyOp.checks` counts the files a run may still ask for, over all batches of a job.
   `lockSources` of items/copy.go compares it again in the transaction. A `CopyFile` with `Document` is a remote's cache entry, not an item:

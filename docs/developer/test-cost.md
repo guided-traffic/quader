@@ -11497,3 +11497,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `malware` | one file and two copies more in `TestR_MAL_014_TheSwitchWithoutAScannerHoldsADownloadAndThen503s` | under 0.1 s [I] | 8 bytes | none measurable |
 
 With 25 formats the same: the asks are the gates', not a format's.
+
+## 678. What a kept file inside a copied version adds (SRF-COPYNAME-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/files` | `TestR_STOR_019_AKeptFileOfAVersionIsCounted` (three things that keep a file, three ways each), `TestR_STOR_019_AVersionPlannedAgainIsAskedAgain` | under 0.01 s | none, two rows in memory | none measurable |
+
+With 25 formats the same: what is kept is the repository's question, not a format's.

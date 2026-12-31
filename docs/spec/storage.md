@@ -3175,9 +3175,10 @@ Content-Type: application/json
     one.
 - Permissions: copy needs `read` on each source item and `deploy` on each target path; move
   needs `delete` on each source item besides; replacing an existing
-  target item needs `overwrite` (the replaced content goes to the trash can, Q-STOR-746). A source item the caller may not read is counted
-  in `unreadable` and named by no message
-  ([Q-STOR-866](#q-stor-866--a-copy-counts-what-the-caller-may-not-read-and-names-none-of-it)).
+  target item needs `overwrite` (the replaced content goes to the trash can, Q-STOR-746). A source item the caller may not read, or
+  that the source keeps from them inside a version, is counted in `unreadable` and named by no message
+  ([Q-STOR-866](#q-stor-866--a-copy-counts-what-the-caller-may-not-read-and-names-none-of-it),
+  [Q-STOR-90180](#q-stor-90180--a-kept-file-inside-a-version-is-counted-like-one-the-caller-may-not-read)).
 - Properties are copied when `copyProperties` is true (default); download statistics are not.
   Copied items get the caller and the current time as creator. `stopOnError` defaults to false
   ([Q-STOR-754](#q-stor-754--a-copy-goes-on-after-a-refused-unit-and-a-formats-namespace-travels-with-its-version)).
@@ -16220,7 +16221,9 @@ hides.
 | (c) They are named | The person knows what to ask for | The paths are told |
 
 **Choice:** (a). Readable is `read` on the file and in a listing, as a deploy by checksum asks (Q-STOR-783). A move asks `read` beside
-`delete`. A path that holds nothing, or only what the source keeps from the caller, is a `404`; before, it was an empty result.
+`delete`. A path that holds nothing, or only what the source keeps from the caller, is a `404`. What the source keeps from the caller inside
+a version (a withheld version, a claimed name, content the endpoint does not expose) counts the same way, and no message names it, whatever
+refuses the version ([Q-STOR-90180](#q-stor-90180--a-kept-file-inside-a-version-is-counted-like-one-the-caller-may-not-read)).
 **Applied in the spec:** R-STOR-019.
 
 ### Q-STOR-867 · A queued file operation is one job per request and caller
@@ -17463,6 +17466,28 @@ batches of a job share the 100. A request that hands the copy to its job, and ea
 that is refused for another reason asks for nothing, and a deploy by checksum, which looks for any file that is served, asks for
 none.
 **Applied in the spec:** R-STOR-019, Q-STOR-865, [malware-scanning.md](malware-scanning.md) R-MAL-014, [signatures.md](signatures.md) R-SIG-069.
+
+### Q-STOR-90180 · A kept file inside a version is counted like one the caller may not read
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-COPYNAME-1) — selected from the options below; it stands until
+the owner objects. **Built:** `visible`, `readUnits` and `planned` of [files/copy_source.go](../../internal/files/copy_source.go), `tryCopy` of
+[files/copy.go](../../internal/files/copy.go). Tests, all unit: `TestR_STOR_019_AKeptFileOfAVersionIsCounted`,
+`TestR_STOR_019_AVersionPlannedAgainIsAskedAgain`.
+
+Context: a version's files are those its format names or its rows, and one of them may be kept from a caller who may read the version. A
+folder's plan leaves out what is kept; a version is copied whole or not at all.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Counted in `unreadable`, the version refused whole (chosen) | One rule for all that is hidden; the caller learns that the version is not whole for them | The number tells that something is there, as it does for what may not be read |
+| (b) The whole version answers `404` | Tells nothing | A person sees the version in the list and is told that it is not there |
+| (c) The version is copied without the file | Something arrives | A version that is not whole in the target, found out by its users |
+
+**Choice:** (a). The answer of a version's copy is the same for a kept file and for one the caller may not read. A folder's copy
+into a repository served at `/files/` leaves a kept file out and counts the other, so the two counts together say how many files of
+a version are kept; neither names one. A version for which the copy asked its remote is asked again, with what the source keeps by
+then, whether the remote brought a file or not. A file that is removed or replaced after the question is `source_gone`.
+**Applied in the spec:** R-STOR-019, Q-STOR-866.
 
 ### H-4810 · A file that a copy adds to a held PyPI file or gem is stored and not named
 

@@ -82,7 +82,7 @@ func TestR_STOR_019_ARefusedItemRefusesItsWholeUnit(t *testing.T) {
 	op := copyOp{target: repository.Repository{Format: "generic"}}
 	refuse := func(srcOK, tgtOK []bool) []items.CopyMessage {
 		t.Helper()
-		msgs, err := s.refuseUnit(t.Context(), op, s.gatesOf(Caller{}, op), u, srcOK, tgtOK, 0)
+		msgs, err := s.refuseUnit(t.Context(), op, s.gatesOf(Caller{}, op, s.keptFrom(Caller{}, op.source, nil, serves)), u, srcOK, tgtOK, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -274,7 +274,7 @@ func TestR_STOR_019_ACopyOutOfARemoteFetchesWhatItsFormatNamesBeforeItsTransacti
 		charged++
 		return ctx, func() {}
 	}}
-	all, next, msgs, err := s.fetchUnits(t.Context(), c, planStore{}, op, units)
+	all, next, msgs, _, err := s.fetchUnits(t.Context(), c, planStore{}, op, units)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -300,13 +300,13 @@ func TestR_STOR_019_ACopyOutOfARemoteFetchesWhatItsFormatNamesBeforeItsTransacti
 	seam.fetched = nil
 	stop := op
 	stop.req.StopOnError = true
-	if _, next, _, _ := s.fetchUnits(t.Context(), c, planStore{}, stop, units); len(next) != 2 || len(seam.fetched) != 3 {
+	if _, next, _, _, _ := s.fetchUnits(t.Context(), c, planStore{}, stop, units); len(next) != 2 || len(seam.fetched) != 3 {
 		t.Errorf("stopOnError: %d units go on after %d fetches, want 2 after 3", len(next), len(seam.fetched))
 	}
 	seam.fetched = nil
 	local := op
 	local.source.Class = repository.Local
-	if _, next, msgs, _ := s.fetchUnits(t.Context(), c, planStore{}, local, units); len(next) != 5 || msgs != nil || seam.fetched != nil {
+	if _, next, msgs, _, _ := s.fetchUnits(t.Context(), c, planStore{}, local, units); len(next) != 5 || msgs != nil || seam.fetched != nil {
 		t.Errorf("out of a local repository: %d units, %v, fetched %v", len(next), msgs, seam.fetched)
 	}
 }
@@ -364,7 +364,7 @@ func TestR_STOR_019_ATargetsRefusalComesBeforeTheFetch(t *testing.T) {
 				charged++
 				return ctx, func() {}
 			}
-			_, next, msgs, err := svc.fetchUnits(t.Context(), c, planStore{}, op, []items.CopyUnit{unit("no"), unit("signed")})
+			_, next, msgs, _, err := svc.fetchUnits(t.Context(), c, planStore{}, op, []items.CopyUnit{unit("no"), unit("signed")})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -397,7 +397,8 @@ func TestR_STOR_019_ATargetsRefusalComesBeforeTheFetch(t *testing.T) {
 	op.req = CopyRequest{Source: op.source.Name, Target: op.target.Name}
 	whole := unit("signed")
 	whole.Files = append(whole.Files, items.CopyFile{Source: prov, Target: prov, Size: 11})
-	if _, msgs, _, err := svc.decideUnits(t.Context(), caller2(&rights{access: &access{}}), op, []items.CopyUnit{whole}); err != nil || len(msgs) == 0 || msgs[0].Code != errs.CodeTooLarge || msgs[0].Path != prov {
+	c := caller2(&rights{access: &access{}})
+	if _, msgs, _, err := svc.decideUnits(t.Context(), c, op, svc.keptFrom(c, op.source, nil, serves), []items.CopyUnit{whole}); err != nil || len(msgs) == 0 || msgs[0].Code != errs.CodeTooLarge || msgs[0].Path != prov {
 		t.Errorf("a fetched file above the limit: %+v, %v", msgs, err)
 	}
 }
@@ -449,7 +450,7 @@ func TestR_STOR_019_ACopyReadsTheUpstreamsListFirst(t *testing.T) {
 		{&listedSeam{fetchSeam: fetchSeam{asksNone: true}}, nil},
 	} {
 		s := &Service{formats: tc.seam}
-		_, next, msgs, err := s.fetchUnits(t.Context(), c, planStore{}, op, units)
+		_, next, msgs, _, err := s.fetchUnits(t.Context(), c, planStore{}, op, units)
 		if err != nil || len(next) != 1 || msgs != nil || !slices.Equal(tc.seam.fetched, tc.want) {
 			t.Errorf("fetched %v, want %v; %d units go on, %v, %v", tc.seam.fetched, tc.want, len(next), msgs, err)
 		}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -575,7 +576,8 @@ func (noVersion) PlanVersion(context.Context, items.RepoRef, items.CopyVersion) 
 // the planned ones, and one that is gone, is refused as source_gone. Unit tier, two rows, microseconds.
 func TestR_STOR_019_AFileReplacedSinceThePlanIsGone(t *testing.T) {
 	svc, _ := heldSource(t, items.Item{ID: 1}, nil, nil, false)
-	g := svc.gatesOf(caller2(&rights{access: &access{}}), copyOp{source: svc.repos.(repos)["held"]})
+	c, held := caller2(&rights{access: &access{}}), svc.repos.(repos)["held"]
+	g := svc.gatesOf(c, copyOp{source: held}, svc.keptFrom(c, held, nil, serves))
 	zero, other := make([]byte, 32), append(make([]byte, 31), 1)
 	for _, tc := range []struct {
 		f    items.CopyFile
@@ -659,6 +661,194 @@ func TestR_STOR_019_AMessageNamesOnlyWhatTheCallerMayRead(t *testing.T) {
 	})
 	if err != nil || refused.Unreadable != 1 || len(refused.Messages) != 1 || strings.Contains(refused.Messages[0].Text+refused.Versions[0].Text, heldPath) {
 		t.Errorf("a refused closure read in part: %+v, %v", refused, err)
+	}
+}
+
+// keptOfAVersion are the three things that keep heldPath and not the file beside it: a request's examination, a global claim on the name
+// its version stands under, the endpoint's rules.
+func keptOfAVersion() map[string]func(*Options) {
+	return map[string]func(*Options){
+		"an examination": func(o *Options) {
+			o.Examined = func(context.Context, []int64) (map[int64]rc.Withheld, error) {
+				return map[int64]rc.Withheld{1: rc.NewWithheld([]string{"ui"}, map[string][]string{"ui": {"1.0.0"}}, func(_, v string) bool { return v == "0.9.0" })}, nil
+			}
+		},
+		"a claim": func(o *Options) {
+			o.Formats.(*partSeam).pkg = "@acme/app"
+			o.Router = claimRouter{}
+		},
+		"the endpoint's rules": func(o *Options) {
+			o.Formats.(*partSeam).unexposed = true
+			o.Exposure = func(_ context.Context, _ *authz.Index, endpoint string, addressed, _ qname.Repo) Exposure {
+				return Exposure{Endpoint: endpoint, Fingerprint: "f1", Addressed: addressed, View: exposesAll{}}
+			}
+		},
+	}
+}
+
+// partSeam is sourceSeam whose layout holds heldPath under another package or as content the endpoint does not expose.
+type partSeam struct {
+	sourceSeam
+	pkg       string
+	unexposed bool
+}
+
+func (s *partSeam) Classify(repo repository.Repository, p repository.Cleaned) PathClass {
+	if s.pkg != "" && p.Path == heldPath {
+		return PathClass{Package: s.pkg, Version: "1.0.0"}
+	}
+	return s.sourceSeam.Classify(repo, p)
+}
+
+func (s *partSeam) Unexposed(_ context.Context, _ repository.Repository, _ Exposure, paths []string) ([]bool, error) {
+	out := make([]bool, len(paths))
+	for i, p := range paths {
+		out[i] = s.unexposed && p == heldPath
+	}
+	return out, nil
+}
+
+// texts are every word a copy's result says to its caller.
+func texts(r items.CopyResult) string {
+	var b strings.Builder
+	for _, m := range r.Messages {
+		b.WriteString(m.Path + " " + m.Text + "\n")
+	}
+	for _, v := range r.Versions {
+		b.WriteString(v.Package + " " + v.Version + " " + v.Text + "\n")
+	}
+	return b.String()
+}
+
+// TestR_STOR_019_AKeptFileOfAVersionIsCounted: a version that holds a file the source keeps from the caller is refused as one with a file
+// the caller may not read: nothing runs, the file is counted, the message stands on the other file and nothing says the kept path, whatever
+// keeps it, also where a gate refuses the file beside it and where the format refuses the closure. Who manages the remote copies what an
+// examination keeps. Unit tier, two rows, microseconds.
+func TestR_STOR_019_AKeptFileOfAVersionIsCounted(t *testing.T) {
+	remote := func(r *repository.Repository) { r.Class = repository.Remote }
+	local := func(r *repository.Repository) { r.Format = "copier" }
+	version := &items.CopyVersion{Package: "ui", Version: "0.9.0", TargetPackage: "ui", TargetVersion: "0.9.0"}
+	req := CopyRequest{Source: qr("held"), Target: qr("open"), Version: version}
+	reader := func() Caller { return caller2(&manager{access: &access{allow: true}}) }
+	fixture := func(t *testing.T, keep func(*Options)) (*Service, *sourceStore) {
+		svc, st := heldSource(t, items.Item{ID: 1, Size: 1}, remote, local, false, func(o *Options) { o.Formats = &partSeam{} }, keep)
+		st.version = version
+		return svc, st
+	}
+	// What a version answers that holds a file the caller may not read.
+	svc, _ := fixture(t, nil)
+	unread, err := svc.Copy(t.Context(), caller2(&rights{access: &access{}, denied: []string{"read held " + heldPath}}), req)
+	if err != nil || unread.Result.Unreadable != 1 {
+		t.Fatalf("a version read in part: %+v, %v", unread.Result, err)
+	}
+	for name, keep := range keptOfAVersion() {
+		t.Run(name, func(t *testing.T) {
+			svc, st := fixture(t, keep)
+			out, err := svc.Copy(t.Context(), reader(), req)
+			if err != nil || len(st.ran) != 0 {
+				t.Fatalf("%v, %d units ran", err, len(st.ran))
+			}
+			if !reflect.DeepEqual(out.Result, unread.Result) || strings.Contains(texts(out.Result), heldPath) {
+				t.Errorf("a kept file: %+v, one the caller may not read: %+v", out.Result, unread.Result)
+			}
+
+			// The file beside it is refused by its gate.
+			svc, st = fixture(t, keep)
+			free := st.byPath[freePath]
+			free.Malware.State = malware.StateInfected
+			st.byPath[freePath] = free
+			if out, err := svc.Copy(t.Context(), reader(), req); err != nil || out.Result.Unreadable != 1 || strings.Contains(texts(out.Result), heldPath) {
+				t.Errorf("beside a refused file: %+v, %v", out.Result, err)
+			}
+
+			// The format refused the closure, and its own message names the file.
+			svc, _ = fixture(t, keep)
+			src := svc.repos.(repos)["held"]
+			refused, err := svc.planned(t.Context(), reader(), copyOp{req: req, source: src}, items.CopyPlan{Refused: []items.ClosureRefusal{{Version: version, Messages: []items.CopyMessage{
+				{Level: "error", Path: heldPath, Code: errs.CodeOCINotCached, Text: heldPath + " is not cached"},
+				{Level: "error", Path: freePath, Code: errs.CodeOCINotCached, Text: "Not copied: " + heldPath + " was refused."},
+			}}}})
+			if err != nil || refused.Unreadable != 1 || len(refused.Messages) != 1 || strings.Contains(texts(refused), heldPath) {
+				t.Errorf("a refused closure: %+v, %v", refused, err)
+			}
+		})
+	}
+	svc, st := fixture(t, keptOfAVersion()["an examination"])
+	if out, err := svc.Copy(t.Context(), caller2(&manager{access: &access{allow: true}, decides: true}), req); err != nil || len(st.ran) != 1 || out.Result.Unreadable != 0 {
+		t.Errorf("who manages the remote: %d units ran, %+v, %v", len(st.ran), out.Result, err)
+	}
+}
+
+// arrivingSeam is partSeam of a remote whose upstream holds heldPath, which the version lacks until the copy fetched it, or, with absent
+// set, holds nothing of what the version of both files lacks. asked says that a fetch ran.
+type arrivingSeam struct {
+	partSeam
+	st            *sourceStore
+	item          items.Item
+	absent, asked bool
+}
+
+func (*arrivingSeam) AsksUpstream() (bool, error) { return true, nil }
+
+func (s *arrivingSeam) CopyFetches(_ context.Context, _ repository.Repository, paths []string) ([]CopyWant, error) {
+	if s.absent {
+		return []CopyWant{{Path: heldPath + ".prov"}}, nil
+	}
+	if slices.Contains(paths, heldPath) {
+		return nil, nil
+	}
+	return []CopyWant{{Path: heldPath}}, nil
+}
+
+func (s *arrivingSeam) CopyFetch(context.Context, repository.Repository, *authz.Index, authz.Subject, CopyWant) (bool, error) {
+	if s.asked = true; s.absent {
+		return false, nil
+	}
+	s.st.byPath[heldPath] = s.item
+	return true, nil
+}
+
+// TestR_STOR_019_AVersionPlannedAgainIsAskedAgain: a version for which a copy asked its remote is asked again what the source keeps from
+// the caller, with what is kept by then: a file that joined it, or that it held before the remote was asked and that is kept since, is
+// counted and not named. Unit tier, two rows, microseconds.
+func TestR_STOR_019_AVersionPlannedAgainIsAskedAgain(t *testing.T) {
+	version := &items.CopyVersion{Package: "ui", Version: "0.9.0", TargetPackage: "ui", TargetVersion: "0.9.0"}
+	for name, tc := range map[string]struct{ withheld, absent bool }{
+		"kept by then": {withheld: true}, "not kept": {}, "nothing came and a file is kept by then": {withheld: true, absent: true}, "nothing came": {absent: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			seam := &arrivingSeam{absent: tc.absent}
+			svc, st := heldSource(t, items.Item{ID: 1, Size: 1}, func(r *repository.Repository) { r.Class = repository.Remote },
+				func(r *repository.Repository) {
+					r.Format, r.Config = "copier", []byte(`{"storage":{"maxUploadSize":9}}`)
+				}, false, func(o *Options) {
+					o.Formats = seam
+					o.Examined = func(context.Context, []int64) (map[int64]rc.Withheld, error) {
+						if !seam.asked || !tc.withheld {
+							return nil, nil
+						}
+						return map[int64]rc.Withheld{1: rc.NewWithheld([]string{"ui"}, map[string][]string{"ui": {"1.0.0"}}, func(_, v string) bool { return v == "0.9.0" })}, nil
+					}
+				})
+			seam.st, seam.item, st.version = st, st.byPath[heldPath], version
+			if !tc.absent {
+				delete(st.byPath, heldPath)
+			}
+			out, err := svc.Copy(t.Context(), caller2(&manager{access: &access{allow: true}}), CopyRequest{Source: qr("held"), Target: qr("open"), Version: version})
+			if err != nil {
+				t.Fatal(err)
+			}
+			res := out.Result
+			if !tc.withheld {
+				if len(sourceFiles(st.ran)) != 2 || len(res.Messages) != 0 {
+					t.Errorf("%d files ran, %+v", len(sourceFiles(st.ran)), res)
+				}
+				return
+			}
+			if len(st.ran) != 0 || res.Unreadable != 1 || len(res.Messages) != 1 || res.Messages[0].Path != freePath || len(res.Versions) != 1 || strings.Contains(texts(res), heldPath) {
+				t.Errorf("%d units ran, %+v", len(st.ran), res)
+			}
+		})
 	}
 }
 

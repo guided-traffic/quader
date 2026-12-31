@@ -16,8 +16,8 @@ import (
 
 // What the source of a copy or a move gives the caller (storage.md R-STOR-019, Q-STOR-865): content enters another repository by
 // reference only when the caller could download it from the source at that moment. What the source keeps from the caller is left out of
-// the plan (planSight), what the caller may not read is counted and never named (readUnits), and every other file is asked as its
-// download would be (sourceGates).
+// the plan (planSight), what the caller may not read, and in a version what is kept, is counted and never named (readUnits), and every
+// other file is asked as its download would be (sourceGates).
 
 // sees decides whether the caller may know the repository, before its class, its format or its existence is told (R-AUTHZ-016). dec is
 // the decision on deploy at the coordinate at: a refused write is a 403 whatever else the caller holds, for a repository that does not
@@ -87,6 +87,20 @@ func (s *Service) readable(ctx context.Context, c Caller, repo repository.Reposi
 	return ok, nil
 }
 
+// visible answers for each stored item of the repository of k whether a copy may name it to the caller: one the caller may read (readable)
+// and the source does not keep from it (kept), asked in this order. The two answer alike, so a message never tells which it was.
+func (s *Service) visible(ctx context.Context, c Caller, k *kept, name qname.Repo, rows []items.Child) ([]bool, error) {
+	paths := make([]string, len(rows))
+	for i, r := range rows {
+		paths[i] = r.Abs
+	}
+	ok, err := s.readable(ctx, c, k.repo, name, paths)
+	if err != nil {
+		return nil, err
+	}
+	return ok, k.clear(ctx, rows, ok)
+}
+
 // planSight is what the plan of a copy does with each row of the source: a row the source keeps from the caller is left out, one the
 // caller may not read is planned without a message that names it. held counts the rows that are not kept.
 func (s *Service) planSight(c Caller, op copyOp, held *int) func(context.Context, []items.Child) ([]items.Sight, error) {
@@ -119,16 +133,17 @@ func (s *Service) planSight(c Caller, op copyOp, held *int) func(context.Context
 }
 
 // planned turns a plan into the result a copy starts with: its messages, and the versions whose format refused an item of the closure.
-// Such a version that also holds a file the caller may not read is reported as readUnits reports one.
+// Such a version that also holds a file the caller may not know (visible) is reported as readUnits reports one.
 func (s *Service) planned(ctx context.Context, c Caller, op copyOp, plan items.CopyPlan) (items.CopyResult, error) {
 	res := items.CopyResult{Messages: plan.Messages}
 	var paths []string
+	var rows []items.Child
 	for _, r := range plan.Refused {
 		for _, m := range r.Messages {
-			paths = append(paths, m.Path)
+			paths, rows = append(paths, m.Path), append(rows, items.Child{Abs: m.Path, Kind: items.KindFile})
 		}
 	}
-	ok, err := s.readable(ctx, c, op.source, op.req.Source, paths)
+	ok, err := s.visible(ctx, c, s.keptFrom(c, op.source, nil, serves), op.req.Source, rows)
 	if err != nil {
 		return items.CopyResult{}, err
 	}
@@ -150,8 +165,8 @@ func (s *Service) planned(ctx context.Context, c Caller, op copyOp, plan items.C
 	return res, nil
 }
 
-// unreadable reports a unit that holds files the caller may not read: how many, and for each file the caller may read a message that
-// says so without naming the others.
+// unreadable reports a unit that holds files the caller may not know (visible): how many, and for each file the caller may read a message
+// that says so without naming the others.
 func unreadable(paths []string, ok []bool) (msgs []items.CopyMessage, unread int) {
 	seen := make(map[string]bool, len(paths))
 	for i, p := range paths {
@@ -170,15 +185,23 @@ func unreadable(paths []string, ok []bool) (msgs []items.CopyMessage, unread int
 	return msgs, unread
 }
 
-// readUnits decides `read` on every source path of the units, for a copy and for a move (R-STOR-019), before anything else is asked of
-// them or fetched for them: next are the units the caller may read whole, and unread counts the files and folders it may not, which no
-// message names (SR-136). Under stopOnError the units after the first refused one go nowhere.
-func (s *Service) readUnits(ctx context.Context, c Caller, op copyOp, units []items.CopyUnit) (next []items.CopyUnit, msgs []items.CopyMessage, unread int, err error) {
+// readUnits decides `read` on every source path of the units, for a copy and for a move (R-STOR-019), and what the source keeps from the
+// caller (k), before anything else is asked of them or fetched for them: next are the units the caller may know whole, and unread counts
+// the files and folders it may not, which no message names (SR-136, Q-STOR-90180). Under stopOnError the units after the first refused one
+// go nowhere.
+func (s *Service) readUnits(ctx context.Context, c Caller, op copyOp, k *kept, units []items.CopyUnit) (next []items.CopyUnit, msgs []items.CopyMessage, unread int, err error) {
 	var paths []string
+	var rows []items.Child
 	for _, u := range units {
-		paths = append(paths, sourcePaths(u)...)
+		kind := items.KindFile
+		if len(u.Files) == 0 {
+			kind = items.KindFolder
+		}
+		for _, p := range sourcePaths(u) {
+			paths, rows = append(paths, p), append(rows, items.Child{Abs: p, Kind: kind})
+		}
 	}
-	ok, err := s.readable(ctx, c, op.source, op.req.Source, paths)
+	ok, err := s.visible(ctx, c, k, op.req.Source, rows)
 	if err != nil {
 		return nil, nil, 0, err
 	}
@@ -289,8 +312,9 @@ type heldFile struct {
 	code   string
 }
 
-func (s *Service) gatesOf(c Caller, op copyOp) *sourceGates {
-	g := &sourceGates{s: s, c: c, kept: s.keptFrom(c, op.source, nil, serves), asked: map[string]heldFile{}, checks: op.checks}
+// gatesOf are the gates of a run of op whose question what the source keeps from the caller is k.
+func (s *Service) gatesOf(c Caller, op copyOp, k *kept) *sourceGates {
+	g := &sourceGates{s: s, c: c, kept: k, asked: map[string]heldFile{}, checks: op.checks}
 	if s.facts(op.source).ReadToSign {
 		g.write = func(path string) func(context.Context) (bool, error) {
 			return func(ctx context.Context) (bool, error) {

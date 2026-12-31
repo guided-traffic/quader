@@ -279,9 +279,11 @@ the source path (a source the caller cannot see answers its 404), `deploy` on th
 the 404 of a missing one before its class or format is told, one it sees without `deploy` is reported per item). Then on every item,
 before the transaction: `read` on each source item and for a move `delete`, `deploy`, the include and exclude patterns and
 `storage.maxUploadSize` on each target path, `overwrite` on a target that holds other content, and the target's storage quota per unit; a
-refused item refuses its unit, reported per item. A source item without `read` is counted and never named (Q-STOR-866). A move asks the source's format about the removal of its
-sources in the transaction, before anything changes, as a delete does: the package ownership of R-AUTHZ-018 refuses the whole move
-(Q-AUTHZ-161). A dry run takes every step and rolls the transaction back. No byte is read: the target's items reference the source's blobs.
+refused item refuses its unit, reported per item. A source item without `read`, or one the source keeps from the caller inside a
+version, is counted and never named, and a version's copy answers the same for both (Q-STOR-866, Q-STOR-90180). A move asks the
+source's format about the removal of its sources in the transaction, before anything changes, as a delete does: the package
+ownership of R-AUTHZ-018 refuses the whole move (Q-AUTHZ-161). A dry run takes every step and rolls the transaction back. No byte is
+read: the target's items reference the source's blobs.
 
 **The source holds back from a copy what it holds back from a download** (Q-STOR-865, [files/copy_source.go](../../internal/files/copy_source.go)).
 Each source file is asked as the caller's download of it at that moment: what an examination, a global claim or the endpoint's rules keep

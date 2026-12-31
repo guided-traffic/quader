@@ -390,15 +390,26 @@ func planAgain(ctx context.Context, store CopyStore, op copyOp, u items.CopyUnit
 
 // tryCopy is one try of runCopy.
 func (s *Service) tryCopy(ctx context.Context, c Caller, store CopyStore, op copyOp, units []items.CopyUnit, hold func(context.Context, meta.Tx) error) (items.CopyResult, error) {
-	mine, readMsgs, unread, err := s.readUnits(ctx, c, op, units)
+	k := s.keptFrom(c, op.source, nil, serves)
+	mine, readMsgs, unread, err := s.readUnits(ctx, c, op, k, units)
 	if err != nil {
 		return items.CopyResult{}, err
 	}
-	whole, next, fetchMsgs, err := s.fetchUnits(ctx, c, store, op, mine)
+	whole, next, fetchMsgs, asked, err := s.fetchUnits(ctx, c, store, op, mine)
 	if err != nil {
 		return items.CopyResult{}, err
 	}
-	allowed, msgs, mayOverwrite, err := s.decideUnits(ctx, c, op, next)
+	if asked {
+		// The remote was asked meanwhile, and files may have joined a version: every one is asked with what the source keeps now.
+		k = s.keptFrom(c, op.source, nil, serves)
+		var again []items.CopyMessage
+		var more int
+		if next, again, more, err = s.readUnits(ctx, c, op, k, next); err != nil {
+			return items.CopyResult{}, err
+		}
+		fetchMsgs, unread = append(fetchMsgs, again...), unread+more
+	}
+	allowed, msgs, mayOverwrite, err := s.decideUnits(ctx, c, op, k, next)
 	if err != nil {
 		return items.CopyResult{}, err
 	}
@@ -567,15 +578,16 @@ func unitRefused(u items.CopyUnit, refusal error, code, text string) []items.Cop
 // (Q-STOR-21860). It returns every unit as planned now (all), those that go on
 // to the decisions (next) and the refusals; under stopOnError the units after the first refused one go nowhere. A copy that is no
 // version's, or not out of a remote, is returned as it is. On a replica that contacts no upstream nothing is fetched and no charge begins:
-// the units go on to the decisions as they are, and asksElsewhere hands the operation over for those that pass.
-func (s *Service) fetchUnits(ctx context.Context, c Caller, store CopyStore, op copyOp, units []items.CopyUnit) (all, next []items.CopyUnit, msgs []items.CopyMessage, err error) {
+// the units go on to the decisions as they are, and asksElsewhere hands the operation over for those that pass. asked says that a fetch
+// ran, whatever it brought.
+func (s *Service) fetchUnits(ctx context.Context, c Caller, store CopyStore, op copyOp, units []items.CopyUnit) (all, next []items.CopyUnit, msgs []items.CopyMessage, asked bool, err error) {
 	seam, ok := s.formats.(CopyFetching)
 	if !ok || !op.versions || op.source.Class != repository.Remote {
-		return units, units, nil, nil
+		return units, units, nil, false, nil
 	}
 	asks, err := seam.AsksUpstream()
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, false, err
 	}
 	f := &unitFetch{s: s, c: c, store: store, op: op, seam: seam, asks: asks}
 	defer func() { f.end() }()
@@ -584,7 +596,7 @@ func (s *Service) fetchUnits(ctx context.Context, c Caller, store CopyStore, op 
 		var refused []items.CopyMessage
 		if u.Version != nil {
 			if all[i], refused, err = f.complete(ctx, u); err != nil {
-				return nil, nil, nil, err
+				return nil, nil, nil, false, err
 			}
 		}
 		if refused != nil {
@@ -596,7 +608,7 @@ func (s *Service) fetchUnits(ctx context.Context, c Caller, store CopyStore, op 
 		}
 		next = append(next, all[i])
 	}
-	return all, next, msgs, nil
+	return all, next, msgs, f.in != nil, nil
 }
 
 // unitFetch fetches what the units of one run lack. Its fetches run in the caller's charge, which begins with the first of them.
@@ -755,7 +767,7 @@ func sourceFiles(units []items.CopyUnit) []string {
 // decideUnits decides every item of the units the caller may read before the transaction (R-STOR-019): `delete` on each source path of a
 // move, `deploy`, the patterns and the upload limit on each target path, what the source's gates answer a download of each file
 // (sourceGates), the target's quota per unit, and `overwrite` on the target paths when the request asks for it. A refused item refuses its unit, reported per item; under stopOnError the units after the first refused one are not run.
-func (s *Service) decideUnits(ctx context.Context, c Caller, op copyOp, units []items.CopyUnit) ([]items.CopyUnit, []items.CopyMessage, func(string) bool, error) {
+func (s *Service) decideUnits(ctx context.Context, c Caller, op copyOp, k *kept, units []items.CopyUnit) ([]items.CopyUnit, []items.CopyMessage, func(string) bool, error) {
 	var srcPaths, tgtPaths []string
 	for _, u := range units {
 		for _, f := range u.Files {
@@ -790,7 +802,7 @@ func (s *Service) decideUnits(ctx context.Context, c Caller, op copyOp, units []
 	var allowed []items.CopyUnit
 	var msgs []items.CopyMessage
 	var admitted int64
-	gates := s.gatesOf(c, op)
+	gates := s.gatesOf(c, op, k)
 	si, ti := 0, 0
 	for _, u := range units {
 		refused, err := s.refuseUnit(ctx, op, gates, u, srcOK[si:si+len(u.Files)], tgtOK[ti:ti+len(u.Files)+len(u.Folders)], admitted)
