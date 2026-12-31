@@ -22696,10 +22696,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-135 questions on [spec/formats/npm.md](spec/formats/npm.md).
+136 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 135 questions</summary>
+<summary>Q-NPM: 136 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22838,6 +22838,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-14280](spec/formats/npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act) | A restore repeats npm's dist-tags and deprecations act by act | Decided by the development agent on 2026-12-27 | (a) Each act is journaled with the version's integrity and repeated in the order of the acts | [ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot) |
 | [Q-NPM-23700](spec/formats/npm.md#q-npm-23700--the-package-document-a-remote-serves-carries-no-inline-tarball) | The package document a remote serves carries no inline tarball | Decided by the development agent on 2026-12-30 (package SRF-NPMATTACH-1), selected from the options below | (a). | — |
 | [Q-NPM-33570](spec/formats/npm.md#q-npm-33570--npms-pass-over-a-tarball-charges-what-it-keeps-of-the-entries-itself) | npm's pass over a tarball charges what it keeps of the entries itself | Decided by the development agent on 2026-12-31 | (a), in steps of 64 KiB, each entry before it is kept. | — |
+| [Q-NPM-44605](spec/formats/npm.md#q-npm-44605--the-importer-and-the-upload-from-the-screens-tell-a-plain-tar-by-its-first-bytes) | The importer and the upload from the screens tell a plain tar by its first bytes | Decided by the development agent on 2026-12-31 (package SRF-NPMPLAINTARUI-1) | (a). | — |
 
 </details>
 

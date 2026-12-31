@@ -1,6 +1,8 @@
 package importer
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"crypto/sha512"
@@ -9,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -746,6 +749,29 @@ func TestR_IMP_004_AnArchiveWithoutAPackageJSONIsRefusedBeforeItIsSent(t *testin
 	var ie *ItemError
 	if !errors.As(err, &ie) {
 		t.Fatalf("err %v", err)
+	}
+}
+
+func TestR_IMP_004_APlainTarIsReadAsItsGzipIs(t *testing.T) {
+	zr, err := gzip.NewReader(bytes.NewReader(tarball(t, "pkg", "1.0.0")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := spool(t, plain)
+	defer file.Remove()
+	if m, err := tarballManifest(file); err != nil || m["name"] != "pkg" || m["version"] != "1.0.0" {
+		t.Errorf("manifest %v, err %v", m, err)
+	}
+	neither := spool(t, bytes.Repeat([]byte("neither "), 75))
+	defer neither.Remove()
+	_, err = tarballManifest(neither)
+	var ie *ItemError
+	if !errors.As(err, &ie) || ie.Code != CodeIdentityMismatch || ie.Detail != "the file is not a tar archive" {
+		t.Errorf("600 bytes of neither: err %v", err)
 	}
 }
 

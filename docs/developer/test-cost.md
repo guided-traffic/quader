@@ -12843,3 +12843,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Component states, `repositories.states.spec.ts` | one state, both windows, in English and in German | 1.7 s a language | none | `ui-states` 3.4 s |
 
 With 25 formats the same: the dialog knows no format.
+
+## 802. What a plain tar in the importer and the upload adds (SRF-NPMPLAINTARUI-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/importer` | one test, two files | under 0.01 s | 4 KiB | none measurable |
+| Web unit, `npm-api.spec.ts` | one test | under 0.01 s | 3 KiB | none measurable |
+
+With 25 formats the same: npm's archives alone come without their compression.

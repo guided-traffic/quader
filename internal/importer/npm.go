@@ -2,6 +2,7 @@ package importer
 
 import (
 	"archive/tar"
+	"bufio"
 	"bytes"
 	"compress/gzip"
 	"context"
@@ -263,18 +264,24 @@ func (NPM) Held(ctx context.Context, dst *TargetClient, name string) (map[string
 	return held, doc.DistTags, nil
 }
 
-// tarballManifest reads the package.json of an npm tarball the way the publish does: the file one directory below the root.
+// tarballManifest reads the package.json of an npm tarball the way the publish does: the file one directory below the root of a tar,
+// compressed by gzip or as it is (formats/npm.md Q-NPM-7690).
 func tarballManifest(f *File) (map[string]any, error) {
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return nil, err
 	}
-	zr, err := gzip.NewReader(f)
-	if err != nil {
-		return nil, &ItemError{Code: CodeIdentityMismatch, Detail: "the file is not a gzip archive"}
+	br := bufio.NewReader(f)
+	var archive io.Reader = br
+	if head, _ := br.Peek(2); len(head) == 2 && head[0] == 0x1f && head[1] == 0x8b {
+		zr, err := gzip.NewReader(br)
+		if err != nil {
+			return nil, &ItemError{Code: CodeIdentityMismatch, Detail: "the file is not a gzip archive"}
+		}
+		defer zr.Close()
+		archive = zr
 	}
-	defer zr.Close()
 	// The target stops reading a tarball at 2 GiB unpacked (npm.publish.max_unpacked_size); the scan for the manifest does too.
-	tr := tar.NewReader(io.LimitReader(zr, maxScan))
+	tr := tar.NewReader(io.LimitReader(archive, maxScan))
 	for {
 		h, err := tr.Next()
 		if errors.Is(err, io.EOF) {

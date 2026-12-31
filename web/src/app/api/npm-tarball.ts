@@ -16,7 +16,7 @@ export interface NpmTarballManifest {
 const MAX_MANIFEST_BYTES = 1 << 20;
 
 /**
- * Reads the package.json of a `.tgz` as npm pack writes one: a gzip stream of a tar archive whose entries share one first path
+ * Reads the package.json of a `.tgz` as npm pack writes one: a tar archive, compressed or not, whose entries share one first path
  * component, `package/` by custom. `null` when the file is no such archive, has no package.json at the top of that component, or its
  * name or version is no string: the upload then goes to a path the server corrects or refuses with the reason.
  */

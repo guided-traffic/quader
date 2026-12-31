@@ -1,8 +1,8 @@
 /*
- * The one file of a package archive the screen reads before it sends the archive: a gzip stream of a tar archive whose entries share one
- * first path component (npm's `package/`, a Helm chart's `<name>/`), and the regular file `<first>/<inside>` of it. The screen reads it
- * only to address the upload (formats/npm.md R-NPM-036, formats/helm.md R-HELM-011); the server reads the archive again and checks
- * everything, so nothing here refuses a file.
+ * The one file of a package archive the screen reads before it sends the archive: a tar archive, compressed by gzip or as it is
+ * (formats/npm.md Q-NPM-7690), whose entries share one first path component (npm's `package/`, a Helm chart's `<name>/`), and the regular
+ * file `<first>/<inside>` of it. The screen reads it only to address the upload (formats/npm.md R-NPM-036, formats/helm.md R-HELM-011);
+ * the server reads the archive again and checks everything, so nothing here refuses a file.
  */
 
 const BLOCK = 512;
@@ -10,10 +10,25 @@ const BLOCK = 512;
 const SLICE = 64 * 1024;
 
 /**
- * The bytes of `<first>/<inside>` of a `.tgz`, read as the archive's bytes arrive and never past them; `null` when the file is no gzip
- * stream of a tar archive, holds no such regular file, or the file is larger than `max` bytes.
+ * The bytes of `<first>/<inside>` of a `.tgz`, read as the archive's bytes arrive and never past them; `null` when the file is no tar
+ * archive, holds no such regular file, or the file is larger than `max` bytes. What starts with gzip's magic is gzip, anything else a tar
+ * where its first header has the tar magic, as the server reads it.
  */
 export async function readTopEntry(file: Blob, inside: string, max: number): Promise<Uint8Array | null> {
+  const walk = new TarWalk(inside, max);
+  const head = await slice(file, 0, BLOCK).catch(() => new Uint8Array(0));
+  if (head[0] !== 0x1f || head[1] !== 0x8b) {
+    if (field(head, 257, 5) !== 'ustar') return null;
+    try {
+      for (let at = 0; at < file.size; at += SLICE) {
+        const out = walk.push(await slice(file, at, SLICE));
+        if (out) return out === 'end' ? null : out;
+      }
+    } catch {
+      // A file that can no longer be read: the upload says so.
+    }
+    return null;
+  }
   if (typeof DecompressionStream === 'undefined') return null;
   const gunzip = new DecompressionStream('gzip');
   const writer = gunzip.writable.getWriter();
@@ -21,11 +36,10 @@ export async function readTopEntry(file: Blob, inside: string, max: number): Pro
   // The file goes in by slices as the reader takes the bytes out: the rest of the archive is never read once the entry is.
   void (async () => {
     for (let at = 0; at < file.size; at += SLICE) {
-      await writer.write(new Uint8Array(await file.slice(at, at + SLICE).arrayBuffer()));
+      await writer.write(await slice(file, at, SLICE));
     }
     await writer.close();
   })().catch(() => undefined);
-  const walk = new TarWalk(inside, max);
   try {
     for (;;) {
       const { done, value } = await reader.read();
@@ -39,6 +53,10 @@ export async function readTopEntry(file: Blob, inside: string, max: number): Pro
   } finally {
     reader.cancel().catch(() => undefined);
   }
+}
+
+async function slice(file: Blob, at: number, length: number): Promise<Uint8Array<ArrayBuffer>> {
+  return new Uint8Array(await file.slice(at, at + length).arrayBuffer());
 }
 
 /**

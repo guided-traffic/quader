@@ -6836,6 +6836,9 @@ each, the reader after it takes each, and the name and version of its `package.j
 folder twice, and six files twice with equal copies (Q-NPM-141); both of `@types` are plain tars with the `ustar` magic. A plain tar without
 the magic stays refused.
 
+The importer and the upload from the screens read a plain tar too
+([Q-NPM-44605](#q-npm-44605--the-importer-and-the-upload-from-the-screens-tell-a-plain-tar-by-its-first-bytes)).
+
 **Applied in the spec:** R-NPM-007 step 3, Q-NPM-18, Q-NPM-141, Q-NPM-142, H-5019.
 
 ### Q-NPM-14280 · A restore repeats npm's dist-tags and deprecations act by act
@@ -6904,6 +6907,25 @@ the shared readers keep.
 back when it ends. The list of the files is held until the request ends, since the publish compares the manifest with it; a refused tarball
 gives it back at once. A job that reads stored tarballs gives it back tarball by tarball ([Q-ARCH-179560](../architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)).
 **Applied in the spec:** R-NPM-007, Q-ARCH-1080, Q-ARCH-169330.
+
+### Q-NPM-44605 · The importer and the upload from the screens tell a plain tar by its first bytes
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-NPMPLAINTARUI-1) — selected from the options below; it stands until
+the owner objects. R-IMP-004, R-NPM-036, Q-NPM-7690.
+
+Context: a publish takes a package that is a plain tar. The importer reads a package's `package.json` before it publishes, and the upload
+from the screens reads it to address the file.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Both look at the first bytes: gzip's magic is gzip, anything else is read as a tar (chosen)** | One rule for the server, the importer and the screen; the file goes once, to its own path | None found |
+| (b) By the file's name | No byte read | A plain tar of npm is named `.tgz` too |
+
+**Choice:** (a). A file that is neither is refused by the importer ("the file is not a tar archive"); the screen sends it, and the server
+refuses it with its reason. The bound of the importer's reading (2 GiB) holds for both. Code: `tarballManifest` of
+[npm.go](../../../internal/importer/npm.go), `readTopEntry` of [tar-gz.ts](../../../web/src/app/api/tar-gz.ts), which Helm's and CRAN's
+uploads share. Tests: `TestR_IMP_004_APlainTarIsReadAsItsGzipIs`, `R-NPM-036 a package that is a plain tar …` of
+[npm-api.spec.ts](../../../web/src/app/api/npm-api.spec.ts).
 
 ## What this does not cover
 

@@ -62,6 +62,15 @@ describe("The screens' upload of an npm package (R-NPM-036)", () => {
     expect(npmTarballOf('misc/ui.tgz')).toBeNull();
   });
 
+  it('R-NPM-036 a package that is a plain tar is sent once, to its own path', async () => {
+    const file = new Blob([entry('package/index.js', 'x'), entry('package/package.json', '{"name":"@acme/ui","version":"1.3.0"}'), new Uint8Array(1024)] as BlobPart[]);
+    const t = api(async () => stored({ path: '@acme/ui/-/ui-1.3.0.tgz' }));
+    await expect(t.api.publish('web/npm-local', file)).resolves.toEqual({ name: '@acme/ui', version: '1.3.0', notice: null });
+    expect(t.put.mock.calls.map((c) => c[1])).toEqual(['/files/web/npm-local/%40acme/ui/-/ui-1.3.0.tgz']);
+    // What is neither a gzip stream nor a tar is not read: 600 bytes, more than a header.
+    expect(await readNpmManifest(new Blob(['neither '.repeat(75)]))).toBeNull();
+  });
+
   it('R-NPM-036 puts the tarball at its path under the files address with the upload token, goes once more where the server says it belongs, and revokes the token', async () => {
     const file = await tgz(entry('package/package.json', '{"name":"@acme/ui","version":"1.3.0"}'));
     const t = api(async () => stored({ path: '@acme/ui/-/ui-1.3.0.tgz' }));
