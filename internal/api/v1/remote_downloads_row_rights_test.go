@@ -3,13 +3,16 @@ package v1
 import (
 	"context"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration"
@@ -145,6 +148,76 @@ func TestR_CUR_005_ARetryAsksTheRightAStartAsks(t *testing.T) {
 			}
 			if err := s.mayActOnRow(ctx, acc, target, tc.row, false); (err == nil) != tc.cancel {
 				t.Errorf("cancel: %v, want allowed %v", err, tc.cancel)
+			}
+		})
+	}
+}
+
+// TestR_CUR_012_ARowSaysWhetherTheCallerMayActOnIt: mayAct of a row is what a press of its Retry or Cancel is answered: for a row of a
+// client or a probe by the right to download that version, per caller and per name, so who reads the metadata alone is offered nothing; a
+// done row offers none. It is a question: with every read audited, a row writes no event. The real decision point over seven rows;
+// milliseconds, no data.
+func TestR_CUR_012_ARowSaysWhetherTheCallerMayActOnIt(t *testing.T) {
+	row := func(id, name, version, by string, origin remotecuration.Origin, state remotecuration.State) queue.Row {
+		return queue.Row{ID: id, RepoID: 1, Name: name, Version: version, StartedBy: by, Origin: origin, State: state}
+	}
+	mia := queueUsers["mia"]
+	rows := []queue.Row{
+		row("client", "left-pad", "1.0.0", "", remotecuration.OriginClient, remotecuration.StateFailed),
+		row("probe", "express", "1.0.0", "", remotecuration.OriginProbe, remotecuration.StateWaiting),
+		row("held", "express", "2.0.0", "", remotecuration.OriginClient, remotecuration.StateCancelled),
+		row("bulk", "express", "1.0.0", "", remotecuration.OriginBulk, remotecuration.StateFailed),
+		row("runs", "express", "2.0.0", mia, remotecuration.OriginPerson, remotecuration.StateRunning),
+		row("failed", "express", "2.0.0", mia, remotecuration.OriginPerson, remotecuration.StateFailed),
+		row("done", "left-pad", "1.0.0", "", remotecuration.OriginClient, remotecuration.StateDone),
+	}
+	for _, tc := range []struct {
+		name, caller string
+		source       authz.Source
+		want         []string
+	}{
+		{"an auditor", "other", askSource{}, nil},
+		{"an auditor who reads left-pad", "other", policySource{}, []string{"client"}},
+		{"a reader who started two rows", "mia", askSource{}, []string{"client", "probe", "runs"}},
+		{"a manager", "lead", askSource{}, []string{"client", "probe", "held", "bulk", "runs", "failed"}},
+	} {
+		t.Run("R-CUR-012 "+tc.name, func(t *testing.T) {
+			rec := &captureRecorder{}
+			e, err := authz.New(authz.Options{
+				Source: tc.source, Changes: noChanges{}, Formats: catalog.Default(), Recorder: rec,
+				Config: config.Authz{
+					HideExistence: true, Cache: config.AuthzCache{MaxStaleness: 10 * time.Second}, Audit: config.AuthzAudit{Reads: config.AuthzReadsAll},
+				},
+			})
+			if err == nil {
+				err = e.Refresh(t.Context())
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := queueServer(t, &memQueue{})
+			s.o.Repositories.Authz = e
+			target := queueRemotes[0]
+			target.Rules = deliversOnly{"left-pad@1.0.0": true, "express@1.0.0": true}
+			ctx, acc, err := s.downloadAccess(httpcaller.WithPrincipal(t.Context(), queueCaller(t, tc.caller, false)), target.Key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, r := range rows {
+				want := slices.Contains(tc.want, r.ID)
+				rec.events = nil
+				if says := s.downloadView(ctx, acc, target, r)["mayAct"]; says != want {
+					t.Errorf("the row %s says %v, want %v", r.ID, says, want)
+				}
+				if len(rec.events) != 0 {
+					t.Errorf("the row %s wrote %d audit events, the first %+v", r.ID, len(rec.events), rec.events[0])
+				}
+				if r.State == remotecuration.StateDone {
+					continue
+				}
+				if err := s.mayActOnRow(ctx, acc, target, r, !r.State.Active()); (err == nil) != want {
+					t.Errorf("the act on the row %s is answered %v, want allowed %v", r.ID, err, want)
+				}
 			}
 		})
 	}

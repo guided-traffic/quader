@@ -1,5 +1,6 @@
 import { Page, expect } from '@playwright/test';
 import { Schema, amend, answer } from './answer';
+import { readBy, whoReads } from './downloads';
 
 /**
  * The accounts of the upstream registries (repositories-and-proxy.md R-REPO-077, api-and-ui.md R-UI-188, Q-UI-1160 to Q-UI-1162): the
@@ -121,15 +122,17 @@ function waitingRow(i: number): Schema<'RemoteDownload'> {
     finishedAt: null,
     delivery: 'delivered',
     progress: null,
+    mayAct: false,
   };
 }
 
 /** The tab Downloads while Docker Hub's limit holds the queue: the limit's sentence and, after it, the offer of an account for this reader. */
 export async function* accountOfferWalk(page: Page): AsyncGenerator<string> {
+  const who = await whoReads(page);
   await page.route(listUrl, (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     const counts = { waiting: 3, running: 0, failed: 0, done: 0 };
-    return answer<'RemoteDownloadPage'>(route, { items: [1, 2, 3].map(waitingRow), nextCursor: null, counts, limit: hubLimit });
+    return answer<'RemoteDownloadPage'>(route, { items: [1, 2, 3].map((i) => readBy(waitingRow(i), who)), nextCursor: null, counts, limit: hubLimit });
   });
   await page.route(bulksUrl, (route) => answer<'RemoteDownloadBulkPage'>(route, { items: [], nextCursor: null }));
   await page.reload();

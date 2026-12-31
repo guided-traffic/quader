@@ -197,6 +197,7 @@ function download(over: Partial<Schema<'RemoteDownload'>>): Schema<'RemoteDownlo
     finishedAt: null,
     delivery: 'notAllowed',
     progress: null,
+    mayAct: false,
     ...over,
   };
 }
@@ -1104,6 +1105,7 @@ export function debIndexRow(over: Partial<Schema<'RemoteDownload'>>): Schema<'Re
     finishedAt: null,
     delivery: 'delivered',
     progress: null,
+    mayAct: true,
     index: true,
     ...over,
   };

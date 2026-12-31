@@ -43,6 +43,7 @@ function row(over: Partial<Schema<'RemoteDownload'>>): Schema<'RemoteDownload'> 
     finishedAt: at(-60 * 3 + 1),
     delivery: 'notAllowed',
     progress: null,
+    mayAct: false,
     ...over,
   };
 }

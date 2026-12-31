@@ -34,6 +34,7 @@ function queue(fake: FakeRemoteDownloadsApi): void {
     downloadRow({ id: 'r-run', name: '@acme/a', version: '1.2.0', origin: 'bulk', bulk: 'b-1', state: 'running', attempts: 1, files: 1, stored: 1, bytes: 2_202_009 }),
     downloadRow({
       id: 'r-wait',
+      mayAct: true,
       name: 'lodash',
       version: '4.17.21',
       origin: 'person',
@@ -43,7 +44,7 @@ function queue(fake: FakeRemoteDownloadsApi): void {
       nextAttemptAt: '2099-01-01T00:00:00Z',
       failure: downloadFailure({ class: 'upstream_rate_limited', status: 429, attempt: 2, retryAfter: 120 }),
     }),
-    downloadRow({ id: 'r-fail', name: 'left-pad', version: '1.3.0', origin: 'client', occurrences: 14, state: 'failed', attempts: 5, failure: downloadFailure() }),
+    downloadRow({ id: 'r-fail', name: 'left-pad', version: '1.3.0', origin: 'client', mayAct: true, occurrences: 14, state: 'failed', attempts: 5, failure: downloadFailure() }),
     downloadRow({
       id: 'r-tls',
       name: 'internal-tool',
@@ -497,14 +498,23 @@ describe('The tab Downloads of a remote repository', () => {
     expect(status).toHaveBeenCalledWith('Failed downloads that wait again:\u00a01.');
   });
 
-  it('R-CUR-005 a reader retries and cancels only the rows they started and the rows of clients and probes they may fill, and never every failed row', async () => {
+  it('R-CUR-005 R-CUR-012 a row offers Retry or Cancel only where the server says the caller may act on it, and a reader never retries every failed row', async () => {
     const { root } = await open({ manage: false });
     expect(text(root.querySelector('.head-end')!)).not.toContain('Retry all failed');
     expect(rowOf(root, 'lodash').querySelector('td.actions button')?.textContent).toContain('Cancel');
     expect(rowOf(root, 'left-pad').querySelector('td.actions button')?.textContent).toContain('Retry');
-    // Another person's row and a bulk's row offer nothing to a reader.
-    expect(rowOf(root, 'internal-tool').querySelector('td.actions button')).toBeNull();
-    expect(rowOf(root, '@acme/a').querySelector('td.actions button')).toBeNull();
+    for (const name of ['internal-tool', '@acme/a', 'react']) expect(rowOf(root, name).querySelector('td.actions button')).toBeNull();
+  });
+
+  it('R-CUR-005 R-CUR-012 a failed row of a client offers no Retry to a reader whom the server does not let download its version', async () => {
+    const { root } = await open({
+      manage: false,
+      rows: (f) => {
+        f.rows = [downloadRow({ id: 'r-fail', name: 'left-pad', origin: 'client', state: 'failed', failure: downloadFailure() })];
+      },
+    });
+    expect(rowOf(root, 'left-pad')).toBeTruthy();
+    expect(root.querySelector('[data-testid="download-rows"] td.actions button')).toBeNull();
   });
 
   it('R-CUR-012 the bulk of the address stands above its rows with its counters, its bounds and Cancel bulk for a holder of manage', async () => {

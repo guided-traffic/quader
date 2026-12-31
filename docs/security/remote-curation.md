@@ -313,6 +313,7 @@ sequenceDiagram
 - A retry fetches again, so it asks the right a start of the row asks, decided at the retry: the person who started a row retries it
   while it may populate a delivered version, or with `manage`; a starter demoted to Reader retries none of its bulk's versions the rules
   do not deliver (`mayActOnRow`, `TestR_CUR_005_ARetryAsksTheRightAStartAsks`). A cancel only stops work and keeps the starter's path.
+  Each row of the list says whether the caller may act on it (`mayAct`), decided by the same function and without an audit event.
 - A download ahead writes no download statistics and no usage download, so the figures of downloads stay the clients'.
 - A client's failed fetch writes a row of origin `client` at most once per download and at most 60 times per repository, replica and
   minute, whatever the number of files that fail (Q-CUR-19); at most 1,000 such rows stay per repository.

@@ -1393,7 +1393,10 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   alone).
 - A row's representation: `{"id", "name", "version", "origin", "state", "outcome", "attempts", "maxAttempts", "nextAttemptAt",
   "startedBy": {"id", "name"} | null, "bulk", "request", "files", "stored", "present", "refused", "bytes", "failure", "createdAt",
-  "startedAt", "finishedAt", "delivery", "progress"}` (`delivery` as in R-CUR-009, so an examined row says it is not delivered). `startedBy` names a
+  "startedAt", "finishedAt", "delivery", "progress", "mayAct"}` (`delivery` as in R-CUR-009, so an examined row says it is not delivered).
+  `mayAct` says whether the caller may do the act the row's state has, a cancel while it waits or runs, a retry once it failed or was
+  cancelled, as R-CUR-005 decides that act; false for a done row
+  ([Q-CUR-79730](#q-cur-79730--a-row-says-whether-the-caller-may-act-on-it)). `startedBy` names a
   person to those who may set rules and to that person; to other readers it reads `{"id": null, "name": null}` with `origin`.
   `progress` is a running row's run as it goes, `{"bytes", "resumedBytes", "restarted", "total", "bytesPerSecond", "elapsedSeconds"}`
   (`total` and `bytesPerSecond` `null` while unknown; `resumedBytes`, the part of `bytes` a cut run had staged before; `restarted`, why
@@ -1445,7 +1448,8 @@ Acceptance criteria:
   bytes): a row's, a bulk's and the limit's failure for a reader, the starter and a holder of `manage`; `upstreamWithheld` false where
   nothing was kept.
 - Unit (`internal/api/v1`, milliseconds): `TestR_CUR_012_A409NamesNoRowTheCallerIsNotShown`,
-  `TestR_CUR_012_PastItsBoundAPartialReadersListSaysSo`.
+  `TestR_CUR_012_PastItsBoundAPartialReadersListSaysSo`, `TestR_CUR_012_ARowSaysWhetherTheCallerMayActOnIt` (`mayAct` and the answer of the
+  act agree for a reader of the metadata alone, a reader of one name, a reader and a manager; no audit event).
 
 ### R-CUR-013 · A probe's background download is a row of the queue
 Priority: **P1** · Covers: quader-only
@@ -1907,7 +1911,7 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     ([Q-CUR-134](#q-cur-134--a-failures-class-and-step-stand-in-words-with-their-value-in-a-muted-line-of-code-below)), the code, whose failure it is, the file, the address "shown without its query, which can carry a credential", the
     upstream's status, Retry-After, the job and the trace ID; **Copy report**) and to its facts (who started it, where the API
     names a person; queued, started, finished; the files named, stored, already stored and refused; the bytes). A row's one action is
-    **Retry** or **Cancel** by its state, in its action cell
+    **Retry** or **Cancel** by its state, in its action cell, where its `mayAct` is true
     ([Q-CUR-132](#q-cur-132--a-row-offers-retry-or-cancel-by-its-state-to-whom-the-api-lets-change-it-and-a-bulks-line-stands-over-its-rows)).
     The origin **Bulk** links to `?bulk=<id>`, which shows the bulk's line over its rows: what it downloads, its state, "38 of 38
     versions found are queued" ("Versions found –" while nothing is found, as the list's dash), its rows by state, its bounds, who
@@ -3922,18 +3926,17 @@ Status: **Decided by the development agent** — selected from the options below
 owner objects.
 
 Context: R-CUR-005 lets the person who started a row, the holders of `manage` and the administrator retry or cancel it, and a row a probe
-or a client caused whoever may fill that version; the server decides each call. A row has no member that says what the caller may do,
-and the API lists no bulks, only one bulk by its ID. R-UI-163 gives a row with one action its word, a row with several a menu.
+or a client caused whoever may fill that version; the server decides each call. R-UI-163 gives a row with one action its word, a row with
+several a menu.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) One word per row by its state (**Retry** for failed and cancelled, **Cancel** for waiting and running), offered to the row's starter, to a holder of `manage` or the role `admin`, and for a probe's or a client's row that the rules deliver to a caller whose check of `read` and of the repository's `cacheFillAction` passes (a reader's view, which lacks it, asks `read`, the default); the opened row shows the failure without a second **Retry**; a bulk's line only where the address names the bulk (chosen) | The row's one action | One way to each job (the action cell); no action shown that the server refuses in the normal case; a bulk is reached from its rows | The check of the fill is the repository's, not the version's: a grant on some packages only offers **Retry** that the server may refuse, with its problem in the notice |
+| (a) One word per row by its state (**Retry** for failed and cancelled, **Cancel** for waiting and running), offered where the API says that the caller may act on the row ([Q-CUR-79730](#q-cur-79730--a-row-says-whether-the-caller-may-act-on-it)); the opened row shows the failure without a second **Retry**; a bulk's line only where the address names the bulk (chosen) | The row's one action | One way to each job (the action cell); no action shown that the server refuses; a bulk is reached from its rows | A bulk that has no row is reached from nowhere |
 | (b) **Retry** and **Cancel** to every reader, the server's refusal in a notice | Simple | No check | An action offered that the server refuses for most readers |
 | (c) A list of the repository's bulks above the rows | Every bulk at a glance | A bulk without its rows | An API of its own (a list of bulks) that R-CUR-012 does not have |
 
 **Choice:** (a). **Rationale:** R-CUR-018's "and **Retry**" in the opened row and the action cell are one job; the action cell keeps it
-where every other list has it. The development agent would revisit the check of the fill if the API answers each row's actions, and (c)
-if bulks become many per repository. **Revisited for (c)** on 2026-11-24 by
+where every other list has it. **Revisited for (c)** on 2026-11-24 by
 [Q-CUR-168](#q-cur-168--the-tab-downloads-lists-the-repositorys-bulks-over-its-rows-a-failed-one-says-what-failed-and-starts-again):
 a bulk that failed before its first row was reached from nowhere.
 
@@ -7806,6 +7809,27 @@ Context: a bulk makes one row a version. The upstream's answer that a package ha
 
 **Choice:** (a). `upstream_package_mismatch` stays for a file that names another package than the one asked for. A row that runs already ends
 by itself. **Applied in the spec:** R-CUR-011, R-CUR-034; [formats/huggingface.md](formats/huggingface.md) R-HF-002.
+
+### Q-CUR-79730 · A row says whether the caller may act on it
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-RETRYBUTTON-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a retry or a cancel of a row a probe or a client caused needs the right to download that row's version (R-CUR-005), and the list
+shows a row to who reads its name in the metadata. The screen offers an act only to who has it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One member of the row, `mayAct`, for the act its state has, answered by the function that decides the act (chosen)** | The button and its answer cannot differ, per caller, name and version | One question more to the decision point for each row, in process |
+| (b) The screen asks `POST /authz/check` for every row | No new member | The check knows neither the delivery rules nor `cacheFillAction`; at most 100 rows a call |
+| (c) Two members, `mayRetry` and `mayCancel` | Each act apart | A row's state has one act; the second member says nothing the screen can use |
+
+**Choice:** (a). It is a question: a page of rows writes no audit event and runs no statement for it. The act asks the server again and is
+audited there. **Applied in the spec:** R-CUR-012, R-CUR-018. Code: `offersAct` and `mayActOnRow` of
+[remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go), `action` of
+[remote-downloads.ts](../../web/src/app/features/repositories/downloads/remote-downloads.ts). Tests:
+`TestR_CUR_012_ARowSaysWhetherTheCallerMayActOnIt`, and "a row offers Retry or Cancel only where the server says the caller may act on it"
+of [remote-downloads.spec.ts](../../web/src/app/features/repositories/downloads/remote-downloads.spec.ts).
 
 ## What this does not cover
 

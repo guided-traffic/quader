@@ -818,7 +818,8 @@ func (s *Server) downloadError(ctx context.Context, acc *edge.Access, t download
 }
 
 // downloadView is a row as the API answers it (R-CUR-012): startedBy names a person, and the failure says what the upstream wrote,
-// only to those who may set rules and to that person; delivery says whether the rules deliver the version.
+// only to those who may set rules and to that person; delivery says whether the rules deliver the version, mayAct whether the caller may
+// retry or cancel the row.
 func (s *Server) downloadView(ctx context.Context, acc *edge.Access, t downloadTarget, r queue.Row) map[string]any {
 	out := map[string]any{
 		"id": r.ID, "name": r.Name, "version": r.Version, "origin": r.Origin, "state": r.State, "outcome": nullString(string(r.Outcome)),
@@ -827,7 +828,7 @@ func (s *Server) downloadView(ctx context.Context, acc *edge.Access, t downloadT
 		"files": r.Files, "stored": r.Stored, "present": r.Present, "refused": r.Refused, "bytes": r.Bytes, "occurrences": r.Occurrences,
 		"failure":   s.failureFor(ctx, acc, t, r.Failure, r.StartedBy, false),
 		"createdAt": r.CreatedAt.UTC(), "startedAt": nullTime(r.StartedAt), "finishedAt": nullTime(r.FinishedAt),
-		"progress": nil,
+		"progress": nil, "mayAct": offersAct(ctx, acc, t, r),
 	}
 	out["index"] = indexRead(r)
 	if indexRead(r) {
@@ -1261,23 +1262,35 @@ func (s *Server) runningProgress(ctx context.Context, rows []queue.Row) map[stri
 	return out
 }
 
-// mayActOnRow is R-CUR-005's retry and cancel of one row: the holders of manage and the administrator; the person who started the row;
-// a row a probe or a client caused, who may download that version. A retry fetches again, so the starter retries only while it holds
-// the right a start of that row asks, decided now: who may download the version, for one the rules deliver; manage otherwise (a bulk's
-// versions the rules do not deliver). A cancel only stops work and keeps the starter's path.
-func (s *Server) mayActOnRow(ctx context.Context, acc *edge.Access, t downloadTarget, row queue.Row, retry bool) error {
+// actsWithoutManage is R-CUR-005's retry and cancel of one row by who does not manage the repository: the person who started the row; a
+// row a probe or a client caused, who may download that version. A retry fetches again, so the starter retries only while it holds the
+// right a start of that row asks, decided now: who may download the version, for one the rules deliver; manage otherwise (a bulk's
+// versions the rules do not deliver). A cancel only stops work and keeps the starter's path. A question: nothing is audited or counted.
+func actsWithoutManage(ctx context.Context, acc *edge.Access, t downloadTarget, row queue.Row, retry bool) bool {
 	starter := row.StartedBy != "" && row.StartedBy == callerID(ctx)
 	if starter && !retry {
-		return nil
+		return true
 	}
-	if starter || row.Origin == remotecuration.OriginProbe || row.Origin == remotecuration.OriginClient {
-		if t.Rules.Decide(row.Name, row.Version).Delivered &&
-			downloadPopulate(ctx, acc, t.Key, row.Name, row.Version) {
-			return nil
-		}
+	return (starter || row.Origin == remotecuration.OriginProbe || row.Origin == remotecuration.OriginClient) &&
+		t.Rules.Decide(row.Name, row.Version).Delivered && downloadPopulate(ctx, acc, t.Key, row.Name, row.Version)
+}
+
+// mayActOnRow decides a retry or a cancel of one row: actsWithoutManage, else the holders of manage and the administrator.
+func (s *Server) mayActOnRow(ctx context.Context, acc *edge.Access, t downloadTarget, row queue.Row, retry bool) error {
+	if actsWithoutManage(ctx, acc, t, row, retry) {
+		return nil
 	}
 	return mustManage(ctx, acc, t.Key, errs.E(errs.Forbidden, errs.CodeForbidden, "Only the person who started the download, while they "+
 		"may still start it, or who manages "+strconv.Quote(t.Key.String())+", may change it."))
+}
+
+// offersAct is a row's mayAct (R-CUR-012, Q-CUR-79730): whether the caller may do the act the row's state has, a cancel of a waiting or
+// running row and a retry of a failed or cancelled one, as mayActOnRow would answer it, asked without a record. A done row has none.
+func offersAct(ctx context.Context, acc *edge.Access, t downloadTarget, row queue.Row) bool {
+	if row.State == remotecuration.StateDone {
+		return false
+	}
+	return actsWithoutManage(ctx, acc, t, row, !row.State.Active()) || manages(ctx, acc, t.Key)
 }
 
 // rowAct runs a retry or a cancel of one row in an idempotent operation.

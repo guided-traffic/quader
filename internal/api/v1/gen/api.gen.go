@@ -27822,6 +27822,10 @@ type RemoteDownload struct {
 	Malware     *MalwareSummary `json:"malware,omitempty"`
 	MaxAttempts int             `json:"maxAttempts"`
 
+	// MayAct Whether the caller may do the act the row's state has (R-CUR-005): cancel it while it waits or runs, retry it once it failed or
+	// was cancelled; false for a done row. The caller's own; the server decides the act again.
+	MayAct bool `json:"mayAct"`
+
 	// Name The package; for a read of the index (`index` true) the level whose index it reads, as the levels API spells it.
 	Name          string     `json:"name"`
 	NextAttemptAt *time.Time `json:"nextAttemptAt"`

@@ -32096,6 +32096,11 @@ export interface components {
              */
             delivery: "delivered" | "blocked" | "notAllowed" | "outsideRange";
             /**
+             * @description Whether the caller may do the act the row's state has (R-CUR-005): cancel it while it waits or runs, retry it once it failed or
+             *     was cancelled; false for a done row. The caller's own; the server decides the act again.
+             */
+            mayAct: boolean;
+            /**
              * @description The malware state of the version the row names, once the repository holds it (R-MAL-039); absent for a row of no version or
              *     of a version not stored, and while the scanning is off.
              */

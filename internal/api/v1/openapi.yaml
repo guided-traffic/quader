@@ -61876,7 +61876,7 @@ components:
       additionalProperties: false
       description: A row of a remote repository's download queue (R-CUR-011, R-CUR-012).
       required: [id, name, version, origin, state, outcome, attempts, maxAttempts, nextAttemptAt, startedBy, bulk, request, files, stored,
-        present, refused, bytes, occurrences, failure, createdAt, startedAt, finishedAt, delivery, index, progress]
+        present, refused, bytes, occurrences, failure, createdAt, startedAt, finishedAt, delivery, index, progress, mayAct]
       properties:
         id:
           type: string
@@ -61963,6 +61963,11 @@ components:
           enum: [delivered, blocked, notAllowed, outsideRange]
           x-enum-varnames: [DownloadDeliveryDelivered, DownloadDeliveryBlocked, DownloadDeliveryNotAllowed, DownloadDeliveryOutsideRange]
           description: Whether the delivery rules deliver the version (R-CUR-009); a row that fetches what they do not deliver stores it for examination.
+        mayAct:
+          type: boolean
+          description: |
+            Whether the caller may do the act the row's state has (R-CUR-005): cancel it while it waits or runs, retry it once it failed or
+            was cancelled; false for a done row. The caller's own; the server decides the act again.
         malware:
           $ref: "#/components/schemas/MalwareSummary"
           description: |

@@ -130,11 +130,6 @@ export class RemoteDownloads {
 
   /** The qualified name `<project>/<key>` of the remote repository. */
   readonly repository = input.required<string>();
-  /**
-   * The action a client's fill needs in this repository (`remote.cacheFillAction`, R-AUTHZ-008): the full document has it; a reader's
-   * view does not, and then the default, `read`, is asked.
-   */
-  readonly fillAction = input<'read' | 'deploy'>('read');
   /** The repository holds images: a mark counts an image's parts, not files (R-UI-255). */
   readonly image = input(false);
   /**
@@ -264,23 +259,18 @@ export class RemoteDownloads {
   /** The reader's principal, for the syncs' "Set up by you". */
   protected readonly selfId = this.self;
   /**
-   * What the caller may do in the repository (R-CUR-005): `manage` (the roles Maintainer and Owner) or the system role `admin`, and
-   * the fill of a client, which retries and cancels a row a probe or a client caused.
+   * Whether the caller holds `manage` on the repository (the roles Maintainer and Owner) or the system role `admin`, for the acts on its
+   * bulks, its syncs and every failed row (R-CUR-005); a row says itself whether the caller may act on it.
    */
   private readonly rights = resource({
-    params: () => ({ repository: this.repository(), fill: this.fillAction() }),
-    loader: async ({ params }) => {
-      if (this.session.state() !== 'authenticated') return { manage: false, fill: false };
-      const [manage, read, fill] = await this.session.check([
-        { repository: params.repository, action: 'manage' },
-        { repository: params.repository, action: 'read' },
-        { repository: params.repository, action: params.fill },
-      ]);
-      return { manage: !!manage || this.session.hasRole('admin'), fill: !!read && !!fill };
+    params: () => this.repository(),
+    loader: async ({ params: repository }) => {
+      if (this.session.state() !== 'authenticated') return false;
+      const [manage] = await this.session.check([{ repository, action: 'manage' }]);
+      return !!manage || this.session.hasRole('admin');
     },
   });
-  protected readonly manager = computed(() => valueOf(this.rights)?.manage ?? false);
-  private readonly mayFill = computed(() => valueOf(this.rights)?.fill ?? false);
+  protected readonly manager = computed(() => valueOf(this.rights) ?? false);
   /** The bulk's failure, kept while it reads again (R-UI-216); the caller's rights are read again with it (Q-UI-1196). */
   protected readonly bulkFailure = failureOf(this.bulkRead, { also: [this.rights] });
 
@@ -685,16 +675,12 @@ export class RemoteDownloads {
   protected readonly startingText = $localize`:@@downloads.progress.starting:Started; the first figures follow in a moment.`;
 
   /**
-   * The row's one action (R-UI-163): **Retry** for a failed or cancelled row, **Cancel** for one that waits or runs, to the person
-   * who started it, a holder of `manage` and the administrator, and for a row a probe or a client caused to whoever may fill the
-   * repository with that version (R-CUR-005). The server decides again.
+   * The row's one action (R-UI-163): **Retry** for a failed or cancelled row, **Cancel** for one that waits or runs, where the server
+   * says that the caller may act on it (`mayAct`, R-CUR-012). The server decides again.
    */
   protected action(r: RemoteDownload): 'retry' | 'cancel' | null {
-    const kind = downloadRetryable(r.state) ? 'retry' : downloadActive(r.state) ? 'cancel' : null;
-    if (kind === null) return null;
-    const own = !!r.startedBy?.id && r.startedBy.id === this.self();
-    const caused = (r.origin === 'probe' || r.origin === 'client') && r.delivery === 'delivered' && this.mayFill();
-    return own || this.manager() || caused ? kind : null;
+    if (!r.mayAct) return null;
+    return downloadRetryable(r.state) ? 'retry' : downloadActive(r.state) ? 'cancel' : null;
   }
 
   protected isBusy(r: RemoteDownload): boolean {

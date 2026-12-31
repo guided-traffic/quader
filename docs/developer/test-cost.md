@@ -12530,3 +12530,12 @@ Measured on the second development machine (`darwin/arm64`), the integration tes
 | Integration, area `virtual` | a subtest of `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent`, on its replica: ten batches over the management API | 1.2 s | three npm packages of about 200 bytes, upstreams that count | the `integration` leg 1.2 s |
 
 No end-to-end case: no client does anything different. With 25 formats the same, for the check of a batch knows no format.
+
+## 773. What the acts a download's row offers add (SRF-RETRYBUTTON-1, 2026-12-31)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_CUR_012_ARowSaysWhetherTheCallerMayActOnIt`: four callers and seven rows over the real decision point | below 0.01 s | seven rows in memory | none measurable |
+| Web unit | the case of `remote-downloads.spec.ts` on the acts a row offers | below 0.2 s | the fake API, five rows | none measurable |
+
+No integration and no end-to-end case, and nothing for another format.

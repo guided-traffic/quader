@@ -63,6 +63,7 @@ export function row(over: Partial<Row>): Row {
     finishedAt: null,
     delivery: 'delivered',
     progress: null,
+    mayAct: true,
     ...over,
   };
 }
@@ -143,11 +144,18 @@ export interface Reader {
   readonly name: string | null;
 }
 
-/** A row's or a bulk's failure for a reader: the starter reads it whole, as a holder of manage does. */
+/**
+ * A row or a bulk for a reader: the starter reads its failure whole, as a holder of manage does. A row says whether the reader may retry
+ * or cancel it (R-CUR-012): those two, and of a delivered version a probe or a client asked for whoever may download it, which the
+ * fixture's own `mayAct` says.
+ */
 export function readBy<T extends Row | Bulk>(item: T, who: Reader): T {
   const by = item.startedBy?.id;
   const upstream = who.manager || (!!by && by === who.me.id);
-  return { ...item, failure: item.failure && asRead(item.failure, upstream, upstream || who.config, who.name) };
+  const read = { ...item, failure: item.failure && asRead(item.failure, upstream, upstream || who.config, who.name) };
+  if (!('mayAct' in item)) return read;
+  const caused = (item.origin === 'probe' || item.origin === 'client') && item.delivery === 'delivered' && item.mayAct;
+  return { ...read, mayAct: item.state !== 'done' && (upstream || caused) };
 }
 
 type Stage = Schema<'RemoteDownloadStage'>;
@@ -297,6 +305,8 @@ export function queueRows(): Row[] {
       name: '@internal/build-tooling-and-release-automation-scripts',
       version: '2.0.0',
       origin: 'probe',
+      // A reader who may not download this package is offered no Retry beside a row that has one.
+      mayAct: false,
       state: 'failed',
       attempts: 5,
       finishedAt: at(-6),
