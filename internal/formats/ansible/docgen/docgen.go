@@ -9,10 +9,11 @@
 // three literals at once and dropped, so the memory held is the literals and the Markdown, not the sources. The Ansible markup of the prose is
 // converted by [RenderMarkup] when an answer is made; nothing stored is HTML.
 //
-// The package is a leaf: it imports the standard library, the leaves rows and yamlscan and the YAML module.
+// The package is a leaf: it imports the standard library, the leaves rows, yamlscan and workmem and the YAML module.
 package docgen
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -137,14 +138,17 @@ type Generator struct {
 	// roleSpecs are the files below a role's meta/ that can hold its argument specs (R-ANS-052).
 	roleSpecs map[string]map[string][]byte
 	changelog *ChangelogReader
+	room      *room
 }
 
-// NewGenerator returns a generator that reads under lim.
-func NewGenerator(lim Limits) *Generator {
+// NewGenerator returns a generator that reads under lim. What it keeps and builds is charged to the request ctx carries, and ctx is asked
+// for nothing else (Q-ANS-175). The caller calls [Generator.Release] when it is done.
+func NewGenerator(ctx context.Context, lim Limits) *Generator {
+	r := newRoom(ctx)
 	return &Generator{
-		lim: lim, items: map[string]*item{}, sidecars: map[string][]byte{}, markdown: map[string][]byte{},
+		lim: lim, room: r, items: map[string]*item{}, sidecars: map[string][]byte{}, markdown: map[string][]byte{},
 		roles: map[string]bool{}, roleDocs: map[string][]byte{}, cutPaths: map[string]bool{},
-		fragments: map[fragmentKey]fragment{}, roleSpecs: map[string]map[string][]byte{}, changelog: newChangelogReader(math.MaxInt64),
+		fragments: map[fragmentKey]fragment{}, roleSpecs: map[string]map[string][]byte{}, changelog: newChangelogReader(r, math.MaxInt64),
 	}
 }
 
@@ -171,8 +175,15 @@ func (g *Generator) Wants(p string, size int64) (maxBytes int64, ok bool) {
 		return 0, false
 	}
 	g.held += n
+	if !g.room.hold(n) {
+		return 0, false // the pass ends with the guard's refusal, in Build
+	}
 	return n, true
 }
+
+// Release gives back what the generator is charged. [Generator.Build] does so at its end; a caller whose archive is refused before does it
+// here.
+func (g *Generator) Release() { g.room.close() }
 
 // wants is the decision of Wants without the reservation: whether p is read and the most bytes of it.
 func (g *Generator) wants(p string) (int64, bool) {
@@ -315,7 +326,11 @@ func noItem(typ, file string) bool {
 }
 
 // release gives back n bytes of what Wants reserved.
-func (g *Generator) release(n int64) { g.held = max(g.held-n, 0) }
+func (g *Generator) release(n int64) {
+	n = min(n, g.held)
+	g.held -= n
+	g.room.dropped(n)
+}
 
 // validName reports whether s matches ^(?!.*__)[a-z_][0-9a-z_]*$.
 func validName(s string) bool {
@@ -360,11 +375,17 @@ func (g *Generator) HasChangelog() bool { return g.changelog.Seen() }
 // "README.md"; the README is read when it is a Markdown file at the root of the archive or directly in docs/. collection is the full name
 // the manifest declares, "<namespace>.<name>": the fragments of that collection are merged (R-ANS-051), and the changelog names what a
 // release added by it (R-ANS-053). The order of entries, files and warnings is deterministic, the bounds are applied and the warnings
-// collected.
-func (g *Generator) Build(readmeName, collection string) rows.DocSet {
+// collected. The error is the memory guard's refusal alone, which says nothing of the archive: there is no documentation then, and the caller
+// stores nothing without it. The set stays charged to the request, which holds it until it is stored.
+func (g *Generator) Build(readmeName, collection string) (rows.DocSet, error) {
+	defer g.Release()
 	g.collection = collection
 	set := rows.DocSet{Source: rows.DocSourceGenerated, Generator: Version}
-	set.Changelog = g.changelog.Changelog(collection)
+	changelog, err := g.changelog.Changelog(collection)
+	if err != nil {
+		return rows.DocSet{}, err
+	}
+	set.Changelog = changelog
 	for _, w := range g.changelog.Warnings() {
 		g.warns.add(w.Path, w.Code, w.Message)
 	}
@@ -377,7 +398,10 @@ func (g *Generator) Build(readmeName, collection string) rows.DocSet {
 	set.Entries = entries
 	set.Fragments = g.Fragments()
 	set.Warnings, set.MoreWarnings = g.warns.list, g.warns.more
-	return set
+	if err := g.room.result(setSize(&set)); err != nil {
+		return rows.DocSet{}, err
+	}
+	return set, nil
 }
 
 // entries builds the entries in type and name order under the bounds of a version.
@@ -399,6 +423,9 @@ func (g *Generator) entries(total *int64, set *rows.DocSet) []rows.DocEntry {
 	sort.Strings(keys)
 	versionFull := false
 	for _, k := range keys {
+		if g.room.err != nil {
+			return nil
+		}
 		if int64(len(out)) >= g.lim.EntriesPerVersion {
 			set.Truncated = true
 			g.warns.add("", CodeEntriesTruncated, fmt.Sprintf("only the first %d entries are kept", g.lim.EntriesPerVersion))
@@ -438,6 +465,7 @@ func (g *Generator) entry(it *item) (e rows.DocEntry) {
 	if it.cut {
 		return e
 	}
+	defer g.room.drop(g.room.mark())
 	examples, docNode, retNode := g.sources(it)
 	if docNode == nil {
 		return e
@@ -473,7 +501,7 @@ func (g *Generator) sources(it *item) (examples string, docNode, retNode *yamlNo
 	var sidecar *yamlNode
 	for _, ext := range []string{".yml", ".yaml"} {
 		if body, ok := g.sidecars[it.path+ext]; ok {
-			n, err := parseYAML(string(body))
+			n, err := g.room.parseYAML(string(body))
 			if err != nil {
 				g.warns.add(it.path+ext, CodeYAMLRefused, err.Error())
 			} else {
@@ -497,7 +525,7 @@ func (g *Generator) sources(it *item) (examples string, docNode, retNode *yamlNo
 		case side:
 			if n.Kind == scalarKind {
 				txt = n.Value
-				parsed, err := parseYAML(txt)
+				parsed, err := g.room.parseYAML(txt)
 				if err != nil {
 					g.warns.add(it.path+".yml", CodeYAMLRefused, err.Error())
 					return nil, txt
@@ -517,7 +545,7 @@ func (g *Generator) sources(it *item) (examples string, docNode, retNode *yamlNo
 			g.warns.add(it.path+".py", CodeNotRead, notReadMessage(key, lit.line))
 			return nil, ""
 		}
-		parsed, err := parseYAML(lit.text)
+		parsed, err := g.room.parseYAML(lit.text)
 		if err != nil {
 			g.warns.add(it.path+".py", CodeYAMLRefused, key+": "+err.Error())
 			return nil, lit.text
@@ -554,6 +582,7 @@ func (g *Generator) role(name string) rows.DocEntry {
 	e := rows.DocEntry{Type: "role", Name: name}
 	var w searchWords
 	w.add(searchName(name))
+	defer g.room.drop(g.room.mark())
 	if eps, short, ok := g.entryPoints(name, &w); ok {
 		if blob, err := roleDoc(eps); err == nil && int64(len(blob)) <= g.lim.Entry {
 			e.HasDocs, e.Doc, e.ShortDescription = true, blob, short

@@ -1,6 +1,7 @@
 package docgen
 
 import (
+	"context"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
@@ -16,11 +17,13 @@ type ArchiveTextsReader struct {
 	fragments *Generator
 }
 
-// NewArchiveTextsReader returns an empty reader that keeps at most ChangelogHeld bytes of changelogs and fragmentsHeld of fragments.
-func NewArchiveTextsReader() *ArchiveTextsReader {
+// NewArchiveTextsReader returns an empty reader that keeps at most ChangelogHeld bytes of changelogs and fragmentsHeld of fragments,
+// charged to the request ctx carries. The caller calls [ArchiveTextsReader.Release] when it is done.
+func NewArchiveTextsReader(ctx context.Context) *ArchiveTextsReader {
 	lim := DefaultLimits()
 	lim.Held = fragmentsHeld
-	return &ArchiveTextsReader{changelog: NewChangelogReader(), fragments: NewGenerator(lim)}
+	g := NewGenerator(ctx, lim)
+	return &ArchiveTextsReader{changelog: newChangelogReader(g.room, ChangelogHeld), fragments: g}
 }
 
 // Wants implements the tap.
@@ -44,7 +47,20 @@ func isFragmentSource(p string) bool {
 	return strings.HasPrefix(p, "plugins/doc_fragments/") && strings.HasSuffix(p, ".py")
 }
 
-// Texts builds what was read of the collection named collection ("<namespace>.<name>").
-func (r *ArchiveTextsReader) Texts(collection string) rows.ArchiveTexts {
-	return rows.ArchiveTexts{Changelog: r.changelog.Changelog(collection), Fragments: r.fragments.Fragments()}
+// Texts builds what was read of the collection named collection ("<namespace>.<name>"). The error is the memory guard's refusal alone.
+// What it returns stays charged to the request, which holds it until it is stored.
+func (r *ArchiveTextsReader) Texts(collection string) (rows.ArchiveTexts, error) {
+	defer r.Release()
+	changelog, err := r.changelog.Changelog(collection)
+	if err != nil {
+		return rows.ArchiveTexts{}, err
+	}
+	texts := rows.ArchiveTexts{Changelog: changelog, Fragments: r.fragments.Fragments()}
+	if err := r.fragments.room.result(textsSize(texts)); err != nil {
+		return rows.ArchiveTexts{}, err
+	}
+	return texts, nil
 }
+
+// Release gives back what the reader is charged, as Texts does at its end.
+func (r *ArchiveTextsReader) Release() { r.fragments.Release() }

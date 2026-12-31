@@ -24,7 +24,7 @@ const testCollection = "acme.tools"
 // buildAs is build for the collection named collection.
 func buildAs(t testing.TB, lim docgen.Limits, readme, collection string, members map[string]string) rows.DocSet {
 	t.Helper()
-	g := docgen.NewGenerator(lim)
+	g := docgen.NewGenerator(t.Context(), lim)
 	paths := make([]string, 0, len(members))
 	for p := range members {
 		paths = append(paths, p)
@@ -41,7 +41,11 @@ func buildAs(t testing.TB, lim docgen.Limits, readme, collection string, members
 		}
 		g.Take(p, body)
 	}
-	return g.Build(readme, collection)
+	set, err := g.Build(readme, collection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return set
 }
 
 func sortStrings(s []string) {

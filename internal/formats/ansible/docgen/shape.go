@@ -42,11 +42,15 @@ const (
 var errYAMLRefused = errors.New("the YAML uses an anchor, an alias, a tag or a merge key, or is too large or too deep")
 
 // parseTree builds the node tree of text for a caller that admits maxNodes nodes and counts them. A text whose indicators are more than
-// indicatorsPerNode times that is refused here, before a tree of it is built.
-func parseTree(text string, maxNodes int) (root yaml.Node, err error) {
+// indicatorsPerNode times that is refused here, before a tree of it is built, and the tree is charged before it is.
+func (r *room) parseTree(text string, maxNodes int) (root yaml.Node, err error) {
 	doc := []byte(text)
-	if yamlscan.Indicators(doc) > indicatorsPerNode*maxNodes {
+	indicators := yamlscan.Indicators(doc)
+	if indicators > indicatorsPerNode*maxNodes {
 		return root, errYAMLRefused
+	}
+	if err := r.tree(len(doc), indicators); err != nil {
+		return root, err
 	}
 	if err := yaml.Unmarshal(doc, &root); err != nil {
 		return root, errors.New("the text is not valid YAML")
@@ -55,11 +59,13 @@ func parseTree(text string, maxNodes int) (root yaml.Node, err error) {
 }
 
 // parseYAML parses text and checks the tree against the refusals. An empty document is a nil node.
-func parseYAML(text string) (*yaml.Node, error) { return parseYAMLWithin(text, maxYAMLNodes) }
+func (r *room) parseYAML(text string) (*yaml.Node, error) {
+	return r.parseYAMLWithin(text, maxYAMLNodes)
+}
 
 // parseYAMLWithin is parseYAML with another bound of nodes: a changelog holds more nodes than a plugin's documentation (R-ANS-053).
-func parseYAMLWithin(text string, maxNodes int) (*yaml.Node, error) {
-	root, err := parseTree(text, maxNodes)
+func (r *room) parseYAMLWithin(text string, maxNodes int) (*yaml.Node, error) {
+	root, err := r.parseTree(text, maxNodes)
 	if err != nil {
 		return nil, err
 	}
@@ -99,8 +105,8 @@ func parseYAMLWithin(text string, maxNodes int) (*yaml.Node, error) {
 // alias. Every node of the expanded tree counts against maxYAMLNodes, its depth against maxYAMLDepth and its text against maxExpandedText,
 // so an alias bomb is refused by the copies it would make. A tag and a merge key stay refused. Only these files are read this way, as
 // ansible-doc reads the specs; DOCUMENTATION, RETURN and a changelog keep the refusals.
-func parseYAMLExpanded(text string) (*yaml.Node, error) {
-	root, err := parseTree(text, maxYAMLNodes)
+func (r *room) parseYAMLExpanded(text string) (*yaml.Node, error) {
+	root, err := r.parseTree(text, maxYAMLNodes)
 	if err != nil {
 		return nil, err
 	}
@@ -112,6 +118,11 @@ func parseYAMLExpanded(text string) (*yaml.Node, error) {
 	expand = func(n *yaml.Node, depth int) (*yaml.Node, error) {
 		if nodes++; nodes > maxYAMLNodes || depth > maxYAMLDepth {
 			return nil, errYAMLRefused
+		}
+		if nodes%expandStep == 1 { // the copy, beside the tree it is made of
+			if err := r.charge(expandStep * yamlscan.NodeBytes); err != nil {
+				return nil, err
+			}
 		}
 		for n.Kind == yaml.AliasNode {
 			if n.Alias == nil {

@@ -1488,6 +1488,10 @@ decoded under bounds ([Q-ANS-58](#q-ans-58--the-generator-scans-the-python-sourc
   the member and the code, `truncated` is set when entries were dropped, and the import task of the publish carries the warnings as messages of level
   `WARNING` (R-ANS-009; at most 100 warnings, the rest counted in one last message). The documentation is a convenience; a collection that
   `ansible-galaxy collection build` accepted is never refused for its documentation.
+- **Memory.** The texts the generator keeps, the trees it builds and, until it is stored, the documentation it returns are charged to the request's work memory (Q-ANS-175,
+  [Q-ARCH-1080](../architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)). A replica without
+  room answers `503 server_busy` and stores nothing, no failed import task included; documentation is never left out for want of memory. The
+  fill of a remote and the read of an entry that takes over fragments (R-ANS-063) answer alike.
 - **Determinism.** The same archive gives the same rows, entry by entry (the order of the entries is by type, then name); the `generator` column is the
   integer the package constant `docgen.Version` holds, bumped by a change of the generator's output. The reindex rebuilds a row whose `generator`
   is below the constant (R-ANS-012's job reads the archive anyway).
@@ -5239,7 +5243,7 @@ counts the bytes that may begin a node, those of prose too.
 **Choice:** (a). A refusal is the warning `docs_yaml_refused`: the entry is listed without documentation, a changelog.yaml gives way to the
 next source, and no publish is refused.
 
-### Q-ANS-175 · The generator takes no context
+### Q-ANS-175 · The generator's loops ask no context
 
 Status: **Decided by the development agent on 2026-12-23** — it stands until the owner objects. R-ANS-034.
 
@@ -5249,6 +5253,15 @@ Status: **Decided by the development agent on 2026-12-23** — it stands until t
 | (b) `Build(ctx, …)`, asked in every loop | Ends with its request | A parameter through a leaf package for work of at most seconds |
 
 **Choice:** (a).
+
+Amended on 2026-12-31 (package SRF-ANSMEM-1): the generator is given the context when it is made, for the charge of its memory alone; its loops
+do not ask it. What it holds is charged by `room` of [room.go](../../../internal/formats/ansible/docgen/room.go): the texts it keeps before they
+are read, the tree of a YAML text by its indicators (`yamlscan.TreeCost`) before it is built, a fragment of another collection by its values
+(`workmem.JSONCost`) before it is decoded. A tree is given back when it is shaped; that of a fragment kept for the next entry stays charged
+until the pass ends, since it is above what the shape holds. What a pass returns, the documentation of an archive, is charged by its size and
+stays charged until the request that stores it ends. A job outside a request charges nothing
+([H-4836](../../security/ansible-documentation.md#h-4836--a-reindex-builds-documentation-without-a-charge)). Not chosen: fragments kept as JSON and decoded at each merge, since thousands of
+entries may name one, and lower bounds, which would cost real collections their fragments.
 
 ### Q-ANS-176 · The compression ratio of a collection or role archive is the archive's, not a member's
 
@@ -5289,7 +5302,8 @@ field at 1,000 nodes.
 | (c) Scan the text for the key without a tree | No memory to bound | A YAML reader of Quader's own |
 
 **Choice:** (a). The file is kept beside its digest, so only the archive's ratio applies to it. The largest real one, of `community.general`
-8.6.11, holds 229,667 bytes, 4,177 indicators and 7,204 nodes.
+8.6.11, holds 229,667 bytes, 4,177 indicators and 7,204 nodes. The tree is charged to the request by its indicators before it is built
+([Q-ANS-175](#q-ans-175--the-generators-loops-ask-no-context)); without room the import is `503 server_busy`, never an empty field.
 
 ### Q-ANS-178 · A bound an upstream's archive crosses is named as Quader's
 

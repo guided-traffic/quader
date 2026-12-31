@@ -17,13 +17,13 @@ func TestR_ANS_053_AChangelogOfManyCategoriesConvertsInLinearTime(t *testing.T) 
 		for i := range keys {
 			fmt.Fprintf(&b, "      k%06d: x\n", i)
 		}
-		c := NewChangelogReader()
+		c := NewChangelogReader(t.Context())
 		c.Take(changelogYAML, []byte(b.String()))
 		return c
 	}
 	small, big := reader(20_000/growthFactor), reader(20_000)
-	growth(t, "a changelog's categories", func() { small.Changelog("ns.coll") }, func() { big.Changelog("ns.coll") })
-	if cl := big.Changelog("ns.coll"); cl == nil || !strings.Contains(cl.Body, "### K019999\n\n- x\n") {
+	growth(t, "a changelog's categories", func() { _, _ = small.Changelog("ns.coll") }, func() { _, _ = big.Changelog("ns.coll") })
+	if cl, err := big.Changelog("ns.coll"); err != nil || cl == nil || !strings.Contains(cl.Body, "### K019999\n\n- x\n") {
 		t.Fatalf("the last category is missing: %v", cl)
 	}
 }

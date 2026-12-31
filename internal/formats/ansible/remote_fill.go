@@ -61,7 +61,8 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	}
 	// The changelog and the fragments are read in the same pass (R-ANS-053, R-ANS-063): the upstream's docs-blob carries neither, and the
 	// rest of a remote's documentation stays the upstream's.
-	texts := docgen.NewArchiveTextsReader()
+	texts := docgen.NewArchiveTextsReader(ctx)
+	defer texts.Release()
 	arc, err := collection.ReadArchive(ctx, body, lim, collection.WithTap(texts))
 	if err != nil {
 		var ce *collection.Error
@@ -79,7 +80,10 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
 			"The upstream served an archive for "+t.ns+"."+t.name+" "+t.version+" that declares "+arc.Namespace+"."+arc.Name+" "+arc.Version+" (identity_mismatch).")
 	}
-	read := texts.Texts(t.ns + "." + t.name)
+	read, err := texts.Texts(t.ns + "." + t.name)
+	if err != nil {
+		return nil, err
+	}
 	return &formats.Inspection{
 		Package: t.ns + "." + t.name, Version: t.version,
 		Properties: map[string]string{
@@ -287,11 +291,12 @@ func boundCrossed(of, detail string, cause error) error {
 // GitHub serves starts, is passed over, and any other is refused (Q-ANS-179). It returns what the archive says of the role (R-ANS-056),
 // read from the files of its meta directory as the pass meets them; a fact that cannot be read is no refusal.
 func checkRoleArchive(ctx context.Context, body io.Reader, lim untrusted.Limits, of string) (rows.RoleArchive, error) {
+	facts := docgen.NewRoleArchiveReader(ctx) // the request's: a wait for room is none of the archive's time
+	defer facts.Release()
 	ctx, cancel := lim.Context(ctx)
 	defer cancel()
 	tr := untrusted.NewTarGz(ctx, body, lim, untrusted.ContainedSymlinks(), untrusted.GlobalHeaders())
 	defer tr.Close()
-	facts := docgen.NewRoleArchiveReader()
 	refused := func(err error) (rows.RoleArchive, error) {
 		if e, ok := errs.As(err); ok && e.Kind == errs.TooLarge {
 			return rows.RoleArchive{}, boundCrossed(of, e.Detail, err)
@@ -301,7 +306,7 @@ func checkRoleArchive(ctx context.Context, body io.Reader, lim untrusted.Limits,
 	for {
 		e, err := tr.Next()
 		if errors.Is(err, io.EOF) && !untrusted.IsRefused(err) && !untrusted.IsTooLarge(err) {
-			return facts.Facts(), nil
+			return facts.Facts()
 		}
 		if err != nil {
 			if untrusted.IsRefused(err) || untrusted.IsTooLarge(err) {

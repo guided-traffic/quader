@@ -1,6 +1,7 @@
 package docgen
 
 import (
+	"context"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -58,18 +59,26 @@ type ChangelogReader struct {
 	// held is what the reader keeps or has reserved, at most max; dropped says a changelog member did not fit and was not read.
 	held, max int64
 	dropped   bool
+	room      *room
 }
 
 // ChangelogHeld is the most bytes a reader used alone keeps: four changelog members and the configuration at their bounds. An archive
 // names a changelog in a handful of places, but the root's and docs/'s names are matched without regard to case, so it can name hundreds.
 const ChangelogHeld = 4*(ChangelogSource+1) + changelogConfigSource + 1
 
-// NewChangelogReader returns an empty reader that keeps at most ChangelogHeld bytes.
-func NewChangelogReader() *ChangelogReader { return newChangelogReader(ChangelogHeld) }
+// NewChangelogReader returns an empty reader that keeps at most ChangelogHeld bytes, charged to the request ctx carries. The caller calls
+// [ChangelogReader.Release] when it is done.
+func NewChangelogReader(ctx context.Context) *ChangelogReader {
+	return newChangelogReader(newRoom(ctx), ChangelogHeld)
+}
 
-// newChangelogReader returns a reader that keeps at most held bytes; the generator's own reserves against the generator's budget.
-func newChangelogReader(held int64) *ChangelogReader {
-	return &ChangelogReader{bodies: map[string][]byte{}, max: held}
+// Release gives back what the reader is charged.
+func (c *ChangelogReader) Release() { c.room.close() }
+
+// newChangelogReader returns a reader that keeps at most held bytes; the generator's own reserves against the generator's budget and
+// shares its room.
+func newChangelogReader(r *room, held int64) *ChangelogReader {
+	return &ChangelogReader{room: r, bodies: map[string][]byte{}, max: held}
 }
 
 // changelogKind is the kind of a changelog member: "yaml", "md", "rst", or "" for any other member. A Markdown or reStructuredText
@@ -105,6 +114,9 @@ func (c *ChangelogReader) Wants(p string, size int64) (int64, bool) {
 		return 0, false
 	}
 	c.held += n
+	if !c.room.hold(n) {
+		return 0, false // the pass ends with the guard's refusal, in Changelog
+	}
 	return n, true
 }
 
@@ -137,8 +149,8 @@ func (c *ChangelogReader) Warnings() []rows.DocWarning { return c.warns }
 func (c *ChangelogReader) Seen() bool { return len(c.bodies) > 0 || c.dropped }
 
 // Changelog builds the changelog of the collection named collection ("<namespace>.<name>"); nil when the archive holds none that can be
-// read.
-func (c *ChangelogReader) Changelog(collection string) *rows.DocChangelog {
+// read. The error is the memory guard's refusal alone.
+func (c *ChangelogReader) Changelog(collection string) (*rows.DocChangelog, error) {
 	c.warns = nil
 	for _, kind := range []string{"yaml", "md", "rst"} {
 		names := make([]string, 0, 1)
@@ -149,12 +161,16 @@ func (c *ChangelogReader) Changelog(collection string) *rows.DocChangelog {
 		}
 		sort.Strings(names)
 		for _, p := range names {
-			if out := c.one(p, kind, collection); out != nil {
-				return out
+			out := c.one(p, kind, collection)
+			if c.room.err != nil {
+				return nil, c.room.err
+			}
+			if out != nil {
+				return out, nil
 			}
 		}
 	}
-	return nil
+	return nil, c.room.err
 }
 
 func (c *ChangelogReader) warn(p, code, msg string) {
@@ -162,6 +178,7 @@ func (c *ChangelogReader) warn(p, code, msg string) {
 }
 
 func (c *ChangelogReader) one(p, kind, collection string) *rows.DocChangelog {
+	defer c.room.drop(c.room.mark())
 	body := c.bodies[p]
 	over := int64(len(body)) > int64(changelogSource)
 	if over {
@@ -183,12 +200,12 @@ func (c *ChangelogReader) one(p, kind, collection string) *rows.DocChangelog {
 		c.warn(p, CodeChangelogTooLarge, "the changelog is larger than 4 MiB and is not read")
 		return nil
 	}
-	n, err := parseYAMLWithin(string(body), maxChangelogNodes)
+	n, err := c.room.parseYAMLWithin(string(body), maxChangelogNodes)
 	if err != nil {
 		c.warn(p, CodeYAMLRefused, err.Error())
 		return nil
 	}
-	md, cut, ok := renderChangelog(n, collection, readChangelogConfig(c.config))
+	md, cut, ok := renderChangelog(n, collection, c.room.readChangelogConfig(c.config))
 	if !ok {
 		c.warn(p, CodeChangelogUnread, "the changelog has no releases")
 		return nil
@@ -244,12 +261,12 @@ type changelogConfig struct {
 
 // readChangelogConfig reads changelogs/config.yaml; a file that is absent, past its bound or not readable gives antsibull-changelog's
 // defaults, and nothing in it is a reason to refuse the changelog.
-func readChangelogConfig(body []byte) changelogConfig {
+func (r *room) readChangelogConfig(body []byte) changelogConfig {
 	out := changelogConfig{prelude: "release_summary", preludeTitle: "Release Summary", trivial: "trivial", sections: changelogDefaultSections[:]}
 	if body == nil || len(body) > changelogConfigSource || !utf8.Valid(body) {
 		return out
 	}
-	n, err := parseYAMLWithin(string(body), maxChangelogConfigNodes)
+	n, err := r.parseYAMLWithin(string(body), maxChangelogConfigNodes)
 	if err != nil {
 		return out
 	}

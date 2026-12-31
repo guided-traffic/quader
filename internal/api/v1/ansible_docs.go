@@ -208,7 +208,7 @@ func (s *Server) docsReadOf(ctx context.Context, ps PackageServices, scopeOf fun
 				f.virtuals = append(f.virtuals, n)
 			}
 		}
-		d.fragments = docgen.NewForeign(name, func(coll string) (*docgen.Holding, error) { return f.hold(ctx, coll) })
+		d.fragments = docgen.NewForeign(ctx, name, func(coll string) (*docgen.Holding, error) { return f.hold(ctx, coll) })
 	}
 	return d
 }
@@ -580,6 +580,7 @@ func (s *Server) GetPackageVersionDocEntry(w http.ResponseWriter, r *http.Reques
 	var taken []docgen.Taken
 	if err == nil {
 		e.Doc, taken, err = d.fragments.Merge(e.Doc)
+		d.fragments.Release()
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

@@ -69,7 +69,11 @@ func (g *Generator) fragmentOf(slug string) (key fragmentKey, ok bool) {
 func (g *Generator) fragment(key fragmentKey) fragment {
 	f, done := g.fragments[key]
 	if !done {
-		f = g.readFragment(key.it, key.attr)
+		mark := g.room.mark()
+		if f = g.readFragment(key.it, key.attr); f.ok {
+			g.room.keep(mark)
+		}
+		g.room.drop(mark)
 		g.fragments[key] = f
 	}
 	return f
@@ -79,7 +83,7 @@ func (g *Generator) readFragment(it *item, attr string) fragment {
 	if it.cut {
 		return fragment{}
 	}
-	f, code, why := shapeFragment(it, attr)
+	f, code, why := g.shapeFragment(it, attr)
 	if !f.ok {
 		g.warns.add(it.path+".py", code, why)
 	}
@@ -87,7 +91,7 @@ func (g *Generator) readFragment(it *item, attr string) fragment {
 }
 
 // shapeFragment reads the attribute of a fragment; code and why are the warning of one that cannot be read.
-func shapeFragment(it *item, attr string) (f fragment, code, why string) {
+func (g *Generator) shapeFragment(it *item, attr string) (f fragment, code, why string) {
 	lit, have := it.lits[attr]
 	switch {
 	case !have:
@@ -99,7 +103,7 @@ func shapeFragment(it *item, attr string) (f fragment, code, why string) {
 	case lit.status == litUnterminated:
 		return f, CodeLiteralUnterminate, attr + " does not close"
 	}
-	n, err := parseYAML(lit.text)
+	n, err := g.room.parseYAML(lit.text)
 	if err != nil {
 		return f, CodeYAMLRefused, attr + ": " + err.Error()
 	}
@@ -142,28 +146,42 @@ func (g *Generator) Fragments() []rows.DocFragment {
 			continue
 		}
 		for _, attr := range slices.Sorted(maps.Keys(it.lits)) {
-			f, read := g.fragments[fragmentKey{it, attr}]
-			if !read {
-				f, _, _ = shapeFragment(it, attr)
+			doc, size := g.fragmentDoc(it, attr)
+			if g.room.err != nil {
+				return nil
 			}
-			if !f.ok || f.size > g.lim.Entry || len(attr) > rows.MaxDocNameLength {
+			if doc == nil || len(attr) > rows.MaxDocNameLength {
 				continue
 			}
-			if total+f.size > rows.MaxDocFragmentBytes {
+			if total+size > rows.MaxDocFragmentBytes {
 				return out
 			}
-			doc, err := json.Marshal(f.doc)
-			if err != nil {
-				continue
-			}
-			total += f.size
-			out = append(out, rows.DocFragment{Name: it.name, Attribute: attr, Doc: storedtext.JSON(doc)})
+			total += size
+			out = append(out, rows.DocFragment{Name: it.name, Attribute: attr, Doc: doc})
 			if len(out) >= rows.MaxDocFragments {
 				return out
 			}
 		}
 	}
 	return out
+}
+
+// fragmentDoc is the JSON of a fragment and its length before what the database refuses is replaced, nil for one that cannot be read or is
+// larger than an entry. A fragment no entry named is shaped here and dropped.
+func (g *Generator) fragmentDoc(it *item, attr string) ([]byte, int64) {
+	f, read := g.fragments[fragmentKey{it, attr}]
+	if !read {
+		defer g.room.drop(g.room.mark())
+		f, _, _ = g.shapeFragment(it, attr)
+	}
+	if !f.ok || f.size > g.lim.Entry {
+		return nil, 0
+	}
+	doc, err := json.Marshal(f.doc)
+	if err != nil {
+		return nil, 0
+	}
+	return storedtext.JSON(doc), f.size
 }
 
 // mergeFragments merges the collection's fragments an entry names into its shaped documentation, in the order named, each once, and leaves

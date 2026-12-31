@@ -1,6 +1,7 @@
 package docgen
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -13,13 +14,17 @@ import (
 type roleFile struct{ path, body string }
 
 func readRole(files ...roleFile) rows.RoleArchive {
-	r := NewRoleArchiveReader()
+	r := NewRoleArchiveReader(context.Background())
 	for _, f := range files {
 		if r.Wants(f.path, int64(len(f.body))) {
 			r.Take(f.path, []byte(f.body))
 		}
 	}
-	return r.Facts()
+	out, err := r.Facts()
+	if err != nil {
+		panic(err)
+	}
+	return out
 }
 
 const roleMeta = `---
@@ -150,7 +155,7 @@ func TestR_ANS_052_TheTextOfExpandedArgumentSpecsIsBounded(t *testing.T) {
 	if a := readRole(roleFile{"r/meta/argument_specs.yml", specs(4)}); a.EntryPoints == nil {
 		t.Error("specs within the bound are not read")
 	}
-	if _, err := parseYAMLExpanded(specs(32)); err == nil {
+	if _, err := newRoom(context.Background()).parseYAMLExpanded(specs(32)); err == nil {
 		t.Error("specs past the bound are expanded")
 	}
 }

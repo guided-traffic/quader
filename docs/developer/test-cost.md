@@ -11075,3 +11075,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/ollama` | three cases of `TestR_OLL_009_WhatAListNamesTogetherIsBounded`, with the bound lowered to 10; the copy of a list of two models, with the bound lowered to 5 | below 1 ms | below 3 KB | none measurable |
 
 The time of one transaction of 100,000 rows was measured once and is no test (Q-OLL-82). No integration and no end-to-end case.
+
+## 643. What the charge of a collection's documentation adds (SRF-ANSMEM-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/ansible/docgen` | the charge of a build with two fragments of 40 options, and four passes refused at each of their 25 charges | below 0.01 s | below 5 KB | none measurable |
+| Unit, `internal/formats/ansible/collection` | the charge of the tree of one `meta/runtime.yml`, and a read refused at it | below 0.01 s | below 1 KB | none measurable |
+| Unit, `internal/formats/ansible` | a publish and a fill refused at each charge | below 0.01 s | a collection of one module | none measurable |
+
+No integration and no end-to-end case.

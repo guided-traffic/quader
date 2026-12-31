@@ -52,12 +52,13 @@ func (r ansibleArchives) ReadDocs(ctx context.Context, ref rows.ArchiveRef) (row
 		return rows.DocSet{}, err
 	}
 	defer func() { _ = body.Close() }()
-	gen := docgen.NewGenerator(docgen.DefaultLimits())
+	gen := docgen.NewGenerator(ctx, docgen.DefaultLimits())
+	defer gen.Release()
 	a, err := collection.ReadArchive(ctx, body, collection.DefaultLimits(), collection.WithTap(gen))
 	if err != nil {
 		return rows.DocSet{}, err
 	}
-	return gen.Build(a.ReadmeName, a.Namespace+"."+a.Name), nil
+	return gen.Build(a.ReadmeName, a.Namespace+"."+a.Name)
 }
 
 // ReadArchiveTexts reads only the changelog and the fragments of a stored archive, for the reindex of a remote (R-ANS-053, R-ANS-063).
@@ -67,12 +68,13 @@ func (r ansibleArchives) ReadArchiveTexts(ctx context.Context, ref rows.ArchiveR
 		return rows.ArchiveTexts{}, err
 	}
 	defer func() { _ = body.Close() }()
-	texts := docgen.NewArchiveTextsReader()
+	texts := docgen.NewArchiveTextsReader(ctx)
+	defer texts.Release()
 	a, err := collection.ReadArchive(ctx, body, collection.DefaultLimits(), collection.WithTap(texts))
 	if err != nil {
 		return rows.ArchiveTexts{}, err
 	}
-	return texts.Texts(a.Namespace + "." + a.Name), nil
+	return texts.Texts(a.Namespace + "." + a.Name)
 }
 
 // ReadRoleArchive reads what a stored role archive says of the role, for the reindex of a remote (R-ANS-056).

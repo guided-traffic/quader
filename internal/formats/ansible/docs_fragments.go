@@ -41,7 +41,7 @@ func withFragments(src docsSource, st Store, repoID int64, name, ver string, pla
 		if err != nil || !found {
 			return set, found, err
 		}
-		m := docgen.NewForeign(name, func(coll string) (*docgen.Holding, error) {
+		m := docgen.NewForeign(ctx, name, func(coll string) (*docgen.Holding, error) {
 			tiers, err := places(ctx, coll)
 			if err != nil {
 				return nil, err
@@ -52,6 +52,7 @@ func withFragments(src docsSource, st Store, repoID int64, name, ver string, pla
 			}
 			return heldAt(ctx, st, tiers, coll, requirement)
 		})
+		defer m.Release()
 		set.Entries = slices.Clone(set.Entries)
 		for i := range set.Entries {
 			if set.Entries[i].Doc, _, err = m.Merge(set.Entries[i].Doc); err != nil {

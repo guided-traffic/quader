@@ -244,9 +244,13 @@ func ReadArchive(ctx context.Context, r io.Reader, lim untrusted.Limits, opts ..
 	}
 	a.Files = len(members) - 1 // FILES.json is one of the members; MANIFEST.json is not hashed
 	if a.HasRuntime = runtime.found; a.HasRuntime {
-		if a.RequiresAnsible, err = runtime.requiresAnsible(); err != nil {
+		var unread error
+		if a.RequiresAnsible, unread, err = runtime.requiresAnsible(ctx); err != nil {
+			return nil, err
+		}
+		if unread != nil {
 			a.RuntimeIgnored = true
-			a.Warnings = append(a.Warnings, err.Error()+"; requires_ansible is left empty")
+			a.Warnings = append(a.Warnings, unread.Error()+"; requires_ansible is left empty")
 		}
 	}
 	if a.ReadmeName != "" {

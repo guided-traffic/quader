@@ -20,14 +20,14 @@ func TestR_ANS_051_ManyFragmentsOfOneEntryMergeInLinearTime(t *testing.T) {
 		}
 		mod := "DOCUMENTATION = '''\nmodule: m\nextends_documentation_fragment: [" + names.String() + "]\n'''\n"
 		return func() {
-			g := NewGenerator(DefaultLimits())
+			g := NewGenerator(t.Context(), DefaultLimits())
 			for _, m := range []Member{{"plugins/doc_fragments/f.py", []byte(src.String())}, {"plugins/modules/m.py", []byte(mod)}} {
 				if _, ok := g.Wants(m.Path, int64(len(m.Body))); !ok {
 					t.Fatalf("%s is not wanted", m.Path)
 				}
 				g.Add(m)
 			}
-			if set := g.Build("", "acme.tools"); len(set.Warnings) != 0 || !strings.Contains(string(set.Entries[1].Doc), fmt.Sprintf(`"name":"o%d"`, n-1)) {
+			if set, err := g.Build("", "acme.tools"); err != nil || len(set.Warnings) != 0 || !strings.Contains(string(set.Entries[1].Doc), fmt.Sprintf(`"name":"o%d"`, n-1)) {
 				t.Fatalf("the last fragment is not merged: %v", set.Warnings)
 			}
 		}
@@ -72,16 +72,16 @@ func TestR_ANS_053_ACutChangelogKeepsItsValidPrefixInLinearTime(t *testing.T) {
 // TestR_ANS_034_YAMLDenserThanItsNodeBoundIsRefusedBeforeItIsParsed: the texts are no valid YAML, so the refusal of the bound, not the
 // parser's, shows that no tree was built. Prose with more punctuation than nodes stays readable. 80 KiB at most.
 func TestR_ANS_034_YAMLDenserThanItsNodeBoundIsRefusedBeforeItIsParsed(t *testing.T) {
-	if _, err := parseYAMLWithin("["+strings.Repeat(",", 20), 10); !errors.Is(err, errYAMLRefused) {
+	if _, err := newRoom(t.Context()).parseYAMLWithin("["+strings.Repeat(",", 20), 10); !errors.Is(err, errYAMLRefused) {
 		t.Errorf("21 indicators under a bound of 10 nodes: %v", err)
 	}
-	if _, err := parseYAMLWithin("["+strings.Repeat(",", 19), 10); err == nil || errors.Is(err, errYAMLRefused) {
+	if _, err := newRoom(t.Context()).parseYAMLWithin("["+strings.Repeat(",", 19), 10); err == nil || errors.Is(err, errYAMLRefused) {
 		t.Errorf("20 indicators under a bound of 10 nodes were not left to the parser: %v", err)
 	}
-	if _, err := parseYAMLExpanded("[" + strings.Repeat(",", 2*maxYAMLNodes)); !errors.Is(err, errYAMLRefused) {
+	if _, err := newRoom(t.Context()).parseYAMLExpanded("[" + strings.Repeat(",", 2*maxYAMLNodes)); !errors.Is(err, errYAMLRefused) {
 		t.Errorf("argument specs past the bound: %v", err)
 	}
-	if n, err := parseYAMLWithin("a: one, two, three, four, five, six, seven, eight, nine, ten, eleven", 10); err != nil || text(member(n, "a")) == "" {
+	if n, err := newRoom(t.Context()).parseYAMLWithin("a: one, two, three, four, five, six, seven, eight, nine, ten, eleven", 10); err != nil || text(member(n, "a")) == "" {
 		t.Errorf("prose was refused: %v", err)
 	}
 }

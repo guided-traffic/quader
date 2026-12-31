@@ -15,7 +15,7 @@ import (
 func TestR_ANS_031_TheGeneratorKeepsNoMoreThanItsBudget(t *testing.T) {
 	lim := DefaultLimits()
 	lim.Held, lim.File, lim.Source = 64<<10, 4<<10, 8<<10
-	g := NewGenerator(lim)
+	g := NewGenerator(t.Context(), lim)
 	members := map[string]string{}
 	add := func(p string, n int, body string) {
 		members[p] = body + strings.Repeat("x", max(n-len(body), 0))
@@ -75,7 +75,10 @@ func TestR_ANS_031_TheGeneratorKeepsNoMoreThanItsBudget(t *testing.T) {
 	if top < lim.Held-(8<<10) {
 		t.Fatalf("the budget was never used: at most %d of %d", top, lim.Held)
 	}
-	set := g.Build("README.md", "acme.tools")
+	set, err := g.Build("README.md", "acme.tools")
+	if err != nil {
+		t.Fatal(err)
+	}
 	exhausted := 0
 	for _, w := range set.Warnings {
 		if w.Code == CodeBudgetExhausted {
@@ -90,7 +93,7 @@ func TestR_ANS_031_TheGeneratorKeepsNoMoreThanItsBudget(t *testing.T) {
 // TestR_ANS_053_AChangelogReaderAloneKeepsABoundedShare: the reader a remote's fill uses keeps at most ChangelogHeld bytes, however many
 // members spell a changelog's name in another case, and still says it saw a changelog. Unit, microseconds.
 func TestR_ANS_053_AChangelogReaderAloneKeepsABoundedShare(t *testing.T) {
-	r := NewChangelogReader()
+	r := NewChangelogReader(t.Context())
 	wanted := 0
 	for i := range 64 {
 		name := []byte("CHANGELOG.MD")

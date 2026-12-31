@@ -1,6 +1,7 @@
 package docgen
 
 import (
+	"context"
 	"path"
 	"strings"
 	"unicode"
@@ -37,10 +38,18 @@ type RoleArchiveReader struct {
 	dir   string
 	files map[string][]byte
 	large map[string]bool
+	held  int64 // of files, or reserved
+	room  *room
 }
 
-// NewRoleArchiveReader returns an empty reader.
-func NewRoleArchiveReader() *RoleArchiveReader { return &RoleArchiveReader{lim: DefaultLimits()} }
+// NewRoleArchiveReader returns an empty reader, whose files and trees are charged to the request ctx carries. The caller calls
+// [RoleArchiveReader.Release] when it is done.
+func NewRoleArchiveReader(ctx context.Context) *RoleArchiveReader {
+	return &RoleArchiveReader{lim: DefaultLimits(), room: newRoom(ctx)}
+}
+
+// Release gives back what the reader is charged, as Facts does at its end.
+func (r *RoleArchiveReader) Release() { r.room.close() }
 
 // Wants reports whether the content of the file named p, size bytes long, is to be handed to Take.
 func (r *RoleArchiveReader) Wants(p string, size int64) bool {
@@ -50,13 +59,17 @@ func (r *RoleArchiveReader) Wants(p string, size int64) bool {
 	}
 	if r.files == nil || dir != r.dir {
 		r.dir, r.files, r.large = dir, map[string][]byte{}, map[string]bool{}
+		r.room.dropped(r.held)
+		r.held = 0
 	}
 	if size > r.lim.File {
 		// It is there, so no later file is read in its place.
 		r.large[file] = true
 		return false
 	}
-	return true
+	size = max(size, 0)
+	r.held += size
+	return r.room.hold(size) // without room the pass ends with the guard's refusal, in Facts
 }
 
 // Take hands over the content of a file Wants asked for.
@@ -78,10 +91,21 @@ func roleMetaFile(p string) (dir, file string, ok bool) {
 	return strings.TrimSuffix(strings.TrimSuffix(meta, "meta"), "/"), file, true
 }
 
-// Facts is what the files say.
-func (r *RoleArchiveReader) Facts() rows.RoleArchive {
+// Facts is what the files say. The error is the memory guard's refusal alone, which says nothing of the archive. The facts stay charged to
+// the request, which holds them until they are stored.
+func (r *RoleArchiveReader) Facts() (rows.RoleArchive, error) {
+	defer r.Release()
+	out := r.facts()
+	if err := r.room.result(int64(len(out.EntryPoints)+len(out.ShortDescription)+len(out.SearchText)), 1+len(out.Licenses)+len(out.Platforms)); err != nil {
+		return rows.RoleArchive{}, err
+	}
+	return out, nil
+}
+
+func (r *RoleArchiveReader) facts() rows.RoleArchive {
 	out := rows.RoleArchive{Generator: Version}
 	r.galaxyInfo(&out)
+	r.room.drop(0)
 	var w searchWords
 	files := make(map[string][]byte, len(r.files))
 	for _, f := range argSpecFiles {
@@ -93,7 +117,7 @@ func (r *RoleArchiveReader) Facts() rows.RoleArchive {
 			break
 		}
 	}
-	eps, short, _ := readEntryPoints(files, r.lim.File, &w)
+	eps, short, _ := r.room.readEntryPoints(files, r.lim.File, &w)
 	if len(eps) == 0 {
 		return out
 	}
@@ -115,7 +139,7 @@ func (r *RoleArchiveReader) galaxyInfo(out *rows.RoleArchive) {
 		if !ok {
 			continue
 		}
-		n, err := parseYAMLExpanded(string(body))
+		n, err := r.room.parseYAMLExpanded(string(body))
 		if err != nil {
 			return
 		}

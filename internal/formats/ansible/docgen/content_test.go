@@ -568,7 +568,7 @@ func TestR_ANS_062_AChangelogInDocsIsReadAfterTheRootsAndEveryKindCountsAsOne(t 
 		t.Errorf("the root's and docs/: %+v", c)
 	}
 	for files, want := range map[string]bool{"": false, "CHANGELOG.rst": true, "docs/changelog.rst": true, "changelogs/changelog.yaml": true} {
-		g := docgen.NewGenerator(docgen.DefaultLimits())
+		g := docgen.NewGenerator(t.Context(), docgen.DefaultLimits())
 		if files != "" {
 			if _, ok := g.Wants(files, 64); !ok {
 				t.Fatalf("the generator does not want %s", files)
@@ -585,7 +585,7 @@ func TestR_ANS_062_AChangelogInDocsIsReadAfterTheRootsAndEveryKindCountsAsOne(t 
 // TestR_ANS_053_AChangelogReaderAloneReadsTheChangelogOfAnArchive: the tap a remote's fill uses wants only the changelog members.
 // Unit, microseconds.
 func TestR_ANS_053_AChangelogReaderAloneReadsTheChangelogOfAnArchive(t *testing.T) {
-	r := docgen.NewChangelogReader()
+	r := docgen.NewChangelogReader(t.Context())
 	for _, p := range []string{"plugins/modules/m.py", "README.md", "docs/sub/changelog.md", "roles/r/CHANGELOG.md", "x/docs/CHANGELOG.md"} {
 		if _, ok := r.Wants(p, 64); ok {
 			t.Errorf("wants %s", p)
@@ -603,7 +603,7 @@ func TestR_ANS_053_AChangelogReaderAloneReadsTheChangelogOfAnArchive(t *testing.
 	if !r.Seen() {
 		t.Fatal("not seen after a member was taken")
 	}
-	if c := r.Changelog("acme.tools"); c == nil || !strings.Contains(c.Body, "acme\\.tools\\.web") {
+	if c, err := r.Changelog("acme.tools"); err != nil || c == nil || !strings.Contains(c.Body, "acme\\.tools\\.web") {
 		t.Errorf("changelog = %+v", c)
 	}
 	// changelogs/config.yaml is read too, and is no changelog: an archive with it alone has none.
@@ -612,13 +612,13 @@ func TestR_ANS_053_AChangelogReaderAloneReadsTheChangelogOfAnArchive(t *testing.
 		t.Fatal("does not want changelogs/config.yaml, or counts it as a changelog")
 	}
 	r.Take("changelogs/config.yaml", []byte(changelogConfig))
-	if c := r.Changelog("acme.tools"); c == nil || !strings.Contains(c.Body, "### Fehlerbehebungen") {
+	if c, err := r.Changelog("acme.tools"); err != nil || c == nil || !strings.Contains(c.Body, "### Fehlerbehebungen") {
 		t.Errorf("changelog with the configuration = %+v", c)
 	}
-	alone := docgen.NewChangelogReader()
+	alone := docgen.NewChangelogReader(t.Context())
 	alone.Wants("changelogs/config.yaml", 64)
 	alone.Take("changelogs/config.yaml", []byte(changelogConfig))
-	if alone.Seen() || alone.Changelog("acme.tools") != nil {
+	if c, err := alone.Changelog("acme.tools"); alone.Seen() || c != nil || err != nil {
 		t.Error("the configuration alone counts as a changelog")
 	}
 }

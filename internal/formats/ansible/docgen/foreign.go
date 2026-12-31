@@ -2,12 +2,14 @@ package docgen
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The documentation fragments an entry takes over from other collections (R-ANS-063, Q-ANS-9940). Nothing of another collection is stored
@@ -47,6 +49,7 @@ type Foreign struct {
 	// read is the bytes of the fragments kept, merged those merged into the entries so far.
 	read, merged int64
 	lim          Limits
+	room         *room
 }
 
 type foreignFragment struct {
@@ -58,17 +61,29 @@ type foreignFragment struct {
 }
 
 // NewForeign returns the merger for a read of the collection own. hold finds the version of another collection the reader is given, nil for
-// none; it is asked once per collection.
-func NewForeign(own string, hold func(collection string) (*Holding, error)) *Foreign {
-	return &Foreign{own: own, hold: hold, held: map[string]*Holding{}, fragments: map[string]*foreignFragment{}, lim: DefaultLimits()}
+// none; it is asked once per collection. What the merger decodes is charged to the request ctx carries: a fragment until
+// [Foreign.Release], an entry while it is merged.
+func NewForeign(ctx context.Context, own string, hold func(collection string) (*Holding, error)) *Foreign {
+	return &Foreign{own: own, hold: hold, held: map[string]*Holding{}, fragments: map[string]*foreignFragment{}, lim: DefaultLimits(), room: newRoom(ctx)}
+}
+
+// Release gives back what the merger is charged, at the end of the read. A nil merger has nothing.
+func (f *Foreign) Release() {
+	if f != nil {
+		f.room.close()
+	}
 }
 
 // Merge merges the fragments of other collections an entry's doc_strings name, in the order named, and leaves the others in
 // extends_documentation_fragment. It returns doc itself when nothing was merged. What the entry holds already, the fragments of its own
-// collection included, wins.
+// collection included, wins. A replica without room for what is decoded is an error, never an entry without a fragment.
 func (f *Foreign) Merge(doc json.RawMessage) (json.RawMessage, []Taken, error) {
 	if f == nil || !bytes.Contains(doc, []byte(`"extends_documentation_fragment"`)) {
 		return doc, nil, nil
+	}
+	defer f.room.drop(f.room.mark())
+	if err := f.room.charge(workmem.JSONCost(doc)); err != nil {
+		return nil, nil, err
 	}
 	all, err := decodeObject(doc)
 	if err != nil {
@@ -139,10 +154,13 @@ func (f *Foreign) fragment(slug string) (*foreignFragment, error) {
 	if h == nil {
 		return nil, nil
 	}
-	frag, err := h.find(coll, name)
+	mark := f.room.mark()
+	frag, err := h.find(f.room, coll, name)
 	if err != nil || frag == nil {
+		f.room.drop(mark)
 		return nil, err
 	}
+	f.room.keep(mark)
 	frag.from.Fragment = slug
 	f.read += frag.size
 	f.fragments[slug] = frag
@@ -151,7 +169,7 @@ func (f *Foreign) fragment(slug string) (*foreignFragment, error) {
 
 // find reads the fragment name of the collection: the attribute DOCUMENTATION of the file of that name or, without one, the attribute the
 // last part names of the file before it, as the collection's own are found (Generator.fragmentOf).
-func (h *Holding) find(coll, name string) (*foreignFragment, error) {
+func (h *Holding) find(r *room, coll, name string) (*foreignFragment, error) {
 	want := []rows.DocFragment{{Name: name, Attribute: fragmentDefault}}
 	if i := strings.LastIndexByte(name, '.'); i > 0 {
 		want = append(want, rows.DocFragment{Name: name[:i], Attribute: strings.ToUpper(name[i+1:])})
@@ -168,6 +186,10 @@ func (h *Holding) find(coll, name string) (*foreignFragment, error) {
 		i := slices.IndexFunc(got, func(g rows.DocFragment) bool { return g.Name == w.Name && g.Attribute == w.Attribute })
 		if i < 0 {
 			continue
+		}
+		// A stored fragment has at most two values for each node of the text it was shaped from, below the end of JSONCost's count.
+		if err := r.charge(workmem.JSONCost(got[i].Doc)); err != nil {
+			return nil, err
 		}
 		d, err := decodeObject(got[i].Doc)
 		if err != nil {

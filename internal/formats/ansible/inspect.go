@@ -39,7 +39,8 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 	// What the generator keeps counts against the one bound of an ingest with what the reader holds itself (R-ARCH-028, R-ANS-031).
 	lim := docgen.DefaultLimits()
 	lim.Held = min(lim.Held, collection.TapBytes(in.Limits))
-	gen := docgen.NewGenerator(lim)
+	gen := docgen.NewGenerator(ctx, lim)
+	defer gen.Release()
 	a, err := collection.ReadArchive(ctx, body, in.Limits, collection.WithTap(gen))
 	if err != nil {
 		return nil, archiveError(err)
@@ -49,8 +50,12 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 		return nil, errs.E(errs.Unprocessable, errs.CodeAnsiblePathMismatch,
 			"The path names "+info.Package+" "+info.Version+", the archive declares "+name+" "+a.Version+".")
 	}
-	// The documentation is derived from the same pass (R-ANS-034); it never fails the inspection.
-	docs := gen.Build(a.ReadmeName, name)
+	// The documentation is derived from the same pass (R-ANS-034). Nothing of the archive fails it; a replica without room does, and
+	// then nothing is stored and no task records a failure of the archive.
+	docs, err := gen.Build(a.ReadmeName, name)
+	if err != nil {
+		return nil, err
+	}
 	return &formats.Inspection{
 		Package: name, Version: a.Version,
 		Properties: map[string]string{

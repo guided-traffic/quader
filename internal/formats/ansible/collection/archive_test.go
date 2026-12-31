@@ -14,9 +14,12 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection"
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection/collectiontest"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/formats/yamlscan"
 	"github.com/guided-traffic/quader/internal/storedtext"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 func spec() collectiontest.Spec {
@@ -561,4 +564,41 @@ func FuzzR_ANS_031_ReadArchive(f *testing.F) {
 			t.Fatalf("accepted archive with identity %q %q %q", a.Namespace, a.Name, a.Version)
 		}
 	})
+}
+
+// R-ANS-010, R-ARCH-028: the tree of meta/runtime.yml is charged to the replica's memory before it is built and given back once it is read; a
+// replica without room for it ends the read with the guard's refusal, and never with a collection whose requires_ansible is empty. Unit,
+// microseconds; an archive of a few files.
+func TestR_ANS_010_TheTreeOfTheRuntimeFileIsCharged(t *testing.T) {
+	s := spec()
+	const doc = "requires_ansible: '>=2.17.0'\nplugin_routing: {modules: {a: {redirect: b}}}\n"
+	s.Files["meta/runtime.yml"] = doc
+	archive := collectiontest.Build(s)
+	tree := yamlscan.TreeCost(len(doc), yamlscan.Indicators([]byte(doc)))
+	read := func(l workmem.Charger) (*collection.Archive, error) {
+		return collection.ReadArchive(workmem.With(t.Context(), l), bytes.NewReader(archive), collection.DefaultLimits())
+	}
+	l := &treeLedger{tree: tree}
+	if a, err := read(l); err != nil || a.RequiresAnsible != ">=2.17.0" || l.trees != 1 || l.Held != 0 {
+		t.Errorf("with room: %v, the tree charged %d times, %d bytes held", err, l.trees, l.Held)
+	}
+	if a, err := read(&treeLedger{tree: tree, full: true}); !untrusted.NoRoom(err) {
+		t.Errorf("without room for the tree: %+v, %v, want the guard's refusal", a, err)
+	}
+}
+
+// treeLedger counts the charges of tree bytes, and refuses them when it is full.
+type treeLedger struct {
+	formattest.WorkLedger
+	tree  int64
+	trees int
+	full  bool
+}
+
+func (l *treeLedger) ChargeWork(ctx context.Context, n int64) (func(), error) {
+	if n == l.tree {
+		l.trees++
+		l.Refuse = l.full
+	}
+	return l.WorkLedger.ChargeWork(ctx, n)
 }

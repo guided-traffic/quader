@@ -72,7 +72,7 @@ func TestR_ANS_063_AFragmentOfAnotherCollectionIsMergedAsTheCollectionsOwn(t *te
 	doc := extending(t, "acme.base.conn, ansible.builtin.files, acme.base.conn.tls, files, ansible.legacy.x, nobody.holds.it, acme.base.absent, acme.tools.absent, "+
 		"acme.tools.local, acme.base.conn.documentation, acme.base",
 		"options:\n  url: {description: Mine.}\nnotes: [Mine.]\nrequirements: [a]")
-	m := docgen.NewForeign("acme.tools", h.hold)
+	m := docgen.NewForeign(t.Context(), "acme.tools", h.hold)
 	out, taken, err := m.Merge(doc)
 	if err != nil {
 		t.Fatal(err)
@@ -126,18 +126,18 @@ func TestR_ANS_063_AnEntryWithNothingToTakeOverIsServedAsStored(t *testing.T) {
 	h := &holder{t: t}
 	doc := extending(t, "acme.base.conn, ansible.builtin.files", "")
 	var none *docgen.Foreign
-	for name, m := range map[string]*docgen.Foreign{"nobody holds it": docgen.NewForeign("acme.tools", h.hold), "no merger": none} {
+	for name, m := range map[string]*docgen.Foreign{"nobody holds it": docgen.NewForeign(t.Context(), "acme.tools", h.hold), "no merger": none} {
 		if out, taken, err := m.Merge(doc); err != nil || taken != nil || string(out) != string(doc) {
 			t.Errorf("%s: %s, %v, %v", name, out, taken, err)
 		}
 	}
 	for _, raw := range []string{"", "null", `["extends_documentation_fragment"]`, `{"doc":null,"extends_documentation_fragment":1}`} {
-		if out, taken, err := docgen.NewForeign("acme.tools", h.hold).Merge(json.RawMessage(raw)); err != nil || taken != nil || string(out) != raw {
+		if out, taken, err := docgen.NewForeign(t.Context(), "acme.tools", h.hold).Merge(json.RawMessage(raw)); err != nil || taken != nil || string(out) != raw {
 			t.Errorf("%q: %s, %v, %v", raw, out, taken, err)
 		}
 	}
 	broken := errors.New("the database is away")
-	if _, _, err := docgen.NewForeign("acme.tools", func(string) (*docgen.Holding, error) { return nil, broken }).Merge(doc); !errors.Is(err, broken) {
+	if _, _, err := docgen.NewForeign(t.Context(), "acme.tools", func(string) (*docgen.Holding, error) { return nil, broken }).Merge(doc); !errors.Is(err, broken) {
 		t.Errorf("a failed lookup = %v", err)
 	}
 }
@@ -147,7 +147,7 @@ func TestR_ANS_063_AnEntryWithNothingToTakeOverIsServedAsStored(t *testing.T) {
 func TestR_ANS_063_TheBoundsOfARead(t *testing.T) {
 	small := json.RawMessage(`{"options":[{"name":"a"}]}`)
 	count := func(names []string, doc func(name string) json.RawMessage) (taken int, asked int, listed []string) {
-		m := docgen.NewForeign("acme.tools", func(string) (*docgen.Holding, error) {
+		m := docgen.NewForeign(t.Context(), "acme.tools", func(string) (*docgen.Holding, error) {
 			asked++
 			return &docgen.Holding{Fragments: func(n []string) ([]rows.DocFragment, error) {
 				return []rows.DocFragment{{Name: n[0], Attribute: "DOCUMENTATION", Doc: doc(n[0])}}, nil
@@ -221,7 +221,7 @@ func TestR_ANS_063_AnArchiveGivesItsFragmentsAndItsChangelog(t *testing.T) {
 		"CHANGELOG.md":                    "# 1.0.0\n",
 	}
 	set := build(t, docgen.DefaultLimits(), "", files)
-	r := docgen.NewArchiveTextsReader()
+	r := docgen.NewArchiveTextsReader(t.Context())
 	for p, body := range files {
 		_, wants := r.Wants(p, int64(len(body)))
 		if wants != (p != "plugins/modules/m.py") {
@@ -231,7 +231,10 @@ func TestR_ANS_063_AnArchiveGivesItsFragmentsAndItsChangelog(t *testing.T) {
 			r.Take(p, []byte(body))
 		}
 	}
-	got := r.Texts(testCollection)
+	got, err := r.Texts(testCollection)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var names []string
 	for _, f := range got.Fragments {
 		names = append(names, f.Name+"/"+f.Attribute)
