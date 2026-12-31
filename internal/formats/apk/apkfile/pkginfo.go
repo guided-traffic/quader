@@ -10,12 +10,13 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/version"
 )
 
-// pkgInfo is what .PKGINFO says beyond Info.
+// pkgInfo is what .PKGINFO says beyond Info, with the scripts beside it in the control member.
 type pkgInfo struct {
 	Info
 	dataHash []byte
 	packager string
 	triggers []string
+	scripts  ScriptSet
 }
 
 // single tells the keys of .PKGINFO that may stand once; the lists (depend, provides, replaces) may repeat. Every other key is

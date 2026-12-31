@@ -7539,7 +7539,7 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
 | `packages/<id>/vulnerabilities` | its open findings per version: each version's grade and counts (R-BAS-128) |
 | `packages/<id>/images` | an image's list by content: one entry per manifest, led by its highest tag, the other tags as `aliases` (R-BAS-130) |
 | `packages/<id>/versions/<v>` | a version |
-| `packages/<id>/versions/<v>/readme`, `…/vulnerabilities`, `…/signatures`, `…/contents`, `…/docs` | the version's README, open findings, signatures, contents (with the scripts of the package file; an RPM package's are those alone) and docs tree |
+| `packages/<id>/versions/<v>/readme`, `…/vulnerabilities`, `…/signatures`, `…/contents`, `…/docs` | the version's README, open findings, signatures, contents (with the scripts of the package file; an RPM or an Alpine package's are those alone) and docs tree |
 | `packages/<id>/versions/<v>/docs/entries/<type>/<name>` | an entry of the docs tree |
 | `packages/<id>/versions/<v>/docs/files/<file...>` | a file of the docs tree |
 | `packages/<id>/versions/<v>/provider-docs`, `…/provider-docs/<kind>/<slug>` | a Terraform provider version's documentation index and one of its pages ([formats/terraform.md](formats/terraform.md) R-TF-023; interface version 29, [Q-BAS-584](#q-bas-584--a-terraform-versions-documentation-travels-in-the-catalogue-as-an-ansible-collections-does)) |
@@ -7856,7 +7856,7 @@ row of `upstreamUrl` judges the host of what is left.
 
 The members of a document are written in name order. A Debian package's contents carry no changelog or copyright while `docs` is off. The
 scripts of its package file (`…/scripts` of the main installation, [api-and-ui.md](api-and-ui.md) R-API-029) are the document's member
-`scripts` and stay as the package carries them, without the main installation's origins (R-BAS-107); an RPM package's contents are its scripts alone, and a version that runs none has no such document. A document they would take above its bound is kept without them and named in the version's state. The Bastion's page
+`scripts` and stay as the package carries them, without the main installation's origins (R-BAS-107); an RPM or an Alpine package's contents are its scripts alone, and a version that runs none has no such document. A document they would take above its bound is kept without them and named in the version's state. The Bastion's page
 offers the one package file the document is about.
 
 *Built on 2026-11-26 (W-35's P6):* [prepare.go](../../internal/bastionmain/catalogue/prepare.go).

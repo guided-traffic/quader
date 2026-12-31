@@ -22,7 +22,7 @@ import (
 // apk_package_exists, a package whose datahash does not match 422 with nothing stored; the deploy through /files/ is the upload; a
 // delete trashes the file, its row and its version, the restore brings all three back, and the purge drops the row so the name and
 // version take other bytes (R-APK-013, R-APK-014, Q-APK-10); the version page reads the rows and the search finds an origin and a
-// description (R-APK-022). The indexes that drop and list the package are index_test.go's. One
+// description (R-APK-022), and names the scripts apk runs (R-APK-11560). The indexes that drop and list the package are index_test.go's. One
 // installation, about twenty requests of packages below 1.3 KB.
 func TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage(t *testing.T) {
 	e := newEnv(t)
@@ -31,7 +31,10 @@ func TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage(t 
 		t.Fatal(err)
 	}
 	const dir = "v3.25/main/x86_64/"
-	foo := apktest.Build(apktest.Spec{Name: "libfoo", Version: "1.0-r0", Arch: "x86_64", Origin: "foo"})
+	foo := apktest.Build(apktest.Spec{
+		Name: "libfoo", Version: "1.0-r0", Arch: "x86_64", Origin: "foo", Info: []string{"triggers = /usr/lib/foo"},
+		Scripts: []apktest.Script{{Name: ".trigger", Body: "true\n"}, {Name: ".post-install", Body: "echo ready\n"}},
+	})
 
 	t.Run("an anonymous upload is challenged, a reader's refused", func(t *testing.T) {
 		e := e.at(t)
@@ -146,12 +149,27 @@ func TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage(t 
 		if md["origin"] != nil || md["homepage"] != "https://example.com/libfoo" {
 			t.Errorf("libfoo's metadata: %v", md)
 		}
+		// What apk runs of a version (R-APK-11560): the scripts of the build for x86_64, whose file is asked for by its path, since the other
+		// architecture's comes first and has none; libjpeg has none in any file.
+		if b, err := json.Marshal(foo.JSON(t)["runs"]); err != nil || string(b) != `[{"kind":"install-scripts","names":["post-install","trigger"]}]` {
+			t.Errorf("libfoo runs %s, %v", b, err)
+		}
+		s := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+url.PathEscape(view.ID("apk", "libfoo"))+"/versions/1.0-r0/scripts?file="+url.QueryEscape(dir+"libfoo-1.0-r0.apk"), e.tokC, nil).JSON(t)
+		if b, err := json.Marshal(map[string]any{"files": s["files"], "state": s["state"], "items": s["items"]}); err != nil || string(b) != `{"files":[`+
+			`{"label":"aarch64","path":"v3.25/main/aarch64/libfoo-1.0-r0.apk"},{"label":"x86_64","path":"v3.25/main/x86_64/libfoo-1.0-r0.apk"}],"items":[`+
+			`{"bidi":0,"controls":0,"interpreter":"","kind":"text","lines":1,"name":"post-install","size":11,"text":"echo ready\n"},`+
+			`{"bidi":0,"controls":0,"interpreter":"","kind":"text","lines":1,"name":"trigger -- /usr/lib/foo","size":5,"text":"true\n"}],"state":"read"}` {
+			t.Errorf("libfoo's scripts are %s, %v", b, err)
+		}
 		jpeg := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+url.PathEscape(view.ID("apk", "libjpeg"))+"/versions/9f-r0", e.tokC, nil).JSON(t)
 		md, _ = jpeg["metadata"].(map[string]any)
 		files, _ = md["files"].([]any)
 		if len(files) != 1 || files[0].(map[string]any)["identity"] != "Q13VUldBUyZjwWS1gQKnAhPvkOhZg=" || md["origin"] != "jpeg" || md["homepage"] != "https://www.ijg.org/" ||
 			md["maintainer"] != "Natanael Copa <ncopa@alpinelinux.org>" || !strings.Contains(fmt.Sprint(md["depends"]), "libjpeg-turbo") {
 			t.Errorf("libjpeg's metadata: %v", md)
+		}
+		if runs, ok := jpeg["runs"].([]any); !ok || len(runs) != 0 {
+			t.Errorf("libjpeg runs %v, want nothing", jpeg["runs"])
 		}
 		if lic := fmt.Sprint(jpeg["licenses"]); lic != "[Public Domain]" {
 			t.Errorf("libjpeg's licences: %s", lic)

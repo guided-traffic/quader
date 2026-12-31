@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/apk/version"
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -17,9 +19,12 @@ import (
 type Package struct {
 	// Info is the package info; its Hash is the identity, the SHA-256 of the ADB block, and FileSize the bytes of the file.
 	apkfile.Info
-	// Scripts are the names of the scripts the package carries; Triggers its trigger globs.
-	Scripts  []string
+	// Triggers are the folders the script trigger watches, as patterns.
 	Triggers []string
+	// Scripts are the scripts apk runs as root, as a page shows them (R-APK-11560); ScriptsRead is false where they do not fit together, and
+	// nothing is known of them then. Quader runs none.
+	Scripts     []scripttext.Script
+	ScriptsRead bool
 	// Signatures are the package's signature blocks, recorded and not checked (R-APK-004).
 	Signatures []Signature
 	// DataBlocks is the number of DATA blocks, each the content of a file the package lists, checked and not kept.
@@ -75,20 +80,50 @@ func (p *Package) decode(d *doc, root []uint32) error {
 		return err
 	}
 	p.Info = info
-	if v := field(root, pkgScripts); v != 0 {
-		scripts, err := d.slots(v, "object")
-		if err != nil {
-			return err
+	scripts, err := d.scripts(field(root, pkgScripts))
+	if err != nil {
+		return err
+	}
+	if p.Triggers, err = d.strings(field(root, pkgTriggers)); err != nil {
+		return err
+	}
+	p.Scripts, p.ScriptsRead = scripts.Scripts(p.Triggers)
+	return nil
+}
+
+// scripts reads a package's scripts object; null is none. A script that is no blob of the document leaves them unread.
+func (d *doc) scripts(v uint32) (set apkfile.ScriptSet, err error) {
+	if v == 0 {
+		return set, nil
+	}
+	slots, err := d.slots(v, "object")
+	if err != nil {
+		return set, err
+	}
+	for i, s := range slots {
+		if s == 0 || i >= len(scriptNames) {
+			continue
 		}
-		for i, s := range scripts {
-			if s != 0 && i < len(scriptNames) {
-				p.Scripts = append(p.Scripts, scriptNames[i])
+		text, err := d.blob(s)
+		if err != nil {
+			set.Unread()
+			return set, nil //nolint:nilerr // a value outside the document leaves the scripts unread and refuses no package
+		}
+		if len(text) <= scripttext.Max {
+			if err := d.budget.Charge(scriptCost * int64(len(text))); err != nil {
+				return set, err
 			}
 		}
+		if err := set.Add(scriptNames[i], true, int64(len(text)), strings.NewReader(text)); err != nil {
+			return set, err
+		}
 	}
-	p.Triggers, err = d.strings(field(root, pkgTriggers))
-	return err
+	return set, nil
 }
+
+// scriptCost is what a script's text takes at most of memory, by its bytes: the text as it is read beside the kept one, which is up to twice
+// as long where it is not UTF-8.
+const scriptCost = 4
 
 // Frame is a v3 index (Packages.adb) whose blocks and signatures were read and of whose values nothing was: what a signature is verified
 // over, and what is signed again (Resign).

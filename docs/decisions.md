@@ -18457,10 +18457,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-101 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+105 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 101 questions</summary>
+<summary>Q-APK: 105 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18565,6 +18565,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-53340](spec/formats/alpine.md#q-apk-53340--a-first-publish-asks-the-upstream-for-its-directorys-index-where-the-remote-stored-none) | A first publish asks the upstream for its directory's index where the remote stored none | Decided by the development agent on 2026-12-28 (package GAP-20) | (a) Where no index of the upload's directory is stored, a probe of each of the directory's indexes (Q-APK-38) in turn; the first that is there is fetched through the remote and stored, and its rows decide | [ADR-940](#adr-940--a-name-server-names-the-indexes-beside-a-published-path), [ADR-945](#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read) |
 | [Q-APK-61900](spec/formats/alpine.md#q-apk-61900--a-refused-index-of-a-directory-is-passed-over-and-is-missing-only-with-a-proof) | A refused index of a directory is passed over, and is missing only with a proof | Decided by the development agent on 2026-12-29 (package SRF-INDEXFORMREFUSED-1) | (a) of that decision. | — |
 | [Q-APK-71250](spec/formats/alpine.md#q-apk-71250--a-package-is-fetched-only-by-an-index-the-keys-in-force-verify) | A package is fetched only by an index the keys in force verify | Decided by the development agent on 2026-12-30 (SRF-APKSTALEROWS-1) | (a) A row counts only where the keys in force verified its index; the gate of a package holds the indexes to them as a request for an index does | — |
+| [Q-APK-82790](spec/formats/alpine.md#q-apk-82790--a-packages-scripts-are-read-in-the-pass-that-reads-the-package) | A package's scripts are read in the pass that reads the package | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-APK-82800](spec/formats/alpine.md#q-apk-82800--a-script-quader-cannot-show-refuses-no-package) | A script Quader cannot show refuses no package | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-APK-82810](spec/formats/alpine.md#q-apk-82810--a-file-whose-scripts-nothing-read-is-pending) | A file whose scripts nothing read is pending | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-APK-82820](spec/formats/alpine.md#q-apk-82820--only-the-scripts-apk-runs-are-named) | Only the scripts apk runs are named | Decided by the development agent on 2026-12-31 | (b). | — |
 
 </details>
 

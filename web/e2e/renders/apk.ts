@@ -2,6 +2,7 @@ import { APIRequestContext, Page, expect } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { answer, read, Schema } from './answer';
+import { openScripts } from './debdocs';
 import { locale } from './paths';
 import { expectStatus, patient, tarEntry } from './seed';
 import { ui } from '../texts';
@@ -14,9 +15,10 @@ import { settleAct } from './settle';
  * the same bytes again answer 200 and change nothing.
  *
  *   acme-agent 1.4.2-r0  in v3.25/main/x86_64 and v3.25/main/aarch64: ten dependencies (shared objects, commands, a versioned name, a
- *                        conflict), what it provides and replaces, the facts of the version page, its size and build time per file
+ *                        conflict), what it provides and replaces, the facts of the version page, its size and build time per file, and
+ *                        the scripts apk runs as root with a trigger on two folders (R-APK-11560)
  *   acme-agent 1.4.1-r0  the version before it, in x86_64
- *   acme-config 2.1.0-r0 a noarch package in x86_64, the name acme-agent depends on
+ *   acme-config 2.1.0-r0 a noarch package in x86_64 without a script, the name acme-agent depends on
  */
 
 /**
@@ -40,6 +42,9 @@ interface ApkSeed {
   readonly depends?: readonly string[];
   readonly provides?: readonly string[];
   readonly replaces?: readonly string[];
+  /** The control member's entries beside .PKGINFO, and the folders the trigger watches. */
+  readonly scripts?: readonly (readonly [string, string])[];
+  readonly triggers?: string;
   readonly days: number;
 }
 
@@ -56,6 +61,13 @@ const AGENT_DEPENDS = (arch: string): readonly string[] => [
   '!acme-agent-legacy',
 ];
 
+const AGENT_SCRIPTS: readonly (readonly [string, string])[] = [
+  ['.pre-install', '#!/bin/sh\n\naddgroup -S acme 2>/dev/null\nadduser -S -D -H -h /var/lib/acme-agent -s /sbin/nologin -G acme -g acme-agent acme 2>/dev/null\n\nexit 0\n'],
+  ['.post-install', '#!/bin/sh\n\ninstall -d -o acme -g acme -m 0750 /var/lib/acme-agent /var/log/acme-agent\nrc-update -q add acme-agent default || true\n\nexit 0\n'],
+  ['.pre-deinstall', '#!/bin/sh\n\nrc-service --ifstarted acme-agent stop\nrc-update -q del acme-agent default || true\n\nexit 0\n'],
+  ['.trigger', '#!/bin/sh\n\nfor folder in "$@"; do\n  /usr/bin/acme-agent plugins --index "$folder"\ndone\n'],
+];
+
 const PACKAGES: readonly ApkSeed[] = [
   { name: 'acme-config', version: '2.1.0-r0', arch: 'noarch', dir: 'x86_64', desc: 'Shared configuration of the platform agents', days: 9 },
   { name: 'acme-agent', version: '1.4.1-r0', arch: 'x86_64', dir: 'x86_64', desc: 'Metrics and log shipping agent of the platform team', depends: AGENT_DEPENDS('x86_64'), days: 6 },
@@ -68,6 +80,8 @@ const PACKAGES: readonly ApkSeed[] = [
     depends: AGENT_DEPENDS(arch),
     provides: [`cmd:acme-agent=${apkPackage.version}`, `so:libacme.so.1=1.4.2`],
     replaces: ['acme-agent-legacy'],
+    scripts: AGENT_SCRIPTS,
+    triggers: '/usr/lib/acme-agent/plugins /usr/share/acme-agent/dashboards/*',
     days: 2,
   })),
 ];
@@ -109,10 +123,12 @@ function apkFile(p: ApkSeed): Buffer {
     ...(p.depends ?? []).map((d) => `depend = ${d}`),
     ...(p.provides ?? []).map((d) => `provides = ${d}`),
     ...(p.replaces ?? []).map((d) => `replaces = ${d}`),
+    ...(p.triggers === undefined ? [] : [`triggers = ${p.triggers}`]),
     `datahash = ${createHash('sha256').update(data).digest('hex')}`,
     '',
   ];
-  return Buffer.concat([member([['.PKGINFO', Buffer.from(lines.join('\n'))]], false), data]);
+  const scripts = (p.scripts ?? []).map(([name, body]) => [name, Buffer.from(body)] as const);
+  return Buffer.concat([member([['.PKGINFO', Buffer.from(lines.join('\n'))], ...scripts], false), data]);
 }
 
 /**
@@ -211,4 +227,13 @@ export async function* apkIndex(page: Page): AsyncGenerator<string> {
   await expect(section.locator('[data-testid="index-state-table"] tbody tr')).toHaveCount(2);
   await still(page);
   yield 'index';
+}
+
+/** Details with its install scripts closed, then every one open (R-APK-11560). */
+export async function* apkScripts(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main quader-package-scripts quader-disclosure').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  yield '';
+  await openScripts(page);
+  yield 'scripts';
 }

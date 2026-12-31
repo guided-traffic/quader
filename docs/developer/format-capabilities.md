@@ -147,7 +147,7 @@ Names for a mirror: `discover.Lister.MirrorReach`, what the lines of its scope r
 
 | Format | Copy and move | Deprecate marks | Deprecated versions are found | Yank | Version line | Protects versions from cleanup | Dependency ranges | Scripts shown | Stored files journaled | Pre-release by its data |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `apk` | – | – | – | – | – | – | – | – | – | – |
+| `apk` | – | – | – | – | – | – | – | yes | – | – |
 | `ansible` | yes | package | yes | – | yes | – | yes | – | yes | – |
 | `cargo` | yes | – | – | yes | yes | – | yes | – | – | – |
 | `clamav` | – | – | – | – | – | – | – | – | – | – |

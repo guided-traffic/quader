@@ -78,6 +78,27 @@ function rpmWhen(name: string): string {
   return '';
 }
 
+/** By its first word: the trigger's name says after it which folders it watches. */
+function apkWhen(name: string): string {
+  switch (name.split(' ', 1)[0]) {
+    case 'pre-install':
+      return $localize`:@@apk.scripts.when.pre-install:before the package's files are installed`;
+    case 'post-install':
+      return $localize`:@@apk.scripts.when.post-install:after the package's files are installed`;
+    case 'pre-upgrade':
+      return $localize`:@@apk.scripts.when.pre-upgrade:before the package is upgraded`;
+    case 'post-upgrade':
+      return $localize`:@@apk.scripts.when.post-upgrade:after the package is upgraded`;
+    case 'pre-deinstall':
+      return $localize`:@@apk.scripts.when.pre-deinstall:before the package is removed`;
+    case 'post-deinstall':
+      return $localize`:@@apk.scripts.when.post-deinstall:after the package is removed`;
+    case 'trigger':
+      return $localize`:@@apk.scripts.when.trigger:after a package changes a named folder`;
+  }
+  return '';
+}
+
 /** The words of each format whose scripts Quader keeps. */
 const WORDS: Readonly<Record<string, () => ScriptWords>> = {
   // formats/debian.md R-DEB-3980
@@ -99,6 +120,16 @@ const WORDS: Readonly<Record<string, () => ScriptWords>> = {
     notFile: '',
     none: (label) => $localize`:@@rpm.scripts.none:The file for ${label}:label: has no scriptlet.`,
     loading: $localize`:@@rpm.scripts.loading:Loading the scriptlets.`,
+  }),
+  // formats/alpine.md R-APK-11560
+  apk: () => ({
+    run: 'install-scripts',
+    heading: $localize`:@@apk.scripts.heading:Install script`,
+    when: apkWhen,
+    files: $localize`:@@apk.scripts.architecture:Install scripts for the architecture`,
+    notFile: $localize`:@@apk.scripts.not-file:is not a regular file in the package.`,
+    none: (label) => $localize`:@@apk.scripts.none:The file for ${label}:label: has no install script.`,
+    loading: $localize`:@@apk.scripts.loading:Loading the install scripts.`,
   }),
 };
 

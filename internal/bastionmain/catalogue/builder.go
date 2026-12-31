@@ -1179,7 +1179,7 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 	if _, err := add(at(iface.CatalogueSignatures), vt+"/signatures"); err != nil {
 		return nil, nil, err
 	}
-	if f.Name == "deb" || f.Name == "rpm" && mayRunScripts(vd.body) {
+	if f.Name == "deb" || (f.Name == "rpm" || f.Name == "apk") && mayRunScripts(vd.body) {
 		if err := r.contents(ctx, f.Name, at(iface.CatalogueContents), vt, times, &omitted, &out); err != nil {
 			return nil, nil, err
 		}
@@ -1210,8 +1210,8 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 }
 
 // contents renders a package's contents: of a Debian package the file list and the scripts of its package file always, the changelog and the
-// copyright only while the documentation is on (the plan's section C); of an RPM package, whose contents the main installation does not
-// read, the scripts alone. The scripts are the member scripts, the main installation's answer of the first package file (api-and-ui.md
+// copyright only while the documentation is on (the plan's section C); of an RPM or an Alpine package, whose contents the main installation
+// does not read, the scripts alone. The scripts are the member scripts, the main installation's answer of the first package file (api-and-ui.md
 // R-UI-221); with them above the bound of a document they are left out and named in the state.
 func (r *run) contents(ctx context.Context, format string, p iface.CataloguePath, vt string, times map[string]any, omitted *[]string, out *[]rendered) error {
 	d := &rendered{path: p.String(), body: []byte("{}")}

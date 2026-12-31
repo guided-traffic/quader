@@ -599,6 +599,13 @@ function rpmRunsText(scripts: readonly string[]): string {
     : $localize`:@@pkg.runs.rpm:Runs scripts of the package as root when it is installed, upgraded or removed:`;
 }
 
+/** When an Alpine version's scripts run as root (R-APK-11560): one with a trigger alone runs it for other packages. */
+function apkRunsText(scripts: readonly string[]): string {
+  return scripts.every((s) => s === 'trigger')
+    ? $localize`:@@pkg.runs.apk-trigger:Runs a script of the package as root when a package changes a folder it watches:`
+    : $localize`:@@pkg.runs.apk:Runs scripts of the package as root when it is installed, upgraded or removed:`;
+}
+
 /** The sentence of every kind of `runs` (R-UI-221, Q-UI-8410), by the names it comes with. */
 const RUNS: Readonly<Record<PackageRun['kind'], (names: readonly string[]) => RunWords>> = {
   'install-script': () => ({ icon: 'terminal', text: installScriptText() }),
@@ -616,6 +623,7 @@ const RUNS: Readonly<Record<PackageRun['kind'], (names: readonly string[]) => Ru
   }),
   'maintainer-scripts': (names) => ({ icon: 'terminal', text: debRunsText(names) }),
   scriptlets: (names) => ({ icon: 'terminal', text: rpmRunsText(names) }),
+  'install-scripts': (names) => ({ icon: 'terminal', text: apkRunsText(names) }),
   'source-only': () => ({
     icon: 'build',
     text: $localize`:@@pkg.runs.source-only:Has no wheel: installing it builds the source distribution, which runs the package's build code on the machine that installs it.`,

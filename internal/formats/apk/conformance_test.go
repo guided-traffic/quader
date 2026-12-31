@@ -123,7 +123,7 @@ func conformance() formattest.Fixture {
 			NoPrereleases:  "apk installs the highest version an index lists, a _rc or _alpha one included (formats/alpine.md Q-APK-28)",
 			NoVersionLine:  "an apk version's leading numbers are the upstream's free text (2024a, a date 20230311): no reliable major and minor (formats/alpine.md Q-APK-57)",
 			NoDependencies: "a dependency names a package, a shared object or a command that any package of any repository may provide: no package is its target (formats/alpine.md Q-APK-57)",
-			RunsNothing:    "not read yet (SRF-INSTALLSCRIPTS-4)",
+			Runs:           runCases(),
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := uploaded(dir, lib, v, "x86_64")(h); err != nil {
@@ -133,6 +133,7 @@ func conformance() formattest.Fixture {
 				return nil
 			},
 		},
+		Scripts: scriptsFixture(), // check 40
 		Remote: &formattest.RemoteFixture{
 			Upstream: upstream, Settings: keyMember(upstreamKey()),
 			Identity: "an apk upstream's indexes are signed and hold no address: they are passed through byte for byte (R-APK-015)",

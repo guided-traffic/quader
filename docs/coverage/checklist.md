@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,076 specified, 1,132 open. 2,112 spec
-requirements: 1,258 cover catalog features, 854 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,076 specified, 1,132 open. 2,113 spec
+requirements: 1,258 cover catalog features, 855 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>854 requirements</summary>
+<summary>855 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3304,6 +3304,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-EP-018 | Package metadata on an endpoint: filtering, URLs and cache keys | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-019 | Cache-fill policy per endpoint | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-020 | Exposure changes in the revocation journal | MVP | [endpoints.md](../spec/endpoints.md) |
+| R-APK-11560 | The scripts a package runs as root are named on its version's page and shown as text | P1 | [formats/alpine.md](../spec/formats/alpine.md) |
 | R-APK-023 | Advisories from OSV's `Alpine` | P2 | [formats/alpine.md](../spec/formats/alpine.md) |
 | R-APK-024 | Signatures: a v2 package's signature, the indexes' keys, the gate | P2 | [formats/alpine.md](../spec/formats/alpine.md) |
 | R-APK-025 | Exposure, cleanup, quotas, malware, the Bastion | P2 | [formats/alpine.md](../spec/formats/alpine.md) |

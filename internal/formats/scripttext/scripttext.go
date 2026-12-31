@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"cmp"
 	"io"
+	"path"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -180,6 +181,67 @@ func Names(order []string, files ...[]string) []string {
 		return cmp.Or(cmp.Compare(rank(order, a), rank(order, b)), strings.Compare(a, b))
 	})
 	return slices.Compact(out)
+}
+
+// Watches stands between the name of a script that runs for other packages or files and what it watches, as an RPM spec file writes it:
+// "%triggerin -- glibc".
+const Watches = " -- "
+
+// cut ends a list of watched names that is longer than its bound.
+const cut = "…"
+
+// Watch adds the name of a watched package or folder to a list of at most limit bytes; a longer list ends in "…" and takes no further
+// name, so that a list of any length costs no more than its bound.
+func Watch(list, name string, limit int) string {
+	if strings.HasSuffix(list, cut) {
+		return list
+	}
+	if list != "" {
+		list += ", "
+	}
+	if list += Decode([]byte(name)); len(list) <= limit {
+		return list
+	}
+	end := limit - len(cut)
+	for !utf8.RuneStart(list[end]) {
+		end--
+	}
+	return list[:end] + cut
+}
+
+// Kind is a script's name without what it watches: "%triggerin -- glibc" is "%triggerin".
+func Kind(name string) string {
+	kind, _, _ := strings.Cut(name, Watches)
+	return kind
+}
+
+// Once are the names as as writes them, each where it stands first.
+func Once(names []string, as func(string) string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, n := range names {
+		if n = as(n); !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// Labels are the labels of a version's package files (formats.ScriptCarrier), by path: each the word that names the file (its architecture),
+// with the file's folder behind it where two files have the same.
+func Labels(words map[string]string) map[string]string {
+	count := map[string]int{}
+	for _, w := range words {
+		count[w]++
+	}
+	out := make(map[string]string, len(words))
+	for p, w := range words {
+		if out[p] = w; count[w] > 1 {
+			out[p] += " (" + path.Dir("/"+p) + ")"
+		}
+	}
+	return out
 }
 
 func rank(order []string, name string) int {

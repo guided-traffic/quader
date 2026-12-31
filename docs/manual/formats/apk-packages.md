@@ -118,15 +118,14 @@ repeat the command ([Requests answered 503](../operate/troubleshooting.md#reques
 
 | Tab | What it shows |
 |---|---|
-| **Details** | **Origin**, the architecture directories, maintainer, installed size, build time, URL and licence, per architecture where the files differ (`aarch64: 4.4 MiB · x86_64: 4.6 MiB`); the relations as apk writes them (`depends`, `provides`, `install_if`, `replaces`), a `!` marked as a conflict, none linked, those of one architecture in a group of their own |
-| **Files** | one `.apk` per architecture directory; its checksums button shows the SHA-256, the index checksum (`Q1…`, `Q2…`) and a v2 package's data hash, to copy |
+| **Details** | The scripts `apk` runs as root, also named under the links: when each runs and its text, or **Install scripts: none**; **Origin**, architecture directories, maintainer, installed size, build time, URL and licence, per architecture where the files differ (`aarch64: 4.4 MiB · x86_64: 4.6 MiB`); the relations as apk writes them (`depends`, `provides`, `install_if`, `replaces`), a `!` marked as a conflict, none linked, one architecture's apart |
+| **Files** | one `.apk` per architecture directory; its checksums button copies SHA-256, index checksum (`Q1…`, `Q2…`) and a v2 package's data hash |
 
-The search finds a package by origin and words of its description.
+The search finds a package by origin and description.
 
 A remote also serves a package whose description or lists are longer than an upload may have, without keeping them. The version's page then
 shows the file, its sizes and checksums and, where it is a package's name, the origin. The file's **Details** say so under
-**Set by Quader**: `apk.unread` with the code an upload would answer. After an update Quader reads it again and fills the page if it
-can.
+**Set by Quader**: `apk.unread` with the code an upload would answer. An updated Quader reads it again.
 
 ## On a customer endpoint
 

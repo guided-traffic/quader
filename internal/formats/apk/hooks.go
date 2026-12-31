@@ -17,10 +17,10 @@ var (
 // OnCommit runs in the transaction that wrote a package file (R-APK-013). It takes the package row lock of the name, so that the checks
 // after it run alone among the commits that could break them: the name and version once per directory (Q-APK-10), and the name's first
 // version (another publish may have taken it meanwhile). It creates the version, or joins it when another directory holds the same name
-// and version (Q-APK-26), sets the file's properties, records the file's row and package.published, and marks the directory, whose
-// indexes then list the package (R-APK-009). A remote's fill records its package (commitFill, R-APK-015). Anything else is refused: a
-// package enters a local apk repository through its upload, the deploy through /files/ included; a file that reached it any other way
-// would be one no index lists.
+// and version (Q-APK-26), sets the file's properties, records the file's row, its scripts (R-APK-11560) and package.published, and marks the
+// directory, whose indexes then list the package (R-APK-009). A remote's fill records its package (commitFill, R-APK-015). Anything else is
+// refused: a package enters a local apk repository through its upload, the deploy through /files/ included; a file that reached it any
+// other way would be one no index lists.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
 		return f.commitFill(ctx, tx, c)
@@ -79,6 +79,9 @@ func (f *Format) commitPackage(ctx context.Context, tx formats.Tx, c formats.Com
 		return err
 	}
 	if err := st.PutPackage(ctx, tx, in.row(c, p.ap)); err != nil {
+		return err
+	}
+	if err := c.Packages.SetScripts(ctx, c.Item, in.scriptsRead, in.scripts); err != nil {
 		return err
 	}
 	if err := st.DirGains(ctx, tx, c.Repo.ID, p.ap.dir, in.takes, func(seq int64) { p.changeSeq = seq }); err != nil {

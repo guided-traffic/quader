@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 )
 
 var _ formats.ScriptCarrier = (*Format)(nil)
@@ -49,47 +50,20 @@ func scriptLabels(files []rows.ScriptFile) map[string]string {
 	if slices.ContainsFunc(files, func(f rows.ScriptFile) bool { return !f.Source }) {
 		files = slices.DeleteFunc(files, func(f rows.ScriptFile) bool { return f.Source && f.NoScripts })
 	}
-	count := map[string]int{}
-	for _, f := range files {
-		count[f.Arch]++
-	}
 	out := make(map[string]string, len(files))
 	for _, f := range files {
 		out[f.Path] = f.Arch
-		if count[f.Arch] > 1 {
-			out[f.Path] += " (/" + trimDot(path.Dir(f.Path)) + ")"
-		}
 	}
-	return out
-}
-
-func trimDot(dir string) string {
-	if dir == "." {
-		return ""
-	}
-	return dir
+	return scripttext.Labels(out)
 }
 
 // runsOf is what a version runs as root (R-RPM-8530): the names of its scripts, a trigger's with what it watches and without the versions,
 // which the row of the script has; more than maxRunNames of them as their kinds, so that the list is whole for any number of files and
 // triggers. It is nil while the scripts of a file are not known.
 func runsOf(names []string, known bool) []formats.Run {
-	out := eachOnce(names, rpmfile.WithoutVersions)
+	out := scripttext.Once(names, rpmfile.WithoutVersions)
 	if len(out) > maxRunNames {
-		out = eachOnce(out, rpmfile.Kind)
+		out = scripttext.Once(out, scripttext.Kind)
 	}
 	return formats.ScriptRuns(formats.RunScriptlets, out, known)
-}
-
-// eachOnce are the names as as writes them, each where it stands first.
-func eachOnce(names []string, as func(string) string) []string {
-	var out []string
-	seen := map[string]bool{}
-	for _, n := range names {
-		if n = as(n); !seen[n] {
-			seen[n] = true
-			out = append(out, n)
-		}
-	}
-	return out
 }

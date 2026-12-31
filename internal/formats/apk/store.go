@@ -65,6 +65,9 @@ type Store interface {
 	// ViewRows are the live package rows of the versions, by version id, each version's by path: what the package screens show of them
 	// (R-APK-022).
 	ViewRows(ctx context.Context, versionIDs []int64) (map[int64][]rows.Package, error)
+	// ScriptNames are the names of the scripts over the files of each version, in the order of apkfile.ScriptOrder, for a version whose every
+	// file is read; any other is absent (R-APK-11560).
+	ScriptNames(ctx context.Context, versionIDs []int64) (map[int64][]string, error)
 	// FindVersions lists at most limit versions of the repositories (qualified names) whose package's description holds the text, in any
 	// case, or, with origin set, whose package was built from that origin (R-APK-022).
 	FindVersions(ctx context.Context, repos []string, text, origin string, limit int) ([]int64, error)

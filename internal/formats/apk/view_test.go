@@ -10,14 +10,19 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 )
 
-// viewStore is a data port that answers the rows of one version.
+// viewStore is a data port that answers the rows of one version and the names of its scripts, nil while they are not known.
 type viewStore struct {
 	Store
-	files []rows.Package
+	files   []rows.Package
+	scripts map[int64][]string
 }
 
 func (s viewStore) ViewRows(context.Context, []int64) (map[int64][]rows.Package, error) {
 	return map[int64][]rows.Package{1: s.files}, nil
+}
+
+func (s viewStore) ScriptNames(context.Context, []int64) (map[int64][]string, error) {
+	return s.scripts, nil
 }
 
 func (s viewStore) FormatData(formats.ID) any { return s }

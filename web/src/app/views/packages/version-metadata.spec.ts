@@ -118,6 +118,10 @@ describe('The facts of a version, per format (R-UI-221)', () => {
         ],
       ],
       'maintainer-scripts': [[['preinst'], 'Runs scripts of the package as root when it is installed or upgraded: | preinst']],
+      'install-scripts': [
+        [['post-install', 'trigger'], 'Runs scripts of the package as root when it is installed, upgraded or removed: | post-install, trigger'],
+        [['trigger'], 'Runs a script of the package as root when a package changes a folder it watches: | trigger'],
+      ],
       scriptlets: [
         [['%post'], 'Runs scripts of the package as root when it is installed, upgraded or removed: | %post'],
         [['%post', '%triggerin'], 'Runs scripts of the package as root when it is installed, upgraded or removed: | %post, %triggerin'],

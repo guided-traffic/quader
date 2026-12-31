@@ -5,7 +5,7 @@
 // SIG blocks, zero or more DATA blocks. The ADB block holds an 8-byte header (compatibility and format version, reserved bytes, the
 // root value) and the values; a value is a 32-bit tag of a type in its high 4 bits and an immediate or an offset from the block's
 // payload in its low 28. It is written from the manual pages and observed bytes, not from apk-tools' code (Q-APK-13), and it imports
-// only the standard library, errs, untrusted and the apk leaves.
+// only the standard library, errs, untrusted, scripttext and the apk leaves.
 package adb
 
 import (

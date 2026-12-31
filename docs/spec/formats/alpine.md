@@ -204,7 +204,7 @@ A v2 `.apk` is read through the format's bounded reader (`untrusted`, R-ARCH-028
   another type than `0` to `7`, the old type of a file (a zero byte) among them
   ([Q-ARCH-48930](../architecture.md#q-arch-48930--a-pax-header-is-refused-in-the-forms-that-readers-of-a-tar-do-not-read-alike)).
 - **The control member** is a tar of at most the descriptor's limits (1,000 entries, 64 MiB uncompressed, 100:1), holding `.PKGINFO` of
-  at most 1 MiB and the install scripts, which are kept and never run.
+  at most 1 MiB and the install scripts, whose text is kept to be shown and never run (R-APK-11560).
 - **The data member** is held to `datahash` as a whole and not unpacked. Of its tar only the first header's name is looked at, so that a
   signature or control member in its place is refused with a sentence that says so; no fact of the package comes from it
   ([Q-APK-4663](#q-apk-4663--the-names-in-a-v2-packages-data-member-are-not-checked), H-5091).
@@ -234,7 +234,7 @@ Priority: **P2** · Covers: PKG-APK-001
 
 Built (2026-12-17, package APK-1): [adb/read.go](../../../internal/formats/apk/adb/read.go) (the file, its blocks and their bounds),
 [adb/adb.go](../../../internal/formats/apk/adb/adb.go) (the values and the schemas), [adb/decode.go](../../../internal/formats/apk/adb/decode.go) (`ReadPackage`: the package info, the
-scripts' names, the signature blocks), [adb/files.go](../../../internal/formats/apk/adb/files.go) (the `DATA` blocks against the file
+scripts, the signature blocks), [adb/files.go](../../../internal/formats/apk/adb/files.go) (the `DATA` blocks against the file
 list). An array is read under the object's tag too, as OpenWrt writes it (Q-APK-19). Built (2026-12-17, package APK-2): the row, the
 properties and the stream into the store, as R-APK-003's.
 
@@ -249,8 +249,8 @@ A v3 `.apk` (OpenWrt's, and what `apk mkpkg` writes) is an ADB file of the schem
   file's name ([Q-APK-22660](#q-apk-22660--a-v3-packages-data-are-held-to-the-file-list-of-its-adb-block)): `422 apk_package_invalid` of an
   upload, `502 apk_identity_mismatch` of a remote. Nothing is stored.
 - **Read of the ADB block**: the package info (name, version, hashes, description, arch, license, origin, maintainer, url, repo-commit,
-  build-time, installed-size, file-size, provider-priority, depends, provides, replaces, install-if, recommends, layer, tags); the
-  file list is walked in place for the check above and not kept. A `hashes` or a `repo-commit` of more than 64 bytes is refused, and so is a package whose info decodes to more
+  build-time, installed-size, file-size, provider-priority, depends, provides, replaces, install-if, recommends, layer, tags), the
+  scripts and the trigger's folders (R-APK-11560); the file list is walked in place for the check above and not kept. A `hashes` or a `repo-commit` of more than 64 bytes is refused, and so is a package whose info decodes to more
   than 256 MiB (Q-APK-82), or one with a dependency R-APK-005 refuses.
 - **The identity** is the SHA-256 of the ADB block. A signature block of a package is recorded (its key id), not checked: OpenWrt's are
   unsigned and apk checks the index's identity (R-APK-024).
@@ -1088,6 +1088,7 @@ By the owner's "simple by default" (R-UI-067):
   **Install if**, **Replaces**) as written, a `!` marked as a conflict, none linked and no **Used by** (Q-APK-57); each file's SHA-256, index
   checksum and data hash and the commit stand in the details with a copy action (R-UI-283). A fact or a relation that differs between the
   version's files is named with the architectures that declare it (`aarch64: 4.4 MiB · x86_64: 4.6 MiB`, Q-APK-37451).
+  The scripts apk runs as root are named under its links and shown in Details (R-APK-11560).
   Of a remote's package marked `apk.unread` it shows the name, the version, the architecture, the installed size, the checksums and at most
   the origin; the mark stands among the file's properties (R-APK-015).
 - **The signing keys** in the repository's settings: each key by its creation, the key file's address of the primary and of a next key
@@ -1096,6 +1097,53 @@ By the owner's "simple by default" (R-UI-067):
 - Rendered before landing in both schemes, wide and narrow (hard rule 11): the three creation flows, the setup of each client, the
   package's versions, a version with ten dependencies and its details, the keys and the index of a local repository with two architecture
   directories, **Upload package** as it opens, refused and stored.
+
+### R-APK-11560 · The scripts a package runs as root are named on its version's page and shown as text
+Priority: **P1** · Covers: quader-only
+
+Built (2026-12-31, package SRF-INSTALLSCRIPTS-4): [apkfile/scripts.go](../../../internal/formats/apk/apkfile/scripts.go) (the names, the
+order, what does not fit together), `readControl` of [apkfile.go](../../../internal/formats/apk/apkfile/apkfile.go) and `scripts` of
+[adb/decode.go](../../../internal/formats/apk/adb/decode.go) (the two readers), [scripts.go](../../../internal/formats/apk/scripts.go) (the
+files' labels), Alpine's words in [script-words.ts](../../../web/src/app/views/packages/script-words.ts). The text's rules, the rows, the
+operation and the page's rows are the host's ([api-and-ui.md](../api-and-ui.md) R-UI-221).
+
+An apk package carries the scripts apk runs as root on the machine that installs it: a v2 package as entries of its control member
+(`.post-install`), a v3 package as values of its ADB block. A version's page names them where a person decides to install and shows their
+text in Details, the same for both generations, for a local package, a cached one and what a virtual repository shows of its members.
+
+| Script | When apk runs it [V] |
+|---|---|
+| `pre-install`, `post-install` | before and after the package's files are installed, where no version of the package was installed |
+| `pre-upgrade`, `post-upgrade` | before and after the package is upgraded, those of the new version |
+| `pre-deinstall`, `post-deinstall` | before and after the package is removed |
+| `trigger` | after a transaction in which a package changed a folder the trigger watches |
+
+- **What is read**: the seven names of the table. Another entry of a control member (a build tool's `.melange.yaml`) is no
+  script and is not named (Q-APK-82820). The trigger is named with the folders it watches (`triggers` of the package),
+  `trigger -- /bin, /usr/bin`; a list too long for a script's name ends in "…".
+- **The state** of a file's scripts is `read`, `unread` (a script stands twice or is no value of the document, or the scripts pass the
+  host's bounds) or `pending` (not read yet). No script refuses a package: one above 128 KiB is `too_large`, one with a NUL byte `binary`,
+  an entry that is no regular file `not_file` (Q-APK-82800).
+- **Where**: the readers of R-APK-003 and R-APK-004 keep them in their one pass, and the commit of an upload and of a remote's fill store
+  them with the package's row (Q-APK-82790). A package marked `apk.unread` (R-APK-015) has its scripts all the same.
+- **The API** ([api-and-ui.md](../api-and-ui.md) R-API-029). `runs` has the kind `install-scripts` with the names over the version's files in
+  the table's order, the trigger as `trigger`; `[]` when there is none, absent until every file is read. `…/scripts` answers those of one
+  file; its label is the architecture of the file's directory, with the directory where two files have the same.
+- **The page.** The note under the links reads "Runs scripts of the package as root when it is installed, upgraded or removed:", for a
+  package with a trigger alone "Runs a script of the package as root when a package changes a folder it watches:". Details has a closed row
+  per script with when it runs and its text; a version without one has the fact "Install scripts: none".
+
+Acceptance criteria (unit unless another tier is named):
+
+- A v3 package `apk mkpkg` made with every script and a trigger, and a v2 package with the same, answer the same scripts
+  (`TestR_APK_11560_BothGenerationsYieldTheSameScripts`); a script past the bound, a program, a link, none, one that stands twice
+  (`TestR_APK_11560_NoScriptRefusesAPackage`); a marked package (`TestR_APK_11560_AMarkedPackageKeepsItsScripts`); the labels
+  (`TestR_APK_11560_AFileIsNamedByItsDirectorysArchitecture`); kit checks 11 and 40.
+- An uploaded version of two architectures, one with scripts, and one without any
+  (`TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage`, integration, area `apklocal`); a cached one
+  (area `apkremote`).
+- The page: `package-scripts.spec.ts`, `version-metadata.spec.ts` and `apk-facts.spec.ts` (web unit), the renders
+  `package-version-apk-details` and `package-version-apk-no-scripts`.
 
 ## Scanning, signatures and the Bastion
 
@@ -1335,8 +1383,8 @@ R-APK-018.
 - **Credentials stay out of world-readable files** on Alpine (`.netrc`, mode 0600, R-APK-021). On OpenWrt the token stands in a file
   only root reads (H-4020).
 - **Untrusted input.** Packages and upstream indexes are read with bounds on members, entries and sizes, a package also on its compression
-  ratio (R-APK-003, R-APK-004, R-APK-015, Q-APK-16630), and on what they decode to (Q-APK-82); an upstream's index is verified before an entry of it is read (Q-APK-81); install scripts
-  are kept, never run.
+  ratio (R-APK-003, R-APK-004, R-APK-015, Q-APK-16630), and on what they decode to (Q-APK-82); an upstream's index is verified before an entry of it is read (Q-APK-81). Install scripts
+  are kept to be shown as text and never run; what a package runs as root on the machine that installs it stands on its page (R-APK-11560).
 
 ## Decisions
 
@@ -3075,6 +3123,57 @@ package does not exist. A package whose rows went while it was fetched is no wro
 [remote.go](../../../internal/formats/apk/remote.go), `verifiedNow` of [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go),
 `fetchedAt` of [remote_fill.go](../../../internal/formats/apk/remote_fill.go); `RefusedForms.EachFound` hands on a form's path and the
 failure of its read.
+
+### Q-APK-82790 · A package's scripts are read in the pass that reads the package
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-INSTALLSCRIPTS-4) — selected from the options below; it stands
+until the owner objects. **Built:** `Package.Scripts` of [apkfile.go](../../../internal/formats/apk/apkfile/apkfile.go) and
+[adb/decode.go](../../../internal/formats/apk/adb/decode.go).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Both readers keep the text in their one pass, at the upload and at the fill (chosen)** | No second read, no job and no state between; the scripts stand in the part of the file that is read whole anyway | The readers hold up to 128 KiB of each of seven scripts until the commit; of a v3 package they are charged to the replica's memory guard with the rest (Q-APK-45340) |
+| (b) The names at the ingestion, the text by a job | Less is held in the pass | A job for bytes that are in hand, and a page that says for seconds that the scripts are being read |
+
+**Choice:** (a). **Applied in the spec:** R-APK-11560, R-APK-003, R-APK-004.
+
+### Q-APK-82800 · A script Quader cannot show refuses no package
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-INSTALLSCRIPTS-4) — selected from the options below; it stands
+until the owner objects. **Built:** `ScriptSet` of [apkfile/scripts.go](../../../internal/formats/apk/apkfile/scripts.go).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A script past the bound, a program and a link are named with what they are; scripts that do not fit together are `unread` (chosen)** | What a valid package is stays R-APK-003's and R-APK-004's; the page never shows a part as the whole | The page has no text of such a script |
+| (b) The package is refused | Nothing unread is stored | A display's bound would decide what may be installed |
+
+**Choice:** (a). **Applied in the spec:** R-APK-11560.
+
+### Q-APK-82810 · A file whose scripts nothing read is pending
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-INSTALLSCRIPTS-4) — selected from the options below; it stands
+until the owner objects. **Built:** `Describe` of [view.go](../../../internal/formats/apk/view.go).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The page says nothing of the scripts until those of every file are read (chosen)** | "None" is said only of a file that was read; the rule of every format ([Q-UI-68050](../api-and-ui.md#q-ui-68050--the-scripts-a-package-file-carries-are-one-facility-of-the-host)) | A file stored without its scripts stays without them until it is stored again |
+| (b) A job reads the stored files | Every file is read | A job for an installation nobody has: every upload and every fill reads the scripts |
+
+**Choice:** (a). **Applied in the spec:** R-APK-11560.
+
+### Q-APK-82820 · Only the scripts apk runs are named
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-INSTALLSCRIPTS-4) — selected from the options below; it stands
+until the owner objects. **Built:** `ScriptOrder` of [apkfile/scripts.go](../../../internal/formats/apk/apkfile/scripts.go).
+
+Context: a control member may hold further entries whose names start with a dot, which are no scripts of the package [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every entry with a dotted name is listed by its own name | Nothing of the control member is left out | The page would say of a file no machine runs that it runs as root |
+| **(b) The seven names apk runs (chosen)** | What the page says is true, and both generations name the same | A name a later apk adds needs a line in Quader, as a slot of the v3 schema does |
+
+**Choice:** (b). **Applied in the spec:** R-APK-11560.
 
 ## What this does not cover
 

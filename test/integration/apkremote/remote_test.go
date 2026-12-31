@@ -4,7 +4,7 @@
 // R-APK-017) against the counting tree of test/apkstub: an index fetched once in its period and its rows written, a package checked
 // against them and stored, a package whose bytes differ from its index refused with nothing stored, an index another key signs refused,
 // a change of apk.upstreamKeys that verifies the stored index again, fetches one the new keys do not verify and holds a package to them, an
-// OpenWrt feed signed with an ECDSA P-256 key (openwrt_test.go), the connection test's stage Signature with the right and a wrong key, saved and unsaved, and a first lookup that names the directory a
+// OpenWrt feed signed with an ECDSA P-256 key (openwrt_test.go), the scripts of a cached package (R-APK-11560), the connection test's stage Signature with the right and a wrong key, saved and unsaved, and a first lookup that names the directory a
 // read of the index takes, and that read (R-CUR-007), and another upstream address, which drops the indexes and their rows (R-REPO-048).
 // The adapter's refusals, the probe's verdict, the catalogue, the mirror and the
 // delivery rules are the unit tests' and the kit's (internal/formats/apk). The stub runs in the test process on plain HTTP and the installation admits its loopback
@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -25,6 +26,8 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/formats"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
+	"github.com/guided-traffic/quader/internal/formats/apk/apktest"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/apkstub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -166,6 +169,29 @@ func TestR_APK_015_R_APK_016_ARemoteStoresWhatItsKeysAndIndexesVouchFor(t *testi
 		}
 		if e.gets(apkstub.CommunityDir+"/APKINDEX.tar.gz") != 1 || e.rows("apk_packages", "apk-a") != 2 {
 			t.Errorf("the community index was read %d times; %d packages stored", e.gets(apkstub.CommunityDir+"/APKINDEX.tar.gz"), e.rows("apk_packages", "apk-a"))
+		}
+	})
+
+	t.Run("R-APK-11560 the page of a cached package names its scripts", func(t *testing.T) {
+		e := e.at(t)
+		scripted := apkstub.Package{Dir: apkstub.CommunityDir, Name: "scripted", Version: "1.0-r0"}
+		if err := e.stub.Add(scripted, apktest.Build(apktest.Spec{
+			Name: scripted.Name, Version: scripted.Version, Arch: "x86_64", Scripts: []apktest.Script{{Name: ".post-install", Body: "echo ready\n"}},
+		}), true); err != nil {
+			t.Fatal(err)
+		}
+		e.create("apk-scripts", "a")
+		if a := e.get("apk-scripts", scripted.File()); a.Status != http.StatusOK {
+			t.Fatalf("the package: %d %.200s", a.Status, a.Body)
+		}
+		page := "/api/v1/packages/" + url.PathEscape(view.ID("apk", scripted.Name)) + "/versions/" + scripted.Version
+		runs, err := json.Marshal(e.api(http.MethodGet, page, nil).JSON(t)["runs"])
+		if err != nil || string(runs) != `[{"kind":"install-scripts","names":["post-install"]}]` {
+			t.Errorf("the version runs %s, %v", runs, err)
+		}
+		items, err := json.Marshal(e.api(http.MethodGet, page+"/scripts", nil).JSON(t)["items"])
+		if err != nil || !strings.Contains(string(items), `"text":"echo ready\n"`) {
+			t.Errorf("its scripts are %s, %v", items, err)
 		}
 	})
 

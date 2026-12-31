@@ -106,7 +106,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
 | [internal/formats/untrusted](../../internal/formats/untrusted/) | `Limits`, `DefaultLimits`, `Tighten`, and the bounded readers of R-ARCH-028 (see [Untrusted content](#untrusted-content)) |
 | [internal/formats/yamlscan](../../internal/formats/yamlscan/) | `Indicators` and `TreeCost`: the count that bounds a YAML document's node tree before `go.yaml.in/yaml/v3` builds it, and the tree's cost a reader charges to the memory guard (RubyGems, pub, Ansible's documentation; Q-GEMS-34, Q-ANS-174, Q-ANS-175) |
 | [internal/formats/membertag](../../internal/formats/membertag/) | `Of` and `Valid`: the hash behind `formats.MemberTag`, a leaf because the jobs that build a virtual repository's index write it too |
-| [internal/formats/scripttext](../../internal/formats/scripttext/) | `Of`: the kept text of a script of a package file, with its four kinds, its bound and the counts of what was left out; `Kept`: the scripts of one file as they are stored, names and interpreters cleaned (`Label`), the whole within its bounds or none; `Names`: the scripts over a version's files ([below](#the-scripts-of-a-package-file)) |
+| [internal/formats/scripttext](../../internal/formats/scripttext/) | `Of`: the kept text of a script of a package file, with its four kinds, its bound and the counts of what was left out; `Kept`: the scripts of one file as they are stored, names and interpreters cleaned (`Label`), the whole within its bounds or none; `Names`: the scripts over a version's files; `Labels`: a file's label, with its folder where two have the same; `Watch`, `Kind`, `Once`: a trigger's name with what it watches and without ([below](#the-scripts-of-a-package-file)) |
 | [internal/formats/formattest](../../internal/formats/formattest/) | The conformance kit: the in-memory `Host`, the checks (1 to 13 and 15 to 41), the fuzz helpers (see [Conformance kit](#conformance-kit)); `crafted/` generates the hostile inputs, `testformat/` is the kit's own format with one named defect per check |
 | [internal/formats/generic](../../internal/formats/generic/) | The generic format: the route `generic.get` of its remote class ([remote.go](../../internal/formats/generic/remote.go), [names.go](../../internal/formats/generic/names.go), [revisit.go](../../internal/formats/generic/revisit.go), which follows a file the upstream replaced, [checksum.go](../../internal/formats/generic/checksum.go)) and its virtual class ([virtual.go](../../internal/formats/generic/virtual.go)), `Classify`, a paths-only exposure adapter, the curl setup templates ([setup.go](../../internal/formats/generic/setup.go)) and the guide of curl ([guide.go](../../internal/formats/generic/guide.go), [guide/](../../internal/formats/generic/guide/)) |
 | [internal/formats/all](../../internal/formats/all/all.go) | Registers every format at compile time (R-ARCH-010) |
@@ -1005,8 +1005,8 @@ flowchart LR
 
 | The format | Where |
 |---|---|
-| reads the scripts of its package file within its bounds and makes each with `scripttext.Of`; it never cuts or cleans a text itself | its reader: [debfile/scripts.go](../../internal/formats/deb/debfile/scripts.go), [rpmfile/scripts.go](../../internal/formats/rpm/rpmfile/scripts.go) |
-| hands them over in the format's order, with `read` false for a file it could not read to the end; the host cleans names and interpreters (`scripttext.Kept`) and counts a file past 64 scripts or 512 KiB of kept text as unread | `SetScripts` in `OnCommit`, or `packages/scripts.Beside` in its job's transaction with the SHA-256 it read, which holds the item before the format's own row ([database.md](database.md#the-scripts-of-every-formats-package-files-00400)); RPM does both, for an upload and for a cached file |
+| reads the scripts of its package file within its bounds and makes each with `scripttext.Of`; it never cuts or cleans a text itself | its reader: [debfile/scripts.go](../../internal/formats/deb/debfile/scripts.go), [rpmfile/scripts.go](../../internal/formats/rpm/rpmfile/scripts.go), [apkfile/scripts.go](../../internal/formats/apk/apkfile/scripts.go) |
+| hands them over in the format's order, with `read` false for a file it could not read to the end; the host cleans names and interpreters (`scripttext.Kept`) and counts a file past 64 scripts or 512 KiB of kept text as unread | `SetScripts` in `OnCommit`, or `packages/scripts.Beside` in its job's transaction with the SHA-256 it read, which holds the item before the format's own row ([database.md](database.md#the-scripts-of-every-formats-package-files-00400)); RPM does both, for an upload and for a cached file; Alpine reads both at the commit |
 | hands over a file of a kind that carries no scripts as read with none, for a version's `runs` waits for every file | the same call; RPM reads a source package like any other, and one as `rpmbuild` writes it has none |
 | implements `ScriptCarrier`: the package files of a version, each with its label; `src`, alone or before a space, is a source package, which `PickScriptFile` puts after the others | its `view.go` or `scripts.go` |
 | says what the version runs: `scripts.Names` in its data port, `formats.ScriptRuns` in `Describe` | nothing is said until every file is read |
@@ -1014,7 +1014,7 @@ flowchart LR
 | fills `Fixture.Scripts` of its kit | check 40 |
 
 A copy of a version writes no scripts for the new file: Debian's job reads it again, and a format that reads at the commit sets them in its
-`OnItemsCopied`. RPM takes no copy (`Descriptor.NoCopy`).
+`OnItemsCopied`. RPM and Alpine take no copy (`Descriptor.NoCopy`).
 
 #### The second read of an unread file
 

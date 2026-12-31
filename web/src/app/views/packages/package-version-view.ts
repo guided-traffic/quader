@@ -940,7 +940,7 @@ export class PackageVersionView {
       case 'conda':
         return condaFacts(d.metadata);
       case 'apk':
-        return apkFacts(d.metadata);
+        return apkFacts(d.metadata, d.runs);
       case 'rpm':
         return rpmFacts(d.metadata, d.runs);
       case 'maven':

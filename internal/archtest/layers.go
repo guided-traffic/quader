@@ -274,8 +274,8 @@ func layerTable() []layerRule {
 		// release a package or its path names and the host rule of a remote, standard library only, a leaf so that the format's adapter
 		// (edge) and the scanning's evaluation and report (domain) spell one key (R-VULN-009).
 		{"internal/formats/rpm/advisorykey", layerLeaf},
-		// The apk rule libraries import only errs, internal/formats/untrusted, internal/formats/versionkey, the standard library and each
-		// other: apk's version order and dependency grammar (version), the reader of a v2 package and its signatures (apkfile), the ADB
+		// The apk rule libraries import only errs, internal/formats/untrusted, internal/formats/versionkey, internal/formats/scripttext, the
+		// standard library and each other: apk's version order and dependency grammar (version), the reader of a v2 package and its signatures (apkfile), the ADB
 		// files of a v3 package and index (adb), the v2 index (apkindex) and the renderer of a directory's two indexes (dirindex). Leaves
 		// so that the format (edge) reads a package and the data port's index build (domain) writes the indexes one way (formats/alpine.md
 		// R-APK-003 to R-APK-008, architecture.md Q-ARCH-1334).

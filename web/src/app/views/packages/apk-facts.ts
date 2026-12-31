@@ -1,3 +1,4 @@
+import { PackageVersion } from '../../api/packages-api';
 import { formatSize } from '../../features/packages/format-size';
 import { HashFact } from '../../shared/ui/hash-details';
 import { formatTime } from '../../shared/time-format';
@@ -48,7 +49,7 @@ function fact(m: Record<string, unknown>, key: string, show: (v: unknown) => str
 }
 
 /** The facts of **Package details**, in the order apk's `apk info -a` prints them where it has them; an absent one is left out. */
-export function apkFacts(m: Record<string, unknown>): [string, string][] {
+export function apkFacts(m: Record<string, unknown>, runs?: PackageVersion['runs']): [string, string][] {
   const dirs = [...new Set(files(m).map((f) => str(f['directory'])).filter((d) => d !== ''))];
   const built = (v: unknown): string => (str(v) !== '' ? formatTime(str(v)) : '');
   // The page shows the description, the home page and the licences of a version whose files agree in its header; here stand those of
@@ -66,6 +67,8 @@ export function apkFacts(m: Record<string, unknown>): [string, string][] {
     [$localize`:@@pkg.meta.apk-provider-priority:Provider priority`, fact(m, 'providerPriority', (v) => (typeof v === 'number' ? String(v) : ''))],
     // A commit is a hash: it stands in the details with its copy action (R-UI-283), one that differs behind its file's checksums button.
     [$localize`:@@pkg.meta.apk-commit:Commit`, str(m['commit'])],
+    // Said only once every file is read (R-APK-11560); the scripts a version has stand below the facts.
+    [$localize`:@@pkg.meta.apk-scripts:Install scripts`, runs?.length === 0 ? $localize`:@@pkg.meta.apk-scripts-none:none` : ''],
   ];
   return entries.filter((e) => e[1] !== '');
 }

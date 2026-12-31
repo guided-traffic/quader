@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/formats/scripttext"
 )
@@ -115,9 +114,6 @@ func isScriptText(tag uint32) bool {
 	return false
 }
 
-// watches stands between a trigger's name and what it watches, as in a spec file.
-const watches = " -- "
-
 // ScriptOrder is the first words of the names of a package's scripts, in the order they are shown.
 func ScriptOrder() []string {
 	var out []string
@@ -132,16 +128,10 @@ func ScriptOrder() []string {
 	return out
 }
 
-// Kind is the first word of a script's name, without what a trigger watches: "%triggerin -- glibc" is "%triggerin".
-func Kind(name string) string {
-	kind, _, _ := strings.Cut(name, watches)
-	return kind
-}
-
 // WithoutVersions is the name of a script without the versions of the packages it watches: "%triggerin -- glibc < 2.3, bash" is
 // "%triggerin -- glibc, bash".
 func WithoutVersions(name string) string {
-	kind, list, found := strings.Cut(name, watches)
+	kind, list, found := strings.Cut(name, scripttext.Watches)
 	if !found || strings.HasPrefix(list, "/") {
 		return name
 	}
@@ -149,7 +139,7 @@ func WithoutVersions(name string) string {
 	for i := range watched {
 		watched[i], _, _ = strings.Cut(watched[i], " ")
 	}
-	return kind + watches + strings.Join(watched, ", ")
+	return kind + scripttext.Watches + strings.Join(watched, ", ")
 }
 
 // readScripts keeps the scripts the package runs when it is installed, upgraded, removed or verified, and those it runs for other packages
@@ -238,7 +228,7 @@ func (r *scriptReader) triggers() bool {
 			if progs != nil {
 				interpreter = progs[w.script]
 			}
-			if !r.add(t.prefix+moments[w.moment].name+watches+w.names, interpreter, bodies[w.script]) {
+			if !r.add(t.prefix+moments[w.moment].name+scripttext.Watches+w.names, interpreter, bodies[w.script]) {
 				return false
 			}
 		}
@@ -280,7 +270,7 @@ func (r *scriptReader) watched(t trigger, scripts int) ([]watch, bool) {
 		if versions != nil {
 			n += condition(flags[i], versions[i])
 		}
-		w.names = joined(w.names, n)
+		w.names = scripttext.Watch(w.names, n, maxWatched)
 	}
 	if slices.ContainsFunc(out, func(w watch) bool { return w.moment < 0 }) {
 		return nil, false
@@ -321,26 +311,5 @@ func condition(flags uint64, version string) string {
 	return " " + op + " " + version
 }
 
-// cut ends a list of watched names that is longer than a script's name may be.
-const cut = "…"
-
 // maxWatched is what a trigger's name leaves for what it watches.
-const maxWatched = scripttext.MaxName - len("%transfiletriggerpostun"+watches)
-
-// joined adds a watched name to a list of at most maxWatched bytes; a longer one ends in cut and takes no further name.
-func joined(list, name string) string {
-	if strings.HasSuffix(list, cut) {
-		return list
-	}
-	if list != "" {
-		list += ", "
-	}
-	if list += scripttext.Decode([]byte(name)); len(list) <= maxWatched {
-		return list
-	}
-	end := maxWatched - len(cut)
-	for !utf8.RuneStart(list[end]) {
-		end--
-	}
-	return list[:end] + cut
-}
+const maxWatched = scripttext.MaxName - len("%transfiletriggerpostun"+scripttext.Watches)

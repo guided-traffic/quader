@@ -12291,3 +12291,19 @@ Measured on the second development machine (`darwin/arm64`), beside other runs [
 | Integration, `test/integration/repository` | one subtest of `TestClaims`: five updates of repositories the test holds already | about 0.05 s | no row of its own | none measurable |
 
 It does not grow with the number of formats: the check reads the claims, not a format.
+
+## 748. What naming the scripts of an Alpine package adds (SRF-INSTALLSCRIPTS-4, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/apk` | four `TestR_APK_11560` tests: both generations alike, no refusal, the labels, a marked package | under 0.01 s each | a v3 package of 397 bytes from testdata, packages below 2 KiB; one text of 128 KiB and a byte, where the bound is what is tested | none measurable |
+| Unit, `internal/formats/scripttext` | `TestR_UI_221_AScriptNamesWhatItWatches`, `TestR_UI_221_TwoFilesOfOneWordNameTheirFolder`: what the formats share of it | under 0.01 s | literals | none measurable |
+| Unit, the format contract's kit | checks 11 and 40 run for Alpine's fixture | under 0.01 s | one package of the kit | none measurable |
+| Unit, `internal/bastionmain/catalogue` | one more format in `TestR_BAS_106_APackagesScriptsAloneAreItsContents` | under 0.01 s | literals | none measurable |
+| Web unit | three cases: the words, the note, the fact "none" | under 0.1 s | literals | none measurable |
+| Integration, `apklocal`, `apkremote` | assertions on the version pages the tests read anyway, a second architecture uploaded | under 0.1 s of 20.0 s and of 5.7 s | three packages below 2 KiB | none measurable |
+| Renders | `package-version-apk-details` with its scripts opened, `package-version-apk-no-scripts` | 9.4 s and 4.6 s | four scripts below 150 bytes | one leg of `ui-layout` about 5 s |
+
+With 25 formats the same: a format with scripts adds its names, its words and one fixture.

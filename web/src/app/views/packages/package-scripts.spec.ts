@@ -142,6 +142,24 @@ describe('The scripts of a package file', () => {
     expect(rows.map((d) => text(d.querySelector('.body')!).startsWith('Run by /usr/bin/lua.'))).toEqual([true, false]);
   });
 
+  it('R-APK-11560 an Alpine script says when it runs, the trigger with the folders it watches in its name', async () => {
+    const names = ['pre-install', 'post-install', 'pre-upgrade', 'post-upgrade', 'pre-deinstall', 'post-deinstall', 'trigger -- /bin, /usr/bin', 'other'];
+    const r = await open(answer(names.map((name) => script(name, 'true\n'))), { words: scriptWords('apk')! });
+    const rows = [...r.root.querySelectorAll('quader-disclosure')];
+    expect(rows.map((d) => text(d.querySelector('button[aria-expanded]')!).replace('chevron_right', ''))).toEqual(names.map((n) => `Install script ${n}`));
+    expect(rows.map((d) => text(d.querySelector('.hint') ?? document.createElement('i')))).toEqual([
+      "before the package's files are installed",
+      "after the package's files are installed",
+      'before the package is upgraded',
+      'after the package is upgraded',
+      'before the package is removed',
+      'after the package is removed',
+      'after a package changes a named folder',
+      '',
+    ]);
+    await expectAccessible(r.root);
+  });
+
   it('R-RPM-8530 a scriptlet says when it runs by the first word of its name, and which program runs it unless it is the shell', async () => {
     const r = await open(
       answer([

@@ -151,7 +151,7 @@ import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos
 import { vsxDeprecated, vsxExtension, vsxFile, vsxOwn, vsxOwnFile, vsxRepos } from './vsx';
 import { condaPackage, condaRepos, condaUnverified, condaUpload, condaUploadBytes } from './conda';
 import { cranAdvisoryPackage, cranCloudPackage, cranCurrentInPackage, cranLinuxBytes, cranMacBytes, cranRepos, cranSourceBytes, cranStatsPackage, cranUpload, cranVersionsPackage } from './cran';
-import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos, apkUpload, apkUploadBytes } from './apk';
+import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos, apkScripts, apkUpload, apkUploadBytes } from './apk';
 import {
   capacityConnections,
   capacityGuard,
@@ -7973,7 +7973,9 @@ export const screens: readonly Screen[] = [
   // conflict marked; its signatures, none in the seed's packages, and that apk checks the local repository's signed index (R-APK-024); the
   // package's two versions.
   { id: 'package-version-apk', path: ver(O, apkPackage, apkPackage.version), kinds: ['plain'], walk: checksumsOpened, de: true },
-  { id: 'package-version-apk-details', path: `${ver(O, apkPackage, apkPackage.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-apk-details', path: `${ver(O, apkPackage, apkPackage.version)}?tab=details`, kinds: ['plain'], walk: apkScripts, de: true },
+  // A package without a script says so (R-APK-11560).
+  { id: 'package-version-apk-no-scripts', path: `${ver(O, { ...apkPackage, name: 'acme-config' }, '2.1.0-r0')}?tab=details`, kinds: ['plain'], only: [1440, 390], de: true },
   { id: 'package-version-apk-signatures', path: `${ver(O, apkPackage, apkPackage.version)}?tab=signatures`, kinds: ['plain'], de: true },
   { id: 'package-apk-versions', path: pkg(O, apkPackage), kinds: ['plain'], de: true, tables: versionList },
   // An apk version's card below no release of Alpine and in a remote of OpenWrt (R-APK-023): the sentence of each, the states answered in

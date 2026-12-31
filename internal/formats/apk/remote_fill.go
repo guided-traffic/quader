@@ -194,8 +194,8 @@ func identityMismatch(path, why string, cause error) error {
 }
 
 // commitFill records a package file a remote stored (R-APK-015): it creates the version, or joins it when another directory holds the
-// same name and version (Q-APK-26), sets the file's properties and records its row. The name's package row lock is taken first, as an
-// upload's commit does.
+// same name and version (Q-APK-26), sets the file's properties and records its row and its scripts
+// (R-APK-11560). The name's package row lock is taken first, as an upload's commit does.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	ap, ok := parsePath(c.Path.Path)
 	if !ok || ap.kind != kindPackage {
@@ -224,7 +224,10 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err := c.Packages.SetProperties(ctx, c.Item, in.fetched(in.at)); err != nil {
 		return err
 	}
-	return st.PutPackage(ctx, tx, in.row(c, in.at))
+	if err := st.PutPackage(ctx, tx, in.row(c, in.at)); err != nil {
+		return err
+	}
+	return c.Packages.SetScripts(ctx, c.Item, in.scriptsRead, in.scripts)
 }
 
 // inspection is the package InspectFill read for the commit.

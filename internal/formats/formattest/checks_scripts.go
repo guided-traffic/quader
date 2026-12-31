@@ -88,6 +88,29 @@ func (h *Host) ItemScripts(itemID int64) (state string, scripts []scripttext.Scr
 	return h.scriptsOf(rec)
 }
 
+// VersionScriptNames are the names of the scripts of a version's live files, each once in order (scripttext.Names); known is false until
+// every one of them is read. It is what the in-memory twin of a format answers in place of internal/packages/scripts.Names.
+func (h *Host) VersionScriptNames(v formats.VersionID, order []string) (names []string, known bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var files [][]string
+	for _, rec := range h.items {
+		if rec.version != v || rec.removed {
+			continue
+		}
+		state, scripts := h.scriptsOf(rec)
+		if state != scripttext.Read {
+			return nil, false
+		}
+		var of []string
+		for _, s := range scripts {
+			of = append(of, s.Name)
+		}
+		files = append(files, of)
+	}
+	return scripttext.Names(order, files...), len(files) > 0
+}
+
 // VersionScripts answers the scripts of a version's package file as the API does (formats.PickScriptFile): of the file at path, or the
 // first by its label. ok is false where the version has no such file.
 func (h *Host) VersionScripts(ctx context.Context, pkg, version, path string) (file formats.ScriptFile, scripts []scripttext.Script, ok bool, err error) {

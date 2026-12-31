@@ -29,6 +29,8 @@ const (
 	RunMaintainerScripts RunKind = "maintainer-scripts"
 	// RunScriptlets: rpm runs the named scriptlets and triggers of an RPM package as root (R-RPM-8530).
 	RunScriptlets RunKind = "scriptlets"
+	// RunInstallScripts: apk runs the named scripts of an Alpine or OpenWrt package as root (R-APK-11560).
+	RunInstallScripts RunKind = "install-scripts"
 	// RunSourceOnly: a PyPI release of a local repository has a source distribution and no wheel, so installing it builds it;
 	// RunSourceFallback: it has both, or a remote holds its source distribution, so installing builds it where no wheel fits (R-PYPI-021).
 	RunSourceOnly     RunKind = "source-only"
@@ -60,7 +62,7 @@ const RunCompiledCode = "compiled code"
 func RunKinds() []RunKind {
 	return []RunKind{
 		RunInstallScript, RunBuildLogic, RunAnalyzers, RunPowerShellScripts, RunChocolateyScripts, RunMaintainerScripts,
-		RunScriptlets, RunSourceOnly, RunSourceFallback, RunSourceInstall, RunPlugin, RunBuildFile, RunRecipe,
+		RunScriptlets, RunInstallScripts, RunSourceOnly, RunSourceFallback, RunSourceInstall, RunPlugin, RunBuildFile, RunRecipe,
 		RunExtensions, RunExtensionsFallback, RunBuildScript, RunProcMacro,
 	}
 }

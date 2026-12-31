@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -23,8 +24,10 @@ type Package struct {
 	Packager   string
 	Triggers   []string
 	Signatures []Signature
-	// Scripts are the names of the control member's other entries (.pre-install, .trigger, …): kept with the file, never run.
-	Scripts []string
+	// Scripts are the scripts of the control member apk runs as root, as a page shows them (R-APK-11560); ScriptsRead is false where they do
+	// not fit together, and nothing is known of them then. Quader runs none.
+	Scripts     []scripttext.Script
+	ScriptsRead bool
 	// Control holds the digests of the compressed control member, the bytes a signature covers.
 	Control Digests
 }
@@ -59,7 +62,7 @@ func Read(r io.Reader, lim untrusted.Limits) (*Package, error) {
 			pkg.Signatures = append(pkg.Signatures, sig)
 			continue
 		}
-		info, err = readControl(tr, h, b, lim, pkg)
+		info, err = readControl(tr, h, b, lim)
 		if err != nil {
 			return nil, err
 		}
@@ -67,6 +70,7 @@ func Read(r io.Reader, lim untrusted.Limits) (*Package, error) {
 	}
 	pkg.Info, pkg.DataHash, pkg.Packager, pkg.Triggers = info.Info, info.dataHash, info.packager, info.triggers
 	pkg.Hash = pkg.Control.SHA1
+	pkg.Scripts, pkg.ScriptsRead = info.scripts.Scripts(info.triggers)
 	sum, err := dataDigest(m)
 	if err != nil {
 		return nil, err
@@ -189,10 +193,11 @@ func readSignature(tr *untrusted.GuardedTar, h *tar.Header, b *bounded) (Signatu
 	return Signature{Type: typ, KeyName: key, Value: val, Offset: b.m.start, Size: b.m.n - b.m.start}, nil
 }
 
-// readControl reads the control member whose first entry is h: .PKGINFO once, and the names of the scripts, within lim. An entry of another
+// readControl reads the control member whose first entry is h: .PKGINFO once, and the scripts apk runs, within lim. An entry of another
 // type than 0 to 7 refuses it, the old type of a file among them: those are the types of a package's entries (Q-ARCH-48930).
-func readControl(tr *untrusted.GuardedTar, h *tar.Header, b *bounded, lim untrusted.Limits, pkg *Package) (*pkgInfo, error) {
+func readControl(tr *untrusted.GuardedTar, h *tar.Header, b *bounded, lim untrusted.Limits) (*pkgInfo, error) {
 	var info *pkgInfo
+	var scripts ScriptSet
 	for entries := 1; ; entries++ {
 		if entries > lim.Entries {
 			return nil, untrusted.TooLarge(fmt.Sprintf("the control member holds more than %d entries", lim.Entries),
@@ -213,8 +218,10 @@ func readControl(tr *untrusted.GuardedTar, h *tar.Header, b *bounded, lim untrus
 			if info, err = readPkgInfo(tr, h, lim); err != nil {
 				return nil, err
 			}
-		case strings.HasPrefix(name, ".") && h.Typeflag == tar.TypeReg:
-			pkg.Scripts = append(pkg.Scripts, strings.Clone(name))
+		case strings.HasPrefix(name, "."):
+			if err := scripts.Add(name[1:], h.Typeflag == tar.TypeReg, h.Size, tr); err != nil {
+				return nil, tarError(err, "the control member cannot be read")
+			}
 		}
 		var err error
 		h, err = tr.Next()
@@ -228,10 +235,8 @@ func readControl(tr *untrusted.GuardedTar, h *tar.Header, b *bounded, lim untrus
 	if info == nil {
 		return nil, Invalid("the control member holds no .PKGINFO")
 	}
-	if err := drain(b); err != nil {
-		return nil, err
-	}
-	return info, nil
+	info.scripts = scripts
+	return info, drain(b)
 }
 
 func readPkgInfo(tr *untrusted.GuardedTar, h *tar.Header, lim untrusted.Limits) (*pkgInfo, error) {

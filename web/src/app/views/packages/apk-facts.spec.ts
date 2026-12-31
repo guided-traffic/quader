@@ -1,3 +1,4 @@
+import { PackageVersion } from '../../api/packages-api';
 import { formatSize } from '../../features/packages/format-size';
 import { formatTime } from '../../shared/time-format';
 import { apkDependencies, apkFacts, apkFileHashes } from './apk-facts';
@@ -55,6 +56,11 @@ describe('The facts of an apk version (R-APK-022)', () => {
       ['Index checksum', 'Q1aaa='],
       ['Commit', 'decade'],
     ]);
+  });
+
+  it('R-APK-11560 says that there is no script only once every file is read', () => {
+    const scripts = (runs?: PackageVersion['runs']) => Object.fromEntries(apkFacts({}, runs))['Install scripts'];
+    expect([scripts([]), scripts(), scripts([{ kind: 'install-scripts', names: ['trigger'] }])]).toEqual(['none', undefined, undefined]);
   });
 
   it('R-APK-022 names files of several branches by their whole directory', () => {

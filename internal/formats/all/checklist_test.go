@@ -179,7 +179,7 @@ func TestR_STOR_038_EveryCleanupProtectorHasItsUnitTest(t *testing.T) {
 // why they run nothing (kit check 11). The formats whose packages run code Quader does not read yet say so there, and are exactly these: one
 // that reads it leaves the list, and no other joins it.
 func TestR_UI_221_TheFormatsWhosePackagesCodeIsNotReadYet(t *testing.T) {
-	want := []string{"apk", "conda"}
+	want := []string{"conda"}
 	var got []string
 	for _, f := range formats.List() {
 		id := string(f.Descriptor().ID)

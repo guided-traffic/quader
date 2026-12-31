@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/formats/apk/version"
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 )
 
 // The package screens of the format (R-APK-022): a version row is keyed by its version as written and ordered by apk's order
@@ -76,7 +77,8 @@ func (viewAdapter) Find(ctx context.Context, ports formats.DataPorts, f formats.
 }
 
 // Describe describes the versions from the rows of their package files (R-APK-022): the description of the first file by path, the
-// licences of all, and with the details the metadata of metadataOf. A version without a live file is absent.
+// licences of all, and with the details the metadata of metadataOf and the scripts it runs (R-APK-11560). A version without a live file is
+// absent.
 func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	st, err := hostPort(ports)
 	if err != nil {
@@ -89,6 +91,12 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	got, err := st.ViewRows(ctx, ids)
 	if err != nil {
 		return nil, err
+	}
+	var scripts map[int64][]string
+	if want.Has(formats.ViewDetails) {
+		if scripts, err = st.ScriptNames(ctx, ids); err != nil {
+			return nil, err
+		}
 	}
 	out := make(map[formats.VersionID]formats.ViewData, len(got))
 	for id, files := range got {
@@ -103,6 +111,8 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 		}
 		if want.Has(formats.ViewDetails) {
 			d.Metadata = metadataOf(files)
+			names, known := scripts[id]
+			d.Runs = formats.ScriptRuns(formats.RunInstallScripts, scripttext.Once(names, scripttext.Kind), known)
 		}
 		out[formats.VersionID(id)] = d
 	}

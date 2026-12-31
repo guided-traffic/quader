@@ -2,6 +2,7 @@ package scripttext
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -88,5 +89,37 @@ func TestR_DEB_3980_TheNamesOfAVersionsScripts(t *testing.T) {
 	}
 	if got := Names(order, nil, nil); len(got) != 0 {
 		t.Errorf("no script has the names %q", got)
+	}
+}
+
+// TestR_UI_221_AScriptNamesWhatItWatches: the watched names stand behind the script's in one list that never passes its bound and is cut
+// between two characters; without them the name is the script's kind, which a version names once. Unit, microseconds.
+func TestR_UI_221_AScriptNamesWhatItWatches(t *testing.T) {
+	list := func(limit int, names ...string) (out string) {
+		for _, n := range names {
+			out = Watch(out, n, limit)
+		}
+		return out
+	}
+	for want, got := range map[string]string{
+		"/bin, /usr/bin": list(14, "/bin", "/usr/bin"),
+		"/bin, /usr…":    list(13, "/bin", "/usr/bin", "/a"),
+		"Jö…":            list(6, "J\xf6\xf6rg"),
+	} {
+		if got != want {
+			t.Errorf("the list is %q, want %q", got, want)
+		}
+	}
+	if got := Once([]string{"%post", "trigger" + Watches + "/bin", "trigger" + Watches + "/lib"}, Kind); !slices.Equal(got, []string{"%post", "trigger"}) {
+		t.Errorf("the kinds are %q", got)
+	}
+}
+
+// TestR_UI_221_TwoFilesOfOneWordNameTheirFolder: a version's files are told apart by their word, by their folder too where two have the
+// same. Unit, microseconds.
+func TestR_UI_221_TwoFilesOfOneWordNameTheirFolder(t *testing.T) {
+	got := Labels(map[string]string{"a.apk": "x86_64", "b/x/a.apk": "x86_64", "b/y/a.apk": "aarch64"})
+	if want := map[string]string{"a.apk": "x86_64 (/)", "b/x/a.apk": "x86_64 (/b/x)", "b/y/a.apk": "aarch64"}; !maps.Equal(got, want) {
+		t.Errorf("the labels are %v, want %v", got, want)
 	}
 }

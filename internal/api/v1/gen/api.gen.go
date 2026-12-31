@@ -6941,6 +6941,7 @@ const (
 	PackageRunKindExtensions         PackageRunKind = "extensions"
 	PackageRunKindExtensionsFallback PackageRunKind = "extensions-fallback"
 	PackageRunKindInstallScript      PackageRunKind = "install-script"
+	PackageRunKindInstallScripts     PackageRunKind = "install-scripts"
 	PackageRunKindMaintainerScripts  PackageRunKind = "maintainer-scripts"
 	PackageRunKindPlugin             PackageRunKind = "plugin"
 	PackageRunKindPowershellScripts  PackageRunKind = "powershell-scripts"
@@ -6970,6 +6971,8 @@ func (e PackageRunKind) Valid() bool {
 	case PackageRunKindExtensionsFallback:
 		return true
 	case PackageRunKindInstallScript:
+		return true
+	case PackageRunKindInstallScripts:
 		return true
 	case PackageRunKindMaintainerScripts:
 		return true
@@ -26197,7 +26200,8 @@ type PackageRun struct {
 	// imports into every build of a project that references the package; `analyzers`, assemblies the compiler loads;
 	// `powershell-scripts`, which Visual Studio runs for a packages.config project; `chocolatey-scripts`, which the Chocolatey CLI runs.
 	// Debian: `maintainer-scripts`, run as root at the installation, an upgrade or the removal. RPM: `scriptlets`, the package's
-	// scriptlets and triggers, run as root. PyPI: `source-only`, a release without a wheel, whose source distribution every install
+	// scriptlets and triggers, run as root. Alpine: `install-scripts`, run as root at the installation, an upgrade or the removal, and
+	// the trigger. PyPI: `source-only`, a release without a wheel, whose source distribution every install
 	// builds; `source-fallback`, one with a source distribution, built where no wheel fits (also of a remote repository that holds the
 	// source distribution alone, whose upstream may have a wheel). CRAN: `source-install`, a source package's R code. Composer: `plugin`,
 	// code that runs inside Composer in every project that allows it. Hex: `build-file`, the package's build file, where it is compiled.
@@ -26209,7 +26213,7 @@ type PackageRun struct {
 
 	// Names The files, scripts or tools the kind is about, as the package writes them, which is text of a publisher: a NuGet package's
 	// files (at most 20 a kind), a Debian package's maintainer scripts, an RPM package's scriptlets and triggers (a trigger's with
-	// what it watches), a Hex package's build tools, the files that build a gem's extensions, a crate's build script; for
+	// what it watches), an Alpine package's install scripts, a Hex package's build tools, the files that build a gem's extensions, a crate's build script; for
 	// `source-install`, `compiled code` where the install compiles the package's sources. Empty for a kind that names none.
 	Names []string `json:"names"`
 }
@@ -26218,7 +26222,8 @@ type PackageRun struct {
 // imports into every build of a project that references the package; `analyzers`, assemblies the compiler loads;
 // `powershell-scripts`, which Visual Studio runs for a packages.config project; `chocolatey-scripts`, which the Chocolatey CLI runs.
 // Debian: `maintainer-scripts`, run as root at the installation, an upgrade or the removal. RPM: `scriptlets`, the package's
-// scriptlets and triggers, run as root. PyPI: `source-only`, a release without a wheel, whose source distribution every install
+// scriptlets and triggers, run as root. Alpine: `install-scripts`, run as root at the installation, an upgrade or the removal, and
+// the trigger. PyPI: `source-only`, a release without a wheel, whose source distribution every install
 // builds; `source-fallback`, one with a source distribution, built where no wheel fits (also of a remote repository that holds the
 // source distribution alone, whose upstream may have a wheel). CRAN: `source-install`, a source package's R code. Composer: `plugin`,
 // code that runs inside Composer in every project that allows it. Hex: `build-file`, the package's build file, where it is compiled.
@@ -26253,7 +26258,8 @@ type PackageScript struct {
 
 	// Name The format's name of the script. Debian: `config`, `preinst`, `postinst`, `prerm` or `postrm` (formats/debian.md R-DEB-3980).
 	// RPM: the name of the spec file such as `%post`, a trigger's with what it watches (`%triggerin -- glibc < 2.40`; formats/rpm.md
-	// R-RPM-8530). Without the characters `bidi` and `controls` count, as the interpreter is.
+	// R-RPM-8530). Alpine: `pre-install`, `post-install`, `pre-upgrade`, `post-upgrade`, `pre-deinstall`, `post-deinstall`, and the
+	// trigger with the folders it watches (`trigger -- /usr/share/fonts/*`; formats/alpine.md R-APK-11560). Without the characters `bidi` and `controls` count, as the interpreter is.
 	Name string `json:"name"`
 
 	// Size The size in bytes the package file declares.
@@ -26271,7 +26277,7 @@ type PackageScriptKind string
 
 // PackageScriptFile defines model for PackageScriptFile.
 type PackageScriptFile struct {
-	// Label What tells the file from the version's others (the architecture of a Debian or an RPM package).
+	// Label What tells the file from the version's others (the architecture of a Debian, an RPM or an Alpine package).
 	Label string `json:"label"`
 
 	// Path The path of the package file in the repository.

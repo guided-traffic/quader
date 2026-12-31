@@ -17,10 +17,12 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formatdata/docstamp"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
+	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages/scripts"
 	"github.com/guided-traffic/quader/internal/textfold"
 )
 
@@ -267,6 +269,16 @@ func (s *Store) actorOf(ctx context.Context, id string) audit.Actor {
 		return audit.Actor{Kind: "system", Name: "apk"}
 	}
 	return audit.Actor{Kind: "user", ID: id}
+}
+
+// ScriptNames implements the port.
+func (s *Store) ScriptNames(ctx context.Context, versionIDs []int64) (map[int64][]string, error) {
+	var out map[int64][]string
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		out, err = scripts.Names(ctx, qs, apkfile.ScriptOrder(), versionIDs)
+		return err
+	})
+	return out, err
 }
 
 // ViewRows implements the port: the live package rows of the versions, by version id (R-APK-022).

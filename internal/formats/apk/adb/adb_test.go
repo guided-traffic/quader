@@ -24,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/apk/version"
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -77,8 +78,15 @@ func TestR_APK_004_OpenWrtsPackageReads(t *testing.T) {
 	if deps(p.Depends) != "ip kmod-nat46 libc" || deps(p.Provides) != "464xlat-any" || !slices.Equal(p.Tags, []string{"openwrt:section=net"}) {
 		t.Errorf("lists %q %q %q", deps(p.Depends), deps(p.Provides), p.Tags)
 	}
-	if !slices.Equal(p.Scripts, []string{"post-install", "pre-deinstall", "post-upgrade"}) || p.DataBlocks != 3 || len(p.Signatures) != 0 {
-		t.Errorf("scripts %v, %d data blocks, %d signatures", p.Scripts, p.DataBlocks, len(p.Signatures))
+	var names []string
+	for _, s := range p.Scripts {
+		names = append(names, s.Name)
+		if s.Kind != scripttext.Text || s.Size == 0 || !strings.HasPrefix(s.Text, "#!/bin/sh\n") {
+			t.Errorf("the script %+v, want its text", s)
+		}
+	}
+	if !p.ScriptsRead || !slices.Equal(names, []string{"post-install", "post-upgrade", "pre-deinstall"}) || p.DataBlocks != 3 || len(p.Signatures) != 0 {
+		t.Errorf("scripts %v, %d data blocks, %d signatures", names, p.DataBlocks, len(p.Signatures))
 	}
 }
 

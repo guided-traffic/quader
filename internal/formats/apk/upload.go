@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/formats/apk/version"
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/storedtext"
 	"github.com/guided-traffic/quader/internal/workmem"
@@ -31,6 +32,9 @@ type incoming struct {
 	format   string
 	dataHash []byte
 	sigs     []rows.Signature
+	// scripts are the scripts apk runs as root (R-APK-11560); scriptsRead is false where nothing is known of them.
+	scripts     []scripttext.Script
+	scriptsRead bool
 	// takes is what the package takes of its directory's indexes, which check measures: zero for a remote's fill, which has none to build.
 	takes rows.Entries
 	// unread is the code of the refusal an upload of the file gets for its entry, for a remote's fill; "" for a file within the rule.
@@ -79,7 +83,7 @@ func readGeneration(r io.Reader, lim untrusted.Limits, charge func(int64) error)
 		if err != nil {
 			return nil, err
 		}
-		in := &incoming{info: p.Info, format: rows.FormatV2, dataHash: p.DataHash}
+		in := &incoming{info: p.Info, format: rows.FormatV2, dataHash: p.DataHash, scripts: p.Scripts, scriptsRead: p.ScriptsRead}
 		for _, s := range p.Signatures {
 			in.sigs = append(in.sigs, rows.Signature{Type: s.Type, Key: s.KeyName})
 		}
@@ -89,7 +93,7 @@ func readGeneration(r io.Reader, lim untrusted.Limits, charge func(int64) error)
 		if err != nil {
 			return nil, err
 		}
-		in := &incoming{info: p.Info, format: rows.FormatV3}
+		in := &incoming{info: p.Info, format: rows.FormatV3, scripts: p.Scripts, scriptsRead: p.ScriptsRead}
 		for _, s := range p.Signatures {
 			in.sigs = append(in.sigs, rows.Signature{Type: "ADB", Key: hex.EncodeToString(s.KeyID[:])})
 		}
@@ -127,10 +131,10 @@ func (in *incoming) entry(arch string, size int64) (rows.Entries, error) {
 }
 
 // named is the package with no more of what it declares than names its file: every text and list is empty, but an origin that is a
-// package's name, by which the advisories find a subpackage (R-APK-023).
+// package's name, by which the advisories find a subpackage (R-APK-023). What apk runs of it is said all the same (R-APK-11560).
 func (in *incoming) named(unread string) *incoming {
 	i := in.info
-	out := &incoming{format: in.format, dataHash: in.dataHash, sigs: in.sigs, unread: unread, info: apkfile.Info{
+	out := &incoming{format: in.format, dataHash: in.dataHash, sigs: in.sigs, scripts: in.scripts, scriptsRead: in.scriptsRead, unread: unread, info: apkfile.Info{
 		Name: i.Name, Version: i.Version, Arch: i.Arch, Hash: i.Hash, FileSize: i.FileSize, InstalledSize: i.InstalledSize,
 	}}
 	if apkfile.ValidName(i.Origin) {

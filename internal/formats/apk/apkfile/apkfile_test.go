@@ -286,9 +286,13 @@ func TestR_APK_003_ABuiltPackageReadsItsFields(t *testing.T) {
 		}
 		return strings.Join(out, " ")
 	}
+	names := make([]string, 0, 2)
+	for _, s := range p.Scripts {
+		names = append(names, s.Name+" "+s.Text)
+	}
 	if str(p.Provides) != "cmd:a=1.0-r0 so:liba.so.1=1" || str(p.Replaces) != "b" || str(p.InstallIf) != "a=1.0-r0 docs" ||
 		str(p.Depends) != "!c d>=2" || p.ProviderPriority != 10 || !slices.Equal(p.Triggers, []string{"/usr/share/a", "/usr/lib"}) ||
-		!slices.Equal(p.Scripts, []string{".post-install", ".trigger"}) || p.InstalledSize != 42 {
+		!p.ScriptsRead || !slices.Equal(names, []string{"post-install #!/bin/sh\n", "trigger -- /usr/share/a, /usr/lib #!/bin/sh\n"}) || p.InstalledSize != 42 {
 		t.Errorf("%+v", p)
 	}
 	members := split(t, file)

@@ -53,6 +53,15 @@ func (b *Budget) Spend(n int64) error {
 	return b.err
 }
 
+// Charge charges n more bytes that a bound of their own holds, a package's scripts, and spends nothing: they refuse no file. The error is
+// the charge's.
+func (b *Budget) Charge(n int64) error {
+	if b.err == nil && b.charge != nil {
+		b.err = b.charge(n)
+	}
+	return b.err
+}
+
 // Err is what ended the budget, nil while there is some left: an entry that failed for it is no entry that does not read.
 func (b *Budget) Err() error { return b.err }
 

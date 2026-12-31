@@ -46,8 +46,12 @@ archive's bounds, which the upload and this reader apply, are on [deb-index.md](
 
 A package runs up to five members of its control archive as root where it is installed: `config`, `preinst`, `postinst`, `prerm` and
 `postrm`. Quader never runs one; it names them and keeps their text. Steps 2 to 4 are one function for the scripts of every format,
-[scripttext](../../internal/formats/scripttext/scripttext.go); a format that reads scripts hands it the bytes and shows no text of its own. RPM's scripts come from the package's header, within the bounds of
-[R-RPM-003](../spec/formats/rpm.md#r-rpm-003--an-rpm-file-and-what-quader-reads-of-it) ([R-RPM-8530](../spec/formats/rpm.md#r-rpm-8530--the-scripts-a-package-runs-as-root-are-named-on-its-versions-page-and-shown-as-text)).
+[scripttext](../../internal/formats/scripttext/scripttext.go); a format that reads scripts hands it the bytes and shows no text of its own. The other formats' scripts come from:
+
+| Format | Where the scripts stand | Bounds of the reader |
+|---|---|---|
+| RPM ([R-RPM-8530](../spec/formats/rpm.md#r-rpm-8530--the-scripts-a-package-runs-as-root-are-named-on-its-versions-page-and-shown-as-text)) | the package's header | [R-RPM-003](../spec/formats/rpm.md#r-rpm-003--an-rpm-file-and-what-quader-reads-of-it) |
+| Alpine, OpenWrt ([R-APK-11560](../spec/formats/alpine.md#r-apk-11560--the-scripts-a-package-runs-as-root-are-named-on-its-versions-page-and-shown-as-text)) | the control member of a v2 package, the ADB block of a v3 package | [R-APK-003](../spec/formats/alpine.md#r-apk-003--what-is-read-of-a-v2-package), [R-APK-004](../spec/formats/alpine.md#r-apk-004--what-is-read-of-a-v3-package) |
 
 | Step | What is decided | Bound | On crossing it |
 |---|---|---|---|

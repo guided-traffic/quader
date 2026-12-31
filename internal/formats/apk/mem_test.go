@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/apk/apktest"
 	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
@@ -35,6 +36,8 @@ type twin struct {
 	// left are the directories a removal named as left; held the directories whose indexes are withheld after a restore.
 	left []string
 	held map[string]bool
+	// host, when set, is the host whose versions and scripts the screens' reads are answered from.
+	host *formattest.Host
 }
 
 var _ Store = (*twin)(nil)
@@ -259,9 +262,37 @@ func uploaded(dir, name, v, arch string) func(h *formattest.Host) error {
 	}
 }
 
-// ViewRows has no rows: the twin keeps no version of a row; the screens' read is held by apklocal (R-APK-022).
-func (t *twin) ViewRows(context.Context, []int64) (map[int64][]rows.Package, error) {
-	return map[int64][]rows.Package{}, nil
+// ViewRows are the rows of the versions' live files as the host has them, none without a host: the twin keeps no version of a row; the
+// port's read is held by apklocal (R-APK-022).
+func (t *twin) ViewRows(_ context.Context, ids []int64) (map[int64][]rows.Package, error) {
+	out := map[int64][]rows.Package{}
+	if t.host == nil {
+		return out, nil
+	}
+	for _, id := range ids {
+		paths := t.host.LiveVersionFiles(formats.VersionID(id))
+		t.mu.Lock()
+		for _, p := range t.rows {
+			if slices.Contains(paths, p.Path) {
+				out[id] = append(out[id], p)
+			}
+		}
+		t.mu.Unlock()
+	}
+	return out, nil
+}
+
+func (t *twin) ScriptNames(_ context.Context, ids []int64) (map[int64][]string, error) {
+	out := map[int64][]string{}
+	if t.host == nil {
+		return out, nil
+	}
+	for _, id := range ids {
+		if names, known := t.host.VersionScriptNames(formats.VersionID(id), apkfile.ScriptOrder()); known {
+			out[id] = names
+		}
+	}
+	return out, nil
 }
 
 func (t *twin) FindVersions(context.Context, []string, string, string, int) ([]int64, error) {
