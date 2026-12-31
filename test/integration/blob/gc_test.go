@@ -463,6 +463,8 @@ func TestR_STOR_024_ARunsUnfinishedClaimsHoldNoOtherRowBack(t *testing.T) {
 
 	m.a.SetFault(nil)
 	m.b.SetFault(nil)
+	// The row of the other run stays younger than handover_delay, however long this process took to come here.
+	p.exec(t, `UPDATE quader.blobs SET state_changed_at = now() + interval '1 minute' WHERE sha256 = $1`, foreign.Bytes())
 	time.Sleep(m.cfg.GC.DeleteSettle + 50*time.Millisecond) // handed over: the next run takes them after delete_settle
 	if res, err = m.collector().Run(ctx, blob.RunOptions{Mode: blob.GCIncremental}); err != nil || res.Deleted != 2 {
 		t.Fatalf("the next run %+v, err %v: want the two claims finished", res, err)
