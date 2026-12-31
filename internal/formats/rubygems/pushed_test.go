@@ -208,3 +208,43 @@ func TestR_GEMS_011_ADeployNamesTheFileAsAPushDoes(t *testing.T) {
 		}
 	}
 }
+
+// TestR_GEMS_010_AHeldPlatformInAnotherSpelling: a push of a platform the version holds live under another spelling, which a copy keeps, is
+// refused; the same bytes are its repeat, a copy keeps every spelling, two platforms RubyGems does not know are two files (H-5016), and a
+// build at a content address stands beside the platform's own file. Unit, milliseconds, one gem of 4 KB.
+func TestR_GEMS_010_AHeldPlatformInAnotherSpelling(t *testing.T) {
+	now := time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		name, pushed, held string
+		same, copied       bool
+		state              string
+		code               string
+	}{
+		{name: "a spelling of its own", pushed: "x86-mswin32", held: "mswin32", code: errs.CodeRubyGemsVersionExists},
+		{name: "a platform with the Ruby it names", pushed: "x64-mingw-ucrt", held: "x64-mingw-ucrt-3.2", code: errs.CodeRubyGemsVersionExists},
+		{name: "the same bytes", pushed: "x86-mswin32", held: "mswin32", same: true},
+		{name: "a copy", pushed: "x86-mswin32", held: "mswin32", copied: true},
+		{name: "one in the trash", pushed: "x86-mswin32", held: "mswin32", state: rows.StateTrashed},
+		{name: "another platform", pushed: "x86-mswin32", held: "x64-mingw32"},
+		{name: "the pure gem", pushed: "x86-mswin32", held: rows.Ruby},
+		{name: "two platforms RubyGems does not know", pushed: "x86_64-windows", held: "x86_64-netbsd"},
+		{name: "a file at a content address", pushed: "x86-mswin32", held: "a6fa4896"},
+	} {
+		in := incomingOf(t, acme(c.pushed))
+		f := rows.File{RepoID: 1, Fold: "acme", Name: "acme", Version: "1.0", Platform: c.held, State: rows.StateLive}
+		if c.same {
+			f.SHA256 = in.gem.SHA256
+		}
+		if c.state != "" {
+			f.State = c.state
+		}
+		st := newTwin()
+		st.gems, st.files = []rows.Gem{{RepoID: 1, Fold: "acme", Name: "acme"}}, []rows.File{f}
+		k := in.key()
+		k.placed = c.copied
+		repeat, _, err := admissible(context.Background(), st, nil, 1, k, now)
+		if codeOf(err) != c.code || (repeat != nil) != c.same {
+			t.Errorf("%s: the repeat %v, %v; want %v, %q", c.name, repeat, err, c.same, c.code)
+		}
+	}
+}

@@ -12379,3 +12379,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `test/integration/rubygemsremote` | in the case "a .gem at a content address and one under the gem's own spelling": a second spelling fetched, shown and deleted | about 0.2 s | one gem of 4 KB | about 0.2 s in the leg of `integration` that runs the area |
 
 No migration, and nothing for another format.
+
+## 755. What a build once per copy adds (SRF-GEMCOPYBUILDS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rubygems` | `TestR_GEMS_013_ACopyHoldsABuildOncePerPlatformAndRuby`, `TestR_GEMS_010_AHeldPlatformInAnotherSpelling` | 0.02 s together | gems of 4 KB | none measurable |
+
+No integration and no end-to-end case, and nothing for another format.

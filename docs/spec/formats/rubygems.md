@@ -523,7 +523,8 @@ the file's row in the state `deleted` with its SHA-256
 ([00313_rubygems.sql](../../../internal/meta/postgres/migrations/00313_rubygems.sql)); unit `TestR_GEMS_010_AFileOnce`, integration
 `rubygemslocal`; GEMS-5: the delete that writes the tombstone, [delete.go](../../../internal/formats/rubygems/delete.go), and the same
 check on a copy, [copy.go](../../../internal/formats/rubygems/copy.go); integration `TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove`;
-SRF-GEMLOCAL-1: a build once per platform and Ruby, unit `TestR_GEMS_010_ABuildOnce`, `TestR_GEMS_010_AVersionHoldsABuildPerRuby`).
+SRF-GEMLOCAL-1: a build once per platform and Ruby, unit `TestR_GEMS_010_ABuildOnce`, `TestR_GEMS_010_AVersionHoldsABuildPerRuby`;
+SRF-GEMCOPYBUILDS-1: a platform in another spelling, unit `TestR_GEMS_010_AHeldPlatformInAnotherSpelling`).
 
 - A file is identified by its name: the gem, the version and the last part (R-GEMS-003). The same bytes again answer `200` with the same
   sentence, so a retried CI job passes; other bytes answer `409` for every caller (Q-GEMS-8). rubygems.org answers "Repushing of gem
@@ -532,6 +533,8 @@ SRF-GEMLOCAL-1: a build once per platform and Ruby, unit `TestR_GEMS_010_ABuildO
   answers `200` with the held file's name and writes nothing. A copy writes the file at the source's name.
 - **A content-addressable build is published once per version, platform and Ruby** (Q-GEMS-5800). A second one with other bytes answers `409`
   naming the platform and the Ruby. It stands beside a build for another Ruby, and beside the platform's file without an address.
+- **A push of a platform the version holds under another spelling is refused** (`409`): `x86-mswin32` beside a copied `mswin32`. Two platforms
+  RubyGems does not know are not compared (H-5016), and a copy keeps every spelling its source lists (Q-GEMS-38920).
 - A version equal in order to one held but written differently (`1.0` beside `1.0.0`) answers `409`: Bundler's resolution would treat
   them as one.
 - After a delete (R-GEMS-013) the same file may return with the same bytes; a tombstone keeps the deleted file's SHA-256 for 90 days, and
@@ -543,7 +546,7 @@ Acceptance criteria:
 - Integration (`rubygemslocal`): the same file twice `200`; altered bytes `409`; `1.0` after `1.0.0` `409`; delete and push again of the
   same bytes `200`, of other bytes `409`; a build for each of two Rubies `200`, a second for one of them `409`, also after its delete.
 - Unit (`rubygems`): the same bytes under another name; a build beside a held one that is live, in the trash and deleted 89 and 91 days ago,
-  and beside one of another Ruby or platform.
+  and beside one of another Ruby or platform; a platform beside its other spelling, for a push and for a copy.
 
 ### R-GEMS-011 · Deploy by path and the screen's upload
 Priority: **P2** · Covers: PKG-GEMS-007
@@ -607,7 +610,7 @@ Priority: **P2** · Covers: PKG-GEMS-008
 Status: **Built** (GEMS-5): [delete.go](../../../internal/formats/rubygems/delete.go),
 [copy.go](../../../internal/formats/rubygems/copy.go); unit `TestR_GEMS_013_TheAttestationsGoWithTheirGem`,
 `TestR_STOR_019_ACopyKeepsAHeldGemsAttestations`, `TestR_GEMS_013_ACopyKeepsAYankedPlatform`, the kit's change cases,
-integration `TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove`.
+`TestR_GEMS_013_ACopyHoldsABuildOncePerPlatformAndRuby` (SRF-GEMCOPYBUILDS-1), integration `TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove`.
 
 A file or a version is deleted, restored from the trash can and copied or moved as every format's (R-STOR-015, R-STOR-019,
 R-STOR-022): the format's `ItemsRestorer` and `RemovalLocker` keep the rows, the info MD5 and the tombstone of R-GEMS-010 with the files,
@@ -625,7 +628,8 @@ in the transaction that moves the items.
 - **The attestations go with their `.gem`**: deleting, restoring, copying or moving a `.gem` takes its `<full>.gem.attestations.json` along;
   the attestations alone answer `409` "The attestations of <full>.gem go with it; delete the .gem, and they go with it."
 - **A copy or move** takes the version whole, every platform's `.gem` and its attestations, into another local repository and runs
-  R-GEMS-009's checks there: the name's claim, R-GEMS-010's once-only rule against the target's files and tombstones. A platform or
+  R-GEMS-009's checks there: the name's claim, R-GEMS-010's once-only rule against the target's files and tombstones. Two builds of the
+  version for one platform and one Ruby refuse the copy, as a second push of them does (Q-GEMS-38920). A platform or
   attestations that join a version the target holds need the gem's ownership, as their push does; other attestations of a held `.gem` are
   refused with `rubygems_version_exists` ([storage.md](../storage.md) Q-STOR-861, Q-STOR-862). A copy that brings the attestations of a held
   `.gem` notes them at the file: a later copy takes them along, a removal removes them (Q-STOR-90200).
@@ -633,6 +637,8 @@ in the transaction that moves the items.
 Acceptance criteria:
 
 - Integration (`rubygemslocal`): delete, restore and copy of a version of two platform files; the index follows each.
+- Unit (`rubygems`): a version with two builds for one platform and Ruby is not copied; one with a build per Ruby is, and the same copy again
+  changes nothing.
 
 ### R-GEMS-014 · Signin, owners and what RubyGems' other commands ask
 Priority: **P2** · Covers: PKG-GEMS-004
@@ -2815,6 +2821,25 @@ Context: a gem's name is its identity as written (R-GEMS-003), and a gem's rows 
 **Choice:** (a). A copy into a local repository finds the source's row by the source's key and writes the target's. A screen that names a
 file by its path alone knows no class: it asks by both keys in one statement, and the file of the name as written answers. **Applied in the
 spec:** R-GEMS-003, R-GEMS-017, Q-GEMS-6.
+
+### Q-GEMS-38920 · A copy brings one build for a platform and a Ruby, and a push no second spelling of a platform
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMCOPYBUILDS-1) — selected from the options below; it stands
+until the owner objects. Built: `respells` and `beside` of [pushed.go](../../../internal/formats/rubygems/pushed.go), `OnItemsCopied` of
+[copy.go](../../../internal/formats/rubygems/copy.go). Tests: unit `TestR_GEMS_013_ACopyHoldsABuildOncePerPlatformAndRuby`,
+`TestR_GEMS_010_AHeldPlatformInAnotherSpelling`.
+
+Context: a local repository holds one build for a platform and a Ruby (Q-GEMS-5800). A copy keeps its source's file names, which may be an
+address or the gem's own spelling of its platform (Q-GEMS-64); a push names a file by today's spelling.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The files of a copy are held to one build against each other; a push is held to the spellings of the live files too, a copy is not (chosen) | One rule for a build, whichever way it comes; an old gem that lists a platform in two spellings is copied whole | A version copied with two spellings keeps both |
+| (b) A copy is held to the spellings too | One spelling of a platform in every local repository | A copy would refuse the second part of a version whose first part it took |
+| (c) A copy renames its files to today's spelling | One name per platform | The name a lock file and the upstream's checksum line know is gone |
+
+**Choice:** (a). A platform that names its Ruby (`x64-mingw-ucrt-3.2`) reads as the platform alone, as it does for RubyGems and for a yank of
+one platform. A build at a content address stands beside its platform's own file. **Applied in the spec:** R-GEMS-010, R-GEMS-013.
 
 ## What this does not cover
 

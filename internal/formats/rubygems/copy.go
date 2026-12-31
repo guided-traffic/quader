@@ -64,7 +64,7 @@ type copiedGem struct {
 // R-GEMS-010), as the caller of the copy:
 //
 //   - under the gem's package row and its fold's row: the name's spelling (409), each file once by its name and its SHA-256 and a
-//     content-addressable build once per platform and Ruby, the same file at the same place being the same copy again, a file in the
+//     content-addressable build once per platform and Ruby, among the copy's own files too, the same file at the same place being the same copy again, a file in the
 //     target's trash and a younger tombstone of other bytes refusing it, a version written otherwise than an equal one refused, as are
 //     other attestations of a .gem the target holds, while those it has none of are noted at it (Q-STOR-862);
 //   - the package's ownership and, for its first version, the auto claim (storage.md Q-STOR-762); of files that join a version the target
@@ -99,18 +99,24 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	}
 	var fresh []copiedGem
 	var files []rows.File
+	now := time.Now()
 	for _, g := range gems {
 		v, err := gemver.Parse(g.row.Version)
 		if err != nil {
 			return undescribed(e)
 		}
 		k := fileKey{fold: fold, name: name, platform: g.row.Platform, v: v, sha256: g.row.SHA256, build: buildOf(g.row), placed: true}
-		repeat, held, err := admissible(ctx, st, tx, e.Target.ID, k, time.Now())
+		repeat, held, err := admissible(ctx, st, tx, e.Target.ID, k, now)
 		if err != nil {
 			return err
 		}
 		files = held
 		if repeat == nil {
+			for _, before := range fresh {
+				if err := k.beside(before.row, now); err != nil {
+					return err
+				}
+			}
 			fresh = append(fresh, g)
 			continue
 		}

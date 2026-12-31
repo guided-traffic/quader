@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -178,6 +179,55 @@ func TestR_GEMS_013_ACopyOfARemotesSpelling(t *testing.T) {
 			delete(want, propUnchecked)
 			if got := dst.ItemProperties(v.LeadItem); !maps.Equal(got, want) {
 				t.Errorf("the copy's properties %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// TestR_GEMS_013_ACopyHoldsABuildOncePerPlatformAndRuby: a version of a remote with two builds for one platform and one Ruby is not
+// copied, and nothing of it is; one with a build per Ruby is, whole, and the same copy again changes nothing. Milliseconds; the in-memory
+// twin, two gems of 4 KB each.
+func TestR_GEMS_013_ACopyHoldsABuildOncePerPlatformAndRuby(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name  string
+		other []byte
+		code  string
+	}{
+		{"two builds for one Ruby", built("arm64-darwin", "4.0", "Built again."), errs.CodeRubyGemsVersionExists},
+		{"a build per Ruby", built("arm64-darwin", "3.4", ""), ""},
+	} {
+		t.Run("R-GEMS-013 "+tc.name, func(t *testing.T) {
+			o := hostOptions()
+			st := o.Data.(*twin)
+			remote := o
+			remote.Class, remote.RemoteURL, remote.Remote = formats.Remote, kitUpstream, kitRemote(kitKept)
+			src := formattest.NewHost(New(), remote)
+			o.RepoKey, o.RepoID, o.FirstID = "gems-release", 2, 1<<20
+			dst := formattest.NewHost(New(), o)
+			for _, gem := range [][]byte{built("arm64-darwin", "4.0", ""), tc.other} {
+				fillAt(t, src, "gems/acme-1.0-"+address(gem, 8)+".gem", gem, formats.Digests{})
+			}
+			acme10 := gemtest.Spec{Name: "acme", Version: "1.0"}
+			err := copyGem(ctx, t, src, dst, acme10)
+			if codeOf(err) != tc.code {
+				t.Fatalf("the copy answered %v, want %q", err, tc.code)
+			}
+			if tc.code != "" {
+				if e, _ := errs.As(err); !strings.Contains(e.Detail, "(1.0 for arm64-darwin and Ruby 4.0)") {
+					t.Errorf("the refusal %q names no platform and Ruby", e.Detail)
+				}
+				if files, _ := st.Files(ctx, nil, 2, "acme"); len(files) != 0 {
+					t.Errorf("the target holds the rows %+v", files)
+				}
+				return
+			}
+			rev := dst.RevSeq("acme")
+			if err := copyGem(ctx, t, src, dst, acme10); err != nil || dst.RevSeq("acme") != rev {
+				t.Errorf("the same copy again: %v, the revision from %d to %d", err, rev, dst.RevSeq("acme"))
+			}
+			if files, _ := st.Files(ctx, nil, 2, "acme"); len(files) != 2 {
+				t.Errorf("the target holds the rows %+v, want both builds", files)
 			}
 		})
 	}

@@ -21387,10 +21387,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-79 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+80 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 79 questions</summary>
+<summary>Q-GEMS: 80 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21473,6 +21473,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-38890](spec/formats/rubygems.md#q-gems-38890--the-next-build-of-pushes-that-follow-each-other-waits-as-long-as-the-last-one-took) | The next build of pushes that follow each other waits as long as the last one took | Decided by the development agent on 2026-12-31 | (a) The pause is the length of the last build, at most `rubygems.virtual_index_interval` | — |
 | [Q-GEMS-38900](spec/formats/rubygems.md#q-gems-38900--the-tab-files-marks-the-file-of-a-platform-yanked-alone) | The tab Files marks the file of a platform yanked alone | Decided by the development agent on 2026-12-31 | (a) The mark **Yanked** of the version list under the file's name | — |
 | [Q-GEMS-38910](spec/formats/rubygems.md#q-gems-38910--a-remotes-gem-is-keyed-by-its-name-as-the-upstream-writes-it) | A remote's gem is keyed by its name as the upstream writes it | Decided by the development agent on 2026-12-31 | (a) The name's fold in a local repository, the name as written in a remote | — |
+| [Q-GEMS-38920](spec/formats/rubygems.md#q-gems-38920--a-copy-brings-one-build-for-a-platform-and-a-ruby-and-a-push-no-second-spelling-of-a-platform) | A copy brings one build for a platform and a Ruby, and a push no second spelling of a platform | Decided by the development agent on 2026-12-31 | (a) The files of a copy are held to one build against each other; a push is held to the spellings of the live files too, a copy is not | — |
 
 </details>
 

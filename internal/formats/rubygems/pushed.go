@@ -22,6 +22,9 @@ import (
 //	a content-addressable build                      acme-1.0-<first digits of its SHA-256>.gem
 //	any other gem of a platform                      acme-1.0-<platform as RubyGems writes it today>.gem
 //
+// A copy keeps its source's names, so a version may hold a platform under another spelling: a push of that platform is refused beside it
+// (respells, Q-GEMS-38920).
+//
 // The platform is never the gem's own spelling of it, which rubygems.org keeps in the name: Bundler asks for a file by today's alone.
 
 // pushedName is the name of the file a push stores for a .gem of the specification and the SHA-256 sum. held are the files the repository
@@ -45,7 +48,8 @@ func pushedName(s gemfile.Spec, sum [32]byte, held []rows.File) names.Full {
 // admissible applies R-GEMS-003 and R-GEMS-010 to a read .gem before a push stores it, as of now. A name the repository holds in another
 // spelling is 409 rubygems_name_taken. A live file of the version with the same bytes is the repeat, whatever its name ends in, and is
 // returned. A file of the same name, and one of the same build (build), with other bytes that is live, in the trash or a tombstone
-// younger than 90 days is 409 rubygems_version_exists, as is the same file in the trash. A version the repository holds live or in the
+// younger than 90 days is 409 rubygems_version_exists, as is the same file in the trash and, for a push, a live file of the platform in
+// another spelling (respells). A version the repository holds live or in the
 // trash written otherwise but equal in RubyGems' order (1.0 beside 1.0.0) is 409 too. It returns the gem's files as read, for the commit.
 func admissible(ctx context.Context, st Store, tx formats.Tx, repoID int64, k fileKey, now time.Time) (repeat *rows.File, files []rows.File, err error) {
 	g, found, err := st.Gem(ctx, tx, repoID, k.fold)
@@ -112,8 +116,22 @@ func (k fileKey) said() string {
 	return k.version() + " for " + k.build.platform + " and Ruby " + k.build.ruby
 }
 
+// respells reports whether a push brings the platform of the live file f, which stands under another spelling of it. A copy may, since a
+// remote's version can list a platform under more than one spelling and is copied as it is (Q-GEMS-64). Two platforms RubyGems does not know
+// are both "unknown" to it and are not compared (H-5016), nor is a file at a content address, whose platform is its build's.
+func (k fileKey) respells(f rows.File) bool {
+	if k.placed || f.State != rows.StateLive || f.Platform == k.platform || names.Address(f.Platform) || names.Address(k.platform) {
+		return false
+	}
+	platform := canonicalPlatform(f.Platform)
+	return platform == canonicalPlatform(k.platform) && !strings.HasSuffix(platform, "unknown")
+}
+
 // beside is the refusal of the file k beside a held file f of its version, nil where both may stand.
 func (k fileKey) beside(f rows.File, now time.Time) error {
+	if k.respells(f) {
+		return versionExists(k.name, k.said())
+	}
 	same := f.SHA256 == k.sha256
 	if f.Platform != k.platform && (same || !k.build.known() || buildOf(f) != k.build) {
 		return nil
