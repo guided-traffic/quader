@@ -347,18 +347,27 @@ func (q *Queries) OwnershipOwners(ctx context.Context, arg OwnershipOwnersParams
 }
 
 const ownershipOwnersUnder = `-- name: OwnershipOwnersUnder :many
-SELECT o.package_name, COALESCE(o.principal_id::text, '')::text AS principal_id,
-       COALESCE(o.ci_issuer_id::text, '')::text AS ci_issuer_id, COALESCE(o.ci_repository_id, '')::text AS ci_repository_id
-  FROM package_owner o
- WHERE o.domain = $1::text AND o.format = $2::text
-   AND starts_with(o.package_name, $3::text)
- ORDER BY o.package_name COLLATE "C"
+SELECT h.package_name::text AS package_name, COALESCE(h.principal_id::text, '')::text AS principal_id,
+       COALESCE(h.ci_issuer_id::text, '')::text AS ci_issuer_id, COALESCE(h.ci_repository_id, '')::text AS ci_repository_id
+  FROM (SELECT x.package_name, x.principal_id, x.ci_issuer_id, x.ci_repository_id
+          FROM unnest($1::text[]) AS n(name)
+         CROSS JOIN LATERAL (SELECT o.package_name, o.principal_id, o.ci_issuer_id, o.ci_repository_id FROM package_owner o
+                              WHERE o.domain = $2::text AND o.format = $3::text
+                                AND o.package_name = n.name OFFSET 0) x
+        UNION ALL
+        SELECT x.package_name, x.principal_id, x.ci_issuer_id, x.ci_repository_id
+          FROM unnest($4::text[]) AS p(prefix)
+         CROSS JOIN LATERAL (SELECT o.package_name, o.principal_id, o.ci_issuer_id, o.ci_repository_id FROM package_owner o
+                              WHERE o.domain = $2::text AND o.format = $3::text
+                                AND o.package_name >= p.prefix AND o.package_name < p.prefix || chr(1114111) OFFSET 0) x) h
+ ORDER BY h.package_name COLLATE "C"
 `
 
 type OwnershipOwnersUnderParams struct {
-	Domain string
-	Format string
-	Prefix string
+	Names    []string
+	Domain   string
+	Format   string
+	Prefixes []string
 }
 
 type OwnershipOwnersUnderRow struct {
@@ -368,10 +377,17 @@ type OwnershipOwnersUnderRow struct {
 	CiRepositoryID string
 }
 
-// The owners of the claimed names of a domain that start with a literal (R-REPO-023 reservation_names_owned): the caller matches
-// the pattern and compares the owners with a reservation's.
+// The owners of the claimed names of a domain that are one of the names or start with one of the prefixes (R-REPO-023
+// reservation_names_owned), in byte order of the names: the caller matches the patterns and compares the owners with a reservation's. No
+// name is under a prefix and no prefix under another one, so an owner is one row. Every name and every prefix is one range of the
+// unique index package_owner_unique, as in QueueAdvisoriesOfClaimedNames.
 func (q *Queries) OwnershipOwnersUnder(ctx context.Context, arg OwnershipOwnersUnderParams) ([]OwnershipOwnersUnderRow, error) {
-	rows, err := q.db.Query(ctx, ownershipOwnersUnder, arg.Domain, arg.Format, arg.Prefix)
+	rows, err := q.db.Query(ctx, ownershipOwnersUnder,
+		arg.Names,
+		arg.Domain,
+		arg.Format,
+		arg.Prefixes,
+	)
 	if err != nil {
 		return nil, err
 	}

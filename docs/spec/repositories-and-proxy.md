@@ -1791,7 +1791,7 @@ patterns.
   claim into a member takes exclusively, and wait for each other only for the raise of the claims version and the commit; a
   first publish into a repository that shares no virtual repository with it does not wait for an auto claim ([Q-REPO-624](#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)). A publish that rolls back leaves no claim and no lock. A write of the
   manual claims (`PUT …/claims`), and the replay of claims from the revocation journal (R-REPO-061), take the configuration lock of
-  the auto claims exclusively, as the first statement, before the repository row, which it takes `FOR NO KEY UPDATE` and so without waiting for a publish's open transaction; it and the pre-commit step of
+  the auto claims exclusively, as their first lock, before the repository row, which it takes `FOR NO KEY UPDATE` and so without waiting for a publish's open transaction; it and the pre-commit step of
   a first publish run one after the other: a manual claim committed before that step makes the publish skip its claim, and the
   manual write's `claim_overlaps` sees a claim the publish committed before it.
 - Claims for names that do not exist yet are created explicitly; this keeps a scope or prefix from
@@ -1958,7 +1958,10 @@ API:
   forms is 422 `validation_failed` with the reason `pattern` at `/claims/<i>/pattern`; a repository that cannot
   hold claims (not local, or a format without them) answers 422 with the reason `not_for_kind` at `/claims`.
 - The two lists of a write are counted before an entry is parsed: more than 1,000 `claims`, or more `removeAuto` than the repository
-  holds automatic claims, is 422 `out_of_range` at the list; a pattern a list names twice is `duplicate` at its index. Every write
+  holds automatic claims, is 422 `out_of_range` at the list; a pattern a list names twice is `duplicate` at its index. The precondition,
+  the counts and the shape of every entry are checked before the write takes a lock, so such a refusal waits for no other write; the
+  precondition is decided again under the lock. A save costs the same number of statements whatever it adds, removes or reserves, the
+  events that record it aside; the references of a reservation's owners are resolved once each. Every write
   within the limits below is stored and recorded in full, whatever its size
   ([Q-REPO-5220](#q-repo-5220--a-change-of-claims-is-recorded-whatever-its-size-in-as-many-events-as-it-needs)).
 - A write of claims that waits too long for another write answers 503 `change_in_progress` or, for one of the repository itself, 503
@@ -11536,7 +11539,7 @@ The replay of claims takes `(4, 5)` exclusively first, as the manual write.
 `AutoClaim` and `writeAutoClaim` in [routing.go](../../internal/repository/routing.go), `ConfigAutoClaims` in
 [locks.go](../../internal/cluster/locks.go), queries `AutoClaimState` and `BumpClaimsVersion`
 ([claims.sql](../../internal/meta/postgres/queries/claims.sql)). Tests: `TestAutoClaimConcurrentPublishes`
-(`test/integration/repository`). A manual claims write takes the configuration lock too, as its first statement and so in the same
+(`test/integration/repository`). A manual claims write takes the configuration lock too, as its first lock and so in the same
 order (F-108; `PutClaims` in [claims.go](../../internal/repository/claims.go), test `TestAutoClaimAndManualClaimOfOneName`).
 
 ### Q-REPO-270 · A format without a package document answers the shadowing check from its index rows, in the scope of the virtual repository

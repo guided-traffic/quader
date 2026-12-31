@@ -539,18 +539,67 @@ func (s *Service) PutClaims(ctx context.Context, c Caller, name qname.Repo, pre 
 	return out, nil
 }
 
+// readClaimsWrite checks, on plain reads, what of a write of claims needs no lock: that the repository is there and can hold claims, the
+// precondition, the counts of the two lists and the shape of every entry. It returns the wanted claims and the row they were parsed for.
+// The checks of the row are repeated under the locks and decided there; each removal is checked against the stored claims there.
+func (s *Service) readClaimsWrite(ctx context.Context, qs *q.Queries, name qname.Repo, pre Precondition, in ClaimInput) (wantClaims, q.Repository, error) {
+	rows, err := qs.GetRepositoryByName(ctx, q.GetRepositoryByNameParams{Project: name.Project, Key: name.Key})
+	if err != nil {
+		return wantClaims{}, q.Repository{}, err
+	}
+	row, err := claimsWritable(rows, name, pre)
+	if err != nil {
+		return wantClaims{}, row, err
+	}
+	v := &validation{}
+	info, known := s.cat.Lookup(row.Format)
+	if Class(row.Class) != Local || !known || !info.PinsAndClaims {
+		v.add("/claims", errs.ReasonNotForKind,
+			"claims belong to local repositories of a format with package names that supports them")
+		return wantClaims{}, row, v.err()
+	}
+	auto := int64(0)
+	if len(in.RemoveAuto) > 0 {
+		if auto, err = qs.CountAutoClaims(ctx, row.ID); err != nil {
+			return wantClaims{}, row, err
+		}
+	}
+	want := parseClaimInput(s.cat, row.Format, in, int(auto), v)
+	return want, row, v.err()
+}
+
+// claimsWritable is the repository of a write of claims as a read returned it, or why the write is refused: no repository of the name, one
+// being deleted, or claims of another version than the precondition names.
+func claimsWritable(rows []q.Repository, name qname.Repo, pre Precondition) (q.Repository, error) {
+	if len(rows) == 0 {
+		return q.Repository{}, notFound(name)
+	}
+	row := rows[0]
+	if Lifecycle(row.Lifecycle) == Deleting {
+		return row, errs.E(errs.Conflict, errs.CodeConflict, "the repository is being deleted")
+	}
+	if !pre.Any && pre.Version != row.ClaimsVersion {
+		return row, errs.Stale("The claims", row.ClaimsVersion)
+	}
+	return row, nil
+}
+
 // putClaimsTx is one run of PutClaims in its transaction.
 func (s *Service) putClaimsTx(ctx context.Context, tx meta.Tx, c Caller, name qname.Repo, pre Precondition, in ClaimInput, guard GlobalGuard) (ClaimSet, error) {
-	// The lock of the automatic claims first, exclusively, in the order the pre-commit step of a first publish takes it (shared,
+	qs, err := queries(tx)
+	if err != nil {
+		return ClaimSet{}, err
+	}
+	want, read, err := s.readClaimsWrite(ctx, qs, name, pre, in)
+	if err != nil {
+		return ClaimSet{}, err
+	}
+	// The lock of the automatic claims first of the locks, exclusively, in the order the pre-commit step of a first publish takes it (shared,
 	// or exclusively for an auto claim into a virtual member) before the repository row: a manual write and the step of a first
 	// publish then decide one after the other, so neither decides on the other's uncommitted claim (F-108, Q-REPO-285,
 	// Q-REPO-624). The row is taken FOR NO KEY UPDATE: a publish into the repository holds it FOR KEY SHARE until its commit and
 	// wants the configuration lock in its pre-commit step.
 	if err := cluster.LockConfigObject(ctx, tx, cluster.ConfigAutoClaims); err != nil {
-		return ClaimSet{}, err
-	}
-	qs, err := queries(tx)
-	if err != nil {
 		return ClaimSet{}, err
 	}
 	rows, err := postgres.TakeRows(ctx, changing(name), func() ([]q.Repository, error) {
@@ -559,35 +608,26 @@ func (s *Service) putClaimsTx(ctx context.Context, tx meta.Tx, c Caller, name qn
 	if err != nil {
 		return ClaimSet{}, err
 	}
-	if len(rows) == 0 {
-		return ClaimSet{}, notFound(name)
+	row, err := claimsWritable(rows, name, pre)
+	if err != nil {
+		return ClaimSet{}, err
 	}
-	row := rows[0]
-	if Lifecycle(row.Lifecycle) == Deleting {
-		return ClaimSet{}, errs.E(errs.Conflict, errs.CodeConflict, "the repository is being deleted")
+	if row.ID != read.ID { // another repository took the name: the runner runs the write again, which reads the claims for its format
+		return ClaimSet{}, errs.E(errs.Unavailable, errs.CodeUnavailable, "The repository changed while its claims were saved; try again.",
+			errs.WithRetryAfter(time.Second), errs.WithCause(meta.ErrConcurrentChange))
 	}
-	if !pre.Any && pre.Version != row.ClaimsVersion {
-		return ClaimSet{}, errs.Stale("The claims", row.ClaimsVersion)
-	}
-	return s.putClaims(ctx, tx, qs, c, row, name.Project, in, guard)
+	return s.putClaims(ctx, tx, qs, c, row, name.Project, want, in.ResolveOwner, guard)
 }
 
 func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, project string,
-	in ClaimInput, guard GlobalGuard,
+	want wantClaims, resolve OwnerResolver, guard GlobalGuard,
 ) (ClaimSet, error) {
 	v := &validation{}
-	info, known := s.cat.Lookup(row.Format)
-	if Class(row.Class) != Local || !known || !info.PinsAndClaims {
-		v.add("/claims", errs.ReasonNotForKind,
-			"claims belong to local repositories of a format with package names that supports them")
-		return ClaimSet{}, v.err()
-	}
 	existing, err := qs.ListRepositoryClaims(ctx, q.ListRepositoryClaimsParams{RepoID: row.ID, IncludeAuto: true})
 	if err != nil {
 		return ClaimSet{}, err
 	}
 	manual, auto := splitClaims(existing)
-	want := parseClaimInput(s.cat, row.Format, in, len(auto), v)
 	validateClaimWrite(v, want, auto)
 	stored, err := storedReservations(ctx, qs, row.ID, existing)
 	if err != nil {
@@ -595,7 +635,7 @@ func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 	}
 	r, _ := toRepository(row, project, s.cat)
 	wanted, err := resolveReservations(ctx, tx, v, want, stored, ReservationTarget{ID: row.ID, Project: project, Format: row.Format},
-		r.PackageOwnership() == "enforce", in.ResolveOwner)
+		r.PackageOwnership() == "enforce", resolve)
 	if err != nil {
 		return ClaimSet{}, err
 	}
@@ -791,8 +831,12 @@ func (s *Service) applyClaimChange(ctx context.Context, tx meta.Tx, qs *q.Querie
 			return 0, err
 		}
 	}
-	for _, a := range ch.added {
-		if err := qs.UpsertManualClaim(ctx, q.UpsertManualClaimParams{RepoID: row.ID, Pattern: a.Pattern, Scope: a.Scope, Actor: actor}); err != nil {
+	if len(ch.added) > 0 {
+		up := q.UpsertManualClaimsParams{RepoID: row.ID, Actor: actor}
+		for _, a := range ch.added {
+			up.Patterns, up.Scopes = append(up.Patterns, a.Pattern), append(up.Scopes, a.Scope)
+		}
+		if err := qs.UpsertManualClaims(ctx, up); err != nil {
 			return 0, err
 		}
 	}

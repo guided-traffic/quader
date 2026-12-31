@@ -1,7 +1,9 @@
 package repository
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"slices"
 	"strconv"
@@ -9,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -151,4 +155,84 @@ func TestR_REPO_023_AReservationIsAManualClaimWithOwners(t *testing.T) {
 			t.Fatalf("fields %+v", v.fields)
 		}
 	})
+}
+
+// TestR_REPO_023_AWriteResolvesAnOwnersReferenceOnce: a reference that several reservations of a write name is resolved once, a refused
+// one too; each place that names it gets the owner, or the refusal at its own pointer. An error that refuses no owner ends the write.
+// Unit tier, no data.
+func TestR_REPO_023_AWriteResolvesAnOwnersReferenceOnce(t *testing.T) {
+	want := wantClaims{
+		order:   []string{"@a/*", "@b/*", "@c/*"},
+		index:   map[string]int{"@a/*": 0, "@b/*": 1, "@c/*": 2},
+		reserve: map[string][]string{"@a/*": {"user:lead", "user:ghost"}, "@b/*": {"user:lead"}, "@c/*": {"user:ghost", "user:lead", "user:lead"}},
+	}
+	asked := map[string]int{}
+	resolve := func(_ context.Context, _ meta.Tx, target ReservationTarget, ref string) (ClaimOwner, error) {
+		asked[ref]++
+		if target.ID != 7 {
+			t.Errorf("%s is resolved for repository %d, want 7", ref, target.ID)
+		}
+		if ref == "user:ghost" {
+			return ClaimOwner{}, errs.E(errs.Invalid, errs.CodeValidation, "x", errs.WithFields(errs.InvalidValue("/owner", errs.ReasonUnknown, "No principal user:ghost exists.")))
+		}
+		return ClaimOwner{Owner: ref, PrincipalID: "0198a000-0000-7000-8000-00000000000b"}, nil
+	}
+	v := &validation{}
+	got, err := resolveReservations(t.Context(), nil, v, want, nil, ReservationTarget{ID: 7}, true, resolve)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(asked, map[string]int{"user:lead": 1, "user:ghost": 1}) {
+		t.Errorf("the references were resolved %v times, want each once", asked)
+	}
+	for _, p := range want.order {
+		if len(got[p]) != 1 || got[p][0].Owner != "user:lead" {
+			t.Errorf("%s has the owners %+v, want user:lead", p, got[p])
+		}
+	}
+	var pointers []string
+	for _, f := range v.fields {
+		pointers = append(pointers, f.Pointer+" "+f.Rule())
+	}
+	if wantP := []string{
+		"/claims/0/reservation/owners/1 unknown", "/claims/2/reservation/owners/0 unknown", "/claims/2/reservation/owners/2 " + errs.Duplicate("", "").Rule(),
+	}; !slices.Equal(pointers, wantP) {
+		t.Errorf("fields %q, want %q", pointers, wantP)
+	}
+	broken := errors.New("the database is gone")
+	if _, err := resolveReservations(t.Context(), nil, &validation{}, want, nil, ReservationTarget{ID: 7}, true,
+		func(context.Context, meta.Tx, ReservationTarget, string) (ClaimOwner, error) {
+			return ClaimOwner{}, broken
+		}); !errors.Is(err, broken) {
+		t.Errorf("an error of the resolution ends the write with %v, want %v", err, broken)
+	}
+}
+
+// TestR_REPO_023_TheNamesOfNewReservationsAreReadOnce: the ranges that the names under several patterns are read by overlap nowhere and
+// leave none out, and each pattern counts the names it covers that another owner than its own holds, a name with two owners once. Unit
+// tier, no data.
+func TestR_REPO_023_TheNamesOfNewReservationsAreReadOnce(t *testing.T) {
+	patterns := []string{"@acme/ui-*", "@acme/*", "acme-lib", "acme-lib", "acme-*", "lib", "liba*", "lib-b", "@acme"}
+	names, prefixes := claimRanges(patterns)
+	if want := []string{"@acme", "lib", "lib-b"}; !slices.Equal(names, want) {
+		t.Errorf("names %q, want %q", names, want)
+	}
+	if want := []string{"@acme/", "acme-", "liba"}; !slices.Equal(prefixes, want) {
+		t.Errorf("prefixes %q, want %q", prefixes, want)
+	}
+	if names, prefixes := claimRanges([]string{"a", "b/*", "*"}); len(names) != 0 || !slices.Equal(prefixes, []string{""}) {
+		t.Errorf("under * the names are %q and the prefixes %q, want none and the empty one", names, prefixes)
+	}
+
+	rows := []q.OwnershipOwnersUnderRow{
+		{PackageName: "@acme/ui-kit", PrincipalID: "ann"},
+		{PackageName: "@acme/ui-kit", PrincipalID: "ben"},
+		{PackageName: "@acme/x", PrincipalID: "ann"},
+		{PackageName: "acme-lib", CiIssuerID: "gl", CiRepositoryID: "4711"},
+	}
+	wanted := map[string][]ClaimOwner{"@acme/*": {{PrincipalID: "ann"}}, "acme-lib": {{CIIssuerID: "gl", CIRepositoryID: "4711"}}}
+	got := otherwiseOwned([]string{"@acme/*", "@acme/ui-*", "acme-lib", "acme-*", "lib"}, wanted, rows)
+	if want := []int{1, 1, 0, 1, 0}; !slices.Equal(got, want) {
+		t.Errorf("names with other owners %v, want %v", got, want)
+	}
 }

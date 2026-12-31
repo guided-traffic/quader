@@ -11426,3 +11426,25 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `vulnfindings` | `TestR_VULN_028_TheEvaluationCostsAPublishOneRoundTrip`: one publish into a member of a virtual repository more | 4.0 s for the whole case | 1 publish of bytes | one publish, not measured apart |
 
 A first publish outside every virtual repository sends no statement more, one into a member sends one read. A further format adds nothing.
+
+## 673. What the statements of a save of claims add (SRF-CLAIMWRITETIME-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_023_AWriteResolvesAnOwnersReferenceOnce`, `TestR_REPO_023_TheNamesOfNewReservationsAreReadOnce` | below 0.01 s | none | none measurable |
+| Integration, `querybudget` | `TestR_REPO_023_AddingAndReservingClaimsCostsTheSameWhateverTheirNumber`: 2 and 40 claims, reserved, given another owner, no longer reserved; two refused saves | 1.4 s with its replica | 42 claims, 84 owners | `querybudget` 1.4 s |
+
+The saves were measured once and are no test: one replica, 21,000 claims of other repositories of the format, 10,000 owned names, on a
+host with other work beside (load 30 to 48), the fastest of three runs, whole requests.
+
+| Save | Statements before | Seconds before | Statements now | Seconds now |
+|---|---|---|---|---|
+| 1,000 claims added | 1,012 | 0.86 | 14 | 0.11 |
+| 1,000 claims added, each reserved for 10 of 20 accounts | one or more for each claim and each owner | — | 40 | 0.54 |
+| 10,000 automatic claims removed | 31 | 0.92 | 33 | 0.15 |
+| the same 1,000 claims again | 6 | 0.07 | 7 | 0.08 |
+
+20 of the 40 statements are the 20 accounts, each resolved once; the events of a removal hold 1,000 patterns each. A further format adds
+nothing.

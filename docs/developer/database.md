@@ -589,8 +589,8 @@ Rules that hold for them:
 - **Ownership of a deleted repository.** `package_ownership.domain = 'repo:<id>'` carries no foreign key: the hook
   `authz.OwnershipHook` removes the rows in the transaction of the deletion job that removes the repository row
   (R-AUTHZ-018, Q-AUTHZ-156). Repository ids come from an identity column and are never reused.
-- **Revision columns.** `repositories.claims_version` is the ETag of the claims resource (R-REPO-023). The claims service takes
-  `(4, 5)`, then the row `FOR NO KEY UPDATE` (`LockRepositoryForClaims`; `FOR UPDATE` would wait for a publish's key share while
+- **Revision columns.** `repositories.claims_version` is the ETag of the claims resource (R-REPO-023). A save of claims checks its
+  body and its precondition before it takes a lock (`readClaimsWrite`). The claims service then takes `(4, 5)`, then the row `FOR NO KEY UPDATE` (`LockRepositoryForClaims`; `FOR UPDATE` would wait for a publish's key share while
   the publish's step waits for `(4, 5)`), compares the version and bumps it with `BumpClaimsVersion` in the same transaction;
   the auto claims of a first publish raise it by their number (`RaiseClaimsVersion`) in the stage of the repository's rows of the
   publish's pre-commit step, so the row is held from there to the commit only

@@ -947,7 +947,7 @@ func (c *claimReplay) one(pat ClaimPattern, scope string) error {
 	case c.source == SourceAuto:
 		return c.auto(pat)
 	}
-	if err := r.qs.UpsertManualClaim(r.ctx, q.UpsertManualClaimParams{RepoID: r.id, Pattern: pattern, Scope: scope}); err != nil {
+	if err := r.qs.UpsertManualClaims(r.ctx, q.UpsertManualClaimsParams{RepoID: r.id, Patterns: []string{pattern}, Scopes: []string{scope}}); err != nil {
 		return err
 	}
 	c.create(q.JournalClaimsNamedRow{Pattern: pattern, Source: SourceManual, Scope: scope})

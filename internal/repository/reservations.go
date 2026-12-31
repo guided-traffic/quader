@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -169,11 +170,17 @@ func storedReservations(ctx context.Context, qs *q.Queries, repoID int64, existi
 
 // resolveReservations resolves the owners of the reservations of a write: each reference through resolve, at the pointer of its
 // owner, and the rules that need the stored state (a new reservation names an owner and needs a repository that checks
-// ownership; one stored before ownership was switched off may be kept and edited, so that the other claims stay writable). It
-// returns the wanted reservations by pattern.
+// ownership; one stored before ownership was switched off may be kept and edited, so that the other claims stay writable). A
+// reference is resolved once a write, a refusal included: every place that names it has the one answer. It returns the wanted
+// reservations by pattern.
 func resolveReservations(ctx context.Context, tx meta.Tx, v *validation, want wantClaims, stored map[string][]ClaimOwner,
 	target ReservationTarget, enforced bool, resolve OwnerResolver,
 ) (map[string][]ClaimOwner, error) {
+	type answer struct {
+		owner ClaimOwner
+		err   error
+	}
+	answers := map[string]answer{}
 	out := map[string][]ClaimOwner{}
 	for _, p := range want.order {
 		refs, ok := want.reserve[p]
@@ -197,13 +204,18 @@ func resolveReservations(ctx context.Context, tx meta.Tx, v *validation, want wa
 		seen := map[string]bool{}
 		for j, ref := range refs {
 			optr := ptr + "/owners/" + strconv.Itoa(j)
-			ow, err := resolve(ctx, tx, target, ref)
-			if err != nil {
-				if !placeOwnerProblem(v, optr, err) {
-					return nil, err
+			a, known := answers[ref]
+			if !known {
+				a.owner, a.err = resolve(ctx, tx, target, ref)
+				answers[ref] = a
+			}
+			if a.err != nil {
+				if !placeOwnerProblem(v, optr, a.err) {
+					return nil, a.err
 				}
 				continue
 			}
+			ow := a.owner
 			if seen[ow.identity()] {
 				v.put(errs.Duplicate(optr, "the owner is listed twice"))
 				continue
@@ -282,39 +294,49 @@ func ownersWithout(owners, others []ClaimOwner) []ClaimOwner {
 	return out
 }
 
-// applyReservations writes the difference, after the claims themselves were written (a new claim's row exists).
+// applyReservations writes the difference, after the claims themselves were written (a new claim's row exists): one statement for each kind
+// of row, whatever its size.
 func applyReservations(ctx context.Context, qs *q.Queries, repoID int64, actor string, d reservationDiff) error {
-	for _, p := range d.unreserved {
-		if err := qs.DeleteClaimOwners(ctx, q.DeleteClaimOwnersParams{RepoID: repoID, Pattern: p}); err != nil {
-			return err
-		}
-		if err := qs.SetClaimReserved(ctx, q.SetClaimReservedParams{RepoID: repoID, Pattern: p, Reserved: false}); err != nil {
+	if len(d.unreserved) > 0 {
+		if err := qs.DeleteClaimOwners(ctx, q.DeleteClaimOwnersParams{RepoID: repoID, Patterns: d.unreserved}); err != nil {
 			return err
 		}
 	}
-	for _, p := range d.reserved {
-		if err := qs.SetClaimReserved(ctx, q.SetClaimReservedParams{RepoID: repoID, Pattern: p, Reserved: true}); err != nil {
+	if n := len(d.unreserved) + len(d.reserved); n > 0 {
+		set := q.SetClaimsReservedParams{RepoID: repoID, Patterns: slices.Concat(d.unreserved, d.reserved), Reserved: make([]bool, n)}
+		for i := len(d.unreserved); i < n; i++ {
+			set.Reserved[i] = true
+		}
+		if err := qs.SetClaimsReserved(ctx, set); err != nil {
 			return err
 		}
 	}
+	var gone []string
 	for _, c := range d.ownersRemoved {
 		for _, o := range c.owners {
-			if err := qs.DeleteClaimOwner(ctx, o.id); err != nil {
-				return err
-			}
+			gone = append(gone, o.id)
 		}
 	}
+	if len(gone) > 0 {
+		if err := qs.DeleteClaimOwnersByID(ctx, gone); err != nil {
+			return err
+		}
+	}
+	add := q.InsertClaimOwnersParams{RepoID: repoID, AddedBy: actor}
 	for _, c := range d.ownersAdded {
 		for _, o := range c.owners {
-			if _, err := qs.InsertClaimOwner(ctx, q.InsertClaimOwnerParams{
-				ID: uuid.Must(uuid.NewV7()).String(), RepoID: repoID, Pattern: c.pattern, PrincipalID: o.PrincipalID, CiIssuerID: o.CIIssuerID,
-				CiRepositoryID: o.CIRepositoryID, Display: o.Display, AddedBy: actor,
-			}); err != nil {
-				return err
-			}
+			add.Ids = append(add.Ids, uuid.Must(uuid.NewV7()).String())
+			add.Patterns = append(add.Patterns, c.pattern)
+			add.PrincipalIds = append(add.PrincipalIds, o.PrincipalID)
+			add.CiIssuerIds = append(add.CiIssuerIds, o.CIIssuerID)
+			add.CiRepositoryIds = append(add.CiRepositoryIds, o.CIRepositoryID)
+			add.Displays = append(add.Displays, o.Display)
 		}
 	}
-	return nil
+	if len(add.Ids) == 0 {
+		return nil
+	}
+	return qs.InsertClaimOwners(ctx, add)
 }
 
 // ownershipDomain is the ownership domain of a repository as package_ownership keys it: the repository itself until shared
@@ -323,40 +345,92 @@ func ownershipDomain(repoID int64) string { return "repo:" + strconv.FormatInt(r
 
 // namesOwnedWarnings returns the warning reservation_names_owned for each new reservation that covers names whose owners are not
 // all among the reservation's: those names keep their owners (R-AUTHZ-018 rule 1 decides an owned name), and the count says how
-// many. The names are not listed: the caller need not be able to read their owners.
+// many. The names are not listed: the caller need not be able to read their owners. The owners under all new reservations are read once.
 func namesOwnedWarnings(ctx context.Context, qs *q.Queries, row q.Repository, want wantClaims, wanted map[string][]ClaimOwner, d reservationDiff) ([]Warning, error) {
+	if len(d.reserved) == 0 {
+		return nil, nil
+	}
+	names, prefixes := claimRanges(d.reserved)
+	rows, err := qs.OwnershipOwnersUnder(ctx, q.OwnershipOwnersUnderParams{Domain: ownershipDomain(row.ID), Format: row.Format, Names: names, Prefixes: prefixes})
+	if err != nil {
+		return nil, err
+	}
 	var out []Warning
-	for _, p := range d.reserved {
-		pat, err := ParseClaimPattern(p)
-		if err != nil {
-			continue
-		}
-		rows, err := qs.OwnershipOwnersUnder(ctx, q.OwnershipOwnersUnderParams{Domain: ownershipDomain(row.ID), Format: row.Format, Prefix: pat.literal})
-		if err != nil {
-			return nil, err
-		}
-		mine := map[string]bool{}
-		for _, ow := range wanted[p] {
-			mine[ow.identity()] = true
-		}
-		other := map[string]bool{}
-		for _, r := range rows {
-			id := r.PrincipalID
-			if id == "" {
-				id = r.CiIssuerID + ":" + r.CiRepositoryID
-			}
-			if !mine[id] && pat.Match(r.PackageName) {
-				other[r.PackageName] = true
-			}
-		}
-		if n := len(other); n > 0 {
+	for i, n := range otherwiseOwned(d.reserved, wanted, rows) {
+		if n > 0 {
 			out = append(out, Warning{
-				Code: WarningReservationNamesOwned, Pointer: "/claims/" + strconv.Itoa(want.index[p]) + "/reservation",
+				Code: WarningReservationNamesOwned, Pointer: "/claims/" + strconv.Itoa(want.index[d.reserved[i]]) + "/reservation",
 				Detail: strconv.Itoa(n) + " names under the pattern already have other owners and keep them; the reservation decides new names only",
 			})
 		}
 	}
 	return out, nil
+}
+
+// otherwiseOwned counts, for each of the patterns, the names it covers that have an owner the wanted reservation of the pattern does not
+// name. rows are the owners in the order of their names.
+func otherwiseOwned(patterns []string, wanted map[string][]ClaimOwner, rows []q.OwnershipOwnersUnderRow) []int {
+	var set patSet[int]
+	mine := make([]map[string]bool, len(patterns))
+	for i, p := range patterns {
+		pat, err := ParseClaimPattern(p)
+		if err != nil {
+			continue
+		}
+		set.add(pat, i)
+		mine[i] = map[string]bool{}
+		for _, ow := range wanted[p] {
+			mine[i][ow.identity()] = true
+		}
+	}
+	count, last := make([]int, len(patterns)), make([]string, len(patterns)) // the last name counted for each pattern
+	var covering []patEntry[int]                                             // the patterns that cover name
+	name := ""
+	for _, r := range rows {
+		if r.PackageName != name {
+			name, covering = r.PackageName, set.matches(r.PackageName)
+		}
+		id := ClaimOwner{PrincipalID: r.PrincipalID, CIIssuerID: r.CiIssuerID, CIRepositoryID: r.CiRepositoryID}.identity()
+		for _, e := range covering {
+			if !mine[e.val][id] && last[e.val] != r.PackageName {
+				count[e.val]++
+				last[e.val] = r.PackageName
+			}
+		}
+	}
+	return count
+}
+
+// claimRanges are the names of the exact patterns and the literals of the wildcard ones, sorted, without those that lie under another
+// literal: together they cover every name the patterns do, each once.
+func claimRanges(patterns []string) (names, prefixes []string) {
+	names, prefixes = []string{}, []string{}
+	var exact, literals []string
+	for _, p := range patterns {
+		pat, err := ParseClaimPattern(p)
+		switch {
+		case err != nil:
+		case pat.kind == claimExact:
+			exact = append(exact, pat.literal)
+		default:
+			literals = append(literals, pat.literal)
+		}
+	}
+	slices.Sort(literals)
+	for _, l := range literals {
+		if n := len(prefixes); n == 0 || !strings.HasPrefix(l, prefixes[n-1]) {
+			prefixes = append(prefixes, l)
+		}
+	}
+	slices.Sort(exact)
+	for _, l := range slices.Compact(exact) {
+		// The prefix a name lies under is the last one not after it: none of them lies under another.
+		i, held := slices.BinarySearch(prefixes, l)
+		if !held && (i == 0 || !strings.HasPrefix(l, prefixes[i-1])) {
+			names = append(names, l)
+		}
+	}
+	return names, prefixes
 }
 
 // warnReservationsInert adds the warning reservations_inert to an update that switches package ownership off in a repository

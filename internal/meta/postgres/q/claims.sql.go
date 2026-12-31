@@ -273,27 +273,27 @@ func (q *Queries) CountReservedClaims(ctx context.Context, repoID int64) (int64,
 	return column_1, err
 }
 
-const deleteClaimOwner = `-- name: DeleteClaimOwner :exec
-DELETE FROM namespace_claim_owners WHERE id = $1::text::uuid
-`
-
-func (q *Queries) DeleteClaimOwner(ctx context.Context, id string) error {
-	_, err := q.db.Exec(ctx, deleteClaimOwner, id)
-	return err
-}
-
 const deleteClaimOwners = `-- name: DeleteClaimOwners :exec
-DELETE FROM namespace_claim_owners WHERE repo_id = $1::bigint AND pattern = $2::text
+DELETE FROM namespace_claim_owners WHERE repo_id = $1::bigint AND pattern = ANY($2::text[])
 `
 
 type DeleteClaimOwnersParams struct {
-	RepoID  int64
-	Pattern string
+	RepoID   int64
+	Patterns []string
 }
 
-// The owners of a claim that is no reservation any more.
+// The owners of the claims that are no reservations any more.
 func (q *Queries) DeleteClaimOwners(ctx context.Context, arg DeleteClaimOwnersParams) error {
-	_, err := q.db.Exec(ctx, deleteClaimOwners, arg.RepoID, arg.Pattern)
+	_, err := q.db.Exec(ctx, deleteClaimOwners, arg.RepoID, arg.Patterns)
+	return err
+}
+
+const deleteClaimOwnersByID = `-- name: DeleteClaimOwnersByID :exec
+DELETE FROM namespace_claim_owners WHERE id = ANY($1::text[]::uuid[])
+`
+
+func (q *Queries) DeleteClaimOwnersByID(ctx context.Context, ids []string) error {
+	_, err := q.db.Exec(ctx, deleteClaimOwnersByID, ids)
 	return err
 }
 
@@ -452,43 +452,42 @@ func (q *Queries) InsertAutoClaim(ctx context.Context, arg InsertAutoClaimParams
 	return result.RowsAffected(), nil
 }
 
-const insertClaimOwner = `-- name: InsertClaimOwner :execrows
+const insertClaimOwners = `-- name: InsertClaimOwners :exec
 INSERT INTO namespace_claim_owners (id, repo_id, pattern, owner_kind, principal_id, ci_issuer_id, ci_repository_id, display, added_by)
-VALUES ($1::text::uuid, $2::bigint, $3::text,
-        CASE WHEN $4::text = '' THEN 'ci_repository' ELSE 'principal' END,
-        NULLIF($4::text, '')::uuid, NULLIF($5::text, '')::uuid,
-        NULLIF($6::text, ''), $7::text, NULLIF($8::text, '')::uuid)
+SELECT w.id::uuid, $1::bigint, w.pattern, CASE WHEN w.principal_id = '' THEN 'ci_repository' ELSE 'principal' END,
+       NULLIF(w.principal_id, '')::uuid, NULLIF(w.ci_issuer_id, '')::uuid, NULLIF(w.ci_repository_id, ''), w.display,
+       NULLIF($2::text, '')::uuid
+  FROM (SELECT unnest($3::text[]) AS id, unnest($4::text[]) AS pattern,
+               unnest($5::text[]) AS principal_id, unnest($6::text[]) AS ci_issuer_id,
+               unnest($7::text[]) AS ci_repository_id, unnest($8::text[]) AS display) w
 ON CONFLICT DO NOTHING
 `
 
-type InsertClaimOwnerParams struct {
-	ID             string
-	RepoID         int64
-	Pattern        string
-	PrincipalID    string
-	CiIssuerID     string
-	CiRepositoryID string
-	Display        string
-	AddedBy        string
+type InsertClaimOwnersParams struct {
+	RepoID          int64
+	AddedBy         string
+	Ids             []string
+	Patterns        []string
+	PrincipalIds    []string
+	CiIssuerIds     []string
+	CiRepositoryIds []string
+	Displays        []string
 }
 
-// One owner of a reservation: a principal, or the repository of a CI issuer (R-CI-015). An owner the reservation holds already
-// is no row (namespace_claim_owners_unique).
-func (q *Queries) InsertClaimOwner(ctx context.Context, arg InsertClaimOwnerParams) (int64, error) {
-	result, err := q.db.Exec(ctx, insertClaimOwner,
-		arg.ID,
+// The owners a write adds to reservations, the arrays pairwise: a principal, or the repository of a CI issuer (R-CI-015). An owner the
+// reservation holds already is no row (namespace_claim_owners_unique).
+func (q *Queries) InsertClaimOwners(ctx context.Context, arg InsertClaimOwnersParams) error {
+	_, err := q.db.Exec(ctx, insertClaimOwners,
 		arg.RepoID,
-		arg.Pattern,
-		arg.PrincipalID,
-		arg.CiIssuerID,
-		arg.CiRepositoryID,
-		arg.Display,
 		arg.AddedBy,
+		arg.Ids,
+		arg.Patterns,
+		arg.PrincipalIds,
+		arg.CiIssuerIds,
+		arg.CiRepositoryIds,
+		arg.Displays,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	return err
 }
 
 const listClaimingRepositories = `-- name: ListClaimingRepositories :many
@@ -1164,48 +1163,51 @@ func (q *Queries) ReservedClaimPatterns(ctx context.Context, repoID int64) ([]st
 	return items, nil
 }
 
-const setClaimReserved = `-- name: SetClaimReserved :exec
-UPDATE namespace_claims SET reserved = $1::boolean
- WHERE repo_id = $2::bigint AND pattern = $3::text
+const setClaimsReserved = `-- name: SetClaimsReserved :exec
+UPDATE namespace_claims c SET reserved = w.reserved
+  FROM (SELECT unnest($2::text[]) AS pattern, unnest($3::boolean[]) AS reserved) w
+ WHERE c.repo_id = $1::bigint AND c.pattern = w.pattern
 `
 
-type SetClaimReservedParams struct {
-	Reserved bool
+type SetClaimsReservedParams struct {
 	RepoID   int64
-	Pattern  string
+	Patterns []string
+	Reserved []bool
 }
 
-// Makes a manual claim a reservation, or a reservation a plain claim again (R-REPO-023); its owners go with the second.
-func (q *Queries) SetClaimReserved(ctx context.Context, arg SetClaimReservedParams) error {
-	_, err := q.db.Exec(ctx, setClaimReserved, arg.Reserved, arg.RepoID, arg.Pattern)
+// Makes manual claims reservations, or reservations plain claims again (R-REPO-023), pattern and flag pairwise; the owners go with the
+// second (DeleteClaimOwners).
+func (q *Queries) SetClaimsReserved(ctx context.Context, arg SetClaimsReservedParams) error {
+	_, err := q.db.Exec(ctx, setClaimsReserved, arg.RepoID, arg.Patterns, arg.Reserved)
 	return err
 }
 
-const upsertManualClaim = `-- name: UpsertManualClaim :exec
+const upsertManualClaims = `-- name: UpsertManualClaims :exec
 INSERT INTO namespace_claims (repo_id, pattern, source, scope, created_by)
-VALUES ($1::bigint, $2::text, 'manual', $3::text,
-        NULLIF($4::text, '')::uuid)
+SELECT $1::bigint, w.pattern, 'manual', w.scope, NULLIF($2::text, '')::uuid
+  FROM (SELECT unnest($3::text[]) AS pattern, unnest($4::text[]) AS scope) w
 ON CONFLICT (repo_id, pattern) DO UPDATE
    SET source = 'manual', scope = EXCLUDED.scope, created_by = EXCLUDED.created_by, created_at = now()
  WHERE namespace_claims.source <> 'manual' OR namespace_claims.scope <> EXCLUDED.scope
 `
 
-type UpsertManualClaimParams struct {
-	RepoID  int64
-	Pattern string
-	Scope   string
-	Actor   string
+type UpsertManualClaimsParams struct {
+	RepoID   int64
+	Actor    string
+	Patterns []string
+	Scopes   []string
 }
 
+// The manual claims a write adds or gives another scope, pattern and scope pairwise, each pattern once, in one statement as DeleteClaims.
 // A manual claim replaces an automatic claim of the same pattern: the pattern
 // is then a decision of a person (Q-REPO-106). An unchanged manual claim is not
 // written, so it keeps its creation time.
-func (q *Queries) UpsertManualClaim(ctx context.Context, arg UpsertManualClaimParams) error {
-	_, err := q.db.Exec(ctx, upsertManualClaim,
+func (q *Queries) UpsertManualClaims(ctx context.Context, arg UpsertManualClaimsParams) error {
+	_, err := q.db.Exec(ctx, upsertManualClaims,
 		arg.RepoID,
-		arg.Pattern,
-		arg.Scope,
 		arg.Actor,
+		arg.Patterns,
+		arg.Scopes,
 	)
 	return err
 }

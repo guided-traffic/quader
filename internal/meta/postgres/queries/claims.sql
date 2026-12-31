@@ -109,13 +109,14 @@ SELECT r.id AS repo_id, c.pattern::text AS pattern, c.scope::text AS scope,
 DELETE FROM namespace_claims
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND pattern = ANY(sqlc.arg(patterns)::text[]);
 
--- name: UpsertManualClaim :exec
+-- name: UpsertManualClaims :exec
+-- The manual claims a write adds or gives another scope, pattern and scope pairwise, each pattern once, in one statement as DeleteClaims.
 -- A manual claim replaces an automatic claim of the same pattern: the pattern
 -- is then a decision of a person (Q-REPO-106). An unchanged manual claim is not
 -- written, so it keeps its creation time.
 INSERT INTO namespace_claims (repo_id, pattern, source, scope, created_by)
-VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(pattern)::text, 'manual', sqlc.arg(scope)::text,
-        NULLIF(sqlc.arg(actor)::text, '')::uuid)
+SELECT sqlc.arg(repo_id)::bigint, w.pattern, 'manual', w.scope, NULLIF(sqlc.arg(actor)::text, '')::uuid
+  FROM (SELECT unnest(sqlc.arg(patterns)::text[]) AS pattern, unnest(sqlc.arg(scopes)::text[]) AS scope) w
 ON CONFLICT (repo_id, pattern) DO UPDATE
    SET source = 'manual', scope = EXCLUDED.scope, created_by = EXCLUDED.created_by, created_at = now()
  WHERE namespace_claims.source <> 'manual' OR namespace_claims.scope <> EXCLUDED.scope;
@@ -349,27 +350,31 @@ SELECT o.id::text AS id, o.repo_id, o.pattern, o.owner_kind,
    AND (sqlc.arg(pattern)::text = '' OR o.pattern = sqlc.arg(pattern)::text)
  ORDER BY o.repo_id, o.pattern COLLATE "C", o.added_at, o.id;
 
--- name: SetClaimReserved :exec
--- Makes a manual claim a reservation, or a reservation a plain claim again (R-REPO-023); its owners go with the second.
-UPDATE namespace_claims SET reserved = sqlc.arg(reserved)::boolean
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND pattern = sqlc.arg(pattern)::text;
+-- name: SetClaimsReserved :exec
+-- Makes manual claims reservations, or reservations plain claims again (R-REPO-023), pattern and flag pairwise; the owners go with the
+-- second (DeleteClaimOwners).
+UPDATE namespace_claims c SET reserved = w.reserved
+  FROM (SELECT unnest(sqlc.arg(patterns)::text[]) AS pattern, unnest(sqlc.arg(reserved)::boolean[]) AS reserved) w
+ WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.pattern = w.pattern;
 
 -- name: DeleteClaimOwners :exec
--- The owners of a claim that is no reservation any more.
-DELETE FROM namespace_claim_owners WHERE repo_id = sqlc.arg(repo_id)::bigint AND pattern = sqlc.arg(pattern)::text;
+-- The owners of the claims that are no reservations any more.
+DELETE FROM namespace_claim_owners WHERE repo_id = sqlc.arg(repo_id)::bigint AND pattern = ANY(sqlc.arg(patterns)::text[]);
 
--- name: InsertClaimOwner :execrows
--- One owner of a reservation: a principal, or the repository of a CI issuer (R-CI-015). An owner the reservation holds already
--- is no row (namespace_claim_owners_unique).
+-- name: InsertClaimOwners :exec
+-- The owners a write adds to reservations, the arrays pairwise: a principal, or the repository of a CI issuer (R-CI-015). An owner the
+-- reservation holds already is no row (namespace_claim_owners_unique).
 INSERT INTO namespace_claim_owners (id, repo_id, pattern, owner_kind, principal_id, ci_issuer_id, ci_repository_id, display, added_by)
-VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(pattern)::text,
-        CASE WHEN sqlc.arg(principal_id)::text = '' THEN 'ci_repository' ELSE 'principal' END,
-        NULLIF(sqlc.arg(principal_id)::text, '')::uuid, NULLIF(sqlc.arg(ci_issuer_id)::text, '')::uuid,
-        NULLIF(sqlc.arg(ci_repository_id)::text, ''), sqlc.arg(display)::text, NULLIF(sqlc.arg(added_by)::text, '')::uuid)
+SELECT w.id::uuid, sqlc.arg(repo_id)::bigint, w.pattern, CASE WHEN w.principal_id = '' THEN 'ci_repository' ELSE 'principal' END,
+       NULLIF(w.principal_id, '')::uuid, NULLIF(w.ci_issuer_id, '')::uuid, NULLIF(w.ci_repository_id, ''), w.display,
+       NULLIF(sqlc.arg(added_by)::text, '')::uuid
+  FROM (SELECT unnest(sqlc.arg(ids)::text[]) AS id, unnest(sqlc.arg(patterns)::text[]) AS pattern,
+               unnest(sqlc.arg(principal_ids)::text[]) AS principal_id, unnest(sqlc.arg(ci_issuer_ids)::text[]) AS ci_issuer_id,
+               unnest(sqlc.arg(ci_repository_ids)::text[]) AS ci_repository_id, unnest(sqlc.arg(displays)::text[]) AS display) w
 ON CONFLICT DO NOTHING;
 
--- name: DeleteClaimOwner :exec
-DELETE FROM namespace_claim_owners WHERE id = sqlc.arg(id)::text::uuid;
+-- name: DeleteClaimOwnersByID :exec
+DELETE FROM namespace_claim_owners WHERE id = ANY(sqlc.arg(ids)::text[]::uuid[]);
 
 -- name: CountReservedClaims :one
 -- The reservations of a repository: a repository that switches package ownership off is warned that they stop acting

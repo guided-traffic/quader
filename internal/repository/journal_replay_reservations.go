@@ -58,7 +58,7 @@ func (c *claimReplay) reservations(e claimsEntry) (bool, error) {
 		if !ok || held.Source != SourceManual || held.Reserved {
 			continue
 		}
-		if err := r.qs.SetClaimReserved(r.ctx, q.SetClaimReservedParams{RepoID: r.id, Pattern: res.Pattern, Reserved: true}); err != nil {
+		if err := r.qs.SetClaimsReserved(r.ctx, q.SetClaimsReservedParams{RepoID: r.id, Patterns: []string{res.Pattern}, Reserved: []bool{true}}); err != nil {
 			return false, err
 		}
 		held.Reserved, changed = true, true

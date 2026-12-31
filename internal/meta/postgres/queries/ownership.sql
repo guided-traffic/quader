@@ -103,14 +103,24 @@ SELECT o.domain, o.format, o.package_name, COALESCE(rp.key, '')::text AS reposit
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: OwnershipOwnersUnder :many
--- The owners of the claimed names of a domain that start with a literal (R-REPO-023 reservation_names_owned): the caller matches
--- the pattern and compares the owners with a reservation's.
-SELECT o.package_name, COALESCE(o.principal_id::text, '')::text AS principal_id,
-       COALESCE(o.ci_issuer_id::text, '')::text AS ci_issuer_id, COALESCE(o.ci_repository_id, '')::text AS ci_repository_id
-  FROM package_owner o
- WHERE o.domain = sqlc.arg(domain)::text AND o.format = sqlc.arg(format)::text
-   AND starts_with(o.package_name, sqlc.arg(prefix)::text)
- ORDER BY o.package_name COLLATE "C";
+-- The owners of the claimed names of a domain that are one of the names or start with one of the prefixes (R-REPO-023
+-- reservation_names_owned), in byte order of the names: the caller matches the patterns and compares the owners with a reservation's. No
+-- name is under a prefix and no prefix under another one, so an owner is one row. Every name and every prefix is one range of the
+-- unique index package_owner_unique, as in QueueAdvisoriesOfClaimedNames.
+SELECT h.package_name::text AS package_name, COALESCE(h.principal_id::text, '')::text AS principal_id,
+       COALESCE(h.ci_issuer_id::text, '')::text AS ci_issuer_id, COALESCE(h.ci_repository_id, '')::text AS ci_repository_id
+  FROM (SELECT x.*
+          FROM unnest(sqlc.arg(names)::text[]) AS n(name)
+         CROSS JOIN LATERAL (SELECT o.package_name, o.principal_id, o.ci_issuer_id, o.ci_repository_id FROM package_owner o
+                              WHERE o.domain = sqlc.arg(domain)::text AND o.format = sqlc.arg(format)::text
+                                AND o.package_name = n.name OFFSET 0) x
+        UNION ALL
+        SELECT x.*
+          FROM unnest(sqlc.arg(prefixes)::text[]) AS p(prefix)
+         CROSS JOIN LATERAL (SELECT o.package_name, o.principal_id, o.ci_issuer_id, o.ci_repository_id FROM package_owner o
+                              WHERE o.domain = sqlc.arg(domain)::text AND o.format = sqlc.arg(format)::text
+                                AND o.package_name >= p.prefix AND o.package_name < p.prefix || chr(1114111) OFFSET 0) x) h
+ ORDER BY h.package_name COLLATE "C";
 
 -- name: OwnershipReservedNames :many
 -- Which of the names a reservation's publish claimed (an owner with the reason reserved, R-AUTHZ-018): NuGet's verified flag
