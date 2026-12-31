@@ -12937,3 +12937,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/agent` | `TestR_AGENT_003_AnEmptyErrorMemberIsNoError`: a turn and an endpoint test against the stub; three cases more in `TestR_AGENT_007_AStreamedErrorShowsItsTypeAndCodeOnly` | under 0.1 s | bytes | none measurable |
 
 With 25 formats the same: the assistant knows no format.
+
+## 811. What the panel's failure of the model endpoint adds (SRF-AGENTHEAD-1, SRF-AGENTPANEL-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `problem-messages.spec.ts` | one test: the sentence of `agent_model_failed` | under 0.1 s | literals | none measurable |
+| Renders | the state `failed` of `new-npm-assistant`, in German too | about 2 s each [I] | none, answered in the browser | the leg of `ui-layout` that holds the screen about 4 s |
+
+With 25 formats the same: the assistant knows no format.

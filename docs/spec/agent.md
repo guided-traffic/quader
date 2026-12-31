@@ -599,6 +599,9 @@ visitor); the render screen `projects-anonymous-assistant`.
   conversation is its one scroll and the field stands at its end
   ([Q-AGENT-49](#q-agent-49--the-panel-is-a-column-beside-the-view-a-drawer-on-a-narrow-window)). The owner allowed that scroll beside
   the page's under his rule R-UI-215 ([Q-UI-2216](api-and-ui.md#q-ui-2216--may-the-assistants-conversation-scroll-in-its-panel-beside-the-page)).
+  The conversation is a narrow container: the facts of an error stand under their terms, and nothing scrolls across.
+- A failure of the model endpoint (`agent_model_failed`) says that the language model did not answer as it should and who helps; the
+  server's sentence, with the status, the type or the bound, is a fact of its card.
 - Where the panel takes the whole width, it closes once the answer to a question that filled a form has come, so the filled form or
   dialog with its marks is what the user sees; the conversation stays and the top bar's button opens it again
   ([Q-AGENT-65](#q-agent-65--where-the-panel-takes-the-whole-width-it-closes-after-an-answer-that-filled-a-form)).
@@ -616,7 +619,8 @@ visitor); the render screen `projects-anonymous-assistant`.
 
 Acceptance criteria:
 
-- Render states: the panel empty, streaming, after a filled creation form, at the limit; both schemes, wide and narrow.
+- Render states: the panel empty, streaming, after a filled creation form, at the limit, after a failure of the model endpoint; both
+  schemes, wide and narrow.
 - Render state: a visitor's empty panel on the projects' list; both schemes, wide and narrow, German and
   English.
 
@@ -1003,7 +1007,7 @@ runs against the stub.
 | SBOM generator (`sbom-generator` of Test and Release) | the test image carries a 1 KB SPDX document; both attestations must name its package with the document's CPE alone | one more file in the two-platform build the check runs anyway; not measured apart |
 | Nightly `docs-search-index` (large, lane 3) | the release's index build on amd64 with the real model, the card, the product's ranking of 54 questions against the floors | about 12 minutes estimated (not yet run): the model's 390 MB, the pgvector image, the builds of the indexer and the check, the index (3.6 to 5.5 min in Docker on the development machine) |
 | Chart | `quader-docs-search`, `docsSearch.enabled`, the release's digests of the chart, the path rule of `quader-docs` | about 0.4 s for the docs search's five tests, no data |
-| Render | the panel's six states on the form of a new npm repository (`new-npm-assistant`: empty, streaming, an answer, a filled form, the limit, off), both schemes, wide and narrow, English and German; the settings page `admin-assistant` and the usage page `admin-assistant-usage` (built); a visitor's empty panel on the start page (`projects-anonymous-assistant`) | the panel about 70 s of a render leg per language (36 pictures, measured locally), kilobytes |
+| Render | the panel's seven states on the form of a new npm repository (`new-npm-assistant`: empty, streaming, an answer, a filled form, the limit, a failure of the model endpoint, off), both schemes, wide and narrow, English and German; the settings page `admin-assistant` and the usage page `admin-assistant-usage` (built); a visitor's empty panel on the start page (`projects-anonymous-assistant`) | the panel 42 pictures per language, the walk 15 s of a render leg (measured locally), kilobytes |
 
 No model runs in CI. The real model is checked where it runs: the release's index build and every start of `serve` embed the model
 card's example and stop when it differs (R-AGENT-017), and `QUADER_DOCS_SEARCH_MODEL` runs the same check as a unit test on a machine that

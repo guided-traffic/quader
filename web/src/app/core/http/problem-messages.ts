@@ -101,6 +101,9 @@ export function describeProblem(error: ApiError): ProblemText {
       return known($localize`:@@problem.cleanup_queue_full:As many cleanup runs are waiting as may wait. Try again once one has ended.`);
     case 'upstream_error':
       return known($localize`:@@problem.upstream_error:An upstream service did not answer correctly.`);
+    case 'agent_model_failed':
+      // The assistant's language model, not a server in front of Quader; what it was stands in the server's sentence (R-AGENT-013).
+      return known($localize`:@@problem.agent_model_failed:The language model the assistant uses did not answer as it should. Ask again; if it fails again, tell an instance administrator.`);
     case 'unavailable':
     case 'authz_stale':
       return known($localize`:@@problem.unavailable:The service is temporarily unavailable.`);

@@ -6,7 +6,7 @@ import { holdCalls } from './routes';
 /*
  * The assistant's panel (agent.md R-AGENT-013 to R-AGENT-015) on the form of a new npm repository, as the plain path of a power user:
  * the panel empty, a question waiting for its answer, an answer in Markdown, a fill of the form with its marks, the day's budget spent,
- * and the assistant off. No model runs: the seed sets the setting (assistant.ts), and the walk answers each turn in the browser with the
+ * a failure of the model endpoint, and the assistant off. No model runs: the seed sets the setting (assistant.ts), and the walk answers each turn in the browser with the
  * events the server would stream. The form's fill is the browser's own: the walk answers the turn that asks for it and the one after.
  */
 
@@ -19,7 +19,8 @@ type Event =
   | { readonly name: 'text'; readonly data: { readonly text: string } }
   | { readonly name: 'action'; readonly data: { readonly id: string; readonly tool: string; readonly arguments: Record<string, unknown> } }
   | { readonly name: 'usage'; readonly data: { readonly promptTokens: number; readonly completionTokens: number; readonly estimated: boolean } }
-  | { readonly name: 'done'; readonly data: { readonly awaiting?: 'actions'; readonly messages: readonly Message[] } };
+  | { readonly name: 'done'; readonly data: { readonly awaiting?: 'actions'; readonly messages: readonly Message[] } }
+  | { readonly name: 'error'; readonly data: Problem };
 
 export function stream(route: Route, events: readonly Event[]): Promise<void> {
   const body = events.map((e) => `event: ${e.name}\ndata: ${JSON.stringify(e.data)}\n\n`).join('');
@@ -56,6 +57,7 @@ const words = {
     filled: 'The form is filled in. Check the fields with the mark, then click **Create repository**.',
     description: 'The packages of registry.npmjs.org, cached for the web team.',
     another: 'And a virtual repository beside it?',
+    again: 'Can the virtual repository come first for my clients?',
     reviewQuestion: 'Which versions in my projects are deprecated?',
     review: 'I read the packages of your 14 projects. Three versions are deprecated, all in **web-frontend**: `left-pad` 1.3.0, `request` 2.88.2 and `har-validator` 5.1.5.',
     nextQuestion: 'And which of them did somebody download this month?',
@@ -77,6 +79,7 @@ const words = {
     filled: 'Das Formular ist ausgefüllt. Prüfen Sie die markierten Felder und klicken Sie dann auf **Repository anlegen**.',
     description: 'Die Pakete von registry.npmjs.org, zwischengespeichert für das Web-Team.',
     another: 'Und ein virtuelles Repository daneben?',
+    again: 'Kann das virtuelle Repository für meine Clients das erste sein?',
     reviewQuestion: 'Welche Versionen in meinen Projekten sind veraltet?',
     review: 'Ich habe die Pakete Ihrer 14 Projekte gelesen. Drei Versionen sind veraltet, alle in **web-frontend**: `left-pad` 1.3.0, `request` 2.88.2 und `har-validator` 5.1.5.',
     nextQuestion: 'Und welche davon hat diesen Monat jemand heruntergeladen?',
@@ -134,6 +137,17 @@ const limit: Problem = {
   status: 429,
   code: 'agent_limit_reached',
   detail: "The day's turns or tokens of the assistant are spent.",
+};
+
+/** The model endpoint failed: the turn's last event, in a stream that began with 200, and the longest sentence a bound of Quader gives it. */
+const modelFailed: Problem = {
+  type: '/api/v1/problems/agent_model_failed',
+  title: 'Model endpoint failed',
+  status: 502,
+  code: 'agent_model_failed',
+  detail: 'The model endpoint failed: it sent more than 2 MiB of text and tool calls in one turn, and Quader stopped reading.',
+  instance: '/api/v1/agent/turns',
+  requestId: '0197a3c2-5d1e-7b40-9c58-3f6e2a7d4b19',
 };
 
 const off: Problem = {
@@ -213,6 +227,13 @@ export async function* assistantPanel(page: Page): AsyncGenerator<string> {
   await expect(page.locator('quader-agent-panel [data-testid="agent-refusal"]')).toBeVisible();
   yield 'limit';
   await page.unroute(TURNS, spent);
+
+  const failed = (route: Route): Promise<void> => stream(route, [{ name: 'error', data: modelFailed }]);
+  await page.route(TURNS, failed);
+  await ask(page, words.again);
+  await expect(page.locator('quader-agent-panel [data-testid="error-notice"]')).toBeVisible();
+  yield 'failed';
+  await page.unroute(TURNS, failed);
 
   const isOff = (route: Route): Promise<void> => problem(route, off);
   await page.route(TURNS, isOff);

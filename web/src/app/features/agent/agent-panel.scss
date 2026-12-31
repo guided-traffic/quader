@@ -62,7 +62,10 @@
   }
 }
 
+// A narrow container named as the content panel is, beside which it stands: the rules of a narrow panel hold here too, so the facts of an
+// error stand under their terms (`dl.facts`).
 .agent-log {
+  container: content / inline-size;
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;

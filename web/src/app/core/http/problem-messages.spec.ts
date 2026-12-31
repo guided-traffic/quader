@@ -177,6 +177,12 @@ describe('describeProblem', () => {
     );
   });
 
+  it('R-AGENT-013 a failure of the model endpoint says that the language model failed and who helps, not that a gateway did not answer', () => {
+    const p = describeProblem(new ApiError(502, { code: 'agent_model_failed', status: 502, detail: 'The model endpoint answered 503.' }, null));
+    expect(p.known).toBe(true);
+    expect(p.text).toBe('The language model the assistant uses did not answer as it should. Ask again; if it fails again, tell an instance administrator.');
+  });
+
   it('R-UI-042 a lost connection and a rate limit with a wait time are described', () => {
     expect(describeProblem(new ApiError(0, null, null)).text).toContain('could not be reached');
     expect(describeProblem(new ApiError(429, { code: 'rate_limited' }, null, 7)).text).toContain('7');
