@@ -11870,3 +11870,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/rubygems/marshal` | `TestR_GEMS_006_ASpecsFileIsWrittenTupleByTuple` | below 0.01 s | 3,000 tuples | none measurable |
 
 `BenchmarkSpecsFile` asserts nothing and runs in no leg. No integration and no end-to-end case, and nothing for another format.
+
+## 712. What a Maven version whose POM had to wait adds (SRF-MAVENPOMWAIT-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/maven` | `TestR_MVN_015_AVersionWhosePOMHadToWaitIsPlannedAgain`: twelve answers of a POM's fill | below 0.01 s | one POM of 300 bytes | none measurable |
+
+No integration and no end-to-end case, and nothing for another format.

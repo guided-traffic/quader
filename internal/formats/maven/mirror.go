@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/maven/pom"
 	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
 	"github.com/guided-traffic/quader/internal/formats/maven2/version"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
@@ -137,8 +139,9 @@ func (a remoteAdapter) ProbeContent(ctx context.Context, u discover.Upstream, p 
 
 // versionItems is what a download of a version stores (Q-MVN-34): its POM at pomPath (the version's, or a snapshot version's newest
 // build's), filled through u.Artifact, and once the POM reads, the main file its packaging names and Gradle's module metadata where the POM
-// says Gradle published it, of the same build. A POM that is not there, too large or unreadable plans itself alone: the engine's fill of it
-// then counts what is wrong. Signatures and the classified files (sources, javadoc) are fetched when a client asks for them.
+// says Gradle published it, of the same build. A POM that is not there, too large, refused or unreadable plans itself alone: the engine's
+// fill of it then counts what is wrong. A POM that could not be fetched now is the error of the plan, which is asked for again: with the
+// POM alone the version would miss its main file. Signatures and the classified files (sources, javadoc) are fetched when a client asks for them.
 func (a remoteAdapter) versionItems(ctx context.Context, u discover.Upstream, v, pomPath string) ([]discover.Item, error) {
 	items := []discover.Item{{Version: v, Path: pomPath}}
 	lp, ok := fileOf(pomPath)
@@ -149,13 +152,40 @@ func (a remoteAdapter) versionItems(ctx context.Context, u discover.Upstream, v,
 	switch {
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
+	case err != nil && !ofThePOM(err):
+		return nil, err
 	case err != nil || !found || body == nil:
-		return items, nil //nolint:nilerr // the engine's fill of the POM meets the same failure and counts it per file
+		return items, nil //nolint:nilerr // the engine's fill of the POM meets the same answer and counts it per file
 	}
 	for _, p := range companions(lp.File, body, a.f) {
 		items = append(items, discover.Item{Version: v, Path: p})
 	}
 	return items, nil
+}
+
+// ofThePOM reports whether the error of a POM's fill is an answer about that file, which its next fill meets again: a refusal of the
+// engine or a gate, of the reader (but not one of its time, which a less busy replica may keep) or of the upstream for this path. Everything
+// else, a wait for room or for the upstream, a pre-emption, a rate limit or a failure of the upstream, says nothing of the version.
+func ofThePOM(err error) bool {
+	if errors.Is(err, errs.ErrUpstreamMoved) {
+		return true
+	}
+	if _, refused := untrusted.UnreadCode(err); refused {
+		return !untrusted.IsTimeUp(err)
+	}
+	e, ok := errs.As(err)
+	if !ok {
+		return false
+	}
+	switch e.Code {
+	case errs.CodeNotCachedOffline:
+		return false // the repository is offline, whatever the file
+	case errs.CodeVulnerabilityBlocked, errs.CodeVulnerabilityDataMissing, errs.CodePopulateNotPermitted,
+		errs.CodeUpstreamIntegrityMismatch, errs.CodeUpstreamDigestMissing, errs.CodeUpstreamItemTooLarge, errs.CodeUpstreamAuthFailed,
+		errs.CodeUpstreamUnexpectedStatus, errs.CodeUpstreamContentTypeBlocked:
+		return true
+	}
+	return e.Kind == errs.NotFound || e.Kind == errs.Forbidden
 }
 
 // companions are the files of a build its POM names besides itself: the main file of its packaging (none for `pom`) and the `.module`

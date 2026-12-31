@@ -719,7 +719,7 @@ kit check 22, unit `TestR_REPO_065_WhatAProbeOfMavenIs`) (MVN-4); the presets an
 (`catalog.UpstreamPreset.ProbePath`, `TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules`), the hint
 ([probe_hint.go](../../../internal/formats/maven/probe_hint.go), unit `TestR_MVN_015_TheHintTellsAWebSiteFromAMavenRepository`), a version's
 files and the mirror ([mirror.go](../../../internal/formats/maven/mirror.go), unit `TestR_MVN_015_AVersionsDownloadIsItsPOMAndTheFilesThePOMNames`,
-`TestR_MVN_015_AMirrorPassReadsTheVersionsTheEngineKeeps`, kit check 28) and the integration cases of
+`TestR_MVN_015_AMirrorPassReadsTheVersionsTheEngineKeeps`, `TestR_MVN_015_AVersionWhosePOMHadToWaitIsPlannedAgain`, kit check 28) and the integration cases of
 [catalogue_test.go](../../../test/integration/mavenremote/catalogue_test.go) (MVN-5). The shadowing check needed no code of its own: an
 artifact's `maven-metadata.xml` is the format's package document (R-MVN-001), so the format implements no `NameServer`; its case writes
 the virtual repository as rows before the replica starts.
@@ -750,8 +750,10 @@ the virtual repository as rows before the replica starts.
   ([Q-MVN-34](#q-mvn-34--a-versions-download-is-its-pom-its-packagings-main-file-and-gradles-module)): the POM (a snapshot version's
   newest build's), then the main file its `<packaging>` names (none for `pom`, `.war` for `war`, a `.jar` for `jar`, `maven-plugin`,
   `bundle` and the other handlers that write one, the packaging's own name as the extension for any other, as Maven's default handler),
-  and the `.module` where the POM carries Gradle's `published-with-gradle-metadata` marker. A POM that is not there or does not read
-  is stored alone. Sources, javadoc and signatures are fetched when a client asks for them.
+  and the `.module` where the POM carries Gradle's `published-with-gradle-metadata` marker. A POM that is not there, is refused or does
+  not read plans itself alone. One that could not be fetched now (no room in the replica's memory, a wait before the upstream, an upstream
+  that failed) ends the plan, which the pass or the download then asks for again, so that no version is stored without its main file.
+  Sources, javadoc and signatures are fetched when a client asks for them.
 - **The catalogue**'s `Lookup` reads an artifact's document for its versions, newest first. It offers no `Search`, whose hint is
   `noSearch` ([remote-curation.md](../remote-curation.md) Q-CUR-166): the layout has no search and lists no folders. The lookup takes
   `groupId:artifactId` and `groupId:artifactId:version` (the version left out), on the Gradle Plugin Portal also a plugin ID, looked up
