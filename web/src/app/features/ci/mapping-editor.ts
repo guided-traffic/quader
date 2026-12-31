@@ -258,8 +258,8 @@ export class MappingEditor implements HasUnsavedChanges {
       : this.ownBound()
       ? $localize`:@@ci.editor.repositories-hint-own:One key per line of a repository you hold the actions on. A pattern, @any or a template only with actions you hold on every repository of the project.`
       : this.project()
-      ? $localize`:@@ci.editor.repositories-hint-project:One key or pattern per line. A template needs literal text next to the claim.`
-      : $localize`:@@ci.editor.repositories-hint:One project/key or pattern per line, or a class such as @any-local. A template needs literal text next to the claim.`,
+      ? $localize`:@@ci.editor.repositories-hint-project:One key or pattern per line. A template needs fixed text beside the claim.`
+      : $localize`:@@ci.editor.repositories-hint:One project/key or pattern per line, or a class such as @any-local. A template needs fixed text beside the claim, in the same part of project/key.`,
   );
   /** The issuer's profile facts (R-CI-031): its claims, its pin claims and the write rule its CI system takes (R-CI-011, R-CI-032). */
   private readonly issuerFacts = signal<IssuerProfileInput | null>(null);

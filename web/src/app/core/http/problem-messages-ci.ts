@@ -43,7 +43,8 @@ export function describeCiProblem(code: string | null): string | null {
     case 'template_invalid':
       return $localize`:@@problem.ci.template-invalid:The template is not valid. Check the braces, the claim name and the filter names.`;
     case 'template_unanchored':
-      return $localize`:@@problem.ci.template-unanchored:A template in a repository pattern needs literal text next to the claim, for example a fixed suffix after it.`;
+      // The examples are placeholders of the message: `$localize` reads no braces of theirs.
+      return $localize`:@@problem.ci.template-unanchored:A template in a repository pattern needs fixed text beside the claim, in the same part of project/key: ${'web/{{ … }}-releases'}:anchored:, not ${'web/{{ … }}'}:unanchored:.`;
     case 'condition_invalid':
       return $localize`:@@problem.ci.condition-invalid:The condition is not valid: an empty list, too deep (4\u00a0levels), too many conditions (64), too many values (256), or a pattern that does not compile.`;
     case 'mapping_limit_reached':

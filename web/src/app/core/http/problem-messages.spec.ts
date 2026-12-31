@@ -131,6 +131,16 @@ describe('describeProblem', () => {
     expect(inGerman(() => describeProblem(refused).text)).toBe('Es warten so viele Aufräumläufe, wie warten dürfen. Versuchen Sie es erneut, sobald einer beendet ist.');
   });
 
+  it('R-UI-042 R-CI-014 an unanchored template is told that its fixed text stands in the same part as the claim, in both languages', () => {
+    const refused = new ApiError(422, { code: 'template_unanchored' }, 'rid-1');
+    expect(describeProblem(refused).text).toBe(
+      'A template in a repository pattern needs fixed text beside the claim, in the same part of project/key: web/{{ … }}-releases, not web/{{ … }}.',
+    );
+    expect(inGerman(() => describeProblem(refused).text)).toBe(
+      'Eine Vorlage in einem Repository-Muster braucht festen Text neben dem Claim, im selben Teil von Projekt/Schlüssel: web/{{ … }}-releases, nicht web/{{ … }}.',
+    );
+  });
+
   it('R-UI-042 a lost connection and a rate limit with a wait time are described', () => {
     expect(describeProblem(new ApiError(0, null, null)).text).toContain('could not be reached');
     expect(describeProblem(new ApiError(429, { code: 'rate_limited' }, null, 7)).text).toContain('7');

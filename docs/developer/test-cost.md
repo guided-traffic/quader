@@ -12470,3 +12470,8 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Web unit, `problem-messages.spec.ts`, `cleanup.spec.ts` | the sentence in both languages; a refused **Run now** shows it | below 0.1 s together | none | none measurable |
+
+## 764. What the words of an unanchored template add (SRF-ANCHORTEXT-1, 2026-12-31)
+
+Web unit, `problem-messages.spec.ts`: the sentence of `template_unanchored` in both languages, milliseconds [V], no data. No leg of CI gains
+a measurable time.
