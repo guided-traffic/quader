@@ -14,8 +14,8 @@ import (
 // [Throughput] and [Ceiling] is a positive integer or null, which is unlimited.
 type Configuration struct {
 	// Revision is the registration's revision (its ETag), raised by every change of a member the registration holds and by a
-	// change of a rule of the Bastion's place or of a profile such a rule names. [Display] is the installation's and changes
-	// without it (Q-BAS-402): a replica applies a configuration that differs in any member from the one it applies.
+	// change of a rule of the Bastion's place or of a profile such a rule names. [Display] and [Configuration.TokenAsPassword] are
+	// the installation's and change without it (Q-BAS-402): a replica applies a configuration that differs in any member from the one it applies.
 	Revision int64    `json:"revision"`
 	Switches Switches `json:"switches"`
 	Limits   Limits   `json:"limits"`
@@ -27,6 +27,10 @@ type Configuration struct {
 	// (R-BAS-138, Q-BAS-540): the distinct base URLs of its replicas' contacts, counted at the handshake, 1 to [MaxDeployments].
 	// The deployments divide the registration's anonymous ceiling, slots and throughput among them.
 	Deployments int `json:"deployments"`
+	// TokenAsPassword says whether the main installation accepts a token as a password, in a Basic header and in the token form of the
+	// registry (auth.clients.basic.enabled). It is the installation's, as [Display] is, and changes without the revision. While it is false
+	// a Bastion refuses every password by its form (R-BAS-019, Q-BAS-115890). Always present on the wire.
+	TokenAsPassword bool `json:"tokenAsPassword"`
 }
 
 // DeploymentWindow is how recent a contact counts its deployment in [Configuration.Deployments] (Q-BAS-540): a replica handshakes at

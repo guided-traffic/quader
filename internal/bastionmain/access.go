@@ -22,7 +22,7 @@ import (
 
 // EndpointAccess is the part. A configuration key belongs here when a narrower value refuses a caller a Bastion would still answer from
 // what it keeps (a grants entry: its next read is forwarded and the main installation refuses it), or when it reaches a Bastion by the
-// handshake (Anonymous: a settings entry). The other keys of the default endpoint's block, and why they do not:
+// handshake (Anonymous, Basic: a settings entry). The other keys of the default endpoint's block, and why they do not:
 //
 //	listen, base_url, ui_base_url, trusted_proxies, pool,   refused on the default endpoint (config.Server validates it)
 //	max_in_flight, tls, auth.client_certificates
@@ -95,7 +95,8 @@ func parseEndpointAccess(raw []byte) (EndpointAccess, bool) {
 }
 
 // narrowedAccess says what after refuses that before did not: grants when a permission answer given under before may be wrong under
-// after, settings when the handshake's anonymousReads may be. The record and the feed share it.
+// after, settings when what the handshake says may be, its anonymousReads or the configuration's tokenAsPassword. The record and the feed
+// share it.
 func narrowedAccess(before, after EndpointAccess) (grants, settings bool) {
 	grants = before.Exposure != after.Exposure && after.Exposure != config.ExposureAll ||
 		before.CacheFill && !after.CacheFill ||
@@ -103,7 +104,7 @@ func narrowedAccess(before, after EndpointAccess) (grants, settings bool) {
 		before.Basic && !after.Basic ||
 		after.RegistryTokenSeconds < before.RegistryTokenSeconds ||
 		lost(before.Surface, after.Surface) || lost(before.TokenTypes, after.TokenTypes) || lost(before.RegistryKeys, after.RegistryKeys)
-	return grants, before.Anonymous && !after.Anonymous
+	return grants, before.Anonymous && !after.Anonymous || before.Basic && !after.Basic
 }
 
 // lost reports whether a value of before is not in after.

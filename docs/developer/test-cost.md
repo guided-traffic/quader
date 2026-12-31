@@ -11168,3 +11168,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `signing` | in `TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState` a second repository, one copy and one report | under 0.1 s, below the spread of the case (9 s) | none of its own | none measurable |
 
 With 25 formats the same: only OCI stores the receipt beside the file, and the copy of the signature entries is one statement for every format.
+
+## 651. What a password refused by its form at a Bastion adds (SRF-BASCHECKFORM-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | `TestR_BAS_019_APasswordTheMainInstallationTakesNoneOfIsRefusedByItsForm`: six presentations twice, the switch off and on again | 0.02 s | a file of 64 bytes | none measurable |
+| Unit, `internal/bastion/iface`, `internal/bastionmain` | the member in `TestR_BAS_093_TheConfigurationTravelsWholeAndItsRulesHold`, one row of the feed's table changed | none measurable | literals | none measurable |
+| Integration, `bastion` | `TestR_BAS_019_PasswordsSwitchedOffAtTheMainInstallationAreRefusedAtTheBastion`: two main replicas, one Bastion | 5.8 s | one tarball of bytes | `integration` 5.8 s |
+
+With 25 formats the same: a password is read before the format decides.

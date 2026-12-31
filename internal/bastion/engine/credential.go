@@ -185,14 +185,23 @@ func parseCredential(h http.Header, fam forwardable.Family, format string) (c cr
 
 // parsePassword is parseToken for a token presented as a password, in a Basic header or in the token form. Its answers are keyed apart
 // from the token's as Bearer (Q-BAS-601): the main installation may refuse the presentation alone (auth.clients.basic.enabled) with the
-// answer an unknown token gets, so what it says of a password is never the token's answer as Bearer, nor the other way round. Both
-// forms of a password share the key, because the token service decides them alike (Q-OCI-57).
+// answer an unknown token gets, which it does until the next handshake says so (refusePassword), so what it says of a password is never
+// the token's answer as Bearer, nor the other way round. Both forms of a password share the key, because the token service decides them
+// alike (Q-OCI-57).
 func parsePassword(token, method string) (credential, bool) {
 	c, ok := parseToken(token, method)
 	if ok {
 		c.key = credentialKey("Basic " + token)
 	}
 	return c, ok
+}
+
+// refusePassword refuses the request's password by its form while the configuration says that the main installation accepts no token as
+// one (R-BAS-019, Q-BAS-115890): nothing is sent, no kept answer is read, none is kept or checked, and it is no failed authentication.
+func (e *engine) refusePassword(q *rq) {
+	if (q.cred.method == "basic" || q.cred.method == "form") && !e.d.Link.Configuration().For(q.ctx()).Configuration.TokenAsPassword {
+		q.cred, q.credOK = credential{method: q.cred.method}, false
+	}
 }
 
 // signedRequest reads the signed token request of R-AUTH-050 on a GET of the token service (Q-BAS-563): an Authorization value

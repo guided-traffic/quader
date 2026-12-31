@@ -9,10 +9,9 @@ Set what a Bastion lets each client address do and draw from the main installati
 **Who:** `limits:write` changes preset, mode, throughput and figures; `endpoints:write` the addresses and switches
 **Where:** main installation, **Admin area › Bastions**, the section **Limits** of a card; the chart `quader-bastion` for the edge
 
-A request passes the coarse limit of HAProxy Ingress (`edgeLimit` of the chart), then the Bastion's own limits per client address,
-which know credentials and misses. The Bastion's figures belong to its registration, not to its chart, and reach every replica
-within seconds, without a restart. A replica that starts without reaching the main installation uses the figures it stored last,
-or strict defaults.
+A request passes the coarse limit of HAProxy Ingress (`edgeLimit` of the chart), then the Bastion's own limits per client address. The
+Bastion's figures belong to its registration, not to its chart, and reach every replica within seconds, without a restart. A replica
+that starts without reaching the main installation uses the figures it stored last, or strict defaults.
 
 | Figure | A new registration | What a normal command needs |
 |---|---|---|
@@ -23,7 +22,7 @@ or strict defaults.
 | Blocking | 3,000 refusals in a minute block the address for 15 minutes, doubling up to 24 hours | Only a flood: twice the anonymous rate, or 1.25 times the rate with a credential |
 | `edgeLimit.requestsPerSecond`, `edgeLimit.connections` | 2,500 a second, 1,024 at once, refused `429` by the ingress | A warm `dotnet restore` of 1,000 packages: 2,001 in a second; a cold one: 1,000 at once |
 
-Every request the Bastion answers counts, also a scanner's `/.env`, so a scanner is refused and blocked like any flood. The figures
+Every request counts, also a scanner's `/.env`, so a scanner is blocked like any flood. The figures
 count per address, not per person: list a NAT of many build jobs under **Networks without flood protection** and in
 `edgeLimit.exemptCIDRs`. Keep the edge's figure above the figure with a credential; the card warns otherwise. Another ingress
 controller ignores the edge's annotations; behind a load balancer that hides client addresses, switch on its proxy protocol.
@@ -46,7 +45,7 @@ anonymous visitors new versions, make the remote a [mirror](../administer/remote
 
 A Bastion reads at most 200 MB/s from the main installation and the object store together, its anonymous clients a quarter of it, by
 default. Set it to its share of the link between the two networks; what it serves from its cache does not cross it.
-At the cap running downloads slow down and share it. A new download that would wait longer than the queue time, 5 s, gets `503` with
+At the cap running downloads share it. A new download that would wait longer than the queue time, 5 s, gets `503` with
 `Retry-After`.
 
 ## Limits on the card
@@ -63,7 +62,7 @@ At the cap running downloads slow down and share it. A new download that would w
 Two budgets count a download through a Bastion: the rules of the Bastion's place count what the Bastion serves, and the installation's
 [download limits](../administer/download-limits.md) count what the installation serves, including the Bastion's fetches. Audits,
 advisory queries and token requests count as requests here, as downloads do. A client in
-several groups with rules here gets the most generous of their figures, figure by figure, as at the installation.
+several groups with rules here gets the most generous of their figures, figure by figure.
 
 A changed rule of this Bastion applies to a client's next request, also a new or deleted rule for a group and a member added to a
 group: the Bastion asks the main installation again for the clients it concerns. A client with a credential that the installation
@@ -93,11 +92,11 @@ A token the installation rejected is refused by the Bastion itself for five minu
 `docker login` too. If you enable its owner again, it works there after that time at the latest. Meanwhile it counts as one failed
 sign-in, however many requests a build sends, so colleagues behind the same address keep signing in. A missing or mistyped token, or
 an account password, does not count.
-With `auth.clients.basic.enabled` off, a token sent as a password counts as a failed sign-in at a Bastion too; sent as `Bearer` it
-works.
+With `auth.clients.basic.enabled` off, a Bastion refuses a token sent as a password itself, `401`, from its next handshake on: within a
+minute of the switch while it reaches the main installation. That is no failed sign-in, and sent as `Bearer` the token works.
 
 Nothing a client receives names your main installation: no address, no other repository, no request ID, no rule. A write answers
-"This address is read-only: it serves downloads and accepts no uploads." without saying where to publish. An upstream's failure
+"This address is read-only: it serves downloads and accepts no uploads." An upstream's failure
 reaches the client as "The package could not be fetched right now." without the remote's name. A request body without a length is
 held in memory, at most four times `bastion.main.max_forwarded_body` per replica, then `503`. The codes are in
 [Error codes](../reference/error-codes.md).

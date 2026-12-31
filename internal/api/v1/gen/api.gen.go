@@ -17041,7 +17041,8 @@ type BastionCheckRequest struct {
 
 // BastionConfiguration The registration's configuration (R-BAS-093, Q-BAS-320): applied whole by every replica; a figure is a positive integer
 // or `null` for unlimited. The main installation answers it from its snapshot of the registrations: the registration's own
-// members and the rules of its place with each rule's effective figures, of one moment, and the installation's display.
+// members and the rules of its place with each rule's effective figures, of one moment, and what the installation decides for
+// every Bastion: `display` and `tokenAsPassword`.
 type BastionConfiguration struct {
 	// Deployments The registration's deployments heard within the last 3 minutes (R-BAS-138, Q-BAS-540): the distinct base URLs of its
 	// replicas' contacts, counted at the handshake. They divide the registration's anonymous ceiling, slots and throughput.
@@ -17067,7 +17068,7 @@ type BastionConfiguration struct {
 	Limits BastionConfigurationLimits `json:"limits"`
 
 	// Revision The registration's revision, raised also by a change of a rule of the Bastion's place or of a profile such a rule names.
-	// `display` is the installation's and changes without it (Q-BAS-402): a replica applies a configuration that differs in any
+	// `display` and `tokenAsPassword` are the installation's and change without it (Q-BAS-402): a replica applies a configuration that differs in any
 	// member.
 	Revision int64 `json:"revision"`
 	Switches struct {
@@ -17083,6 +17084,10 @@ type BastionConfiguration struct {
 		// HideRepositories Hide repositories, effective only with `gui` (R-BAS-131). Off for a new registration.
 		HideRepositories bool `json:"hideRepositories"`
 	} `json:"switches"`
+
+	// TokenAsPassword Whether the installation accepts a token as a password (`auth.clients.basic.enabled`), in a Basic header and in the token
+	// form of `/v2/_token` (R-BAS-019, Q-BAS-115890). While it is false the Bastion refuses every password itself.
+	TokenAsPassword bool `json:"tokenAsPassword"`
 }
 
 // BastionConfigurationDisabled The registration's disable (R-BAS-133): null while the Bastion works; `soft` admits no new request and lets every request in
@@ -17440,7 +17445,8 @@ type BastionHandshake struct {
 
 	// Configuration The registration's configuration (R-BAS-093, Q-BAS-320): applied whole by every replica; a figure is a positive integer
 	// or `null` for unlimited. The main installation answers it from its snapshot of the registrations: the registration's own
-	// members and the rules of its place with each rule's effective figures, of one moment, and the installation's display.
+	// members and the rules of its place with each rule's effective figures, of one moment, and what the installation decides for
+	// every Bastion: `display` and `tokenAsPassword`.
 	Configuration BastionConfiguration `json:"configuration"`
 	Feed          struct {
 		Cursor string `json:"cursor"`

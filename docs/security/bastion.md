@@ -662,6 +662,13 @@ Interface version 40 (built on 2026-12-30 by SRF-BASTIONTRANSFER-1;
 |---|---|---|
 | The marking says that a document's answer is a transfer | A Bastion checks such an answer, a hit included, against the caller's byte figures, paces it and counts it as a parallel transfer, as it does an artifact. The mark is the main installation's word about its own answer; a Bastion that ignores it serves its hits unchecked, as it can ignore every figure of its place ([H-2282](#h-2282--the-usage-and-the-state-a-bastion-reports-are-its-word)). It changes no right: who is served the entry is decided as for every document | R-BAS-013, R-BAS-023, R-BAS-096 |
 
+Interface version 41 (built on 2026-12-31;
+[Q-BAS-115890](../spec/bastion.md#q-bas-115890--a-bastion-is-told-whether-a-token-is-accepted-as-a-password-and-refuses-one-by-its-form)) adds one member:
+
+| Change | What it means for trust | Held by |
+|---|---|---|
+| The configuration says whether a token is accepted as a password | `auth.clients.basic.enabled` of the main installation holds at every Bastion: off, a replica refuses a password by its form, for what it keeps too, without a request and without a failed authentication; the token as Bearer is not concerned. The member says one bit of the configuration, which a refused sign-in at the main installation shows anyway | R-BAS-019, R-BAS-093 |
+
 ## The builder of the public catalogue
 
 W-35's package P6, built on 2026-11-26 ([spec/bastion.md](../spec/bastion.md#the-builder-of-the-public-catalogue), R-BAS-104 to R-BAS-108).
@@ -1247,7 +1254,7 @@ are counted under `reason="work_share"`, and revoking the token or disabling the
 Stage: the feed entries of the kinds `catalogue` and `settings` (R-BAS-015, R-BAS-093, R-BAS-101; Q-BAS-349). Subject: the times at which
 the main installation published into a public repository or changed a Bastion's configuration. Live for `settings` since phase 5b (since
 W-35's P9e also for a change of the installation's default form of a time, `system.time_format_changed`, since THEME-FU also for a change of its theme, `system.theme_changed`, and since LO-84 for a rollout
-that changed the default endpoint's `host_roots`, `endpoint.host_roots.changed`, or turned its `auth.anonymous` off, `endpoint.access.changed`); dormant for `catalogue`, since
+that changed the default endpoint's `host_roots`, `endpoint.host_roots.changed`, or turned its `auth.anonymous` or `auth.clients.basic.enabled` off, `endpoint.access.changed`); dormant for `catalogue`, since
 the main installation writes no entry of that kind (Q-BAS-378). An entry names no registration, so a Bastion reads the times of changes that concern other
 registrations, and from the catalogue entries the times of publishes into public repositories of any registration's catalogue. What makes it
 real: a holder of any Bastion token reading the feed. What holds: an entry carries no repository, package or registration, and the publish
@@ -1685,16 +1692,6 @@ included.
 
 *Kept on 2026-12-02 by the development agent (decision #56):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no chart rule
 requires it.
-
-### H-5046 · Where passwords are switched off, a valid token as a password counts as a failed authentication
-
-Stage: the failed-authentication timeout (R-BAS-036). Subject: the availability of a Bastion for callers behind one address whose token it
-has not seen. Dormant by default: it needs `auth.clients.basic.enabled: false` at the main installation, which then refuses every password
-with the answer of an unknown token and counts nothing. A Bastion cannot tell the two apart, so each valid token presented as a password
-costs one request and counts one failure per answer period there. What makes it real: `maxFailures` (20) such tokens from one address within
-the window, for example registry clients that still try to sign in, start the timeout. What holds: a token the Bastion knows keeps working,
-the same token as Bearer keeps its own answers ([Q-BAS-601](../spec/bastion.md#q-bas-601--a-token-presented-as-a-password-is-keyed-apart-from-the-token-as-bearer)),
-and `timeoutSeconds` ends it.
 
 ### H-5256 · A cut-off replica leaves the page after 7 days where the wanted number is not known
 

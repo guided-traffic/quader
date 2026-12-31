@@ -414,7 +414,7 @@ func mapExposure(_ FeedEvent, d *detailsDoc, defaultEndpoint string) []rawEntry 
 
 // mapEndpointAccess: a rollout narrowed whom the default endpoint answers (R-BAS-012). The event stands for the start of a replica with
 // narrower values and for the stop of one with wider values, and both say the same: a permission answer given before may be wrong
-// (grants), the handshake's anonymousReads may be too (settings). A widening yields none; a pair that does not read yields both.
+// (grants), what the handshake says of anonymous requests and of passwords may be too (settings). A widening yields none; a pair that does not read yields both.
 func mapEndpointAccess(_ FeedEvent, d *detailsDoc, _ string) []rawEntry {
 	before, ok1 := parseEndpointAccess(d.Before)
 	after, ok2 := parseEndpointAccess(d.After)

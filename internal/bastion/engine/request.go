@@ -429,6 +429,7 @@ func (e *engine) readPath(q *rq) {
 		return
 	}
 	q.cred, q.credOK = parseCredential(q.r.Header, q.fam, q.format)
+	e.refusePassword(q)
 	if c, ok := signedRequest(q.r.Header, q.core, q.r.Method); ok && !q.credOK {
 		q.cred, q.credOK = c, true
 	}
@@ -509,7 +510,7 @@ func (e *engine) stepLimits(q *rq) bool {
 // limitClass is the class of the request limit (R-BAS-035, Q-BAS-529): authenticated for a request that carries a credential of a
 // form the Bastion reads, the form's password of a token request included; anonymous for one without, and for one whose header or
 // password the Bastion refuses itself (no scheme it reads, an unreadable Basic, an unknown prefix, a failed checksum, an empty
-// token, a Bastion token). The syntax and the checksum are read before the limit (readPath, readTokenForm); a well-formed
+// token, a Bastion token, a password where the main installation accepts none). The syntax and the checksum are read before the limit (readPath, readTokenForm); a well-formed
 // credential stays in the authenticated class until the main installation refuses it, which R-BAS-036 counts.
 func (q *rq) limitClass() guard.Credentialed { return guard.Credentialed(q.hasAuth && q.credOK) }
 

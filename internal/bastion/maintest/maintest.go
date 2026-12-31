@@ -307,6 +307,8 @@ func Configuration(handover bool) iface.Configuration {
 		},
 		Display:     iface.Display{TimeFormat: iface.FactoryTimeFormat, Theme: iface.FactoryTheme, DefaultLocale: iface.FactoryLocale},
 		Deployments: 1,
+
+		TokenAsPassword: true,
 	}
 }
 

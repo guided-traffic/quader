@@ -441,6 +441,8 @@ type fakeGuard struct {
 	failed  []string
 	misses  int
 	reqs    int
+	// class is the class of the last request asked for.
+	class guard.Credentialed
 	// missLimit, when positive, refuses every miss from the missLimit+1st.
 	missLimit int
 	// missHook, when set, is called with the number of the miss before the verdict is given, outside the lock.
@@ -458,10 +460,11 @@ func (g *fakeGuard) Blocked(_ context.Context, addr string) guard.Verdict {
 	return g.blocked
 }
 
-func (g *fakeGuard) Request(_ context.Context, _ string, _ guard.Credentialed) guard.Verdict {
+func (g *fakeGuard) Request(_ context.Context, _ string, class guard.Credentialed) guard.Verdict {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.reqs++
+	g.class = class
 	return g.request
 }
 

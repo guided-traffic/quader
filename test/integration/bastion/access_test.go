@@ -4,11 +4,13 @@ package bastion
 
 import (
 	"encoding/base64"
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -70,4 +72,53 @@ func TestR_BAS_012_ANarrowedDefaultEndpointReachesABastion(t *testing.T) {
 	}
 	w.front.SetTarget(narrow.Addr("default"))
 	ended(t, stopped, b)
+}
+
+// TestR_BAS_019_PasswordsSwitchedOffAtTheMainInstallationAreRefusedAtTheBastion: the main installation is restarted with
+// auth.clients.basic.enabled off. From the replica's next handshake on, a token presented as a password is refused there without a
+// request, for a file the Bastion holds and at the registry's sign-in; the same token as Bearer is served. About 6 s, one tarball and one document of bytes.
+func TestR_BAS_019_PasswordsSwitchedOffAtTheMainInstallationAreRefusedAtTheBastion(t *testing.T) {
+	w := newWorld(t, worldOptions{})
+	w.content()
+	b := w.newBastion(t, bastionOptions{}).wait()
+	r := b.reps[0]
+	tgz := tarballPath(npmAll, "plain-lib", "1.0.0")
+	bearer := callOpts{token: w.full.token, addr: "198.51.100.176"}
+	password := callOpts{addr: "198.51.100.177", header: []string{
+		"Authorization", "Basic " + base64.StdEncoding.EncodeToString([]byte("acme-full:"+w.full.token)),
+	}}
+	warm(t, b, bearer, tgz)
+	warm(t, b, password, tgz)
+	off := w.st.Start(t, testenv.ReplicaOptions{Name: "web-nobasic", Env: []string{"QUADER_AUTH_CLIENTS_BASIC_ENABLED=false"}})
+	w.front.SetTarget(off.Addr("default"))
+	// Until the handshake the main installation refuses the password itself; from then on the Bastion does, which costs no request. Each
+	// question comes from an address of its own, so no timeout answers one.
+	asked := 0
+	testenv.WaitFor(t, "the Bastion to refuse a password it has no answer for without a request", 15*time.Second, func() bool {
+		unseen, err := token.Generate(token.TypeSAT)
+		if err != nil {
+			t.Fatal(err)
+		}
+		asked++
+		m := w.front.Mark()
+		got := r.do(t, "GET", tgz, callOpts{addr: fmt.Sprintf("203.0.113.%d", asked%250+1), header: []string{
+			"Authorization", "Basic " + base64.StdEncoding.EncodeToString([]byte("x:"+unseen)),
+		}})
+		if got.Status != http.StatusUnauthorized {
+			t.Fatalf("a password: %d %s", got.Status, got.Body)
+		}
+		return w.front.Cost(m) == 0
+	})
+	mark := w.front.Mark()
+	for _, p := range []string{tgz, "/v2/_token"} {
+		if got := r.do(t, "GET", p, password); got.Status != http.StatusUnauthorized || got.Header.Get("Www-Authenticate") != `Basic realm="quader"` {
+			t.Errorf("the password on %s: %d %v", p, got.Status, got.Header)
+		}
+	}
+	if n := w.front.Cost(mark); n != 0 {
+		t.Errorf("the refused passwords cost %d requests", n)
+	}
+	if got := r.do(t, "GET", tgz, bearer); got.Status != http.StatusOK {
+		t.Errorf("the same token as Bearer: %d %s", got.Status, got.Body)
+	}
 }

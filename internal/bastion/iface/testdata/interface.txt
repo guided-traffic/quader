@@ -1,4 +1,4 @@
-interface version 40
+interface version 41
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -392,6 +392,7 @@ type Configuration: field Display Display `json:"display"`
 type Configuration: field Limits Limits `json:"limits"`
 type Configuration: field Revision int64 `json:"revision"`
 type Configuration: field Switches Switches `json:"switches"`
+type Configuration: field TokenAsPassword bool `json:"tokenAsPassword"`
 type ConfigurationInForce struct
 type ConfigurationInForce: field Revision int64 `json:"revision"`
 type Cursor struct

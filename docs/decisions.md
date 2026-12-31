@@ -19658,10 +19658,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-551 questions on [spec/bastion.md](spec/bastion.md).
+552 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 551 questions</summary>
+<summary>Q-BAS: 552 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20216,6 +20216,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-106140](spec/bastion.md#q-bas-106140--a-stored-file-a-documents-route-answers-is-a-transfer-and-stays-a-document) | A stored file a document's route answers is a transfer and stays a document | Decided by the development agent on 2026-12-30 | (a), as `Quader-Bastion-Transfer: true`, interface version 40. | — |
 | [Q-BAS-106170](spec/bastion.md#q-bas-106170--a-key-taken-out-of-the-key-ring-is-a-narrowing-of-the-default-endpoint) | A key taken out of the key ring is a narrowing of the default endpoint | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-BAS-106180](spec/bastion.md#q-bas-106180--a-membership-event-names-its-members-by-id-and-the-feed-looks-no-name-up) | A membership event names its members by ID, and the feed looks no name up | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-BAS-115890](spec/bastion.md#q-bas-115890--a-bastion-is-told-whether-a-token-is-accepted-as-a-password-and-refuses-one-by-its-form) | A Bastion is told whether a token is accepted as a password, and refuses one by its form | Decided by the development agent on 2026-12-31 | (c), as `tokenAsPassword`, interface version 41. | — |
 
 </details>
 

@@ -1,15 +1,18 @@
 package engine
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // A token presented as a password at a Bastion (R-BAS-019, Q-BAS-601), over the double of the main installation: a document of two
@@ -81,6 +84,66 @@ func TestR_BAS_019_APasswordThatIsRefusedLeavesTheTokenUsableAsBearer(t *testing
 		presentation{"a registry token", "/v2/", bearer(registryToken), 200, 1, 0},
 		presentation{"another client's Bearer", npmDoc, bearer(s.full), 200, 1, 0},
 	)
+}
+
+// takesPasswords applies a configuration that says whether the main installation accepts a token as a password.
+func takesPasswords(t *testing.T, s *siteHarness, takes bool) {
+	t.Helper()
+	c := s.link.Configuration().Current().Configuration
+	c.TokenAsPassword = takes
+	if _, err := s.link.Configuration().Apply(context.Background(), c, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestR_BAS_019_APasswordTheMainInstallationTakesNoneOfIsRefusedByItsForm: once the configuration says that the main installation accepts
+// no token as a password, the Bastion refuses one in a Basic header, in the token form and in the Hub's spelling, for a file it holds
+// too, without a request, a check or a failed authentication, in the anonymous request class. The same token as Bearer is served, and a
+// configuration that accepts passwords again serves them from what was kept.
+func TestR_BAS_019_APasswordTheMainInstallationTakesNoneOfIsRefusedByItsForm(t *testing.T) {
+	const file = "/api/npm/web/npm-all/p.tgz"
+	s := coreSite(t, nil)
+	present(t, s,
+		presentation{"the password", file, basicOf(s.full), 200, 1, 0},
+		presentation{"the password again", file, basicOf(s.full), 200, 0, 0},
+		presentation{"Bearer", file, bearer(s.full), 200, 1, 0},
+		presentation{"the token form", tokenForm, "form " + s.full, 200, 1, 0},
+	)
+	refusePasswords(s)
+	takesPasswords(t, s, false)
+	// In the last fifth of the period a served password would be checked again, and its answer renewed.
+	s.clock.advance(s.cfg.Bastion.Answers.Period / 5 * 4)
+	asked := s.main.count()
+	for range 2 {
+		present(t, s,
+			presentation{"the password on the file the Bastion holds", file, basicOf(s.full), 401, 0, 0},
+			presentation{"the password of another token", npmDoc, basicOf(s.bad), 401, 0, 0},
+			presentation{"the password on the version check", "/v2/", basicOf(s.full), 401, 0, 0},
+			presentation{"the GET of a sign-in", tokenForm, basicOf(s.full), 401, 0, 0},
+			presentation{"the token form", tokenForm, "form " + s.full, 401, 0, 0},
+			presentation{"the Hub's spelling", "/api/huggingface/web/hub/api/whoami-v2", basicOf(token.HubSpelling(s.full)), 401, 0, 0},
+		)
+	}
+	s.e.wg.Wait()
+	if n := s.main.count() - asked; n != 0 {
+		t.Errorf("%d requests and checks for refused passwords", n)
+	}
+	if s.guard.class {
+		t.Error("a refused password takes the authenticated request limit")
+	}
+	w := s.get("/v2/", "Authorization", basicOf(s.full))
+	if got, want := w.Header().Get("Www-Authenticate"), registryChallengeOfTheBastion+`,error="invalid_token"`; got != want {
+		t.Errorf("the challenge of the version check: %s, want %s", got, want)
+	}
+	if w := s.get(npmDoc, "Authorization", basicOf(s.full)); problemCode(w) != errs.CodeInvalidToken || w.Header().Get("Www-Authenticate") != `Basic realm="quader"` {
+		t.Errorf("a refused password: %s %v", w.Body, w.Header())
+	}
+	present(t, s, presentation{"Bearer", file, bearer(s.full), 200, 0, 0})
+	// The double still refuses every password it is asked, so what is served is what the Bastion kept.
+	takesPasswords(t, s, true)
+	if w := s.get(file, "Authorization", basicOf(s.full)); w.Code != http.StatusOK {
+		t.Errorf("the password once passwords are accepted again: %d %s", w.Code, w.Body)
+	}
 }
 
 // TestR_BAS_019_ATokenIsServedInBothFormsWherePasswordsAreAccepted: with passwords accepted, the default, a token is served in both forms;

@@ -172,7 +172,7 @@ func TestR_BAS_015_ANarrowedDefaultEndpointIsRecordedAtTheStartAndAtTheStop(t *t
 		{"no cache fill", with(func(a *bastionmain.EndpointAccess) { a.CacheFill = false }), grants, ""},
 		{"a type gone while another came", with(func(a *bastionmain.EndpointAccess) { a.TokenTypes = []string{"cit", "lnk", "sat"} }), grants, grants},
 		{"no package route", with(func(a *bastionmain.EndpointAccess) { a.Surface = []string{"files"} }), grants, ""},
-		{"no token as a password", with(func(a *bastionmain.EndpointAccess) { a.Basic = false }), grants, ""},
+		{"no token as a password", with(func(a *bastionmain.EndpointAccess) { a.Basic = false }), grants + " " + settings, ""},
 		{"bound tokens only", with(func(a *bastionmain.EndpointAccess) { a.BoundTokensOnly = true }), grants, ""},
 		{"a shorter registry token", with(func(a *bastionmain.EndpointAccess) { a.RegistryTokenSeconds = 60 }), grants, ""},
 		{"no anonymous request", with(func(a *bastionmain.EndpointAccess) { a.Anonymous = false }), settings, ""},

@@ -51,6 +51,8 @@ func configuration() iface.Configuration {
 		},
 		Display:     iface.Display{TimeFormat: "iso", Theme: "cold", DefaultLocale: "de"},
 		Deployments: 2,
+
+		TokenAsPassword: true,
 	}
 }
 
@@ -69,7 +71,7 @@ func TestR_BAS_093_TheConfigurationTravelsWholeAndItsRulesHold(t *testing.T) {
 	for _, want := range []string{
 		`"switches":{"handover":true,"gui":true,"docs":false,"hideRepositories":true}`, `"requestsPerHour":null`, `"bytesPerSecond":null`,
 		`"addressRules":[{"prefix":"198.51.100.0/24","rule":"0193a0c6-signed"}]`, `"queueTimeoutMillis":2000`,
-		`"display":{"timeFormat":"iso","theme":"cold","defaultLocale":"de"}`,
+		`"display":{"timeFormat":"iso","theme":"cold","defaultLocale":"de"}`, `"tokenAsPassword":true`,
 	} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("the handshake %s lacks %s", b, want)

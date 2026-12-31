@@ -744,7 +744,10 @@ The Bastion interface has a version of its own, separate from the release number
   [Q-BAS-78250](#q-bas-78250--the-replicas-that-share-their-state-count-its-blocks-and-refused-callers-in-two-sorted-sets), built on 2026-12-30); 39, one
   leading `./` below `/api/<format>/` is a forward's path, what a forward is refused for is recorded with the version, and the main installation refuses it by the same function (R-BAS-003,
   R-BAS-008, R-BAS-014), the check names one repository (R-BAS-011), and the route of a single
-  catalogue document is gone (R-BAS-101), built on 2026-12-30. The version is `iface.InterfaceVersion`; the comment beside it names the same list.
+  catalogue document is gone (R-BAS-101), built on 2026-12-30; 40, the mark of a stored file a document's route answers (R-BAS-013,
+  [Q-BAS-106140](#q-bas-106140--a-stored-file-a-documents-route-answers-is-a-transfer-and-stays-a-document)); 41, the configuration's
+  `tokenAsPassword` (R-BAS-019, [Q-BAS-115890](#q-bas-115890--a-bastion-is-told-whether-a-token-is-accepted-as-a-password-and-refuses-one-by-its-form),
+  built on 2026-12-31). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
 
@@ -942,7 +945,7 @@ The read shape of a subject on an addressed repository is computed by the decisi
   keeps of a family taken off while the other is served ends as H-385 says. While old replicas run they answer as before, as the main
   installation does for its own clients. An old replica that is killed, or whose write at the stop fails, leaves the answers it gave for
   `bastion.answers.period` ([H-385](#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period)).
-  `auth.anonymous` turned off reaches a Bastion in the same way as a `settings` entry, so that it asks for the handshake at once
+  `auth.anonymous` and `auth.clients.basic.enabled` turned off reach a Bastion in the same way as a `settings` entry, so that it asks for the handshake at once
   (`TestR_BAS_012_ANarrowedDefaultEndpointReachesABastion`).
 
 The shape is the answer to the owner's "the main installation confirmed a full read of the repository" (Q-BAS-18): a `full`
@@ -1130,7 +1133,7 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
 | `bastion.disabled`, `bastion.enabled` (R-BAS-133, *revised on 2026-11-27*: before, a disable yielded none) | `{"kind": "settings"}`: the disable is a member of the configuration, so the disabled Bastion applies it within one poll |
 | `bastion.deployments.changed` (R-BAS-138, built on 2026-11-28) | `{"kind": "settings"}`: the live deployments are the configuration's `deployments`, so every deployment of the registration takes its new share within one poll |
 | `endpoint.host_roots.changed` (R-BAS-057, built on 2026-12-15, [Q-BAS-579](#q-bas-579--a-change-of-host_roots-is-recorded-at-a-replicas-start-and-reaches-every-bastion-as-a-settings-entry)) | `{"kind": "settings"}`: the handshake names the binding of the Bastion's host, so a moved bound host is keyed by its new repository within one poll |
-| `endpoint.access.changed` (R-BAS-012, [Q-BAS-69360](#q-bas-69360--a-narrowed-configuration-of-the-default-endpoint-is-recorded-at-a-replicas-start-and-at-an-old-replicas-stop)) | when a replica started with a narrower configuration of the default endpoint than the database recorded, and when a replica with a wider one than the recorded stopped: `grants` for `exposure`, `cache_fill`, `surface` (`packages` or `files` taken off), `auth.token_types`, `auth.bound_tokens_only`, `auth.clients.basic.enabled` and `oci.token_lifetime`, and a key taken out of the key ring, whose registry tokens the main installation refuses from then on ([Q-BAS-106170](#q-bas-106170--a-key-taken-out-of-the-key-ring-is-a-narrowing-of-the-default-endpoint)), `settings` for `auth.anonymous`; none for a widening |
+| `endpoint.access.changed` (R-BAS-012, [Q-BAS-69360](#q-bas-69360--a-narrowed-configuration-of-the-default-endpoint-is-recorded-at-a-replicas-start-and-at-an-old-replicas-stop)) | when a replica started with a narrower configuration of the default endpoint than the database recorded, and when a replica with a wider one than the recorded stopped: `grants` for `exposure`, `cache_fill`, `surface` (`packages` or `files` taken off), `auth.token_types`, `auth.bound_tokens_only`, `auth.clients.basic.enabled` and `oci.token_lifetime`, and a key taken out of the key ring, whose registry tokens the main installation refuses from then on ([Q-BAS-106170](#q-bas-106170--a-key-taken-out-of-the-key-ring-is-a-narrowing-of-the-default-endpoint)), `settings` for `auth.anonymous` and `auth.clients.basic.enabled`, which the handshake carries; none for a widening |
 | `authz.project.visibility_changed` | `{"kind": "settings"}`, so the Bastion asks the handshake for `anonymousReads` again, and `grants` when the level was lowered ([authorization.md](authorization.md) R-AUTHZ-036) |
 | `user.external_changed` | `principal` with the user when the flag was set: the user read by `internal` through a Bastion as at the main installation (Q-BAS-148), and the flag ends that, so every answer the Bastion keeps for the user's credentials goes; clearing the flag only widens and yields none |
 | `npm.unpublish`, `package.deleted` | `{"kind": "content", "repositories": [<projectKey>/<repoKey>, …]}`: the repository and every virtual repository that includes it, recursively, at the time the feed is read, by their qualified names |
@@ -1504,7 +1507,11 @@ without sessions:
   (R-BAS-052), and on a Xet read of a Hugging Face repository the Xet token, a registry token whose claim `x` is true, whose answers are
   never kept (*amended on 2026-12-14 by FC-45,* [Q-BAS-570](#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps); unit `TestR_BAS_019_AXetTokenIsTheCredentialOfAXetRead`); `bst` and an
   unknown prefix answer the same `401`. On `/v2/_token` the credential is the one the token
-  service reads: the Basic password of a `GET`, the form's `password` of a `POST` (R-BAS-051). Such a credential takes the anonymous
+  service reads: the Basic password of a `GET`, the form's `password` of a `POST` (R-BAS-051). *Since interface version 41* a password, in
+  Basic or in the token form, answers the same `401` while the configuration's `tokenAsPassword` is false, whatever the Bastion holds of the
+  token; the token as Bearer is not concerned ([Q-BAS-115890](#q-bas-115890--a-bastion-is-told-whether-a-token-is-accepted-as-a-password-and-refuses-one-by-its-form);
+  unit `TestR_BAS_019_APasswordTheMainInstallationTakesNoneOfIsRefusedByItsForm`, integration
+  `TestR_BAS_019_PasswordsSwitchedOffAtTheMainInstallationAreRefusedAtTheBastion`). Such a credential takes the anonymous
   request limit of R-BAS-035, not the authenticated one ([Q-BAS-529](#q-bas-529--a-credential-the-bastion-refuses-itself-counts-in-the-anonymous-request-class)).
 - **Anonymous.** A request without a credential is anonymous exactly when the main installation serves anonymous reads
   (owner, [Q-BAS-12](#q-bas-12--anonymous-reads-as-on-the-main-installation-with-misses-absorbed-at-the-bastion)): with
@@ -6176,7 +6183,8 @@ of the main installation decides; the chart keeps what the installation of the p
   and after), which the feed maps to a `settings` entry (R-BAS-015), so every replica handshakes again within one poll and one round trip
   (about 3 s with the defaults); without the feed the next regular handshake (`bastion.main.handshake_interval`) brings it. *Since the
   interface version 10 (R-BAS-128):* the member also carries `display`, the installation's default form of a time (and since version 32 its
-  theme, since 33 its language), which is no member of the registration and changes without its revision; a change of the form or the theme
+  theme, since 33 its language), and since version 41 `tokenAsPassword` (R-BAS-019); neither is a member of the registration, and both
+  change without its revision; a change of the form or the theme
   (`system.time_format_changed`, `system.theme_changed`) is a `settings` entry too, and a replica applies a configuration that differs in
   any member.
 - **Applying.** A replica swaps the whole configuration at once, never a part of it: the guard's figures, the slots, the throughput, the
@@ -7124,6 +7132,8 @@ measurement sets, and the ceiling's figures are examples for the same reason)*
   default of 200 MB/s with an anonymous share of 25 % (Q-BAS-455).
 - *Since interface version 15:* `deployments`, an integer from 1 to 1,000, the registration's live deployments (R-BAS-138); `display`
   (R-BAS-128) and `disabled` (R-BAS-133) came with versions 10 and 13.
+- *Since interface version 41:* `tokenAsPassword`, a boolean, `auth.clients.basic.enabled` of the main installation (R-BAS-019); true in a
+  replica's built-in configuration.
 
 **The subject's limits** (R-BAS-096). *Since version 21* the member is `rules`, a list of the rules whose figures the main installation
 chose (at most eleven, `rules=<ID>,<ID>` in the header), and the Bastion charges their most generous figures ([Q-BAS-555](#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes)).
@@ -20042,13 +20052,14 @@ Bearer was served a cached document as a password, which the main installation r
 
 | Option | For | Against |
 |---|---|---|
-| (a) A password has a key of its own, SHA-256 of `Basic <token>`, shared by Basic and the token form; Bearer keeps the plain key (chosen) | Right in both directions without an interface change, as for `Token` ([Q-BAS-203](#q-bas-203--the-galaxy-clients-scheme-token-is-a-credential-of-the-protocol-family-keyed-apart)) and the bare token ([Q-BAS-589](#q-bas-589--a-token-without-a-scheme-is-read-on-the-paths-of-the-formats-that-declare-it-keyed-apart)); the two forms of one sign-in stay one request | A token used in both forms is asked once per form, and a stale one counts once per form; in the timeout a token known as Bearer is `429` at its first use as a password; with passwords off each valid one still counts ([H-5046](../security/bastion.md#h-5046--where-passwords-are-switched-off-a-valid-token-as-a-password-counts-as-a-failed-authentication)) |
+| (a) A password has a key of its own, SHA-256 of `Basic <token>`, shared by Basic and the token form; Bearer keeps the plain key (chosen) | Right in both directions without an interface change, as for `Token` ([Q-BAS-203](#q-bas-203--the-galaxy-clients-scheme-token-is-a-credential-of-the-protocol-family-keyed-apart)) and the bare token ([Q-BAS-589](#q-bas-589--a-token-without-a-scheme-is-read-on-the-paths-of-the-formats-that-declare-it-keyed-apart)); the two forms of one sign-in stay one request | A token used in both forms is asked once per form, and a stale one counts once per form; in the timeout a token known as Bearer is `429` at its first use as a password |
 | (b) The handshake says that passwords are refused, and the Bastion refuses them itself | No request and no count for a password | An interface version for a switch that is on by default; an answer kept from before the handshake still refuses the Bearer without (a) |
 | (c) The marking says that the presentation was refused, not the token | Nothing false is kept | An interface change as large as (b); a password after Bearer is still served from the cache; each repeat is forwarded |
 | (d) (a) and (b) | Right from the first request | The cost of (b) now, for the count alone |
 
 **Choice:** (a). A read authenticates at the Bastion exactly as at the main installation (R-BAS-019), so what is said of one presentation is
-never the answer of another. (b) is revisited with the next change of the interface. A token in the Hub's spelling as a password has the key of
+never the answer of another. (b) is built too, since interface version 41
+([Q-BAS-115890](#q-bas-115890--a-bastion-is-told-whether-a-token-is-accepted-as-a-password-and-refuses-one-by-its-form)). A token in the Hub's spelling as a password has the key of
 the token it spells, as a password.
 
 Measured once with real clients, a main installation with `auth.clients.basic.enabled: false` and one Bastion replica as processes
@@ -20834,7 +20845,7 @@ Which values belong to the record:
 | `exposure`, `cache_fill` | `grants` | They decide whether a read shape is `full` |
 | `auth.token_types`, `auth.bound_tokens_only` | `grants` | They refuse a token whatever its grants |
 | `surface` | `grants` when `packages` or `files` goes | The main installation refuses a forward of that family. Where the other family is still served, a caller is `full` on a repository again through it, and what a Bastion keeps of the family taken off is served until its revalidation is due (H-385) |
-| `auth.clients.basic.enabled` | `grants` | It refuses a token presented as a password ([Q-BAS-601](#q-bas-601--a-token-presented-as-a-password-is-keyed-apart-from-the-token-as-bearer)) |
+| `auth.clients.basic.enabled` | `grants` and `settings` | It refuses a token presented as a password ([Q-BAS-601](#q-bas-601--a-token-presented-as-a-password-is-keyed-apart-from-the-token-as-bearer)), and the configuration's `tokenAsPassword` carries it ([Q-BAS-115890](#q-bas-115890--a-bastion-is-told-whether-a-token-is-accepted-as-a-password-and-refuses-one-by-its-form)) |
 | `oci.token_lifetime` | `grants` | A registry token that spans more than a shortened lifetime is refused |
 | `auth.anonymous` | `settings` | The handshake's `anonymousReads` carries it |
 | `host_roots` | an event of its own | Q-BAS-579 |
@@ -21355,6 +21366,36 @@ IDs for the replay after a restore from the start; both now share one form (`mem
 [groups.go](../../internal/auth/principal/groups.go). Tests: `TestR_BAS_015_TheMappingTableOfTheFeed`,
 `TestR_BAS_015_AMembershipEventNamesEachMemberByID`,
 `TestR_BAS_015_TheRealIdentityEventsAreMappedAndAnAddedMemberIsNamed` (`bastioniface`).
+
+### Q-BAS-115890 · A Bastion is told whether a token is accepted as a password, and refuses one by its form
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-BASCHECKFORM-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-BAS-019, R-BAS-036, R-BAS-093. `auth.clients.basic.enabled` off refuses a password at the main installation by its form, before
+any lookup. A read authenticates at a Bastion exactly as there, so the Bastion needs the switch: the check that renews a caller's answers
+asks about the token as Bearer, and a password forwarded only to be refused costs a request and counts a failed authentication.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The check carries the form of the credential and is decided in it | The check says of a password what the main installation says of a password | An interface change as well, and every password is still forwarded once per answer period and counted; for `Token` and a bare value the check would have to know a route |
+| (b) Document it | No code | A switch an administrator sets for a reason holds at one of two doors |
+| **(c) The configuration says whether passwords are accepted, and the Bastion refuses them by their form (chosen)** | No request, no count, nothing kept, so nothing to renew; one member | An interface version |
+| (d) (a) and (c) | The check is right for forms to come | Nothing needs (a) once (c) holds |
+
+**Choice:** (c), as `tokenAsPassword`, interface version 41. The question has one bit of the main installation's configuration as its answer,
+so no request asks it per password. The answer is the main installation's own: `401 invalid_token` with the challenge of the path, in the
+anonymous request class ([Q-BAS-529](#q-bas-529--a-credential-the-bastion-refuses-itself-counts-in-the-anonymous-request-class)), no failed
+authentication ([Q-BAS-603](#q-bas-603--a-credential-refused-by-its-form-is-no-failed-authentication)). A switch turned off is a `grants` and
+a `settings` entry of the feed ([Q-BAS-69360](#q-bas-69360--a-narrowed-configuration-of-the-default-endpoint-is-recorded-at-a-replicas-start-and-at-an-old-replicas-stop)),
+so a replica follows within one poll of the last old replica's stop; turned on, or without the feed, it follows at its next handshake, at
+most a minute later. Passwords the Bastion kept an answer for are served from it again once they are accepted, while it is valid. The switch
+is global at the main installation, no endpoint has one of its own, so the member is one for the installation.
+
+**Applied in the spec:** R-BAS-009, R-BAS-012, R-BAS-015, R-BAS-019, R-BAS-093; note at Q-BAS-601. Code: `refusePassword` of
+[credential.go](../../internal/bastion/engine/credential.go), `TokenAsPassword` of
+[configuration.go](../../internal/bastion/iface/configuration.go), `bastionConfiguration` of
+[wire_bastion.go](../../internal/app/wire_bastion.go).
 
 ## What this does not cover
 

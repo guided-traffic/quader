@@ -129,4 +129,4 @@ user, a group or a setting changes at that moment, or when more than 4,096 other
 minute. A malformed value does not count. Above
 `auth.rate_limit.failures_per_address` (300 a minute) an address gets `429 rate_limited` for credentials not seen recently, while tokens validated within
 `recent_token_window` keep working. List a build farm behind one address in `auth.rate_limit.exempt_cidrs`. A token as the password of
-HTTP Basic works while `auth.clients.basic.enabled` is on (the default).
+HTTP Basic works while `auth.clients.basic.enabled` is on (the default); off, every Bastion refuses it too.

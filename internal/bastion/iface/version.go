@@ -153,4 +153,7 @@ package iface
 //
 // Version 40 (R-BAS-013, R-BAS-023, R-BAS-096, Q-BAS-106140): the marking's member [HeaderTransfer], a stored file that a document's route
 // answers, which a Bastion keeps as a document and admits as a transfer; it sends no GET for a HEAD of one.
-const InterfaceVersion = 40
+//
+// Version 41 (R-BAS-019, R-BAS-093, Q-BAS-115890): the configuration's member tokenAsPassword ([Configuration.TokenAsPassword]), whether the
+// main installation accepts a token as a password. Where it does not, the Bastion refuses every password by its form.
+const InterfaceVersion = 41

@@ -90,5 +90,7 @@ func Builtin() iface.Configuration {
 		Display: iface.Display{TimeFormat: iface.FactoryTimeFormat, Theme: iface.FactoryTheme, DefaultLocale: iface.FactoryLocale},
 		// One deployment until the main installation counts them (R-BAS-138).
 		Deployments: 1,
+		// A password is asked of the main installation until it says that it takes none (R-BAS-019, Q-BAS-115890).
+		TokenAsPassword: true,
 	}
 }

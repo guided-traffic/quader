@@ -623,6 +623,7 @@ func (a *App) bastionConfiguration() func(context.Context, bastionmain.Recogniti
 			return iface.Configuration{}, errs.Wrap(err, "bastion.configuration")
 		}
 		c.Display = display
+		c.TokenAsPassword = a.cfg.Auth.Clients.Basic.Enabled
 		return c, nil
 	}
 }

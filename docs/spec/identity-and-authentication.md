@@ -3493,7 +3493,7 @@ under the rules of this table.
 client: the token service takes the Quader token as Basic or as the password of the OAuth 2.0 form,
 which counts as a Basic presentation, so Docker, Podman and containerd get no registry token
 ([formats/oci.md](formats/oci.md) R-OCI-004, Q-OCI-57). Nor can a Conan client log in, whose login is Basic alone
-([formats/conan.md](formats/conan.md) R-CONAN-008). The default is on, and the settings response
+([formats/conan.md](formats/conan.md) R-CONAN-008). It holds at every Bastion ([bastion.md](bastion.md) R-BAS-019). The default is on, and the settings response
 warns when it is off. Basic with a password is impossible regardless (R-AUTH-014).
 
 Configuration:

@@ -187,6 +187,8 @@ func Configuration(revision int64, sw iface.Switches, l Limits, rules []PlaceRul
 		Display: iface.Display{TimeFormat: iface.FactoryTimeFormat, Theme: iface.FactoryTheme, DefaultLocale: iface.FactoryLocale},
 		// The handshake replaces it with the count of the registration's live deployments (R-BAS-138, Contacts.Deployments).
 		Deployments: 1,
+		// The composition root sets the installation's own (auth.clients.basic.enabled, Q-BAS-115890).
+		TokenAsPassword: true,
 	}
 	if err := c.Validate(); err != nil {
 		return iface.Configuration{}, fmt.Errorf("the configuration of a Bastion registration: %w", err)

@@ -54,6 +54,7 @@ func (e *engine) readTokenForm(q *rq) {
 	// a malformed one the anonymous request limit (Q-BAS-529) and is refused before anything is sent (stepCredentials, R-BAS-036).
 	q.hasAuth = true
 	q.cred, q.credOK = parsePassword(pw, "form")
+	e.refusePassword(q)
 }
 
 func errTokenFormTooLarge() *errs.Error {

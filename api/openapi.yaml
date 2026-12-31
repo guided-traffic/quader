@@ -24123,7 +24123,7 @@ paths:
         last contact at most once a minute, with the edge figure (`Quader-Bastion-Edge-Limit`) and whether its catalogue is kept
         (`Quader-Bastion-Catalogue-Kept`) when the replica reports them; a malformed value of either answers `400
         malformed_request`. Not part of the management API's v1 promise but of the interface version (R-ARCH-025, R-BAS-009).
-      x-quader-bastion-interface: 40
+      x-quader-bastion-interface: 41
       x-quader-permission:
         bastion: true
       parameters:
@@ -24175,7 +24175,7 @@ paths:
         caller would receive; a subject that cannot be used has no shape. It asks and answers no package (R-BAS-083). It writes no `authz.denied`
         events. A repository name without a project (`npm-all` instead of `web/npm-all`) answers `422 validation_failed`, a
         body that does not read `400 malformed_request`; another interface version answers `400 bastion_interface_mismatch`.
-      x-quader-bastion-interface: 40
+      x-quader-bastion-interface: 41
       x-quader-permission:
         bastion: true
       parameters:
@@ -24225,7 +24225,7 @@ paths:
         `cursor` of an earlier answer or a synthetic `t:<RFC 3339>`; the answer holds every entry newer than the cursor and the
         entries within `bastions.feed.lookback` behind it, which the Bastion skips by ID. A read from a `t:` that finds no entry
         answers `t:` with this installation's time of the read. `reset: true` tells the Bastion to drop every answer.
-      x-quader-bastion-interface: 40
+      x-quader-bastion-interface: 41
       x-quader-permission:
         bastion: true
       parameters:
@@ -24284,7 +24284,7 @@ paths:
         sent again after a lost answer is known by its `stream` and `sequence`, so it is never counted twice. The body is at most `bastions.downloads.max_batch` × 10 KiB for the events, 640 bytes for each of
         10,000 usage rows and 256 KiB for the rest, about 16 MiB with the defaults; a larger body answers `413` before it is
         decoded.
-      x-quader-bastion-interface: 40
+      x-quader-bastion-interface: 41
       x-quader-permission:
         bastion: true
       parameters:
@@ -24330,7 +24330,7 @@ paths:
         `reset: true` tells the Bastion to read the list again from 0. While the registration's switch `gui` is off the answer is
         `404 not_found`. The list is what the builder kept at its last run (R-BAS-104, R-BAS-105); before its first run for the
         registration, and while the default endpoint admits no request without a credential, it is empty.
-      x-quader-bastion-interface: 40
+      x-quader-bastion-interface: 41
       x-quader-permission:
         bastion: true
       parameters:
@@ -24390,7 +24390,7 @@ paths:
         answer is `404 not_found`; a document the catalogue does not hold, and a documentation path while `docs` is off, is a
         frame with `missing: true`; the catalogue holds what the builder kept at its last run (R-BAS-104). A replica without the
         memory for the read answers `503 server_busy` with `Retry-After` (Q-BAS-597).
-      x-quader-bastion-interface: 40
+      x-quader-bastion-interface: 41
       x-quader-permission:
         bastion: true
       parameters:
@@ -24451,7 +24451,7 @@ paths:
         repository with its format, class and whether its wiki is public. While the registration's switch `gui` is off the
         answer is `404 not_found`. The set is the one of the builder's last run (R-BAS-104); before its first run for the
         registration, and while the default endpoint admits no request without a credential, it is empty.
-      x-quader-bastion-interface: 40
+      x-quader-bastion-interface: 41
       x-quader-permission:
         bastion: true
       parameters:
@@ -52511,9 +52511,15 @@ components:
       description: |
         The registration's configuration (R-BAS-093, Q-BAS-320): applied whole by every replica; a figure is a positive integer
         or `null` for unlimited. The main installation answers it from its snapshot of the registrations: the registration's own
-        members and the rules of its place with each rule's effective figures, of one moment, and the installation's display.
-      required: [revision, switches, limits, display, disabled, deployments]
+        members and the rules of its place with each rule's effective figures, of one moment, and what the installation decides for
+        every Bastion: `display` and `tokenAsPassword`.
+      required: [revision, switches, limits, display, disabled, deployments, tokenAsPassword]
       properties:
+        tokenAsPassword:
+          type: boolean
+          description: |
+            Whether the installation accepts a token as a password (`auth.clients.basic.enabled`), in a Basic header and in the token
+            form of `/v2/_token` (R-BAS-019, Q-BAS-115890). While it is false the Bastion refuses every password itself.
         deployments:
           type: integer
           minimum: 1
@@ -52533,7 +52539,7 @@ components:
           minimum: 0
           description: |
             The registration's revision, raised also by a change of a rule of the Bastion's place or of a profile such a rule names.
-            `display` is the installation's and changes without it (Q-BAS-402): a replica applies a configuration that differs in any
+            `display` and `tokenAsPassword` are the installation's and change without it (Q-BAS-402): a replica applies a configuration that differs in any
             member.
         switches:
           type: object
