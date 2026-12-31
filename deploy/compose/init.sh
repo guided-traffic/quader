@@ -40,11 +40,11 @@ esac
 
 umask 077
 
-# secret <file> <bytes>: a random secret of URL-safe characters, written once.
+# secret <file> <bytes>: a random secret of letters and digits, so that no program reads its first character as an option, written once.
 secret() {
   [ -s "$1" ] && return 0
   mkdir -p "$(dirname "$1")"
-  head -c "$2" /dev/urandom | base64 | tr -d '\n=' | tr '+/' '-_' > "$1.tmp"
+  head -c "$2" /dev/urandom | base64 | tr -d '\n=' | tr '+/' 'xy' > "$1.tmp"
   mv "$1.tmp" "$1"
 }
 

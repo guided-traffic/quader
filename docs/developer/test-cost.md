@@ -13014,3 +13014,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Chart | `TestR_HA_036_TheComposeServersMemoryHoldsWhatItMayUse`: the chart rendered twice, and refused twice | 0.6 s | none | the chart job 0.6 s |
 
 With 25 formats the same.
+
+## 818. What the check of the Compose setup's secrets adds (SRF-COMPOSESECRET-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Chart | `TestTheComposeSetupsSecretsAreLettersAndDigits`: one function of `init.sh` run by `sh` | under 0.1 s | 15 bytes | none measurable |
+
+With 25 formats the same.
