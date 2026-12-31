@@ -25,7 +25,6 @@ import (
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
-	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/signatures"
@@ -348,8 +347,8 @@ func TestR_EP_018_AVersionsScriptsNameTheAddressedRepository(t *testing.T) {
 				t.Fatal(err)
 			}
 			got["the scripts"] = scripts.Repository
-			contents, err := (&Server{}).contentsOf(ctx, nil, view.Scope{}, holder, []debrows.ContentsHead{{State: debrows.ContentsPending}}, name, version,
-				gen.GetPackageVersionContentsParams{Repository: c.asked}, "", 0, 1)
+			contents, err := (&Server{}).contentsOf(ctx, nil, holder, []debrows.ContentsHead{{State: debrows.ContentsPending}},
+				gen.GetPackageVersionContentsParams{Repository: c.asked}, false, "", 0, 1)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -14,6 +14,8 @@ import { SearchText, SearchTextHint } from '../../shared/ui/search-text';
 import { TechnicalDetails } from '../../shared/technical-details';
 import { formatSize } from '../../features/packages/format-size';
 import { packageCommands } from '../../features/packages/package-links';
+import { BidiNote } from './bidi-note';
+import { DebPathAltered } from './deb-path-altered';
 import { MaskedNote } from './masked-note';
 
 /*
@@ -60,7 +62,7 @@ function stateNote(c: PackageVersionContents): string | null {
 /** The changelog of a Debian version (the tab Changelog): the newest entries, as text. */
 @Component({
   selector: 'quader-deb-changelog',
-  imports: [Loading, MaskedNote, RouterLink, TechnicalDetails],
+  imports: [BidiNote, Loading, MaskedNote, RouterLink, TechnicalDetails],
   template: `
     @if (!contents()) {
       <quader-loading i18n="@@deb.changelog.loading">Loading the changelog.</quader-loading>
@@ -73,8 +75,9 @@ function stateNote(c: PackageVersionContents): string | null {
       @if (log.truncated) {
         <p class="deb-note" i18n="@@deb.changelog.cut">The newest entries are shown: Quader keeps the first 64&nbsp;KiB of the changelog.</p>
       }
+      <quader-bidi-note [count]="log.bidi" [text]="log.text" />
       <quader-masked-note [count]="log.masked" />
-      <pre class="deb-text" translate="no" data-testid="deb-changelog">{{ log.text }}</pre>
+      <pre class="deb-text" dir="ltr" translate="no" data-testid="deb-changelog">{{ log.text }}</pre>
     } @else if (contents()?.docLink; as link) {
       @if (heldTarget() === link) {
         <p class="deb-note" i18n="@@deb.changelog.linked-held">This package's documentation is that of <a [routerLink]="targetLink(link)" translate="no">{{ link }}</a>, whose page shows its changelog and copyright.</p>
@@ -121,15 +124,16 @@ export class DebChangelog {
 /** The copyright file of a Debian version (a fold of the tab Details, closed): the text as the package holds it. */
 @Component({
   selector: 'quader-deb-copyright',
-  imports: [MaskedNote],
+  imports: [BidiNote, MaskedNote],
   template: `
     @if (contents(); as c) {
       @if (c.copyright; as cr) {
         @if (cr.truncated) {
           <p class="deb-note" i18n="@@deb.copyright.cut">The beginning is shown: Quader keeps the first 64&nbsp;KiB of the copyright file.</p>
         }
+        <quader-bidi-note [count]="cr.bidi" [text]="cr.text" />
         <quader-masked-note [count]="cr.masked" />
-        <pre class="deb-text" translate="no" data-testid="deb-copyright">{{ cr.text }}</pre>
+        <pre class="deb-text" dir="ltr" translate="no" data-testid="deb-copyright">{{ cr.text }}</pre>
       } @else if (note(); as n) {
         <p class="deb-note" role="status">{{ n }}</p>
       } @else {
@@ -171,7 +175,7 @@ const MORE = 500;
  */
 @Component({
   selector: 'quader-deb-files',
-  imports: [DataTable, DecimalPipe, Busy, ErrorNotice, NoValue, SearchText, SearchTextHint],
+  imports: [DataTable, DebPathAltered, DecimalPipe, Busy, ErrorNotice, NoValue, SearchText, SearchTextHint],
   templateUrl: './deb-files.html',
   styleUrl: './deb-contents.scss',
 })
@@ -191,11 +195,13 @@ export class DebFiles {
       const a = this.asked();
       return a ? { id: this.packageId(), version: this.version(), ...a } : undefined;
     },
-    // The operation answers at most 1,000 entries a read: a longer list is read in pages and joined.
+    // The operation answers at most 1,000 entries a read: a longer list is read in pages and joined. The changelog and the copyright file
+    // stay out of every page: the version's page read them once.
     loader: async ({ params }) => {
       const query = {
         ...(params.architecture !== '' ? { architecture: params.architecture } : {}),
         ...(params.q !== '' ? { q: params.q } : {}),
+        texts: false,
       };
       let answer = await this.api.contents(params.id, params.version, { ...query, limit: Math.min(params.limit, 1000) });
       let items = answer.files?.items ?? [];

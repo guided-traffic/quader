@@ -131,6 +131,8 @@ export interface ContentsQuery {
   readonly q?: string;
   readonly offset?: number;
   readonly limit?: number;
+  /** False leaves the changelog and the copyright file out of the answer: what a reader of the file list alone asks for. */
+  readonly texts?: boolean;
 }
 
 /** The query of `GET …/scripts` (R-UI-221): a package file of the version in a repository; without one the first. */

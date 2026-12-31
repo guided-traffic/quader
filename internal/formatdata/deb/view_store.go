@@ -48,7 +48,7 @@ func (s viewStore) Describe(ctx context.Context, versionIDs []int64) (map[int64]
 						}
 					}
 				}
-				v.Licenses = f.Licenses
+				v.Licenses = licensesShown(f.Licenses)
 				v.Scripts, v.ScriptsRead = names[f.VersionID.Int64]
 			}
 			v.Architectures = append(v.Architectures, f.Architecture)

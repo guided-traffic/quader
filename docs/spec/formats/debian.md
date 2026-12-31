@@ -1979,7 +1979,7 @@ they are shown wherever they are present. This revises R-DEB-007, which never re
   - a line of the changelog or the copyright file that is not UTF-8 is read as ISO-8859-1 (older packages); a UTF-8 line stays;
   - **the file list**: the path, the declared size of a regular file, the kind (`file`, `link`, `hardlink`, `special`) and a link's
     target as text, for every entry that is not a directory, in the archive's order; the first 10,000 entries and at most 1 MiB of
-    names are kept, and every entry is counted (a package of 10,050 files shows 10,000 of them and the total 10,050; only the walk's
+    names and link targets together are kept, and every entry is counted (a package of 10,050 files shows 10,000 of them and the total 10,050; only the walk's
     bound of 200,000 entries refuses the archive), and a path past the cut is neither listed nor found by the filter; a
     package that installs nothing but directories has an empty list, never a failed reading;
   - a package whose `usr/share/doc/<package>` is a symbolic link to another package's directory (packages of one source do this) has
@@ -2009,7 +2009,10 @@ they are shown wherever they are present. This revises R-DEB-007, which never re
 - **The operation.** `GET /api/v1/packages/{packageId}/versions/{version}/contents` answers, for one package file of a visible version
   (the first architecture, or `architecture=`), the state (`available`, `pending`, `unavailable`), the architectures, the changelog, the
   copyright with its licences, the target of a linked documentation directory, and a page of the file list (`q` filters the paths
-  without case, `offset`, `limit` of at most 1,000) with the total, the number kept and the number that match. The maintainer scripts have
+  without case, `offset`, `limit` of at most 1,000) with the total, the number kept and the number that match. `texts=false` leaves the
+  changelog and the copyright file out of the answer; the file list asks for its pages so. Bidirectional controls are left out of both
+  texts, of paths, of link targets and of the licences, also of the version's `licenses`; `bidi` says how many a text had, and `altered` marks
+  a file whose path or link target had one. `q` is compared with the path as it is shown. The maintainer scripts have
   an operation of their own (R-DEB-3980). The repository is chosen
   as the documentation operations choose it (`repository=`; else local before remote; a virtual repository by its members). The
   reason of a refusal is told only to a caller who reads the repository's configuration.
@@ -2035,7 +2038,11 @@ Acceptance criteria:
   list, filtered; a reader without the wiki gets the file list without the changelog and the copyright; a package whose data archive
   is no tar is stored and served, its contents are `unavailable`, and the reason reaches an administrator and not a writer; with the
   rows deleted, as for a store from before the reader, the contents are `pending` and the task reads them again
-  (`TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself`, integration, area `deblocal`). A cached package file's file list
+  (`TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself`, integration, area `deblocal`). A version with two architectures
+  answers the texts of the file it shows, and none with `texts=false` (`TestR_DEB_039_TheTextsAreThoseOfTheFileShown`, the same area); a
+  text, a path, a link target and a licence hold no bidirectional control, the version's `licenses` neither, the texts' are counted, and a
+  file whose name had one is marked and found by the name shown (`TestR_DEB_039_WhatChangesTheReadingDirectionIsLeftOut`, unit, and the test
+  before). A cached package file's file list
   answers after its description (`TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph`, area `debremote`).
 
 ### R-DEB-3980 · The scripts a package runs as root are named on its version's page and shown as text
@@ -2239,7 +2246,7 @@ format reads it through `internal/formats/untrusted` with these bounds, which on
 | Input | Bounds |
 |---|---|
 | `.deb` archive (`untrusted.NewAr`) | at most 8 members, names of at most 16 bytes, member sizes that add up to the body; the upload skips the data archive and never decompresses it |
-| Data archive (R-DEB-039, read with the control archive by the job `deb-contents` after the file is stored) | gz, xz or Zstandard, inflated as a stream and never extracted; 2 GiB inflated, 200,000 entries, 2 minutes per file, a dictionary or window of 64 MiB (xz parsed block by block by Quader); kept: the changelog's newest 64 KiB, the copyright's first 64 KiB, 10,000 file names and 1 MiB of them; links and devices are names, never followed (the option of [ansible.md](ansible.md#q-ans-91--a-symbolic-link-that-stays-inside-a-collection-is-admitted-and-never-followed) Q-ANS-91 is not needed: no entry is opened by its name); a crossed bound refuses the archive's facts and never the file (Q-DEB-141) |
+| Data archive (R-DEB-039, read with the control archive by the job `deb-contents` after the file is stored) | gz, xz or Zstandard, inflated as a stream and never extracted; 2 GiB inflated, 200,000 entries, 2 minutes per file, a dictionary or window of 64 MiB (xz parsed block by block by Quader); kept: the changelog's newest 64 KiB, the copyright's first 64 KiB, 10,000 file names and 1 MiB of them and the links' targets; links and devices are names, never followed (the option of [ansible.md](ansible.md#q-ans-91--a-symbolic-link-that-stays-inside-a-collection-is-admitted-and-never-followed) Q-ANS-91 is not needed: no entry is opened by its name); a crossed bound refuses the archive's facts and never the file (Q-DEB-141) |
 | Control archive | 16 MiB compressed, 64 MiB decompressed, a dictionary or window of 64 MiB ([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)), 1,000 entries, a ratio of 100:1, `control` at most 1 MiB, no link in place of `control`; the text of a maintainer script up to 128 KiB, whole or not at all (R-DEB-3980) |
 | deb822 paragraphs (control, `Release`, `Packages`, `Sources`) | 512 fields per paragraph, 508 of them for an uploaded package's (R-DEB-007), 1 MiB per field, field names and continuation lines as R-DEB-007 |
 | Release documents | 16 MiB, 100,000 checksum lines; one cleartext message; a `Hash` armor header, when present, matches its signatures |
@@ -6413,6 +6420,31 @@ package, in an upload and a fill as well.
 
 **Applied:** `timedAt` of [debfile.go](../../../internal/formats/deb/debfile/debfile.go), `describeFile` and `cachedParagraph` of
 [describe.go](../../../internal/formatdata/deb/describe.go), `readFile` of [contents.go](../../../internal/formatdata/deb/contents.go).
+
+### Q-DEB-73940 · The changelog and the copyright file are read on their own, and shown by the rule of a script's text
+
+Status: **Decided by the development agent** on 2026-12-31 (SRF-DEBCONTENTSPAGE-1, SRF-DEBTEXTCONTROLS-1) — selected from the options below; it
+stands until the owner objects. **Built.** R-DEB-039.
+
+Context: the page of a version shows two texts of up to 64 KiB each once, and its file list in as many pages as a person asks for. Texts and
+names are the author's, so a page shows them in the order of their bytes, as a script (R-DEB-3980).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A parameter `texts`, `true` by default; the rule for a text applied by the answer (chosen) | One operation; every stored row is covered, and the Bastion's catalogue, which takes the operation's answer | The rule runs once per answer that has the texts |
+| (b) An operation of its own for the texts | A page of the list needs no parameter | A second operation, permission and catalogue document for what one page reads together |
+| (c) The rule applied by the reader | The rows hold what is shown | The reader's version goes up, and every stored file is read again |
+
+**Choice:** (a). The texts are read for the one file that is shown, by a statement of their own. A path, a link target, the name of a linked
+documentation directory and the detail of a refusal follow the rule of a script's name. A licence follows it wherever it is read, the
+version's `licenses` included. The file on the disk has the name the archive gives it, so an entry whose path or link target lost a character
+carries `altered` and a mark on its row; the filter compares the path as it is shown.
+
+**Applied:** [deb_contents.go](../../../internal/api/v1/deb_contents.go), `Shown` and `Label` of
+[scripttext.go](../../../internal/formats/scripttext/scripttext.go), `DebContentsTexts` of
+[deb_contents.sql](../../../internal/meta/postgres/queries/deb_contents.sql),
+[bidi-note.ts](../../../web/src/app/views/packages/bidi-note.ts),
+[deb-path-altered.ts](../../../web/src/app/views/packages/deb-path-altered.ts).
 
 ## What this does not cover
 

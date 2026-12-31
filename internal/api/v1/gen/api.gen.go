@@ -25555,6 +25555,9 @@ type OwnedPackageList struct {
 
 // PackageChangelog The newest part of the changelog, at most 64 KiB ending with a whole entry. Wiki content.
 type PackageChangelog struct {
+	// Bidi The number of characters that change the reading direction that were left out of `text`.
+	Bidi int32 `json:"bidi"`
+
 	// File Its name below `/usr/share/doc/<package>/`.
 	File PackageChangelogFile `json:"file"`
 
@@ -25574,6 +25577,9 @@ type PackageChangelogFile string
 
 // PackageCopyright The copyright file, at most 64 KiB. Wiki content; the licences are also the version's `licenses`.
 type PackageCopyright struct {
+	// Bidi The number of characters that change the reading direction that were left out of `text`.
+	Bidi int32 `json:"bidi"`
+
 	// Licenses The short names of its `License` fields when it is in the machine-readable format, in the order they first appear.
 	Licenses []string `json:"licenses"`
 
@@ -26070,6 +26076,10 @@ type PackageFile struct {
 
 // PackageFileEntry defines model for PackageFileEntry.
 type PackageFileEntry struct {
+	// Altered Characters that change the reading direction were left out of `path` or `target`: the file's name is another than the one shown.
+	// Set for an entry of a Debian package's file list, and only then.
+	Altered *bool `json:"altered,omitempty"`
+
 	// Kind A link is a name and its target, never followed; `special` is a device or a pipe.
 	Kind PackageFileEntryKind `json:"kind"`
 
@@ -37610,6 +37620,10 @@ type GetPackageVersionContentsParams struct {
 
 	// Limit The number of files to answer.
 	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Texts Whether the answer has the changelog and the copyright file. With `false` it has neither: a reader of the file list asks for its
+	// pages so.
+	Texts *bool `form:"texts,omitempty" json:"texts,omitempty"`
 
 	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
@@ -52359,6 +52373,19 @@ func (siw *ServerInterfaceWrapper) GetPackageVersionContents(w http.ResponseWrit
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "texts" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "texts", r.URL.Query(), &params.Texts, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "texts"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "texts", Err: err})
 		}
 		return
 	}

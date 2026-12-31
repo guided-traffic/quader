@@ -172,6 +172,26 @@ func TestR_DEB_039_WhatIsKeptIsBounded(t *testing.T) {
 	}
 }
 
+// R-DEB-039: the bound of the kept names counts the target of a link with its path, so a list of links ends at it as a list of files does.
+func TestR_DEB_039_ALinksTargetCountsWithTheKeptNames(t *testing.T) {
+	const target, links = 4000, 300
+	entries := make([]tarEntry, 0, links)
+	for i := range links {
+		entries = append(entries, tarEntry{name: fmt.Sprintf("./usr/lib/a/%03d", i), typeflag: tar.TypeSymlink, link: strings.Repeat("t", target)})
+	}
+	c, err := contentsOf(t, dataDeb(t, ".gz", tarOf(t, entries...)), "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := 0
+	for _, f := range c.Files {
+		kept += len(f.Path) + len(f.Target)
+	}
+	if kept > MaxFileNames+len(c.Files) || len(c.Files) < MaxFileNames/target-2 || c.FileCount != links {
+		t.Errorf("kept %d of %d links with %d bytes of names", len(c.Files), c.FileCount, kept)
+	}
+}
+
 // R-DEB-039: a changelog or copyright line that is not UTF-8 is read as ISO-8859-1, the encoding of older packages, and a UTF-8 line
 // of the same file stays as it is: the letters show, not replacement characters.
 func TestR_DEB_039_ALatin1ChangelogShowsItsLetters(t *testing.T) {

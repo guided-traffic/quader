@@ -204,6 +204,55 @@ func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T
 	})
 }
 
+// TestR_DEB_039_TheTextsAreThoseOfTheFileShown: a version with a file for each of two architectures answers the changelog and the copyright of
+// the file it shows, and with texts=false neither, the file list as before. A character that changes the reading direction is left out of a
+// text and counted, left out of a path, which the filter finds as it is shown, and left out of a licence, also of the version's.
+func TestR_DEB_039_TheTextsAreThoseOfTheFileShown(t *testing.T) {
+	e := newEnv(t)
+	for _, arch := range []string{"amd64", "arm64"} {
+		e.mustUpload(e.tokA, "quader-arches_1.0_"+arch+".deb", build(t, "quader-arches", "1.0", func(s *debgen.Spec) {
+			s.Architecture = arch
+			s.Changelog = "quader-arches (1.0) unstable; urgency=medium\n\n  * Built \u202efor " + arch + ".\n\n -- Q <q@example.org>  Thu, 01 Jan 2026 00:00:00 +0000\n"
+			s.Copyright = strings.Replace(docsCopyright, "License: Apache", "License: \u202eApache", 1) + "\nComment: " + arch + "\n"
+			s.Files = []string{"/usr/share/quader-arches/\u202e" + arch + ".txt"}
+		}), http.StatusCreated, []string{"stable"}, "main")
+	}
+	path := "/api/v1/packages/" + url.PathEscape(view.ID("deb", "quader-arches")) + "/versions/1.0/contents"
+	read := func(query string) map[string]any {
+		a := e.st.Do(e.r, "GET", path+query, e.tokA, nil)
+		if a.Status != http.StatusOK {
+			t.Fatalf("contents%s: %d %s", query, a.Status, a.Body)
+		}
+		return a.JSON(t)
+	}
+	for _, arch := range []string{"amd64", "arm64"} {
+		eventually(t, 60*time.Second, "the data archive of "+arch+" read", func() bool { return read("?architecture=" + arch)["state"] == "available" })
+		for _, texts := range []string{"", "&texts=true"} {
+			c := read("?architecture=" + arch + texts)
+			log, _ := c["changelog"].(map[string]any)
+			cr, _ := c["copyright"].(map[string]any)
+			if text, _ := log["text"].(string); !strings.Contains(text, "  * Built for "+arch+".\n") || log["bidi"] != float64(1) || log["file"] != "changelog.Debian.gz" {
+				t.Errorf("%s%s: the changelog %v", arch, texts, log)
+			}
+			if text, _ := cr["text"].(string); !strings.HasSuffix(text, "\nComment: "+arch+"\n") || cr["bidi"] != float64(1) || jsonOf(t, cr["licenses"]) != `["Apache-2.0"]` {
+				t.Errorf("%s%s: the copyright %v", arch, texts, cr)
+			}
+		}
+		c := read("?architecture=" + arch + "&texts=false")
+		if c["changelog"] != nil || c["copyright"] != nil || !strings.Contains(jsonOf(t, c["files"]), `"path":"/usr/share/quader-arches/`+arch+`.txt"`) {
+			t.Errorf("%s without its texts: %s", arch, jsonOf(t, c))
+		}
+		found, _ := read("?texts=false&architecture=" + arch + "&q=quader-arches/" + arch)["files"].(map[string]any)
+		if found["matched"] != float64(1) || found["kept"] != float64(4) || !strings.Contains(jsonOf(t, found["items"]), `"altered":true`) {
+			t.Errorf("%s by the path it shows: %s", arch, jsonOf(t, found))
+		}
+	}
+	v := e.st.Do(e.r, "GET", "/api/v1/packages/"+url.PathEscape(view.ID("deb", "quader-arches"))+"/versions/1.0", e.tokA, nil).JSON(t)
+	if got := jsonOf(t, v["licenses"]); got != `["Apache-2.0"]` {
+		t.Errorf("the version's licences %s", got)
+	}
+}
+
 // brokenData is a package file with a postrm whose data archive is gzip but no tar.
 func brokenData(t *testing.T, name, version string) []byte {
 	t.Helper()

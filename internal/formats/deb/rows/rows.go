@@ -524,22 +524,26 @@ const (
 	ContentsRefused = "refused"
 )
 
-// ContentsHead is what the reader kept of one package file of a version, without its file list (R-DEB-039).
+// ContentsHead is what the reader kept of one package file of a version, without its texts and its file list (R-DEB-039).
 type ContentsHead struct {
-	Architecture       string
-	ItemID             int64
-	State              string
-	Reason, Detail     string
+	Architecture   string
+	ItemID         int64
+	State          string
+	Reason, Detail string
+	DocLink        string
+	// FileCount counts every entry of the archive that is not a directory.
+	FileCount int
+	ReadAt    time.Time
+}
+
+// ContentsTexts are the changelog and the copyright file the reader kept of one package file, each empty where the package has none.
+type ContentsTexts struct {
 	Changelog          string
 	ChangelogFile      string
 	ChangelogTruncated bool
 	Copyright          string
 	CopyrightTruncated bool
 	Licenses           []string
-	DocLink            string
-	// FilesKept is the length of the kept list, FileCount every entry of the archive that is not a directory.
-	FilesKept, FileCount int
-	ReadAt               time.Time
 }
 
 // ContentsFile is one entry of a kept file list: the path, the declared size of a regular file, the kind ("" for a regular file,
@@ -551,8 +555,8 @@ type ContentsFile struct {
 	Target string `json:"t,omitempty"`
 }
 
-// ContentsPage is a page of a kept file list and the number of its entries that match the filter.
+// ContentsPage is a page of a kept file list, the length of the whole list and the number of its entries that match the filter.
 type ContentsPage struct {
-	Files   []ContentsFile
-	Matched int
+	Files         []ContentsFile
+	Kept, Matched int
 }

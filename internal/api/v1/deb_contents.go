@@ -4,12 +4,13 @@ import (
 	"context"
 	"net/http"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -20,6 +21,7 @@ import (
 // only, never a blob or an upstream.
 type DebContentsStore interface {
 	VersionContents(ctx context.Context, repoID int64, pkg, version string) ([]rows.ContentsHead, error)
+	ContentsTexts(ctx context.Context, itemID int64) (rows.ContentsTexts, error)
 	ContentsFiles(ctx context.Context, itemID int64, needle string, offset, limit int) (rows.ContentsPage, error)
 }
 
@@ -90,12 +92,14 @@ func (s *Server) versionContents(r *http.Request, id gen.PackageId, version gen.
 		if len(heads) == 0 {
 			continue
 		}
-		return s.contentsOf(ctx, st, sc, cands[i], heads, name, version, params, needle, offset, limit)
+		// The changelog and the copyright are the uploader's or the upstream's text: wiki content (R-AUTHZ-034).
+		texts := (params.Texts == nil || *params.Texts) && sc.MayReadWiki(cands[i].Name, name, version)
+		return s.contentsOf(ctx, st, cands[i], heads, params, texts, needle, offset, limit)
 	}
 	return out, docsNotFound()
 }
 
-// contentsQuery validates the filter and the page: control characters are dropped and the text is trimmed; a page past the kept list or
+// contentsQuery validates the filter and the page: the filter's text loses what a path loses before it is shown (line) and is trimmed; a page past the kept list or
 // over the bounds is 422.
 func contentsQuery(p gen.GetPackageVersionContentsParams) (needle string, offset, limit int, err error) {
 	limit = contentsDefaultLimit
@@ -112,12 +116,7 @@ func contentsQuery(p gen.GetPackageVersionContentsParams) (needle string, offset
 		return "", 0, 0, refusedParam(errs.Between("offset", 0, contentsMaxOffset, errs.UnitNumber))
 	}
 	if p.Q != nil {
-		needle = strings.TrimSpace(strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) {
-				return -1
-			}
-			return r
-		}, *p.Q))
+		needle = strings.TrimSpace(line(*p.Q))
 		if utf8.RuneCountInString(needle) > contentsMaxQuery {
 			return "", 0, 0, refusedParam(errs.AtMost("q", contentsMaxQuery, errs.UnitCharacters))
 		}
@@ -125,10 +124,10 @@ func contentsQuery(p gen.GetPackageVersionContentsParams) (needle string, offset
 	return needle, offset, limit, nil
 }
 
-// contentsOf answers the package file of the architecture asked for (the first one without), with the wiki rule of the repository for
-// the changelog and the copyright and the reason of a refusal for a reader of its configuration only.
-func (s *Server) contentsOf(ctx context.Context, st DebContentsStore, sc view.Scope, repo repository.Repository, heads []rows.ContentsHead,
-	name, version string, params gen.GetPackageVersionContentsParams, needle string, offset, limit int,
+// contentsOf answers the package file of the architecture asked for (the first one without), with its changelog and its copyright where
+// texts says so and the reason of a refusal for a reader of the repository's configuration only.
+func (s *Server) contentsOf(ctx context.Context, st DebContentsStore, repo repository.Repository, heads []rows.ContentsHead,
+	params gen.GetPackageVersionContentsParams, texts bool, needle string, offset, limit int,
 ) (gen.PackageVersionContents, error) {
 	h, arch := heads[0], params.Architecture
 	archs := make([]string, 0, len(heads))
@@ -154,30 +153,22 @@ func (s *Server) contentsOf(ctx context.Context, st DebContentsStore, sc view.Sc
 		}
 		if cfg {
 			reason := gen.PackageVersionContentsReason(h.Reason)
-			out.Reason, out.Detail = &reason, &h.Detail
+			out.Reason, out.Detail = &reason, new(line(h.Detail))
 		}
 		out.ReadAt = &h.ReadAt
 		return out, nil
 	}
 	out.State = gen.PackageVersionContentsStateAvailable
 	out.ReadAt = &h.ReadAt
-	// The changelog and the copyright are the uploader's or the upstream's text: wiki content (R-AUTHZ-034).
-	if sc.MayReadWiki(repo.Name, name, version) {
-		if h.Changelog != "" {
-			out.Changelog = &gen.PackageChangelog{
-				File: gen.PackageChangelogFile(h.ChangelogFile), Text: h.Changelog, Truncated: h.ChangelogTruncated,
-			}
+	if texts {
+		kept, err := st.ContentsTexts(ctx, h.ItemID)
+		if err != nil {
+			return out, errs.Wrap(err, "api.getPackageVersionContents")
 		}
-		if h.Copyright != "" {
-			licenses := h.Licenses
-			if licenses == nil {
-				licenses = []string{}
-			}
-			out.Copyright = &gen.PackageCopyright{Text: h.Copyright, Truncated: h.CopyrightTruncated, Licenses: licenses}
-		}
+		out.Changelog, out.Copyright = changelogOf(kept), copyrightOf(kept)
 	}
 	if h.DocLink != "" {
-		out.DocLink = &h.DocLink
+		out.DocLink = new(line(h.DocLink))
 	}
 	page, err := st.ContentsFiles(ctx, h.ItemID, needle, offset, limit)
 	if err != nil {
@@ -185,11 +176,11 @@ func (s *Server) contentsOf(ctx context.Context, st DebContentsStore, sc view.Sc
 	}
 	matched := page.Matched
 	if needle == "" {
-		matched = h.FilesKept
+		matched = page.Kept
 	}
 	items := make([]gen.PackageFileEntry, 0, len(page.Files))
 	for _, f := range page.Files {
-		e := gen.PackageFileEntry{Path: f.Path, Kind: gen.PackageFileEntryKindFile}
+		e := gen.PackageFileEntry{Path: line(f.Path), Kind: gen.PackageFileEntryKindFile}
 		switch f.Kind {
 		case "link", "hardlink", "special":
 			e.Kind = gen.PackageFileEntryKind(f.Kind)
@@ -198,14 +189,50 @@ func (s *Server) contentsOf(ctx context.Context, st DebContentsStore, sc view.Sc
 			e.Size = &size
 		}
 		if f.Target != "" {
-			target := f.Target
-			e.Target = &target
+			e.Target = new(line(f.Target))
+		}
+		if bidi.Contains(f.Path) || bidi.Contains(f.Target) {
+			e.Altered = new(true)
 		}
 		items = append(items, e)
 	}
 	out.Files = &gen.PackageFileList{
-		Total: int32(min(h.FileCount, 1<<30)), Kept: int32(min(h.FilesKept, 1<<30)), //nolint:gosec // bounded by the reader
+		Total: int32(min(h.FileCount, 1<<30)), Kept: int32(min(page.Kept, 1<<30)), //nolint:gosec // bounded by the reader
 		Matched: int32(min(matched, 1<<30)), Offset: int32(offset), Items: items, //nolint:gosec // bounded above
 	}
 	return out, nil
+}
+
+// changelogOf is the changelog of a package file as a page shows it, nil for a package without one.
+func changelogOf(t rows.ContentsTexts) *gen.PackageChangelog {
+	if t.Changelog == "" {
+		return nil
+	}
+	text, bidirectional, _ := scripttext.Shown([]byte(t.Changelog))
+	return &gen.PackageChangelog{
+		File: gen.PackageChangelogFile(t.ChangelogFile), Text: text, Truncated: t.ChangelogTruncated,
+		Bidi: int32(min(bidirectional, 1<<30)), //nolint:gosec // bounded above
+	}
+}
+
+// copyrightOf is the copyright file of a package file as a page shows it, nil for a package without one.
+func copyrightOf(t rows.ContentsTexts) *gen.PackageCopyright {
+	if t.Copyright == "" {
+		return nil
+	}
+	licenses := t.Licenses
+	if licenses == nil {
+		licenses = []string{}
+	}
+	text, bidirectional, _ := scripttext.Shown([]byte(t.Copyright))
+	return &gen.PackageCopyright{
+		Text: text, Truncated: t.CopyrightTruncated, Licenses: licenses,
+		Bidi: int32(min(bidirectional, 1<<30)), //nolint:gosec // bounded above
+	}
+}
+
+// line is a string of the package file as one line of the page, by the rule of a script's name (scripttext.Label).
+func line(s string) string {
+	out, _, _ := scripttext.Label(s)
+	return out
 }

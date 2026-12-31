@@ -778,8 +778,9 @@ export function debFixture(fake: FakePackagesApi): void {
       file: 'changelog.Debian.gz',
       text: 'hello (2.10-3) unstable; urgency=medium\n\n  * Rebuild.\n\n -- Jane Maintainer <jane@example.com>  Mon, 03 Mar 2025 10:00:00 +0000\n',
       truncated: true,
+      bidi: 0,
     },
-    copyright: { text: 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n', truncated: false, licenses: ['GPL-3+'] },
+    copyright: { text: 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n', truncated: false, bidi: 0, licenses: ['GPL-3+'] },
     files: {
       total: 3,
       kept: 3,
@@ -1581,8 +1582,10 @@ export class FakePackagesApi extends PackagesApi {
   }
 
   override async contents(packageId: string, v: string, query: ContentsQuery = {}): Promise<PackageVersionContents> {
-    this.contentsCalls.push(`${packageId}@${v}${query.q ? `?q=${query.q}` : ''}`);
-    const fx = this.contentsFixtures.get(`${packageId}@${v}`);
+    const asked = [query.q ? `q=${query.q}` : '', query.texts === false ? 'texts=false' : ''].filter((p) => p !== '');
+    this.contentsCalls.push(`${packageId}@${v}${asked.length > 0 ? `?${asked.join('&')}` : ''}`);
+    const held = this.contentsFixtures.get(`${packageId}@${v}`);
+    const fx = held && query.texts === false ? { ...held, changelog: undefined, copyright: undefined } : held;
     if (!fx) return { state: 'pending', repository: 'web/deb-local', architecture: 'amd64', architectures: ['amd64'] };
     if (!fx.files) return fx;
     const q = (query.q ?? '').toLowerCase();

@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/formats/deb/debfile"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
@@ -190,9 +192,7 @@ func (s viewStore) VersionContents(ctx context.Context, repoID int64, pkg, versi
 		for _, r := range list {
 			h := rows.ContentsHead{
 				Architecture: r.Architecture, ItemID: r.ItemID, State: r.State, Reason: r.Reason, Detail: r.Detail,
-				Changelog: r.Changelog, ChangelogFile: r.ChangelogFile, ChangelogTruncated: r.ChangelogTruncated,
-				Copyright: r.Copyright, CopyrightTruncated: r.CopyrightTruncated, Licenses: r.Licenses, DocLink: r.DocLink,
-				FilesKept: int(r.FilesKept), FileCount: int(r.FileCount),
+				DocLink: r.DocLink, FileCount: int(r.FileCount),
 			}
 			if r.ReadAt.Valid {
 				h.ReadAt = r.ReadAt.Time
@@ -204,13 +204,51 @@ func (s viewStore) VersionContents(ctx context.Context, repoID int64, pkg, versi
 	return out, err
 }
 
-// ContentsFiles reads a page of the kept file list of a package file: the entries whose path contains needle (compared without case;
-// empty for all), after offset, at most limit (R-DEB-039).
+// ContentsTexts reads the changelog and the copyright file kept of one package file; both empty for a file without a row (R-DEB-039).
+func (s viewStore) ContentsTexts(ctx context.Context, itemID int64) (rows.ContentsTexts, error) {
+	var out rows.ContentsTexts
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		list, err := qs.DebContentsTexts(ctx, itemID)
+		for _, r := range list {
+			out = rows.ContentsTexts{
+				Changelog: r.Changelog, ChangelogFile: r.ChangelogFile, ChangelogTruncated: r.ChangelogTruncated,
+				Copyright: r.Copyright, CopyrightTruncated: r.CopyrightTruncated, Licenses: licensesShown(r.Licenses),
+			}
+		}
+		return err
+	})
+	return out, err
+}
+
+// licensesShown are the licences of a copyright file as an answer names them, in the copyright and in the version (Q-DEB-73940): each by the
+// rule of a script's name, one that is empty then and a repeat left out.
+func licensesShown(kept []string) []string {
+	var out []string
+	for _, l := range kept {
+		if name, _, _ := scripttext.Label(l); name != "" && !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// pathLeftOut are the characters scripttext.Label leaves out of a kept path: those of the reader's text() and the bidirectional controls.
+const pathLeftOut = "\t\n" + bidi.Controls
+
+// ContentsFiles reads a page of the kept file list of a package file: the entries whose path as a page shows it contains needle (compared
+// without case; empty for all), after offset, at most limit (R-DEB-039).
 func (s viewStore) ContentsFiles(ctx context.Context, itemID int64, needle string, offset, limit int) (rows.ContentsPage, error) {
 	var out rows.ContentsPage
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		kept, err := qs.DebContentsFilesKept(ctx, itemID)
+		if err != nil {
+			return err
+		}
+		for _, n := range kept {
+			out.Kept = int(n)
+		}
 		list, err := qs.DebContentsFileList(ctx, q.DebContentsFileListParams{
-			ItemID: itemID, Needle: textfold.Pattern(needle), RowOffset: int64(offset), RowLimit: int64(limit),
+			ItemID: itemID, Needle: textfold.Pattern(needle), LeftOut: pathLeftOut, RowOffset: int64(offset), RowLimit: int64(limit),
 		})
 		if err != nil {
 			return err

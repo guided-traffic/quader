@@ -7478,7 +7478,8 @@ export interface paths {
          *     the file is stored; until it has run the state is `pending`, and a page reads the operation again (R-UI-213). A file whose archive the reader refused is `unavailable`; why
          *     (`reason`, `detail`) is told only to a caller who reads the configuration of the repository (`repositories:read-config`, or an
          *     Owner of the project). The changelog and the copyright are wiki content (R-AUTHZ-034): they are absent for a caller who may not
-         *     read the wiki of the repository. `repository` selects the repository (`<projectKey>/<repoKey>`); without it
+         *     read the wiki of the repository, and with `texts=false`. The characters that change the reading direction are left out of both, of
+         *     every path (which `q` is compared with so), of every link target and of the licences. `repository` selects the repository (`<projectKey>/<repoKey>`); without it
          *     the first repository the caller may read that holds the version is used, local before remote; a virtual repository is resolved
          *     to its first member that holds it. `architecture` selects the file; without it the first architecture in name order. A version of another format, and
          *     a version that is not visible, are `404`. A read never queries an upstream. The `ETag` is a strong tag over the representation.
@@ -23163,6 +23164,11 @@ export interface components {
             truncated: boolean;
             /**
              * Format: int32
+             * @description The number of characters that change the reading direction that were left out of `text`.
+             */
+            bidi: number;
+            /**
+             * Format: int32
              * @description How many addresses of the main installation were replaced by `[internal address]` in the texts of this object. Set in a
              *     Bastion's catalogue alone.
              */
@@ -23173,6 +23179,11 @@ export interface components {
             /** @description Plain text; the client shows it as text and never as markup. At a Bastion without the main installation's addresses (`masked`). */
             text: string;
             truncated: boolean;
+            /**
+             * Format: int32
+             * @description The number of characters that change the reading direction that were left out of `text`.
+             */
+            bidi: number;
             /**
              * Format: int32
              * @description How many addresses of the main installation were replaced by `[internal address]` in the texts of this object. Set in a
@@ -23218,6 +23229,11 @@ export interface components {
             kind: "file" | "link" | "hardlink" | "special";
             /** @description What a link points at, as the archive spells it. */
             target?: string;
+            /**
+             * @description Characters that change the reading direction were left out of `path` or `target`: the file's name is another than the one shown.
+             *     Set for an entry of a Debian package's file list, and only then.
+             */
+            altered?: boolean;
         };
         /**
          * @description The documentation tree of a version (R-ANS-036). For the states `pending`, `unavailable` and `none` only `state`, `reason` where
@@ -49590,6 +49606,11 @@ export interface operations {
                 offset?: number;
                 /** @description The number of files to answer. */
                 limit?: number;
+                /**
+                 * @description Whether the answer has the changelog and the copyright file. With `false` it has neither: a reader of the file list asks for its
+                 *     pages so.
+                 */
+                texts?: boolean;
             };
             header?: {
                 /** @description An ETag the client holds; a match answers `304` (R-API-012). */
@@ -49625,11 +49646,13 @@ export interface operations {
                      *       "changelog": {
                      *         "file": "changelog.Debian.gz",
                      *         "text": "hello (2.10-3) unstable; urgency=medium\n\n  * Rebuild.\n\n -- A Maintainer <a@example.org>  Mon, 03 Mar 2025 10:00:00 +0000\n",
-                     *         "truncated": false
+                     *         "truncated": false,
+                     *         "bidi": 0
                      *       },
                      *       "copyright": {
                      *         "text": "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n...",
                      *         "truncated": false,
+                     *         "bidi": 0,
                      *         "licenses": [
                      *           "GPL-3+"
                      *         ]

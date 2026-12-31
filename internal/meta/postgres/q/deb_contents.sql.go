@@ -16,15 +16,16 @@ const debContentsFileList = `-- name: DebContentsFileList :many
 SELECT f.value::text AS entry, count(*) OVER ()::bigint AS matched
   FROM deb_contents c, jsonb_array_elements(c.files) WITH ORDINALITY AS f(value, ord)
  WHERE c.item_id = $1::bigint
-   AND ($2::text = '' OR f.value->>'p' ~ $2::text)
+   AND ($2::text = '' OR translate(f.value->>'p', $3::text, '') ~ $2::text)
  ORDER BY f.ord
-OFFSET $3::bigint
- LIMIT $4::bigint
+OFFSET $4::bigint
+ LIMIT $5::bigint
 `
 
 type DebContentsFileListParams struct {
 	ItemID    int64
 	Needle    string
+	LeftOut   string
 	RowOffset int64
 	RowLimit  int64
 }
@@ -35,11 +36,13 @@ type DebContentsFileListRow struct {
 }
 
 // A page of the kept file list of a package file, in the archive's order, the entries whose path contains the text (in any case:
-// needle is textfold.Pattern of it, Q-HA-511; an empty text matches every entry), each with the number of entries that match.
+// needle is textfold.Pattern of it, Q-HA-511; an empty text matches every entry), each with the number of entries that match. A path is
+// compared as a page shows it, without the characters of left_out (Q-DEB-73940).
 func (q *Queries) DebContentsFileList(ctx context.Context, arg DebContentsFileListParams) ([]DebContentsFileListRow, error) {
 	rows, err := q.db.Query(ctx, debContentsFileList,
 		arg.ItemID,
 		arg.Needle,
+		arg.LeftOut,
 		arg.RowOffset,
 		arg.RowLimit,
 	)
@@ -99,6 +102,77 @@ func (q *Queries) DebContentsFiles(ctx context.Context, arg DebContentsFilesPara
 			&i.Package,
 			&i.Sha256,
 			&i.Size,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const debContentsFilesKept = `-- name: DebContentsFilesKept :many
+SELECT jsonb_array_length(c.files)::int AS files_kept
+  FROM deb_contents c
+ WHERE c.item_id = $1::bigint
+`
+
+// The length of the kept file list of a package file; no row for a file the reader has not read.
+func (q *Queries) DebContentsFilesKept(ctx context.Context, itemID int64) ([]int32, error) {
+	rows, err := q.db.Query(ctx, debContentsFilesKept, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var files_kept int32
+		if err := rows.Scan(&files_kept); err != nil {
+			return nil, err
+		}
+		items = append(items, files_kept)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const debContentsTexts = `-- name: DebContentsTexts :many
+SELECT c.changelog, c.changelog_file, c.changelog_truncated, c.copyright, c.copyright_truncated, c.licenses
+  FROM deb_contents c
+ WHERE c.item_id = $1::bigint
+`
+
+type DebContentsTextsRow struct {
+	Changelog          string
+	ChangelogFile      string
+	ChangelogTruncated bool
+	Copyright          string
+	CopyrightTruncated bool
+	Licenses           []string
+}
+
+// The changelog and the copyright file the reader kept of one package file, with the copyright's licences; no row for a file it has not
+// read.
+func (q *Queries) DebContentsTexts(ctx context.Context, itemID int64) ([]DebContentsTextsRow, error) {
+	rows, err := q.db.Query(ctx, debContentsTexts, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebContentsTextsRow{}
+	for rows.Next() {
+		var i DebContentsTextsRow
+		if err := rows.Scan(
+			&i.Changelog,
+			&i.ChangelogFile,
+			&i.ChangelogTruncated,
+			&i.Copyright,
+			&i.CopyrightTruncated,
+			&i.Licenses,
 		); err != nil {
 			return nil, err
 		}
@@ -298,11 +372,8 @@ func (q *Queries) DebUnreadPackages(ctx context.Context, arg DebUnreadPackagesPa
 
 const debVersionContents = `-- name: DebVersionContents :many
 SELECT b.architecture, b.item_id, COALESCE(c.state, '')::text AS state, COALESCE(c.reason, '')::text AS reason,
-       COALESCE(c.detail, '')::text AS detail, COALESCE(c.changelog, '')::text AS changelog,
-       COALESCE(c.changelog_file, '')::text AS changelog_file, COALESCE(c.changelog_truncated, false)::boolean AS changelog_truncated,
-       COALESCE(c.copyright, '')::text AS copyright, COALESCE(c.copyright_truncated, false)::boolean AS copyright_truncated,
-       COALESCE(c.licenses, '{}')::text[] AS licenses, COALESCE(c.doc_link, '')::text AS doc_link,
-       COALESCE(jsonb_array_length(c.files), 0)::int AS files_kept, COALESCE(c.file_count, 0)::int AS file_count,
+       COALESCE(c.detail, '')::text AS detail, COALESCE(c.doc_link, '')::text AS doc_link,
+       COALESCE(c.file_count, 0)::int AS file_count,
        c.read_at
   FROM deb_binaries b
   JOIN items i ON i.id = b.item_id AND i.trashed_at IS NULL
@@ -318,24 +389,18 @@ type DebVersionContentsParams struct {
 }
 
 type DebVersionContentsRow struct {
-	Architecture       string
-	ItemID             int64
-	State              string
-	Reason             string
-	Detail             string
-	Changelog          string
-	ChangelogFile      string
-	ChangelogTruncated bool
-	Copyright          string
-	CopyrightTruncated bool
-	Licenses           []string
-	DocLink            string
-	FilesKept          int32
-	FileCount          int32
-	ReadAt             pgtype.Timestamptz
+	Architecture string
+	ItemID       int64
+	State        string
+	Reason       string
+	Detail       string
+	DocLink      string
+	FileCount    int32
+	ReadAt       pgtype.Timestamptz
 }
 
-// The package files of a version in a repository with what the reader kept of each, without the file list: one row per architecture.
+// The package files of a version in a repository with what the reader kept of each, without the file list and the texts
+// (DebContentsFileList, DebContentsTexts): one row per architecture.
 // state is ” for a file the reader has not read yet.
 func (q *Queries) DebVersionContents(ctx context.Context, arg DebVersionContentsParams) ([]DebVersionContentsRow, error) {
 	rows, err := q.db.Query(ctx, debVersionContents, arg.RepoID, arg.Package, arg.Version)
@@ -352,14 +417,7 @@ func (q *Queries) DebVersionContents(ctx context.Context, arg DebVersionContents
 			&i.State,
 			&i.Reason,
 			&i.Detail,
-			&i.Changelog,
-			&i.ChangelogFile,
-			&i.ChangelogTruncated,
-			&i.Copyright,
-			&i.CopyrightTruncated,
-			&i.Licenses,
 			&i.DocLink,
-			&i.FilesKept,
 			&i.FileCount,
 			&i.ReadAt,
 		); err != nil {

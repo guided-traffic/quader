@@ -42,7 +42,8 @@ const (
 	MaxChangelog = 64 << 10
 	// MaxCopyright is the part of the copyright file that is kept.
 	MaxCopyright = 64 << 10
-	// MaxFiles is the number of entries of the file list that are kept, MaxFileNames the bytes of their names.
+	// MaxFiles is the number of entries of the file list that are kept, MaxFileNames the bytes of their names
+	// and of the links' targets together.
 	MaxFiles     = 10_000
 	MaxFileNames = 1 << 20
 	// readBuffer is the size of one ranged read of the stored file.
@@ -280,9 +281,11 @@ func walk(r io.Reader, pkg string, c *Contents) error {
 			}
 		}
 		c.FileCount++
-		if len(c.Files) < bounds.files && names+len(name) <= MaxFileNames {
-			names += len(name)
-			c.Files = append(c.Files, fileOf(h, name))
+		if len(c.Files) < bounds.files {
+			if f := fileOf(h, name); names+len(name)+len(f.Target) <= MaxFileNames {
+				names += len(name) + len(f.Target)
+				c.Files = append(c.Files, f)
+			}
 		}
 	}
 	switch {

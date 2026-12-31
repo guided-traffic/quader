@@ -50,12 +50,16 @@
       <quader-error-notice [error]="e" (retry)="pageFailure.retry()" />
     }
     <quader-data-table class="deb-files-table" [caption]="caption" [columns]="columns" [empty]="false">
-      @for (e of items(); track e.path) {
+      <!-- By its place: two files can be shown by one name (altered). -->
+      @for (e of items(); track $index) {
         <tr>
           <th scope="row" class="deb-path">
             <code translate="no">{{ e.path }}</code>
             @if (kindText(e); as k) {
               <span class="secondary">{{ k }}</span>
+            }
+            @if (e.altered) {
+              <span class="deb-path-mark"><quader-deb-path-altered /></span>
             }
           </th>
           <td class="num">

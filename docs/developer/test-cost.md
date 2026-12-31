@@ -12669,3 +12669,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formatdata/deb` | `TestR_DEB_037_R_DEB_039_ALostObjectIsReadOnceAndAStoreThatFailsAgain`: three answers of a store | under 0.01 s | none | none measurable |
 
 With 25 formats the same: both are Debian's.
+
+## 786. What a Debian file list without the texts adds (SRF-DEBCONTENTSPAGE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_DEB_039_WhatChangesTheReadingDirectionIsLeftOut`: one package file, twice | under 0.01 s | literals | none measurable |
+| Unit, `internal/formats/deb/debfile` | `TestR_DEB_039_ALinksTargetCountsWithTheKeptNames`: 300 links | 0.04 s | 1.2 MB, built in memory | none measurable |
+| Integration, `test/integration/deblocal` | `TestR_DEB_039_TheTextsAreThoseOfTheFileShown`: one version, two architectures, one replica | 2 to 4 s | two packages of about 2 KB | 4 s in the leg of `deblocal` |
+| Web unit | two cases of `package-version.spec.ts`, one assertion in another | 0.2 s | one answer | none measurable |
+
+With 25 formats the same: the operation is Debian's.

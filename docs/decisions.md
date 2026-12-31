@@ -21111,10 +21111,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-177 questions on [spec/formats/debian.md](spec/formats/debian.md).
+178 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 177 questions</summary>
+<summary>Q-DEB: 178 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21295,6 +21295,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-63060](spec/formats/debian.md#q-deb-63060--a-merge-opens-its-signing-keys-after-the-last-member) | A merge opens its signing keys after the last member | Decided by the development agent on 2026-12-30 (SRF-VIRTKEYSLATE-1) | (a) Compare the inputs with the fingerprints of the start, open the keys once the unit's members are merged or its rows are read, and record the fingerprints that signed | — |
 | [Q-DEB-73920](spec/formats/debian.md#q-deb-73920--control-data-past-a-bound-has-a-code-of-its-own) | Control data past a bound has a code of its own | Decided by the development agent on 2026-12-31 (SRF-DEBREMOTEFIELDS-1) | (a) `413 deb_control_too_large` for each bound of the control data, and a sentence of the copy's own for the general code | — |
 | [Q-DEB-73930](spec/formats/debian.md#q-deb-73930--a-cached-file-is-described-under-the-uploads-bounds-and-once-where-its-stored-object-is-lost) | A cached file is described under the upload's bounds, and once where its stored object is lost | Decided by the development agent on 2026-12-31 (SRF-DEBDESCRIBEBOUND-1, SRF-DEBDESCRIBELOST-1) | (a) Each reads under `debfile.ControlLimits()`; "no such object" is a refusal of the file, every other error of the store is the job's | — |
+| [Q-DEB-73940](spec/formats/debian.md#q-deb-73940--the-changelog-and-the-copyright-file-are-read-on-their-own-and-shown-by-the-rule-of-a-scripts-text) | The changelog and the copyright file are read on their own, and shown by the rule of a script's text | Decided by the development agent on 2026-12-31 (SRF-DEBCONTENTSPAGE-1, SRF-DEBTEXTCONTROLS-1) | (a) A parameter `texts`, `true` by default; the rule for a text applied by the answer | — |
 
 </details>
 

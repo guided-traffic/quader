@@ -9,6 +9,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Loading } from '../../shared/ui/loading';
+import { BidiNote } from './bidi-note';
 import { MaskedNote } from './masked-note';
 import { ScriptWords } from './script-words';
 
@@ -48,7 +49,7 @@ interface Wanted {
  */
 @Component({
   selector: 'quader-package-scripts',
-  imports: [CopyButton, DecimalPipe, Disclosure, ErrorNotice, Loading, MaskedNote, NgTemplateOutlet],
+  imports: [BidiNote, CopyButton, DecimalPipe, Disclosure, ErrorNotice, Loading, MaskedNote, NgTemplateOutlet],
   templateUrl: './package-scripts.html',
   styleUrl: './package-scripts.scss',
 })

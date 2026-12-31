@@ -96,7 +96,7 @@ func Of(name string, regular bool, size int64, content io.Reader) (Script, error
 		return s, nil
 	}
 	s.Kind = Text
-	s.Text, s.Bidi, s.Controls = shown(b)
+	s.Text, s.Bidi, s.Controls = Shown(b)
 	s.Lines = strings.Count(s.Text, "\n")
 	if s.Text != "" && !strings.HasSuffix(s.Text, "\n") {
 		s.Lines++
@@ -104,14 +104,15 @@ func Of(name string, regular bool, size int64, content io.Reader) (Script, error
 	return s, nil
 }
 
-// shown is a script as a page shows it, in the order of its bytes: a line that is not UTF-8 is read as ISO-8859-1, CR LF is a line feed,
-// and the bidirectional controls and the other control characters but the tab and the line feed are left out and counted.
-func shown(b []byte) (out string, bidirectional, controls int) {
+// Shown is a package's own text as a page shows it, a script or a file of its documentation, in the order of its bytes: a line that is not
+// UTF-8 is read as ISO-8859-1, CR LF is a line feed, and the bidirectional controls and the other control characters but the tab and the
+// line feed are left out and counted.
+func Shown(b []byte) (out string, bidirectional, controls int) {
 	return without(strings.ReplaceAll(Decode(b), "\r\n", "\n"), "\t\n")
 }
 
-// Label is a package's own string as one line of a page, the name of a script or its interpreter: decoded as a text is, without the
-// bidirectional controls and without any other control character, both counted.
+// Label is a package's own string as one line of a page, such as the name of a script or the path of a file it installs: decoded as a text
+// is, without the bidirectional controls and without any other control character, both counted.
 func Label(s string) (out string, bidirectional, controls int) { return without(Decode([]byte(s)), "") }
 
 // without leaves the bidirectional controls and the other control characters but those of keep out of s and counts them.

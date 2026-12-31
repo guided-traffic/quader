@@ -42,20 +42,25 @@ SELECT p.id, p.repo_id, p.name
  LIMIT sqlc.arg(row_limit)::int;
 
 -- name: DebVersionContents :many
--- The package files of a version in a repository with what the reader kept of each, without the file list: one row per architecture.
+-- The package files of a version in a repository with what the reader kept of each, without the file list and the texts
+-- (DebContentsFileList, DebContentsTexts): one row per architecture.
 -- state is '' for a file the reader has not read yet.
 SELECT b.architecture, b.item_id, COALESCE(c.state, '')::text AS state, COALESCE(c.reason, '')::text AS reason,
-       COALESCE(c.detail, '')::text AS detail, COALESCE(c.changelog, '')::text AS changelog,
-       COALESCE(c.changelog_file, '')::text AS changelog_file, COALESCE(c.changelog_truncated, false)::boolean AS changelog_truncated,
-       COALESCE(c.copyright, '')::text AS copyright, COALESCE(c.copyright_truncated, false)::boolean AS copyright_truncated,
-       COALESCE(c.licenses, '{}')::text[] AS licenses, COALESCE(c.doc_link, '')::text AS doc_link,
-       COALESCE(jsonb_array_length(c.files), 0)::int AS files_kept, COALESCE(c.file_count, 0)::int AS file_count,
+       COALESCE(c.detail, '')::text AS detail, COALESCE(c.doc_link, '')::text AS doc_link,
+       COALESCE(c.file_count, 0)::int AS file_count,
        c.read_at
   FROM deb_binaries b
   JOIN items i ON i.id = b.item_id AND i.trashed_at IS NULL
   LEFT JOIN deb_contents c ON c.item_id = b.item_id
  WHERE b.repo_id = sqlc.arg(repo_id)::bigint AND b.package = sqlc.arg(package)::text AND b.version = sqlc.arg(version)::text
  ORDER BY b.architecture;
+
+-- name: DebContentsTexts :many
+-- The changelog and the copyright file the reader kept of one package file, with the copyright's licences; no row for a file it has not
+-- read.
+SELECT c.changelog, c.changelog_file, c.changelog_truncated, c.copyright, c.copyright_truncated, c.licenses
+  FROM deb_contents c
+ WHERE c.item_id = sqlc.arg(item_id)::bigint;
 
 -- name: DebScriptFiles :many
 -- The package files of a version in a repository by their path, with the architecture that tells them apart (R-DEB-3980).
@@ -64,13 +69,20 @@ SELECT i.path::text AS path, b.architecture
   JOIN items i ON i.id = b.item_id AND i.trashed_at IS NULL
  WHERE b.repo_id = sqlc.arg(repo_id)::bigint AND b.package = sqlc.arg(package)::text AND b.version = sqlc.arg(version)::text;
 
+-- name: DebContentsFilesKept :many
+-- The length of the kept file list of a package file; no row for a file the reader has not read.
+SELECT jsonb_array_length(c.files)::int AS files_kept
+  FROM deb_contents c
+ WHERE c.item_id = sqlc.arg(item_id)::bigint;
+
 -- name: DebContentsFileList :many
 -- A page of the kept file list of a package file, in the archive's order, the entries whose path contains the text (in any case:
--- needle is textfold.Pattern of it, Q-HA-511; an empty text matches every entry), each with the number of entries that match.
+-- needle is textfold.Pattern of it, Q-HA-511; an empty text matches every entry), each with the number of entries that match. A path is
+-- compared as a page shows it, without the characters of left_out (Q-DEB-73940).
 SELECT f.value::text AS entry, count(*) OVER ()::bigint AS matched
   FROM deb_contents c, jsonb_array_elements(c.files) WITH ORDINALITY AS f(value, ord)
  WHERE c.item_id = sqlc.arg(item_id)::bigint
-   AND (sqlc.arg(needle)::text = '' OR f.value->>'p' ~ sqlc.arg(needle)::text)
+   AND (sqlc.arg(needle)::text = '' OR translate(f.value->>'p', sqlc.arg(left_out)::text, '') ~ sqlc.arg(needle)::text)
  ORDER BY f.ord
 OFFSET sqlc.arg(row_offset)::bigint
  LIMIT sqlc.arg(row_limit)::bigint;

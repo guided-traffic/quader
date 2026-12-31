@@ -35,6 +35,9 @@ func TestR_ARCH_005_TheBidirectionalControls(t *testing.T) {
 			t.Errorf("U+%04X: IsControl is %v, controls.json says %v", r, IsControl(r), listed[r])
 		}
 	}
+	if n := utf8.RuneCountInString(Controls); n != len(listed) || Strip(Controls) != "" {
+		t.Errorf("Controls %q has %d characters, controls.json %d", Controls, n, len(listed))
+	}
 	// The joiners, the zero-width space, the byte order mark and ordinary right-to-left letters move nothing by themselves.
 	for _, r := range []rune{0x200B, 0x200C, 0x200D, 0x2029, 0x2065, 0x206A, 0x202F, 0xFEFF, 0x05D0, 0x0627, 'a'} {
 		if IsControl(r) {

@@ -1571,14 +1571,17 @@ describe('The page of a version (R-UI-111)', () => {
       filter.value = 'changelog';
       filter.dispatchEvent(new Event('input'));
       await step(SEARCH_DEBOUNCE_MS - 1);
-      expect(r.fake.contentsCalls.filter((c) => c.endsWith('?q=changelog'))).toEqual([]);
+      expect(r.fake.contentsCalls.filter((c) => c.includes('?q=changelog'))).toEqual([]);
       expect(rows()).toHaveLength(3);
       await step(1);
-      expect(r.fake.contentsCalls.filter((c) => c.endsWith('?q=changelog'))).toHaveLength(1);
+      expect(r.fake.contentsCalls.filter((c) => c.includes('?q=changelog'))).toHaveLength(1);
       vi.useRealTimers();
       await settle(r.fixture);
       expect(rows()).toHaveLength(1);
       expect(text(r.root.querySelector('.deb-files-count')!)).toBe('1 of 3 files matches');
+      // A page of the file list is read without the two texts, which the page's own first read has.
+      const id = `${DEB_PACKAGE.id}@2.10-3`;
+      expect(r.fake.contentsCalls.filter((c) => c.startsWith(id))).toEqual([id, `${id}?q=changelog&texts=false`]);
 
       await set(r, { tab: 'details' });
       const fold = r.root.querySelector('.deb-copyright-fold button')!;
@@ -1626,6 +1629,37 @@ describe('The page of a version (R-UI-111)', () => {
       expect(pending.root.querySelector('[data-testid="runs-maintainer-scripts"]')).toBeNull();
       expect(facts(pending)['Maintainer scripts']).toBeUndefined();
       expect(text(pending.root.querySelector('quader-package-scripts')!)).toContain('The scripts of this file are being read.');
+    });
+
+    it('R-DEB-039 the characters left out of the changelog and the copyright file are counted above the text', async () => {
+      const counted = await deb({ tab: 'changelog' }, (fake) => {
+        const c = [...fake.contentsFixtures.values()][0]!;
+        c.changelog = { ...c.changelog!, bidi: 2 };
+        c.copyright = { ...c.copyright!, bidi: 1 };
+      });
+      const note = (r: Opened, view: string) => r.root.querySelector(`${view} [role="note"]`);
+      expect(text(note(counted, 'quader-deb-changelog')!)).toContain('2 characters that change the reading direction were left out. The text is shown in the order of its bytes.');
+      await expectAccessible(counted.root);
+      await set(counted, { tab: 'details' });
+      expect(text(note(counted, 'quader-deb-copyright')!)).toContain('1 character that changes the reading direction was left out. The text is shown in the order of its bytes.');
+      // "In the order of its bytes" in every language: the text has a direction of its own.
+      expect(counted.root.querySelector('[data-testid="deb-copyright"]')?.getAttribute('dir')).toBe('ltr');
+      const none = await deb({ tab: 'changelog' });
+      expect(note(none, 'quader-deb-changelog')).toBeNull();
+      expect(none.root.querySelector('[data-testid="deb-changelog"]')?.getAttribute('dir')).toBe('ltr');
+    });
+
+    it('R-DEB-039 a file whose name lost such a character says so on its row, and two of one shown name are two rows', async () => {
+      const r = await deb({ tab: 'files' }, (fake) => {
+        const c = [...fake.contentsFixtures.values()][0]!;
+        c.files = { ...c.files!, items: [...c.files!.items, { path: '/usr/bin/hello', size: 12, kind: 'file', altered: true }] };
+      });
+      const rows = [...r.root.querySelectorAll('quader-deb-files tbody tr')];
+      expect(rows.map((tr) => tr.querySelector('[data-testid="deb-path-altered"]') !== null)).toEqual([false, false, false, true]);
+      const mark = rows[3]!.querySelector('[data-testid="deb-path-altered"]')!;
+      expect(text(mark)).toContain('Characters left out');
+      expect(document.getElementById(mark.getAttribute('aria-describedby')!)?.textContent).toContain('change the reading direction');
+      await expectAccessible(r.root);
     });
 
     it('R-DEB-3980 R-UI-213 the names appear once the file is read, and a version whose scripts stay unknown is read once more, not for ever', async () => {

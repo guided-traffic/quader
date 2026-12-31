@@ -20076,7 +20076,8 @@ paths:
         the file is stored; until it has run the state is `pending`, and a page reads the operation again (R-UI-213). A file whose archive the reader refused is `unavailable`; why
         (`reason`, `detail`) is told only to a caller who reads the configuration of the repository (`repositories:read-config`, or an
         Owner of the project). The changelog and the copyright are wiki content (R-AUTHZ-034): they are absent for a caller who may not
-        read the wiki of the repository. `repository` selects the repository (`<projectKey>/<repoKey>`); without it
+        read the wiki of the repository, and with `texts=false`. The characters that change the reading direction are left out of both, of
+        every path (which `q` is compared with so), of every link target and of the licences. `repository` selects the repository (`<projectKey>/<repoKey>`); without it
         the first repository the caller may read that holds the version is used, local before remote; a virtual repository is resolved
         to its first member that holds it. `architecture` selects the file; without it the first architecture in name order. A version of another format, and
         a version that is not visible, are `404`. A read never queries an upstream. The `ETag` is a strong tag over the representation.
@@ -20114,6 +20115,14 @@ paths:
             minimum: 1
             maximum: 1000
             default: 200
+        - name: texts
+          in: query
+          description: |
+            Whether the answer has the changelog and the copyright file. With `false` it has neither: a reader of the file list asks for its
+            pages so.
+          schema:
+            type: boolean
+            default: true
         - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
@@ -20135,9 +20144,11 @@ paths:
                   file: changelog.Debian.gz
                   text: "hello (2.10-3) unstable; urgency=medium\n\n  * Rebuild.\n\n -- A Maintainer <a@example.org>  Mon, 03 Mar 2025 10:00:00 +0000\n"
                   truncated: false
+                  bidi: 0
                 copyright:
                   text: "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n..."
                   truncated: false
+                  bidi: 0
                   licenses: [GPL-3+]
                 files:
                   total: 2
@@ -49018,7 +49029,7 @@ components:
     PackageChangelog:
       type: object
       additionalProperties: false
-      required: [file, text, truncated]
+      required: [file, text, truncated, bidi]
       description: The newest part of the changelog, at most 64 KiB ending with a whole entry. Wiki content.
       properties:
         file:
@@ -49032,6 +49043,10 @@ components:
         truncated:
           type: boolean
           description: The changelog holds older entries that were not kept.
+        bidi:
+          type: integer
+          format: int32
+          description: The number of characters that change the reading direction that were left out of `text`.
         masked:
           type: integer
           format: int32
@@ -49041,7 +49056,7 @@ components:
     PackageCopyright:
       type: object
       additionalProperties: false
-      required: [text, truncated, licenses]
+      required: [text, truncated, bidi, licenses]
       description: The copyright file, at most 64 KiB. Wiki content; the licences are also the version's `licenses`.
       properties:
         text:
@@ -49050,6 +49065,10 @@ components:
             Plain text; the client shows it as text and never as markup. At a Bastion without the main installation's addresses (`masked`).
         truncated:
           type: boolean
+        bidi:
+          type: integer
+          format: int32
+          description: The number of characters that change the reading direction that were left out of `text`.
         masked:
           type: integer
           format: int32
@@ -49106,6 +49125,11 @@ components:
         target:
           type: string
           description: What a link points at, as the archive spells it.
+        altered:
+          type: boolean
+          description: |
+            Characters that change the reading direction were left out of `path` or `target`: the file's name is another than the one shown.
+            Set for an entry of a Debian package's file list, and only then.
     PackageDocTree:
       type: object
       additionalProperties: false

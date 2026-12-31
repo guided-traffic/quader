@@ -38,7 +38,7 @@ archive's bounds, which the upload and this reader apply, are on [deb-index.md](
 | 6 | The whole read of one file | 2 minutes | refused, `timeout` |
 | 7 | No entry is written anywhere and no name builds a path: a name is a label. A symbolic link, a hard link, a device and a pipe are names in the list; a link's target is kept as text and never resolved, opened or followed | — | — |
 | 8 | Only two entries' content is read: `usr/share/doc/<package>/changelog.Debian.gz` (or `changelog.gz`), inflated as gzip only until 64 KiB of it are kept, and `usr/share/doc/<package>/copyright`, its first 64 KiB. A gzip bomb as the changelog costs the 64 KiB it keeps | 64 KiB each | the text is cut and marked |
-| 9 | The file list keeps path, size, kind and a link's target | 10,000 entries, 1 MiB of names | the list is cut and its count kept |
+| 9 | The file list keeps path, size, kind and a link's target | 10,000 entries, 1 MiB of names and link targets together | the list is cut and its count kept |
 | 10 | What is kept is made valid UTF-8 without control characters other than tab and line feed (PostgreSQL's text holds no NUL; a screen shows no escape sequence); a line that is not UTF-8 is read as ISO-8859-1 | — | another legacy encoding shows wrong letters |
 | 11 | A crossed bound refuses the whole archive: nothing of what was read before is kept, so a bomb's first entries never look like a package's list | — | the row says why |
 
@@ -71,10 +71,10 @@ read buffer, per running job. The bombs of the unit tests are files of kilobytes
 
 | Text | Path | Control |
 |---|---|---|
-| The changelog, the copyright | the operation `GET …/versions/{version}/contents`, members `changelog` and `copyright` | Plain text in JSON. The screen binds it as text in a `<pre>`: no Markdown, no HTML, no address made a link |
+| The changelog, the copyright | the operation `GET …/versions/{version}/contents`, members `changelog` and `copyright` | Plain text in JSON. The screen binds it as text in a `<pre>`: no Markdown, no HTML, no address made a link. The answer leaves out the characters that change the reading direction, and the page says how many (`bidi`) |
 | A maintainer script, as any format's script | the operation `GET …/versions/{version}/scripts` ([api-and-ui.md](../spec/api-and-ui.md) R-API-029) | Plain text in JSON, bound as text in a `<pre dir="ltr">`: no markup, no link. Its copy action copies the kept text, without the characters left out |
-| A file's path, a link's target | the operation `…/contents`, `files.items` | Text |
-| The licences | the copyright's `License` lines, also the version's `licenses` | Text, at most 32 of at most 200 bytes |
+| A file's path, a link's target | the operation `…/contents`, `files.items` | Text without the characters that change the reading direction; an entry that had one is marked (`altered`), and the filter compares what the page shows |
+| The licences | the copyright's `License` lines, also the version's `licenses` | Text without the characters that change the reading direction, at most 32 of at most 200 bytes |
 | The reason of a refusal | `reason`, `detail` | Only for a caller who reads the repository's configuration (`repositories:read-config`, or an Owner of the project); the sentence is Quader's, with numbers and the compression's name, never the archive's text |
 
 ## Who may read it

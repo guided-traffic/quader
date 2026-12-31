@@ -8,6 +8,9 @@
 // and they move nothing. The package imports nothing (leaf layer).
 package bidi
 
+// Controls are the bidirectional controls, each once: what a statement of the database takes out of a text it compares.
+const Controls = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+
 // IsControl reports whether r is a bidirectional control.
 func IsControl(r rune) bool {
 	switch {

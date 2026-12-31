@@ -497,8 +497,10 @@ older reader wrote or that has none (`DebUnreadPackages`). The scripts of the co
 the data archive; `putContents` writes the row and, through [packages/scripts](../../internal/packages/scripts/scripts.go), the scripts in one
 transaction ([formats.md](formats.md#the-scripts-of-a-package-file)); `ScriptFiles` of the format names each file by its architecture. Raise `ContentsReader` when the reader keeps something new: every file is
 read again. The
-operation is `GetPackageVersionContents` ([deb_contents.go](../../internal/api/v1/deb_contents.go)) over `VersionContents` and `ContentsFiles` of the view
-group; it chooses the repository as the documentation operations do (`docsCandidates`). The relations and the long description are parsed by
+operation is `GetPackageVersionContents` ([deb_contents.go](../../internal/api/v1/deb_contents.go)) over `VersionContents`, `ContentsTexts` (the changelog and the copyright of the one file shown, not with
+`texts=false`) and `ContentsFiles` of the view group; the changelog and the copyright go through
+`scripttext.Shown` and each path, link target, licence, documentation's package and refusal's detail through `scripttext.Label`; the version's
+`licenses` are read through the same rule (`licensesShown`), so the Bastion's catalogue holds them so too (Q-DEB-73940). It chooses the repository as the documentation operations do (`docsCandidates`). The relations and the long description are parsed by
 [control/relations.go](../../internal/formats/deb/control/relations.go) in `metadataOf`; Debian's keyword search is the source package
 (`FindSource`, Q-DEB-142). The fixtures of the reader are package files built by `dpkg-deb` itself:
 [testdata/make-fixtures.sh](../../internal/formats/deb/debfile/testdata/make-fixtures.sh) runs the pinned Debian 13 image and writes them again.

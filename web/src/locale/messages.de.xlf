@@ -114394,6 +114394,24 @@
         <target>Daten-Hash kopieren</target>
       </segment>
     </unit>
+    <unit id="pkg.scripts.bidi">
+      <notes>
+        <note category="location">src/app/views/packages/bidi-note.ts:16,17</note>
+      </notes>
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {1 character that changes the reading direction was left out.} other {<ph id="0" equiv="INTERPOLATION"/> characters that change the reading direction were left out.}}</source>
+        <target>{VAR_PLURAL, plural, =1 {1 Zeichen, das die Leserichtung ändert, wurde weggelassen.} other {<ph id="0" equiv="INTERPOLATION"/> Zeichen, die die Leserichtung ändern, wurden weggelassen.}}</target>
+      </segment>
+    </unit>
+    <unit id="pkg.scripts.byte-order">
+      <notes>
+        <note category="location">src/app/views/packages/bidi-note.ts:18,20</note>
+      </notes>
+      <segment>
+        <source>The text is shown in the order of its bytes.</source>
+        <target>Der Text steht in der Reihenfolge seiner Bytes.</target>
+      </segment>
+    </unit>
     <unit id="pkg.cargo.optional">
       <notes>
         <note category="location">src/app/views/packages/cargo-facts.ts:85</note>
@@ -115389,7 +115407,7 @@
     </unit>
     <unit id="deb.contents.why.compression">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:30</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:32</note>
       </notes>
       <segment>
         <source>its data archive is compressed with a method Quader does not read (bzip2 or lzma)</source>
@@ -115398,7 +115416,7 @@
     </unit>
     <unit id="deb.contents.why.invalid">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:32</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:34</note>
       </notes>
       <segment>
         <source>its data archive is not a valid archive</source>
@@ -115407,7 +115425,7 @@
     </unit>
     <unit id="deb.contents.why.too-large">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:34</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:36</note>
       </notes>
       <segment>
         <source>its data archive is larger than Quader reads (2 GiB unpacked)</source>
@@ -115416,7 +115434,7 @@
     </unit>
     <unit id="deb.contents.why.entries">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:36</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:38</note>
       </notes>
       <segment>
         <source>its data archive holds more than 200,000 entries</source>
@@ -115425,7 +115443,7 @@
     </unit>
     <unit id="deb.contents.why.timeout">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:38</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:40</note>
       </notes>
       <segment>
         <source>reading it took longer than two minutes</source>
@@ -115434,7 +115452,7 @@
     </unit>
     <unit id="deb.contents.why.no-content">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:40</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:42</note>
       </notes>
       <segment>
         <source>its stored content is missing</source>
@@ -115443,7 +115461,7 @@
     </unit>
     <unit id="deb.contents.pending">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:49</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:51</note>
       </notes>
       <segment>
         <source>Quader is reading the package file. Its changelog, copyright file and file list appear here in a moment.</source>
@@ -115452,7 +115470,7 @@
     </unit>
     <unit id="deb.contents.refused-why">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:53</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:55</note>
       </notes>
       <segment>
         <source>Quader did not read the package file&apos;s changelog, copyright file and file list: <ph id="0" equiv="reason" disp="why"/>. The package is stored and installs as usual.</source>
@@ -115461,7 +115479,7 @@
     </unit>
     <unit id="deb.contents.refused">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:54</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:56</note>
       </notes>
       <segment>
         <source>Quader could not read the package file, so its changelog, copyright file and file list are not shown. The package is stored and installs as usual.</source>
@@ -115470,7 +115488,7 @@
     </unit>
     <unit id="deb.changelog.loading">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:66,67</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:68,69</note>
       </notes>
       <segment>
         <source>Loading the changelog.</source>
@@ -115479,7 +115497,7 @@
     </unit>
     <unit id="deb.changelog.cut">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:74,76</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:76,78</note>
       </notes>
       <segment>
         <source>The newest entries are shown: Quader keeps the first 64 KiB of the changelog.</source>
@@ -115488,7 +115506,7 @@
     </unit>
     <unit id="deb.changelog.linked-held">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:80,81</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:83,84</note>
       </notes>
       <segment>
         <source>This package&apos;s documentation is that of <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;targetLink(link)&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/a&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ link }}"/></pc>, whose page shows its changelog and copyright.</source>
@@ -115497,7 +115515,7 @@
     </unit>
     <unit id="deb.changelog.linked">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:82,84</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:85,87</note>
       </notes>
       <segment>
         <source>This package&apos;s documentation is that of <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ link }}"/></pc>: it has no changelog of its own.</source>
@@ -115506,7 +115524,7 @@
     </unit>
     <unit id="deb.changelog.none">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:85,88</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:88,91</note>
       </notes>
       <segment>
         <source>This package file holds no changelog.</source>
@@ -115515,7 +115533,7 @@
     </unit>
     <unit id="deb.copyright.cut">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:129,131</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:132,134</note>
       </notes>
       <segment>
         <source>The beginning is shown: Quader keeps the first 64 KiB of the copyright file.</source>
@@ -115524,7 +115542,7 @@
     </unit>
     <unit id="deb.copyright.none">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:136,140</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:140,144</note>
       </notes>
       <segment>
         <source>This package file holds no copyright file.</source>
@@ -115533,7 +115551,7 @@
     </unit>
     <unit id="deb.files.link">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:154</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:158</note>
       </notes>
       <segment>
         <source>link to <ph id="0" equiv="target" disp="f.target ?? &apos;&apos;"/></source>
@@ -115542,7 +115560,7 @@
     </unit>
     <unit id="deb.files.hardlink">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:156</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:160</note>
       </notes>
       <segment>
         <source>hard link to <ph id="0" equiv="target" disp="f.target ?? &apos;&apos;"/></source>
@@ -115551,7 +115569,7 @@
     </unit>
     <unit id="deb.files.special">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:158</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:162</note>
       </notes>
       <segment>
         <source>device or pipe</source>
@@ -115560,7 +115578,7 @@
     </unit>
     <unit id="deb.files.path">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:236</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:242</note>
         <note category="location">src/app/views/packages/layer-files.ts:135</note>
       </notes>
       <segment>
@@ -115570,7 +115588,7 @@
     </unit>
     <unit id="deb.files.size">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:237</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:243</note>
         <note category="location">src/app/views/packages/layer-files.ts:136</note>
       </notes>
       <segment>
@@ -115580,7 +115598,7 @@
     </unit>
     <unit id="deb.files.caption">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:239</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:245</note>
       </notes>
       <segment>
         <source>Files the package installs</source>
@@ -115589,7 +115607,7 @@
     </unit>
     <unit id="deb.files.filter">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:240</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:246</note>
       </notes>
       <segment>
         <source>Filter by path</source>
@@ -115652,7 +115670,7 @@
     </unit>
     <unit id="deb.files.no-match">
       <notes>
-        <note category="location">src/app/views/packages/deb-files.html:72,74</note>
+        <note category="location">src/app/views/packages/deb-files.html:76,78</note>
       </notes>
       <segment>
         <source>No file of the list matches the filter.</source>
@@ -115661,11 +115679,29 @@
     </unit>
     <unit id="deb.files.more">
       <notes>
-        <note category="location">src/app/views/packages/deb-files.html:77,78</note>
+        <note category="location">src/app/views/packages/deb-files.html:81,82</note>
       </notes>
       <segment>
         <source>Show more (<ph id="0" equiv="INTERPOLATION" disp="{{ more() | number }}"/> left)</source>
         <target>Mehr anzeigen (noch <ph id="0" equiv="INTERPOLATION" disp="{{ more() | number }}"/>)</target>
+      </segment>
+    </unit>
+    <unit id="deb.files.altered">
+      <notes>
+        <note category="location">src/app/views/packages/deb-path-altered.ts:14,16</note>
+      </notes>
+      <segment>
+        <source>Characters left out</source>
+        <target>Zeichen weggelassen</target>
+      </segment>
+    </unit>
+    <unit id="deb.files.altered.help">
+      <notes>
+        <note category="location">src/app/views/packages/deb-path-altered.ts:24</note>
+      </notes>
+      <segment>
+        <source>The path or the link&apos;s target holds characters that change the reading direction. They are left out here; the package installs the file with them.</source>
+        <target>Der Pfad oder das Linkziel enthält Zeichen, die die Leserichtung ändern. Sie sind hier weggelassen; das Paket installiert die Datei mit ihnen.</target>
       </segment>
     </unit>
     <unit id="pkg.delivery.blocked">
@@ -118585,27 +118621,9 @@
         <target>Das Paket enthält <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.script.name }}"/></pc> nicht, obwohl seine Dateiliste die Datei nennt.</target>
       </segment>
     </unit>
-    <unit id="pkg.scripts.bidi">
-      <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:96,97</note>
-      </notes>
-      <segment>
-        <source>{VAR_PLURAL, plural, =1 {1 character that changes the reading direction was left out.} other {<ph id="0" equiv="INTERPOLATION"/> characters that change the reading direction were left out.}}</source>
-        <target>{VAR_PLURAL, plural, =1 {1 Zeichen, das die Leserichtung ändert, wurde weggelassen.} other {<ph id="0" equiv="INTERPOLATION"/> Zeichen, die die Leserichtung ändern, wurden weggelassen.}}</target>
-      </segment>
-    </unit>
-    <unit id="pkg.scripts.byte-order">
-      <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:98,101</note>
-      </notes>
-      <segment>
-        <source>The text is shown in the order of its bytes.</source>
-        <target>Der Text steht in der Reihenfolge seiner Bytes.</target>
-      </segment>
-    </unit>
     <unit id="pkg.scripts.controls">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:103,105</note>
+        <note category="location">src/app/views/packages/package-scripts.html:95,97</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 control character was left out.} other {<ph id="0" equiv="INTERPOLATION"/> control characters were left out.}}</source>
@@ -118614,7 +118632,7 @@
     </unit>
     <unit id="pkg.scripts.copy">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.ts:113</note>
+        <note category="location">src/app/views/packages/package-scripts.ts:114</note>
       </notes>
       <segment>
         <source>Copy <ph id="0" equiv="script" disp="script.name"/></source>
