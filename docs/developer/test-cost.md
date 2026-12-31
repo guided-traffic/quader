@@ -12389,3 +12389,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/rubygems` | `TestR_GEMS_013_ACopyHoldsABuildOncePerPlatformAndRuby`, `TestR_GEMS_010_AHeldPlatformInAnotherSpelling` | 0.02 s together | gems of 4 KB | none measurable |
 
 No integration and no end-to-end case, and nothing for another format.
+
+## 756. What a run that catches its replica up adds (SRF-GEMROUTINGSTALE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rubygems` | `TestR_GEMS_020_ARunDecidesByTheClaimsItsBuildIsNamedAfter` | under 0.01 s | a `versions` of one line | none measurable |
+
+No integration and no end-to-end case, and nothing for another format.

@@ -38,6 +38,8 @@ type buildFixture struct {
 	tb   testing.TB
 	// fetch is the run's fetch of a remote member's versions, nil for none.
 	fetch func(ctx context.Context, m formats.RepoRef) error
+	// behind is a stored change the replica's copies do not hold until it catches up, nil for none.
+	behind func()
 }
 
 func newBuildFixture(tb testing.TB, remoteRules []rules.Rule) *buildFixture {
@@ -70,6 +72,14 @@ func (fx *buildFixture) BuildRepository(_ context.Context, id int64) (BuildRepo,
 		return fx.away[name] == m.ID, nil
 	}
 	return b, true, nil
+}
+
+func (fx *buildFixture) CatchUp(context.Context) error {
+	if fx.behind != nil {
+		fx.behind()
+		fx.behind = nil
+	}
+	return nil
 }
 
 // publish stores live files of a gem in the local member, as a push does, and its info MD5.
@@ -527,4 +537,68 @@ func TestR_GEMS_020_ABuildFollowsWhatTheRepositoriesServe(t *testing.T) {
 		}
 		last = b
 	}
+}
+
+// claimedMeanwhile commits a claim change while a run reads the digest of the claims: the digest holds it, the replica's copy does not.
+type claimedMeanwhile struct {
+	*twin
+	commit func()
+}
+
+func (c *claimedMeanwhile) ClaimsFingerprint(ctx context.Context, repos []int64) (string, error) {
+	if c.commit != nil {
+		c.commit()
+		c.commit = nil
+	}
+	return c.twin.ClaimsFingerprint(ctx, repos)
+}
+
+// TestR_GEMS_020_ARunDecidesByTheClaimsItsBuildIsNamedAfter: a build names the claims it is made under, so its run takes no name by older
+// ones, whether the claim was stored before the run started or while it read the claims' digest; and a run that a change of the settings
+// asked for reads that change. Unit, over the twin; milliseconds.
+func TestR_GEMS_020_ARunDecidesByTheClaimsItsBuildIsNamedAfter(t *testing.T) {
+	setup := func(t *testing.T) (*buildFixture, rows.Build) {
+		fx := newBuildFixture(t, nil)
+		fx.publish("acme", "1.0.0")
+		fx.upstream(upHeader + "rack 3.0.0 " + upMD5 + "\n")
+		first := fx.run()
+		if got := fx.file(first, pathNames); !strings.Contains(got, "rack") {
+			t.Fatalf("names of the first build: %q, want rack", got)
+		}
+		return fx, first
+	}
+	// claim stores a claim that keeps rack from the remote member.
+	claim := func(fx *buildFixture) func() {
+		return func() {
+			fx.t.claims = "claimed"
+			fx.behind = func() { fx.away["rack"] = brID }
+		}
+	}
+	check := func(t *testing.T, fx *buildFixture, st Store) {
+		t.Helper()
+		fx.now = fx.now.Add(time.Hour)
+		if err := RunIndex(context.Background(), st, fx, bvID, false, fx.now); err != nil {
+			t.Fatal(err)
+		}
+		if got := fx.file(fx.t.builds[bvID], pathNames); strings.Contains(got, "rack") {
+			t.Errorf("names after the claim: %q, want no rack", got)
+		}
+	}
+	t.Run("a claim stored before the run", func(t *testing.T) {
+		fx, _ := setup(t)
+		claim(fx)()
+		check(t, fx, fx.t)
+	})
+	t.Run("a claim stored while the run reads the digest", func(t *testing.T) {
+		fx, _ := setup(t)
+		check(t, fx, &claimedMeanwhile{twin: fx.t, commit: claim(fx)})
+	})
+	t.Run("a change of the settings", func(t *testing.T) {
+		fx, first := setup(t)
+		fx.behind = func() { fx.repo.Serving++ }
+		fx.now = fx.now.Add(time.Hour)
+		if b := fx.run(); b.Config == first.Config {
+			t.Error("the run left the build of the settings before the change")
+		}
+	})
 }

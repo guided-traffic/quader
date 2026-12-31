@@ -110,6 +110,15 @@ func (s rubygemsBuildSource) BuildRepository(ctx context.Context, id int64) (rub
 	return out, true, nil
 }
 
+// CatchUp implements [rubygemsformat.BuildSource].
+func (s rubygemsBuildSource) CatchUp(ctx context.Context) error {
+	rd := part[repositoryArea](s.a.parts).snapshot
+	if rd == nil {
+		return fmt.Errorf("rubygems: this replica has no repository reader")
+	}
+	return rd.CatchUp(ctx)
+}
+
 // rubygemsHook holds the RubyGems data port the process's hooks take a repository's change through, registered once like debHook and
 // following the port of the replica composed last.
 var rubygemsHook struct {

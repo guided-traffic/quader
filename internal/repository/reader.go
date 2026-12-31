@@ -207,17 +207,26 @@ func (r *SnapshotReader) ByIDAfter(ctx context.Context, id, held int64) (Reposit
 	return r.confirmed(ctx, id)
 }
 
+// CatchUp returns once this replica has applied every change committed before the call, by one poll of the change log: the snapshot, the
+// claim index of the routing and every other cache of a change area answer from a state at least that new afterwards. A job calls it that
+// was enqueued in the transaction of the change it is about. Without a poller it does nothing.
+func (r *SnapshotReader) CatchUp(ctx context.Context) error {
+	if r.poll == nil {
+		return nil
+	}
+	pctx, cancel := context.WithTimeout(ctx, r.wait)
+	defer cancel()
+	if err := r.poll.PollNow(pctx); err != nil {
+		return errs.E(errs.Unavailable, errs.CodeUnavailable, "this replica could not confirm the repository in time; retry",
+			errs.WithRetryAfter(time.Second), errs.WithCause(err))
+	}
+	return nil
+}
+
 // confirmed polls the change log once, rebuilds the snapshot and answers from it.
 func (r *SnapshotReader) confirmed(ctx context.Context, id int64) (Repository, error) {
-	if r.poll != nil {
-		pctx, cancel := context.WithTimeout(ctx, r.wait)
-		err := r.poll.PollNow(pctx)
-		cancel()
-		if err != nil {
-			return Repository{}, errs.E(errs.Unavailable, errs.CodeUnavailable,
-				"this replica could not confirm the repository in time; retry",
-				errs.WithRetryAfter(time.Second), errs.WithCause(err))
-		}
+	if err := r.CatchUp(ctx); err != nil {
+		return Repository{}, err
 	}
 	r.snap.Flush("lookup")
 	s, err := r.snapshot(ctx)

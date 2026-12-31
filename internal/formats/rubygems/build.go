@@ -68,6 +68,9 @@ const cursorLast = 256
 type BuildSource interface {
 	// BuildRepository is the repository of the id as its build sees it; ok is false for an id that names no RubyGems repository.
 	BuildRepository(ctx context.Context, repoID int64) (r BuildRepo, ok bool, err error)
+	// CatchUp returns once the replica has applied every change of a repository and of a claim committed before the call:
+	// BuildRepository and KeepsPackage answer from the replica's copies, which follow the stored state.
+	CatchUp(ctx context.Context) error
 }
 
 // BuildRepo is a repository a build is for, as BuildRepoOf reads it.
@@ -259,21 +262,35 @@ func lacksMember(b rows.Build, ms []mstate) bool {
 	})
 }
 
+// readRepo reads the repository of a run and the configuration its build is named after; ok is false for one that serves no build. The
+// replica's copies are caught up twice (Q-GEMS-38930): before the repository is read, so that a run holds the change that asked for it,
+// and after the claims' digest, so that no name is decided by claims older than the digest. A claim stored later asked for a run of its own,
+// which finds another digest, unless it is a global claim of a repository outside the build that is withdrawn before the run ends (H-5279).
+func readRepo(ctx context.Context, st Store, src BuildSource, repoID int64) (r BuildRepo, cfg string, ok bool, err error) {
+	if err := src.CatchUp(ctx); err != nil {
+		return BuildRepo{}, "", false, err
+	}
+	r, ok, err = src.BuildRepository(ctx, repoID)
+	if err != nil || !ok || !r.serves() {
+		return BuildRepo{}, "", false, err
+	}
+	claims, err := st.ClaimsFingerprint(ctx, r.ClaimRepos)
+	if err != nil {
+		return BuildRepo{}, "", false, err
+	}
+	return r, configOf(r, claims), true, src.CatchUp(ctx)
+}
+
 // RunIndex is the job rubygems-index of a repository at the time now (R-GEMS-020): the build of a virtual repository's or a filtered
 // remote's index, unless it is current. A read's build is held back where it is asked for (Q-GEMS-19940); one that changed gems ask for is held
 // back here, as long after the last one as that one took without its wait for an upstream (Q-GEMS-38890).
 // whole is a reindex's (R-REPO-016): the build is written anew whether current or not, as if none were stored, every name from its
 // first member, each remote member read whole and its cursor set anew, versions with the time of this run.
 func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, whole bool, now time.Time) error {
-	r, ok, err := src.BuildRepository(ctx, repoID)
-	if err != nil || !ok || !r.serves() {
+	r, cfg, ok, err := readRepo(ctx, st, src, repoID)
+	if err != nil || !ok {
 		return err
 	}
-	claims, err := st.ClaimsFingerprint(ctx, r.ClaimRepos)
-	if err != nil {
-		return err
-	}
-	cfg := configOf(r, claims)
 	old, found, err := st.Build(ctx, repoID)
 	switch {
 	case err != nil:

@@ -980,6 +980,9 @@ damaged input (SRF-GEMSIDX-1): [build_state.go](../../../internal/formats/rubyge
   - a change of a repository's settings, its delivery rules or its claims: for itself and every virtual repository that contains it, a
     global claim for every virtual RubyGems repository. A change of only its description or notes builds nothing (R-REPO-011); a remote
     that goes online does, and that build fetches its `versions`.
+
+  A run reads the change that asked for it on whichever replica it runs, and decides no name by claims older than those its build is named
+  after (Q-GEMS-38930).
 - **A read finds the rest**: a new version upstream, a file a remote stored, a member that was deleted. It brings the remote members'
   `versions` up to date and compares the build's fingerprint (the repository's, each nested one's and each member's `serving_version` and
   rules, the claims of the repositories it is built from and the global ones, each member's listed files, stored `versions` and held files)
@@ -2841,6 +2844,25 @@ address or the gem's own spelling of its platform (Q-GEMS-64); a push names a fi
 **Choice:** (a). A platform that names its Ruby (`x64-mingw-ucrt-3.2`) reads as the platform alone, as it does for RubyGems and for a yank of
 one platform. A build at a content address stands beside its platform's own file. **Applied in the spec:** R-GEMS-010, R-GEMS-013.
 
+### Q-GEMS-38930 · A run catches its replica up before it reads the repository and after it read the claims' digest
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMROUTINGSTALE-1) — selected from the options below; it stands
+until the owner objects. Built: `readRepo` of [build.go](../../../internal/formats/rubygems/build.go), `CatchUp` of
+[reader.go](../../../internal/repository/reader.go). Tests: unit `TestR_GEMS_020_ARunDecidesByTheClaimsItsBuildIsNamedAfter`; the
+integration set `rubygemsvirtual` runs one replica and shows the build a claim asks for, not the catch-up.
+
+Context: a change of the settings or the claims enqueues the build in its own transaction, and any replica may run it. The run reads the
+repository and the claims that route a name from the replica's copies, which follow the change log within milliseconds with Valkey and
+`cluster.epoch_poll_interval` without it (R-ARCH-018), and the digest of the claims, which names the build, from the database.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The run asks the change log for what was committed, before it reads the repository and again after the digest (chosen) | The change that asked for the run is in it; no name is decided by claims older than the digest, and a claim stored during the run has a run of its own, which finds another digest unless the claim is a global one of a repository outside the build and is withdrawn before the run ends ([H-5279](#h-5279--a-global-claim-made-and-withdrawn-during-one-run-leaves-names-out-of-the-index)) | Two short reads of the epochs per run |
+| (b) The digest is taken from the replica's copy of the claims, the one the routing answers from | One read for both | The run of a changed claim on a replica that lags finds its build current, and the change waits for a read and the interval |
+| (c) The build of a changed claim starts a few seconds later, as the evaluation of advisories does (Q-VULN-401) | Nothing to read | Every change waits, and a replica that lags longer is not covered |
+
+**Choice:** (a). A replica that cannot read the change log fails the run, and the job tries again. **Applied in the spec:** R-GEMS-020.
+
 ## What this does not cover
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
@@ -2962,6 +2984,13 @@ them.
 Component: the name of a pushed file (R-GEMS-003, Q-GEMS-5800). Subject: a gem built for two platforms whose operating system RubyGems does
 not know. Live since GEMS-4. RubyGems reads `x86_64-windows` and `x86_64-netbsd` both as `x86_64-unknown`, so the second `.gem` of a version
 answers `409`. What makes it real: a team that builds for two such systems on one processor; it needs a version for each.
+
+### H-5279 · A global claim made and withdrawn during one run leaves names out of the index
+
+A run decides each name by the claims its replica holds at that moment. A global claim of a repository that is no member, stored after the
+run read the claims' digest and withdrawn before the run ends, leaves the digest as it was. The names decided in between stay out of
+`versions` and `names` until a member changes them, the configuration changes or the index is rebuilt (R-REPO-016). Their `info` and their
+files are served throughout (Q-GEMS-54).
 
 ### H-5024 · A gem a remote stored unread is a version without facts
 

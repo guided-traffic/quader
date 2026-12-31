@@ -538,3 +538,5 @@ func (s hostSource) BuildRepository(_ context.Context, id int64) (BuildRepo, boo
 	}
 	return BuildRepoOf(&formats.Request{Repo: s.h.Repo()}), true, nil
 }
+
+func (s hostSource) CatchUp(context.Context) error { return nil }
