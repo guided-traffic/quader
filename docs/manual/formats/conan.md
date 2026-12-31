@@ -128,8 +128,9 @@ A revision a remote member lists is skipped by `conan upload` as "already in ser
 
 ## The version's page
 
-A version's page shows what its newest recipe revision says, read from `conanfile.py` without running it. Its tab **Revisions** lists
-every recipe revision by time, the newest marked **Latest**; **Show** picks the one whose files and binaries stand below:
+A version's page shows its newest recipe revision, read from `conanfile.py` without running it. Its tab **Revisions** lists every recipe
+revision by time, marked **Latest** or, by a cleanup rule, **Deletion scheduled** with **Keep**; **Show** picks the one whose files and
+binaries stand below:
 
 | Part | What it shows |
 |---|---|
@@ -138,8 +139,8 @@ every recipe revision by time, the newest marked **Latest**; **Show** picks the 
 | Links | homepage and recipe source |
 | Dependencies | `requires`, `build_requires`, `tool_requires` and `test_requires` with their ranges; a version another recipe requires lists it under **Used by** |
 | Recipe files | `conanfile.py`, `conanmanifest.txt` and the archives by their names, each a download |
-| Binaries | one row per binary, named by its configuration: `Linux · x86_64 · gcc 13 · Release · shared`, options only where they differ from the defaults, with its files' downloads. The package ID and every setting stand in its details |
-| Unfinished uploads | an upload that stopped before its manifest, linked to its folder, where you delete it; after seven days it goes to the trash can |
+| Binaries | one row per binary, named by its configuration: `Linux · x86_64 · gcc 13 · Release · shared`, options only where they differ from the defaults, with its files' downloads; package ID and every setting in its details |
+| Unfinished uploads | an upload that stopped before its manifest, linked to its folder, where you delete it; trashed after seven days |
 
 A binary a remote fetched too large to check is marked **Not checked**. A recipe Quader cannot read is accepted without facts. Installing [runs the recipe](../use/packages.md#a-versions-page).
 

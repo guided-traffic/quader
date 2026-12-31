@@ -177,6 +177,39 @@ func (s *Service) MarksOfVersions(ctx context.Context, ids []int64) (map[int64][
 	return out, nil
 }
 
+// RevisionMark is the mark of one revision of a version.
+type RevisionMark struct {
+	Revision string
+	Mark     UnitMark
+}
+
+// MarksOfRevisions reads the marks of the revisions of versions of a format, for a version's read (the badge of its tab Revisions,
+// Q-CONAN-10510): of each marked revision its earliest, by version, then by revision. A format whose versions have no revisions has none.
+func (s *Service) MarksOfRevisions(ctx context.Context, format string, ids []int64) (map[int64][]RevisionMark, error) {
+	out := map[int64][]RevisionMark{}
+	if !hasRevisions(format) || len(ids) == 0 {
+		return out, nil
+	}
+	var rows []q.CleanupMarksOfRevisionsRow
+	if err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) (err error) {
+		rows, err = qs.CleanupMarksOfRevisions(ctx, ids)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	repos := s.markRepos()
+	for _, r := range rows {
+		of := out[r.VersionID]
+		if n := len(of); n > 0 && of[n-1].Revision == r.Revision {
+			continue // a later mark, another rule's
+		}
+		if repo, ok := repos(ctx, r.RepoID); ok {
+			out[r.VersionID] = append(of, RevisionMark{r.Revision, unitMark(r.ID, r.RuleKey, r.RuleRepoID, repo.Name, r.MarkedUs, r.ExecuteUs)})
+		}
+	}
+	return out, nil
+}
+
 // MarksOfItems reads the marks that delete files, for a file's read and a folder's rows: a file's own, which a rule of a format without
 // versions sets (storage.md R-STOR-039), and the mark of the version a file belongs to with that version (storage.md Q-STOR-803), kept
 // only where the version's removal takes the file (Q-STOR-815); each file's in the order MarksOfVersions gives a version's. A file without

@@ -970,6 +970,62 @@ func (q *Queries) CleanupMarksOfItems(ctx context.Context, ids []int64) ([]Clean
 	return items, nil
 }
 
+const cleanupMarksOfRevisions = `-- name: CleanupMarksOfRevisions :many
+SELECT i.version_id::bigint AS version_id, v.rrev::text AS revision, m.id::text AS id, m.repo_id, r.key AS rule_key,
+       COALESCE(r.repo_id, 0)::bigint AS rule_repo_id,
+       (extract(epoch FROM m.marked_at) * 1000000)::bigint AS marked_us,
+       COALESCE((extract(epoch FROM m.execute_at) * 1000000)::bigint, 0)::bigint AS execute_us
+  FROM items i
+  JOIN cleanup_marks m ON m.item_id = i.id
+  JOIN cleanup_rules r ON r.id = m.rule_id
+  JOIN conan_files f ON f.item_id = i.id
+  JOIN conan_revisions v ON v.id = f.revision_id
+ WHERE i.version_id = ANY($1::bigint[]) AND i.trashed_at IS NULL
+ ORDER BY i.version_id, v.rrev, m.execute_at NULLS LAST, m.marked_at
+`
+
+type CleanupMarksOfRevisionsRow struct {
+	VersionID  int64
+	Revision   string
+	ID         string
+	RepoID     int64
+	RuleKey    string
+	RuleRepoID int64
+	MarkedUs   int64
+	ExecuteUs  int64
+}
+
+// The marks of the recipe revisions of Conan versions (Q-CONAN-10510), for a version's read: each by its version and its revision, from the
+// item of the revision's manifest a mark names; the rest as CleanupMarksOfVersions reads a version's.
+func (q *Queries) CleanupMarksOfRevisions(ctx context.Context, ids []int64) ([]CleanupMarksOfRevisionsRow, error) {
+	rows, err := q.db.Query(ctx, cleanupMarksOfRevisions, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CleanupMarksOfRevisionsRow{}
+	for rows.Next() {
+		var i CleanupMarksOfRevisionsRow
+		if err := rows.Scan(
+			&i.VersionID,
+			&i.Revision,
+			&i.ID,
+			&i.RepoID,
+			&i.RuleKey,
+			&i.RuleRepoID,
+			&i.MarkedUs,
+			&i.ExecuteUs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cleanupMarksOfUnits = `-- name: CleanupMarksOfUnits :many
 SELECT COALESCE(version_id, -entry_id, 0)::bigint AS version_id, COALESCE(item_id, 0)::bigint AS item_id,
        COALESCE((extract(epoch FROM execute_at) * 1000000)::bigint, 0)::bigint AS execute_us

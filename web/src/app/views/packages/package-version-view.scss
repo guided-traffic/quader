@@ -361,6 +361,15 @@ tr.expansion td {
 .conan-binary-files {
   display: block;
 }
+// A recipe revision's scheduled deletion: the badge and Keep side by side, on a line of their own where the name's line is full.
+.conan-cleanup {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--quader-space-2);
+  margin-block-end: var(--quader-space-1); // the details' icon stands on the next line where the cell is narrow
+  vertical-align: top;
+}
 .conan-pending {
   margin: 0;
   padding-inline-start: var(--quader-space-5);

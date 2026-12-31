@@ -528,6 +528,21 @@ SELECT COALESCE(m.version_id, -m.entry_id)::bigint AS version_id, m.id::text AS 
     OR m.entry_id = ANY(SELECT -x FROM unnest(sqlc.arg(ids)::bigint[]) AS x WHERE x < 0)
  ORDER BY 1, m.execute_at NULLS LAST, m.marked_at;
 
+-- name: CleanupMarksOfRevisions :many
+-- The marks of the recipe revisions of Conan versions (Q-CONAN-10510), for a version's read: each by its version and its revision, from the
+-- item of the revision's manifest a mark names; the rest as CleanupMarksOfVersions reads a version's.
+SELECT i.version_id::bigint AS version_id, v.rrev::text AS revision, m.id::text AS id, m.repo_id, r.key AS rule_key,
+       COALESCE(r.repo_id, 0)::bigint AS rule_repo_id,
+       (extract(epoch FROM m.marked_at) * 1000000)::bigint AS marked_us,
+       COALESCE((extract(epoch FROM m.execute_at) * 1000000)::bigint, 0)::bigint AS execute_us
+  FROM items i
+  JOIN cleanup_marks m ON m.item_id = i.id
+  JOIN cleanup_rules r ON r.id = m.rule_id
+  JOIN conan_files f ON f.item_id = i.id
+  JOIN conan_revisions v ON v.id = f.revision_id
+ WHERE i.version_id = ANY(sqlc.arg(ids)::bigint[]) AND i.trashed_at IS NULL
+ ORDER BY i.version_id, v.rrev, m.execute_at NULLS LAST, m.marked_at;
+
 -- name: CleanupMarksOfItems :many
 -- The marks that may delete files, for a file's read and a folder's rows (the badge "deletion scheduled"), one statement for all of them:
 -- a file's own, which a rule of a format without versions sets, that of the Conan recipe revision a file goes with (Q-CONAN-10510), and the

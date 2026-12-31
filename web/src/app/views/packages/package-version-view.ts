@@ -1000,6 +1000,8 @@ export class PackageVersionView {
    * uploads; null for every other format. The tab **Revisions** shows the chosen one's recipe files and binaries, the newest at first.
    */
   protected readonly conanRevisions = computed(() => (this.format() === 'conan' ? conanRevisions(this.metadata()) : null));
+  /** The scheduled deletions of the version's recipe revisions (storage.md R-STOR-041), by the revision's hash. */
+  protected readonly conanCleanup = computed(() => new Map((this.detail()?.revisionCleanup ?? []).map((r) => [r.revision, r.cleanup])));
   private readonly conanChosen = signal<string | null>(null);
   /** The revision whose files the tab shows: the one chosen while the version holds it, else the newest. */
   protected readonly conanShown = computed(() => {

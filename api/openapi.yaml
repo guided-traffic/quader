@@ -48739,6 +48739,13 @@ components:
           description: |
             Present while a cleanup rule has the row the version is described by (the oldest, whose files and date the page shows)
             scheduled for deletion (storage.md R-STOR-041); each repository's own is in `repositories`.
+        revisionCleanup:
+          type: array
+          description: |
+            The recipe revisions of a Conan version that a cleanup rule has scheduled for deletion (storage.md R-STOR-041), among the
+            revisions `metadata.revisions` lists or older ones; each revision once, with its earliest mark. Absent where none is.
+          items:
+            $ref: "#/components/schemas/RevisionScheduledDeletion"
         malwareParts:
           type: array
           description: |
@@ -63840,6 +63847,18 @@ components:
           format: date-time
         version:
           $ref: "#/components/schemas/ScheduledDeletionVersion"
+    RevisionScheduledDeletion:
+      type: object
+      additionalProperties: false
+      required: [revision, cleanup]
+      description: |
+        A revision of a version that is scheduled for deletion with everything built from it; the version stays while it has another.
+      properties:
+        revision:
+          type: string
+          description: The revision's hash, as `metadata.revisions[].revision` names it.
+        cleanup:
+          $ref: "#/components/schemas/ScheduledDeletion"
     ScheduledDeletionVersion:
       type: object
       additionalProperties: false

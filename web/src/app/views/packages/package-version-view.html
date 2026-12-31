@@ -869,7 +869,8 @@
                 }
               } @else if (conanFiles(); as cf) {
                 <!-- A Conan version's recipe revisions (formats/conan.md R-CONAN-026): each named by its time, the newest marked Latest, one
-                     its upstream no longer lists marked as the version would be (R-REPO-079, Q-UI-2577), its hash a detail (R-UI-283); of the
+                     its upstream no longer lists marked as the version would be (R-REPO-079, Q-UI-2577), one a cleanup rule deletes with its
+                     badge and Keep (R-STOR-041), its hash a detail (R-UI-283); of the
                      chosen one the recipe's files by their names and the binaries by their configuration (Q-CONAN-31), each binary's files the
                      downloads under its name. -->
                 @let cr = conanRevisions()!;
@@ -882,6 +883,11 @@
                             [format]="format()"
                             [upstreamGone]="g"
                             upstreamGoneOf="revision"
+                          />}@if (conanCleanup().get(r.revision); as mark) {&ngsp;<quader-cleanup-badge
+                            class="conan-cleanup" [cleanup]="mark"
+                            [revision]="true"
+                            [changed]="kept"
+                            [compact]="true"
                           />}&ngsp;<quader-hash-details
                           [hashes]="conanRevisionHashes(r)"
                           [label]="conanRevisionDetails(r)"

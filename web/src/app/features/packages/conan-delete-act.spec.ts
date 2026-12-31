@@ -1,11 +1,13 @@
 import { Router } from '@angular/router';
 import { vi } from 'vitest';
+import { CleanupApi } from '../../api/cleanup-api';
 import { FilesApi } from '../../api/files-api';
 import { PackageFile, PackageSummary, PackageVersion, PackagesApi } from '../../api/packages-api';
 import { SessionApi } from '../../api/session-api';
 import { SignaturesApi } from '../../api/signatures-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeFilesApi } from '../../api/testing/fakes-catalog';
+import { FakeCleanupApi } from '../../api/testing/fakes-cleanup';
 import { FakePackagesApi } from '../../api/testing/fakes-packages';
 import { FakeSignaturesApi, repositoryReport, sigstoreEntry } from '../../api/testing/fakes-signatures';
 import { expectAccessible, inProject, renderScreen, settle, text } from '../../testing/screen';
@@ -15,7 +17,7 @@ import { PackageVersionPage } from './package-version';
 
 /*
  * Delete of a Conan recipe revision or binary and the mark of a signed revision on a version's tab Revisions (formats/conan.md R-CONAN-015,
- * R-CONAN-029, Q-CONAN-76, Q-CONAN-77): the page against the fakes, a version of two recipe revisions and one binary, metadata of a few
+ * R-CONAN-029, Q-CONAN-76, Q-CONAN-77), and the badge of a revision a cleanup rule scheduled (R-STOR-041): the page against the fakes, a version of two recipe revisions and one binary, metadata of a few
  * hundred bytes.
  */
 
@@ -108,7 +110,7 @@ function version(revisions: readonly string[], signed: boolean, pending: readonl
   } as unknown as PackageVersion;
 }
 
-async function open(options: { allow?: boolean; signed?: boolean; revisions?: readonly string[]; pending?: readonly object[]; gone?: boolean } = {}) {
+async function open(options: { allow?: boolean; signed?: boolean; revisions?: readonly string[]; pending?: readonly object[]; gone?: boolean; scheduled?: readonly object[] } = {}) {
   const r = await renderScreen(
     PackageVersionPage,
     inProject({
@@ -116,7 +118,7 @@ async function open(options: { allow?: boolean; signed?: boolean; revisions?: re
       setup: (get) => {
         const fake = get(PackagesApi) as FakePackagesApi;
         fake.packages.push(structuredClone(SUMMARY));
-        fake.versionList.push({ ...version(options.revisions ?? [NEW, OLD], options.signed ?? false, options.pending, options.gone), readme: null } as never);
+        fake.versionList.push({ ...version(options.revisions ?? [NEW, OLD], options.signed ?? false, options.pending, options.gone), ...(options.scheduled ? { revisionCleanup: options.scheduled } : {}), readme: null } as never);
         (get(SessionApi) as FakeSessionApi).allow = (c) => (options.allow ?? true) && c.action === 'delete' && c.repository === 'web/cpp';
         (get(SignaturesApi) as FakeSignaturesApi).versionReport = {
           packageId: SUMMARY.id,
@@ -280,5 +282,33 @@ describe('A Conan revision its upstream no longer lists', () => {
     // The version's own mark stays away: its upstream still lists the newest revision.
     expect(r.root.querySelector('[data-testid="upstream-gone-note"]')).toBeNull();
     await expectAccessible(r.root);
+  });
+});
+
+describe('A Conan revision a cleanup rule scheduled', () => {
+  const cleanup = { markId: 'm1', rule: 'newest-revision', scope: 'repository', repository: 'web/cpp', markedAt: NEW_AT, executeAt: '2027-12-19T10:30:00Z' };
+  const badge = (row: Element) => row.querySelector('[data-testid="cleanup-badge"]');
+  const keep = (row: Element) => row.querySelector<HTMLButtonElement>('[data-testid="cleanup-keep"]');
+
+  it('R-CONAN-026 R-STOR-041 its row alone carries the badge; Keep reads the version again and the badge goes', async () => {
+    const r = await open({ scheduled: [{ revision: OLD, cleanup }] });
+    const [newest, older] = revisionRows(r);
+    expect(badge(newest!)).toBeNull();
+    expect(text(badge(older!)!)).toMatch(/^auto_deleteDeletion 19\.12\.2027 /);
+    expect(r.root.querySelector('quader-page-header [data-testid="cleanup-badge"]')).toBeNull();
+    await expectAccessible(r.root);
+    // The server drops the mark: the next read of the version names no scheduled revision.
+    const v = r.fake.versionList.find((x) => x.packageId === SUMMARY.id)!;
+    delete (v as { revisionCleanup?: unknown }).revisionCleanup;
+    keep(older!)!.click();
+    await settle(r.fixture);
+    expect((r.get(CleanupApi) as FakeCleanupApi).calls).toEqual([{ op: 'keep', body: 'm1' }]);
+    expect(revisionRows(r).map((row) => badge(row))).toEqual([null, null]);
+  });
+
+  it('R-CONAN-026 R-STOR-041 a reader who may not delete sees the badge without Keep', async () => {
+    const r = await open({ allow: false, scheduled: [{ revision: OLD, cleanup }] });
+    expect(revisionRows(r).map((row) => !!badge(row))).toEqual([false, true]);
+    expect(r.root.querySelector('[data-testid="cleanup-keep"]')).toBeNull();
   });
 });

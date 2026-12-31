@@ -136,6 +136,8 @@ export interface CleanupMarkActsInputs extends Readonly<Record<string, unknown>>
   readonly changed: () => void;
   /** The mark is a generic file's own, not a version's: the sentence after Keep names the file. */
   readonly file: boolean;
+  /** The mark is a recipe revision's of a Conan version: the sentence after Keep names the revision. */
+  readonly revision: boolean;
   /** A row of a list: Keep alone, the rule named by the badge's tooltip, so that the row stays as narrow as the list's other marks. */
   readonly compact: boolean;
 }

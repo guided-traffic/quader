@@ -13237,3 +13237,14 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `tfprovider` | two limits more in the configuration of `TestR_TFP_007_R_TFP_010_LocalRemoteAndVirtual`, no step more | none | none | none measurable |
 
 With 25 formats the same: the limits are every remote's.
+
+## 837. What the badge of a scheduled Conan revision adds (SRF-CONANREVBADGE-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V]: the area takes 7.6 s with them.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `conanlocal` | five reads of a version in the existing case of the rule over revisions | five requests | none | none measurable |
+| Web unit | the row's badge with **Keep** and without it, the badge's tooltip and the sentence after **Keep** | three cases in two existing files | under 1 KB | under a second in `web` |
+
+With 25 formats the same: only a Conan version has recipe revisions.

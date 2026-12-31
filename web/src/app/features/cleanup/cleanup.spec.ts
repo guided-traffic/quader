@@ -519,6 +519,19 @@ describe("The badge Deletion scheduled on every format's versions and files (R-S
     expect(get(Notifier).notices().map((n) => n.text)).toContain('The version is kept: the rule no longer schedules it for deletion.');
   });
 
+  it("R-STOR-041 a recipe revision's mark: the tooltip says what goes with it, and Keep keeps the revision", async () => {
+    const { root, fixture, get } = await renderScreen(CleanupBadge, {
+      providers: [acts],
+      inputs: { cleanup: mark(), revision: true, compact: true },
+      setup: reader(['web/npm-internal delete']),
+    });
+    expect(tipOf(root.querySelector('[data-testid="cleanup-badge"]')!)).toMatch(
+      /^This recipe revision is deleted with its binaries; the version's other revisions stay\. Scheduled for deletion on /,
+    );
+    await answerOf(fixture, () => root.querySelector<HTMLButtonElement>('[data-testid="cleanup-keep"]')!.click());
+    expect(get(Notifier).notices().map((n) => n.text)).toContain('The revision is kept: the rule no longer schedules it for deletion.');
+  });
+
   it('R-STOR-041 draws nothing for a version without a mark, and no act without the place', async () => {
     const none = await renderScreen(CleanupBadge, { inputs: { cleanup: null } });
     expect(none.root.querySelector('[data-testid="cleanup-badge"]')).toBeNull();

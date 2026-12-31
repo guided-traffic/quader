@@ -12,7 +12,8 @@ import { CLEANUP_MARK_ACTS, CleanupMarkActsInputs } from '../acts';
  * The badge of a version or a file a cleanup rule scheduled for deletion (storage.md R-STOR-041, Q-STOR-798, Q-STOR-803, the owner's
  * "geplante Löschung" of #82): **Deletion scheduled** with the time it is deleted, or alone while the deletion waits for the rule's button;
  * its tooltip names the rule, when it was scheduled and what keeps it. A file of a package version carries its version's mark (Q-STOR-803): the
- * badge is a link to the version's page and its tooltip names the version the file is deleted with. Beside it the page's acts
+ * badge is a link to the version's page and its tooltip names the version the file is deleted with. A recipe revision of a Conan version
+ * carries its own in the tab **Revisions** (Q-CONAN-10510), and its tooltip says what goes with it. Beside it the page's acts
  * (`CLEANUP_MARK_ACTS`, Q-UI-2153): the rule's link for a reader who may open its page and **Keep** for one who may delete, both decided in
  * the repository the mark names; the Bastion provides no act and what a Bastion shows carries no mark. Every format's version list and
  * version page shows it, a version page beside each repository that holds a marked row (Q-UI-2143), and a file's page and folder.
@@ -57,6 +58,8 @@ export class CleanupBadge {
   readonly cleanup = input<ScheduledDeletion | null | undefined>(null);
   /** The mark is on a file's read: its own (a format without versions) says the file is kept, its version's links the version. */
   readonly file = input(false);
+  /** The mark is on a recipe revision of a Conan version: the version stays while it has another. */
+  readonly revision = input(false);
   /**
    * A row of a list: the day of the deletion without its time, so that the badge stays as narrow as the list's other marks (a table of
    * versions keeps its columns at 1,024 px, Q-UI-450); the time is the tooltip's, and the rule's link stays off the row.
@@ -99,6 +102,10 @@ export class CleanupBadge {
     const when = c.executeAt
       ? $localize`:@@cleanup.badge.when-at:It is deleted on ${at}:time:, unless a client downloads it before or someone keeps it.`
       : $localize`:@@cleanup.badge.when-button:It is deleted when someone deletes the rule's scheduled versions, unless a client downloads it before or someone keeps it.`;
+    if (this.revision()) {
+      const of = $localize`:@@cleanup.badge.of-revision:This recipe revision is deleted with its binaries; the version's other revisions stay.`;
+      return `${of} ${by} ${when}`;
+    }
     if (!c.version) return `${by} ${when}`;
     const name = c.version.name;
     const version = c.version.version;
@@ -108,6 +115,6 @@ export class CleanupBadge {
 
   protected readonly actInputs = computed<CleanupMarkActsInputs | null>(() => {
     const c = this.cleanup();
-    return c ? { mark: c, changed: this.changed(), file: this.file() && !c.version, compact: this.compact() } : null;
+    return c ? { mark: c, changed: this.changed(), file: this.file() && !c.version, revision: this.revision(), compact: this.compact() } : null;
   });
 }

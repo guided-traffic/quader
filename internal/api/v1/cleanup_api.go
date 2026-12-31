@@ -1135,8 +1135,9 @@ func (s *Server) addVersionListCleanup(ctx context.Context, page []view.VersionS
 	return nil
 }
 
-// addVersionCleanup sets the member cleanup of a version's page and of each repository that holds it (R-STOR-041, Q-STOR-798): one
-// statement for every row the caller sees.
+// addVersionCleanup sets the member cleanup of a version's page and of each repository that holds it (R-STOR-041, Q-STOR-798), one
+// statement for every row the caller sees, and revisionCleanup of the revisions of the row the version is described by, whose revisions the
+// read lists, one statement for a format that has them.
 func (s *Server) addVersionCleanup(ctx context.Context, d view.VersionDetail, out *gen.PackageVersion) error {
 	svc := s.o.Cleanup.Service
 	if svc == nil {
@@ -1154,6 +1155,22 @@ func (s *Server) addVersionCleanup(ctx context.Context, d view.VersionDetail, ou
 		return err
 	}
 	versionCleanups(d, marks, out)
+	if d.VersionID == 0 {
+		return nil
+	}
+	revisions, err := svc.MarksOfRevisions(ctx, d.Format, []int64{d.VersionID})
+	if err != nil {
+		return err
+	}
+	var of []gen.RevisionScheduledDeletion
+	for _, r := range revisions[d.VersionID] {
+		if c := scheduledDeletion([]cleanup.UnitMark{r.Mark}); c != nil {
+			of = append(of, gen.RevisionScheduledDeletion{Revision: r.Revision, Cleanup: *c})
+		}
+	}
+	if of != nil {
+		out.RevisionCleanup = &of
+	}
 	return nil
 }
 

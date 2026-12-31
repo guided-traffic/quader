@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/conan/conantest"
+	"github.com/guided-traffic/quader/internal/packages/view"
 )
 
 // ruleUnit is a mark, an exception or a run's item as the API answers it.
@@ -45,6 +47,27 @@ func (e *env) units(path string) []ruleUnit {
 	return page.Items
 }
 
+// scheduledRevisions wants the read of a package's version 1.0.0 to name exactly these scheduled revisions, each as revision=mark; none
+// leaves the member out.
+func (e *env) scheduledRevisions(pkg string, want ...string) {
+	e.t.Helper()
+	var version struct {
+		RevisionCleanup []struct {
+			Revision string
+			Cleanup  struct{ MarkID string }
+		}
+	}
+	e.ruled(http.MethodGet, "/api/v1/packages/"+view.ID("conan", pkg)+"/versions/1.0.0", nil, http.StatusOK, &version)
+	var got []string
+	for _, r := range version.RevisionCleanup {
+		got = append(got, r.Revision+"="+r.Cleanup.MarkID)
+	}
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		e.t.Fatalf("the scheduled revisions of %s 1.0.0: %v, want %v", pkg, got, want)
+	}
+}
+
 // ended triggers a run of a rule and waits for its end.
 func (e *env) ended(path string) ruleRun {
 	e.t.Helper()
@@ -60,10 +83,10 @@ func (e *env) ended(path string) ruleRun {
 }
 
 // newestRevisions is R-STOR-038 over the recipe revisions of a Conan version (R-CONAN-027): a rule that keeps the newest revision of each
-// version marks the older two of three, named by package, version and time; every file that goes with a marked revision, its binary's too,
-// shows the mark, and the scheduled bytes count them; the revision a person keeps stays; the button moves the other to the trash can as one
+// version marks the older two of three, named by package, version and time; the version's read names both (R-CONAN-026, R-STOR-041) and
+// after Keep the other alone; every file that goes with a marked revision, its binary's too, shows the mark, and the scheduled bytes count them; the revision a person keeps stays; the button moves the other to the trash can as one
 // deletion with its binary, and frees what no other revision holds; the version keeps its newest. A rule changed to select versions loses
-// the marks it set on revisions. Five revisions of a few hundred bytes, about 45 requests.
+// the marks it set on revisions. Five revisions of a few hundred bytes, about 50 requests.
 func (e *env) newestRevisions() {
 	e.base = "/api/conan/" + project + "/" + cleaned + "/"
 	one, two, three := conantest.Recipe("acme-often/1.0.0", "one"), conantest.Recipe("acme-often/1.0.0", "two"), conantest.Recipe("acme-often/1.0.0", "three")
@@ -109,6 +132,9 @@ func (e *env) newestRevisions() {
 		first, second = second, first
 	}
 
+	e.scheduledRevisions("acme-often", one.RRev+"="+first.ID, two.RRev+"="+second.ID)
+	e.scheduledRevisions("acme-seldom")
+
 	var file struct{ Cleanup *struct{ MarkID string } }
 	e.ruled(http.MethodGet, repoURL+"/items?path="+url.QueryEscape(binary.Stored("conan_package.tgz")), nil, http.StatusOK, &file)
 	if file.Cleanup == nil || file.Cleanup.MarkID != first.ID {
@@ -123,6 +149,7 @@ func (e *env) newestRevisions() {
 	if ex := e.units(rule + "/exceptions"); len(ex) != 1 || ex[0].Version != "1.0.0" || ex[0].RevisedAt == nil || !ex[0].RevisedAt.Equal(*second.RevisedAt) {
 		e.t.Fatalf("the exceptions: %+v", ex)
 	}
+	e.scheduledRevisions("acme-often", one.RRev+"="+first.ID)
 	var quota struct{ ScheduledBytes int64 }
 	e.ruled(http.MethodGet, repoURL+"/storage-quota", nil, http.StatusOK, &quota)
 	if quota.ScheduledBytes != size {
@@ -154,6 +181,8 @@ func (e *env) newestRevisions() {
 		trash.Items[0].Items != len(one.Files)+len(binary.Files) {
 		e.t.Fatalf("the trash can: %d %s", a.Status, a.Body)
 	}
+
+	e.scheduledRevisions("acme-often")
 
 	e.upload(conantest.Recipe("acme-often/1.0.0", "four"))
 	if run := e.ended(rule + "/runs"); run.Marked != 1 || run.Kept != 1 {

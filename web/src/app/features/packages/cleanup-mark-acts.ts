@@ -55,6 +55,7 @@ export class CleanupMarkActs {
   readonly mark = input.required<ScheduledDeletion>();
   readonly changed = input<() => void>(() => undefined);
   readonly file = input(false);
+  readonly revision = input(false);
   readonly compact = input(false);
 
   protected readonly busy = signal(false);
@@ -91,9 +92,11 @@ export class CleanupMarkActs {
     try {
       await this.api.keep(this.mark().markId);
       this.notifier.status(
-        this.file()
-          ? $localize`:@@cleanup.kept-file:The file is kept: the rule no longer schedules it for deletion.`
-          : $localize`:@@cleanup.kept:The version is kept: the rule no longer schedules it for deletion.`,
+        this.revision()
+          ? $localize`:@@cleanup.kept-revision:The revision is kept: the rule no longer schedules it for deletion.`
+          : this.file()
+            ? $localize`:@@cleanup.kept-file:The file is kept: the rule no longer schedules it for deletion.`
+            : $localize`:@@cleanup.kept:The version is kept: the rule no longer schedules it for deletion.`,
       );
       this.changed()();
     } catch (e) {

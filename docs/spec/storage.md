@@ -7972,7 +7972,8 @@ Priority: **P1** · Covers: RET-014, RET-015, RET-016, RET-017
   `cleanup.version.marked` per batch) with the time it is executed: none (the button), the one-time rule's `execute.at`, or
   `execute.afterDays` after the mark. A version marked already keeps its first mark; a marked version of a package the run evaluated
   that the rule no longer matches loses its mark (`unmarked`), and one it matches but a protection now keeps loses it too (`kept`, with
-  the reasons and the message "Its scheduled deletion was removed.").
+  the reasons and the message "Its scheduled deletion was removed."). A version's read names the marks of its revisions
+  (`revisionCleanup`, a Conan version's).
 - **Keep.** `POST /api/v1/cleanup-marks/{markId}/keep` (`delete` on the version) removes the mark and records an exception of the
   version for that rule: the rule never marks or deletes it again until the exception is removed (`cleanup.version.kept`,
   `cleanup.exception.removed`).

@@ -997,8 +997,8 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   an option whose default the recipe does not write as a literal is always named; with its time and size and its files' downloads under its
   name; for a holder of `delete` **Delete** at the end of each revision's and binary's row (R-CONAN-015, Q-CONAN-76), and the column
   **Signature** while a revision is signed (R-CONAN-029, Q-CONAN-77); a remote's revision, or a binary's newest package revision, that its
-  upstream no longer lists carries the version's mark **No longer upstream** (R-REPO-079, Q-CONAN-79); **Unfinished uploads** (R-CONAN-014)
-  below;
+  upstream no longer lists carries the version's mark **No longer upstream** (R-REPO-079, Q-CONAN-79); a revision a cleanup rule has
+  scheduled carries the badge **Deletion scheduled** with **Keep** (R-STOR-041); **Unfinished uploads** (R-CONAN-014) below;
   **Dependencies** as the recipe declares them (`requires`, `tool_requires`, `test_requires`, each with its range), linked to their pages
   where the repository holds them; **Install** with `conan install --requires=<name>/<version> -r <name>`. A recipe deprecated by its own
   `deprecated` attribute carries the deprecation mark with its replacement (R-API-085).
@@ -1015,7 +1015,8 @@ Acceptance criteria:
 - Renders `conan-*` (both schemes, 390, 1,024 and 1,440 px): a version with three revisions, twelve binaries of ConanCenter's shape and
   six dependencies; a deprecated recipe; a version with user and channel; an unfinished upload; the three creation flows; the connection
   test's hint; the tab **Revisions** as a holder of `delete` with a signed revision and the question of a revision's **Delete**; a remote's
-  tab **Revisions** with one revision and one binary its upstream no longer lists.
+  tab **Revisions** with one revision and one binary its upstream no longer lists; the tab **Revisions** with revisions a cleanup rule has
+  scheduled.
 
 ## Scanning, exposure, signatures and the Bastion
 

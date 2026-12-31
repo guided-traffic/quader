@@ -22929,6 +22929,11 @@ export interface components {
              */
             cleanup?: components["schemas"]["ScheduledDeletion"];
             /**
+             * @description The recipe revisions of a Conan version that a cleanup rule has scheduled for deletion (storage.md R-STOR-041), among the
+             *     revisions `metadata.revisions` lists or older ones; each revision once, with its earliest mark. Absent where none is.
+             */
+            revisionCleanup?: components["schemas"]["RevisionScheduledDeletion"][];
+            /**
              * @description The parts of an image that `files` does not list - each platform's manifest of an index, each manifest's config and layers -
              *     with their member `malware` (R-MAL-039), so that the image's details show each part's state; empty for a version of any other
              *     format, absent while the scanning is off.
@@ -33269,6 +33274,12 @@ export interface components {
             /** Format: date-time */
             executeAt: string | null;
             version?: components["schemas"]["ScheduledDeletionVersion"];
+        };
+        /** @description A revision of a version that is scheduled for deletion with everything built from it; the version stays while it has another. */
+        RevisionScheduledDeletion: {
+            /** @description The revision's hash, as `metadata.revisions[].revision` names it. */
+            revision: string;
+            cleanup: components["schemas"]["ScheduledDeletion"];
         };
         /**
          * @description On a file's read and a folder's row, the version the file belongs to, whose mark it is: the file is deleted with its version

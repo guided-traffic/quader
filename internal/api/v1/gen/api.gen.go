@@ -26585,6 +26585,10 @@ type PackageVersion struct {
 	Refreshing   *bool                      `json:"refreshing,omitempty"`
 	Repositories []PackageVersionRepository `json:"repositories"`
 
+	// RevisionCleanup The recipe revisions of a Conan version that a cleanup rule has scheduled for deletion (storage.md R-STOR-041), among the
+	// revisions `metadata.revisions` lists or older ones; each revision once, with its earliest mark. Absent where none is.
+	RevisionCleanup *[]RevisionScheduledDeletion `json:"revisionCleanup,omitempty"`
+
 	// Runs What code of the package runs on the machine that installs the version or builds a project with it (R-UI-221), one entry per
 	// kind, from what the repository the details describe holds. Empty when nothing runs; absent while Quader has not read what
 	// says it (a Debian package file's scripts, a NuGet package's file list) and for a format that says nothing of it.
@@ -29898,6 +29902,16 @@ type RevealedFileLink struct {
 // active user, or is gone, and opens again when the access returns (storage.md Q-STOR-647); `revoked` was revoked;
 // `fileDeleted` ended with the delete of its file.
 type RevealedFileLinkState string
+
+// RevisionScheduledDeletion A revision of a version that is scheduled for deletion with everything built from it; the version stays while it has another.
+type RevisionScheduledDeletion struct {
+	// Cleanup A version's row or a file is scheduled for deletion by a cleanup rule (storage.md R-STOR-041): of several marks, the one with the
+	// earliest time; one the rule's button executes comes last. `POST /api/v1/cleanup-marks/{markId}/keep` keeps it.
+	Cleanup ScheduledDeletion `json:"cleanup"`
+
+	// Revision The revision's hash, as `metadata.revisions[].revision` names it.
+	Revision string `json:"revision"`
+}
 
 // RevokeByValueRequest defines model for RevokeByValueRequest.
 type RevokeByValueRequest struct {
