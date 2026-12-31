@@ -117,7 +117,7 @@ func checkAdvisoryCalls(file string, src string) []lockViolation {
 		case categoryLiteral.MatchString(first):
 			n, _ := strconv.Atoi(first)
 			switch int32(n) {
-			case LockLease, LockMigration, LockConfig, LockRepository, LockDebRemoteCoordinates, LockDebRemoteDirectory, LockGoModuleFold, LockRepositorySettings:
+			case LockLease, LockMigration, LockConfig, LockRepository, LockDebCoordinates, LockDebRemoteDirectory, LockGoModuleFold, LockRepositorySettings:
 			case LockFetchRetired:
 				bad("category 2 is retired and never reused")
 			default:

@@ -160,3 +160,46 @@ func (e *env) reruns() float64 {
 	e.t.Helper()
 	return max(testenv.MetricValue(e.r.Metrics(e.t), `quader_db_retries_total{kind="serialization"}`), 0)
 }
+
+// TestR_DEB_009_TheBoundOfSuitesIsCountedAtTheCommit: of two uploads that each create a suite in a repository with room for one, the one
+// that commits second is refused and stores nothing, and the repository has 64 suites; an upload into the suites it has is stored. One
+// installation, 63 suites as rows, four packages of a few hundred bytes, about 1 s.
+func TestR_DEB_009_TheBoundOfSuitesIsCountedAtTheCommit(t *testing.T) {
+	e := newEnvWith(t, `{"local":{"packageOwnership":"off"}}`)
+	for _, name := range []string{"tool0", "tool1"} { // a first publish may run again beside another
+		e.mustUpload(e.tokA, name+"_1.0-1_amd64.deb", build(t, name, "1.0-1", nil), 201, []string{"stable"})
+	}
+	e.st.Exec(`INSERT INTO deb_suites (repo_id, suite) SELECT r.id, 's' || n FROM repositories r, generate_series(1, 62) n WHERE r.key = $1`, repo)
+
+	// Both wait in the step before their commit: each has created its suite and counted 64 of them in its body.
+	free := testenv.HoldLocks(t, e.st.Database(), "LOCK TABLE quader.deb_index_sums IN SHARE MODE")
+	answers := make(chan testenv.Answer, 2)
+	for i := range 2 {
+		name := fmt.Sprintf("tool%d", i)
+		body := build(t, name, "2.0-1", nil)
+		go func() { answers <- e.upload(e.tokA, name+"_2.0-1_amd64.deb", body, []string{fmt.Sprintf("late%d", i)}) }()
+	}
+	testenv.WaitFor(t, "both uploads in their commit step", 20*time.Second, func() bool {
+		return len(answers) > 0 || e.st.Number(`SELECT count(*) FROM pg_locks l JOIN pg_database d ON d.oid = l.database
+			WHERE d.datname = current_database() AND NOT l.granted
+			  AND (l.relation = 'quader.deb_index_sums'::regclass OR l.locktype = 'advisory' AND l.classid = 6)`) == 2
+	})
+	free()
+	one, two := <-answers, <-answers
+	if one.Status != 201 {
+		one, two = two, one
+	}
+	if one.Status != 201 {
+		t.Errorf("no upload is stored: %d %s", one.Status, one.Body)
+	}
+	if two.Status != 422 || !strings.Contains(string(two.Body), "at most 64 suites") || !strings.Contains(string(two.Body), `"/coordinates"`) {
+		t.Errorf("the second new suite = %d %s", two.Status, two.Body)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM deb_suites`); n != 64 {
+		t.Errorf("the repository has %d suites", n)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM items WHERE path LIKE '%_2.0-1_amd64.deb'`); n != 1 {
+		t.Errorf("%d of the two files are stored", n)
+	}
+	e.mustUpload(e.tokA, "tool0_3.0-1_amd64.deb", build(t, "tool0", "3.0-1", nil), 201, []string{"stable", "s1"})
+}

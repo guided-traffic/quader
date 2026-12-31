@@ -6133,7 +6133,7 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/rpm/repodata` | `TestR_RPM_009_TheBoundsOfARootAreTheReaders`, `TestR_RPM_009_TwoFullRootsMerge` (formats/rpm.md Q-RPM-4250) | 0.03 s, 0.8 to 2.2 s with the race detector and coverage | at most 60 packages, 130 KB, under lowered bounds | 2 s in the job that runs `make test` |
 | Unit, `internal/formats/rpm`, `internal/formatdata/rpm` | `TestR_RPM_009_AFullFolderTakesNoPackage`, `TestR_RPM_009_AFullFolderSaysWhatHelps`, `TestR_RPM_021_AListTooLargeToMergeFailsUnderAName` | under 0.01 s each | packages and lists of a few hundred bytes | none measurable |
 | Unit, `internal/formatdata/rpm` | `TestR_RPM_002_ADepthChangeHoldsOneBatchOfFrames` | 0.01 s, 0.8 s with the race detector and coverage | 501 rows that share one frame of a few hundred bytes | 1 s in the job that runs `make test` |
-| Integration, `rpmlocal` | `TestR_RPM_009_AFullFolderRefuses` | 3.3 s | five packages of a few hundred bytes; a row's recorded size fills the folder | 3.3 s in the area's shard |
+| Integration, `rpmlocal` | `TestR_RPM_009_AFullFolderRefuses` | 3.3 s | four packages of a few hundred bytes; a row's recorded size fills the folder | 3.3 s in the area's shard |
 | Integration, `postgres` | `TestR_RPM_012_TheSumsOfARoot` | 0.3 s | a dozen rows of a few bytes, on a clone | 0.3 s in the area's shard |
 | Integration, `backup` | a subtest of `TestR_BAK_021_RestoreEndToEnd` | under 0.01 s | one row more in the backup | nothing |
 
@@ -7191,7 +7191,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `signatures/scheme/openpgp` | `TestR_CRAN_027_Signature`: a package with one hidden file, with four, with a changed file, with another signature | under 0.01 s | five packages of a few hundred bytes | none measurable |
+| Unit, `signatures/scheme/openpgp` | `TestR_CRAN_027_Signature`: a package with one hidden file, with four, with a changed file, with another signature | under 0.01 s | four packages of a few hundred bytes | none measurable |
 | Unit, `web` | two rows and one sentence more in `signatures.spec.ts` | none measurable | the fakes' answers | none measurable |
 | Integration, `cranremote` | one subtest in the area's one installation: a reader who may not fill the remote | 0.3 s | five files of a few hundred bytes | 0.3 s in the area's shard |
 
@@ -12107,3 +12107,13 @@ A write shares the settings' lock in its commit step (architecture.md Q-ARCH-180
 | Integration, `rpmlocal` | an upload held in its body beside the change of the depth, in `TestR_RPM_002_AChangeOfTheFolderDepth`, in place of a transaction of the test's own | under 0.2 s | one package | none measurable |
 
 With 25 formats nothing grows: the lock and its stage are the shared frame's, tested once.
+
+## 732. What the count of a Debian repository's suites at the commit adds (SRF-DEBSUITECOUNT-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `deblocal` | `TestR_DEB_009_TheBoundOfSuitesIsCountedAtTheCommit`: two uploads that each create a suite, held in their commit step beside each other; the other suites are rows alone | 1.9 s | four packages of a few hundred bytes | `integration` about 2 s |
+
+With 25 formats nothing grows: only a Debian repository has suites.

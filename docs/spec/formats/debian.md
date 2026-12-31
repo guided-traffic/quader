@@ -570,6 +570,7 @@ Built (2026-12-25, package SRF-DEBROOTSUM-1): the bound of a suite's architectur
   A request's coordinates are counted as sent, a repeated one included, before
   they are read ([Q-ARCH-1585](../architecture.md#q-arch-1585--an-upstreams-yank-reason-is-cleaned-where-the-page-is-parsed-a-debian-coordinate-list-is-counted-before-its-loop));
   the bounds of the repository and of a suite are checked in the transaction after the rows are written, so a crossing rolls the change back.
+  The bound of 64 suites is counted again at the commit, one write that creates a suite after the other.
 - **An index has a size** ([Q-DEB-2720](#q-deb-2720--a-local-debian-repository-stores-what-its-index-build-writes-and-its-virtual-repositories-read)): what a virtual repository's merge reads of one member's index.
 
   | Per index: a suite, a component, an architecture with the `all` files | At most |

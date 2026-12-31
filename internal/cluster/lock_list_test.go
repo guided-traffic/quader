@@ -47,7 +47,7 @@ func TestR_OPS_026_ALockIsNamedWithItsReplicaAndClass(t *testing.T) {
 		},
 		{
 			q.ListAdvisoryLocksRow{Category: 6, Object: 4711, Pid: 12, Granted: true, ApplicationName: "quader:quader-worker-1:main"},
-			LockItem{Category: "deb_remote_coordinates", Key: "4711", Replica: "quader-worker-1", Class: "main", PID: 12, Granted: true},
+			LockItem{Category: "deb_coordinates", Key: "4711", Replica: "quader-worker-1", Class: "main", PID: 12, Granted: true},
 			true,
 		},
 		{

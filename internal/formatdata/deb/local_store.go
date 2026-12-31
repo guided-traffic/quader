@@ -2,6 +2,7 @@ package deb
 
 import (
 	"context"
+	"maps"
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/cluster"
@@ -180,6 +181,7 @@ func (s localStore) RecordUpload(ctx context.Context, tx meta.Tx, in rows.Upload
 		}
 		if made == 1 {
 			fresh[c.Suite] = true
+			s.created(tx, in.RepoID)
 		}
 		added, err := qs.DebInsertCoordinate(ctx, q.DebInsertCoordinateParams{ItemID: in.ItemID, RepoID: in.RepoID, Suite: c.Suite, Component: c.Component})
 		if err != nil {
@@ -291,6 +293,7 @@ func (g *group) changeCoordinates(ctx context.Context, tx meta.Tx, qs *q.Queries
 		}
 		if made == 1 {
 			fresh[c.Suite] = true
+			g.created(tx, f.RepoID)
 		}
 		n, err := qs.DebInsertCoordinate(ctx, q.DebInsertCoordinateParams{ItemID: f.ItemID, RepoID: f.RepoID, Suite: c.Suite, Component: c.Component})
 		if err != nil {
@@ -306,8 +309,8 @@ func (g *group) changeCoordinates(ctx context.Context, tx meta.Tx, qs *q.Queries
 }
 
 // The bounds of R-DEB-009: 32 coordinates per file and 64 suites per repository are read after the rows are written, in the transaction,
-// so a crossing rolls the change back; the components and the architectures of a suite and the size of its indexes are held in the
-// pre-commit step (applySums).
+// so a crossing rolls the change back; a write that created a suite counts the suites again before its commit (holdSuiteCount). The
+// components and the architectures of a suite and the size of its indexes are held in the pre-commit step (applySums).
 const (
 	maxFileCoordinates = 32
 	maxRepoSuites      = 64
@@ -322,6 +325,10 @@ func checkBounds(ctx context.Context, qs *q.Queries, repoID int64, fileCoordinat
 	if fileCoordinates > maxFileCoordinates {
 		return outOfRange("/coordinates", maxFileCoordinates, "A file has at most 32 coordinates.")
 	}
+	return checkSuiteCount(ctx, qs, repoID)
+}
+
+func checkSuiteCount(ctx context.Context, qs *q.Queries, repoID int64) error {
 	n, err := qs.DebSuiteCount(ctx, repoID)
 	if err != nil {
 		return err
@@ -330,6 +337,46 @@ func checkBounds(ctx context.Context, qs *q.Queries, repoID int64, fileCoordinat
 		return outOfRange("/coordinates", maxRepoSuites, "A repository has at most 64 suites.")
 	}
 	return nil
+}
+
+type createdSlot struct{}
+
+// createdSuites are the repositories a transaction attempt created a suite in. They rewind with a savepoint (meta.Rewindable).
+type createdSuites struct{ repos map[int64]bool }
+
+// Checkpoint implements meta.Rewindable.
+func (c *createdSuites) Checkpoint() func() {
+	saved := maps.Clone(c.repos)
+	return func() { c.repos = saved }
+}
+
+// created records that tx created a suite of the repository, whose suites holdSuiteCount then counts before the commit.
+func (g *group) created(tx meta.Tx, repoID int64) {
+	c, _ := tx.Value(createdSlot{}).(*createdSuites)
+	if c == nil {
+		c = &createdSuites{repos: map[int64]bool{}}
+		tx.SetValue(createdSlot{}, c)
+	}
+	c.repos[repoID] = true
+	g.raiser().GoesBy(tx, repoID)
+}
+
+// holdSuiteCount holds a transaction that created a suite of the repository to the bound of suites, one such transaction after the other:
+// the lock lasts to the end of the transaction, so the count, a later statement, sees every suite committed before it. A restore's replay
+// holds its entries to the bounds itself (beyondBounds).
+func (g *group) holdSuiteCount(ctx context.Context, tx meta.Tx, repoID int64) error {
+	c, _ := tx.Value(createdSlot{}).(*createdSuites)
+	if g.o.Replay || c == nil || !c.repos[repoID] {
+		return nil
+	}
+	if err := cluster.LockRepositoryKey(ctx, tx, cluster.LockDebCoordinates, repoID, true); err != nil {
+		return err
+	}
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	return checkSuiteCount(ctx, qs, repoID)
 }
 
 // Removed runs for the removal of an item of a local repository: change_seq of the file's suites rises, and with purge the rows go

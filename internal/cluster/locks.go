@@ -44,10 +44,11 @@ const (
 	// virtual repositories above the member (R-REPO-048, R-REPO-023,
 	// Q-REPO-624). Taken by LockRepositories only.
 	LockRepository int32 = 5
-	// LockDebRemoteCoordinates orders the record of the suites and components a Debian remote's cached files are listed in (R-DEB-025): a
-	// fill that records a file shares it, the parse of an index that writes the same records takes it exclusively. Second key = the
-	// repository's id. Taken by LockRepositoryKey only.
-	LockDebRemoteCoordinates int32 = 6
+	// LockDebCoordinates orders the coordinates of a Debian repository. In a remote, the record of the suites and components its cached
+	// files are listed in (R-DEB-025): a fill that records a file shares it, the parse of an index that writes the same records takes it
+	// exclusively. In a local one, the creation of a suite: a write that created one takes it exclusively before its commit and counts
+	// the suites (R-DEB-009). Second key = the repository's id. Taken by LockRepositoryKey only.
+	LockDebCoordinates int32 = 6
 	// LockDebRemoteDirectory serialises the writers of one release directory of a Debian remote: the fill of its release documents,
 	// their re-verification and the parse or the drop of an index the release lists (R-DEB-020, R-DEB-023). Second key = the id of the
 	// directory's row of lock_names. Taken by LockRepositoryName only.
@@ -209,8 +210,8 @@ func settingsKeys(ids []int64) ([]int32, error) {
 // The waits for the locks keyed by a repository's id or by a name in it. A name's lock may insert the name's row first, whose foreign key
 // waits for a change of the repository, so their clauses say both.
 var (
-	waitDebRemoteCoordinates = postgres.ChangeWait(LockCategoryDebRemoteCoordinates, "Another package or index of the same Debian repository is being stored")
-	nameLockWaits            = map[int32]postgres.LockWait{
+	waitDebCoordinates = postgres.ChangeWait(LockCategoryDebCoordinates, "Another package or index of the same Debian repository is being stored")
+	nameLockWaits      = map[int32]postgres.LockWait{
 		LockDebRemoteDirectory: postgres.ChangeWait(LockCategoryDebRemoteDirectory,
 			"The same directory of the Debian repository, or the repository itself, is being changed"),
 		LockGoModuleFold: postgres.ChangeWait(LockCategoryGoModuleFold,
@@ -218,10 +219,10 @@ var (
 	}
 )
 
-// LockRepositoryKey takes the lock of a category whose second key is a repository's id (LockDebRemoteCoordinates), shared or exclusive, to the
+// LockRepositoryKey takes the lock of a category whose second key is a repository's id (LockDebCoordinates), shared or exclusive, to the
 // end of the transaction. It works through a transaction-mode pooler.
 func LockRepositoryKey(ctx context.Context, tx meta.Tx, category int32, repoID int64, exclusive bool) error {
-	if category != LockDebRemoteCoordinates {
+	if category != LockDebCoordinates {
 		return fmt.Errorf("cluster: category %d is not keyed by a repository's id", category)
 	}
 	if repoID < 1 || repoID > math.MaxInt32 {
@@ -235,7 +236,7 @@ func LockRepositoryKey(ctx context.Context, tx meta.Tx, category int32, repoID i
 	if exclusive {
 		stmt = "SELECT pg_advisory_xact_lock($1::int, $2::int)"
 	}
-	return waitDebRemoteCoordinates.Take(ctx, func() error {
+	return waitDebCoordinates.Take(ctx, func() error {
 		_, err := ptx.Exec(ctx, stmt, category, int32(repoID)) //nolint:gosec // checked above: 1 to math.MaxInt32
 		return err
 	})

@@ -601,8 +601,8 @@ func TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor(t *testing.T) {
 			"R-DEB-025 a cached package, for an index of the repository", `SELECT pg_advisory_xact_lock(6, id::int) FROM quader.repositories WHERE key = $1`,
 			[]any{"wait-local"},
 			inTx(func(tx meta.Tx) error {
-				return cluster.LockRepositoryKey(bounded, tx, cluster.LockDebRemoteCoordinates, local, false)
-			}), "change_in_progress", "deb_remote_coordinates", "Another package or index of the same Debian repository is being stored",
+				return cluster.LockRepositoryKey(bounded, tx, cluster.LockDebCoordinates, local, false)
+			}), "change_in_progress", "deb_coordinates", "Another package or index of the same Debian repository is being stored",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

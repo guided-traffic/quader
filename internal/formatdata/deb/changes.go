@@ -62,6 +62,7 @@ func (g *group) raiser() indexjob.Raiser[rows.SuiteSeq] {
 		Enqueue:    g.enqueueDefault,
 		Replay:     g.o.Replay,
 		RaiseAbove: raiseVirtuals,
+		Settle:     g.holdSuiteCount,
 	}
 }
 

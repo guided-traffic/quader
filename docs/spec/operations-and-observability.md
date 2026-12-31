@@ -3901,7 +3901,7 @@ view (Q-OPS-17).
   - every Quader connection sets `application_name` to `quader:<replica>:<class>`, which maps a
     lock to its replica and connection class;
   - advisory locks use the two-key form, with the first key naming a registered category
-    (`lease`, `migration`, `config`, `repository`, `deb_remote_coordinates`, `deb_remote_directory`,
+    (`lease`, `migration`, `config`, `repository`, `deb_coordinates`, `deb_remote_directory`,
     `go_module_fold`, `repository_settings`). Category 2 (`fetch`) is retired and its number stays
     reserved; no lock of it appears in `pg_locks`, because flight locks are Valkey keys
     ([architecture.md](architecture.md) R-ARCH-017, R-ARCH-033), and the view never shows them.
@@ -3916,7 +3916,7 @@ view (Q-OPS-17).
   - `waitStart` for waiters;
   - `heldSince` for leases, taken from the replica registry (R-OPS-003); `null` where PostgreSQL
     does not record it.
-- **Filter.** `category` is `lease`, `migration`, `config`, `repository`, `deb_remote_coordinates`, `deb_remote_directory`,
+- **Filter.** `category` is `lease`, `migration`, `config`, `repository`, `deb_coordinates`, `deb_remote_directory`,
   `go_module_fold` or `repository_settings`; another value answers `422 validation_failed`.
 - Leases are held only by `worker` replicas (on `lease` connections), the migration lock by the
   migration Job, the restore Job or a backup run in its database phase

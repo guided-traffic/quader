@@ -589,7 +589,7 @@ func (p pgGenerations) swap(ctx context.Context, a ParseArgs, ref rows.IndexRef,
 		}
 		// The files the remote cached before this parse get the record a fill writes when the rows exist (R-DEB-025, Q-DEB-13); the lock
 		// waits for the fills that run now, whose files the record then reads, and a later fill reads these rows.
-		if err := cluster.LockRepositoryKey(ctx, tx, cluster.LockDebRemoteCoordinates, a.RepoID, true); err != nil {
+		if err := cluster.LockRepositoryKey(ctx, tx, cluster.LockDebCoordinates, a.RepoID, true); err != nil {
 			return err
 		}
 		recorded, err := qs.DebRecordParsedCoordinates(ctx, q.DebRecordParsedCoordinatesParams{

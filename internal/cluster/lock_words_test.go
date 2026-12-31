@@ -18,8 +18,8 @@ import (
 // by a repository or a name says what a request waited for in vain, 503 change_in_progress with the name the lock diagnostics show; the
 // repository locks take their words from the caller. No database, under 0.01 s.
 func TestR_ARCH_019_EveryAdvisoryLockWordsItsWait(t *testing.T) {
-	waits := map[string]postgres.LockWait{LockCategoryDebRemoteCoordinates: waitDebRemoteCoordinates}
-	names := map[string]string{LockCategoryDebRemoteCoordinates: LockCategoryDebRemoteCoordinates}
+	waits := map[string]postgres.LockWait{LockCategoryDebCoordinates: waitDebCoordinates}
+	names := map[string]string{LockCategoryDebCoordinates: LockCategoryDebCoordinates}
 	add := func(label, name, clause string) {
 		if first := []rune(clause + " ")[0]; !unicode.IsUpper(first) || strings.HasSuffix(clause, ".") {
 			t.Errorf("%s: the clause %q must begin the answer's sentence, which goes on after it", label, clause)

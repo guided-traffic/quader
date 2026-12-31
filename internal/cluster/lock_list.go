@@ -20,20 +20,20 @@ import (
 
 // The names of the categories as the diagnostics show them and as ?category= takes them.
 const (
-	LockCategoryLease                = "lease"
-	LockCategoryMigration            = "migration"
-	LockCategoryConfig               = "config"
-	LockCategoryRepository           = "repository"
-	LockCategoryDebRemoteCoordinates = "deb_remote_coordinates"
-	LockCategoryDebRemoteDirectory   = "deb_remote_directory"
-	LockCategoryGoModuleFold         = "go_module_fold"
-	LockCategoryRepositorySettings   = "repository_settings"
+	LockCategoryLease              = "lease"
+	LockCategoryMigration          = "migration"
+	LockCategoryConfig             = "config"
+	LockCategoryRepository         = "repository"
+	LockCategoryDebCoordinates     = "deb_coordinates"
+	LockCategoryDebRemoteDirectory = "deb_remote_directory"
+	LockCategoryGoModuleFold       = "go_module_fold"
+	LockCategoryRepositorySettings = "repository_settings"
 )
 
 // LockCategories are the names of the categories the diagnostics show, in the order of their numbers.
 func LockCategories() []string {
 	return []string{
-		LockCategoryLease, LockCategoryMigration, LockCategoryConfig, LockCategoryRepository, LockCategoryDebRemoteCoordinates,
+		LockCategoryLease, LockCategoryMigration, LockCategoryConfig, LockCategoryRepository, LockCategoryDebCoordinates,
 		LockCategoryDebRemoteDirectory, LockCategoryGoModuleFold, LockCategoryRepositorySettings,
 	}
 }
@@ -175,8 +175,8 @@ func lockItemOf(r q.ListAdvisoryLocksRow) (LockItem, bool) {
 		}
 	case LockRepository:
 		it.Category = LockCategoryRepository
-	case LockDebRemoteCoordinates:
-		it.Category = LockCategoryDebRemoteCoordinates
+	case LockDebCoordinates:
+		it.Category = LockCategoryDebCoordinates
 	case LockRepositorySettings:
 		it.Category = LockCategoryRepositorySettings
 	case LockDebRemoteDirectory, LockGoModuleFold:

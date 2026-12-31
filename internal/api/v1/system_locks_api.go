@@ -28,7 +28,7 @@ func (s *Server) ListSystemLocks(w http.ResponseWriter, r *http.Request, params 
 	if params.Category != nil {
 		if !params.Category.Valid() {
 			httpserver.Problem(w, r, refusedParam(errs.NotOneOf("category",
-				"lease", "migration", "config", "repository", "deb_remote_coordinates", "deb_remote_directory", "go_module_fold", "repository_settings")))
+				"lease", "migration", "config", "repository", "deb_coordinates", "deb_remote_directory", "go_module_fold", "repository_settings")))
 			return
 		}
 		category = string(*params.Category)

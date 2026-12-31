@@ -15282,7 +15282,7 @@ export interface components {
         };
         Lock: {
             /** @enum {string} */
-            category: "lease" | "migration" | "config" | "repository" | "deb_remote_coordinates" | "deb_remote_directory" | "go_module_fold" | "repository_settings";
+            category: "lease" | "migration" | "config" | "repository" | "deb_coordinates" | "deb_remote_directory" | "go_module_fold" | "repository_settings";
             /** @description The lease's registered name, the configuration object's name, the repository's id of a repository lock, of the lock of a repository's settings and of a Debian remote's coordinates, `<repository id>:<name>` of a Debian remote's release directory or a Go module path's fold, or the migration lock's key (`0`); an unregistered number, or a name whose row is not committed yet (its first lock) or gone, as its digits. */
             key: string;
             /** @description The replica or Job pod from the session's `application_name`; `null` for a session that does not name itself as Quader's. */
@@ -34312,7 +34312,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Only the locks of one category. */
-                category?: "lease" | "migration" | "config" | "repository" | "deb_remote_coordinates" | "deb_remote_directory" | "go_module_fold" | "repository_settings";
+                category?: "lease" | "migration" | "config" | "repository" | "deb_coordinates" | "deb_remote_directory" | "go_module_fold" | "repository_settings";
             };
             header?: never;
             path?: never;

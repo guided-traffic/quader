@@ -165,7 +165,8 @@ a new suite starts at 1 (the schema default), so it is not raised again by the u
 
 | Bound | Where | Answer |
 |---|---|---|
-| 32 coordinates per file, 64 suites per repository | after the rows are written: `checkBounds` of [local_store.go](../../internal/formatdata/deb/local_store.go) | 422 `out_of_range` |
+| 32 coordinates per file | after the rows are written: `checkBounds` of [local_store.go](../../internal/formatdata/deb/local_store.go) | 422 `out_of_range` |
+| 64 suites per repository | after the rows are written, and again in the commit step of a write that created a suite, under the lock `(6, id)`: `holdSuiteCount` | 422 `out_of_range` |
 | 32 components and 32 architectures per suite | the pre-commit step: `applySums` and `suitesFit` of [bounds.go](../../internal/formatdata/deb/bounds.go); a change of the settings in `IndexSettingsChanged` | 422 `out_of_range` |
 | 500,000 paragraphs and 1 GiB per index, an architecture's with `all`'s | the same step: `indexesFit`; a restore's replay skips it | 409 `deb_index_full` |
 
@@ -622,7 +623,7 @@ repository (`debRepositoryHook` in [wire_deb_virtual.go](../../internal/app/wire
 `DebRecordCheck`), `DebVirtualSuiteRows`, `DebVirtualsOfMember`, `DebVirtualLastBuild`, `DebVirtualsDue`, `DebRepositoryMeta`, `DebClaimsFingerprint`, `DebVirtualHeldLive`,
 `DebVirtualRecordedCandidates`, `DebVirtualRecordedFiles`, `DebVirtualCacheState`. The remote writes `deb_remote_coordinates` (migration 00192): the fill's `commitFill` through `RecordCoordinates`
 (`DebRecordCachedCoordinates`) when the file's index is parsed, the parse's `swap` (`DebRecordParsedCoordinates`) for files cached before it; the lock of category 6
-(`cluster.LockDebRemoteCoordinates`, the fill's shared, the parse's exclusive) orders the two, so a fill beside a parse is recorded by
+(`cluster.LockDebCoordinates`, the fill's shared, the parse's exclusive) orders the two, so a fill beside a parse is recorded by
 whichever commits second.
 
 **Who gets the cached-only index** (Q-DEB-148). The build writes it for every suite a remote member takes part in (`suiteMerge.cachedOnly`) and removes what a previous

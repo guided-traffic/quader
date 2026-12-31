@@ -5532,14 +5532,14 @@ func (e LocalSettingsPackageOwnership) Valid() bool {
 
 // Defines values for LockCategory.
 const (
-	LockCategoryConfig               LockCategory = "config"
-	LockCategoryDebRemoteCoordinates LockCategory = "deb_remote_coordinates"
-	LockCategoryDebRemoteDirectory   LockCategory = "deb_remote_directory"
-	LockCategoryGoModuleFold         LockCategory = "go_module_fold"
-	LockCategoryLease                LockCategory = "lease"
-	LockCategoryMigration            LockCategory = "migration"
-	LockCategoryRepository           LockCategory = "repository"
-	LockCategoryRepositorySettings   LockCategory = "repository_settings"
+	LockCategoryConfig             LockCategory = "config"
+	LockCategoryDebCoordinates     LockCategory = "deb_coordinates"
+	LockCategoryDebRemoteDirectory LockCategory = "deb_remote_directory"
+	LockCategoryGoModuleFold       LockCategory = "go_module_fold"
+	LockCategoryLease              LockCategory = "lease"
+	LockCategoryMigration          LockCategory = "migration"
+	LockCategoryRepository         LockCategory = "repository"
+	LockCategoryRepositorySettings LockCategory = "repository_settings"
 )
 
 // Valid indicates whether the value is a known member of the LockCategory enum.
@@ -5547,7 +5547,7 @@ func (e LockCategory) Valid() bool {
 	switch e {
 	case LockCategoryConfig:
 		return true
-	case LockCategoryDebRemoteCoordinates:
+	case LockCategoryDebCoordinates:
 		return true
 	case LockCategoryDebRemoteDirectory:
 		return true
@@ -15225,14 +15225,14 @@ func (e ListJobsParamsSort) Valid() bool {
 
 // Defines values for ListSystemLocksParamsCategory.
 const (
-	ListSystemLocksCategoryConfig               ListSystemLocksParamsCategory = "config"
-	ListSystemLocksCategoryDebRemoteCoordinates ListSystemLocksParamsCategory = "deb_remote_coordinates"
-	ListSystemLocksCategoryDebRemoteDirectory   ListSystemLocksParamsCategory = "deb_remote_directory"
-	ListSystemLocksCategoryGoModuleFold         ListSystemLocksParamsCategory = "go_module_fold"
-	ListSystemLocksCategoryLease                ListSystemLocksParamsCategory = "lease"
-	ListSystemLocksCategoryMigration            ListSystemLocksParamsCategory = "migration"
-	ListSystemLocksCategoryRepository           ListSystemLocksParamsCategory = "repository"
-	ListSystemLocksCategoryRepositorySettings   ListSystemLocksParamsCategory = "repository_settings"
+	ListSystemLocksCategoryConfig             ListSystemLocksParamsCategory = "config"
+	ListSystemLocksCategoryDebCoordinates     ListSystemLocksParamsCategory = "deb_coordinates"
+	ListSystemLocksCategoryDebRemoteDirectory ListSystemLocksParamsCategory = "deb_remote_directory"
+	ListSystemLocksCategoryGoModuleFold       ListSystemLocksParamsCategory = "go_module_fold"
+	ListSystemLocksCategoryLease              ListSystemLocksParamsCategory = "lease"
+	ListSystemLocksCategoryMigration          ListSystemLocksParamsCategory = "migration"
+	ListSystemLocksCategoryRepository         ListSystemLocksParamsCategory = "repository"
+	ListSystemLocksCategoryRepositorySettings ListSystemLocksParamsCategory = "repository_settings"
 )
 
 // Valid indicates whether the value is a known member of the ListSystemLocksParamsCategory enum.
@@ -15240,7 +15240,7 @@ func (e ListSystemLocksParamsCategory) Valid() bool {
 	switch e {
 	case ListSystemLocksCategoryConfig:
 		return true
-	case ListSystemLocksCategoryDebRemoteCoordinates:
+	case ListSystemLocksCategoryDebCoordinates:
 		return true
 	case ListSystemLocksCategoryDebRemoteDirectory:
 		return true

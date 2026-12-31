@@ -128,7 +128,7 @@ cannot set one.
 ## Who holds a lock
 
 `GET /api/v1/system/locks` (`settings:read`) lists the locks replicas hold or wait for. Each has its `category`
-(`lease`, `migration`, `config`, `repository`, `deb_remote_coordinates`, `deb_remote_directory`, `go_module_fold`,
+(`lease`, `migration`, `config`, `repository`, `deb_coordinates`, `deb_remote_directory`, `go_module_fold`,
 `repository_settings`), `replica`, `class` and `granted`, `heldSince` for a lease and `waitStart` for a waiter. Its `key` is a lease's
 name, a repository's id, or `<repository id>:<name>` for a Debian remote's release directory and a Go module path's fold.
 `?category=lease` narrows it. If a job does not start, this shows which replica holds its lease.
