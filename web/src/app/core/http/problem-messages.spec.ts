@@ -125,6 +125,12 @@ describe('describeProblem', () => {
     expect(inGerman(plain)).toBe('Der Suchtext muss 2 bis 512 Zeichen lang sein.');
   });
 
+  it('R-UI-042 R-STOR-040 a cleanup run without a waiting place says that runs wait, and nothing of requests or seconds', () => {
+    const refused = new ApiError(429, { code: 'cleanup_queue_full', detail: 'As many cleanup runs of the project web wait as cleanup.queue_size allows (2).' }, 'rid-1', 60);
+    expect(describeProblem(refused)).toEqual({ text: 'As many cleanup runs are waiting as may wait. Try again once one has ended.', known: true });
+    expect(inGerman(() => describeProblem(refused).text)).toBe('Es warten so viele Aufräumläufe, wie warten dürfen. Versuchen Sie es erneut, sobald einer beendet ist.');
+  });
+
   it('R-UI-042 a lost connection and a rate limit with a wait time are described', () => {
     expect(describeProblem(new ApiError(0, null, null)).text).toContain('could not be reached');
     expect(describeProblem(new ApiError(429, { code: 'rate_limited' }, null, 7)).text).toContain('7');

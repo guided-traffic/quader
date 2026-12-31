@@ -94,6 +94,9 @@ export function describeProblem(error: ApiError): ProblemText {
       return known($localize`:@@problem.invalid_cursor:The list changed while you were paging. Start again from the first page.`);
     case 'rate_limited':
       return known(rateLimited(error.retryAfterSeconds));
+    case 'cleanup_queue_full':
+      // A 429 that is no rate limit: the places of the waiting runs are taken. Its Retry-After is a guess, so no seconds are said.
+      return known($localize`:@@problem.cleanup_queue_full:As many cleanup runs are waiting as may wait. Try again once one has ended.`);
     case 'upstream_error':
       return known($localize`:@@problem.upstream_error:An upstream service did not answer correctly.`);
     case 'unavailable':

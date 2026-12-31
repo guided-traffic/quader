@@ -12462,3 +12462,11 @@ Measured on the second development machine (`darwin/arm64`) [V].
 |---|---|---|---|---|
 | Web unit, `pipeline-picker.spec.ts`, `ansible-docs.spec.ts` | a text one over the bound in each field, and one character of two units | below 0.2 s together | texts below 1 KB | none measurable |
 | Web unit, `problem-messages.spec.ts` | the sentence of `invalid_query` in both languages | milliseconds | none | none measurable |
+
+## 763. What the words of a full cleanup queue add (SRF-CLEANFULL-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `problem-messages.spec.ts`, `cleanup.spec.ts` | the sentence in both languages; a refused **Run now** shows it | below 0.1 s together | none | none measurable |

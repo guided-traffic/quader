@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { describe, expect, it } from 'vitest';
 import { CleanupApi, ScheduledDeletion } from '../../api/cleanup-api';
+import { ApiError } from '../../api/problem';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { RepositoriesApi } from '../../api/repositories-api';
@@ -251,6 +252,22 @@ describe('A cleanup rule\'s page (R-STOR-041, R-STOR-042)', () => {
       'A deleted version cannot be brought back from here. The newest version of every package stays.',
     ]);
     expect(cleanup(get).calls.map((c) => c.op)).toEqual(['execute']);
+  });
+
+  it('R-STOR-040 Run now without a waiting place says that runs are waiting, not that there were too many requests', async () => {
+    const detail = 'As many cleanup runs of the project web wait as cleanup.queue_size allows (2); try again once runs have ended.';
+    const { root, fixture } = await renderScreen(CleanupRulePage, {
+      inputs: { project: 'web', key: 'npm-internal', rule: 'stale-versions' },
+      setup: (g) => {
+        seeded(g).failure = new ApiError(429, { code: 'cleanup_queue_full', status: 429, detail }, 'rid-1', 60);
+      },
+    });
+    await answerOf(fixture, () => button(root, 'Run now').click());
+    const notice = text(root.querySelector('quader-error-notice')!);
+    expect(notice).toContain('As many cleanup runs are waiting as may wait. Try again once one has ended.');
+    // The number and the setting's name are the administrator's, in the server's text.
+    expect(notice).toContain('cleanup.queue_size');
+    expect(notice).not.toContain('Too many requests');
   });
 
   it('R-STOR-042 a run names how many versions it kept, and its Details say why for each, one row per version', async () => {
