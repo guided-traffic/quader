@@ -16,6 +16,7 @@ import { ApiError } from '../../api/problem';
 import { asApiError } from '../../shared/paged-resource';
 import { ActiveOption, heldEnter, optionDomId } from '../../shared/ui/active-option';
 import { Loading } from '../../shared/ui/loading';
+import { SHORT_SEARCH_MAX, SearchText, SearchTextHint } from '../../shared/ui/search-text';
 
 /** One entry the field offers: its identity, what its row shows and a mark such as "Protected". */
 export interface PickOption {
@@ -68,7 +69,7 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
 @Component({
   selector: 'quader-ci-pick-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Loading],
+  imports: [Loading, SearchText, SearchTextHint],
   template: `
     <div class="field">
       <label class="field-label" [for]="inputId">{{ label() }}</label>
@@ -98,8 +99,10 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
               [attr.aria-expanded]="open()"
               [attr.aria-controls]="listId"
               [attr.aria-activedescendant]="activeId()"
-              [attr.aria-describedby]="hint() ? inputId + '-hint' : null"
+              [attr.aria-describedby]="describedBy()"
               [attr.placeholder]="placeholder()"
+              [quaderSearchText]="text()"
+              [searchTextMax]="searchMax"
               [value]="text()"
               (input)="type($any($event.target).value)"
               (focus)="openList()"
@@ -110,6 +113,9 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
         </div>
         @if (open()) {
           <div #popup class="popup" popover="manual" (mousedown)="$event.preventDefault()">
+            @if (bound(); as b) {
+              <quader-search-text-hint [of]="b" />
+            }
             <div role="listbox" class="list" [id]="listId" [attr.aria-label]="label()" [attr.aria-busy]="loading() ? 'true' : null">
               @for (o of items(); track o.key; let i = $index) {
                 <div
@@ -296,6 +302,9 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
       color: var(--quader-text-muted);
       font: var(--quader-type-body-small);
     }
+    quader-search-text-hint:not(:empty) {
+      padding: var(--quader-space-2);
+    }
     .state {
       margin: 0;
       padding: var(--quader-space-2);
@@ -326,6 +335,14 @@ export class PickField {
   protected readonly inputId = `ci-pick-${nextId++}`;
   protected readonly listId = `${this.inputId}-list`;
   protected readonly text = signal('');
+  /** The most characters every search of the picker takes (R-CI-038). */
+  protected readonly searchMax = SHORT_SEARCH_MAX;
+  /** The bound of the field's text; null while a chosen entry stands in its place. */
+  protected readonly bound = viewChild(SearchText);
+  protected readonly describedBy = computed(() => {
+    const ids = [this.hint() ? `${this.inputId}-hint` : '', this.bound()?.hintId() ?? ''].filter(Boolean);
+    return ids.length ? ids.join(' ') : null;
+  });
   protected readonly open = signal(false);
   protected readonly items = signal<readonly PickOption[]>([]);
   protected readonly next = signal<string | null>(null);

@@ -1,5 +1,17 @@
 import { ApiError } from '../../api/problem';
+import { clearTranslations, loadTranslations } from '@angular/localize';
+import { germanTranslations } from '../../testing/german';
 import { describeProblem } from './problem-messages';
+
+/** What `read` answers with the German texts of the build. */
+function inGerman<T>(read: () => T): T {
+  loadTranslations(germanTranslations());
+  try {
+    return read();
+  } finally {
+    clearTranslations();
+  }
+}
 
 describe('describeProblem', () => {
   it('R-UI-042 translates a known code and ignores the English detail', () => {
@@ -103,6 +115,14 @@ describe('describeProblem', () => {
     for (const [code, text] of Object.entries(sentences)) {
       expect(describeProblem(new ApiError(503, { code, detail: 'The server says more.' }, 'rid-1', 1))).toEqual({ text, known: true });
     }
+  });
+
+  it('R-UI-042 R-ANS-036 a search text the documentation does not take is said with its bounds, in both languages', () => {
+    const refused = new ApiError(422, { code: 'invalid_query', detail: 'The search text has at least 2 and at most 512 characters.' }, 'rid-1');
+    const plain = (): string => describeProblem(refused).text.replaceAll('\u00a0', ' ');
+    expect(describeProblem(refused).known).toBe(true);
+    expect(plain()).toBe('The search text must have 2 to 512 characters.');
+    expect(inGerman(plain)).toBe('Der Suchtext muss 2 bis 512 Zeichen lang sein.');
   });
 
   it('R-UI-042 a lost connection and a rate limit with a wait time are described', () => {

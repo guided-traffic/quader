@@ -331,6 +331,24 @@ describe('The Documentation tab of an Ansible collection', () => {
       expect(r.root.querySelector('[data-testid="docs-no-match"]')).toBeNull();
     });
 
+    it('R-UI-060 R-API-011 a longer text is cut to the 512 characters the search takes, and the hint under the field says so', async () => {
+      const r = await open();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      type(searchBox(r), 'n'.repeat(513));
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+      expect(navigate).toHaveBeenCalledWith([], { queryParams: { q: 'n'.repeat(512) }, queryParamsHandling: 'merge', replaceUrl: true });
+      vi.useRealTimers();
+      await settle(r.fixture);
+      expect(text(document.getElementById(searchBox(r).getAttribute('aria-describedby')!)!)).toMatch(/^The text was cut to 512\s+characters/);
+    });
+
+    it('R-UI-060 one character that takes two units of a script is one character, as the server counts it', async () => {
+      const r = await open({ q: '\u{1F50D}' });
+      expect(r.fake.docCalls.filter((c) => c.startsWith('tree'))).toEqual(['tree']);
+      expect(live(r)).toBe('Enter at least 2 characters to search.');
+    });
+
     it('R-UI-060 a search with no match says so in the pane instead of showing an empty tree', async () => {
       const r = await open({ q: 'zzzz' });
       expect(text(r.root.querySelector('[data-testid="docs-no-match"]')!)).toContain('No entries match');

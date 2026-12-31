@@ -52,6 +52,12 @@ span.tree-row {
     flex: none;
   }
 
+  // The hint of a cut text stands right under its field at every width, before the count.
+  quader-search-text-hint {
+    flex: none;
+    order: 0;
+  }
+
   .match-count {
     align-self: flex-end;
     margin: 0;

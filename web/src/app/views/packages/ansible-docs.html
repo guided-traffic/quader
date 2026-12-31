@@ -114,11 +114,15 @@
                 i18n-aria-label="@@docs.search.label"
                 placeholder="Search the documentation"
                 i18n-placeholder="@@docs.search.label"
+                #bound="quaderSearchText"
+                [quaderSearchText]="draft()"
+                [searchTextMax]="searchMax"
                 [value]="draft()"
                 (input)="onInput($any($event.target).value)"
                 (keydown.escape)="clear()"
               />
             </label>
+            <quader-search-text-hint [of]="bound" />
             <p class="pane-count match-count" role="status">{{ matchText() }}</p>
           </div>
         </div>

@@ -12453,3 +12453,12 @@ Measured on the second development machine (`darwin/arm64`) [V].
 |---|---|---|---|---|
 | Web unit, `repository-names.spec.ts` | the note, **Load again** and the row's words, in cases that were there | below 0.1 s | none | none measurable |
 | Component states, `repository-names.states.spec.ts` | the field **Applies** holds its longest choice; the section without the owners: two widths, two languages | 1.2 s a language | none | the component states, below 3 s |
+
+## 762. What the bound of the last search fields adds (SRF-FIELDBOUND-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `pipeline-picker.spec.ts`, `ansible-docs.spec.ts` | a text one over the bound in each field, and one character of two units | below 0.2 s together | texts below 1 KB | none measurable |
+| Web unit, `problem-messages.spec.ts` | the sentence of `invalid_query` in both languages | milliseconds | none | none measurable |

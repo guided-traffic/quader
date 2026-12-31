@@ -4,8 +4,10 @@ import { textFold } from '../text-fold';
 
 /** The most characters a search text of a list holds, `q` and `keyword` (R-API-011, `SearchTextMax` of the server's edge/list.go). */
 export const SEARCH_TEXT_MAX = 256;
-/** The most characters the suggestions, the file search by name and the documentation search take. */
+/** The most characters the suggestions, the file search by name, the search of the documentation and the picker of CI take. */
 export const SHORT_SEARCH_MAX = 100;
+/** The most characters the search in a version's documentation takes (R-ANS-036, `rows.MaxDocQueryLength` of the server). */
+export const DOC_SEARCH_MAX = 512;
 
 /** The characters of a text as the server counts them, by code point: an emoji is one, where `maxlength` and `length` count two. */
 export function characters(text: string): number {

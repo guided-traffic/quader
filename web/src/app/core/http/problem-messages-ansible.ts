@@ -1,7 +1,7 @@
 /**
  * The codes a publish of an Ansible Galaxy collection is refused with before its archive was read (formats/ansible.md R-ANS-007,
- * R-ANS-008, R-ANS-061), and those of a signature added to a version (signatures.md R-SIG-031): what the dialogs Upload collection and
- * Add signature say in the reader's language; the notice keeps the server's own sentence, which names what was refused, among its facts
+ * R-ANS-008, R-ANS-061), those of a signature added to a version (signatures.md R-SIG-031) and that of the search in its documentation
+ * (R-ANS-036): what the dialogs Upload collection and Add signature and the tab Documentation say in the reader's language; the notice keeps the server's own sentence, which names what was refused, among its facts
  * (R-UI-216).
  */
 export function describeAnsibleProblem(code: string | null): string | null {
@@ -14,6 +14,9 @@ export function describeAnsibleProblem(code: string | null): string | null {
       return $localize`:@@problem.ansible_sha256_mismatch:The archive that arrived is not the one that was sent. Nothing was stored; upload it again.`;
     case 'ansible_invalid_request':
       return $localize`:@@problem.ansible_invalid_request:The server could not read the upload as a collection archive.`;
+    case 'invalid_query':
+      // The search in a version's documentation (R-ANS-036): its field holds the bound, so only an address made by hand asks this.
+      return $localize`:@@problem.invalid_query:The search text must have 2\u00a0to\u00a0512\u00a0characters.`;
     case 'shadows_remote_package':
       return $localize`:@@problem.shadows_remote_package:A remote repository serves a package of this name to the same clients. A version published here is served to them in front of the remote repository's; that needs someone who manages the repository.`;
     case 'signature_invalid':

@@ -41,10 +41,11 @@ import { PackageReadmeView } from './package-readme';
 import { Loading } from '../../shared/ui/loading';
 import { formatCount } from '../../shared/format-count';
 import { Count, CountPill } from '../../shared/ui/figure';
+import { DOC_SEARCH_MAX, SearchText, SearchTextHint, characters } from '../../shared/ui/search-text';
 
 /** The silence after the last key before a search is sent (Q-UI-243). */
 export const SEARCH_DEBOUNCE_MS = 300;
-/** A search text shorter than this is not sent (R-ANS-036). */
+/** A search text of fewer characters than this is not sent (R-ANS-036). */
 export const SEARCH_MIN_LENGTH = 2;
 
 type DocPage =
@@ -73,6 +74,8 @@ type DocPage =
     ErrorNotice,
     PackageReadmeView,
     AnsibleDocEntry,
+    SearchText,
+    SearchTextHint,
   ],
   templateUrl: './ansible-docs.html',
   styleUrl: './ansible-docs.scss',
@@ -110,14 +113,15 @@ export class AnsibleDocs {
 
   /** The text of the search field; the URL follows it 300 ms after the last key. */
   protected readonly draft = signal('');
+  protected readonly searchMax = DOC_SEARCH_MAX;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   /** The search text that is in the URL and long enough to be sent. */
   protected readonly committed = computed<string | null>(() => {
     const t = (this.q() ?? '').trim();
-    return t.length >= SEARCH_MIN_LENGTH ? t : null;
+    return characters(t) >= SEARCH_MIN_LENGTH ? t : null;
   });
-  protected readonly tooShort = computed(() => this.draft().trim().length === 1);
+  protected readonly tooShort = computed(() => characters(this.draft().trim()) === 1);
 
   protected readonly state = computed(() => this.tree()?.state ?? null);
 
@@ -345,7 +349,7 @@ export class AnsibleDocs {
 
   private commit(): void {
     const text = this.draft().trim();
-    const next = text.length >= SEARCH_MIN_LENGTH ? text : null;
+    const next = characters(text) >= SEARCH_MIN_LENGTH ? text : null;
     if (next === this.committed()) return;
     void this.router.navigate([], { queryParams: { q: next }, queryParamsHandling: 'merge', replaceUrl: true });
   }

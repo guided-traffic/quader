@@ -99,6 +99,23 @@ describe('The pipeline picker (R-UI-281, R-CI-038)', () => {
     expect(text(root)).toContain('ref = refs/heads/release/1.x');
   });
 
+  it('R-UI-281 R-API-011 a longer text is cut to the 100 characters the provider is searched with, and the hint in the list describes the field', async () => {
+    const { root, fixture, get } = await renderScreen(MappingEditor, {
+      inputs: { issuer: 'gh' },
+      capabilities: ['ci:read', 'ci:write'],
+      setup: (g) => ci(g).issuers.push(github),
+    });
+    buttonByText(root, 'Pick from GitHub…').click();
+    await settle(fixture);
+    const tenant = fields()[0]!.querySelector('input') as HTMLInputElement;
+    await answerOf(fixture, () => type(tenant, 'n'.repeat(101)), PICK_DEBOUNCE_MS);
+    expect(tenant.value).toHaveLength(100);
+    expect(accounts(get).calls.at(-1)).toMatch(/^tenants .* n{100}$/);
+    const described = document.getElementById(tenant.getAttribute('aria-describedby')!)!;
+    expect(described.closest('.popup')).not.toBeNull();
+    expect(text(described)).toMatch(/^The text was cut to 100\s+characters/);
+  });
+
   it('R-UI-281 a write pick on Bitbucket shows the note of R-CI-032, names its branch and lists the issuer\'s workspace alone', async () => {
     const { root, fixture, get } = await renderScreen(MappingEditor, {
       inputs: { issuer: 'bb', mapping: 'bb-publish' },

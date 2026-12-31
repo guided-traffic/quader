@@ -2386,7 +2386,7 @@ The drawer is 24rem wide unless its input `width` names another CSS length; the 
   ```
 
   `quaderSearchText` is the text the screen keeps, so the hint goes with it; `[searchTextMax]` sets another bound (`SHORT_SEARCH_MAX`,
-  100). The directive cuts in the capture phase, before the template's `(input)` hears the text.
+  100; `DOC_SEARCH_MAX`, 512). The directive cuts in the capture phase, before the template's `(input)` hears the text.
 - **The drawer** is the CDK dialog at the window's right edge (`Dialog.open` of a template, `panelClass` `quader-drawer`): the
   focus on its heading and trapped, Escape and the backdrop close it through `close()`, so it slides out before the CDK removes it
   (`closing` on the pane), the focus returns to the opener, the page does not scroll. Its content is projected, so the screen's

@@ -8616,7 +8616,7 @@ the tab is wiki content and follows the wiki check of [R-ANS-037](formats/ansibl
   stands after it, only when its archive names entry points, and there is no tab **Contents**.
 - **Addressing.** The open page is the query parameter `doc` of the package URL (`README.md`, `module/<name>`, `filter/<name>`, `role/<name>`, `file/<name>`); the search text is `q`;
   a link, a reload and the back button restore both. Changing the version or the repository resets `doc` and `q`. An unknown `doc` shows the first page and no error.
-- **Requests.** The tree is one call of `getPackageVersionDocs` per version, repeated only for a search (300 ms after the last key, at least 2 characters); a page is one call of
+- **Requests.** The tree is one call of `getPackageVersionDocs` per version, repeated only for a search (300 ms after the last key, 2 to 512 characters, a longer text cut there, Q-UI-2626); a page is one call of
   `getPackageVersionDocEntry` or `getPackageVersionDocFile`; nothing is requested for a tab that is not shown, and `include` of the version details is not used to learn the state.
 - **Pages** are R-UI-061. **States**: `pending` shows "The documentation of this version is being fetched." and a refresh action; `unavailable` shows the reason in words
   (upstream error, too large, invalid document); both show the changelog of the archive under their sentence when the tree names one
@@ -49412,9 +49412,10 @@ name outside a detail; `acme-20251224.gem`, whose digits are its version, stays 
 
 Status: **Decided by the development agent** on 2026-12-24 (package SRL-LISTTEXT-1) — selected from the options below; it stands until the
 owner objects. Built: `SearchText` and `SearchTextHint` of [search-text.ts](../../web/src/app/shared/ui/search-text.ts), used by the lists'
-head, the top bar's search, the audit log's search, the principal field, the search of a Debian package's files, the packages' **Keyword**
-and the filter of the delivery rules. Tests: web unit `search-text.spec.ts`, one case each in `search-field.spec.ts`,
-`search-results.spec.ts`, `search-files.spec.ts`, `audit-log.spec.ts` and `principal-field.spec.ts`; the state `search-text-cut` of
+head, the top bar's search, the audit log's search, the principal field, the search of a Debian package's files, the packages' **Keyword**,
+the filter of the delivery rules, the pick lists of CI (100) and the search in a version's documentation (512). Tests: web unit
+`search-text.spec.ts`, one case each in `search-field.spec.ts`, `search-results.spec.ts`, `search-files.spec.ts`, `audit-log.spec.ts`,
+`principal-field.spec.ts`, `pipeline-picker.spec.ts` and `ansible-docs.spec.ts`; the state `search-text-cut` of
 `search-text.states.spec.ts`.
 
 Context: a list's search text holds at most 256 characters
@@ -49439,8 +49440,8 @@ showed the server's refusal as a red notice, in English on a German screen too, 
 **Choice:** (a) and (a). The hint stands under a list's field, and first in the open list of a field that has one, because the list would
 cover it. It describes the field (`aria-describedby`), a screen reader hears it once, and it goes when the text changes; until then
 nothing of it stands in the page. A NUL is dropped in silence. A text being composed with an input method is cut when the composition
-ends. The trash's field takes a path and has no bound. A search address made by hand or by another program with a longer text still shows
-the server's refusal. **Applied in the spec:** R-API-011,
+ends. The trash's field takes a path and has no bound. A search address made by hand or by another program with a longer text shows
+the server's refusal, in the reader's language (`validation_failed`, `invalid_query`). **Applied in the spec:** R-API-011,
 R-UI-095, R-UI-098, R-UI-100, R-UI-150.
 
 ### Q-UI-2720 · A shown curl command quotes every value, and is shown for any project
