@@ -1229,13 +1229,13 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
     weighted sizes: the rendition cache, the reading cache, the two metadata caches, the pass-through cache and the
     smaller ones), read with every heap sample, are subtracted from 0.8 × `L`, not their byte
     budgets (`cache.rendition_bytes`, `cache.reading_bytes`, `proxy.metadata_cache_bytes`,
-    `proxy.merged_metadata_cache_bytes`, `proxy.query_cache_bytes`: 776 MiB with the defaults,
-    Q-ARCH-243, Q-ARCH-270, Q-ARCH-72520). A cache that is full takes what its budget says; one that is empty
+    `proxy.merged_metadata_cache_bytes`, `proxy.query_cache_bytes`, 776 MiB with the defaults, and 288 MiB of
+    caches without a setting, Q-ARCH-243, Q-ARCH-270, Q-ARCH-72520). A cache that is full takes what its budget says; one that is empty
     takes nothing. The growth of a cache after a request was admitted is the heap gate's (H-539).
   - **Slots.** `quader_http_memory_slots` is (0.8 × `L` − the caches' bytes) ÷ the request bytes,
     at least one, in downloads of a large object. With empty caches a 1 GiB container (`L` =
     870 MiB) has 1,114 slots, 256 MiB has 278, and the chart's 2 GiB 2,228; with the caches full
-    (776 MiB) 1 GiB has one and 2 GiB 986, which is what the chart checks (R-HA-029, Q-HA-70).
+    (1,064 MiB) 1 GiB has one and 2 GiB 525, which is what the chart checks (R-HA-029, Q-HA-70).
     `quader_http_memory_slots_in_use` is the charges in the same unit, rounded up.
   - **Work memory is charged before the work** ([Q-ARCH-1080](#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)).
     What a request's own work holds beside its download is charged to its ticket before the work
@@ -1371,7 +1371,7 @@ Acceptance criteria:
   (`test/integration/overload`, `TestMemoryAdmission`).
 - A replica with `runtime.memory_limit_bytes` of 1 GiB and the default caches, still empty, and 300
   concurrent downloads of a 1 MiB file whose clients do not read: none is shed, although the
-  caches' budgets (776 MiB) would have left one slot under Q-ARCH-240, and every download completes
+  caches' budgets (1,064 MiB) would have left one slot under Q-ARCH-240, and every download completes
   with its bytes (`TestBurstBesideEmptyCaches`).
 - A replica whose cgroup has the memory limit it was configured with starts a response only while the
   send buffers of the started responses (twice `server.send_buffer` each) and what the kernel holds
@@ -11559,8 +11559,23 @@ count is a promise and not an estimate. A start with budgets above 80 % of `L` a
 refuses a pod that would have fewer than 64 slots. The reading cache is a fifth budget since [Q-ARCH-72520](#q-arch-72520--the-readings-have-a-budget-of-their-own-of-128-mib). The development agent revisits this if a cache without a byte budget is added (it would
 need one) or if measurements show a cache's overhead well above its budget.
 
+The caches without a setting are counted since 2026-12-31, 288 MiB together. The replica reads every budget from its cache registry once
+its parts have registered their caches (`checkCacheBudgets`), the chart has the 288 MiB as one number, and a test compares the two:
+
+| Cache | Bound |
+|---|---|
+| Hugging Face's listings, its documents | 128 MiB, 32 MiB |
+| Rendered README and documentation pages | 32 MiB |
+| NuGet's vulnerability pages | 32 MiB |
+| A visitor's version reports | 32 MiB |
+| Tiles of Go's checksum database | 16 MiB |
+| Zip directories of VS Code extensions | 16 MiB |
+
+A cache bounded by its number of entries alone is in no budget.
+
 **Applied in the spec:** R-ARCH-005 (memory slots); [ha-and-helm.md](ha-and-helm.md) R-HA-029 and Q-HA-70 (the chart's check). Code:
-`cacheBudgets` in `internal/app/memory.go`, `MemoryGuardConfig.Reserved` in `internal/httpserver/memory.go`, `_validate.tpl`.
+`cacheBudgets` in `internal/app/memory.go`, `$reserved` and `$fixedCaches` in `_validate_roles.tpl`. Test:
+`TestR_HA_036_EveryCacheBoundedInBytesIsInTheBudget`.
 
 ### Q-ARCH-250 · A p99 bound in microseconds is a nightly gate, and the per-change test asserts allocations and the median
 
@@ -16418,7 +16433,9 @@ or 64 send buffers, which lets a limit as small as 137 MiB through with the cach
 | (b) A refusal at start | The binary decides | Every way of running is covered | An estimate turns into an outage at start, while the heap gate still sheds what the slots let through |
 | (c) Subtract the replica's own bytes from the slots' share (Q-ARCH-1073 (d)) | Fewer slots | Small containers get a true count | Changes the admission's arithmetic for containers below every default of the chart |
 
-**Choice:** (a). The figure is `replicaOwnBytes` of [memory.go](../../internal/app/memory.go) (`ownMemoryLeft`) and `$own` of
+**Choice:** (a). Since 2026-12-31 the chart needs no check of its own for it: the low-water mark must hold the 288 MiB of the caches without a
+setting too (Q-ARCH-243), so every limit that passes there, 592 MiB at the least, leaves 100 MiB beside the slots. The binary's
+warning stays. The figure is `replicaOwnBytes` of [memory.go](../../internal/app/memory.go) (`ownMemoryLeft`) and `$own` of
 [_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl). **Revisit** when a measurement of the idle replica exceeds
 64 MiB by more than its spread, or when the admission's arithmetic changes. **Applied in the spec:** R-HA-036, R-HA-029's table
 ([ha-and-helm.md](ha-and-helm.md)).
@@ -24172,7 +24189,7 @@ prefer anyone. A client that keeps as many requests open as the replica has slot
 downloads it reads at a trickle or uploads it sends at one, gets every other request answered `503`
 until its own end. `server.transfer_stall_timeout` ends a request that moves no byte for 60 s, not
 one that moves a byte now and then. The number to reach is the charge of a large download in slots, which the bytes in the caches lower (Q-ARCH-328):
-2,228 on the chart's 2 GiB container with empty caches, 986 with the default caches full, and one on 1 GiB with full caches, where `server.max_in_flight` alone allowed 4,096.
+2,228 on the chart's 2 GiB container with empty caches, 525 with the default caches full, and one on 1 GiB with full caches, where `server.max_in_flight` alone allowed 4,096.
 
 What makes it real: a listener reachable by an unauthenticated client, a repository readable
 anonymously or a token with `read`, and enough connections from one place. Rate limits (step 7)
@@ -24209,9 +24226,9 @@ Stage: the memory slots of R-ARCH-005 step 4 (Q-ARCH-328), on every client liste
 
 Live for every such installation whose caches are not yet full. Subject: the memory headroom of the replica between the high-water mark and the container limit.
 
-The charges count the bytes the caches held at the last heap sample (every 50 ms) and the requests admitted since. A cache that grows afterwards, because admitted requests fill it, takes memory the admission has already given to those requests: the sum can pass 0.8 × `L` by what the caches grow, at most their budgets less what they held (776 MiB with the defaults). The heap gate closes when the live heap reaches 0.8 × `L` and refuses new requests until it falls below 0.7 × `L`; the 20 % between the mark and `L` is what carries the replica meanwhile (the 15 % that R-HA-036 keeps between `L` and the container limit is the kernel's share since Q-ARCH-500, of which 20 % is left beyond its own mark). Before Q-ARCH-328 the full budgets were reserved, so the sum held by construction (Q-ARCH-243).
+The charges count the bytes the caches held at the last heap sample (every 50 ms) and the requests admitted since. A cache that grows afterwards, because admitted requests fill it, takes memory the admission has already given to those requests: the sum can pass 0.8 × `L` by what the caches grow, at most their budgets less what they held (1,064 MiB with the defaults). The heap gate closes when the live heap reaches 0.8 × `L` and refuses new requests until it falls below 0.7 × `L`; the 20 % between the mark and `L` is what carries the replica meanwhile (the 15 % that R-HA-036 keeps between `L` and the container limit is the kernel's share since Q-ARCH-500, of which 20 % is left beyond its own mark). Before Q-ARCH-328 the full budgets were reserved, so the sum held by construction (Q-ARCH-243).
 
-What makes it real: a burst of requests that fill the metadata caches while many downloads are held, on a container whose limit leaves less than the growth: a 1 GiB container with the default 776 MiB of budgets. Mitigation today: the heap gate, the 64-slot floor of the chart's check (R-HA-029) computed with the full budgets, and smaller cache budgets. What would close it is a cache that charges its growth to the guard before it inserts (option (e) of Q-ARCH-328).
+What makes it real: a burst of requests that fill the metadata caches while many downloads are held, on a container whose limit leaves less than the growth: a 1 GiB container with the default 1,064 MiB of budgets. Mitigation today: the heap gate, the 64-slot floor of the chart's check (R-HA-029) computed with the full budgets, and smaller cache budgets. What would close it is a cache that charges its growth to the guard before it inserts (option (e) of Q-ARCH-328).
 
 ### H-517 · The cut into roles separates the login secrets, not the data credentials
 

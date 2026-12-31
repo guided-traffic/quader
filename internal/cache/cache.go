@@ -277,5 +277,5 @@ func (c *Cache[K, V]) flush(reason string) {
 func (c *Cache[K, V]) stats() Stats {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return Stats{Name: c.name, Entries: c.lru.Len(), Bytes: c.bytes}
+	return Stats{Name: c.name, Entries: c.lru.Len(), Bytes: c.bytes, MaxBytes: c.o.MaxBytes}
 }

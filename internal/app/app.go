@@ -160,6 +160,8 @@ type App struct {
 	clientTLS *httpserver.ListenerTLS
 	// memGuard is the memory guard every endpoint's chain, every remote's fetch and every job shares (memory.go).
 	memGuard *httpserver.MemoryGuard
+	// goLimit is the Go memory limit in effect, 0 when none is known (R-HA-036).
+	goLimit int64
 	// conns is what the client listeners hold open together (Q-ARCH-40690); nil without a known memory limit.
 	conns *httpserver.ConnectionBudget
 
@@ -558,6 +560,7 @@ func (a *App) bootstrap(ctx context.Context) error {
 	// Step 8, the domain areas, was part of the list as well. Close the start-up
 	// registries before the replica serves.
 	a.freezeRegistries()
+	a.checkCacheBudgets()
 	a.startGauges(ctx)
 
 	// A moved binding of a Bastion's host reaches the Bastions through the feed (R-BAS-057, Q-BAS-579).

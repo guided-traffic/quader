@@ -258,8 +258,8 @@ in-flight limit and no memory guard, so a probe is never refused because the req
    ([Q-ARCH-328](../spec/architecture.md#q-arch-328--admission-charges-the-bytes-a-request-holds-and-the-caches-hold-now-not-a-worst-case-per-request-and-the-caches-budgets)):
    `Admit` adds the request bytes to `used` in a compare-and-swap loop and refuses with `memory_slots` when `used` would pass
    0.8 × limit less the caches' bytes (`App.cacheBytes`, the sum of `cache.Registry.Stats()` read with every heap sample), unless
-   nothing else is held. The caches' byte budgets (`cacheBudgets`, Q-ARCH-243) are no longer subtracted; they are the floor that
-   the chart checks and what the start logs an error about (budgets at 80 % of the limit).
+   nothing else is held. The caches' byte budgets (`cacheBudgets`, the bounds in the registry's stats, Q-ARCH-243) are not subtracted; they are the floor
+   that the chart checks, and `checkCacheBudgets` logs an error where they reach the low-water mark, once every part has registered its caches.
    `Admit` returns a `Ticket`; `Chain.inflightStage` puts it in the request's context. `blob.Store.Open` (option
    `blob.WithMemory(httpserver.SettleMemory)`) calls `Ticket.Settle(blob.DownloadCost(size))` (`blob.RangeCost` for a range), which lowers the charge to the
    overhead plus the buffer class of that size plus `min(size, window)` and returns an undo that the reader's `Close` calls

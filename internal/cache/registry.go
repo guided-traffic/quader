@@ -150,6 +150,8 @@ type Stats struct {
 	Name    string
 	Entries int
 	Bytes   int64
+	// MaxBytes is the bound of Bytes; 0 for a cache bounded by its entries alone, whose Bytes nobody bounds.
+	MaxBytes int64
 }
 
 // Stats lists the caches by name.

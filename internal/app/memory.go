@@ -10,11 +10,15 @@ import (
 	"sync"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/malware/unpack"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/observability/health"
+	"github.com/guided-traffic/quader/internal/proxy"
+	"github.com/guided-traffic/quader/internal/virtual"
 )
 
 // requestOverhead is what a request holds besides a download's buffer and the
@@ -46,15 +50,48 @@ func retainedAtLowWater(budgets, goLimit int64) (retained, low int64, over bool)
 	return retained, low, retained >= low
 }
 
-// cacheBudgets is what the per-replica caches hold when they are full
-// (Q-ARCH-243): the rendition cache, what the formats keep parsed of stored
-// documents, the two metadata caches of the proxy and virtual engines and the
-// cache of pass-through answers. The guard charges the
-// bytes the caches hold now (cacheBytes); the budgets are the most they can
-// hold, which the chart's check of the slots and the warning at start use.
-func cacheBudgets(c *config.Config) int64 {
-	return int64(c.Cache.RenditionBytes) + int64(c.Cache.ReadingBytes) + int64(c.Proxy.MetadataCacheBytes) +
-		int64(c.Proxy.MergedMetadataCacheBytes) + int64(c.Proxy.QueryCacheBytes)
+// hasSetting reports whether the cache's bound is a setting: cache.rendition_bytes, cache.reading_bytes, proxy.metadata_cache_bytes,
+// proxy.merged_metadata_cache_bytes or proxy.query_cache_bytes.
+func hasSetting(name string) bool {
+	switch name {
+	case formathost.RenditionCacheName, formathost.ReadingCacheName, proxy.CacheMetadataBytes, virtual.CacheMerged, proxy.CacheQueryResults:
+		return true
+	}
+	return false
+}
+
+// cacheBudgets is what the caches hold when they are full (Q-ARCH-243), the sum of their bounds in bytes, and how much of it is the
+// caches' without a setting. The guard charges the bytes the caches hold now (cacheBytes); the budgets are the most they can hold, which
+// the chart's check of the slots and the check at the start use. The chart has the sum of the caches without a setting as a number.
+func cacheBudgets(stats []cache.Stats) (total, fixed int64) {
+	for _, s := range stats {
+		total += s.MaxBytes
+		if !hasSetting(s.Name) {
+			fixed += s.MaxBytes
+		}
+	}
+	return total, fixed
+}
+
+// checkCacheBudgets says in the log what the replica's caches may hold and, as an error, that full caches would keep a closed heap gate
+// closed (retainedAtLowWater). It runs when every part of the replica has registered its caches; a process without a guard has no gate.
+func (a *App) checkCacheBudgets() {
+	if a.memGuard == nil || a.Caches() == nil {
+		return
+	}
+	budgets, fixed := cacheBudgets(a.Caches().Stats())
+	a.log.Info("cache budgets", "cache_budget_bytes", budgets, "fixed_cache_bytes", fixed)
+	retained, low, over := retainedAtLowWater(budgets, a.goLimit)
+	if !over {
+		return
+	}
+	what := "every request answers 503 server_busy until the replica is restarted"
+	if len(a.eps) == 0 {
+		what = "every job that reads fails until the process is restarted"
+	}
+	a.log.Error("the caches' byte budgets and the replica's own memory reach the heap gate's low-water mark: once the caches are full and the gate closes, "+what+
+		"; lower cache.rendition_bytes, cache.reading_bytes, proxy.metadata_cache_bytes, proxy.merged_metadata_cache_bytes and proxy.query_cache_bytes (the other caches are fixed: fixed_cache_bytes) or raise the memory limit",
+		"cache_budget_bytes", budgets, "fixed_cache_bytes", fixed, "replica_own_bytes", replicaOwnBytes, "retained_bytes", retained, "low_water_bytes", low, "go_memory_limit_bytes", a.goLimit)
 }
 
 // cacheBytes is the weighted size of the replica's caches now.
@@ -181,12 +218,7 @@ func (a *App) startJobGuard(ctx context.Context, limit int64, source string) *ht
 		a.log.Warn("no memory limit is known (runtime.memory_limit_bytes, GOMEMLIMIT): what the jobs of this process read is not bounded by its memory")
 		return nil
 	}
-	budgets := cacheBudgets(a.cfg)
-	if retained, low, over := retainedAtLowWater(budgets, limit); over {
-		a.log.Error("the caches' byte budgets and the process's own memory reach the heap gate's low-water mark: once the caches are full and the gate closes, every job that reads fails until the process is restarted; lower cache.rendition_bytes, cache.reading_bytes, proxy.metadata_cache_bytes, proxy.merged_metadata_cache_bytes and proxy.query_cache_bytes or raise the memory limit",
-			"cache_budget_bytes", budgets, "replica_own_bytes", replicaOwnBytes, "retained_bytes", retained, "low_water_bytes", low, "go_memory_limit_bytes", limit)
-	}
-	a.log.Info("memory limit", "go_memory_limit_bytes", limit, "source", source, "cache_budget_bytes", budgets)
+	a.log.Info("memory limit", "go_memory_limit_bytes", limit, "source", source)
 	a.runMemoryGuard(ctx, g)
 	return g
 }
@@ -207,6 +239,7 @@ func (a *App) runMemoryGuard(ctx context.Context, g *httpserver.MemoryGuard) {
 // worker has the guard for its jobs alone (startJobGuard), a scanner none.
 func (a *App) startMemoryGuard(ctx context.Context) *httpserver.MemoryGuard {
 	limit, source := a.cfg.Runtime.ApplyGoMemoryLimit(a.o.Environ)
+	a.goLimit = limit
 	switch {
 	case len(a.eps) > 0:
 	case meta.RunsWorkers(a.id.Role):
@@ -219,7 +252,7 @@ func (a *App) startMemoryGuard(ctx context.Context) *httpserver.MemoryGuard {
 		return nil
 	}
 	a.conns = httpserver.NewConnectionBudget(limit)
-	per, budgets := requestMemory(a.cfg), cacheBudgets(a.cfg)
+	per := requestMemory(a.cfg)
 	kernel, kernelBudget, kernelOff := a.kernelGate(limit)
 	kernelPer := kernelRequestMemory(a.cfg, a.root())
 	g := httpserver.NewMemoryGuard(httpserver.MemoryGuardConfig{
@@ -247,17 +280,13 @@ func (a *App) startMemoryGuard(ctx context.Context) *httpserver.MemoryGuard {
 	}
 	a.tele.metrics.MemorySlotsInUse(g.InUse)
 	watchHeapGate(a.health, g)
-	if retained, low, over := retainedAtLowWater(budgets, limit); over {
-		a.log.Error("the caches' byte budgets and the replica's own memory reach the heap gate's low-water mark: once the caches are full and the gate closes, every request answers 503 server_busy until the replica is restarted; lower cache.rendition_bytes, cache.reading_bytes, proxy.metadata_cache_bytes, proxy.merged_metadata_cache_bytes and proxy.query_cache_bytes or raise the memory limit",
-			"cache_budget_bytes", budgets, "replica_own_bytes", replicaOwnBytes, "retained_bytes", retained, "low_water_bytes", low, "go_memory_limit_bytes", limit)
-	}
 	if left, short, least := ownMemoryLeft(limit); short {
 		// A warning, not a refusal: the figure is a measurement, and the heap gate still sheds what the slots let through
 		// (Q-ARCH-1074).
 		a.log.Warn("the memory slots leave the replica less than it holds itself, so they admit more downloads than the memory holds; raise the memory limit",
 			"left_bytes", left, "replica_own_bytes", replicaOwnBytes, "go_memory_limit_bytes", limit, "least_go_memory_limit_bytes", least, "source", source)
 	}
-	a.log.Info("memory limit", "go_memory_limit_bytes", limit, "source", source, "memory_slots", g.Slots(), "request_bytes", per, "cache_budget_bytes", budgets,
+	a.log.Info("memory limit", "go_memory_limit_bytes", limit, "source", source, "memory_slots", g.Slots(), "request_bytes", per,
 		"kernel_budget_bytes", kernelBudget, "kernel_request_bytes", kernelPer, "kernel_writers", g.Writers(), "connections", a.conns.Connections())
 	if kernelOff != "" {
 		a.log.Info("no kernel gate: the socket buffers of the replica's connections are not bounded by the memory guard", "reason", kernelOff)

@@ -262,9 +262,9 @@ Memory slots = ⌊(0.8 × Go limit − the bytes the caches hold now) ÷ (class 
 at least 1 ([Q-ARCH-328](../spec/architecture.md#q-arch-328--admission-charges-the-bytes-a-request-holds-and-the-caches-hold-now-not-a-worst-case-per-request-and-the-caches-budgets)).
 A request is charged that much at admission, and a download that knows its size settles to its buffer class, `min(size, receive_window)`
 and 128 KiB. The caches count by what they hold, not by their budgets (`cache.rendition_bytes` + `cache.reading_bytes` + `proxy.metadata_cache_bytes` +
-`proxy.merged_metadata_cache_bytes` + `proxy.query_cache_bytes`, 776 MiB by default, [Q-ARCH-243](../spec/architecture.md#q-arch-243--the-memory-slots-leave-the-caches-byte-budgets-aside)):
-empty caches 1,114 slots for 1 GiB, 278 for 256 MiB and 2,228 for 2 GiB; with the default caches full one for a 1 GiB
-container and 986 for 2 GiB, which is the floor the chart checks. The 80 % and 70 % of the heap gate are constants
+`proxy.merged_metadata_cache_bytes` + `proxy.query_cache_bytes`, 776 MiB by default, and 288 MiB of caches without a setting, [Q-ARCH-243](../spec/architecture.md#q-arch-243--the-memory-slots-leave-the-caches-byte-budgets-aside)):
+empty caches 1,114 slots for 1 GiB, 278 for 256 MiB and 2,228 for 2 GiB; with the default caches full 525 for 2 GiB, the floor the chart
+checks, and one for a 1 GiB container, which the chart refuses. The 80 % and 70 % of the heap gate are constants
 ([Q-ARCH-240](../spec/architecture.md#q-arch-240--a-replica-admits-what-its-memory-holds-memory-slots-and-a-heap-gate-in-step-4)).
 
 `cache.rendition_bytes` counts the memory of a document and its key, and one document may take an eighth of it

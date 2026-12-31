@@ -12993,3 +12993,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/bastion/server` | `TestR_HA_036_ABastionSetsTheGoMemoryLimit`: a replica built three times, none started | under 0.1 s | none | none measurable |
 
 With 25 formats the same: a Bastion's start knows no format.
+
+## 816. What the budget of every cache adds (SRF-CACHEBUDGETS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/app` | `TestR_HA_036_EveryCacheBoundedInBytesIsInTheBudget`: the caches registered empty, and the module's source read for the places that register one | 0.4 s | none | none measurable |
+| Chart | one case changed for another | one render, as before | none | none |
+
+A format that adds a cache of its own adds a line to that test and its bound to one number of the chart.

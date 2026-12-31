@@ -103,8 +103,12 @@ func TestBoundsAndTTL(t *testing.T) {
 		if _, ok := b.Get("huge"); ok {
 			t.Error("an entry larger than the cache was stored")
 		}
-		if st := r.Stats(); len(st) == 0 {
-			t.Error("no stats")
+		bounds := map[string]int64{}
+		for _, st := range r.Stats() {
+			bounds[st.Name] = st.MaxBytes
+		}
+		if n, ok := bounds["bytes"]; !ok || n != 10 || bounds["bounded"] != 0 {
+			t.Errorf("the bounds in bytes are %v, want 10 for the cache bounded in bytes and 0 for the one bounded by its entries", bounds)
 		}
 	})
 	t.Run("R-ARCH-018 a cache with both bounds evicts while either is crossed", func(t *testing.T) {

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
 func TestMemoryLimit(t *testing.T) {
@@ -51,15 +52,31 @@ func TestMemoryLimit(t *testing.T) {
 		}
 	})
 	t.Run("R-ARCH-005 full caches and the replica's own memory must stay below the heap gate's low-water mark", func(t *testing.T) {
-		budgets, ratio := cacheBudgets(loadCfg(t, "web", baseEnv(t, nil)).Config), 0.85
-		if budgets != 813694976 { // the default budgets: 256 + 128 + 128 + 256 + 8 MiB
-			t.Errorf("the default cache budgets are %d bytes, want 776 MiB", budgets)
-		}
-		if retained, low, over := retainedAtLowWater(budgets, int64(ratio*(1280<<20))); !over || retained != 880803840 || low != 798595481 {
-			t.Errorf("1280 MiB: retained %d, low-water mark %d, over %t; want over", retained, low, over)
+		caches, ratio := budgetedCaches(t, loadCfg(t, "web", baseEnv(t, nil)).Config), 0.85
+		budgets, _ := cacheBudgets(caches.Stats())
+		if retained, low, over := retainedAtLowWater(budgets, int64(ratio*(1536<<20))); !over || retained != 1182793728 || low != 958314577 {
+			t.Errorf("1536 MiB: retained %d, low-water mark %d, over %t; want over", retained, low, over)
 		}
 		if _, low, over := retainedAtLowWater(budgets, int64(ratio*(2<<30))); over || low != 1277752770 {
 			t.Errorf("2 GiB, the chart's limit of a serving pod: low-water mark %d, over %t; want below", low, over)
+		}
+		// the check at the start, of a process that serves clients and of one that only runs jobs
+		for role, want := range map[string]string{config.RoleWeb: "every request answers 503 server_busy", config.RoleWorker: "every job that reads fails"} {
+			var log strings.Builder
+			a := &App{log: slog.New(slog.NewTextHandler(&log, nil)), caches: caches, memGuard: &httpserver.MemoryGuard{}, goLimit: int64(ratio * (1536 << 20))}
+			if role == config.RoleWeb {
+				a.eps = []*endpointRuntime{{}}
+			}
+			a.checkCacheBudgets()
+			if !strings.Contains(log.String(), "level=ERROR") || !strings.Contains(log.String(), want) || !strings.Contains(log.String(), "fixed_cache_bytes=301989888") {
+				t.Errorf("%s with 1536 MiB: the log %s", role, log.String())
+			}
+			log.Reset()
+			a.goLimit = int64(ratio * (2 << 30))
+			a.checkCacheBudgets()
+			if strings.Contains(log.String(), "level=ERROR") || !strings.Contains(log.String(), "cache_budget_bytes=1115684864") {
+				t.Errorf("%s with 2 GiB: the log %s", role, log.String())
+			}
 		}
 	})
 	t.Run("R-HA-036 the 0.2 of the Go limit the memory slots leave must hold the replica's own 64 MiB", func(t *testing.T) {
