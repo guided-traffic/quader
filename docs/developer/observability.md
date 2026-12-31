@@ -390,6 +390,9 @@ t.Run(ctx, "discovery", 15*time.Second, func(ctx context.Context, s *outbound.St
 return t.Result()
 ```
 
+`outbound.FailedBy(reason, err)` gives an error the protocol's reason where the test reads none from it, a refused connection or a timeout,
+and the detail stays the error's scrubbed sentence (the assistant's `answer_broken`).
+
 The CI issuer's test ([issuers_test_connection.go](../../internal/ci/issuers_test_connection.go)) is this example built: its Keys stage
 sends through a second client of the factory (`jwks`), whose request the same probe records. `NewConnectionTest` takes a fresh pool of
 the client, so the first request opens a connection the stages can see; `Run` of the first

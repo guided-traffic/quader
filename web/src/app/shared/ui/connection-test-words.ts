@@ -2,6 +2,7 @@ import { reasonPhrase } from '../../api/problem';
 import { ConnectionTestRun, ConnectionTestStage } from '../../api/connection-test';
 import { FAILURE_WORDS, timeText } from '../failure-report';
 import { expiredKeysWords } from '../field-words';
+import { formatCount } from '../format-count';
 
 /*
  * The words of a connection test in stages (api-and-ui.md R-UI-288) and the report **Copy report** copies. The server names a stage,
@@ -71,6 +72,9 @@ const REASONS: Readonly<Record<string, string>> = {
   no_model: $localize`:@@conntest.reason.no-model:No model is chosen.`,
   no_tool_call: $localize`:@@conntest.reason.no-tool-call:The model answered without calling the tool: tool calling may be off for this model or server.`,
   other_tool: $localize`:@@conntest.reason.other-tool:The model called another tool than the one offered.`,
+  endpoint_error: $localize`:@@conntest.reason.endpoint-error:The endpoint reported an error while it answered.`,
+  answer_too_long: $localize`:@@conntest.reason.answer-too-long:The endpoint sent more than Quader reads. This is a limit of Quader.`,
+  answer_broken: $localize`:@@conntest.reason.answer-broken:The endpoint's answer broke off or could not be read.`,
   // A remote repository's upstream (R-REPO-024, R-REPO-064) and the formats' hints on its address (ADR-329).
   offline: $localize`:@@upstream.test.error.offline:The repository, or the whole installation, is set to offline, so no upstream is contacted.`,
   upstream_secret_unavailable: $localize`:@@upstream.test.error.secret:A secret of the upstream's settings, such as its password, could not be read on this replica. Enter it again.`,
@@ -333,9 +337,42 @@ export function stageReason(s: ConnectionTestStage): string | null {
   return s.reason === 'upstream_keys_expired' && expired.length > 0 ? expiredKeysWords(expired) : reasonText(s.reason);
 }
 
+/** How many models the endpoint lists, and the fact beside it that says why the list was not read to its end (Q-AGENT-77). */
+const COUNT = 'count';
+const COUNT_CUT = 'countCut';
+
+const COUNT_CUTS: Readonly<Record<string, string>> = {
+  too_long: $localize`:@@conntest.count-cut.too-long:The list is longer than Quader reads.`,
+  broken_off: $localize`:@@conntest.count-cut.broken-off:The list broke off.`,
+};
+
+/** A fact as its row and the report say it; `note` is the line under the value. */
+export interface FactWords {
+  readonly label: string;
+  readonly text: string;
+  readonly word: boolean;
+  readonly note: string | null;
+}
+
 /** What a stage learned beside what its reason names. */
-export function stageFacts(s: ConnectionTestStage): ConnectionTestStage['facts'] {
-  return s.facts.filter((f) => f.name !== EXPIRED_KEY);
+export function stageFacts(s: ConnectionTestStage, locale: string): readonly FactWords[] {
+  const cut = s.facts.find((f) => f.name === COUNT_CUT)?.value;
+  return s.facts
+    .filter((f) => f.name !== EXPIRED_KEY && f.name !== COUNT_CUT)
+    .map((f) => ({
+      label: factLabel(f.name),
+      ...(f.name === COUNT ? countWords(f.value, cut, locale) : { ...factValue(f.value, f.name), note: null }),
+    }));
+}
+
+/** A count in the reader's number form, and "at least" of a list that was cut. */
+function countWords(value: string, cut: string | undefined, locale: string): Omit<FactWords, 'label'> {
+  const count = formatCount(Number(value), locale);
+  return {
+    text: cut === undefined ? count : $localize`:@@conntest.count.at-least:at least ${count}:count:`,
+    word: true,
+    note: cut === undefined ? null : (COUNT_CUTS[cut] ?? null),
+  };
 }
 
 /** The label of a fact. */
@@ -395,7 +432,10 @@ export function connectionTestReport(run: ConnectionTestRun, at: Date, locale: s
     lines.push(`${i + 1}. ${stageTitle(s.name)}: ${stateText(s.state)}${time}`);
     const reason = stageReason(s);
     if (reason !== null) lines.push(`   ${w.reason}: ${reason}`);
-    for (const f of stageFacts(s)) lines.push(`   ${factLabel(f.name)}: ${factValue(f.value, f.name).text}`);
+    for (const f of stageFacts(s, locale)) {
+      lines.push(`   ${f.label}: ${f.text}`);
+      if (f.note !== null) lines.push(`     ${f.note}`);
+    }
     if (s.state === 'failed' && s.detail) lines.push(`   ${w.serverMessage}: ${s.detail}`);
     const ex = s.exchange;
     if (ex) {

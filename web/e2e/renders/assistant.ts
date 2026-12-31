@@ -72,6 +72,11 @@ export async function* assistantSettings(page: Page): AsyncGenerator<string> {
   await page.locator('main [data-stage="tls"] quader-technical-details button').first().click();
   yield 'test-failed';
   await page.unroute(test);
+  await page.route(test, (r) => testStream(r, toolCallFailedTest()));
+  await page.locator('main [data-testid="agent-test"]').click();
+  await expect(page.locator('main [data-stage="tool_call"] quader-technical-details')).toBeVisible();
+  yield 'tool-call-failed';
+  await page.unroute(test);
 
   const read = '**/api/v1/settings/agent';
   await page.route(read, (r) =>
@@ -223,6 +228,30 @@ function failedTest(): Schema<'ConnectionTestResult'> {
       notReached('authentication'),
       notReached('models'),
       notReached('tool_call'),
+    ],
+  };
+}
+
+/** A list longer than Quader reads, and an endpoint that reports an error in the middle of the tool call's answer. */
+function toolCallFailedTest(): Schema<'ConnectionTestResult'> {
+  const passed = passedTest();
+  return {
+    ...passed,
+    passed: false,
+    stages: [
+      ...passed.stages.slice(0, -2),
+      stage('models', 0, {
+        count: '3950',
+        countCut: 'too_long',
+        models: 'qwen3-coder-30b, llama-4-scout, gpt-oss-20b, …',
+        model: 'qwen3-coder-30b',
+        listed: 'yes',
+      }),
+      stage('tool_call', 1412, { model: 'qwen3-coder-30b', tool: 'current_time' }, {
+        state: 'failed',
+        reason: 'endpoint_error',
+        detail: 'the endpoint failed: it reported an error in its stream (type server_error): the model runner has stopped',
+      }),
     ],
   };
 }

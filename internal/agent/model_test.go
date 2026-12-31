@@ -222,7 +222,7 @@ func TestR_AGENT_007_AStreamedErrorShowsItsTypeAndCodeOnly(t *testing.T) {
 			}
 			h.stub.Script(stream(tc.object))
 			r := TestEndpoint(context.Background(), h.runner.o.Client, h.stub.URL(), "stub-model", "", nil)
-			if st := stage(t, r, StageToolCall); st.Reason != outbound.ReasonRequestFailed ||
+			if st := stage(t, r, StageToolCall); st.Reason != ReasonEndpointError ||
 				!strings.HasPrefix(st.Detail, "the endpoint failed: it reported an error in its stream"+tc.want+": ") || (tc.name != "a type that is an object" && strings.Contains(st.Detail, marker) != strings.Contains(tc.object, marker)) {
 				t.Errorf("%s %+v", states(r), st)
 			}
@@ -263,16 +263,17 @@ func TestR_AGENT_001_TheEndpointTestReadsAModelsListOfAnyLength(t *testing.T) {
 		name, body, model string
 		set               func(*bounds)
 		state             outbound.StageState
-		count, listed     string
+		count, cut        string
+		listed            string
 	}{
-		{"the last of 1,500 models", "", "vendor/chat-model-1499", none, outbound.StagePassed, "1500", "yes"},
-		{"a list that lacks the model", "", "vendor/chat-model-1500", none, outbound.StageFailed, "1500", "no"},
-		{"a list past the bound", "", "vendor/chat-model-1499", short, outbound.StagePassed, "at least 13: the list is longer than the 1 KiB Quader reads", ""},
-		{"a list past the bound that named the model", "", "vendor/chat-model-3", short, outbound.StagePassed, "at least 13: the list is longer than the 1 KiB Quader reads", "yes"},
-		{"a list that breaks off", `{"object":"list","data":[{"id":"a"},{"id":`, "b", none, outbound.StagePassed, "at least 1: the endpoint's answer broke off inside the list", ""},
-		{"entries without a name", `{"data":[{"id":"a"},{},7,{"id":5}]}`, "b", none, outbound.StageFailed, "4", "no"},
-		{"no list", `<html></html>`, "b", none, outbound.StagePassed, "0", ""},
-		{"no entries", `{"object":"list"}`, "b", none, outbound.StagePassed, "0", ""},
+		{"the last of 1,500 models", "", "vendor/chat-model-1499", none, outbound.StagePassed, "1500", "", "yes"},
+		{"a list that lacks the model", "", "vendor/chat-model-1500", none, outbound.StageFailed, "1500", "", "no"},
+		{"a list past the bound", "", "vendor/chat-model-1499", short, outbound.StagePassed, "13", "too_long", ""},
+		{"a list past the bound that named the model", "", "vendor/chat-model-3", short, outbound.StagePassed, "13", "too_long", "yes"},
+		{"a list that breaks off", `{"object":"list","data":[{"id":"a"},{"id":`, "b", none, outbound.StagePassed, "1", "broken_off", ""},
+		{"entries without a name", `{"data":[{"id":"a"},{},7,{"id":5}]}`, "b", none, outbound.StageFailed, "4", "", "no"},
+		{"no list", `<html></html>`, "b", none, outbound.StagePassed, "0", "", ""},
+		{"no entries", `{"object":"list"}`, "b", none, outbound.StagePassed, "0", "", ""},
 	} {
 		for _, key := range []string{"", "stub-" + strings.Repeat("k", 24)} {
 			t.Run(tc.name+", key "+strconv.FormatBool(key != ""), func(t *testing.T) {
@@ -280,8 +281,11 @@ func TestR_AGENT_001_TheEndpointTestReadsAModelsListOfAnyLength(t *testing.T) {
 				h.stub.Script(agentstub.Reply{Calls: []agentstub.Call{{ID: "c1", Name: testTool, Arguments: "{}"}}})
 				r := testEndpoint(context.Background(), h.runner.o.Client, h.stub.URL(), tc.model, observability.Secret(key), nil, lowered(tc.set))
 				m := stage(t, r, StageModels)
-				if m.State != tc.state || fact(m, "count") != tc.count || fact(m, "listed") != tc.listed || r.Passed != (tc.state == outbound.StagePassed) {
+				if m.State != tc.state || fact(m, "count") != tc.count || fact(m, "countCut") != tc.cut || fact(m, "listed") != tc.listed || r.Passed != (tc.state == outbound.StagePassed) {
 					t.Fatalf("%s: %+v", states(r), m)
+				}
+				if tc.count == "1500" && !strings.HasSuffix(fact(m, "models"), "vendor/chat-model-19, …") {
+					t.Errorf("the names shown: %q", fact(m, "models"))
 				}
 				if tc.state == outbound.StageFailed && m.Reason != ReasonModelNotListed {
 					t.Errorf("%s", m.Reason)

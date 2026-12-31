@@ -12970,3 +12970,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/workmem` | the subtest of `TestR_ARCH_005_WhatAWorkIsHandedLastStaysCharged` for such a charge of a part of a request's work | under 0.01 s | numbers | none measurable |
 
 With 25 formats the same: the charge knows no format.
+
+## 814. What the reasons and the count of the assistant's connection test add (SRF-AGENTTEST-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/agent` | three cases of `TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages`: an error, too many tool calls, an event cut short | under 0.1 s | bytes | none measurable |
+| Unit, `internal/outbound` | a subtest of `TestR_UI_288_TheStagesOfAConnection`: a protocol's reason for an error | under 0.1 s | bytes | none measurable |
+| Web unit, `connection-test.spec.ts` | two tests: the count, whole and cut, in two number forms; a sentence for each reason | under 0.1 s | literals | none measurable |
+| Renders | the state `tool-call-failed` of `admin-assistant`, as two administrators, in German too | about 2 s each [I] | none, answered in the browser | the leg of `ui-layout` that holds the screen about 8 s |
+
+With 25 formats the same: the assistant's test knows no format.

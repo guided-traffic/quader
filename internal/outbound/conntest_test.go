@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -501,6 +502,30 @@ func TestR_UI_288_TheStagesOfAConnection(t *testing.T) {
 		r := runGet(t, c, srv.URL, 5*time.Second)
 		if s := stageOf(t, r, StageTCP); s.State != StagePassed || factOf(s, "address") == "" {
 			t.Fatalf("tcp: %+v", s)
+		}
+	})
+
+	t.Run("a reason of the protocol for an error stands only where the error has none of its own, and the sentence is scrubbed", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") }))
+		t.Cleanup(srv.Close)
+		for _, tc := range []struct {
+			err    error
+			reason string
+		}{
+			{fmt.Errorf("reading https://a.example/list?sig=marker: %w", io.ErrUnexpectedEOF), "answer_broken"},
+			{fmt.Errorf("reading: %w", syscall.ECONNREFUSED), ReasonConnectionRefused},
+		} {
+			ct := NewConnectionTest(New(allowLoopback()).Client(PurposeAgentModel), []string{"http"})
+			ct.Run(context.Background(), "http", 5*time.Second, func(ctx context.Context, s *Step) error {
+				if err := getStage(ct, srv.URL)(ctx, s); err != nil {
+					return err
+				}
+				return FailedBy("answer_broken", tc.err)
+			})
+			ct.Close()
+			if s := stageOf(t, ct.Result(), "http"); s.State != StageFailed || s.Reason != tc.reason || !strings.Contains(s.Detail, "reading") || strings.Contains(s.Detail, "marker") {
+				t.Errorf("%v: %+v", tc.err, s)
+			}
 		}
 	})
 

@@ -20338,7 +20338,9 @@ type ConnectionTestStage struct {
 	// `response_head_too_large` (a bound of Quader's own, Q-ARCH-1594), `request_failed`, `source_network_unavailable`. The language
 	// model's:
 	// `agent_endpoint_insecure`, `server_error`, `not_found`, `http_status`, `key_required`, `key_refused`, `model_not_listed`,
-	// `no_model`, `no_tool_call`, `other_tool`. The upstream's (R-REPO-024, R-REPO-064): `offline`, `upstream_secret_unavailable`,
+	// `no_model`, `no_tool_call`, `other_tool`, `endpoint_error` (an error the endpoint reported while it answered),
+	// `answer_too_long` (a bound of Quader's own), `answer_broken` (an answer that ended early or that nobody can read). The
+	// upstream's (R-REPO-024, R-REPO-064): `offline`, `upstream_secret_unavailable`,
 	// `upstream_server_error`, `too_many_redirects`, `insecure_redirect`, `foreign_redirect`, `login_required`,
 	// `credential_refused`, `credential_withheld`, `token_service_invalid`, `token_service_not_allowed`, `token_service_insecure`,
 	// `token_service_failed`, `probe_not_found`, `probe_error`. The upstream's stage `signature` (Q-REPO-659): `response_too_large`,

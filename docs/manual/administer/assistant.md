@@ -54,6 +54,9 @@ Quader bounds what it reads from the endpoint. Nothing sets these numbers, and n
 An endpoint that sends more is cut off: the answer ends with an error, the test with a failed stage, and both name the bound. When the
 endpoint itself reports an error, the user reads its status, or its type and code; **Test connection** shows its words.
 
+A failed **Tool call** says which it was: the endpoint reported an error while it answered, it sent more than Quader reads, or its
+answer broke off or could not be read.
+
 When the installation's configuration sets `agent.docs_search_url` (an operator in `config.agent.docs_search_url` of the Helm values, or the chart for its own documentation search), the documentation search shows that address and cannot be changed here.
 The configuration key `agent.docs_search_ca_file` names the CA bundle that address's certificate is checked against, and only that
 address trusts it. An address entered here is checked like every other outbound connection, against the system's certificate

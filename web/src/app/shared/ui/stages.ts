@@ -83,7 +83,9 @@ const ICONS: Readonly<Record<StageState, string>> = {
                 @for (f of s.facts; track $index) {
                   <dt>{{ f.label }}</dt>
                   @if (f.kind === 'word') {
-                    <dd>{{ f.text }}</dd>
+                    <dd>{{ f.text }}@if (f.note) {
+                      <p class="note">{{ f.note }}</p>
+                    }</dd>
                   } @else {
                     <dd>
                       <code translate="no">{{ f.text }}</code>

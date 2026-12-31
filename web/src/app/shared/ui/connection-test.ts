@@ -7,8 +7,6 @@ import {
   connectionTestReport,
   durationText,
   exchangeStatus,
-  factLabel,
-  factValue,
   headingText,
   stageFacts,
   stageReason,
@@ -125,10 +123,7 @@ export class ConnectionTest {
       stateText: stateText(s.state),
       time: s.state === 'not_reached' ? null : durationText(s.durationMs, this.locale),
       reason: reason === null ? null : valueText(() => reason),
-      facts: stageFacts(s).map((f): StageFact => {
-        const v = factValue(f.value, f.name);
-        return { label: factLabel(f.name), text: v.text, kind: v.word ? 'word' : 'code' };
-      }),
+      facts: stageFacts(s, this.locale).map((f): StageFact => ({ label: f.label, text: f.text, kind: f.word ? 'word' : 'code', note: f.note })),
       detail: s.detail ?? null,
       exchange: s.exchange ? exchangeFacts(s.exchange) : null,
     };

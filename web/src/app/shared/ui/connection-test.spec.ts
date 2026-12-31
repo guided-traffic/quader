@@ -5,7 +5,7 @@ import { agentTestPassed, testStage } from '../../api/testing/fakes-agent-settin
 import { EXPIRED_KEYS, rpmUpstreamTest } from '../../api/testing/fakes-upstream-test';
 import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { ConnectionTest } from './connection-test';
-import { connectionTestReport, factValue, reasonText, stageReason } from './connection-test-words';
+import { connectionTestReport, factValue, reasonText, stageFacts, stageReason } from './connection-test-words';
 
 const AT = new Date('2026-12-17T10:42:07Z');
 
@@ -172,6 +172,29 @@ describe('A connection test in stages (R-UI-288)', () => {
       text: '203.0.113.7, 2001:db8::7',
       word: false,
     });
+  });
+
+  it('R-UI-288 R-AGENT-001 a count is written as the reader writes numbers, and one of a list that was cut says "at least" and why', () => {
+    const models = (cut?: string): ConnectionTestRun['stages'][number] =>
+      testStage('models', { facts: [{ name: 'count', value: '3950' }, ...(cut === undefined ? [] : [{ name: 'countCut', value: cut }])] });
+    const said = (cut: string | undefined, locale: string) => stageFacts(models(cut), locale).map((f) => [f.label, f.text, f.note]);
+    expect(said(undefined, 'en-US')).toEqual([['Models listed', '3,950', null]]);
+    expect(said(undefined, 'de')).toEqual([['Models listed', '3.950', null]]);
+    expect(said('too_long', 'en-US')).toEqual([['Models listed', 'at least 3,950', 'The list is longer than Quader reads.']]);
+    expect(said('broken_off', 'en-US')).toEqual([['Models listed', 'at least 3,950', 'The list broke off.']]);
+    const passed = agentTestPassed();
+    const run = finishedRun({ ...passed, stages: passed.stages.map((s) => (s.name === 'models' ? models('too_long') : s)) });
+    expect(connectionTestReport(run, AT, 'en-US')).toContain('   Models listed: at least 3,950\n     The list is longer than Quader reads.\n');
+  });
+
+  it("R-UI-288 R-AGENT-001 every reason of the language model's test has a sentence of its own", () => {
+    const reasons = [
+      'agent_endpoint_insecure', 'server_error', 'not_found', 'http_status', 'key_required', 'key_refused', 'model_not_listed', 'no_model',
+      'no_tool_call', 'other_tool', 'endpoint_error', 'answer_too_long', 'answer_broken',
+    ];
+    const said = reasons.map(reasonText);
+    expect(said).not.toContain(reasonText('a reason nobody words'));
+    expect(new Set(said).size).toBe(reasons.length);
   });
 
   it('R-UI-288 the German build says that no address policy applies in the gender of its label', () => {

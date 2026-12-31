@@ -2062,14 +2062,14 @@ this if visitors asked for a conversation across a reload.
 
 Status: **Decided by the development agent on 2026-12-17** (package CT-1) — it stands until the owner objects. Built: `TestEndpoint` of
 [endpointcheck.go](../../internal/agent/endpointcheck.go). Test: `TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages` of
-`internal/agent` (eight cases against a model stub in process, about 0.5 s).
+`internal/agent` (against a model stub in process, about 0.5 s).
 
 Context: R-UI-288 names the assistant's stages after TLS (HTTP, Authentication, Models, Tool call) and leaves open which answers fail
 them.
 
 | Option | For | Against |
 |---|---|---|
-| (a) A stage fails where a turn would fail: **Address** for plain http to a host that is no loopback (`agent_endpoint_insecure`, nothing sent; the form's test answers it as a stage, a save still `400`); **HTTP** for no answer or a `5xx` (`401`, `403` and `404` pass: the server is there); **Authentication** for `404` (no models list at that address), another error status (`http_status`), a `401`/`403` without a key (`key_required`) or with it (`key_refused`); **Models** when the endpoint lists models and the chosen one is not among them (`model_not_listed`), the tool call then not reached; **Tool call** skipped while no model is chosen (`no_model`) (chosen) | The first failed stage is the cause a turn would meet; a test of a form without a model still says what the endpoint offers | An endpoint that serves a model it does not list fails a test its turns would pass |
+| (a) A stage fails where a turn would fail: **Address** for plain http to a host that is no loopback (`agent_endpoint_insecure`, nothing sent; the form's test answers it as a stage, a save still `400`); **HTTP** for no answer or a `5xx` (`401`, `403` and `404` pass: the server is there); **Authentication** for `404` (no models list at that address), another error status (`http_status`), a `401`/`403` without a key (`key_required`) or with it (`key_refused`); **Models** when the endpoint lists models and the chosen one is not among them (`model_not_listed`), the tool call then not reached; **Tool call** skipped while no model is chosen (`no_model`), and failed for an answer without the call (`no_tool_call`, `other_tool`), an error status (`http_status`), an error the endpoint reported while it answered (`endpoint_error`), a bound of Quader crossed (`answer_too_long`) and an answer that broke off or that nobody can read (`answer_broken`) (chosen) | The first failed stage is the cause a turn would meet; a test of a form without a model still says what the endpoint offers | An endpoint that serves a model it does not list fails a test its turns would pass |
 | (b) A model not listed is a note on a passed stage, and the tool call runs | Covers endpoints that list some models only | The common mistake, a typo in the model's name, ends as a tool call's error of the endpoint instead of a word |
 | (c) Every refusal of the request a `4xx` of the operation, as before | One form for refusals | An insecure address is a cause of a connection like the others, and R-UI-288 shows causes as stages |
 
@@ -2237,7 +2237,8 @@ and a longer list showed as none. Both kept 1,000 names, so the test failed for 
 
 **Choice:** (d), for the request without the key and the one with it, which goes to the endpoint's origin only (Q-AGENT-28). **Models**
 fails with `model_not_listed` only for a list read to its end; one that was cut, by the bound or by the endpoint, says "at least" how
-many it lists and why, and the tool call decides, as for an endpoint that lists none. An answer that is no models list lists none.
+many it lists and why (the fact `count`, digits, and `countCut` beside it, `too_long` or `broken_off`), and the tool call decides, as for
+an endpoint that lists none. An answer that is no models list lists none.
 **Rationale:** the list is the one answer whose honest size is near a megabyte and grows with every new model, and Quader reads one
 member of it.
 

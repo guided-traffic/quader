@@ -150,7 +150,7 @@ func TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages(t *testing.T) {
 			t.Helper()
 			r := testEndpoint(context.Background(), h.runner.o.Client, h.stub.URL(), "stub-model", observability.Secret(key), nil, lowered(func(b *bounds) { b.total = 4 << 10 }))
 			s := stage(t, r, name)
-			if s.State != outbound.StageFailed || s.Reason != outbound.ReasonRequestFailed ||
+			if s.State != outbound.StageFailed || s.Reason != ReasonAnswerTooLong ||
 				!strings.Contains(s.Detail, "it sent more than 4 KiB in one test, and Quader stopped reading") {
 				t.Fatalf("%s: %s %q", states(r), s.Reason, s.Detail)
 			}
@@ -171,8 +171,27 @@ func TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages(t *testing.T) {
 		} {
 			h.stub.Script(agentstub.Reply{Raw: body})
 			r := testEndpoint(context.Background(), h.runner.o.Client, h.stub.URL(), "stub-model", "", nil, small)
-			if s := stage(t, r, StageToolCall); s.Reason != outbound.ReasonRequestFailed || s.Detail != "the endpoint failed: "+want+", and Quader stopped reading" {
+			if s := stage(t, r, StageToolCall); s.Reason != ReasonAnswerTooLong || s.Detail != "the endpoint failed: "+want+", and Quader stopped reading" {
 				t.Errorf("%s: %s %q", states(r), s.Reason, s.Detail)
+			}
+		}
+	})
+
+	t.Run("an answer that fails in the middle says how: the endpoint's error, a bound of Quader, an answer nobody can read", func(t *testing.T) {
+		past := agentstub.Call{ID: "c1", Name: testTool, Arguments: "{}", Index: maxNamedCalls}
+		for _, tc := range []struct {
+			name           string
+			reply          agentstub.Reply
+			reason, detail string
+		}{
+			{"an error", agentstub.Reply{Raw: `data: {"error":{"type":"server_error","message":"out of memory"}}` + "\n\n"}, ReasonEndpointError, "out of memory"},
+			{"too many tool calls", agentstub.Reply{Calls: []agentstub.Call{past}}, ReasonAnswerTooLong, "a message of more than 1024 tool calls"},
+			{"an event cut short", agentstub.Reply{Raw: `data: {"choices":[` + "\n\n"}, ReasonAnswerBroken, "JSON"},
+		} {
+			h.stub.Script(tc.reply)
+			r := run(h.stub.URL(), "stub-model", "")
+			if s := stage(t, r, StageToolCall); s.State != outbound.StageFailed || s.Reason != tc.reason || !strings.Contains(s.Detail, tc.detail) {
+				t.Errorf("%s: %s %s %q", tc.name, states(r), s.Reason, s.Detail)
 			}
 		}
 	})

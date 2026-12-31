@@ -60,6 +60,18 @@ const (
 	ReasonNoModel        = "no_model"
 	ReasonNoToolCall     = "no_tool_call"
 	ReasonOtherTool      = "other_tool"
+	// ReasonEndpointError is an error the endpoint reported inside its stream.
+	ReasonEndpointError = "endpoint_error"
+	// ReasonAnswerTooLong is a bound of Quader's own ([bounds]), not a fault of the endpoint.
+	ReasonAnswerTooLong = "answer_too_long"
+	// ReasonAnswerBroken is an answer that ended early or that nobody can read.
+	ReasonAnswerBroken = "answer_broken"
+)
+
+// Why the fact count holds only a part of the models list, the values of the fact countCut.
+const (
+	cutTooLong   = "too_long"
+	cutBrokenOff = "broken_off"
 )
 
 const (
@@ -158,7 +170,7 @@ type modelList struct {
 	count int      // every entry read
 	first []string // the names of the first maxShownModels, each cut to maxShownName
 	named bool     // the chosen model is among the entries read
-	cut   string   // why the list was not read to its end; "" when it was
+	cut   string   // why the list was not read to its end (cutTooLong, cutBrokenOff); "" when it was
 }
 
 // readModels reads a models list entry by entry and keeps of each its id only: a real list has a megabyte and more. An answer that is no
@@ -170,9 +182,9 @@ func readModels(body io.Reader, limit int64, model string) (modelList, error) {
 	switch {
 	case err == nil:
 	case left.N <= 0:
-		l.cut = "the list is longer than the " + sizeText(limit) + " Quader reads"
+		l.cut = cutTooLong
 	case l.count > 0:
-		l.cut = "the endpoint's answer broke off inside the list"
+		l.cut = cutBrokenOff
 	}
 	return l, err
 }
@@ -292,15 +304,14 @@ func (c *endpointCheck) authentication(ctx context.Context, s *outbound.Step) er
 // chosen model fails: a turn would ask for a model the endpoint does not offer. An endpoint that lists none, and a list that was cut
 // before it named the model, leave the question to the tool call.
 func (c *endpointCheck) listed(_ context.Context, s *outbound.Step) error {
-	count := strconv.Itoa(c.list.count)
+	s.Fact("count", strconv.Itoa(c.list.count))
 	if c.list.cut != "" {
-		count = "at least " + grouped(c.list.count) + ": " + c.list.cut
+		s.Fact("countCut", c.list.cut)
 	}
-	s.Fact("count", count)
 	if len(c.list.first) > 0 {
 		v := strings.Join(c.list.first, ", ")
-		if n := c.list.count - len(c.list.first); n > 0 {
-			v += fmt.Sprintf(" and %d more", n)
+		if c.list.count > len(c.list.first) {
+			v += ", …" // the fact count says how many
 		}
 		s.Fact("models", v)
 	}
@@ -350,11 +361,13 @@ func (c *endpointCheck) toolCall(ctx context.Context, s *outbound.Step) error {
 		var reported *streamedError
 		switch err := assemble(&acc, &answer, &chunk); {
 		case errors.As(err, &reported):
-			return outbound.Failed(outbound.ReasonRequestFailed, "the endpoint failed: "+reported.Error()+": "+c.shown(reported.words))
+			return outbound.Failed(ReasonEndpointError, "the endpoint failed: "+reported.Error()+": "+c.shown(reported.words))
 		case pastBound(err):
 			return readFailure(err)
+		case errors.Is(err, errTooManyCalls):
+			return outbound.Failed(ReasonAnswerTooLong, "the endpoint streamed "+err.Error())
 		case err != nil:
-			return outbound.Failed(ReasonHTTPStatus, "the endpoint streamed "+err.Error())
+			return outbound.Failed(ReasonAnswerBroken, "the endpoint streamed "+err.Error())
 		}
 	}
 	var apiErr *openai.Error
@@ -394,12 +407,12 @@ func (c *endpointCheck) shown(words string) string {
 }
 
 // readFailure is a failed read of the endpoint's answer as its stage shows it: an answer past a bound names the bound, any other error is
-// worded by the test.
+// worded by the test, which calls it a broken answer where it finds nothing better.
 func readFailure(err error) error {
 	if pastBound(err) {
-		return outbound.Failed(outbound.ReasonRequestFailed, "the endpoint failed: "+reason(err))
+		return outbound.Failed(ReasonAnswerTooLong, "the endpoint failed: "+reason(err))
 	}
-	return err
+	return outbound.FailedBy(ReasonAnswerBroken, err)
 }
 
 func yesNo(b bool) string {

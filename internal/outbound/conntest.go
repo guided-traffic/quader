@@ -114,6 +114,18 @@ func (e *StageError) Error() string { return e.Detail }
 // Failed is the error a Run's function returns for a failure of the protocol's own: Failed("no_tool_call", "the model answered …").
 func Failed(reason, detail string) error { return &StageError{Reason: reason, Detail: detail} }
 
+// FailedBy is err with the protocol's own reason for the case that FailureReason finds none in it. The stage's detail is err's sentence,
+// scrubbed as that of every error a Run's function returns.
+func FailedBy(reason string, err error) error { return &reasonedError{reason: reason, err: err} }
+
+type reasonedError struct {
+	reason string
+	err    error
+}
+
+func (e *reasonedError) Error() string { return e.err.Error() }
+func (e *reasonedError) Unwrap() error { return e.err }
+
 // TestOption configures a ConnectionTest.
 type TestOption func(*ConnectionTest)
 
@@ -464,6 +476,10 @@ func (t *ConnectionTest) reasonOf(err error, bound time.Duration) (string, strin
 	}
 	detail := t.scrubbed(sentence(err, t.handed))
 	reason := FailureReason(err)
+	var own *reasonedError
+	if reason == ReasonRequestFailed && errors.As(err, &own) {
+		reason = own.reason
+	}
 	switch reason {
 	case ReasonTimeout:
 		detail = "no answer within " + bound.String()

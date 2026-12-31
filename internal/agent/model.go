@@ -222,6 +222,8 @@ func (b *eventBody) take(c byte) error {
 // do not bound what a turn keeps of tool calls: a call's number, not the count of calls sent, decides how much is kept.
 const maxNamedCalls = 1024
 
+var errTooManyCalls = fmt.Errorf("a message of more than %d tool calls", maxNamedCalls)
+
 // kept counts the bytes Quader keeps of the model's messages: of one turn together, or of the endpoint test's one answer.
 type kept struct {
 	n, max int64
@@ -251,7 +253,7 @@ func assemble(acc *openai.ChatCompletionAccumulator, k *kept, chunk *openai.Chat
 		}
 		for _, tc := range ch.Delta.ToolCalls {
 			if tc.Index >= maxNamedCalls {
-				return fmt.Errorf("a message of more than %d tool calls", maxNamedCalls)
+				return errTooManyCalls
 			}
 			if err := k.add(tc.ID, tc.Type, tc.Function.Name, tc.Function.Arguments); err != nil {
 				return err

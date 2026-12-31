@@ -16318,7 +16318,11 @@ bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich 
 - **A bound of Quader's own is named as Quader's**: in every connection test, an answer whose status line and headers are larger than Quader
   reads fails the stage that asked with the reason `response_head_too_large`
   ([Q-ARCH-1594](architecture.md#q-arch-1594--the-head-of-an-answer-is-read-up-to-256-kib)); the language model's test and a remote's upstream
-  fail at HTTP.
+  fail at HTTP. The language model's test says the same of an answer longer than Quader reads (`answer_too_long`), apart from an error the
+  endpoint reported while it answered (`endpoint_error`) and an answer that broke off or that nobody can read (`answer_broken`)
+  ([Q-AGENT-66](agent.md#q-agent-66--the-assistants-test-fails-where-a-turn-would-fail)).
+- **A number a stage learned is data**, which the view writes in the reader's form. Where the language model's list was cut, the fact
+  `countCut` (`too_long`, `broken_off`) stands beside `count`, and the row says "at least" and why.
 - **One component** shows every test (`<quader-connection-test>`); a connection test added later uses it from the start (CLAUDE.md,
   "A connection test shows its stages"). Its list of stages is the shared `<quader-stages>`
   ([stages.ts](../../web/src/app/shared/ui/stages.ts)), which a failed download's row shows too (R-UI-299,
@@ -16343,7 +16347,8 @@ the component in [connection-test.ts](../../web/src/app/shared/ui/connection-tes
 ([Q-UI-2245](#q-ui-2245--a-stages-reason-is-a-code-the-ui-words-the-servers-sentence-is-folded)); the assistant's test
 (R-AGENT-001). Tests: `TestR_UI_288_TheStagesOfAConnection` of `internal/outbound`, `TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages`
 of `internal/agent`, the subtests `R-AGENT-001 R-UI-288 …` of `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting` (integration area
-`agent`), `connection-test.spec.ts` and `agent-settings.spec.ts`, the render walk `admin-assistant` (`tested`, `test-failed`).
+`agent`), `connection-test.spec.ts` and `agent-settings.spec.ts`, the render walk `admin-assistant` (`tested`, `test-failed`,
+`tool-call-failed`).
 
 Built (package CT-2): the upstream tests of a remote's settings, the creation flow and an upstream registry's account, with the stages
 HTTP, Credential and Format after the four of the connection ([Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format),
