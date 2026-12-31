@@ -241,9 +241,10 @@ func (s *Service) keepsCredential(repoID int64, r q.ListRepositorySecretsRow, p 
 	return err == nil && subtle.ConstantTimeCompare([]byte(have.Reveal()), []byte(p.value.Reveal())) == 1
 }
 
-// credentialTimes is the time of the write of each of the fields, read after writeSecrets: its row's, or now for one that is gone.
-func credentialTimes(ctx context.Context, qs *q.Queries, repoID int64, fields []string) (map[string]time.Time, error) {
-	if len(fields) == 0 {
+// credentialTimes is the time of the write of each of the fields, read after writeSecrets: its row's, or now for one that is gone; empty
+// when no credential was replaced. A write that carries a value reads the same rows whether the value is the stored one or not (Q-REPO-8370).
+func credentialTimes(ctx context.Context, qs *q.Queries, repoID int64, fields []string, pending []pendingSecret) (map[string]time.Time, error) {
+	if len(fields) == 0 && !carriesCredentialValue(pending) {
 		return nil, nil //nolint:nilnil // no credential was replaced
 	}
 	now, err := qs.RepositorySecretClock(ctx)

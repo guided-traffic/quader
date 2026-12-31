@@ -18472,7 +18472,7 @@ Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWCO
 until the owner objects. **Built:** `shadowQuestions` of [shadow_config.go](../../internal/virtual/shadow_config.go), `asStored` of
 [shadowing.go](../../internal/repository/shadowing.go). Tests:
 `TestR_REPO_048_AConfigurationChangeAsksARemoteMemberAsItIsStoredOrNotAtAll`, `TestR_REPO_048_ARemoteMemberIsAskedAsItIsStored`,
-`TestR_REPO_048_ACredentialValueOfAChangeCountsAsChanged` (unit), the subtest of stored settings in `virtual` and the subtest of an
+`TestR_REPO_048_ACredentialValueOfAChangeCountsAsChanged`, `TestR_REPO_061_AWriteWithACredentialReadsTheSameRowsWhateverItIs` (unit), the subtest of stored settings in `virtual` and the subtest of an
 enabled remote in `apkvirtual` (integration).
 
 Context: since [Q-REPO-8360](#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)
@@ -18490,7 +18490,7 @@ what the request itself carries (R-REPO-024).
 
 **Choice:** (a). A member that is not asked is not read either: what it stores was read with the settings it had. A credential value the
 write carries counts as a change, also where it equals the stored value: whether the two are equal plays no part in the check, and the
-write itself seals a carried value again and moves the configuration version either way. To have a remote member asked, its upstream
+write itself seals a carried value again, moves the configuration version and reads the same rows either way. To have a remote member asked, its upstream
 settings are stored in a request of their own; a later request that enables or lists it and carries none of them asks it as it is
 stored then. The virtual repository of a question is the one the change would make: a format that takes its scope from the virtual
 repository's settings (Debian's suites, components and architectures) has the stored remote read that scope, and what is read stays,

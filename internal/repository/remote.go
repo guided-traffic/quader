@@ -664,7 +664,7 @@ func (s *Service) remoteUpdated(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 	if err := s.writeSecrets(ctx, tx, id, after.pending); err != nil {
 		return nil, err
 	}
-	replaced, err := credentialTimes(ctx, qs, id, fields)
+	replaced, err := credentialTimes(ctx, qs, id, fields, after.pending)
 	if err != nil {
 		return nil, err
 	}

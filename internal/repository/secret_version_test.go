@@ -1,11 +1,17 @@
 package repository
 
 import (
+	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
 // TestR_REPO_033_ASecretKeepsTheVersionItsValueCameWith: the marker of a sealed value holds the version its writer sent with the value,
@@ -120,4 +126,64 @@ func TestR_REPO_033_ASecretKeepsTheVersionItsValueCameWith(t *testing.T) {
 			t.Fatalf("answered %v", err)
 		}
 	})
+}
+
+// countedReads is a database that counts its statements and holds one credential, written at the second microsecond; its clock says 3.
+type countedReads struct {
+	q.DBTX
+	statements []string
+}
+
+type (
+	countedRows struct {
+		pgx.Rows
+		read bool
+	}
+	countedRow struct{}
+)
+
+func (d *countedReads) Query(_ context.Context, sql string, _ ...any) (pgx.Rows, error) {
+	d.statements = append(d.statements, sql)
+	return &countedRows{}, nil
+}
+
+func (d *countedReads) QueryRow(_ context.Context, sql string, _ ...any) pgx.Row {
+	d.statements = append(d.statements, sql)
+	return countedRow{}
+}
+
+func (r *countedRows) Next() bool { first := !r.read; r.read = true; return first }
+func (r *countedRows) Scan(dest ...any) error {
+	*dest[0].(*string), *dest[1].(*int64) = fieldRemotePassword, 2
+	return nil
+}
+func (*countedRows) Err() error { return nil }
+func (*countedRows) Close()     {}
+
+func (countedRow) Scan(dest ...any) error { *dest[0].(*int64) = 3; return nil }
+
+// TestR_REPO_061_AWriteWithACredentialReadsTheSameRowsWhateverItIs: a change that carries a value for a credential runs the same
+// statements for the stored value and for another one, and names only a replaced credential; one that carries none reads nothing.
+// Microseconds, a database that counts.
+func TestR_REPO_061_AWriteWithACredentialReadsTheSameRowsWhateverItIs(t *testing.T) {
+	value := []pendingSecret{{field: fieldRemotePassword, op: secretSeal, value: "sent"}}
+	read := func(fields []string, pending []pendingSecret) ([]string, map[string]time.Time) {
+		db := &countedReads{}
+		times, err := credentialTimes(t.Context(), q.New(db), 1, fields, pending)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return db.statements, times
+	}
+	another, replaced := read([]string{fieldRemotePassword}, value)
+	equal, none := read(nil, value)
+	if len(another) == 0 || !slices.Equal(equal, another) {
+		t.Errorf("the stored value ran %d statements, another one %d: want the same", len(equal), len(another))
+	}
+	if len(none) != 0 || len(replaced) != 1 || !replaced[fieldRemotePassword].Equal(time.UnixMicro(2)) {
+		t.Errorf("replaced %v for the stored value and %v for another one: want none and the row's time", none, replaced)
+	}
+	if kept, times := read(nil, []pendingSecret{{field: fieldRemotePassword, op: secretKeep}}); len(kept) != 0 || len(times) != 0 {
+		t.Errorf("a change without a value ran %q and named %v", kept, times)
+	}
 }

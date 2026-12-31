@@ -13283,3 +13283,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `repository` | one row in `TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor`: a virtual repository's save beside a change of its member | 0.6 s | none more | the shard of `repository` 0.6 s |
 
 With 25 formats the same: a statement of a format is one row more of the census.
+
+## 841. What the reads of a write that carries a credential add (SRF-CREDTIMESREAD-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_061_AWriteWithACredentialReadsTheSameRowsWhateverItIs`: three writes against a database that counts | under 0.1 s | literals | none measurable |
+
+With 25 formats the same: a remote's credentials know no format.
