@@ -244,6 +244,69 @@ func TestR_BAS_001_TheRoleServesItsTwoListenersAndAnswersWithItsOwnProblems(t *t
 	}
 }
 
+// requestRecord is the request record of path, which the server writes after its answer: the test waits for the line.
+func requestRecord(t *testing.T, h *harness, path string) map[string]any {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		for line := range strings.Lines(h.logs.String()) {
+			var rec map[string]any
+			if json.Unmarshal([]byte(line), &rec) == nil && rec["log"] == "request" && rec["path"] == path {
+				return rec
+			}
+		}
+	}
+	t.Fatalf("no request record of %s", path)
+	return nil
+}
+
+// TestR_BAS_042_TheRequestLogNamesTheHostOfTheRequest: the record of the client listener names the host a request was sent to, for
+// a path of the engine, a page of the web interface and a request refused because of its host; the host of X-Forwarded-Host counts
+// from a trusted proxy alone. Unit, two servers on loopback, bytes.
+func TestR_BAS_042_TheRequestLogNamesTheHostOfTheRequest(t *testing.T) {
+	ask := func(h *harness, path, host, forwarded string) int {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodGet, "http://"+h.srv.ClientAddr().String()+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = host
+		if forwarded != "" {
+			req.Header.Set("X-Forwarded-Host", forwarded)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	direct := start(t, minimal(writeTokenFile(t, t.TempDir()), ""))
+	waitReady(t, direct)
+	proxied := start(t, minimal(writeTokenFile(t, t.TempDir()), "  trusted_proxies: [127.0.0.1/32]\n"))
+	waitReady(t, proxied)
+	for _, tc := range []struct {
+		name                  string
+		h                     *harness
+		path, host, forwarded string
+		status                int
+		want                  string
+	}{
+		{"a path of the engine", direct, "/v2/", "Packages.example.com:443", "", 401, "packages.example.com"},
+		{"a page's data", direct, "/ui/data/v1/state", "packages.example.com", "", 503, "packages.example.com"},
+		{"another host", direct, "/api/npm/web/other/x", "other.example.com", "", 421, "other.example.com"},
+		{"a header of a caller that is no proxy", direct, "/api/npm/web/header/x", "other.example.com", "packages.example.com", 421, "other.example.com"},
+		{"a trusted proxy's header", proxied, "/v2/", "internal.example.com", "packages.example.com", 401, "packages.example.com"},
+		{"a trusted proxy's other host", proxied, "/api/npm/web/other/x", "packages.example.com", "other.example.com", 421, "other.example.com"},
+	} {
+		if got := ask(tc.h, tc.path, tc.host, tc.forwarded); got != tc.status {
+			t.Errorf("%s: %d, want %d", tc.name, got, tc.status)
+		}
+		if rec := requestRecord(t, tc.h, tc.path); rec["host"] != tc.want {
+			t.Errorf("%s: host %v, want %s", tc.name, rec["host"], tc.want)
+		}
+	}
+}
+
 // TestR_BAS_001_TheOpsListenerExportsTheBastionMetricsFromTheStart: /metrics holds every metric of the table of
 // R-BAS-040 at start, the constants of the configuration, and the interface version of the Bastion.
 func TestR_ARCH_005_TheBastionsClientListenerHoldsAtMostFourConnectionsPerRequestOfItsInFlightLimit(t *testing.T) {

@@ -246,3 +246,40 @@ func TestBaseURL(t *testing.T) {
 		}
 	})
 }
+
+// TestR_BAS_042_AResolverWithoutAnEndpointNamesTheHostOfTheRequest: the request's own host, or the host a trusted proxy reports in
+// the one header family that is read, lower-cased and without port and final dot; no host leaves it empty, and nothing is refused.
+// Unit, bytes.
+func TestR_BAS_042_AResolverWithoutAnEndpointNamesTheHostOfTheRequest(t *testing.T) {
+	const proxy, other = "10.42.1.7:5555", "203.0.113.5:4444"
+	for _, c := range []struct {
+		name, remote string
+		header       ForwardedHeader
+		host         string
+		hdr          map[string]string
+		want         string
+	}{
+		{"the request's own host", other, HeaderXForwardedFor, "Packages.Example.com.:8443", nil, "packages.example.com"},
+		{"an address", other, HeaderXForwardedFor, "[2001:db8::7]:8443", nil, "2001:db8::7"},
+		{"no host", other, HeaderXForwardedFor, "", nil, ""},
+		{"a trusted peer's X-Forwarded-Host", proxy, HeaderXForwardedFor, "internal.invalid", map[string]string{"X-Forwarded-Host": "a.example.com, Packages.example.com:443"}, "packages.example.com"},
+		{"an untrusted peer's X-Forwarded-Host", other, HeaderXForwardedFor, "internal.invalid", map[string]string{"X-Forwarded-Host": "packages.example.com"}, "internal.invalid"},
+		{"a trusted peer's Forwarded", proxy, HeaderForwarded, "internal.invalid", map[string]string{"Forwarded": `for=192.0.2.1;host="packages.example.com:443"`}, "packages.example.com"},
+		{"an untrusted peer's Forwarded", other, HeaderForwarded, "internal.invalid", map[string]string{"Forwarded": "host=packages.example.com"}, "internal.invalid"},
+		{"the family that is not read", proxy, HeaderForwarded, "internal.invalid", map[string]string{"X-Forwarded-Host": "packages.example.com"}, "internal.invalid"},
+		{"a trusted peer without the header", proxy, HeaderXForwardedFor, "packages.example.com", nil, "packages.example.com"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r, err := NewResolver([]string{"10.42.0.0/16"}, "https://quader.example.com", nil, WithForwardedHeader(c.header))
+			if err != nil {
+				t.Fatal(err)
+			}
+			q := req(c.remote, c.hdr)
+			q.Host = c.host
+			info := r.Resolve(q)
+			if info.Host != c.want || info.Misdirected || info.BaseURL != "https://quader.example.com" {
+				t.Errorf("host %q, misdirected %v, base %s; want %q", info.Host, info.Misdirected, info.BaseURL, c.want)
+			}
+		})
+	}
+}

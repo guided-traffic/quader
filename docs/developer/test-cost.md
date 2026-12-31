@@ -11748,3 +11748,14 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Unit, `internal/bastion/gui` | `TestR_BAS_042_ARefusalOfTheWebInterfaceNamesItsLimiter`: a table over the limits | below 0.01 s | bytes | none measurable |
 
 No integration and no end-to-end case. With 25 formats the same.
+
+## 700. What the host in a Bastion's records adds (SRF-BASTIONLOGHOST-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/server` | `TestR_BAS_042_TheRequestLogNamesTheHostOfTheRequest`: two servers on loopback, six requests | 0.04 s | bytes | none measurable |
+| Unit, `internal/httpserver` | `TestR_BAS_042_AResolverWithoutAnEndpointNamesTheHostOfTheRequest`: a table over the header families | below 0.01 s | bytes | none measurable |
+
+No integration and no end-to-end case. With 25 formats the same.

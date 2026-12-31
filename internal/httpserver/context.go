@@ -49,8 +49,9 @@ type RequestInfo struct {
 	// NoPageLinks is true on a further endpoint whose ui_base_url is empty (endpoints.md Q-EP-112): its answers name no page
 	// of the web interface, and it offers no login that opens one.
 	NoPageLinks bool
-	// Host is the effective host: the request's own host, or a forwarded host
-	// within the endpoint's host set (R-EP-003). Empty outside an endpoint chain.
+	// Host is the effective host: the request's own host, or a forwarded host a
+	// trusted peer sent. On an endpoint that checks hosts only a host of its set
+	// counts as forwarded (R-EP-003). It is for the record; no decision reads it.
 	Host string
 	// HostLabel is the label a wildcard host matched (R-EP-003), "" otherwise.
 	HostLabel string

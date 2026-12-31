@@ -233,6 +233,8 @@ func (r *Resolver) resolve(req *http.Request) RequestInfo {
 		if r.endpoint.check {
 			return info
 		}
+	} else {
+		info.Host = r.ownHost(req, trusted)
 	}
 
 	switch {
@@ -300,6 +302,17 @@ func (r *Resolver) resolveHost(req *http.Request, trusted bool, info *RequestInf
 		return
 	}
 	info.BaseURL, info.BaseURLSource = e.baseURLFor(host), "config"
+}
+
+// ownHost is the host a request without an endpoint was sent to, for the request record alone: the request's own host, or the one a
+// trusted proxy reports. Nothing is checked here; a role without endpoints decides by the host itself (bastion.md Q-BAS-83).
+func (r *Resolver) ownHost(req *http.Request, trusted bool) string {
+	if trusted {
+		if fh, present := r.forwardedHost(req.Header); present {
+			return hostOnly(fh)
+		}
+	}
+	return hostOnly(req.Host)
 }
 
 // forwardedHost returns the host the right-most trusted hop reports, from

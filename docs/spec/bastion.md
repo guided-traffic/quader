@@ -3329,7 +3329,8 @@ Priority: **MVP** · Covers: quader-only
 - The request log of R-OPS-010 at the Bastion carries the client address, the class and result of R-BAS-040, the token hint
   (never the token), the main installation's `X-Request-Id` when one was involved, and the refusal reason. Blocked addresses are
   summarized (R-BAS-037). The refusal of a limit names its limiter: `requests`, `misses`, `pages` for the web interface, `failed-auth` or
-  `blocking`, and `limits.<figure>` for a limit of R-BAS-096.
+  `blocking`, and `limits.<figure>` for a limit of R-BAS-096. `host` is the effective host of R-BAS-018's first step, also
+  for a request refused because of it.
 - The Bastion starts a span per request and propagates W3C trace context to the main installation, so a forwarded request is one
   trace (R-OPS-018). The Bastion itself never accepts incoming trace context from callers (`tracing.incoming_context: none` is
   fixed for the role); the main installation accepts the Bastion's context when the Bastion's addresses are among its
@@ -11683,7 +11684,7 @@ block map in the entry.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the Bastion's chain (Q-BAS-54) has no endpoint, so the resolver sets no effective host and flags no misdirected request, while R-BAS-018 step 1 asks for `421`.
+Context: the Bastion's chain (Q-BAS-54) has no endpoint, so the resolver names the host for the record and flags no misdirected request, while R-BAS-018 step 1 asks for `421`.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
