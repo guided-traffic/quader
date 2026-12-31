@@ -473,7 +473,9 @@ a literal whose English is the point (a value the page shows as the server names
 answer, changed) against the schema of api/openapi.yaml, `problem(route, body)` for a refusal, `answerAs<T>`/`amendAs<T>` against the
 application's own type for a read the document does not describe; `make web-lint` type-checks them, and reports a `route.fulfill` with a
 body past them unless it carries `answer-untyped: <why>` ([render-answers-rule.mjs](../../web/scripts/render-answers-rule.mjs),
-[Q-ARCH-1108](../spec/architecture.md#q-arch-1108--a-renders-answer-is-type-checked-against-the-apis-schemas)). The flag may name kinds
+[Q-ARCH-1108](../spec/architecture.md#q-arch-1108--a-renders-answer-is-type-checked-against-the-apis-schemas)). A walk that shows a state
+the seed does not hold calls `reloadWith` of [reload.ts](../../web/e2e/renders/reload.ts), which changes a read's answer and loads the
+page again ([its wait](build-and-test.md#a-screens-loads)), or `changeAnswer`, which leaves the page as it is. The flag may name kinds
 (`de: ['plain']`): the German pass renders the screen as those only, where one kind shows what the pass is for (an Ansible
 collection's version, 42 pictures instead of 126, [Q-UI-1090](../spec/api-and-ui.md#q-ui-1090--a-tab-strip-takes-its-tabs-closer-before-it-scrolls)).
 **The seed is the one writer.** The workers render screens side by side, so a walk that stores or deletes something changes what

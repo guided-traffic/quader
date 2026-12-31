@@ -1,7 +1,8 @@
 import { Locator, Page, expect } from '@playwright/test';
-import { Schema, Schemas, amend, answer, read } from './answer';
+import { Schema, answer, read } from './answer';
 import { mirrorFailureItems } from './downloads-why';
 import { ciIssuer, mainProject } from './seed';
+import { changeAnswer, reloadWith } from './reload';
 import { settleAct } from './settle';
 import { TestResult, exchange, failedTest, passedTest, testStream } from './upstream-test';
 
@@ -16,27 +17,6 @@ import { TestResult, exchange, failedTest, passedTest, testStream } from './upst
 /** The time `minutes` from now, RFC 3339. */
 function at(minutes: number): string {
   return new Date(Date.now() + minutes * 60_000).toISOString();
-}
-
-/** The change of an answer of the schema `K`: its body, and the address it answers (a list's page by its `cursor` and `limit`). */
-type Change<K extends keyof Schemas> = (body: Schema<K>, url: URL) => Schema<K>;
-
-/** A GET of the app's API answered by the server and changed in the browser. */
-async function changeAnswer<K extends keyof Schemas = never>(page: Page, url: string, change: Change<NoInfer<K>>): Promise<void> {
-  await page.unroute(url);
-  await page.route(url, async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    await amend<K>(route, (body) => change(body, new URL(route.request().url())));
-  });
-}
-
-/** The same, and the page loaded again so that it reads the changed answer. */
-async function reloadWith<K extends keyof Schemas = never>(page: Page, url: string, change: Change<NoInfer<K>>): Promise<void> {
-  await changeAnswer<K>(page, url, change);
-  const answered = page.waitForResponse(url);
-  await page.reload();
-  await answered;
-  await page.waitForLoadState('networkidle');
 }
 
 /** Opens every **Technical details** inside `scope`, each once the one before it stands still. */

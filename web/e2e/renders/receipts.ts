@@ -4,7 +4,7 @@ import type { Schema } from './answer';
  * Quader's own signatures in the details of a version, an image and a file, for the renders of R-SIG-056's second half: npm's registry
  * signature of a local version as "Origin confirmed by registry · this installation" and the receipt attestation of every artifact. The
  * profile holds no signing identity (renders/signing.ts), so nothing in it is issued by Quader: each state is the real signatures answer
- * of the seed (renders/signatures.ts) changed in the browser by the walk (`answerWith` of screens.ts), as the section Signing identity is
+ * of the seed (renders/signatures.ts) changed in the browser by the walk (`reloadWith` of reload.ts), as the section Signing identity is
  * (Q-SIG-175, Q-SIG-237). Nothing is written to the database: an issued signature names a row of `signing_identities`, which needs a key
  * sealed by the profile's key ring. The identity is the one of renders/signing.ts; its npm key ID and fingerprint are the upload's there.
  */

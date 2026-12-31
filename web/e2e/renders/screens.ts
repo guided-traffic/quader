@@ -1,7 +1,8 @@
 import { Locator, Page, Route, expect } from '@playwright/test';
-import { Problem, Schema, Schemas, amend, answer, problem, read } from './answer';
+import { Problem, Schema, amend, answer, problem, read } from './answer';
 import { holdCalls } from './routes';
 import { TestResult, exchange, failedTest, passedTest, stage, testStream } from './upstream-test';
+import { changeAnswer, reloadWith } from './reload';
 import { settle, settleAct } from './settle';
 import { expandHoldsColumns } from './expand-holds';
 import { backupVerifications, dashboardVerification } from './backups';
@@ -1476,7 +1477,7 @@ const renderSignature = Buffer.from(
  */
 async function* collectionUploadGated(page: Page): AsyncGenerator<string> {
   const doc = '**/api/v1/projects/*/repositories/collections';
-  await routeWith<'Repository'>(page, doc, (b) => ({ ...b, ...('signatureGate' in b ? { signatureGate: true } : { signatures: { fetch: true, onlyVerified: true, anchors: [] } }) }));
+  await changeAnswer<'Repository'>(page, doc, (b) => ({ ...b, ...('signatureGate' in b ? { signatureGate: true } : { signatures: { fetch: true, onlyVerified: true, anchors: [] } }) }));
   const act = page.locator('quader-repository-items .files-actions button');
   if ((await act.count()) === 0) return;
   await act.click();
@@ -1530,7 +1531,7 @@ async function* collectionUploadGated(page: Page): AsyncGenerator<string> {
 async function* signatureAddWalk(page: Page): AsyncGenerator<string> {
   const details = `**/api/v1/packages/*/versions/${ansiblePackage.versions[1]}`;
   const refused: Schema<'SignatureStatus'> = { state: 'none', stale: false, refused: true, refusedReason: 'missing' };
-  await answerWith<'PackageVersion'>(page, details, (b) => ({ ...b, signatures: refused, files: b.files.map((f) => ({ ...f, signatures: refused })) }));
+  await reloadWith<'PackageVersion'>(page, details, (b) => ({ ...b, signatures: refused, files: b.files.map((f) => ({ ...f, signatures: refused })) }));
   await expect(page.locator('main [data-testid="signature-banner"]').first()).toBeVisible();
   yield '';
   const add = page.locator('main [data-testid="signature-add"]');
@@ -1746,8 +1747,8 @@ async function* docChangelog(page: Page): AsyncGenerator<string> {
  */
 async function* docNoneChangelog(page: Page): AsyncGenerator<string> {
   const version = ansibleNotesPackage.versions[0];
-  await routeWith<'PackageDocTree'>(page, `**/api/v1/packages/*/versions/${version}/docs`, (b) => ({ state: 'none', repository: b['repository'], changelog: b['changelog'] }));
-  await answerWith<'PackageVersion'>(page, `**/api/v1/packages/*/versions/${version}`, (b) => ({
+  await changeAnswer<'PackageDocTree'>(page, `**/api/v1/packages/*/versions/${version}/docs`, (b) => ({ state: 'none', repository: b['repository'], changelog: b['changelog'] }));
+  await reloadWith<'PackageVersion'>(page, `**/api/v1/packages/*/versions/${version}`, (b) => ({
     ...b,
     metadata: { ...(b['metadata'] as Record<string, unknown>), docs: { state: 'none', changelog: true } },
   }));
@@ -1768,11 +1769,11 @@ async function* docChangelogOfAnother(page: Page): AsyncGenerator<string> {
     url.searchParams.delete('repository');
     return route.fulfill({ response: await route.fetch({ url: url.toString() }) });
   });
-  await routeWith<'PackageVersion'>(page, at, (b) => {
+  await changeAnswer<'PackageVersion'>(page, at, (b) => {
     const held = b.repositories[0];
     return held ? { ...b, repositories: [held, { ...held, key: 'galaxy', class: 'remote' as const, arrivedBy: 'fetch' as const }] } : b;
   });
-  await answerWith<'PackageDocTree'>(page, `${at}/docs`, (b) => ({
+  await reloadWith<'PackageDocTree'>(page, `${at}/docs`, (b) => ({
     ...b,
     changelog: b.changelog && { ...b.changelog, repository: `${(b.repository ?? '').split('/')[0]}/galaxy` },
   }));
@@ -1953,21 +1954,21 @@ async function* systemScanners(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="scanner-replicas"] table')).toHaveCount(3);
   yield '';
   const url = '**/api/v1/system/scanners';
-  await answerWith<'ScannerList'>(page, url, imageScannerDatabases('mixed'));
+  await reloadWith<'ScannerList'>(page, url, imageScannerDatabases('mixed'));
   await expect(page.locator('main [data-testid="scanner-database-lag"]')).toBeVisible();
   yield 'scanners-databases';
-  await answerWith<'ScannerList'>(page, url, imageScannerDatabases('current'));
+  await reloadWith<'ScannerList'>(page, url, imageScannerDatabases('current'));
   await expect(page.locator('main [data-testid="scanner-replicas"] .database-state')).toHaveCount(2);
   await expect(page.locator('main [data-testid="scanner-database-lag"]')).toHaveCount(0);
   yield 'scanners-current';
-  await answerWith<'ScannerList'>(page, url, (b) => ({
+  await reloadWith<'ScannerList'>(page, url, (b) => ({
     ...b,
     items: [],
     kinds: b.kinds.map((k) => ({ ...k, replicas: 'reporting' })),
   }));
   await expect(page.locator('main [data-testid="scanners-none-clamav"]')).toBeVisible();
   yield 'scanners-none';
-  await answerWith<'ScannerList'>(page, url, (b) => ({ ...b, items: [] }));
+  await reloadWith<'ScannerList'>(page, url, (b) => ({ ...b, items: [] }));
   await expect(page.locator('main [data-testid="scanners-none-grype"]')).toBeVisible();
   yield 'scanners-all';
   await page.unroute(url);
@@ -1976,7 +1977,7 @@ async function* systemScanners(page: Page): AsyncGenerator<string> {
   // that kept its UID gave the replicas' table one key three times, NG0955 on the page's next read.
   const replicas = '**/api/v1/system/replicas';
   const lostAt = new Date(Date.now() - 47 * 60_000).toISOString();
-  await answerWith<'ReplicaList'>(page, replicas, (b) => {
+  await reloadWith<'ReplicaList'>(page, replicas, (b) => {
     const items = b.items;
     const first = items[0];
     if (!first) return b;
@@ -2009,7 +2010,7 @@ async function* systemScanners(page: Page): AsyncGenerator<string> {
   // A retired key without a sealed value that signed journal entries (R-UI-038): until when a restore needs it, and one that signed none.
   // The profile's ring holds one key.
   const ring = '**/api/v1/system/encryption';
-  await answerWith<'EncryptionStatus'>(page, ring, (b) => ({
+  await reloadWith<'EncryptionStatus'>(page, ring, (b) => ({
     ...b,
     keys: [
       ...b.keys,
@@ -2061,7 +2062,7 @@ async function* storagePage(page: Page): AsyncGenerator<string> {
   // The deletion pause a restore onto existing blob stores left (backup-and-restore.md Q-BAK-130, Q-UI-1830): the notice above the figures,
   // then Resume deletions' confirmation. The render database holds no pause: the answer is changed in the browser, and the next state's
   // reload reads the real one again.
-  await answerWith<'DeletionPause'>(page, deletionPause, pausedByARestore());
+  await reloadWith<'DeletionPause'>(page, deletionPause, pausedByARestore());
   await expect(main.locator('[data-testid="deletions-paused"]')).toBeVisible();
   yield 'deletions-paused';
   await main.locator('[data-testid="deletions-paused"] button').click();
@@ -2070,21 +2071,21 @@ async function* storagePage(page: Page): AsyncGenerator<string> {
   await page.keyboard.press('Escape');
   await expect(page.locator('quader-resume-deletions-dialog')).toHaveCount(0);
   await page.unroute(deletionPause);
-  await routeWith<'DamagedBlobList'>(page, damaged, noDamagedBlob());
-  await routeWith<'StorageOverview'>(page, overview, overviewOne());
-  await routeWith<'StorageHistory'>(page, history, historyFor(['default']));
-  await routeWith<'StorageProblemList'>(page, problems, listOf([]));
-  await routeWith<'StorageFindingList'>(page, findings, listOf([]));
-  await answerWith<'StorageConnectionList'>(page, connections, oneConnection());
+  await changeAnswer<'DamagedBlobList'>(page, damaged, noDamagedBlob());
+  await changeAnswer<'StorageOverview'>(page, overview, overviewOne());
+  await changeAnswer<'StorageHistory'>(page, history, historyFor(['default']));
+  await changeAnswer<'StorageProblemList'>(page, problems, listOf([]));
+  await changeAnswer<'StorageFindingList'>(page, findings, listOf([]));
+  await reloadWith<'StorageConnectionList'>(page, connections, oneConnection());
   await expect(main.locator('#connections tbody tr:not(.expansion)')).toHaveCount(1);
   await expect(main.locator('#problems quader-storage-timeline')).toHaveCount(1);
   await expect(main.locator('#problems tbody tr')).toHaveCount(0);
   yield 'one';
-  await routeWith<'StorageOverview'>(page, overview, overviewTwo());
-  await routeWith<'StorageHistory'>(page, history, historyTwo());
-  await routeWith<'StorageProblemList'>(page, problems, problemsTwo());
-  await routeWith<'StorageFindingList'>(page, findings, findingsTwo());
-  await answerWith<'StorageConnectionList'>(page, connections, twoForThePage());
+  await changeAnswer<'StorageOverview'>(page, overview, overviewTwo());
+  await changeAnswer<'StorageHistory'>(page, history, historyTwo());
+  await changeAnswer<'StorageProblemList'>(page, problems, problemsTwo());
+  await changeAnswer<'StorageFindingList'>(page, findings, findingsTwo());
+  await reloadWith<'StorageConnectionList'>(page, connections, twoForThePage());
   await expect(main.locator('#connections tbody tr:not(.expansion)')).toHaveCount(2);
   await expect(main.locator('#problems quader-storage-timeline')).toHaveCount(2);
   // Each fold by its place, and its state awaited before the next: a list of the closed toggles shrinks under the loop.
@@ -2105,12 +2106,12 @@ async function* storagePage(page: Page): AsyncGenerator<string> {
   await expect(main.locator('#problems .picked')).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'two';
-  await routeWith<'DamagedBlobList'>(page, damaged, damagedBlobs());
-  await routeWith<'StorageOverview'>(page, overview, overviewSeveral());
-  await routeWith<'StorageHistory'>(page, history, historySeveral());
-  await routeWith<'StorageProblemList'>(page, problems, problemsSeveral());
-  await routeWith<'StorageFindingList'>(page, findings, findingsSeveral());
-  await answerWith<'StorageConnectionList'>(page, connections, severalConnections());
+  await changeAnswer<'DamagedBlobList'>(page, damaged, damagedBlobs());
+  await changeAnswer<'StorageOverview'>(page, overview, overviewSeveral());
+  await changeAnswer<'StorageHistory'>(page, history, historySeveral());
+  await changeAnswer<'StorageProblemList'>(page, problems, problemsSeveral());
+  await changeAnswer<'StorageFindingList'>(page, findings, findingsSeveral());
+  await reloadWith<'StorageConnectionList'>(page, connections, severalConnections());
   await expect(main.locator('#connections tbody tr:not(.expansion)')).toHaveCount(6);
   const fold = main.locator('quader-storage-damaged-blobs quader-disclosure > .disclosure > .heading > button.toggle');
   await fold.click();
@@ -2140,13 +2141,13 @@ async function* storagePage(page: Page): AsyncGenerator<string> {
 async function* dashboardStorage(page: Page): AsyncGenerator<string> {
   yield '';
   const overview = '**/api/v1/storage/overview**';
-  await answerWith<'StorageOverview'>(page, overview, overviewTwo());
+  await reloadWith<'StorageOverview'>(page, overview, overviewTwo());
   await expect(page.locator('main section[aria-labelledby="dash-s3"] quader-storage-summary .tile')).toHaveCount(6);
   yield 'storage';
   await page.unroute(overview);
   yield* dashboardVerification(page);
   // The deletion pause as the instance bar's warning, a link to its notice on Settings › Storage (R-UI-266, Q-BAK-130).
-  await answerWith<'DeletionPause'>(page, deletionPause, pausedByARestore());
+  await reloadWith<'DeletionPause'>(page, deletionPause, pausedByARestore());
   await expect(page.locator('main [data-testid="dashboard-deletions-paused"]')).toBeVisible();
   yield 'deletions-paused';
   await page.unroute(deletionPause);
@@ -2539,9 +2540,9 @@ async function* storageCapacity(page: Page): AsyncGenerator<string> {
   await expect(section.locator('[data-testid="capacity-none"]')).toBeVisible();
   yield 'unset';
   const at = async (used: number, declared = false): Promise<void> => {
-    await routeWith<'StorageOverview'>(page, overview, storedAs(used));
-    await routeWith<'StorageConnectionList'>(page, connections, capacityConnections(used));
-    await answerWith<'StorageSettings'>(page, settings, capacityGuard(used, declared));
+    await changeAnswer<'StorageOverview'>(page, overview, storedAs(used));
+    await changeAnswer<'StorageConnectionList'>(page, connections, capacityConnections(used));
+    await reloadWith<'StorageSettings'>(page, settings, capacityGuard(used, declared));
     await expect(section.locator('[data-testid="capacity-use"]')).toBeVisible();
     await expect(page.locator('main quader-storage-summary [data-tile="stored"] quader-storage-meter')).toBeVisible();
   };
@@ -2587,11 +2588,11 @@ async function* storageOffline(page: Page): AsyncGenerator<string> {
     changedAt: new Date(Date.now() - 42 * 60_000).toISOString(),
     changedBy: 'user:admin',
   });
-  await answerWith<'ProxyOfflineSwitch'>(page, url, on);
+  await reloadWith<'ProxyOfflineSwitch'>(page, url, on);
   await expect(section.locator('[data-testid="offline-changed"]')).toBeVisible();
   await section.scrollIntoViewIfNeeded();
   yield 'on';
-  await answerWith<'ProxyOfflineSwitch'>(page, url, (body) => ({ ...body, enabled: false, fromConfiguration: true, reason: '' }));
+  await reloadWith<'ProxyOfflineSwitch'>(page, url, (body) => ({ ...body, enabled: false, fromConfiguration: true, reason: '' }));
   await expect(section.locator('[data-testid="offline-enabled"]')).toHaveCount(0);
   await section.scrollIntoViewIfNeeded();
   yield 'configuration';
@@ -2616,7 +2617,7 @@ async function* mirrorStorageBound(page: Page): AsyncGenerator<string> {
     await page.route(`${repo}/mirror`, (route) =>
       answer<'MirrorStatus'>(route, status(reached)),
     );
-    await answerWith<'Repository'>(page, repo, (body) => mirrored(body, { include: ['@acme/*'], maxBytes: null }));
+    await reloadWith<'Repository'>(page, repo, (body) => mirrored(body, { include: ['@acme/*'], maxBytes: null }));
     await section.locator('.toggle').first().click();
     await expect(section.locator('[data-testid="mirror-state"][data-state="bound_reached"]')).toBeVisible();
     await expect(section.locator('[data-testid="mirror-bound"]')).toBeVisible();
@@ -2631,7 +2632,7 @@ async function* mirrorStorageBound(page: Page): AsyncGenerator<string> {
  * changed in the browser to the mode mirror; nothing is saved.
  */
 async function* cleanupMirror(page: Page): AsyncGenerator<string> {
-  await answerWith<'Repository'>(page, `**/api/v1/projects/${mainProject}/repositories/npmjs`, (body) => mirrored(body));
+  await reloadWith<'Repository'>(page, `**/api/v1/projects/${mainProject}/repositories/npmjs`, (body) => mirrored(body));
   await expect(page.locator('main [data-testid="cleanup-mirror-link"]')).toBeVisible();
   yield '';
   await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -2662,7 +2663,7 @@ async function* mirrorUnbounded(page: Page): AsyncGenerator<string> {
   await page.route(`${repo}/mirror`, (route) =>
     answer<'MirrorStatus'>(route, unboundedStatus),
   );
-  await answerWith<'Repository'>(page, repo, (body) => mirrored(body));
+  await reloadWith<'Repository'>(page, repo, (body) => mirrored(body));
   const section = page.locator('main quader-disclosure').filter({ has: page.locator('quader-mirror-settings') });
   await section.getByRole('button', { name: 'Mirror', exact: true }).click();
   await expect(section.locator('[data-testid="mirror-state"][data-state="unbounded"]')).toBeVisible();
@@ -2705,7 +2706,7 @@ async function* mirrorFailures(page: Page): AsyncGenerator<string> {
     // walk opened Package metadata whenever the status answered after the click (the chain-66 gate at 1,024 px, Q-UI-2519).
     section = page.locator('main .consumer-panels quader-disclosure[data-testid="consumer-mirror"]');
   } else {
-    await answerWith<'Repository'>(page, repo, (body) => mirrored(body, { maxBytes: 10_737_418_240 }));
+    await reloadWith<'Repository'>(page, repo, (body) => mirrored(body, { maxBytes: 10_737_418_240 }));
   }
   await section.locator('.toggle').first().click();
   const list = section.locator('[data-testid="mirror-failures"] > li');
@@ -2747,7 +2748,7 @@ async function* mirrorSkipped(page: Page): AsyncGenerator<string> {
   ];
   await page.route(`${repo}/mirror`, (route) => answer<'MirrorStatus'>(route, { ...scheduledStatus, versionsSkipped: items.length }));
   await page.route(`${repo}/mirror/skipped*`, (route) => answer<'MirrorSkippedPage'>(route, { items, nextCursor: null }));
-  await answerWith<'Repository'>(page, repo, (r) => ({
+  await reloadWith<'Repository'>(page, repo, (r) => ({
     ...mirrored(r, { include: ['library/*', 'tools/*'], maxBytes: 10_737_418_240 }),
     ...(r.oci ? { oci: { ...r.oci, mirror: formatMirror.oci } } : {}),
   }));
@@ -2816,7 +2817,7 @@ async function* mirrorReadingIndexes(page: Page): AsyncGenerator<string> {
     },
   };
   await page.route(`${repo}/mirror`, (route) => answer<'MirrorStatus'>(route, status));
-  await answerWith<'Repository'>(page, repo, (body) => ({
+  await reloadWith<'Repository'>(page, repo, (body) => ({
     ...mirrored(body, { maxBytes: 10_737_418_240 }),
     ...(body.deb ? { deb: { ...body.deb, mirror: formatMirror.deb } } : {}),
   }));
@@ -2878,12 +2879,12 @@ async function* storedMirror(page: Page): AsyncGenerator<string> {
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   };
   await page.route(`${repo}/mirror`, (route) => answer<'MirrorStatus'>(route, scheduledStatus));
-  await answerWith<'Repository'>(page, repo, stored(true));
+  await reloadWith<'Repository'>(page, repo, stored(true));
   await open('scheduled');
   yield 'stored';
   await page.unroute(`${repo}/mirror`);
   await page.route(`${repo}/mirror`, (route) => answer<'MirrorStatus'>(route, unboundedStatus));
-  await answerWith<'Repository'>(page, repo, stored(false));
+  await reloadWith<'Repository'>(page, repo, stored(false));
   await open('unbounded');
   await expect(section.locator('quader-mirror-status .split .btn-confirm').first()).toBeDisabled();
   yield 'stored-unbounded';
@@ -2988,7 +2989,7 @@ async function* restrictedLevels(page: Page): AsyncGenerator<string> {
  */
 async function* managedTheme(page: Page): AsyncGenerator<string> {
   const lastWrite = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
-  await answerWith<'ThemeSetting'>(page, '**/api/v1/system/theme', (body) => ({
+  await reloadWith<'ThemeSetting'>(page, '**/api/v1/system/theme', (body) => ({
     ...body,
     managedBy: { principal: `ci:${ciIssuer}/provisioning:installation-settings`, lastWrite },
   }));
@@ -3049,25 +3050,6 @@ async function restrictInternal(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');
 }
 
-/** Changes the real answers of a URL from now on, without loading the page again: for an answer the page reads later (a section that opens). */
-async function routeWith<K extends keyof Schemas = never>(page: Page, url: string, change: (body: Schema<NoInfer<K>>) => Schema<NoInfer<K>>): Promise<void> {
-  await page.unroute(url);
-  await page.route(url, (route) => amend<K>(route, change));
-}
-
-/**
- * An answer of the app's API changed in the browser from the real one, and the page loaded again: the states of the malware scan
- * that the shared render database cannot hold (R-MAL-023, R-MAL-024): a stale database with a failure, none yet, the scanning off,
- * the installation's switch on. Whether the caller may read it stays the server's.
- */
-async function answerWith<K extends keyof Schemas = never>(page: Page, url: string, change: (body: Schema<NoInfer<K>>) => Schema<NoInfer<K>>): Promise<void> {
-  await routeWith<K>(page, url, change);
-  const answered = page.waitForResponse(url);
-  await page.reload();
-  await answered;
-  await page.waitForLoadState('networkidle');
-}
-
 /**
  * **Settings › Malware scanning** (R-MAL-023, R-MAL-041): as seeded (the switch off, the backlog of the seed's files without a verdict, a
  * current database, two scanners, a controller that has not run: the profile runs no scanner); the scan controller at work with three
@@ -3085,8 +3067,8 @@ async function* malwareSettings(page: Page): AsyncGenerator<string> {
   await expect(database).toBeVisible();
   yield '';
   // The controller at work (R-MAL-041, R-UI-257): the replicas' calls name rows of its queue, so Working on names their files.
-  await routeWith<'ScannerList'>(page, '**/api/v1/system/scanners', scannersWithCalls);
-  await answerWith<'MalwareController'>(page, controller, controllerAtWork(false));
+  await changeAnswer<'ScannerList'>(page, '**/api/v1/system/scanners', scannersWithCalls);
+  await reloadWith<'MalwareController'>(page, controller, controllerAtWork(false));
   await expect(page.locator('main [data-testid="malware-controller-stopped"]')).toBeVisible();
   yield 'controller';
   await page.locator('main quader-malware-controller quader-disclosure.queue button.inline-toggle').click();
@@ -3097,13 +3079,13 @@ async function* malwareSettings(page: Page): AsyncGenerator<string> {
   await clamavFold.click();
   await expect(clamavFold).toHaveAttribute('aria-expanded', 'true');
   yield 'queue';
-  await answerWith<'MalwareController'>(page, controller, controllerAtWork(true));
+  await reloadWith<'MalwareController'>(page, controller, controllerAtWork(true));
   await expect(page.locator('main [data-testid="malware-controller-advice"]')).toBeVisible();
   yield 'behind';
   await page.locator('main [data-testid="malware-rescans"] button.toggle').click();
   await expect(page.locator('main [data-testid="malware-rescans"] input[name="recent"]')).toBeVisible();
   yield 'rescans';
-  await answerWith<'MalwareController'>(page, controller, controllerIdle);
+  await reloadWith<'MalwareController'>(page, controller, controllerIdle);
   await expect(page.locator('main [data-testid="malware-controller"]')).toHaveAttribute('data-state', 'idle');
   yield 'idle';
   await page.unroute(controller);
@@ -3126,7 +3108,7 @@ async function* malwareSettings(page: Page): AsyncGenerator<string> {
     ['confirm', { unchecked: 48213, notCheckable: 1207 }],
     ['confirm-uncounted', null],
   ] as const) {
-    await answerWith<'MalwareSettings'>(page, settings, (b) => ({ ...b, onlyChecked: false, backlog, backlogAt: backlog ? b['backlogAt'] : null }));
+    await reloadWith<'MalwareSettings'>(page, settings, (b) => ({ ...b, onlyChecked: false, backlog, backlogAt: backlog ? b['backlogAt'] : null }));
     await downloads.getByRole('checkbox').check();
     await downloads.locator('button[type="submit"]').click();
     const dialog = page.getByRole('dialog');
@@ -3135,7 +3117,7 @@ async function* malwareSettings(page: Page): AsyncGenerator<string> {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
   }
-  await answerWith<'MalwareSettings'>(page, settings, (b) => ({
+  await reloadWith<'MalwareSettings'>(page, settings, (b) => ({
     ...b,
     backlog: { unchecked: 48213, notCheckable: 1207 },
     database: {
@@ -3156,7 +3138,7 @@ async function* malwareSettings(page: Page): AsyncGenerator<string> {
   }));
   await expect(page.locator('main section[aria-labelledby="malware-database"] quader-code-window')).toBeVisible();
   yield 'stale';
-  await answerWith<'MalwareSettings'>(page, settings, (b) => ({
+  await reloadWith<'MalwareSettings'>(page, settings, (b) => ({
     ...b,
     onlyChecked: true,
     backlog: { unchecked: 0, notCheckable: 0 },
@@ -3166,13 +3148,13 @@ async function* malwareSettings(page: Page): AsyncGenerator<string> {
   yield 'none';
   // No malware scanner replica: the profile's own answer, in which no scanner is configured (R-OPS-048).
   const scanners = '**/api/v1/system/scanners';
-  await answerWith<'ScannerList'>(page, scanners, (b) => ({ ...b, items: [] }));
+  await reloadWith<'ScannerList'>(page, scanners, (b) => ({ ...b, items: [] }));
   await expect(page.locator('main [data-testid="scanners-none-clamav"]')).toBeVisible();
   // Before the first set and with no updater configured, the database part says why none arrives (Q-UI-1003).
   await expect(page.locator('main [data-testid="malware-db-no-updater"]')).toBeVisible();
   yield 'scanners-none';
   await page.unroute(scanners);
-  await answerWith<'MalwareSettings'>(page, settings, (b) => ({ ...b, enabled: false }));
+  await reloadWith<'MalwareSettings'>(page, settings, (b) => ({ ...b, enabled: false }));
   await expect(page.locator('main [data-testid="malware-off"]')).toBeVisible();
   yield 'off';
   await page.unroute(settings);
@@ -3190,7 +3172,7 @@ async function* malwareFinds(page: Page): AsyncGenerator<string> {
   // How current the checks are (R-MAL-041, R-UI-257): the profile's controller never counts, so the page opens with "Not counted yet";
   // the four classes and the 20 checks made longest ago are the real answer changed in the browser, the fold opened.
   const coverage = '**/api/v1/malware/coverage';
-  await answerWith<'MalwareCoverage'>(page, coverage, coverageCounted);
+  await reloadWith<'MalwareCoverage'>(page, coverage, coverageCounted);
   await page.locator('main [data-testid="malware-coverage"] quader-disclosure button.inline-toggle').click();
   await expect(page.locator('main [data-testid="malware-oldest"] tbody tr').first()).toBeVisible();
   yield 'coverage';
@@ -3216,7 +3198,7 @@ async function* malwareFinds(page: Page): AsyncGenerator<string> {
   yield 'release';
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await answerWith<'MalwareFindPage'>(page, '**/api/v1/malware/finds?**', () => ({ items: [], nextCursor: null }));
+  await reloadWith<'MalwareFindPage'>(page, '**/api/v1/malware/finds?**', () => ({ items: [], nextCursor: null }));
   await expect(page.locator('main quader-malware-finds quader-empty-state')).toBeVisible();
   yield 'empty';
   await page.unroute('**/api/v1/malware/finds?**');
@@ -3301,7 +3283,7 @@ async function* malwareSection(page: Page): AsyncGenerator<string> {
   // The section by its component, not its heading: the German pass walks the page too (UI_RENDERS_LOCALE=de).
   await openSectionOf(page, 'quader-repository-malware');
   yield '';
-  await answerWith<'MalwareSwitch'>(page, '**/api/v1/malware/switch', (b) => ({ ...b, onlyChecked: true }));
+  await reloadWith<'MalwareSwitch'>(page, '**/api/v1/malware/switch', (b) => ({ ...b, onlyChecked: true }));
   await openSectionOf(page, 'quader-repository-malware');
   await expect(page.locator('main quader-repository-malware .check-row input[aria-disabled="true"]')).toBeVisible();
   yield 'installation-on';
@@ -3325,7 +3307,7 @@ function keepCopySection(doc: string, gate = false): Screen['walk'] {
     yield 'help';
     await page.keyboard.press('Escape');
     if (gate) {
-      await answerWith<'Repository'>(page, doc, (body) => ({
+      await reloadWith<'Repository'>(page, doc, (body) => ({
         ...body,
         vulnerabilities: { enabled: true, matchPublicAdvisories: 'auto', blockMalicious: true, onMissingData: 'block' },
       }));
@@ -3335,7 +3317,7 @@ function keepCopySection(doc: string, gate = false): Screen['walk'] {
       await page.keyboard.press('Escape');
       await page.unroute(doc);
     }
-    await answerWith<'Repository'>(page, doc, (body) => {
+    await reloadWith<'Repository'>(page, doc, (body) => {
       const remote = body.remote;
       return remote?.cache ? { ...body, remote: { ...remote, cache: { ...remote.cache, storeArtifacts: false } } } : body;
     });
@@ -3432,13 +3414,13 @@ async function* storageSettings(page: Page): AsyncGenerator<string> {
   await page.getByRole('button', { name: opening(ui('links.test', locale)) }).first().click();
   await expect(page.locator('main [data-testid^="links-test-"] quader-address-field').first()).toBeVisible();
   yield 'test';
-  await answerWith<'DownloadLinkSettings'>(page, settings, (b) => ({ ...b, enabled: true }));
+  await reloadWith<'DownloadLinkSettings'>(page, settings, (b) => ({ ...b, enabled: true }));
   await expect(page.locator('main [data-testid="links-status"] .ok')).toBeVisible();
   yield 'on';
   const plain = (name: string, endpoint: string, over: Partial<Schema<'DownloadLinkSettings'>['connections'][number]> = {}): Schema<'DownloadLinkSettings'>['connections'][number] => ({
     name, encrypted: false, endpoint, publicAddress: null, usable: true, reasons: [], handoverUsable: true, handoverReasons: [], ...over,
   });
-  await answerWith<'DownloadLinkSettings'>(page, settings, (b) => ({
+  await reloadWith<'DownloadLinkSettings'>(page, settings, (b) => ({
     ...b,
     enabled: true,
     minSize: 16 * 1048576,
@@ -3467,7 +3449,7 @@ async function* storageSettings(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="links-test-archive"] quader-address-field')).toBeVisible();
   yield 'encrypted-test';
   await page.unroute(test);
-  await answerWith<'DownloadLinkSettings'>(page, settings, (b) => ({
+  await reloadWith<'DownloadLinkSettings'>(page, settings, (b) => ({
     ...b,
     enabled: true,
     connections: [
@@ -3500,7 +3482,7 @@ async function* downloadLinksSection(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="repo-links-installation-off"]')).toBeVisible();
   yield '';
   const sw = '**/api/v1/download-links/switch';
-  await answerWith<'DownloadLinkSwitch'>(page, sw, (b) => ({ ...b, enabled: true }));
+  await reloadWith<'DownloadLinkSwitch'>(page, sw, (b) => ({ ...b, enabled: true }));
   await openSectionOf(page, 'quader-repository-download-links');
   await expect(page.locator('main [data-testid="repo-links-installation-on"]')).toBeVisible();
   yield 'on';
@@ -3550,10 +3532,10 @@ async function* quotaNotice(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="quota-notice"]')).toBeVisible();
   yield '';
   const url = `**/api/v1/projects/${mainProject}/repositories/npm-internal/storage-quota`;
-  await answerWith<'RepositoryStorageQuota'>(page, url, (b) => ({ ...b, scheduledBytes: Math.round(1.6 * 1024 ** 3) }));
+  await reloadWith<'RepositoryStorageQuota'>(page, url, (b) => ({ ...b, scheduledBytes: Math.round(1.6 * 1024 ** 3) }));
   await expect(page.locator('main [data-testid="quota-notice"]')).toBeVisible();
   yield 'scheduled';
-  await answerWith<'RepositoryStorageQuota'>(page, url, (b) => ({ ...b, usedBytes: Math.round(14.2 * 1024 ** 3), reached: true, scheduledBytes: Math.round(1.6 * 1024 ** 3) }));
+  await reloadWith<'RepositoryStorageQuota'>(page, url, (b) => ({ ...b, usedBytes: Math.round(14.2 * 1024 ** 3), reached: true, scheduledBytes: Math.round(1.6 * 1024 ** 3) }));
   await expect(page.locator('main [data-testid="quota-notice"]')).toBeVisible();
   yield 'reached';
   await page.unroute(url);
@@ -5656,7 +5638,7 @@ async function* signatureVersions(page: Page): AsyncGenerator<string> {
   // publisher's provenance and its receipt under Attestations, the receipt's fold opened (renders/receipts.ts).
   const report = `**/api/v1/packages/*/versions/${signedVersions.public}/signatures`;
   await page.goto(`${ver(P, manyVersionsPackage, signedVersions.public)}?tab=signatures`);
-  await answerWith<'SignatureVersionReport'>(page, report, issuedVersion);
+  await reloadWith<'SignatureVersionReport'>(page, report, issuedVersion);
   await expect(page.locator('main [data-testid="signature-receipt"]')).toBeVisible();
   await page.locator('main [data-testid="signature-receipt"] quader-disclosure button.inline-toggle').click();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
@@ -5668,8 +5650,8 @@ async function* signatureVersions(page: Page): AsyncGenerator<string> {
 async function* signatureCheckFailed(page: Page): AsyncGenerator<string> {
   const failed: Schema<'SignatureStatus'> = { state: 'check_failed', stale: false };
   const version = `**/api/v1/packages/*/versions/${signedVersions.pending}`;
-  await routeWith<'PackageVersion'>(page, version, (b) => ({ ...b, signatures: failed, files: b.files.map((f) => ({ ...f, signatures: failed })) }));
-  await answerWith<'SignatureVersionReport'>(page, `${version}/signatures`, (b) => ({
+  await changeAnswer<'PackageVersion'>(page, version, (b) => ({ ...b, signatures: failed, files: b.files.map((f) => ({ ...f, signatures: failed })) }));
+  await reloadWith<'SignatureVersionReport'>(page, `${version}/signatures`, (b) => ({
     ...b,
     repositories: b.repositories.map((r) => ({ ...r, state: failed.state, signatures: r.signatures.map((e) => ({ ...e, state: e.state === 'pending' ? 'failed' : e.state })) })),
   }));
@@ -5690,14 +5672,14 @@ async function* signatureImages(page: Page): AsyncGenerator<string> {
   await openTechnical(page);
   yield 'technical';
   const image = `**/api/v1/packages/*/versions/${signedImage.tag}/signatures`;
-  await answerWith<'SignatureVersionReport'>(page, image, issuedImage('referrer'));
+  await reloadWith<'SignatureVersionReport'>(page, image, issuedImage('referrer'));
   await expect(page.locator('main [data-testid="signature-receipt-served"]')).toContainText(ui('sig.receipt.served-referrer', locale));
   yield 'receipt';
   await page.unroute(image);
   await page.goto(`${ver(P, ociPackage, signedImage.expired)}?tab=signatures`);
   await expect(page.locator('main [data-testid="signature-entry"]')).toHaveCount(1);
   yield 'expired';
-  await routeWith<'SignatureVersionReport'>(page, image, issuedImage('hides_signature'));
+  await changeAnswer<'SignatureVersionReport'>(page, image, issuedImage('hides_signature'));
   await page.goto(`${ver(P, { format: 'oci', name: signedImage.untrusted }, '1.4.0')}?tab=signatures`);
   await expect(page.locator('main [data-testid="signature-entry"]').first()).toBeVisible();
   await expect(page.locator('main [data-testid="signature-receipt-served"]')).toContainText(ui('sig.receipt.reason-hides', locale));
@@ -5714,7 +5696,7 @@ async function* signatureFile(page: Page): AsyncGenerator<string> {
   yield '';
   // The section reads the file's answer when it opens, so the change is in place before the toggle.
   const report = `**/api/v1/projects/${mainProject}/repositories/${signedFile.repo}/signatures?**`;
-  await routeWith<'SignatureFileReport'>(page, report, issuedFile);
+  await changeAnswer<'SignatureFileReport'>(page, report, issuedFile);
   const { toggle } = sectionHeaded(page, ui('files.signatures', locale));
   await toggle.click();
   await expect(page.locator('main [data-testid="signature-origin"]')).toBeVisible();
@@ -5723,7 +5705,7 @@ async function* signatureFile(page: Page): AsyncGenerator<string> {
   yield 'details';
   await page.unroute(report);
   // R-SIG-056: the same file while its receipt waits for the checks, before any is listed.
-  await routeWith<'SignatureFileReport'>(page, report, pendingReceiptFile);
+  await changeAnswer<'SignatureFileReport'>(page, report, pendingReceiptFile);
   await page.reload();
   await expect(page.locator('main [data-testid="signature-fact"]')).toBeVisible();
   // The reloaded page may keep the section open or close it, so it is opened only when it is closed, and its state is what is asserted.
@@ -5768,7 +5750,7 @@ async function* weakGemSignature(page: Page): AsyncGenerator<string> {
   yield 'technical';
   const refused: Schema<'SignatureStatus'> = { state: 'unsupported', stale: false, refused: true, refusedReason: 'not_checked' };
   const details = `**/api/v1/packages/*/versions/${weakGem.version}`;
-  await answerWith<'PackageVersion'>(page, details, (b) => ({ ...b, signatures: refused, files: b.files.map((f) => ({ ...f, signatures: refused })) }));
+  await reloadWith<'PackageVersion'>(page, details, (b) => ({ ...b, signatures: refused, files: b.files.map((f) => ({ ...f, signatures: refused })) }));
   await expect(page.locator('main [data-testid="signature-banner"]').first()).toBeVisible();
   yield 'refused';
   await page.unroute(details);
@@ -6013,7 +5995,7 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
   await expect(dialog).toBeHidden();
   await page.unroute(impact);
   const anchors = '**/api/v1/signatures/anchors*';
-  await answerWith<'SignatureAnchorList'>(page, anchors, (b) => ({ ...b, items: withExpired(b.items, 'example-code-signing') }));
+  await reloadWith<'SignatureAnchorList'>(page, anchors, (b) => ({ ...b, items: withExpired(b.items, 'example-code-signing') }));
   await expect(page.locator('main quader-anchor-table td .warn')).toHaveCount(1);
   yield 'anchors-expired';
   await page.locator('main quader-anchor-table tr').filter({ hasText: 'nuget.org repository signing certificates' }).locator('.expiry-note').focus();
@@ -6021,7 +6003,7 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
   await page.unroute(anchors);
   // The profile does not refresh the public root (Q-UI-1047): 'sections' shows the release's snapshot, the stack's answer, and a
   // refreshed root is answered here, without a failure, and in 'switch-off' with one.
-  await answerWith<'SignatureSettings'>(page, settings, (b) => ({
+  await reloadWith<'SignatureSettings'>(page, settings, (b) => ({
     ...b,
     trustRoot: {
       source: 'refreshed',
@@ -6037,7 +6019,7 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
   }));
   await openRoot(page);
   yield 'root-refreshed';
-  await answerWith<'SignatureSettings'>(page, settings, (b) => ({
+  await reloadWith<'SignatureSettings'>(page, settings, (b) => ({
     ...b,
     projectAnchors: false,
     backlog: { pending: 1240, stale: 38211 },
@@ -6055,7 +6037,7 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
   }));
   await openRoot(page);
   yield 'switch-off';
-  await answerWith<'SignatureSettings'>(page, settings, (b) => ({ ...b, enabled: false }));
+  await reloadWith<'SignatureSettings'>(page, settings, (b) => ({ ...b, enabled: false }));
   yield 'off';
   await page.unroute(settings);
 }
@@ -6081,10 +6063,10 @@ async function* signingIdentity(page: Page): AsyncGenerator<string> {
     yield 'create';
     await dialog.getByRole('button', { name: ui('signing.dialog.cancel', locale) }).click();
   }
-  await answerWith<'SigningOverview'>(page, url, signingAnswer('pending'));
+  await reloadWith<'SigningOverview'>(page, url, signingAnswer('pending'));
   await expect(section.locator('quader-code-window')).toBeVisible();
   yield 'pending';
-  await answerWith<'SigningOverview'>(page, url, signingAnswer('upload'));
+  await reloadWith<'SigningOverview'>(page, url, signingAnswer('upload'));
   const { toggle } = sectionHeaded(page, ui('signing.prev', locale));
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -6092,17 +6074,17 @@ async function* signingIdentity(page: Page): AsyncGenerator<string> {
   // The job's backlog of both kinds in its quiet line (R-SIG-055 `backlog`); the Helm values' state below has none ("Nothing waits").
   await expect(section.locator('[data-testid="signing-backlog"]')).not.toHaveText(ui('signing.backlog.idle', locale));
   yield 'upload';
-  await answerWith<'SigningOverview'>(page, url, signingAnswer('helm'));
+  await reloadWith<'SigningOverview'>(page, url, signingAnswer('helm'));
   await expect(section.locator('[data-testid="signing-facts-current"]')).toBeVisible();
   await expect(section.locator('[data-testid="signing-no-npm"]')).toBeVisible();
   await expect(section.locator('[data-testid="signing-backlog"]')).toHaveText(ui('signing.backlog.idle', locale));
   yield 'helm';
-  await answerWith<'SigningOverview'>(page, url, signingAnswer('helm-refused'));
+  await reloadWith<'SigningOverview'>(page, url, signingAnswer('helm-refused'));
   await expect(section.locator('[data-testid="signing-refused"]')).toBeVisible();
   yield 'helm-refused';
   // signing.enabled false (R-SIG-058): with an identity, whose npm keys stay listed, then without one.
   for (const [current, name] of [[true, 'off'], [false, 'off-none']] as const) {
-    await answerWith<'SigningOverview'>(page, url, (b) => ({ ...(current ? signingAnswer('upload')(b) : b), enabled: false }));
+    await reloadWith<'SigningOverview'>(page, url, (b) => ({ ...(current ? signingAnswer('upload')(b) : b), enabled: false }));
     await expect(section.locator('[data-testid="signing-off"]')).toBeVisible();
     await expect(section.locator('[data-testid="signing-facts-current"]')).toHaveCount(current ? 1 : 0);
     yield name;
@@ -6117,7 +6099,7 @@ async function* signingIdentity(page: Page): AsyncGenerator<string> {
 async function* setupVerify(page: Page): AsyncGenerator<string> {
   yield '';
   const url = '**/api/v1/projects/*/repositories/*/client-setup*';
-  await answerWith<'ClientSetup'>(page, url, withVerify);
+  await reloadWith<'ClientSetup'>(page, url, withVerify);
   // npm's step holds npm audit signatures before the attestation's command: the last one is the server's added snippet either way.
   await expect(page.locator('main section[aria-labelledby="step-verify"] quader-setup-snippet pre').last()).toBeVisible();
   yield 'verify';
@@ -6142,13 +6124,13 @@ async function* projectAnchors(page: Page): AsyncGenerator<string> {
     yield 'add';
     await page.getByRole('dialog').getByRole('button', { name: ui('sig.form.cancel', locale) }).click();
   }
-  await answerWith<'ProjectSignatureAnchorList'>(page, anchors, (b) => ({ ...b, items: withExpired(b.items, 'web-team-release-key') }));
+  await reloadWith<'ProjectSignatureAnchorList'>(page, anchors, (b) => ({ ...b, items: withExpired(b.items, 'web-team-release-key') }));
   const again = sectionHeaded(page, ui('sig.project.heading', locale));
   await again.toggle.click();
   await expect(page.locator('main quader-anchor-table td .warn')).toHaveCount(1);
   await settleAct(page);
   yield 'expired';
-  await answerWith<'ProjectSignatureAnchorList'>(page, anchors, (b) => ({
+  await reloadWith<'ProjectSignatureAnchorList'>(page, anchors, (b) => ({
     ...b,
     projectAnchors: false,
     items: b.items.map((a) => ({ ...a, applied: false })),
@@ -6247,19 +6229,19 @@ async function* gateSection(page: Page): AsyncGenerator<string> {
   await dialog.getByRole('button', { name: ui('confirm.cancel', locale) }).click();
   const gateOf = (anchors: readonly string[]) => (b: Schema<'Repository'>): Schema<'Repository'> =>
     b.signatures ? { ...b, signatures: { ...b.signatures, onlyVerified: true, anchors: [...anchors] } } : b;
-  await answerWith<'Repository'>(page, doc, gateOf([]));
+  await reloadWith<'Repository'>(page, doc, gateOf([]));
   await openGate(page);
   yield 'any';
   await page.unroute(preview);
   await page.route(preview, (route) => answer<'SignatureGatePreview'>(route, gatePreviewOf(false)));
-  await answerWith<'Repository'>(page, doc, gateOf(chosenAnchors));
+  await reloadWith<'Repository'>(page, doc, gateOf(chosenAnchors));
   await openGate(page);
   yield 'chosen';
   await page.unroute(preview);
   await page.route(preview, (route) =>
     problem(route, { type: '/api/v1/problems/signatures_not_enabled', code: 'signatures_not_enabled', status: 409, title: 'Conflict' }),
   );
-  await answerWith<'Repository'>(page, doc, gateOf([]));
+  await reloadWith<'Repository'>(page, doc, gateOf([]));
   await openGate(page);
   yield 'checks-off';
   await page.unroute(preview);
@@ -6297,7 +6279,7 @@ async function gateFor(page: Page, repo: string): Promise<(gate: Schema<'Signatu
 
 /** Each repository of a version's signatures answer with the gate's member. */
 async function withGate(page: Page, url: string, gate: Schema<'SignatureGateView'>): Promise<void> {
-  await routeWith<'SignatureVersionReport'>(page, url, (body) => ({ ...body, repositories: body.repositories.map((r) => ({ ...r, gate })) }));
+  await changeAnswer<'SignatureVersionReport'>(page, url, (body) => ({ ...body, repositories: body.repositories.map((r) => ({ ...r, gate })) }));
 }
 
 /**
@@ -6321,7 +6303,7 @@ async function* refusedVersionWalk(page: Page): AsyncGenerator<string> {
   const refused: Schema<'SignatureStatus'> = { state: 'none', stale: false, refused: true, refusedReason: 'missing' };
   let sha = '';
   const seen = await gateFor(page, manyVersionsPackage.repo);
-  await answerWith<'PackageVersion'>(page, details, (b) => {
+  await reloadWith<'PackageVersion'>(page, details, (b) => {
     sha = b.files[0]?.sha256 ?? '';
     return { ...b, signatures: refused, files: b.files.map((f) => ({ ...f, signatures: refused })) };
   });
@@ -6358,7 +6340,7 @@ async function* refusedVersionWalk(page: Page): AsyncGenerator<string> {
         ],
       }),
     );
-    await answerWith<'PackageVersion'>(page, details, (b) => b);
+    await reloadWith<'PackageVersion'>(page, details, (b) => b);
     await page.getByRole('tab', { name: ui('pkg.tab.signatures', locale) }).click();
     await expect(page.locator('main [data-testid="gate-released"] .release-reason')).toBeVisible();
     yield 'released';
@@ -6447,7 +6429,7 @@ async function* refusedFileWalk(page: Page): AsyncGenerator<string> {
   const item = `**/api/v1/projects/${mainProject}/repositories/${signedFile.repo}/items?**`;
   const report = `**/api/v1/projects/${mainProject}/repositories/${signedFile.repo}/signatures?**`;
   const seen = await gateFor(page, signedFile.repo);
-  await answerWith<'Item'>(page, item, (b) => ({ ...b, signatures: b.signatures && { ...b.signatures, refused: true, refusedReason: 'not_chosen' } }));
+  await reloadWith<'Item'>(page, item, (b) => ({ ...b, signatures: b.signatures && { ...b.signatures, refused: true, refusedReason: 'not_chosen' } }));
   await expect(page.locator('main [data-testid="signature-refused"]')).toBeVisible();
   yield '';
   await page.route(report, (route) =>
@@ -6597,7 +6579,7 @@ async function* refusalsWalk(page: Page): AsyncGenerator<string> {
  */
 async function* gateSetup(page: Page): AsyncGenerator<string> {
   const doc = `**/api/v1/projects/${mainProject}/repositories/${gateRepo}`;
-  await answerWith<'RepositoryRead'>(page, doc, (b) =>
+  await reloadWith<'RepositoryRead'>(page, doc, (b) =>
     'addresses' in b
       ? { ...b, signatureGate: true }
       : { ...b, signatures: { fetch: b.signatures?.fetch ?? true, onlyVerified: true, anchors: chosenAnchors.slice(0, 3) } },
@@ -6621,7 +6603,7 @@ export const KEEP_OPEN = 'quader-renders.keep-open';
  */
 async function* disabledFile(page: Page): AsyncGenerator<string> {
   const doc = `**/api/v1/projects/${mainProject}/repositories/assets`;
-  await answerWith<'Repository'>(page, doc, (b) => ({ ...b, disabled: true }));
+  await reloadWith<'Repository'>(page, doc, (b) => ({ ...b, disabled: true }));
   await expect(page.locator('main quader-repository-file')).toBeVisible();
   yield '';
   await page.unroute(doc);
@@ -6634,7 +6616,7 @@ async function* disabledFile(page: Page): AsyncGenerator<string> {
  */
 async function* disabledVersion(page: Page): AsyncGenerator<string> {
   const details = '**/api/v1/packages/*/versions/1.1.0';
-  await answerWith<'PackageVersion'>(page, details, (b) => ({
+  await reloadWith<'PackageVersion'>(page, details, (b) => ({
     ...b,
     repositories: b.repositories.map((r) => ({ ...r, available: false })),
   }));
@@ -6656,7 +6638,7 @@ async function* disabledVersion(page: Page): AsyncGenerator<string> {
  */
 async function* blockedVersion(page: Page): AsyncGenerator<string> {
   const report = `**/api/v1/packages/*/versions/${gradedPackage.version}/vulnerabilities`;
-  await answerWith<'VulnerabilityVersionReport'>(page, report, (b) => ({
+  await reloadWith<'VulnerabilityVersionReport'>(page, report, (b) => ({
     ...b,
     repositories: b.repositories.map((r) => ({ ...r, blocked: true, blockReason: 'triage' })),
   }));
@@ -6778,7 +6760,7 @@ async function* imagePlatformOpened(page: Page): AsyncGenerator<string> {
  * the digest (R-UI-283).
  */
 async function* imageRepeatedPlatform(page: Page): AsyncGenerator<string> {
-  await answerWith<'PackageVersion'>(page, `**/versions/${factsImages.tags[0]}`, (b) => {
+  await reloadWith<'PackageVersion'>(page, `**/versions/${factsImages.tags[0]}`, (b) => {
     const md = { ...(b['metadata'] as Record<string, unknown>) };
     const platforms = (md['platforms'] as Record<string, unknown>[]) ?? [];
     const windows = (n: string) => ({ platform: 'windows/amd64', digest: `sha256:${n.padEnd(64, '0')}`, stored: false });
@@ -6805,7 +6787,7 @@ async function* imageDetailsOpened(page: Page): AsyncGenerator<string> {
  * and the labels' facts, and the opened platform says to whom they are shown.
  */
 async function* imageConfigHidden(page: Page): AsyncGenerator<string> {
-  await answerWith<'PackageVersion'>(page, `**/versions/${factsImages.tags[0]}`, (b) => {
+  await reloadWith<'PackageVersion'>(page, `**/versions/${factsImages.tags[0]}`, (b) => {
     const md = { ...(b['metadata'] as Record<string, unknown>) };
     delete md['configs'];
     delete md['labeled'];
@@ -6819,7 +6801,7 @@ async function* imageConfigHidden(page: Page): AsyncGenerator<string> {
 
 /** A model's page for a reader who may not read its config (R-OCI-048, Q-OCI-273): no facts, the files by their roles. */
 async function* modelConfigHidden(page: Page): AsyncGenerator<string> {
-  await answerWith<'PackageVersion'>(page, `**/versions/${factsModels.kitops.tag}`, (b) => {
+  await reloadWith<'PackageVersion'>(page, `**/versions/${factsModels.kitops.tag}`, (b) => {
     const md = { ...(b['metadata'] as Record<string, unknown>) };
     delete md['configs'];
     delete md['labeled'];
@@ -6863,7 +6845,7 @@ async function* vulnerabilitiesTab(page: Page): AsyncGenerator<string> {
  */
 async function* staleAdvisories(page: Page): AsyncGenerator<string> {
   const summary = '**/api/v1/vulnerabilities/summary?**';
-  await answerWith<'VulnerabilitySummary'>(page, summary, (b) => ({
+  await reloadWith<'VulnerabilitySummary'>(page, summary, (b) => ({
     ...b,
     coverage: {
       ...b.coverage,

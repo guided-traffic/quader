@@ -744,6 +744,18 @@ wraps onto a second line.
 A part of that run rendered 153 screens as a kind of user, about three loads each. At 0.28 s a load, three workers, a leg takes about
 40 s less (derived, not yet seen on a runner).
 
+**A walk's reload with a changed answer.** A walk that shows a state the seed does not hold calls `reloadWith` of
+[reload.ts](../../web/e2e/renders/reload.ts): it changes the server's own answer to a GET in the browser, loads the page again, waits for
+that answer and then as `settleLoad` does. It waited for `networkidle` before, 500 ms without a request. Three alternating runs of each
+wait (2026-12-31, the 20-core development machine at a load of 15 to 27, three workers, as admin):
+
+| Screen | Reloads a run | Wait with `networkidle`, median (ms) | With `settleLoad` (ms) | Screen with `networkidle` (s) | With `settleLoad` (s) |
+|---|---:|---:|---:|---|---|
+| `admin-settings-malware` | 27 | 529 | 105 | 43.3, 42.6, 47.7 | 33.7, 33.9, 32.7 |
+| `admin-settings-storage` | 12 | 623 | 191 | 37.2, 36.9, 40.9 | 32.6, 33.1, 31.9 |
+| `admin-settings-signing` | 12 | 502 | 156 | 22.0, 21.8, 26.5 | 18.6, 19.1, 18.3 |
+| `failure-signature-root` | 6 | 570 | 181 | 13.8, 14.1, 14.1 | 11.9, 12.0, 11.7 |
+
 #### The shrink's wait
 
 The waits of a state in [render.spec.ts](../../web/e2e/renders/render.spec.ts), and the fact each waits for:

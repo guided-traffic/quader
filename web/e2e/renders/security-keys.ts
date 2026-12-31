@@ -1,6 +1,7 @@
 import { Page, expect } from '@playwright/test';
 import type { LocalChallenge } from '../../src/app/api/login-api';
-import { Schema, Schemas, amend, answerAs, problem } from './answer';
+import { Schema, answerAs, problem } from './answer';
+import { changeAnswer } from './reload';
 import { settle } from './settle';
 
 /**
@@ -69,13 +70,6 @@ async function keyMode(page: Page, mode: KeyMode): Promise<void> {
   await page.evaluate((m) => ((window as unknown as { __keyMode: string }).__keyMode = m), mode);
 }
 
-/** A GET of the app's API, of the schema `K`, answered by the server and changed in the browser. */
-async function changeAnswer<K extends keyof Schemas = never>(page: Page, path: string, change: (body: Schema<NoInfer<K>>) => Schema<NoInfer<K>>): Promise<void> {
-  const url = (u: URL): boolean => u.pathname === path;
-  await page.unroute(url);
-  await page.route(url, (route) => (route.request().method() === 'GET' ? amend<K>(route, change) : route.fallback()));
-}
-
 /** The sign-in's local form, filled, and its **Sign in** pressed. */
 async function signIn(page: Page): Promise<void> {
   const form = page.locator('main form.local');
@@ -90,7 +84,7 @@ async function signIn(page: Page): Promise<void> {
  */
 export async function* loginKeyWalk(page: Page): AsyncGenerator<string> {
   await fakeAuthenticator(page);
-  await changeAnswer<'LoginOptions'>(page, '/api/v1/auth/login-options', (body) => ({ ...body, localLogin: true, localLoginSecurityKey: true }));
+  await changeAnswer<'LoginOptions'>(page, (url) => url.pathname === '/api/v1/auth/login-options', (body) => ({ ...body, localLogin: true, localLoginSecurityKey: true }));
   const host = new URL(page.url()).hostname;
   await page.route('**/auth/local/challenge', (route) =>
     answerAs<LocalChallenge>(route, { challenge: 'q8Xk3vQ2bN8sWm1pLr7tYc0Aq8Xk3vQ2bN8sWm1pLr7', rpId: host, timeoutMs: 120000, keys: ['Xk3vQ2bN8sWm1pLr7tYc0A'] }),
@@ -179,11 +173,11 @@ const declaredKeys: Schema<'AuthSettings'>['status']['breakGlass']['securityKeys
 export async function* authSettingsKeysWalk(page: Page): AsyncGenerator<string> {
   const host = new URL(page.url()).hostname;
   const as = async (keys: typeof declaredKeys, rpId: string, sessionKey: string | null): Promise<void> => {
-    await changeAnswer<'AuthSettings'>(page, '/api/v1/settings/auth', (body) => {
+    await changeAnswer<'AuthSettings'>(page, (url) => url.pathname === '/api/v1/settings/auth', (body) => {
       const breakGlass: Schema<'AuthSettings'>['status']['breakGlass'] = { ...body.status.breakGlass, enabled: true, passwordStatus: 'ok', lockedUntil: null, rpId, securityKeys: keys };
       return { ...body, status: { ...body.status, breakGlass } };
     });
-    await changeAnswer<'Whoami'>(page, '/api/v1/auth/whoami', (body) => ({
+    await changeAnswer<'Whoami'>(page, (url) => url.pathname === '/api/v1/auth/whoami', (body) => ({
       ...body,
       principal: { ...body.principal, kind: 'break_glass', name: 'admin' },
       credential: { ...body.credential, ...(sessionKey ? { securityKey: sessionKey } : {}) },
@@ -212,7 +206,7 @@ export async function* authSettingsKeysWalk(page: Page): AsyncGenerator<string> 
  */
 export async function* authSettingsLockedWalk(page: Page): AsyncGenerator<string> {
   const until = new Date(Date.now() + 12 * 60_000).toISOString();
-  await changeAnswer<'AuthSettings'>(page, '/api/v1/settings/auth', (body) => {
+  await changeAnswer<'AuthSettings'>(page, (url) => url.pathname === '/api/v1/settings/auth', (body) => {
     const breakGlass: Schema<'AuthSettings'>['status']['breakGlass'] = { ...body.status.breakGlass, enabled: true, passwordStatus: 'ok', lockedUntil: until };
     return { ...body, status: { ...body.status, breakGlass } };
   });

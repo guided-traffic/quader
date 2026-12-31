@@ -11316,3 +11316,9 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Layout fixture, three engines | `R-UI-175 an icon takes its room before its font has arrived`, `R-UI-175 an icon of the documentation takes its room before its font has arrived` | 0.4 and 0.3 s in Chromium, 1.3 and 1.2 s in Firefox, 0.7 and 0.6 s in WebKit | two pages of a few elements, the icon font from the node modules | `ui-layout-fixtures` about 3 s on its two workers |
 
 No render, no stack. With 25 formats the same.
+
+## 663. What one helper for a walk's reload saves (SRF-LOADSTILL-1, 2026-12-31)
+
+No test. Measured on the development machine (`darwin/arm64`) with other work running beside it [V]: a reload of a walk waits 105 to 191 ms
+(median) where it waited 502 to 623 ms, and four screens with many reloads take 2 to 10 s less each
+([build-and-test.md](build-and-test.md#a-screens-loads)). With 25 formats nothing grows.

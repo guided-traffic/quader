@@ -1,5 +1,5 @@
 import { Page, expect } from '@playwright/test';
-import { Change, Schemas, amend } from './answer';
+import { reloadWith } from './reload';
 import { ciIssuer, group, serviceAccount } from './seed';
 
 /**
@@ -9,20 +9,6 @@ import { ciIssuer, group, serviceAccount } from './seed';
  * real answer changed in the browser. Nothing is written. The controls are found by their markup, never by a word, so the German pass
  * walks them too.
  */
-
-/** A GET of the app's API answered by the server and changed in the browser, and the page loaded again. */
-async function answerWith<K extends keyof Schemas = never>(page: Page, path: string, change: Change<NoInfer<K>>): Promise<void> {
-  const url = (u: URL): boolean => u.pathname === path;
-  await page.unroute(url);
-  await page.route(url, async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    await amend<K>(route, change);
-  });
-  const answered = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === path);
-  await page.reload();
-  await answered;
-  await page.waitForLoadState('networkidle');
-}
 
 /** The pinned bubble of an unavailable control, tapped. */
 async function tapped(page: Page, control: ReturnType<Page['locator']>): Promise<void> {
@@ -38,7 +24,7 @@ async function tapped(page: Page, control: ReturnType<Page['locator']>): Promise
  * unavailable, no note under the table; then that **Unbind** tapped, its reason pinned.
  */
 export async function* helmRoleBinding(page: Page): AsyncGenerator<string> {
-  await answerWith<'RoleBindingList'>(page, '/api/v1/role-bindings', (body) => ({
+  await reloadWith<'RoleBindingList'>(page, (url) => url.pathname === '/api/v1/role-bindings', (body) => ({
     ...body,
     items: [...body.items, { role: 'admin', principal: 'group:platform-admins', grantedAt: '2026-11-02T08:00:00Z', grantedBy: '', source: 'configuration' }],
   }));
@@ -56,7 +42,7 @@ export async function* helmRoleBinding(page: Page): AsyncGenerator<string> {
  * read-only fields; then **Advanced** opened and **Delete issuer** tapped, its reason pinned.
  */
 export async function* helmIssuer(page: Page): AsyncGenerator<string> {
-  await answerWith<'CiIssuer'>(page, `/api/v1/ci/issuers/${ciIssuer}`, { source: 'configuration', removedFromConfiguration: false });
+  await reloadWith<'CiIssuer'>(page, (url) => url.pathname === `/api/v1/ci/issuers/${ciIssuer}`, { source: 'configuration', removedFromConfiguration: false });
   await expect(page.locator('main [data-testid="ci-issuer-declared"]')).toBeVisible();
   yield '';
   const advanced = page.locator('main quader-disclosure button[aria-expanded]').last();
@@ -74,7 +60,7 @@ export async function* helmIssuer(page: Page): AsyncGenerator<string> {
  * name unavailable; then **Advanced** opened and **Delete group** tapped, its reason pinned.
  */
 export async function* helmGroup(page: Page): AsyncGenerator<string> {
-  await answerWith<'Group'>(page, `/api/v1/groups/${group}`, (body) => ({
+  await reloadWith<'Group'>(page, (url) => url.pathname === `/api/v1/groups/${group}`, (body) => ({
     ...body,
     roles: [...new Set([...(body.roles ?? []), 'admin'])],
     declaredRoles: ['admin'],
@@ -116,9 +102,9 @@ function helmBoundPrincipal(declared: (page: Page) => Promise<void>): (page: Pag
 }
 
 /** The seed's user sam as one a binding of the Helm configuration names. */
-export const helmUser = helmBoundPrincipal((page) => answerWith<'User'>(page, '/api/v1/users/sam', { declaredRoles: ['auditor'] }));
+export const helmUser = helmBoundPrincipal((page) => reloadWith<'User'>(page, (url) => url.pathname === '/api/v1/users/sam', { declaredRoles: ['auditor'] }));
 
 /** The seed's instance-wide service account as one a binding of the Helm configuration names. */
 export const helmServiceAccount = helmBoundPrincipal((page) =>
-  answerWith<'ServiceAccount'>(page, `/api/v1/service-accounts/${serviceAccount}`, { declaredRoles: ['auditor'] }),
+  reloadWith<'ServiceAccount'>(page, (url) => url.pathname === `/api/v1/service-accounts/${serviceAccount}`, { declaredRoles: ['auditor'] }),
 );

@@ -3,7 +3,7 @@ import type { Schema } from './answer';
 /**
  * The answers of Quader's signing identity for the renders of the section **Signing identity** (R-SIG-056). The profile holds no
  * company CA and no identity, so the real answer of `GET /api/v1/signing/identity` is the state without one; every other state is
- * the real answer changed in the browser by the walk (`answerWith` of screens.ts), as the scanner replicas' databases are. Nothing
+ * the real answer changed in the browser by the walk (`reloadWith` of reload.ts), as the scanner replicas' databases are. Nothing
  * is written to the database: an uploaded identity needs a key sealed by the profile's key ring and a certificate for it, which only
  * the API makes. The material is public data of a company's CA as an installation would show it: the subjects, the fingerprints of
  * certificates and the npm key IDs of P-256 keys made once with openssl for these renders. The Helm values' identity has a P-384 key,
