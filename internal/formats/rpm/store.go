@@ -17,7 +17,7 @@ import (
 //
 // Every change of what a root lists raises the root's change_seq, the mark the index build (R-RPM-012) reads: a live row written,
 // trashed, restored or removed for good with its item, an attached document written or removed. The store does it for every writer, the
-// foreign key's cascade from the items included (the triggers of migrations 00302 and 00361), and each of its writes enqueues the build
+// foreign key's cascade from the items included (the triggers of migration 00412), and each of its writes enqueues the build
 // at the commit, so no caller can forget either.
 type Store interface {
 	// Package reads the row of a path in any state, without its frames; found is false for a path that holds no package.
@@ -26,10 +26,10 @@ type Store interface {
 	// folder depth included; found is false when the root holds none.
 	NEVRAPath(ctx context.Context, tx formats.Tx, repoID int64, root, nevra string) (path string, found bool, err error)
 	// RootTakes answers 409 rpm_root_full for a root whose lists would pass the bounds of Quader's own readers with what a package adds
-	// (Q-RPM-4250). It locks nothing: PutPackage and Restore decide.
+	// (Q-RPM-4250). It locks nothing: the commit step of PutPackage and of Restore decides.
 	RootTakes(ctx context.Context, repoID int64, root string, added repodata.RootSums) error
 	// PutPackage records a stored package file as live in tx, with its frames and sizes. A root it would take past the bounds of RootTakes
-	// is refused as there.
+	// is refused as there, in the commit step of tx.
 	PutPackage(ctx context.Context, tx formats.Tx, p rows.Package) error
 	// Trash moves the row of an item whose file went to the trash to the trash in tx; found is false for an item without a row.
 	Trash(ctx context.Context, tx formats.Tx, repoID, itemID int64) (found bool, err error)
@@ -42,7 +42,7 @@ type Store interface {
 	// IndexHold reports whether a root's metadata are withheld.
 	indexhold.Port
 	// Trashed reads the row of an item in the trash, without its frames, in tx, with the root it lies in at the repository's folder depth;
-	// Restore makes it live again in that root, and refuses a full one as PutPackage does.
+	// Restore makes it live again in that root, and refuses a full one as RootTakes does, with what tx has changed counted.
 	Trashed(ctx context.Context, tx formats.Tx, repoID, itemID int64) (p rows.Package, found bool, err error)
 	Restore(ctx context.Context, tx formats.Tx, repoID, itemID int64) error
 	// VersionFiles counts the rows of a package version (a name and an <EVR>, in every root and architecture), live and in the trash, in

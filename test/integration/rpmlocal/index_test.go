@@ -95,7 +95,8 @@ func (e *env) waitNoBuild() {
 	e.t.Fatal("a build of the repository still runs or waits after 30 s")
 }
 
-// holdRow locks the row of the package at path in a transaction of its own, so that whatever writes the row waits until release.
+// holdRow changes the row of the package at path in a transaction of its own that stays open, as a write that has stored a row of the
+// folder does: whatever writes the row waits until release, which takes the change back.
 func (e *env) holdRow(path string) (release func()) {
 	e.t.Helper()
 	conn, err := pgx.Connect(e.t.Context(), testenv.PgDSN(e.t, e.st.Database()))
@@ -104,7 +105,7 @@ func (e *env) holdRow(path string) (release func()) {
 	}
 	release = sync.OnceFunc(func() { _ = conn.Close(context.Background()) })
 	e.t.Cleanup(release)
-	for _, sql := range []string{"BEGIN", "SELECT 1 FROM quader.rpm_packages WHERE path = '" + path + "' FOR UPDATE"} {
+	for _, sql := range []string{"BEGIN", "UPDATE quader.rpm_packages SET primary_bytes = primary_bytes + 1 WHERE path = '" + path + "'"} {
 		if _, err := conn.Exec(e.t.Context(), sql); err != nil {
 			e.t.Fatal(err)
 		}
@@ -543,8 +544,8 @@ func TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild(t *testing.T) {
 }
 
 // TestR_RPM_002_AChangeOfTheFolderDepth: a depth above which a package lies is refused naming how many; a depth that every package
-// allows is saved beside an upload that read the old one, which is then refused and stores nothing, and while the move of the packages
-// waits behind another transaction. Until the move has ended the old root's metadata stand and no build publishes the new root; an upload and a restore go to the new root, and a <NEVRA> that has not moved yet is refused there.
+// allows is saved beside an upload that read the old one, which is then refused and stores nothing, and beside an open write into the
+// folder, behind which the move of the packages waits. Until the move has ended the old root's metadata stand and no build publishes the new root; an upload and a restore go to the new root, and a <NEVRA> that has not moved yet is refused there.
 // Then the new root lists every package, and the old root's files stay until rpm.metadata_keep has passed. A move that fails publishes
 // nothing and says so on the new root, and the next build goes on with it (R-RPM-002, R-RPM-010, R-RPM-012, R-RPM-013). One installation,
 // five packages of a few hundred bytes.
@@ -571,7 +572,7 @@ func TestR_RPM_002_AChangeOfTheFolderDepth(t *testing.T) {
 		t.Fatalf("depth 3 = %d %s", a.Status, a.Body)
 	}
 	release := e.holdRow(root + "/hello-1.0-1.noarch.rpm")
-	late := e.st.HeldAt("rpm_packages", func() testenv.Answer {
+	late := e.st.HeldAt("package_versions", func() testenv.Answer {
 		return e.put(e.tokA, root+"/late-1.0-1.noarch.rpm", small("late"))
 	})
 	if a := depth(1); a.Status != http.StatusOK {

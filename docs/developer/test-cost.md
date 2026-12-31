@@ -12117,3 +12117,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `deblocal` | `TestR_DEB_009_TheBoundOfSuitesIsCountedAtTheCommit`: two uploads that each create a suite, held in their commit step beside each other; the other suites are rows alone | 1.9 s | four packages of a few hundred bytes | `integration` about 2 s |
 
 With 25 formats nothing grows: only a Debian repository has suites.
+
+## 733. What the raise of an RPM folder's row in the commit step adds (SRF-RPMPRECOMMIT-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/rpm`, `internal/formatdata/indexjob` | `TestR_RPM_013_ARestoreCountsWhatItsTransactionChanged`; the count in the order of `TestR_REPO_081_ThePreCommitStepRaisesThenBuildsThenReads` and `TestR_REPO_011_AWriteIsHeldToTheSettingsBeforeItsUnitsAreRaised` | under 0.01 s | none | none measurable |
+| Integration, `rpmlocal` | in `TestR_RPM_009_AFullFolderRefuses`: two transactions beside each other in one folder, a savepoint taken back, a restore of two packages beside the write that fills the folder of one | 0.1 s and 0.4 s | none more | `integration` under 1 s |
+| Integration, `postgres` | the step of the triggers and the marks of each statement in `TestR_RPM_012_TheSumsOfARoot` | 0.75 s the whole test | a dozen rows | none measurable |
+
+With 25 formats nothing grows: the count is a field of the shared raiser, tested once.

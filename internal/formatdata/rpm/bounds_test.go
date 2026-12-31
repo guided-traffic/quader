@@ -6,6 +6,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/meta"
 )
 
 // TestR_RPM_009_AFullFolderSaysWhatHelps: the refusals of an upload and of a change of the folder depth name the folder, the list that
@@ -54,5 +55,31 @@ func TestR_RPM_009_AFullFolderSaysWhatHelps(t *testing.T) {
 	}
 	if err := joins("", 0, many); err == nil || !strings.Contains(err.Error(), "At the depth 0 the repository would list more than Quader's metadata take of one folder (the number of its packages)") {
 		t.Errorf("the repository's top, joined: %v", err)
+	}
+}
+
+// TestR_RPM_013_ARestoreCountsWhatItsTransactionChanged: a transaction's own changes of a root add up until the commit step, what it takes
+// out of the root included, and what a refused unit changed is taken back with its savepoint. Microseconds.
+func TestR_RPM_013_ARestoreCountsWhatItsTransactionChanged(t *testing.T) {
+	one := repodata.RootSums{Packages: 1, Kept: 5, Entries: [3]int64{10, 20, 30}, Frames: [3]int64{1, 2, 3}}
+	tx := &meta.TxState{}
+	ownOf(tx).add(7, "el10", one)
+	unit := tx.Mark()
+	ownOf(tx).add(7, "el10", one)
+	ownOf(tx).dropped[7] = true
+	ownOf(tx).held[rootKey{7, "el10"}] = true
+	tx.Discard(unit)
+	if ownOf(tx).held[rootKey{7, "el10"}] {
+		t.Error("the refused unit holds the root")
+	}
+	if own := ownOf(tx).add(7, "el10", one); own.unsure || own.sums != one.Add(one) {
+		t.Errorf("after a refused unit the root counts %+v", own)
+	}
+	ownOf(tx).dropped[7] = true
+	if own := ownOf(tx).add(7, "el10", repodata.RootSums{}.Less(one)); !own.unsure || own.sums != one {
+		t.Errorf("after a package left the root counts %+v", own)
+	}
+	if own := ownOf(tx).add(8, "el10", one); own.unsure || own.sums != one {
+		t.Errorf("another repository's root of the name counts %+v", own)
 	}
 }

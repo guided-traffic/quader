@@ -31,14 +31,21 @@ const (
 // rootSeq is a root's numbers as the transaction left them.
 type rootSeq struct{ change, built int64 }
 
-// raiser is the frame's raise of the rpm roots (indexjob.Raiser): the triggers of rpm_packages and rpm_root_files have raised the roots'
-// change_seq with the rows, so the raise only reads the numbers back, and enqueues the build after rpm.index_delay in the pre-commit
-// step of the repository's rows.
+// raiser is the frame's raise of the rpm roots (indexjob.Raiser): in the pre-commit step of the repository's rows it makes the triggers of
+// rpm_packages and rpm_root_files run, which raise the roots' change_seq and count their packages (Q-RPM-72130), reads the numbers back,
+// and enqueues the build after rpm.index_delay.
 func (s *Store) raiser() indexjob.Raiser[rootSeq] {
 	return indexjob.Raiser[rootSeq]{
 		Slot: "rpm", Replay: s.o.Replay,
 		RaiseAbove: raiseVirtuals,
 		Settle:     settleDepth,
+		Count: func(ctx context.Context, tx meta.Tx) error {
+			qs, err := txQueries(tx)
+			if err != nil {
+				return err
+			}
+			return qs.RpmSettleRoots(ctx)
+		},
 		Raise: func(ctx context.Context, tx meta.Tx, repoID int64, roots []string) (map[string]rootSeq, error) {
 			qs, err := txQueries(tx)
 			if err != nil {

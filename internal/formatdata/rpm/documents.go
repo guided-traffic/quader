@@ -31,7 +31,7 @@ func (s *Store) Document(ctx context.Context, repoID int64, root, name string) (
 // changed and the build is enqueued at the commit.
 func (s *Store) PutDocument(ctx context.Context, tx meta.Tx, repoID int64, root, name string, body []byte) (created bool, err error) {
 	sum := sha256.Sum256(body)
-	err = s.changing(ctx, tx, repoID, func(qs *q.Queries) (err error) {
+	err = s.changing(ctx, tx, repoID, func(_ meta.Tx, qs *q.Queries) (err error) {
 		created, err = qs.RpmPutDocument(ctx, q.RpmPutDocumentParams{RepoID: repoID, Root: root, Name: name, Body: body, Sha256: sum[:]})
 		return err
 	})
@@ -41,7 +41,7 @@ func (s *Store) PutDocument(ctx context.Context, tx meta.Tx, repoID int64, root,
 // DeleteDocument removes an attached document of a root in tx; found is false for a root that holds none of the name. Its trigger marks
 // the root changed and the build is enqueued at the commit.
 func (s *Store) DeleteDocument(ctx context.Context, tx meta.Tx, repoID int64, root, name string) (found bool, err error) {
-	err = s.changing(ctx, tx, repoID, func(qs *q.Queries) error {
+	err = s.changing(ctx, tx, repoID, func(_ meta.Tx, qs *q.Queries) error {
 		n, err := qs.RpmDeleteDocument(ctx, q.RpmDeleteDocumentParams{RepoID: repoID, Root: root, Name: name})
 		found = n > 0
 		return err

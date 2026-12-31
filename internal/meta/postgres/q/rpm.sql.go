@@ -194,7 +194,7 @@ type RpmPackageRow struct {
 
 // The statements of the rpm data port (internal/formatdata/rpm; formats/rpm.md R-RPM-009, R-RPM-010, R-RPM-013): the row of a package
 // file an upload writes with its frames, its move to the trash and back, the <NEVRA> of a root, the files of a version, a package's stored
-// versions, and the change mark of a key change. The triggers of migration 00361 mark a root changed with every change of its live rows and
+// versions, and the change mark of a key change. The triggers of migration 00412 mark a root changed with every change of its live rows and
 // keep the sums of what it lists.
 // The row of a path, in any state, without its frames.
 func (q *Queries) RpmPackage(ctx context.Context, arg RpmPackageParams) ([]RpmPackageRow, error) {
@@ -329,7 +329,7 @@ type RpmRootSumsRow struct {
 	OtherFrameBytes     int64
 }
 
-// What the live packages of a root list together, as the triggers of migration 00361 keep it, and what those of the roots above and below
+// What the live packages of a root list together, as the triggers of migration 00412 keep it, and what those of the roots above and below
 // it list: these hold packages only while the move of a change of the folder depth has not reached them, which it takes to this root
 // (Q-RPM-35380). One statement, so a package that moves meanwhile counts once.
 func (q *Queries) RpmRootSums(ctx context.Context, arg RpmRootSumsParams) ([]RpmRootSumsRow, error) {
@@ -468,7 +468,8 @@ const rpmSetState = `-- name: RpmSetState :many
 UPDATE rpm_packages
    SET state = $1::text
  WHERE repo_id = $2::bigint AND item_id = $3::bigint
-RETURNING root
+RETURNING root, primary_bytes, filelists_bytes, other_bytes, kept_bytes, octet_length(primary_xml)::bigint AS primary_frame,
+          octet_length(filelists_xml)::bigint AS filelists_frame, octet_length(other_xml)::bigint AS other_frame
 `
 
 type RpmSetStateParams struct {
@@ -477,20 +478,40 @@ type RpmSetStateParams struct {
 	ItemID int64
 }
 
-// Moves the row of an item to the trash or back (R-RPM-013); returns its root when it had one.
-func (q *Queries) RpmSetState(ctx context.Context, arg RpmSetStateParams) ([]string, error) {
+type RpmSetStateRow struct {
+	Root           string
+	PrimaryBytes   int64
+	FilelistsBytes int64
+	OtherBytes     int64
+	KeptBytes      int64
+	PrimaryFrame   int64
+	FilelistsFrame int64
+	OtherFrame     int64
+}
+
+// Moves the row of an item to the trash or back (R-RPM-013); returns its root and what it counts there when it had one.
+func (q *Queries) RpmSetState(ctx context.Context, arg RpmSetStateParams) ([]RpmSetStateRow, error) {
 	rows, err := q.db.Query(ctx, rpmSetState, arg.State, arg.RepoID, arg.ItemID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []RpmSetStateRow{}
 	for rows.Next() {
-		var root string
-		if err := rows.Scan(&root); err != nil {
+		var i RpmSetStateRow
+		if err := rows.Scan(
+			&i.Root,
+			&i.PrimaryBytes,
+			&i.FilelistsBytes,
+			&i.OtherBytes,
+			&i.KeptBytes,
+			&i.PrimaryFrame,
+			&i.FilelistsFrame,
+			&i.OtherFrame,
+		); err != nil {
 			return nil, err
 		}
-		items = append(items, root)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

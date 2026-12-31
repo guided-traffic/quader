@@ -445,7 +445,7 @@ sequenceDiagram
     R->>S: the body, once
     R->>R: header: name, file name, entries
     R->>DB: item, version, row of rpm_packages
-    DB->>DB: trigger: change_seq of el10/x86_64 + 1
+    DB->>DB: before the commit, trigger: change_seq of el10/x86_64 + 1
     R-->>C: 201 {nevra, root, ...}
 ```
 
@@ -576,7 +576,7 @@ sequenceDiagram
     participant Q as queue index:<repo>
     participant B as rpm-index
     participant DB as PostgreSQL
-    U->>DB: row; trigger: change_seq of the root + 1
+    U->>DB: row; before the commit, trigger: change_seq of the root + 1
     U->>Q: enqueue after rpm.index_delay (a key or depth change at once)
     Q->>B: run
     B->>DB: due roots (change_seq > built_seq)
@@ -605,7 +605,10 @@ sequenceDiagram
   are written to the replica's spool and published from there. A build whose pages hold another number than the count publishes nothing.
 - **What a root lists is summed as it changes**: a package's row keeps the size of its three entries, counted while they are written, and
   what a reader keeps of it; the root's row keeps the sums over its live packages and their number, written by the triggers that raise
-  `change_seq`, so they are exact whatever runs side by side (Q-RPM-4250). A backup carries both.
+  `change_seq`. They run in the pre-commit step, so an upload holds the folder's row for its commit only
+  ([Q-RPM-72130](#q-rpm-72130--the-roots-row-is-raised-in-the-commit-step),
+  [Q-ARCH-1118](../architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)),
+  and the sums are exact whatever runs side by side (Q-RPM-4250). A backup carries both.
 - **Time.** `revision`, every `timestamp` and the signature's creation time are the build's PostgreSQL time minus 60 s in whole
   seconds, and at least the previous `revision` plus one (Q-DEB-30's rule); `Last-Modified` of `repomd.xml` is the same time.
 - **Retention.** A superseded generation's files stay for `rpm.metadata_keep` (and the three newest generations always), so a client
@@ -2407,10 +2410,11 @@ batches without any hook. RPM-5's build of a root starts when the root's `change
 
 | Option | For | Against |
 |---|---|---|
-| (a) `rpm_packages.item_id` references the item with `ON DELETE CASCADE`; three statement triggers on `rpm_packages` raise `change_seq` of every root an insert, an update or a delete touched (chosen) | No path that removes an item leaves a row, and none forgets to mark a root; the hooks keep only what needs the format (trash, restore, the version) | The marks live in SQL, not in Go |
+| (a) `rpm_packages.item_id` references the item with `ON DELETE CASCADE`; triggers on `rpm_packages` raise `change_seq` of every root an insert, an update or a delete touched (chosen) | No path that removes an item leaves a row, and none forgets to mark a root; the hooks keep only what needs the format (trash, restore, the version) | The marks live in SQL, not in Go |
 | (b) The hooks delete the rows and mark the roots | Everything in the format's code | A repository's deletion and a purge whose items went first leave rows and unmarked roots |
 
-**Choice:** (a), as `apk_packages` keeps its rows with its items (Q-APK-25). **Applied in the spec:** R-RPM-013.
+**Choice:** (a), as `apk_packages` keeps its rows with its items (Q-APK-25). They run in the pre-commit step ([Q-RPM-72130](#q-rpm-72130--the-roots-row-is-raised-in-the-commit-step)).
+**Applied in the spec:** R-RPM-013.
 
 ### Q-RPM-44 · An attached document is a row of its root, read as metadata
 
@@ -4004,7 +4008,7 @@ three lists [V, measured 2026-12-25]:
 
 Status: **Decided by the development agent on 2026-12-25** (package SRF-RPMROOTSUM-1) — selected from the options below; it stands until
 the owner objects. **Built:** `RootLimits`, `RootSums` and `Excess` of [root.go](../../../internal/formats/rpm/repodata/root.go), `RootTakes`,
-`rootTakes`, `rootHolds` and `depthFits` of [bounds.go](../../../internal/formatdata/rpm/bounds.go), the sums of migration
+`rootTakes`, `holdRoot` and `depthFits` of [bounds.go](../../../internal/formatdata/rpm/bounds.go), the sums of migration
 [00361_rpm_root_sums.sql](../../../internal/meta/postgres/migrations/00361_rpm_root_sums.sql), `data` and `merge` of
 [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go); tests: R-RPM-009, R-RPM-012, R-RPM-013, R-RPM-021.
 
@@ -4051,7 +4055,7 @@ Two whole copies in one folder still fit. Not measured: a tree that keeps every 
 
 | Option | For | Against |
 |---|---|---|
-| **(a) An entry's size with its row, the sums with the root by the triggers that raise `change_seq`, the check in the data port after the statement (chosen)** | Exact by the row lock an upload takes anyway; every writer counted, the cascade of a deletion included; the numbers stay beside the readers' | Twelve columns |
+| **(a) An entry's size with its row, the sums with the root by the triggers that raise `change_seq`, the check in the data port once they ran (chosen)** | Exact by the row lock an upload takes anyway; every writer counted, the cascade of a deletion included; the numbers stay beside the readers' | Twelve columns |
 | (b) An aggregate over the root's rows at each write | No column | Reads every row of the root per upload, and is exact only under a lock taken first |
 | (c) The trigger refuses | One place | The numbers in SQL are a second source; no sentence says what helps |
 | (d) The build refuses to publish | The write path stays | The package is stored, the root stops, and nobody who could act is told |
@@ -4987,6 +4991,36 @@ description job writes stands per file and goes with it (R-RPM-026).
 **Applied:** `PackageWriter.KeepVersion` of [hooks.go](../../../internal/formats/hooks.go) (contract version 42), `removeCached` of
 [rpm/remote_fill.go](../../../internal/formats/rpm/remote_fill.go) and [deb/hooks.go](../../../internal/formats/deb/hooks.go),
 `FirstLiveFileOfVersion` of [packages.sql](../../../internal/meta/postgres/queries/packages.sql).
+
+### Q-RPM-72130 · The root's row is raised in the commit step
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-RPMPRECOMMIT-1) — selected from the options below; it stands until
+the owner objects. **Built:** migration
+[00412_rpm_roots_at_the_commit.sql](../../../internal/meta/postgres/migrations/00412_rpm_roots_at_the_commit.sql), `Raiser.Count` of
+[raise.go](../../../internal/formatdata/indexjob/raise.go), `holdRoot` of [bounds.go](../../../internal/formatdata/rpm/bounds.go); tests:
+`TestR_RPM_009_AFullFolderRefuses` (area `rpmlocal`), `TestR_RPM_012_TheSumsOfARoot` (area `postgres`).
+
+Context: every write of a root's packages raises the root's `change_seq` and its sums. That row is one every publish into the folder
+writes, so it belongs into the pre-commit step
+([Q-ARCH-1118](../architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)).
+Debian and Alpine count in Go; here an item's deletion takes the package's row by the foreign key, of whose sizes Go learns nothing
+(Q-RPM-43).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Constraint triggers, `DEFERRABLE INITIALLY DEFERRED`, which the pre-commit step makes run (chosen)** | No writer can forget the mark or the sums, the cascade included; a savepoint takes its changes back by itself; a writer without the step is counted at its commit | They run once per row, not per statement |
+| (b) The sums and marks in Go, as Debian's | One way for three formats | A row that a cascade took is gone before Go reads its sizes |
+
+**Choice:** (a).
+
+- **The step.** `rpm_roots_settle()` runs what the transaction's changes left to do, at the start of the stage of the repository's rows,
+  after the shared lock of the settings. Then the numbers a client waits on are read and the folders are held to their bounds
+  (Q-RPM-4250): the row is the transaction's by then.
+- **A full folder.** An upload is refused before its commit and decided in the step. A restore of several packages is checked file by file,
+  over what is committed and what the restore itself has changed, so only the packages of a full folder stay in the trash can. One whose
+  folder another write filled meanwhile runs again and sees it.
+- **A row per change.** `change_seq` rises once for each package that comes to or leaves a root. An update that changes neither state, root
+  nor size runs no trigger.
 
 ## What this does not cover
 

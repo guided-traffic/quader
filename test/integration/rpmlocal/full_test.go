@@ -4,6 +4,7 @@ package rpmlocal
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -32,6 +33,64 @@ func (e *env) sumsHold(after string) {
 			IS DISTINCT FROM (s.n, s.a, s.b, s.c, s.k, s.fa, s.fb, s.fc)`, repo); wrong != "" {
 		e.t.Errorf("after %s the sums of a root are not its rows': %s", after, wrong)
 	}
+}
+
+// openTx begins a transaction on a connection of its own to the installation's database.
+func (e *env) openTx() pgx.Tx {
+	e.t.Helper()
+	conn, err := pgx.Connect(e.t.Context(), testenv.PgDSN(e.t, e.st.Database()))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	tx, err := conn.Begin(e.t.Context())
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.exec(tx, "SET LOCAL search_path TO quader")
+	return tx
+}
+
+func (e *env) exec(tx pgx.Tx, sql string, args ...any) {
+	e.t.Helper()
+	if _, err := tx.Exec(e.t.Context(), sql, args...); err != nil {
+		e.t.Fatalf("%s: %v", sql, err)
+	}
+}
+
+func (e *env) commit(tx pgx.Tx) {
+	e.t.Helper()
+	if err := tx.Commit(e.t.Context()); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// besideInOneFolder changes the two packages of a folder in transactions beside each other: the row of the folder is a transaction's from
+// its commit step on, so an open one keeps no other waiting, and one that has reached the step does. What a savepoint takes back counts
+// nowhere. Both packages are live again at the end.
+func (e *env) besideInOneFolder(one, two string) {
+	e.t.Helper()
+	const set = `UPDATE rpm_packages SET state = $1 WHERE path = $2`
+	open, next := e.openTx(), e.openTx()
+	e.exec(open, set, "trashed", one)
+	e.exec(next, "SET LOCAL lock_timeout = '1s'")
+	e.exec(next, set, "trashed", two)
+	e.commit(next)
+	e.commit(open)
+	e.sumsHold("two transactions beside each other in one folder")
+
+	back := e.openTx()
+	e.exec(back, set, "live", one)
+	e.exec(back, "SAVEPOINT unit")
+	e.exec(back, set, "live", two)
+	e.exec(back, "ROLLBACK TO SAVEPOINT unit")
+	e.commit(back)
+	e.sumsHold("a unit a savepoint took back")
+	if e.rows("a.path = $2 AND a.state = 'live'", one) != 1 || e.rows("a.path = $2 AND a.state = 'trashed'", two) != 1 {
+		e.t.Error("the savepoint took back another unit")
+	}
+	e.st.Exec(set, "live", two)
+	e.sumsHold("the packages back in the folder")
 }
 
 // listBytes is the bound of a list of a root.
@@ -94,6 +153,7 @@ func TestR_RPM_009_AFullFolderRefuses(t *testing.T) {
 	put(root, "b")
 	put(arm, "c")
 	e.sumsHold("the uploads")
+	e.besideInOneFolder(path(root, "a"), path(root, "b"))
 	remove(path(root, "a"))
 	e.sumsHold("a trash")
 	first := e.operation()
@@ -168,33 +228,24 @@ func TestR_RPM_009_AFullFolderRefuses(t *testing.T) {
 		e.sumsHold("a refused upload")
 	}
 
-	// The upload has passed the check before its commit and waits for the root's row, which another transaction fills.
-	conn, err := pgx.Connect(t.Context(), testenv.PgDSN(t, e.st.Database()))
-	if err != nil {
-		t.Fatal(err)
+	// beside runs a write whose own check has passed and which waits in its commit step for the root's row, until the transaction that
+	// holds the row has filled the folder.
+	beside := func(write func() testenv.Answer) testenv.Answer {
+		t.Helper()
+		tx := e.openTx()
+		sql, args := fillTo(path(root, "b"))
+		e.exec(tx, sql, args...)
+		e.exec(tx, "SELECT rpm_roots_settle()")
+		answer := make(chan testenv.Answer, 1)
+		go func() { answer <- write() }()
+		testenv.WaitFor(t, "the write at the root's row", 10*time.Second, func() bool {
+			return e.st.Number(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+				AND query LIKE '%rpm_roots_settle%'`) > 0
+		})
+		e.commit(tx)
+		return <-answer
 	}
-	defer func() { _ = conn.Close(t.Context()) }()
-	if _, err := conn.Exec(t.Context(), "SET search_path TO quader"); err != nil {
-		t.Fatal(err)
-	}
-	tx, err := conn.Begin(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	sql, args := fillTo(path(root, "b"))
-	if _, err := tx.Exec(t.Context(), sql, args...); err != nil {
-		t.Fatal(err)
-	}
-	answer := make(chan testenv.Answer, 1)
-	go func() { answer <- e.put(e.tokA, path(root, "d"), small("d")) }()
-	testenv.WaitFor(t, "the upload at the root's row", 10*time.Second, func() bool {
-		return e.st.Number(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
-			AND query LIKE '%INSERT INTO rpm_packages%'`) > 0
-	})
-	if err := tx.Commit(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	refused(<-answer)
+	refused(beside(func() testenv.Answer { return e.put(e.tokA, path(root, "d"), small("d")) }))
 
 	// The folder is at its bound: nothing more goes in, by whichever way.
 	seq := e.changeSeq(root)
@@ -211,8 +262,22 @@ func TestR_RPM_009_AFullFolderRefuses(t *testing.T) {
 	if n := e.rows("a.root = 'el10'"); n != 0 {
 		t.Errorf("the refused change moved %d rows", n)
 	}
+	// A restore of two packages whose own check has passed: the one of the folder that is full by its commit stays in the trash.
+	remove(path(arm, "e"))
 	remove(path(root, "a"))
-	fill(path(root, "b"))
+	ids := []int64{}
+	for _, p := range []string{path(root, "a"), path(arm, "e")} {
+		ids = append(ids, e.st.Number(`SELECT id FROM items WHERE path = $1 AND trashed_at IS NOT NULL ORDER BY trashed_at DESC LIMIT 1`, p))
+	}
+	if a := beside(func() testenv.Answer {
+		return e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", e.admin, map[string]any{"ids": ids})
+	}); a.Status != http.StatusOK || !strings.Contains(string(a.Body), "rpm_root_full") || !strings.Contains(string(a.Body), `"restored":1`) {
+		t.Errorf("a restore beside the write that fills one of its folders = %d %s", a.Status, a.Body)
+	}
+	if e.rows("a.path = $2 AND a.state = 'trashed'", path(root, "a")) != 1 || e.rows("a.path = $2 AND a.state = 'live'", path(arm, "e")) != 1 {
+		t.Error("the restore did not leave the full folder's package alone in the trash")
+	}
+	e.sumsHold("a restore beside the write that fills one of its folders")
 	seq = e.changeSeq(root)
 	if a := restore(); !strings.Contains(string(a.Body), "rpm_root_full") || !strings.Contains(string(a.Body), `"restored":0`) {
 		t.Errorf("a restore into the full folder = %d %s", a.Status, a.Body)

@@ -29,6 +29,9 @@ type Raiser[S any] struct {
 	// Settle holds the write of tx to the settings of a repository named to [Raiser.GoesBy], under their shared lock; nil in a format whose
 	// raise reads them.
 	Settle func(ctx context.Context, tx meta.Tx, repoID int64) error
+	// Count writes, in tx, what every change of the transaction makes the units' rows count, once and before the first raise: the triggers
+	// of a format that counts with them, which would run at the commit; nil in a format that counts in Go.
+	Count func(ctx context.Context, tx meta.Tx) error
 	// share takes the shared locks of the settings; nil is shareSettings, which a unit test without a database replaces.
 	share func(ctx context.Context, tx meta.Tx, repoIDs []int64) error
 }
@@ -170,10 +173,14 @@ type pendingRaise[S any] struct {
 	after   []After[S]
 }
 
-// atCommit is the pre-commit step: per repository in the order of its id, one raise of the units, the holds of a
-// replay, the build, and then the readers of
-// the numbers.
+// atCommit is the pre-commit step: the count of the format's triggers, and then per repository in the order of its id one raise of the
+// units, the holds of a replay, the build and the readers of the numbers.
 func (r Raiser[S]) atCommit(ctx context.Context, tx meta.Tx, p *pendingRaises[S]) error {
+	if r.Count != nil {
+		if err := r.Count(ctx, tx); err != nil {
+			return err
+		}
+	}
 	for _, id := range slices.Sorted(maps.Keys(p.repos)) {
 		pr := p.repos[id]
 		var raised map[string]S

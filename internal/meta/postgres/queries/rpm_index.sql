@@ -1,7 +1,12 @@
 -- The statements of the rpm index build (internal/formatdata/rpm; formats/rpm.md R-RPM-002, R-RPM-005, R-RPM-006, R-RPM-011,
 -- R-RPM-012): the roots of a repository with their sequences, a build's snapshot and its record, the retirement of a root that left the
--- folder depth, the index state, the attached documents, and the change of the folder depth. The triggers of migrations 00299 and 00302
+-- folder depth, the index state, the attached documents, and the change of the folder depth. The triggers of migration 00412
 -- raise a root's change_seq with every change of its live rows and its documents.
+
+-- name: RpmSettleRoots :exec
+-- Runs what the transaction's changes of packages and documents left the triggers of migration 00412 to do: the roots are raised and count
+-- the changes from here on, and their rows are the transaction's to its end.
+SELECT rpm_roots_settle();
 
 -- name: RpmRootSeqs :many
 -- The numbers of roots after the triggers raised them in the change's transaction: what an upload answers and a client waits on.

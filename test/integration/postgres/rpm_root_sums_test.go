@@ -28,10 +28,11 @@ const (
 )
 
 // TestR_RPM_012_TheSumsOfARoot: a root's row keeps the sums of its live packages. The step that adds them fills them for packages stored
-// before it, a trashed one left out, and every statement keeps them: one that writes, trashes, moves or removes packages of several
-// roots, the cascade of an item's and of a repository's deletion included. A write that changes no listing raises no change mark, and two
-// transactions that open the same root both count. A build reads the packages it lists in pages (rpmPages). The step runs a second time on a clone that lost its columns; a dozen rows of a few
-// bytes, under a second.
+// before it, a trashed one left out, and after the step that moves the triggers to the commit every statement keeps them: one that
+// writes, trashes, moves or removes packages of several roots, the cascade of an item's and of a repository's deletion included. Each
+// package raises the marks of the roots it comes to and leaves, a write that changes no listing raises none, and two transactions that
+// open the same root both count. A build reads the packages it lists in pages (rpmPages). The steps run a second time on a clone that
+// lost its columns; a dozen rows of a few bytes, under a second.
 func TestR_RPM_012_TheSumsOfARoot(t *testing.T) {
 	st := getStack(t)
 	_, name, admin := migrated(t, st)
@@ -57,7 +58,14 @@ func TestR_RPM_012_TheSumsOfARoot(t *testing.T) {
 
 	// The step, on packages stored without sizes.
 	const sizes = `DROP COLUMN primary_bytes, DROP COLUMN filelists_bytes, DROP COLUMN other_bytes, DROP COLUMN kept_bytes`
-	mustExec(t, admin, `ALTER TABLE quader.rpm_packages DISABLE TRIGGER USER, `+sizes)
+	mustExec(t, admin, "SET search_path TO quader")
+	for _, sql := range []string{
+		`DROP TRIGGER rpm_packages_settle ON rpm_packages`, `DROP TRIGGER rpm_packages_settle_upd ON rpm_packages`,
+		`DROP TRIGGER rpm_root_files_mark ON rpm_root_files`, `DROP FUNCTION rpm_packages_settle()`, `DROP FUNCTION rpm_roots_settle()`,
+	} {
+		mustExec(t, admin, sql)
+	}
+	mustExec(t, admin, `ALTER TABLE quader.rpm_packages `+sizes)
 	mustExec(t, admin, `ALTER TABLE quader.rpm_roots `+sizes+`, DROP COLUMN packages, DROP COLUMN primary_frame_bytes, DROP COLUMN filelists_frame_bytes, DROP COLUMN other_frame_bytes`)
 	for _, p := range []struct {
 		repo      int64
@@ -67,22 +75,39 @@ func TestR_RPM_012_TheSumsOfARoot(t *testing.T) {
 	}
 	mustExec(t, admin, `UPDATE quader.rpm_packages SET state = 'trashed' WHERE name = 'gone'`)
 	mustExec(t, admin, `INSERT INTO quader.rpm_roots (repo_id, root) SELECT DISTINCT repo_id, root FROM quader.rpm_packages`)
-	// The trigger the step finds raises nothing for an update that changes no listing, and knows no sums.
-	mustExec(t, admin, `CREATE OR REPLACE FUNCTION quader.rpm_roots_mark_update() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END'`)
-	mustExec(t, admin, `ALTER TABLE quader.rpm_packages ENABLE TRIGGER USER`)
-	steps, err := fs.Glob(postgres.EmbeddedFS(), "*_rpm_root_sums.sql")
-	if err != nil || len(steps) != 1 {
-		t.Fatalf("the step: %v, %v", steps, err)
+	step := func(name string) {
+		t.Helper()
+		steps, err := fs.Glob(postgres.EmbeddedFS(), "*_"+name+".sql")
+		if err != nil || len(steps) != 1 {
+			t.Fatalf("the step: %v, %v", steps, err)
+		}
+		body, err := fs.ReadFile(postgres.EmbeddedFS(), steps[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := admin.PgConn().Exec(context.Background(), string(body)).ReadAll(); err != nil {
+			t.Fatalf("%s: %v", steps[0], err)
+		}
 	}
-	body, err := fs.ReadFile(postgres.EmbeddedFS(), steps[0])
-	if err != nil {
-		t.Fatal(err)
+	// The triggers the steps find, in place of those of the last one: they know no sums and raise nothing.
+	for _, sql := range []string{
+		`CREATE FUNCTION rpm_roots_mark_insert() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END'`,
+		`CREATE FUNCTION rpm_roots_mark_update() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END'`,
+		`CREATE FUNCTION rpm_roots_mark_delete() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END'`,
+		`CREATE TRIGGER rpm_packages_mark_ins AFTER INSERT ON rpm_packages
+			REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION rpm_roots_mark_insert()`,
+		`CREATE TRIGGER rpm_packages_mark_upd AFTER UPDATE ON rpm_packages
+			REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION rpm_roots_mark_update()`,
+		`CREATE TRIGGER rpm_packages_mark_del AFTER DELETE ON rpm_packages
+			REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION rpm_roots_mark_delete()`,
+		`CREATE TRIGGER rpm_root_files_mark AFTER INSERT OR UPDATE OR DELETE ON rpm_root_files FOR EACH ROW EXECUTE FUNCTION rpm_root_files_mark()`,
+	} {
+		mustExec(t, admin, sql)
 	}
-	mustExec(t, admin, "SET search_path TO quader")
-	if _, err := admin.PgConn().Exec(context.Background(), string(body)).ReadAll(); err != nil {
-		t.Fatalf("%s: %v", steps[0], err)
-	}
+	step("rpm_root_sums")
 	holds("the step")
+	step("rpm_roots_at_the_commit")
+	holds("the step of the triggers")
 	// hello of 5 letters: its frames are 5, 10 and 15 bytes, its row is 326 and hello, noarch, 1.0-1 and hello.rpm.
 	if got := scalar[string](t, admin, `SELECT concat_ws(' ', primary_bytes, filelists_bytes, other_bytes, kept_bytes) FROM quader.rpm_packages WHERE name = 'hello' AND repo_id = $1`, local); got != "5 10 15 352" {
 		t.Errorf("a package stored before the step counts %s", got)
@@ -104,22 +129,27 @@ func TestR_RPM_012_TheSumsOfARoot(t *testing.T) {
 	if after := scalar[string](t, admin, marks); after != before {
 		t.Errorf("a write that changes no listing raised the marks from %s to %s", before, after)
 	}
-	for _, step := range []struct{ after, sql string }{
-		{"a trash over all roots", `UPDATE quader.rpm_packages SET state = 'trashed' WHERE name IN ('hello', 'first', 'top')`},
-		{"a restore over all roots", `UPDATE quader.rpm_packages SET state = 'live' WHERE name <> 'gone'`},
-		{"a move into new roots, with new sizes", `UPDATE quader.rpm_packages SET root = split_part(path, '/', 1), kept_bytes = kept_bytes + 7 WHERE root <> ''`},
-		{"a deletion of items", `DELETE FROM quader.items WHERE path LIKE '%/hello.rpm' OR path LIKE '%/gone.rpm'`},
+	// The marks of the roots in the order of their repository and name.
+	for _, step := range []struct{ after, sql, marks string }{
+		{"a trash over all roots", `UPDATE quader.rpm_packages SET state = 'trashed' WHERE name IN ('hello', 'first', 'top')`, "2 2 3 2"},
+		{"a restore over all roots", `UPDATE quader.rpm_packages SET state = 'live' WHERE name <> 'gone'`, "3 3 4 3"},
+		{"a move into new roots, with new sizes", `UPDATE quader.rpm_packages SET root = split_part(path, '/', 1), kept_bytes = kept_bytes + 7 WHERE root <> ''`, "3 4 4 7 1 4"},
+		{"a deletion of items", `DELETE FROM quader.items WHERE path LIKE '%/hello.rpm' OR path LIKE '%/gone.rpm'`, "3 5 4 7 2 4"},
 	} {
 		mustExec(t, admin, step.sql)
 		holds(step.after)
+		if got := scalar[string](t, admin, marks); got != step.marks {
+			t.Errorf("after %s the marks are %s, want %s", step.after, got, step.marks)
+		}
 	}
 
-	// Two transactions open the same root: the second waits for the first's row and adds to it.
+	// Two transactions open the same root: the second waits in its commit for the first, which has reached its commit step, and adds to its row.
 	mustExec(t, admin, `UPDATE quader.rpm_packages SET state = 'trashed' WHERE name = 'more'`)
 	mustExec(t, admin, `DELETE FROM quader.rpm_roots WHERE packages = 0`)
 	one := st.admin(t, name)
 	mustExec(t, one, "BEGIN")
 	mustExec(t, one, `UPDATE quader.rpm_packages SET root = 'new' WHERE name = 'tool'`)
+	mustExec(t, one, "SELECT quader.rpm_roots_settle()")
 	two := st.admin(t, name)
 	pid := scalar[int](t, two, "SELECT pg_backend_pid()")
 	done := make(chan error, 1)

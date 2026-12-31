@@ -1,6 +1,6 @@
 -- The statements of the rpm data port (internal/formatdata/rpm; formats/rpm.md R-RPM-009, R-RPM-010, R-RPM-013): the row of a package
 -- file an upload writes with its frames, its move to the trash and back, the <NEVRA> of a root, the files of a version, a package's stored
--- versions, and the change mark of a key change. The triggers of migration 00361 mark a root changed with every change of its live rows and
+-- versions, and the change mark of a key change. The triggers of migration 00412 mark a root changed with every change of its live rows and
 -- keep the sums of what it lists.
 
 -- name: RpmPackage :many
@@ -41,7 +41,7 @@ VALUES (sqlc.arg(item_id)::bigint, sqlc.arg(repo_id)::bigint, sqlc.arg(version_i
         sqlc.arg(primary_bytes)::bigint, sqlc.arg(filelists_bytes)::bigint, sqlc.arg(other_bytes)::bigint, sqlc.arg(kept_bytes)::bigint);
 
 -- name: RpmRootSums :many
--- What the live packages of a root list together, as the triggers of migration 00361 keep it, and what those of the roots above and below
+-- What the live packages of a root list together, as the triggers of migration 00412 keep it, and what those of the roots above and below
 -- it list: these hold packages only while the move of a change of the folder depth has not reached them, which it takes to this root
 -- (Q-RPM-35380). One statement, so a package that moves meanwhile counts once.
 SELECT root, packages, primary_bytes, filelists_bytes, other_bytes, kept_bytes, primary_frame_bytes, filelists_frame_bytes, other_frame_bytes
@@ -69,11 +69,12 @@ SELECT count(*)::bigint AS packages, COALESCE(sum(m.primary_bytes + m.shift), 0)
            AND (sqlc.arg(root)::text = '' OR starts_with(p.path, sqlc.arg(root)::text || '/'))) m;
 
 -- name: RpmSetState :many
--- Moves the row of an item to the trash or back (R-RPM-013); returns its root when it had one.
+-- Moves the row of an item to the trash or back (R-RPM-013); returns its root and what it counts there when it had one.
 UPDATE rpm_packages
    SET state = sqlc.arg(state)::text
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND item_id = sqlc.arg(item_id)::bigint
-RETURNING root;
+RETURNING root, primary_bytes, filelists_bytes, other_bytes, kept_bytes, octet_length(primary_xml)::bigint AS primary_frame,
+          octet_length(filelists_xml)::bigint AS filelists_frame, octet_length(other_xml)::bigint AS other_frame;
 
 -- name: RpmDropPackages :exec
 -- Drops the rows of items removed for good; the items' foreign key has taken them already in the removal's transaction.

@@ -595,18 +595,19 @@ Rules that hold for them:
   the auto claims of a first publish raise it by their number (`RaiseClaimsVersion`) in the stage of the repository's rows of the
   publish's pre-commit step, so the row is held from there to the commit only
   ([virtual.md](virtual.md), [Q-REPO-624](../spec/repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)).
-- **Rows every publish writes.** The claims version, a Debian suite's `change_seq`, the index revision of a Conda repository (a
+- **Rows every publish writes.** The claims version, a Debian suite's `change_seq`, an RPM root's `change_seq` and sums (its deferred triggers run
+  in the step), the index revision of a Conda repository (a
   copy, a move, a deletion and a restore; an upload raises it in its body, after its one package row and before the locks of its
   first publish, which a copy takes first), the waiting row of a coalesced job (`index:<repository id>`, `malware-scan`) and the
   change log's epoch are taken in a pre-commit step, never in the body
   ([Q-ARCH-1118](../spec/architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)),
   and in a stage after the work of every step (`meta.Tx.BeforeAt`): `meta.StageRepositorySettings` for the shared lock of the settings a
-  write goes by (`indexjob.Raiser.GoesBy`), `meta.StageRepositoryRows` for the claims version, the suites,
+  write goes by (`indexjob.Raiser.GoesBy`), `meta.StageRepositoryRows` for the claims version, the suites, the RPM roots,
   Conda's revision and the index job, `meta.StageInstanceRows` for the `malware-scan` job, `meta.StageChangeLog` for the epoch,
   `meta.StageAudit` for the rows of the audit events alone (Q-BAS-52670); `Before` is `meta.StageWork`. A check never runs while the transaction holds a row another publish waits for
   ([Q-REPO-624](../spec/repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)).
   A step that finds a decision of the body overtaken returns `meta.ErrConcurrentChange`; `meta.InTx` runs the transaction again.
-- **Package rows before a shared row of the body.** Helm's revision, CRAN's directory revisions and RPM's roots are taken in the body, after
+- **Package rows before a shared row of the body.** Helm's revision and CRAN's directory revisions are taken in the body, after
   the package's row. A copy, a move, a restore and a person's permanent removal of several packages take all their package rows before the
   first unit, by repository id and name (`inPackageOrder` of [lock_packages.go](../../internal/items/lock_packages.go),
   [Q-STOR-60750](../spec/storage.md#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit));
@@ -1893,8 +1894,8 @@ The expand migrations of the RPM format ([rpm.md](rpm.md)). Registered in [store
 
 ```mermaid
 flowchart LR
-  pk[(rpm_packages)] -- "statement triggers:<br/>change_seq, dirty_since, sums" --> rt[(rpm_roots)]
-  rf[(rpm_root_files)] -- "row trigger" --> rt
+  pk[(rpm_packages)] -- "deferred triggers:<br/>change_seq, dirty_since, sums" --> rt[(rpm_roots)]
+  rf[(rpm_root_files)] -- "deferred trigger" --> rt
   rt -- "rpm-index publishes" --> rg[(rpm_root_generations)]
   rr[(rpm_remote_roots)] -- "rpm-remote-parse" --> rp[(rpm_remote_packages)]
   rr -. "member's repomd.xml" .-> rt
@@ -1905,7 +1906,7 @@ flowchart LR
 | Table | Migration | What it holds, who writes and who reads it |
 |---|---|---|
 | `rpm_packages` | [00299_rpm](../../internal/meta/postgres/migrations/00299_rpm.sql) | A package of a local repository: key `item_id` (cascading from `items`; `repo_id` without a key), its `path` (unique per repository), `root`, `name`, `evr`, `arch`, `nevra`, `source`, `source_rpm`, `sha256`, `size`, its `primary_xml`, `filelists_xml`, `other_xml` entries as zstd frames, their uncompressed sizes `primary_bytes`, `filelists_bytes`, `other_bytes` and `kept_bytes`, what a reader keeps of the row (00361, Q-RPM-4250), `state` `live` or `trashed`. The unique index `rpm_packages_nevra` keeps one live `<NEVRA>` per root (R-RPM-010). Written by the format's storage hooks in the transaction of the item (upload, trash, restore, Q-RPM-43) and moved by a change of the folder depth; read by the build |
-| `rpm_roots` | 00299, 00302, 00306, 00361 | A root of a local or virtual repository: `change_seq` and `built_seq` (revision columns, raised by 2^32 by a restore), the sums over a local root's live packages (`packages`, `primary_bytes`, `filelists_bytes`, `other_bytes`, `kept_bytes` and the bytes of the frames, `primary_frame_bytes`, `filelists_frame_bytes`, `other_frame_bytes`; zero for a virtual, Q-RPM-4250), the unit columns of R-REPO-081 (`generation`, `dirty_since`, `published_at`, `state`, `reason`, `signed_by`), `retired_at` (a root the depth left, Q-RPM-46), and for a virtual `inputs` (what its last merge read: 32 hexadecimal digits of the fingerprint, 32 of the local members' generations, Q-RPM-204) and `checked_at` (Q-RPM-68). Created and raised by the triggers of `rpm_packages` and `rpm_root_files` and by a key change (`KeysChanged`); written by `rpm-index`; read by the index state (R-API-090) and `RpmVirtualsDue` |
+| `rpm_roots` | 00299, 00302, 00306, 00361 | A root of a local or virtual repository: `change_seq` and `built_seq` (revision columns, raised by 2^32 by a restore), the sums over a local root's live packages (`packages`, `primary_bytes`, `filelists_bytes`, `other_bytes`, `kept_bytes` and the bytes of the frames, `primary_frame_bytes`, `filelists_frame_bytes`, `other_frame_bytes`; zero for a virtual, Q-RPM-4250), the unit columns of R-REPO-081 (`generation`, `dirty_since`, `published_at`, `state`, `reason`, `signed_by`), `retired_at` (a root the depth left, Q-RPM-46), and for a virtual `inputs` (what its last merge read: 32 hexadecimal digits of the fingerprint, 32 of the local members' generations, Q-RPM-204) and `checked_at` (Q-RPM-68). Created and raised by the triggers of `rpm_packages` and `rpm_root_files`, which run in the commit step ([00412](../../internal/meta/postgres/migrations/00412_rpm_roots_at_the_commit.sql), `rpm_roots_settle()`, Q-RPM-72130), and by a key change (`KeysChanged`); written by `rpm-index`; read by the index state (R-API-090) and `RpmVirtualsDue` |
 | `rpm_root_generations` | 00302 | A published generation of a root: the content-addressed files its `repomd.xml` names (`files`, path and SHA-256) and when it was superseded; written and pruned by `rpm-index` by `rpm.metadata_keep` (R-RPM-012) |
 | `rpm_root_files` | 00302 | A root's attached document (`comps.xml`, `modules.yaml`, `updateinfo.xml`), its bytes (at most 16 MiB) and SHA-256 (Q-RPM-44); written by the document's `PUT` and `DELETE`, read by the build and the document's `GET` |
 | `rpm_remote_roots` | [00304_rpm_remote](../../internal/meta/postgres/migrations/00304_rpm_remote.sql) | A remote's snapshot of a root: `repomd` and `signature` as the upstream sent them, their SHA-256, `keys_sha256` of the `rpm.upstreamKeys` that verified them, `signed_by`, `revision`, `fetched_at`, the refusal of a newer pair (`refused_at` the first since the stored one, `refusal`, and since [00390](../../internal/meta/postgres/migrations/00390_rpm_remote_refusal.sql) `refusal_code` and `refused_keys`, the keys its signature names, at most eight), since [00404](../../internal/meta/postgres/migrations/00403_rpm_remote_went_back.sql) `newest_at`, the newest time a stored `repomd.xml` named for itself, at most a day after its fetch, and `went_back_at`, when the first older one was stored (null while the newest is served, Q-RPM-60590), `parsed_sha256` and `packages` of the parse (R-RPM-016, R-RPM-017, Q-RPM-55). A pair the keys do not verify never replaces a stored one. Written by the remote's fetch and by `rpm-remote-parse`; read by the remote's routes, the parse, a virtual's build, the index state (Q-RPM-27610) and the client setup |

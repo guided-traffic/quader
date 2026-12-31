@@ -64,6 +64,17 @@ func (s RootSums) Add(t RootSums) RootSums {
 	return s
 }
 
+// Less returns what s holds without t.
+func (s RootSums) Less(t RootSums) RootSums {
+	s.Packages -= t.Packages
+	s.Kept -= t.Kept
+	for k := range s.Entries {
+		s.Entries[k] -= t.Entries[k]
+		s.Frames[k] -= t.Frames[k]
+	}
+	return s
+}
+
 // The bounds an Excess names beside the three lists (Kind.Type).
 const (
 	// ExcessRows are the values the rows of primary keep, ExcessPackages the packages' number.

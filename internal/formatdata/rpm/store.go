@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/rpm/build"
+	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -105,10 +106,10 @@ func txQueries(tx meta.Tx) (*q.Queries, error) {
 }
 
 // changing runs a write of fn like run and enqueues the repository's build in the transaction's pre-commit step (R-RPM-012): the
-// triggers have marked the roots it changed, so every writer of the rows enqueues the build that publishes them.
-func (s *Store) changing(ctx context.Context, tx meta.Tx, repoID int64, fn func(qs *q.Queries) error) error {
+// triggers mark the roots it changed there, so every writer of the rows enqueues the build that publishes them.
+func (s *Store) changing(ctx context.Context, tx meta.Tx, repoID int64, fn func(tx meta.Tx, qs *q.Queries) error) error {
 	return s.runTx(ctx, tx, func(tx meta.Tx, qs *q.Queries) error {
-		if err := fn(qs); err != nil {
+		if err := fn(tx, qs); err != nil {
 			return err
 		}
 		s.raiser().Add(tx, repoID, nil, true, nil)
@@ -184,8 +185,8 @@ func (s *Store) NEVRAPath(ctx context.Context, tx meta.Tx, repoID int64, root, n
 	return paths[0], true, nil
 }
 
-// PutPackage implements the port; the insert's trigger marks the root changed and counts the package, and the build is enqueued at the
-// commit.
+// PutPackage implements the port; in the commit step the insert's trigger marks the root changed and counts the package, the root is held
+// to its bounds, and the build is enqueued.
 func (s *Store) PutPackage(ctx context.Context, tx meta.Tx, p rows.Package) error {
 	arg := q.RpmPutPackageParams{
 		ItemID: p.ItemID, RepoID: p.RepoID, VersionID: p.VersionID, Path: p.Path, Root: p.Root, Name: p.Name, Evr: p.EVR, Arch: p.Arch,
@@ -193,36 +194,48 @@ func (s *Store) PutPackage(ctx context.Context, tx meta.Tx, p rows.Package) erro
 		PrimaryXml: p.Primary, FilelistsXml: p.Filelists, OtherXml: p.Other,
 		PrimaryBytes: p.PrimaryBytes, FilelistsBytes: p.FilelistsBytes, OtherBytes: p.OtherBytes, KeptBytes: p.KeptBytes,
 	}
-	return s.changing(ctx, tx, p.RepoID, func(qs *q.Queries) error {
+	return s.changing(ctx, tx, p.RepoID, func(tx meta.Tx, qs *q.Queries) error {
 		if err := qs.RpmPutPackage(ctx, arg); err != nil {
 			return err
 		}
-		return s.rootHolds(ctx, qs, p.RepoID, p.Root)
+		s.holdRoot(tx, p.RepoID, p.Root, false)
+		return nil
 	})
 }
 
 // Trash implements the port; the update's trigger marks the root changed.
 func (s *Store) Trash(ctx context.Context, tx meta.Tx, repoID, itemID int64) (bool, error) {
-	var roots []string
-	err := s.changing(ctx, tx, repoID, func(qs *q.Queries) (err error) {
-		roots, err = qs.RpmSetState(ctx, q.RpmSetStateParams{State: rows.StateTrashed, RepoID: repoID, ItemID: itemID})
-		return err
+	found := false
+	err := s.changing(ctx, tx, repoID, func(tx meta.Tx, qs *q.Queries) error {
+		rs, err := qs.RpmSetState(ctx, q.RpmSetStateParams{State: rows.StateTrashed, RepoID: repoID, ItemID: itemID})
+		if err != nil || len(rs) == 0 {
+			return err
+		}
+		found = true
+		ownOf(tx).add(repoID, rs[0].Root, repodata.RootSums{}.Less(countOf(rs[0])))
+		return nil
 	})
-	return len(roots) > 0, err
+	return found, err
 }
 
 // Restore implements the port; the update's trigger marks the root changed and counts the package. A row a change of the folder depth
-// left in another root moves to its root first (Q-RPM-35380).
+// left in another root moves to its root first (Q-RPM-35380). A root that is full by what is committed and what this transaction did is
+// refused here, for this file alone; the commit step decides beside other writers (holdRoot).
 func (s *Store) Restore(ctx context.Context, tx meta.Tx, repoID, itemID int64) error {
-	return s.changing(ctx, tx, repoID, func(qs *q.Queries) error {
+	return s.changing(ctx, tx, repoID, func(tx meta.Tx, qs *q.Queries) error {
 		if err := s.moveTrashed(ctx, tx, qs, repoID, itemID); err != nil {
 			return err
 		}
-		roots, err := qs.RpmSetState(ctx, q.RpmSetStateParams{State: rows.StateLive, RepoID: repoID, ItemID: itemID})
-		if err != nil || len(roots) == 0 {
+		rs, err := qs.RpmSetState(ctx, q.RpmSetStateParams{State: rows.StateLive, RepoID: repoID, ItemID: itemID})
+		if err != nil || len(rs) == 0 || s.o.Replay {
 			return err
 		}
-		return s.rootHolds(ctx, qs, repoID, roots[0])
+		own := ownOf(tx).add(repoID, rs[0].Root, countOf(rs[0]))
+		if err := rootTakes(ctx, qs, repoID, rs[0].Root, repodata.RootSums{}, own); err != nil {
+			return err
+		}
+		s.holdRoot(tx, repoID, rs[0].Root, true)
+		return nil
 	})
 }
 
@@ -279,7 +292,8 @@ func (s *Store) Drop(ctx context.Context, tx meta.Tx, repoID int64, itemIDs []in
 	if len(itemIDs) == 0 {
 		return nil
 	}
-	return s.changing(ctx, tx, repoID, func(qs *q.Queries) error {
+	return s.changing(ctx, tx, repoID, func(tx meta.Tx, qs *q.Queries) error {
+		ownOf(tx).dropped[repoID] = true
 		return qs.RpmDropPackages(ctx, q.RpmDropPackagesParams{RepoID: repoID, ItemIds: itemIDs})
 	})
 }

@@ -41,7 +41,8 @@ func TestR_STOR_019_ARefusedUnitLeavesNoRaise(t *testing.T) {
 func TestR_REPO_081_ThePreCommitStepRaisesThenBuildsThenReads(t *testing.T) {
 	var log []string
 	r := Raiser[int64]{
-		Slot: "a",
+		Slot:  "a",
+		Count: func(context.Context, meta.Tx) error { log = append(log, "count"); return nil },
 		Raise: func(_ context.Context, _ meta.Tx, repoID int64, units []string) (map[string]int64, error) {
 			log = append(log, "raise", units[0])
 			out := map[string]int64{}
@@ -72,7 +73,7 @@ func TestR_REPO_081_ThePreCommitStepRaisesThenBuildsThenReads(t *testing.T) {
 	if err := r.atCommit(context.Background(), tx, p); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"raise", "m", "raise", "a", "build", "read"}; !slices.Equal(log, want) {
+	if want := []string{"count", "raise", "m", "raise", "a", "build", "read"}; !slices.Equal(log, want) {
 		t.Fatalf("the step ran %v, want %v", log, want)
 	}
 	if got["a"] != 90 || got["z"] != 91 {
@@ -89,6 +90,7 @@ func TestR_REPO_011_AWriteIsHeldToTheSettingsBeforeItsUnitsAreRaised(t *testing.
 	r := Raiser[int64]{
 		Slot:   "test",
 		Settle: func(_ context.Context, _ meta.Tx, repoID int64) error { return note("settle", repoID) },
+		Count:  func(context.Context, meta.Tx) error { log = append(log, "count"); return nil },
 		Raise: func(_ context.Context, _ meta.Tx, repoID int64, _ []string) (map[string]int64, error) {
 			return nil, note("raise", repoID)
 		},
@@ -108,7 +110,7 @@ func TestR_REPO_011_AWriteIsHeldToTheSettingsBeforeItsUnitsAreRaised(t *testing.
 	if err := tx.RunBefore(t.Context(), tx); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"share [3 9]", "settle 3", "settle 9", "raise 3"}; !slices.Equal(log, want) {
+	if want := []string{"share [3 9]", "settle 3", "settle 9", "count", "raise 3"}; !slices.Equal(log, want) {
 		t.Fatalf("the steps ran %v, want %v", log, want)
 	}
 }
