@@ -21627,10 +21627,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-329 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+330 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 329 questions</summary>
+<summary>Q-HA: 330 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21961,6 +21961,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-35020](spec/ha-and-helm.md#q-ha-35020--an-update-whose-object-is-already-within-its-after-state-is-in-effect) | An update whose object is already within its after-state is in effect | Decided by the development agent | (A) The rule gets a case: an object that grants nothing beyond the after-state is `already in effect` | — |
 | [Q-HA-43040](spec/ha-and-helm.md#q-ha-43040--the-default-memory-limit-of-an-api-pod-is-2gi) | The default memory limit of an `api` pod is 2Gi | Decided by the development agent on 2026-12-28 | (a), in `values.yaml`, for `api` in the three profiles, for `packages` in the profile `small`, which had 1280Mi as well, and in `ci/endpoints-pool.yaml`. | — |
 | [Q-HA-51880](spec/ha-and-helm.md#q-ha-51880--a-recovery-window-that-became-shorter-is-read-from-the-backup-tools-oldest-recoverable-point-once-it-has-moved) | A recovery window that became shorter is read from the backup tool's oldest recoverable point, once it has moved | Decided by the development agent on 2026-12-30 (package SRF-RECOVERABLEPOINT-1) | (a) A warning when the oldest point is younger than the window and moved forward within eight days | — |
+| [Q-HA-62140](spec/ha-and-helm.md#q-ha-62140--the-server-of-the-compose-setup-has-15-gib-and-its-long-queues-half-the-default-slots) | The server of the Compose setup has 1.5 GiB, and its long queues half the default slots | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-HA-63320](spec/ha-and-helm.md#q-ha-63320--one-alert-says-that-a-remotes-fetch-queue-is-full-and-leaves-a-single-caller-out) | One alert says that a remote's fetch queue is full, and leaves a single caller out | Decided by the development agent on 2026-12-31 (package SRF-COLLAPSEDSTATUS-1) | (a), a warning. | — |
 | [Q-HA-63450](spec/ha-and-helm.md#q-ha-63450--one-handler-repeats-the-marks-of-every-format) | One handler repeats the marks of every format | Decided by the development agent on 2026-12-31 (package SRF-MARKSJOURNAL-1) | (a) One handler, with a part per format | — |
 

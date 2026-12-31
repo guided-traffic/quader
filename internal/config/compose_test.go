@@ -38,7 +38,7 @@ func TestTheComposeSetupsConfigurationLoads(t *testing.T) {
 	file := composeFile(t, "quader.yaml")
 	server := []string{
 		"QUADER_SERVER_BASE_URL=https://localhost:8443", "QUADER_SERVER_SCAN_LISTEN=:8082", "QUADER_POD_NAME=quader",
-		"QUADER_RUNTIME_MEMORY_LIMIT_BYTES=536870912", "QUADER_RUNTIME_TERMINATION_GRACE_PERIOD=60s",
+		"QUADER_RUNTIME_MEMORY_LIMIT_BYTES=1610612736", "QUADER_RUNTIME_TERMINATION_GRACE_PERIOD=60s",
 	}
 	scanner := func(kind string) []string {
 		return []string{

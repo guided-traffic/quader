@@ -16191,3 +16191,32 @@ package.
 **Applied in the spec:** R-HA-054, R-OPS-014. **Built:** [internal/formatdata/marks](../../internal/formatdata/marks/marks.go), `journal_marks.go` of
 each format's data package. **Tests:** integration `TestR_HA_054_AMarkSetAfterTheBackupIsRepeated`; unit
 `TestR_HA_054_AnEntryOfNoMarkIsSkipped`, `TestR_HA_054_EveryFormatThatMarksAVersionRepeatsItAfterARestore`.
+
+### Q-HA-62140 · The server of the Compose setup has 1.5 GiB, and its long queues half the default slots
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-COMPOSEMEM-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: [deploy/compose](../../deploy/compose/compose.yaml) runs the role `all`, so one process holds what the chart divides among
+`api`, `packages` and `worker`. No chart checks its limit. By the chart's own figures (Q-HA-508, Q-HA-584, Q-HA-8270):
+
+| What the process may hold at once | MiB |
+|---|---|
+| The replica idle | 64 |
+| Full caches: 120 by `quader.yaml`, 288 without a setting | 408 |
+| The long queues at the slots of `quader.yaml` (2 × 46, 1 × 32, 1 × 46, 2 × 70); 620 at the defaults | 310 |
+| Model checks beside one malware scanner of two slots (2 × 160, 2 × 30), profile `malware-scan` | 380 |
+| **Heap; ÷ 0.85, the container** | **1,162; 1,367** |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) 1.5 GiB for both profiles, and `downloads` 2, `mirror` 1, `index` 1, `contents` 2 (chosen)** | Holds the sum; the next round step, and what the malware scanner has | A server may take more of a small host than before it starts to collect harder |
+| (b) The default slots with 2 GiB | No key in `quader.yaml` | One host's network and disk do not serve them faster |
+| (c) 512 MiB with one slot per queue | The smallest cap | Does not hold it: 666 MiB without a model check |
+| (d) A limit per profile | 1 GiB would do without the malware scan | A second variable to set with the profile |
+
+**Choice:** (a). A cap costs nothing while it is not used. **Rationale:** the figures stay the chart's: a test renders it with this limit, these
+caches and these slots, so a new figure there fails here. What the chart does not count, the advisory sync of the queue `vuln`, has the
+143 MiB of the Go limit beside the sum and what the other jobs leave.
+
+**Applied in the spec:** R-HA-036. Test: `TestR_HA_036_TheComposeServersMemoryHoldsWhatItMayUse`.

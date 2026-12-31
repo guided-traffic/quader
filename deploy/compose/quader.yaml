@@ -48,13 +48,21 @@ auth:
     password_file: /var/run/secrets/quader/break-glass/password
     show_on_login_page: true             # no sign-in provider is configured, so the form is the way in
 cache:
-  # The caches are sized for the small memory limit of the server. One rendered document may take an eighth of rendition_bytes, 4 MiB here:
+  # The caches are sized for the memory limit of the server in compose.yaml. One rendered document may take an eighth of rendition_bytes, 4 MiB here:
   # a larger one is made again at each download.
   rendition_bytes: 32MiB                 # default 256MiB
   reading_bytes: 32MiB                   # default 128MiB
 proxy:
   metadata_cache_bytes: 16MiB            # default 128MiB
   merged_metadata_cache_bytes: 32MiB     # default 256MiB
+jobs:
+  # How many jobs of the queues that need the most memory run at once. The network and the disk of one host set their pace, not these
+  # numbers; the server's memory limit holds all of them at their peak.
+  workers:
+    downloads: 2                         # default 4: downloads for a remote repository ahead of a client
+    mirror: 1                            # default 2: passes over mirrored remote repositories
+    index: 1                             # default 2: builds of package indexes
+    contents: 2                          # default 4: reads of the file lists of stored Debian packages
 vulnerabilities:
   images:
     scanner:

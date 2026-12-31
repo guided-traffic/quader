@@ -5,6 +5,7 @@ package chart_test
 import (
 	"bufio"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -70,6 +71,75 @@ func TestR_HA_068_TheOtherSetupsGiveTheMalwareScannerTheChartsMemory(t *testing.
 			t.Errorf("deploy/ui-dev/malware.sh lacks %q, the chart's %s", want, limit)
 		}
 	}
+}
+
+// TestR_HA_036_TheComposeServersMemoryHoldsWhatItMayUse: the server of the Compose setup serves and runs every job in one process, which no
+// chart checks. The chart judges it here: its limit as a packages pod's with the caches of quader.yaml, and what it leaves beside the full
+// caches as a worker's with the job slots of quader.yaml and one malware scanner.
+func TestR_HA_036_TheComposeServersMemoryHoldsWhatItMayUse(t *testing.T) {
+	t.Parallel()
+	load := func(name string) (m map[string]any) {
+		b, err := os.ReadFile(filepath.Join(repoRoot, "deploy", "compose", name))
+		if err == nil {
+			err = yaml.Unmarshal(b, &m)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	svc, conf := at(load("compose.yaml"), "services", "quader"), load("quader.yaml")
+	limit, err := strconv.Atoi(strings.TrimSuffix(str(svc, "mem_limit"), "m"))
+	if err != nil {
+		t.Fatalf("the server's mem_limit %q is not in MiB", str(svc, "mem_limit"))
+	}
+	if got := str(svc, "environment", "QUADER_RUNTIME_MEMORY_LIMIT_BYTES"); got != strconv.Itoa(limit<<20) {
+		t.Errorf("the server is told a limit of %s bytes, its container has %d", got, limit<<20)
+	}
+
+	b, err := os.ReadFile(filepath.Join(chartDir, "templates", "_validate_roles.tpl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixed := regexp.MustCompile(`\$fixedCaches := ([0-9]+)`).FindStringSubmatch(string(b))
+	if fixed == nil {
+		t.Fatal("_validate_roles.tpl has no $fixedCaches")
+	}
+	bytes, err := strconv.Atoi(fixed[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	caches := bytes >> 20
+	var serving, working []string
+	for _, k := range []struct {
+		section, key string
+		mib          int // the default
+	}{{"cache", "rendition_bytes", 256}, {"cache", "reading_bytes", 128}, {"proxy", "metadata_cache_bytes", 128}, {"proxy", "merged_metadata_cache_bytes", 256}, {"proxy", "query_cache_bytes", 8}} {
+		if v := str(conf, k.section, k.key); v != "" {
+			if k.mib, err = strconv.Atoi(strings.TrimSuffix(v, "MiB")); err != nil {
+				t.Fatalf("%s.%s %q is not in MiB", k.section, k.key, v)
+			}
+			serving = append(serving, fmt.Sprintf("config.%s.%s=%s", k.section, k.key, v))
+		}
+		caches += k.mib
+	}
+	slots, _ := at(conf, "jobs", "workers").(map[string]any)
+	for queue, n := range slots {
+		working = append(working, fmt.Sprintf("worker.slots.%s=%v", queue, n))
+	}
+	working = append(working, "malwareScannerClamav.replicaCount=1", "highAvailability.enforce=false")
+
+	pods := func(mib int) (packages, worker []string) {
+		beside := mib - int(math.Ceil(float64(caches)/0.85)) // what the full caches leave of the container
+		return append([]string{fmt.Sprintf("packages.resources.limits.memory=%dMi", mib)}, serving...),
+			append([]string{fmt.Sprintf("worker.resources.limits.memory=%dMi", beside)}, working...)
+	}
+	packages, worker := pods(limit)
+	render(t, required(), packages...)
+	render(t, required(), worker...)
+	packages, worker = pods(512)
+	renderFails(t, required(), packages, "packages.resources.limits.memory (512Mi) admits")
+	renderFails(t, required(), worker, "worker.resources.limits.memory", "the jobs of its queues need up to")
 }
 
 // TestR_HA_069_TheComposeSetupRunsTheChartsFreshclamConf: malware-updater-freshclam-freshclam of the Compose setup runs

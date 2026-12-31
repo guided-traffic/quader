@@ -13004,3 +13004,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Chart | one case changed for another | one render, as before | none | none |
 
 A format that adds a cache of its own adds a line to that test and its bound to one number of the chart.
+
+## 817. What the memory check of the Compose setup's server adds (SRF-COMPOSEMEM-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Chart | `TestR_HA_036_TheComposeServersMemoryHoldsWhatItMayUse`: the chart rendered twice, and refused twice | 0.6 s | none | the chart job 0.6 s |
+
+With 25 formats the same.

@@ -199,7 +199,7 @@ has renewed one: `docker compose restart postgres valkey s3`.
 | `valkey` | valkey 9.2 | 64 MiB | Standalone, TLS only, with a password |
 | `s3`, `s3-setup` | Silo (MinIO fork) | 256 MiB | One bucket `quader-blobs`, and an access key for Quader that may use only that bucket |
 | `migrate` | Quader | | One-shot, at each start: the schema |
-| `quader` | Quader | 512 MiB | `serve --role all`: the UI, the API, every package protocol, the jobs |
+| `quader` | Quader | 1.5 GiB | `serve --role all`: the UI, the API, every package protocol, the jobs |
 | `vuln-scanner-grype`, `vuln-scanner-grype-database` | Quader | 2 GiB, 1.5 GiB | The image scanning with Grype, which Quader's image carries: the scanner and the loader of Grype's database |
 | `malware-scanner-clamav`, `-clamd` | Quader, ClamAV | 1.5 GiB, 1.5 GiB | Profile `malware-scan`: the scanner and clamd beside it |
 | `malware-updater-freshclam`, `-freshclam` | Quader, ClamAV | 256 MiB, 512 MiB | Profile `malware-scan`: freshclam and the updater that hands its signatures to Quader |
@@ -233,6 +233,9 @@ The figures for `postgres` include the database pages the kernel caches for it: 
 the first start. Of these, PostgreSQL could not give back at most 430 MiB, the reason for its limit of 768 MiB. The first start costs
 more than idle, because Quader downloads the npm advisories and Trivy's database right away. During that, `quader` peaked at 334 MiB.
 The one-shot services run for seconds at each start and hold nothing afterwards.
+
+`quader`'s limit holds its caches and every job at its peak at once; idle it takes less than a tenth of it. On a host with less memory
+lower `jobs.workers` in `quader.yaml` first, then the limit in both places of `compose.yaml`.
 
 On disk, after the first start:
 
