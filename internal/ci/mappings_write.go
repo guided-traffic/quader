@@ -303,14 +303,9 @@ func (s *MappingService) createIn(ctx context.Context, tx meta.Tx, caller Actor,
 		}
 		projectID := ""
 		if tr.project != "" {
-			ids, err := qs.CiProjectLock(ctx, tr.project)
-			if err != nil {
+			if projectID, err = lockProject(ctx, qs, tr.project); err != nil {
 				return err
 			}
-			if len(ids) == 0 {
-				return projectNotFound(tr.project)
-			}
-			projectID = ids[0]
 		}
 		lock, err := lockIssuer(ctx, qs, issuerName, errs.AnyRevision)
 		if err != nil {

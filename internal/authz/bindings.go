@@ -89,7 +89,8 @@ func (s *Service) BindRole(ctx context.Context, actor Subject, role Role, ref st
 		if r.Kind == principal.KindGroup {
 			// The lock that turning on auto-join takes too, so the two checks of
 			// each other cannot both pass (R-AUTH-019).
-			if _, err := qs.IdentityLockGroup(ctx, id); err != nil {
+			_, err := postgres.TakeRows(ctx, postgres.AccountWait(), func() ([]q.IdentityLockGroupRow, error) { return qs.IdentityLockGroup(ctx, id) })
+			if err != nil {
 				return err
 			}
 			auto, err := qs.AuthzGroupAutoJoin(ctx, id)

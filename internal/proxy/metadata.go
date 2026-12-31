@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
@@ -869,10 +870,13 @@ func (f *fetcher) holdRepository(ctx context.Context, tx meta.Tx, qs *q.Queries)
 		return nil
 	}
 	rem := f.rq.Remote
-	if err := cluster.LockSettings(ctx, tx, []int64{rem.id}, false, "The settings of the repository are being changed"); err != nil {
+	const busy = "The settings of the repository are being changed"
+	if err := cluster.LockSettings(ctx, tx, []int64{rem.id}, false, busy); err != nil {
 		return err
 	}
-	rows, err := qs.ProxyRepositoryKeyShare(ctx, rem.id)
+	rows, err := postgres.TakeRows(ctx, postgres.RepositoryWait(busy), func() ([]q.ProxyRepositoryKeyShareRow, error) {
+		return qs.ProxyRepositoryKeyShare(ctx, rem.id)
+	})
 	if err != nil {
 		return err
 	}

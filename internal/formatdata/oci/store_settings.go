@@ -87,17 +87,21 @@ var waitOCISettings = postgres.ChangeWait(postgres.WaitedForOCISettings,
 // lockUntaggedRetention reads the administrator's setting and holds its row to the end of the transaction; where nothing was saved yet it
 // stores the default first, so that two first saves meet on the row too.
 func lockUntaggedRetention(ctx context.Context, qs *q.Queries) (UntaggedRetention, error) {
-	lock := func() ([]string, error) { return qs.SystemStateLock(ctx, keyUntaggedRetention) }
-	rows, err := postgres.TakeRows(ctx, waitOCISettings, lock)
+	rows, err := untaggedRetentionRow(ctx, qs)
 	if err == nil && len(rows) == 0 {
 		if err = initUntaggedRetention(ctx, qs); err == nil {
-			rows, err = postgres.TakeRows(ctx, waitOCISettings, lock)
+			rows, err = untaggedRetentionRow(ctx, qs)
 		}
 	}
 	if err != nil {
 		return UntaggedRetention{}, err
 	}
 	return untaggedRetentionOf(rows)
+}
+
+// untaggedRetentionRow reads the setting and holds its row; no row where nothing was saved yet.
+func untaggedRetentionRow(ctx context.Context, qs *q.Queries) ([]string, error) {
+	return postgres.TakeRows(ctx, waitOCISettings, func() ([]string, error) { return qs.SystemStateLock(ctx, keyUntaggedRetention) })
 }
 
 // initUntaggedRetention stores the default where nothing was saved yet.

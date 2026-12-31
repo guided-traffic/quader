@@ -221,7 +221,11 @@ func (p pgRows) insert(ctx context.Context, r row, maxOpen int) (started bool, e
 				return err
 			}
 		}
-		if err := qs.UploadLockRepository(ctx, r.RepoID); err != nil {
+		// the target is not named: the client addressed the virtual repository before it
+		err := postgres.RepositoryWait("The repository is being changed, or another upload into it is starting").Take(ctx, func() error {
+			return qs.UploadLockRepository(ctx, r.RepoID)
+		})
+		if err != nil {
 			return err
 		}
 		n, err := qs.UploadInsertSession(ctx, q.UploadInsertSessionParams{

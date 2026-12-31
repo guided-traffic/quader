@@ -36,6 +36,12 @@ func beingWritten(name qname.Repo) string {
 	return "The repository " + name.String() + " is being written to"
 }
 
+// memberChanging is the wait of a save of the virtual repository name for the rows it holds. The member is not named: one of a virtual
+// repository below it may be of a project the caller cannot read.
+func memberChanging(name qname.Repo) postgres.LockWait {
+	return postgres.RepositoryWait("A member of the virtual repository " + name.String() + ", or of one served together with it, is being changed")
+}
+
 // settingsChanging words the wait of a first publish's step for the settings it decides by, which a save or a delete holds.
 const settingsChanging = "The settings of the repository, or of one served together with it, are being changed"
 

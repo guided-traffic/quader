@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/textfold"
 )
@@ -644,7 +645,7 @@ func checkRevision(ctx context.Context, qs *q.Queries, id string, expected int64
 	if expected == errs.AnyRevision {
 		return nil
 	}
-	rows, err := qs.IdentityLockRevision(ctx, id)
+	rows, err := postgres.TakeRows(ctx, postgres.AccountWait(), func() ([]int64, error) { return qs.IdentityLockRevision(ctx, id) })
 	if err != nil {
 		return err
 	}

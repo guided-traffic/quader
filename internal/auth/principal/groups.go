@@ -280,7 +280,7 @@ func (m *Manager) UpdateGroup(ctx context.Context, c Caller, name string, p Grou
 		}
 		// The lock that binding a role to the group takes too: the auto-join check
 		// below and the binding's check of the flag cannot both pass (R-AUTH-019).
-		locked, err := qs.IdentityLockGroup(ctx, g.ID)
+		locked, err := postgres.TakeRows(ctx, postgres.AccountWait(), func() ([]q.IdentityLockGroupRow, error) { return qs.IdentityLockGroup(ctx, g.ID) })
 		if err != nil {
 			return err
 		}

@@ -22,6 +22,8 @@ const (
 	WaitedForProject       = "project"
 	WaitedForEndpointRules = "endpoint_rules"
 	WaitedForOCISettings   = "oci_settings"
+	WaitedForAccount       = "account"
+	WaitedForBastion       = "bastion"
 )
 
 // RepositoryWait is the wait for a repository's own row, or for the repository locks of what is served together with it: 503
@@ -39,6 +41,12 @@ func ChangeWait(waitedFor, clause string) LockWait {
 // ProjectWait is the wait for the row of the project key, which a change of the project or its deletion holds.
 func ProjectWait(key string) LockWait {
 	return ChangeWait(WaitedForProject, "The project "+key+" is being changed or deleted")
+}
+
+// AccountWait is the wait for the row of a user, a service account or a group, which another change of it holds. It names none: the
+// caller addressed it, and the answer is the same for every account.
+func AccountWait() LockWait {
+	return ChangeWait(WaitedForAccount, "The account or group is being changed")
 }
 
 // Take runs lock, which takes the locks w names and does nothing else, and answers a wait that ran out with w's words.

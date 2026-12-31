@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -23,6 +24,18 @@ func mappingNotFound(issuer, name string) error {
 
 func projectNotFound(key string) error {
 	return errs.E(errs.NotFound, errs.CodeNotFound, fmt.Sprintf("The project %q does not exist or is not visible to the caller.", key))
+}
+
+// lockProject takes the row of the project key, before the issuer's, and answers its id; 404 for one that does not exist.
+func lockProject(ctx context.Context, qs *q.Queries, key string) (string, error) {
+	ids, err := postgres.TakeRows(ctx, postgres.ProjectWait(key), func() ([]string, error) { return qs.CiProjectLock(ctx, key) })
+	if err != nil {
+		return "", err
+	}
+	if len(ids) == 0 {
+		return "", projectNotFound(key)
+	}
+	return ids[0], nil
 }
 
 // readMappings converts rows and fills each mapping's policies from the principal lists of the policies

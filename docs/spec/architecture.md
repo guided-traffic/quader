@@ -17576,9 +17576,18 @@ for certain.
 
 **Built:** `postgres.LockWait` ([lockwait.go](../../internal/meta/postgres/lockwait.go)) tells a wait that ran out and words it:
 "`<clause>`, and that did not end within 5.0 s. Nothing was stored; try again in a moment." A job's wait, which ends at the session's
-`lock_timeout`, is worded alike (2026-12-31); a statement that also works keeps the database's error. A row lock that is
-not in the table has no words yet and answers `database_timeout`: among them the member rows a virtual repository's save shares, a repository's row in an upload or a remote's download, and
-the project's or the account's row in a change of it.
+`lock_timeout`, is worded alike (2026-12-31); a statement that also works keeps the database's error.
+
+Every statement that only locks rows is worded, or stands with its reason in `unwordedWaits`
+([lockwaits_list.go](../../internal/archtest/lockwaits_list.go)):
+
+| Reason | On a request, a wait that runs out answers |
+|---|---|
+| No request waits for it: a job, a start, a command, a declared document, a replay | does not occur |
+| A lock the transaction took before it orders the two | that lock's words |
+| A row of one account's sign-in, sessions or tokens, so that a locked account answers like any other | `database_timeout` |
+| A write of one package or file, whose other statements wait at the same rows | `database_timeout` |
+| Another change of the same setting, registration, rule or key | `database_timeout` |
 
 | Code | `waitedFor` | What was waited for |
 |---|---|---|
@@ -17588,13 +17597,16 @@ the project's or the account's row in a change of it.
 | `change_in_progress` | `oci_settings` | another save of the installation's retention of untagged images, or a removal of `oci-sweep` that goes by it |
 | `change_in_progress` | `virtual_membership`, `auto_claims`, `config_documents`, `bastion_registrations` | the configuration lock of that name |
 | `change_in_progress` | `deb_coordinates`, `deb_remote_directory`, `go_module_fold` | another write of the same Debian index or Go module path |
+| `change_in_progress` | `account` | a change of the user, the service account or the group |
+| `change_in_progress` | `bastion` | a change or the removal of the Bastion's registration |
+| `repository_busy` | none | the row of a repository in the save of a virtual one that resolves it (the member is not named), the start of an upload, a cached document or release of a remote, and the repository's keys |
 
 The advisory locks word their wait in [locks.go](../../internal/cluster/locks.go): a configuration lock without its clause cannot be taken.
 In the browser `change_in_progress`, `database_timeout`, `handler_timeout`, `database_unavailable`, `object_store_unavailable`,
 `server_busy` and `shutting_down` have their sentences in
 [problem-messages.ts](../../web/src/app/core/http/problem-messages.ts). **Applied in the spec:** R-ARCH-019, R-API-009, R-UI-216,
 R-REPO-009, R-REPO-011, R-REPO-013, R-REPO-018, R-REPO-023, R-REPO-060, R-EP-016. Tests: `TestR_ARCH_019_OnlyALockWaitThatRanOutIsBusy`,
-`TestR_ARCH_019_EveryAdvisoryLockWordsItsWait` (unit); `TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor` (area `repository`),
+`TestR_ARCH_019_EveryAdvisoryLockWordsItsWait`, `TestR_ARCH_019_EveryWaitForARowSaysWhatIsBusy` (unit); `TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor` (area `repository`),
 `TestR_ARCH_019_AGrantThatWaitsForAChangeOfWhatItNamesSaysSo` (area `authz`), a case of `TestR_EP_016_EndpointAndExposureAPI` (area
 `endpoints`); `problem-messages.spec.ts`.
 

@@ -126,12 +126,9 @@ func (s *MappingService) PutProvisioningIn(ctx context.Context, caller Actor, pr
 		if err != nil {
 			return err
 		}
-		ids, err := qs.CiProjectLock(ctx, project)
+		projectID, err := lockProject(ctx, qs, project)
 		if err != nil {
 			return err
-		}
-		if len(ids) == 0 {
-			return projectNotFound(project)
 		}
 		lock, err := lockIssuer(ctx, qs, issuer, errs.AnyRevision)
 		if err != nil {
@@ -157,7 +154,7 @@ func (s *MappingService) PutProvisioningIn(ctx context.Context, caller Actor, pr
 				return err
 			}
 			created = true
-			res, err = s.createTx(ctx, tx, qs, caller, is, tr, ids[0], in)
+			res, err = s.createTx(ctx, tx, qs, caller, is, tr, projectID, in)
 			return err
 		case !ifMatch:
 			return errs.E(errs.PreconditionRequired, errs.CodePreconditionRequired,

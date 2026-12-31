@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/textfold"
@@ -83,7 +84,7 @@ func (s *Store) RemoteRoot(ctx context.Context, tx meta.Tx, repoID int64, root s
 	return out, found, err
 }
 
-// settingsChanging words a wait for the lock of the repository's settings that runs out.
+// settingsChanging words a wait for the lock of the repository's settings, or for its row under a save, that runs out.
 const settingsChanging = "The settings of the repository are being changed"
 
 // PutRemoteRoot implements the port. The lock of the repository's settings is shared before the root is written; the update of the address
@@ -96,7 +97,9 @@ func (s *Store) PutRemoteRoot(ctx context.Context, tx meta.Tx, repoID int64, ups
 		if err := cluster.LockSettings(ctx, tx, []int64{repoID}, false, settingsChanging); err != nil {
 			return err
 		}
-		now, err := qs.ProxyRepositoryKeyShare(ctx, repoID)
+		now, err := postgres.TakeRows(ctx, postgres.RepositoryWait(settingsChanging), func() ([]q.ProxyRepositoryKeyShareRow, error) {
+			return qs.ProxyRepositoryKeyShare(ctx, repoID)
+		})
 		if err != nil {
 			return err
 		}

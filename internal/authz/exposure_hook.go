@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -46,7 +47,10 @@ func (h *ExposureHook) OnDelete(ctx context.Context, tx meta.Tx, c repository.Ca
 	if err != nil {
 		return err
 	}
-	rows, err := qs.EndpointsListRulesOfRepository(ctx, id)
+	// The endpoint is not named: who deletes the repository may not read which endpoints there are.
+	rows, err := postgres.TakeRows(ctx, rulesChanging("The rules of an endpoint"), func() ([]q.EndpointsListRulesOfRepositoryRow, error) {
+		return qs.EndpointsListRulesOfRepository(ctx, id)
+	})
 	if err != nil {
 		return err
 	}

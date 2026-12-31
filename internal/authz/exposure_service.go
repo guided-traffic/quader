@@ -734,7 +734,12 @@ func (s *ExposureService) writableEndpoint(ctx context.Context, qs *q.Queries, e
 
 // rulesWait is the wait for the rows of an endpoint's rules, which another write of its rules holds.
 func rulesWait(endpoint string) postgres.LockWait {
-	return postgres.ChangeWait(postgres.WaitedForEndpointRules, "The rules of the endpoint "+endpoint+" are being changed by another request")
+	return rulesChanging("The rules of the endpoint " + endpoint)
+}
+
+// rulesChanging is the wait for the rules that are called rules in the sentence.
+func rulesChanging(rules string) postgres.LockWait {
+	return postgres.ChangeWait(postgres.WaitedForEndpointRules, rules+" are being changed by another request")
 }
 
 // lockRule locks the rule for its replacement or its deletion.

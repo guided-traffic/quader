@@ -65,7 +65,9 @@ type pgRows struct{ qs *q.Queries }
 
 func (p pgRows) repo(ctx context.Context, id int64, lock bool) (repoRef, bool, error) {
 	if lock {
-		list, err := p.qs.RepoKeysRepoLocked(ctx, id)
+		list, err := postgres.TakeRows(ctx, postgres.RepositoryWait("The repository is being changed"), func() ([]q.RepoKeysRepoLockedRow, error) {
+			return p.qs.RepoKeysRepoLocked(ctx, id)
+		})
 		if err != nil || len(list) == 0 {
 			return repoRef{}, false, err
 		}

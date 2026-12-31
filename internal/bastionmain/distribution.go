@@ -50,7 +50,8 @@ type distributionTarget struct {
 
 // lockTarget reads the registration and the project of an allow or a removal in tx: 404 for either that does not exist.
 func lockTarget(ctx context.Context, qs *q.Queries, name, project string) (distributionTarget, error) {
-	regs, err := qs.BastionDistributionShare(ctx, name)
+	regs, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForBastion, "The Bastion "+name+" is being changed or removed"),
+		func() ([]q.BastionDistributionShareRow, error) { return qs.BastionDistributionShare(ctx, name) })
 	if err != nil {
 		return distributionTarget{}, err
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/wellknown"
@@ -204,8 +205,10 @@ func lockMembers(ctx context.Context, qs *q.Queries, project string, self int64,
 	if len(keys)+len(upstreamKeys) == 0 && self == 0 {
 		return byRef, nil
 	}
-	rows, err := qs.LockRepositoriesByKeys(ctx, q.LockRepositoriesByKeysParams{
-		Self: self, UpstreamProject: wellknown.ProjectKey, Project: project, Keys: keys, UpstreamKeys: upstreamKeys,
+	rows, err := postgres.TakeRows(ctx, memberChanging(qname.Repo{Project: project, Key: d.Key}), func() ([]q.LockRepositoriesByKeysRow, error) {
+		return qs.LockRepositoriesByKeys(ctx, q.LockRepositoriesByKeysParams{
+			Self: self, UpstreamProject: wellknown.ProjectKey, Project: project, Keys: keys, UpstreamKeys: upstreamKeys,
+		})
 	})
 	if err != nil {
 		return nil, err

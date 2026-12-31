@@ -13272,3 +13272,14 @@ Measured on the second development machine (`darwin/arm64`) [V]: the area `ansib
 | Integration, `search` | one plan more over the collections the case has | two plans | 3,000 rows of a few bytes, one statement | none measurable |
 
 With 25 formats the same: only an Ansible collection holds roles.
+
+## 840. What the words of the waits for a row add (SRF-LOCKWAITREST-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/archtest` | `TestR_ARCH_019_EveryWaitForARowSaysWhatIsBusy`: every named statement that only locks rows, against its uses in the module | 0.6 s beside the package's shared load of the module | a fixture of three packages | none measurable |
+| Integration, `repository` | one row in `TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor`: a virtual repository's save beside a change of its member | 0.6 s | none more | the shard of `repository` 0.6 s |
+
+With 25 formats the same: a statement of a format is one row more of the census.

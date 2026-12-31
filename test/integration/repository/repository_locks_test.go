@@ -577,6 +577,11 @@ func TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor(t *testing.T) {
 			describe("wait-virtual"), "change_in_progress", "virtual_membership", "Another change of what virtual repositories serve",
 		},
 		{
+			"R-REPO-018 a save of a virtual repository, for a change of one of its members", row,
+			[]any{"wait-member"},
+			describe("wait-virtual"), "repository_busy", "", "A member of the virtual repository it/wait-virtual, or of one served together with it",
+		},
+		{
 			"R-REPO-011 a save, for a change of its project", `SELECT 1 FROM quader.project WHERE key = $1 FOR UPDATE`,
 			[]any{"it"},
 			describe("wait-local"), "change_in_progress", "project", "The project it is being changed or deleted",

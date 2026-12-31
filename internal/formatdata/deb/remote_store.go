@@ -257,7 +257,7 @@ func (s remoteStore) RecordVerified(ctx context.Context, in rows.ReleaseRecord) 
 		if err != nil {
 			return err
 		}
-		row, err := qs.DebRemoteUpstreamShared(ctx, in.RepoID)
+		row, err := sharedUpstream(ctx, qs, in.RepoID)
 		if err != nil {
 			return err
 		}
@@ -285,6 +285,15 @@ func (s remoteStore) RecordVerified(ctx context.Context, in rows.ReleaseRecord) 
 	return dec, err
 }
 
+// sharedUpstream takes the row of the repository FOR SHARE and reads the upstream's settings from it.
+func sharedUpstream(ctx context.Context, qs *q.Queries, repoID int64) (row q.DebRemoteUpstreamSharedRow, err error) {
+	err = postgres.RepositoryWait("The settings of the repository are being changed").Take(ctx, func() error {
+		row, err = qs.DebRemoteUpstreamShared(ctx, repoID)
+		return err
+	})
+	return row, err
+}
+
 func upstreamOf(row q.DebRemoteUpstreamSharedRow) rows.Upstream {
 	return rows.Upstream{URL: row.Url, Keys: rows.UpstreamKeys{Armored: strings.TrimSpace(row.UpstreamKeys), AcceptExpired: row.AcceptExpired}}
 }
@@ -295,7 +304,7 @@ func upstreamOf(row q.DebRemoteUpstreamSharedRow) rows.Upstream {
 func (s remoteStore) UpstreamNow(ctx context.Context, tx meta.Tx, repoID int64) (rows.Upstream, error) {
 	var row q.DebRemoteUpstreamSharedRow
 	err := s.g().read(ctx, tx, func(qs *q.Queries) (err error) {
-		row, err = qs.DebRemoteUpstreamShared(ctx, repoID)
+		row, err = sharedUpstream(ctx, qs, repoID)
 		return err
 	})
 	return upstreamOf(row), err

@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/textfold"
 )
@@ -71,7 +72,9 @@ func memberPrincipal(ctx context.Context, qs *q.Queries, ref string) (PrincipalR
 	if kind == KindGroup {
 		// Under the group's row lock, so that turning the flag on, which takes the lock and then looks for
 		// memberships, and this write run one after the other.
-		flags, err := qs.ProjectGroupAutoJoinShare(ctx, rows[0].ID)
+		flags, err := postgres.TakeRows(ctx, postgres.AccountWait(), func() ([]bool, error) {
+			return qs.ProjectGroupAutoJoinShare(ctx, rows[0].ID)
+		})
 		if err != nil {
 			return PrincipalRef{}, err
 		}
@@ -85,7 +88,7 @@ func memberPrincipal(ctx context.Context, qs *q.Queries, ref string) (PrincipalR
 
 // lockProject takes the project's row lock and returns its ID; 404 for a project that does not exist.
 func lockProject(ctx context.Context, qs *q.Queries, key string) (string, error) {
-	ids, err := qs.ProjectLock(ctx, key)
+	ids, err := postgres.TakeRows(ctx, postgres.ProjectWait(key), func() ([]string, error) { return qs.ProjectLock(ctx, key) })
 	if err != nil {
 		return "", err
 	}
