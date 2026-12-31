@@ -160,6 +160,12 @@ func (s *Sweeper) Sweep(ctx context.Context, args SweepArgs) (SweepResult, error
 	var instance UntaggedRetention
 	if s.o.Retention != nil {
 		var err error
+		if !args.DryRun {
+			err = s.o.Store.keepUntaggedRetention(ctx)
+		}
+		if err != nil {
+			return SweepResult{DryRun: args.DryRun}, err
+		}
 		if instance, err = s.o.Retention(ctx); err != nil {
 			return SweepResult{DryRun: args.DryRun}, err
 		}

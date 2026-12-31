@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formatdata/layersweep"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -208,7 +209,7 @@ func TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest(t *test
 // aChangedRetentionHoldsForTheNextRemoval: a save of the repository's own retention, and one of the installation's where the
 // repository sets none, made while a run removes an untagged image waits for that removal and holds for the next one: the run, which removes
 // one root per transaction here, removes nothing more in the repository, neither of the same name nor of the next, and names it under
-// held. Six manifests of a few bytes.
+// held. The installation's is the first save there is. Six manifests of a few bytes.
 func aChangedRetentionHoldsForTheNextRemoval(t *testing.T, e *env) {
 	installation := func(t *testing.T, e *env, days int) {
 		t.Helper()
@@ -216,8 +217,7 @@ func aChangedRetentionHoldsForTheNextRemoval(t *testing.T, e *env) {
 			t.Fatalf("an installation's retention of %d days: %d %s", days, a.Status, a.Body)
 		}
 	}
-	installation(t, e, 60) // the first setting writes the row a removal then shares
-	run := func(open func() error) (ocidata.SweepResult, error) {
+	sweep := func(args ocidata.SweepArgs, open func() error) (ocidata.SweepResult, error) {
 		sw, err := ocidata.NewSweeper(ocidata.SweepOptions{
 			Store: e.store, DB: e.db, Grace: 24 * time.Hour, Retention: e.store.UntaggedRetention, Roots: 1,
 			Items: func() layersweep.Remover { return openRemoval{Remover: e.r.App.Items(), open: open} },
@@ -225,7 +225,14 @@ func aChangedRetentionHoldsForTheNextRemoval(t *testing.T, e *env) {
 		if err != nil {
 			return ocidata.SweepResult{}, err
 		}
-		return sw.Sweep(context.Background(), ocidata.SweepArgs{})
+		return sw.Sweep(context.Background(), args)
+	}
+	run := func(open func() error) (ocidata.SweepResult, error) { return sweep(ocidata.SweepArgs{}, open) }
+	// Nothing saved yet: the default's 90 days count. A dry run stores nothing.
+	const saved = `SELECT count(*) FROM system_state WHERE key = 'oci_untagged_manifest_retention'`
+	e.st.Exec(`DELETE FROM system_state WHERE key = 'oci_untagged_manifest_retention'`)
+	if _, err := sweep(ocidata.SweepArgs{DryRun: true}, func() error { return errors.New("a dry run removes nothing") }); err != nil || e.st.Number(saved) != 0 {
+		t.Fatalf("a dry run: %v, %d stored values, want none", err, e.st.Number(saved))
 	}
 	for _, c := range []struct {
 		name, repo string
@@ -241,7 +248,7 @@ func aChangedRetentionHoldsForTheNextRemoval(t *testing.T, e *env) {
 		}},
 		{"the installation's", repoOther, func() (int64, error) {
 			return e.st.TryNumber(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
-				AND query LIKE '%SystemStateWrite%'`)
+				AND query LIKE '%SystemStateLock%'`)
 		}, func(t *testing.T, e *env) { installation(t, e, 200) }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -268,6 +275,18 @@ func aChangedRetentionHoldsForTheNextRemoval(t *testing.T, e *env) {
 			}
 		})
 	}
+	t.Run("a save that waits too long says for what", func(t *testing.T) {
+		e := e.at(t)
+		testenv.HoldLocks(t, e.st.Database(), `SELECT 1 FROM quader.system_state WHERE key = 'oci_untagged_manifest_retention' FOR SHARE`)
+		_, err := e.store.SetUntaggedRetention(meta.WithStatementTimeout(context.Background(), 200*time.Millisecond), audit.Actor{Kind: "system", Name: "it"}, audit.Source{}, 30)
+		var answer *errs.Error
+		if !errors.As(err, &answer) || answer.Kind != errs.Unavailable || answer.Code != errs.CodeChangeInProgress || answer.Extensions["waitedFor"] != "oci_settings" {
+			t.Errorf("%v: want change_in_progress for the setting", err)
+		}
+		if got, err := e.store.UntaggedRetention(context.Background()); err != nil || got.Days != 200 {
+			t.Errorf("the refused save left %+v, %v: want the 200 days saved before", got, err)
+		}
+	})
 }
 
 // openRemoval calls open in the transaction of each removal, before it.

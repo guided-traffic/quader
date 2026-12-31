@@ -199,7 +199,8 @@ SELECT value::text AS value FROM system_state WHERE key = $1::text FOR SHARE
 `
 
 // The administrator's retention of the installation (system_state) as JSON text, shared to the commit of the removal that reads it: a change
-// of it waits, and a read that waited for one returns the new value. No row while no administrator set one.
+// of it waits, and a read that waited for one returns the new value. A run stores the value before its first removal
+// (OCIUntaggedInstallationInit).
 func (q *Queries) OCIUntaggedInstallation(ctx context.Context, key string) ([]string, error) {
 	rows, err := q.db.Query(ctx, oCIUntaggedInstallation, key)
 	if err != nil {
@@ -218,6 +219,21 @@ func (q *Queries) OCIUntaggedInstallation(ctx context.Context, key string) ([]st
 		return nil, err
 	}
 	return items, nil
+}
+
+const oCIUntaggedInstallationInit = `-- name: OCIUntaggedInstallationInit :exec
+INSERT INTO system_state (key, value) VALUES ($1::text, $2::text::jsonb) ON CONFLICT (key) DO NOTHING
+`
+
+type OCIUntaggedInstallationInitParams struct {
+	Key   string
+	Value string
+}
+
+// The installation's retention in force where nothing was saved yet, so that a removal and a save have a row to meet on. A stored value stays.
+func (q *Queries) OCIUntaggedInstallationInit(ctx context.Context, arg OCIUntaggedInstallationInitParams) error {
+	_, err := q.db.Exec(ctx, oCIUntaggedInstallationInit, arg.Key, arg.Value)
+	return err
 }
 
 const oCIUntaggedManifests = `-- name: OCIUntaggedManifests :many

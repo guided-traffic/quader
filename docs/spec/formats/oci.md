@@ -868,9 +868,9 @@ The content-management category of the distribution specification is supported (
   - **A window saved on a repository holds at once**, also for a run in progress: every removing transaction reads the window again, the
     repository's own under the lock of its settings; where it changed the run removes no further untagged manifest in that repository and
     names it under `held` ([Q-ARCH-114060](../architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)). The
-    administrator's value of the installation is read again too, under a shared lock of its row, and then holds in the same way; before
-    its first save it has no row, and that save is not ordered with a removal in flight
-    ([H-5221](../../security/oci-content.md#h-5221--the-first-save-of-the-installations-untagged-retention-is-not-ordered-with-a-removal-in-flight)).
+    administrator's value of the installation is read again too, under a shared lock of its row, and then holds in the same way; a run
+    stores the 90 days where nothing was saved yet, so there is a row from the first run on. A dry run stores nothing. A save waits for a
+    removal that goes by the value; a wait that runs out answers `503 change_in_progress` with `waitedFor: "oci_settings"`.
     A value the configuration declares changes with the process and is not read again.
   - A run removes at most 10,000 manifests (a constant): the first run after the window of many marks ran out leaves the rest to the
     next hourly run. **An operator runs the task with `{"dryRun": true}` first** (`POST /api/v1/system/tasks/oci-sweep/run`): its

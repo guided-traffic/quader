@@ -26,8 +26,13 @@ WHERE r.id = sqlc.arg(repo_id)::bigint AND r.format = 'oci' AND r.class = 'local
 
 -- name: OCIUntaggedInstallation :many
 -- The administrator's retention of the installation (system_state) as JSON text, shared to the commit of the removal that reads it: a change
--- of it waits, and a read that waited for one returns the new value. No row while no administrator set one.
+-- of it waits, and a read that waited for one returns the new value. A run stores the value before its first removal
+-- (OCIUntaggedInstallationInit).
 SELECT value::text AS value FROM system_state WHERE key = sqlc.arg(key)::text FOR SHARE;
+
+-- name: OCIUntaggedInstallationInit :exec
+-- The installation's retention in force where nothing was saved yet, so that a removal and a save have a row to meet on. A stored value stays.
+INSERT INTO system_state (key, value) VALUES (sqlc.arg(key)::text, sqlc.arg(value)::text::jsonb) ON CONFLICT (key) DO NOTHING;
 
 -- name: OCIUntaggedNames :many
 -- The image names of a repository after a cursor that may hold a manifest no tag reaches or a mark to clear: a name with a marked

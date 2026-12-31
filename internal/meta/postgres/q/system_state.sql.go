@@ -22,6 +22,32 @@ func (q *Queries) SystemStateDelete(ctx context.Context, key string) (int64, err
 	return result.RowsAffected(), nil
 }
 
+const systemStateLock = `-- name: SystemStateLock :many
+SELECT value::text AS value FROM system_state WHERE key = $1::text FOR UPDATE
+`
+
+// One key of system_state as JSON text, its row held to the end of the transaction that changes it; no row means the key was never
+// written. The statement only locks, so a wait that runs out can say what it waited for (postgres.LockWait).
+func (q *Queries) SystemStateLock(ctx context.Context, key string) ([]string, error) {
+	rows, err := q.db.Query(ctx, systemStateLock, key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var value string
+		if err := rows.Scan(&value); err != nil {
+			return nil, err
+		}
+		items = append(items, value)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const systemStateRead = `-- name: SystemStateRead :many
 SELECT value::text AS value FROM system_state WHERE key = $1::text
 `

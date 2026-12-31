@@ -440,8 +440,8 @@ row is marked and nothing of it is removed. Each removing transaction reads the 
 repository's settings shared, then `OCIUntaggedSetting`, and for a repository without a value of its own `OCIUntaggedInstallation`, which
 shares the row of the installation's value; a declared value is not read again); where it changed the phase leaves the repository, which
 the result names under `held` ([Q-ARCH-114060](../spec/architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)).
-Before the first save of the installation's value there is no row to share, so that save is not ordered with a removal in flight
-([H-5221](../security/oci-content.md#h-5221--the-first-save-of-the-installations-untagged-retention-is-not-ordered-with-a-removal-in-flight)).
+A run that is not dry stores the default where nothing was saved yet (`keepUntaggedRetention`), so there is a row to share; a save takes
+the row alone before it writes (`lockUntaggedRetention`), so a wait that runs out says `change_in_progress`.
 
 `ExaminationLeftovers` ([store_leftovers.go](../../internal/formatdata/oci/store_leftovers.go)) answers the examination retention which
 of an examined tag's manifests and layers only the examination fetched (Q-CUR-140): it reuses `readGraph` and `reachable` with the

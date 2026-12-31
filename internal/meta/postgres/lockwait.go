@@ -21,6 +21,7 @@ type LockWait struct {
 const (
 	WaitedForProject       = "project"
 	WaitedForEndpointRules = "endpoint_rules"
+	WaitedForOCISettings   = "oci_settings"
 )
 
 // RepositoryWait is the wait for a repository's own row, or for the repository locks of what is served together with it: 503

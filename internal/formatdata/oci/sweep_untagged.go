@@ -65,9 +65,8 @@ func untaggedWindow(days int, instance UntaggedRetention) time.Duration {
 func ownRetention(days int) bool { return days >= 1 && days <= MaxUntaggedRetentionDays }
 
 // unchanged shares the lock of the repository's settings to the end of the transaction and reads the retention in the next statement: whether
-// the run's window still counts for the repository. Without a value of its own it shares the installation's row too, once an administrator
-// wrote one; a retention the configuration declares does not change while the process runs. A save that comes later waits for the
-// transaction.
+// the run's window still counts for the repository. Without a value of its own it shares the installation's row too; a retention the
+// configuration declares does not change while the process runs. A save that comes later waits for the transaction.
 func (r *untaggedRepo) unchanged(ctx context.Context, tx meta.Tx, qs *q.Queries) (bool, error) {
 	if err := cluster.LockSettings(ctx, tx, []int64{r.ref.ID}, false, "The settings of the repository are being changed"); err != nil {
 		return false, err

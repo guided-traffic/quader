@@ -17471,6 +17471,7 @@ the project's or the account's row in a change of it.
 | `repository_busy` | none | the lock of a repository's settings (Q-ARCH-97070), its row (a save, a delete, a move, a change of claims, the virtual repositories a delete detaches, a grant or an account that names the repository), and the repository locks of what is served together with it |
 | `change_in_progress` | `project` | a change or the deletion of the project |
 | `change_in_progress` | `endpoint_rules` | another write of the endpoint's exposure rules |
+| `change_in_progress` | `oci_settings` | another save of the installation's retention of untagged images, or a removal of `oci-sweep` that goes by it |
 | `change_in_progress` | `virtual_membership`, `auto_claims`, `config_documents`, `bastion_registrations` | the configuration lock of that name |
 | `change_in_progress` | `deb_remote_coordinates`, `deb_remote_directory`, `go_module_fold` | another write of the same Debian index or Go module path |
 
@@ -17622,9 +17623,8 @@ Context: four runs remove for good by a retention a person sets on a repository:
 when the removal commits.
 
 - The value a run compares is the one in force, not the text: no value and the default it stands for are the same.
-- OCI's retention of the installation is no repository's setting: a removal that goes by it reads its row `FOR SHARE`, once a save
-  stored one. Before that there is no row to share, and the first save is not ordered with a removal in flight
-  ([H-5221](../security/oci-content.md#h-5221--the-first-save-of-the-installations-untagged-retention-is-not-ordered-with-a-removal-in-flight)).
+- OCI's retention of the installation is no repository's setting: a removal that goes by it reads its row `FOR SHARE`; a run that finds
+  no row stores the default first.
   A value the configuration declares does not change while the process runs and is not read again.
 - `oci-sweep` still sets and clears its marks and sweeps the layers no manifest references: neither goes by the retention.
 - `remote-examination-cleanup` takes one version per transaction, so it leaves that version and goes on with the next. It holds the

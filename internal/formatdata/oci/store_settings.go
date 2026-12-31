@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -79,9 +80,54 @@ func untaggedRetentionOf(rows []string) (UntaggedRetention, error) {
 	return out, nil
 }
 
+// waitOCISettings is the wait for the row of the installation's retention, which another save holds, or a removal that goes by it.
+var waitOCISettings = postgres.ChangeWait(postgres.WaitedForOCISettings,
+	"The retention of untagged images is being changed, or a clean-up is removing images by it")
+
+// lockUntaggedRetention reads the administrator's setting and holds its row to the end of the transaction; where nothing was saved yet it
+// stores the default first, so that two first saves meet on the row too.
+func lockUntaggedRetention(ctx context.Context, qs *q.Queries) (UntaggedRetention, error) {
+	lock := func() ([]string, error) { return qs.SystemStateLock(ctx, keyUntaggedRetention) }
+	rows, err := postgres.TakeRows(ctx, waitOCISettings, lock)
+	if err == nil && len(rows) == 0 {
+		if err = initUntaggedRetention(ctx, qs); err == nil {
+			rows, err = postgres.TakeRows(ctx, waitOCISettings, lock)
+		}
+	}
+	if err != nil {
+		return UntaggedRetention{}, err
+	}
+	return untaggedRetentionOf(rows)
+}
+
+// initUntaggedRetention stores the default where nothing was saved yet.
+func initUntaggedRetention(ctx context.Context, qs *q.Queries) error {
+	raw, err := json.Marshal(untaggedRetentionValue{Days: DefaultUntaggedRetentionDays})
+	if err != nil {
+		return err
+	}
+	return qs.OCIUntaggedInstallationInit(ctx, q.OCIUntaggedInstallationInitParams{Key: keyUntaggedRetention, Value: string(raw)})
+}
+
+// keepUntaggedRetention stores the default where nothing was saved yet, before a run removes by it: the row is what a removal shares and a
+// save waits for. It is the value in force, so no event is recorded. A retention the configuration declares needs no row.
+func (s *Store) keepUntaggedRetention(ctx context.Context) error {
+	if s.o.DeclaredUntaggedRetention > 0 {
+		return nil
+	}
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		return initUntaggedRetention(ctx, qs)
+	})
+}
+
 // SetUntaggedRetention stores the administrator's retention in days and records oci.settings.changed in the same transaction. A
 // retention the configuration declares answers 409 managed_by_config; a value outside 1 to 3650 days answers 422. Setting the stored
-// value changes nothing and records nothing.
+// value changes nothing and records nothing. It waits for another save and for a removal that goes by the setting; a wait that runs out
+// answers 503 change_in_progress.
 func (s *Store) SetUntaggedRetention(ctx context.Context, actor audit.Actor, source audit.Source, days int) (UntaggedRetention, error) {
 	if s.o.DeclaredUntaggedRetention > 0 {
 		return UntaggedRetention{}, errs.E(errs.Conflict, errs.CodeManagedByConfig,
@@ -96,7 +142,7 @@ func (s *Store) SetUntaggedRetention(ctx context.Context, actor audit.Actor, sou
 		if err != nil {
 			return err
 		}
-		cur, err := readUntaggedRetention(ctx, qs)
+		cur, err := lockUntaggedRetention(ctx, qs)
 		if err != nil || cur.Days == days {
 			return err
 		}

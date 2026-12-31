@@ -11952,3 +11952,13 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `cleanup` | two steps more in `TestR_REPO_046_TheCacheCleanupRemovesTheDocumentsNoClientUsed` | below 0.1 s | none | none measurable |
 
 No client and no end-to-end case. With 25 formats the same.
+
+## 719. What the first save of the installation's untagged retention adds (SRF-OCIRETENTIONFIRSTSET-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `ocilocal` | in `TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest`: the case of the saved retention begins without a stored value, one dry run more and one save that waits 0.2 s | below 0.4 s | none more | below 0.4 s, in the leg of `ocilocal` |
+
+No client and no end-to-end case. With 25 formats the same.
