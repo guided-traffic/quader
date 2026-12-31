@@ -315,9 +315,21 @@ export class SignatureSettingsPage {
           : $localize`:@@sig.anchor.switched-off:${title}:title: no longer applies. Its signatures are judged again in the background.`,
       );
     } catch (e) {
-      this.actionError.set(asApiError(e));
+      const error = asApiError(e);
+      // The anchor changed since the page read it: its row shows what it is now, a restore's mark included (R-SIG-041).
+      if (error.status === 412) await this.reloadAnchors();
+      this.actionError.set(error);
     } finally {
       this.mark(anchor.id, false);
+    }
+  }
+
+  /** Reads the anchors of the installation again; a list that cannot be read leaves the one shown. */
+  private async reloadAnchors(): Promise<void> {
+    try {
+      this.anchors.set((await this.api.anchors()).filter((a) => a.scope !== 'project'));
+    } catch {
+      // The refusal of the write, which the page shows, is what the reader acts on.
     }
   }
 

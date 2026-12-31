@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -90,7 +91,7 @@ func (s *Store) anchorRecords(ctx context.Context, qs *q.Queries, id int64, scop
 			ID: r.ID, Scope: r.Scope, ProjectKey: r.ProjectKey, Key: r.Key, Title: r.Title, Kind: r.Kind,
 			Material: r.Material, Enabled: r.Enabled, Note: r.Note, Version: r.Version,
 			CreatedAt: timeOf(r.CreatedAt.Valid, r.CreatedAt.Time), UpdatedAt: timeOf(r.UpdatedAt.Valid, r.UpdatedAt.Time),
-			CreatedBy: r.CreatedByName, Fingerprints: fingerprintsOf(r.Kind, storedMaterial(r.Material)), Signatures: r.Signatures,
+			SuspendedAt: timeOf(r.SuspendedAt.Valid, r.SuspendedAt.Time), CreatedBy: r.CreatedByName, Fingerprints: fingerprintsOf(r.Kind, storedMaterial(r.Material)), Signatures: r.Signatures,
 			Applied: r.Enabled && (r.Scope != anchors.ScopeProject || st.ProjectAnchors),
 		}
 		rec.ProjectID = r.ProjectID
@@ -262,13 +263,14 @@ func (s *Store) UpdateAnchor(ctx context.Context, actor audit.Actor, id int64, p
 			return err
 		}
 		if _, err := qs.SignatureAnchorUpdate(ctx, q.SignatureAnchorUpdateParams{
-			ID: id, Title: next.Title, Kind: cur.Kind, Material: next.Material, Enabled: next.Enabled, Note: next.Note,
+			ID: id, Title: next.Title, Kind: cur.Kind, Material: next.Material, Enabled: next.Enabled, Note: next.Note, Decided: true,
 		}); err != nil {
 			return err
 		}
 		if out, err = s.anchorRecord(ctx, qs, id); err != nil {
 			return err
 		}
+		next.SuspendedAt = out.SuspendedAt
 		if err := s.o.Audit.RecordTx(ctx, tx, updatedEvent(actor, cur, next, out.ProjectKey)); err != nil {
 			return err
 		}
@@ -334,6 +336,8 @@ type anchorRow struct {
 	Enabled   bool
 	Note      string
 	Version   int64
+	// SuspendedAt is the mark a restore left on it, zero without one (R-SIG-041).
+	SuspendedAt time.Time
 }
 
 func lockAnchor(ctx context.Context, qs *q.Queries, id int64) (anchorRow, error) {
@@ -347,7 +351,7 @@ func lockAnchor(ctx context.Context, qs *q.Queries, id int64) (anchorRow, error)
 	r := rows[0]
 	return anchorRow{
 		ID: r.ID, Scope: r.Scope, ProjectID: r.ProjectID, Key: r.Key, Title: r.Title, Kind: r.Kind, Material: r.Material,
-		Enabled: r.Enabled, Note: r.Note, Version: r.Version,
+		Enabled: r.Enabled, Note: r.Note, Version: r.Version, SuspendedAt: timeOf(r.SuspendedAt.Valid, r.SuspendedAt.Time),
 	}, nil
 }
 
@@ -403,12 +407,18 @@ func (s *Store) patched(cur anchorRow, p signatures.AnchorPatch) (anchorRow, err
 	return next, nil
 }
 
+// updatedEvent is the event of a change of an anchor; a state a restore's mark stood on names it, because the row does not after the
+// change that ends it (Q-SIG-66850).
 func updatedEvent(actor audit.Actor, cur, next anchorRow, projectKey string) audit.Event {
 	state := func(a anchorRow) map[string]any {
-		return map[string]any{
+		out := map[string]any{
 			"title": a.Title, "enabled": a.Enabled, "note": a.Note,
 			"fingerprints": fingerprintsOf(a.Kind, storedMaterial(a.Material)),
 		}
+		if !a.SuspendedAt.IsZero() {
+			out["suspendedAt"] = a.SuspendedAt.UTC()
+		}
+		return out
 	}
 	ev := audit.Event{
 		Type: audit.EventSignatureAnchorUpdated, Actor: actor, Outcome: audit.Success, Project: projectKey,

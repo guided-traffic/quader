@@ -3054,6 +3054,7 @@ type SignatureAnchor struct {
 	CreatedBy     pgtype.UUID
 	UpdatedAt     pgtype.Timestamptz
 	NarrowedEpoch int64
+	SuspendedAt   pgtype.Timestamptz
 }
 
 type SignatureAttachment struct {

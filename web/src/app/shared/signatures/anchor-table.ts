@@ -26,9 +26,10 @@ export interface AnchorRowControls {
 /**
  * A list of trust anchors (R-SIG-015, R-SIG-036, R-SIG-037): per anchor its title with what identifies its material under it (the
  * subject or fingerprint of its first certificate or key, a Sigstore identity's issuer), its kind, where it comes from, when it
- * stops verifying new signatures (`anchorExpiry`), the signatures it knows (`countedIn`), and whether it applies. The page decides per row what
+ * stops verifying new signatures (`anchorExpiry`), the signatures it knows (`countedIn`), and whether it applies; an anchor a restore
+ * suspended says so under its name until somebody decided about it (R-SIG-041). The page decides per row what
  * it offers (`controls`): a shipped anchor only its switch, an administrator's its switch and **Remove**, an anchor of the Helm
- * configuration both, greyed out with the key that sets it as their tooltip (R-UI-270); a project anchor that no longer applies says why. `project` names the project that owns each anchor instead of
+ * configuration both, greyed out with the key that sets it as their tooltip (R-UI-270); a project anchor that no longer applies because the switch is off says so. `project` names the project that owns each anchor instead of
  * where it comes from.
  *
  * One form at every width but a phone's (Q-UI-969, the rule of the lists of 2026-11-23): a table whose columns fit at 1,440 and
@@ -66,7 +67,12 @@ export interface AnchorRowControls {
                   {{ scopeWords(a.scope) }}
                 }
               </span>
-              @if (a.scope === 'project' && !a.applied) {
+              @if (a.suspendedAt) {
+                <span class="secondary anchor-suspended" data-testid="anchor-suspended" tabindex="0" [quaderTooltip]="suspendedTip(a)" [quaderTooltipPin]="true">{{
+                  suspendedWord
+                }}</span>
+              }
+              @if (a.scope === 'project' && a.enabled && !a.applied) {
                 <span class="secondary" data-testid="anchor-not-applied">{{ notApplied }}</span>
               }
             </span>
@@ -133,16 +139,25 @@ export interface AnchorRowControls {
     .icon-name-text > .secondary {
       display: block;
     }
+    .icon-name-text > .anchor-suspended {
+      color: var(--quader-status-warn);
+    }
     .anchor-title {
       display: inline-flex;
       align-items: flex-start;
       gap: var(--quader-space-1);
     }
     /* As wide as its words, so that the bubble points at them; on two lines in a table, where one line took its width from the names. */
-    .expiry-note {
+    .expiry-note,
+    .anchor-suspended {
       inline-size: fit-content;
+    }
+    .expiry-note {
       max-inline-size: 9rem;
       text-wrap: balance;
+    }
+    .expiry-note,
+    .anchor-suspended {
       cursor: inherit;
       &:focus-visible {
         outline: var(--quader-focus-ring);
@@ -210,6 +225,15 @@ export class AnchorTable {
   protected readonly fixedSwitch = $localize`:@@sig.anchor.helm-switch:Set in signatures.anchors of the Helm configuration: change it there.`;
   protected readonly fixedRemove = $localize`:@@sig.anchor.helm-remove:Declared in signatures.anchors of the Helm configuration: remove it there.`;
   protected readonly notApplied = $localize`:@@sig.anchor.not-applied:Not applied: project anchors are switched off by an administrator.`;
+
+  protected readonly suspendedWord = $localize`:@@sig.anchor.suspended:Switched off by a restore`;
+
+  /** What a mark of a restore asks for (R-SIG-041): a comparison before the switch, or before a project's anchor, which has none, is relied on. */
+  protected suspendedTip(a: SignatureAnchor): string {
+    return a.scope === 'project'
+      ? $localize`:@@sig.anchor.suspended-tip-project:A later change of this anchor could not be compared with the backup's state. Check its certificates, keys and restrictions before you rely on it; remove it and add it anew if it is wrong.`
+      : $localize`:@@sig.anchor.suspended-tip:A later change of this anchor could not be compared with the backup's state. Check its certificates, keys and restrictions before you switch it on.`;
+  }
 
   /** What identifies an anchor's material: a Sigstore identity's issuer and pattern, else its first certificate's or key's subject or fingerprint. */
   protected identifies(a: SignatureAnchor): string {

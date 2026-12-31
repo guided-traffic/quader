@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
@@ -16,14 +17,15 @@ import (
 )
 
 // TestR_SIG_037_AProjectsListKeepsTheInstallationsCountsToItself: an anchor of the installation as a project's page lists it says nothing
-// of how many signatures of the whole installation it knows; the member is null, never a number that could be taken for one. The lists of
-// the administration and of a project's own anchors carry it. Unit, microseconds, no payload.
+// of how many signatures of the whole installation it knows, nor that a restore suspended it; the members are null, never a number that
+// could be taken for one. The lists of the administration and of a project's own anchors carry both. Unit, microseconds, no payload.
 func TestR_SIG_037_AProjectsListKeepsTheInstallationsCountsToItself(t *testing.T) {
-	a := signatures.AnchorRecord{ID: 1, Scope: "installation", Key: "release-key", Title: "Release key", Kind: "ca", Signatures: 7}
+	a := signatures.AnchorRecord{ID: 1, Scope: "installation", Key: "release-key", Title: "Release key", Kind: "ca", Signatures: 7, SuspendedAt: time.Date(2026, 12, 31, 8, 0, 0, 0, time.UTC)}
 	for _, c := range []struct {
-		full bool
-		want any
-	}{{true, float64(7)}, {false, nil}} {
+		full      bool
+		want      any
+		suspended any
+	}{{true, float64(7), "2026-12-31T08:00:00Z"}, {false, nil, nil}} {
 		var got map[string]any
 		raw, err := json.Marshal(signatureAnchorRep(a, c.full))
 		if err != nil || json.Unmarshal(raw, &got) != nil {
@@ -31,6 +33,9 @@ func TestR_SIG_037_AProjectsListKeepsTheInstallationsCountsToItself(t *testing.T
 		}
 		if n, has := got["signatures"]; !has || n != c.want {
 			t.Errorf("full %v: signatures %v (present %v), want %v", c.full, n, has, c.want)
+		}
+		if at, has := got["suspendedAt"]; !has || at != c.suspended {
+			t.Errorf("full %v: suspendedAt %v (present %v), want %v", c.full, at, has, c.suspended)
 		}
 	}
 }

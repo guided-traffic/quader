@@ -27889,7 +27889,7 @@ export interface components {
         };
         /**
          * @description A trust anchor (R-SIG-015). It carries the member of its kind; its material is public data. In the installation's anchors of
-         *     a project's list the material, the note, the creator and the number of signatures are left out.
+         *     a project's list the material, the note, the creator and the number of signatures are left out, and suspendedAt is null.
          */
         SignatureAnchor: {
             /** Format: int64 */
@@ -27907,6 +27907,12 @@ export interface components {
             enabled: boolean;
             /** @description False for a switched-off anchor and for a project anchor while project anchors are switched off. */
             applied: boolean;
+            /**
+             * Format: date-time
+             * @description When a restore switched the anchor off because a later change of it could not be compared with the backup's state
+             *     (R-SIG-041); null once it was switched on or its material changed, and for every other anchor.
+             */
+            suspendedAt: string | null;
             note: string | null;
             /** Format: int64 */
             version: number;

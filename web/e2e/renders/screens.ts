@@ -5947,10 +5947,15 @@ async function openRoot(page: Page): Promise<void> {
 const withExpired = (items: readonly Schema<'SignatureAnchor'>[], key: string): Schema<'SignatureAnchor'>[] =>
   items.map((a) => (a.key === key ? { ...a, fingerprints: a.fingerprints.map((f, i) => ({ ...f, notAfter: i === 0 ? '2026-06-30T23:59:59Z' : '2025-03-31T23:59:59Z' })) } : a));
 
+/** The anchors with the one with `key` as a restore suspended it (R-SIG-041), which only a replay of the journal does: answered in the browser. */
+const withSuspended = (items: readonly Schema<'SignatureAnchor'>[], key: string): Schema<'SignatureAnchor'>[] =>
+  items.map((a) => (a.key === key ? { ...a, enabled: false, applied: false, suspendedAt: '2026-12-30T21:14:00Z' } : a));
+
 /**
  * **Settings › Signatures** (R-SIG-036): as seeded (anchors of every kind and scope, the switch on, a block), the closed sections opened,
  * the form of each kind of anchor with a CA's More options, the form of a block, the impact of a removal and of a block; an anchor
- * whose every certificate has expired beside those of npm and nuget.org, and the tooltip of nuget.org's expired ones; then the public
+ * whose every certificate has expired beside those of npm and nuget.org, and the tooltip of nuget.org's expired ones; an anchor a
+ * restore suspended with its tooltip; then the public
  * root refreshed (the profile's own is the release's snapshot, Q-UI-1047), the switch off with a project's anchor kept, the public root
  * refreshed with a failure and a backlog, and the signatures off in the configuration. Nothing is saved.
  */
@@ -6039,6 +6044,9 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
   yield 'anchors-expired';
   await page.locator('main quader-anchor-table tr').filter({ hasText: 'nuget.org repository signing certificates' }).locator('.expiry-note').focus();
   yield 'anchor-expiry-tip';
+  await reloadWith<'SignatureAnchorList'>(page, anchors, (b) => ({ ...b, items: withSuspended(b.items, 'release-key-2026') }));
+  await page.locator('main [data-testid="anchor-suspended"]').focus();
+  yield 'anchor-suspended';
   await page.unroute(anchors);
   // The profile does not refresh the public root (Q-UI-1047): 'sections' shows the release's snapshot, the stack's answer, and a
   // refreshed root is answered here, without a failure, and in 'switch-off' with one.
@@ -6169,6 +6177,12 @@ async function* projectAnchors(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-anchor-table td .warn')).toHaveCount(1);
   await settleAct(page);
   yield 'expired';
+  await reloadWith<'ProjectSignatureAnchorList'>(page, anchors, (b) => ({ ...b, items: withSuspended(b.items, 'web-team-release-key') }));
+  const suspended = sectionHeaded(page, ui('sig.project.heading', locale));
+  await suspended.toggle.click();
+  await page.locator('main [data-testid="anchor-suspended"]').focus();
+  await settleAct(page);
+  yield 'suspended';
   await reloadWith<'ProjectSignatureAnchorList'>(page, anchors, (b) => ({
     ...b,
     projectAnchors: false,
@@ -8864,7 +8878,7 @@ export const screens: readonly Screen[] = [
   // The main project has no maximum: its read answers 200 with `maximum` null (Q-API-356).
   { id: 'project-settings-limits', path: `${P}/settings`, kinds: owners, de: ['admin'], walk: limitsSectionOpen, tables: 'quader-limit-rules quader-data-table' },
   // The project's trust anchors (R-SIG-037): the Owner's form, a member's read, and the switch off.
-  { id: 'project-settings-anchors', path: `${P}/settings`, kinds: [...owners, 'plain'], de: ['admin'], walk: projectAnchors, tables: 'quader-anchor-table > quader-data-table', states: { expired: { widths: narrowAndWide } } },
+  { id: 'project-settings-anchors', path: `${P}/settings`, kinds: [...owners, 'plain'], de: ['admin'], walk: projectAnchors, tables: 'quader-anchor-table > quader-data-table', states: { expired: { widths: narrowAndWide }, suspended: { widths: narrowAndWide } } },
   // The storage quotas (R-STOR-029): Size against a quota near it and over it, the administrator's section, a repository's own quota,
   // the line above a repository's content and an upload the quota refused.
   { id: 'project-settings-quota', path: `${P}/settings`, kinds: [...owners, 'plain'], walk: projectQuota, de: true },
@@ -9329,7 +9343,7 @@ export const screens: readonly Screen[] = [
   // The image scanning's page beside it (R-VULN-053): every state of the administrator's, and the auditor's read without Import now.
   { id: 'admin-settings-vulnerabilities', path: '/ui/admin/settings/vulnerabilities', kinds: admins, walk: vulnScanningSettings, de: true },
   { id: 'admin-settings-vulnerabilities-read', path: '/ui/admin/settings/vulnerabilities', kinds: ['auditor'], walk: vulnScanningSettings },
-  { id: 'admin-settings-signatures', path: '/ui/admin/settings/signatures', kinds: admins, walk: signatureSettings, tables: 'quader-data-table', de: true, states: { 'anchors-expired': { widths: narrowAndWide }, 'anchor-expiry-tip': { widths: narrowAndWide, dark: [1440] } } },
+  { id: 'admin-settings-signatures', path: '/ui/admin/settings/signatures', kinds: admins, walk: signatureSettings, tables: 'quader-data-table', de: true, states: { 'anchors-expired': { widths: narrowAndWide }, 'anchor-expiry-tip': { widths: narrowAndWide, dark: [1440] }, 'anchor-suspended': { widths: narrowAndWide } } },
   // >>> download-links
   // Settings › Property sets (storage.md R-STOR-021, Q-UI-1842): the list, a set's editor, and a repository's choice in its settings,
   // every set for whoever may change the choice, an administrator and an Owner alike (Q-UI-1843, Q-STOR-51500).

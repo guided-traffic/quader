@@ -91,7 +91,7 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
 ([R-SIG-041](../spec/signatures.md#r-sig-041--backups-restores-and-replicas),
 [journal_anchor.go](../../internal/signatures/store/journal_anchor.go)): a certificate or key removed since stays removed, and a restriction
 or an earlier expiry set since stays set. It writes no certificate, no key and no looser restriction from an entry. Where the two states
-cannot be compared the anchor is switched off and listed as `suspended` with the journaled state
+cannot be compared the anchor is switched off, marked on its page and listed as `suspended` with the journaled state
 ([H-5214](#h-5214--a-trust-anchor-the-replay-suspended-still-stores-what-it-held-at-the-restore-point)). What the replay writes counts at a
 gate at once, also after a platform restore that kept older trust rows (R-SIG-066). An anchor of the Helm values stays cut or suspended only
 until the next `quader migrate`, which writes the declared material over it and switches it on
@@ -491,7 +491,7 @@ Component: the replay of an anchor's change ([R-SIG-041](../spec/signatures.md#r
 change of an anchor that cannot be compared with the restored one: another subject value, other name patterns, another use, another Sigstore
 identity or root, no certificate or key in common, material that does not read. Live with the replay. The anchor is switched off and listed
 `suspended` with the journaled state; its material is the restored one, which can hold a certificate or key that was removed later. What
-makes it real: the anchor is switched on again without comparing the two. An anchor of the Helm values waits for nobody: the next
+makes it real: the anchor is switched on again without comparing the two. The page marks the anchor until it is decided about. An anchor of the Helm values waits for nobody: the next
 `quader migrate` stores it as declared and switches it on, so there an older values file makes it real.
 
 ### H-1187 · A holder of the signing key can make clients believe anything was received here

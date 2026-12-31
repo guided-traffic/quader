@@ -109,6 +109,12 @@ func replayAnchorUpdated(ctx context.Context, tx meta.Tx, env journal.Env, o jou
 			return journal.Result{}, err
 		}
 	}
+	if d.outcome == journal.Suspended {
+		// The mark of its page (R-SIG-041), also for an anchor the backup holds switched off.
+		if err := qs.SignatureAnchorSuspended(ctx, cur.ID); err != nil {
+			return journal.Result{}, err
+		}
+	}
 	r := o.Result(d.outcome, subject)
 	r.Detail, r.Note = d.detail, d.note
 	return r, nil

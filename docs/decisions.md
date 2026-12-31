@@ -24320,10 +24320,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-320 questions on [spec/signatures.md](spec/signatures.md).
+321 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 320 questions</summary>
+<summary>Q-SIG: 321 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24647,6 +24647,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-45710](spec/signatures.md#q-sig-45710--a-refresh-ends-a-restores-hold-only-where-it-reaches-the-held-version) | A refresh ends a restore's hold only where it reaches the held version | Decided by the development agent | — | — |
 | [Q-SIG-45720](spec/signatures.md#q-sig-45720--a-replay-knows-by-the-roots-number-whether-a-change-of-keys-is-behind-it) | A replay knows by the root's number whether a change of keys is behind it | Decided by the development agent | (a) The snapshot in use verifies under a root at least as new as the entry's | — |
 | [Q-SIG-55600](spec/signatures.md#q-sig-55600--a-release-built-after-the-refresh-a-restore-holds-for-ends-the-hold-whatever-its-number) | A release built after the refresh a restore holds for ends the hold, whatever its number | Decided by the development agent on 2026-12-31 | (a) A release built after the refresh the documents are held for, whatever its number | — |
+| [Q-SIG-66850](spec/signatures.md#q-sig-66850--an-anchor-a-restore-suspended-is-marked-until-somebody-decides-about-it) | An anchor a restore suspended is marked until somebody decides about it | Decided by the development agent on 2026-12-31 (package SRF-ANCHORMARK-1) | (a) The anchor carries the time (`suspendedAt`), and its row says **Switched off by a restore** until the anchor is switched on or gets other material | — |
 
 </details>
 

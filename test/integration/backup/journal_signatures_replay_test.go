@@ -148,3 +148,50 @@ func TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore(t *testing.T) {
 		t.Errorf("the second pass raised the anchor epoch from %d to %d", raised, after)
 	}
 }
+
+// TestR_SIG_041_ASuspendedAnchorIsMarked: an anchor whose journaled change shares no key with the restored one is switched off and carries
+// the time, one that was off gets it too, and one the replay cut has none. A later entry of the same anchor and a second pass leave the
+// first time. Integration, area backup, under a second, three rows and five public keys.
+func TestR_SIG_041_ASuspendedAnchorIsMarked(t *testing.T) {
+	tw := newTwin(t)
+	db := tw.open(tw.src)
+	stored, spare, other := publicKeyEntry(t), publicKeyEntry(t), publicKeyEntry(t)
+	material := func(ks ...anchors.PublicKeyEntry) string {
+		return string(sigEntry(t, anchors.Material{PublicKey: &anchors.PublicKeyMaterial{Keys: ks}}))
+	}
+	store, start := newMemStore(), time.Now()
+	for _, a := range []struct {
+		key     string
+		enabled bool
+		after   []string
+	}{
+		{"was-on", true, []string{material(other), material(stored)}},
+		{"was-off", false, []string{material(other)}},
+		{"cut", true, []string{material(stored)}},
+	} {
+		id := db.number(`INSERT INTO signature_anchors (scope, key, title, kind, material, enabled)
+			VALUES ('installation', $1, $1, 'public-key', $2::jsonb, $3) RETURNING id`, a.key, material(stored, spare), a.enabled)
+		for i, after := range a.after {
+			handWrittenAt(t, store, audit.EventSignatureAnchorUpdated, sigEntry(t, sigstore.AnchorUpdatedEntry{
+				ID: id, Key: a.key, Kind: anchors.KindPublicKey, After: sigstore.AnchorState{Enabled: true, Material: json.RawMessage(after)},
+			}), start.Add(time.Duration(i)*time.Second))
+		}
+	}
+	marks := func() string {
+		return db.text(`SELECT string_agg(key || ' ' || enabled || ' ' || COALESCE(suspended_at::text, 'none'), E'\n' ORDER BY key) FROM signature_anchors
+			WHERE scope = 'installation'`)
+	}
+	_, printed := db.replay(store, time.Now().Add(-time.Minute), nil)
+	first := marks()
+	if got := db.text(`SELECT string_agg(key || ' ' || enabled || ' ' || (suspended_at IS NOT NULL), ', ' ORDER BY key) FROM signature_anchors
+		WHERE scope = 'installation'`); got != "cut true false, was-off false true, was-on false true" {
+		t.Fatalf("the anchors after the replay (key, on, marked): %s\n%s", got, printed)
+	}
+	if n := db.number(`SELECT count(*) FROM signature_anchors WHERE key = 'was-on' AND material = $1::jsonb`, material(stored)); n != 1 {
+		t.Error("the later entry did not cut the suspended anchor")
+	}
+	db.replay(store, time.Now().Add(-time.Minute), nil)
+	if again := marks(); again != first {
+		t.Errorf("the marks after a second pass:\n%s\nwant\n%s", again, first)
+	}
+}

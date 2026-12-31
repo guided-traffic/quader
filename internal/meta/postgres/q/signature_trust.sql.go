@@ -126,21 +126,22 @@ func (q *Queries) SignatureAnchorInsert(ctx context.Context, arg SignatureAnchor
 
 const signatureAnchorLock = `-- name: SignatureAnchorLock :many
 SELECT id, scope, COALESCE(project_id::text, '')::text AS project_id, key, title, kind, material, enabled,
-       COALESCE(note, '')::text AS note, version
+       COALESCE(note, '')::text AS note, version, suspended_at
   FROM signature_anchors WHERE id = $1::bigint FOR UPDATE
 `
 
 type SignatureAnchorLockRow struct {
-	ID        int64
-	Scope     string
-	ProjectID string
-	Key       string
-	Title     string
-	Kind      string
-	Material  json.RawMessage
-	Enabled   bool
-	Note      string
-	Version   int64
+	ID          int64
+	Scope       string
+	ProjectID   string
+	Key         string
+	Title       string
+	Kind        string
+	Material    json.RawMessage
+	Enabled     bool
+	Note        string
+	Version     int64
+	SuspendedAt pgtype.Timestamptz
 }
 
 // One anchor, locked for a change.
@@ -164,6 +165,7 @@ func (q *Queries) SignatureAnchorLock(ctx context.Context, id int64) ([]Signatur
 			&i.Enabled,
 			&i.Note,
 			&i.Version,
+			&i.SuspendedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -206,11 +208,23 @@ func (q *Queries) SignatureAnchorRefs(ctx context.Context, ids []int64) ([]Signa
 	return items, nil
 }
 
+const signatureAnchorSuspended = `-- name: SignatureAnchorSuspended :exec
+UPDATE signature_anchors SET suspended_at = now(), version = version + 1 WHERE id = $1::bigint AND suspended_at IS NULL
+`
+
+// Marks an anchor the replay suspended (R-SIG-041); a second pass leaves the first time.
+func (q *Queries) SignatureAnchorSuspended(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, signatureAnchorSuspended, id)
+	return err
+}
+
 const signatureAnchorUpdate = `-- name: SignatureAnchorUpdate :execrows
 UPDATE signature_anchors
    SET title = $1::text, kind = $2::text, material = $3::jsonb,
-       enabled = $4::boolean, note = NULLIF($5::text, ''), version = version + 1, updated_at = now()
- WHERE id = $6::bigint
+       enabled = $4::boolean, note = NULLIF($5::text, ''), version = version + 1, updated_at = now(),
+       suspended_at = CASE WHEN $6::boolean AND ($4::boolean OR material IS DISTINCT FROM $3::jsonb)
+                           THEN NULL ELSE suspended_at END
+ WHERE id = $7::bigint
 `
 
 type SignatureAnchorUpdateParams struct {
@@ -219,10 +233,12 @@ type SignatureAnchorUpdateParams struct {
 	Material json.RawMessage
 	Enabled  bool
 	Note     string
+	Decided  bool
 	ID       int64
 }
 
-// The members of an anchor a change may set; its version rises.
+// The members of an anchor a change may set; its version rises. A decision about the anchor (decided: an administrator's change or the
+// Helm values', not the replay's or a release's) that leaves it on or gives it other material ends the mark of a restore (R-SIG-041).
 func (q *Queries) SignatureAnchorUpdate(ctx context.Context, arg SignatureAnchorUpdateParams) (int64, error) {
 	result, err := q.db.Exec(ctx, signatureAnchorUpdate,
 		arg.Title,
@@ -230,6 +246,7 @@ func (q *Queries) SignatureAnchorUpdate(ctx context.Context, arg SignatureAnchor
 		arg.Material,
 		arg.Enabled,
 		arg.Note,
+		arg.Decided,
 		arg.ID,
 	)
 	if err != nil {
@@ -240,7 +257,7 @@ func (q *Queries) SignatureAnchorUpdate(ctx context.Context, arg SignatureAnchor
 
 const signatureAnchors = `-- name: SignatureAnchors :many
 SELECT a.id, a.scope, COALESCE(a.project_id::text, '')::text AS project_id, COALESCE(pr.key, '')::text AS project_key, a.key,
-       a.title, a.kind, a.material, a.enabled, COALESCE(a.note, '')::text AS note, a.version, a.created_at, a.updated_at,
+       a.title, a.kind, a.material, a.enabled, COALESCE(a.note, '')::text AS note, a.version, a.created_at, a.updated_at, a.suspended_at,
        COALESCE(CASE p.kind WHEN 'ci_mapping' THEN 'ci' ELSE p.kind END || ':' || p.name, '')::text AS created_by_name,
        (SELECT count(*) FROM signature_trust t
          WHERE t.anchor_ids @> ARRAY[a.id]::bigint[] AND t.project_id IS NOT DISTINCT FROM a.project_id)::bigint AS signatures
@@ -274,6 +291,7 @@ type SignatureAnchorsRow struct {
 	Version       int64
 	CreatedAt     pgtype.Timestamptz
 	UpdatedAt     pgtype.Timestamptz
+	SuspendedAt   pgtype.Timestamptz
 	CreatedByName string
 	Signatures    int64
 }
@@ -304,6 +322,7 @@ func (q *Queries) SignatureAnchors(ctx context.Context, arg SignatureAnchorsPara
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.SuspendedAt,
 			&i.CreatedByName,
 			&i.Signatures,
 		); err != nil {
@@ -363,19 +382,20 @@ func (q *Queries) SignatureAnchorsEnabled(ctx context.Context) ([]SignatureAncho
 }
 
 const signatureAnchorsOfScope = `-- name: SignatureAnchorsOfScope :many
-SELECT id, key, title, kind, material, enabled, COALESCE(note, '')::text AS note
+SELECT id, key, title, kind, material, enabled, COALESCE(note, '')::text AS note, suspended_at
   FROM signature_anchors WHERE scope = $1::text AND project_id IS NULL
  ORDER BY key FOR UPDATE
 `
 
 type SignatureAnchorsOfScopeRow struct {
-	ID       int64
-	Key      string
-	Title    string
-	Kind     string
-	Material json.RawMessage
-	Enabled  bool
-	Note     string
+	ID          int64
+	Key         string
+	Title       string
+	Kind        string
+	Material    json.RawMessage
+	Enabled     bool
+	Note        string
+	SuspendedAt pgtype.Timestamptz
 }
 
 // Every anchor of a scope that names no project (shipped, configuration), locked, for quader migrate's declared state.
@@ -396,6 +416,7 @@ func (q *Queries) SignatureAnchorsOfScope(ctx context.Context, scope string) ([]
 			&i.Material,
 			&i.Enabled,
 			&i.Note,
+			&i.SuspendedAt,
 		); err != nil {
 			return nil, err
 		}

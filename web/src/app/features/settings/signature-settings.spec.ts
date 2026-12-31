@@ -106,6 +106,19 @@ describe('Admin area › Settings › Signatures (R-SIG-036)', () => {
     ]);
   });
 
+  it('R-SIG-041 R-API-012 a switch refused because the anchor changed reads the list again, so that the mark of a restore is seen', async () => {
+    const { fixture, root, api } = await render(ADMIN, (fake) => {
+      fake.anchorList = fake.anchorList.map((a) => (a.title === 'Release key' ? { ...a, enabled: false, applied: false } : a));
+    });
+    expect(rowOf(root, 'Release key').querySelector('[data-testid="anchor-suspended"]')).toBeNull();
+    api.anchorList = api.anchorList.map((a) => (a.title === 'Release key' ? { ...a, version: a.version + 1, suspendedAt: '2026-12-31T08:00:00Z' } : a));
+    api.failure = new ApiError(412, { code: 'precondition_failed', requestId: 'rid-sig-412' }, 'rid-sig-412');
+    rowOf(root, 'Release key').querySelector<HTMLButtonElement>('quader-switch button')!.click();
+    await settle(fixture);
+    expect(text(rowOf(root, 'Release key').querySelector('[data-testid="anchor-suspended"]')!)).toBe('Switched off by a restore');
+    expect(root.textContent).toContain('rid-sig-412');
+  });
+
   it('R-SIG-074 R-SIG-071 removing an anchor that gated repositories rely on asks with the impact and its repositories', async () => {
     const { fixture, root, api } = await render(ADMIN, (fake) => {
       fake.impactAnswer = { artifacts: 132, repositories: 3, complete: true, bound: 'exact', byRepository: [{ repository: 'web/docker-local', artifacts: 120 }, { repository: 'web/npm-local', artifacts: 10 }, { repository: 'ops/files', artifacts: 2 }], released: [], releasedCount: 0 };

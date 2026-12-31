@@ -78,6 +78,8 @@ type AnchorRecord struct {
 	Version   int64
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	// SuspendedAt is when the replay of a restore suspended it, zero for an anchor somebody decided about since (R-SIG-041).
+	SuspendedAt time.Time
 	// CreatedBy is the name of the principal that created it, "" for the release and the configuration.
 	CreatedBy    string
 	Fingerprints []Fingerprint

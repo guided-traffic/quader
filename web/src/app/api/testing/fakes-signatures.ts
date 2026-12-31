@@ -214,6 +214,7 @@ export function signatureAnchor(over: Partial<SignatureAnchor> = {}): SignatureA
     ca: { certificates: '-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----\n', use: 'codeSigning' },
     enabled: true,
     applied: true,
+    suspendedAt: null,
     note: null,
     version: 1,
     createdAt: '2026-11-21T08:00:00Z',
@@ -407,8 +408,8 @@ export class FakeSignaturesApi extends SignaturesApi {
     return {
       projectAnchors: this.current.projectAnchors,
       items: structuredClone(this.projectList[project] ?? []),
-      // The reduced form of R-SIG-037: without the note, the creator and the number of signatures.
-      installation: this.anchorList.filter((a) => a.applied).map((a) => structuredClone({ ...a, note: null, createdBy: null, signatures: null })),
+      // The reduced form of R-SIG-037: without the note, the creator, the number of signatures and the mark of a restore.
+      installation: this.anchorList.filter((a) => a.applied).map((a) => structuredClone({ ...a, note: null, createdBy: null, signatures: null, suspendedAt: null })),
     };
   }
 

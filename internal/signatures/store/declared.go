@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -32,6 +33,8 @@ type declaredRow struct {
 	Material json.RawMessage
 	Enabled  bool
 	Note     string
+	// SuspendedAt is the mark a restore left on it, zero without one (R-SIG-041).
+	SuspendedAt time.Time
 }
 
 func declaredRows(ctx context.Context, qs *q.Queries, scope string) (map[string]declaredRow, error) {
@@ -41,7 +44,10 @@ func declaredRows(ctx context.Context, qs *q.Queries, scope string) (map[string]
 	}
 	out := make(map[string]declaredRow, len(rows))
 	for _, r := range rows {
-		out[r.Key] = declaredRow{ID: r.ID, Key: r.Key, Title: r.Title, Kind: r.Kind, Material: r.Material, Enabled: r.Enabled, Note: r.Note}
+		out[r.Key] = declaredRow{
+			ID: r.ID, Key: r.Key, Title: r.Title, Kind: r.Kind, Material: r.Material, Enabled: r.Enabled, Note: r.Note,
+			SuspendedAt: timeOf(r.SuspendedAt.Valid, r.SuspendedAt.Time),
+		}
 	}
 	return out, nil
 }
@@ -222,15 +228,16 @@ func (s *Store) applyDeclaration(ctx context.Context, qs *q.Queries, tx meta.Tx,
 		return false, nil
 	}
 	if _, err := qs.SignatureAnchorUpdate(ctx, q.SignatureAnchorUpdateParams{
-		ID: cur.ID, Title: d.Title, Kind: d.Kind, Material: material, Enabled: true, Note: d.Note,
+		ID: cur.ID, Title: d.Title, Kind: d.Kind, Material: material, Enabled: true, Note: d.Note, Decided: true,
 	}); err != nil {
 		return false, err
 	}
 	before := anchorRow{
 		ID: cur.ID, Scope: anchors.ScopeConfiguration, Key: cur.Key, Title: cur.Title, Kind: cur.Kind,
-		Material: cur.Material, Enabled: cur.Enabled, Note: cur.Note,
+		Material: cur.Material, Enabled: cur.Enabled, Note: cur.Note, SuspendedAt: cur.SuspendedAt,
 	}
 	after := before
 	after.Title, after.Kind, after.Material, after.Enabled, after.Note = d.Title, d.Kind, material, true, d.Note
+	after.SuspendedAt = time.Time{}
 	return true, s.o.Audit.RecordTx(ctx, tx, updatedEvent(actor, before, after, ""))
 }

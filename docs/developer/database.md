@@ -2686,9 +2686,11 @@ verdict too, read by `MalwareNamedPickle` and by whatever reads a verdict for on
 `MalwarePickleName` answers by it, and `MalwareWriteVerdict` clears it. For the downloads
 `live_item` is created anew, the function of 00374 with the column `malware_model_by_name`. Expand phase only, nothing is filled.
 
-## The bound of a signature fetch's target (00419)
+## The bound of a signature fetch's target, and the mark of a suspended anchor (00419)
 
-[00419_signature_state](../../internal/meta/postgres/migrations/00419_signature_state.sql) bounds `signature_fetches.target` at 2,120 bytes:
-a path of a repository, `@sha256:` and 64 hex digits (`fetch.MaxTargetBytes`,
-[Q-GENERIC-42390](../spec/formats/generic.md#q-generic-42390--a-gate-asks-for-the-signatures-of-a-file-at-any-path)). The primary key and
-the keys of `job` hold a target of that length (`TestR_SIG_026_ATargetOfTheLongestPathIsQueued`). Expand phase only.
+[00419_signature_state](../../internal/meta/postgres/migrations/00419_signature_state.sql), expand phase only, nothing is filled:
+
+| Column | Rule |
+|---|---|
+| `signature_fetches.target` | At most 2,120 bytes: a path of a repository, `@sha256:` and 64 hex digits (`fetch.MaxTargetBytes`, [Q-GENERIC-42390](../spec/formats/generic.md#q-generic-42390--a-gate-asks-for-the-signatures-of-a-file-at-any-path)). The primary key and the keys of `job` hold a target of that length (`TestR_SIG_026_ATargetOfTheLongestPathIsQueued`) |
+| `signature_anchors.suspended_at` | When the journal's replay suspended the anchor, NULL for every other and once somebody decided about it ([Q-SIG-66850](../spec/signatures.md#q-sig-66850--an-anchor-a-restore-suspended-is-marked-until-somebody-decides-about-it)). `data`: a later backup keeps it |

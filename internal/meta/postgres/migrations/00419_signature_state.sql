@@ -6,3 +6,7 @@
 ALTER TABLE signature_fetches
     DROP CONSTRAINT signature_fetches_target_check,
     ADD CONSTRAINT signature_fetches_target_check CHECK (octet_length(target) BETWEEN 1 AND 2120);
+
+-- When the journal's replay suspended a trust anchor after a restore (signatures.md R-SIG-041, Q-SIG-66850), NULL for one it did not or one
+-- somebody decided about since: switched on, or given other material.
+ALTER TABLE signature_anchors ADD COLUMN suspended_at timestamptz NULL;

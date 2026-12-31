@@ -12714,3 +12714,17 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `test/integration/signatures` | `TestR_SIG_026_ATargetOfTheLongestPathIsQueued` | 0.1 s | two targets of 2 KiB | 0.1 s |
 
 With 25 formats the same: only the generic format's target holds a path of any length.
+
+## 790. What the mark of a suspended trust anchor adds (SRF-ANCHORMARK-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | the member `suspendedAt` in `TestR_SIG_037_AProjectsListKeepsTheInstallationsCountsToItself` | under 0.01 s | literals | none measurable |
+| Unit, the web | `anchor-table.spec.ts`: four anchors, two of them suspended | under 0.1 s | literals | none measurable |
+| Unit, the web | one case of `signature-settings.spec.ts`: a switch refused with 412 | 0.1 s | literals | 0.1 s in the job `web` |
+| Integration, `test/integration/backup` | `TestR_SIG_041_ASuspendedAnchorIsMarked` | 1.3 s, most of it its database | three anchors, four journal entries | 1.3 s |
+| Integration, `test/integration/signatures` | `TestR_SIG_041_ADecisionEndsTheMarkOfASuspendedAnchor` | 1.2 s, most of it its database | three anchors | 1.2 s |
+
+With 25 formats the same: a trust anchor knows no format.

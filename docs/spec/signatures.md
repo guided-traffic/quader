@@ -2063,7 +2063,10 @@ Priority: **P1** · Covers: quader-only
   row's action; the kind and the source (or the project) are a line under the anchor's name, the expiry a relative time with the date
   as its title. An anchor of several keys or certificates shows the next expiry among the valid ones, and how many have expired under it;
   only an anchor whose every member has expired shows its last expiry in amber with "expired" under it
-  ([api-and-ui.md](api-and-ui.md) Q-UI-1876). The help of **Signatures** says
+  ([api-and-ui.md](api-and-ui.md) Q-UI-1876). An anchor a restore suspended (R-SIG-041) says **Switched off by a restore** in amber under its
+  name, until it is switched on or its material changes; the line's tooltip says what to compare
+  ([Q-SIG-66850](#q-sig-66850--an-anchor-a-restore-suspended-is-marked-until-somebody-decides-about-it)). A switch refused because the
+  anchor changed meanwhile (412) reads the list again, so that its row shows what it is now. The help of **Signatures** says
   where they are counted (R-UI-300): "The signatures this anchor knows in the installation's scope.", and for a project's anchors, here
   and on the project's page, "The signatures this anchor knows in its project." **Blocked signers** has
   **Signer** (the reason under it), **Signatures**, **Blocked** and the row's action. Each list is a table at 1,440 and 1,024 px and
@@ -2075,6 +2078,8 @@ Acceptance criteria:
   `security-settings:write` and text for an auditor; a shipped anchor offers only its switch.
 - Web unit ([anchor-expiry.spec.ts](../../web/src/app/shared/signatures/anchor-expiry.spec.ts), milliseconds): the expiry an anchor shows
   with no, some and all of its members expired; the amber stands only where all have.
+- Web unit ([anchor-table.spec.ts](../../web/src/app/shared/signatures/anchor-table.spec.ts), milliseconds): a suspended anchor has its line
+  and tooltip, one that is merely off has none.
 
 ### R-SIG-037 · Trust anchors in a project
 Priority: **P1** · Covers: quader-only
@@ -2087,10 +2092,14 @@ Priority: **P1** · Covers: quader-only
 
 - **Built** (package 4): the section `quader-project-signature-anchors` after **Details** of the project's settings; an administrator
   removes a project's anchor through the installation's route whatever the switch says, an Owner through the project's.
+- A project's anchor that a restore suspended (R-SIG-041) says **Switched off by a restore** under its name until its material changes; it has
+  no switch, so its tooltip asks to compare it before it is relied on, or to remove it and add it anew. The installation's anchors in this
+  list carry no such mark: one that is off does not stand there.
 
 Acceptance criteria:
 
-- Unit (`TestR_SIG_037_AProjectsListKeepsTheInstallationsCountsToItself`, microseconds): `signatures` is null in the reduced form.
+- Unit (`TestR_SIG_037_AProjectsListKeepsTheInstallationsCountsToItself`, microseconds): `signatures` and `suspendedAt` are null in the reduced
+  form.
 - Web unit (Vitest, under a second): the section is hidden with the switch off and no anchors; read-only for a member; only the project's
   own table has the column **Signatures**.
 
@@ -2158,7 +2167,7 @@ Priority: **P1** · Covers: quader-only
 |---|---|---|---|---|
 | `signature.invalid` | T | — | a check made a signature `invalid` | `object`, `subject`, `scheme`, `role`, `reason`, `signer`, `repositories` (up to 100) and their count |
 | `signature.anchor.created` | T | — | an anchor of any scope was created | `id`, `scope`, `project`, `kind`, `title`, `fingerprints` |
-| `signature.anchor.updated` | T | unless it only adds (below) | an anchor changed | `id`, `before`, `after` |
+| `signature.anchor.updated` | T | unless it only adds (below) | an anchor changed | `id`, `before`, `after` (each with `suspendedAt` while a restore's mark stands, [Q-SIG-66850](#q-sig-66850--an-anchor-a-restore-suspended-is-marked-until-somebody-decides-about-it)) |
 | `signature.anchor.removed` | T | yes | an anchor was removed | `id`, `scope`, `project`, `fingerprints` |
 | `signature.settings.changed` | T | when switched off | the switch changed | `before`, `after` |
 | `signature.signer.blocked` | T | yes | a block was added | `id`, `kind`, `value`, `reason` |
@@ -2291,11 +2300,12 @@ Priority: **P1** · Covers: quader-only
   |---|---|---|
   | `already in effect` | the cut is the stored material, and the anchor is off or the journaled one is on | nothing is written |
   | `applied` | the cut is narrower, or the anchor is on and the journaled one is off | gets the cut; on only when both are on |
-  | `suspended` | there is no cut: no common piece, restrictions that do not order, or material that does not parse or holds a member this version does not know | is switched off and keeps its material; the journaled state is printed |
+  | `suspended` | there is no cut: no common piece, restrictions that do not order, or material that does not parse or holds a member this version does not know | is switched off, keeps its material and is marked with the time (`suspendedAt`), also where it was off; the journaled state is printed |
 
   An `applied` line warns with the fingerprint of a certificate or key that was taken away although the journaled state holds it under the same
   fingerprint, with other content or another `keyid`. A second pass writes nothing: it reports `already in effect` for what the first
-  applied and `suspended` again for what it suspended.
+  applied and `suspended` again for what it suspended, whose first time stays. The mark ends with a decision about the anchor: it is switched
+  on or gets other material, by an administrator, an Owner or the Helm values. No replay and no release of Quader ends it.
 - **The replay of a refresh holds the document it narrowed** ([Q-SIG-8430](#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)):
   the public root, npm's keys or both, until a newer state is there. It never writes a document. `signature_settings` keeps the version each
   is held for (`trusted_root_held_for`, `npm_keys_held_for`) and when the refresh ran that they are held for (`roots_held_at`), the latest
@@ -2348,7 +2358,8 @@ installation, keeps the three and recomputes the trust rows; a block recorded af
 (`TestR_SIG_041_AnAnchorIsCutToWhatBothStatesHold`, `TestR_SIG_041_ASwitchedOffAnchorKeepsNoRemovedKey`); over every pair of materials the
 writer and the replay agree (`TestR_SIG_041_TheWriterAndTheReplayAgree`); the cut knows every member of the material
 (`TestR_SIG_041_TheCutKnowsEveryMemberOfTheMaterial`). Integration (area `backup`, `TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore`,
-under a second): the replay's writes into a restored database with their epochs. The held root: unit
+under a second): the replay's writes into a restored database with their epochs; `TestR_SIG_041_ASuspendedAnchorIsMarked`: which anchors it
+marks. Integration (area `signatures`, `TestR_SIG_041_ADecisionEndsTheMarkOfASuspendedAnchor`): what ends the mark. The held root: unit
 (`TestR_SIG_041_WhatTheReplayHoldsOfAJournaledRefresh`, `TestR_SIG_041_AHoldTakesTheNumbersOfAfterAChangeOfKeys`,
 `TestR_SIG_041_WhichRefreshEndsAHold`, `TestR_SIG_039_WhatARefreshJournals`, `TestR_SIG_017_WhatAReleaseEndsOfAHold`,
 `TestR_SIG_041_AReleaseBuiltAfterTheHeldRefreshEndsTheHoldWhateverItsNumber`,
@@ -10075,6 +10086,32 @@ documents stay out of use, which is the safe side. The development agent would r
 
 **Applied in the spec:** R-SIG-017, R-SIG-041, Q-SIG-45710. Code: [roots_hold.go](../../internal/signatures/store/roots_hold.go) `after`,
 `before`, `heldAt`; the column is [00410](../../internal/meta/postgres/migrations/00410_signature_roots_held_at.sql).
+
+### Q-SIG-66850 · An anchor a restore suspended is marked until somebody decides about it
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-ANCHORMARK-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: the replay switches off an anchor whose restored material cannot be compared with a later change (R-SIG-041) and prints both. The
+page is where somebody switches it on again, perhaps weeks later and not the one who read the restore's output.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The anchor carries the time (`suspendedAt`), and its row says **Switched off by a restore** until the anchor is switched on or gets other material (chosen) | The question stands where it is decided, for whoever decides it; it is in the backup and in the API | One column |
+| (b) A confirmation when such an anchor is switched on | Cannot be overlooked | A second dialog for what the line beside the switch says; a script sees nothing of it |
+| (c) An audit event of the replay | Found by who looks for it | The replay writes no audit event (Q-AUTHZ-232), and nobody looks before a switch |
+
+| Question | Rule | Why |
+|---|---|---|
+| An anchor that was off already | Marked too | Its material is as doubtful as that of one that was on |
+| A second pass of the replay | The first time stays | It is when the anchor was suspended, not when it was last looked at |
+| A new title or note | The mark stays | Says nothing about the material |
+| A later journal entry that cuts the anchor | The mark stays | It leaves the anchor off, and no person compared the two |
+| A release of Quader that ships other material for a shipped anchor | The mark stays | The release leaves the anchor off, and the mark says why |
+| The event of the change that ends the mark | Its `before` carries `suspendedAt`; `after` does only while the mark stands | Afterwards the row no longer says that a restore had switched the anchor off |
+| The anchors of the installation in a project's list | `suspendedAt` is null | Its readers need no `settings:read` |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-036, R-SIG-037, R-SIG-041; [H-5214](../security/artifact-signatures.md#h-5214--a-trust-anchor-the-replay-suspended-still-stores-what-it-held-at-the-restore-point).
 
 ### Q-SIG-8750 · A Sigstore signature is verified with the hash its signer used
 

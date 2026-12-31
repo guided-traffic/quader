@@ -30375,7 +30375,7 @@ type SessionList struct {
 }
 
 // SignatureAnchor A trust anchor (R-SIG-015). It carries the member of its kind; its material is public data. In the installation's anchors of
-// a project's list the material, the note, the creator and the number of signatures are left out.
+// a project's list the material, the note, the creator and the number of signatures are left out, and suspendedAt is null.
 type SignatureAnchor struct {
 	// Applied False for a switched-off anchor and for a project anchor while project anchors are switched off.
 	Applied bool `json:"applied"`
@@ -30408,10 +30408,14 @@ type SignatureAnchor struct {
 	Signatures *int64 `json:"signatures"`
 
 	// Sigstore A Sigstore identity (R-SIG-015, Q-SIG-27); `identity` or `identityPattern`.
-	Sigstore  *SignatureAnchorSigstore `json:"sigstore,omitempty"`
-	Title     string                   `json:"title"`
-	UpdatedAt time.Time                `json:"updatedAt"`
-	Version   int64                    `json:"version"`
+	Sigstore *SignatureAnchorSigstore `json:"sigstore,omitempty"`
+
+	// SuspendedAt When a restore switched the anchor off because a later change of it could not be compared with the backup's state
+	// (R-SIG-041); null once it was switched on or its material changed, and for every other anchor.
+	SuspendedAt *time.Time `json:"suspendedAt"`
+	Title       string     `json:"title"`
+	UpdatedAt   time.Time  `json:"updatedAt"`
+	Version     int64      `json:"version"`
 }
 
 // SignatureAnchorCa A CA anchor's material (R-SIG-015, Q-SIG-30).

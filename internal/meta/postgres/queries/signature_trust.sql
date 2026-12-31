@@ -49,7 +49,7 @@ SELECT anchor_epoch FROM signature_settings WHERE id FOR SHARE;
 -- in scope order and then by id (the caller orders a scope's anchors by their folded title, Q-HA-511), with the project's key, the creator's name and the number of signatures the anchor knows: in the
 -- installation's scope, or for a project anchor in its project's.
 SELECT a.id, a.scope, COALESCE(a.project_id::text, '')::text AS project_id, COALESCE(pr.key, '')::text AS project_key, a.key,
-       a.title, a.kind, a.material, a.enabled, COALESCE(a.note, '')::text AS note, a.version, a.created_at, a.updated_at,
+       a.title, a.kind, a.material, a.enabled, COALESCE(a.note, '')::text AS note, a.version, a.created_at, a.updated_at, a.suspended_at,
        COALESCE(CASE p.kind WHEN 'ci_mapping' THEN 'ci' ELSE p.kind END || ':' || p.name, '')::text AS created_by_name,
        (SELECT count(*) FROM signature_trust t
          WHERE t.anchor_ids @> ARRAY[a.id]::bigint[] AND t.project_id IS NOT DISTINCT FROM a.project_id)::bigint AS signatures
@@ -65,12 +65,12 @@ SELECT a.id, a.scope, COALESCE(a.project_id::text, '')::text AS project_id, COAL
 -- name: SignatureAnchorLock :many
 -- One anchor, locked for a change.
 SELECT id, scope, COALESCE(project_id::text, '')::text AS project_id, key, title, kind, material, enabled,
-       COALESCE(note, '')::text AS note, version
+       COALESCE(note, '')::text AS note, version, suspended_at
   FROM signature_anchors WHERE id = sqlc.arg(id)::bigint FOR UPDATE;
 
 -- name: SignatureAnchorsOfScope :many
 -- Every anchor of a scope that names no project (shipped, configuration), locked, for quader migrate's declared state.
-SELECT id, key, title, kind, material, enabled, COALESCE(note, '')::text AS note
+SELECT id, key, title, kind, material, enabled, COALESCE(note, '')::text AS note, suspended_at
   FROM signature_anchors WHERE scope = sqlc.arg(scope)::text AND project_id IS NULL
  ORDER BY key FOR UPDATE;
 
@@ -88,11 +88,18 @@ RETURNING id;
 SELECT count(*) FROM signature_anchors WHERE scope = 'project' AND project_id = sqlc.arg(project_id)::text::uuid;
 
 -- name: SignatureAnchorUpdate :execrows
--- The members of an anchor a change may set; its version rises.
+-- The members of an anchor a change may set; its version rises. A decision about the anchor (decided: an administrator's change or the
+-- Helm values', not the replay's or a release's) that leaves it on or gives it other material ends the mark of a restore (R-SIG-041).
 UPDATE signature_anchors
    SET title = sqlc.arg(title)::text, kind = sqlc.arg(kind)::text, material = sqlc.arg(material)::jsonb,
-       enabled = sqlc.arg(enabled)::boolean, note = NULLIF(sqlc.arg(note)::text, ''), version = version + 1, updated_at = now()
+       enabled = sqlc.arg(enabled)::boolean, note = NULLIF(sqlc.arg(note)::text, ''), version = version + 1, updated_at = now(),
+       suspended_at = CASE WHEN sqlc.arg(decided)::boolean AND (sqlc.arg(enabled)::boolean OR material IS DISTINCT FROM sqlc.arg(material)::jsonb)
+                           THEN NULL ELSE suspended_at END
  WHERE id = sqlc.arg(id)::bigint;
+
+-- name: SignatureAnchorSuspended :exec
+-- Marks an anchor the replay suspended (R-SIG-041); a second pass leaves the first time.
+UPDATE signature_anchors SET suspended_at = now(), version = version + 1 WHERE id = sqlc.arg(id)::bigint AND suspended_at IS NULL;
 
 -- name: SignatureAnchorDelete :execrows
 -- Removes an anchor.

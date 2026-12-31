@@ -50,7 +50,7 @@ func init() {
 	fingerprints := `"fingerprints":{"type":"array","maxItems":64,"items":{"type":"object"}}`
 	scope := `"scope":{"type":"string","enum":["shipped","configuration","installation","project"]}`
 	anchorState := `{"type":"object","properties":{"title":{"type":"string"},"enabled":{"type":"boolean"},"note":{"type":"string"},` +
-		fingerprints + `},"required":["title","enabled"],"additionalProperties":false}`
+		fingerprints + `,"suspendedAt":{"type":"string"}},"required":["title","enabled"],"additionalProperties":false}`
 	Register(EventType{
 		Name: EventSignatureInvalid, Category: CategoryContent, Mode: Transactional,
 		Schema: `{"type":"object","properties":{"object":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
