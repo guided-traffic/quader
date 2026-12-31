@@ -12140,3 +12140,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Vitest | two lines more in the sentences of the limits | below 0.01 s | none | none measurable |
 
 No integration and no end-to-end case. With 25 formats the same.
+
+## 735. What a kept find that a change of the limits checks again adds (SRF-KEPTFINDLIMITS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `malware` | one find more in `TestR_MAL_008_ABlobAboveMaxSizeIsTooLargeUntilTheLimitsChange`; the requests in the test of a kept find | below 1 s together | one file of 2 KiB | below 1 s in the leg of `malware` |
+| Integration, `postgres` | `TestR_MAL_008_TheRequestOfAChangeOfTheLimitsReadsNoOtherVerdict` | 0.3 s | 5,000 rows of some 100 bytes, one statement | 0.3 s in the leg of `postgres` |
+
+No end-to-end case. With 25 formats the same.

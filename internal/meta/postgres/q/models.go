@@ -1845,6 +1845,7 @@ type MalwareScan struct {
 	RecheckAt       pgtype.Timestamptz
 	RecheckReason   pgtype.Text
 	RecheckLimit    pgtype.Text
+	RecheckLimits   pgtype.Text
 }
 
 type MalwareSetting struct {

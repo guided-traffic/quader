@@ -2644,3 +2644,11 @@ renews the rows of one check and deletes those that have ended, in one statement
 order of their ids, so a repository deleted meanwhile gets none. `RemoteCheckFill` reads a row that has not ended.
 `upstream_repository_purge` names the table. `config_version` is registered as a revision column, as the column it repeats. Not exported
 (`transient`). Expand phase only, nothing is filled.
+
+## What a malware check that met a bound leaves (00413)
+
+[00413_malware_check_bounds](../../internal/meta/postgres/migrations/00413_malware_check_bounds.sql) adds `recheck_limits` to `malware_scan`:
+the fingerprint of the limits of a later check that could not check content that holds a find
+([Q-MAL-88240](../spec/malware-scanning.md#q-mal-88240--a-change-of-the-limits-checks-a-kept-find-again)), beside `recheck_at` only.
+`MalwareKeepVerdict` writes it, `MalwareWriteVerdict` and `MalwareKeepVerdictOnce` clear it, and `MalwareRequestLimits` compares it through
+the partial index of the same name. Expand phase only, nothing is filled.
