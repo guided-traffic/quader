@@ -229,6 +229,39 @@ func TestR_DEB_007_WhatIsStoredTheIndexCanList(t *testing.T) {
 	}
 }
 
+// Control data past a bound of the index are refused under one code of their own, whichever bound it is, and the detail names it.
+func TestR_DEB_007_ControlDataPastABoundHasItsOwnCode(t *testing.T) {
+	fields := func(n int) string {
+		var b strings.Builder
+		b.WriteString(goodControl)
+		for i := strings.Count(goodControl, "\n"); i < n; i++ {
+			fmt.Fprintf(&b, "X-F%d: v\n", i)
+		}
+		return b.String()
+	}
+	// line is a paragraph of n bytes whose last field takes what is left.
+	line := func(n int) string {
+		head := goodControl + "X-Long: "
+		return head + strings.Repeat("v", n-len(head)-1) + "\n"
+	}
+	for _, c := range []struct {
+		name, ctl, says string
+	}{
+		{"one field more than the index can list", fields(control.MaxStoredFields + 1), "at most 508"},
+		{"one field more than a paragraph has", fields(control.MaxFields + 1), "512 fields"},
+		{"one byte more than a control file has", line(control.MaxFieldBytes + 1), "1 MiB"},
+		{"one byte more than the index can list", strings.Replace(line(control.MaxFieldBytes), "X-Long: ", "X-Long:v", 1), "1 MiB"}, // the index writes the space
+	} {
+		_, err := read(t, debOf(t, "", []tarEntry{{name: "./control", data: c.ctl}}))
+		if e, ok := errs.As(err); !ok || e.Code != "deb_control_too_large" || e.Kind != errs.TooLarge || !strings.Contains(e.Detail, c.says) {
+			t.Errorf("%s: %v, want deb_control_too_large with %q", c.name, err, c.says)
+		}
+	}
+	if _, err := read(t, debOf(t, "", []tarEntry{{name: "./control", data: line(control.MaxFieldBytes)}})); err != nil {
+		t.Errorf("a paragraph at the bound: %v", err)
+	}
+}
+
 // The violations of R-DEB-007 are 422 deb_invalid_control and name the field.
 func TestInvalidControl(t *testing.T) {
 	cases := map[string]string{

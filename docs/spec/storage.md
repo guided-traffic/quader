@@ -16692,7 +16692,8 @@ decides a copy as a publish.
 | (d) A documented gap | No code | A local repository lists what its upload refuses |
 
 **Choice:** (a). The value of the mark is the code of the upload's refusal, and the answer is `422 upload_would_be_refused` with "An upload
-of `<file>` would be refused: `<reason>`", the first sentence the list of codes says of it. Only a refusal of the content marks a file: a
+of `<file>` would be refused: `<reason>`", the first sentence the list of codes says of it; for `payload_too_large`, whose sentence there is
+about a request, "The file crosses a bound of Quader's reader." Only a refusal of the content marks a file: a
 store that fails marks nothing and fails the fill or the job. A file the reader did not get through in time is marked `read_timed_out`,
 since its upload does not pass either ([Q-ARCH-159670](architecture.md#q-arch-159670--the-time-of-a-reader-is-a-bound-and-travels-as-its-refusal)). A whole version is refused for one marked file. A file cached before the marks existed carries none
 until it is fetched again. When the mark ends is [Q-STOR-8750](#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed).

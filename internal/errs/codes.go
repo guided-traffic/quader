@@ -1035,6 +1035,8 @@ const (
 	CodeDebInvalidArchive = "deb_invalid_archive"
 	// CodeDebInvalidControl: deb_invalid_control (Unprocessable).
 	CodeDebInvalidControl = "deb_invalid_control"
+	// CodeDebControlTooLarge: deb_control_too_large (TooLarge).
+	CodeDebControlTooLarge = "deb_control_too_large"
 	// CodeDebUnsupportedCompression: deb_unsupported_compression (Unprocessable).
 	CodeDebUnsupportedCompression = "deb_unsupported_compression"
 	// CodeDebUpstreamKeysRequired: deb_upstream_keys_required (Unprocessable).
@@ -1973,6 +1975,7 @@ var registry = []CodeInfo{
 	{CodeDebIndexFull, Conflict, "Debian index is full", "With this package an index of the suite would list more than Quader itself reads of one index: 500,000 packages or 1 GiB of control data, those of the architecture and of all together. The limit is Quader's own and no setting raises it. The detail names the suite, the component, the architecture and the limit: remove packages the suite no longer needs for good (a file in the trash still counts), or publish into another suite or component. Nothing was stored."},
 	{CodeDebInvalidArchive, Unprocessable, "Invalid Debian package archive", "The upload is not an ar archive in the layout of deb(5), its control archive does not read, or a bound of the archive is crossed. The detail names what failed."},
 	{CodeDebInvalidControl, Unprocessable, "Invalid Debian control file", "The control file breaks the strict syntax Quader copies into its indexes, or a required field is missing or outside its grammar. The detail names the field."},
+	{CodeDebControlTooLarge, TooLarge, "Debian control data too large", "The package's control data has more fields, or is larger, than a repository's index can list. The detail names the bound."},
 	{CodeDebUnsupportedCompression, Unprocessable, "Unsupported control archive compression", "The control archive is compressed with a method other than none, gzip, xz or zstd."},
 	{CodeDebUpstreamKeysRequired, Unprocessable, "Upstream keys required", "A mirror needs deb.upstreamKeys to verify the releases it keeps."},
 	{CodeDebNotImplemented, NotImplemented, "Debian operation not implemented", "The operation is part of the Debian repository protocol and is not served by this build of Quader yet."},

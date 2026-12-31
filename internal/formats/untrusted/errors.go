@@ -103,10 +103,13 @@ func NoRoom(err error) bool {
 }
 
 // UploadWouldBeRefused is the refusal of a copy that would bring a file an upload into the target refuses: 422 upload_would_be_refused
-// with the file and the reason, the first sentence the catalogue of codes says of the upload's code.
+// with the file and the reason, the first sentence the catalogue of codes says of the upload's code. The general code of a bound is worded
+// here: the catalogue's sentence is of a request, which a copy has none of.
 func UploadWouldBeRefused(file, code string) *errs.Error {
 	reason := "Quader's reader refuses it with " + code + "."
-	if c, ok := errs.Lookup(code); ok {
+	if code == errs.CodeTooLarge {
+		reason = "The file crosses a bound of Quader's reader."
+	} else if c, ok := errs.Lookup(code); ok {
 		if reason, _, ok = strings.Cut(c.Detail, ". "); ok {
 			reason += "."
 		}

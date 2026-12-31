@@ -432,11 +432,12 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 413 Request Entity Too Large
 
 <details>
-<summary>7 codes</summary>
+<summary>8 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
 | `attestations_too_large` | **Attestations too large.** The upload's field attestations is longer than 256 KiB. An upload carries at most 8 attestations of together 256 KiB. Nothing was stored. |
+| `deb_control_too_large` | **Debian control data too large.** The package's control data has more fields, or is larger, than a repository's index can list. The detail names the bound. |
 | `npm_too_large` | **npm request too large.** A limit of the publish is exceeded (the body, the tarball, the unpacked size, the entry count, the package.json or the compression ratio), one of an unpublish (the document, the number of its versions), or one of an audit body (npm.audit.maxBodySize as sent, ten times that decompressed, the number of names and versions). |
 | `oci_size_invalid` | **OCI content too large.** The manifest exceeds a size limit of the registry. |
 | `ollama_size_invalid` | **Ollama content too large.** The manifest is larger than 4 MiB, the manifests of the models a list names are together larger than 64 MiB, or the blob or the repository's quota exceeds a size limit. |

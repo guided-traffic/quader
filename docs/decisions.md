@@ -21111,10 +21111,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-175 questions on [spec/formats/debian.md](spec/formats/debian.md).
+176 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 175 questions</summary>
+<summary>Q-DEB: 176 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21293,6 +21293,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-45090](spec/formats/debian.md#q-deb-45090--a-rollback-floor-belongs-to-the-address-its-release-was-verified-from) | A rollback floor belongs to the address its release was verified from | Decided by the development agent on 2026-12-28 (SRF-DEBFLOORURL-1) | (a) for each. | [ADR-937](#adr-937--a-fill-names-the-upstream-address-its-document-was-fetched-from) |
 | [Q-DEB-53720](spec/formats/debian.md#q-deb-53720--a-build-holds-the-keys-of-one-suite-and-one-batch-of-paragraphs-and-its-index-files-go-to-the-spool) | A build holds the keys of one suite and one batch of paragraphs, and its index files go to the spool | Decided by the development agent on 2026-12-30 (SRF-DEBBUILDMEM-1) | (a) for each. | — |
 | [Q-DEB-63060](spec/formats/debian.md#q-deb-63060--a-merge-opens-its-signing-keys-after-the-last-member) | A merge opens its signing keys after the last member | Decided by the development agent on 2026-12-30 (SRF-VIRTKEYSLATE-1) | (a) Compare the inputs with the fingerprints of the start, open the keys once the unit's members are merged or its rows are read, and record the fingerprints that signed | — |
+| [Q-DEB-73920](spec/formats/debian.md#q-deb-73920--control-data-past-a-bound-has-a-code-of-its-own) | Control data past a bound has a code of its own | Decided by the development agent on 2026-12-31 (SRF-DEBREMOTEFIELDS-1) | (a) `413 deb_control_too_large` for each bound of the control data, and a sentence of the copy's own for the general code | — |
 
 </details>
 

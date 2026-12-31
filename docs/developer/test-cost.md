@@ -12646,3 +12646,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/bastionmain/catalogue`, `internal/bastion/gui` | `TestR_BAS_107_ASignatureObjectIsKeptAsItsBytesAre`, `TestR_BAS_107_ASignatureObjectIsServedAsItsBytesAre` | under 0.1 s | one object of 150 bytes each | none measurable |
 
 With 25 formats the same: an object is kept by its digest and knows no format.
+
+## 784. What the code of oversized Debian control data adds (SRF-DEBREMOTEFIELDS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/deb/debfile` | `TestR_DEB_007_ControlDataPastABoundHasItsOwnCode`: five packages | 0.01 s | three of 1 MiB, built in memory | none measurable |
+| Unit, `internal/formathost` | two rows of `TestR_STOR_019_AFileItsRemoteCouldNotReadIsNotCopied` | under 0.01 s | literals | none measurable |
+| Web unit | one case of `deb-upload-dialog.spec.ts` | 0.04 s | one answer | none measurable |
+
+With 25 formats the same: the sentence of the general code is one row for all.

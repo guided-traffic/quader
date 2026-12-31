@@ -1888,9 +1888,17 @@
         <source>No snippet can be made for this mapping and client.</source>
       </segment>
     </unit>
+    <unit id="problem.deb_control_too_large">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-deb.ts:12</note>
+      </notes>
+      <segment>
+        <source>The package&apos;s control data has more fields, or is larger, than a repository&apos;s index can list. The limit is Quader&apos;s own; no setting raises it. Nothing was stored. The server&apos;s message names the limit.</source>
+      </segment>
+    </unit>
     <unit id="problem.deb_index_full_bytes">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-deb.ts:20</note>
+        <note category="location">src/app/core/http/problem-messages-deb.ts:23</note>
       </notes>
       <segment>
         <source>The index of the suite <ph id="0" equiv="suite" disp="suite"/>, component <ph id="1" equiv="component" disp="component"/>, architecture <ph id="2" equiv="architecture" disp="architecture"/> is full: it holds at most <ph id="3" equiv="size" disp="size"/> of package data. The limit is Quader&apos;s own; no setting raises it. Nothing was stored. Remove packages from the suite for good (a file in the trash still counts), or upload into another suite or component.</source>
@@ -1898,7 +1906,7 @@
     </unit>
     <unit id="problem.deb_index_full">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-deb.ts:23</note>
+        <note category="location">src/app/core/http/problem-messages-deb.ts:26</note>
       </notes>
       <segment>
         <source>The index of the suite <ph id="0" equiv="suite" disp="suite"/>, component <ph id="1" equiv="component" disp="component"/>, architecture <ph id="2" equiv="architecture" disp="architecture"/> is full: it holds at most <ph id="3" equiv="packages" disp="packages"/> packages. The limit is Quader&apos;s own; no setting raises it. Nothing was stored. Remove packages from the suite for good (a file in the trash still counts), or upload into another suite or component.</source>

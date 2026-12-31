@@ -57,7 +57,8 @@ func invalid(detail string) error {
 
 // Read reads the package file ra of the given size. lim holds the bounds of the control archive: Entries, UncompressedBytes, Ratio and
 // ManifestEntryBytes (the control file), and the time of the read, Deadline. A violation is 422 deb_invalid_archive,
-// deb_unsupported_compression or deb_invalid_control, a crossed bound 413; the end of ctx passes through.
+// deb_unsupported_compression or deb_invalid_control, a crossed bound 413, deb_control_too_large where the control data cross it; the end
+// of ctx passes through.
 func Read(ctx context.Context, ra io.ReaderAt, size int64, lim untrusted.Limits) (*Package, error) {
 	lim = untrusted.DefaultLimits().Tighten(lim)
 	ctx, cancel := lim.Context(ctx)
@@ -267,7 +268,7 @@ func controlFile(member io.Reader, ext string, lim untrusted.Limits) ([]byte, er
 			return invalid("the control archive holds control twice")
 		}
 		if h.Size > lim.ManifestEntryBytes {
-			return untrusted.TooLarge("the control file is larger than 1 MiB",
+			return controlTooLarge("The control file is larger than 1 MiB.",
 				errs.WithBound(errs.BoundArchiveEntryBytes, lim.ManifestEntryBytes, h.Size))
 		}
 		file, err = io.ReadAll(io.LimitReader(content, lim.ManifestEntryBytes+1))
@@ -300,8 +301,16 @@ func tarError(err error) error {
 	return invalid("the control archive cannot be read")
 }
 
+// controlTooLarge is the refusal of control data past a bound of the index (R-DEB-007), which detail names.
+func controlTooLarge(detail string, opts ...errs.Option) error {
+	return errs.E(errs.TooLarge, errs.CodeDebControlTooLarge, detail, opts...)
+}
+
 func fromControl(file []byte) (*Package, error) {
 	p, err := control.Parse(file)
+	if e, ok := errs.As(err); ok && e.Kind == errs.TooLarge {
+		return nil, controlTooLarge("The control data is past a bound: " + e.Detail + ".")
+	}
 	if err != nil {
 		return nil, control.Refusal(err)
 	}
@@ -312,7 +321,7 @@ func fromControl(file []byte) (*Package, error) {
 	}
 	norm := p.Without(control.ListedFields[:]...).Without(foreignFields[:]...)
 	if len(norm.Fields) > control.MaxStoredFields {
-		return nil, errs.E(errs.TooLarge, errs.CodeTooLarge, fmt.Sprintf(
+		return nil, controlTooLarge(fmt.Sprintf(
 			"The control data has more fields than the index can list with the %d it adds: at most %d.", len(control.ListedFields), control.MaxStoredFields))
 	}
 	// The normalized paragraph is what the index lists: at most 1 MiB (R-DEB-007).
@@ -321,7 +330,7 @@ func fromControl(file []byte) (*Package, error) {
 		return nil, control.Refusal(err)
 	}
 	if len(out) > control.MaxFieldBytes {
-		return nil, errs.E(errs.TooLarge, errs.CodeTooLarge, "The normalized control data is larger than 1 MiB.")
+		return nil, controlTooLarge("The normalized control data is larger than 1 MiB.")
 	}
 	pkg := &Package{Name: p.Value("Package"), Version: p.Value("Version"), Architecture: p.Value("Architecture"), Control: norm}
 	pkg.Source = pkg.Name

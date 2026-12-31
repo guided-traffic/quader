@@ -247,7 +247,7 @@ func TestR_STOR_019_TheHostDecidesTheOwnershipACopierDidNot(t *testing.T) {
 // TestR_STOR_019_AFileItsRemoteCouldNotReadIsNotCopied: a unit out of a remote repository with an item its remote marked is refused with
 // 422 upload_would_be_refused, the file and what the catalogue says of the upload's code, and the target's copier does not run; the
 // same items out of a local repository, whose marks nobody asks for, and an unmarked unit are copied; a mark whose code the catalogue
-// does not know names the code; a read of the marks that fails refuses the unit (Q-STOR-2210). Microseconds, rows in memory.
+// does not know names the code, and the general code of a bound is called the reader's; a read of the marks that fails refuses the unit (Q-STOR-2210). Microseconds, rows in memory.
 func TestR_STOR_019_AFileItsRemoteCouldNotReadIsNotCopied(t *testing.T) {
 	ran := errs.E(errs.Conflict, errs.CodeConflict, "the copier ran")
 	unavailable := errs.E(errs.Unavailable, errs.CodeUnavailable, "down")
@@ -266,6 +266,14 @@ func TestR_STOR_019_AFileItsRemoteCouldNotReadIsNotCopied(t *testing.T) {
 		{
 			name: "a code nobody knows", class: formats.Remote, marks: map[int64]string{12: "gone_code"}, want: errs.CodeUploadWouldBeRefused,
 			says: "An upload of b.pom would be refused: Quader's reader refuses it with gone_code.",
+		},
+		{
+			name: "control data past a bound", class: formats.Remote, marks: map[int64]string{12: "deb_control_too_large"}, want: errs.CodeUploadWouldBeRefused,
+			says: "An upload of b.pom would be refused: The package's control data has more fields, or is larger, than a repository's index can list.",
+		},
+		{
+			name: "a file past a bound", class: formats.Remote, marks: map[int64]string{12: errs.CodeTooLarge}, want: errs.CodeUploadWouldBeRefused,
+			says: "An upload of b.pom would be refused: The file crosses a bound of Quader's reader.",
 		},
 		{name: "no marked file of a remote", class: formats.Remote, want: errs.CodeConflict},
 		{name: "a local source is not asked", class: formats.Local, marks: map[int64]string{12: errs.CodeInvalidPOM}, want: errs.CodeConflict},

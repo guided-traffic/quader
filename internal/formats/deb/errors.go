@@ -15,7 +15,7 @@ import (
 //	404  deb_not_in_release, deb_no_upstream_keys
 //	405  no_deploy_target
 //	409  deb_version_exists, deb_filename_conflict, deb_index_full, generated_item, reindex_running
-//	413  payload_too_large (the bound of R-DEB-034; Q-DEB-44)
+//	413  payload_too_large (a bound of R-DEB-034; Q-DEB-44), deb_control_too_large (control data past one)
 //	422  deb_invalid_archive, deb_invalid_control, deb_unsupported_compression, deb_upstream_keys_required (a mirror's sync); the
 //	     settings answer validation_failed: required at deb.upstreamKeys and deb.mirror.suites, needs_other at a member
 //	501  deb_not_implemented

@@ -281,6 +281,7 @@ APT shows the status line of a failed request and does not read bodies; other to
 | 405 | `no_deploy_target` | an upload through a virtual repository without a deploy target, to a caller with `read` on it (R-DEB-028, [Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)) |
 | 409 | `deb_version_exists`, `deb_filename_conflict`, `deb_index_full`, `generated_item`, `reindex_running` | R-DEB-006, R-DEB-009, R-DEB-013, R-DEB-014, R-DEB-015, R-DEB-017, R-DEB-032 |
 | 413 | `payload_too_large` | a bound of R-DEB-034 (the code of the bounded readers, `untrusted.TooLarge`, Q-DEB-44) |
+| 413 | `deb_control_too_large` | control data past a bound of R-DEB-007 ([Q-DEB-73920](#q-deb-73920--control-data-past-a-bound-has-a-code-of-its-own)) |
 | 507 | `quota_exceeded` | an upload to a repository or project at its storage quota, refused before the body ([storage.md](../storage.md) R-STOR-029) |
 | 422 | `deb_invalid_archive`, `deb_invalid_control`, `deb_unsupported_compression`, `deb_upstream_keys_required` | R-DEB-007, R-DEB-015, R-DEB-020, R-DEB-024 |
 | 501 | `deb_not_implemented` | a route whose work package is not built yet (the skeleton of WP0) |
@@ -415,8 +416,10 @@ Built (2026-12-25, package SRF-DEBROOTSUM-1): the fields of a normalized paragra
   package Quader cannot index is refused, never stored unindexed (Q-DEB-4).
 - **Normalized paragraph.** The fields in their order, without the fields Quader computes for an index (`Filename`, `Size`,
   `MD5sum`, `SHA1`, `SHA256`, `SHA512`, `Description-md5`), at most 1 MiB and at most 508 fields, so that the index can list it with the
-  four it adds within the bound of a paragraph (R-DEB-034); more fields answer 413 `payload_too_large`. It is stored in the row of the file
-  (R-DEB-008) and is what the index lists.
+  four it adds within the bound of a paragraph (R-DEB-034). A control paragraph over a bound answers `413 deb_control_too_large`; a copy of
+  such a file from a remote is refused with `upload_would_be_refused` and the same reason
+  ([Q-DEB-73920](#q-deb-73920--control-data-past-a-bound-has-a-code-of-its-own)). It is stored in the row of the file (R-DEB-008) and is what
+  the index lists.
 - **Identity.** The declared package and version are the coordinate of authorization (R-AUTHZ-005) and the package and version
   rows.
 - **Properties** (read-only, below `deb.`, FMT-008): `deb.package`, `deb.version`, `deb.architecture`, `deb.source`, and one
@@ -427,8 +430,8 @@ Acceptance criteria (unit tests over crafted files and integration over HTTP):
 - A control file with two paragraphs, with a blank continuation line, with `Package` twice, or with a field name `Pack age`
   answers 422 `deb_invalid_control`; one with `Filename: ../../etc/passwd` is accepted and the index lists the canonical
   `Filename`, not the declared one.
-- A control file of 508 fields is accepted and `Packages` lists it; one of 509 answers 413 and nothing is stored
-  (`TestR_DEB_007_WhatIsStoredTheIndexCanList`).
+- A control file of 508 fields is accepted and `Packages` lists it; one of 509 answers 413 `deb_control_too_large` and nothing
+  is stored (`TestR_DEB_007_WhatIsStoredTheIndexCanList`, `TestR_DEB_007_ControlDataPastABoundHasItsOwnCode`).
 - A package built by `dpkg-deb` with `control.tar.zst` (the Ubuntu default) and one with `control.tar.xz` (the Debian default)
   are accepted; one with `control.tar.bz2` answers 422 `deb_unsupported_compression`.
 - The item API shows `deb.package=hello`, `deb.version=2.10-3`, `deb.architecture=amd64` and `deb.coordinate=stable/main`.
@@ -3487,10 +3490,9 @@ answer 413 with the registered code `payload_too_large`, and no code `content_to
 | (a) `payload_too_large` (chosen) | The format's table names the code the readers raise | One code for every format; the tests that hold the readers hold the format | The page's first wording changes |
 | (b) A second code `deb_content_too_large` | The format wraps the readers' error | The code names the format | Every reader's error is rewritten for one format, and clients of other formats see another code for the same bound |
 
-**Choice:** (a).
+**Choice:** (a). Control data past a bound of the index has a code of its own ([Q-DEB-73920](#q-deb-73920--control-data-past-a-bound-has-a-code-of-its-own)).
 
-**Rationale:** the code is the contract of the bound, not of the format. The development agent would revisit it if the format needed to tell
-a crossed bound of a package from a crossed bound of an index.
+**Rationale:** the code is the contract of the bound, not of the format.
 
 **Applied in the spec:** R-DEB-005. Code: `internal/formats/untrusted` (`TooLarge`), `internal/formats/deb/errors.go`.
 
@@ -6367,6 +6369,26 @@ meet. A virtual Alpine repository signs at each request and stores no index. A b
 
 **Applied:** `virtualSuite` of [virtual_build.go](../../../internal/formatdata/deb/virtual_build.go), `virtualBuild.root` of
 [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), `buildDir` of [build.go](../../../internal/formatdata/apk/build.go).
+
+### Q-DEB-73920 · Control data past a bound has a code of its own
+
+Status: **Decided by the development agent** on 2026-12-31 (SRF-DEBREMOTEFIELDS-1) — selected from the options below; it stands until the owner
+objects. **Built.** R-DEB-005, R-DEB-007, [storage.md](../storage.md) Q-STOR-2210.
+
+Context: the code of a refused file is also the mark a remote sets on it, and a copy out of the remote says the reason by that code alone. The
+general code of a bound is worded for the body of a request, which a copy has none of.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `413 deb_control_too_large` for each bound of the control data, and a sentence of the copy's own for the general code (chosen) | An upload and a copy say the same reason, and it names the control data; no format's copy speaks of a request | One more code |
+| (b) The general code, and the reader's detail stored beside the mark | No new code | A second property on every marked file of every format, in the words of the release that read it |
+| (c) The copy's sentence for the general code alone | Smallest | A person reads that a bound was crossed, not that the control data crossed it |
+
+**Choice:** (a). The bounds are those of the paragraph the index lists (508 fields, 1 MiB) and those of the control file before it (512 fields,
+1 MiB); the detail names the one crossed. A bound of the control archive keeps `payload_too_large` (Q-DEB-44).
+
+**Applied:** `controlTooLarge` of [debfile.go](../../../internal/formats/deb/debfile/debfile.go), `UploadWouldBeRefused` of
+[errors.go](../../../internal/formats/untrusted/errors.go).
 
 ## What this does not cover
 

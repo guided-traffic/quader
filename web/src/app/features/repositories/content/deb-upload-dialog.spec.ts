@@ -140,6 +140,16 @@ describe('Upload package of a Debian repository (R-DEB-006)', () => {
     expect(describeProblem(new ApiError(409, { code: 'deb_index_full', status: 409 }, 'r-1')).known).toBe(false);
   });
 
+  it('R-DEB-007 an upload whose control data is past a bound says so, whose the limit is, and points to the bound', async () => {
+    const refusal = new ApiError(413, { code: 'deb_control_too_large', status: 413, detail: 'The control file is larger than 1 MiB.' }, 'r-1');
+    const d = await open((api) => (api.published = refusal));
+    await d.choose('hello_2.10-3_amd64.deb');
+    await d.upload();
+    const said = text(d.root.querySelector('quader-error-notice [role="alert"]')!);
+    expect(said).toContain("The package's control data has more fields, or is larger, than a repository's index can list.");
+    expect(said).toContain("The limit is Quader's own; no setting raises it. Nothing was stored.");
+  });
+
   it('R-DEB-006 the suite a new dialog holds is the one published last, stable without one', () => {
     const suite = (unit: string, publishedAt: string | null): IndexUnit => ({
       unit,
