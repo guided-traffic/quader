@@ -453,7 +453,8 @@ read `ListAgentUsage` of [agent_usage_api.go](../../internal/api/v1/agent_usage_
 - Each user has a budget per UTC day: `limits.turnsPerDay` (200 `# default (proposed)`) and `limits.tokensPerDay` (2,000,000
   `# default (proposed)`) of the setting of R-AGENT-001. Every turn counts, a turn that carries the browser's action results too.
   Tokens are the prompt and completion tokens the endpoint reports for each call; an endpoint that reports none is charged a quarter of
-  the bytes sent and received.
+  the bytes sent and received. A call is counted once, however it ends, also when the browser leaves in the middle of its answer; the
+  report comes at an answer's end, so one that broke off is counted by its bytes.
 - The counters are rows in PostgreSQL per user and day, so every replica of the role `api` sees the same figure. A row counts the
   turns, the prompt and the completion tokens apart, the tool calls and the time of the last turn; the daily budget is on their sum.
   The visitors of R-AGENT-002 count in one row, on the built-in principal `anonymous`.

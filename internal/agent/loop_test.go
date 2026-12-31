@@ -34,11 +34,16 @@ type sink struct {
 	events []event
 	// before, when set, sees each event's name before it is written.
 	before func(name string)
+	// fails names the event whose write fails, as after the browser went away; "" fails none.
+	fails string
 }
 
 func (s *sink) Event(name string, data any) error {
 	if s.before != nil {
 		s.before(name)
+	}
+	if s.fails != "" && s.fails == name {
+		return errors.New("the browser went away")
 	}
 	if err, ok := data.(error); ok {
 		e, _ := errs.As(err)
@@ -89,6 +94,7 @@ type budget struct {
 	tokens             int64
 	prompt, completion int64
 	toolCalls          int
+	charges            int
 	over               bool
 	released           []string
 	admitted           []Caller
@@ -119,6 +125,7 @@ func (b *budget) Charge(_ context.Context, _, _ string, prompt, completion int64
 	b.prompt += prompt
 	b.completion += completion
 	b.toolCalls += calls
+	b.charges++
 	return b.over, nil
 }
 
@@ -333,6 +340,38 @@ func TestR_AGENT_009_ACallIsChargedWithTheReportedTokensOrAnEstimate(t *testing.
 	s = h.turn(&reader{})
 	if h.budget.tokens <= 320 || !strings.Contains(s.last("usage"), `"estimated":true`) {
 		t.Fatalf("charged %d, usage %s", h.budget.tokens, s.last("usage"))
+	}
+}
+
+// TestR_AGENT_009_ACallIsChargedOnceAlsoWhenTheBrowserLeaves: each call of the model is one charge, read to its end, ended by the browser
+// that left or by an answer Quader refuses; one that was not read to its end is estimated from its bytes, and the turn's claim ends.
+func TestR_AGENT_009_ACallIsChargedOnceAlsoWhenTheBrowserLeaves(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		reply     agentstub.Reply
+		fails     string
+		estimated bool
+	}{
+		{"read to its end", agentstub.Reply{Text: "A short answer.", Usage: &agentstub.Usage{Prompt: 300, Completion: 20}}, "", false},
+		{"the browser left at the first text", agentstub.Reply{Text: "A short answer.", Usage: &agentstub.Usage{Prompt: 300, Completion: 20}}, "text", true},
+		{"a message Quader refuses", agentstub.Reply{Calls: []agentstub.Call{{ID: "v", Name: "ui_state", Arguments: `{}`, Index: maxNamedCalls}}}, "", true},
+		{"an error status", agentstub.Reply{Status: http.StatusInternalServerError}, "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.conn.claim = "claim-1"
+			h.stub.Script(tc.reply)
+			h.turnTo(&sink{fails: tc.fails}, &reader{})
+			if h.stub.Calls() != 1 || h.budget.charges != 1 {
+				t.Fatalf("%d charges of %d calls, want one of one", h.budget.charges, h.stub.Calls())
+			}
+			if h.budget.prompt == 0 || tc.estimated == (h.budget.tokens == 320) {
+				t.Errorf("charged %d and %d tokens, estimated %v", h.budget.prompt, h.budget.completion, tc.estimated)
+			}
+			if got := h.budget.released; len(got) != 1 || got[0] != "claim-1" {
+				t.Errorf("released %v, want the turn's claim once", got)
+			}
+		})
 	}
 }
 

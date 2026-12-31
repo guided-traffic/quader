@@ -345,7 +345,8 @@ func (r *Runner) service(st *turnState) (openai.ChatCompletionService, error) {
 }
 
 // call streams one completion: its text goes to the browser as it comes; the message with its tool calls is the result. A member
-// the library does not know (reasoning_content) is dropped by it, never shown and never stored (R-AGENT-003).
+// the library does not know (reasoning_content) is dropped by it, never shown and never stored (R-AGENT-003). A call is charged once,
+// however it ends (R-AGENT-009).
 func (r *Runner) call(ctx context.Context, svc openai.ChatCompletionService, st *turnState, msgs []openai.ChatCompletionMessageParamUnion,
 	defs []openai.ChatCompletionToolUnionParam,
 ) (openai.ChatCompletionMessage, error) {
@@ -357,11 +358,10 @@ func (r *Runner) call(ctx context.Context, svc openai.ChatCompletionService, st 
 	stream := svc.NewStreaming(ctx, body)
 	defer func() { _ = stream.Close() }()
 	acc := openai.ChatCompletionAccumulator{}
-	charge := func() { r.charge(ctx, st, acc.Usage, st.sent.Load()-sent0, st.got.n.Load()-got0, &acc) }
+	defer func() { r.charge(ctx, st, acc.Usage, st.sent.Load()-sent0, st.got.n.Load()-got0, &acc) }()
 	for stream.Next() {
 		chunk := stream.Current()
 		if err := assemble(&acc, &st.kept, &chunk); err != nil {
-			charge()
 			return openai.ChatCompletionMessage{}, modelFailed(0, err.Error())
 		}
 		for _, ch := range chunk.Choices {
@@ -372,9 +372,7 @@ func (r *Runner) call(ctx context.Context, svc openai.ChatCompletionService, st 
 			}
 		}
 	}
-	err := stream.Err()
-	charge()
-	if err != nil {
+	if err := stream.Err(); err != nil {
 		return openai.ChatCompletionMessage{}, r.callError(ctx, err)
 	}
 	if len(acc.Choices) == 0 {

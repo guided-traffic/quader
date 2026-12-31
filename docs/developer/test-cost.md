@@ -12917,3 +12917,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/authz` | a contribution before and after its own end in `TestR_CI_024`'s table, and one subject more among those the compiled rows are compared for | under 0.05 s | literals | none measurable |
 
 With 25 formats the same: the internal level knows no format.
+
+## 809. What the count of an answer the browser left adds (SRF-AGENTTOKENS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/agent` | `TestR_AGENT_009_ACallIsChargedOnceAlsoWhenTheBrowserLeaves`: four turns of one call against the stub | under 0.1 s | bytes | none measurable |
+
+With 25 formats the same: the assistant knows no format.
