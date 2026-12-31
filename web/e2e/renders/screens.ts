@@ -5452,7 +5452,8 @@ async function* registryCacheWalk(page: Page): AsyncGenerator<string> {
   await expect(row.locator('quader-job-progress progress')).toBeVisible();
   yield 'deleting';
   // The job's read stays answered while the screen is open, as in job-units.ts: quader-job-progress polls the running job, and a poll
-  // after an unroute reached the server, which knows no such job and answered 404 (CI run 49022972770). The run ends every route.
+  // after an unroute reached the server, which knows no such job and answered 404 (CI run 49022972770). The run removes it once the
+  // screen is judged (endScreen of routes.ts).
   await page.unroute(item);
   await page.unroute(cache);
 }

@@ -4,7 +4,7 @@ import { Page, expect, test } from '@playwright/test';
 import { LayoutFinding, emptyScroll, findingLine, hashPrimary, headerWords, innerScroll, judge, layoutFindings, loadingPlace, panelOverflow, panelSideways, sidebarScroll, stackedFits } from './layout';
 import { bastionEdge, edge, inShard, locale, manifestDir, outDir, passId } from './paths';
 import { getsOf, trackRequests, watchCalls } from './requests';
-import { awaitAnswersOnUnroute } from './routes';
+import { awaitAnswersOnUnroute, endScreen } from './routes';
 import { watchWrites } from './writes';
 import { watchPresses } from './presses';
 import { egressDenied } from './egress';
@@ -169,20 +169,19 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
         const told = String(e instanceof Error ? e.message : e).split('\n').map((l) => l.trim()).filter((l) => l !== '');
         failures.notices.push(`stopped at ${width} px: ${told.slice(0, 12).join(' | ').slice(0, 1200)}`);
       }
-      // A walk's handler that stays for the whole screen (a version of the thirty read as the seed's newest, version-heads.ts) may
-      // still fetch when the test ends; its error then fell outside every test and failed the run with a screen not run (CI run
-      // 46336572471, part 4). The screen's pictures are taken: what is still in flight is dropped.
-      await page.unrouteAll({ behavior: 'ignoreErrors' });
-      for (const shot of shots) {
-        const where = `${shot.width} px, ${shot.scheme}${shot.tab ? `, ${shot.tab}` : ''}`;
-        failures.notices.push(...shot.findings.map((f) => findingLine(f, where)));
-      }
-      const moved = await presses();
-      const defects = judge(screen.id, moved).defects;
-      failures.notices.push(...moved.filter((f) => defects.includes(f)).map((f) => findingLine(f, `${f.width} px, ${f.check === 'load-moved' ? 'a load' : "a walk's click"}`)));
-      failures.notices.push(...(await writes()));
-      const failed = await failures.list();
-      record(kind, screen, shots, failed);
+      const failed = await endScreen(page, async () => {
+        for (const shot of shots) {
+          const where = `${shot.width} px, ${shot.scheme}${shot.tab ? `, ${shot.tab}` : ''}`;
+          failures.notices.push(...shot.findings.map((f) => findingLine(f, where)));
+        }
+        const moved = await presses();
+        const defects = judge(screen.id, moved).defects;
+        failures.notices.push(...moved.filter((f) => defects.includes(f)).map((f) => findingLine(f, `${f.width} px, ${f.check === 'load-moved' ? 'a load' : "a walk's click"}`)));
+        failures.notices.push(...(await writes()));
+        const found = await failures.list();
+        record(kind, screen, shots, found);
+        return found;
+      });
       expect(failed, `${screen.id} as ${kind}: ${screen.path}`).toEqual([]);
     });
   }

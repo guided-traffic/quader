@@ -79,7 +79,7 @@ test('R-UI-047 a write open at the end of the screen counts by its answer, and o
   await send('answered-late', 'last');
   expect(linesOf(await writes())).toEqual(['POST /api/v1/last']);
   await send('held');
-  // As the render run ends a screen (render.spec.ts).
+  // As a walk that removes its routes itself; the render run judges a screen before it does (endScreen of routes.ts).
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   expect(linesOf(await writes())).toEqual(['POST /api/v1/held', 'POST /api/v1/last']);
   await page.close();

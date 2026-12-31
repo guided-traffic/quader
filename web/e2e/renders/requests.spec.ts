@@ -6,7 +6,7 @@ import { expect, test } from './fixture-page';
 import { DOCUMENT_HEADER, callsBegun, openCalls, trackRequests, watchCalls } from './requests';
 import { problem } from './answer';
 import { egressDenied } from './egress';
-import { awaitAnswersOnUnroute, holdCalls, isHeld, replaceRoutes } from './routes';
+import { awaitAnswersOnUnroute, endScreen, holdCalls, isHeld, replaceRoutes } from './routes';
 import { resizeAndSettle, settle, settleAct, settleLoad } from './settle';
 
 /**
@@ -532,6 +532,43 @@ test('R-UI-213 answers replaced in the browser leave no moment in which a read o
   expect(seen).toEqual(['server', 'walk-2']);
   await page.close();
 });
+
+// The end of a screen (endScreen of routes.ts) whose view polls what a walk made up, as a running job's progress does: no read of it may
+// reach the server, which answers it 404, while the screen is judged, or after it from a screen that is left. The handler of the last case
+// is still at work when its screen ends.
+for (const [name, failures, delay] of [
+  ['a screen without a failure is left', [], 0],
+  ['a failed screen stays as it stood', ['a failure'], 0],
+  ['a handler still at work is dropped', [], 300],
+] as const) {
+  test(`R-UI-213 a view that polls a walk's answer asks the server nothing while its screen is judged: ${name}`, async ({ context }) => {
+    const page = await context.newPage();
+    awaitAnswersOnUnroute(page);
+    let read = 0;
+    let reached = 0;
+    const count = (req: IncomingMessage): void => void (req.url === '/api/job' && reached++);
+    server.on('request', count);
+    await page.route(`${base}/api/job`, async (r) => {
+      read++;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      // answer-untyped: plain text of the test's own, no call of the API.
+      await r.fulfill({ body: 'running' });
+    });
+    await page.goto(`${base}/quiet`);
+    await page.evaluate(() => void setInterval(() => void fetch('/api/job').catch(() => undefined), 20));
+    await expect.poll(() => read).toBeGreaterThan(2);
+    const judged = await endScreen(page, async () => {
+      const before = read + reached;
+      await expect.poll(() => read + reached).toBeGreaterThan(before + 2);
+      return [...failures, ...(reached > 0 ? ['a read reached the server'] : [])];
+    });
+    expect(judged).toEqual(failures);
+    expect(page.url()).toBe(failures.length > 0 ? `${base}/quiet` : 'about:blank');
+    if (failures.length === 0) expect(reached).toBe(0);
+    server.off('request', count);
+    await page.close();
+  });
+}
 
 test('a call the server passed on to a host outside this machine fails its screen, though the screen expects a 502 of it', async ({ context }) => {
   const page = await context.newPage();

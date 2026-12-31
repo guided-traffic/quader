@@ -144,6 +144,21 @@ export async function leaveRoutes(page: Page): Promise<void> {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
+/**
+ * Ends a screen of the render run: `judge` answers its failures while the routes a walk left for the whole screen still answer, and only
+ * then are they removed. A view reads itself again until its page is gone (a running job's progress every 2 s, `live()`), and judging a
+ * screen can take as long as that: with the routes gone first, such a read went on to the server, which knows nothing a walk made up, and
+ * its 404 failed a screen that is right. The page of a screen without a failure is left before its routes go ({@link leaveRoutes}), so
+ * nothing of it reaches the server afterwards either; a failed one stays as it stood, which Playwright keeps as the failure's evidence.
+ * Either way the calls of a handler still at work are dropped: their error would fall outside every test and fail the run.
+ */
+export async function endScreen(page: Page, judge: () => Promise<string[]>): Promise<string[]> {
+  const failed = await judge();
+  if (failed.length > 0) await page.unrouteAll({ behavior: 'ignoreErrors' });
+  else await leaveRoutes(page);
+  return failed;
+}
+
 /** Playwright's own test of two route patterns (`urlMatchesEqual`): a regular expression by its source and flags, else the same value. */
 function sameUrl(a: Url, b: Url): boolean {
   if (a instanceof RegExp && b instanceof RegExp) return a.source === b.source && a.flags === b.flags;

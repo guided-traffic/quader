@@ -47,6 +47,7 @@ export async function* runningJob(page: Page): AsyncGenerator<string> {
   await progress.scrollIntoViewIfNeeded();
   yield 'running';
   // The job's read stays answered while the screen is open: quader-job-progress polls a running job, and a poll after an unroute
-  // reached the server, which knows no such job and answered 404 (a failed render in CI on 2026-12-11).
+  // reached the server, which knows no such job and answered 404 (a failed render in CI on 2026-12-11). The run removes it once the
+  // screen is judged (endScreen of routes.ts).
   await page.unroute(started);
 }

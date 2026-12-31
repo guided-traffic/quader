@@ -43837,7 +43837,8 @@ never carried.
 ### Q-UI-2176 · A walk replaces its answers with no moment without them
 
 Status: **Decided by the development agent** on 2026-12-16 (LO-142) — selected from the options below; it stands until the owner objects.
-Built: `replaceRoutes` and `leaveRoutes` of [routes.ts](../../web/e2e/renders/routes.ts), used by `answerNpm` and the walks' ends of
+Built: `replaceRoutes`, `leaveRoutes` and `endScreen` of [routes.ts](../../web/e2e/renders/routes.ts), the first two used by `answerNpm`
+and the walks' ends of
 [upstream.ts](../../web/e2e/renders/upstream.ts) and by `answer` of [upstream-docs.ts](../../web/e2e/renders/upstream-docs.ts); the
 case "answers replaced in the browser leave no moment in which a read of the page goes on to the server" of
 [requests.spec.ts](../../web/e2e/renders/requests.spec.ts) (`make ui-layout-test`, three engines, about 1 s each, no stack).
@@ -43856,6 +43857,12 @@ asked the upstream. The walk's last `unrouteAll` left the same moment before the
 | (c) Keep the public remotes offline for the walks | No upstream asked | A view of an offline remote is another screen; Q-UI-2149 (c) |
 
 **Choice:** (a). A walk that starts on a fresh load keeps its `unrouteAll`: the page holds no answers of a walk then.
+
+**The end of the screen** follows the same rule: `endScreen` of [routes.ts](../../web/e2e/renders/routes.ts) judges a screen while the
+routes its walk left for the whole screen still answer, then leaves the page and removes them. With the routes removed first, a poll of a
+running job the walk made up reached the server while the screen was judged, and its 404 failed the screen. A screen that failed is not
+left: its page is the evidence Playwright keeps. Tests: the cases "a view that polls a walk's answer asks the server nothing while its
+screen is judged" of [requests.spec.ts](../../web/e2e/renders/requests.spec.ts).
 
 **Applied in the spec:** none (development tooling); amends Q-UI-2149's list of what asked the internet.
 
