@@ -86,9 +86,10 @@ func (z *zstdReader) Read(p []byte) (int, error) {
 		case z.frames != nil:
 			err = z.frames.refusal(err, z.n)
 		case errors.Is(err, zstd.ErrWindowSizeExceeded), z.window < z.max && errors.Is(err, zstd.ErrDecoderSizeExceeded):
-			err = windowTooLarge(fmt.Sprintf("a frame of the stream declares a window of more than %d bytes", min(z.window, z.max)))
+			bound := min(z.window, z.max)
+			err = windowTooLarge(fmt.Sprintf("a frame of the stream declares a window of more than %d bytes", bound), bound, 0)
 		case errors.Is(err, zstd.ErrDecoderSizeExceeded):
-			err = TooLarge("the content is larger than the limit for a decompressed stream")
+			err = contentTooLarge(z.max)
 		}
 	}
 	return n, err

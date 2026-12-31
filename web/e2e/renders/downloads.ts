@@ -835,7 +835,7 @@ export async function* genericDownloadsWalk(p: Page): AsyncGenerator<string> {
         class: 'bound', step: 'body', code: 'upstream_item_too_large',
         bound: { key: 'repository_artifact_bytes', limit: 1_073_741_824, value: 1_610_612_736, raisedBy: 'repository', setting: 'limits.maxArtifactBytes' },
         detail:
-          'Quader does not take this: 1,610,612,736 bytes of a file the repository limits, more than the 1,073,741,824 it reads. ' +
+          'Quader does not take this: a file the repository limits is 1.5 GiB, more than the 1 GiB it reads. ' +
           "A Maintainer or Owner can raise the limit in the repository's settings (limits.maxArtifactBytes).",
       }),
     }),

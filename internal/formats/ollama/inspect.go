@@ -3,6 +3,7 @@ package ollama
 import (
 	"context"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -22,7 +23,7 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 	data, err := untrusted.ReadAll(r, MaxManifestBytes+1)
 	if err != nil {
 		if untrusted.IsTooLarge(err) {
-			return nil, tooLarge()
+			return nil, tooLarge(errs.WithCause(err))
 		}
 		return nil, err
 	}

@@ -175,7 +175,7 @@ func (r *docReader) page(left int) (PageRef, error) {
 				p.Leaves = append(p.Leaves, l)
 				return err
 			})
-			if _, over := errs.BoundOf(err); over {
+			if _, over := errs.BoundIs(err, errs.BoundUpstreamListEntries); over {
 				return tooManyLeaves()
 			}
 			return refused(err, "A page of the upstream's registration has leaves that are no list of leaf objects", invalid)
@@ -238,7 +238,7 @@ func parseIndex(plain []byte, left int, m *workmem.Meter) (*Index, error) {
 			idx.Pages = append(idx.Pages, p)
 			return nil
 		})
-		if _, over := errs.BoundOf(err); over && untrusted.IsTooLarge(err) {
+		if _, over := errs.BoundIs(err, errs.BoundUpstreamListEntries); over && untrusted.IsTooLarge(err) {
 			return invalid("The upstream's registration index lists more than "+strconv.Itoa(MaxPages)+" pages; Quader reads at most that many.",
 				errs.WithBound(errs.BoundUpstreamListEntries, MaxPages, MaxPages+1))
 		}

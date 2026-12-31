@@ -9,6 +9,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"hash"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // The bounds of [OpenPGPSignatures]: a detector reads what a client or an upstream sent (signatures.md R-SIG-013).
@@ -39,7 +41,8 @@ func OpenPGPArmored(b []byte) bool { return bytes.Contains(b, []byte(armorBegin)
 // [MaxOpenPGPPackets] packets, and an input that holds no signature packet.
 func OpenPGPSignatures(b []byte) (int, error) {
 	if len(b) > MaxOpenPGPInput {
-		return 0, TooLarge(fmt.Sprintf("An OpenPGP signature is larger than %d bytes.", MaxOpenPGPInput))
+		return 0, TooLarge(fmt.Sprintf("An OpenPGP signature is larger than %d bytes.", MaxOpenPGPInput),
+			errs.WithBound(errs.BoundSignatureBytes, MaxOpenPGPInput, int64(len(b))))
 	}
 	if OpenPGPArmored(b) {
 		var err error
@@ -115,7 +118,8 @@ func countSignaturePackets(b []byte) (int, error) {
 	for len(b) > 0 {
 		packets++
 		if packets > MaxOpenPGPPackets {
-			return 0, TooLarge(fmt.Sprintf("An OpenPGP signature holds more than %d packets.", MaxOpenPGPPackets))
+			return 0, TooLarge(fmt.Sprintf("An OpenPGP signature holds more than %d packets.", MaxOpenPGPPackets),
+				errs.WithBound(errs.BoundSignaturePackets, MaxOpenPGPPackets, int64(packets)))
 		}
 		tag, rest, err := nextPacket(b)
 		if err != nil {

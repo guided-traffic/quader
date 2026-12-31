@@ -132,7 +132,8 @@ func (p *parser) start(name string) error {
 	p.open = append(p.open, name)
 	switch n := len(p.open); {
 	case n > p.depth:
-		return untrusted.TooLarge(fmt.Sprintf("the document is nested deeper than %d elements", p.depth))
+		return untrusted.TooLarge(fmt.Sprintf("the document is nested deeper than %d elements", p.depth),
+			errs.WithBound(errs.BoundUpstreamDocumentDepth, int64(p.depth), int64(n)))
 	case n == 1:
 		if name != elemCatalogue || p.root {
 			return fmt.Errorf("%w: its root is <%s>", ErrNotCatalogue, name)

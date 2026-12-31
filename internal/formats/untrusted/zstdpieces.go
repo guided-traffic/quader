@@ -55,7 +55,7 @@ func (z *ZstdPieces) Piece(r io.Reader, size int64) (io.Reader, error) {
 	case f.dictionary != z.dictionary:
 		return nil, Refused(fmt.Sprintf("A Zstandard frame names the dictionary %d, its container has %d.", f.dictionary, z.dictionary))
 	case f.window > z.window:
-		return nil, windowTooLarge(fmt.Sprintf("a frame declares a window of more than %d bytes", z.window))
+		return nil, windowTooLarge(fmt.Sprintf("a frame declares a window of more than %d bytes", z.window), z.window, f.window)
 	}
 	if err := z.zr.Reset(&z.src); err != nil {
 		return nil, err

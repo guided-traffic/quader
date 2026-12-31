@@ -90,7 +90,7 @@ func TestR_OLL_004_AModelOfALayerPerTensorIsTakenWhole(t *testing.T) {
 // TestR_CUR_034_AModelAboveTheLayerBoundIsQuadersBound: an upstream's model of one layer more than MaxDescriptors is refused by the fill
 // as the client reads it (MANIFEST_INVALID, 502), and its failure in the download queue is Quader's bound, with the bound's name, limit
 // and count, which another attempt meets the same: never the upstream's error, never retried. So are a model list of one child more and
-// a manifest of one byte more than MaxManifestBytes, each carrying its bound through the fill's wrapper. Milliseconds; a manifest of
+// a manifest of one byte, one value or one level more than Quader reads, each carrying its bound through the fill's wrapper. Milliseconds; a manifest of
 // 10,001 layers (about 1.4 MB), a list of 10,001 children and 4 MiB and a byte, built in memory.
 func TestR_CUR_034_AModelAboveTheLayerBoundIsQuadersBound(t *testing.T) {
 	const name, tag = "library/muse", "30b"
@@ -103,7 +103,7 @@ func TestR_CUR_034_AModelAboveTheLayerBoundIsQuadersBound(t *testing.T) {
 		t.Fatalf("the fill answers %v, want the client's MANIFEST_INVALID naming the bound", err)
 	}
 	f := proxy.Describe(proxy.WithAttemptLog(t.Context()), err)
-	want := remotecuration.FailureBound{Key: "model_layers", Limit: MaxDescriptors, Value: MaxDescriptors + 1}
+	want := remotecuration.FailureBound{Key: "model_layers", Limit: MaxDescriptors, Value: MaxDescriptors + 1, RaisedBy: errs.RaisedByNobody}
 	if f.Class != remotecuration.ClassBound || f.Side != remotecuration.SideQuader || f.Bound == nil || *f.Bound != want {
 		t.Errorf("the failure is class %s, side %s, bound %+v; want bound, quader, %+v", f.Class, f.Side, f.Bound, want)
 	}
@@ -129,7 +129,8 @@ func TestR_CUR_034_AModelAboveTheLayerBoundIsQuadersBound(t *testing.T) {
 	}{
 		{"a model list", listOf(children...), errs.Bound{Key: errs.BoundModelListChildren, Limit: MaxDescriptors, Value: MaxDescriptors + 1}},
 		{"a model list of 4,096 models", listOf(distinct...), errs.Bound{Key: errs.BoundModelListChildren, Limit: 4095, Value: 4096}},
-		{"a manifest of 100,001 values", []byte("[" + strings.Repeat("0,", maxValues) + "0]"), errs.Bound{Key: errs.BoundUpstreamDocumentValues, Limit: maxValues, Value: maxValues + 1}},
+		{"a manifest of 100,001 values", []byte("[" + strings.Repeat("0,", maxValues) + "0]"), errs.Bound{Key: errs.BoundModelManifestValues, Limit: maxValues, Value: maxValues + 1}},
+		{"a manifest of 33 levels", []byte(strings.Repeat("[", maxDepth+1)), errs.Bound{Key: errs.BoundUpstreamDocumentDepth, Limit: maxDepth, Value: maxDepth + 1}},
 		{"a manifest of 4 MiB and a byte", bytes.Repeat([]byte(" "), MaxManifestBytes+1), errs.Bound{Key: errs.BoundModelManifestBytes, Limit: MaxManifestBytes, Value: MaxManifestBytes + 1}},
 	} {
 		_, err := readFetched(t.Context(), name, c.doc, "")

@@ -221,7 +221,7 @@ func resourcesByType(doc []byte) (map[string]string, error) {
 			return nil
 		})
 	})
-	if _, over := errs.BoundOf(err); over {
+	if _, over := errs.BoundIs(err, errs.BoundUpstreamListEntries); over {
 		return nil, upstream("The upstream's service index lists more than "+strconv.Itoa(MaxServiceResources)+" resources or resource types; Quader reads at most that many.",
 			errs.WithBound(errs.BoundUpstreamListEntries, MaxServiceResources, MaxServiceResources+1))
 	}

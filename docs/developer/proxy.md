@@ -884,7 +884,7 @@ job remote-download (queue downloads, one attempt, exclusive per row)
   sentence, unless the wrapper's code has a class of its own (`refusedByReader`,
   [Q-CUR-46470](../spec/remote-curation.md#q-cur-46470--what-a-reader-of-quaders-refuses-is-quaders-refusal-whatever-its-wrapper-says)).
   Each format marks its own bounds where it decides them
-  ([formats.md](formats.md#how-to-add-a-format), Q-CUR-317), the shared readers theirs, which say who raises them (Q-CUR-27530; a document's depth and bytes carry none: H-4538). Every code
+  ([formats.md](formats.md#how-to-add-a-format), Q-CUR-317), the shared readers theirs; every key says who raises it (Q-CUR-27530), and a reader that words a bound itself asks `errs.BoundIs` for the one it means. Every code
   raised with an upstream kind has a row of `codeRows`; `TestR_CUR_034_EveryUpstreamCodeHasItsClass` reads the syntax trees of the formats and the engine and fails a code
   without one. `Failure.Recourse` decides the retry (`settle` and the bulk's expansion in the queue, Q-CUR-312).
 - **Metrics.** `quader_remote_downloads_total{repo,origin,outcome}` with the origin `probe` for the decisions (`ProbeCounter`, the queue's

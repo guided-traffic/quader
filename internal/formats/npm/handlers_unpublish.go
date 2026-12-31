@@ -287,7 +287,7 @@ func keptVersions(body io.Reader, max int) (map[string]struct{}, error) {
 			return nil
 		})
 	})
-	switch _, bound := errs.BoundOf(err); {
+	switch _, bound := errs.BoundIs(err, errs.BoundUpstreamListEntries); {
 	case bound:
 		return nil, manifest.TooLarge("the document names more versions than an unpublish reads")
 	case errors.As(err, new(*http.MaxBytesError)):

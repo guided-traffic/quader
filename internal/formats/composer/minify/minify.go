@@ -238,7 +238,8 @@ type tally struct {
 // add counts an entry of so many members and bytes before it is built.
 func (t *tally) add(members, bytes int) error {
 	if bytes > t.b.EntryBytes {
-		return untrusted.TooLarge(fmt.Sprintf("a version's entry expands to more than %d bytes", t.b.EntryBytes))
+		return untrusted.TooLarge(fmt.Sprintf("a version's entry expands to more than %d bytes", t.b.EntryBytes),
+			errs.WithBound(errs.BoundUpstreamEntryBytes, int64(t.b.EntryBytes), int64(bytes)))
 	}
 	t.members, t.bytes = t.members+members, t.bytes+bytes
 	switch {
@@ -297,7 +298,8 @@ func ReadList(dec *json.Decoder, minified bool, b Bounds, visit func(Entry) erro
 			return refusedJSON(err)
 		}
 		if len(raw) > b.EntryBytes {
-			return untrusted.TooLarge(fmt.Sprintf("a version's entry is longer than %d bytes", b.EntryBytes))
+			return untrusted.TooLarge(fmt.Sprintf("a version's entry is longer than %d bytes", b.EntryBytes),
+				errs.WithBound(errs.BoundUpstreamEntryBytes, int64(b.EntryBytes), int64(len(raw))))
 		}
 		e, err := ParseEntry(raw, b.Limits)
 		if err != nil {

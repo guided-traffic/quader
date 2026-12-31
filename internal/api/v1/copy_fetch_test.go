@@ -20,7 +20,7 @@ func TestR_API_027_ACopysRequestAndItsJobAnswerAFailedFetchAlike(t *testing.T) {
 	for _, f := range []*items.CopyFetchFailure{
 		{
 			Class: remotecuration.ClassUpstreamRateLimited, Side: remotecuration.SideUpstream, Step: remotecuration.StepStatus, Code: errs.CodeUpstreamRateLimited,
-			Status: 429, RetryAfter: 30, Retry: retry(remotecuration.RetryMayPass), Bound: &remotecuration.FailureBound{Key: "token_bytes", Limit: 1, Value: 2}, Trace: "t1",
+			Status: 429, RetryAfter: 30, Retry: retry(remotecuration.RetryMayPass), Bound: &remotecuration.FailureBound{Key: "token_bytes", Limit: 1, Value: 2, RaisedBy: errs.RaisedByNobody}, Trace: "t1",
 		},
 		{
 			Class: remotecuration.ClassCircuitOpen, Side: remotecuration.SideQuader, Step: remotecuration.StepRequest, Code: errs.CodeNotCachedOffline,

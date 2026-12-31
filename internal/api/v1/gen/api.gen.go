@@ -7656,17 +7656,14 @@ func (e RemoteDownloadState) Valid() bool {
 
 // Defines values for RemoteDownloadBoundRaisedBy.
 const (
-	RemoteDownloadBoundRaisedByLessThannil RemoteDownloadBoundRaisedBy = "<nil>"
-	RemoteDownloadBoundRaisedByNobody      RemoteDownloadBoundRaisedBy = "nobody"
-	RemoteDownloadBoundRaisedByOperator    RemoteDownloadBoundRaisedBy = "operator"
-	RemoteDownloadBoundRaisedByRepository  RemoteDownloadBoundRaisedBy = "repository"
+	RemoteDownloadBoundRaisedByNobody     RemoteDownloadBoundRaisedBy = "nobody"
+	RemoteDownloadBoundRaisedByOperator   RemoteDownloadBoundRaisedBy = "operator"
+	RemoteDownloadBoundRaisedByRepository RemoteDownloadBoundRaisedBy = "repository"
 )
 
 // Valid indicates whether the value is a known member of the RemoteDownloadBoundRaisedBy enum.
 func (e RemoteDownloadBoundRaisedBy) Valid() bool {
 	switch e {
-	case RemoteDownloadBoundRaisedByLessThannil:
-		return true
 	case RemoteDownloadBoundRaisedByNobody:
 		return true
 	case RemoteDownloadBoundRaisedByOperator:
@@ -7681,6 +7678,7 @@ func (e RemoteDownloadBoundRaisedBy) Valid() bool {
 // Defines values for RemoteDownloadBoundKey.
 const (
 	ApkDecodedBytes           RemoteDownloadBoundKey = "apk_decoded_bytes"
+	ApkIndexBytes             RemoteDownloadBoundKey = "apk_index_bytes"
 	ArchiveEntries            RemoteDownloadBoundKey = "archive_entries"
 	ArchiveEntryBytes         RemoteDownloadBoundKey = "archive_entry_bytes"
 	ArchiveLinkBytes          RemoteDownloadBoundKey = "archive_link_bytes"
@@ -7694,6 +7692,7 @@ const (
 	CranIndexEntries          RemoteDownloadBoundKey = "cran_index_entries"
 	CranIndexFieldNames       RemoteDownloadBoundKey = "cran_index_field_names"
 	CranIndexInflatedBytes    RemoteDownloadBoundKey = "cran_index_inflated_bytes"
+	DecoderWindowBytes        RemoteDownloadBoundKey = "decoder_window_bytes"
 	ExtensionPageItems        RemoteDownloadBoundKey = "extension_page_items"
 	GomodBytes                RemoteDownloadBoundKey = "gomod_bytes"
 	HelmIndexBytes            RemoteDownloadBoundKey = "helm_index_bytes"
@@ -7726,6 +7725,7 @@ const (
 	ModelLayers               RemoteDownloadBoundKey = "model_layers"
 	ModelListChildren         RemoteDownloadBoundKey = "model_list_children"
 	ModelManifestBytes        RemoteDownloadBoundKey = "model_manifest_bytes"
+	ModelManifestValues       RemoteDownloadBoundKey = "model_manifest_values"
 	ModuleZipBytes            RemoteDownloadBoundKey = "module_zip_bytes"
 	PathNameBytes             RemoteDownloadBoundKey = "path_name_bytes"
 	PathRedirects             RemoteDownloadBoundKey = "path_redirects"
@@ -7735,6 +7735,7 @@ const (
 	RdsInflatedBytes          RemoteDownloadBoundKey = "rds_inflated_bytes"
 	RdsItems                  RemoteDownloadBoundKey = "rds_items"
 	RdsLevels                 RemoteDownloadBoundKey = "rds_levels"
+	ReadBytes                 RemoteDownloadBoundKey = "read_bytes"
 	ReadSeconds               RemoteDownloadBoundKey = "read_seconds"
 	ReleaseDocumentBytes      RemoteDownloadBoundKey = "release_document_bytes"
 	RepositoryArtifactBytes   RemoteDownloadBoundKey = "repository_artifact_bytes"
@@ -7743,6 +7744,8 @@ const (
 	RoleDocumentBytes         RemoteDownloadBoundKey = "role_document_bytes"
 	Sha256sumsLines           RemoteDownloadBoundKey = "sha256sums_lines"
 	Sha256sumsSignatureBytes  RemoteDownloadBoundKey = "sha256sums_signature_bytes"
+	SignatureBytes            RemoteDownloadBoundKey = "signature_bytes"
+	SignaturePackets          RemoteDownloadBoundKey = "signature_packets"
 	SigzipMemberBytes         RemoteDownloadBoundKey = "sigzip_member_bytes"
 	SpoolBytes                RemoteDownloadBoundKey = "spool_bytes"
 	StagedFillBytes           RemoteDownloadBoundKey = "staged_fill_bytes"
@@ -7751,8 +7754,11 @@ const (
 	TestedFileBytes           RemoteDownloadBoundKey = "tested_file_bytes"
 	TokenBytes                RemoteDownloadBoundKey = "token_bytes"
 	UpstreamDocumentBytes     RemoteDownloadBoundKey = "upstream_document_bytes"
+	UpstreamDocumentDepth     RemoteDownloadBoundKey = "upstream_document_depth"
+	UpstreamDocumentLineBytes RemoteDownloadBoundKey = "upstream_document_line_bytes"
 	UpstreamDocumentLines     RemoteDownloadBoundKey = "upstream_document_lines"
 	UpstreamDocumentValues    RemoteDownloadBoundKey = "upstream_document_values"
+	UpstreamEntryBytes        RemoteDownloadBoundKey = "upstream_entry_bytes"
 	UpstreamHeadBytes         RemoteDownloadBoundKey = "upstream_head_bytes"
 	UpstreamListEntries       RemoteDownloadBoundKey = "upstream_list_entries"
 	VsixBytes                 RemoteDownloadBoundKey = "vsix_bytes"
@@ -7765,6 +7771,8 @@ const (
 func (e RemoteDownloadBoundKey) Valid() bool {
 	switch e {
 	case ApkDecodedBytes:
+		return true
+	case ApkIndexBytes:
 		return true
 	case ArchiveEntries:
 		return true
@@ -7791,6 +7799,8 @@ func (e RemoteDownloadBoundKey) Valid() bool {
 	case CranIndexFieldNames:
 		return true
 	case CranIndexInflatedBytes:
+		return true
+	case DecoderWindowBytes:
 		return true
 	case ExtensionPageItems:
 		return true
@@ -7856,6 +7866,8 @@ func (e RemoteDownloadBoundKey) Valid() bool {
 		return true
 	case ModelManifestBytes:
 		return true
+	case ModelManifestValues:
+		return true
 	case ModuleZipBytes:
 		return true
 	case PathNameBytes:
@@ -7874,6 +7886,8 @@ func (e RemoteDownloadBoundKey) Valid() bool {
 		return true
 	case RdsLevels:
 		return true
+	case ReadBytes:
+		return true
 	case ReadSeconds:
 		return true
 	case ReleaseDocumentBytes:
@@ -7889,6 +7903,10 @@ func (e RemoteDownloadBoundKey) Valid() bool {
 	case Sha256sumsLines:
 		return true
 	case Sha256sumsSignatureBytes:
+		return true
+	case SignatureBytes:
+		return true
+	case SignaturePackets:
 		return true
 	case SigzipMemberBytes:
 		return true
@@ -7906,9 +7924,15 @@ func (e RemoteDownloadBoundKey) Valid() bool {
 		return true
 	case UpstreamDocumentBytes:
 		return true
+	case UpstreamDocumentDepth:
+		return true
+	case UpstreamDocumentLineBytes:
+		return true
 	case UpstreamDocumentLines:
 		return true
 	case UpstreamDocumentValues:
+		return true
+	case UpstreamEntryBytes:
 		return true
 	case UpstreamHeadBytes:
 		return true
@@ -20335,8 +20359,8 @@ type CopyCode string
 // header or excerpt of the upstream; the message's `text` is its sentence.
 type CopyFetchFailure struct {
 	// Bound The bound of Quader's own that refused what the upstream sent (R-CUR-034): the key of what is counted, the most Quader takes,
-	// what the answer had (of an archive, where the reader stopped), and who raises the bound with which setting. A remedy is there
-	// only where `raisedBy` names one.
+	// what the answer had (of an archive, where the reader stopped), and who raises the bound with which setting. The last word of
+	// the key is the unit of both numbers: `_bytes`, `_ratio` (times the packed size), else a count.
 	Bound *RemoteDownloadBound `json:"bound,omitempty"`
 
 	// Class The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20, R-CUR-034): `upstream_invalid` is a success of the upstream
@@ -27744,8 +27768,8 @@ type RemoteDownloadAttempt struct {
 }
 
 // RemoteDownloadBound The bound of Quader's own that refused what the upstream sent (R-CUR-034): the key of what is counted, the most Quader takes,
-// what the answer had (of an archive, where the reader stopped), and who raises the bound with which setting. A remedy is there
-// only where `raisedBy` names one.
+// what the answer had (of an archive, where the reader stopped), and who raises the bound with which setting. The last word of
+// the key is the unit of both numbers: `_bytes`, `_ratio` (times the packed size), else a count.
 type RemoteDownloadBound struct {
 	// Key What a bound of Quader's own counts, one key per bound in the code (R-CUR-034, Q-CUR-330): the screen words it in its reader's
 	// language; the server's English sentence (`detail`) names it in words. A screen without words for a key says the bound without
@@ -27754,8 +27778,8 @@ type RemoteDownloadBound struct {
 	Limit int64                  `json:"limit"`
 
 	// RaisedBy Who raises the bound: `nobody` (no setting does), an `operator` of the installation in its configuration, or a Maintainer or
-	// Owner in the settings of the `repository`. Null or absent where the bound does not say.
-	RaisedBy *RemoteDownloadBoundRaisedBy `json:"raisedBy,omitempty"`
+	// Owner in the settings of the `repository`.
+	RaisedBy RemoteDownloadBoundRaisedBy `json:"raisedBy"`
 
 	// Setting The configuration key an operator raises, or the repository's field; null or absent where there is none.
 	Setting *string `json:"setting,omitempty"`
@@ -27763,7 +27787,7 @@ type RemoteDownloadBound struct {
 }
 
 // RemoteDownloadBoundRaisedBy Who raises the bound: `nobody` (no setting does), an `operator` of the installation in its configuration, or a Maintainer or
-// Owner in the settings of the `repository`. Null or absent where the bound does not say.
+// Owner in the settings of the `repository`.
 type RemoteDownloadBoundRaisedBy string
 
 // RemoteDownloadBoundKey What a bound of Quader's own counts, one key per bound in the code (R-CUR-034, Q-CUR-330): the screen words it in its reader's

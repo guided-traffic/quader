@@ -82,7 +82,7 @@ func ParseVulnIndex(doc []byte, max int64, m *workmem.Meter) ([]VulnEntry, error
 		out = append(out, e)
 		return nil
 	})
-	if _, over := errs.BoundOf(err); over {
+	if _, over := errs.BoundIs(err, errs.BoundUpstreamListEntries); over {
 		return nil, invalid("The upstream's vulnerability index lists more than "+strconv.Itoa(MaxVulnEntries)+" pages; Quader serves at most that many.",
 			errs.WithCause(err))
 	}

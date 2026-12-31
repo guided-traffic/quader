@@ -31754,8 +31754,8 @@ export interface components {
         };
         /**
          * @description The bound of Quader's own that refused what the upstream sent (R-CUR-034): the key of what is counted, the most Quader takes,
-         *     what the answer had (of an archive, where the reader stopped), and who raises the bound with which setting. A remedy is there
-         *     only where `raisedBy` names one.
+         *     what the answer had (of an archive, where the reader stopped), and who raises the bound with which setting. The last word of
+         *     the key is the unit of both numbers: `_bytes`, `_ratio` (times the packed size), else a count.
          */
         RemoteDownloadBound: {
             key: components["schemas"]["RemoteDownloadBoundKey"];
@@ -31765,10 +31765,10 @@ export interface components {
             value: number;
             /**
              * @description Who raises the bound: `nobody` (no setting does), an `operator` of the installation in its configuration, or a Maintainer or
-             *     Owner in the settings of the `repository`. Null or absent where the bound does not say.
-             * @enum {string|null}
+             *     Owner in the settings of the `repository`.
+             * @enum {string}
              */
-            raisedBy?: "nobody" | "operator" | "repository" | null;
+            raisedBy: "nobody" | "operator" | "repository";
             /** @description The configuration key an operator raises, or the repository's field; null or absent where there is none. */
             setting?: string | null;
         };
@@ -31778,7 +31778,7 @@ export interface components {
          *     its name.
          * @enum {string}
          */
-        RemoteDownloadBoundKey: "model_layers" | "model_list_children" | "model_manifest_bytes" | "image_manifest_bytes" | "image_manifest_descriptors" | "upstream_document_bytes" | "tag_list_entries" | "token_bytes" | "mirror_index_manifests" | "release_document_bytes" | "apk_decoded_bytes" | "gomod_bytes" | "module_zip_bytes" | "provenance_bytes" | "upstream_document_lines" | "upstream_document_values" | "upstream_list_entries" | "upstream_head_bytes" | "repository_document_bytes" | "installation_document_bytes" | "repository_artifact_bytes" | "installation_artifact_bytes" | "spool_bytes" | "staged_fill_bytes" | "staged_fill_parts_bytes" | "archive_entries" | "archive_unpacked_bytes" | "archive_read_bytes" | "archive_entry_bytes" | "archive_name_bytes" | "archive_link_bytes" | "archive_ratio" | "read_seconds" | "path_name_bytes" | "path_redirects" | "role_document_bytes" | "role_archive_bytes" | "sha256sums_lines" | "sha256sums_signature_bytes" | "helm_index_bytes" | "helm_index_versions" | "json_document_bytes" | "checksum_or_key_bytes" | "vsix_bytes" | "vsix_engine_bytes" | "vsix_references" | "vsix_member_bytes" | "sigzip_member_bytes" | "extension_page_items" | "cran_document_bytes" | "cran_index_inflated_bytes" | "cran_index_entries" | "cran_index_field_names" | "cran_index_cells" | "rds_inflated_bytes" | "rds_items" | "rds_levels" | "rds_archive_files" | "rds_archive_text_bytes" | "tested_file_bytes" | "hex_tarball_bytes" | "hex_tarball_declared_bytes" | "hex_tarball_member_bytes" | "hex_metadata_levels" | "hex_contents_bytes" | "hex_contents_entries" | "hex_contents_name_bytes" | "hex_contents_ratio" | "hex_docs_bytes" | "hex_docs_unpacked_bytes" | "hex_docs_entries" | "hex_docs_name_bytes" | "hex_docs_ratio" | "hex_term_bytes" | "hex_registry_bytes" | "hex_upstream_bytes" | "hex_upstream_fields" | "hex_key_list_bytes" | "hex_unknown_bytes";
+        RemoteDownloadBoundKey: "model_layers" | "model_list_children" | "model_manifest_bytes" | "model_manifest_values" | "image_manifest_bytes" | "image_manifest_descriptors" | "upstream_document_bytes" | "tag_list_entries" | "token_bytes" | "mirror_index_manifests" | "release_document_bytes" | "apk_decoded_bytes" | "apk_index_bytes" | "gomod_bytes" | "module_zip_bytes" | "provenance_bytes" | "upstream_document_lines" | "upstream_document_values" | "upstream_list_entries" | "upstream_document_depth" | "upstream_document_line_bytes" | "upstream_entry_bytes" | "read_bytes" | "decoder_window_bytes" | "signature_bytes" | "signature_packets" | "upstream_head_bytes" | "repository_document_bytes" | "installation_document_bytes" | "repository_artifact_bytes" | "installation_artifact_bytes" | "spool_bytes" | "staged_fill_bytes" | "staged_fill_parts_bytes" | "archive_entries" | "archive_unpacked_bytes" | "archive_read_bytes" | "archive_entry_bytes" | "archive_name_bytes" | "archive_link_bytes" | "archive_ratio" | "read_seconds" | "path_name_bytes" | "path_redirects" | "role_document_bytes" | "role_archive_bytes" | "sha256sums_lines" | "sha256sums_signature_bytes" | "helm_index_bytes" | "helm_index_versions" | "json_document_bytes" | "checksum_or_key_bytes" | "vsix_bytes" | "vsix_engine_bytes" | "vsix_references" | "vsix_member_bytes" | "sigzip_member_bytes" | "extension_page_items" | "cran_document_bytes" | "cran_index_inflated_bytes" | "cran_index_entries" | "cran_index_field_names" | "cran_index_cells" | "rds_inflated_bytes" | "rds_items" | "rds_levels" | "rds_archive_files" | "rds_archive_text_bytes" | "tested_file_bytes" | "hex_tarball_bytes" | "hex_tarball_declared_bytes" | "hex_tarball_member_bytes" | "hex_metadata_levels" | "hex_contents_bytes" | "hex_contents_entries" | "hex_contents_name_bytes" | "hex_contents_ratio" | "hex_docs_bytes" | "hex_docs_unpacked_bytes" | "hex_docs_entries" | "hex_docs_name_bytes" | "hex_docs_ratio" | "hex_term_bytes" | "hex_registry_bytes" | "hex_upstream_bytes" | "hex_upstream_fields" | "hex_key_list_bytes" | "hex_unknown_bytes";
         /**
          * @description What an attempt measured of one answer of the upstream (R-CUR-035): never a header, a cookie, a token or a body. `address` has no
          *     query and is null to a reader the failure's `addressWithheld` names (Q-CUR-325); `answeredHost` is the host a redirect ended at,

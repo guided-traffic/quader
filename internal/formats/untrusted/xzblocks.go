@@ -269,15 +269,16 @@ func (x *xzBlocks) dictionary(hdr []byte) (int, error) {
 		return 0, err
 	}
 	if dict > x.maxDict {
-		return 0, windowTooLarge(fmt.Sprintf("an xz block declares a dictionary of %d bytes, more than %d", dict, x.maxDict))
+		return 0, windowTooLarge(fmt.Sprintf("an xz block declares a dictionary of %d bytes, more than %d", dict, x.maxDict), x.maxDict, dict)
 	}
 	if size >= 0 {
 		dict = min(dict, size)
 	}
 	dict = max(dict, lzma.MinDictCap)
 	x.dicts += dict
-	if x.dicts > max(x.maxDict, MaxWindow)+dictPerByte*x.decoded {
-		return 0, windowTooLarge(fmt.Sprintf("the blocks of an xz stream declare dictionaries of %d bytes together for %d bytes of content", x.dicts, x.decoded))
+	if budget := max(x.maxDict, MaxWindow) + dictPerByte*x.decoded; x.dicts > budget {
+		return 0, windowTooLarge(fmt.Sprintf("the blocks of an xz stream declare dictionaries of %d bytes together for %d bytes of content", x.dicts, x.decoded),
+			budget, x.dicts)
 	}
 	if x.head {
 		return lzma.MinDictCap, nil

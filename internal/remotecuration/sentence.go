@@ -85,7 +85,7 @@ func (f Failure) classSentence(where string) string {
 		}
 		switch b := f.Bound; {
 		case b.ofTime():
-			return "Quader did not finish reading the file within " + thousands(b.Limit) + " s, so nothing was stored. No setting raises this limit; " +
+			return "Quader did not finish reading the file within " + errs.CountText(b.Limit) + " s, so nothing was stored. No setting raises this limit; " +
 				"another attempt reads it again."
 		case b != nil:
 			return "Quader does not take this: " + b.crossed() + "." + b.raises()
@@ -97,20 +97,27 @@ func (f Failure) classSentence(where string) string {
 	return "The download failed inside Quader at the step " + string(f.Step) + "."
 }
 
-// crossed is what the answer had and the most Quader takes of it. A reader of an archive stops where the bound is crossed, so its value
-// is no size of the archive and is not said ("more than 100 times", never "101 times").
+// crossed is what the answer had and the most Quader takes of it: a size as a size, a count as a count. A reader of an archive stops where
+// the bound is crossed, so its value is no size of the archive and is not said ("more than 100 times", never "101 times"), and neither is a
+// size that reads as the limit does.
 func (b *FailureBound) crossed() string {
 	k, ok := errs.BoundKeyOf(b.Key)
-	if !ok {
-		return thousands(b.Value) + " where a bound of its own takes " + thousands(b.Limit)
+	switch {
+	case !ok:
+		return errs.CountText(b.Value) + " where a bound of its own takes " + errs.CountText(b.Limit)
+	case k.OfArchive() || k.Unit() == errs.BoundAsRatio:
+		return k.Past(b.Limit)
+	case k.Unit() == errs.BoundInBytes:
+		value, limit := errs.SizeText(b.Value), errs.SizeText(b.Limit)
+		if value == limit {
+			return k.Past(b.Limit)
+		}
+		return k.Words() + " is " + value + ", more than the " + limit + " it reads"
 	}
-	if k.OfArchive() || k == errs.BoundHexContentsRatio || k == errs.BoundHexDocsRatio {
-		return "more than " + thousands(b.Limit) + " " + k.Words()
-	}
-	return thousands(b.Value) + " " + k.Words() + ", more than the " + thousands(b.Limit) + " it reads"
+	return errs.CountText(b.Value) + " " + k.Words() + ", more than the " + errs.CountText(b.Limit) + " it reads"
 }
 
-// raises says who raises the bound, "" where the bound does not say: a failure names a remedy only where there is one (R-UI-299).
+// raises says who raises the bound, in a sentence after the refusal (R-UI-299).
 func (b *FailureBound) raises() string {
 	switch b.RaisedBy {
 	case errs.RaisedByNobody:
@@ -147,25 +154,11 @@ func (f Failure) WithoutEntry() string {
 func (f Failure) bytesOf() string {
 	switch {
 	case f.Expected > 0:
-		return " (" + thousands(f.Received) + " of " + thousands(f.Expected) + " bytes)"
+		return " (" + errs.CountText(f.Received) + " of " + errs.CountText(f.Expected) + " bytes)"
 	case f.Received > 0:
-		return " (" + thousands(f.Received) + " bytes)"
+		return " (" + errs.CountText(f.Received) + " bytes)"
 	}
 	return ""
-}
-
-// thousands writes n with a comma between each group of three digits: 12,000.
-func thousands(n int64) string {
-	s := strconv.FormatInt(n, 10)
-	neg := strings.HasPrefix(s, "-")
-	s = strings.TrimPrefix(s, "-")
-	for i := len(s) - 3; i > 0; i -= 3 {
-		s = s[:i] + "," + s[i:]
-	}
-	if neg {
-		return "-" + s
-	}
-	return s
 }
 
 func orTheUpstream(host string) string {

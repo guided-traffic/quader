@@ -89,7 +89,7 @@ func walkIndex(doc []byte, lname string, fn func(upstreamLine) error) error {
 		read = true
 		return fn(l)
 	})
-	_, over := errs.BoundOf(err)
+	_, over := errs.BoundIs(err, errs.BoundUpstreamDocumentLines)
 	switch {
 	case errors.Is(err, errFound):
 		return nil

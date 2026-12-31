@@ -481,7 +481,7 @@ export async function* downloadsPanelWalk(page: Page): AsyncGenerator<string> {
  * A failure as the panel's list answers it (R-CUR-036, Q-CUR-331): the queue's reader line of an administrator, the facts the tab
  * Downloads' sentence is made of, so the panel says what the tab says; the address is the format's preset upstream's.
  */
-function listFailure(cls: Failure['class'], code: string, file: string, bound: Failure['bound'] = { key: 'model_layers', limit: 10_000, value: 10_001 }): Failure {
+function listFailure(cls: Failure['class'], code: string, file: string, bound: Failure['bound'] = { key: 'model_layers', limit: 10_000, value: 10_001, raisedBy: 'nobody' }): Failure {
   const host = file.startsWith('v3-flatcontainer/')
     ? 'https://api.nuget.org'
     : file.startsWith('org/')

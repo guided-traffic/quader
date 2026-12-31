@@ -60,7 +60,7 @@ describe("A mirror's failed packages", () => {
   it('R-REPO-086 R-UI-299 each package says why in a sentence and what the pass does with it, the latest first as the API pages them', async () => {
     const { r, fake } = await render([
       failed('left-pad'),
-      failed('is-odd', { permanent: true, attempts: 1 }, { class: 'bound', step: 'parse', side: 'quader', code: 'payload_too_large', status: 200, retry: { decision: 'none', reason: 'repeats', at: null }, bound: { key: 'json_document_bytes', limit: 10_485_760, value: 31_457_280 } }),
+      failed('is-odd', { permanent: true, attempts: 1 }, { class: 'bound', step: 'parse', side: 'quader', code: 'payload_too_large', status: 200, retry: { decision: 'none', reason: 'repeats', at: null }, bound: { key: 'json_document_bytes', limit: 10_485_760, value: 31_457_280, raisedBy: 'nobody' } }),
       failed('react', { attempts: 0 }),
       failed('three', { attempts: 1 }, { class: 'bound', step: 'parse', side: 'quader', code: 'upstream_failed', status: 200, retry: { decision: 'retry', reason: 'may_pass', at: null }, bound: { key: 'read_seconds', limit: 30, value: 30, raisedBy: 'nobody' } }),
     ]);
@@ -75,7 +75,7 @@ describe("A mirror's failed packages", () => {
     expect(text(pad!.querySelector('[data-testid="mirror-failure-follow"]')!)).toBe(
       'Not retried in this pass: its attempts are spent. The next pass tries it again',
     );
-    expect(text(odd!.querySelector('.why')!)).toContain("Quader refused what the upstream sent: 31,457,280 bytes of a JSON document of the upstream, more than Quader's limit of 10,485,760.");
+    expect(text(odd!.querySelector('.why')!)).toContain("Quader refused what the upstream sent: a JSON document of the upstream is 30.0 MiB, more than Quader's limit of 10.0 MiB. No setting raises this limit.");
     expect(text(odd!.querySelector('[data-testid="mirror-failure-follow"]')!)).toBe(
       'Not retried in this pass: every attempt would end the same. The next pass tries it again',
     );

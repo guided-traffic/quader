@@ -135,8 +135,8 @@ func repackEntries(t *topTar, tw *tar.Writer, tree *linkTree, kept *keptBody) er
 			return err
 		}
 		if len(tree.links) > 0 && kept.over {
-			return untrusted.TooLarge("the archive holds a symbolic link and is larger than " + strconv.FormatInt(kept.max, 10) +
-				" bytes, up to which Quader reads what a link names")
+			return untrusted.TooLarge("the archive holds a symbolic link and is larger than "+strconv.FormatInt(kept.max, 10)+
+				" bytes, up to which Quader reads what a link names", errs.WithBound(errs.BoundArchiveReadBytes, kept.max, max(kept.n, kept.max+1)))
 		}
 		switch {
 		case end:

@@ -1239,16 +1239,20 @@ marks the error with `errs.WithBound(errs.BoundX, limit, value)` ([R-CUR-034](..
 so the queue's failure is class `bound` with `{"key", "limit", "value"}`. The key is a value of [bounds.go](../../internal/errs/bounds.go)
 and nothing else: `errs.BoundKey` cannot be made outside `errs`, and `TestR_CUR_034_EveryBoundNamesAKeyOfTheList` refuses a call that
 names none ([Q-CUR-330](../spec/remote-curation.md#q-cur-330--a-bound-is-named-by-a-key-of-a-closed-list-and-worded-by-the-screen)).
-A new key says who raises it (`raisedBy`) and with which setting; a format whose archive limit is a setting says so at its mark
+A new key says who raises it (`raisedBy`) and with which setting, and ends in its unit: `_bytes`, `_ratio`, or what it counts
+([Q-CUR-56420](../spec/remote-curation.md#q-cur-56420--a-reader-names-the-bound-it-means-and-the-last-word-of-a-key-is-its-unit)). The words of a key of
+bytes name the thing that has the size ("a model's manifest"), those of a count follow the number ("layers of a model's manifest"). A format whose archive limit is a setting says so at its mark
 (`errs.RaisedBy`, [Q-CUR-27530](../spec/remote-curation.md#q-cur-27530--a-failed-download-names-a-remedy-only-where-its-bound-says-who-raises-it)).
-The archive readers of `untrusted` mark their own bounds, and a wrapper keeps the cause. A raise of `upstream_item_too_large` without a mark
-or a cause fails the same test.
+The archive readers of `untrusted` mark their own bounds, and a wrapper keeps the cause. A raise of `upstream_item_too_large`, or a
+`untrusted.TooLarge`, without a mark or a cause fails the same test.
 A new bound adds, in the same change: its `BoundKey` with English words to `bounds.go` and to `BoundKeys()`; the key to the enum
 `RemoteDownloadBoundKey` of `api/openapi.yaml` (`make generate`; `TestR_CUR_034_TheBoundKeysOfTheAPIAreTheCodes` holds both lists equal);
 its English and German words to `boundWords` of
 [download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts) and `messages.de.xlf` (the web build fails on
 a key without words). A bound that means the same as one listed takes that key.
-The walks and `CheckJSON` set theirs themselves: `upstream_document_lines`, `upstream_list_entries` and `upstream_document_values`. A
+The readers of `untrusted` set theirs themselves: `upstream_document_lines`, `upstream_document_line_bytes`, `upstream_list_entries`,
+`upstream_document_values`, `upstream_document_depth`, `read_bytes`, `decoder_window_bytes`, `signature_bytes` and `signature_packets`. Ask
+`errs.BoundIs` for the bound you mean. A reader that takes any mark for its own says something untrue of the next bound. A
 format keeps the cause when it wraps their refusal (`errs.WithCause`), or marks its wrapper with a more specific key, which is found
 first (Terraform's `sha256sums_lines`).
 

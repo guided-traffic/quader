@@ -23,6 +23,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/proxy"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
 // What the remote decides without a stack: where a shard index sends a client and the remote, what a classic index and a shard are held
@@ -223,6 +225,28 @@ func TestR_CONDA_014_AShardNamesNoPlaceOfItsOwn(t *testing.T) {
 		}
 		if _, refused := errs.RefusalOf(err); !refused {
 			t.Errorf("%s: %v is not read as Quader's refusal (R-CUR-034)", c.name, err)
+		}
+	}
+}
+
+// TestR_CUR_034_AnIndexPastALimitIsQuadersBound: a classic index or a shard nested deeper than Quader reads fails a download as a limit of
+// Quader's, never as the upstream's failure. Unit tier, documents of 200 bytes, microseconds.
+func TestR_CUR_034_AnIndexPastALimitIsQuadersBound(t *testing.T) {
+	limit := untrusted.DefaultLimits().JSONDepth
+	deep := strings.Repeat("[", limit+1) + strings.Repeat("]", limit+1)
+	shard, err := repodata.Compress([]byte("\x81\xa1x" + strings.Repeat("\x91", limit+1) + "\x01")) // the same in MessagePack
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, shardErr := holdShard(t.Context(), shard, "a")
+	for what, err := range map[string]error{
+		"a classic index": checkClassic(t.Context(), strings.NewReader(`{"info":{"x":`+deep+`},"packages":{}}`), false),
+		"a shard":         shardErr,
+	} {
+		f := proxy.Describe(proxy.WithAttemptLog(t.Context()), err)
+		if f.Class != remotecuration.ClassBound || f.Side != remotecuration.SideQuader || f.Bound == nil ||
+			f.Bound.Key != errs.BoundUpstreamDocumentDepth.String() || f.Bound.Limit != int64(limit) {
+			t.Errorf("R-CUR-034 %s nested deeper than %d levels: %v is %s, %s with the bound %+v", what, limit, err, f.Class, f.Side, f.Bound)
 		}
 	}
 }

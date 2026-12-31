@@ -58,8 +58,8 @@ func tooManyBytes(what string, key errs.BoundKey, limit, value int64, cause erro
 	if cause != nil {
 		opts = append(opts, errs.WithCause(cause))
 	}
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "Quader refused the upstream's "+what+": it has more than "+
-		strconv.FormatInt(limit, 10)+" "+key.Words()+". Nothing of it was stored.", opts...)
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "Quader refused the upstream's "+what+": "+
+		key.Past(limit)+". Nothing of it was stored.", opts...)
 }
 
 // pastBound turns untrusted's bound of a decompressed file into the marked refusal; nil for another error.

@@ -35,7 +35,7 @@ func VersionListBounded(doc []byte, max int64, maxEntries int, m *workmem.Meter)
 			list = append(list, s)
 			return err
 		})
-		if _, over := errs.BoundOf(err); over && untrusted.IsTooLarge(err) {
+		if _, over := errs.BoundIs(err, errs.BoundUpstreamListEntries); over && untrusted.IsTooLarge(err) {
 			return invalid("The upstream's version list has more than "+strconv.Itoa(maxEntries)+" versions; Quader reads at most that many of one ID.",
 				errs.WithCause(err))
 		}

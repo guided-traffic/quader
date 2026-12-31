@@ -111,7 +111,7 @@ func msgpackCut() error { return Refused("the MessagePack document ends inside a
 func CheckMsgpack(data []byte, l Limits) error {
 	l = effective(l)
 	if bound := l.Bound(); int64(len(data)) > bound {
-		return TooLarge(fmt.Sprintf("the MessagePack document is larger than %d bytes", bound))
+		return TooLarge(fmt.Sprintf("the MessagePack document is larger than %d bytes", bound), errs.WithBound(errs.BoundReadBytes, bound, int64(len(data))))
 	}
 	off := 0
 	values := uint64(0)
@@ -134,13 +134,14 @@ func CheckMsgpack(data []byte, l Limits) error {
 		values++
 		if h.children > 0 {
 			if values+h.children > uint64(l.JSONMembers) { //nolint:gosec // G115: effective() makes the bound positive
-				return TooLarge(fmt.Sprintf("the MessagePack document holds more than %d values", l.JSONMembers))
+				return TooLarge(fmt.Sprintf("the MessagePack document holds more than %d values", l.JSONMembers),
+					errs.WithBound(errs.BoundUpstreamDocumentValues, int64(l.JSONMembers), int64(min(values+h.children, math.MaxInt64)))) //nolint:gosec // G115: bounded
 			}
 			if h.children > uint64(len(data)-off) { //nolint:gosec // G115: off is at most len(data)
 				return msgpackCut()
 			}
 			if len(open) > l.JSONDepth {
-				return TooLarge(fmt.Sprintf("the MessagePack document is nested deeper than %d levels", l.JSONDepth))
+				return tooDeep("the MessagePack document is nested deeper than %d levels", l.JSONDepth)
 			}
 			open = append(open, h.children)
 		}

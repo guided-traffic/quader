@@ -13,6 +13,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/proxy"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
 // unfolding is an upstream's document of the kit's package whose first entry has members of its own and each further one names its
@@ -32,6 +34,13 @@ func unfolding(members, versions int, text string) []byte {
 	return []byte(b.String())
 }
 
+// unfoldingPast is a minified document of two versions, each within max bytes as it stands and the second past it unfolded.
+func unfoldingPast(max int) []byte {
+	half := strings.Repeat("x", max/2)
+	return []byte(`{"minified":"composer/2.0","packages":{"` + kitPackage + `":[` + strings.TrimSuffix(kitEntry("1.0.0"), "}") +
+		`,"description":"` + half + `"},{"version":"1.0.1","extra":"` + half + `"}]}}`)
+}
+
 // prepareFill reads a document of the kit's package as its fill does.
 func prepareFill(ctx context.Context, doc []byte) error {
 	_, err := New().Remote().PrepareFill(ctx, formats.RemoteContext{}, formats.Path{Path: documentPath(kitPackage, false)}, "", bytes.NewReader(doc), int64(len(doc)))
@@ -39,8 +48,9 @@ func prepareFill(ctx context.Context, doc []byte) error {
 }
 
 // TestR_COMPOSER_015_ASmallDocumentThatUnfoldsPastTheBoundIsRefused: a minified document of kilobytes whose versions together have more
-// than 1,000,000 members, or more than 64 MiB of text, is a 502 that names Quader's bound, not the upstream, and a virtual repository
-// leaves the member out (Q-COMPOSER-56). Unit, about 60 ms; documents of 29 and 80 KB.
+// than 1,000,000 members, or more than 64 MiB of text, or one with a version above 1 MiB, as it stands or unfolded, is a 502 that names
+// Quader's bound, not the upstream, and a failed download of it is Quader's refusal (R-CUR-034); a virtual repository leaves the member
+// out (Q-COMPOSER-56). Unit, about 60 ms; documents of 29 and 80 KB and two of 1 MiB.
 func TestR_COMPOSER_015_ASmallDocumentThatUnfoldsPastTheBoundIsRefused(t *testing.T) {
 	ctx := context.Background()
 	for _, c := range []struct {
@@ -51,6 +61,8 @@ func TestR_COMPOSER_015_ASmallDocumentThatUnfoldsPastTheBoundIsRefused(t *testin
 	}{
 		{"members", unfolding(1500, 670, ""), errs.BoundUpstreamDocumentValues, 1_000_000},
 		{"text", unfolding(0, 2000, strings.Repeat("x", 35_000)), errs.BoundUpstreamDocumentBytes, 64 << 20},
+		{"a version", unfolding(0, 1, strings.Repeat("x", 1<<20)), errs.BoundUpstreamEntryBytes, 1 << 20},
+		{"a version unfolded", unfoldingPast(1 << 20), errs.BoundUpstreamEntryBytes, 1 << 20},
 	} {
 		err := prepareFill(ctx, c.doc)
 		b, over := errs.BoundOf(err)
@@ -60,6 +72,10 @@ func TestR_COMPOSER_015_ASmallDocumentThatUnfoldsPastTheBoundIsRefused(t *testin
 		}
 		if e, _ := errs.As(err); e.Code != errs.CodeUpstreamItemTooLarge || !strings.HasPrefix(e.Detail, "Quader refused the upstream's document of "+kitPackage) {
 			t.Errorf("%s: %s %q does not say that Quader refused the document at a bound", c.name, e.Code, e.Detail)
+		}
+		if f := proxy.Describe(proxy.WithAttemptLog(ctx), err); f.Class != remotecuration.ClassBound || f.Side != remotecuration.SideQuader ||
+			f.Bound == nil || f.Bound.Key != c.key.String() || f.Bound.RaisedBy != errs.RaisedByNobody {
+			t.Errorf("%s: the failed download is %s, %s with the bound %+v, want Quader's bound %s", c.name, f.Class, f.Side, f.Bound, c.key)
 		}
 		res, err := mergeOf(ctx, t, c.doc)
 		if err != nil || len(res.LeftOut) != 1 {

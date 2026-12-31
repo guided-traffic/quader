@@ -41,8 +41,11 @@ type CopiesDiffer struct {
 
 func (*CopiesDiffer) Error() string { return "a client may take either copy" }
 
-func windowTooLarge(detail string) *errs.Error {
-	return errs.E(errs.TooLarge, errs.CodeTooLarge, detail, errs.WithCause(ErrWindow))
+// windowTooLarge is the refusal of a stream whose decoder would hold need bytes of memory, more than limit; need is 0 where the decoder
+// does not say how much.
+func windowTooLarge(detail string, limit, need int64) *errs.Error {
+	return errs.E(errs.TooLarge, errs.CodeTooLarge, detail, errs.WithCause(ErrWindow),
+		errs.WithBound(errs.BoundDecoderWindowBytes, limit, max(need, limit+1)))
 }
 
 // Refused is the error of a structure the helpers will not read: duplicate names,

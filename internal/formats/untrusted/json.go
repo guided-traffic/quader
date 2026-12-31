@@ -17,8 +17,8 @@ import (
 // before any decoder builds a tree from it (R-ARCH-028 "JSON decoders run with
 // depth limits", Q-ARCH-217). It does not validate the document: a decoder does,
 // after this scan has bounded what the decoder can cost. A bound that is crossed
-// is TooLarge, found at the byte that crosses it; the number of values carries the
-// bound's key, for a remote's failed download (remote-curation.md R-CUR-034).
+// is TooLarge, found at the byte that crosses it, and carries the bound's key, for a
+// remote's failed download (remote-curation.md R-CUR-034).
 func CheckJSON(data []byte, l Limits) error { return CheckJSONLevels(data, math.MaxInt, l) }
 
 // CheckJSONLevels is CheckJSON for a decoder that keeps what stands below the first levels levels as the bytes it is written in, or
@@ -46,7 +46,7 @@ func CheckJSONLevels(data []byte, levels int, l Limits) error {
 		case '{', '[':
 			depth++
 			if depth > l.JSONDepth {
-				return TooLarge(fmt.Sprintf("the document is nested deeper than %d levels", l.JSONDepth))
+				return tooDeep("the document is nested deeper than %d levels", l.JSONDepth)
 			}
 			if depth <= levels {
 				values++
@@ -64,6 +64,11 @@ func CheckJSONLevels(data []byte, levels int, l Limits) error {
 		}
 	}
 	return nil
+}
+
+// tooDeep is the refusal of a document nested past the bound max, at the level after it. detail has the bound as its one number.
+func tooDeep(detail string, max int) *errs.Error {
+	return TooLarge(fmt.Sprintf(detail, max), errs.WithBound(errs.BoundUpstreamDocumentDepth, int64(max), int64(max)+1))
 }
 
 // DecodeJSON reads one JSON document from r into v: at most the document bound

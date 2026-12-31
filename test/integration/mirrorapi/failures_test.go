@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/remotecuration"
@@ -50,7 +51,7 @@ func TestR_REPO_086_TheMirrorsFailedPackagesAreListed(t *testing.T) {
 	failed("beta", t0.Add(time.Second), remotecuration.Failure{
 		Class: remotecuration.ClassBound, Side: remotecuration.SideQuader, Step: remotecuration.StepBody, Code: "upstream_item_too_large",
 		Retry: &remotecuration.Retry{Decision: remotecuration.RetryNone, Reason: remotecuration.RetryRepeats},
-		Bound: &remotecuration.FailureBound{Key: "upstream_document_bytes", Limit: 100, Value: 200}, Detail: "Quader does not take it.", Job: job,
+		Bound: &remotecuration.FailureBound{Key: "upstream_document_bytes", Limit: 100, Value: 200, RaisedBy: errs.RaisedByNobody}, Detail: "Quader does not take it.", Job: job,
 	})
 
 	path := mirrorPath("npm-state") + "/failures"

@@ -282,29 +282,32 @@ describe('The sentence of a download failure', () => {
     expect(says({ class: 'upstream_error', code: 'upstream_error' })).toBe(
       'The upstream answered with an error of its own. A later attempt may succeed.',
     );
-    const bound = { key: 'model_layers' as const, limit: 10_000, value: 12_000 };
+    const bound = { key: 'model_layers' as const, limit: 10_000, value: 12_000, raisedBy: 'nobody' as const };
     for (const c of ['bound', 'upstream_invalid', 'upstream_error'] as const) {
       expect(says({ class: c, code: 'upstream_failed', status: 200, address: blob, bound })).toBe(
-        "Quader refused what the upstream sent: 12,000 layers of a model's manifest, more than Quader's limit of 10,000.",
+        "Quader refused what the upstream sent: 12,000 layers of a model's manifest, more than Quader's limit of 10,000. No setting raises this limit.",
       );
     }
     // Q-REPO-742: a document above a limit someone can raise names whose it is and who raises it; the head's bound is the code's own.
     const document = { limit: 1_048_576, value: 2_000_000 };
     const tooLarge = { class: 'bound', code: 'upstream_item_too_large', status: 200 } as const;
-    expect(says({ ...tooLarge, bound: { key: 'repository_document_bytes', ...document } })).toBe(
-      'Quader refused a document of the upstream: its size in bytes is 2,000,000, more than the 1,048,576 the repository allows. A Maintainer or Owner can raise it through the API, as limits.maxMetadataBytes of the repository.',
+    expect(says({ ...tooLarge, bound: { key: 'repository_document_bytes', raisedBy: 'repository', ...document } })).toBe(
+      'Quader refused a document of the upstream: its size is 1.9\u00a0MiB, the repository allows at most 1.0\u00a0MiB. A Maintainer or Owner can raise it through the API, as limits.maxMetadataBytes of the repository.',
     );
-    expect(says({ ...tooLarge, bound: { key: 'installation_document_bytes', ...document } })).toContain(
+    expect(says({ ...tooLarge, bound: { key: 'installation_document_bytes', raisedBy: 'operator', ...document } })).toContain(
       'An operator can raise it as proxy.max_metadata_bytes',
     );
+    expect(says({ ...tooLarge, bound: { key: 'repository_document_bytes', raisedBy: 'repository', limit: 1_048_576, value: 1_048_577 } })).toContain(
+      'its size is more than 1.0\u00a0MiB, the repository allows at most 1.0\u00a0MiB.',
+    );
     expect(
-      says({ ...tooLarge, status: null, bound: { key: 'upstream_head_bytes', limit: 262_144, value: 262_145 } }),
+      says({ ...tooLarge, status: null, bound: { key: 'upstream_head_bytes', limit: 262_144, value: 262_145, raisedBy: 'nobody' } }),
     ).toBe(
-      "Quader refused what the upstream sent: 262,145 bytes of the head of an upstream's answer, more than Quader's limit of 262,144.",
+      "Quader refused what the upstream sent: the head of an upstream's answer is larger than Quader's limit of 256.0\u00a0KiB. No setting raises this limit.",
     );
     // Q-CUR-330: the server sends a key of a closed list; a key this build does not know reads without a name, never as the key.
-    expect(says({ class: 'bound', code: 'upstream_failed', bound: { key: 'a_bound_of_tomorrow' as never, limit: 10, value: 12 } })).toBe(
-      "Quader refused what the upstream sent: 12, more than Quader's limit of 10.",
+    expect(says({ class: 'bound', code: 'upstream_failed', bound: { key: 'a_bound_of_tomorrow' as never, limit: 10, value: 12, raisedBy: 'nobody' } })).toBe(
+      "Quader refused what the upstream sent: 12, more than Quader's limit of 10. No setting raises this limit.",
     );
     for (const c of DOWNLOAD_FAILURE_CLASSES) {
       for (const code of ['upstream_error', 'a_code_of_tomorrow', 'upstream_integrity_mismatch']) {
@@ -663,7 +666,7 @@ describe('The sentence of a download failure', () => {
         side: 'quader',
         status: 200,
         received: 316_007,
-        bound: { key: 'model_layers', limit: 10_000, value: 10_001 },
+        bound: { key: 'model_layers', limit: 10_000, value: 10_001, raisedBy: 'nobody' },
       }),
       'en-US',
     );
@@ -769,17 +772,17 @@ describe('The sentence of a download failure', () => {
     // The record is typed over the API's enum, so a key without words fails the build; here, that the words say something each.
     expect(BOUND_KEYS.length).toBeGreaterThanOrEqual(30);
     const words = BOUND_KEYS.map((k) => boundWords(k));
-    for (const [i, w] of words.entries()) expect(w, BOUND_KEYS[i]).toMatch(/^[a-z.]/);
+    for (const [i, w] of words.entries()) expect(w, BOUND_KEYS[i]).toMatch(/^(?:[a-z.]|JSON )/);
     expect(new Set(words).size).toBe(BOUND_KEYS.length);
     expect(boundWords('a_bound_of_tomorrow')).toBeNull();
     expect(boundWords('toString')).toBeNull();
   });
 
   const refusal = (b: Partial<RemoteDownloadBound> & Pick<RemoteDownloadBound, 'key' | 'limit'>): string =>
-    says({ class: 'bound', code: 'upstream_item_too_large', status: 200, bound: { value: b.limit + 1, ...b } });
+    says({ class: 'bound', code: 'upstream_item_too_large', status: 200, bound: { value: b.limit + 1, raisedBy: 'nobody', ...b } });
   const GIB = 1024 ** 3;
 
-  it('R-UI-299 a limit of Quader reads with its value, and a remedy only where the bound says who raises it', () => {
+  it('R-UI-299 a limit of Quader reads with its value, and the sentence says who raises it', () => {
     const none = { raisedBy: 'nobody' } as const;
     for (const key of ['archive_ratio', 'hex_contents_ratio', 'hex_docs_ratio'] as const) {
       expect(refusal({ key, limit: 100, ...none })).toBe(
@@ -808,14 +811,24 @@ describe('The sentence of a download failure', () => {
     expect(refusal({ key: 'read_seconds', limit: 30, value: 30, ...none })).toBe(
       'Quader did not finish reading the file the upstream sent within 30\u00a0seconds, so nothing was stored. No setting raises this limit; Retry reads it again.',
     );
-    // A key without a sentence of its own gets the ending after the numbers; one that says nothing of a raiser names none.
-    expect(refusal({ key: 'upstream_document_bytes', limit: 100, ...none })).toBe(
-      "Quader refused what the upstream sent: 101 bytes of a document of the upstream, more than Quader's limit of 100. No setting raises this limit.",
+    // A key without a sentence of its own is worded by its unit: a size as a size, a count as a count, a window as memory.
+    const MIB = 1024 ** 2;
+    expect(refusal({ key: 'upstream_entry_bytes', limit: 16 * MIB, value: 20 * MIB })).toBe(
+      "Quader refused what the upstream sent: one entry of a document of the upstream is 20.0\u00a0MiB, more than Quader's limit of 16.0\u00a0MiB. No setting raises this limit.",
     );
-    for (const key of BOUND_KEYS) {
-      const own = /^(repository|installation|read)_/.test(key);
-      expect(/raise|higher limit/.test(refusal({ key, limit: 100 })), key).toBe(own);
-    }
+    expect(refusal({ key: 'upstream_entry_bytes', limit: 16 * MIB })).toBe(
+      "Quader refused what the upstream sent: one entry of a document of the upstream is larger than Quader's limit of 16.0\u00a0MiB. No setting raises this limit.",
+    );
+    expect(refusal({ key: 'upstream_document_depth', limit: 64 })).toBe(
+      "Quader refused what the upstream sent: 65 nested levels in one document of the upstream, more than Quader's limit of 64. No setting raises this limit.",
+    );
+    expect(refusal({ key: 'decoder_window_bytes', limit: 8 * MIB, value: 64 * MIB })).toBe(
+      'Quader refused the file the upstream sent: unpacking it needs more memory than Quader gives one file (64.0\u00a0MiB, at most 8.0\u00a0MiB). No setting raises this limit.',
+    );
+    expect(refusal({ key: 'decoder_window_bytes', limit: 8 * MIB })).toBe(
+      'Quader refused the file the upstream sent: unpacking it needs more memory than Quader gives one file (more than 8.0\u00a0MiB). No setting raises this limit.',
+    );
+    for (const key of BOUND_KEYS) expect(refusal({ key, limit: 100 }), key).toMatch(/raise|higher limit/);
     // Without its bound a refusal says whose it was and names no remedy, whatever the code.
     for (const code of ['upstream_item_too_large', 'payload_too_large', 'npm_too_large']) {
       expect(says({ class: 'bound', code })).toBe(
@@ -825,8 +838,8 @@ describe('The sentence of a download failure', () => {
   });
 
   it("R-UI-300 a bound's figures are sizes where it counts bytes, and more than the limit where the reader stopped", () => {
-    const figures = (bound: RemoteDownloadBound): readonly string[] =>
-      requestStageRows(downloadFailure({ class: 'bound', step: 'parse', side: 'quader', status: 200, bound }), 'en-US')[2]!
+    const figures = (bound: Omit<RemoteDownloadBound, 'raisedBy'>): readonly string[] =>
+      requestStageRows(downloadFailure({ class: 'bound', step: 'parse', side: 'quader', status: 200, bound: { raisedBy: 'nobody', ...bound } }), 'en-US')[2]!
         .facts.slice(-2).map((x) => `${x.label}: ${x.text}`);
     expect(figures({ key: 'archive_ratio', limit: 100, value: 101 })).toEqual(['The most Quader takes: 100', 'What the upstream sent: more than 100']);
     expect(figures({ key: 'spool_bytes', limit: 20 * GIB, value: 30 * GIB })).toEqual([
@@ -850,7 +863,7 @@ describe('The sentence of a download failure', () => {
     const translations = Object.fromEntries(
       [...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]),
     );
-    expect(Object.keys(translations)).toHaveLength(99 + BOUND_KEYS.length);
+    expect(Object.keys(translations)).toHaveLength(103 + BOUND_KEYS.length);
     const english = BOUND_KEYS.map((k) => boundWords(k));
     loadTranslations(translations);
     try {
@@ -882,19 +895,33 @@ describe('The sentence of a download failure', () => {
         says({
           class: 'bound',
           code: 'upstream_failed',
-          bound: { key: 'model_layers', limit: 10_000, value: 12_000 },
+          bound: { key: 'model_layers', limit: 10_000, value: 12_000, raisedBy: 'nobody' },
         }),
       ).toBe(
-        'Quader hat abgelehnt, was der Upstream gesendet hat: 12,000 Layer im Manifest eines Modells, mehr als Quaders Grenze von 10,000.',
+        'Quader hat abgelehnt, was der Upstream gesendet hat: 12,000 Layer im Manifest eines Modells, mehr als Quaders Grenze von 10,000. Keine Einstellung hebt diese Grenze an.',
       );
       expect(
         says({
           class: 'bound',
           code: 'upstream_failed',
-          bound: { key: 'a_bound_of_tomorrow' as never, limit: 10_000, value: 12_000 },
+          bound: { key: 'a_bound_of_tomorrow' as never, limit: 10_000, value: 12_000, raisedBy: 'nobody' },
         }),
-      ).toBe('Quader hat abgelehnt, was der Upstream gesendet hat: 12,000, mehr als Quaders Grenze von 10,000.');
-      // Q-CUR-27530: each key with each ending, in German, and no key names a raiser its bound does not say.
+      ).toBe('Quader hat abgelehnt, was der Upstream gesendet hat: 12,000, mehr als Quaders Grenze von 10,000. Keine Einstellung hebt diese Grenze an.');
+      const MIB = 1024 ** 2;
+      expect(refusal({ key: 'upstream_entry_bytes', limit: 16 * MIB, value: 20 * MIB })).toBe(
+        'Quader hat abgelehnt, was der Upstream gesendet hat: ein Eintrag eines Dokuments des Upstreams ist 20.0\u00a0MiB, mehr als Quaders Grenze von 16.0\u00a0MiB. Keine Einstellung hebt diese Grenze an.',
+      );
+      expect(refusal({ key: 'upstream_entry_bytes', limit: 16 * MIB })).toContain(
+        'ein Eintrag eines Dokuments des Upstreams ist größer als Quaders Grenze von 16.0\u00a0MiB.',
+      );
+      expect(refusal({ key: 'upstream_document_depth', limit: 64 })).toContain(
+        '65 Schachtelungsebenen in einem Dokument des Upstreams, mehr als Quaders Grenze von 64.',
+      );
+      expect(refusal({ key: 'decoder_window_bytes', limit: 8 * MIB, value: 64 * MIB })).toBe(
+        'Quader hat die Datei des Upstreams abgelehnt: Sie zu entpacken braucht mehr Speicher, als Quader einer Datei gibt (64.0\u00a0MiB, höchstens 8.0\u00a0MiB). Keine Einstellung hebt diese Grenze an.',
+      );
+      expect(refusal({ key: 'decoder_window_bytes', limit: 8 * MIB })).toContain('als Quader einer Datei gibt (mehr als 8.0\u00a0MiB).');
+      // Q-CUR-27530: each key with each ending, in German.
       const operator = { raisedBy: 'operator', setting: 'storage.spool.max_bytes' } as const;
       expect(refusal({ key: 'archive_ratio', limit: 100, raisedBy: 'nobody' })).toBe(
         'Quader hat das Archiv des Upstreams abgelehnt: Es, oder eine Datei darin, entpackt sich auf mehr als das 100-Fache seiner gepackten Größe. Keine Einstellung hebt diese Grenze an.',
@@ -906,9 +933,10 @@ describe('The sentence of a download failure', () => {
         'Quader hat die Datei des Upstreams nicht innerhalb von 30\u00a0Sekunden zu Ende gelesen; es wurde nichts gespeichert. Keine Einstellung hebt diese Grenze an; mit „Wiederholen“ liest Quader die Datei noch einmal.',
       );
       for (const key of BOUND_KEYS.filter((k) => !/^(repository|installation|read)_/.test(k))) {
-        const alone = refusal({ key, limit: 100 });
+        const nobody = ' Keine Einstellung hebt diese Grenze an.';
+        expect(refusal({ key, limit: 100 }).endsWith(nobody), key).toBe(true);
+        const alone = refusal({ key, limit: 100 }).slice(0, -nobody.length);
         expect(alone, key).not.toMatch(/Betreiber|Maintainer|Einstellung|Quader refused/);
-        expect(refusal({ key, limit: 100, raisedBy: 'nobody' })).toBe(`${alone} Keine Einstellung hebt diese Grenze an.`);
         expect(refusal({ key, limit: 100, ...operator })).toBe(`${alone} Ein Betreiber kann die Grenze als storage.spool.max_bytes anheben.`);
         expect(refusal({ key, limit: 100, raisedBy: 'repository' })).toBe(
           `${alone} Ein Maintainer oder Eigentümer kann die Grenze in den Einstellungen des Repositorys anheben.`,

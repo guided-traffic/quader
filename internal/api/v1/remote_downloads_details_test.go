@@ -28,7 +28,7 @@ func detailedFailure() *remotecuration.Failure {
 	f := &remotecuration.Failure{
 		Class: remotecuration.ClassUpstreamError, Side: remotecuration.SideUpstream, Step: remotecuration.StepStatus, Code: "upstream_error",
 		Retry:    &remotecuration.Retry{Decision: remotecuration.RetryAgain, Reason: remotecuration.RetryMayPass, At: &next},
-		Bound:    &remotecuration.FailureBound{Key: "model_layers", Limit: 10000, Value: 9000},
+		Bound:    &remotecuration.FailureBound{Key: "model_layers", Limit: 10000, Value: 9000, RaisedBy: errs.RaisedByNobody},
 		Received: 120, Expected: 300, File: "library/muse/blobs/sha256-0f1e", Address: "https://registry.internal.example/v2/library/muse/blobs/sha256-0f1e",
 		Target: "https://mirror.internal.example/blob", Status: 503, Excerpt: strings.Repeat("x", 512), RetryAfter: 30,
 		Headers: map[string]string{"RateLimit-Remaining": "0"}, Detail: "registry.internal.example answered 503 Service Unavailable; a later attempt may succeed.",
@@ -241,9 +241,9 @@ func TestR_CUR_036_TheDetailsGoToTheirReaders(t *testing.T) {
 		if b := asMap(t, failureView(f, failureReader{}, false)["bound"]); b["raisedBy"] != "operator" || b["setting"] != "storage.spool.max_bytes" {
 			t.Errorf("the spool's bound %v", b)
 		}
-		f.Bound = &remotecuration.FailureBound{Key: "model_layers", Limit: 1, Value: 2}
-		if b := asMap(t, failureView(f, failureReader{}, false)["bound"]); b["raisedBy"] != nil || b["setting"] != nil {
-			t.Errorf("a bound that does not say: %v", b)
+		f.Bound = &remotecuration.FailureBound{Key: "model_layers", Limit: 1, Value: 2, RaisedBy: errs.RaisedByNobody}
+		if b := asMap(t, failureView(f, failureReader{}, false)["bound"]); b["raisedBy"] != "nobody" || b["setting"] != nil {
+			t.Errorf("a bound nobody raises: %v", b)
 		}
 	})
 

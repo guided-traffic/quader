@@ -98,7 +98,7 @@ func Open(doc []byte, lim untrusted.Limits) (*Frame, error) {
 		case err != nil:
 			return nil, err
 		}
-		b := &bounded{r: body, max: lim.UncompressedBytes}
+		b := &bounded{r: body, max: lim.UncompressedBytes, key: errs.BoundAPKIndexBytes}
 		tr := untrusted.NewGuardedTar(b)
 		h, err := tr.Next()
 		if err != nil {
@@ -109,7 +109,7 @@ func Open(doc []byte, lim untrusted.Limits) (*Frame, error) {
 			if len(x.Signatures) == apkfile.MaxSignatures {
 				return nil, apkfile.InvalidIndex(fmt.Sprintf("the index has more than %d signatures", apkfile.MaxSignatures))
 			}
-			b.max = min(b.max, b.n+signatureMemberBytes)
+			b.max, b.key = min(b.max, b.n+signatureMemberBytes), errs.BoundSignatureBytes
 			sig, err := readSignature(tr, h, typ, key)
 			if err != nil {
 				return nil, err
@@ -171,7 +171,8 @@ func readSignature(tr *untrusted.GuardedTar, h *tar.Header, typ, key string) (ap
 		return apkfile.Signature{}, apkfile.InvalidIndex("a signature is not a regular file")
 	}
 	if h.Size > apkfile.MaxSignatureBytes {
-		return apkfile.Signature{}, untrusted.TooLarge(fmt.Sprintf("a signature is larger than %d bytes", apkfile.MaxSignatureBytes))
+		return apkfile.Signature{}, untrusted.TooLarge(fmt.Sprintf("a signature is larger than %d bytes", apkfile.MaxSignatureBytes),
+			errs.WithBound(errs.BoundSignatureBytes, apkfile.MaxSignatureBytes, h.Size))
 	}
 	val, err := io.ReadAll(tr)
 	if err != nil {
@@ -626,10 +627,12 @@ func (m *lineMeter) WriteByte(c byte) error {
 
 func (m *lineMeter) WriteString(s string) (int, error) { m.n += len(s); return len(s), nil }
 
-// bounded fails a member that decompresses to more than max bytes, which the kind of the member lowers once its first header is read.
+// bounded fails a member that decompresses to more than max bytes, which the kind of the member lowers once its first header is read; key
+// names the bound of that kind (remote-curation.md R-CUR-034).
 type bounded struct {
 	r      io.Reader
 	n, max int64
+	key    errs.BoundKey
 }
 
 func (b *bounded) Read(p []byte) (int, error) {
@@ -639,7 +642,7 @@ func (b *bounded) Read(p []byte) (int, error) {
 	n, err := b.r.Read(p)
 	b.n += int64(n)
 	if b.n > b.max {
-		return n, untrusted.TooLarge(fmt.Sprintf("a member decompresses to more than %d bytes", b.max))
+		return n, untrusted.TooLarge(fmt.Sprintf("a member decompresses to more than %d bytes", b.max), errs.WithBound(b.key, b.max, b.n))
 	}
 	return n, err
 }

@@ -68,7 +68,7 @@ func walkInfo(name string, doc []byte, fn func(raw []byte, l index.InfoLine, ok 
 	if errors.Is(err, errFound) {
 		return nil
 	}
-	if _, over := errs.BoundOf(err); over {
+	if _, over := errs.BoundIs(err, errs.BoundUpstreamDocumentLines); over {
 		return notIndex(names.InfoPath(name), "has more than "+strconv.Itoa(maxInfoLines)+" lines, the most a RubyGems remote reads", errs.WithCause(err))
 	}
 	return err

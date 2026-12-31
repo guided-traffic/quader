@@ -285,31 +285,40 @@ function namedInWords(t: ValueText, name: string): ValueText {
 }
 
 /**
- * What each bound of Quader's own counts, in the screen's language, after a count: "12,000 layers of a model's manifest" (R-CUR-034,
- * Q-CUR-330). The record is typed over the API's closed list of keys, so a key without words fails the build; it is made when it is
+ * What each bound of Quader's own counts, in the screen's language (R-CUR-034, Q-CUR-330): after a count, "12,000 layers of a model's
+ * manifest", and for a key of bytes the thing that has the size, "a model's manifest is 6.0 MiB". The record is typed over the API's closed list of keys, so a key without words fails the build; it is made when it is
  * read, so the words are those of the language loaded then.
  */
 const boundWordsTable = (): Readonly<Record<RemoteDownloadBoundKey, string>> => ({
   model_layers: $localize`:@@downloads.bound.model-layers:layers of a model's manifest`,
   model_list_children: $localize`:@@downloads.bound.model-list-children:children of a model list's manifest`,
-  model_manifest_bytes: $localize`:@@downloads.bound.model-manifest-bytes:bytes of a model's manifest`,
-  image_manifest_bytes: $localize`:@@downloads.bound.image-manifest-bytes:bytes of an image manifest`,
+  model_manifest_bytes: $localize`:@@downloads.bound.model-manifest-bytes:a model's manifest`,
+  model_manifest_values: $localize`:@@downloads.bound.model-manifest-values:JSON values of a model's manifest`,
+  image_manifest_bytes: $localize`:@@downloads.bound.image-manifest-bytes:an image manifest`,
   image_manifest_descriptors: $localize`:@@downloads.bound.image-manifest-descriptors:descriptors of an image manifest`,
-  upstream_document_bytes: $localize`:@@downloads.bound.upstream-document-bytes:bytes of a document of the upstream`,
+  upstream_document_bytes: $localize`:@@downloads.bound.upstream-document-bytes:a document of the upstream`,
   tag_list_entries: $localize`:@@downloads.bound.tag-list-entries:entries of a tags list`,
-  token_bytes: $localize`:@@downloads.bound.token-bytes:bytes of a token of the upstream's token service`,
+  token_bytes: $localize`:@@downloads.bound.token-bytes:a token of the upstream's token service`,
   mirror_index_manifests: $localize`:@@downloads.bound.mirror-index-manifests:manifests of an index a mirror takes`,
-  release_document_bytes: $localize`:@@downloads.bound.release-document-bytes:bytes of a release document`,
-  apk_decoded_bytes: $localize`:@@downloads.bound.apk-decoded-bytes:bytes that an apk index or a package's info decodes to`,
-  gomod_bytes: $localize`:@@downloads.bound.gomod-bytes:bytes of a module's go.mod`,
-  module_zip_bytes: $localize`:@@downloads.bound.module-zip-bytes:bytes of a module zip`,
-  provenance_bytes: $localize`:@@downloads.bound.provenance-bytes:bytes of a file's provenance`,
+  release_document_bytes: $localize`:@@downloads.bound.release-document-bytes:a release document`,
+  apk_decoded_bytes: $localize`:@@downloads.bound.apk-decoded-bytes:what an apk index or a package's info decodes to`,
+  apk_index_bytes: $localize`:@@downloads.bound.apk-index-bytes:an unpacked apk index`,
+  gomod_bytes: $localize`:@@downloads.bound.gomod-bytes:a module's go.mod`,
+  module_zip_bytes: $localize`:@@downloads.bound.module-zip-bytes:a module zip`,
+  provenance_bytes: $localize`:@@downloads.bound.provenance-bytes:a file's provenance`,
   upstream_document_lines: $localize`:@@downloads.bound.upstream-document-lines:lines of a document of the upstream`,
   upstream_document_values: $localize`:@@downloads.bound.upstream-document-values:values of a JSON document of the upstream`,
   upstream_list_entries: $localize`:@@downloads.bound.upstream-list-entries:entries of a list of the upstream`,
-  upstream_head_bytes: $localize`:@@downloads.bound.upstream-head-bytes:bytes of the head of an upstream's answer`,
-  repository_document_bytes: $localize`:@@downloads.bound.repository-document-bytes:bytes of a document the repository limits`,
-  installation_document_bytes: $localize`:@@downloads.bound.installation-document-bytes:bytes of a document this installation limits`,
+  upstream_document_depth: $localize`:@@downloads.bound.upstream-document-depth:nested levels in one document of the upstream`,
+  upstream_document_line_bytes: $localize`:@@downloads.bound.upstream-document-line-bytes:a line of a document of the upstream`,
+  upstream_entry_bytes: $localize`:@@downloads.bound.upstream-entry-bytes:one entry of a document of the upstream`,
+  read_bytes: $localize`:@@downloads.bound.read-bytes:what Quader reads at once`,
+  decoder_window_bytes: $localize`:@@downloads.bound.decoder-window-bytes:the memory a compressed file asks its reader for`,
+  signature_bytes: $localize`:@@downloads.bound.signature-bytes:a signature`,
+  signature_packets: $localize`:@@downloads.bound.signature-packets:packets of a signature`,
+  upstream_head_bytes: $localize`:@@downloads.bound.upstream-head-bytes:the head of an upstream's answer`,
+  repository_document_bytes: $localize`:@@downloads.bound.repository-document-bytes:a document the repository limits`,
+  installation_document_bytes: $localize`:@@downloads.bound.installation-document-bytes:a document this installation limits`,
   repository_artifact_bytes: $localize`:@@downloads.bound.repository-artifact-bytes:size of a file the repository allows`,
   installation_artifact_bytes: $localize`:@@downloads.bound.installation-artifact-bytes:size of a file this installation allows`,
   spool_bytes: $localize`:@@downloads.bound.spool-bytes:size of a file in the space for downloads in progress`,
@@ -323,52 +332,52 @@ const boundWordsTable = (): Readonly<Record<RemoteDownloadBoundKey, string>> => 
   archive_link_bytes: $localize`:@@downloads.bound.archive-link-bytes:length of the names an archive's links lead through`,
   archive_ratio: $localize`:@@downloads.bound.archive-ratio:how many times its packed size an archive, or one file in it, unpacks to`,
   read_seconds: $localize`:@@downloads.bound.read-seconds:seconds reading a file may take`,
-  path_name_bytes: $localize`:@@downloads.bound.path-name-bytes:bytes of the upstream's name of a path`,
+  path_name_bytes: $localize`:@@downloads.bound.path-name-bytes:the upstream's name of a path`,
   path_redirects: $localize`:@@downloads.bound.path-redirects:paths of the upstream one path is redirected through`,
-  role_document_bytes: $localize`:@@downloads.bound.role-document-bytes:bytes of a role document held for the rewrite`,
+  role_document_bytes: $localize`:@@downloads.bound.role-document-bytes:a role document held for the rewrite`,
   role_archive_bytes: $localize`:@@downloads.bound.role-archive-bytes:size of a role's archive`,
   sha256sums_lines: $localize`:@@downloads.bound.sha256sums-lines:lines of a SHA256SUMS`,
-  sha256sums_signature_bytes: $localize`:@@downloads.bound.sha256sums-signature-bytes:bytes of a signature over SHA256SUMS`,
-  helm_index_bytes: $localize`:@@downloads.bound.helm-index-bytes:bytes of an index.yaml`,
+  sha256sums_signature_bytes: $localize`:@@downloads.bound.sha256sums-signature-bytes:a signature over SHA256SUMS`,
+  helm_index_bytes: $localize`:@@downloads.bound.helm-index-bytes:an index.yaml`,
   helm_index_versions: $localize`:@@downloads.bound.helm-index-versions:versions of an index.yaml`,
-  json_document_bytes: $localize`:@@downloads.bound.json-document-bytes:bytes of a JSON document of the upstream`,
-  checksum_or_key_bytes: $localize`:@@downloads.bound.checksum-or-key-bytes:bytes of a .sha256 or a key of the upstream`,
-  vsix_bytes: $localize`:@@downloads.bound.vsix-bytes:bytes of a .vsix`,
-  vsix_engine_bytes: $localize`:@@downloads.bound.vsix-engine-bytes:bytes of the editor version a .vsix asks for`,
+  json_document_bytes: $localize`:@@downloads.bound.json-document-bytes:a JSON document of the upstream`,
+  checksum_or_key_bytes: $localize`:@@downloads.bound.checksum-or-key-bytes:a .sha256 or a key of the upstream`,
+  vsix_bytes: $localize`:@@downloads.bound.vsix-bytes:a .vsix`,
+  vsix_engine_bytes: $localize`:@@downloads.bound.vsix-engine-bytes:the editor version a .vsix asks for`,
   vsix_references: $localize`:@@downloads.bound.vsix-references:extensions a .vsix depends on or bundles`,
-  vsix_member_bytes: $localize`:@@downloads.bound.vsix-member-bytes:bytes of a member of a .vsix`,
-  sigzip_member_bytes: $localize`:@@downloads.bound.sigzip-member-bytes:bytes of a member of a .sigzip`,
+  vsix_member_bytes: $localize`:@@downloads.bound.vsix-member-bytes:a member of a .vsix`,
+  sigzip_member_bytes: $localize`:@@downloads.bound.sigzip-member-bytes:a member of a .sigzip`,
   extension_page_items: $localize`:@@downloads.bound.extension-page-items:versions and platforms of an extension's pages`,
-  cran_document_bytes: $localize`:@@downloads.bound.cran-document-bytes:bytes of an index or archive.rds of the upstream`,
-  cran_index_inflated_bytes: $localize`:@@downloads.bound.cran-index-inflated-bytes:inflated bytes of an index`,
+  cran_document_bytes: $localize`:@@downloads.bound.cran-document-bytes:an index or archive.rds of the upstream`,
+  cran_index_inflated_bytes: $localize`:@@downloads.bound.cran-index-inflated-bytes:an inflated index`,
   cran_index_entries: $localize`:@@downloads.bound.cran-index-entries:entries of an index`,
   cran_index_field_names: $localize`:@@downloads.bound.cran-index-field-names:distinct field names of an index`,
   cran_index_cells: $localize`:@@downloads.bound.cran-index-cells:cells of entries times fields of an index`,
-  rds_inflated_bytes: $localize`:@@downloads.bound.rds-inflated-bytes:bytes of an inflated RDS stream`,
+  rds_inflated_bytes: $localize`:@@downloads.bound.rds-inflated-bytes:an inflated RDS stream`,
   rds_items: $localize`:@@downloads.bound.rds-items:items of an RDS stream`,
   rds_levels: $localize`:@@downloads.bound.rds-levels:levels of an RDS stream`,
   rds_archive_files: $localize`:@@downloads.bound.rds-archive-files:files of an archive.rds`,
-  rds_archive_text_bytes: $localize`:@@downloads.bound.rds-archive-text-bytes:bytes of the paths and names of an archive.rds`,
-  tested_file_bytes: $localize`:@@downloads.bound.tested-file-bytes:bytes of the tested file`,
-  hex_tarball_bytes: $localize`:@@downloads.bound.hex-tarball-bytes:bytes of a Hex tarball`,
-  hex_tarball_declared_bytes: $localize`:@@downloads.bound.hex-tarball-declared-bytes:bytes the members of a Hex tarball declare`,
-  hex_tarball_member_bytes: $localize`:@@downloads.bound.hex-tarball-member-bytes:bytes of a member of a Hex tarball`,
+  rds_archive_text_bytes: $localize`:@@downloads.bound.rds-archive-text-bytes:the length of the paths and names of an archive.rds`,
+  tested_file_bytes: $localize`:@@downloads.bound.tested-file-bytes:the tested file`,
+  hex_tarball_bytes: $localize`:@@downloads.bound.hex-tarball-bytes:a Hex tarball`,
+  hex_tarball_declared_bytes: $localize`:@@downloads.bound.hex-tarball-declared-bytes:what the members of a Hex tarball declare`,
+  hex_tarball_member_bytes: $localize`:@@downloads.bound.hex-tarball-member-bytes:a member of a Hex tarball`,
   hex_metadata_levels: $localize`:@@downloads.bound.hex-metadata-levels:levels of a term in a Hex package's metadata.config`,
-  hex_contents_bytes: $localize`:@@downloads.bound.hex-contents-bytes:unpacked bytes of a Hex package's contents.tar.gz`,
+  hex_contents_bytes: $localize`:@@downloads.bound.hex-contents-bytes:the unpacked contents.tar.gz of a Hex package`,
   hex_contents_entries: $localize`:@@downloads.bound.hex-contents-entries:entries of a Hex package's contents.tar.gz`,
-  hex_contents_name_bytes: $localize`:@@downloads.bound.hex-contents-name-bytes:bytes of the entry names of a Hex package's contents.tar.gz`,
+  hex_contents_name_bytes: $localize`:@@downloads.bound.hex-contents-name-bytes:the length of the entry names of a Hex package's contents.tar.gz`,
   hex_contents_ratio: $localize`:@@downloads.bound.hex-contents-ratio:times its packed size that a Hex package's contents.tar.gz unpacks to`,
-  hex_docs_bytes: $localize`:@@downloads.bound.hex-docs-bytes:bytes of a Hex release's documentation`,
-  hex_docs_unpacked_bytes: $localize`:@@downloads.bound.hex-docs-unpacked-bytes:unpacked bytes of a Hex release's documentation`,
+  hex_docs_bytes: $localize`:@@downloads.bound.hex-docs-bytes:a Hex release's documentation`,
+  hex_docs_unpacked_bytes: $localize`:@@downloads.bound.hex-docs-unpacked-bytes:the unpacked documentation of a Hex release`,
   hex_docs_entries: $localize`:@@downloads.bound.hex-docs-entries:entries of a Hex release's documentation`,
-  hex_docs_name_bytes: $localize`:@@downloads.bound.hex-docs-name-bytes:bytes of the entry names of a Hex release's documentation`,
+  hex_docs_name_bytes: $localize`:@@downloads.bound.hex-docs-name-bytes:the length of the entry names of a Hex release's documentation`,
   hex_docs_ratio: $localize`:@@downloads.bound.hex-docs-ratio:times its packed size that a Hex release's documentation unpacks to`,
-  hex_term_bytes: $localize`:@@downloads.bound.hex-term-bytes:bytes of the term in a request to Hex's API`,
-  hex_registry_bytes: $localize`:@@downloads.bound.hex-registry-bytes:decoded bytes of a Hex registry resource Quader renders`,
-  hex_upstream_bytes: $localize`:@@downloads.bound.hex-upstream-bytes:decoded bytes of a Hex registry resource of the upstream`,
+  hex_term_bytes: $localize`:@@downloads.bound.hex-term-bytes:the term in a request to Hex's API`,
+  hex_registry_bytes: $localize`:@@downloads.bound.hex-registry-bytes:a decoded Hex registry resource Quader renders`,
+  hex_upstream_bytes: $localize`:@@downloads.bound.hex-upstream-bytes:a decoded Hex registry resource of the upstream`,
   hex_upstream_fields: $localize`:@@downloads.bound.hex-upstream-fields:fields of a Hex registry resource of the upstream`,
-  hex_key_list_bytes: $localize`:@@downloads.bound.hex-key-list-bytes:bytes of a key list of a Hex upstream`,
-  hex_unknown_bytes: $localize`:@@downloads.bound.hex-unknown-bytes:bytes of the fields of a Hex package that Quader does not know`,
+  hex_key_list_bytes: $localize`:@@downloads.bound.hex-key-list-bytes:a key list of a Hex upstream`,
+  hex_unknown_bytes: $localize`:@@downloads.bound.hex-unknown-bytes:what a Hex package holds in fields Quader does not know`,
 });
 
 /** The words of a bound's key; null for a key the screen does not know (a bound added after it was built). */
@@ -380,7 +389,7 @@ export function boundWords(key: string): string | null {
 /** Every key the screen has words for, in the API's order. */
 export const BOUND_KEYS = Object.keys(boundWordsTable()) as readonly RemoteDownloadBoundKey[];
 
-/** Whether a bound counts bytes, which read as a size and never as a count (R-UI-300). */
+/** Whether a bound counts bytes, which read as a size and never as a count (R-UI-300): the last word of a key is its unit. */
 const countsBytes = (key: string): boolean => key.endsWith('_bytes');
 
 /** A bound's limit as a person reads it: bytes as a size, the time of a read in seconds, else the count. */
@@ -393,7 +402,7 @@ function limitText(b: Pick<RemoteDownloadBound, 'key' | 'limit'>): string {
  * What the answer had, as a person reads it. The reader of an archive stops where it crosses the bound, so its value says where it
  * stopped, not how much there is: "more than 100", never "101" (Q-CUR-317). A size that rounds to the limit's own reads the same way.
  */
-function reachedText(b: RemoteDownloadBound): string {
+function reachedText(b: Pick<RemoteDownloadBound, 'key' | 'limit' | 'value'>): string {
   const limit = limitText(b);
   const value = countsBytes(b.key) ? formatSize(b.value) : formatCount(b.value);
   return b.key.startsWith('archive_') || b.key.endsWith('_ratio') || value === limit
@@ -445,13 +454,11 @@ function fileSentence(key: RemoteDownloadBoundKey, limit: string): string | null
  * the settings page, a file's, and the time of a read, which the action **Retry** starts again.
  */
 function raisableSentence(b: RemoteDownloadBound): string | null {
-  const value = formatCount(b.value);
-  const limit = formatCount(b.limit);
   switch (b.key) {
     case 'repository_document_bytes':
-      return $localize`:@@downloads.why.bound-repository-document:Quader refused a document of the upstream: its size in bytes is ${value}:value:, more than the ${limit}:limit: the repository allows. A Maintainer or Owner can raise it through the API, as limits.maxMetadataBytes of the repository.`;
+      return $localize`:@@downloads.why.bound-repository-document:Quader refused a document of the upstream: its size is ${reachedText(b)}:value:, the repository allows at most ${limitText(b)}:limit:. A Maintainer or Owner can raise it through the API, as limits.maxMetadataBytes of the repository.`;
     case 'installation_document_bytes':
-      return $localize`:@@downloads.why.bound-installation-document:Quader refused a document of the upstream: its size in bytes is ${value}:value:, more than the ${limit}:limit: this installation allows. An operator can raise it as proxy.max_metadata_bytes; the repository's own limit cannot go above it.`;
+      return $localize`:@@downloads.why.bound-installation-document:Quader refused a document of the upstream: its size is ${reachedText(b)}:value:, this installation allows at most ${limitText(b)}:limit:. An operator can raise it as proxy.max_metadata_bytes; the repository's own limit cannot go above it.`;
     case 'read_seconds':
       return $localize`:@@downloads.why.read-time:Quader did not finish reading the file the upstream sent within ${limitText(b)}:limit:, so nothing was stored. No setting raises this limit; Retry reads it again.`;
     case 'repository_artifact_bytes':
@@ -463,7 +470,7 @@ function raisableSentence(b: RemoteDownloadBound): string | null {
   }
 }
 
-/** Who raises a bound, as the sentence after the refusal (Q-CUR-27530); null where the bound does not say, and then no remedy is named. */
+/** Who raises a bound, as the sentence after the refusal (Q-CUR-27530); null for a raiser this build does not know. */
 function raiserSentence(b: RemoteDownloadBound): ValueText | null {
   switch (b.raisedBy) {
     case 'nobody':
@@ -484,7 +491,7 @@ function raiserSentence(b: RemoteDownloadBound): ValueText | null {
 /**
  * Quader's own bound refused what the upstream sent (R-CUR-034): never the upstream's failure. "Quader refused what the upstream sent:
  * 10,001 layers of a model's manifest, more than Quader's limit of 10,000." An archive's and a file's bounds have sentences of their own;
- * a key the screen has no words for says the numbers without the bound's name. Who raises the bound follows where it says so.
+ * a key the screen has no words for says the numbers without the bound's name. Who raises the bound follows.
  */
 export function boundSentence(b: RemoteDownloadBound): ValueText {
   const raisable = raisableSentence(b);
@@ -503,14 +510,25 @@ export function readTimeSentence(f: Pick<FailureFacts, 'bound'>): ValueText | nu
     : null;
 }
 
-/** The refusal in the numbers of the bound, with its name where the screen knows the key. */
+/** The refusal in the numbers of the bound, with its name where the screen knows the key; a size that reads as the limit is not said. */
 function countedSentence(b: RemoteDownloadBound): string {
-  const value = formatCount(b.value);
-  const limit = formatCount(b.limit);
+  const limit = limitText(b);
+  const value = countsBytes(b.key) ? formatSize(b.value) : formatCount(b.value);
   const name = boundWords(b.key);
-  return name === null
-    ? $localize`:@@downloads.why.bound-unnamed:Quader refused what the upstream sent: ${value}:value:, more than Quader's limit of ${limit}:limit:.`
-    : $localize`:@@downloads.why.bound:Quader refused what the upstream sent: ${value}:value: ${name}:name:, more than Quader's limit of ${limit}:limit:.`;
+  if (name === null) {
+    return $localize`:@@downloads.why.bound-unnamed:Quader refused what the upstream sent: ${value}:value:, more than Quader's limit of ${limit}:limit:.`;
+  }
+  if (!countsBytes(b.key)) {
+    return $localize`:@@downloads.why.bound:Quader refused what the upstream sent: ${value}:value: ${name}:name:, more than Quader's limit of ${limit}:limit:.`;
+  }
+  if (b.key === 'decoder_window_bytes') {
+    return value === limit
+      ? $localize`:@@downloads.why.window-past:Quader refused the file the upstream sent: unpacking it needs more memory than Quader gives one file (more than ${limit}:limit:).`
+      : $localize`:@@downloads.why.window:Quader refused the file the upstream sent: unpacking it needs more memory than Quader gives one file (${value}:value:, at most ${limit}:limit:).`;
+  }
+  return value === limit
+    ? $localize`:@@downloads.why.size-past:Quader refused what the upstream sent: ${name}:what: is larger than Quader's limit of ${limit}:limit:.`
+    : $localize`:@@downloads.why.size:Quader refused what the upstream sent: ${name}:what: is ${value}:value:, more than Quader's limit of ${limit}:limit:.`;
 }
 
 /**

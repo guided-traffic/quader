@@ -269,7 +269,7 @@ func (z *zstdFrames) allocate(window int64) error {
 // than it or the content of a frame that was cut reaches back further, else the error itself.
 func (z *zstdFrames) refusal(err error, read int64) error {
 	if z.frame.over {
-		return windowTooLarge(fmt.Sprintf("a later frame of the stream declares a window of more than %d bytes", z.bound))
+		return windowTooLarge(fmt.Sprintf("a later frame of the stream declares a window of more than %d bytes", z.bound), z.bound, z.frame.window)
 	}
 	// The module has no error value for a match past the window. One past the content so far, or past the window the frame declares, is
 	// damage.
@@ -281,7 +281,7 @@ func (z *zstdFrames) refusal(err error, read int64) error {
 	if offset > z.limit {
 		return contentTooLarge(z.limit)
 	}
-	return windowTooLarge(fmt.Sprintf("the content needs a window of more than %d bytes to decompress", z.bound))
+	return windowTooLarge(fmt.Sprintf("the content needs a window of more than %d bytes to decompress", z.bound), z.bound, offset)
 }
 
 // zstdBlockHeader is what the three bytes before a block say (RFC 8878, 3.1.1.2).

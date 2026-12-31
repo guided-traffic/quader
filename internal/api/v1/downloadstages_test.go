@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/queue"
 )
@@ -42,7 +43,7 @@ func TestR_CUR_035_TheStagesOfAFailedDownload(t *testing.T) {
 			"a manifest above Quader's bound",
 			queue.Row{State: remotecuration.StateFailed, Failure: &remotecuration.Failure{
 				Class: remotecuration.ClassBound, Step: remotecuration.StepParse, Code: "ollama_manifest_invalid",
-				Bound: &remotecuration.FailureBound{Key: "model_layers", Limit: 10000, Value: 12000},
+				Bound: &remotecuration.FailureBound{Key: "model_layers", Limit: 10000, Value: 12000, RaisedBy: errs.RaisedByNobody},
 			}},
 			[5]string{stageFailed, stageNotReached, stageNotReached, stageNotReached, stageNotReached},
 			0, "ollama_manifest_invalid",
@@ -183,7 +184,7 @@ func TestR_CUR_035_TheStagesOfAFailedDownload(t *testing.T) {
 	t.Run("R-CUR-035 a failed plan carries the plan's exchange, a bound its facts", func(t *testing.T) {
 		row := queue.Row{State: remotecuration.StateFailed, Failure: &remotecuration.Failure{
 			Class: remotecuration.ClassBound, Step: remotecuration.StepParse, Code: "ollama_manifest_invalid", Received: 316007,
-			Bound: &remotecuration.FailureBound{Key: "model_layers", Limit: 10000, Value: 12000}, Exchanges: exchanges[:1],
+			Bound: &remotecuration.FailureBound{Key: "model_layers", Limit: 10000, Value: 12000, RaisedBy: errs.RaisedByNobody}, Exchanges: exchanges[:1],
 		}}
 		got := downloadStages(row, failureReader{})[0]
 		if got.Exchange == nil || got.Exchange["role"] != remotecuration.ExchangePlan {

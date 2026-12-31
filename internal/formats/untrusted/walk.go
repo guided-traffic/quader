@@ -52,7 +52,8 @@ func WalkText(doc []byte, sep string, max int, fn func(piece []byte) error, opts
 	}
 	for piece := range bytes.SplitSeq(doc, s) {
 		if w.pieceBytes > 0 && len(piece) > w.pieceBytes {
-			return TooLarge(fmt.Sprintf("one of the document's %s is longer than %d bytes", what, w.pieceBytes))
+			return TooLarge(fmt.Sprintf("one of the document's %s is longer than %d bytes", what, w.pieceBytes),
+				errs.WithBound(errs.BoundUpstreamDocumentLineBytes, int64(w.pieceBytes), int64(len(piece))))
 		}
 		if err := fn(piece); err != nil {
 			return err

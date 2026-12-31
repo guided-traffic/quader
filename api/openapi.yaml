@@ -61409,9 +61409,9 @@ components:
       additionalProperties: false
       description: |
         The bound of Quader's own that refused what the upstream sent (R-CUR-034): the key of what is counted, the most Quader takes,
-        what the answer had (of an archive, where the reader stopped), and who raises the bound with which setting. A remedy is there
-        only where `raisedBy` names one.
-      required: [key, limit, value]
+        what the answer had (of an archive, where the reader stopped), and who raises the bound with which setting. The last word of
+        the key is the unit of both numbers: `_bytes`, `_ratio` (times the packed size), else a count.
+      required: [key, limit, value, raisedBy]
       properties:
         key:
           $ref: "#/components/schemas/RemoteDownloadBoundKey"
@@ -61422,11 +61422,11 @@ components:
           type: integer
           format: int64
         raisedBy:
-          type: [string, "null"]
-          enum: [nobody, operator, repository, null]
+          type: string
+          enum: [nobody, operator, repository]
           description: |
             Who raises the bound: `nobody` (no setting does), an `operator` of the installation in its configuration, or a Maintainer or
-            Owner in the settings of the `repository`. Null or absent where the bound does not say.
+            Owner in the settings of the `repository`.
         setting:
           type: [string, "null"]
           description: The configuration key an operator raises, or the repository's field; null or absent where there is none.
@@ -61440,6 +61440,7 @@ components:
           - model_layers
           - model_list_children
           - model_manifest_bytes
+          - model_manifest_values
           - image_manifest_bytes
           - image_manifest_descriptors
           - upstream_document_bytes
@@ -61448,12 +61449,20 @@ components:
           - mirror_index_manifests
           - release_document_bytes
           - apk_decoded_bytes
+          - apk_index_bytes
           - gomod_bytes
           - module_zip_bytes
           - provenance_bytes
           - upstream_document_lines
           - upstream_document_values
           - upstream_list_entries
+          - upstream_document_depth
+          - upstream_document_line_bytes
+          - upstream_entry_bytes
+          - read_bytes
+          - decoder_window_bytes
+          - signature_bytes
+          - signature_packets
           - upstream_head_bytes
           - repository_document_bytes
           - installation_document_bytes

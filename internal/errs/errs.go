@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -355,6 +356,16 @@ func BoundOf(err error) (Bound, bool) {
 		}
 	}
 	return Bound{}, false
+}
+
+// BoundIs is the bound mark [BoundOf] finds in err where its key is one of keys: a reader that says in its own words what was crossed asks
+// for the bound it means, and passes any other on with its mark.
+func BoundIs(err error, keys ...BoundKey) (Bound, bool) {
+	b, ok := BoundOf(err)
+	if !ok || !slices.Contains(keys, b.Key) {
+		return Bound{}, false
+	}
+	return b, true
 }
 
 // RefusalOf finds what a reader of Quader's refused of an upstream's answer, whatever code the wrappers above it give their client

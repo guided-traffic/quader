@@ -95,7 +95,7 @@ func TestR_HEX_018_TheConnectionTestChecksNamesWithTheKeysOfTheForm(t *testing.T
 		"no key lists":              {settings: rooted, body: names(good), stage: StageKeys, code: ReasonKeyListAbsent, says: "hex.upstreamPublicKey instead"},
 		"key lists of other keys":   {settings: rooted, lists: without(pathKeysIntermediate, other.IntermediateList(4, year)), stage: StageKeys, code: ReasonKeyListUnverified, says: "hex.upstreamRootKeys", facts: []formats.ProbeFact{{Name: "expectedKey", Value: "upstream_root_keys"}}},
 		"an expired key list":       {settings: rooted, lists: without(pathKeysSigning, up.SigningList(7, now.Add(-time.Hour))), stage: StageKeys, code: ReasonKeyListExpired, says: "expired at"},
-		"a key list past its bound": {settings: rooted, lists: without(pathKeysSigning, make([]byte, registry.KeyListBytes+1)), stage: StageKeys, code: ReasonKeyListUnverified, says: "65536"},
+		"a key list past its bound": {settings: rooted, lists: without(pathKeysSigning, make([]byte, registry.KeyListBytes+1)), stage: StageKeys, code: ReasonKeyListUnverified, says: "64 KiB"},
 		"names another key signed": {
 			settings: rooted, lists: lists, header: fresh(good, soon), body: other.File(registry.ResourceNames, good), stage: StageNames,
 			code: ReasonNamesUnverified, says: "not signed by a key of its own key lists", facts: []formats.ProbeFact{{Name: "expectedKey", Value: "upstream_root_keys"}},

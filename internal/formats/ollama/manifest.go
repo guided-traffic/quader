@@ -178,7 +178,10 @@ func Parse(data []byte, mediaType string) (*Manifest, error) {
 		return nil, errManifestInvalid("The manifest is neither a model (" + TypeModel + ") nor a model list (" + TypeList + ").")
 	}
 	if err := untrusted.CheckJSON(data, untrusted.Limits{JSONDepth: maxDepth, JSONMembers: maxValues}); err != nil {
-		return nil, tooLarge(errs.WithCause(err))
+		if b, over := errs.BoundIs(err, errs.BoundUpstreamDocumentValues); over {
+			return nil, tooLarge(errs.WithBound(errs.BoundModelManifestValues, b.Limit, b.Value))
+		}
+		return nil, tooLarge(errs.WithCause(err)) // its depth
 	}
 	root, err := readTree(data)
 	if err != nil {
@@ -494,12 +497,12 @@ func (r *treeReader) value() (node, error) {
 		return node{}, invalidf("it is not valid JSON")
 	}
 	if r.values++; r.values > maxValues {
-		return node{}, tooLarge()
+		return node{}, tooLarge(errs.WithBound(errs.BoundModelManifestValues, maxValues, int64(r.values)))
 	}
 	switch t := tok.(type) {
 	case json.Delim:
 		if r.depth++; r.depth > maxDepth {
-			return node{}, tooLarge()
+			return node{}, tooLarge(errs.WithBound(errs.BoundUpstreamDocumentDepth, maxDepth, int64(r.depth)))
 		}
 		defer func() { r.depth-- }()
 		if t == '{' {

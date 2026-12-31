@@ -194,7 +194,8 @@ func TestR_STOR_019_ACopysFailedFetchSaysWhoseItWasAndWhetherACopyCanHelp(t *tes
 		_, err := copyFetch(t, t.Context(), answers(errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "x", errs.WithBound(errs.BoundInstallationDocumentBytes, 10, 20))), holdingEngine{})
 		refused := (*files.CopyFetchRefused)(nil)
 		if !errors.As(err, &refused) || refused.Fetch.Bound == nil || refused.Fetch.Bound.Limit != 10 || refused.Fetch.Bound.Value != 20 ||
-			refused.Fetch.Side != remotecuration.SideQuader || !strings.Contains(refused.Text, "Quader does not take this: 20 ") {
+			refused.Fetch.Side != remotecuration.SideQuader ||
+			!strings.Contains(refused.Text, "Quader does not take this: a document this installation limits is 20 bytes, more than the 10 bytes it reads.") {
 			t.Errorf("%v", err)
 		}
 	})

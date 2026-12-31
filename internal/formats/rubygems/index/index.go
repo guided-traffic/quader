@@ -20,6 +20,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemfile"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -102,7 +103,8 @@ func (v Versions) Render() []byte {
 func ParseVersionsLine(line string) (VersionsLine, error) {
 	line = strings.TrimSuffix(line, "\n")
 	if len(line) > MaxLineBytes {
-		return VersionsLine{}, untrusted.TooLarge(fmt.Sprintf("a line of versions is larger than %d bytes", MaxLineBytes))
+		return VersionsLine{}, untrusted.TooLarge(fmt.Sprintf("a line of versions is larger than %d bytes", MaxLineBytes),
+			errs.WithBound(errs.BoundUpstreamDocumentLineBytes, MaxLineBytes, int64(len(line))))
 	}
 	fields := strings.SplitN(line, " ", 3)
 	switch {
@@ -343,7 +345,8 @@ func compareVersions(a, b string) int {
 func ParseInfoLine(line string) (InfoLine, error) {
 	line = strings.TrimSuffix(line, "\n")
 	if len(line) > MaxLineBytes {
-		return InfoLine{}, untrusted.TooLarge(fmt.Sprintf("a line of info is larger than %d bytes", MaxLineBytes))
+		return InfoLine{}, untrusted.TooLarge(fmt.Sprintf("a line of info is larger than %d bytes", MaxLineBytes),
+			errs.WithBound(errs.BoundUpstreamDocumentLineBytes, MaxLineBytes, int64(len(line))))
 	}
 	head, rest, _ := strings.Cut(line, " ")
 	var l InfoLine

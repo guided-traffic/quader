@@ -150,8 +150,9 @@ func TestR_APK_015_AnIndexIsHeldToItsSizesAlone(t *testing.T) {
 	if ix, err := readIndex(doc.Bytes()); err != nil || len(ix.Packages) != len(pkgs) {
 		t.Errorf("an index within its sizes: %v", err)
 	}
-	if _, err := OpenIndex(bytes.NewReader(doc.Bytes()), untrusted.Limits{UncompressedBytes: 700 << 10}, nil); !untrusted.IsTooLarge(err) {
-		t.Errorf("an ADB block past its bytes: %v, want 413", err)
+	_, err := OpenIndex(bytes.NewReader(doc.Bytes()), untrusted.Limits{UncompressedBytes: 700 << 10}, nil)
+	if b, ok := errs.BoundIs(err, errs.BoundAPKIndexBytes); !untrusted.IsTooLarge(err) || !ok || b.Limit != 700<<10 || b.Value <= b.Limit {
+		t.Errorf("an ADB block past its bytes: %v, bound %+v, want 413 with the index's bound", err, b)
 	}
 
 	pkg := bytes.NewBufferString("ADBd")
@@ -162,7 +163,7 @@ func TestR_APK_015_AnIndexIsHeldToItsSizesAlone(t *testing.T) {
 	if _, err := ReadPackage(pkg, limits, nil); !untrusted.IsTooLarge(err) || !strings.Contains(err.Error(), "compresses by more than 100:1") {
 		t.Errorf("a package of the same block: %v, want it refused by its ratio", err)
 	}
-	// A package is an archive, whose bound a failed download names (R-CUR-034); an index is a document.
+	// A package is an archive, and its bounds are an archive's (R-CUR-034).
 	for _, c := range []struct {
 		lim   untrusted.Limits
 		key   errs.BoundKey

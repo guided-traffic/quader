@@ -263,12 +263,12 @@ unit `TestR_COMPOSER_005_TheVersionsOfAListAreBoundedTogether`, `TestR_COMPOSER_
   package is deprecated (R-COMPOSER-012).
 - **Bounds** (R-ARCH-028). A few bytes of a minified document can stand for a whole entry, so an upstream's document is bounded as expanded
   too (Q-COMPOSER-56); each entry is counted before it is built. A document past a bound answers `502`, and the failed download names
-  Quader's bound (R-CUR-034), except for the bound of one entry, which has no key:
+  Quader's bound (R-CUR-034):
 
   | Of an upstream's document | Bound | Key | Largest read [V-live] |
   |---|---|---|---|
   | its versions | 20,000, on an upload as well | `upstream_list_entries` | 2,588 (`aws/aws-sdk-php`) |
-  | one entry, as read and as expanded | 1 MiB | – | – |
+  | one entry, as read and as expanded | 1 MiB | `upstream_entry_bytes` | – |
   | the members of all entries as expanded | 1,000,000 | `upstream_document_values` | 50,803 (`aws/aws-sdk-php`) |
   | the text of all entries as expanded | 64 MiB | `upstream_document_bytes` | 7.48 MB (`laravel/framework`) |
 

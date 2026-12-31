@@ -6,8 +6,8 @@ import { settleAct } from './settle';
 /**
  * The tab Downloads of a NuGet remote whose files crossed limits of Quader's own (R-CUR-034, R-UI-299): an archive past the ratio, which
  * no setting raises; one past the entries, which an operator raises; a file above the repository's limit, above the installation's and
- * above the spool; a refusal that names no limit; an archive whose content Quader refuses; and a file that is not read
- * in time. The rows are answered in the browser as the API answers them to the session's reader. Nothing is changed on the server.
+ * above the spool; a refusal that names no limit; an archive whose content Quader refuses; a file that is not read
+ * in time; a document nested too deep; one with an entry that is too large; and a file whose reader would need too much memory. The rows are answered in the browser as the API answers them to the session's reader. Nothing is changed on the server.
  */
 
 type Row = Schema<'RemoteDownload'>;
@@ -51,21 +51,21 @@ function limitRows(): Row[] {
       step: 'body',
       bound: { key: 'repository_artifact_bytes', limit: 500 * MiB, value: 1_288_490_188, raisedBy: 'repository', setting: 'limits.maxArtifactBytes' },
       detail:
-        'Quader does not take this: 1,288,490,188 bytes of a file the repository limits, more than the 524,288,000 it reads. ' +
+        'Quader does not take this: a file the repository limits is 1.2 GiB, more than the 500 MiB it reads. ' +
         "A Maintainer or Owner can raise the limit in the repository's settings (limits.maxArtifactBytes). Another attempt ends the same.",
     }),
     refused(4, 'Contoso.Speech.Models', '4.1.0', 0, {
       step: 'body',
       bound: { key: 'installation_artifact_bytes', limit: 10 * GiB, value: 12_455_405_158, raisedBy: 'repository', setting: 'limits.maxArtifactBytes' },
       detail:
-        'Quader does not take this: 12,455,405,158 bytes of a file this installation limits, more than the 10,737,418,240 it reads. ' +
+        'Quader does not take this: a file this installation limits is 11.6 GiB, more than the 10 GiB it reads. ' +
         "A Maintainer or Owner can raise the limit in the repository's settings (limits.maxArtifactBytes). Another attempt ends the same.",
     }),
     refused(5, 'Contoso.Speech.Models.Large', '4.1.0', 0, {
       step: 'body',
       bound: { key: 'spool_bytes', limit: 20 * GiB, value: 27_917_287_424, raisedBy: 'operator', setting: 'storage.spool.max_bytes' },
       detail:
-        'Quader does not take this: 27,917,287,424 bytes of a file in the whole spool of a replica, more than the 21,474,836,480 it reads. ' +
+        'Quader does not take this: a file in the whole spool of a replica is 26 GiB, more than the 20 GiB it reads. ' +
         'An operator can raise the limit as storage.spool.max_bytes. Another attempt ends the same.',
     }),
     refused(6, 'Contoso.Reporting.Templates', '1.4.2', 7_340_032, {
@@ -83,6 +83,18 @@ function limitRows(): Row[] {
       retry: { decision: 'none', reason: 'attempts_spent', at: null },
       detail: 'Quader did not finish reading the file within 30 s, so nothing was stored. No setting raises this limit; another attempt reads it again.',
     }), attempts: 5 },
+    refused(9, 'Contoso.Telemetry.Schema', '5.0.0', 184_320, {
+      bound: { key: 'upstream_document_depth', limit: 64, value: 65, raisedBy: 'nobody', setting: null },
+      detail: 'Quader does not take this: 65 nested levels in one document of the upstream, more than the 64 it reads. No setting raises this limit. Another attempt ends the same.',
+    }),
+    refused(10, 'Contoso.Payments.Client', '8.3.0', 31_457_280, {
+      bound: { key: 'upstream_entry_bytes', limit: 16 * MiB, value: 20 * MiB, raisedBy: 'nobody', setting: null },
+      detail: 'Quader does not take this: one entry of a document of the upstream is 20 MiB, more than the 16 MiB it reads. No setting raises this limit. Another attempt ends the same.',
+    }),
+    refused(11, 'Contoso.Fonts.Variable', '2.6.0', 9_437_184, {
+      bound: { key: 'decoder_window_bytes', limit: 64 * MiB, value: 512 * MiB, raisedBy: 'nobody', setting: null },
+      detail: 'Quader does not take this: the memory a compressed file asks its reader for is 512 MiB, more than the 64 MiB it reads. No setting raises this limit. Another attempt ends the same.',
+    }),
   ];
 }
 
@@ -116,7 +128,7 @@ export async function* downloadsLimitsWalk(p: Page): AsyncGenerator<string> {
     await p.locator(opener(n)).click();
     await settleAct(p);
   };
-  for (const [name, a, b] of [['archive', 1, 2], ['size', 3, 5], ['unnamed', 6, 7], ['time', 1, 8]] as const) {
+  for (const [name, a, b] of [['archive', 1, 2], ['size', 3, 5], ['unnamed', 6, 7], ['time', 1, 8], ['document', 9, 10], ['memory', 5, 11]] as const) {
     await toggle(a);
     await toggle(b);
     await expect(p.locator('main quader-remote-downloads .collapse-region.open [data-testid="download-stages"]')).toHaveCount(2);

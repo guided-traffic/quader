@@ -182,7 +182,7 @@ function boundFailure(): RemoteDownloadFailure {
     side: 'quader',
     step: 'parse',
     code: 'ollama_manifest_invalid',
-    bound: { key: 'model_layers', limit: 10_000, value: 10_001 },
+    bound: { key: 'model_layers', limit: 10_000, value: 10_001, raisedBy: 'nobody' },
     retry: { decision: 'none', reason: 'repeats', at: null },
     file: null,
     address: 'https://registry.ollama.ai/v2/library/muse-glimmer-1.5/manifests/30b-mlx-bf16',
@@ -309,7 +309,7 @@ describe('The tab Downloads of a remote repository', () => {
     });
     const bound = rowOf(root, 'library/muse-glimmer-1.5');
     expect(text(bound.querySelector('.failure-line')!)).toBe(
-      "Quader refused what the upstream sent: 10,001 layers of a model's manifest, more than Quader's limit of 10,000.",
+      "Quader refused what the upstream sent: 10,001 layers of a model's manifest, more than Quader's limit of 10,000. No setting raises this limit.",
     );
     expect(text(bound)).not.toContain('upstream answered');
     expect(text(bound)).toContain('Not retried: every attempt would end the same');

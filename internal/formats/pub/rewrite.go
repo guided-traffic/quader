@@ -172,7 +172,7 @@ func readUpstreamListing(m *workmem.Meter, doc []byte, name string) (*upstreamLi
 			err = untrusted.Refused("the document holds data after its first value")
 		}
 	}
-	_, over := errs.BoundOf(err)
+	_, over := errs.BoundIs(err, errs.BoundUpstreamListEntries)
 	switch {
 	case over:
 		return nil, notAListing(name, "it has more than "+strconv.Itoa(maxListedVersions)+" versions or members, the most a pub remote reads", errs.WithCause(err))

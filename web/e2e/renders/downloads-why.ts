@@ -59,7 +59,7 @@ function failedTags(): Version[] {
         at: at(-6),
         failure: failure({
           class: 'bound', step: 'parse', code: 'upstream_failed', status: 200, received: 316_007, at: at(-6),
-          bound: { key: 'model_layers', limit: 10_000, value: 10_001 }, retry: { decision: 'none', reason: 'repeats', at: null },
+          bound: { key: 'model_layers', limit: 10_000, value: 10_001, raisedBy: 'nobody' }, retry: { decision: 'none', reason: 'repeats', at: null },
           address: `${ollama}/library/muse-glimmer-1.5/manifests/30b-mlx-bf16`,
         }),
       },
@@ -233,10 +233,10 @@ export function mirrorFailureItems(): Schema<'MirrorFailure'>[] {
       at: at(-11),
       failure: of(failure({
         class: 'bound', side: 'quader', step: 'parse', code: 'upstream_failed', address: `${registry}/@types%2fnode`, status: 200, received: 71_303_168,
-        bound: { key: 'json_document_bytes', limit: 67_108_864, value: 71_303_168 },
+        bound: { key: 'json_document_bytes', limit: 67_108_864, value: 71_303_168, raisedBy: 'nobody' },
         retry: { decision: 'none', reason: 'repeats', at: null }, trace: '0af7651916cd43dd8448eb211c80319c', at: at(-11),
         exchanges: [exchange({ role: 'plan', address: `${registry}/@types%2fnode`, contentType: 'application/json', received: 71_303_168, ms: 6_208 })],
-        detail: 'Quader refused what the upstream sent: 71303168 bytes of a JSON document of the upstream, more than the 67108864 Quader takes. Another attempt ends the same.',
+        detail: 'Quader does not take this: a JSON document of the upstream is 68 MiB, more than the 64 MiB it reads. No setting raises this limit. Another attempt ends the same.',
       })),
     },
     {

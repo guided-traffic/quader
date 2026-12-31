@@ -482,7 +482,8 @@ func (r *Reader) value(max int) ([]byte, error) {
 	var out []byte
 	err := r.scan(func(p []byte) error {
 		if len(out)+len(p) > max {
-			return untrusted.TooLarge(fmt.Sprintf("a value of the classic index is larger than %d bytes", max))
+			return untrusted.TooLarge(fmt.Sprintf("a value of the classic index is larger than %d bytes", max),
+				errs.WithBound(errs.BoundUpstreamEntryBytes, int64(max), int64(len(out)+len(p))))
 		}
 		out = append(out, p...)
 		return nil
@@ -569,7 +570,8 @@ func (v *valueEnd) find(p []byte) (n int, done bool, err error) {
 			v.inString = true
 		case c == '{' || c == '[':
 			if v.depth++; v.depth > v.maxDepth {
-				return i, false, untrusted.TooLarge(fmt.Sprintf("the classic index is nested deeper than %d levels", v.maxDepth))
+				return i, false, untrusted.TooLarge(fmt.Sprintf("the classic index is nested deeper than %d levels", v.maxDepth),
+					errs.WithBound(errs.BoundUpstreamDocumentDepth, int64(v.maxDepth), int64(v.depth)))
 			}
 		case c == '}' || c == ']':
 			if v.depth--; v.depth == 0 {

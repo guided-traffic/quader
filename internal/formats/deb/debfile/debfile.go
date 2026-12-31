@@ -193,7 +193,8 @@ func (r *ratioReader) Read(p []byte) (int, error) {
 	n, err := r.out.Read(p)
 	r.read += int64(n)
 	if r.read > r.ratio*r.in.n+ratioSlack {
-		return n, untrusted.TooLarge(fmt.Sprintf("the control archive compresses by more than %d:1", r.ratio))
+		return n, untrusted.TooLarge(fmt.Sprintf("the control archive compresses by more than %d:1", r.ratio),
+			untrusted.PastRatio(int(r.ratio), r.read, r.in.n))
 	}
 	return n, err
 }
@@ -243,7 +244,8 @@ func walkControl(member io.Reader, ext string, lim untrusted.Limits, visit func(
 			return tarError(err)
 		}
 		if entries > lim.Entries {
-			return untrusted.TooLarge(fmt.Sprintf("the control archive holds more than %d entries", lim.Entries))
+			return untrusted.TooLarge(fmt.Sprintf("the control archive holds more than %d entries", lim.Entries),
+				errs.WithBound(errs.BoundArchiveEntries, int64(lim.Entries), int64(entries)))
 		}
 		if err := visit(h, tr); err != nil {
 			return err
@@ -265,7 +267,8 @@ func controlFile(member io.Reader, ext string, lim untrusted.Limits) ([]byte, er
 			return invalid("the control archive holds control twice")
 		}
 		if h.Size > lim.ManifestEntryBytes {
-			return untrusted.TooLarge("the control file is larger than 1 MiB")
+			return untrusted.TooLarge("the control file is larger than 1 MiB",
+				errs.WithBound(errs.BoundArchiveEntryBytes, lim.ManifestEntryBytes, h.Size))
 		}
 		file, err = io.ReadAll(io.LimitReader(content, lim.ManifestEntryBytes+1))
 		if err != nil {

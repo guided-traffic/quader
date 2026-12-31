@@ -12,6 +12,7 @@ import (
 	"io"
 	"math"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -136,7 +137,8 @@ func newZchunk(r io.Reader, max int64) (io.Reader, error) {
 	case z.chunk.size == 0:
 		return z, nil
 	case z.chunk.plainSize > maxZckDict:
-		return nil, untrusted.TooLarge(fmt.Sprintf("its dictionary is larger than %d bytes", maxZckDict))
+		return nil, untrusted.TooLarge(fmt.Sprintf("its dictionary is larger than %d bytes", maxZckDict),
+			errs.WithBound(errs.BoundReadBytes, maxZckDict, z.chunk.plainSize))
 	}
 	dict, err := io.ReadAll(z.content)
 	if err != nil {
@@ -169,7 +171,8 @@ func openZchunk(r *bufio.Reader, max int64) (*zchunk, error) {
 		return nil, errZckHeader
 	}
 	if size > maxZckHeader {
-		return nil, untrusted.TooLarge(fmt.Sprintf("its header is larger than %d bytes", maxZckHeader))
+		return nil, untrusted.TooLarge(fmt.Sprintf("its header is larger than %d bytes", maxZckHeader),
+			errs.WithBound(errs.BoundReadBytes, maxZckHeader, size))
 	}
 	h := fileSum.hash()
 	n := len(lead) - len(f)
@@ -224,7 +227,7 @@ func (z *zchunk) header(f zckFields, max int64) error {
 	case !ok || len(f) > 0:
 		return errZckHeader
 	case total > max:
-		return untrusted.TooLarge(fmt.Sprintf("the content is larger than %d bytes", max))
+		return untrusted.TooLarge(fmt.Sprintf("the content is larger than %d bytes", max), errs.WithBound(errs.BoundReadBytes, max, total))
 	}
 	return nil
 }

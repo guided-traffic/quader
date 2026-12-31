@@ -984,12 +984,12 @@ func retryView(r *remotecuration.Retry) any {
 	return map[string]any{"decision": r.Decision, "reason": r.Reason, "at": nullTime(r.At)}
 }
 
-// boundView is the bound of Quader's a failure names, with who raises it where the bound says so (R-CUR-034); nil for none.
+// boundView is the bound of Quader's a failure names, with who raises it (R-CUR-034); nil for none.
 func boundView(b *remotecuration.FailureBound) any {
 	if b == nil {
 		return nil
 	}
-	return map[string]any{"key": b.Key, "limit": b.Limit, "value": b.Value, "raisedBy": nullString(string(b.RaisedBy)), "setting": nullString(b.Setting)}
+	return map[string]any{"key": b.Key, "limit": b.Limit, "value": b.Value, "raisedBy": string(b.RaisedBy), "setting": nullString(b.Setting)}
 }
 
 // rowFailure is a row's failure as GET downloads/{id} answers it (R-CUR-036): whole, with the stages composed from the row (R-CUR-035).

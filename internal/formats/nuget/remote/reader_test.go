@@ -183,3 +183,26 @@ func TestR_NUGET_047_AStoredFeedIsToldFromAListByItsFirstBytes(t *testing.T) {
 		}
 	}
 }
+
+// TestR_CUR_034_ADocumentNestedTooDeepIsNoListTooLong: a reader that says how many entries it reads says so of the entries alone: a
+// document of one entry nested deeper than Quader reads names the levels, with the mark a failed download takes. Microseconds, 200 bytes.
+func TestR_CUR_034_ADocumentNestedTooDeepIsNoListTooLong(t *testing.T) {
+	deep := strings.Repeat("[", 65) + strings.Repeat("]", 65)
+	m := NewMeter(t.Context())
+	for what, read := range map[string]func() error{
+		"registration index":  func() error { _, err := ParseIndex([]byte(`{"items":`+deep+`}`), 1<<20, m); return err },
+		"registration page":   func() error { _, err := ParsePage([]byte(`{"items":`+deep+`}`), 1<<20, m); return err },
+		"version list":        func() error { _, err := VersionListBounded([]byte(`{"versions":`+deep+`}`), 1<<20, 9, m); return err },
+		"vulnerability index": func() error { _, err := ParseVulnIndex([]byte(deep), 1<<20, m); return err },
+		"service index": func() error {
+			_, err := ParseDiscovery([]byte(`{"version":"3.0.0","resources":` + deep + `}`))
+			return err
+		},
+	} {
+		err := read()
+		e, _ := errs.As(err)
+		if _, ok := errs.BoundIs(err, errs.BoundUpstreamDocumentDepth); !ok || e == nil || strings.Contains(e.Detail, "more than") || !strings.Contains(e.Detail, "nested deeper than 64 levels") {
+			t.Errorf("R-CUR-034 the %s nested too deep is refused with %v", what, err)
+		}
+	}
+}

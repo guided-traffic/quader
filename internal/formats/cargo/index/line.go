@@ -116,7 +116,8 @@ func (l Line) Encode() ([]byte, error) {
 // read as Cargo reads them: by their exact names, a line that names one twice not at all, unknown ones passed (Q-CARGO-740).
 func ParseLine(data []byte) (Line, error) {
 	if int64(len(data)) > MaxLineBytes {
-		return Line{}, untrusted.TooLarge(fmt.Sprintf("the line is larger than %d bytes", MaxLineBytes))
+		return Line{}, untrusted.TooLarge(fmt.Sprintf("the line is larger than %d bytes", MaxLineBytes),
+			errs.WithBound(errs.BoundUpstreamDocumentLineBytes, MaxLineBytes, int64(len(data))))
 	}
 	members, err := untrusted.JSONObject(bytes.TrimSuffix(data, []byte("\n")), untrusted.Limits{DocumentBytes: MaxLineBytes})
 	if err != nil {

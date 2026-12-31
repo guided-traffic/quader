@@ -116,7 +116,7 @@ func (l *limitReader) Read(p []byte) (int, error) {
 func (l *limitReader) over() error { return contentTooLarge(l.max) }
 
 func contentTooLarge(max int64) error {
-	return TooLarge(fmt.Sprintf("the content is larger than %d bytes", max))
+	return TooLarge(fmt.Sprintf("the content is larger than %d bytes", max), errs.WithBound(errs.BoundReadBytes, max, max+1))
 }
 
 // ReadAll reads r to its end and fails with TooLarge when it holds more than max

@@ -198,9 +198,9 @@ func (d *decoder) pay() error {
 func (d *decoder) wrap(err error) error {
 	var e *errs.Error
 	if errors.As(err, &e) {
-		if _, marked := errs.BoundOf(err); e.Kind == errs.TooLarge && !marked && errors.Unwrap(e) == nil {
+		if _, over := errs.BoundIs(err, errs.BoundReadBytes); over {
 			// The inflated stream's reader stopped one byte past Limits.Bytes: the same bound as a declared count past it. A
-			// decompressor's window past its bound (untrusted.ErrWindow, its cause) is no count of the stream and stays as it is.
+			// decompressor's window past its bound is no count of the stream and stays as it is.
 			return tooLarge(e.Detail, ErrBytes, errs.WithBound(errs.BoundRDSInflatedBytes, d.lim.Bytes, d.lim.Bytes+1))
 		}
 		return err

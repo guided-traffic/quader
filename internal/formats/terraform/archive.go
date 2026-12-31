@@ -138,7 +138,8 @@ func checkZipNames(z *untrusted.ZipReader, l untrusted.Limits) ([]string, error)
 				return nil, err
 			}
 			if total += e.Size; total > l.StreamBytes {
-				return nil, untrusted.TooLarge("the archive expands to more than the bound of a module")
+				return nil, untrusted.TooLarge("the archive expands to more than the bound of a module",
+					errs.WithBound(errs.BoundArchiveUnpackedBytes, l.StreamBytes, total))
 			}
 		}
 		out = append(out, name)

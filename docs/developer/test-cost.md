@@ -11363,3 +11363,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `mirror` | `TestR_REPO_053_AnotherAddressClearsTheStateInTheUpdate`: an installation and one web replica, two state rows, a few names | 3.6 s, nearly all of it the installation and the replica | below 1 KB | 3.6 s, in the leg of `mirror` |
 
 No client and no end-to-end case. With 25 formats the same.
+
+## 668. What a key for every bound of a document's reader adds (SRF-BOUNDKEYS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | `TestR_CUR_034_EveryLimitOfADocumentReaderNamesItself`: a table over the limits of the shared readers | 0.01 s | documents of at most some kilobytes | none measurable |
+| Unit, `internal/formats/composer`, `conda`, `nuget/remote`, `ollama`, `apk` | the bound a remote's document names, as rows of the tests that cross it | below 0.02 s together | below 100 KB, generated | none measurable |
+| Unit, `internal/errs`, `internal/remotecuration` | a size and a count in words; the census of the marks reads the calls of `untrusted.TooLarge` too | 0.4 s more than before | the sources | the unit leg, below 1 s |
+| Vitest | the sentences by unit and ending, in both languages | below 0.05 s | none | none measurable |
+| Renders | three rows more and two states more of `remote-downloads-limits` | about 2 s a pass of a scheme | answers of 3 KB | one part of the renders, some seconds |
+
+No integration and no end-to-end case. A further format takes the keys of the shared readers and adds rows for its own.

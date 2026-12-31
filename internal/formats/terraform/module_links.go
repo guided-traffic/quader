@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -81,7 +82,8 @@ func (t *linkTree) add(name string, n treeNode) error {
 	}
 	t.nodes[name] = n
 	if t.bytes += n.size; t.bytes > t.maxBytes {
-		return untrusted.TooLarge("the repository's files are larger than " + strconv.FormatInt(t.maxBytes, 10) + " bytes together")
+		return untrusted.TooLarge("the repository's files are larger than "+strconv.FormatInt(t.maxBytes, 10)+" bytes together",
+			errs.WithBound(errs.BoundArchiveUnpackedBytes, t.maxBytes, t.bytes))
 	}
 	return nil
 }
@@ -95,7 +97,8 @@ func (t *linkTree) addLink(name, target string) error {
 		return invalidArchive("The entry " + quotePath(name) + " is a link without a usable target.")
 	}
 	if t.targets += int64(len(target)); t.targets > maxLinkTargets {
-		return untrusted.TooLarge("the targets of the repository's links are larger than " + strconv.Itoa(maxLinkTargets) + " bytes together")
+		return untrusted.TooLarge("the targets of the repository's links are larger than "+strconv.Itoa(maxLinkTargets)+" bytes together",
+			errs.WithBound(errs.BoundArchiveNameBytes, maxLinkTargets, t.targets))
 	}
 	t.links[name] = &treeLink{name: name, target: target}
 	return nil
@@ -160,10 +163,12 @@ func (t *linkTree) resolve(ctx context.Context) (map[string][]linkCopy, leftOut,
 		var out []linkCopy
 		if err := t.expand(k, k.name, func(c linkCopy) error {
 			if entries++; entries > t.maxEntries {
-				return untrusted.TooLarge("the repository holds more than " + strconv.Itoa(t.maxEntries) + " entries with what its links name")
+				return untrusted.TooLarge("the repository holds more than "+strconv.Itoa(t.maxEntries)+" entries with what its links name",
+					errs.WithBound(errs.BoundArchiveEntries, int64(t.maxEntries), int64(entries)))
 			}
 			if bytes += c.node.size; bytes > t.maxBytes {
-				return untrusted.TooLarge("the repository's files are larger than " + strconv.FormatInt(t.maxBytes, 10) + " bytes together with what its links name")
+				return untrusted.TooLarge("the repository's files are larger than "+strconv.FormatInt(t.maxBytes, 10)+" bytes together with what its links name",
+					errs.WithBound(errs.BoundArchiveUnpackedBytes, t.maxBytes, bytes))
 			}
 			if len(c.name) > untrusted.MaxNameBytes {
 				return invalidArchive("The entry " + quotePath(k.name) + " is a link to " + quotePath(k.target) + ", where a name gets longer than " +

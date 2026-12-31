@@ -38,7 +38,7 @@ func CheckXML(data []byte, l Limits) error {
 		case xml.StartElement:
 			depth++
 			if depth > l.XMLDepth {
-				return TooLarge(fmt.Sprintf("the document is nested deeper than %d elements", l.XMLDepth))
+				return tooDeep("the document is nested deeper than %d elements", l.XMLDepth)
 			}
 		case xml.EndElement:
 			depth--

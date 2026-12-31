@@ -294,8 +294,9 @@ func TestR_APK_015_AnIndexIsHeldToItsSizesAlone(t *testing.T) {
 	if ix, err := read(doc.Bytes()); err != nil || len(ix.Packages) != len(pkgs) {
 		t.Errorf("an index within its sizes: %v", err)
 	}
-	if _, err := Open(doc.Bytes(), untrusted.Limits{UncompressedBytes: 800 << 10}); !untrusted.IsTooLarge(err) {
-		t.Errorf("an index past its uncompressed bytes: %v, want 413", err)
+	_, err := Open(doc.Bytes(), untrusted.Limits{UncompressedBytes: 800 << 10})
+	if b, ok := errs.BoundIs(err, errs.BoundAPKIndexBytes); !untrusted.IsTooLarge(err) || !ok || b.Limit != 800<<10 || b.Value != 800<<10+1 {
+		t.Errorf("an index past its uncompressed bytes: %v, bound %+v, want 413 with the index's bound", err, b)
 	}
 
 	signature := func(zeros int) []byte {
@@ -313,8 +314,9 @@ func TestR_APK_015_AnIndexIsHeldToItsSizesAlone(t *testing.T) {
 	if _, err := Open(slices.Concat(signature(20<<10), index), limits); err != nil {
 		t.Errorf("a signature in a record of tar's: %v", err)
 	}
-	if _, err := Open(slices.Concat(signature(apkfile.MaxSignatureBytes+8<<10), index), limits); !untrusted.IsTooLarge(err) {
-		t.Errorf("a signature member past a signature's bytes: %v, want 413", err)
+	_, err = Open(slices.Concat(signature(apkfile.MaxSignatureBytes+8<<10), index), limits)
+	if b, ok := errs.BoundIs(err, errs.BoundSignatureBytes); !untrusted.IsTooLarge(err) || !ok || b.Value <= b.Limit {
+		t.Errorf("a signature member past a signature's bytes: %v, bound %+v, want 413 with the signature's bound", err, b)
 	}
 }
 

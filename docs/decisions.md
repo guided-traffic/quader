@@ -20870,10 +20870,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-208 questions on [spec/remote-curation.md](spec/remote-curation.md).
+209 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 208 questions</summary>
+<summary>Q-CUR: 209 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21085,6 +21085,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-36950](spec/remote-curation.md#q-cur-36950--an-ask-needs-read-of-the-artifact-it-asks-for) | An ask needs read of the artifact it asks for | Decided by the development agent on 2026-12-30 (package SRF-REQUESTFETCH-1), selected from the options below | (a). | — |
 | [Q-CUR-46470](spec/remote-curation.md#q-cur-46470--what-a-reader-of-quaders-refuses-is-quaders-refusal-whatever-its-wrapper-says) | What a reader of Quader's refuses is Quader's refusal, whatever its wrapper says | Decided by the development agent on 2026-12-30 | (a) The verdict is read once, where a failure is described, through the cause chain, with one mark for a rule that has no reader's error as its cause | — |
 | [Q-CUR-46530](spec/remote-curation.md#q-cur-46530--a-lookup-says-whether-the-caller-may-download-the-package) | A lookup says whether the caller may download the package | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-CUR-56420](spec/remote-curation.md#q-cur-56420--a-reader-names-the-bound-it-means-and-the-last-word-of-a-key-is-its-unit) | A reader names the bound it means, and the last word of a key is its unit | Decided by the development agent on 2026-12-31 | (a) in each. | — |
 
 </details>
 

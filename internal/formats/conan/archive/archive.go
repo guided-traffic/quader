@@ -236,7 +236,7 @@ func (ms *Members) linked(ctx context.Context, links map[string]string) error {
 		}
 		return "", false
 	}
-	res := resolver{links: links, left: bounds.linkWork}
+	res := resolver{links: links, work: bounds.linkWork, left: bounds.linkWork}
 	for i, m := range ms.Members {
 		if !m.Link {
 			continue
@@ -263,13 +263,15 @@ func (ms *Members) linked(ctx context.Context, links map[string]string) error {
 // archive and not on the load of the host.
 type resolver struct {
 	links map[string]string
+	work  int64 // the budget, of which left is what is not spent
 	left  int64
 }
 
 // spend takes a lookup or a join of n bytes from the budget.
 func (r *resolver) spend(n int) error {
 	if r.left -= int64(n) + linkStep; r.left < 0 {
-		return untrusted.TooLarge("its links take more work to resolve than Quader does for one archive")
+		return untrusted.TooLarge("its links take more work to resolve than Quader does for one archive",
+			errs.WithBound(errs.BoundArchiveLinkBytes, r.work, r.work-r.left))
 	}
 	return nil
 }

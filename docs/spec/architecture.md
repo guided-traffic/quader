@@ -21180,7 +21180,7 @@ in the same way.
 **Choice:** (a) Walks in `untrusted` that count first. They bound the count alone: the bytes are bounded before, the nesting by
 `CheckJSON`. `null` is no empty list and is refused. `internal/formats/conan/manifest`
 imports the standard library and `errs` only and counts with `bytes.Count` itself.
-**Applied in the spec:** R-ARCH-028; R-TF-016, R-CONAN-012, R-CRAN-004; [remote-curation.md](remote-curation.md) R-CUR-034, H-4538.
+**Applied in the spec:** R-ARCH-028; R-TF-016, R-CONAN-012, R-CRAN-004; [remote-curation.md](remote-curation.md) R-CUR-034.
 
 ### Q-ARCH-1556 · An architecture test keeps a whole text from being split before it is counted
 
@@ -21660,6 +21660,7 @@ names, so a document could name one thing to Quader and another to the client (S
 
 **Choice:** (b). A name that differs only in letter case is another name and is not refused: that is what the client reads. A name used
 twice is refused, every one or those the caller lists; hand-written documents repeat others, and there the last counts, as for the client.
+A document nested past the depth carries `upstream_document_depth`.
 **Applied in the spec:** R-ARCH-028; [formats/vsx.md](formats/vsx.md) R-VSX-014, R-VSX-028.
 
 ### Q-ARCH-1588 · A remote reads 100,000 lines of a gem's or a crate's index file and 50,000 versions of a pub listing
@@ -21919,8 +21920,8 @@ module holds the window it was given and checks every match against it.
 - `ZstdCharged` tells its caller what the decoder is about to allocate: twice the window below 2 MiB, else the window and 1 MiB, and the
   bytes of the look. Conda's reader charges it ([Q-CONDA-81](formats/conda.md#q-conda-81--the-decoder-of-a-condas-info-member-is-charged-to-the-replicas-memory));
   CRAN's, Conan's and the readers by the declared window charge nothing, as before.
-- The remaining refusal says "the content needs a window of more than" the bound's bytes "to decompress". It has no bound key of its own yet, so
-  a remote's fill refused for it reads as the upstream's failure ([H-4538](remote-curation.md#h-4538--a-bound-of-the-shared-document-readers-carries-no-mark)).
+- The remaining refusal says "the content needs a window of more than" the bound's bytes "to decompress". A remote's fill
+  refused for the window names the bound `decoder_window_bytes` ([R-CUR-034](remote-curation.md#r-cur-034--a-failure-says-whose-it-is-and-whether-another-attempt-can-change-it)).
 
 Measured on 2026-12-24 [V] over 175 `.conda` files of 2019 to 2022, 171 of Anaconda's main channel and 4 of conda-forge, 222 MiB in all:
 

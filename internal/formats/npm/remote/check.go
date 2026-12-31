@@ -137,7 +137,7 @@ func countEntries(raw json.RawMessage, what string, max int) error {
 	case bytes.HasPrefix(raw, []byte("[")):
 		err = untrusted.WalkArray(dec, max, func() error { return nil })
 	}
-	if _, over := errs.BoundOf(err); over {
+	if _, over := errs.BoundIs(err, errs.BoundUpstreamListEntries); over {
 		return tooMany(max, "entries of "+what)
 	}
 	if err != nil {

@@ -127,10 +127,11 @@ func (l *lzipReader) next() error {
 		return lzipBroken(errors.New("its header states no version or dictionary the format has"))
 	}
 	if dict > MaxWindow {
-		return windowTooLarge(fmt.Sprintf("an lzip member declares a dictionary of %d bytes, more than %d", dict, MaxWindow))
+		return windowTooLarge(fmt.Sprintf("an lzip member declares a dictionary of %d bytes, more than %d", dict, MaxWindow), MaxWindow, dict)
 	}
 	if l.dicts += dict; l.dicts > MaxWindow+dictPerByte*l.decoded {
-		return windowTooLarge(fmt.Sprintf("the members of an lzip stream declare dictionaries of %d bytes together for %d bytes of content", l.dicts, l.decoded))
+		return windowTooLarge(fmt.Sprintf("the members of an lzip stream declare dictionaries of %d bytes together for %d bytes of content", l.dicts, l.decoded),
+			MaxWindow+dictPerByte*l.decoded, l.dicts)
 	}
 	_, _ = l.br.Discard(lzipHeaderLen)                                                // it was peeked
 	classic := binary.LittleEndian.AppendUint32([]byte{lzipProperties}, uint32(dict)) //nolint:gosec // G115: at most MaxWindow
