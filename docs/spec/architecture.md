@@ -8291,8 +8291,8 @@ Priority: **MVP** · Covers: quader-only
     time ends is refused like any other bound, with the format's code and the seconds; the end of the request is `503` as before; a body
     that is still arriving does not spend that time
     ([Q-ARCH-159670](#q-arch-159670--the-time-of-a-reader-is-a-bound-and-travels-as-its-refusal)).
-- What the shared readers keep of an archive's entries, the names, the records of a zip's directory and its extra fields, is charged to
-  the request's work memory while they read. A replica without room answers `503 server_busy`; the file is not refused
+- What a reader keeps of an archive's entries, the names, the records of a zip's directory and its extra fields, is charged to
+  the request's work memory while it reads. A replica without room answers `503 server_busy`; the file is not refused
   ([Q-ARCH-169330](#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads)).
 - Of a zip's content a publish reads only the members the format needs for its facts; a member no format needs is stored unread, so a
   member that was already damaged when the archive was packed is reported by the client that unpacks it, not at the publish.
@@ -16511,7 +16511,8 @@ method of `Host` would change the frozen contract (R-ARCH-025) for a value the c
 | Every parse of an Ollama manifest, each model a list names included (`chargeParse` of [references.go](../../internal/formats/ollama/references.go), Q-OLL-82) | the same per manifest; the models of a pushed list twice their bytes besides, and 600 bytes for each file and 200 for each row a push writes | while the parse runs; the models, files and rows until the push ends |
 | Avatar upload (`Process` of [process.go](../../internal/avatar/process.go)) | `decodeCost`, the header's estimate, at most 40 MiB, after the decoding slot; a changed cut the same for the stored source | from before the decode until both PNGs are written |
 | The catalogue reads of a Bastion ([bastion_catalogue_api.go](../../internal/api/v1/bastion_catalogue_api.go), [bastion.md](bastion.md#q-bas-37540--what-the-catalogue-reads-of-one-registration-hold-is-a-share-of-the-replicas-work-memory) Q-BAS-37540) | by the kind of read, in the name of the registration, whose charges hold a quarter of the guard's budget at most (`Ticket.ChargeWorkFor`) | until the answer is written, the decoding of a batch's body until it ends |
-| Every reader of an archive (`Meter` of [tar.go](../../internal/formats/untrusted/tar.go), [zip.go](../../internal/formats/untrusted/zip.go), [Q-ARCH-169330](#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads)) | the names, a fixed amount per entry, a zip's extra fields and comments | a tar until its end or its close, a zip until it is closed |
+| Every shared reader of an archive (`Meter` of [tar.go](../../internal/formats/untrusted/tar.go), [zip.go](../../internal/formats/untrusted/zip.go), [Q-ARCH-169330](#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads)) | the names, a fixed amount per entry, a zip's extra fields and comments | a tar until its end or its close, a zip until it is closed |
+| npm's pass over a tarball and NuGet's reader ([tarball.go](../../internal/formats/npm/tarball/tarball.go), [charge.go](../../internal/formats/nuget/nupkg/charge.go), Q-NPM-33570, Q-NUGET-52770) | the same of their entries | what the read hands out, npm's list of files and NuGet's archive, until the request ends; the rest until the read ends |
 | The documentation of an Ansible collection or role (`room` of [docgen](../../internal/formats/ansible/docgen/room.go), [formats/ansible.md](formats/ansible.md#q-ans-175--the-generators-loops-ask-no-context) Q-ANS-175) | the texts it keeps, the tree of each YAML text by its indicators, a fragment of another collection by its values; the documentation it returns by its size | a tree until it is shaped; the texts and the fragments until the pass ends; what it returns until the request that stores it ends |
 | The `meta/runtime.yml` of an Ansible collection ([runtime.go](../../internal/formats/ansible/collection/runtime.go), Q-ANS-177) | its tree by its indicators | until its one field is read |
 
@@ -22860,9 +22861,10 @@ tried again. The reader's own time runs on during a wait. A read that waited and
 since nobody knows how long the file itself takes (`Waited` of [workmem.go](../../internal/workmem/workmem.go), `Ended` of
 [bounded.go](../../internal/formats/untrusted/bounded.go)); a read that did not wait stays refused at the bound of its time.
 
-Not charged: the constant part of a reader, below 100 KiB; the work of a job, which has no request (Q-ARCH-1080); and the two
-formats that read a package with a reader of their own, npm and NuGet, which their own limits of entries and name bytes bound
-([H-5274](../security/api-edge.md#h-5274--npms-and-nugets-own-readers-charge-nothing-for-what-they-keep-of-a-packages-entries)).
+Not charged: the constant part of a reader, below 100 KiB, and the work of a job, which has no request (Q-ARCH-1080). npm and NuGet read a
+package with a reader of their own, which charges in the same way
+([Q-NPM-33570](formats/npm.md#q-npm-33570--npms-pass-over-a-tarball-charges-what-it-keeps-of-the-entries-itself),
+[Q-NUGET-52770](formats/nuget.md#q-nuget-52770--nugets-reader-charges-what-it-keeps-of-a-packages-entries-itself)).
 **Applied in the spec:** R-ARCH-028, Q-ARCH-1080, [formats/conda.md](formats/conda.md) Q-CONDA-86, [formats/go.md](formats/go.md)
 Q-GO-350, [formats/pypi.md](formats/pypi.md) Q-PYPI-380.
 

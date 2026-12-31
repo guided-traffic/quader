@@ -810,7 +810,44 @@ func TestR_ARCH_010_TheFillHookMeetsTheBoundsOfCheck6(t *testing.T) {
 			release()
 			return nil, nil
 		})
-		if got := checkMessages(o, fx, formattest.CheckInspect); !strings.Contains(got, "InspectFill on a replica without room ended with") {
+		if got := checkMessages(o, fx, formattest.CheckInspect); !strings.Contains(got, "InspectFill without room for charge 1 ended with") {
+			t.Fatalf("got %q", got)
+		}
+	})
+	t.Run("R-ARCH-028 a fill hook that reads the refusal of a later charge as one of the file fails check 6", func(t *testing.T) {
+		o := withFill(func(ctx context.Context) (*formats.Inspection, error) {
+			release, err := workmem.Charge(ctx, 1)
+			if err != nil {
+				return nil, err
+			}
+			defer release()
+			later, err := workmem.Charge(ctx, 1)
+			if err != nil {
+				return nil, untrusted.Refused("an archive that does not read")
+			}
+			later()
+			return nil, nil
+		})
+		got := checkMessages(o, fx, formattest.CheckInspect)
+		if !strings.Contains(got, "InspectFill without room for charge 2 ended with") || strings.Contains(got, "charge 1 ") {
+			t.Fatalf("got %q", got)
+		}
+	})
+	t.Run("R-ARCH-028 a fill hook that keeps its first charge when a later one is refused fails check 6", func(t *testing.T) {
+		o := withFill(func(ctx context.Context) (*formats.Inspection, error) {
+			first, err := workmem.Charge(ctx, 5)
+			if err != nil {
+				return nil, err
+			}
+			second, err := workmem.Charge(ctx, 1)
+			if err != nil {
+				return nil, err
+			}
+			first()
+			second()
+			return nil, nil
+		})
+		if got := checkMessages(o, fx, formattest.CheckInspect); !strings.Contains(got, "InspectFill without room for charge 2 left 5 bytes charged") {
 			t.Fatalf("got %q", got)
 		}
 	})

@@ -1,13 +1,11 @@
 package nuget
 
 import (
-	"archive/zip"
 	"bytes"
 	"context"
 	"errors"
 	"io"
 	"slices"
-	"strings"
 
 	"github.com/prometheus/client_golang/prometheus"
 
@@ -111,14 +109,11 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 // package quader's reader and a client's may read differently.
 func notAPackage(err error, sp formats.Spooled) bool {
 	switch {
-	case errors.Is(err, nuspec.ErrNotXML):
+	case errors.Is(err, nuspec.ErrNotXML), errors.Is(err, nupkg.ErrNoNuspec):
 		return true
 	case errors.Is(err, nupkg.ErrNotZip):
 		ra, rerr := sp.ReaderAt()
 		return rerr == nil && !hasEndRecord(ra, sp.Size())
-	case errors.Is(err, nupkg.ErrNuspecCount):
-		ra, rerr := sp.ReaderAt()
-		return rerr == nil && rootNuspecs(ra, sp.Size()) == 0
 	}
 	return false
 }
@@ -140,24 +135,6 @@ func hasEndRecord(ra io.ReaderAt, size int64) bool {
 		return true // unreadable: not shown to be no archive
 	}
 	return bytes.Contains(buf, []byte("PK\x05\x06"))
-}
-
-// rootNuspecs counts the .nuspec files at the root of an archive as the standard library reads
-// it, with backslashes read as separators as NuGet reads them. It is asked only after the reader
-// checked every name and found no .nuspec; -1 when the archive does not open.
-func rootNuspecs(ra io.ReaderAt, size int64) int {
-	zr, err := zip.NewReader(ra, size)
-	if err != nil {
-		return -1
-	}
-	n := 0
-	for _, f := range zr.File {
-		name := strings.ReplaceAll(f.Name, `\`, "/")
-		if !strings.Contains(name, "/") && strings.HasSuffix(strings.ToLower(name), ".nuspec") {
-			n++
-		}
-	}
-	return n
 }
 
 // readCached runs the reading steps of an upload on a package a remote cached, within lim.

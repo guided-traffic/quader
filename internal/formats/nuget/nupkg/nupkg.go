@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/nuget/nuspec"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // Entry is an entry of the archive as its central directory declares it, with
@@ -40,6 +41,7 @@ type Archive struct {
 	byPath  map[string]int
 	nuspec  int
 	read    int64
+	work    *workmem.Meter // the charge of the entries, which the request's end gives back
 }
 
 // Open checks the archive in ra, size bytes long, within lim (R-NUGET-005
@@ -47,12 +49,27 @@ type Archive struct {
 // local header name is compared with the central-directory name, the names are
 // normalized and checked, and exactly one .nuspec at the root is located. No
 // entry is inflated. Open is bounded by lim.Deadline as well as by ctx.
+//
+// What the archive keeps of its entries is charged to the work memory of ctx before
+// it is kept, and the end of the request gives it back (Q-NUGET-52770); a refused
+// archive gives it back at once. A guard without room answers its own refusal
+// ([untrusted.NoRoom]), which says nothing of the archive.
 func Open(ctx context.Context, ra io.ReaderAt, size int64, lim Limits) (*Archive, error) {
 	lim = lim.WithDefaults()
 	ctx, cancel := untrusted.Limits{Deadline: lim.Deadline}.Context(ctx)
 	defer cancel()
+	w := newCharges(ctx)
+	defer w.scan.Release()
+	a, err := open(ctx, ra, size, lim, w)
+	if err != nil {
+		w.kept.Release()
+		return nil, err
+	}
+	return a, nil
+}
 
-	dir, err := scan(ctx, ra, size, lim)
+func open(ctx context.Context, ra io.ReaderAt, size int64, lim Limits, w charges) (*Archive, error) {
+	dir, err := scan(ctx, ra, size, lim, w)
 	if err != nil {
 		return nil, err
 	}
@@ -63,16 +80,22 @@ func Open(ctx context.Context, ra io.ReaderAt, size int64, lim Limits) (*Archive
 	if err := dir.readBy(zr); err != nil {
 		return nil, err
 	}
-	a := &Archive{zr: zr, lim: lim, byPath: make(map[string]int, len(dir.recs)), nuspec: -1}
-	for i := range zr.File {
+	a := &Archive{
+		zr: zr, lim: lim, entries: make([]Entry, 0, len(dir.recs)), byPath: make(map[string]int, len(dir.recs)), nuspec: -1, work: w.kept,
+	}
+	for i, f := range zr.File {
+		f.Extra, f.Comment = nil, "" // Extra holds the bytes of the whole record behind its fixed part
 		r := dir.recs[i]
-		name, path, isDir, err := normalize(r.name)
+		name, path, isDir, err := normalize(f.Name)
 		if err != nil {
 			return nil, err
 		}
 		key := foldKey(path)
 		if _, dup := a.byPath[key]; dup {
-			return nil, invalid(ErrDuplicateName, fmt.Sprintf("the name %q is used by two entries", shorten(r.name)))
+			return nil, invalid(ErrDuplicateName, fmt.Sprintf("the name %q is used by two entries", shorten(f.Name)))
+		}
+		if err := w.spellings(f.Name, name, path, key); err != nil {
+			return nil, err
 		}
 		a.byPath[key] = i
 		a.entries = append(a.entries, Entry{Name: name, Path: path, Size: r.usize, CompressedSize: r.csize, Dir: isDir, index: i})
@@ -84,7 +107,7 @@ func Open(ctx context.Context, ra io.ReaderAt, size int64, lim Limits) (*Archive
 		}
 	}
 	if a.nuspec < 0 {
-		return nil, invalid(ErrNuspecCount, "the archive holds no .nuspec at its root")
+		return nil, invalid(ErrNoNuspec, "the archive holds no .nuspec at its root")
 	}
 	return a, nil
 }
@@ -223,7 +246,15 @@ func Inspect(ctx context.Context, ra io.ReaderAt, size int64, lim Limits) (*Resu
 	if err != nil {
 		return nil, err
 	}
-	e := a.NuspecEntry()
+	res, err := a.inspect(ctx)
+	if err != nil {
+		a.work.Release()
+	}
+	return res, err
+}
+
+func (a *Archive) inspect(ctx context.Context) (*Result, error) {
+	lim, e := a.lim, a.NuspecEntry()
 	if e.Size > lim.MaxNuspecBytes {
 		return nil, nuspec.TooLarge(lim.MaxNuspecBytes, e.Size, shorten(e.Name))
 	}

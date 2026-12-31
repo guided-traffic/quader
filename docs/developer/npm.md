@@ -741,7 +741,7 @@ Errors are `*errs.Error` with the native npm codes `npm_bad_publish` (400), `npm
 
 | File | Responsibility |
 |---|---|
-| [tarball.go](../../internal/formats/npm/tarball/tarball.go) | `Validate`, `Limits`, `Result`; the reader stack over `untrusted.NewGuardedTar` (Q-ARCH-1600) with `AdmitGlobalHeader` (Q-ARCH-1599); the walker with the path, link and duplicate rules; `splitName` cleans a name after its first component, `twin` holds a second copy of a file against the first (Q-NPM-141); `openArchive` tells gzip from a plain tar, `place` passes over a folder that comes again (Q-NPM-7690) |
+| [tarball.go](../../internal/formats/npm/tarball/tarball.go) | `Validate`, `Limits`, `Result`; the reader stack over `untrusted.NewGuardedTar` (Q-ARCH-1600) with `AdmitGlobalHeader` (Q-ARCH-1599); the walker with the path, link and duplicate rules; `splitName` cleans a name after its first component, `twin` holds a second copy of a file against the first (Q-NPM-141); `openArchive` tells gzip from a plain tar, `place` passes over a folder that comes again (Q-NPM-7690); `charge` charges an entry before it is kept (Q-NPM-33570) |
 
 `Validate(ctx, r, limits)` reads a tar once, gzip-compressed or plain. The reader stack, outermost first: a source
 reader (context, compressed-bytes cap, count) feeds a tee into SHA-1 and SHA-512, then a buffered reader and a

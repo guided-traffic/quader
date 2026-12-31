@@ -58,8 +58,9 @@ type directoryEnd struct{ total, size, off, at int64 }
 // headers until something else stands there, and moves every offset by the bytes
 // between the two (Q-ARCH-1573, Q-NUGET-89). It refuses a split archive, an
 // encrypted entry, entries outside the archive and overlapping entry data. Names
-// are checked by the caller.
-func scan(ctx context.Context, ra io.ReaderAt, size int64, lim Limits) (*directory, error) {
+// are checked by the caller. What it and the standard library build of an entry is
+// charged to work before it is built.
+func scan(ctx context.Context, ra io.ReaderAt, size int64, lim Limits, work charges) (*directory, error) {
 	end, err := endRecord(ra, size)
 	if err != nil {
 		return nil, err
@@ -78,8 +79,11 @@ func scan(ctx context.Context, ra io.ReaderAt, size int64, lim Limits) (*directo
 	case end.off+end.size != end.at:
 		return nil, invalid(ErrLocalMismatch, "the central directory does not end where the end-of-central-directory record of the archive begins")
 	}
+	if err := work.entries(end.total); err != nil {
+		return nil, err
+	}
 	br := bufio.NewReaderSize(io.NewSectionReader(ra, end.off, end.size), 32<<10)
-	cr := &centralReader{br: br, size: size}
+	cr := &centralReader{br: br, size: size, work: work}
 	recs := make([]record, 0, end.total)
 	var declared int64
 	for range end.total {
@@ -207,6 +211,7 @@ type centralReader struct {
 	size     int64
 	nameTot  int64
 	consumed int64
+	work     charges
 }
 
 func (c *centralReader) next() (record, error) {
@@ -218,6 +223,9 @@ func (c *centralReader) next() (record, error) {
 	nameLen, extraLen, commentLen := int(le.Uint16(h[28:])), int(le.Uint16(h[30:])), int(le.Uint16(h[32:]))
 	if nameLen == 0 || nameLen > MaxNameBytes {
 		return record{}, invalidName(fmt.Sprintf("an entry name is empty or longer than %d bytes", MaxNameBytes))
+	}
+	if err := c.work.record(nameLen, extraLen, commentLen); err != nil {
+		return record{}, err
 	}
 	name, extra := make([]byte, nameLen), make([]byte, extraLen)
 	if _, err := io.ReadFull(c.br, name); err != nil {

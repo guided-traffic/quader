@@ -67,7 +67,7 @@ func TestR_NUGET_005_NupkgNameNormalization(t *testing.T) {
 func TestR_NUGET_005_NupkgNuspecAtRootOnly(t *testing.T) {
 	// a nuspec below the root does not count, and one at the root does under any case
 	nested := good().without("Acme.Widgets.nuspec").with(nuspecEnt("pkg/Acme.Widgets.nuspec"))
-	if _, err := inspect(t, mustBytes(t, nested), Limits{}); !errors.Is(err, ErrNuspecCount) {
+	if _, err := inspect(t, mustBytes(t, nested), Limits{}); !errors.Is(err, ErrNoNuspec) {
 		t.Errorf("nested only: %v", err)
 	}
 	upper := good().without("Acme.Widgets.nuspec").with(nuspecEnt("ACME.WIDGETS.NUSPEC"))
@@ -91,7 +91,7 @@ func TestR_NUGET_005_NupkgMalformed(t *testing.T) {
 		data   []byte
 		reason error
 	}{
-		{"no nuspec", mustBytes(t, good().without("Acme.Widgets.nuspec")), ErrNuspecCount},
+		{"no nuspec", mustBytes(t, good().without("Acme.Widgets.nuspec")), ErrNoNuspec},
 		{"two nuspec entries at the root", mustBytes(t, good().with(nuspecEnt("acme.widgets.NUSPEC"))), ErrDuplicateName},
 		{"two different nuspec names at the root", mustBytes(t, good().with(nuspecEnt("Other.nuspec"))), ErrNuspecCount},
 		{"one name twice with different content", mustBytes(t, good().with(ent{name: "Acme.Widgets.nuspec", body: []byte("<package/>")})), ErrDuplicateName},

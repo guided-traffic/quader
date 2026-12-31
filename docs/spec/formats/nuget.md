@@ -503,7 +503,9 @@ size, spool, one-pass SHA-256, SHA-1, MD5 and SHA-512, commit). That covers prot
    or an entry whose data the standard library would read
    from another offset than the one the scan checked (Q-NUGET-89). Every refusal of steps 1 to 4, a bound crossed included,
    answers 400 with the code `nuget_invalid_package`; the reader keeps the rule that fired as the
-   cause for the log and the audit event.
+   cause for the log and the audit event. What the reader keeps of the archive's entries is charged to the replica's memory guard before it
+   is kept; without room the request ends with `503 server_busy` and nothing is stored
+   ([Q-NUGET-52770](#q-nuget-52770--nugets-reader-charges-what-it-keeps-of-a-packages-entries-itself)).
 2. Normalize entry names (`\` becomes `/`). Reject the archive (400) if a name is absolute or
    contains a `..` segment, a drive letter or NUL, or if two entries share a name compared
    case-insensitively. The rules apply to the name and to the name with its percent escapes decoded
@@ -6146,7 +6148,7 @@ Context: Q-NUGET-53 served and cached every package the archive reader refused, 
 | (b) Unicode simple case folding | Q-NUGET-53 | — | Accepts IDs no client asks for at that path |
 | (c) The declared ID with its ASCII letters lower-cased equals the path's ID | The audit's proposal | Strict | A client asks for a legacy ID such as `Ünïcode.Pkg` as `ünïcode.pkg`, which this refuses; R-NUGET-003 promises those IDs stay restorable (Q-NUGET-3) |
 
-**Choice:** (a) and (a). The pass-through cases are recognised by the reader's reason (`nupkg.ErrNotZip` with no end-record signature in the last 64 KiB and 22 bytes, `nupkg.ErrNuspecCount` with no root `.nuspec` as `archive/zip` lists the entries, `nuspec.ErrNotXML`), so a damaged archive that another reader may still open is refused. The detail of the 502 names the reader's reason. The counter `quader_nuget_remote_unparseable_packages_total` counts what passes. This deviates from the fix the task named for the comparison ("ASCII lower-case"), for the reason in (c).
+**Choice:** (a) and (a). The pass-through cases are recognised by the reader's reason (`nupkg.ErrNotZip` with no end-record signature in the last 64 KiB and 22 bytes, `nupkg.ErrNoNuspec`, `nuspec.ErrNotXML`), so a damaged archive that another reader may still open is refused. The detail of the 502 names the reader's reason. The counter `quader_nuget_remote_unparseable_packages_total` counts what passes. This deviates from the fix the task named for the comparison ("ASCII lower-case"), for the reason in (c).
 
 **Rationale:** the identity is the only check an upstream without a digest allows (H-35); a package served without it must be one nobody can mistake for a package. The development agent revisits the list when a feed in use serves packages that clients read and Quader's reader refuses (then the reader's limits, not the pass-through, should move), and the comparison if a difference between Go's and .NET's lowercase tables shows.
 
@@ -9067,6 +9069,29 @@ an ID the search guard withholds read them, was refused the request for the next
 **Choice:** (a). `total` counts the versions of the part. A held page is as fresh as the remote's last read. A lookup nobody withholds asks
 the upstream for the missing page, as before; one whose upstream fails still fails. **Applied in the spec:** R-NUGET-035,
 [remote-curation.md](../remote-curation.md) R-CUR-008 and R-CUR-009, [api-and-ui.md](../api-and-ui.md) Q-UI-2142.
+
+### Q-NUGET-52770 · NuGet's reader charges what it keeps of a package's entries itself
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-OWNREADERS-1) — selected from the options below; it stands until
+the owner objects. Built: [charge.go](../../../internal/formats/nuget/nupkg/charge.go), `Open` and `Inspect` of
+[nupkg.go](../../../internal/formats/nuget/nupkg/nupkg.go). Tests (unit): `TestR_NUGET_005_TheReaderChargesWhatItKeepsOfTheEntries`,
+`TestR_NUGET_005_AnEntryKeepsNeitherExtraFieldNorComment`, `TestR_NUGET_005_EveryReadOfAPackagePassesTheGuardsRefusalOn`; kit check 6.
+
+Context: NuGet reads a package with a reader of its own, at a push, a symbols push, a remote's fill, and for an icon, a licence or a README.
+[Q-ARCH-169330](../architecture.md#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads) charges what
+the shared readers keep.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The charge in NuGet's reader (chosen)** | Every package that is read today is read tomorrow | The charge stands in one place more |
+| (b) The shared zip reader in its place | One reader | It has other rules for names, other reasons for a refusal and no setting for the entries: it refuses packages NuGet's clients install |
+
+**Choice:** (a), in steps of 64 KiB: the entries by the number the end record names, then the names as they are read. What only the
+opening needs, the records with their extra fields and comments, is given back when the archive is open, and nothing of the two is kept.
+What the archive keeps is held until the request ends, since the push and the fill hand it on to their commit; a refused package gives
+it back at once. A job has no request and charges nothing (Q-ARCH-1080). The guard's refusal passes every road as it is: no 400, no
+judgement of an upstream's package.
+**Applied in the spec:** R-NUGET-005, Q-ARCH-1080, Q-ARCH-169330.
 
 ## What this does not cover
 

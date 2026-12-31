@@ -11268,3 +11268,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/terraform/moduledoc` | a zip with a damaged `.tf` file and a damaged README, read whole and from a store that fails | milliseconds | one zip below 1 KiB | none measurable |
 
 No integration and no end-to-end case.
+
+## 659. What the charge in npm's and NuGet's own readers adds (SRF-OWNREADERS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/nuget/nupkg`, `internal/formats/npm/tarball` | the charge of a package of 1,000 to 2,000 empty entries, read once more for each of its charges; a kept entry without extra field and comment; a path that is a string of its own | below 0.1 s together | 250 KB and 30 KB, built in the test | none measurable |
+| Unit, `internal/formats/nuget`, `internal/formats/npm` | a push, a symbols push, an icon, a fill, a publish and a deploy without room; one row of the fills that are refused | below 0.01 s | below 2 KB each | none measurable |
+| Unit, the format kit | check 6 refuses the first three charges of a read in turn, check 39 each of its small fill; two cases of the kit's own | about 0.2 s a format whose reader meets an archive of 100,000 entries, else milliseconds; within the scatter under the race detector | none of its own | the same |
+
+No integration and no end-to-end case. A further format has the check by the kit.

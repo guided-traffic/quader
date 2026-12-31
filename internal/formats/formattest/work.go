@@ -12,10 +12,11 @@ import (
 type WorkLedger struct {
 	// Charged is everything charged so far, Held what of it was not given back.
 	Charged, Held int64
-	// Refuse answers every charge as the guard answers one it has no room for.
+	// Refuse answers every charge after the first Grants as the guard answers one it has no room for.
 	Refuse bool
-	// Refused counts the charges it answered so.
-	Refused int
+	Grants int
+	// Asked counts the charges, Refused those it answered so.
+	Asked, Refused int
 }
 
 // In returns ctx with the ledger as its ticket.
@@ -23,7 +24,8 @@ func (l *WorkLedger) In(ctx context.Context) context.Context { return workmem.Wi
 
 // ChargeWork implements [workmem.Charger].
 func (l *WorkLedger) ChargeWork(_ context.Context, n int64) (func(), error) {
-	if l.Refuse {
+	l.Asked++
+	if l.Refuse && l.Asked > l.Grants {
 		l.Refused++
 		return nil, errs.E(errs.Unavailable, errs.CodeServerBusy, "The replica is at the limit of what its memory holds; retry.")
 	}

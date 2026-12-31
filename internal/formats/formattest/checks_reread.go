@@ -90,7 +90,7 @@ func (r *run) fillCharges(fx *RereadFixture) {
 	if err := read(l.In(context.Background())); err != nil || l.Held != 0 && r.fx.Held == "" {
 		r.failf("%s: a fill of Taken ended with %v and left %d bytes charged to the memory guard", CheckReread, err, l.Held)
 	}
-	r.withoutRoom(CheckReread.String()+": a fill of Taken", read)
+	r.withoutRoom(CheckReread.String()+": a fill of Taken", l.Asked, read)
 }
 
 // rereadHost is a remote with the fixture's file stored as fill says: the bytes, and the bytes whose inspection they are stored with.

@@ -505,7 +505,9 @@ Processing:
      header declares more, before a byte is read), a JSON nesting depth of 64, and a compression
      ratio of 100:1 (413). The whole archive may inflate to at most 100 times the compressed
      bytes the inflater has consumed plus 64 MiB (413; Q-NPM-54, Q-NPM-3460). The README is read up to 64 KiB,
-     the rest is skipped;
+     the rest is skipped. What the reader keeps of the archive's entries is charged to the replica's memory guard before it is kept;
+     without room the request ends with `503 server_busy` and nothing is stored
+     ([Q-NPM-33570](#q-npm-33570--npms-pass-over-a-tarball-charges-what-it-keeps-of-the-entries-itself));
    - manifest consistency (`npm.publish.manifest_consistency`, Q-NPM-6): `dependencies`,
      `optionalDependencies`, `peerDependencies`, `peerDependenciesMeta`, `bundleDependencies`,
      `bin`, `os`, `cpu`, `engines` and the scripts `preinstall`, `install`, `postinstall` MUST be
@@ -6882,6 +6884,26 @@ every member it does not rewrite (R-NPM-027). No upstream is known to put tarbal
 **Choice:** (a). `document.RenderVersion` is 5, so no kept rendition and no validator of another form is answered (R-NPM-013). The stored
 document is a cache entry without an item, so the files address does not serve it. **Applied in the spec:** R-NPM-027, Q-NPM-74. Tested by
 `TestR_NPM_027_TheServedDocumentCarriesNoInlineTarball` (unit).
+
+### Q-NPM-33570 · npm's pass over a tarball charges what it keeps of the entries itself
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-OWNREADERS-1) — selected from the options below; it stands until
+the owner objects. Built: `Validate` and `charge` of [tarball.go](../../../internal/formats/npm/tarball/tarball.go). Tests (unit):
+`TestR_NPM_007_TheWalkChargesWhatItKeepsOfTheEntries`, `TestR_NPM_007_APublishPassesTheGuardsRefusalOn`; kit check 6.
+
+Context: npm reads a tarball with a pass of its own, at a publish and a deploy.
+[Q-ARCH-169330](../architecture.md#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads) charges what
+the shared readers keep.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The charge in npm's pass (chosen)** | Every tarball that is read today is read tomorrow | The charge stands in one place more |
+| (b) The shared tar reader in its place | One reader | It refuses forms real packages have, which the pass admits (Q-NPM-141, Q-NPM-7690) |
+
+**Choice:** (a), in steps of 64 KiB, each entry before it is kept. What the pass compares by, the paths, the sums and the links, is given
+back when it ends. The list of the files is held until the request ends, since the publish compares the manifest with it; a refused tarball
+gives it back at once. The jobs that read a stored tarball have no request and charge nothing (Q-ARCH-1080).
+**Applied in the spec:** R-NPM-007, Q-ARCH-1080, Q-ARCH-169330.
 
 ## What this does not cover
 

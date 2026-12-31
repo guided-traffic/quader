@@ -711,7 +711,7 @@ func (r *run) inspect() {
 		m := measure(read, lim)
 		returned = returned && m.elapsed <= TimeBound()
 		if m.returned() {
-			r.withoutRoom(fmt.Sprintf("inspect case %q: Inspect", c.Name), read)
+			r.withoutRoom(fmt.Sprintf("inspect case %q: Inspect", c.Name), craftedCharges, read)
 		}
 		switch e, ok := errs.As(m.err); {
 		case m.elapsed > TimeBound():
@@ -739,17 +739,27 @@ func (r *run) inspect() {
 	}
 }
 
-// withoutRoom runs one reading on a replica whose memory guard refuses every charge: once the guard was asked, its refusal is what the
-// reading ends with, 503 server_busy, and never a refusal of the file, a file that is taken or a mark (R-ARCH-028). A reading that asks
-// for nothing is judged by nothing here. One that asks ends at its first charge, so the part costs a format microseconds.
-func (r *run) withoutRoom(what string, read func(ctx context.Context) error) {
-	l := &WorkLedger{Refuse: true}
-	err := read(l.In(context.Background()))
-	if l.Refused == 0 {
-		return
-	}
-	if e, ok := errs.As(err); !ok || e.Kind != errs.Unavailable || e.Code != errs.CodeServerBusy {
-		r.failf("%s on a replica without room ended with %v, want the memory guard's own refusal", what, err)
+// craftedCharges are the charges of a crafted input's reading that check 6 refuses in turn: an archive of 100,000 entries is charged in
+// hundreds of equal steps, each a reading of its own up to there.
+const craftedCharges = 3
+
+// withoutRoom runs one reading on a replica whose memory guard has no room for its first charge, then once more for each later one up to
+// the given number of charges, with room for those before it: the guard's refusal is what the reading ends with, 503 server_busy, and never a refusal of the file, a file
+// that is taken or a mark (R-ARCH-028). A reading that asks for nothing is judged by nothing here. One that asks ends at the refused
+// charge.
+func (r *run) withoutRoom(what string, charges int, read func(ctx context.Context) error) {
+	for granted := range charges {
+		l := &WorkLedger{Refuse: true, Grants: granted}
+		err := read(l.In(context.Background()))
+		if l.Refused == 0 {
+			return
+		}
+		if e, ok := errs.As(err); !ok || e.Kind != errs.Unavailable || e.Code != errs.CodeServerBusy {
+			r.failf("%s without room for charge %d ended with %v, want the memory guard's own refusal", what, granted+1, err)
+		}
+		if l.Held != 0 && r.fx.Held == "" {
+			r.failf("%s without room for charge %d left %d bytes charged to the memory guard", what, granted+1, l.Held)
+		}
 	}
 }
 
@@ -807,7 +817,7 @@ func (r *run) inspectFill(fill formats.FillInspector, name string, in formats.In
 	}
 	m := measure(read, lim)
 	if m.returned() {
-		r.withoutRoom(fmt.Sprintf("inspect case %q: InspectFill", name), read)
+		r.withoutRoom(fmt.Sprintf("inspect case %q: InspectFill", name), craftedCharges, read)
 	}
 	if m.held != 0 && r.fx.Held == "" {
 		r.failf("inspect case %q: InspectFill left %d bytes charged to the memory guard", name, m.held)

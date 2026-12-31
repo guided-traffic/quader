@@ -22644,10 +22644,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-134 questions on [spec/formats/npm.md](spec/formats/npm.md).
+135 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 134 questions</summary>
+<summary>Q-NPM: 135 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22785,15 +22785,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-7690](spec/formats/npm.md#q-npm-7690--a-folder-entry-that-comes-again-and-a-plain-tar-have-one-reading-and-are-read) | A folder entry that comes again and a plain tar have one reading and are read | Decided by the development agent on 2026-12-26 | (a) Read the two shapes with one reading, name the others with their reason | — |
 | [Q-NPM-14280](spec/formats/npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act) | A restore repeats npm's dist-tags and deprecations act by act | Decided by the development agent on 2026-12-27 | (a) Each act is journaled with the version's integrity and repeated in the order of the acts | [ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot) |
 | [Q-NPM-23700](spec/formats/npm.md#q-npm-23700--the-package-document-a-remote-serves-carries-no-inline-tarball) | The package document a remote serves carries no inline tarball | Decided by the development agent on 2026-12-30 (package SRF-NPMATTACH-1), selected from the options below | (a). | — |
+| [Q-NPM-33570](spec/formats/npm.md#q-npm-33570--npms-pass-over-a-tarball-charges-what-it-keeps-of-the-entries-itself) | npm's pass over a tarball charges what it keeps of the entries itself | Decided by the development agent on 2026-12-31 | (a), in steps of 64 KiB, each entry before it is kept. | — |
 
 </details>
 
 ### Q-NUGET
 
-214 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+215 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 214 questions</summary>
+<summary>Q-NUGET: 215 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23011,6 +23012,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-27260](spec/formats/nuget.md#q-nuget-27260--an-upstreams-vulnerability-page-leaves-out-the-internal-names-through-a-virtual-repository) | An upstream's vulnerability page leaves out the internal names through a virtual repository | Decided by the development agent on 2026-12-27 | (a) The rule of R-VULN-010 for the repository the client addressed, applied when the page is served, with the scanning on or off | [ADR-929](#adr-929--a-format-reads-when-an-advisory-of-a-package-was-withdrawn-and-the-internal-names-while-the-scanning-is-off) |
 | [Q-NUGET-34920](spec/formats/nuget.md#q-nuget-34920--a-pdb-is-indexed-only-if-an-assembly-of-its-package-names-it) | A PDB is indexed only if an assembly of its package names it | Decided by the development agent on 2026-12-28 | (a), in the indexing job: an assembly is a compressed member of the `.nupkg`, and the push answers before the indexing as it did. | — |
 | [Q-NUGET-42900](spec/formats/nuget.md#q-nuget-42900--a-guarded-lookup-of-a-v2-id-held-in-part-answers-the-held-pages-and-says-that-they-are-a-part) | A guarded lookup of a v2 ID held in part answers the held pages and says that they are a part | Decided by the development agent on 2026-12-28 (GAP-71b) | (a) Answer the versions of the held pages before the gap, with a note of its own, `guardedPart` | [ADR-941](#adr-941--a-lookup-says-that-a-repository-holds-a-part-of-a-packages-version-list) |
+| [Q-NUGET-52770](spec/formats/nuget.md#q-nuget-52770--nugets-reader-charges-what-it-keeps-of-a-packages-entries-itself) | NuGet's reader charges what it keeps of a package's entries itself | Decided by the development agent on 2026-12-31 | (a), in steps of 64 KiB: the entries by the number the end record names, then the names as they are read. | — |
 
 </details>
 

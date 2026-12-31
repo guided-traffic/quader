@@ -29,8 +29,10 @@ var (
 	ErrDuplicateName = errors.New("two entries share a name")
 	// ErrOverlap: the data of two entries overlap.
 	ErrOverlap = errors.New("the data of two entries overlap")
-	// ErrNuspecCount: no .nuspec, or several, at the archive root.
-	ErrNuspecCount = errors.New("the archive does not hold exactly one .nuspec at its root")
+	// ErrNoNuspec: no .nuspec at the archive root.
+	ErrNoNuspec = errors.New("the archive holds no .nuspec at its root")
+	// ErrNuspecCount: several .nuspec files at the archive root.
+	ErrNuspecCount = errors.New("the archive holds more than one .nuspec at its root")
 	// ErrLimit: a bound on entries, sizes or compression ratio is crossed.
 	ErrLimit = errors.New("a bound on the archive is crossed")
 	// ErrEntry: an entry cannot be read as its header declares.

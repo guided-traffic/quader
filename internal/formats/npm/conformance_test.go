@@ -104,6 +104,7 @@ func conformance(t *testing.T) formattest.Fixture {
 	otherDoc := publishDoc(t, "underscore", "1.13.6", "latest")
 	const deferredRead = "an endpoint npm defines and quader does not implement answers every reader 404 or 501 (R-NPM-043)"
 	return formattest.Fixture{
+		Held:        "the list of files a read returns holds what was charged for it (Q-NPM-33570)",
 		WikiSamples: []string{"readme of lodash 4.17.20", "readme of lodash 4.17.21"},
 		Signatures:  signatureCases(t, bind),
 		GateCases:   gateCases(),

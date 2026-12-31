@@ -134,7 +134,7 @@ func TestR_NUGET_005_AnEndRecordAfterTheOneTheScanChoseIsRefused(t *testing.T) {
 // without those bytes agrees in everything else and is refused.
 func TestR_NUGET_005_EveryEntryIsReadFromTheOffsetTheScanChecked(t *testing.T) {
 	data := good().bytes()
-	dir, err := scan(context.Background(), bytes.NewReader(data), int64(len(data)), Limits{}.WithDefaults())
+	dir, err := scan(context.Background(), bytes.NewReader(data), int64(len(data)), Limits{}.WithDefaults(), newCharges(t.Context()))
 	if err != nil {
 		t.Fatal(err)
 	}

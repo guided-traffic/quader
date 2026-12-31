@@ -164,6 +164,7 @@ func seedVersions(lowerID string, versions ...string) func(h *formattest.Host) e
 func conformance(f *Format) formattest.Fixture {
 	feed := func(p string) string { return "v3/" + p }
 	return formattest.Fixture{
+		Held: "the archive a read returns holds what was charged for its entries (Q-NUGET-52770)",
 		// The README is the text of a file inside the stored nupkg, which the view's port and the README route read (seedEmbedded).
 		// What the format owes check 15 is the route of the README declared Wiki (routes.go) and a description search that finds no
 		// version by it: the twin's rows carry the host's version ids and check 15 binds the host's repository (BindView).

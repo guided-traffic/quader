@@ -7,8 +7,8 @@
 // compressed stream is never held in memory; package.json and the README are
 // the only entry content kept, each within its own limit, and the digests of
 // the compressed bytes and of every file are computed while they stream. It is a
-// leaf: standard library, internal/errs, internal/formats/untrusted and its
-// sibling internal/formats/npm/manifest.
+// leaf: standard library, internal/errs, internal/workmem,
+// internal/formats/untrusted and its sibling internal/formats/npm/manifest.
 package tarball
 
 import (
@@ -33,6 +33,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/npm/manifest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // Limits bound what a tarball may cost. A zero field takes its default
@@ -296,10 +297,28 @@ type content struct {
 // contentBytes is what one content takes of MaxPathBytes.
 const contentBytes = 8 + sha256.Size
 
+const (
+	// workStep is the step in which the pass charges what it keeps to the work memory of its context (Q-ARCH-1080).
+	workStep = 64 << 10
+	// What the pass is charged beside the bytes of the names: until it ends kindBytes for an install path and each folder above it that
+	// has no entry of its own, sumBytes for the sum of a file and linkBytes for a link, and fileBytes for a file's place in Facts.Files.
+	// Each is rounded up from what the heap held after many short names, the lists as they are while they grow.
+	kindBytes = 56
+	sumBytes  = 136
+	linkBytes = 80
+	fileBytes = 40
+)
+
 // Validate reads an npm tarball from r, a gzip-compressed tar or a plain one
 // (Q-NPM-7690), and checks it against R-NPM-007 and the limits. Every violation is an *errs.Error: 400
 // npm_bad_publish for a malformed or ambiguous archive, 413 npm_too_large for a
 // limit. An error from r or the context is returned wrapped, not classified.
+//
+// What the pass keeps of the entries is charged to the work memory of ctx before
+// it is kept. What the result holds of it, the list of the files, stays charged
+// until the request ends; the rest is given back with the pass (Q-NPM-33570). A
+// guard without room ends the pass with its own refusal ([untrusted.NoRoom]),
+// which says nothing of the tarball.
 func Validate(ctx context.Context, r io.Reader, lim Limits) (*Result, error) {
 	lim = lim.WithDefaults()
 	st := &state{ctx: ctx}
@@ -316,7 +335,24 @@ func Validate(ctx context.Context, r io.Reader, lim Limits) (*Result, error) {
 	inflated := &inflatedReader{r: archive, st: st, limit: inflateCap, cr: cr, ratio: int64(lim.MaxTotalRatio)}
 	tr := untrusted.NewGuardedTar(inflated)
 	tr.AdmitGlobalHeader()
-	w := &walker{lim: lim, tr: tr, cr: cr, kinds: map[string]kind{}, contents: map[string]content{}, sum: sha256.New(), buf: make([]byte, 32<<10)}
+	w := &walker{
+		lim: lim, tr: tr, cr: cr, kinds: map[string]kind{}, contents: map[string]content{}, sum: sha256.New(), buf: make([]byte, 32<<10),
+		work: workmem.NewMeter(ctx, workStep), listed: workmem.NewMeter(ctx, workStep),
+	}
+	defer w.work.Release()
+	res, err := w.result(st, inflated, br)
+	if err != nil {
+		w.listed.Release()
+		return nil, err
+	}
+	res.Size = src.n
+	copy(res.SHA1[:], h1.Sum(nil))
+	copy(res.SHA512[:], h512.Sum(nil))
+	return res, nil
+}
+
+// result walks the tar in inflated, whose file is read through file, to the end of both.
+func (w *walker) result(st *state, inflated, file io.Reader) (*Result, error) {
 	if err := w.walk(); err != nil {
 		return nil, classify(st, err)
 	}
@@ -326,18 +362,10 @@ func Validate(ctx context.Context, r io.Reader, lim Limits) (*Result, error) {
 	if err := onlyZeros(inflated, "the tarball holds data after the end of its tar archive"); err != nil {
 		return nil, classify(st, err)
 	}
-	if err := onlyZeros(br, "the tarball holds data after its gzip stream; only zero padding may follow it"); err != nil {
+	if err := onlyZeros(file, "the tarball holds data after its gzip stream; only zero padding may follow it"); err != nil {
 		return nil, classify(st, err)
 	}
-
-	res, err := w.finish()
-	if err != nil {
-		return nil, err
-	}
-	res.Size = src.n
-	copy(res.SHA1[:], h1.Sum(nil))
-	copy(res.SHA512[:], h512.Sum(nil))
-	return res, nil
+	return w.finish()
 }
 
 // openArchive returns the bytes of the tar in cr: inflated, or as they are where the file is a plain tar. What starts with gzip's magic
@@ -412,6 +440,9 @@ type walker struct {
 	tr  *untrusted.GuardedTar
 	cr  *countReader
 
+	work   *workmem.Meter // charges what the pass keeps until it ends
+	listed *workmem.Meter // charges files, which the result holds
+
 	first     string
 	kinds     map[string]kind
 	pathBytes int64
@@ -479,7 +510,7 @@ func (w *walker) entry(hdr *tar.Header) error {
 		return err
 	}
 	if w.first == "" {
-		w.first = first
+		w.first = strings.Clone(first)
 	} else if first != w.first {
 		return bad("entries do not share one first path component: %q and %q", shorten(w.first), shorten(first))
 	}
@@ -608,7 +639,11 @@ func splitName(name string, isDir bool, maxBytes int) (first, install string, er
 		}
 		clean = append(clean, comp)
 	}
-	return clean[0], strings.Join(clean[1:], "/"), nil
+	install = strings.Join(clean[1:], "/")
+	if len(clean) == 2 {
+		install = strings.Clone(install) // no part of name: what is kept is what is charged
+	}
+	return clean[0], install, nil
 }
 
 // checkLink refuses a link that leaves the package.
@@ -646,6 +681,10 @@ func (w *walker) keepLink(l linkEntry) error {
 	if w.pathBytes > w.lim.MaxPathBytes {
 		return manifest.TooLarge("the entry names of the tarball take too much memory")
 	}
+	if err := w.work.Add(linkBytes + int64(len(l.target))); err != nil {
+		return err
+	}
+	l.target = strings.Clone(l.target) // as in splitName
 	w.links = append(w.links, l)
 	return nil
 }
@@ -716,11 +755,26 @@ func (w *walker) place(install string, k kind) error {
 	if w.pathBytes > w.lim.MaxPathBytes {
 		return manifest.TooLarge("the entry names of the tarball take too much memory")
 	}
+	if err := w.charge(install, len(implicit)+1, k); err != nil {
+		return err
+	}
 	for _, anc := range implicit {
 		w.kinds[anc] = kindImplicit
 	}
 	w.kinds[install] = k
 	return nil
+}
+
+// charge charges an entry of n new paths, install and the folders above it, whose names are parts of install.
+func (w *walker) charge(install string, n int, k kind) error {
+	work, name := int64(n)*kindBytes, int64(len(install))
+	if k != kindFile {
+		return w.work.Add(work + name)
+	}
+	if err := w.work.Add(work + sumBytes); err != nil {
+		return err
+	}
+	return w.listed.Add(fileBytes + name)
 }
 
 // readManifest reads package.json into memory, within the limits of R-ARCH-028.

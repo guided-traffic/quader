@@ -178,12 +178,6 @@ nothing, and only each reader's own bounds hold (R-ARCH-028). Several large inde
 its memory limit; it restarts and its jobs run again, and no client request is served there. What makes it real: remotes whose
 upstreams, by size or on purpose, send indexes near their format's bound, mirrored at the same time.
 
-### H-5274 · npm's and NuGet's own readers charge nothing for what they keep of a package's entries
-
-Stage: the read of a published package of the two formats, and of one a NuGet remote fetches. Both read with a reader of their own,
-bounded by entries and name bytes; what it keeps is not part of the replica's load protection. Live at every publish of the two formats
-and every fill of a NuGet remote.
-
 ### H-3624 · A secret under a neutral name is compressed with its answer
 
 Component: `AnswerStage` ([answer_marks.go](../../internal/api/v1/answer_marks.go)), which leaves an answer with a secret uncompressed. It

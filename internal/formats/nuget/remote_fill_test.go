@@ -52,13 +52,15 @@ func TestR_NUGET_015_APackageWhoseIdentityCannotBeCheckedIs502AndStoresNothing(t
 	for name, pkg := range map[string][]byte{
 		"a .nuspec that compresses better than 100:1": buildNupkg(t, "Other.Pkg", "1.2.3", withoutNuspec(), withEntry("Other.Pkg.nuspec", whitespace)),
 		"two .nuspec files at the root":               buildNupkg(t, "Other.Pkg", "1.2.3", withEntry("Second.nuspec", otherNuspec(""))),
-		"two entries of one name":                     buildNupkg(t, "Other.Pkg", "1.2.3", withEntry("LIB/net8.0/other.pkg.dll", []byte("MZ"))),
-		"a name that leaves the archive":              buildNupkg(t, "Other.Pkg", "1.2.3", withEntry("../evil.dll", []byte("MZ"))),
-		"a document type declaration":                 buildNupkg(t, "Other.Pkg", "1.2.3", withoutNuspec(), withEntry("Other.Pkg.nuspec", otherNuspec("<!DOCTYPE package>"))),
-		"bytes after the end record":                  trailing,
-		"an ID the upstream rule refuses":             buildNupkg(t, "Acme..Widgets", "1.2.3"),
-		"a version that does not parse":               buildNupkg(t, "Acme.Widgets", "one.two"),
-		"a second end record after the one it reads":  withSecondEndRecord(buildNupkg(t, "Other.Pkg", "1.2.3")),
+		"two .nuspec files under escaped names": buildNupkg(t, "Other.Pkg", "1.2.3", withoutNuspec(),
+			withEntry("Other.Pkg%2Enuspec", otherNuspec("")), withEntry("Second%2Enuspec", otherNuspec(""))),
+		"two entries of one name":                    buildNupkg(t, "Other.Pkg", "1.2.3", withEntry("LIB/net8.0/other.pkg.dll", []byte("MZ"))),
+		"a name that leaves the archive":             buildNupkg(t, "Other.Pkg", "1.2.3", withEntry("../evil.dll", []byte("MZ"))),
+		"a document type declaration":                buildNupkg(t, "Other.Pkg", "1.2.3", withoutNuspec(), withEntry("Other.Pkg.nuspec", otherNuspec("<!DOCTYPE package>"))),
+		"bytes after the end record":                 trailing,
+		"an ID the upstream rule refuses":            buildNupkg(t, "Acme..Widgets", "1.2.3"),
+		"a version that does not parse":              buildNupkg(t, "Acme.Widgets", "one.two"),
+		"a second end record after the one it reads": withSecondEndRecord(buildNupkg(t, "Other.Pkg", "1.2.3")),
 	} {
 		got, err := inspectFill(t, path, pkg)
 		e, ok := errs.As(err)
