@@ -449,20 +449,30 @@ func (t *TarReader) namesTooLarge() error {
 }
 
 // containedTarget resolves the target of a symbolic link against the link's own directory and refuses a target that is empty,
-// absolute or leaves the archive, naming the entry: the check ansible-core's extraction makes (_is_child_path with the link's name).
+// or in one of its readings absolute, on a drive or outside the archive, naming the entry: the check ansible-core's extraction makes
+// (_is_child_path with the link's name), over every form a client may read the target in.
 func containedTarget(name, linkname string) (string, error) {
-	switch {
-	case linkname == "" || len(linkname) > MaxNameBytes || strings.ContainsRune(linkname, 0):
+	if linkname == "" || len(linkname) > MaxNameBytes || strings.ContainsRune(linkname, 0) {
 		return "", Refused(fmt.Sprintf("entry %q is a link without a usable target", shorten(name)))
-	case strings.HasPrefix(linkname, "/"):
-		return "", Refused(fmt.Sprintf("entry %q is a link to the absolute path %q", shorten(name), shorten(linkname)))
 	}
 	dir := path.Dir(path.Clean(strings.TrimPrefix(strings.TrimSuffix(name, "/"), "./")))
-	target := path.Join(dir, linkname)
-	if target == ".." || strings.HasPrefix(target, "../") || strings.HasPrefix(target, "/") {
-		return "", Refused(fmt.Sprintf("entry %q is a link to %q, which leaves the archive", shorten(name), shorten(linkname)))
+	for _, to := range readings(linkname) {
+		if StartsWithDrive(to) {
+			return "", Refused(fmt.Sprintf("entry %q is a link to %q, which starts with a drive letter", shorten(name), shorten(linkname)))
+		}
+		if strings.HasPrefix(to, "/") {
+			return "", Refused(fmt.Sprintf("entry %q is a link to the absolute path %q", shorten(name), shorten(linkname)))
+		}
+		if target := path.Join(dir, to); target == ".." || strings.HasPrefix(target, "../") || strings.HasPrefix(target, "/") {
+			return "", Refused(fmt.Sprintf("entry %q is a link to %q, which leaves the archive", shorten(name), shorten(linkname)))
+		}
 	}
-	return strings.Clone(target), nil
+	return strings.Clone(path.Join(dir, linkname)), nil
+}
+
+// StartsWithDrive reports whether a path of an archive starts with a drive letter, as a client on Windows reads it.
+func StartsWithDrive(p string) bool {
+	return len(p) >= 2 && p[1] == ':' && p[0]|0x20 >= 'a' && p[0]|0x20 <= 'z'
 }
 
 // content is whether the current entry is a regular file.

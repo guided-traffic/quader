@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // MaxNameBytes bounds one entry name.
@@ -52,7 +54,7 @@ func checkPath(raw, form string) error {
 	if strings.HasPrefix(form, "/") {
 		return invalidName(fmt.Sprintf("entry name %q is absolute", shorten(raw)))
 	}
-	if len(form) >= 2 && form[1] == ':' && (form[0]|0x20 >= 'a' && form[0]|0x20 <= 'z') {
+	if untrusted.StartsWithDrive(form) {
 		return invalidName(fmt.Sprintf("entry name %q starts with a drive letter", shorten(raw)))
 	}
 	for seg := range strings.SplitSeq(strings.TrimSuffix(form, "/"), "/") {

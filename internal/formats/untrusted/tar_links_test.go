@@ -96,11 +96,13 @@ func TestR_ANS_010_ALinkThatLeavesTheArchiveIsRefusedByName(t *testing.T) {
 		typ           byte
 		says          string
 	}{
-		"an absolute target":       {"plugins/x.py", "/etc/passwd", tar.TypeSymlink, "absolute path"},
-		"a target above the root":  {"plugins/x.py", "../../etc/passwd", tar.TypeSymlink, "leaves the archive"},
-		"one level above the root": {"x.py", "../x.py", tar.TypeSymlink, "leaves the archive"},
-		"an empty target":          {"plugins/x.py", "", tar.TypeSymlink, "without a usable target"},
-		"a hard link":              {"plugins/x.py", "README.md", tar.TypeLink, "is a hard link"},
+		"an absolute target":                            {"plugins/x.py", "/etc/passwd", tar.TypeSymlink, "absolute path"},
+		"an absolute target read with either separator": {"plugins/x.py", `\etc\passwd`, tar.TypeSymlink, "absolute path"},
+		"a target on a drive":                           {"plugins/x.py", "C:/etc/passwd", tar.TypeSymlink, "starts with a drive letter"},
+		"a target above the root":                       {"plugins/x.py", "../../etc/passwd", tar.TypeSymlink, "leaves the archive"},
+		"one level above the root":                      {"x.py", "../x.py", tar.TypeSymlink, "leaves the archive"},
+		"an empty target":                               {"plugins/x.py", "", tar.TypeSymlink, "without a usable target"},
+		"a hard link":                                   {"plugins/x.py", "README.md", tar.TypeLink, "is a hard link"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			archive := tarGz(t, func(tw *tar.Writer) {

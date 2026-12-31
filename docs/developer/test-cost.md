@@ -13337,3 +13337,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formatdata/rpm`, `internal/formatdata/deb`, `internal/formats/rpm/build`, `internal/formats/apk` | six cases of `TestR_ARCH_028_…AsLongAs…`: a run, a build, a request and an upload that end while a list is read | under 0.1 s each | lists of about 400 KB made in the test, longer than one buffer of their readers | none measurable |
 
 A format with a list of its own adds one such case.
+
+## 846. What the forms of a link's target add (SRF-LINKTARGETFORM-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | two rows in `TestR_ANS_010_ALinkThatLeavesTheArchiveIsRefusedByName` | under 0.01 s | two archives of some hundred bytes | none measurable |
+
+With 25 formats the same: the shared tar reader decides.

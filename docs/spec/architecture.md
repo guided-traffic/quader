@@ -22107,7 +22107,7 @@ flowchart LR
 | A second link at a link's name in another spelling | Admitted: it takes the first one's place and writes through nothing; ncurses holds three such pairs |
 
 Names are compared as in [Q-ARCH-1586](#q-arch-1586--a-member-a-format-reads-by-name-has-one-spelling-in-its-archive), and an entry's name
-is followed step by step, `..` included, as a file system opens it.
+is followed step by step, `..` included, as a file system opens it. The target of a link is read as every client reads it.
 
 | Option | For | Against |
 |---|---|---|
