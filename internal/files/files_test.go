@@ -121,6 +121,8 @@ type store struct {
 	identical bool
 	linkErr   error
 	served    []items.ServedEvent
+	// back makes the recheck of a missing object find it again.
+	back bool
 }
 
 func (s *store) Referrers(_ context.Context, sha [32]byte, limit int) (items.Digests, []items.Referrer, bool, error) {
@@ -203,8 +205,11 @@ func (s *store) Open(context.Context, items.Item, *items.Range) (io.ReadCloser, 
 	return nil, errors.New("not used")
 }
 
-// Usable never finds a missing object again: the store holds none.
+// Usable finds a missing object again where back is set: the store holds none.
 func (s *store) Usable(ctx context.Context, it items.Item) (items.Item, error) {
+	if s.back && it.ContentStatus == blob.StatusMissing {
+		it.ContentStatus = blob.StatusOK
+	}
 	return it, items.ContentError(ctx, it)
 }
 

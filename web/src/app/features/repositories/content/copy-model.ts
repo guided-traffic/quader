@@ -301,6 +301,8 @@ export function copyRefusals(): Record<CopyCode, string> {
     signature_not_verified: $localize`:@@copy.refusal.signature:The source hands out only what has a verified signature, and it has none.`,
     signature_check_pending: $localize`:@@copy.refusal.signature-pending:The source is still checking its signature; try again shortly.`,
     unavailable: $localize`:@@copy.refusal.unavailable:The source holds it back for a moment; try again shortly.`,
+    content_unavailable: $localize`:@@copy.refusal.content-unavailable:No stored copy of it can be read now. Out of a remote repository, download it once and copy again; otherwise an administrator finds the reason on the storage page.`,
+    blob_unreadable: $localize`:@@copy.refusal.blob-unreadable:Every stored copy of it is damaged. A remote repository fetches it again when it is downloaded; otherwise an administrator has to restore it.`,
     shadows_remote_package: $localize`:@@copy.refusal.shadows:A remote repository beside the target serves this package name.`,
     shadow_check_unavailable: $localize`:@@copy.refusal.shadow-check:Whether a remote repository serves this package name could not be checked; try again later.`,
     generated_item: $localize`:@@copy.refusal.generated:The target builds this file itself; a copy never replaces it.`,

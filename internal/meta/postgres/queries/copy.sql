@@ -55,8 +55,8 @@ SELECT i.id, i.path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, i.gener
 
 -- name: DocumentsAtPaths :many
 -- The documents a remote stores at the paths a format's closure names (Q-STOR-36070): cache entries without an item, one the upstream
--- deleted since included, as the remote serves it.
-SELECT e.path, e.blob_sha256, b.size
+-- deleted since included, as the remote serves it, each with the state of its stored bytes.
+SELECT e.path, e.blob_sha256, b.size, b.content_status
   FROM remote_cache_entries e
   JOIN blobs b ON b.sha256 = e.blob_sha256
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = ANY(sqlc.arg(paths)::text[]) AND e.variant = '' AND e.kind = 'metadata'

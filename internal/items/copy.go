@@ -50,6 +50,8 @@ type CopyFile struct {
 	Generated bool
 	// Document says that the source is no item but a document a remote stores (ClosurePath.Document); ID and Version are 0.
 	Document bool
+	// ContentStatus is the state of the document's stored bytes as of an item ([Item.ContentStatus]); "" for an item, whose own is asked.
+	ContentStatus string
 	// Read is what the closure read for the target's copier (ClosurePath.Read).
 	Read any `json:"-"`
 }
@@ -604,7 +606,7 @@ func closureFiles(ctx context.Context, qs *q.Queries, repo RepoRef, v CopyVersio
 			return nil, err
 		}
 		for _, r := range rows {
-			at[r.Path] = CopyFile{Source: r.Path, SHA256: r.BlobSha256, Size: r.Size, Document: true}
+			at[r.Path] = CopyFile{Source: r.Path, SHA256: r.BlobSha256, Size: r.Size, Document: true, ContentStatus: r.ContentStatus}
 		}
 	}
 	files := make([]CopyFile, 0, len(closure))

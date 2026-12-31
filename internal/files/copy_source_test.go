@@ -1,18 +1,22 @@
 package files
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/malware"
 	mgate "github.com/guided-traffic/quader/internal/malware/gate"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
@@ -35,6 +39,8 @@ type sourceStore struct {
 	// replaced is how many more transactions find a document replaced that the plan read; planned counts the plans, each of which hands its
 	// number on as what it read.
 	replaced, planned int
+	// document makes heldPath a document the source stores, which is no item.
+	document bool
 }
 
 func (s *sourceStore) plan(ctx context.Context, see func(context.Context, []items.Child) ([]items.Sight, error)) (items.CopyPlan, error) {
@@ -57,6 +63,9 @@ func (s *sourceStore) plan(ctx context.Context, see func(context.Context, []item
 		}
 		it := s.byPath[path]
 		f := items.CopyFile{ID: it.ID, Source: path, Target: path, SHA256: it.Digest[:], Size: it.Size, Generated: it.Generated}
+		if s.document && path == heldPath {
+			f = items.CopyFile{Source: path, Target: path, SHA256: it.Digest[:], Size: it.Size, Document: true, ContentStatus: it.ContentStatus}
+		}
 		if s.version != nil && len(p.Units) == 1 {
 			p.Units[0].Files = append(p.Units[0].Files, f)
 			continue
@@ -257,8 +266,8 @@ func heldSource(t *testing.T, held items.Item, source, target func(*repository.R
 
 // TestR_STOR_019_ACopyTakesNothingADownloadWouldNotServe: a copy and a move of a file the source would not serve the caller now refuse
 // it with the code its download answers, for each gate of a download, and take the file beside it (SR-030): malware found, not checked and
-// being checked, an open block, the delivery rules, the source's patterns, the format's own serve check. Unit tier, a store of two rows, no bodies,
-// microseconds.
+// being checked, an open block, the delivery rules, the source's patterns, the format's own serve check, stored bytes that are missing or
+// damaged. Unit tier, a store of two rows, no bodies, microseconds.
 func TestR_STOR_019_ACopyTakesNothingADownloadWouldNotServe(t *testing.T) {
 	verdict := func(s malware.State) items.Item {
 		return items.Item{ID: 1, Size: 1, Malware: malware.Verdict{Known: true, State: s}}
@@ -277,6 +286,11 @@ func TestR_STOR_019_ACopyTakesNothingADownloadWouldNotServe(t *testing.T) {
 			t.Fatal(err)
 		}
 		*r = with
+	}
+	inState := func(status string) items.Item {
+		it := clean
+		it.ContentStatus = status
+		return it
 	}
 	narrowed := func(r *repository.Repository) { *r = built(t, "filesfmt", `{"excludePatterns":["ui/-/ui-1*"]}`) }
 	hidden := func(err error) func(*Options) {
@@ -299,6 +313,8 @@ func TestR_STOR_019_ACopyTakesNothingADownloadWouldNotServe(t *testing.T) {
 		{"the source's patterns", clean, narrowed, false, errs.CodeNotFound, nil},
 		{"hidden by its format", clean, nil, false, errs.CodeOCIManifestUnknown, hidden(errs.E(errs.NotFound, errs.CodeOCIManifestUnknown, "x"))},
 		{"held back by its format", clean, nil, false, errs.CodeUnavailable, hidden(errs.E(errs.Unavailable, errs.CodeUnavailable, "x"))},
+		{"no stored copy", inState(blob.StatusMissing), nil, false, errs.CodeContentUnavailable, nil},
+		{"every stored copy damaged", inState(blob.StatusCorrupt), nil, false, errs.CodeBlobUnreadable, nil},
 	} {
 		for _, move := range []bool{false, true} {
 			if move && tc.code == errs.CodeNotAllowedInRepository {
@@ -317,6 +333,51 @@ func TestR_STOR_019_ACopyTakesNothingADownloadWouldNotServe(t *testing.T) {
 					t.Errorf("move %v: messages %+v, want %s with %s", move, m, heldPath, tc.code)
 				}
 			})
+		}
+	}
+}
+
+// TestR_STOR_019_ACopyTakesAFileWhoseBytesAreBack: a file marked missing whose object the store finds again is copied, as its download is
+// served. Unit tier, two rows, microseconds.
+func TestR_STOR_019_ACopyTakesAFileWhoseBytesAreBack(t *testing.T) {
+	svc, st := heldSource(t, items.Item{ID: 1, Size: 1, ContentStatus: blob.StatusMissing, Malware: malware.Verdict{Known: true, State: malware.StateClean}}, nil, nil, false)
+	st.back = true
+	out, err := svc.Copy(t.Context(), caller2(&rights{access: &access{}}), CopyRequest{Source: qr("held"), SourcePath: "ui", Target: qr("open")})
+	if err != nil || len(st.ran) != 2 || len(out.Result.Messages) != 0 {
+		t.Errorf("%d units ran, messages %+v, %v", len(st.ran), out.Result.Messages, err)
+	}
+}
+
+// TestR_STOR_019_ACopySaysInTheLogWhichBytesAreLost: a file whose stored copies are missing or damaged is refused, also where it is a
+// document a remote stores and no item, and the log names the digest and the request. Unit tier, two rows, microseconds.
+func TestR_STOR_019_ACopySaysInTheLogWhichBytesAreLost(t *testing.T) {
+	for _, tc := range []struct {
+		status, code string
+		document     bool
+	}{
+		{blob.StatusMissing, errs.CodeContentUnavailable, false},
+		{blob.StatusCorrupt, errs.CodeBlobUnreadable, false},
+		{blob.StatusMissing, errs.CodeContentUnavailable, true},
+		{blob.StatusCorrupt, errs.CodeBlobUnreadable, true},
+	} {
+		held := items.Item{ID: 1, Size: 1, Digest: blob.Digest{0xab}, ContentStatus: tc.status}
+		held.Malware = malware.Verdict{Known: true, State: malware.StateClean}
+		svc, st := heldSource(t, held, nil, nil, false)
+		st.document = tc.document
+		var log bytes.Buffer
+		ctx := observability.ContextWithLogger(t.Context(), slog.New(slog.NewTextHandler(&log, nil)))
+		out, err := svc.Copy(ctx, caller2(&rights{access: &access{}}), CopyRequest{Source: qr("held"), SourcePath: "ui", Target: qr("open")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := sourceFiles(st.ran); !slices.Equal(got, []string{freePath}) {
+			t.Errorf("%+v: the transaction was handed %v, want %s alone", tc, got, freePath)
+		}
+		if m := out.Result.Messages; len(m) != 1 || m[0].Path != heldPath || m[0].Code != tc.code {
+			t.Errorf("%+v: messages %+v, want %s with %s", tc, m, heldPath, tc.code)
+		}
+		if got := log.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, held.Digest.Hex()+" is "+tc.status) || !strings.Contains(got, "path="+heldPath) {
+			t.Errorf("%+v: logged %q, want one line with the path and the digest", tc, got)
 		}
 	}
 }

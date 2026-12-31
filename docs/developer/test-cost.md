@@ -11474,3 +11474,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `ansiblevirtual` | `TestR_ANS_022_ARoleLookupPassesOverAMemberThatDoesNotAllowTheRole` | 2.6 s with its stack | the same two roles | 2.6 s, in the leg of `ansiblevirtual` |
 
 No client and no end-to-end case. With 25 formats the same.
+
+## 676. What a copy of a file with lost bytes adds (SRF-COPYBLOB-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/files` | two rows more, for a copy and a move, in `TestR_STOR_019_ACopyTakesNothingADownloadWouldNotServe`; `TestR_STOR_019_ACopyTakesAFileWhoseBytesAreBack`; `TestR_STOR_019_ACopySaysInTheLogWhichBytesAreLost`, a file and a document in two states each; two cases of `TestR_STOR_015_ADeployByChecksumIsADownloadOfItsSource` | under 0.01 s | none, rows in memory | none measurable |
+| Web unit, `copy-model.spec.ts` | two codes more in one test | none measurable | literals | none measurable |
+
+With 25 formats the same: the check is the copy's, not a format's.

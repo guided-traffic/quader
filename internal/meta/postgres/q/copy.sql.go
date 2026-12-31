@@ -202,7 +202,7 @@ func (q *Queries) DeleteCopiedProperties(ctx context.Context, arg DeleteCopiedPr
 }
 
 const documentsAtPaths = `-- name: DocumentsAtPaths :many
-SELECT e.path, e.blob_sha256, b.size
+SELECT e.path, e.blob_sha256, b.size, b.content_status
   FROM remote_cache_entries e
   JOIN blobs b ON b.sha256 = e.blob_sha256
  WHERE e.repo_id = $1::bigint AND e.path = ANY($2::text[]) AND e.variant = '' AND e.kind = 'metadata'
@@ -215,13 +215,14 @@ type DocumentsAtPathsParams struct {
 }
 
 type DocumentsAtPathsRow struct {
-	Path       string
-	BlobSha256 []byte
-	Size       int64
+	Path          string
+	BlobSha256    []byte
+	Size          int64
+	ContentStatus string
 }
 
 // The documents a remote stores at the paths a format's closure names (Q-STOR-36070): cache entries without an item, one the upstream
-// deleted since included, as the remote serves it.
+// deleted since included, as the remote serves it, each with the state of its stored bytes.
 func (q *Queries) DocumentsAtPaths(ctx context.Context, arg DocumentsAtPathsParams) ([]DocumentsAtPathsRow, error) {
 	rows, err := q.db.Query(ctx, documentsAtPaths, arg.RepoID, arg.Paths)
 	if err != nil {
@@ -231,7 +232,12 @@ func (q *Queries) DocumentsAtPaths(ctx context.Context, arg DocumentsAtPathsPara
 	items := []DocumentsAtPathsRow{}
 	for rows.Next() {
 		var i DocumentsAtPathsRow
-		if err := rows.Scan(&i.Path, &i.BlobSha256, &i.Size); err != nil {
+		if err := rows.Scan(
+			&i.Path,
+			&i.BlobSha256,
+			&i.Size,
+			&i.ContentStatus,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

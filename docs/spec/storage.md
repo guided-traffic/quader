@@ -3094,8 +3094,9 @@ Content-Type: application/json
   never replaced by a file or the other way round.
 - **The source's checks.** A file is taken only when the caller could download it from the source at that moment, for a copy and for a
   move. Per source file, in this order: what the source keeps from the caller (a request's examination, a global claim, the endpoint's
-  rules), the source's include and exclude patterns, the format's serve check, and the gates of a download (malware, the vulnerability
-  block, the delivery rules, signatures), asked without a wait. What is kept is left out as if the path held nothing: a path or a version
+  rules), the source's include and exclude patterns, whether a stored copy of its bytes can be read (`content_unavailable`,
+  `blob_unreadable`), the format's serve check, and the gates of a download (malware, the vulnerability block, the delivery rules,
+  signatures), asked without a wait. What is kept is left out as if the path held nothing: a path or a version
   that is kept whole is a `404`. Every other refusal refuses its unit with the code the download would answer. A job asks again before each
   batch, and the transaction refuses a file whose bytes are not those that were asked about (`source_gone`)
   ([Q-STOR-865](#q-stor-865--a-copy-takes-only-what-the-caller-could-download-from-the-source-at-that-moment)).
@@ -16177,7 +16178,8 @@ Context: a copy with `overwrite` of a version the target held replaced the files
 Status: **Decided by the development agent on 2026-12-23** (package SRF-COPY-1) — selected from the options below; it stands until the
 owner objects. **Built:** `sourceGates` of [files/copy_source.go](../../internal/files/copy_source.go), on the check a deploy by checksum
 asks too (`asDownload`); unit `TestR_STOR_019_ACopyTakesNothingADownloadWouldNotServe`, `TestR_STOR_019_WhatTheSourceKeepsIsNotThere`,
-`TestR_STOR_019_AWriterCopiesWhatItMayReadToSign`.
+`TestR_STOR_019_AWriterCopiesWhatItMayReadToSign`, `TestR_STOR_019_ACopyTakesAFileWhoseBytesAreBack`,
+`TestR_STOR_019_ACopySaysInTheLogWhichBytesAreLost`.
 
 Context: a copy asked the source only for `read`. A holder of `read` on the source and `deploy` on any repository took content past the
 source's malware verdict, vulnerability block, delivery rules, signature gate or examination, wherever the target's settings were weaker.
@@ -16191,7 +16193,12 @@ source's malware verdict, vulnerability block, delivery rules, signature gate or
 **Choice:** (a). The gates are asked as the caller and without a wait: right after an upload into a repository that serves only checked
 artifacts, a copy answers `malware_check_pending` where a download would wait; the same copy passes once the scan is done. Who may write to
 the source passes its signature gate where the format's signing tools read the artifact first, as in a pull (Q-SIG-211); the copy's
-`artifact.copied` is its trace. **Applied in the spec:** R-STOR-019, R-STOR-119, Q-STOR-765.
+`artifact.copied` is its trace. A file whose stored bytes are missing or damaged is refused with the download's code
+(`content_unavailable`, `blob_unreadable`), by a copy and a move, and a deploy by checksum finds no content in it; the log names the
+digest and the state of each copy. A document a remote stores is asked the same (Q-STOR-36070). Out of a remote the next pull
+fetches the file anew (R-STOR-027), and the copy passes then; the copy does not fetch it itself, because the remote has a row of it
+(Q-STOR-808).
+**Applied in the spec:** R-STOR-019, R-STOR-119, Q-STOR-765.
 
 ### Q-STOR-866 · A copy counts what the caller may not read and names none of it
 
@@ -17110,7 +17117,7 @@ may change it, and a copy took items alone.
 |---|---|
 | A list that cannot be read | Refuses nothing: the format names the files without it |
 | A file the version is whole without | Its failed fetch leaves the version as it is, and the format says so in a note |
-| Who may read a document | The caller's `read` on its path, the source's patterns and the route's decision; no gate holds a document in the source. In the target it is an item, and the target's gates decide its download |
+| Who may read a document | The caller's `read` on its path, the source's patterns, a stored copy that can be read and the route's decision; no gate holds a document in the source. In the target it is an item, and the target's gates decide its download |
 | The transaction | Holds the document's row and compares its digest, as an item's: a refresh in between is `source_gone` |
 | A replica that asks no upstream | A version of a format with a list always becomes the copy's job |
 

@@ -620,7 +620,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 
 | Code | Title and meaning |
 |---|---|
-| `blob_unreadable` | **Stored copies damaged.** Every stored copy of the file is damaged in Quader's storage, through no fault of the client or of an upstream: an administrator restores it, or it is uploaded again. A remote repository fetches it again from its upstream instead. |
+| `blob_unreadable` | **Stored copies damaged.** Every stored copy of the file is damaged in Quader's storage, through no fault of the client or of an upstream: an administrator restores it, or it is uploaded again. A remote repository fetches it again from its upstream instead. A copy or a move of such a file is refused with the same code. |
 | `internal` | **Internal error.** The server failed in a way the client cannot fix. Quote the request ID when reporting it. |
 | `sync_panicked` | **Sync run panicked.** The sync run stopped on an internal fault of the worker; the log of the worker holds it. The records written before the stop stay; the next run of the ecosystem finishes their alias groups. |
 
@@ -711,7 +711,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `break_glass_rotating` | **The local administrator's password is being rotated.** The local administrator's password was rotated and the server that answered does not hold the new one yet; local login resumes once it does, so retry after the Retry-After period. |
 | `busy` | **Busy.** A Bastion's budget of concurrent requests behind it is used up; retry after the Retry-After. |
 | `change_in_progress` | **Change in progress.** The request had to wait for another change that was still being saved, and its time ran out; the detail says which, and the member waitedFor names it: a project, an endpoint's rules, the virtual repositories, the namespace claims. Nothing was stored and nothing is wrong with the request; send it again after the Retry-After period. |
-| `content_unavailable` | **Content unavailable.** No stored copy of the file can be read now: it is missing (retry: it can come back through a restore or a repair), or a remote repository could not fetch its damaged or missing copy again from its upstream. |
+| `content_unavailable` | **Content unavailable.** No stored copy of the file can be read now: it is missing (retry: it can come back through a restore or a repair), or a remote repository could not fetch its damaged or missing copy again from its upstream. A copy or a move of such a file is refused with the same code. |
 | `database_timeout` | **Database timeout.** A statement exceeded its time limit (statement\_timeout or lock\_timeout); retry after the Retry-After period. A wait for another change that Quader can name answers repository\_busy or change\_in\_progress instead. |
 | `database_unavailable` | **Database unavailable.** PostgreSQL cannot be reached; retry after the Retry-After period. |
 | `fetch_queue_timeout` | **Fetch queue timeout.** All upstream fetch slots (proxy.max\_concurrent\_fetches, limits.maxConcurrentFetches) stayed busy for proxy.queue\_timeout\_seconds; or the caller's own requests hold the part of them one caller may hold (proxy.max\_caller\_fetch\_percent), which the message says: the caller retries when one of its downloads has ended, and an administrator can raise the setting. Retry-After is 5 s, or 1 s when another caller was waiting for the same file, which is then fetched for them. |

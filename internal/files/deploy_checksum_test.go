@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
@@ -245,6 +246,19 @@ func TestR_STOR_015_ADeployByChecksumIsADownloadOfItsSource(t *testing.T) {
 			}
 			if mode == ChecksumTransparent && (err != nil || st.commit == nil) {
 				t.Errorf("err %v, uploaded %v: want the body stored", err, st.commit != nil)
+			}
+		})
+	}
+	for _, status := range []string{blob.StatusMissing, blob.StatusCorrupt} {
+		t.Run("a file whose stored bytes are "+status+" is no source", func(t *testing.T) {
+			st := &store{}
+			svc, req := byChecksum(t, st, ChecksumExplicit, true)
+			it := st.byPath["shared/widget.bin"]
+			it.ContentStatus = status
+			st.byPath["shared/widget.bin"] = it
+			_, err := svc.Deploy(t.Context(), caller(&access{allow: true}), req)
+			if err == nil || err.Error() != contentNotFound().Error() || st.linked != nil || len(st.served) != 0 {
+				t.Errorf("err %v, linked %v, downloads %+v, want the answer of unknown content", err, st.linked != nil, st.served)
 			}
 		})
 	}

@@ -2547,6 +2547,7 @@ const (
 	CopyCodeAnsibleInvalidVersion     CopyCode = "ansible_invalid_version"
 	CopyCodeAnsibleVersionExists      CopyCode = "ansible_version_exists"
 	CopyCodeAnsibleVersionTombstoned  CopyCode = "ansible_version_tombstoned"
+	CopyCodeBlobUnreadable            CopyCode = "blob_unreadable"
 	CopyCodeCargoNameTaken            CopyCode = "cargo_name_taken"
 	CopyCodeCargoVersionExists        CopyCode = "cargo_version_exists"
 	CopyCodeComposerTooManyVersions   CopyCode = "composer_too_many_versions"
@@ -2556,6 +2557,7 @@ const (
 	CopyCodeCondaFileExists           CopyCode = "conda_file_exists"
 	CopyCodeCondaNameFull             CopyCode = "conda_name_full"
 	CopyCodeConflict                  CopyCode = "conflict"
+	CopyCodeContentUnavailable        CopyCode = "content_unavailable"
 	CopyCodeCopyNotSupported          CopyCode = "copy_not_supported"
 	CopyCodeCranNameTaken             CopyCode = "cran_name_taken"
 	CopyCodeCranVersionExists         CopyCode = "cran_version_exists"
@@ -2642,6 +2644,8 @@ func (e CopyCode) Valid() bool {
 		return true
 	case CopyCodeAnsibleVersionTombstoned:
 		return true
+	case CopyCodeBlobUnreadable:
+		return true
 	case CopyCodeCargoNameTaken:
 		return true
 	case CopyCodeCargoVersionExists:
@@ -2659,6 +2663,8 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeCondaNameFull:
 		return true
 	case CopyCodeConflict:
+		return true
+	case CopyCodeContentUnavailable:
 		return true
 	case CopyCodeCopyNotSupported:
 		return true
@@ -20344,7 +20350,8 @@ type ContentLocation struct {
 // `kept_in_source`), the generic codes a target format's copier refuses a unit with, and each format's own. `not_described_yet`
 // refuses a version a remote cached whose description in the background has not run; the refusal queued it, so the same copy passes
 // in a moment (formats/npm.md Q-NPM-133). `upload_would_be_refused` refuses a version with a file an upload into the target would
-// refuse; the text names the file and the upload's reason (storage.md Q-STOR-2210). `malware_found` to `unavailable` are what a download of the file from the source would
+// refuse; the text names the file and the upload's reason (storage.md Q-STOR-2210). `malware_found` to `unavailable`, and `content_unavailable`
+// and `blob_unreadable` of a file whose stored bytes are missing or damaged, are what a download of the file from the source would
 // answer (Q-STOR-865); after `malware_check_pending`, `signature_check_pending` and `unavailable` the same copy passes once the
 // source has checked the file. The list is closed:
 // `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList` holds every code a copier names to it, and the copy dialog has a
@@ -20401,7 +20408,8 @@ type CopyMessage struct {
 	// `kept_in_source`), the generic codes a target format's copier refuses a unit with, and each format's own. `not_described_yet`
 	// refuses a version a remote cached whose description in the background has not run; the refusal queued it, so the same copy passes
 	// in a moment (formats/npm.md Q-NPM-133). `upload_would_be_refused` refuses a version with a file an upload into the target would
-	// refuse; the text names the file and the upload's reason (storage.md Q-STOR-2210). `malware_found` to `unavailable` are what a download of the file from the source would
+	// refuse; the text names the file and the upload's reason (storage.md Q-STOR-2210). `malware_found` to `unavailable`, and `content_unavailable`
+	// and `blob_unreadable` of a file whose stored bytes are missing or damaged, are what a download of the file from the source would
 	// answer (Q-STOR-865); after `malware_check_pending`, `signature_check_pending` and `unavailable` the same copy passes once the
 	// source has checked the file. The list is closed:
 	// `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList` holds every code a copier names to it, and the copy dialog has a

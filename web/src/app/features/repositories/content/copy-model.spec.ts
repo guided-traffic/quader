@@ -75,7 +75,10 @@ describe('A report that takes nothing (R-UI-013)', () => {
       expect(refusalText(code), code).toContain('try again shortly');
       expect(refusedAll(report({ refused: [item(code)] }), false), code).toBe(false);
     }
-    for (const code of ['malware_found', 'malware_not_checked', 'vulnerability_blocked', 'signature_not_verified'] as const) {
+    // Nothing Quader has queued brings lost bytes back, so the copy is not offered again.
+    for (const code of [
+      'malware_found', 'malware_not_checked', 'vulnerability_blocked', 'signature_not_verified', 'content_unavailable', 'blob_unreadable',
+    ] as const) {
       expect(refusedAll(report({ refused: [item(code)] }), false), code).toBe(true);
     }
   });

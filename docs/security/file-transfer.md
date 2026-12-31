@@ -285,8 +285,9 @@ sources in the transaction, before anything changes, as a delete does: the packa
 
 **The source holds back from a copy what it holds back from a download** (Q-STOR-865, [files/copy_source.go](../../internal/files/copy_source.go)).
 Each source file is asked as the caller's download of it at that moment: what an examination, a global claim or the endpoint's rules keep
-from the caller is not there (a version kept whole is a 404); the source's patterns, the format's serve check, the malware gate, the
-vulnerability block, the delivery rules and the signature gate refuse the unit with the download's code, for a move as for a copy. So
+from the caller is not there (a version kept whole is a 404); the source's patterns, stored bytes that are missing or damaged, the
+format's serve check, the malware gate, the vulnerability block, the delivery rules and the signature gate refuse the unit with the
+download's code, for a move as for a copy. So
 `deploy` on a repository with weaker settings is no way around the source's. The transaction locks each source and compares its digest with
 the one that was asked about; a file replaced in between is `source_gone`.
 
