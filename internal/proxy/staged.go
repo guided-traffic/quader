@@ -95,7 +95,7 @@ func (f *fetcher) window(size, length int64) *blob.Window {
 	if size == 0 {
 		return nil
 	}
-	w, err := f.e.o.Spool.Window(length, f.res.from, size, f.rq.spoolKey())
+	w, err := f.e.o.Spool.Window(length, f.res.from, size, f.rq.spoolKey(), f.part.Bytes())
 	if err != nil {
 		f.e.m.stagedWindow.WithLabelValues(windowNone).Inc()
 		if f.e.throttle("staged_window", time.Minute) {

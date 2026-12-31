@@ -643,9 +643,9 @@ fetched files count together ([Q-STOR-21380](#q-stor-21380--a-callers-share-of-t
 | A body it uploads: a protocol's, a `PUT` on `/files/`, a chunk of an upload session | from the reservation to the end of the request | `503` with `Retry-After` |
 | A remote's file or document its request fetches | from the reservation to the end of the fetch, also while others still read the file; while it reads the file itself, the next row | `503` with `Retry-After`; an expired document is served from its stored copy where R-REPO-027 allows it. A request that waited for the same fetch fetches on its own share |
 | A file it reads while it arrives (R-REPO-026), its own request's or another's | from the first byte to the end of its answer, also after the fetch, once per caller and file | It waits for the stored file |
-| The first part of a remote's file whose length the upstream did not announce | from the reservation until it is staged; a file of at most one part to the end of the fetch | `503` with `Retry-After` |
+| A staged fill (R-STOR-118) its request fetches ([Q-STOR-104190](#q-stor-104190--a-staged-fill-holds-one-part-on-its-callers-share-from-its-start-to-its-end)) | one part, or the file where it is smaller, from the start of the fill to its end. Of a file of unknown length the first part counts as a spooled body, and one part from the second on, which no share refuses. A stage that holds every byte takes no part | `503` with `Retry-After`, before the first byte |
 | The window of a staged file (R-STOR-118): the caller whose request fetches it, and each that reads it | its size, from its creation or from when the reader joins it, before its first byte, until the file is stored, the window lets the caller go or its last answer ends, or, for the caller that fetches a file that is not stored, the fetch ends | The file is staged without a window; the reader waits for the stored file; a body of the caller's own takes its part of the window back |
-| A body in memory (up to `memory_threshold`); every other part of a staged fill (R-STOR-118 has its own share) | on nobody | — |
+| A body, or a part, in memory (up to `memory_threshold`) | on nobody | — |
 | A mirror's pass, a background download, a report and every other write of the product itself | on nobody; the budget alone bounds it | — |
 
 - **The caller** is its principal or a CI job's token (each exchange issues one). An anonymous caller's fetches count on its address as
@@ -664,8 +664,9 @@ fetched files count together ([Q-STOR-21380](#q-stor-21380--a-callers-share-of-t
 - **The refusal** is Quader's own, never the upstream's, and names both figures and the setting.
 - **Per replica, in memory:** what is protected is one replica's budget, and no count across replicas has to be cleaned up after a crash.
 
-Built 2026-12-06 for uploads (W68-C), 2026-12-27 for fetched files (SRF-ARRIVINGHOLD-1): `reserve`, `charge` and `discharge` of
-[spool.go](../../internal/blob/spool.go), `Retain` and `Release` of [arrival.go](../../internal/blob/arrival.go) and
+Built 2026-12-06 for uploads (W68-C), 2026-12-27 for fetched files (SRF-ARRIVINGHOLD-1), 2026-12-31 for the parts of staged fills
+(SRF-STAGEDPARTS-1): `reserve`, `charge` and `discharge` of [spool.go](../../internal/blob/spool.go), `HoldPart` and `KeepPart` of
+[spool_part.go](../../internal/blob/spool_part.go), asked by `inStagedRoom` and `stagedRoom` of [staged_bound.go](../../internal/proxy/staged_bound.go), `Retain` and `Release` of [arrival.go](../../internal/blob/arrival.go) and
 [window.go](../../internal/blob/window.go), `spoolKey` of
 [remote.go](../../internal/formathost/remote.go).
 
@@ -875,7 +876,7 @@ flowchart LR
   (R-STOR-081).
 - **Its row.** A staged fill is a row of `upload_sessions` with `origin` `fill`, no principal, the remote as its repository and the
   item's path as its binding: no request can continue it, its bytes count toward no caller's `max_staged_bytes` nor its open sessions,
-  and the spool's part counts toward no caller's share, but for the first part of a body of unknown length until it is staged (R-STOR-004).
+  and the part of it in the spool is counted by the fetch, on its caller's share there (R-STOR-004).
   The fetch aborts it and removes its row on every path but the commit and a cut that leaves its stage (below); the collection
   (R-STOR-025) and the orphan sweep (R-STOR-026) clean what a failed fetch leaves, as a cut session. Each is bounded by the
   remote's `limits.maxArtifactBytes`, not by `storage.uploads.max_size`; how many run at once, by the bound below.
@@ -911,7 +912,9 @@ flowchart LR
   [ADR-894](../decisions.md#adr-894--a-cut-staged-fill-keeps-its-stage-and-the-next-fill-continues-it)). A drain, a killed replica, a
   pre-emption, the end of an attempt's time and a broken connection cost at most the part in flight, 16 MiB by default. The next fill of
   the item on any replica, a client's, the download queue's or a mirror pass's, goes on behind the last recorded part; a fetch beside a
-  running one ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026 step 4) starts at the first byte and continues none:
+  running one ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026 step 4) starts at the first byte and continues none. A
+  client's fetch that waits for the claim of a cut fill's stage to run out holds no fetch slot
+  ([Q-STOR-104200](#q-stor-104200--a-fetch-waits-for-another-fills-stage-before-it-takes-its-slot)):
 
   ```mermaid
   flowchart LR
@@ -17041,7 +17044,9 @@ objects. **Built:** `FillOptions.Caller`, set by `ingestStaged` of
 | (b) One part among the staged fills from the first byte | Refused before the first byte | A small file costs a whole part |
 | (c) On nobody | Least code | A file in the spool that no share counts |
 
-**Choice:** (a). **Applied in the spec:** R-STOR-004, R-STOR-118.
+**Choice:** (a). Extended: a staged fill holds one part on its caller's share for its life
+([Q-STOR-104190](#q-stor-104190--a-staged-fill-holds-one-part-on-its-callers-share-from-its-start-to-its-end)). **Applied in the spec:**
+R-STOR-004, R-STOR-118.
 
 ### Q-STOR-28740 · The room of a fill of unknown length grows by one part
 
@@ -17453,6 +17458,53 @@ the share also serves who waited.
 
 **Applied in the spec:** R-STOR-004.
 
+### Q-STOR-104190 · A staged fill holds one part on its caller's share, from its start to its end
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-STAGEDPARTS-1) — selected from the options below; it stands until
+the owner objects. Extends Q-STOR-28730. **Built:** `HoldPart`, `KeepPart` and `LeaveShare` of
+[spool_part.go](../../internal/blob/spool_part.go), `inStagedRoom` and `stagedRoom` of
+[staged_bound.go](../../internal/proxy/staged_bound.go). **Tests:** `TestR_STOR_004_*` of
+[staged_parts_test.go](../../internal/proxy/staged_parts_test.go),
+`TestR_STOR_004_ThePartOfAStagedFillIsHeldOnItsCallersShare` of [spool_share_test.go](../../internal/blob/spool_share_test.go).
+
+Context: a staged fill has one part of `storage.uploads.part_size` in the spool at a time, 16 MiB by default and up to 5 GiB. The share of
+one caller leaves room for the others, so it counts these parts too.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One part, for as long as the fill runs (chosen) | Asked once, before the first byte; no file is refused in its middle | Counted also while a part is on its way out and the next has not arrived |
+| (b) Each part while it lies in the spool | Exact | A fill could be refused at any part, with everything before it fetched |
+| (c) On the budget as well | The room is there when the part comes | A fill whose upstream is slow takes room from uploads that would use it |
+
+**Choice:** (a). The budget is taken by the bytes while they lie there. The windows the caller reads give way to the part as to a body of its
+own, and the plain window of the same file counts as one body with it, so a caller that holds nothing else is admitted whatever its share. A
+window kept for its first client stays within the caller's part of the spool, the fill's part counted. A fill of unknown length is known to be
+staged only once its first part is full; from there on it holds the part without being asked.
+
+**Applied in the spec:** R-STOR-004, R-STOR-118.
+
+### Q-STOR-104200 · A fetch waits for another fill's stage before it takes its slot
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-STAGEDPARTS-1) — selected from the options below; it stands until
+the owner objects. **Built:** `seekStageFirst` and `seekStage` of [resume.go](../../internal/proxy/resume.go), called by `run` of
+[fetch.go](../../internal/proxy/fetch.go). **Tests:** `TestR_STOR_118_AFetchThatWaitsForAStagesClaimHoldsNoSlot`,
+`TestR_REPO_043_AFetchReadsItsAddressUnderItsSlot` of
+[staged_parts_test.go](../../internal/proxy/staged_parts_test.go).
+
+Context: the claim of a fill whose replica died runs out with its lease (`storage.uploads.writer_lease`, 60 s), and the next fetch of the
+file waits for it. It asks the upstream nothing meanwhile.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The look-up and the wait before the slot, the claim under it (chosen) | The slot and the caller's part of the slots go to fetches that use them; a client that leaves ends the wait | A stage claimed while the fetch then queues for its slot is not waited for again: the file is fetched whole |
+| (b) The claim before the slot too | Nothing can come in between | A claim is held and renewed through the queue |
+| (c) Give the slot back for the wait | The order of the steps stays | The fetch queues twice |
+
+**Choice:** (a). A mirror's pass and a background download hold their background slot from their beginning and look under it. The address
+of the file is read under the slot, as for every fetch; a stage of another address is not continued.
+
+**Applied in the spec:** R-STOR-118.
+
 ### Q-STOR-70150 · A link is made, shown again and opened with its creator's read of the file beside deploy
 
 Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands until the owner objects.
@@ -17567,7 +17619,7 @@ access too (Q-STOR-293).
 
 Component: the spool's admission (R-STOR-004) on every replica that takes uploads or fetches for remotes. Subject: every caller that
 uploads, and every caller that may fetch through a remote, an anonymous one of a public remote included. Live. One caller's bodies hold
-at most its share of a replica's spool, the window of a large file its first client is reading included. What stays:
+at most its share of a replica's spool, the part and the window of a large file included. What stays:
 
 | Gap | What makes it real |
 |---|---|

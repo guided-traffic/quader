@@ -110,8 +110,12 @@ type fetcher struct {
 	// staged.
 	res  resumption
 	kept int64
+	// found is what the look-up of that stage found, which runs once ([fetcher.seekStage]).
+	found foundStage
 	// room is the room of a staged fill of unknown length, which grows with its body (staged_bound.go); nil for every other fetch.
 	room *stagedHold
+	// part is the part of a staged fill the spool holds, on its caller's share; nil where it counts on nobody (staged_bound.go).
+	part *blob.PartHold
 	// tagDropped: the last answer's entity tag was above what is kept ([keepHead]), so the answer names no validator and none it lacks.
 	tagDropped bool
 	// transfer is the progress of the artifact (takeover.go); nil before the answer and for a fetch that is not measured.
@@ -251,6 +255,12 @@ func (f *fetcher) run(ctx context.Context) flightResult {
 		}
 	}
 	if rq.slot == nil {
+		// The wait for a stage another fill's claim holds comes before the slot, which others can use meanwhile (R-STOR-118); the address is
+		// read under the slot.
+		if err := f.seekStageFirst(ctx); err != nil {
+			f.admitted.NotSent(context.WithoutCancel(ctx))
+			return resultOf(err)
+		}
 		var hold *slotHold
 		var err error
 		if ctx, hold, err = e.acquireSlot(ctx, rq, f.fl); err != nil {
@@ -436,6 +446,7 @@ func (f *fetcher) plainRequest(ctx context.Context) (*http.Request, error) {
 
 func (f *fetcher) buildRequest(ctx context.Context) (*http.Request, error) {
 	rq := f.rq
+	f.access = nil // of the address read now
 	rem := rq.Remote
 	// The URL map holds the upstream URL a document named for a path of the same package
 	// (R-REPO-043): an artifact's, and a metadata document's, such as a page of a listing

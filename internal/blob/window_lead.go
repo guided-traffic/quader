@@ -40,7 +40,7 @@ func (s *Spool) LedWindow(ctx context.Context, now func() time.Time, length, cap
 	if owner == "" {
 		return Leader{}, errors.New("blob: a led window needs an owner")
 	}
-	w, err := s.window(length, 0, capacity, owner, &lead{ctx: ctx, now: now, on: true, made: now()})
+	w, err := s.window(length, 0, capacity, owner, 0, &lead{ctx: ctx, now: now, on: true, made: now()})
 	return Leader{w}, err
 }
 

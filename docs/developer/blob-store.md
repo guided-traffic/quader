@@ -95,8 +95,9 @@ Store.Ingest(body, IngestOptions) ─▶ *Spooled ─▶ Store.Commit(spooled, l
   |---|---|---|
   | an upload, a session's segment | `authz.Subject.UploaderKey` through `blob.UploaderOf`; anonymous uploads share `anonymous` | `Spooled.Close` |
   | a remote's fill | `proxy.CallerFacts.SpoolKey`, from `spoolKey` of [formathost/remote.go](../../internal/formathost/remote.go): the uploader's key, else the anonymous address prefix; empty for a background request | `Spooled.Close`, also while readers hold the file |
+  | a staged fill's part (`Spool.HoldPart`; `KeepPart` refuses nothing) | `SpoolKey`, on the share alone: its bytes take the budget as a segment of nobody's | `PartHold.Release`, by the fetch |
   | an arriving file | the reader's, given to `Arrival.Retain`, which refuses a reader beyond its share | `Arrival.Release` |
-  | a window | the owner's, given to `Spool.Window`, and each reader's, given to `Window.Retain` | `Window.Close`, `Window.Release`, `Window.End`, `Window.leave` for one caller, or `Window.drop` |
+  | a window | the owner's, given to `Spool.Window` with what its fill's `PartHold` counts already, and each reader's, given to `Window.Retain` | `Window.Close`, `Window.Release`, `Window.End`, `Window.leave` for one caller, or `Window.drop` |
   | a report, a `Hold` | empty | — |
 - Bodies of known length up to `storage.spool.memory_threshold` stay in memory and use no budget; every other body goes
   to a new file, mode `0600`, named by a random UUID, in `storage.spool.dir`.

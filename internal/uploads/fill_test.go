@@ -139,8 +139,8 @@ func TestR_STOR_118_AFillThatEndsWrongLeavesNothingStaged(t *testing.T) {
 }
 
 // TestR_STOR_118_AFillOfUnknownLengthAsksForRoomPartByPart: with parts of 16 bytes, a body within one part asks for no room and counts on
-// its caller's share of the spool until it is closed; a longer one asks for two parts before anything is staged, then for one more before
-// each part that has a byte. A refusal leaves neither an object nor a row.
+// its caller's share of the spool until it is closed; a longer one leaves that share and asks for two parts before anything is staged, then
+// for one more before each part that has a byte. A refusal leaves neither an object nor a row.
 func TestR_STOR_118_AFillOfUnknownLengthAsksForRoomPartByPart(t *testing.T) {
 	full := errors.New("no room")
 	for _, c := range []struct {
@@ -167,6 +167,11 @@ func TestR_STOR_118_AFillOfUnknownLengthAsksForRoomPartByPart(t *testing.T) {
 			o.Room = func(n int64) error {
 				if len(asks) == 0 && (len(f.rows.sessions) != 0 || len(f.obj.Keys(blob.UploadsPrefix(f.prefix))) != 0) {
 					t.Error("something was staged before the first ask")
+				}
+				if h, err := s.spool.HoldPart(testPart, "alice"); err != nil {
+					t.Errorf("a part still counts on the caller where the fetch is asked to count it: %v", err)
+				} else {
+					h.Release()
 				}
 				if asks = append(asks, n); len(asks) == c.refuseAt {
 					return full

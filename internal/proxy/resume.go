@@ -68,21 +68,51 @@ func (f *fetcher) mayStage() bool {
 	return f.e.o.Stager != nil && f.rq.Kind == Artifact && !passesThrough(f.rq) && hookTakesStaged(f.rq)
 }
 
-// resume looks for the stage of the item, waits for one whose filler may have died, claims it and makes req the request of the rest. A
-// failure of the look-up fetches the whole file: a stage only ever saves work. An error is the end of the fetch's context.
-//
-// A fetch beside another replica's looks for none: the lock says that the other fill runs, and the client reads this one from its first
-// byte, which no continued fill can send it (Q-STOR-856).
-func (f *fetcher) resume(ctx context.Context, req *http.Request) error {
-	if !f.mayStage() || f.st.beside {
+// foundStage is what the look-up of the item's stage found; the zero value says that nobody looked yet.
+type foundStage struct {
+	sought bool
+	// free says that stage may be claimed.
+	stage uploads.Stage
+	free  bool
+}
+
+// seeksStage says that the fetch continues a stage of its item where there is one. A fetch beside another replica's does not: the lock
+// says that the other fill runs, and the client reads this one from its first byte, which no continued fill can send it (Q-STOR-856).
+func (f *fetcher) seeksStage() bool { return f.mayStage() && !f.st.beside }
+
+// seekStageFirst is [fetcher.seekStage] of a client's fetch before it takes its slot. The request a claimed stage is judged by sends nothing
+// and is not kept: the one that is sent reads its address under the slot. One that cannot be built ends the fetch. A pass's request holds
+// its background slot from its beginning and looks under it.
+func (f *fetcher) seekStageFirst(ctx context.Context) error {
+	if !f.seeksStage() {
 		return nil
 	}
-	st, ok, err := f.freeStage(ctx, req)
-	if err != nil || !ok {
+	return f.seekStage(ctx, func() (*http.Request, error) { return f.buildRequest(ctx) })
+}
+
+// seekStage looks for the stage of the item, once a fetch, and waits for one whose filler may have died. A failure of the look-up fetches
+// the whole file: a stage only ever saves work. An error is the end of the fetch's context, or request's.
+func (f *fetcher) seekStage(ctx context.Context, request func() (*http.Request, error)) (err error) {
+	if !f.found.sought {
+		f.found.sought = true
+		f.found.stage, f.found.free, err = f.freeStage(ctx, request)
+	}
+	return err
+}
+
+// resume claims the stage the look-up found and makes req the request of the rest. One that was claimed since is not waited for: the whole
+// file is fetched.
+func (f *fetcher) resume(ctx context.Context, req *http.Request) error {
+	if !f.seeksStage() {
+		return nil
+	}
+	if err := f.seekStage(ctx, func() (*http.Request, error) { return req, nil }); err != nil || !f.found.free {
 		return err
 	}
+	st := f.found.stage
 	reason := f.judge(st, req)
-	if st, ok, err = f.e.o.Stager.ClaimStage(ctx, st); err != nil {
+	st, ok, err := f.e.o.Stager.ClaimStage(ctx, st)
+	if err != nil {
 		f.e.log.Warn("the stage of a cut fill cannot be continued now; the file is fetched whole", "repo", f.rq.Remote.Repo.Name, "path", f.rq.Path, "error", err)
 		return ctx.Err()
 	}
@@ -107,8 +137,9 @@ func (f *fetcher) resume(ctx context.Context, req *http.Request) error {
 // freeStage is the item's stage with the most bytes once no fill holds it. A claim that only runs out belongs to a fill whose replica
 // died: the fetch waits for the end of its lease (storage.uploads.writer_lease), never less. A claim that is renewed belongs to a fill
 // that runs, which happens where the flight lock could not be asked or the wait for its holder reached its bound: ok is false, and the
-// file is fetched without the stage.
-func (f *fetcher) freeStage(ctx context.Context, req *http.Request) (st uploads.Stage, ok bool, err error) {
+// file is fetched without the stage. request builds, once, what a claimed stage is judged by.
+func (f *fetcher) freeStage(ctx context.Context, request func() (*http.Request, error)) (st uploads.Stage, ok bool, err error) {
+	var req *http.Request
 	left := time.Duration(-1)
 	for {
 		found, err := f.e.o.Stager.FindStages(ctx, f.rq.Remote.id, f.rq.Path)
@@ -122,6 +153,11 @@ func (f *fetcher) freeStage(ctx context.Context, req *http.Request) (st uploads.
 		st = found[0]
 		if st.Claimed <= 0 {
 			return st, true, nil
+		}
+		if req == nil {
+			if req, err = request(); err != nil {
+				return st, false, err
+			}
 		}
 		if f.judge(st, req) != "" || (left >= 0 && st.Claimed > left) {
 			return st, false, nil

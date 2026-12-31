@@ -12410,3 +12410,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `test/integration/rubygemslocal` | the case "a reserved name in another spelling" | 0.12 s | one gem of 4 KB | 0.12 s in the leg of `integration` that runs the area |
 
 No end-to-end case, and nothing for another format.
+
+## 758. What the part of a staged fill on its caller's share adds (SRF-STAGEDPARTS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | six tests of `staged_parts_test.go`: the part's hold, an unknown length, a background fill, a whole stage, the wait for a stage's claim, the address a fetch that queued asks | 0.3 s in all | 256 KiB a request, in memory | none measurable |
+| Unit, `internal/blob` | `TestR_STOR_004_ThePartOfAStagedFillIsHeldOnItsCallersShare` | milliseconds | one body of 2 KiB | none measurable |
+
+No integration and no end-to-end case. With 25 formats nothing grows: the engine is tested once.

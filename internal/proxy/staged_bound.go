@@ -20,6 +20,9 @@ import (
 //	announced length ──▶ the whole length, before the first byte
 //	unknown length ────▶ nothing for its first part, which lies in the spool on its caller's share
 //	                     └─ the body goes on ──▶ the parts received and one ahead, asked before each part (Q-STOR-28720)
+//
+// The one part of it that lies in the spool counts on the caller's share there for as long as the fill runs (R-STOR-004, Q-STOR-104190):
+// asked before the first byte where the length is announced, else from the second part on, which no share refuses.
 
 // The reasons of quader_remote_staged_fill_refusals_total.
 const (
@@ -144,15 +147,16 @@ func (r *stagedRefusal) Error() string {
 	return "proxy: no room for a staged fill of " + strconv.FormatInt(r.size, 10) + " bytes (" + r.reason + ")"
 }
 
-// inStagedRoom runs fill under the room of a staged fill (Q-STOR-716), which it gives back when fill returns or panics; one that is not
-// staged runs as it is. A fill of an announced length reserves it first, and runs not at all when it finds no room. One of unknown length
-// reserves nothing yet: the stager asks for its room as the body arrives ([fetcher.stagedRoom]).
+// inStagedRoom runs fill under the room of a staged fill (Q-STOR-716) and its part of the caller's share of the spool, which it gives back
+// when fill returns or panics; one that is not staged runs as it is. A fill of an announced length reserves both first, and runs not at all
+// when it finds no room; one whose stage holds every byte has no part to hold. One of unknown length reserves nothing yet: the stager asks for its room as the body arrives ([fetcher.stagedRoom]).
 func (f *fetcher) inStagedRoom(ctx context.Context, contentLength int64, fill func() flightResult) flightResult {
 	if !f.stages(contentLength) {
 		return fill()
 	}
 	h := f.e.staged.hold(stagedCaller(f.charge))
 	defer h.release()
+	defer func() { f.part.Release() }()
 	if contentLength < 0 {
 		f.room = h
 		return fill()
@@ -161,11 +165,18 @@ func (f *fetcher) inStagedRoom(ctx context.Context, contentLength int64, fill fu
 	if reason := h.raise(n); reason != "" {
 		return f.stagedRefused(ctx, &stagedRefusal{reason: reason, size: n, announced: true})
 	}
+	if contentLength == f.res.from {
+		return fill()
+	}
+	var err error
+	if f.part, err = f.e.o.Spool.HoldPart(min(contentLength, f.e.o.Stager.PartSize()), f.rq.spoolKey()); err != nil {
+		return f.shareHeld(err)
+	}
 	return fill()
 }
 
 // stagedRoom raises the room of a fill of unknown length to n bytes, the parts received and the next one, which the remote's limit may
-// end before its last byte; the error is a [*stagedRefusal].
+// end before its last byte; the error is a [*stagedRefusal]. From the first call on the fill holds one part on its caller's share of the spool.
 func (f *fetcher) stagedRoom(n int64) error {
 	received := n - f.e.o.Stager.PartSize()
 	n = f.stagedLength(n)
@@ -174,6 +185,9 @@ func (f *fetcher) stagedRoom(n int64) error {
 	}
 	if reason := f.room.raise(n); reason != "" {
 		return &stagedRefusal{reason: reason, size: n, received: received}
+	}
+	if f.part == nil {
+		f.part = f.e.o.Spool.KeepPart(f.e.o.Stager.PartSize(), f.rq.spoolKey())
 	}
 	return nil
 }

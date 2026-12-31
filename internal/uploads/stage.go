@@ -57,8 +57,8 @@ type FillOptions struct {
 	// Room is asked before a fill holds more than its first part: for two parts once that part is full and the body goes on, before anything
 	// is staged, then for the parts recorded and one more when the body goes on behind a part. Its error ends the fill. nil asks nobody.
 	Room func(n int64) error
-	// Caller is whose share of the spool the first part counts against until it is staged or, of a body of at most one part, until the fill
-	// is closed; "" is nobody's (R-STOR-004).
+	// Caller is whose share of the spool the first part counts against until the body is known to go on, before Room is asked, or, of a body
+	// of at most one part, until the fill is closed; "" is nobody's (R-STOR-004).
 	Caller string
 	// Recorded is told the bytes of every part recorded for a later fill to go on from; it is not called without Facts.
 	Recorded func(n int64)

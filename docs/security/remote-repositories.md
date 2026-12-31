@@ -262,7 +262,9 @@ A write to a client that stalls is bounded by `server.transfer_stall_timeout`, a
 A client that reads slowly keeps the spooled file. How much one caller keeps, as the client of a fetch or as a reader, is bounded with its
 uploads by its share of the replica's spool: beyond it a fetch answers `503` with `Retry-After`, and a reader waits for the stored file
 ([Q-STOR-21380](../spec/storage.md#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives)).
-A file above one part is bounded by its caller's share of the staged fills instead ([upload-sessions.md](upload-sessions.md#a-remotes-fill));
+A file above one part holds one part on that share for as long as its fetch runs
+([Q-STOR-104190](../spec/storage.md#q-stor-104190--a-staged-fill-holds-one-part-on-its-callers-share-from-its-start-to-its-end)), and is bounded
+as a whole by its caller's share of the staged fills ([upload-sessions.md](upload-sessions.md#a-remotes-fill));
 the window the spool keeps of it, `proxy.staged_fills.read_window`, counts on the shares of the callers that fetch and read it until the
 file is stored; it gives way to a body that finds no room, and to a caller's own body for that caller alone
 ([Q-REPO-77150](../spec/repositories-and-proxy.md#q-repo-77150--the-window-of-a-staged-file-holds-its-newest-256-mib-and-gives-way-where-the-spool-is-short)).

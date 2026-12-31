@@ -67,18 +67,19 @@ func (r *ring) Write(p []byte) (int, error) {
 func (r *ring) Sync() error { return r.file.Sync() }
 
 // Window makes the window of a body of length bytes that gets the bytes from base on, of at most capacity bytes, on the share of owner
-// (empty: nobody's). It fails and leaves nothing when the spool has no room for it; it never takes another window's.
-func (s *Spool) Window(length, base, capacity int64, owner string) (*Window, error) {
-	return s.window(length, base, capacity, owner, nil)
+// (empty: nobody's), who holds own bytes of the same body already ([PartHold.Bytes]). It fails and leaves nothing when the spool has no room
+// for it; it never takes another window's.
+func (s *Spool) Window(length, base, capacity int64, owner string, own int64) (*Window, error) {
+	return s.window(length, base, capacity, owner, own, nil)
 }
 
 // window is [Spool.Window], and [Spool.LedWindow] with a lead.
-func (s *Spool) window(length, base, capacity int64, owner string, l *lead) (*Window, error) {
+func (s *Spool) window(length, base, capacity int64, owner string, own int64, l *lead) (*Window, error) {
 	room := min(length-base, capacity)
 	if base < 0 || room <= 0 {
 		return nil, errors.New("blob: a window needs a body and room")
 	}
-	if no := s.take(heldWindow, room, owner, 0, l != nil); no != nil {
+	if no := s.take(heldWindow, room, owner, own, l != nil); no != nil {
 		return nil, no.err
 	}
 	f, err := s.create()

@@ -17,7 +17,7 @@ import (
 
 func window(t *testing.T, s *Spool, length, base, capacity int64, owner string) *Window {
 	t.Helper()
-	w, err := s.Window(length, base, capacity, owner)
+	w, err := s.Window(length, base, capacity, owner, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,12 +203,12 @@ func TestR_STOR_118_AWindowCountsOnTheSpoolLikeASpooledBody(t *testing.T) {
 	}
 
 	full, _ := spooled(t, s, "", 10*n)
-	if _, err := s.Window(100*n, 0, n, "alice"); !errors.Is(err, ErrSpoolFull) {
+	if _, err := s.Window(100*n, 0, n, "alice", 0); !errors.Is(err, ErrSpoolFull) {
 		t.Fatalf("a window on a full spool: %v", err)
 	}
 	_ = full.Close()
 	own, _ := spooled(t, s, "alice", 5*n)
-	if _, err := s.Window(100*n, 0, n, "alice"); !errors.Is(err, ErrSpoolShare) {
+	if _, err := s.Window(100*n, 0, n, "alice", 0); !errors.Is(err, ErrSpoolShare) {
 		t.Fatalf("a window beyond the share: %v", err)
 	}
 	_ = own.Close()

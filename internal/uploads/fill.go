@@ -120,8 +120,8 @@ func (s *Service) abortFill(ctx context.Context, id uuid.UUID) {
 // announced length, -1 when unknown. A body of at most one part (storage.uploads.part_size) stays in the spool, with every digest; a
 // longer one is staged, and the spool holds one part of it at a time. Either way the caller verifies the digests before it commits, and
 // closes the result. A body that is longer than its declared length aborts what was staged; so does every other failure of a fill without
-// facts. One with facts (o.Facts) that is cut keeps its recorded parts for the next fill of the item, and the error is a [*CutError]. A
-// staged part counts against no caller's share of the spool; only the spool's budget bounds it.
+// facts. One with facts (o.Facts) that is cut keeps its recorded parts for the next fill of the item, and the error is a [*CutError]. The
+// parts of a staged fill count on the spool's budget alone here: its caller's share is the fetch's to hold ([blob.PartHold]).
 func (s *Service) StageFill(ctx context.Context, repo int64, body io.Reader, o FillOptions) (*Fill, error) {
 	part := s.PartSize()
 	br := bufio.NewReader(body)
@@ -140,6 +140,7 @@ func (s *Service) StageFill(ctx context.Context, repo int64, body io.Reader, o F
 		return &Fill{s: s, spooled: first}, nil
 	}
 	defer first.Close()
+	first.LeaveShare() // the body goes on: whoever gives the room counts one part for as long as the fill runs
 	if err := o.ask(2 * part); err != nil {
 		return nil, err
 	}

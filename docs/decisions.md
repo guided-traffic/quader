@@ -24638,10 +24638,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-437 questions on [spec/storage.md](spec/storage.md).
+439 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 437 questions</summary>
+<summary>Q-STOR: 439 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25082,6 +25082,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-90180](spec/storage.md#q-stor-90180--a-kept-file-inside-a-version-is-counted-like-one-the-caller-may-not-read) | A kept file inside a version is counted like one the caller may not read | Decided by the development agent on 2026-12-31 (package SRF-COPYNAME-1) | (a) Counted in `unreadable`, the version refused whole | — |
 | [Q-STOR-90200](spec/storage.md#q-stor-90200--a-companion-that-a-copy-brings-later-is-named-at-the-held-file) | A companion that a copy brings later is named at the held file | Decided by the development agent on 2026-12-31 | (a) The copier writes the companion into the held file's row | — |
 | [Q-STOR-91480](spec/storage.md#q-stor-91480--the-callers-share-of-the-spool-is-asked-before-the-budget) | The caller's share of the spool is asked before the budget | Decided by the development agent on 2026-12-31 | (a) The share, then the budget, then the volume | — |
+| [Q-STOR-104190](spec/storage.md#q-stor-104190--a-staged-fill-holds-one-part-on-its-callers-share-from-its-start-to-its-end) | A staged fill holds one part on its caller's share, from its start to its end | Decided by the development agent on 2026-12-31 | (a) One part, for as long as the fill runs | — |
+| [Q-STOR-104200](spec/storage.md#q-stor-104200--a-fetch-waits-for-another-fills-stage-before-it-takes-its-slot) | A fetch waits for another fill's stage before it takes its slot | Decided by the development agent on 2026-12-31 | (a) The look-up and the wait before the slot, the claim under it | — |
 
 </details>
 

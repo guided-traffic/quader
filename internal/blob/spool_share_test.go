@@ -137,3 +137,56 @@ func TestR_STOR_004_ABodyInMemoryCountsOnNoShare(t *testing.T) {
 	_ = file.Close()
 	wantHeld(t, s, "at the end", 0, nil)
 }
+
+// The part of a staged fill counts on its caller for as long as it is held, whatever lies in the budget meanwhile.
+func TestR_STOR_004_ThePartOfAStagedFillIsHeldOnItsCallersShare(t *testing.T) {
+	const n = shareBody
+	s := shareSpool(t)
+	hold := func(size int64, caller string) *PartHold {
+		t.Helper()
+		h, err := s.HoldPart(size, caller)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	first := hold(n, "alice")
+	w := window(t, s, 100*n, 0, n, "alice")
+	retain(t, w, "bob")
+	second := hold(n, "alice") // takes the window back from her alone
+	wantHeld(t, s, "with two parts", n, map[string]int64{"alice": 2 * n, "bob": n})
+	if _, err := s.HoldPart(n, "alice"); !errors.Is(err, ErrSpoolShare) {
+		t.Fatalf("a part beyond the share: %v", err)
+	}
+	third := s.KeepPart(n, "alice")
+	wantHeld(t, s, "with a part no share refuses", n, map[string]int64{"alice": 3 * n, "bob": n})
+	for _, h := range []*PartHold{first, first, second, third, hold(n, ""), s.KeepPart(n, "")} {
+		h.Release()
+	}
+	_ = w.Release("bob")
+	_ = w.Close()
+
+	// The window of the same file is one body with its part, however small the share.
+	part := hold(n, "alice")
+	own, err := s.Window(100*n, 0, 2*n, "alice", part.Bytes())
+	if err != nil {
+		t.Fatalf("the window beside the file's own part: %v", err)
+	}
+	_ = own.Close()
+	part.Release()
+
+	left, _ := spooled(t, s, "alice", n)
+	left.LeaveShare()
+	wantHeld(t, s, "with a body that left its caller's share", n, map[string]int64{})
+	_ = left.Close()
+	left.LeaveShare()
+	wantEmpty(t, s)
+
+	inMemory := newSpool(t, func(c *config.StorageSpool) { c.MemoryThreshold = n })
+	if h, err := inMemory.HoldPart(n, "alice"); h != nil || err != nil || inMemory.KeepPart(n, "alice") != nil {
+		t.Fatalf("a part that stays in memory is held: %v, %v", h, err)
+	}
+	if h, err := (*Spool)(nil).HoldPart(n, "alice"); h != nil || err != nil {
+		t.Fatalf("a replica without a spool holds a part: %v, %v", h, err)
+	}
+}

@@ -306,16 +306,20 @@ func (s *Spool) beyondShare(n int64, caller string, own int64) bool {
 
 // charge counts n bytes the spool holds already on the share of caller, who begins to read them, and reports false, counting nothing,
 // when that would pass it.
-func (s *Spool) charge(n int64, caller string) bool {
+func (s *Spool) charge(n int64, caller string) bool { return s.chargeOrWhy(n, caller) == nil }
+
+// chargeOrWhy is charge, which says why it counted nothing.
+func (s *Spool) chargeOrWhy(n int64, caller string) *noRoom {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.beyondShare(n, caller, 0) {
-		return false
+		held := s.byCaller[caller]
+		return &noRoom{noShare, spoolShare(held, s.share), min(held, held+n-s.share)}
 	}
 	if caller != "" {
 		s.byCaller[caller] += n
 	}
-	return true
+	return nil
 }
 
 // discharge gives n bytes back to the share of caller; the budget stays taken until release.
