@@ -245,9 +245,17 @@ async function pictures(bound: number): Promise<string[]> {
 export async function resizeAndSettle(page: Page, size: { width: number; height: number }): Promise<'calls' | 'frames'> {
   const t0 = Date.now();
   const before = await page.evaluate(callsBegun);
+  const from = page.viewportSize();
+  const changes = !from || from.width !== size.width || from.height !== size.height;
+  const resized = changes ? await page.evaluateHandle(resizeSeen) : undefined;
   await page.setViewportSize(size);
-  // The resize's event and what it starts come in a frame after the window changed, so the still frames come first. An animation that
-  // ran in them or still runs is waited for, and the still frames again, so a call its end begins (its end event may come a frame after
+  // The page gets its resize event by the browser's own time, not within a count of frames: Playwright's Firefox returns at once when the
+  // window has its size already, the event still to come, and on a loaded machine it comes after more frames than the wait below counts.
+  // So the still frames are counted from the event.
+  await resized?.evaluate((r) => r.seen);
+  await resized?.dispose();
+  // What the event starts comes in it or in a frame after it, so the still frames come first. An animation that ran in them or still
+  // runs is waited for, and the still frames again, so a call its end begins (its end event may come a frame after
   // its end) falls into them. Asked for before the frames, a fade the resize's event started was not running yet on a loaded runner,
   // and its call began after the wait (CI run 49768271967; 3 of 30 under a CPU throttled twentyfold).
   let still = await page.evaluate(stillFrames);
@@ -303,6 +311,17 @@ function look(soon: number): { booting: boolean; animating: boolean; begun: numb
     begun: watched?.begun,
     timer: watched !== undefined && (watched.idle.size > 0 || [...watched.timers.values()].some((due) => due - now <= soon)),
   };
+}
+
+/**
+ * A promise, in an object so that asking for it does not wait for it, that ends with the window's next resize event, or after 2 s on a
+ * page that gets none (run in the page, before its window changes).
+ */
+function resizeSeen(): { seen: Promise<void> } {
+  const watched = (window as unknown as { __renders?: Watched }).__renders;
+  // The watched page's own clock where there is one: a timer of the page's is one `settle` waits for.
+  const bound = watched ? watched.wait(2000) : new Promise<void>((done) => setTimeout(done, 2000));
+  return { seen: Promise.race([new Promise<void>((done) => addEventListener('resize', () => done(), { once: true })), bound]) };
 }
 
 /** Waits for the fonts and every finite animation, and answers how many had not finished yet (run in the page). */

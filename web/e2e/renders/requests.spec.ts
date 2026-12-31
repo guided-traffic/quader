@@ -244,6 +244,27 @@ test('a resize that begins a call waits for it and for the calls its answer begi
   expect(openCalls(page).size).toBe(0);
 });
 
+// The resize's event reaches the page by the browser's own time, not within a count of frames: on a loaded machine three still frames are
+// over before it comes. Here it comes 300 ms late.
+test('a resize whose event comes late waits for the event and the call it begins', async ({ context }) => {
+  const page = await context.newPage();
+  trackRequests(page);
+  await watchCalls(page);
+  await page.addInitScript(() =>
+    addEventListener('resize', (e) => {
+      if (!e.isTrusted) return;
+      e.stopImmediatePropagation();
+      setTimeout(() => dispatchEvent(new Event('resize')), 300);
+    }),
+  );
+  await page.goto(`${base}/resizing`);
+  await settle(page);
+  const { width, height } = page.viewportSize() ?? { width: 1280, height: 720 };
+  expect(await resizeAndSettle(page, { width, height: height + 200 })).toBe('calls');
+  expect(await page.evaluate(() => (window as unknown as { answered?: boolean }).answered)).toBe(true);
+  expect(openCalls(page).size).toBe(0);
+});
+
 // A resize that begins no call waits for the frames in which the document changes, and not for 400 ms of quiet.
 test('a resize that begins no call waits until the document stands still', async ({ context }) => {
   const page = await context.newPage();

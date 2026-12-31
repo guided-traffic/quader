@@ -590,11 +590,12 @@ A grown picture costs two resizes: the light picture grows the window to the pag
 state's pictures (without a wait since [the shrink's wait](#the-shrinks-wait)). Each resize waited as a load does (`settle`, at least
 500 ms). A change of the window's height begins no call of the API, so a resize now waits for three frames in a row without a change
 to the document, then for an animation that ran in them and three such frames again, then the fonts (`resizeAndSettle` of
-[settle.ts](../../web/e2e/renders/settle.ts)): what the resize's event starts comes in a frame after the window changed. It still waits as
-`settle` does when the resize began a call, when a call is open, or when the page does not count its calls. `watchCalls` of
-[requests.ts](../../web/e2e/renders/requests.ts) counts fetch and XHR in the page, because Playwright's request events can arrive after
-an evaluate's answer. Four cases of requests.spec.ts hold it: a resize whose layout begins a call, and the call its answer begins; a
-layout that runs over eight frames; a call open before the resize; a fade whose end begins a call.
+[settle.ts](../../web/e2e/renders/settle.ts)), counted from the page's resize event, which may come after the window has its size:
+what the event starts comes in it or in a frame after it. It still waits as `settle` does when the resize began a call, when a call
+is open, or when the page does not count its calls. `watchCalls` of [requests.ts](../../web/e2e/renders/requests.ts) counts fetch
+and XHR in the page, because Playwright's request events can arrive after an evaluate's answer. Five cases of requests.spec.ts hold
+it: a resize whose layout begins a call, and the call its answer begins; one whose event comes 300 ms late; a layout that runs over
+eight frames; a call open before the resize; a fade whose end begins a call.
 
 Three alternating runs of `renders.sh --grep` (instance 6, three workers, load 14 to 44), in seconds of each screen as one test:
 
