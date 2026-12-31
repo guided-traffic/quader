@@ -55,7 +55,7 @@ func (signatureAdapter) Detect(_ context.Context, ev formats.SignatureEvent) ([]
 	if ev.Item.ID == 0 {
 		return nil, nil
 	}
-	if rp, ok := parsePath(ev.Path.Path); !ok || rp.kind != kindPackage {
+	if rp, ok := parsePath(ev.Path.Path); !ok || !rp.isPackage() {
 		return nil, nil
 	}
 	ra, err := ev.Content.ReaderAt()
@@ -149,7 +149,7 @@ func signatureKeys(s rpmfile.Signatures) string {
 // packagePath reports whether a stored path is a package file.
 func packagePath(p string) bool {
 	rp, ok := parsePath(p)
-	return ok && rp.kind == kindPackage
+	return ok && rp.isPackage()
 }
 
 // artifactName names a package in rpm's words for the gate's answers: its file name without .rpm, `quader-hello-1.0-1.noarch`.

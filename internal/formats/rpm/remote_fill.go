@@ -37,7 +37,7 @@ func (remoteAdapter) InspectsUnlistedFill(p formats.Path) bool { return isPackag
 
 func isPackagePath(p formats.Path) bool {
 	rp, ok := parsePath(p.Path)
-	return ok && rp.kind == kindPackage
+	return ok && rp.isPackage()
 }
 
 // StreamsFill implements [formats.FillStreamer]: a package or a filelists is tens of megabytes, so it reaches the client while it arrives; a
@@ -48,7 +48,7 @@ func (remoteAdapter) StreamsFill(formats.Path) bool { return true }
 func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	rp, ok := parsePath(p.Path)
 	switch {
-	case ok && rp.kind == kindPackage:
+	case ok && rp.isPackage():
 		return a.f.inspectPackage(ctx, rc, p, sp)
 	case ok && isMetadataFile(rp):
 		return nil, inspectMetadata(ctx, rc, rp, sp)
@@ -117,7 +117,7 @@ func canonical(evr string) bool {
 // is taken first, as an upload's commit does.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	rp, ok := parsePath(c.Path.Path)
-	if !ok || rp.kind != kindPackage {
+	if !ok || !rp.isPackage() {
 		return nil
 	}
 	name, version, unread := f.fillIdentity(ctx, tx, c)

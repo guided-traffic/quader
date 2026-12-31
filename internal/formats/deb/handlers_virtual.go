@@ -41,10 +41,11 @@ func probeFile(ctx context.Context, rq *formats.Request, p formats.Path, info fo
 	}
 }
 
-// isMemberPackage reports whether a member's path names a package file outside pool/, where its archive keeps it: below dists/ or in a
-// directory of its own (Q-DEB-17220).
-func isMemberPackage(p string) bool {
-	return isBinaryPackage(p[strings.LastIndexByte(p, '/')+1:]) && analyzeRemote(p).kind == rkContent
+// isMemberFile reports whether a member's path names a file of its pool, or a package file outside it, where its archive keeps it: below
+// dists/, in a directory of its own (Q-DEB-17220) or below members/, where the member is a remote of another Quader's virtual repository
+// (R-DEB-022).
+func isMemberFile(p string) bool {
+	return strings.HasPrefix(p, dirPool+"/") || isBinaryPackage(p[strings.LastIndexByte(p, '/')+1:]) && analyzeRemote(p).kind == rkContent
 }
 
 // handleMember is GET members/<member tag>/<path>: a package file of one member, the one whose paragraph the client read (R-DEB-027). The
@@ -53,7 +54,7 @@ func isMemberPackage(p string) bool {
 // request through the repository (R-REPO-019); a file the caller may neither read from a cache nor fill is a 404.
 func (f *Format) handleMember(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	p := rq.Params.Get("path")
-	if rq.Repo.Class != formats.Virtual || !strings.HasPrefix(p, dirPool+"/") && !isMemberPackage(p) {
+	if rq.Repo.Class != formats.Virtual || !isMemberFile(p) {
 		return errNoSuchFile()
 	}
 	mrq, err := formats.MemberByTag(rq, rq.Params.Get("member"))

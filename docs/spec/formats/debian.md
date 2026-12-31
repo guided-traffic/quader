@@ -191,7 +191,7 @@ Priority: **P2** · Covers: PKG-DEB-002, PKG-DEB-013
 | `dists/<suite>/<…>/<file>.deb` (`.udeb`, `.ddeb`), no by-hash path and not in a `*.diff/` directory | remote | `Download` | a package file of an archive that keeps them there ([Q-DEB-17220](#q-deb-17220--a-package-file-below-dists-is-delivered-as-one-of-the-pool)) |
 | any other path below `dists/<suite>/` | remote | `Metadata` | an index file the stored release lists, a pdiff patch below a `*.diff/` directory, else 404 (R-DEB-021) |
 | `pool/<…>` | all | `Download` | package files; in a local repository at the canonical path of R-DEB-008; a virtual repository resolves it by the artifact tiers (R-DEB-027) |
-| `members/<member tag>/<path>` | virtual | `Download` | a package file of a member, by the member's path (R-DEB-025, R-DEB-027) |
+| `members/<member tag>/<path>` | virtual; remote, where the upstream is another Quader's virtual repository | `Download` | a package file of a member, by the member's path (R-DEB-025, R-DEB-027) |
 | `<dir>/InRelease`, `<dir>/Release`, `<dir>/Release.gpg` outside `dists/` | remote | `Metadata` | the release documents of a flat repository whose source line names `<dir>/` as its suite; `<dir>` may be empty (the root, `./`) (Q-DEB-23, Q-DEB-39) |
 | `<dir>/<index name>` outside `dists/`, where the file name is an index name: `Packages`, `Sources`, `Contents-<arch>`, `Translation-<lang>`, `Index` of a `*.diff/` directory, each optionally with `.gz`, `.xz`, `.bz2`, `.lzma` or `.zst` | remote | `Metadata` | an index file of a flat repository (R-DEB-021) |
 | `<dir>/<file>` outside `dists/` with any other file name | remote | `Download` | a package file of a flat repository, or its index file by hash at `<dir>/by-hash/SHA256/<hex>` (also `SHA512`, R-DEB-021) |
@@ -1266,7 +1266,7 @@ Priority: **P2** · Covers: PKG-DEB-021
   or running, and asks the rows again once no such parse runs, waits for its first run or is due for a retry, at most 10 seconds; the
   gates of one component and architecture in a replica wait on one loop. A file whose name does not say its package could be listed by the
   indexes of every component, of the architecture its name ends with, else of every architecture; one below `dists/` by those of every
-  component, as its path names none. The gate does so only for a request that may make the remote ask its upstream (no view of the
+  component, as its path names none, and so do the files of another Quader (`pool/<x>/<source>/<file>`, `members/<member tag>/…`). The gate does so only for a request that may make the remote ask its upstream (no view of the
   cache, no `only-if-cached`, a caller who may fill the cache: R-AUTHZ-008, R-EP-019), and under another policy too
   where the remote has delivery rules, which need the rows ([Q-DEB-160](#q-deb-160--the-gate-of-a-package-file-whose-index-rows-are-gone-parses-its-indexes-and-waits-10-seconds)). A release
   whose document went is fetched again by that parse; a parse that fails ends the wait
@@ -1279,6 +1279,9 @@ Priority: **P2** · Covers: PKG-DEB-021
 - When two parsed indexes list different digests for one path, the newest parsed index decides; a stored file is never replaced
   (R-REPO-041, `proxy.upstream_digest_changed`).
 - Patterns and claims apply to the package of the file name (R-DEB-003).
+- **Another Quader as the upstream.** Its virtual repository names a member's package `members/<member tag>/<path>`. The remote asks that
+  path of its upstream, holds the file to the checksum of its index row and stores it under the same path. A virtual repository over such a
+  remote puts its own member's tag in front.
 
 Acceptance criteria:
 
@@ -1294,7 +1297,10 @@ Acceptance criteria:
   `TestR_DEB_022_APackageFilesPathNamesTheIndexesThatListIt`, `TestR_DEB_022_TheIndexesThatListAPackageFile`.
 - A package file below `dists/<suite>/` is delivered, stored as its package's version and held to the delivery rules; one whose bytes are not
   the listed ones answers 502 `upstream_integrity_mismatch` (unit, `TestR_DEB_022_APackageFileBelowDistsIsDelivered`, a recorded index;
-  integration, `debremote`, 0.4 s, two files of a kilobyte).
+  integration, `debremote`, 0.4 s, three files of a kilobyte with the member path's).
+- A package file by the member path of the upstream's index is served by the remote, held to its row's digest and to the delivery rules, and by
+  a virtual repository over the remote; nothing else below `members/` is served (unit,
+  `TestR_DEB_022_AMemberPathOfTheUpstreamIsAPathOfTheRemote`; one file in `debremote`).
 - Integration (`debremote`, about 1.3 s, bytes of the stub): `TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified`, a
   `require` remote whose release entry and index rows went serves the file with the digest of the parse it caused; the statement of the
   parses' state tells a running or due job from one that waits for its retry and from one that ended.
@@ -1729,7 +1735,7 @@ Priority: **P2** · Covers: PKG-DEB-023
   repository's pin rules and claims for the name. The answer carries `Quader-Resolved-From: <memberKey>`. A local member's file costs
   one statement (R-ARCH-027). A caller who may not fill a remote member reads the cached-only index (R-DEB-025, Q-DEB-148), which names
   none of the files such a request refuses. The path is the member's own, so a package file its archive keeps outside `pool/` (below `dists/` or
-  in a directory of its own) resolves too; any other path outside `pool/` answers 404.
+  in a directory of its own, or below `members/` of another Quader) resolves too; any other path outside `pool/` answers 404.
 - A `pool/<path>` request to a virtual repository (a client with an index from elsewhere) is resolved by the artifact tiers of
   R-REPO-019.
 - Raw access through `/files/` to a virtual repository resolves through the members only; its generated items are served on the

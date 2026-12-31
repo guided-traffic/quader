@@ -268,6 +268,10 @@ func conformance() formattest.Fixture {
 				"metadata Quader signs, keeps listing it (R-RPM-019, package RPM-8)",
 			Seed: stocked,
 		},
+		UnsentProbes: map[string]string{
+			"HEAD rpm.member.get": "member paths are the layout of another Quader's virtual repository, not of the Delivery fixture's upstream; " +
+				"TestR_RPM_015_AMemberPathOfTheUpstreamIsAPathOfTheRemote holds the HEAD of one",
+		},
 		Catalogue: &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
 			Name: "a remote with a parsed root", Base: remoteUpstream + "/", Limit: 1,
 			Search: lib, Level: strings.Split(remoteRoot, "/"), Package: lib, Absent: "absent-package", Malformed: "-dash",

@@ -2,6 +2,7 @@ package rows
 
 import (
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -71,6 +72,15 @@ type RootState struct {
 
 // Parsed reports whether the rows are of the stored repomd.xml.
 func (r RemoteRoot) Parsed() bool { return r.ParsedSHA256 == r.RepoMDSHA256 }
+
+// The bounds of a path of an RPM repository (Q-RPM-41): its bytes, and the directories above the file.
+const (
+	MaxPathBytes = 1024
+	MaxDirs      = 16
+)
+
+// PathFits reports whether a path is within the bounds: no request can name another, and no row holds one.
+func PathFits(p string) bool { return len(p) <= MaxPathBytes && strings.Count(p, "/") <= MaxDirs }
 
 // RemotePackage is a row of a package a root's primary lists (R-RPM-016).
 type RemotePackage struct {

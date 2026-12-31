@@ -90,13 +90,14 @@ func probeFile(ctx context.Context, rq *formats.Request, p formats.Path, info fo
 // whose entry the client read. The member must be an active member of the virtual repository (404 otherwise) and take part for the
 // package: the virtual repository's patterns, pin rules and claims, the caller's read on the member for the coordinate and, for a remote
 // member, the cache-fill check decide as for any request through the repository (R-REPO-019, R-AUTHZ-009); a file the caller may
-// neither read from a cache nor fill is a 404.
+// neither read from a cache nor fill is a 404. A remote takes such a path as one of its upstream, another Quader's virtual repository
+// (R-RPM-015).
 func (f *Format) handleMember(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	rp, ok := parsePath(rq.Path.Path)
-	if rq.Repo.Class != formats.Virtual || !ok || rp.kind != kindMember {
-		return errNoSuchFile()
+	if rq.Repo.Class == formats.Remote {
+		return f.serveRemote(ctx, rq, w)
 	}
-	if mp, ok := parsePath(rp.rest); !ok || mp.kind != kindPackage {
+	rp, ok := parsePath(rq.Path.Path)
+	if rq.Repo.Class != formats.Virtual || !ok || rp.kind != kindMember || !rp.isPackage() {
 		return errNoSuchFile()
 	}
 	mrq, err := formats.MemberByTag(rq, rp.member)

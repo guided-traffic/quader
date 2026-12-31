@@ -62,3 +62,21 @@ func TestR_RPM_016_ThePrimaryIsReadInTheFormTheRemoteHas(t *testing.T) {
 		}
 	}
 }
+
+// TestR_RPM_016_APackagePastTheBoundsOfAPathHasNoRow: a row's path is the root and the location. One past what a path of an RPM repository
+// may have, which no request can name and rpm_remote_packages does not hold, is left out alone. Unit, microseconds, one KB.
+func TestR_RPM_016_APackagePastTheBoundsOfAPathHasNoRow(t *testing.T) {
+	for _, c := range []struct {
+		name, root, location string
+		ok                   bool
+	}{
+		{"of 1,024 bytes", "el10/x86_64", strings.Repeat("a", 1024-len("el10/x86_64/.rpm")) + ".rpm", true},
+		{"of 1,025 bytes", "el10/x86_64", strings.Repeat("a", 1025-len("el10/x86_64/.rpm")) + ".rpm", false},
+		{"in 16 directories", "el10/x86_64", strings.Repeat("d/", 14) + "a.rpm", true},
+		{"in 17 directories", "el10/x86_64", strings.Repeat("d/", 15) + "a.rpm", false},
+	} {
+		if row, ok := remoteRow(c.root, repodata.PackageRow{Name: "a", Location: c.location, ChecksumType: "sha256", Checksum: strings.Repeat("ab", 32)}); ok != c.ok {
+			t.Errorf("a path %s: row %t (%d bytes), want %t", c.name, ok, len(row.Path), c.ok)
+		}
+	}
+}

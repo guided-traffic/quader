@@ -7,8 +7,8 @@ Point a remote repository at its upstream, test the connection, tune its cache, 
 A remote serves its cache and fetches the rest on request, [passing it on as it
 arrives](../operate/troubleshooting.md#a-first-download-waits); background work prefills it.
 
-**What the upstream deletes stays served** and listed from the cache, so builds that pinned it keep working; what was never cached
-answers `404`. A Debian remote lists it only through a virtual repository over the remote ([who signs, what is
+**What the upstream deletes stays served** and listed from the cache; what was never cached answers `404`. A Debian remote lists it
+only through a virtual repository over the remote ([who signs, what is
 listed](../formats/apt-packages.md#remote-or-virtual-who-signs-what-is-listed)). The malware scan, the vulnerability block and
 the delivery rules stop malicious content. An npm remote can turn this off with **Serve removed versions**.
 
@@ -39,6 +39,9 @@ The group **Upstream** of the creation form and the settings page:
 | **Authentication** | **None**, **Username and password** or **Bearer token**; the line under the password names the hosts receiving it |
 | **Upstream details** | **Further hosts**, each with **Receives the credential** (then one host or `*.example.com`, never `*.com`); **Metadata cache period in seconds**, **Negative cache period in seconds** and **Largest file in bytes** (empty: the installation's limit); [**Requests to the upstream per minute, at most**](download-limits.md#an-upstreams-limit-per-minute); [**Start the download when a version is asked for**](remote-downloads.md#downloads-a-client-only-asked-about); [**Outbound proxy**](outbound-proxies.md); on the settings page **Offline** |
 | **Offline** | The upstream is not contacted; stored content is served, anything else answers `404 not_cached_offline` |
+
+The upstream can be another Quader's repository: local, remote or virtual. From a virtual one a remote reads Ansible collections, not
+roles.
 
 A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). Cache
 periods start at the format's values. A registry whose provider attaches terms shows a red **!** that names and links them.
@@ -102,9 +105,9 @@ Allow only the registry's own token service.
 
 ## Mirror
 
-A remote has the closed section **Mirror** unless its format cannot mirror ([What works with which format](../reference/formats.md#remote-repositories)).
-**Pull-through**, the default, stores what clients ask for; **Mirror** also stores, in background passes, every package the delivery
-rules and these bounds admit:
+The closed section **Mirror**, where the format can mirror ([What works with which format](../reference/formats.md#remote-repositories)).
+**Pull-through**, the default, stores what clients ask for; **Mirror** also stores, in background passes, every delivered package
+within these bounds:
 
 | Setting | Default | Range |
 |---|---|---|
@@ -118,7 +121,7 @@ rules and these bounds admit:
 | **Storage limit in bytes** | empty: none of its own | at least 1,048,576 |
 | **Paused** | off | no pass starts |
 
-A mirror of a well-known registry's address needs a bound: patterns that each start with a literal part (`@types/*`, not `*` or
+A well-known registry's mirror needs a bound: patterns that each start with a literal part (`@types/*`, not `*` or
 `@*/*`), or a storage limit. Otherwise the server refuses it; other upstreams save with a warning. An Owner without
 `repositories:write-config` may only pause a mirror or turn it off.
 
@@ -148,7 +151,7 @@ images in Docker's old format (schema 1) or with a layer outside the registry.
 
 ## Delivery of a remote repository
 
-The closed section **Delivery** holds the mode and the examination; the rules, requests and downloads are on the tab **Upstream**
+The closed section **Delivery**; the rules, requests and downloads are on the tab **Upstream**
 ([Curating a remote repository](../security/remote-curation.md)). A system repository of the project Upstream has none.
 
 | Setting | Default | What it does |

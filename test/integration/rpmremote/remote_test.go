@@ -5,8 +5,8 @@
 // through byte for byte, a package fetched once, the key beside the metadata under its type and a file repomd.xml does not name refused
 // without a request to the stub; the job rpm-remote-parse writing the rows of a root's primary, the catalogue's search
 // over them before a package was fetched, a package whose bytes differ from primary refused with nothing stored, a primary that names
-// another server refused with nothing stored, a changed repomd.xml
-// served after its period and parsed once; a pair another key signs refused, the stored pair served instead and the refusal in the index
+// another server refused with nothing stored, a package listed by the member path of another Quader's virtual repository stored there, a
+// changed repomd.xml served after its period and parsed once; a pair another key signs refused, the stored pair served instead and the refusal in the index
 // state with the signing key, and the same pair served by a remote without keys; a pair a key signed before it expired, served only by a remote told
 // to accept expired keys; an upstream that serves its earlier repomd.xml again, named in the index state and counted once until the newest
 // is served again; a package fetched before the parse stored under its header's version (epoch_test.go); the connection test's stage Signature (conntest_test.go); a first
@@ -367,6 +367,44 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		e.parsed("rpm-unread", 2) // of the stub's three
 		if a := e.get("rpm-unread", e.moved); a.Status != http.StatusOK || !bytes.Contains(a.Body, []byte("<name>../")) {
 			t.Errorf("primary: %d; want the upstream's file as it is", a.Status)
+		}
+	})
+
+	t.Run("R-RPM-016 a package whose path passes the bounds of a path costs only itself", func(t *testing.T) {
+		e := e.at(t)
+		href := strings.TrimPrefix(libfoo.File(), rpmstub.Root+"/")
+		long := strings.Repeat("a", 1024-len(".rpm")) + ".rpm" // a location within its bound, whose path below the repository is not
+		e = e.changed([2]string{`href="` + href + `"`, `href="` + long + `"`})
+		e.create("rpm-longpath", 600)
+		if a := e.get("rpm-longpath", repoMD); a.Status != http.StatusOK {
+			t.Fatalf("repomd.xml: %d %s", a.Status, a.Body)
+		}
+		e.parsed("rpm-longpath", 2) // of the stub's three
+	})
+
+	t.Run("R-RPM-015 a package another Quader's virtual repository lists by its member path is fetched, checked and stored there", func(t *testing.T) {
+		const member = "members/0123456789abcdef/"
+		href := strings.TrimPrefix(libfoo.File(), rpmstub.Root+"/")
+		e := e.at(t)
+		e = e.changed([2]string{`href="` + href + `"`, `href="` + member + href + `"`})
+		tree := e.srv.Config.Handler
+		e.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			r.URL.Path = strings.Replace(r.URL.Path, "/"+member, "/", 1)
+			tree.ServeHTTP(w, r)
+		}))
+		t.Cleanup(e.srv.Close)
+		e.create("rpm-quader", 600)
+		if a := e.get("rpm-quader", repoMD); a.Status != http.StatusOK {
+			t.Fatalf("repomd.xml: %d %s", a.Status, a.Body)
+		}
+		e.parsed("rpm-quader", 3)
+		p := rpmstub.Root + "/" + member + href
+		if a := e.get("rpm-quader", p); a.Status != http.StatusOK || !bytes.Equal(a.Body, e.stub.File(libfoo.File())) {
+			t.Fatalf("GET %s: %d %.200s", p, a.Status, a.Body)
+		}
+		if n := e.number("rpm-quader", `count(*) FROM items i JOIN repositories r ON r.id = i.repo_id JOIN project p ON p.id = r.project_id
+			JOIN package_versions v ON v.id = i.version_id AND v.version = '`+libfoo.EVR()+`' AND i.path = '`+p+`'`); n != 1 {
+			t.Errorf("%d version rows of the stored package, want 1", n)
 		}
 	})
 

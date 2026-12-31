@@ -89,7 +89,7 @@ func TestMatch(t *testing.T) {
 		{"DELETE", "pool/h/hello/hello_2.10-3_amd64.deb", routePoolDelete, []formats.Class{local}, nil},
 		{
 			"GET", "members/0123456789abcdef/pool/h/hello/hello_2.10-3_amd64.deb", routeMemberGet,
-			[]formats.Class{virtual},
+			[]formats.Class{remote, virtual},
 			formats.Params{"member": "0123456789abcdef", "path": "pool/h/hello/hello_2.10-3_amd64.deb"},
 		},
 		{"GET", "binary/InRelease", routeFlatRelease, []formats.Class{remote}, formats.Params{"dir": "binary", "file": "InRelease"}},

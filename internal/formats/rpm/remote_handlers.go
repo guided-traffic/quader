@@ -38,7 +38,7 @@ func (f *Format) serveRemote(ctx context.Context, rq *formats.Request, w http.Re
 		return serveUpstreamKeys(rq, w)
 	case isRepoMD(rp):
 		return f.serveSnapshot(ctx, rq, w, rp)
-	case rp.kind == kindPackage, isMetadataFile(rp) && hashedName(rp.file):
+	case rp.isPackage(), isMetadataFile(rp) && hashedName(rp.file):
 		return f.serveRemoteArtifact(ctx, rq, w, rp)
 	case rp.kind == kindMember:
 		return errs.E(errs.NotFound, errs.CodeRPMNotFound, "The path is not one of this RPM repository.")
@@ -68,14 +68,14 @@ func (f *Format) serveSnapshot(ctx context.Context, rq *formats.Request, w http.
 // (R-REPO-065).
 func (f *Format) serveRemoteArtifact(ctx context.Context, rq *formats.Request, w http.ResponseWriter, rp rpmPath) error {
 	var out http.ResponseWriter = cacheWriter{ResponseWriter: w, cache: cacheImmutable}
-	if rp.kind == kindPackage {
+	if rp.isPackage() {
 		out = immutableWriter{ResponseWriter: w}
 	}
 	if err := rq.Host.Remote().Artifact(ctx, rq, rq.Path, formats.Digests{}, out); err != nil {
 		return err
 	}
 	// A HEAD of a package file is the declared probe (R-REPO-065); a GET downloads the file and is none.
-	if info := f.Classify(rq.Path); rp.kind == kindPackage && info.Package != "" && rq.Method == http.MethodHead {
+	if info := f.Classify(rq.Path); rp.isPackage() && info.Package != "" && rq.Method == http.MethodHead {
 		rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: info.Package, Version: info.Version, Files: []formats.Path{rq.Path}})
 	}
 	return nil

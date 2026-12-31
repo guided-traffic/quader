@@ -49,7 +49,7 @@ name ([handlers.go](../../internal/formats/deb/handlers.go), `registerHandler` i
 | `deb.dists.file` | GET | remote | Download | `dists/<suite>/…/<file>.deb` (`.udeb`, `.ddeb`): a package file the archive keeps there (Q-DEB-17220) |
 | `deb.pool.get` | GET | all | Download | `pool/…` |
 | `deb.pool.delete` | DELETE | local | Delete | `pool/…` |
-| `deb.members.get` | GET | virtual | Download | `members/<member tag>/…` |
+| `deb.members.get` | GET | virtual, remote | Download | `members/<member tag>/…`; on a remote whose upstream is another Quader's virtual repository (`handleRemoteMember`) |
 | `deb.flat.release`, `deb.flat.index`, `deb.flat.file` | GET | remote | Metadata, Metadata, Download | a flat repository outside `dists/`, `pool/`, `members/` and `upload/`, `deb.flat.file` its package files and `<dir>/by-hash/…`; a leading `./` is the root |
 | `deb.signing_key.get` | GET | all | Computed | `signing-key.asc` |
 | `deb.upload.put` | PUT | local | Upload | `upload/<file>` |

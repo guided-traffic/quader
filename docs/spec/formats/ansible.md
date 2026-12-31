@@ -672,7 +672,7 @@ version and digest that a registry could validate. Hence ([Q-ANS-6](#q-ans-6--ro
 
 | Role source in a client | Through Quader |
 |---|---|
-| `ansible-galaxy role install <owner>.<role>` (Galaxy role) | **Served by a remote repository** of a Galaxy (and by a virtual repository over one), by translation of the role API and pull-through of the archive (R-ANS-020) |
+| `ansible-galaxy role install <owner>.<role>` (Galaxy role) | **Served by a remote repository** of a Galaxy (and by a virtual repository over one), by translation of the role API and pull-through of the archive (R-ANS-020); not by a remote whose upstream is another Quader's virtual repository, which gives a remote collections, not roles |
 | `requirements.yml` `roles:` entry with `name: <owner>.<role>` or `src: <owner>.<role>` | As above |
 | `src: https://…/x.git` or `git+https://…` with or without `scm: git`; `src: <url>.tar.gz` | **Not served and not seen by Quader**: the client clones or downloads on its own; Quader has no Git format ([H-844](#h-844--git-and-url-roles-bypass-quader)) |
 | `ansible-galaxy role search <words>` (`--tag`, `--platform`, `--author`) | **Served by a remote repository** of a Galaxy by passing the search through, and by a virtual repository through its first remote member that answers it (R-ANS-056) |

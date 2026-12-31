@@ -64,7 +64,7 @@ func (f *Format) buildRoutes() []formats.Route {
 		del    = formats.ActionDelete
 		hash   = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	)
-	local, virtual := formats.Local, formats.Virtual
+	local, remote, virtual := formats.Local, formats.Remote, formats.Virtual
 	packages := []string{
 		"hello-1.0-1.el10.noarch.rpm", "el10/x86_64/quader-hello-1.0-1.el10.x86_64.rpm", "el10/src/quader-hello-1.0-1.el10.src.rpm",
 		"vendor/google-chrome-stable_current_x86_64.rpm", "f43/x86_64/foo-2%5E20240101git1-1.fc43.x86_64.rpm",
@@ -120,9 +120,10 @@ func (f *Format) buildRoutes() []formats.Route {
 			Examples: []string{SigningKeyFile}, Match: matchKind(nil, kindKey), Handler: f.handleKey,
 		},
 		{
-			// A member path below a root, as the merged primary names it (R-RPM-019, Q-RPM-66).
+			// A member path below a root, as the merged primary names it (R-RPM-019, Q-RPM-66); of a remote, one the upstream's
+			// primary names, where the upstream is another Quader's virtual repository (R-RPM-015).
 			Name: routeMemberGet, Method: http.MethodGet, Template: "/{root...}/members/{member}/{href...}", Action: read, Kind: formats.Download,
-			Classes:  []formats.Class{virtual},
+			Classes:  []formats.Class{remote, virtual},
 			Examples: []string{"el10/x86_64/members/0123456789abcdef/quader-hello-1.0-1.el10.x86_64.rpm", "members/0123456789abcdef/hello-1.0-1.noarch.rpm"},
 			Match:    matchKind(nil, kindMember), Handler: f.handleMember,
 		},
@@ -172,14 +173,14 @@ func (f *Format) Match(method, escapedPath string) (*formats.Route, formats.Para
 // its name says, since a package is stored under the name rpm gives it (Q-RPM-42; the epoch is no part of a file name); a root's
 // repomd.xml and its signature are documents of the root, generated in a local and a virtual repository and fetched with the remote's
 // period otherwise (R-RPM-016); a metadata file whose name carries its SHA-256 is content; the keys are Quader's own; an attached
-// document (R-RPM-011) is a document a new upload replaces; a member path is what the member's path is; any other file of a remote's
+// document (R-RPM-011) is a document a new upload replaces; a member path is what the member's path is, at any depth; any other file of a remote's
 // tree is a document of the period (Q-RPM-680).
 func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	if p.Folder {
 		return formats.PathInfo{Kind: formats.PathMetadata}
 	}
 	rp, ok := parsePath(p.Path)
-	if ok && rp.kind == kindMember {
+	for ok && rp.kind == kindMember {
 		rp, ok = parsePath(rp.rest)
 	}
 	switch {

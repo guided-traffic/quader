@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/formats/rpm/build"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmver"
 )
 
@@ -35,8 +36,8 @@ const (
 
 	// maxSegmentBytes bounds a directory or file name, maxPathBytes a path, maxDirs the directories above a file (Q-RPM-41).
 	maxSegmentBytes = 255
-	maxPathBytes    = 1024
-	maxDirs         = 16
+	maxPathBytes    = rows.MaxPathBytes
+	maxDirs         = rows.MaxDirs
 
 	// MaxDepth is the largest folder depth a local repository takes (R-RPM-002).
 	MaxDepth = build.MaxDepth
@@ -72,6 +73,18 @@ type rpmPath struct {
 	root string
 	// member is the member's tag (formats.MemberTag) of a kindMember path and rest the member's own path, its root and href.
 	member, rest string
+}
+
+// isPackage reports whether the path names a package file: one of the layout, or a member path whose rest is one, at any depth, since a
+// member may itself be a repository in front of another Quader's virtual repository (R-RPM-015, R-RPM-019).
+func (p rpmPath) isPackage() bool {
+	for p.kind == kindMember {
+		var ok bool
+		if p, ok = parsePath(p.rest); !ok {
+			return false
+		}
+	}
+	return p.kind == kindPackage
 }
 
 // path is the repository path the value names.

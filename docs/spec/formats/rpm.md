@@ -703,7 +703,7 @@ unit `TestR_REPO_065_WhatAProbeOfRPMIsThroughAVirtualRepository` and the kit's, 
 | `<root>/repodata/<file>` | all | `Download` | a metadata file; immutable when content-addressed (`Cache-Control: max-age=31536000, immutable`); on a remote one without a digest in its name only where `repomd.xml` names it (R-RPM-016) |
 | `<path>/<file>.rpm` | all | `Download`; `Upload` (`PUT`, local; through a virtual its deploy target's, Q-RPM-69), `Delete` (local) | a package; through a virtual from the first member that serves it (R-REPO-019) |
 | `<root>/comps.xml`, `modules.yaml`, `updateinfo.xml` | all; `PUT` and `DELETE` local | `Metadata`; `Upload`, `Delete` | the attached files (R-RPM-011, Q-RPM-44), a remote's of their kind too (R-RPM-016); `Cache-Control: private, no-cache` |
-| `<root>/members/<member tag>/<href>` | virtual | `Download` | a member's package `<root>/<href>`, by the path the merged `primary` names (R-RPM-019, Q-RPM-66) |
+| `<root>/members/<member tag>/<href>` | virtual; remote, where the upstream is another Quader's virtual repository | `Download` | a member's package `<root>/<href>`, by the path the merged `primary` names (R-RPM-019, Q-RPM-66) |
 | `signing-key.asc` | all | `Computed` | local and virtual: the repository's keys; remote: `rpm.upstreamKeys`, `404` without |
 | any other path | all; `404` on a local | `Metadata` | a remote passes its upstream's key files, `.treeinfo` and `.discinfo`, anything else is `404` ([Q-RPM-680](#q-rpm-680--of-the-other-files-of-a-tree-a-remote-serves-only-what-quader-has-read-as-what-it-is)); a virtual answers from its first member that has it (Q-RPM-71) |
 
@@ -733,7 +733,10 @@ Built (2026-12-25, package SRL-RPMFILES-1): the other files of a tree, [remote_f
 unit `TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles`, `TestR_RPM_015_TheTypeOfATreesFileIsQuaders`,
 `TestR_RPM_015_APublishedKeyFileReachesTheClientWithoutTheTextAroundIt`. Built (2026-12-26, package SRF-RPMREPODATA-1): the same rule for
 the upstream's `repomd.xml.key`, its attached documents and the files of `repodata/`; unit
-`TestR_RPM_015_AnAttachedDocumentOfAnUpstreamIsHeldToItsKind`, `TestR_RPM_016_OfRepodataARemoteAsksOnlyForWhatRepoMDNames`.
+`TestR_RPM_015_AnAttachedDocumentOfAnUpstreamIsHeldToItsKind`, `TestR_RPM_016_OfRepodataARemoteAsksOnlyForWhatRepoMDNames`. Built
+(2026-12-31, package SRF-QUADERUPSTREAM-1): the member paths of another Quader, `isPackage` of
+[paths.go](../../../internal/formats/rpm/paths.go); unit `TestR_RPM_015_AMemberPathOfTheUpstreamIsAPathOfTheRemote`,
+`TestR_RPM_019_AMemberMayBeARemoteOfAnotherQuader`, a subtest of `rpmremote`.
 
 ```mermaid
 flowchart LR
@@ -758,6 +761,10 @@ flowchart LR
   cannot pass on it refuses (R-RPM-016): metadata that send a client to another server
   ([Q-RPM-212](#q-rpm-212--a-repository-whose-metadata-send-its-clients-to-another-server-is-refused)), and a form of `primary` that is not
   the list `repomd.xml` names ([Q-RPM-216](#q-rpm-216--the-two-forms-of-primary-are-held-to-one-checksum-of-the-lists-text)).
+- **Another Quader as the upstream.** Its virtual repository names a member's package `members/<member tag>/<path>`. The remote asks that
+  path of its upstream, holds the file to the checksum of its index row and stores it under the same path. A virtual repository over such a
+  remote puts its own member's tag in front; each step of a chain adds two of the 16 directories and 25 of the 1,024 bytes a path may have
+  (Q-RPM-41). A package whose path passes either is not listed by the remote.
 - **No metalink, no mirror list** (Q-RPM-22): a remote reads one URL. The presets name hosts that serve the files themselves
   [V-live]; a mirror closer to the installation is a URL like any other.
 - A distribution's release that reaches its end moves to an archive host; its remote's URL changes then (H-4004).
@@ -799,7 +806,9 @@ as named; unit `TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed`. Built (202
 costs only itself, and a namespace is known by its name, `stream` of [stream.go](../../../internal/formats/rpm/repodata/stream.go) and
 [names.go](../../../internal/formats/rpm/repodata/names.go) (Q-RPM-9710); unit `TestR_RPM_016_APackageThatDoesNotReadCostsOnlyItself`,
 `TestR_RPM_016_WhatIsNoPackagesFaultRefusesThePrimary`, `TestR_RPM_016_ANamespaceIsKnownByItsNameNotItsPrefix`, the subtest
-`R-RPM-016 a package that does not read …` of `rpmremote`.
+`R-RPM-016 a package that does not read …` of `rpmremote`. A package whose path below the repository passes the bounds of a path
+(Q-RPM-41) has no row either (2026-12-31): unit `TestR_RPM_016_APackagePastTheBoundsOfAPathHasNoRow`, the subtest
+`R-RPM-016 a package whose path passes …` of `rpmremote`.
 
 - **Periods** (Q-RPM-19): `repomd.xml` and its `.asc` are metadata of the remote's period (600 s); a metadata file whose name carries
   its SHA-256 and every package are immutable; any other file (a metadata file of an older upstream without hashes in its name, a key

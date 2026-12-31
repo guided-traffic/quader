@@ -18,12 +18,13 @@ import (
 	"github.com/guided-traffic/quader/internal/openpgp"
 )
 
-// What a client sees of a remote repository (R-DEB-019 to R-DEB-022). Three routes serve every class and are answered here for the
-// remote one (registerRemoteHandler); the routes of a flat repository and of a package file below dists/ are the remote class's alone.
+// What a client sees of a remote repository (R-DEB-019 to R-DEB-022). Four routes serve other classes too and are answered here for
+// the remote one (registerRemoteHandler); the routes of a flat repository and of a package file below dists/ are the remote class's alone.
 func init() {
 	for _, route := range []string{routeDists, routeByHash, routePoolGet} {
 		registerRemoteHandler(route, func(f *Format) formats.HandlerFunc { return f.handleRemote })
 	}
+	registerRemoteHandler(routeMemberGet, func(f *Format) formats.HandlerFunc { return f.handleRemoteMember })
 	for _, route := range []string{routeFlatRelease, routeFlatIndex, routeFlatFile, routeDistsFile} {
 		registerHandler(route, func(f *Format) formats.HandlerFunc { return f.handleRemote })
 	}
@@ -74,6 +75,15 @@ func (f *Format) handleRemote(ctx context.Context, rq *formats.Request, w http.R
 		return f.serveIndex(ctx, rq, w, st)
 	}
 	return f.serveContent(ctx, rq, w)
+}
+
+// handleRemoteMember is GET members/<member tag>/<path> of a remote whose upstream is a virtual repository of another Quader, whose index
+// names its files so (R-DEB-022): a package file like any other of the upstream; nothing else lies below members/.
+func (f *Format) handleRemoteMember(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if !isMemberFile(rq.Params.Get("path")) || analyzeRemote(rq.Path.Path).kind != rkContent {
+		return errNoSuchFile()
+	}
+	return f.handleRemote(ctx, rq, w)
 }
 
 // serveContent serves an artifact: filled once under the engine's flight, verified against the digest the gate announces, served with

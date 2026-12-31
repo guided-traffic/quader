@@ -199,8 +199,12 @@ func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read Roo
 	var batch []rows.RemotePackage
 	var unread repodata.Unread
 	if _, err := repodata.ReadPrimary(plain, repodata.DefaultLimits(), unread.Add, func(pr repodata.PackageRow) error {
-		if row, ok := remoteRow(r.Root, pr); ok {
+		row, ok := remoteRow(r.Root, pr)
+		switch {
+		case ok:
 			batch = append(batch, row)
+		case !rows.PathFits(row.Path):
+			unread.Add(fmt.Errorf("the path of %s in %s is longer than %d bytes or lies in more than %d directories", pr.Name, rootName(r.Root), rows.MaxPathBytes, rows.MaxDirs))
 		}
 		return nil
 	}); err != nil {
@@ -292,7 +296,7 @@ func (s *Store) ReadRemoteRoot(ctx context.Context, up discover.Upstream, repoID
 }
 
 // remoteRow is the row of a package of a root's primary; ok is false for one the remote cannot hold to its checksum, one of another type
-// than SHA-1, SHA-256 and SHA-512.
+// than SHA-1, SHA-256 and SHA-512, and for one whose path below the repository passes the bounds of a path, which no request can name.
 func remoteRow(root string, pr repodata.PackageRow) (rows.RemotePackage, bool) {
 	typ := pr.ChecksumType
 	if typ == "sha" {
@@ -307,10 +311,10 @@ func remoteRow(root string, pr repodata.PackageRow) (rows.RemotePackage, bool) {
 	default:
 		return rows.RemotePackage{}, false
 	}
+	p := under(root, path.Clean(pr.Location))
 	return rows.RemotePackage{
-		Root: root, Path: under(root, path.Clean(pr.Location)), Name: pr.Name, EVR: pr.EVR.String(), Arch: pr.Arch, Size: pr.Size,
-		ChecksumType: typ, Checksum: sum,
-	}, true
+		Root: root, Path: p, Name: pr.Name, EVR: pr.EVR.String(), Arch: pr.Arch, Size: pr.Size, ChecksumType: typ, Checksum: sum,
+	}, rows.PathFits(p)
 }
 
 // putRemotePackages replaces the rows of a root and records them as of the snapshot with the SHA-256 repomd, in one transaction; errStale

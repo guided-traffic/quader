@@ -103,7 +103,7 @@ func matchPool(escaped string) (formats.Params, bool) {
 	return formats.Params{"path": strings.Join(s[1:], "/")}, true
 }
 
-// matchMember matches members/<member tag>/<path> of a virtual repository.
+// matchMember matches members/<member tag>/<path> of a virtual repository, and of a remote whose upstream is one of another Quader.
 func matchMember(escaped string) (formats.Params, bool) {
 	s, ok := segs(escaped)
 	if !ok || len(s) < 3 || s[0] != dirMembers || !membertag.Valid(s[1]) {
@@ -220,7 +220,7 @@ func (f *Format) buildRoutes() []formats.Route {
 			"pool/h/hello/hello_2.10-3_amd64.deb", "pool/libx/libxml2/libxml2-utils_2.9.14%2Bdfsg-1.3_amd64.deb"),
 		route(routePoolDelete, "/pool/{path...}", formats.Delete, del, []formats.Class{local}, matchPool,
 			"pool/h/hello/hello_2.10-3_amd64.deb"),
-		route(routeMemberGet, "/members/{member}/{path...}", formats.Download, read, []formats.Class{virtual}, matchMember,
+		route(routeMemberGet, "/members/{member}/{path...}", formats.Download, read, []formats.Class{remote, virtual}, matchMember,
 			"members/0123456789abcdef/pool/h/hello/hello_2.10-3_amd64.deb"),
 
 		route(routeFlatRelease, "/{dir...}/{file}", formats.Metadata, read, []formats.Class{remote}, matchFlatRelease,

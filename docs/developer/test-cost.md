@@ -11230,3 +11230,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | `admin-bastions-sharing`: eleven Bastions instead of ten; `admin-bastion-limits`: one state more, for two kinds of user | about 5 s of 66 s and 2 s of 7 s each [I] | none, answered in the browser | the legs of `ui-layout` that hold the screens about 9 s |
 
 With 25 formats the same: a Bastion's limits know no format.
+
+## 656. What a remote in front of another Quader adds (SRF-QUADERUPSTREAM-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm`, `internal/formats/deb` | the member path of an upstream's index through a remote and through a virtual repository over it; two rows of the table of a path's indexes | milliseconds | below 10 KB | none measurable |
+| Unit, `internal/formatdata/rpm` | one case: a package whose path passes the bounds of a path has no row | milliseconds | 1 KB | none measurable |
+| Integration, `rpmremote` | one subtest: a primary that lists one package by a member path | 0.22 s | 5 KB | 0.2 s |
+| Integration, `rpmremote` | one subtest more: a primary with one path past the bounds, whose other packages get their rows | not measured on its own; the same work as the subtest above | 6 KB | 0.2 s |
+| Integration, `debremote` | one file more in the archive of the case of files below `dists/` | below 0.1 s | 1 KB | none measurable |
+
+No end-to-end case, and nothing a further format repeats.

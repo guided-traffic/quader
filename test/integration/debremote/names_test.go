@@ -197,25 +197,31 @@ func versionsGo(t *testing.T, e *denv, repo string, files map[string]string) {
 
 // belowDists: an archive that keeps its package files below dists/<suite>/ installs through a remote. The file its index lists is verified
 // against the row's digest and stored as its package's version, one the index lists with another digest is refused and not stored, and the
-// rules decide it as any package file (R-DEB-003, R-DEB-022, R-DEB-036, Q-DEB-17220). Two files of a kilobyte.
+// rules decide it as any package file (R-DEB-003, R-DEB-022, R-DEB-036, Q-DEB-17220). A file another Quader's virtual repository lists below
+// members/<member tag>/ is verified and stored the same way. Three files of a kilobyte.
 func belowDists(t *testing.T, e *denv) {
 	t.Helper()
 	const (
 		tool  = "dists/edge/pool/main/amd64/tool_1.0_amd64.deb"
 		wrong = "dists/edge/main/binary-amd64/wrong_1.0_amd64.deb"
+		// The path of the file of another Quader's member.
+		member = "members/0123456789abcdef/pool/m/member/member_1.0_amd64.deb"
 	)
 	a := newTinyArchive(t, map[string]debgen.Spec{
 		tool: debgen.Hello("tool", "1:1.0", "amd64"), wrong: debgen.Hello("wrong", "1.0", "amd64"),
+		member: debgen.Hello("member", "1:1.0", "amd64"),
 	}, nil)
 	a.files[wrong] = a.files[tool]
 	e.tinyRemote("deb-below", a, "allExceptBlocked", testenv.PackageRule("other", "block"))
-	if r := e.get("deb-below", tool); r.Status != http.StatusOK || sum(r.Body) != sum(a.files[tool]) {
-		t.Fatalf("%s: %d %.300s", tool, r.Status, r.Body)
-	}
 	id := e.repoID("deb-below")
-	if n := e.st.Number(`SELECT count(*) FROM items i JOIN package_versions v ON v.id = i.version_id JOIN packages p ON p.id = v.package_id
-		WHERE i.repo_id = $1 AND i.path = $2 AND p.name = 'tool' AND v.version = '1:1.0'`, id, tool); n != 1 {
-		t.Errorf("%d version rows of the stored %s, want 1", n, tool)
+	for p, pkg := range map[string]string{tool: "tool", member: "member"} {
+		if r := e.get("deb-below", p); r.Status != http.StatusOK || sum(r.Body) != sum(a.files[p]) {
+			t.Fatalf("%s: %d %.300s", p, r.Status, r.Body)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM items i JOIN package_versions v ON v.id = i.version_id JOIN packages p ON p.id = v.package_id
+			WHERE i.repo_id = $1 AND i.path = $2 AND p.name = $3 AND v.version = '1:1.0'`, id, p, pkg); n != 1 {
+			t.Errorf("%d version rows of the stored %s, want 1", n, p)
+		}
 	}
 	if r := e.get("deb-below", wrong); r.Status != http.StatusBadGateway || r.Code(t) != "upstream_integrity_mismatch" {
 		t.Errorf("%s: %d %s, want 502 upstream_integrity_mismatch", wrong, r.Status, r.Body)

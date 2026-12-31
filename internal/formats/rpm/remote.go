@@ -36,6 +36,7 @@ import (
 //	GET <path>/<file>.rpm                     ─▶ an artifact, held to the checksum the parsed rows name (BeforeArtifact); one no row
 //	                                             names yet is checked by the parse that names it (internal/formatdata/rpm),
 //	                                             and its header names its version (remote_fill.go)
+//	GET <root>/members/<tag>/<href>.rpm       ─▶ the same, a package of another Quader's virtual repository by the path its primary names
 //	GET comps.xml, modules.yaml, updateinfo.xml ─▶ a document of the period, of its kind as an upload is (remote_files.go)
 //	GET <root>/repodata/repomd.xml.key        ─▶ a document of the period, a key file as any other (remote_files.go)
 //	GET any other file ─▶ a document of the period when it is a key file, .treeinfo or .discinfo, else 404 (remote_files.go)
@@ -75,14 +76,14 @@ func underRoot(root, rel string) string {
 }
 
 // UpstreamRequest maps a repository path to the same path below remote.url (R-RPM-015), every segment percent-encoded again
-// (R-REPO-025). The keys at the top and a virtual repository's member paths are Quader's and never asked, nor is a metadata file without a
+// (R-REPO-025). The keys at the top are Quader's and never asked, nor is a member path that names no package, nor a metadata file without a
 // digest in its name that the folder's stored repomd.xml does not name.
 func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string) (*http.Request, error) {
 	if rc.Upstream == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "rpm: the remote has no upstream URL")
 	}
 	rp, ok := parsePath(p.Path)
-	if !ok || p.Folder || rp.kind == kindKey || rp.kind == kindMember {
+	if !ok || p.Folder || rp.kind == kindKey || rp.kind == kindMember && !rp.isPackage() {
 		return nil, errs.E(errs.NotFound, errs.CodeRPMNotFound, "The path is not one of this RPM repository.")
 	}
 	if isMetadataFile(rp) && !hashedName(rp.file) {
@@ -260,7 +261,7 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 		if entries := md.At(rp.location()); len(entries) > 0 {
 			checksumOf(entries[0]).into(&d)
 		}
-	case rp.kind == kindPackage:
+	case rp.isPackage():
 		rs, err := st.RemotePackageAt(ctx, nil, repoID, p.Path)
 		if err != nil {
 			return formats.Digests{}, err

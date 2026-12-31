@@ -212,13 +212,15 @@ func conformance(t testing.TB) formattest.Fixture {
 				{Name: "package file by the member's path", Path: "members/" + formats.MemberTag(1) + "/" + poolPath("1.0-1"), Seed: upload("1.0-1", "stable")},
 			},
 		},
-		// Check 28 (R-REPO-065, Q-DEB-122): the HEAD of a pool file is the fixture's Artifact; a flat repository is another layout of
-		// an upstream, and a member path is a virtual repository's.
+		// Check 28 (R-REPO-065, Q-DEB-122): the HEAD of a pool file is the fixture's Artifact; the others are other layouts of an
+		// upstream.
 		UnsentProbes: map[string]string{
 			"HEAD deb.flat.file": "a flat repository is another layout of an upstream than the Delivery fixture's pool; " +
 				"TestR_REPO_065_WhatAProbeOfAnAPTArchiveIs holds the HEAD of its file",
 			"HEAD deb.dists.file": "package files below dists/ are another layout of an upstream than the Delivery fixture's pool; " +
 				"TestR_DEB_022_APackageFileBelowDistsIsDelivered holds the HEAD of one",
+			"HEAD deb.members.get": "member paths are the layout of another Quader's virtual repository, not of the Delivery fixture's pool; " +
+				"TestR_DEB_022_AMemberPathOfTheUpstreamIsAPathOfTheRemote holds the HEAD of one",
 		},
 		Remote: &formattest.RemoteFixture{
 			Upstream: "https://deb.upstream.test", Identity: "an APT archive's documents hold no address of the upstream: they are passed through byte for byte (R-DEB-019)",

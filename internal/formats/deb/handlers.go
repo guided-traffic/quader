@@ -16,9 +16,9 @@ var handlerRegistry = struct {
 	mu sync.RWMutex
 	by map[string]func(*Format) formats.HandlerFunc
 	// remote holds the handlers a route has for the repositories of the remote class. The format's Match is blind to the class
-	// (Q-DEB-45), so three routes (deb.dists.get, deb.dists.by_hash, deb.pool.get) serve every class; the handler a package registers
-	// with registerHandler answers the local and virtual classes, the one registered with registerRemoteHandler the remote class, and
-	// no package edits the file of the other (T-17's plan, 2.5).
+	// (Q-DEB-45), so deb.dists.get, deb.dists.by_hash, deb.pool.get and deb.members.get serve the remote class beside others; the handler a
+	// package registers with registerHandler answers the local and virtual classes, the one registered with registerRemoteHandler the
+	// remote class, and no package edits the file of the other (T-17's plan, 2.5).
 	remote map[string]func(*Format) formats.HandlerFunc
 }{by: map[string]func(*Format) formats.HandlerFunc{}, remote: map[string]func(*Format) formats.HandlerFunc{}}
 
