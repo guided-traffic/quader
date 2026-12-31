@@ -29,6 +29,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/marks"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -328,7 +329,7 @@ func (s *Store) SetListed(ctx context.Context, tx meta.Tx, in rows.ListingInput)
 	if in.Listed {
 		change = audit.ChangeRelist
 	}
-	entry, err := metadataJournalEntry(ctx, qs, in.RepoID, in.LowerID, in.LowerVersion, change, nil)
+	entry, err := marks.EncodeVersion(ctx, qs, markEntry(in.RepoID, in.LowerID, in.LowerVersion, change), nil)
 	if err != nil {
 		return false, err
 	}
@@ -343,13 +344,14 @@ func (s *Store) SetDeprecation(ctx context.Context, tx meta.Tx, in rows.Deprecat
 		return false, err
 	}
 	raw, change := "", audit.ChangeUndeprecate
+	var mark any
 	details := map[string]any{"package": in.LowerID, "version": in.LowerVersion}
 	if d := in.Deprecation; d != nil {
 		b, err := json.Marshal(d)
 		if err != nil {
 			return false, err
 		}
-		raw, change = string(b), audit.ChangeDeprecate
+		raw, change, mark = string(b), audit.ChangeDeprecate, d
 		details["reasons"] = d.Reasons
 		if d.Message != "" {
 			details["message"] = d.Message
@@ -363,7 +365,7 @@ func (s *Store) SetDeprecation(ctx context.Context, tx meta.Tx, in rows.Deprecat
 		return false, err
 	}
 	details["change"] = change
-	entry, err := metadataJournalEntry(ctx, qs, in.RepoID, in.LowerID, in.LowerVersion, change, in.Deprecation)
+	entry, err := marks.EncodeVersion(ctx, qs, markEntry(in.RepoID, in.LowerID, in.LowerVersion, change), mark)
 	if err != nil {
 		return false, err
 	}

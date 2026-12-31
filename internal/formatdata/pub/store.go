@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/marks"
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -220,7 +221,13 @@ func (s *Store) SetRetracted(ctx context.Context, tx meta.Tx, c rows.Retraction)
 	if err != nil {
 		return false, err
 	}
-	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Name, c.Actor, raw))
+	ev := s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Name, c.Actor, raw)
+	e, mark := retractionEntry(c)
+	ev.Journal, err = marks.EncodeVersion(ctx, qs, e, mark)
+	if err != nil {
+		return false, err
+	}
+	return true, s.o.Recorder.RecordTx(ctx, tx, ev)
 }
 
 // SetDiscontinued implements the port: the row and package.metadata_changed with the change deprecate or undeprecate (R-PUB-012); the
@@ -247,7 +254,12 @@ func (s *Store) SetDiscontinued(ctx context.Context, tx meta.Tx, c rows.Disconti
 	if err != nil {
 		return false, err
 	}
-	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Name, c.Actor, raw))
+	ev := s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Name, c.Actor, raw)
+	ev.Journal, err = marks.Encode(discontinuationEntry(c))
+	if err != nil {
+		return false, err
+	}
+	return true, s.o.Recorder.RecordTx(ctx, tx, ev)
 }
 
 // RemoveVersion implements the port.

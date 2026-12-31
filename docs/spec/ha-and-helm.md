@@ -4242,7 +4242,7 @@ to this mechanism. At least these events are flagged:
 | `signature.trust_root.updated` when the refresh took something from the public Sigstore root or npm's keys, or let a kept version go | [signatures.md](signatures.md) R-SIG-017, R-SIG-039 | Hold the narrowed document out of use where the restored one is older (`suspended`), and queue the refresh that ends the hold; `already in effect` when the state is reached or the document held ([Q-SIG-8430](signatures.md#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)) |
 | `remote.examination.discarded` | [remote-curation.md](remote-curation.md) R-CUR-016 | Evict what the restored repository stores of the entry's subject (`name`, and `version` or every version) and its rules still do not deliver, and remove the versions' examination rows; a version the rules deliver is left. The replay removes nothing itself: it makes the subject's examination rows due (a stored version without a row gets one) and queues a run of the task `remote-examination-cleanup` (`jobs.EnqueueTx`), whose run evicts each due version the rules still do not deliver, after the end of a deletion pause (R-HA-025) ([remote-curation.md](remote-curation.md) Q-CUR-144); a replay that finds the rows due already answers already in effect ([journal_replay.go](../../internal/remotecuration/retention/journal_replay.go)) |
 | `package.published`, `package.deleted` of local NuGet repositories (a push, a deletion, a copy or move into or out of one) | [formats/nuget.md](formats/nuget.md) R-NUGET-033 | Only for a version number no version of the restored database has, live or in the trash can. Addition: write a `reserved` tombstone for the journaled SHA-512; one that meets a `reserved` tombstone for other bytes turns it into `removed` and warns ([Q-NUGET-112](formats/nuget.md#q-nuget-112--two-replayed-additions-of-one-version-that-name-different-bytes-leave-its-number-refusing-every-package)). Removal: the tombstone becomes or is written as `removed`. The files follow the entries above ([Q-NUGET-259](formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)) |
-| `package.metadata_changed` of local NuGet repositories (an unlist, a relist, a deprecation or its clearing) | [formats/nuget.md](formats/nuget.md) R-NUGET-033 | Repeat it in the order of the acts on a live version with the entry's SHA-512; no number is reserved or refused by it ([Q-NUGET-20170](formats/nuget.md#q-nuget-20170--a-restore-repeats-nugets-listing-and-deprecations-in-their-order)) |
+| `package.metadata_changed` of a local repository: an unlist, a yank, a retirement, a retraction, a discontinuation, a deprecation, and the undoing of each | the format's page | Repeat it in the order of the acts, on a live version with the entry's digest or, for an act on a package, on a package the repository holds ([Q-HA-63450](#q-ha-63450--one-handler-repeats-the-marks-of-every-format)) |
 | `system.backup.completed` | [backup-and-restore.md](backup-and-restore.md) R-BAK-014 | None: a record for check 8 of a restore (R-BAK-020). The replay passes it over without a line and without a count |
 
 **The destruction of storage keys** (built with package 7 of the encryption; `ReplayDestroyed` in
@@ -16147,3 +16147,44 @@ answered `503 fetch_queue_timeout` (R-REPO-040). `bound` says whose slots were s
 
 **Applied in the spec:** R-HA-045. **Built:** [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl). **Tests:** the case of
 `QuaderFetchQueueFull` in [rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml).
+
+### Q-HA-63450 · One handler repeats the marks of every format
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-MARKSJOURNAL-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: an unlist, a yank, a retirement, a retraction, a discontinuation and a deprecation are one audit event,
+`package.metadata_changed`. A restore repeats each act and its undoing in their order, as npm's and NuGet's
+([Q-NPM-14280](formats/npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act),
+[Q-NUGET-20170](formats/nuget.md#q-nuget-20170--a-restore-repeats-nugets-listing-and-deprecations-in-their-order)). An event has one replay
+handler, and nine formats write this one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One handler, with a part per format (chosen) | The event is one, and so are the checks before the act: the repository, its format, the package's lock, the bytes | Each format registers its part |
+| (b) An event per format | Each format has its handler | Nine event types for one act, in the audit, the webhooks and their filters |
+
+**Choice:** (a).
+
+- **The entry** is `{format, repository, package, version, files, change, mark}`. `files` holds the SHA-256 of the version's file, for RubyGems
+  the name and SHA-256 of each file the yank took. `mark` is what the act set, read by the format alone. An act on a whole package (pub's
+  discontinuation, Ansible, Composer) names neither `version` nor `files`.
+- **It acts on what it names alone:** a local repository of the entry's format, a package it holds, a live version with a live file of
+  that digest, or, for an act on a package, any live version. Anything else is `subject unknown`. An entry the format's operation could not
+  have written is skipped before a statement runs.
+- **What a client's index is made of follows the row:** Cargo's index line, RubyGems' info checksum and the build of the virtual
+  repositories above, Helm's index revision, and every package's revision.
+- **An undoing repeats like the act,** so a version unyanked after the backup is not yanked after the restore. The replay names no
+  principal who set a mark.
+- **A later act the database holds decides.** A replay runs while the Deployments may serve, and it can run again, so an act of after the
+  restore can be there already. An entry older than an act on the same version or package, of the same mark, is `already in effect`; an act
+  on one platform of a gem decides that file alone.
+- **A stored line that does not read** (Cargo's, or one of a gem's info file) makes its entry `subject unknown`; the entries after it are
+  replayed.
+
+**Rationale:** a later format adds its part and no check. The development agent would revisit this for an act that is on neither a version nor a
+package.
+
+**Applied in the spec:** R-HA-054, R-OPS-014. **Built:** [internal/formatdata/marks](../../internal/formatdata/marks/marks.go), `journal_marks.go` of
+each format's data package. **Tests:** integration `TestR_HA_054_AMarkSetAfterTheBackupIsRepeated`; unit
+`TestR_HA_054_AnEntryOfNoMarkIsSkipped`, `TestR_HA_054_EveryFormatThatMarksAVersionRepeatsItAfterARestore`.

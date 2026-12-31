@@ -47,7 +47,6 @@ This page lists what a user meets; the open gaps with their causes end each page
 
 | Not done | Instead |
 |---|---|
-| A journal of yanked, retired, retracted, discontinued or deprecated versions of Ansible, Cargo, Composer, Helm, Hex, pub, PyPI and RubyGems | They return as at the restore point: repeat what was changed since |
 | A journal of Terraform's key rotations; Debian's covers only keys the backup holds | Repeat the promotions after a restore ([Backup and restore](backup-and-restore.md#after-the-restore)) |
 | A membership added since the backup. Who a group had made external gets **External user** instead | Add them to the group again, then clear **External user** ([Internal and external users](../administer/sign-in-and-identity.md#internal-and-external-users)) |
 | The external status of an account created since the backup: the next sign-in creates it anew, not external | Mark the person again |

@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/marks"
 	"github.com/guided-traffic/quader/internal/formats/helm/rows"
 	"github.com/guided-traffic/quader/internal/formats/helm/version"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -186,7 +187,12 @@ func (s *Store) SetDeprecation(ctx context.Context, tx meta.Tx, c rows.Deprecati
 	if err != nil {
 		return false, err
 	}
-	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Name, c.Actor, raw))
+	ev := s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Name, c.Actor, raw)
+	ev.Journal, err = marks.EncodeVersion(ctx, qs, deprecationEntry(c), nil)
+	if err != nil {
+		return false, err
+	}
+	return true, s.o.Recorder.RecordTx(ctx, tx, ev)
 }
 
 func rowLimit(limit int) int32 { return int32(min(max(limit, 0), math.MaxInt32)) } //nolint:gosec // bounded above

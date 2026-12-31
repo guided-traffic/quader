@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/formatdata/marks"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -56,7 +57,11 @@ func (s deprecationStore) SetCollectionDeprecation(ctx context.Context, tx meta.
 	if err != nil {
 		return false, err
 	}
-	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, a, name, "", raw, nil))
+	entry, err := marks.Encode(deprecationEntry(repoID, name, d))
+	if err != nil {
+		return false, err
+	}
+	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, a, name, "", raw, entry))
 }
 
 // SetUpstreamDeprecated records the flag of a remote's collection document, in tx or, for a nil tx, in a transaction of its own (the job

@@ -70,18 +70,18 @@ func (f *Format) handleInfo(ctx context.Context, rq *formats.Request, w http.Res
 	if len(shown) == 0 {
 		return notFound("gem " + name)
 	}
-	body, err := renderInfo(shown)
+	body, err := index.RenderKept(rows.IndexLines(shown))
 	if err != nil {
 		return err
 	}
 	return writeDoc(w, rq, mediaText, body, index.MD5(body))
 }
 
-// listedFiles keeps the files an index lists: the live files of unyanked versions (R-GEMS-005, R-GEMS-012) that Quader read (R-GEMS-017).
+// listedFiles keeps the files an index lists (rows.File.InIndex).
 func listedFiles(files []rows.File) []rows.File {
 	out := make([]rows.File, 0, len(files))
 	for _, f := range files {
-		if f.State == rows.StateLive && !f.Yanked && !f.Unread {
+		if f.InIndex() {
 			out = append(out, f)
 		}
 	}
@@ -97,42 +97,13 @@ func listedOf(name string, files []rows.File) []listed {
 	return out
 }
 
-// renderInfo writes the info file of the files given, in RubyGems' order (index.SortInfo): the kept lines read back and written again,
-// so that the order is the one place that decides it.
-func renderInfo(files []rows.File) ([]byte, error) {
-	lines := make([]index.InfoLine, len(files))
-	for i, f := range files {
-		l, err := index.ParseInfoLine(f.Line)
-		if err != nil {
-			return nil, err
-		}
-		lines[i] = l
-	}
-	index.SortInfo(lines)
-	return index.RenderInfo(lines), nil
-}
-
-// infoMD5 is the MD5 of the info file a gem's files give as served to a caller who reads them all, "" when none is listed: the last field
-// of the gem's versions line (R-GEMS-005), kept with the gem's rows whenever its files change.
-func infoMD5(files []rows.File) (string, error) {
-	files = listedFiles(files)
-	if len(files) == 0 {
-		return "", nil
-	}
-	body, err := renderInfo(files)
-	if err != nil {
-		return "", err
-	}
-	return index.MD5(body), nil
-}
-
 // refreshInfo writes the gem's info MD5 anew in tx, after its files changed (a push, a yank, an unyank).
 func refreshInfo(ctx context.Context, st Store, tx formats.Tx, repoID int64, fold string) error {
 	files, err := st.Files(ctx, tx, repoID, fold)
 	if err != nil {
 		return err
 	}
-	sum, err := infoMD5(files)
+	sum, err := index.InfoMD5(rows.IndexLines(files))
 	if err != nil {
 		return err
 	}

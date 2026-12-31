@@ -14,7 +14,7 @@ import (
 )
 
 // The replay of package.published and package.deleted entries of local NuGet repositories after a restore (R-NUGET-033, Q-NUGET-10); the
-// listing and the deprecation of a version are in journal_replay_metadata.go.
+// listing and the deprecation of a version are in journal_marks.go.
 // The two mirror what the platform does not know: what became of a version number the restored database never held. A version published
 // after the backup is lost with it, and the replay reserves its number for the journaled bytes; one published and deleted after it left a
 // number that stays refused. The files themselves, with their version rows, follow the platform's journal of files
@@ -37,7 +37,6 @@ func init() {
 		Events: []string{audit.EventPackagePublished, audit.EventPackageDeleted},
 		Apply:  replayPackage,
 	})
-	journal.Register(journal.Handler{Domain: "nuget", Events: []string{audit.EventPackageMetadataChanged}, Apply: replayMetadata})
 }
 
 // packageEntry is the entry of both events (journalEntry): the repository, the lower-cased ID, the URL form of the

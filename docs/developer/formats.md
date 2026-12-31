@@ -1464,6 +1464,10 @@ and writes its row there.
    fails otherwise), and its value `true` in `LINKED_DEPENDENCIES` of
    [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), the formats whose Dependencies block links and
    whose version page shows **Used by** ([packages.md](packages.md#who-depends-on-a-package), api-and-ui.md R-API-086, ADR-333).
+   A format that implements `formats.Yanker` or `formats.Deprecator` puts the act's journal entry on its audit event and registers its part of
+   the replay in `journal_marks.go` of `internal/formatdata/<id>` ([marks](../../internal/formatdata/marks/marks.go), ha-and-helm.md
+   Q-HA-63450); it adds its entries to `TestR_HA_054_AnEntryOfNoMarkIsSkipped` and one row to
+   `TestR_HA_054_AMarkSetAfterTheBackupIsRepeated`. `TestR_HA_054_EveryFormatThatMarksAVersionRepeatsItAfterARestore` fails otherwise.
    A format with a package view says what its packages run on the machine that installs them or builds with them: `Describe` sets
    `ViewData.Runs` with the details, from what Quader holds of the version (nil while it is not known, an empty list for nothing), and the
    View fixture names two to six `Runs`, or `RunsNothing` with the reason (kit check 11 fails otherwise). A kind the format is the first to

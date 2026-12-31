@@ -12247,3 +12247,16 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `test/integration/backup` | two repositories more in `TestR_REPO_061_AnOverlappingManualClaimDisablesItsRepository` | none measurable | two entries | none measurable |
 
 With 25 formats the same: a claim's entry is read before a format is asked.
+
+## 744. What the marks of versions in the revocation journal add (SRF-MARKSJOURNAL-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `test/integration/backup` | `TestR_HA_054_AMarkSetAfterTheBackupIsRepeated`: nine acts and their undoing, an act the backup holds, three entries older than an act the database holds, two stored lines that do not read, seven entries that name what the repository does not hold; one database, no replica | 1.9 to 4.7 s, of it 0.6 s for the cases | one row per version, no file stored | the backup leg 2 to 5 s |
+| Unit, `internal/formatdata/marks` | `TestR_HA_054_AnEntryOfNoMarkIsSkipped`: 52 entries that are skipped, 26 that are not | under 0.01 s | literals | none measurable |
+| Unit, `internal/app` | `TestR_HA_054_EveryFormatThatMarksAVersionRepeatsItAfterARestore` | under 0.01 s | none | none measurable |
+
+With 25 formats: a format with a yank or a deprecation adds one row of about 0.05 s to the integration test and nothing to another
+format's leg.

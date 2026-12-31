@@ -65,6 +65,21 @@ type File struct {
 	RemovedAt time.Time
 }
 
+// InIndex reports whether an index lists the file: a live file of an unyanked version (R-GEMS-005, R-GEMS-012) that Quader read
+// (R-GEMS-017).
+func (f File) InIndex() bool { return f.State == StateLive && !f.Yanked && !f.Unread }
+
+// IndexLines are the lines of those of the files an index lists, in their order.
+func IndexLines(files []File) []string {
+	var out []string
+	for _, f := range files {
+		if f.InIndex() {
+			out = append(out, f.Line)
+		}
+	}
+	return out
+}
+
 // Listed is a file of a version the repository lists: a live file, not yanked, that Quader read, with its gem's spelling and info
 // MD5.
 type Listed struct {

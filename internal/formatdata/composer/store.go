@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formatdata/docstamp"
+	"github.com/guided-traffic/quader/internal/formatdata/marks"
 	"github.com/guided-traffic/quader/internal/formats/composer/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -276,7 +277,12 @@ func (s *Store) SetAbandoned(ctx context.Context, tx meta.Tx, repoID int64, repo
 	if err != nil {
 		return false, err
 	}
-	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, repoKey, name, actor, raw))
+	ev := s.event(ctx, audit.EventPackageMetadataChanged, repoKey, name, actor, raw)
+	ev.Journal, err = marks.Encode(abandonmentEntry(repoID, name, a))
+	if err != nil {
+		return false, err
+	}
+	return true, s.o.Recorder.RecordTx(ctx, tx, ev)
 }
 
 // AbandonedOf implements the port.

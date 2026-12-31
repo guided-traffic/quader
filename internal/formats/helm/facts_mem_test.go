@@ -57,7 +57,7 @@ func (t *twin) ViewVersions(_ context.Context, ids []int64, withFiles bool) (map
 			}
 		}
 		// The index's facts say deprecated for a Chart.yaml that does and for the platform's flag (Q-HELM-32).
-		v.Deprecated = (ok && (t.facts.deprecations[rk] || chartDeprecated(row.Chart))) || chartDeprecated(c)
+		v.Deprecated = (ok && (t.facts.deprecations[rk] || rows.ChartDeprecated(row.Chart))) || rows.ChartDeprecated(c)
 		out[id] = v
 	}
 	return out, nil
@@ -85,7 +85,7 @@ func (t *twin) ViewDeprecated(_ context.Context, _ []string, limit int) ([]int64
 	for _, id := range t.sortedIDs() {
 		k := t.facts.keys[id]
 		_, rk, ok := t.live(k[0], k[1])
-		if (ok && t.facts.deprecations[rk]) || chartDeprecated(t.facts.charts[id]) {
+		if (ok && t.facts.deprecations[rk]) || rows.ChartDeprecated(t.facts.charts[id]) {
 			out = append(out, id)
 		}
 	}
@@ -101,7 +101,7 @@ func (t *twin) SetDeprecation(_ context.Context, _ formats.Tx, c rows.Deprecatio
 		return false, nil
 	}
 	// The row's facts say deprecated already for a Chart.yaml that does, as the index's facts do (Q-HELM-32).
-	if (t.facts.deprecations[k] || chartDeprecated(row.Chart)) == c.Deprecated {
+	if (t.facts.deprecations[k] || rows.ChartDeprecated(row.Chart)) == c.Deprecated {
 		return false, nil
 	}
 	if t.facts.deprecations == nil {

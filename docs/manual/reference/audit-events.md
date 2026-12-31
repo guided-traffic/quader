@@ -269,7 +269,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `oci.manifest.deleted` | with the change | `deleted`, `digest`, `job`, `name`, `unit` |
 | `ollama.manifest.deleted` | with the change | `deleted`, `digest`, `name`, `unit` |
 | `package.deleted` | with the change | `job`, `package`, `unit`, `version` |
-| `package.metadata_changed` | with the change | `alternatePackage`, `change`, `message`, `package`, `reason`, `reasons`, `version` |
+| `package.metadata_changed` | with the change | `alternatePackage`, `change`, `message`, `package`, `platform`, `reason`, `reasons`, `version` |
 | `package.published` | with the change | `claim`, `copiedFrom`, `files`, `format`, `leftOut`, `modHash`, `package`, `shadowCheck`, `unit`, `version`, `zipHash` |
 | `remote.delivery.refused` | after the request | `kind`, `package`, `path`, `reason`, `version` |
 | `remote.examination.discarded` | with the change | `cause`, `files`, `name`, `version` |

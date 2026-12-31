@@ -137,9 +137,9 @@ outcome of the namespace claim, `package.deleted`, `package.metadata_changed` wi
 version's `.nupkg` and the ownership of the ID; its message, at most 1,024 characters, and its reasons and alternate package are in the
 event and in the registration, and the screens show the message as text), the security event
 `repository.remote_package_shadowed` for a first version published on the strength of `manage` over a package a remote member serves, and, from the item
-store, `artifact.deployed` for the `.nupkg` and for the generated `.nuspec` and `artifact.deleted` for each removed file. The three package events
-carry the journal entry of R-NUGET-033, `{"repository": <id>, "id": <lower id>, "version": <URL form>, "sha512": <hex>}`, `package.metadata_changed` with `change`
-and the deprecation it set: identifiers, a digest and what the registration shows, no token, no principal name. A deletion that a restore's replay repeats names the restore as its actor and carries no entry. The cache fill of a remote repository is no push and records none of these events.
+store, `artifact.deployed` for the `.nupkg` and for the generated `.nuspec` and `artifact.deleted` for each removed file. The first two
+carry the journal entry of R-NUGET-033, `{"repository": <id>, "id": <lower id>, "version": <URL form>, "sha512": <hex>}`, `package.metadata_changed` the one of
+every format's mark ([Q-HA-63450](../spec/ha-and-helm.md#q-ha-63450--one-handler-repeats-the-marks-of-every-format)) with the deprecation it set: identifiers, a digest and what the registration shows, no token, no principal name. A deletion that a restore's replay repeats names the restore as its actor and carries no entry. The cache fill of a remote repository is no push and records none of these events.
 
 ## What this does not cover
 

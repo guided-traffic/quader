@@ -194,7 +194,18 @@ func (s *Store) SetYank(ctx context.Context, tx meta.Tx, c rows.YankChange) (boo
 	if err != nil {
 		return false, err
 	}
-	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Name, c.Actor, raw))
+	entries, err := yankEntries(ctx, qs, c)
+	if err != nil {
+		return false, err
+	}
+	for _, entry := range entries {
+		ev := s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Name, c.Actor, raw)
+		ev.Journal = entry
+		if err := s.o.Recorder.RecordTx(ctx, tx, ev); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 // Listed implements the port.

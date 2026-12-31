@@ -113,7 +113,7 @@ func (f *Format) yank(ctx context.Context, rq *formats.Request, name, v string, 
 		if row.Yanked == c.Yanked && row.YankReason == c.Reason {
 			return nil
 		}
-		if c.Line, err = yankedLine(row.Line, c.Yanked); err != nil {
+		if c.Line, err = index.Yanked(row.Line, c.Yanked); err != nil {
 			return err
 		}
 		if changed, err = st.SetYank(ctx, tx, c); err != nil || !changed {
@@ -126,14 +126,4 @@ func (f *Format) yank(ctx context.Context, rq *formats.Request, name, v string, 
 		return nil, false, err
 	}
 	return held, changed, nil
-}
-
-// yankedLine is a stored line with its yanked set: the only field of a line that ever changes (R-CARGO-006).
-func yankedLine(stored []byte, yanked bool) ([]byte, error) {
-	l, err := index.ParseLine(stored)
-	if err != nil {
-		return nil, err
-	}
-	l.Yanked = yanked
-	return l.Encode()
 }

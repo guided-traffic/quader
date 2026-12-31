@@ -2,7 +2,6 @@ package helm
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -103,7 +102,7 @@ func (f *Format) Deprecate(ctx context.Context, rq *formats.Request, c formats.D
 		if j < 0 {
 			return errNoVersion()
 		}
-		if c.Deprecation == nil && chartDeprecated(vs[j].Attributes) {
+		if c.Deprecation == nil && rows.ChartDeprecated(vs[j].Attributes) {
 			return errs.RefusedField(errs.InvalidValue(c.VersionAt(), errs.ReasonFixedValue, name+" "+vs[j].DisplayVersion+
 				" is deprecated by its Chart.yaml, which is part of the archive; publish a new version to end it."))
 		}
@@ -121,14 +120,6 @@ func (f *Format) Deprecate(ctx context.Context, rq *formats.Request, c formats.D
 		return nil, changed, err
 	}
 	return &formats.Deprecation{}, changed, nil
-}
-
-// chartDeprecated reports whether a version's attributes, the facts of its Chart.yaml, say `deprecated: true`.
-func chartDeprecated(attrs []byte) bool {
-	var m struct {
-		Deprecated bool `json:"deprecated"`
-	}
-	return json.Unmarshal(attrs, &m) == nil && m.Deprecated
 }
 
 func indexOfVersion(live []formats.VersionRow, canon string) int {

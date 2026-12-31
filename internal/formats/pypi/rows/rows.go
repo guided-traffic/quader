@@ -50,6 +50,7 @@ type LiveFile struct{ Project, Filename string }
 // YankChange is a change of a version's yank (R-PYPI-012): the version row, what the audit event names, and the yank to hold
 // afterwards, Yanked false to unyank.
 type YankChange struct {
+	RepoID    int64
 	VersionID int64
 	RepoKey   string
 	Project   string

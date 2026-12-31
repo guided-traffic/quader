@@ -66,8 +66,9 @@ func init() {
 	})
 	// A version was unlisted or relisted (change "unlist" or "relist"), a version or a whole package (an Ansible collection, no
 	// version) was deprecated or its deprecation cleared ("deprecate", "undeprecate"), or a version was yanked, its reason changed, or
-	// unyanked ("yank", "unyank"): a deprecation carries what the format holds of it, NuGet's reasons and alternate package and the
-	// publisher's message, and a yank its reason, each bounded as the operation bounds it (R-API-085).
+	// unyanked ("yank", "unyank"): a deprecation carries what the format holds of it, NuGet's reasons and alternate package (by id),
+	// pub's and Composer's by name, and the publisher's message, and a yank its reason and the platform a gem's was asked for, each bounded
+	// as the operation bounds it (R-API-085). Every format's act carries the entry of internal/formatdata/marks.
 	Register(EventType{
 		Name: EventPackageMetadataChanged, Category: CategoryContent, Mode: Transactional, Webhook: true,
 		Journal: JournalRevocation, Entry: EntryOptional,
@@ -76,8 +77,9 @@ func init() {
 			`"change":{"type":"string","enum":["unlist","relist","deprecate","undeprecate","yank","unyank"]},` +
 			`"reasons":{"type":"array","maxItems":3,"items":{"type":"string","enum":["Legacy","CriticalBugs","Other"]}},` +
 			`"message":{"type":"string","maxLength":1024},"reason":{"type":"string","maxLength":512},` +
-			`"alternatePackage":{"type":"object","properties":{"id":{"type":"string","maxLength":100},"range":{"type":"string","maxLength":256}},` +
-			`"required":["id"],"additionalProperties":false}},` +
+			`"platform":{"type":"string","maxLength":4096},` +
+			`"alternatePackage":{"type":"object","properties":{"id":{"type":"string","maxLength":100},"name":{"type":"string","maxLength":214},` +
+			`"range":{"type":"string","maxLength":256}},"oneOf":[{"required":["id"]},{"required":["name"]}],"additionalProperties":false}},` +
 			`"required":["package","change"],"additionalProperties":false}`,
 	})
 }

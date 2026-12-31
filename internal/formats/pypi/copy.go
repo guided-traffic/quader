@@ -442,7 +442,7 @@ func copyYank(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent,
 		return err
 	}
 	_, err = st.SetYank(ctx, tx, rows.YankChange{
-		VersionID: int64(id), RepoKey: e.Target.Name.String(), Project: e.TargetPackage, Version: e.TargetVersion,
+		RepoID: e.Target.ID, VersionID: int64(id), RepoKey: e.Target.Name.String(), Project: e.TargetPackage, Version: e.TargetVersion,
 		Yanked: true, Reason: reason, Actor: e.Actor,
 	})
 	return err

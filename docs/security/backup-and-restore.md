@@ -210,7 +210,7 @@ IDs only and says nothing about whether the key is in escrow. The listing prints
 
 ### What the format handlers of the journal do with an entry
 
-The npm, NuGet and Debian handlers ([npm](../../internal/formatdata/npm/journal_replay.go), [NuGet](../../internal/formatdata/nuget/journal_replay.go), [Debian](../../internal/formatdata/deb/journal_replay.go))
+The npm, NuGet and Debian handlers and the one of every format's marks ([npm](../../internal/formatdata/npm/journal_replay.go), [NuGet](../../internal/formatdata/nuget/journal_replay.go), [Debian](../../internal/formatdata/deb/journal_replay.go), [marks](../../internal/formatdata/marks/replay.go))
 treat an entry as a claim about the restored database and act only on a local repository of their format, with a complete entry:
 a missing member, an oversized value or a digest that is not the expected shape is skipped before any statement runs. "A wrong entry" below is
 one that is signed and does not say what the source did: only a holder of the key ring can write it
@@ -223,10 +223,12 @@ one that is signed and does not say what the source did: only a holder of the ke
   `TestR_NPM_047_AnUnpublishWithoutItsFilesIsServedOnNoRoute`), until an administrator deletes its tarball and restores it from the trash
   can. A wrong `npm.version.restored` removes a tombstone only of exactly the integrity it names, so it admits no other bytes to a taken
   number that is still stored; it frees the number of a version that is gone. The actor an entry names is stored only when it is a UUID.
-- **npm repeats tags and deprecations, NuGet the listing and deprecations** ([Q-NPM-14280](../spec/formats/npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act),
-  [Q-NUGET-20170](../spec/formats/nuget.md#q-nuget-20170--a-restore-repeats-nugets-listing-and-deprecations-in-their-order)), in the order of the acts and only on a
-  served version whose digest the entry names. A wrong entry points a tag, `latest` included, to another version the repository serves,
-  removes a tag, lists or unlists a version, or changes a deprecation; it adds no byte, and the same act by a person puts it right.
+- **npm repeats tags and deprecations, every other format its listing, yanks, retirements and deprecations**
+  ([Q-NPM-14280](../spec/formats/npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act),
+  [Q-HA-63450](../spec/ha-and-helm.md#q-ha-63450--one-handler-repeats-the-marks-of-every-format); one handler, [marks](../../internal/formatdata/marks/replay.go)), in the order of the acts, never over a later act the database holds,
+  and only on a served version whose digest the entry names, or on a package with a served version, in a local repository of the entry's own format. A wrong
+  entry points an npm tag, `latest` included, to another version the repository serves or removes a tag, or marks or unmarks a version the repository
+  serves; it adds no byte, and the same act by a person puts it right.
 - **NuGet reserves and keeps removed numbers removed** ([R-NUGET-033](../spec/formats/nuget.md#r-nuget-033--nuget-data-in-backups-and-restores)).
   Its files follow the item store's entries below; its own act only on a version number that no version of the restored database has, live or
   in the trash can ([Q-NUGET-259](../spec/formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file),
@@ -448,7 +450,7 @@ the event name and the subject quoted, because both come from the object; the su
 | `npm.unpublish` | Takes a version number of a local npm repository, whether the restored database holds it or not | A stored version: delete its tarball and restore it from the trash can. A number no version holds: none, the package takes the next one |
 | `npm.version.restored` | Frees a taken version number of a local npm repository when it names the integrity of its tombstone: who may publish the package can store other bytes under it | Publish the number once and unpublish it, which takes it again |
 | `npm.dist_tag.set`, `npm.dist_tag.delete`, `npm.deprecate` | Points a tag of a local npm package at another version the repository serves, `latest` included, also at one the tag was moved off because it was bad; removes another tag; sets or clears a version's deprecation | Set the tag or the deprecation again |
-| `package.metadata_changed` of a local NuGet repository | Lists, unlists, deprecates or undeprecates a version the repository serves | Unlist, relist or deprecate it again |
+| `package.metadata_changed` of a local repository | Marks or unmarks a version or a package the repository serves: unlisted, yanked, retired, retracted, discontinued, deprecated | Do the act again |
 | `deb.coordinates.changed` | Lists a stored package file of a local Debian repository in other suites and components of its signed index, for example a package of `testing` in `stable`, or takes it out of one | Set the coordinates again (`PUT …/deb/coordinates`) |
 | `artifact.deployed` of an OCI or Ollama tag | Points a tag of a local repository at another manifest the restored database holds under its name, live or in the trash can, also at one that was deleted because it was malicious. No byte comes in that the repository never held | Push the tag again; delete the image or model that came back |
 | `artifact.deleted` | Moves the files it names of a local repository of any format to the trash can: the version, image or model answers 404 | Restore it from the trash can within its retention |
@@ -631,6 +633,8 @@ The mechanisms of this page add:
   original's Quader tokens.
 - [H-4698](#h-4698--a-replayed-entry-that-queues-an-undeclared-kind-outside-a-formats-code-stops-the-replay): a replayed entry that queues
   an undeclared kind outside a format's code stops the replay.
+- [H-5278](#h-5278--a-mark-on-a-version-that-the-restored-repository-does-not-serve-is-not-repeated): a mark on a version that the
+  restored repository does not serve is not repeated.
 
 ### H-4765 · A restore does not notice removed newer backups when the journal lost their records too
 
@@ -674,24 +678,6 @@ Mitigation after an intrusion: rotate the key ring. From then on every replica s
 (`keyId`, readable in every object) and lies under a later day is the intruder's: delete it. Compare the entries of the intrusion's own days with the
 `log: audit` stream before the next restore.
 
-### H-5142 · A restore forgets the yanks and deprecations of eight formats made after the backup
-
-Stage: a restore with its replay (R-HA-054). Subject: a version of a local repository that was yanked, retired, retracted or deprecated
-after the backup, or one of these undone. **Live** at every restore. These formats record the act as `package.metadata_changed` without a
-journal entry, so the version is after the restore what it was at the backup:
-
-| Format | What comes back as at the backup |
-|---|---|
-| Cargo, PyPI, RubyGems | the yank |
-| Hex | the retirement |
-| pub | the retraction, the discontinued mark |
-| Ansible Galaxy, Composer, Helm | the deprecation |
-
-What makes it real: a version yanked because it is broken is offered to new resolutions again. npm and NuGet repeat theirs
-([Q-NPM-14280](../spec/formats/npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act),
-[Q-NUGET-20170](../spec/formats/nuget.md#q-nuget-20170--a-restore-repeats-nugets-listing-and-deprecations-in-their-order)). After a restore, repeat the
-`package.metadata_changed` events of the audit log stream between the backup and the restore.
-
 ### H-1284 · An entry only a connection that cannot be listed holds is not replayed
 
 Component: the replay of the revocation journal over several connections (storage.md R-STOR-059,
@@ -734,3 +720,11 @@ hooks are outside it. What makes it real: a change that lets a replayed entry qu
 every later revocation undone
 ([H-37](../spec/ha-and-helm.md#h-37--a-database-restore-revives-revoked-credentials-and-removed-grants)). A handler that writes its
 job with `jobs.EnqueueTx` cannot cause it: that call takes only a declared kind.
+
+### H-5278 · A mark on a version that the restored repository does not serve is not repeated
+
+Stage: a restore with its replay (R-HA-054). Subject: a version that lies in the trash can at the restore point, or that reached its
+repository after it, and was yanked, retired, retracted, unlisted or deprecated since. **Live** at every restore. The entry is reported
+`subject unknown`; a version restored from the trash can afterwards is as it was at the backup.
+
+Mitigation: repeat the act after restoring the version. The replay's output names the repository, the package and the version of each such entry.

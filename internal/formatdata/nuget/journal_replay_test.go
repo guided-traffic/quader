@@ -9,50 +9,18 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/formatdata/marks"
 	"github.com/guided-traffic/quader/internal/journal"
 )
 
 func TestR_NUGET_033_TheHandlersAreRegistered(t *testing.T) {
-	for _, ev := range []string{audit.EventPackagePublished, audit.EventPackageDeleted, audit.EventPackageMetadataChanged} {
+	for _, ev := range []string{audit.EventPackagePublished, audit.EventPackageDeleted} {
 		if h, ok := journal.HandlerFor(ev); !ok || h.Domain != "nuget" {
 			t.Errorf("%s: handler = %+v, %v", ev, h, ok)
 		}
 	}
-}
-
-// The entry of a change of a version's listing or deprecation is replayed only when it holds what the change could have written: another
-// change, a deprecation NuGet does not know or an incomplete version is skipped before the replay reads the database.
-func TestR_NUGET_033_AnEntryOfNoChangeOfAVersionIsSkipped(t *testing.T) {
-	entry := func(members string) json.RawMessage {
-		return json.RawMessage(`{"repository":7,"id":"acme.widgets","version":"1.2.3","sha512":"` + strings.Repeat("ab", 64) + `"` + members + `}`)
-	}
-	deprecate := func(d string) json.RawMessage { return entry(`,"change":"deprecate","deprecation":` + d) }
-	for name, raw := range map[string]json.RawMessage{
-		"no change":           entry(``),
-		"another change":      entry(`,"change":"yank"`),
-		"no digest":           json.RawMessage(`{"repository":7,"id":"acme.widgets","version":"1.2.3","change":"unlist"}`),
-		"not an object":       json.RawMessage(`[1]`),
-		"no deprecation":      entry(`,"change":"deprecate"`),
-		"no reason":           deprecate(`{"message":"x"}`),
-		"an unknown reason":   deprecate(`{"reasons":["Old"]}`),
-		"too many reasons":    deprecate(`{"reasons":["Other","Other","Other","Other"]}`),
-		"a long message":      deprecate(`{"reasons":["Other"],"message":"` + strings.Repeat("ä", maxMessage+1) + `"}`),
-		"no alternate's name": deprecate(`{"reasons":["Other"],"alternatePackage":{"range":"*"}}`),
-		"no range":            deprecate(`{"reasons":["Other"],"alternatePackage":{"id":"Acme.New","range":"[2,1]"}}`),
-	} {
-		res, err := replayMetadata(context.Background(), nil, journal.Env{Now: time.Now()},
-			journal.Object{V: 1, ID: "0197c2a4-1111-7000-8000-000000000001", At: time.Now(), Event: audit.EventPackageMetadataChanged, Entry: raw})
-		if err != nil || res.Outcome != journal.Skipped {
-			t.Errorf("%s: result %+v, error %v", name, res, err)
-		}
-	}
-	for _, raw := range []json.RawMessage{
-		entry(`,"change":"unlist"`), entry(`,"change":"relist"`), entry(`,"change":"undeprecate"`), deprecate(`{"reasons":["Legacy","CriticalBugs"]}`),
-		deprecate(`{"reasons":["Other"],"message":"` + strings.Repeat("ä", maxMessage) + `","alternatePackage":{"id":"Acme.New","range":"[1.0.0,2.0.0)"}}`),
-	} {
-		if _, _, why := decodeMetadata(raw); why != "" {
-			t.Errorf("%.300s: %s", raw, why)
-		}
+	if !marks.Registered("nuget") {
+		t.Error("the listing and the deprecation of a version are not registered with the marks")
 	}
 }
 

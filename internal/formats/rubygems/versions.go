@@ -125,7 +125,7 @@ func partialMD5(ctx context.Context, rq *formats.Request, g gemFiles) (string, e
 			kept = append(kept, f)
 		}
 	}
-	body, err := renderInfo(kept)
+	body, err := index.RenderKept(rows.IndexLines(kept))
 	if err != nil {
 		return "", err
 	}

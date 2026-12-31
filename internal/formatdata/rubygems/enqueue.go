@@ -18,8 +18,8 @@ import (
 //	a repository created, its settings, rules, claims ─▶ in the change's transaction, at once: its own and those of the virtuals above
 //	a read that finds the members moved on            ─▶ after rubygems.virtual_index_interval since the last build (RequestBuild)
 //
-// "At once" moves a build that waits for the interval to now. Without a queue (a restore's replay) nothing is enqueued: a restore brings
-// back no build, and the first read asks for one.
+// "At once" moves a build that waits for the interval to now. Without a queue (the item store of a restore) nothing is enqueued: a restore
+// brings back no build, and the first read asks for one. The replay of a yank brings the queue of declared kinds (journal_marks.go).
 
 // changedLists are the local repositories whose lists one transaction attempt changed. They live in the attempt's value slot and in its
 // pre-commit step, so a retried attempt starts empty, and they rewind with a savepoint (meta.Rewindable): a copy's refused gem asks for no

@@ -44,7 +44,7 @@ func (f *Format) Yank(ctx context.Context, rq *formats.Request, c formats.YankCh
 	} else if !found {
 		return nil, false, errNoVersion()
 	}
-	change := rows.YankChange{RepoKey: rq.Repo.Name.String(), Project: project, Version: version, Actor: rq.Subject.ID}
+	change := rows.YankChange{RepoID: repo.ID, RepoKey: rq.Repo.Name.String(), Project: project, Version: version, Actor: rq.Subject.ID}
 	if c.Yank != nil {
 		change.Yanked, change.Reason = true, c.Yank.Reason
 	}

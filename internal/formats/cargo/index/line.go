@@ -139,3 +139,13 @@ func ParseLine(data []byte) (Line, error) {
 	}
 	return l, nil
 }
+
+// Yanked is a stored line with its yanked set: the only field of a line that ever changes (R-CARGO-006).
+func Yanked(stored []byte, yanked bool) ([]byte, error) {
+	l, err := ParseLine(stored)
+	if err != nil {
+		return nil, err
+	}
+	l.Yanked = yanked
+	return l.Encode()
+}

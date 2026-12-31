@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/marks"
 	"github.com/guided-traffic/quader/internal/formats/cargo/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -204,7 +205,13 @@ func (s *Store) SetYank(ctx context.Context, tx meta.Tx, c rows.YankChange) (boo
 	if err != nil {
 		return false, err
 	}
-	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Canonical, c.Actor, raw))
+	ev := s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Canonical, c.Actor, raw)
+	e, mark := yankEntry(c)
+	ev.Journal, err = marks.EncodeVersion(ctx, qs, e, mark)
+	if err != nil {
+		return false, err
+	}
+	return true, s.o.Recorder.RecordTx(ctx, tx, ev)
 }
 
 // Search implements the port.

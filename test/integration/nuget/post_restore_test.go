@@ -247,8 +247,10 @@ func (e *pastEnv) forge(p past, at time.Time) {
 		case 'X':
 			e.write(at, "package.deleted", number)
 		case 'U':
-			number["change"] = "unlist"
-			e.write(at, "package.metadata_changed", number)
+			e.write(at, "package.metadata_changed", map[string]any{
+				"format": "nuget", "repository": repo, "package": p.name, "version": version, "change": "unlist",
+				"files": []any{map[string]any{"sha256": fmt.Sprintf("%x", sha256.Sum256(pkg))}},
+			})
 		case 'D':
 			e.write(at, "artifact.deleted", file)
 		case 'S':

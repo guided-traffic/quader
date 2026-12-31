@@ -141,7 +141,7 @@ After an exit without retry, fix the cause, delete the Job and repeat the instal
   ([Tokens](../administer/tokens.md#the-tokens-screen), Bastion cards); packages published after it are gone; everyone signs in again.
 - Read the [journal replay's output](#access-removed-after-the-restore-point). Upstream, storage, format settings and signing keys are
   the snapshot's ([Known limitations](limitations.md#backup-and-restore)): repeat every `*.signing_key.promoted` audited since.
-- npm tags, npm deprecations and NuGet's unlisted and deprecated versions are as last set.
+- Yanks, retirements, retractions, deprecations, unlistings and npm tags are as last set, for versions the restored repository serves.
 - NuGet numbers published since stay reserved; files, container images and Ollama models deleted since are in the
   [trash can](../use/trash-can.md).
 
@@ -153,15 +153,15 @@ With the old installation stopped, `--set restore.existingBlobs=reuse` keeps the
 ## Restore to a point in time
 
 This needs PostgreSQL archived outside the connections' buckets, and each connection's bucket versioned or a
-`storage.gc.grace_period` that covers the window. Declare `config.backup.recovery_window` and `object_versioning`: with neither, Quader
+`storage.gc.grace_period` covering the window. Declare `config.backup.recovery_window` and `object_versioning`: with neither, Quader
 does not start. The daily `backup-check` checks both (`QuaderBackupCheckFailed`), but cannot see base backups:
 [three alerts](protect-backups.md#watch-postgresqls-base-backups) do.
 
 1. Upgrade with `postRestore.hold=true` and every role and pool at zero, delete running backup Jobs, wait 30 seconds.
-2. Recover PostgreSQL into a new cluster at *t* (CloudNativePG: `bootstrap.recovery` with `recoveryTarget.targetTime`). Give it a new name:
-   under the old one `QuaderDatabaseRecoveryWindowShort` fires for up to eight days.
+2. Recover PostgreSQL into a new cluster at *t* (CloudNativePG: `bootstrap.recovery` with `recoveryTarget.targetTime`). Use a new name:
+   under the old one `QuaderDatabaseRecoveryWindowShort` fires up to eight days.
 3. Still on hold, upgrade with the new `config.database.host`, `postRestore.enabled=true` and `postRestore.restoredTo=<t>`. Its Job ends
-   sessions, verifies blobs, replays the journal from *t*, pauses deletions and queues builds of the Debian, RPM and Alpine indexes.
+   sessions, verifies blobs, replays the journal from *t*, pauses deletions and queues the Debian, RPM and Alpine index builds.
 4. If it reported missing blobs, `quader admin storage restore-versions --before <t>` removes the newer delete markers.
    [Download links](../administer/download-links.md) are off: re-enable them once `quader admin storage verify` lists nothing.
 5. Upgrade with the normal values and the new database host. Backups exit `4` until `backup.adoptTarget: true` is set once; `apt` and

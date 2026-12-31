@@ -313,6 +313,34 @@ func RenderInfo(lines []InfoLine) []byte {
 	return b.Bytes()
 }
 
+// RenderKept writes the info file of the kept lines of a gem's files, in RubyGems' order ([SortInfo]): the lines read back and written
+// again, so that the order is the one place that decides it.
+func RenderKept(kept []string) ([]byte, error) {
+	lines := make([]InfoLine, len(kept))
+	for i, k := range kept {
+		l, err := ParseInfoLine(k)
+		if err != nil {
+			return nil, err
+		}
+		lines[i] = l
+	}
+	SortInfo(lines)
+	return RenderInfo(lines), nil
+}
+
+// InfoMD5 is the MD5 of the info file the kept lines give, "" for none: the last field of the gem's versions line (R-GEMS-005), kept with
+// the gem's rows whenever its files change.
+func InfoMD5(kept []string) (string, error) {
+	if len(kept) == 0 {
+		return "", nil
+	}
+	body, err := RenderKept(kept)
+	if err != nil {
+		return "", err
+	}
+	return MD5(body), nil
+}
+
 // SortInfo orders the lines as a local serves them: by version in RubyGems' order, a version's pure gem before its platforms, the
 // platforms by name. A version gemver does not read sorts after those it reads, by its text.
 func SortInfo(lines []InfoLine) {

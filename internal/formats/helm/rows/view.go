@@ -1,5 +1,7 @@
 package rows
 
+import "encoding/json"
+
 // ViewVersion is what the package screens read of a stored chart version (R-HELM-012, R-HELM-021, R-HELM-022): the facts of its
 // Chart.yaml as the version's attributes keep them, its archive (the version's lead item, while it is not in the trash), whether the
 // index writes it deprecated, and the README and values read from the archive.
@@ -16,6 +18,15 @@ type ViewVersion struct {
 	// Files is the JSON of the README and values read from the archive once (chartarchive.Docs, Q-HELM-42), when asked for; nil where
 	// nothing read them.
 	Files []byte
+}
+
+// ChartDeprecated reports whether a version's attributes, the facts of its Chart.yaml, say `deprecated: true`: no act clears such a
+// deprecation, which is part of the archive.
+func ChartDeprecated(attrs []byte) bool {
+	var m struct {
+		Deprecated bool `json:"deprecated"`
+	}
+	return json.Unmarshal(attrs, &m) == nil && m.Deprecated
 }
 
 // DeprecationChange sets or clears the platform's deprecation of one live version of a local repository (R-HELM-012, Q-HELM-32), recorded

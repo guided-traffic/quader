@@ -2821,9 +2821,9 @@ flowchart LR
   symbols, also when the backup held it in the trash can. The storage hooks write and drop the tombstone
   as they did for the person (R-NUGET-006).
 
-  An unlist, a relist, a deprecation and its clearing are in a third event, `package.metadata_changed`, whose entry adds `change` and,
-  for a deprecation, `deprecation` to the entry below. The replay repeats them in the order of the acts on a live version with the
-  entry's SHA-512, so listing and deprecation end as the last act on them left them; any other version is `subject unknown`, and no number
+  An unlist, a relist, a deprecation and its clearing are in a third event, `package.metadata_changed`, whose entry is the one every
+  format's mark has ([Q-HA-63450](../ha-and-helm.md#q-ha-63450--one-handler-repeats-the-marks-of-every-format)), with the deprecation as `mark`. The replay repeats them in the order of the acts on a live version with the
+  entry's SHA-256, so listing and deprecation end as the last act on them left them; any other version is `subject unknown`, and no number
   is reserved or refused by it ([Q-NUGET-20170](#q-nuget-20170--a-restore-repeats-nugets-listing-and-deprecations-in-their-order)).
 
   The entry of the first two events is `{"repository": <id>, "id": <lower_id>, "version": <URL form>,
@@ -8968,9 +8968,9 @@ R-NUGET-018 step 6. What stays open is
 ### Q-NUGET-20170 · A restore repeats NuGet's listing and deprecations in their order
 
 Status: **Decided by the development agent on 2026-12-27** (package GAP-3) — selected from the options below; it stands until the owner
-objects. **Built:** the entries of `SetListed` and `SetDeprecation` in [store.go](../../../internal/formatdata/nuget/store.go); `replayMetadata`
-of [journal_replay_metadata.go](../../../internal/formatdata/nuget/journal_replay_metadata.go). Tests: unit
-`TestR_NUGET_033_AnEntryOfNoChangeOfAVersionIsSkipped`; integration `TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid`.
+objects. **Built:** the entries of `SetListed` and `SetDeprecation` in [store.go](../../../internal/formatdata/nuget/store.go); `decodeMark`
+of [journal_marks.go](../../../internal/formatdata/nuget/journal_marks.go). Tests: unit
+`TestR_HA_054_AnEntryOfNoMarkIsSkipped`; integration `TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid`.
 
 Context: `package.metadata_changed` was in no journal. A version unlisted after the backup was listed again after the restore, and a
 deprecation was gone. NuGet's other entries decide a number as a set, free of their order (Q-NUGET-112); a listing that changes back and
@@ -8978,12 +8978,12 @@ forth has only its last value.
 
 | Option | For | Against |
 |---|---|---|
-| (a) An entry per act with the version's SHA-512, repeated in order, on a live version alone (chosen) | npm's rule for its tags ([Q-NPM-14280](npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act)); touches no number, so Q-NUGET-112 stays whole | One journal object per act; a signed entry with a later time decides the listing |
+| (a) An entry per act with the version's digest, repeated in order, on a live version alone (chosen) | npm's rule for its tags ([Q-NPM-14280](npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act)); touches no number, so Q-NUGET-112 stays whole | One journal object per act; a signed entry with a later time decides the listing |
 | (b) Only the narrowing acts, unlist and deprecate | A made-up entry can only narrow | A version relisted after the backup ends unlisted wherever it was unlisted and relisted after it |
 | (c) Not journaled | Nothing to build | A version unlisted because it is broken is offered again |
 
-**Choice:** (a). The event is shared with formats that write no entry, so its entry is optional (R-OPS-014); what those formats lose is
-[H-5142](../../security/backup-and-restore.md#h-5142--a-restore-forgets-the-yanks-and-deprecations-of-eight-formats-made-after-the-backup).
+**Choice:** (a). The event is shared by every format that marks a version, and so are its entry and its handler
+([Q-HA-63450](../ha-and-helm.md#q-ha-63450--one-handler-repeats-the-marks-of-every-format)).
 **Applied in the spec:** R-NUGET-033, R-OPS-014, R-HA-054, H-4725.
 
 ### Q-NUGET-27240 · A package ranks by the latest version the caller may read
