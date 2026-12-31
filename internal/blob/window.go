@@ -78,13 +78,13 @@ func (s *Spool) window(length, base, capacity int64, owner string, l *lead) (*Wi
 	if base < 0 || room <= 0 {
 		return nil, errors.New("blob: a window needs a body and room")
 	}
-	if no := s.take(room, owner, 0, l != nil); no != nil {
+	if no := s.take(heldWindow, room, owner, 0, l != nil); no != nil {
 		return nil, no.err
 	}
 	f, err := s.create()
 	if err != nil {
 		s.discharge(room, owner)
-		s.release(room)
+		s.release(heldWindow, room)
 		return nil, err
 	}
 	w := &Window{

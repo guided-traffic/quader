@@ -246,7 +246,7 @@ func (s *Service) complete(ctx context.Context, r row, commit CommitFunc) (Resul
 // tails decrypted into the spool, which the commit writes with a new data key. The caller closes it.
 func (s *Service) staged(ctx context.Context, p pin, r row, d blob.Digests, key string) (*blob.Spooled, error) {
 	if p.crypt == nil {
-		return blob.Staged(p.conn.ID(), d, key), nil
+		return blob.Staged(p.conn.ID(), d, key).OfFill(r.Fill), nil
 	}
 	parts, err := s.rows.parts(ctx, r.ID)
 	if err != nil {
@@ -255,7 +255,7 @@ func (s *Service) staged(ctx context.Context, p pin, r row, d blob.Digests, key 
 	if len(parts) == 0 {
 		return s.tailsOnly(ctx, p, r, d)
 	}
-	return blob.StagedSealed(p.conn.ID(), d, key, p.crypt.key, stagedParts(parts)), nil
+	return blob.StagedSealed(p.conn.ID(), d, key, p.crypt.key, stagedParts(parts)).OfFill(r.Fill), nil
 }
 
 // assemble brings a completing session to assembled and returns the key of its staging object (step 2 of a finalize). An assembled

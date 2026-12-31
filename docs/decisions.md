@@ -23310,10 +23310,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-163 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+164 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 163 questions</summary>
+<summary>Q-OPS: 164 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23480,6 +23480,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-5530](spec/operations-and-observability.md#q-ops-5530--a-journal-entry-is-stored-as-its-producer-wrote-it) | A journal entry is stored as its producer wrote it | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-OPS-9800](spec/operations-and-observability.md#q-ops-9800--the-upstream-log-has-no-switch-of-its-own-the-level-of-the-component-governs-it) | The upstream log has no switch of its own, the level of the component governs it | Decided by the development agent on 2026-12-26 | (a) Remove the key and say what governs the log | — |
 | [Q-OPS-20110](spec/operations-and-observability.md#q-ops-20110--the-reason-of-a-401-or-403-comes-from-the-error-and-one-function-reports-it) | The reason of a 401 or 403 comes from the error, and one function reports it | Decided by the development agent on 2026-12-31 | (a) The error carries the reason, and the one function every error answer renders through reports it to the record | — |
+| [Q-OPS-21280](spec/operations-and-observability.md#q-ops-21280--the-spools-used-bytes-say-what-holds-them-and-the-log-names-who) | The spool's used bytes say what holds them, and the log names who | Decided by the development agent on 2026-12-31 | (a) The gauge by `kind`, four values that always exist; the caller that holds half or more in the warning's log line, by its ID | — |
 
 </details>
 
@@ -24608,10 +24609,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-436 questions on [spec/storage.md](spec/storage.md).
+437 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 436 questions</summary>
+<summary>Q-STOR: 437 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25051,6 +25052,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-90170](spec/storage.md#q-stor-90170--one-run-of-a-copy-asks-for-the-checks-of-at-most-100-files) | One run of a copy asks for the checks of at most 100 files | Decided by the development agent on 2026-12-31 (package SRF-COPYSCAN-1) | (b) At most 100 files a run | — |
 | [Q-STOR-90180](spec/storage.md#q-stor-90180--a-kept-file-inside-a-version-is-counted-like-one-the-caller-may-not-read) | A kept file inside a version is counted like one the caller may not read | Decided by the development agent on 2026-12-31 (package SRF-COPYNAME-1) | (a) Counted in `unreadable`, the version refused whole | — |
 | [Q-STOR-90200](spec/storage.md#q-stor-90200--a-companion-that-a-copy-brings-later-is-named-at-the-held-file) | A companion that a copy brings later is named at the held file | Decided by the development agent on 2026-12-31 | (a) The copier writes the companion into the held file's row | — |
+| [Q-STOR-91480](spec/storage.md#q-stor-91480--the-callers-share-of-the-spool-is-asked-before-the-budget) | The caller's share of the spool is asked before the budget | Decided by the development agent on 2026-12-31 | (a) The share, then the budget, then the volume | — |
 
 </details>
 

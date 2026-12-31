@@ -140,9 +140,10 @@ func archiveTooLarge(limit, size int64, cause error) error {
 	return problemf(errs.CodeArchiveTooLarge, detail, cause)
 }
 
-// spooled admits a body to the spool under the archive size limit and wraps it.
+// spooled admits a body to the spool under the archive size limit and wraps it. The archive is a body Quader fetches: the spool counts it as
+// fetched, and max_archive_size bounds it, not storage.upload.max_size (R-STOR-114).
 func (s *Service) spooled(ctx context.Context, body io.Reader, length int64) (*archive, error) {
-	sp, err := s.o.Spool.Ingest(ctx, body, blob.IngestOptions{ContentLength: length, MaxSize: int64(s.o.Config.Sources.OSV.MaxArchiveSize)})
+	sp, err := s.o.Spool.Ingest(ctx, body, blob.IngestOptions{ContentLength: length, MaxSize: int64(s.o.Config.Sources.OSV.MaxArchiveSize), Fill: true})
 	if err != nil {
 		if e, ok := errs.As(err); ok && e.Kind == errs.TooLarge {
 			return nil, archiveTooLarge(int64(s.o.Config.Sources.OSV.MaxArchiveSize), length, err)

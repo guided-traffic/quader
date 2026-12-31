@@ -26,6 +26,7 @@ the verifying reader or a range.
 | [fence.go](../../internal/blob/fence.go) | `Fence` (the guards refuse every write and every delete outside `_probe/` once it is set, Q-BAK-137), `MarkerWatch` (the component `marker-watch`: reads the markers each minute, sets the fence, writes the sign of life `_probe/predecessor-<incarnation>`, the readiness check `objectStoreMarker`), `Predecessors` (the signs a resume reads, Q-BAK-134, Q-BAK-135) |
 | [spool.go](../../internal/blob/spool.go) | `Spool`: admission, the budget, spool files, the single hashing pass (its file written through `syncwrite.Writer`, flushed every 32 MiB, Q-STOR-486), cleanup |
 | [store.go](../../internal/blob/store.go), [commit.go](../../internal/blob/commit.go) | `Store`, `Ingest`, `Bound` (a body parsed as it arrives, held to `Ingest`'s maximum, ADR-629), `Commit` (the commit protocol), `Lookup` |
+| [spool_held.go](../../internal/blob/spool_held.go) | what the spool holds by kind (`upload`, `fetch`, `window`, `other`), its export, and the warning of a full budget with the caller that holds most |
 | [arrival.go](../../internal/blob/arrival.go) | `Arrival`: a body of announced length read while the spool receives it; `Retain` and `Release` count it on the reader's share |
 | [window.go](../../internal/blob/window.go) | `Window`: the newest bytes of a staged fill in a ring of the spool, read while it arrives (R-STOR-118); `ErrPassed` for what the ring replaced and for a caller it let go, `ErrEnded` once the body is stored elsewhere |
 | [window_lead.go](../../internal/blob/window_lead.go) | `Leader`: the one reader the writer of a led window waits for (`Spool.LedWindow`) |
@@ -120,7 +121,12 @@ Store.Ingest(body, IngestOptions) ─▶ *Spooled ─▶ Store.Commit(spooled, l
   | `leave`, from `yield` | a body's caller is short of its share, and the window counts on it | that caller's get `ErrPassed` (the mark `gone`, until its last `Release`), the others read on; dropped once it counts on nobody |
 
   `reserve` tries `take`, and before it refuses it calls `yield`, which takes the oldest windows first, and none when all of them would not
-  make the room.
+  make the room. `take` asks the caller's share, then the budget, then the volume: a body its caller's share refuses reaches no window of
+  anybody else.
+- What is reserved is counted by kind (`spoolKind`), under the lock and in one place (`Spool.count`): a body by `IngestOptions.Fill` or
+  `SegmentOptions.Fill`, a window, and a `Hold` or an `Adopt` as `other`. The warning above `warn_percent` has the four sums and, for a
+  caller that holds half of them or more, its key as `loggedCaller` gives it: a principal's or a token's ID, else only the kind of caller
+  (`anonymous`, `certificate`).
 - `Spool.LedWindow` is a window whose writer waits for one reader, the returned `Leader`, where it would replace a byte that reader has still
   to take (`Leader.Took` moves its place). `yield` passes it over until `Leader.LetGo` or `Release`, the end of the fetch's context, or the
   window's end. It is therefore made only within `max_principal_percent` of the budget (`Spool.part`): not raised by `WithUploadFloor`, and
@@ -339,9 +345,9 @@ connection first (`UploadMoveSession`, conditional on the writer token). The `pi
 and payload checksum to every object call (parts, tails, completion, the empty or merged staging object, the removal), and the finalize
 hands the session's connection to `blob.Staged`, so the commit's server-side copy runs there; with `min_copies` above 1 `putStaged`
 streams the content object to the next writable connections.
-`Spool.IngestSegment(ctx, prefix, body, n, tee)` reads at most `n` bytes into a `*Spooled` (memory below the spool's threshold, a spool file
+`Spool.IngestSegment(ctx, prefix, body, n, SegmentOptions)` reads at most `n` bytes into a `*Spooled` (memory below the spool's threshold, a spool file
 above it, its budget reserved as the bytes arrive), the bytes of `prefix` first (the recorded tail, which the session's hash state has seen
-already) and then `body`, each byte of which goes through `tee` before it is kept; the result carries the segment's SHA-256 and MD5, the
+already) and then `body`, each byte of which goes through `SegmentOptions.Tee` before it is kept; the result carries the segment's SHA-256 and MD5, the
 payload checksums of a part.
 
 ## Garbage collection (R-STOR-024, R-STOR-025)

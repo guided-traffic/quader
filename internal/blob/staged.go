@@ -70,6 +70,12 @@ func Staged(conn string, d Digests, key string) *Spooled {
 	return &Spooled{Digests: d, staged: key, stagedOn: conn}
 }
 
+// OfFill says whether the blob is a remote's fill, whose copies the spool counts as fetched ([IngestOptions].Fill), and returns it.
+func (s *Spooled) OfFill(fill bool) *Spooled {
+	s.kind = bodyKind(fill)
+	return s
+}
+
 // Hashed is the digest set of a body whose bytes are neither in the spool nor at a staging key yet: a remote's fill staged in the
 // object store before its finalize (R-STOR-118). It is read for its digests and size only; its content cannot be read, and it is never
 // committed itself (the finalize commits the [Staged] blob it becomes).
@@ -120,7 +126,7 @@ func (s *Store) putStaged(ctx context.Context, sp *Spooled) ([]copyWrite, error)
 		return writes, mapStoreErr(err)
 	}
 	local, err := s.spool.Ingest(ctx, body, IngestOptions{
-		ContentLength: sp.Size, MaxSize: sp.Size,
+		ContentLength: sp.Size, MaxSize: sp.Size, Fill: sp.kind == heldFetch,
 		Expect: Expected{SHA256: sp.SHA256[:], SHA1: sp.SHA1[:], MD5: sp.MD5[:], SHA512: sp.SHA512[:]},
 	})
 	_ = body.Close()

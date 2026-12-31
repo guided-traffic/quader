@@ -203,7 +203,7 @@ A certificate refused on a link must list `TLS Web Client Authentication` beside
 | A pod `Terminating` past its grace period | The node or kubelet does not act | Force-delete only when the node is gone: `kubectl delete pod <pod> --grace-period=0 --force` |
 | Connection errors on every drain | The drain delay is shorter than the ingress's endpoint removal | Raise `health.shutdown_drain_delay` and the grace period ([drains](maintenance.md#shutdown-and-node-drains)) |
 | A replica **Lost without draining** | It crashed, was `OOMKilled`, lost its node, or cannot reach PostgreSQL | `kubectl get pod <name>`: gone, nothing to do; alive, its `/readyz?verbose=1` and log; `OOMKilled`, more memory |
-| Uploads answer `503` about the spool, or a pod is `Evicted` | The spool volume is full | Raise `spool.sizeLimit` (or the role's); for scanner pods `vulnScanner<Tool>.spool.sizeLimit`, `database.sizeLimit` |
+| Uploads answer `503` about the spool, or a pod is `Evicted` | The spool volume is full | `quader_spool_used_bytes{kind}` says what holds it, the log's warning who holds half or more. Raise `spool.sizeLimit` (or the role's); for scanner pods `vulnScanner<Tool>.spool.sizeLimit`, `database.sizeLimit` |
 | `502 upstream_item_too_large` naming the spool | The file exceeds `storage.spool.max_bytes`; the tab **Downloads** names the value | [Large files](storage.md#large-files) |
 | A new certificate or revocation list in the Secret, the old one used | The kubelet has not synced, or the file does not load | Wait for the sync; the error log. Stored-secret key files need a restart |
 | A revoked client certificate is admitted | Not its issuer's list, or an open connection | The log names the lists loaded |

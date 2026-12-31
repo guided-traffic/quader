@@ -156,31 +156,37 @@ func (m *Metrics) reject(reason string) {
 }
 
 // SpoolMetrics are the two gauges of a spool's room (R-STOR-004, operations-and-observability.md Q-OPS-237): the budget held on it and
-// the free space of its volume. [NewMetrics] builds them for the spool of the blob store; a process without a blob store builds them
+// by kind, and the free space of its volume. [NewMetrics] builds them for the spool of the blob store; a process without a blob store builds them
 // alone for its spool (the image scanner, vuln-scanner-trivy), so QuaderSpoolNearlyFull reads every spool by the same two names. A nil
 // *SpoolMetrics records nothing.
 type SpoolMetrics struct {
-	used, free prometheus.Gauge
+	used [spoolKinds]prometheus.Gauge
+	free prometheus.Gauge
 }
 
 // NewSpoolMetrics registers quader_spool_used_bytes and quader_spool_free_bytes on m.
 func NewSpoolMetrics(m *observability.Metrics) *SpoolMetrics {
-	return &SpoolMetrics{
-		used: m.NewGaugeVec("quader_spool_used_bytes", "Spool budget held on the replica's spool: the bytes running uploads, or the image scans of a scanner, have reserved on the spool volume.").WithLabelValues(),
+	used := m.NewGaugeVec("quader_spool_used_bytes", "Spool budget held on the replica's spool, by kind: upload (bodies clients send and files Quader writes itself), fetch (bodies Quader fetches), window (what readers of a staged file have before them), other (a scanner's files).", "kind")
+	out := &SpoolMetrics{
 		free: m.NewGaugeVec("quader_spool_free_bytes", "Free bytes of the spool volume, read at the start, at the last reservation and at the last release.").WithLabelValues(),
 	}
+	for kind, name := range spoolKindNames {
+		out.used[kind] = used.WithLabelValues(name)
+	}
+	return out
 }
 
-func (m *SpoolMetrics) set(used int64, free uint64) {
+func (m *SpoolMetrics) setUsed(held [spoolKinds]int64) {
 	if m != nil {
-		m.used.Set(float64(used))
-		m.free.Set(float64(free))
+		for kind, n := range held {
+			m.used[kind].Set(float64(n))
+		}
 	}
 }
 
-func (m *SpoolMetrics) setUsed(used int64) {
+func (m *SpoolMetrics) setFree(free uint64) {
 	if m != nil {
-		m.used.Set(float64(used))
+		m.free.Set(float64(free))
 	}
 }
 

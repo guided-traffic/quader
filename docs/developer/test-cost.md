@@ -12045,3 +12045,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/proxy` | two tests of `takeover_test.go`, one for each side of the run's end | 0.02 s | one file of 80 KiB, asked for twice | none measurable |
 
 No integration and no end-to-end case. With 25 formats nothing grows: the engine is tested once.
+
+## 727. What a spool that says what fills it adds (SRF-SPOOLWHO-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/blob` | the share asked before the budget, the bytes by kind, the warning's fields, a probe that fails | 0.04 s | bodies of 1 to 7 KiB on a spool of 10 or 64 KiB | none measurable |
+| Unit, `internal/uploads` | the parts of a staged fill count as fetched | milliseconds | 40 bytes | none measurable |
+| Unit, `internal/vuln/sync` | `TestR_VULN_004_TheArchiveIsBoundedByItsOwnSizeLimit` | milliseconds | three bodies of 1 or 2 KiB | none measurable |
+| Chart, `rules_test.yaml` | one more series in the case of `QuaderSpoolNearlyFull` | milliseconds | 90 samples | none measurable |
+
+No integration and no end-to-end case. With 25 formats nothing grows: the spool knows no format.

@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 // fillFixture is a fixture whose spool holds one part and no more, every byte of it on the volume: a fill that held two parts of its
@@ -194,10 +195,70 @@ func TestR_STOR_118_AFillOfUnknownLengthAsksForRoomPartByPart(t *testing.T) {
 	}
 }
 
+// TestR_STOR_004_ThePartsOfAStagedFillAreHeldAsFetched reads what the spool holds by kind before every byte of a body of two and a half parts.
+func TestR_STOR_004_ThePartsOfAStagedFillAreHeldAsFetched(t *testing.T) {
+	f := newFixture(t)
+	f.cfg.Spool.MemoryThreshold, f.cfg.Spool.MinFreeBytes = 0, 0
+	s := f.replica()
+	cfg := f.cfg.Spool
+	cfg.Dir = t.TempDir()
+	m := observability.NewMetrics("packages")
+	var err error
+	if s.spool, err = blob.NewSpool(cfg, blob.WithSpoolRoom(blob.NewSpoolMetrics(m))); err != nil {
+		t.Fatal(err)
+	}
+	data := random(2*testPart + 8)
+	seen := 0
+	body := readerFunc(func(p []byte) (int, error) {
+		if held := heldKinds(t, m); held["upload"] != 0 || held["fetch"] != float64(s.spool.Reserved()) {
+			t.Errorf("the spool holds %v of a fill's %d bytes", held, s.spool.Reserved())
+		} else if held["fetch"] > 0 {
+			seen++
+		}
+		if len(data) == 0 {
+			return 0, io.EOF
+		}
+		p[0], data = data[0], data[1:]
+		return 1, nil
+	})
+	fill, err := s.StageFill(context.Background(), 3, body, FillOptions{Path: "a", Declared: -1, Caller: "alice"})
+	if err != nil || !fill.Staged() {
+		t.Fatalf("no staged fill: %v", err)
+	}
+	_ = fill.Close()
+	if seen <= testPart {
+		t.Fatalf("a part was held before %d bytes only, want both the first and a later one", seen)
+	}
+}
+
+// readerFunc is a body whose reads are the function's.
+type readerFunc func(p []byte) (int, error)
+
+func (f readerFunc) Read(p []byte) (int, error) { return f(p) }
+
+// heldKinds is quader_spool_used_bytes by its label kind.
+func heldKinds(t *testing.T, m *observability.Metrics) map[string]float64 {
+	t.Helper()
+	fs, err := m.Registry().Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]float64{}
+	for _, f := range fs {
+		if f.GetName() != "quader_spool_used_bytes" {
+			continue
+		}
+		for _, s := range f.GetMetric() {
+			out[s.GetLabel()[0].GetValue()] = s.GetGauge().GetValue()
+		}
+	}
+	return out
+}
+
 // heldBy checks that the spool counts what it holds on caller: a second body of the caller's beyond its share is refused for it.
 func heldBy(t *testing.T, s *Service, caller string) {
 	t.Helper()
-	_, err := s.spool.IngestSegment(context.Background(), nil, bytes.NewReader(random(testPart)), testPart, caller, nil)
+	_, err := s.spool.IngestSegment(context.Background(), nil, bytes.NewReader(random(testPart)), testPart, blob.SegmentOptions{Caller: caller})
 	if !errors.Is(err, blob.ErrSpoolShare) {
 		t.Fatalf("a second body of %s's: %v, want its share refused", caller, err)
 	}

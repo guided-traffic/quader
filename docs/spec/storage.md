@@ -651,6 +651,8 @@ fetched files count together ([Q-STOR-21380](#q-stor-21380--a-callers-share-of-t
 - **The caller** is its principal or a CI job's token (each exchange issues one). An anonymous caller's fetches count on its address as
   the limits count it (R-LIM-002); anonymous uploads would share one key ([Q-STOR-8790](#q-stor-8790--an-anonymous-callers-upload-sessions-belong-to-its-address)).
 - **A caller that holds nothing** is admitted for one body, whatever its size, so no file a remote admits is refused for good.
+- **The caller's share is asked before the budget:** a body it refuses takes no window from anybody else
+  ([Q-STOR-91480](#q-stor-91480--the-callers-share-of-the-spool-is-asked-before-the-budget)).
 - **A window gives way**, but one its first client reads: that one is kept within its caller's part of the budget
   (`max_principal_percent` without the floor of an upload,
   [Q-REPO-102450](repositories-and-proxy.md#q-repo-102450--the-first-client-of-a-staged-file-reads-the-window-which-waits-for-it-alone)).
@@ -668,11 +670,14 @@ Built 2026-12-06 for uploads (W68-C), 2026-12-27 for fetched files (SRF-ARRIVING
 [remote.go](../../internal/formathost/remote.go).
 
 Metrics (names per [operations-and-observability.md](operations-and-observability.md)
-conventions): `quader_spool_used_bytes` (the budget that running uploads hold), `quader_spool_free_bytes` (free space of the spool volume,
+conventions): `quader_spool_used_bytes` (the budget held, by `kind`: `upload`, `fetch`, `window` (what readers of a staged file have before
+them), `other` (a scanner's files)), `quader_spool_free_bytes` (free space of the spool volume,
 read at the start too; the image scanner's spool exports both, [operations-and-observability.md](operations-and-observability.md) Q-OPS-237),
 `quader_storage_upload_rejections_total{reason}` with the reasons `too_large`, `spool_budget`, `spool_volume`, `principal_share`,
 `digest_mismatch`, and from the session service and the object store `staged_bytes`, `open_sessions` (R-STOR-011) and `store_full` (R-STOR-036), and from
-the quotas' admission `quota` and `capacity` (R-STOR-029).
+the quotas' admission `quota` and `capacity` (R-STOR-029). Above `warn_percent` the log says, once a minute, the same four sums and the ID of
+the caller that holds half of the spool or more
+([Q-OPS-21280](operations-and-observability.md#q-ops-21280--the-spools-used-bytes-say-what-holds-them-and-the-log-names-who)).
 
 Acceptance criteria:
 
@@ -17427,6 +17432,26 @@ number U+061C there and U+200E in Hebrew, Persian, Urdu and Pashto (Node 26.14 w
 A text draws its first 16 controls as marks; past them the rest stands with each control's short name in brackets.
 Only the twelve controls get a mark: a joiner stands in Persian words and in emoji and reorders nothing.
 **Applied in the spec:** R-STOR-020, R-STOR-021.
+
+### Q-STOR-91480 · The caller's share of the spool is asked before the budget
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-SPOOLWHO-1) — selected from the options below; it stands
+until the owner objects. **Built:** `take` of [spool.go](../../internal/blob/spool.go). **Tests:**
+`TestR_STOR_004_ABodyItsCallersShareRefusesTakesNoWindowFromAnybodyElse` of [window_test.go](../../internal/blob/window_test.go).
+
+Context: a body may lack room in its caller's share and in the budget at once. What it lacks decides whose windows give way: for the share
+the caller's own part of them, for the budget anybody's.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The share, then the budget, then the volume (chosen) | A body its caller cannot have costs nobody else a window; the answer and the count `principal_share` name what the caller can end itself | — |
+| (b) The budget, then the share | The scarcer resource by size is asked first | Windows are given up for a body that is refused all the same |
+| (c) Both at once, and only then the windows | One look | The two shortages are met from different windows, so the look is repeated anyway |
+
+**Choice:** (a). A request that waited for a fetch refused for its leader's share fetches on its own (R-STOR-004), so the answer that names
+the share also serves who waited.
+
+**Applied in the spec:** R-STOR-004.
 
 ### Q-STOR-70150 · A link is made, shown again and opened with its creator's read of the file beside deploy
 

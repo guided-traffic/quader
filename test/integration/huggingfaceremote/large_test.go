@@ -46,8 +46,11 @@ func TestR_HF_011_AFileOf49GB(t *testing.T) {
 		if n := e.stored(repo, hfstub.ModelLarge, c.SHA); n != 0 {
 			t.Errorf("%d files stored after a cut body", n)
 		}
-		if v := testenv.MetricValue(big.Metrics(t), "quader_spool_used_bytes"); v != 0 {
-			t.Errorf("the spool holds %v bytes after the cut fill", v)
+		metrics := big.Metrics(t)
+		for _, kind := range []string{"upload", "fetch", "window", "other"} {
+			if v := testenv.MetricValue(metrics, `quader_spool_used_bytes{kind="`+kind+`"}`); v != 0 {
+				t.Errorf("the spool holds %v bytes of the kind %s after the cut fill", v, kind)
+			}
 		}
 	})
 

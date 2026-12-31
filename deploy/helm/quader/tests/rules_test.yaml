@@ -850,7 +850,7 @@ tests:
       - {series: "quader_build_info{namespace=\"default\",version=\"1.4.0\",pod=\"p2\"}", values: "1x400"}
       - {series: "quader_jobs_oldest_queued_age_seconds{namespace=\"default\",kind=\"gc\",pod=\"p1\"}", values: "12x400"}
       - {series: "quader_lease_lost_total{namespace=\"default\",task=\"gc\",pod=\"p1\"}", values: "0x400"}
-      - {series: "quader_spool_used_bytes{namespace=\"default\",pod=\"p1\"}", values: "1000x400"}
+      - {series: "quader_spool_used_bytes{namespace=\"default\",kind=\"upload\",pod=\"p1\"}", values: "1000x400"}
       - {series: "quader_spool_free_bytes{namespace=\"default\",pod=\"p1\"}", values: "9000x400"}
       - {series: "quader_gc_last_success_timestamp_seconds{namespace=\"default\",pod=\"p1\"}", values: "20000x400"}
       - {series: "quader_db_retries_total{namespace=\"default\",kind=\"serialization\",pod=\"p1\"}", values: "0+1x400"}
@@ -1237,17 +1237,18 @@ tests:
               summary: "Replicas of more than one Quader version have been running for two hours."
               description: "A rolling upgrade is stuck, or a Deployment was left on an old image. Compare the label version of quader_build_info by pod and the image of each Deployment."
 
-  # p1 of packages holds 9500 of 10000 bytes (95 percent) from minute 31 on, the alert holds ten minutes first; p2 stays at one
-  # percent. s1 of vuln-scanner-trivy holds 9800 of 10000 bytes from minute 61 on and fires as an alert of its own unit, named by the
+  # p1 of packages holds 9000 bytes beside 500 free ones (95 percent) from minute 31 on, half of them uploads and half fetched files, neither
+  # of which passes the bound alone; the alert holds ten minutes first; p2 stays at one percent. s1 of vuln-scanner-trivy holds 9800 of 10000 bytes from minute 61 on and fires as an alert of its own unit, named by the
   # label role that the chart's ServiceMonitor sets from the pod's component (Q-OPS-237).
   - name: "QuaderSpoolNearlyFull fires per unit when the used share of a spool is above 90 percent for ten minutes, the image scanner's included"
     interval: 1m
     input_series:
-      - {series: "quader_spool_used_bytes{namespace=\"default\",role=\"packages\",pod=\"p1\"}", values: "1000x30 9500x60"}
+      - {series: "quader_spool_used_bytes{namespace=\"default\",role=\"packages\",kind=\"upload\",pod=\"p1\"}", values: "500x30 4500x60"}
+      - {series: "quader_spool_used_bytes{namespace=\"default\",role=\"packages\",kind=\"fetch\",pod=\"p1\"}", values: "500x30 4500x60"}
       - {series: "quader_spool_free_bytes{namespace=\"default\",role=\"packages\",pod=\"p1\"}", values: "9000x30 500x60"}
-      - {series: "quader_spool_used_bytes{namespace=\"default\",role=\"packages\",pod=\"p2\"}", values: "100x90"}
+      - {series: "quader_spool_used_bytes{namespace=\"default\",role=\"packages\",kind=\"upload\",pod=\"p2\"}", values: "100x90"}
       - {series: "quader_spool_free_bytes{namespace=\"default\",role=\"packages\",pod=\"p2\"}", values: "9900x90"}
-      - {series: "quader_spool_used_bytes{namespace=\"default\",role=\"vuln-scanner-trivy\",pod=\"s1\"}", values: "0x60 9800x30"}
+      - {series: "quader_spool_used_bytes{namespace=\"default\",role=\"vuln-scanner-trivy\",kind=\"other\",pod=\"s1\"}", values: "0x60 9800x30"}
       - {series: "quader_spool_free_bytes{namespace=\"default\",role=\"vuln-scanner-trivy\",pod=\"s1\"}", values: "10000x60 200x30"}
     alert_rule_test:
       - {eval_time: 30m, alertname: QuaderSpoolNearlyFull, exp_alerts: []}
@@ -1258,18 +1259,18 @@ tests:
           - exp_labels: {severity: "warning", role: "packages"}
             exp_annotations:
               summary: "The spool of a replica is more than 90 percent used."
-              description: "What the spool holds is more than nine times what its volume has left; the label role names the unit (R-STOR-004, Q-OPS-237). On api, packages and worker the spool holds running uploads, and new uploads are refused with 503 once the budget or the minimum free space is exceeded; on vuln-scanner-grype and vuln-scanner-trivy it holds the images being scanned, and a scan that does not fit is put off (scanner_busy, spool_too_small). Raise spool.sizeLimit of the role or of vulnScannerGrype or vulnScannerTrivy, or lower config.storage.spool.max_bytes; look for uploads or scans that do not end."
+              description: "What the spool holds is more than nine times what its volume has left; the label role names the unit (R-STOR-004, Q-OPS-237). The label kind of quader_spool_used_bytes says what holds the spool, and the warning in the log of the replica names a caller that holds half of it or more. On api, packages and worker the spool holds running uploads and fetched files, and new ones are refused with 503 once the budget or the minimum free space is exceeded; on vuln-scanner-grype and vuln-scanner-trivy it holds the images being scanned, and a scan that does not fit is put off (scanner_busy, spool_too_small). Raise spool.sizeLimit of the role or of vulnScannerGrype or vulnScannerTrivy, or lower config.storage.spool.max_bytes; look for uploads or scans that do not end."
       - eval_time: 85m
         alertname: QuaderSpoolNearlyFull
         exp_alerts:
           - exp_labels: {severity: "warning", role: "packages"}
             exp_annotations:
               summary: "The spool of a replica is more than 90 percent used."
-              description: "What the spool holds is more than nine times what its volume has left; the label role names the unit (R-STOR-004, Q-OPS-237). On api, packages and worker the spool holds running uploads, and new uploads are refused with 503 once the budget or the minimum free space is exceeded; on vuln-scanner-grype and vuln-scanner-trivy it holds the images being scanned, and a scan that does not fit is put off (scanner_busy, spool_too_small). Raise spool.sizeLimit of the role or of vulnScannerGrype or vulnScannerTrivy, or lower config.storage.spool.max_bytes; look for uploads or scans that do not end."
+              description: "What the spool holds is more than nine times what its volume has left; the label role names the unit (R-STOR-004, Q-OPS-237). The label kind of quader_spool_used_bytes says what holds the spool, and the warning in the log of the replica names a caller that holds half of it or more. On api, packages and worker the spool holds running uploads and fetched files, and new ones are refused with 503 once the budget or the minimum free space is exceeded; on vuln-scanner-grype and vuln-scanner-trivy it holds the images being scanned, and a scan that does not fit is put off (scanner_busy, spool_too_small). Raise spool.sizeLimit of the role or of vulnScannerGrype or vulnScannerTrivy, or lower config.storage.spool.max_bytes; look for uploads or scans that do not end."
           - exp_labels: {severity: "warning", role: "vuln-scanner-trivy"}
             exp_annotations:
               summary: "The spool of a replica is more than 90 percent used."
-              description: "What the spool holds is more than nine times what its volume has left; the label role names the unit (R-STOR-004, Q-OPS-237). On api, packages and worker the spool holds running uploads, and new uploads are refused with 503 once the budget or the minimum free space is exceeded; on vuln-scanner-grype and vuln-scanner-trivy it holds the images being scanned, and a scan that does not fit is put off (scanner_busy, spool_too_small). Raise spool.sizeLimit of the role or of vulnScannerGrype or vulnScannerTrivy, or lower config.storage.spool.max_bytes; look for uploads or scans that do not end."
+              description: "What the spool holds is more than nine times what its volume has left; the label role names the unit (R-STOR-004, Q-OPS-237). The label kind of quader_spool_used_bytes says what holds the spool, and the warning in the log of the replica names a caller that holds half of it or more. On api, packages and worker the spool holds running uploads and fetched files, and new ones are refused with 503 once the budget or the minimum free space is exceeded; on vuln-scanner-grype and vuln-scanner-trivy it holds the images being scanned, and a scan that does not fit is put off (scanner_busy, spool_too_small). Raise spool.sizeLimit of the role or of vulnScannerGrype or vulnScannerTrivy, or lower config.storage.spool.max_bytes; look for uploads or scans that do not end."
 
   # --- QuaderTLSCertificateExpiring and QuaderTLSCertificateExpired (H-66) ----------------------------------
   # p1 serves a certificate that ends at 1,000,000 s (11.6 days after the test's start), p2 the same file; the alert is one per file.

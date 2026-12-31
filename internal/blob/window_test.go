@@ -411,3 +411,27 @@ func TestR_STOR_118_AWindowTheVolumeRefusesEndsAndTheBodyGoesOn(t *testing.T) {
 		t.Fatal("the window left something")
 	}
 }
+
+func TestR_STOR_004_ABodyItsCallersShareRefusesTakesNoWindowFromAnybodyElse(t *testing.T) {
+	const n = 1 << 10 // of a budget of 10 KiB and a share of 5
+	body := data(100 * n)
+	s := shareSpool(t)
+	w := window(t, s, 100*n, 0, 3*n, "bob")
+	_, _ = w.Write(body[:n])
+	uploads, _ := spooled(t, s, "alice", 4*n)
+	others, _ := spooled(t, s, "carol", 3*n)
+	callers := map[string]int64{"alice": 4 * n, "bob": 3 * n, "carol": 3 * n}
+	wantHeld(t, s, "with the budget full", 10*n, callers)
+
+	if _, err := s.Ingest(context.Background(), bytes.NewReader(body[:2*n]), IngestOptions{ContentLength: 2 * n, Caller: "alice"}); !errors.Is(err, ErrSpoolShare) {
+		t.Fatalf("a body beyond its caller's share and the budget: %v, want the refusal of the share", err)
+	}
+	wantHeld(t, s, "after the refused body", 10*n, callers)
+	readWindowAs(t, w, "bob", 0, body[:n], nil)
+
+	// within its share the same caller gets the room of the window
+	small, _ := spooled(t, s, "alice", n)
+	wantHeld(t, s, "after a body within the share", 8*n, map[string]int64{"alice": 5 * n, "carol": 3 * n})
+	_, _, _, _ = w.Close(), uploads.Close(), others.Close(), small.Close()
+	wantEmpty(t, s)
+}

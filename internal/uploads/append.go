@@ -261,7 +261,7 @@ func (s *Service) stream(ctx context.Context, p pin, r row, writer string, body 
 			return streamed{}, errStopped
 		}
 		room := r.PartSize - tailSize
-		seg, err := s.spool.IngestSegment(ctx, nil, body, room, r.uploader(), tee)
+		seg, err := s.spool.IngestSegment(ctx, nil, body, room, blob.SegmentOptions{Caller: r.uploader(), Fill: r.Fill, Tee: tee})
 		if err != nil {
 			return streamed{}, err
 		}
@@ -410,7 +410,7 @@ func (s *Service) joinTails(ctx context.Context, p pin, r row, tails []tailSeg, 
 	if extra != nil {
 		body = extra.Reader()
 	}
-	out, err := s.spool.IngestSegment(ctx, src, body, r.PartSize, r.uploader(), nil)
+	out, err := s.spool.IngestSegment(ctx, src, body, r.PartSize, blob.SegmentOptions{Caller: r.uploader(), Fill: r.Fill})
 	if err != nil {
 		if errors.Is(err, errTailCorrupt) || errors.Is(err, errTailGone) {
 			if renew != nil {

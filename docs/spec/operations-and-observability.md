@@ -1696,7 +1696,7 @@ HTTP duration histograms use the buckets 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.
 | `quader_storage_connection_detached` | gauge | `connection` | 1 while the connection is `detached` (R-STOR-051) |
 | `quader_gc_copies_released_total` | counter | `connection` | Copies collection left to the orphan sweep of their connection (R-STOR-057) |
 | `quader_blobstore_dedup_hits_total` | counter | — | Uploads whose content address already existed (INV-4) |
-| `quader_spool_used_bytes`, `quader_spool_free_bytes` | gauge | — | Local temporary spool: the budget held on it (running uploads on `api`, `packages`, `worker` and the development roles, R-STOR-004; the images being scanned and the analyses of detections on `vuln-scanner-trivy`, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-036), and the free space of the spool volume, read at the start, at every reservation and at every release ([ha-and-helm.md](ha-and-helm.md) R-HA-045 `QuaderSpoolNearlyFull`, grouped by the scrape's label `role`, which names the unit, Q-OPS-237) |
+| `quader_spool_used_bytes`, `quader_spool_free_bytes` | gauge | `kind` on the first | Local temporary spool: the budget held on it by `kind`: `upload`, `fetch`, `window` (what readers of a staged file have before them), `other` (a scanner's files); the first three on `api`, `packages`, `worker` and the development roles (R-STOR-004), `other` for the images being scanned and the analyses of detections on `vuln-scanner-trivy` ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-036). The free space of the spool volume is read at the start, at every reservation and at every release ([ha-and-helm.md](ha-and-helm.md) R-HA-045 `QuaderSpoolNearlyFull`, grouped by the scrape's label `role`, which names the unit, Q-OPS-237; the sum over `kind` is the budget held, [Q-OPS-21280](#q-ops-21280--the-spools-used-bytes-say-what-holds-them-and-the-log-names-who)) |
 | `quader_storage_blobs`, `quader_storage_blob_bytes`, `quader_storage_logical_bytes` | gauge | — | From the storage summary (R-OPS-023); same value on every replica |
 | `quader_repository_files`, `quader_repository_bytes` | gauge | `repo`, `format`, `class` | From the storage summary |
 | `quader_repositories` | gauge | `format`, `class` | Number of repositories |
@@ -9155,6 +9155,32 @@ Context: R-OPS-010. The permission decision knows why it refuses, the client is 
 - Every value is a constant of the code. No text, name or part of a credential reaches the field.
 
 **Applied in the spec:** R-OPS-010, [bastion.md](bastion.md) R-BAS-042 and R-BAS-058.
+
+### Q-OPS-21280 · The spool's used bytes say what holds them, and the log names who
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-SPOOLWHO-1) — selected from the options below; it stands
+until the owner objects. **Built:** [spool_held.go](../../internal/blob/spool_held.go),
+[metrics.go](../../internal/blob/metrics.go) (`SpoolMetrics`), [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl). **Tests:**
+`TestSpoolGauges`, `TestR_STOR_004_TheWarningOfAFullSpoolSaysWhatFillsIt` (unit, `internal/blob`),
+`TestR_VULN_004_TheArchiveIsBoundedByItsOwnSizeLimit` (unit, `internal/vuln/sync`), the case of `QuaderSpoolNearlyFull` in
+[rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml).
+
+Context: a full spool asks an operator two questions: is it uploads, fetched files, the windows of staged ones or a scan, and is it one
+caller.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The gauge by `kind`, four values that always exist; the caller that holds half or more in the warning's log line, by its ID (chosen) | Both questions have an answer where an operator looks; four series a replica | The sum over `kind` stands in every expression that wants the whole |
+| (b) As (a), with the caller as a label | The caller over time | A series per caller, and an identity in every metrics store |
+| (c) A second family by kind beside the total | The total stays one series | Two names for one figure |
+
+**Choice:** (a). `upload` is every body a client sends and every file Quader writes itself, `fetch` every body Quader fetches, the advisory
+archive included. The advisory archive is bounded as every body Quader fetches: by `vulnerabilities.sources.osv.max_archive_size` and the
+spool, not by `storage.upload.max_size` (R-STOR-114). The expressions use `sum without (kind)`, which keeps every label of the scrape, so the two gauges of a replica match
+whatever the scrape is configured to add. The log has the ID of a principal or a token and never a name or an address: an anonymous caller
+is `anonymous`, a caller known by its certificate `certificate`. Nothing is said of a caller below half: it is not why the spool is full.
+
+**Applied in the spec:** R-OPS-008 (the table of series), R-STOR-004, [ha-and-helm.md](ha-and-helm.md) R-HA-045.
 
 ### Q-API-627 · A picture has events of its own for each kind of owner
 

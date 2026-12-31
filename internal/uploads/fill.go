@@ -127,7 +127,7 @@ func (s *Service) StageFill(ctx context.Context, repo int64, body io.Reader, o F
 	br := bufio.NewReader(body)
 	h := newHashes()
 	tee := func(p []byte) error { h.write(p); return nil }
-	first, err := s.spool.IngestSegment(ctx, nil, br, part, o.Caller, tee)
+	first, err := s.spool.IngestSegment(ctx, nil, br, part, blob.SegmentOptions{Caller: o.Caller, Fill: true, Tee: tee})
 	if err != nil {
 		return nil, err
 	}

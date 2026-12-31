@@ -844,7 +844,7 @@ by `quader.seconds`), the same value the replicas export; the chart has no thres
 series, so a drain followed by a successful retry never fires `QuaderBackupFailed`.
 
 **Names.** The expressions are the specification's, and the binary exports every metric they read under that name (Q-HA-135): the
-spool gauges are `quader_spool_used_bytes` and `quader_spool_free_bytes`, the pool metrics are in
+spool gauges are `quader_spool_used_bytes`, summed over its label `kind`, and `quader_spool_free_bytes`, the pool metrics are in
 [internal/meta/postgres/metrics.go](../../internal/meta/postgres/metrics.go) and
 [internal/app/wire_gauges.go](../../internal/app/wire_gauges.go), the queue ages in the `JobQueueGauges` query, the storage summary's gauges
 (`quader_storage_copies` and the backlog and fill per connection) in [internal/blob/summary/gauges.go](../../internal/blob/summary/gauges.go).

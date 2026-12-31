@@ -10,17 +10,24 @@ import (
 	"io"
 )
 
+// SegmentOptions describe one segment.
+type SegmentOptions struct {
+	Caller string               // whose share of the spool the segment counts against ([IngestOptions].Caller)
+	Fill   bool                 // the segment is of a remote's fill ([IngestOptions].Fill)
+	Tee    func(p []byte) error // gets every new byte before it is kept, nil for none
+}
+
 // IngestSegment reads at most n bytes into the spool for one part of a multi-request upload (R-STOR-011 step 3): first the bytes of
-// prefix, which are in the hash state of the session already, then bytes of body, each of which is passed to tee before it is
+// prefix, which are in the hash state of the session already, then bytes of body, each of which is passed to o.Tee before it is
 // kept, so that the session's hash functions see every new byte exactly once. Segments below the memory threshold stay in memory;
 // larger ones are a spool file whose budget is reserved as the bytes arrive, so a segment occupies at most its own size, whatever
-// the size of the chunk the client sends. The reservation counts against the share of caller ([IngestOptions].Caller, H-14).
+// the size of the chunk the client sends. The reservation counts against the share of o.Caller ([IngestOptions].Caller, H-14).
 //
 // The result carries Size and the SHA-256 and MD5 of the segment (the payload checksums of R-STOR-006); its other digests are
 // not computed. A segment shorter than n means both sources ended. The caller closes the result on every path; on an error
-// nothing is left behind, and an error of tee or of a read is returned as it is.
-func (s *Spool) IngestSegment(ctx context.Context, prefix, body io.Reader, n int64, caller string, tee func(p []byte) error) (out *Spooled, err error) {
-	out = &Spooled{spool: s, caller: caller}
+// nothing is left behind, and an error of o.Tee or of a read is returned as it is.
+func (s *Spool) IngestSegment(ctx context.Context, prefix, body io.Reader, n int64, o SegmentOptions) (out *Spooled, err error) {
+	out = &Spooled{spool: s, kind: bodyKind(o.Fill), caller: o.Caller}
 	work := out
 	defer func() {
 		if err != nil {
@@ -82,8 +89,8 @@ func (s *Spool) IngestSegment(ctx context.Context, prefix, body io.Reader, n int
 			}
 			m, rerr := src.r.Read(want)
 			if m > 0 {
-				if src.fresh && tee != nil {
-					if err := tee(want[:m]); err != nil {
+				if src.fresh && o.Tee != nil {
+					if err := o.Tee(want[:m]); err != nil {
 						return nil, err
 					}
 				}
@@ -117,9 +124,9 @@ func (s *Spool) grow(out *Spooled, need, n int64) error {
 	if out.reserved+step > n {
 		step = max(n-out.reserved, need-out.reserved)
 	}
-	if err := s.reserve(step, out.caller, out.reserved); err != nil {
+	if err := s.reserve(out.kind, step, out.caller, out.reserved); err != nil {
 		step = need - out.reserved
-		if err := s.reserve(step, out.caller, out.reserved); err != nil {
+		if err := s.reserve(out.kind, step, out.caller, out.reserved); err != nil {
 			return err
 		}
 	}

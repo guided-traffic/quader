@@ -6913,7 +6913,7 @@ templates over metrics the MVP already exports, so the change adds no backend wo
 | `QuaderJobsStuck` | `max(quader_jobs_oldest_queued_age_seconds) > 900` | 5m | warning |
 | `QuaderLeaseLost` | `increase(quader_lease_lost_total[15m]) > 3` | 0m | warning |
 | `QuaderMixedVersions` | `count(count by (version) (quader_build_info)) > 1` | 2h | warning |
-| `QuaderSpoolNearlyFull` | `max by (role) (quader_spool_used_bytes / (quader_spool_used_bytes + quader_spool_free_bytes)) > 0.9`: one alert per unit, the scanner's spool included ([operations-and-observability.md](operations-and-observability.md) Q-OPS-237) | 10m | warning |
+| `QuaderSpoolNearlyFull` | `max by (role) (sum without (kind) (quader_spool_used_bytes) / (sum without (kind) (quader_spool_used_bytes) + quader_spool_free_bytes)) > 0.9`: one alert per unit, the scanner's spool included ([operations-and-observability.md](operations-and-observability.md) Q-OPS-237) | 10m | warning |
 | `QuaderTLSCertificateExpiring` | `min by (kind, listener, name) (quader_tls_certificate_expiry_timestamp_seconds) - time() < 14 * 86400 > 0`: a served certificate or CA bundle ends within 14 days, one alert per file ([security/transport-encryption.md](../security/transport-encryption.md) H-66) | 1h | warning |
 | `QuaderTLSCertificateExpired` | the same `- time() < 0`: it has ended and is still served | 0m | critical |
 | `QuaderTLSRevocationListStale` | `min by (kind, listener, name) (quader_tls_revocation_list_next_update_timestamp_seconds) - time() < 0`: a revocation list of a listener's client CAs is past its next update and stays in use, one alert per file ([architecture.md](architecture.md) R-ARCH-035, [H-67](../security/transport-encryption.md#h-67--a-revoked-client-certificate-is-refused-only-from-a-list-the-operator-delivers)) | 15m | warning |
@@ -6952,8 +6952,8 @@ templates over metrics the MVP already exports, so the change adds no backend wo
 
 Metric names come from [operations-and-observability.md](operations-and-observability.md) R-OPS-008
 and [storage.md](storage.md); `quader_storage_blobs_damaged_total{status}` is storage.md's
-(R-STOR-027), counted by every detection of a missing or corrupt blob. The spool gauges are `quader_spool_used_bytes` (the budget that
-running uploads hold, R-STOR-004, or on a pod of `vuln-scanner-trivy` the images it scans, R-VULN-036) and `quader_spool_free_bytes` (the free
+(R-STOR-027), counted by every detection of a missing or corrupt blob. The spool gauges are `quader_spool_used_bytes` (the budget
+held, by `kind`, R-STOR-004; on a pod of `vuln-scanner-trivy` the images it scans, R-VULN-036, as `other`) and `quader_spool_free_bytes` (the free
 space of the spool volume, read at the start, at every reservation and at every release; Q-OPS-237);
 `quader_gc_last_success_timestamp_seconds` has no series on a replica until a collection run there ended without error, neither paused nor
 a dry run, so a new installation does not report a time of 0 and `QuaderGCStale` stays silent until the first run. This page adds
