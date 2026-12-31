@@ -12562,3 +12562,14 @@ No end-to-end case, and nothing for another format: a format whose versions name
 | Unit, the charge tests of Cargo, Composer, CRAN, Hex, pub and RubyGems | what the fill keeps, in the cases that ran already | none | as before | none |
 
 A new format adds nothing, or one line in its fixture.
+
+## 776. What the charge of what a job is handed adds (SRF-JOBREADCHARGE-1, 2026-12-31)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/workmem`, `internal/httpserver` | `TestR_ARCH_005_WhatAWorkIsHandedLastStaysCharged`; two cases of `TestR_ARCH_005_TheStepsOfAJobGiveBackWhatTheyCharge` | 0.05 s | numbers | none measurable |
+| Unit, `internal/proxy` | `TestR_ARCH_005_TheAnswerOfABackgroundRequestIsChargedWhileItIsRead` | 0.05 s | five answers of 200 KiB | none measurable |
+| Unit, `internal/formathost`, `internal/mirror` | `TestR_ARCH_005_WhatAnUpstreamHandsOutIsChargedUntilTheNext`, `TestR_CUR_008_ACatalogueCallHoldsWhatItRemembers`, `TestR_ARCH_005_ACopysReadGivesBackWhatItCharged`, `TestR_ARCH_005_TheIndexStepHoldsWhatItReadLast` | under 0.1 s together | at most 20 KiB a document | none measurable |
+| Unit, Debian, RPM, RubyGems | `TestR_DEB_025_AMembersIndexIsStreamedIntoTheMerge`, `TestR_ARCH_005_ALocalMembersFileIsChargedWhileItIsMerged`, `TestR_ARCH_005_APrimaryIsGivenBackBeforeItsRowsAreWritten`, `TestR_GEMS_020_ABuildChargesAMembersFilesBeforeItReadsThem` | milliseconds | an index of 20 KiB, one package each | none measurable |
+
+With 25 formats the same: the host charges what every format is handed.

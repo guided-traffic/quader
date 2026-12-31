@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/observability/health"
 	"github.com/guided-traffic/quader/internal/secrets"
 	"github.com/guided-traffic/quader/internal/sysstate"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // closer adapts a type with Close to a Component.
@@ -284,6 +285,7 @@ func jobRunWrap(t *observability.Tracer, guard *httpserver.MemoryGuard) func(con
 	return func(ctx context.Context, j jobs.Job, run func(context.Context) error) error {
 		ctx, end := guard.Flight(ctx)
 		defer end()
+		ctx = workmem.WithLast(ctx) // a run reads one thing after the other; the steps of one that does not have one each (Q-ARCH-192350)
 		return t.RunJob(ctx, j.Kind, j.ID, j.Traceparent, run)
 	}
 }

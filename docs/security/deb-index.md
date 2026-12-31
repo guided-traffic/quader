@@ -91,6 +91,6 @@ usable key for example, stays at 503 rather than show the backup's list. The rep
 - [H-624](../spec/formats/debian.md#h-624--quaders-own-release-files-carry-no-valid-until): Quader's own Release files carry no Valid-Until.
 - [H-721](../spec/formats/debian.md#h-721--the-index-of-a-deleted-package-stays-fetchable-by-hash-for-the-keep-time): the index of a deleted package stays fetchable by hash for the keep time.
 - [H-4751](backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies): whoever holds the key ring can sign a journal entry that lists a stored package file in another suite at the next restore.
-- [H-5231](../spec/formats/debian.md#h-5231--a-build-holds-the-keys-of-its-suite-and-a-remote-members-compressed-index): a build holds the keys of its suite and a remote member's compressed index, and its index files take spool room on no caller's share.
+- [H-5231](../spec/formats/debian.md#h-5231--a-build-holds-the-keys-of-its-suite): a build holds the keys of its suite, and its index files take spool room on no caller's share.
 
 The gaps of the signing keys and of their restore (H-620, H-621, H-622, H-627, H-735) are on [repository-signing-keys.md](repository-signing-keys.md#what-this-does-not-cover).

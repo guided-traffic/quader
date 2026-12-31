@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 type jobKey struct{}
@@ -167,8 +168,10 @@ func (b *backgroundUpstream) renewed(ctx context.Context, held *passUpstream) (*
 }
 
 // do sends one request of the run through the window with the upstream in force, and once more with that of the stored version for each
-// version it was refused for. addressed is a request for an address of the upstream.
+// version it was refused for. addressed is a request for an address of the upstream. The run gives back what it was handed last before it
+// waits for the window (Q-ARCH-192350).
 func (b *backgroundUpstream) do(ctx context.Context, addressed bool, fn func(context.Context, *passUpstream) error) error {
+	workmem.Last(ctx).Release()
 	u, again := b.now(), false
 	for {
 		err := b.win.Do(ctx, func(c context.Context) error { return fn(c, u) })

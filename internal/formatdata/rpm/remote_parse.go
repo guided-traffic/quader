@@ -29,6 +29,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // RemoteParseJobKind reads the primary of every root of a remote whose rows are not of its stored repomd.xml into rpm_remote_packages
@@ -200,10 +201,12 @@ func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read Roo
 	if err != nil {
 		return 0, 0, err
 	}
+	size := int64(len(body))
 	batch, unread, err := primaryRows(plain, r.Root)
 	if err != nil {
 		return 0, 0, err
 	}
+	workmem.Last(ctx).Release() // the file is read; the rows hold none of it
 	if err := s.putRemotePackages(ctx, repoID, r.Root, r.RepomdSha256, batch); err != nil {
 		return 0, 0, err
 	}
@@ -211,7 +214,7 @@ func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read Roo
 		observability.LoggerFrom(ctx).Warn("an upstream's primary has packages Quader does not read: they are not listed, the others are",
 			"repo_id", repoID, "root", r.Root, "packages", unread.Count, "first", unread.First.Error())
 	}
-	return len(batch), int64(len(body)), nil
+	return len(batch), size, nil
 }
 
 // primaryRows are the rows of the packages a root's decompressed primary lists, and those that have none counted: a package that does

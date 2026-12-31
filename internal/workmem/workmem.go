@@ -116,8 +116,17 @@ func Waited(ctx context.Context) time.Duration {
 	return c.took.read() - c.before
 }
 
-// From returns the Charger of ctx, nil when it carries none.
-func From(ctx context.Context) Charger { return of(ctx).charger }
+// From returns the Charger of ctx, nil when it carries none: the request's or the job's own below a [Gather] or a [Take].
+func From(ctx context.Context) Charger {
+	c := of(ctx).charger
+	for {
+		g, ok := c.(*gathering)
+		if !ok {
+			return c
+		}
+		c = g.to
+	}
+}
 
 // Scope returns ctx for one step of a long work, a package of a mirror's pass or an archive of a reindex: end gives back what was charged
 // under it and not released, so that the charges of a job do not add up over its steps. The waits for room end as they do under ctx. What
@@ -175,7 +184,7 @@ func Texts(list []string) int64 {
 // ChargeNow is Charge for work that must not wait, a transaction's: it takes n bytes when there is room now, and ok is false when there
 // is none. A charger tries before it looks at its context, so the charge is asked with one that has ended already.
 func ChargeNow(ctx context.Context, n int64) (release func(), ok bool) {
-	c := From(ctx)
+	c := of(ctx).charger
 	if c == nil {
 		return func() {}, true
 	}

@@ -27,6 +27,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The fakes of the engine's unit tests: a clock whose sleeps cost nothing and move its time, a randomness the test fixes, an
@@ -718,9 +719,14 @@ func (fakeUpstream) Document(context.Context, string, string) ([]byte, bool, err
 	return nil, false, nil
 }
 
-func (u fakeUpstream) Get(context.Context, *url.URL, string, int64) (*discover.Response, error) {
+func (u fakeUpstream) Get(ctx context.Context, _ *url.URL, _ string, _ int64) (*discover.Response, error) {
 	if err := u.host.send("get", u.repo); err != nil {
 		return nil, err
+	}
+	if u.host.answer != nil {
+		if err := workmem.Take(ctx, u.host.answer); err != nil {
+			return nil, err
+		}
 	}
 	return &discover.Response{Status: http.StatusOK}, nil
 }
@@ -830,6 +836,9 @@ func (l *fakeLister) MirrorReach() discover.Reach { return discover.ReachList }
 
 // fakeHost is a scripted Host.
 type fakeHost struct {
+	// answer charges what a GET hands out, where a test sets it.
+	answer func(ctx context.Context) error
+
 	lister  *fakeLister
 	noLists bool
 	// indexed is the lister of a format that reads its names out of indexes; nil for the plain one.

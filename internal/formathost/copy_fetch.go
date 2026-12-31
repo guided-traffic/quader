@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // Why a copy's fetch of a file through its source remote failed (storage.md R-STOR-019, Q-STOR-21860): classified once for every format,
@@ -29,7 +30,8 @@ import (
 // proxy.Describe reads the upstream's last answer from. An answer the engine cut because its body had begun ends the route with
 // http.ErrAbortHandler, which would end the copy's own request: here it is the error the engine cut it for.
 func readForCopy(rq *formats.Request) (err error) {
-	ctx := proxy.WithAttemptLog(rq.Context())
+	ctx, end := workmem.Gather(proxy.WithAttemptLog(rq.Context())) // a copy of many files holds what the read of one charges
+	defer end()
 	rq.Request = rq.WithContext(ctx)
 	defer func() {
 		p := recover()

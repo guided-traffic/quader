@@ -318,6 +318,28 @@ func (q *Queries) RubyGemsListed(ctx context.Context, repoID int64) ([]RubyGemsL
 	return items, nil
 }
 
+const rubyGemsListedSize = `-- name: RubyGemsListedSize :one
+SELECT count(*)::bigint AS files,
+       COALESCE(sum(octet_length(g.name_fold) + octet_length(g.name) + octet_length(f.version) + octet_length(f.platform)), 0)::bigint AS texts
+FROM rubygems_files f
+JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
+WHERE f.repo_id = $1::bigint AND f.state = 'live' AND NOT f.yanked AND NOT f.unread
+`
+
+type RubyGemsListedSizeRow struct {
+	Files int64
+	Texts int64
+}
+
+// How many files RubyGemsListed answers and how long their texts are, but for the MD5s, which all have one length: what a build charges to
+// the replica's memory before it reads them (Q-GEMS-38490).
+func (q *Queries) RubyGemsListedSize(ctx context.Context, repoID int64) (RubyGemsListedSizeRow, error) {
+	row := q.db.QueryRow(ctx, rubyGemsListedSize, repoID)
+	var i RubyGemsListedSizeRow
+	err := row.Scan(&i.Files, &i.Texts)
+	return i, err
+}
+
 const rubyGemsLockGem = `-- name: RubyGemsLockGem :one
 SELECT name
 FROM rubygems_gems

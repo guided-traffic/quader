@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/mirror/quota"
 	"github.com/guided-traffic/quader/internal/panics"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // call sends one request of the pass through the window (R-REPO-054): it waits while a wait is in force and while the window
@@ -31,7 +32,7 @@ func (p *pass) call(ctx context.Context, fn func(context.Context) error) error {
 		// A panic of the request, the format's code under the engine included, is a failure of the request like any other: the
 		// ticket goes back and the item fails (R-ARCH-028). What the request's reading charges to the replica's memory ends with it, so a
 		// pass over many packages holds what the requests that run now hold (Q-ARCH-179560).
-		if perr := panics.Contain(p.log, "a request of a mirror pass", func() { err = scoped(quota.With(ctx, &quotas), fn) }); perr != nil {
+		if perr := panics.Contain(p.log, "a request of a mirror pass", func() { err = scoped(quota.With(ctx, &quotas), lastOfItsOwn(fn)) }); perr != nil {
 			err = perr
 		}
 		if err == nil {
@@ -89,6 +90,12 @@ func (p *pass) call(ctx context.Context, fn func(context.Context) error) error {
 		p.finished(ctx, tk, &quotas, false)
 		return err
 	}
+}
+
+// lastOfItsOwn is fn with a place of its own for what its upstream handed it last, since the requests of a pass run side by side: a plan of
+// many documents holds one's charge (Q-ARCH-192350).
+func lastOfItsOwn(fn func(context.Context) error) func(context.Context) error {
+	return func(ctx context.Context) error { return fn(workmem.WithLast(ctx)) }
 }
 
 // finished ends a request the upstream answered, or that failed for another reason than a rate limit (answered false). Where its answers

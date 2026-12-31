@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"testing"
 	"time"
@@ -136,13 +137,65 @@ func TestR_ARCH_005_WhatAFetchKeepsForItsCommitIsHeldUntilItEnds(t *testing.T) {
 		return ctx, func() { end(); close(ended) }
 	}
 	w.e.o.Blobs = commitSees{seen: func() { seen = l.Held }}
-	hold := func(ctx context.Context) error { return workmem.Hold(ctx, held) }
+	hold := func(ctx context.Context) error {
+		if workmem.Last(ctx) != nil {
+			t.Error("the fetch has the place for what the work that started it was handed last")
+		}
+		return workmem.Hold(ctx, held)
+	}
 	rq := Request{Remote: w.rem, Path: "index", Kind: Metadata, Adapter: chargingAdapter{prepare: hold}, Populate: mayPopulate{}}
-	if _, err := w.e.Metadata(context.Background(), rq); err != nil {
+	if _, err := w.e.Metadata(workmem.WithLast(l.In(context.Background())), rq); err != nil {
 		t.Fatal(err)
 	}
 	<-ended
 	if seen != held || l.Held != 0 {
 		t.Errorf("held %d at the commit and %d after the fetch, want %d and 0", seen, l.Held, held)
+	}
+}
+
+// TestR_ARCH_005_TheAnswerOfABackgroundRequestIsChargedWhileItIsRead (Q-ARCH-192350): the answer of a request of a mirror or a catalogue is
+// charged at once where its length is announced, else in steps while it arrives, stays charged when it is handed out, and a refusal is the
+// replica's own: 503 server_busy, with nothing left charged. An answer without a body is charged nothing. An answer of 200 KiB from a loopback upstream; milliseconds.
+func TestR_ARCH_005_TheAnswerOfABackgroundRequestIsChargedWhileItIsRead(t *testing.T) {
+	const size = 200 << 10
+	w := newQueryWorld(t, func(rw http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/announced":
+			rw.Header().Set("Content-Length", strconv.Itoa(size))
+		case "/empty":
+			rw.Header().Set("Content-Length", "0")
+			return
+		}
+		for range size >> 13 {
+			_, _ = rw.Write(make([]byte, 8<<10))
+			rw.(http.Flusher).Flush()
+		}
+	})
+	get := func(l *formattest.WorkLedger, method, path string) (*GetResult, error) {
+		u, err := url.Parse(w.rem.Settings.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return w.e.Get(l.In(context.Background()), Get{Remote: w.rem, URL: u.JoinPath(path), Method: method})
+	}
+	for path, grants := range map[string]int{"announced": 0, "streamed": 1} {
+		l := formattest.WorkLedger{Refuse: true, Grants: grants}
+		if _, err := get(&l, "", path); !isServerBusy(err) || errs.KindOf(err) != errs.Unavailable || l.Held != 0 {
+			t.Errorf("%s without room: %v, %d bytes left charged", path, err, l.Held)
+		}
+		l = formattest.WorkLedger{}
+		res, err := get(&l, "", path)
+		if err != nil || len(res.Body) != size || l.Held < size {
+			t.Errorf("%s with room: %v, held %d", path, err, l.Held)
+		}
+		if path == "announced" && (l.Held != size || l.Asked != 1) {
+			t.Errorf("an announced answer of %d bytes was charged %d in %d steps", size, l.Held, l.Asked)
+		}
+	}
+	for _, bodyless := range [][2]string{{http.MethodHead, "announced"}, {http.MethodHead, "streamed"}, {"", "empty"}} {
+		l := formattest.WorkLedger{}
+		if _, err := get(&l, bodyless[0], bodyless[1]); err != nil || l.Asked != 0 {
+			t.Errorf("an answer without a body, %v: %v, charged %d", bodyless, err, l.Charged)
+		}
 	}
 }

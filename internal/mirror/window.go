@@ -121,7 +121,8 @@ func (w *Window) Do(ctx context.Context, fn func(context.Context) error) error {
 	}
 }
 
-// scoped runs fn as one step of the job's reading: what it charges to the replica's memory ends with it (Q-ARCH-179560).
+// scoped runs fn as one step of the job's reading: what it charges to the replica's memory ends with it (Q-ARCH-179560), but for what it
+// hands out, where the job says until when it holds that (workmem.Take).
 func scoped(ctx context.Context, fn func(context.Context) error) error {
 	ctx, end := workmem.Scope(ctx)
 	defer end()

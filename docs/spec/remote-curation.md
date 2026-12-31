@@ -861,8 +861,10 @@ Priority: **P1** · Covers: ART-044
   page, and while that read is stopped the last whole form is answered. A part is answered marked `partial` and never cached as a page;
   a call that needs the list whole (a bulk's count, the check of an allow) answers `429 catalogue_budget_exhausted` instead of a part
   ([Q-CUR-299](#q-cur-299--a-list-the-budget-stops-is-answered-in-part-and-read-on-where-it-stopped)).
-- **Bounds on untrusted answers.** A document the catalogue reads is at most `proxy.catalogue.max_document_bytes` (64 MiB) and is
-  parsed as a stream; a call takes at most `proxy.catalogue.timeout` (20 s); a page holds at most 50 hits, 200 entries of a level or
+- **Bounds on untrusted answers.** A document the catalogue reads is at most `proxy.catalogue.max_document_bytes` (64 MiB). It is
+  read whole, once for the call. A document is counted by the bytes cache where the cache keeps it, at most an eighth of
+  `proxy.metadata_cache_bytes`, and charged to the call where it does not; one the cache drops while a call still reads it is counted by
+  neither (Q-CUR-64). A call takes at most `proxy.catalogue.timeout` (20 s); a page holds at most 50 hits, 200 entries of a level or
   100 versions; a text from the upstream (a description) is cut at 1,000 characters and shown as text, never as markup. Above a bound the
   call answers `502 catalogue_answer_too_large`; the detail names the bound that was crossed, and `proxy.catalogue.max_document_bytes` only
   where it was that one ([Q-CUR-27540](#q-cur-27540--a-call-of-the-catalogue-names-the-bound-that-was-crossed)), and the screen says it (R-CUR-018).
@@ -6851,11 +6853,11 @@ body into memory up to its bound, and the formats' parsers take bytes.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A document is read whole up to the bound (64 MiB) and parsed; a call reads a document once and keeps it for the call; a cursor is the format's JSON, base64url-encoded in the API; the preview and a bulk's expansion read pages of the bulk's bound, the API at most 50, 200 and 100 (chosen) | The engine's discovery request | One read path; the largest document seen (npm's `typescript`, 2 MB) is far below the bound | A call may hold up to 64 MiB ([H-1730](../security/remote-curation.md#h-1730--a-catalogue-call-holds-a-whole-document-in-memory)) |
+| (a) A document is read whole up to the bound (64 MiB) and parsed; a call reads a document once and keeps it for the call; a cursor is the format's JSON, base64url-encoded in the API; the preview and a bulk's expansion read pages of the bulk's bound, the API at most 50, 200 and 100 (chosen) | The engine's discovery request | One read path; the largest document seen (npm's `typescript`, 2 MB) is far below the bound | A call may hold up to 64 MiB for a document, charged to the memory guard while it does ([Q-ARCH-192350](architecture.md#q-arch-192350--what-a-job-is-handed-is-charged-until-it-asks-for-the-next)) |
 | (b) A streaming parser per format | As specified | Bounded memory | Five parsers of their own for the catalogue alone |
 
-**Choice:** (a). **Rationale:** the budget (120 requests a minute per repository) and the bound keep the memory of a replica bounded; the
-development agent would revisit (b) when a replica's memory shows it.
+**Choice:** (a). **Rationale:** the memory guard counts what the calls hold, and a call it has no room for is answered `503 server_busy`; the
+development agent would revisit (b) when such answers are frequent.
 
 **Applied in the spec:** R-CUR-008 (as built).
 
@@ -7840,7 +7842,7 @@ of [remote-downloads.spec.ts](../../web/src/app/features/repositories/downloads/
 ## What this does not cover
 
 - [H-1720](../security/remote-curation.md#h-1720--a-search-tells-the-upstreams-operator-what-people-look-for) to
-  [H-1730](../security/remote-curation.md#h-1730--a-catalogue-call-holds-a-whole-document-in-memory),
+  [H-1729](../security/remote-curation.md#h-1729--a-reader-learns-what-is-being-examined),
   [H-1841](../security/remote-curation.md#h-1841--the-usage-overview-does-not-name-who-started-a-bulk),
   [H-1881](../security/remote-curation.md#h-1881--a-limit-without-a-time-is-probed-about-twelve-times-in-six-hours) to
   [H-1883](../security/remote-curation.md#h-1883--a-reader-of-the-queue-sees-that-the-upstreams-quota-is-used-up-and-when-it-returns),

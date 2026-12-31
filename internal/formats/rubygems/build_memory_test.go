@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 	"github.com/guided-traffic/quader/internal/workmem"
@@ -64,5 +65,22 @@ func TestR_GEMS_020_ABuildChargesWhatItHolds(t *testing.T) {
 	fx.publish("acme", "1.1.0")
 	if err := run(next, false); err != nil || next.Held != 0 || next.Charged < 10_000*64 {
 		t.Errorf("a run that appends charged %d bytes and left %d: %v", next.Charged, next.Held, err)
+	}
+}
+
+// TestR_GEMS_020_ABuildChargesAMembersFilesBeforeItReadsThem (Q-GEMS-38490): a run without room for a member's files does not read them, and
+// a request that reads them to compare them charges them until it ends. One file; microseconds.
+func TestR_GEMS_020_ABuildChargesAMembersFilesBeforeItReadsThem(t *testing.T) {
+	fx := newBuildFixture(t, nil)
+	fx.publish("acme", "1.0.0")
+	fx.t.listings.Store(0)
+	l := &formattest.WorkLedger{Refuse: true}
+	err := RunIndex(l.In(t.Context()), fx.t, fx, bvID, false, fx.now)
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeServerBusy || fx.t.listings.Load() != 0 {
+		t.Errorf("without room: %v after %d reads of the files", err, fx.t.listings.Load())
+	}
+	l = &formattest.WorkLedger{}
+	if _, err := readStates(l.In(t.Context()), fx.t, BuildRepoOf(&formats.Request{Repo: &fx.repo}).Members, nil); err != nil || l.Held < buildListedCost {
+		t.Errorf("a request holds %d bytes, %v", l.Held, err)
 	}
 }

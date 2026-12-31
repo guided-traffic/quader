@@ -1641,8 +1641,7 @@ flowchart LR
 - **Order, by streaming** (Q-DEB-38). The merged index lists the members' paragraphs in member order and, within a member, in the
   member's own order; the build streams each member's index once and remembers the package, version and architecture it kept as
   128-bit hashes (at most 1,000,000 per index, R-DEB-034). The merged files go into the replica's spool as they are written (R-DEB-010),
-  so memory stays bounded by that set and a remote member's compressed index ([H-5231](#h-5231--a-build-holds-the-keys-of-its-suite-and-a-remote-members-compressed-index)),
-  not by the merged index. Equal inputs give equal bytes.
+  so memory stays bounded by that set ([H-5231](#h-5231--a-build-holds-the-keys-of-its-suite)), not by the merged index. Equal inputs give equal bytes.
 - **Signature.** The virtual repository's `Release` has its own `Origin`, `Label`, `Suite`, `Codename`, `Architectures` and
   `Components` and is signed with the virtual repository's own key (R-DEB-015, R-DEB-016). Its clients trust that key and no
   upstream's, which is why Quader merges only remote members whose upstream signatures it verified.
@@ -5586,7 +5585,7 @@ that several runs write needs each run to read the same file.
 | (c) The whole file in memory | As before | Memory grows with the index and with every parse that runs beside it |
 
 **Choice:** (a). An archive without `Acquire-By-Hash` offers an index at its plain path only, a metadata document of at most 128 MiB that
-stays in memory; the merge of a virtual repository reads its members' indexes in memory too (R-DEB-026). Measured with `main/binary-amd64`
+stays in memory; the merge of a virtual repository streams its members' indexes the same way (R-DEB-025). Measured with `main/binary-amd64`
 of Debian stable (9.2 MiB, 54 MiB decompressed, 68,829 paragraphs): a parse holds 15 MiB at a batch, 20 MiB before; the time is the same
 ([test-cost.md](../../developer/test-cost.md#129-what-the-resumed-index-step-of-a-debian-mirror-adds-deb-resume-2026-12-21)).
 **Applied:** `fetchIndex` and `checkIndex` of [remote_parse.go](../../../internal/formatdata/deb/remote_parse.go); `discover.OpenArtifact`.
@@ -6371,11 +6370,12 @@ meet. A virtual Alpine repository signs at each request and stores no index. A b
 
 ## What this does not cover
 
-### H-5231 · A build holds the keys of its suite and a remote member's compressed index
+### H-5231 · A build holds the keys of its suite
 
 Component: the job `deb-index` (R-DEB-010, R-DEB-025). Subject: a replica that claims jobs. A local build holds name, version,
-architecture, component and path of every file of the one suite it builds. The merge of a virtual repository holds the compressed index of
-the remote member it reads, one at a time. The index files a build writes are in neither: they are in the replica's spool from the first
+architecture, component and path of every file of the one suite it builds, the merge of a virtual repository a hash of the name, version
+and architecture of what it kept. It streams its members' indexes; one a remote member offers at its plain path only is a document of at
+most 128 MiB that is held, and charged to the memory guard, while it is merged (Q-DEB-181). The index files a build writes are not in memory: they are in the replica's spool from the first
 index until the publication, counted on no caller's share (`storage.spool.max_principal_percent`) and bounded by the spool's budget alone;
 a spool without room fails the build. Live. What a build holds in memory is bounded: the files of a suite by the bounds of its indexes
 (R-DEB-009), a member's index by the limits for untrusted content (R-DEB-034).

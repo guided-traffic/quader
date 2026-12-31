@@ -161,7 +161,7 @@ PostgreSQL through `mirror.Store`.
 | [discovery.go](../../internal/mirror/discovery.go) | the discovery step: the method, the held and exact names of a full pass, a page of names and its cursor, the codes of a failed attempt |
 | [indexes.go](../../internal/mirror/indexes.go) | the index step of a format whose lister is a `discover.IndexLister`, and the early fill beside it ([below](#the-index-step)) |
 | [fill.go](../../internal/mirror/fill.go) | the fill step: the feeder, the package workers, the plan and the artifacts of a package in one record of exchanges (`Describer.Attempt`), what an error of a request means; a failure described when it happens, with its retry decision (`retryOf`, R-REPO-086) |
-| [request.go](../../internal/mirror/request.go) | `call`: one request through the window, with the waits of a rate limit and of a `*WaitError` or the memory guard's refusal (`waitOf`), and in a `workmem.Scope` of its own (`scoped`); the event of a rate limit; the long wait; `finished`: the wait once an answer leaves no more than a tenth of the upstream's limit (Q-REPO-38640) |
+| [request.go](../../internal/mirror/request.go) | `call`: one request through the window, with the waits of a rate limit and of a `*WaitError` or the memory guard's refusal (`waitOf`), and in a `workmem.Scope` of its own (`scoped`) with a place of its own for what the plan was handed last (`lastOfItsOwn`, Q-ARCH-192350); the event of a rate limit; the long wait; `finished`: the wait once an answer leaves no more than a tenth of the upstream's limit (Q-REPO-38640) |
 | [throttle.go](../../internal/mirror/throttle.go) | the window: slow start, additive increase, one halving per wait, the ceiling, the wait itself (`rateLimited`, `lowQuota`) |
 | [bounds.go](../../internal/mirror/bounds.go) | the bounds before each artifact: `maxBytes` against the counter and the unfolded deltas in one read (`MirrorUsage`, through the index `storage_usage_deltas_repo` of 00203), then `StorageBounds` (the project's quota, the capacity guard's warning level, storage.md R-STOR-029); the first that holds is the pass's bound |
 | [end.go](../../internal/mirror/end.go) | the ends of an attempt: complete, partial, bound reached, offline, stopped, deferred, fence lost, failed; the summary; `sanitize` |
@@ -235,7 +235,7 @@ flowchart LR
 |---|---|
 | The early fill is a head start: no pending name, only stored files are counted (`keep`); a failure, an absence and every name are the sweep's | `earlyFill` |
 | It takes nothing under `maxVersionsPerPackage`, whose choice needs every index (H-4630), and in the method `names` only the exact names of the include | `stopped`, `startEarly` |
-| Every request takes its own place in the window; a parse holds none | `windowedUpstream` |
+| Every request takes its own place in the window; a parse holds none. What a request hands out stays charged to the step while it parses (Q-ARCH-192350) | `windowedUpstream` |
 | A halt cancels the read in progress, which keeps its cursor; files in flight end as in every halt | `readIndexes` |
 | How many indexes are read stands in `mirror_state` before each read, under the fence | `indexProgress`, `Store.IndexProgress` |
 | The notes of the step (a suite without a usable release) go with the first page of names | `notedPage` |
@@ -591,6 +591,9 @@ remote repository and is no pass: the Debian remote's housekeeping, the virtual 
   repeated after `PreemptRetry` and a `*mirror.WaitError` after its `After` (`waitOf`, which also knows the memory guard's refusal). A wait over `LongWait` ends the run: the call, and every later call, returns a
   `*mirror.DeferredError{Until}` (`discover.AsRateLimited` still finds the answer under it); the job fails and its queue retries it. The wait is not stored, and
   `quader_mirror_rate_limited_total` counts passes only.
+  What `Upstream` hands out is charged by the host; a format charges what it builds of it. `backgroundUpstream.do` gives back what
+  the run was handed last before it waits for the window, and `workmem.Take` charges the next to the run
+  ([Q-ARCH-192350](../spec/architecture.md#q-arch-192350--what-a-job-is-handed-is-charged-until-it-asks-for-the-next)).
 - **Errors** are those of the table above; the gate's refusal of an artifact (`gate_refused`) is returned as `*mirror.RefusedError`, not as found=false (only an upstream 404 is).
 
 Tests: [window_test.go](../../internal/mirror/window_test.go), [background_upstream_test.go](../../internal/formathost/background_upstream_test.go) and the integration test

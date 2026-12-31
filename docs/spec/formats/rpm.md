@@ -5132,7 +5132,8 @@ fifth of a list. What would end it: a merge that keeps no rows, and readers that
 ### H-4137 · A virtual's build holds a member's file in memory
 
 Component: the virtual's build (R-RPM-021). Subject: a root of a large member. The build reads each file of a member whole as it is
-compressed, at most 256 MiB and one at a time, before it streams it; the merged attached documents are held too (R-RPM-020). The merged
+compressed, at most 256 MiB and one at a time, before it streams it. The file is charged to the memory guard while it is held
+([Q-ARCH-192350](../architecture.md#q-arch-192350--what-a-job-is-handed-is-charged-until-it-asks-for-the-next)). The merged attached documents are held too (R-RPM-020). The merged
 `primary`, `filelists` and `other` are not: they go to the spool (Q-RPM-51830). Live since RPM-8, within the bound of a
 member's file. What would end it: a reader that streams a member's file from the store and the upstream.
 

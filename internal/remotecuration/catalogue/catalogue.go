@@ -28,6 +28,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The calls, the label call of the metrics.
@@ -829,6 +830,11 @@ func (e *Engine) callWith(
 	}
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+	// What the lent upstream hands out is charged until it hands out the next, a document it remembers for the call until the call ends
+	// (architecture.md Q-ARCH-192350).
+	cctx, end := workmem.Gather(cctx)
+	defer end()
+	cctx = workmem.WithLast(cctx)
 	var asked atomic.Bool
 	lend := Lend{MaxBytes: st.MaxDocumentBytes, Withheld: !how.keep, Spend: func(ctx context.Context) error {
 		if err := how.spend(ctx); err != nil {

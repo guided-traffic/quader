@@ -1,7 +1,6 @@
 package deb
 
 import (
-	"bytes"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -26,6 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The build of a virtual repository's indexes (R-DEB-025, R-DEB-026): the members' indexes are merged as streams, in member order, with a
@@ -296,6 +296,7 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
+	workmem.Last(ctx).Release() // the members' releases are read
 	archs := slices.DeleteFunc(slices.Clone(vr.Architectures), func(a string) bool { return a == index.All })
 	if err := x.stillHeld(ctx, vr, prev, &curr); err != nil {
 		return indexbuild.OutcomeFailed, err
@@ -468,6 +469,7 @@ func (m *suiteMerge) mergeMember(ctx context.Context, part memberInput, sources 
 		}
 		_, err = index.MergeMember(ctx, w, seen, tag, r, func(name, version string) bool { return m.keeps(ctx, part.m, name, version) }, v)
 		_ = r.Close()
+		workmem.Last(ctx).Release() // the index is merged; what follows holds none of it
 		if err = errors.Join(err, m.err); err != nil {
 			return fmt.Errorf("the merge of member %s: %w", part.m.Name, err)
 		}
@@ -670,17 +672,27 @@ func (x *Indexer) openMemberIndex(ctx context.Context, part memberInput, suite, 
 	if !ok {
 		return nil, false, nil
 	}
-	// The merge reads the indexes of all members side by side for as long as it writes, so each is held in memory (compressed) and no
-	// stream of the store stays open.
-	body, err := x.Remote.indexBytes(ctx, part.up, part.rel, part.dir, ref)
-	if err != nil {
-		return nil, false, &memberError{reason: ReasonMemberUnavailable, member: part.m.Name, detail: err.Error()}
+	unavailable := func(err error) error {
+		return &memberError{reason: ReasonMemberUnavailable, member: part.m.Name, detail: err.Error()}
 	}
-	r, err := decompress(ref.File, bytes.NewReader(body))
+	// The merge reads one index after the other, each as a stream once its digest is checked (Q-DEB-181).
+	open, err := x.Remote.fetchIndex(ctx, part.up, part.rel, part.dir, ref)
 	if err != nil {
-		return nil, false, &memberError{reason: ReasonMemberUnavailable, member: part.m.Name, detail: err.Error()}
+		return nil, false, unavailable(err)
 	}
-	return io.NopCloser(r), true, nil
+	rc, err := open(ctx)
+	if err != nil {
+		return nil, false, unavailable(err)
+	}
+	r, err := decompress(ref.File, rc)
+	if err != nil {
+		_ = rc.Close()
+		return nil, false, unavailable(err)
+	}
+	return struct {
+		io.Reader
+		io.Closer
+	}{r, rc}, true, nil
 }
 
 // mergeForm is the form a merged index has: a change of it raises the number, so that every suite is built once in the new form.

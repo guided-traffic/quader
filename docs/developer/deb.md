@@ -480,8 +480,8 @@ short transaction:
 **A statement that reads `deb_remote_entries` or `deb_remote_descriptions` joins `deb_remote_indexes` on the path and on
 `x.generation = e.generation`**: without it, it reads the rows a parse is still writing. A test that waits for rows counts the live ones
 (`liveRows` of [env_test.go](../../test/integration/debremote/env_test.go)). `fetchIndex` gives the parse the stored file as a stream
-(`discover.OpenArtifact`) and checks its digest in a pass of its own before the first row; only an index at its plain path and the merge of
-a virtual repository (`indexBytes`) hold the file in memory. `Store.TuneParses` lowers the batch and calls a hook after each batch, for the
+(`discover.OpenArtifact`) and checks its digest in a pass of its own before the first row; the merge of a virtual repository
+reads its members' indexes the same way (`openMemberIndex`), and only an index at its plain path is held in memory. `Store.TuneParses` lowers the batch and calls a hook after each batch, for the
 tests that cut a parse.
 
 **A package file's contents** (R-DEB-039, Q-DEB-140 to Q-DEB-145): the reader is `debfile.ReadContents`

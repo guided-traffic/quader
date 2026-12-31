@@ -27,6 +27,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The build of a virtual repository's metadata (R-RPM-019 to R-RPM-021): each root's members' metadata are merged in the members' order
@@ -375,6 +376,7 @@ func (vb *virtualBuild) inputs(ctx context.Context, root string) ([]memberInput,
 		fmt.Fprintf(h, "|%s:%x", m.Name, sum)
 		out = append(out, memberInput{m: m, index: i, md: parsed, up: up})
 	}
+	workmem.Last(ctx).Release()
 	return out, hex.EncodeToString(h.Sum(nil)), nil
 }
 
@@ -433,18 +435,24 @@ func (vb *virtualBuild) upstream(ctx context.Context, m VirtualMember) (discover
 	return up, nil
 }
 
-// readLocal reads a generated file of a local member, at most max bytes.
+// readLocal reads a generated file of a local member, at most max bytes, charged as what an upstream hands the build is (Q-ARCH-192350).
 func (vb *virtualBuild) readLocal(ctx context.Context, m VirtualMember, path string, max int64) ([]byte, bool, error) {
 	if vb.x.Members == nil {
 		return nil, false, errors.New("rpm: the build reads no local member's files")
 	}
-	rc, found, err := vb.x.Members.Open(ctx, m.Ref, path)
-	if err != nil || !found {
-		return nil, false, err
-	}
-	defer func() { _ = rc.Close() }()
-	b, err := untrusted.ReadAll(rc, max)
-	return b, err == nil, err
+	var b []byte
+	found := false
+	err := workmem.Take(ctx, func(ctx context.Context) error {
+		rc, ok, err := vb.x.Members.Open(ctx, m.Ref, path)
+		if err != nil || !ok {
+			return err
+		}
+		defer func() { _ = rc.Close() }()
+		b, err = workmem.NewMeter(ctx, 1).ReadAll(untrusted.Limit(rc, max), -1)
+		found = err == nil
+		return err
+	})
+	return b, found, err
 }
 
 // data reads a file a member's repomd.xml names, decompressed: a local member's from its published generation, a remote member's through
@@ -640,6 +648,7 @@ func (vb *virtualBuild) primary(ctx context.Context, root string, inputs []membe
 			own = out.Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+membertag.Of(in.m.ID)+"/"+p.Location))
 			return own
 		})
+		workmem.Last(ctx).Release() // the file is merged; what follows holds none of it
 		if own != nil {
 			return nil, own
 		}
@@ -688,6 +697,7 @@ func (vb *virtualBuild) follow(
 			}
 			return own
 		})
+		workmem.Last(ctx).Release()
 		if own != nil {
 			return nil, own
 		}
@@ -767,6 +777,7 @@ func (vb *virtualBuild) attached(ctx context.Context, root string, inputs []memb
 			continue
 		}
 		body, err := vb.mergeAttached(ctx, kind.Name, parts, func(why error) { unread.add(reading, kind.Name, why) })
+		workmem.Last(ctx).Release()
 		var re *repodata.Error
 		switch {
 		case err == nil:

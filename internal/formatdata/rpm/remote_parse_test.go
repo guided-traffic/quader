@@ -8,8 +8,12 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // TestR_RPM_016_ThePrimaryIsReadInTheFormTheRemoteHas: a root's primary is read, and its zchunk form where repomd.xml names that alone or
@@ -78,6 +82,37 @@ func TestR_RPM_016_APackagePastTheBoundsOfAPathHasNoRow(t *testing.T) {
 		if row, err := remoteRow(c.root, repodata.PackageRow{Name: "a", Location: c.location, ChecksumType: "sha256", Checksum: strings.Repeat("ab", 32)}); (err == nil) != c.ok {
 			t.Errorf("a path %s: %d bytes, %v; want a row %t", c.name, len(row.Path), err, c.ok)
 		}
+	}
+}
+
+// writeSees is a database whose transaction calls seen and runs nothing.
+type writeSees struct {
+	meta.Runner
+	seen func()
+}
+
+func (w writeSees) InTx(context.Context, func(meta.Tx) error) error { w.seen(); return nil }
+
+// TestR_ARCH_005_APrimaryIsGivenBackBeforeItsRowsAreWritten: the primary a run was handed stays charged while it is parsed, and is given
+// back before its rows are written. Unit, microseconds, a primary of 100 bytes.
+func TestR_ARCH_005_APrimaryIsGivenBackBeforeItsRowsAreWritten(t *testing.T) {
+	doc := []byte(`<?xml version="1.0"?><metadata xmlns="http://linux.duke.edu/metadata/common" packages="0"></metadata>`)
+	sum := sha256.Sum256(doc)
+	repomd := `<?xml version="1.0"?><repomd xmlns="http://linux.duke.edu/metadata/repo"><revision>1</revision><data type="primary"><checksum type="sha256">` +
+		hex.EncodeToString(sum[:]) + `</checksum><location href="repodata/primary.xml"/></data></repomd>`
+	var l formattest.WorkLedger
+	writes := 0
+	s := &Store{o: Options{DB: writeSees{seen: func() {
+		if writes++; l.Held != 0 {
+			t.Errorf("%d bytes of the primary held while its rows are written", l.Held)
+		}
+	}}}}
+	read := func(ctx context.Context, _ discover.Upstream, _ string, _ int64) ([]byte, bool, error) {
+		return doc, true, workmem.Take(ctx, func(ctx context.Context) error { return workmem.Hold(ctx, int64(len(doc))) })
+	}
+	_, size, err := s.parsePrimary(workmem.WithLast(l.In(t.Context())), nil, read, 7, q.RpmRemoteUnparsedRow{Repomd: []byte(repomd), RepomdSha256: sum[:]})
+	if err != nil || writes != 1 || size != int64(len(doc)) || l.Charged != size {
+		t.Errorf("%v, %d writes, a primary of %d bytes, %d charged", err, writes, size, l.Charged)
 	}
 }
 

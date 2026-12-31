@@ -208,21 +208,40 @@ func (s *Store) SetYank(ctx context.Context, tx meta.Tx, c rows.YankChange) (boo
 	return true, nil
 }
 
-// Listed implements the port.
+// Listed implements the port. It reads the rows as they arrive, so that no second list of them is held (Q-GEMS-38490).
 func (s *Store) Listed(ctx context.Context, repoID int64) ([]rows.Listed, error) {
 	var out []rows.Listed
-	err := s.run(ctx, nil, func(qs *q.Queries) error {
-		rs, err := qs.RubyGemsListed(ctx, repoID)
-		out = make([]rows.Listed, len(rs))
-		for i, r := range rs {
-			out[i] = rows.Listed{
-				Fold: r.NameFold, Name: r.Name, InfoMD5: r.InfoMd5, Version: r.Version, Platform: r.Platform,
-				Prerelease: r.Prerelease,
-			}
+	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		out = nil
+		ptx, ok := postgres.Unwrap(tx)
+		if !ok {
+			return errs.E(errs.Internal, errs.CodeInternal, "rubygems: the transaction is not the database's")
 		}
-		return err
+		rs, err := ptx.Query(ctx, q.RubyGemsListedSQL, repoID)
+		if err != nil {
+			return err
+		}
+		defer rs.Close()
+		for rs.Next() {
+			var l rows.Listed
+			if err := rs.Scan(&l.Fold, &l.Name, &l.InfoMD5, &l.Version, &l.Platform, &l.Prerelease); err != nil {
+				return err
+			}
+			out = append(out, l)
+		}
+		return rs.Err()
 	})
 	return out, err
+}
+
+// ListedSize implements the port.
+func (s *Store) ListedSize(ctx context.Context, repoID int64) (files, texts int64, err error) {
+	err = s.run(ctx, nil, func(qs *q.Queries) error {
+		r, err := qs.RubyGemsListedSize(ctx, repoID)
+		files, texts = r.Files, r.Texts
+		return err
+	})
+	return files, texts, err
 }
 
 // Spec implements the port.

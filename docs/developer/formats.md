@@ -22,7 +22,9 @@ builds it (R-ARCH-005): `workmem.Charge(ctx, n)` where the size is known, a `wor
 shows only while reading. It gives the charge back when the structure is garbage and returns the refusal as it is (`503 server_busy`).
 What the structure leaves behind for the end of the work, such as `Prepared.Data` for a fetch's commit, it charges with `workmem.Hold(ctx, n)`,
 which nobody gives back but the end of the request, the step or the fetch ([Q-ARCH-192340](../spec/architecture.md#q-arch-192340--what-a-fetch-keeps-until-its-commit-is-charged-until-then-and-a-stored-document-the-cache-does-not-keep-is-charged-by-the-engine)).
-A document read with `RemoteDocument.Bytes` is counted by the engine. All count in a request, in the hooks of a remote's fetch (`PrepareFill`) and in a job ([Q-ARCH-179560](../spec/architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)).
+A document read with `RemoteDocument.Bytes` is counted by the engine. What `Upstream` hands out is charged by the host; a format charges what
+it builds of it. It stays charged until the work asks `Upstream` again; a build says `workmem.Last(ctx).Release()` where its reading is over and
+its work goes on ([Q-ARCH-192350](../spec/architecture.md#q-arch-192350--what-a-job-is-handed-is-charged-until-it-asks-for-the-next)). All count in a request, in the hooks of a remote's fetch (`PrepareFill`) and in a job ([Q-ARCH-179560](../spec/architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)).
 A job that reads one archive or document after the other opens a scope for each, `ctx, end := workmem.Scope(ctx)` with `defer end()`, so its
 charges do not add up over the run, and passes the refusal on: it is no refusal of the file (`untrusted.NoRoom`). `ProbeVerify` of the connection
 test has no context: it charges with its answer's `Charge` and stops at the error; the test gives the charge back and words the refusal

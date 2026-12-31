@@ -32,6 +32,9 @@ func listedGems(ctx context.Context, rq *formats.Request) ([]gemFiles, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := chargeListed(ctx, ls); err != nil {
+		return nil, err
+	}
 	cand := make([]listed, len(ls))
 	for i, l := range ls {
 		cand[i] = listed{name: l.Name, version: l.Version, platform: l.Platform}

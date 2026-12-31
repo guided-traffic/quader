@@ -273,7 +273,8 @@ in-flight limit and no memory guard, so a probe is never refused because the req
    ([Q-ARCH-179560](../spec/architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)). A process with workers and no client endpoint gets its
    guard from `startJobGuard`: charges and heap gate, no door, no liveness watch. Within a run, `workmem.Scope(ctx)` returns a context whose
    charges end with the step (`Ticket.ChargeScope`, a ticket `within` the run's): `mirror` opens one per request, a reindex one per
-   archive, `signature-verify` one per check. `workmem.Waited` tells how long a step's own charges took, one that still waits included. Nothing is refused half way. The ticket rides in the context as the `workmem.Charger` of
+   archive, `signature-verify` one per check. What a run's upstream hands out outlives such a step: `workmem.Take` charges it to the run until the
+   run asks for the next ([last.go](../../internal/workmem/last.go), [Q-ARCH-192350](../spec/architecture.md#q-arch-192350--what-a-job-is-handed-is-charged-until-it-asks-for-the-next)). `workmem.Waited` tells how long a step's own charges took, one that still waits included. Nothing is refused half way. The ticket rides in the context as the `workmem.Charger` of
    [internal/workmem](../../internal/workmem/workmem.go); `Ticket.ChargeWork` charges a request's own work (a manifest's parse,
    an avatar's decode) on top, through `chargeWork` with the request's own charges counted as its own, and waits on `workRoom` (closed
    by a release, a sample whose caches fell and a heap gate that opens, only while `waiting` is above zero) up to `WorkWait`, 2 s; then

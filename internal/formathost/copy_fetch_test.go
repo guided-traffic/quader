@@ -16,11 +16,13 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // answeringFormat is a fetching format whose route answers a copy's read with read.
@@ -248,5 +250,20 @@ func TestR_STOR_019_ACopysFetchIsDoneWhenTheRemoteHoldsTheFile(t *testing.T) {
 	cancel()
 	if _, err := copyFetch(t, ctx, answers(held), holdingEngine{stored: true}); !errors.Is(err, context.Canceled) {
 		t.Errorf("a caller who went away: %v", err)
+	}
+}
+
+// TestR_ARCH_005_ACopysReadGivesBackWhatItCharged: what the format reads for one file a copy fetches is charged while it is fetched, and is
+// given back before the next, in a request and in a job's run. Unit tier, microseconds, a charge is a number.
+func TestR_ARCH_005_ACopysReadGivesBackWhatItCharged(t *testing.T) {
+	var l formattest.WorkLedger
+	read := func(ctx context.Context, _ *formats.Request, _ http.ResponseWriter) error {
+		return workmem.Hold(ctx, 10)
+	}
+	if found, err := copyFetch(t, l.In(t.Context()), read, holdingEngine{stored: true}); err != nil || !found {
+		t.Fatal(found, err)
+	}
+	if l.Charged != 10 || l.Held != 0 {
+		t.Errorf("charged %d, %d of it held after the file; want 10 and 0", l.Charged, l.Held)
 	}
 }

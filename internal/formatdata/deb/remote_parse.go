@@ -444,20 +444,6 @@ func (j *RemoteJobs) fetchIndex(ctx context.Context, up discover.Upstream, rel r
 	return file, checkIndex(ctx, file, ref)
 }
 
-// indexBytes is fetchIndex with the compressed file in memory.
-func (j *RemoteJobs) indexBytes(ctx context.Context, up discover.Upstream, rel rows.Release, dir string, ref rows.IndexRef) ([]byte, error) {
-	open, err := j.fetchIndex(ctx, up, rel, dir, ref)
-	if err != nil {
-		return nil, err
-	}
-	r, err := open(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = r.Close() }()
-	return io.ReadAll(r)
-}
-
 // checkIndex reads the file once and compares its digest with the one the release lists. The rows of a generation come from one run or
 // from several (Q-DEB-179), so each run checks the whole file before it adds rows to them.
 func checkIndex(ctx context.Context, open indexFile, ref rows.IndexRef) error {

@@ -107,6 +107,20 @@ func TestParseDedupKeyCoalescesPerRepositoryDirectoryAndIndex(t *testing.T) {
 	}
 }
 
+// fetchedIndex reads what fetchIndex answers.
+func fetchedIndex(up discover.Upstream, rel rows.Release, dir string, ref rows.IndexRef) ([]byte, error) {
+	open, err := (&RemoteJobs{}).fetchIndex(context.Background(), up, rel, dir, ref)
+	if err != nil {
+		return nil, err
+	}
+	r, err := open(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = r.Close() }()
+	return io.ReadAll(r)
+}
+
 // pathUpstream answers the parse's fetches of one index body and records them. Artifact holds the path to the rules of a client's path
 // first, as the background fill does before anything else (formathost's fillPath, R-ARCH-005): a path with a "." segment is refused
 // there, which the job deb-remote-parse met as a refused background fill (formats/debian.md Q-DEB-162).
@@ -162,7 +176,7 @@ func TestR_DEB_023_TheParseReadsAnIndexByItsHashBesideTheFileWithoutADotSegment(
 		t.Run(c.name, func(t *testing.T) {
 			up := &pathUpstream{body: body}
 			ref := rows.IndexRef{Path: strings.TrimSuffix(c.file, ".gz"), File: c.file, SHA256: sum}
-			got, err := (&RemoteJobs{}).indexBytes(context.Background(), up, rows.Release{ByHash: c.byHash}, c.dir, ref)
+			got, err := fetchedIndex(up, rows.Release{ByHash: c.byHash}, c.dir, ref)
 			if err != nil {
 				t.Fatalf("fetchIndex: %v (artifacts %q)", err, up.artifacts)
 			}
@@ -191,7 +205,7 @@ func TestR_DEB_023_ARemoteThatPassesArtifactsThroughReadsAnIndexAtItsPlainPath(t
 	sum := sha256.Sum256(body)
 	up := &pathUpstream{body: body, passes: true}
 	ref := rows.IndexRef{Path: "main/binary-amd64/Packages", File: "main/binary-amd64/Packages.gz", SHA256: sum}
-	got, err := (&RemoteJobs{}).indexBytes(context.Background(), up, rows.Release{ByHash: true}, "dists/stable", ref)
+	got, err := fetchedIndex(up, rows.Release{ByHash: true}, "dists/stable", ref)
 	if err != nil {
 		t.Fatalf("fetchIndex: %v", err)
 	}

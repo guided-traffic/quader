@@ -216,6 +216,41 @@ func TestR_ARCH_005_TheStepsOfAJobGiveBackWhatTheyCharge(t *testing.T) {
 		charge(t, second, 100*mib)
 	})
 
+	t.Run("the run passes the free share with a step of its own that does, another run does not", func(t *testing.T) {
+		var heap atomic.Uint64
+		g := workGuard(&heap, 0)
+		g.flightWait = 20 * time.Millisecond
+		job, endJob := flightOf(t, g, nil)
+		other, _ := flightOf(t, g, nil)
+		step, endStep := workmem.Scope(job)
+		charge(t, step, 100*mib)
+		charge(t, job, mib) // what the step hands out (Q-ARCH-192350)
+		if _, err := workmem.Charge(other, mib); !isBusy(err) {
+			t.Fatalf("another run beside the one above the limit: %v, want server_busy", err)
+		}
+		endStep()
+		endJob()
+		charge(t, other, 100*mib)
+	})
+
+	t.Run("what a run was handed keeps the pass past the end of the step it was handed under", func(t *testing.T) {
+		var heap atomic.Uint64
+		g := workGuard(&heap, 0)
+		g.flightWait = 20 * time.Millisecond
+		job, _ := flightOf(t, g, nil)
+		other, _ := flightOf(t, g, nil)
+		step, endStep := workmem.Scope(job)
+		charge(t, step, 100*mib)
+		last := charge(t, job, 100*mib)
+		charge(t, step, mib) // the step goes past it with its run
+		endStep()
+		if _, err := workmem.Charge(other, 100*mib); !isBusy(err) {
+			t.Fatalf("another run beside the one that holds its last answer above the limit: %v, want server_busy", err)
+		}
+		last()
+		charge(t, other, 100*mib)
+	})
+
 	t.Run("a request is one step: its scope is its own ticket", func(t *testing.T) {
 		var heap atomic.Uint64
 		g := workGuard(&heap, time.Hour)

@@ -320,7 +320,9 @@ func (g *MemoryGuard) unhold(holder string, n int64) {
 // chargeFlight adds n to what is held for the work of the flight t: where it
 // fits, else past the free share if no other flight does so (Q-ARCH-1566). A
 // flight that does so waits for the ones started under it, which therefore may
-// too.
+// too; and what a run is handed is charged to the run while its step holds the
+// pass (Q-ARCH-192350): the run takes the pass with it, so the step's end leaves
+// no charge past the free share without it.
 func (g *MemoryGuard) chargeFlight(t *Ticket, n int64) bool {
 	for {
 		u := g.used.Load()
@@ -331,13 +333,27 @@ func (g *MemoryGuard) chargeFlight(t *Ticket, n int64) bool {
 			return true
 		}
 	}
-	if !g.pass.CompareAndSwap(nil, t) {
-		if holder := g.pass.Load(); holder == nil || !t.under(holder) {
-			return false
-		}
+	if !g.passFree(t) {
+		return false
 	}
 	g.used.Add(n)
 	return true
+}
+
+// passFree reports whether the flight t may charge past the free share, and makes it the flight that does where none or a part of t does.
+func (g *MemoryGuard) passFree(t *Ticket) bool {
+	for {
+		holder := g.pass.Load()
+		if holder != nil && t.under(holder) {
+			return true
+		}
+		if holder != nil && !holder.under(t) {
+			return false
+		}
+		if g.pass.CompareAndSwap(holder, t) {
+			return true
+		}
+	}
 }
 
 // workRoomCh returns a channel that is closed when a charge is given back, the

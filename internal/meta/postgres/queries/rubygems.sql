@@ -74,6 +74,15 @@ JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
 WHERE f.repo_id = sqlc.arg(repo_id)::bigint AND f.state = 'live' AND NOT f.yanked AND NOT f.unread
 ORDER BY g.name, f.version, f.platform;
 
+-- name: RubyGemsListedSize :one
+-- How many files RubyGemsListed answers and how long their texts are, but for the MD5s, which all have one length: what a build charges to
+-- the replica's memory before it reads them (Q-GEMS-38490).
+SELECT count(*)::bigint AS files,
+       COALESCE(sum(octet_length(g.name_fold) + octet_length(g.name) + octet_length(f.version) + octet_length(f.platform)), 0)::bigint AS texts
+FROM rubygems_files f
+JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
+WHERE f.repo_id = sqlc.arg(repo_id)::bigint AND f.state = 'live' AND NOT f.yanked AND NOT f.unread;
+
 -- name: RubyGemsSpec :many
 -- A live file with its kept specification, for its .rz (R-GEMS-006); none for a file Quader did not read.
 SELECT g.name, f.sha256, f.size, f.prerelease, f.spec::text AS spec, f.info_line, f.attestations, f.yanked,

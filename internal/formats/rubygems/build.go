@@ -170,14 +170,29 @@ type mstate struct {
 	hasVersions bool
 }
 
-// readStates reads the members' stored states.
-func readStates(ctx context.Context, st Store, ms []BuildMember) ([]mstate, error) {
+// readStates reads the members' stored states. A run gives mem, which charges the files of a member before they are read, for one
+// statement a member; a request, which reads them each time, charges them once they are read.
+func readStates(ctx context.Context, st Store, ms []BuildMember, mem *workmem.Meter) ([]mstate, error) {
 	out := make([]mstate, len(ms))
 	for i, m := range ms {
 		out[i].m = m
+		if mem != nil {
+			files, texts, err := st.ListedSize(ctx, m.Ref.ID)
+			if err != nil {
+				return nil, err
+			}
+			if err := mem.Add(files*buildListedCost + texts); err != nil {
+				return nil, err
+			}
+		}
 		ls, err := st.Listed(ctx, m.Ref.ID)
 		if err != nil {
 			return nil, err
+		}
+		if mem == nil {
+			if err := chargeListed(ctx, ls); err != nil {
+				return nil, err
+			}
 		}
 		out[i].listed = ls
 		if m.local() {
@@ -303,8 +318,11 @@ func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, whol
 			return err
 		}
 	}
+	workmem.Last(ctx).Release() // the run reads no upstream any more
+	mem := workmem.NewMeter(ctx, buildChargeStep)
+	defer mem.Release()
 	started := time.Now()
-	states, err := readStates(ctx, st, r.Members)
+	states, err := readStates(ctx, st, r.Members, mem)
 	if err != nil {
 		return err
 	}
@@ -319,12 +337,9 @@ func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, whol
 	}
 	b := &builder{
 		st: st, repo: r.Ref, keepsPackage: r.KeepsPackage, ms: states, old: old, cfg: cfg, now: now.UTC(),
-		mem: workmem.NewMeter(ctx, buildChargeStep), links: workmem.NewMeter(ctx, buildChargeStep),
+		mem: mem, links: workmem.NewMeter(ctx, buildChargeStep),
 	}
 	defer b.close() // after PutBuild has read the files
-	if err := chargeStates(b.mem, states); err != nil {
-		return err
-	}
 	nb, files, ns, err := b.run(ctx)
 	if err != nil {
 		return failBuild(ctx, st, repoID, fp, err)

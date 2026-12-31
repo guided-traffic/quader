@@ -19,11 +19,13 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob/indexjobtest"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // memberFiles holds the files of local members, "<key>/<path>", and allows every package to every member.
@@ -501,4 +503,37 @@ func noise(seed, n int) string {
 		b[i] = 'a' + byte(r.IntN(26))
 	}
 	return string(b)
+}
+
+// TestR_ARCH_005_ALocalMembersFileIsChargedWhileItIsMerged (step 4, Q-ARCH-192350): the file of a local member a virtual build reads counts
+// against the replica's memory until its list is merged. Unit tier, microseconds; two members with one package each.
+func TestR_ARCH_005_ALocalMembersFileIsChargedWhileItIsMerged(t *testing.T) {
+	files := memberFiles{}
+	onePackage(files, "a")
+	onePackage(files, "b")
+	vb, in := virtualOf(repodata.DefaultLimits(), files)
+	var l formattest.JobLedger
+	held := []int64{}
+	seen := memberSees{memberFiles: files, allowed: func() { held = append(held, l.Held) }}
+	vb.x.Virtual = seen
+	ctx := workmem.WithLast(l.In(t.Context()))
+	var out repodata.Chunker
+	out.To = func([]byte, int) error { return nil }
+	if _, err := vb.primary(ctx, "", in, &unreadEntries{}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(held) != 2 || held[0] < int64(len(files["a/primary.xml"])) || held[1] != held[0] || l.Held != 0 {
+		t.Errorf("held %v while the members were merged and %d after", held, l.Held)
+	}
+}
+
+// memberSees is memberFiles whose answer about a package calls allowed.
+type memberSees struct {
+	memberFiles
+	allowed func()
+}
+
+func (m memberSees) Allowed(ctx context.Context, id int64, name string) (map[string]bool, error) {
+	m.allowed()
+	return m.memberFiles.Allowed(ctx, id, name)
 }

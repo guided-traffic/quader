@@ -1,9 +1,9 @@
 package proxy
 
 import (
+	"bytes"
 	"context"
 	"errors"
-	"io"
 	"net/http"
 	"net/url"
 	"sync/atomic"
@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // DiscoveryDocumentMaxBytes bounds the body of a discovery request that names no bound of its own (Q-REPO-152): the largest page
@@ -248,8 +249,19 @@ func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror 
 	if limit <= 0 {
 		limit = DiscoveryDocumentMaxBytes
 	}
-	data, err := io.ReadAll(&limitReader{r: body, max: limit})
+	// What is held of the answer is charged to the work that asks, before it is held, and stays charged when it is handed out: until that
+	// work is handed the next, or ends (workmem.Take, architecture.md Q-ARCH-192350).
+	room := workmem.NewMeter(ctx, 1)
+	data, err := room.ReadAll(&limitReader{r: body, max: limit}, announcedLength(req, resp, limit))
+	kept := false
+	defer func() {
+		if !kept {
+			room.Release()
+		}
+	}()
 	switch {
+	case isServerBusy(err):
+		return nil, err // the replica's memory: nothing about the upstream
 	case errors.Is(err, errTooLargeBody):
 		return nil, withExchange(sizeLimit{bytes: limit, of: limitFormat}.refusal(rem, false, -1),
 			Exchange{Step: remotecuration.StepBody, Address: addressOf(g.URL), Status: resp.StatusCode})
@@ -259,10 +271,23 @@ func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror 
 		return nil, offlineCut(rem) // the switch took hold during the transfer: the pass plans nothing from what arrived (Q-REPO-606)
 	}
 	if rl, ok := upstream.RateLimitOf(resp.StatusCode, resp.Header, data[:min(len(data), upstream.SlowDownSniffBytes)], e.now()); ok {
-		rl.Address, rl.Body = answeredAddress(resp, g.URL), data[:min(len(data), excerptBytes)]
+		rl.Address, rl.Body = answeredAddress(resp, g.URL), bytes.Clone(data[:min(len(data), excerptBytes)])
 		return nil, &upstream.RateLimitError{RateLimit: rl, Repo: rem.Repo.Name.String()}
 	}
+	kept = true
 	return &GetResult{Status: resp.StatusCode, Header: resp.Header, Body: data}, nil
+}
+
+// announcedLength is the length the upstream states for the body that arrives, 0 for a HEAD, whose answer has none, and below 0 where it
+// states none or the length is past limit, where the read ends at it.
+func announcedLength(req *http.Request, resp *http.Response, limit int64) int64 {
+	switch {
+	case req.Method == http.MethodHead:
+		return 0
+	case resp.ContentLength > limit:
+		return -1
+	}
+	return resp.ContentLength
 }
 
 // failureOf is the error a background request of a pass returns for err: the mirror's own outcome (a rate limit of the token

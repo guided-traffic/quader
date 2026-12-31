@@ -45,6 +45,9 @@ type Store interface {
 	// Listed reads the files the repository lists, the live files that are not yanked and that Quader read, with their gems' spellings and MD5s, ordered by
 	// the gem's name in bytes: what versions, names and the specs files are rendered from (R-GEMS-005, R-GEMS-006).
 	Listed(ctx context.Context, repoID int64) ([]rows.Listed, error)
+	// ListedSize is how many files Listed answers and how many bytes of texts they have, but for the MD5s: what a build charges to the
+	// replica's memory before it reads them (Q-GEMS-38490).
+	ListedSize(ctx context.Context, repoID int64) (files, texts int64, err error)
 	// Spec reads a live file with its kept specification; found is false for a file the repository does not hold live, or did not read.
 	Spec(ctx context.Context, repoID int64, fold, version, platform string) (f rows.File, found bool, err error)
 	// ViewFiles reads the live files of package versions by their ids for the screens (R-GEMS-024): by version and platform, with the

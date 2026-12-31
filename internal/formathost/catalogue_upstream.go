@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The upstream the catalogue is lent for one call (remote-curation.md R-CUR-008, Q-CUR-13): a discover.Upstream over the remote's client
@@ -214,7 +215,7 @@ func (c *catalogueUpstream) DatedDocument(ctx context.Context, path, variant str
 		return d.doc, d.found, d.current, nil
 	}
 	c.mu.Unlock()
-	ctx = context.WithValue(ctx, catalogueFlow{}, true)
+	ctx = remembered(context.WithValue(ctx, catalogueFlow{}, true))
 	d, err := c.held(ctx, path, variant)
 	if err != nil {
 		return nil, false, false, err
@@ -232,6 +233,11 @@ func (c *catalogueUpstream) DatedDocument(ctx context.Context, path, variant str
 	c.memo[key] = d
 	c.mu.Unlock()
 	return d.doc, d.found, d.current, nil
+}
+
+// remembered is ctx for the read of a document the call remembers: its charge ends with the call, not with the next document (Q-ARCH-192350).
+func remembered(ctx context.Context) context.Context {
+	return workmem.LastOf(ctx, context.Background())
 }
 
 // Confirm implements [discover.Confirming]: one request, paid for, with the validators of the smallest copy past its period that this
@@ -265,7 +271,7 @@ func (c *catalogueUpstream) Held(ctx context.Context, path, variant string) ([]b
 
 // HeldDated implements [discover.HoldingDated]: Held with whether the copy is within its period. Confirm finds the copy.
 func (c *catalogueUpstream) HeldDated(ctx context.Context, path, variant string) (doc []byte, found, current bool, err error) {
-	d, err := c.held(ctx, path, variant)
+	d, err := c.held(remembered(ctx), path, variant)
 	if err != nil || !d.found {
 		return nil, false, false, err
 	}
@@ -355,12 +361,16 @@ func (c *catalogueUpstream) ask(ctx context.Context, path, variant string, v dis
 		return discover.KeepAnswer{}, err
 	}
 	caps := formats.RemoteCapabilities(formats.ID(c.pu.repo.Format))
-	res, err := pe.Peruse(ctx, preq, proxy.Get{
-		Max: c.max, MirrorHosts: c.pu.hosts, Ceiling: c.pu.pass.Ceiling, IfNoneMatch: v.ETag, IfModifiedSince: v.LastModified,
-		StatusOnly: statusOnly,
-		Auth:       handshakeOf(caps, &c.pu.repo, c.pu.settings, nil, c.pu.data()),
-		Exchange:   exchangerOf(caps, &c.pu.repo, c.pu.settings),
-	}, c.Document)
+	var res *proxy.GetResult
+	err = workmem.Take(ctx, func(ctx context.Context) (e error) {
+		res, e = pe.Peruse(ctx, preq, proxy.Get{
+			Max: c.max, MirrorHosts: c.pu.hosts, Ceiling: c.pu.pass.Ceiling, IfNoneMatch: v.ETag, IfModifiedSince: v.LastModified,
+			StatusOnly: statusOnly,
+			Auth:       handshakeOf(caps, &c.pu.repo, c.pu.settings, nil, c.pu.data()),
+			Exchange:   exchangerOf(caps, &c.pu.repo, c.pu.settings),
+		}, c.Document)
+		return e
+	})
 	if err != nil {
 		return discover.KeepAnswer{}, c.refusal(err)
 	}

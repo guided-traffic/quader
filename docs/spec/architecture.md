@@ -915,7 +915,7 @@ quader/
 │   ├── panics/                  # Go, Try and Contain: every goroutine of the request path and of a job, a panic logged and contained (leaf layer, R-ARCH-028)
 │   ├── syncwrite/               # the copy of a large local write, flushed every 32 MiB (leaf layer, vulnerability-scanning.md Q-VULN-225)
 │   ├── flushslot/               # the turn of a write-only buffer's flushes: one writes at a time, another waits (leaf layer, R-ARCH-032, Q-ARCH-48830)
-│   ├── workmem/                 # Charge, Meter, Scope: the work memory of a request, a remote's fetch or a job charged to its ticket of the memory guard (leaf layer, R-ARCH-005, Q-ARCH-1080, Q-ARCH-1566, Q-ARCH-179560)
+│   ├── workmem/                 # Charge, Meter, Scope, Take: the work memory of a request, a remote's fetch or a job charged to its ticket of the memory guard (leaf layer, R-ARCH-005, Q-ARCH-1080, Q-ARCH-1566, Q-ARCH-179560, Q-ARCH-192350)
 │   ├── errs/
 │   ├── observability/
 │   ├── webui/                   # the handler of an embedded build; webui/dist (package dist) embeds the main build
@@ -16575,6 +16575,7 @@ the request ends", a job's step or its run ends it.
 | Every shared reader of an archive (`Meter` of [tar.go](../../internal/formats/untrusted/tar.go), [zip.go](../../internal/formats/untrusted/zip.go), [Q-ARCH-169330](#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads)) | the names, a fixed amount per entry, a zip's extra fields and comments | a tar until its end or its close, a zip until it is closed |
 | npm's pass over a tarball and NuGet's reader ([tarball.go](../../internal/formats/npm/tarball/tarball.go), [charge.go](../../internal/formats/nuget/nupkg/charge.go), Q-NPM-33570, Q-NUGET-52770) | the same of their entries | what the read hands out, npm's list of files and NuGet's archive, until the request ends; the rest until the read ends |
 | The documentation of an Ansible collection or role (`room` of [docgen](../../internal/formats/ansible/docgen/room.go), [formats/ansible.md](formats/ansible.md#q-ans-175--the-generators-loops-ask-no-context) Q-ANS-175) | the texts it keeps, the tree of each YAML text by its indicators, a fragment of another collection by its values; the documentation it returns by its size | a tree until it is shaped; the texts and the fragments until the pass ends; what it returns until the request that stores it ends |
+| The answer of a mirror's or a catalogue's own request (`Engine.get` of [get.go](../../internal/proxy/get.go), [Q-ARCH-192350](#q-arch-192350--what-a-job-is-handed-is-charged-until-it-asks-for-the-next)) | its size, as announced or as it is read; a request without a body nothing | until the next answer is asked for, or the end of the work |
 | The `meta/runtime.yml` of an Ansible collection ([runtime.go](../../internal/formats/ansible/collection/runtime.go), Q-ANS-177) | its tree by its indicators | until its one field is read |
 
 **Measured once** (2026-12-03, macOS arm64, Go 1.27.4; `runtime.MemStats.TotalAlloc` around `manifest.Parse` with the GC off, three
@@ -21439,7 +21440,7 @@ as the request or the step that read them.
 | `Data` of apk | its reader's meter, which it leaves charged (Q-APK-83) | the fetch ends |
 | `Data` of Generic, Go, Hugging Face, Maven, OCI, Ollama, Hex's key lists | nobody: names, or one small structure within the format's bound | |
 | the addresses a fill records in the URL map | the format host | the fetch ends |
-| a stored document read whole | the bytes cache where it keeps it (at most an eighth of `proxy.metadata_cache_bytes`), else the engine, before the store is asked | the request or the step ends |
+| a stored document read whole | the bytes cache where it keeps it (at most an eighth of `proxy.metadata_cache_bytes`), else the engine, before the store is asked | the request ends, a job asks for the next ([Q-ARCH-192350](#q-arch-192350--what-a-job-is-handed-is-charged-until-it-asks-for-the-next)) |
 | an answer to a pass-through query | the engine, by its announced length or in steps of 64 KiB | the query cache has taken it; an answer the cache does not take, one above `proxy.query_cache_bytes` or of a query without a period, until the request ends |
 
 A charge without room is Quader's own refusal (Q-ARCH-1566): `503 server_busy`, no member left out of a merge, no failure of the
@@ -21482,6 +21483,10 @@ nothing there waits for a client, and a job may hold much for minutes.
   part of the run's ticket (`workmem.Scope`), which ends with the step or, at the latest, with the run. A part is a ticket of its own and
   not a list of charges in the run's: the parallel steps of one run then go past the free share one after the other, and the pass is free
   again between them for another job.
+- **What a step hands out is charged until the work asks for the next.** The answer of a request, a document or an artifact read back
+  whole stays charged when the step that read it ends, until the same work asks its upstream again, says its reading is over, or ends
+  (`workmem.Last`): a plan of a thousand documents holds one's charge, and a build that parses one after its request holds it too
+  ([Q-ARCH-192350](#q-arch-192350--what-a-job-is-handed-is-charged-until-it-asks-for-the-next)).
 - **A fetch a job starts** may go past the free share while that job does, since the job waits for it.
 - **A run that charges without steps** (an index build that holds its state until it ends) keeps the pass for as long as it holds
   anything; another flight that needs the pass waits for that run.
@@ -21493,6 +21498,48 @@ nothing there waits for a client, and a job may hold much for minutes.
   ([signatures.md](signatures.md) R-SIG-011).
 
 **Applied in the spec:** R-ARCH-005 step 4, Q-ARCH-1080, [ha-and-helm.md](ha-and-helm.md) R-HA-036.
+
+### Q-ARCH-192350 · What a job is handed is charged until it asks for the next
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-JOBREADCHARGE-1) — selected from the options below; it stands until
+the owner objects. Built: `WithLast`, `Take`, `LastRead.Release` and `Gather` of [last.go](../../internal/workmem/last.go), `Engine.get` of
+[get.go](../../internal/proxy/get.go), `passUpstream` of [mirror_host.go](../../internal/formathost/mirror_host.go), `chargeFlight` of
+[memory.go](../../internal/httpserver/memory.go).
+
+Context: a job reads its upstream one answer after the other and parses each after the step that read it has ended. The question is how
+long the bytes stay charged.
+
+| Option | For | Against |
+|---|---|---|
+| (a) To the end of the step | Nothing new | A plan of many tags would keep the charge of every manifest it has read: it holds the one pass past the free share for its whole length, or is refused and begun again from its first document |
+| **(b) Until the work asks for the next, says its reading is over, or ends (chosen)** | Counts what a reader holds as it is used everywhere: one after the other | A plan that keeps two counts one (OCI's index beside its children, at most 8 MiB); the last one stays charged until the run asks again or says its reading is over |
+| (c) Each caller charges what it keeps | Exact | Every reader of an upstream in every format, each with a charge and a release of its own |
+
+**Choice:** (b).
+
+```mermaid
+flowchart LR
+  ask[the run asks its upstream] --> back[gives back what it was handed last] --> wait[window, fetch, room] --> next[the next, charged and handed out] --> parse[parse] --> ask
+  parse -- the reading is over --> free[gives it back, builds on]
+```
+
+- **It gives back when it asks**, not when the next arrives: a run holds nothing it was handed while it waits for room, for its window or
+  for another's fetch, so two runs do not wait for each other. The builds of a virtual Debian, RPM and RubyGems repository, the parse of
+  an RPM remote's primary and the index step of a mirror give the last back where their reading ends; every other run holds it until it
+  asks again or ends.
+- **One place for each work that reads one after the other**: a job's run, each request of a mirror's pass, the index step of a pass,
+  which is a step of its own beside the head start, each package of the head start, each call of the catalogue. A fetch has none of the work
+  that started it. A document the catalogue remembers for its call stays charged until the call ends.
+- **It is charged to the run**, not to the step that ends. Where a step of the run is past the free share, the run goes past it too and takes
+  the step's place there until it holds nothing; a step goes past it with its run.
+- **A copy through a remote** reads each file as a client does, in a request or in a job; what the read of one file charges ends with it
+  (`readForCopy` of [copy_fetch.go](../../internal/formathost/copy_fetch.go)).
+- **Without room** an answer is `503 server_busy` as it is, also in the middle of a body. The time an upstream may be silent runs only
+  while a read waits for it, not while a charge waits for room.
+- **A local member's file** that RPM's build merges is charged the same way.
+
+**Applied in the spec:** Q-ARCH-179560, Q-ARCH-1080, [remote-curation.md](remote-curation.md) R-CUR-008 and Q-CUR-64,
+[formats/debian.md](formats/debian.md) Q-DEB-181, [formats/rubygems.md](formats/rubygems.md) Q-GEMS-38490, [formats/rpm.md](formats/rpm.md) H-4137.
 
 ### Q-ARCH-1570 · npm's exchange is recognised at its two places, and the router runs no handler for an unserved family
 

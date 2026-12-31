@@ -258,7 +258,7 @@ func currentBuild(ctx context.Context, rq *formats.Request, refresh []*formats.R
 	if err != nil {
 		return rows.Build{}, err
 	}
-	states, err := readStates(ctx, st, br.Members)
+	states, err := readStates(ctx, st, br.Members, nil)
 	if err != nil {
 		return rows.Build{}, err
 	}

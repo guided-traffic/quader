@@ -582,12 +582,19 @@ func (u *passUpstream) data() any {
 
 // Get implements [discover.Upstream] through [proxy.Engine.Get]: the host check, the credential rule and the background slot are
 // the engine's; a rate-limit answer is returned as the engine's typed error, which discover.AsRateLimited finds.
+//
+// Get, Document, DatedDocument and Artifact charge what they hand out to the replica's memory until the work of ctx is handed the next, and
+// every request of the upstream first gives back what the work was handed before ([workmem.Take], Q-ARCH-192350).
 func (u *passUpstream) Get(ctx context.Context, target *url.URL, accept string, max int64) (*discover.Response, error) {
-	res, err := u.m.e.Get(ctx, proxy.Get{
-		Remote: u.rem, URL: target, Accept: accept, Max: max, MirrorHosts: u.hosts, Ceiling: u.pass.Ceiling, JobID: u.pass.JobID,
-		IgnoresYield: u.pass.IgnoresYield,
-		Auth:         handshakeOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings, nil, u.data()),
-		Exchange:     exchangerOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings),
+	var res *proxy.GetResult
+	err := workmem.Take(ctx, func(ctx context.Context) (e error) {
+		res, e = u.m.e.Get(ctx, proxy.Get{
+			Remote: u.rem, URL: target, Accept: accept, Max: max, MirrorHosts: u.hosts, Ceiling: u.pass.Ceiling, JobID: u.pass.JobID,
+			IgnoresYield: u.pass.IgnoresYield,
+			Auth:         handshakeOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings, nil, u.data()),
+			Exchange:     exchangerOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings),
+		})
+		return e
 	})
 	if err != nil {
 		return nil, mapBackground(err)
@@ -599,6 +606,7 @@ var _ discover.Header = (*passUpstream)(nil)
 
 // Head implements [discover.Header]: a HEAD through [proxy.Engine.Get], with the rules of Get (signatures.md R-SIG-026).
 func (u *passUpstream) Head(ctx context.Context, target *url.URL, accept string) (*discover.Response, error) {
+	workmem.Last(ctx).Release()
 	res, err := u.m.e.Get(ctx, proxy.Get{
 		Remote: u.rem, URL: target, Method: http.MethodHead, Accept: accept, MirrorHosts: u.hosts, Ceiling: u.pass.Ceiling, JobID: u.pass.JobID,
 		IgnoresYield: u.pass.IgnoresYield,
@@ -633,14 +641,17 @@ func (u *passUpstream) DatedDocument(ctx context.Context, path, variant string) 
 	return b, found, found && d.Current(), err
 }
 
-// document is Document with the facts of the stored document: its digest, its media type and whether this call stored it. What its
-// reading charges to the replica's memory ends with it, so a plan of many documents holds one's at a time (Q-ARCH-179560).
+// document is Document with the facts of the stored document: its digest, its media type and whether this call stored it. What the fetch
+// charges to the replica's memory ends with it (Q-ARCH-179560); the bytes are charged until the work is handed the next.
 func (u *passUpstream) document(ctx context.Context, path, variant string) (*formats.RemoteDocument, []byte, bool, error) {
-	ctx, end := workmem.Scope(withBackground(ctx, u.facts()))
-	defer end()
-	p := formats.Path{Path: path}
-	rq := u.m.request(ctx, u.repo, p)
-	doc, err := (&remote{h: u.m.h, e: u.m.e}).MetadataSince(ctx, rq, p, variant, u.since)
+	workmem.Last(ctx).Release()
+	ctx = withBackground(ctx, u.facts())
+	doc, err := func() (*formats.RemoteDocument, error) {
+		ctx, end := workmem.Scope(ctx)
+		defer end()
+		p := formats.Path{Path: path}
+		return (&remote{h: u.m.h, e: u.m.e}).MetadataSince(ctx, u.m.request(ctx, u.repo, p), p, variant, u.since)
+	}()
 	return readDocument(ctx, doc, err, false)
 }
 
@@ -662,14 +673,19 @@ type storedDocument struct {
 	validators discover.Validators
 }
 
-// storedDocument is stored with the facts of the stored document; what it charges ends with it, as document's.
+// storedDocument is stored with the facts of the stored document; it charges as document does.
 func (u *passUpstream) storedDocument(ctx context.Context, path, variant string) (storedDocument, error) {
-	ctx, end := workmem.Scope(ctx)
-	defer end()
-	p := formats.Path{Path: path}
-	rq := u.m.request(ctx, u.repo, p)
-	rq.CacheView = true
-	doc, engine, err := (&remote{h: u.m.h, e: u.m.e}).since(ctx, rq, p, variant, time.Time{})
+	workmem.Last(ctx).Release()
+	var engine *proxy.Document
+	doc, err := func() (doc *formats.RemoteDocument, err error) {
+		ctx, end := workmem.Scope(ctx)
+		defer end()
+		p := formats.Path{Path: path}
+		rq := u.m.request(ctx, u.repo, p)
+		rq.CacheView = true
+		doc, engine, err = (&remote{h: u.m.h, e: u.m.e}).since(ctx, rq, p, variant, time.Time{})
+		return doc, err
+	}()
 	out := storedDocument{}
 	if out.doc, out.body, out.found, err = readDocument(ctx, doc, err, true); err != nil || !out.found {
 		return storedDocument{}, err
@@ -681,8 +697,8 @@ func (u *passUpstream) storedDocument(ctx context.Context, path, variant string)
 	return out, nil
 }
 
-// readDocument reads the bytes of a document the engine answered: a not_found, a negative entry and, unless gone counts, a document
-// the upstream deleted are found=false.
+// readDocument reads the bytes of a document the engine answered, as what the work of ctx is handed next: a not_found, a negative entry
+// and, unless gone counts, a document the upstream deleted are found=false.
 func readDocument(ctx context.Context, doc *formats.RemoteDocument, err error, gone bool) (*formats.RemoteDocument, []byte, bool, error) {
 	if err != nil {
 		if ee, ok := errs.As(err); ok && ee.Code == errs.CodeNotFound {
@@ -693,8 +709,8 @@ func readDocument(ctx context.Context, doc *formats.RemoteDocument, err error, g
 	if doc == nil || doc.Status.Negative || doc.Bytes == nil || (!gone && !doc.GoneAt.IsZero()) {
 		return nil, nil, false, nil
 	}
-	b, err := doc.Bytes(ctx)
-	if err != nil {
+	var b []byte
+	if err := workmem.Take(ctx, func(ctx context.Context) (e error) { b, e = doc.Bytes(ctx); return e }); err != nil {
 		return nil, nil, false, mapBackground(err)
 	}
 	return doc, b, true, nil
@@ -713,14 +729,18 @@ func (u *passUpstream) Artifact(ctx context.Context, path string, max int64) ([]
 	if a.Size > max {
 		return nil, true, nil
 	}
-	rc, err := a.Open(ctx)
+	var body []byte
+	err = workmem.Take(ctx, func(ctx context.Context) error {
+		rc, err := a.Open(ctx)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = rc.Close() }()
+		body, err = workmem.NewMeter(ctx, 1).ReadAll(io.LimitReader(rc, max+1), a.Size)
+		return mapBackground(err)
+	})
 	if err != nil {
 		return nil, false, err
-	}
-	defer func() { _ = rc.Close() }()
-	body, err := io.ReadAll(io.LimitReader(rc, max+1))
-	if err != nil {
-		return nil, false, mapBackground(err)
 	}
 	if int64(len(body)) > max {
 		return nil, true, nil
@@ -732,6 +752,7 @@ var _ discover.Opening = (*passUpstream)(nil)
 
 // Open implements [discover.Opening]: Artifact without reading the bytes, which the answer's Open streams from the store.
 func (u *passUpstream) Open(ctx context.Context, path string) (discover.StoredArtifact, bool, error) {
+	workmem.Last(ctx).Release()
 	f, err := u.m.fillPath(withBackground(ctx, u.facts()), u.repo, u.pass, formats.Path{Path: path})
 	if err != nil {
 		var refusal *mirror.RefusedError

@@ -312,7 +312,7 @@ func TestR_GEMS_020_AFirstBuildFetchesARemoteMembersVersions(t *testing.T) {
 		t.Fatalf("the build without the upstream: names %q after %d fetches", got, fetched)
 	}
 	states := func() []mstate {
-		ms, err := readStates(context.Background(), fx.t, BuildRepoOf(&formats.Request{Repo: &fx.repo}).Members)
+		ms, err := readStates(context.Background(), fx.t, BuildRepoOf(&formats.Request{Repo: &fx.repo}).Members, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

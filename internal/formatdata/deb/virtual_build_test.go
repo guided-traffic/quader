@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
@@ -246,5 +248,61 @@ func TestR_EP_018_TheMergedIndexOfAVirtualRepositoryNamesNoMember(t *testing.T) 
 	}
 	if len(want) != 0 || strings.Contains(doc, "team-deb") {
 		t.Errorf("the index lacks %v, or names a member:\n%s", want, doc)
+	}
+}
+
+// openedUpstream is a member's upstream whose artifact is a stream that counts what is read of each open of it.
+type openedUpstream struct {
+	pathUpstream
+	reads []int
+}
+
+var _ discover.Opening = (*openedUpstream)(nil)
+
+func (u *openedUpstream) Open(context.Context, string) (discover.StoredArtifact, bool, error) {
+	return discover.StoredArtifact{Size: int64(len(u.body)), Open: func(context.Context) (io.ReadCloser, error) {
+		u.reads = append(u.reads, 0)
+		return io.NopCloser(&countedReads{r: bytes.NewReader(u.body), n: &u.reads[len(u.reads)-1]}), nil
+	}}, true, nil
+}
+
+type countedReads struct {
+	r io.Reader
+	n *int
+}
+
+func (c *countedReads) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	*c.n += n
+	return n, err
+}
+
+// TestR_DEB_025_AMembersIndexIsStreamedIntoTheMerge (Q-DEB-181): the index of a remote member is checked against its release's digest by a
+// read of its own and then read as the merge asks for it; an index of another digest makes the member unavailable. Unit tier, microseconds;
+// an index of 20 KiB.
+func TestR_DEB_025_AMembersIndexIsStreamedIntoTheMerge(t *testing.T) {
+	const base = "main/binary-amd64/Packages"
+	body := bytes.Repeat([]byte("Package: hello\n"), 1_400)
+	part := func(sum [32]byte) (*openedUpstream, memberInput) {
+		up := &openedUpstream{pathUpstream: pathUpstream{body: body}}
+		return up, memberInput{
+			m: VirtualMember{Name: "os/debian"}, rel: rows.Release{ByHash: true}, dir: "dists/stable", up: up,
+			refs: map[string]rows.IndexRef{base: {Path: base, File: base, SHA256: sum}},
+		}
+	}
+	x := &Indexer{Remote: &RemoteJobs{}}
+	up, in := part(sha256.Sum256(body))
+	r, ok, err := x.openMemberIndex(t.Context(), in, "stable", base)
+	if err != nil || !ok || len(up.reads) != 2 || up.reads[0] != len(body) || up.reads[1] != 0 {
+		t.Fatalf("the index is open: %v %v, read %v of %d bytes", ok, err, up.reads, len(body))
+	}
+	got, err := io.ReadAll(r)
+	if err = errors.Join(err, r.Close()); err != nil || !bytes.Equal(got, body) {
+		t.Errorf("the merge reads %d of %d bytes: %v", len(got), len(body), err)
+	}
+	_, in = part([32]byte{1})
+	var me *memberError
+	if _, _, err := x.openMemberIndex(t.Context(), in, "stable", base); !errors.As(err, &me) || me.reason != ReasonMemberUnavailable {
+		t.Errorf("an index of another digest: %v", err)
 	}
 }

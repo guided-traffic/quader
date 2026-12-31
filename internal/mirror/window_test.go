@@ -258,7 +258,7 @@ func TestR_CUR_011_ARunOfTheQueueWaitsOutOnlyAShortRateLimit(t *testing.T) {
 
 // R-ARCH-005 step 4 (Q-ARCH-179560): a request whose reading finds no room in the replica's memory is repeated after a wait and is no
 // failure, in a pass and in any other run, and what a request charged and left open ends with it, so a pass over many packages holds one
-// package's at a time. Unit tier, milliseconds; a charge is a number.
+// document of one package at a time (Q-ARCH-192350). Unit tier, milliseconds; a charge is a number.
 func TestR_ARCH_005_ARequestOfAPassWaitsForMemoryAndGivesItBack(t *testing.T) {
 	busy := errs.E(errs.Unavailable, errs.CodeServerBusy, "The replica is at the limit of what its memory holds; retry.")
 	t.Run("a window", func(t *testing.T) {
@@ -286,8 +286,10 @@ func TestR_ARCH_005_ARequestOfAPassWaitsForMemoryAndGivesItBack(t *testing.T) {
 		}
 		job := &formattest.JobLedger{}
 		g.lister.planHook = func(ctx context.Context, _ string) {
-			if _, err := workmem.Charge(ctx, 10); err != nil { // never given back by its reader
-				t.Error(err)
+			for range 3 { // a plan of three documents
+				if err := workmem.Take(ctx, func(ctx context.Context) error { return workmem.Hold(ctx, 10) }); err != nil {
+					t.Error(err)
+				}
 			}
 		}
 		g.lister.planErr = func(name string, call int) error {
@@ -301,7 +303,7 @@ func TestR_ARCH_005_ARequestOfAPassWaitsForMemoryAndGivesItBack(t *testing.T) {
 			t.Fatal(err)
 		}
 		mustContain(t, "stored", g.host.stored(), "a/-/1.0.0.tgz", "b/-/1.0.0.tgz", "c/-/1.0.0.tgz")
-		if job.Charged != 40 || job.Most != 10 || job.Held != 0 {
+		if job.Charged != 120 || job.Most != 10 || job.Held != 0 {
 			t.Errorf("four plans charged %d, at most %d at once, and left %d", job.Charged, job.Most, job.Held)
 		}
 		if n := g.item(ResultFailed); n != 0 {

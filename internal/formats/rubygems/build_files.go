@@ -262,16 +262,13 @@ func servedFiles(name string, sv *servedName) []rows.Listed {
 	return out
 }
 
-// chargeStates charges the members' files a run holds.
-func chargeStates(mem *workmem.Meter, ms []mstate) error {
-	for _, s := range ms {
-		for _, l := range s.listed {
-			if err := mem.Add(int64(buildListedCost + len(l.Fold) + len(l.Name) + len(l.Version) + len(l.Platform))); err != nil {
-				return err
-			}
-		}
+// chargeListed charges the files a request read of a repository, which it holds until it ends.
+func chargeListed(ctx context.Context, ls []rows.Listed) error {
+	n := int64(len(ls)) * buildListedCost
+	for _, l := range ls {
+		n += int64(len(l.Fold) + len(l.Name) + len(l.Version) + len(l.Platform))
 	}
-	return nil
+	return workmem.Hold(ctx, n)
 }
 
 // listCost is what the entries of a list, joined by ",", cost with their text.

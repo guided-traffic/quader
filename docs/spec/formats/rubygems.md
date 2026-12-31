@@ -2701,7 +2701,7 @@ validator (H-4238).
 Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMSMEM-1) — selected from the options below; it stands until the
 owner objects. **Built:** [build_files.go](../../../internal/formats/rubygems/build_files.go), `SpecsWriter` of
 [marshal.go](../../../internal/formats/rubygems/marshal/marshal.go). Tests: unit `TestR_GEMS_020_ABuildChargesWhatItHolds`,
-`TestR_GEMS_020_TheBytesOfABuildsFiles`, `TestR_GEMS_020_AFileThatIsNotReadToItsEndLeavesNothingOpen`,
+`TestR_GEMS_020_ABuildChargesAMembersFilesBeforeItReadsThem`, `TestR_GEMS_020_TheBytesOfABuildsFiles`, `TestR_GEMS_020_AFileThatIsNotReadToItsEndLeavesNothingOpen`,
 `TestR_GEMS_006_ASpecsFileIsWrittenTupleByTuple`.
 
 Context: a run needs the versions of every name to find what changed. The six files are made of the same versions, and the store reads
@@ -2719,8 +2719,12 @@ them one after the other.
 |---|---|---|
 | a remote member's `versions` | its size, before it is read | its lines are read |
 | the versions of each name: the last build's, those read, those served | their text, 64 bytes an entry and 192 a name | the run ends |
-| a member's listed files | their text and 192 bytes a file | the run ends |
+| a member's listed files | their text and 192 bytes a file, before they are read | the run ends |
 | the names, versions and platforms a specs file links to | 96 bytes each | the file is written |
+
+A member's files are charged before they are read: a statement says how many there are and how long their texts are. A request that
+compares the members' state, or renders a local repository's lists, charges the files once it has read them: a statement more for each such
+request would cost more than it tells.
 
 A file is a plain reader that writes the next gem's part when it is read, not a goroutine behind a pipe: nothing runs on where the store
 stops reading. A run the guard refuses says nothing of the members' state, so it is not recorded as a failed build: a request goes on

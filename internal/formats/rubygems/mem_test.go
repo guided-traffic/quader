@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -25,6 +26,7 @@ import (
 // the package versions whose facts were written.
 type twin struct {
 	mu        sync.Mutex
+	listings  atomic.Int64 // the calls of Listed
 	gems      []rows.Gem
 	files     []rows.File
 	published []rows.Published
@@ -171,7 +173,20 @@ func (t *twin) SetYank(_ context.Context, _ formats.Tx, c rows.YankChange) (bool
 	return changed, nil
 }
 
+func (t *twin) ListedSize(_ context.Context, repoID int64) (files, texts int64, err error) {
+	for _, l := range t.list(repoID) {
+		files++
+		texts += int64(len(l.Fold) + len(l.Name) + len(l.Version) + len(l.Platform))
+	}
+	return files, texts, nil
+}
+
 func (t *twin) Listed(_ context.Context, repoID int64) ([]rows.Listed, error) {
+	t.listings.Add(1)
+	return t.list(repoID), nil
+}
+
+func (t *twin) list(repoID int64) []rows.Listed {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []rows.Listed
@@ -186,7 +201,7 @@ func (t *twin) Listed(_ context.Context, repoID int64) ([]rows.Listed, error) {
 		})
 	}
 	slices.SortStableFunc(out, func(a, b rows.Listed) int { return cmp.Compare(a.Name, b.Name) })
-	return out, nil
+	return out
 }
 
 func (t *twin) Spec(_ context.Context, repoID int64, fold, version, platform string) (rows.File, bool, error) {

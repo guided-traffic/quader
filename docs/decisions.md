@@ -18574,10 +18574,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-548 questions on [spec/architecture.md](spec/architecture.md).
+549 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 548 questions</summary>
+<summary>Q-ARCH: 549 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19129,6 +19129,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-179560](spec/architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard) | Every process that runs jobs has a memory guard | Decided by the development agent on 2026-12-31 | (a), no new setting. | — |
 | [Q-ARCH-180850](spec/architecture.md#q-arch-180850--a-write-that-goes-by-a-setting-shares-the-settings-lock-in-its-commit-step) | A write that goes by a setting shares the settings' lock in its commit step | Decided by the development agent on 2026-12-31 | (a). | [ADR-950](#adr-950--a-format-says-that-its-writes-hold-a-setting-of-the-repository-from-their-body-on) |
 | [Q-ARCH-192340](spec/architecture.md#q-arch-192340--what-a-fetch-keeps-until-its-commit-is-charged-until-then-and-a-stored-document-the-cache-does-not-keep-is-charged-by-the-engine) | What a fetch keeps until its commit is charged until then, and a stored document the cache does not keep is charged by the engine | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-ARCH-192350](spec/architecture.md#q-arch-192350--what-a-job-is-handed-is-charged-until-it-asks-for-the-next) | What a job is handed is charged until it asks for the next | Decided by the development agent on 2026-12-31 | (b). | — |
 
 </details>
 

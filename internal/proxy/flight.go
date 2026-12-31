@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The reasons a fetch goes on without the cross-replica lock
@@ -428,6 +429,7 @@ func (e *Engine) detached(ctx context.Context) (context.Context, context.CancelF
 	if e.o.Detach != nil {
 		base, end = e.o.Detach(base)
 	}
+	base = workmem.LastOf(base, context.Background()) // what the work that asks was handed last is not the fetch's to give back
 	c, cancel := context.WithCancel(base)
 	if e.base.Err() != nil {
 		cancel()

@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/panics"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The index step of a pass whose format reads its names out of indexes (discover.IndexLister, R-REPO-053, Q-ARCH-1483):
@@ -35,6 +36,11 @@ func (p *pass) readIndexes(ctx context.Context) error {
 	// A halt ends the read of the index in progress, which keeps what it read; the early files in flight finish as in every halt.
 	rctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	// The step holds what a request handed it after the request ended, while it parses (Q-ARCH-192350); the early fill beside it reads on
+	// its own, so what the step holds is not the run's, under which the early fill would pass the free share with it.
+	rctx, endStep := workmem.Scope(rctx)
+	defer endStep()
+	rctx = workmem.WithLast(rctx)
 	panics.Go(p.log, "the watch for the halt of a mirror's index step", func() {
 		select {
 		case <-p.th.haltCh:
@@ -65,6 +71,7 @@ func (p *pass) readIndexes(ctx context.Context) error {
 		}
 		early.offer(x)
 	}
+	workmem.Last(rctx).Release() // the indexes are read; the early fill may go on for long
 	early.end()
 	if !p.indexProgress(ctx, 0, 0) {
 		return nil
@@ -165,15 +172,22 @@ func (f *earlyFill) run(ctx context.Context) {
 		wg.Add(1)
 		panics.Go(f.p.log, "a worker of a mirror pass's early fill", func() {
 			for x := range names {
-				_ = panics.Contain(f.p.log, "the early fill of a mirrored package", func() { f.fill(ctx, x.ix, x.name) }) // the sweep fills it
+				_ = panics.Contain(f.p.log, "the early fill of a mirrored package", func() { // the sweep fills it
+					ctx, end := workmem.Scope(ctx)
+					defer end()
+					f.fill(workmem.WithLast(ctx), x.ix, x.name)
+				})
 			}
 		}, func(error) { wg.Done() })
 	}
 	defer wg.Wait()
 	defer close(names)
+	listing, end := workmem.Scope(ctx) // the reads of names, one after the other
+	defer end()
+	listing = workmem.WithLast(listing)
 	for ix := range f.indexes {
 		for after := ""; !f.stopped(ctx); {
-			list, err := f.l.MirrorIndexNames(ctx, f.up, ix, after, pageSize)
+			list, err := f.l.MirrorIndexNames(listing, f.up, ix, after, pageSize)
 			if err != nil {
 				f.p.log.Debug("the names of a read index are left to the sweep", "error", err)
 				break
@@ -245,10 +259,12 @@ type windowedUpstream struct {
 	p *pass
 }
 
-// request sends one request of the step.
+// request sends one request of the step. What the step was handed before it gives back first, and what the request hands out is the
+// step's, not the request's (Q-ARCH-192350).
 func (u windowedUpstream) request(ctx context.Context, fn func(context.Context, discover.Upstream) error) error {
+	workmem.Last(ctx).Release()
 	return u.p.callDiscovery(ctx, func(c context.Context) error {
-		return fn(c, u.p.upstream())
+		return fn(workmem.LastOf(c, ctx), u.p.upstream())
 	})
 }
 

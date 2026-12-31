@@ -2,16 +2,19 @@ package mirror
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	dto "github.com/prometheus/client_model/go"
 
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // indexLister is a scripted discover.IndexLister over the fake lister: each index lists names whose plan is the lister's.
@@ -238,4 +241,54 @@ func TestR_REPO_051_AVersionBoundWaitsForEveryIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustEqual(t, "itemsStored", res.get("itemsStored"), any(float64(3)))
+}
+
+// steadyLedger counts what is held at once, own what of it the run holds itself and not a step of it; a pass charges it from several
+// goroutines.
+type steadyLedger struct{ held, own atomic.Int64 }
+
+func (l *steadyLedger) ChargeWork(_ context.Context, n int64) (func(), error) {
+	l.held.Add(n)
+	l.own.Add(n)
+	return func() { l.held.Add(-n); l.own.Add(-n) }, nil
+}
+
+func (l *steadyLedger) ChargeScope() (workmem.Charger, func()) { return ledgerStep{l}, func() {} }
+
+// ledgerStep is a step of a [steadyLedger]; what it holds is given back by whoever charged it.
+type ledgerStep struct{ of *steadyLedger }
+
+func (s ledgerStep) ChargeWork(_ context.Context, n int64) (func(), error) {
+	s.of.held.Add(n)
+	return func() { s.of.held.Add(-n) }, nil
+}
+
+func (s ledgerStep) ChargeScope() (workmem.Charger, func()) { return s, func() {} }
+
+// TestR_ARCH_005_TheIndexStepHoldsWhatItReadLast (Q-ARCH-192350): the answer an index is read from stays charged after its request ended,
+// while the index is parsed, the next request gives it back, and the end of the step the last; the run itself holds none of it, since the
+// head start's steps run beside. Milliseconds, three indexes; a charge is a number.
+func TestR_ARCH_005_TheIndexStepHoldsWhatItReadLast(t *testing.T) {
+	g, l := indexRig(t, `{"concurrency":2}`)
+	ledger := &steadyLedger{}
+	g.host.answer = func(ctx context.Context) error {
+		if n := ledger.held.Load(); n != 0 {
+			t.Errorf("%d bytes held while the next answer is waited for", n)
+		}
+		return workmem.Hold(ctx, 10)
+	}
+	l.gets = true
+	l.read = func(_ context.Context, ix string) error {
+		if n, own := ledger.held.Load(), ledger.own.Load(); n != 10 || own != 0 {
+			t.Errorf("%d bytes held while index %s is parsed, %d by the run itself; want its 10 and 0", n, ix, own)
+		}
+		return nil
+	}
+	args, _ := json.Marshal(PassArgs{Repository: qr("npm-mirror"), RepositoryID: rigRepoID})
+	if err := g.eng.RunPass(workmem.With(t.Context(), ledger), "00000000-0000-0000-0000-000000000001", args, &result{}); err != nil {
+		t.Fatal(err)
+	}
+	if n := ledger.held.Load(); n != 0 || len(l.reads) != 3 {
+		t.Errorf("%d bytes held after the pass of %v", n, l.reads)
+	}
 }
