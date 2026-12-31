@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -83,8 +84,8 @@ func TestTheStubAnswersAsHexPm(t *testing.T) {
 	for path, want := range map[string][]byte{
 		"tarballs/acme_tiny-0.1.0.tar": hextest.Build(one), "tarballs/acme_tiny-0.2.0.tar": []byte("other"), "docs/acme_tiny-0.1.0.tar.gz": []byte("docs"),
 	} {
-		if w := get(path); w.Code != http.StatusOK || !bytes.Equal(w.Body.Bytes(), want) {
-			t.Errorf("%s: %d, %d bytes", path, w.Code, w.Body.Len())
+		if w := get(path); w.Code != http.StatusOK || !bytes.Equal(w.Body.Bytes(), want) || w.Header().Get("Content-Length") != strconv.Itoa(len(want)) {
+			t.Errorf("%s: %d, %d bytes, Content-Length %q", path, w.Code, w.Body.Len(), w.Header().Get("Content-Length"))
 		}
 	}
 	s.Drop("main", "acme_tiny", "0.1.0")

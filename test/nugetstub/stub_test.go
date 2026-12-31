@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -239,8 +240,9 @@ func TestR_NUGET_027_FlatContainer(t *testing.T) {
 	if r := f.do(http.MethodPost, base+"newtonsoft.json/index.json", nil, nil); r.status != http.StatusMethodNotAllowed {
 		t.Errorf("POST: %d, want 405", r.status)
 	}
-	if h := f.do(http.MethodHead, base+"newtonsoft.json/13.0.3/newtonsoft.json.13.0.3.nupkg", nil, nil); h.status != http.StatusOK || len(h.body) != 0 {
-		t.Errorf("HEAD: %d with %d bytes", h.status, len(h.body))
+	if h := f.do(http.MethodHead, base+"newtonsoft.json/13.0.3/newtonsoft.json.13.0.3.nupkg", nil, nil); h.status != http.StatusOK || len(h.body) != 0 ||
+		h.header.Get("Content-Length") != strconv.Itoa(len(nupkg.body)) {
+		t.Errorf("HEAD: %d with %d bytes, Content-Length %q", h.status, len(h.body), h.header.Get("Content-Length"))
 	}
 }
 

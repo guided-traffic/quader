@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -298,6 +299,7 @@ func (s *Server) serveTarball(w http.ResponseWriter, r *http.Request, rt route) 
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
+	h.Set("Content-Length", strconv.Itoa(len(data))) // as the public registry announces a file's length
 	_, _ = w.Write(data)
 }
 

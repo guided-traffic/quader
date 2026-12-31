@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -206,6 +207,24 @@ func TestTarballMatchesDocumentIntegrity(t *testing.T) {
 	}
 	if s := f.status("/" + plain + "/-/other-1.0.0.tgz"); s != 404 {
 		t.Errorf("foreign file name: %d", s)
+	}
+}
+
+// TestR_NPM_045_ATarballsAnswerAnnouncesItsLength: GET and HEAD carry the length of the tarball, above the size a server would announce
+// by itself. Unit, milliseconds, one tarball of 9 KiB.
+func TestR_NPM_045_ATarballsAnswerAnnouncesItsLength(t *testing.T) {
+	f := newFixture(t, Config{})
+	if err := f.stub.PublishPadded("acme-wide", "1.0.0", 4096); err != nil {
+		t.Fatal(err)
+	}
+	path := "/acme-wide/-/" + corpus.TarballFile("acme-wide", "1.0.0")
+	got := f.get(path)
+	want := strconv.Itoa(len(got.body))
+	if got.status != http.StatusOK || len(got.body) < 4096 || got.header.Get("Content-Length") != want {
+		t.Fatalf("GET: %d, %d bytes, Content-Length %q", got.status, len(got.body), got.header.Get("Content-Length"))
+	}
+	if head := f.do(http.MethodHead, path, nil, nil); head.status != http.StatusOK || len(head.body) != 0 || head.header.Get("Content-Length") != want {
+		t.Fatalf("HEAD: %d, %d bytes, Content-Length %q, want %s", head.status, len(head.body), head.header.Get("Content-Length"), want)
 	}
 }
 

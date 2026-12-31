@@ -13248,3 +13248,13 @@ Measured on the second development machine (`darwin/arm64`) [V]: the area takes 
 | Web unit | the row's badge with **Keep** and without it, the badge's tooltip and the sentence after **Keep** | three cases in two existing files | under 1 KB | under a second in `web` |
 
 With 25 formats the same: only a Conan version has recipe revisions.
+
+## 838. What the announced length of the stubs' files adds (SRF-STUBLENGTH-1, 2026-12-31)
+
+Measured [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/npmstub`, `test/nugetstub`, `test/hexstub` | `TestR_NPM_045_ATarballsAnswerAnnouncesItsLength`, one assertion more in a case of each of the other two | 0.01 s | the stubs' own packages | none measurable |
+
+With 25 formats the same: a stub answers as its own registry does.

@@ -22,6 +22,7 @@ import (
 	"net"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -328,14 +329,20 @@ func (g *repository) file(w http.ResponseWriter, kind, file string) {
 			if body == nil {
 				body = hextest.Build(r.Spec)
 			}
-			write(w, "application/octet-stream", body)
+			writeFile(w, body)
 			return
 		case kind == KindDocs && file == id+".tar.gz" && r.Docs != nil:
-			write(w, "application/octet-stream", r.Docs)
+			writeFile(w, r.Docs)
 			return
 		}
 	}
 	notFound(w)
+}
+
+// writeFile answers a package's file, a tarball or its documentation, with its length.
+func writeFile(w http.ResponseWriter, body []byte) {
+	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	write(w, "application/octet-stream", body)
 }
 
 // write answers a file as hex.pm's store does: an ETag beside it.

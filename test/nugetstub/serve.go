@@ -243,6 +243,9 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, rt route, m M
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
+	if rt.kind == KindNupkg {
+		h.Set("Content-Length", strconv.Itoa(len(data)))
+	}
 	_, _ = w.Write(data)
 }
 
