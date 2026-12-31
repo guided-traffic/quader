@@ -243,9 +243,8 @@ upstream metadata in HTML (PyPI simple index); Go's sumdb proxying; NuGet URLs b
   request" (package SRF-NPM-1; R-NPM-024): a remote refuses a package document of more than 50,000 versions, and versions a
   later document no longer lists are recorded as one audit event when there are more than a hundred. PyPI: "a very long version
   list of an upstream no longer slows down Terraform, PyPI, Go, Conan and CRAN remotes" (package SRF-LISTS-1; R-PYPI-013,
-  Q-ARCH-1583): a page of more than 100,000 files is refused while it is read. What stays: one page within that bound can still
-  write up to about 300,000 rows of the URL map, one statement each (derived, not run); the plan's follow-up SRF-PYPIURLMAP-1
-  takes it.
+  Q-ARCH-1583): a page of more than 100,000 files is refused while it is read. A page within that bound writes its rows of the
+  URL map up to 1,000 a statement.
 - **Module:** Language formats
 - **Location:** `internal/formats/npm/remote/check.go:182` (`readVersions`: no bound on the entries),
   `internal/formats/npm/remote.go:122` (`PrepareFill`: one mapping per version),

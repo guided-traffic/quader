@@ -53,9 +53,8 @@ that exists today and that no other module's scope names (list the directory).
   are read once, up to 100,000, and the readable ones are handed to the list, the counts, the cursor and "retry all failed"; the
   catalogue decides a name before the upstream is asked and again on the answer's name; a hidden name reads like a missing one.
   A reader of an unlisted generic remote by its level alone gets 404 from the lists. H-1722 is narrowed. What stays is H-4859: a
-  manager with a narrowed token can still start or preview a name that token does not read (left, as decided), and in the mode
-  `allExceptBlocked` asking for a version a rule blocks still asks the upstream about a name the caller may not read (the plan's
-  follow-up SRF-REQNAME-1). Not measured: a real queue near 100,000 names.
+  manager with a narrowed token can still start or preview a name that token does not read (left, as decided). An ask for a
+  version a rule blocks needs read of the name since Q-CUR-36950. Not measured: a real queue near 100,000 names.
 - **Module:** Management API handlers, files n to z
 - **Location:**
   - `internal/api/v1/remote_downloads_api.go:94-96` (`downloadReader`), `:202-216` (`downloadSetup`),

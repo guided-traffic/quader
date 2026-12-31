@@ -467,9 +467,9 @@ secrets on the bastion's disk.
   row, since it names no repository. Not run: a real client against an exhausted budget. The registry's core routes (`GET` and
   `HEAD` of `/v2/`, `/v2/_token` and `/v2/_catalog`) follow since SRF-BASTIONCORE-1 (2026-12-24, Q-BAS-599): a credential kept
   as invalid gets the Bastion's own `401` there too. Since SRF-BASTIONCOUNT-1 (2026-12-24, Q-BAS-600, Q-BAS-601) one rejected
-  credential is one failed authentication per answer period, however many requests carry it at once, which closes H-5039. What
-  stays is H-5046: where the main installation has passwords switched off, a valid token presented as a password still counts
-  one failure per token and period.
+  credential is one failed authentication per answer period, however many requests carry it at once, which closes H-5039. Since
+  SRF-BASCHECKFORM-1 (2026-12-31, Q-BAS-115890) a Bastion refuses a token presented as a password itself while the main
+  installation has passwords switched off, and counts no failure for it.
 - **Module:** Bastion
 - **Location:** `internal/bastion/engine/request.go:181` (`ServeHTTP`, default branch at 197),
   `internal/bastion/engine/write.go:19` (`write`), `internal/bastion/engine/write.go:42` (`forwardWithBody`),

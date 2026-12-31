@@ -6,6 +6,30 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 An entry whose result reaches the spec moves there and is deleted here. What the [decision pipeline](decision-pipeline.md) decided
 without him stands here the same way until its package writes the decision block; those entries say so in their title.
 
+## 2026-12-31 · What the decision pipeline decided: more rows that need no package
+
+Eight rows of [the queue](plans/security-fixes-plan.md#the-queue) were read against the code on 2026-12-31. Each holds already or
+is right as it is, so nothing is built; he can reverse any of them.
+
+- **The addresses of a PyPI page's files** are written up to 1,000 a statement (`recordMappings` of
+  `internal/proxy/metadata.go`; SRF-PYPIURLMAP-1).
+- **The owner and the name of an Ansible role** have 1 to 64 characters, a collection's two names at most 64 each, and a longer
+  one is refused before anything is looked up or stored (R-ANS-020; SRF-ANSNAMELEN-1).
+- **The limits' operations** decide the permission on the project of the path before a repository's name is looked up, and
+  whoever passes may read every repository of the project (SRF-LIMITPLACE-1).
+- **An ask for a blocked version** needs the right to download the package, and is decided before the upstream is asked
+  ([Q-CUR-36950](../spec/remote-curation.md#q-cur-36950--an-ask-needs-read-of-the-artifact-it-asks-for); SRF-REQNAME-1).
+- **The second read of an archive runs after the scanner has answered with a limit, too:** it checks the files one by one, and
+  malware found there makes the archive infected instead of not checkable (SRF-SCANSECONDREADAFTERLIMIT-1).
+- **A `HEAD` of a file that is not stored** is answered from the upstream's `HEAD`, in every format (R-REPO-025). For a
+  package's file it starts the download behind the answer (R-REPO-065); a block is applied before a byte is served
+  (SRF-HEADHELD-1).
+- **An npm address below `-/external/` at a Bastion** asks the main installation each time, which alone knows whether the
+  virtual repository still names the remote and whether the caller may read it. The answer is a `304`, and the file comes from
+  the Bastion (Q-BAS-580; SRF-BASTIONEXTERNALHIT-1).
+- **A download that ends after its remote got another address** is what SRF-ADDRREVALIDATE-1 takes; the row was named twice, and
+  SRF-ADDRESSLATEFILL-1 stays (SRF-FILLUPSTREAMMOVED-1).
+
 ## 2026-12-30 · The page of the Bastions says whose a state is, and replaced replicas are collapsed
 
 The owner, of the admin page of the Bastions: "Auf der Seite der Bastionen fehlen mir Details dazu, ob die Deployments einen
