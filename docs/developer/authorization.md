@@ -607,7 +607,9 @@ evaluator that enforces decisions, run in trace mode (R-API-034): nothing of the
   `markDecides` marks the step that refused, or the one whose source allowed; `combine` takes the first refused action in the order
   asked. `traceMissing` decides the coordinate with no repository, which is the answer for one the index does not hold, for one the
   request's endpoint hides (Q-AUTHZ-472) and for a caller who explains itself on one it may not read (`Engine.explains`): same
-  exposure, same decision, same steps.
+  exposure, same decision, same steps. `traceHidden` answers a package or a path the request's endpoint hides in a repository it shows
+  (`Engine.shows`): the exposure alone, before any grant or owner is read. `hideTarget` cuts the trace of a write on a virtual
+  repository at its `deploy-target` step where that endpoint does not show the coordinate on the target (Q-AUTHZ-53040).
 - **The service** ([explain_service.go](../../internal/authz/explain_service.go)). `Ownership.Explain` refuses an anonymous caller,
   validates the actions and the endpoint, and gates (`full`: `policies:read` and `identities:read`). The subject is the caller's own
   (`Subject.explained`: the question's endpoint, nothing renewed), another principal (`WhoResolver.Principal`, then `Who.subject`: a

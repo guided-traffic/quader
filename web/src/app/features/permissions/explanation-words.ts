@@ -90,6 +90,14 @@ export function decidingSteps(x: PermissionExplanation): readonly ExplanationSte
   return x.steps.filter((s) => s.decides);
 }
 
+/**
+ * Whether the endpoint the question was asked on decided it, which hides the package or the path (Q-AUTHZ-472), and the question names no
+ * endpoint of its own.
+ */
+export function hiddenWhereAsked(x: PermissionExplanation): boolean {
+  return x.coordinate.endpoint === null && x.steps.some((s) => s.check === 'exposure' && s.endpoint === null);
+}
+
 /** The step as one sentence of the reader's language. `x` gives the subject (a token, a visitor) and the coordinate. */
 export function stepSentence(s: ExplanationStep, x: PermissionExplanation): ValueText {
   const a = s.action ?? '';
@@ -108,6 +116,7 @@ export function stepSentence(s: ExplanationStep, x: PermissionExplanation): Valu
       if (s.reason === 'deny.endpoint_read_only') {
         return valueText((e) => $localize`:@@why.step.exposure-read-only:The endpoint ${e}:endpoint: serves content under exposure rules and takes no write.`, s.endpoint ?? '');
       }
+      if (!s.endpoint) return plain($localize`:@@why.step.exposure-asked:The endpoint you ask on does not expose it.`);
       return valueText((e) => $localize`:@@why.step.exposure-deny:The endpoint ${e}:endpoint: does not expose it: no enabled rule admits it.`, s.endpoint ?? '');
     case 'repository':
       return plain($localize`:@@why.step.repository:No repository of this name is known.`);
@@ -118,6 +127,7 @@ export function stepSentence(s: ExplanationStep, x: PermissionExplanation): Valu
         ? plain($localize`:@@why.step.gate-deny:Without read on the virtual repository nothing passes through it.`)
         : plain($localize`:@@why.step.gate-allow:Read on the virtual repository opens it; the content is decided on the member that holds it.`);
     case 'deploy-target':
+      if (s.exposure === 'hidden') return plain($localize`:@@why.step.target-hidden:A write is decided on the deployment target, which this endpoint does not show.`);
       return s.result === 'deny'
         ? plain($localize`:@@why.step.target-none:The virtual repository has no deployment target, so it takes no write.`)
         : valueText((r) => $localize`:@@why.step.target:A write is decided on the deployment target ${r}:repository:.`, s.repository ?? '');
@@ -316,7 +326,8 @@ export function explanationText(x: PermissionExplanation): string {
     const r = x.subject.projectRole;
     lines.push($localize`:@@why.text.role:Project role: ${r.role}:role: in ${r.project}:project: through ${r.via.join(', ')}:via:`);
   }
-  if (x.coordinate.endpoint === null) lines.push($localize`:@@why.text.no-endpoint:Endpoint: none, so no exposure rule was applied.`);
+  if (hiddenWhereAsked(x)) lines.push($localize`:@@why.text.asked-endpoint:Endpoint: the one you ask on.`);
+  else if (x.coordinate.endpoint === null) lines.push($localize`:@@why.text.no-endpoint:Endpoint: none, so the decision applies no exposure rule.`);
   else lines.push($localize`:@@why.text.endpoint:Endpoint: ${x.coordinate.endpoint}:endpoint:`);
   x.steps.forEach((s, i) => {
     const mark = s.decides ? ` [${$localize`:@@why.text.decides:decides`}]` : '';

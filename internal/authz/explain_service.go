@@ -68,10 +68,10 @@ type ExplainQuery struct {
 	// Principal (a reference) or TokenID (a token by its ID), at most one; neither explains the caller's own credential.
 	Principal, TokenID string
 	Repository         qname.Repo
-	// Package and Path as asked, at most one; PathPackage is the package the repository's format gives Path, completed by the API
-	// ("" for none).
-	Package, Path, PathPackage string
-	Actions                    []Action
+	// Package and Path as asked, at most one; PathPackage and PathVersion are the package and the version the repository's format gives
+	// Path, completed by the API ("" for none).
+	Package, Path, PathPackage, PathVersion string
+	Actions                                 []Action
 	// Endpoint names a configured endpoint whose exposure is applied; "" applies none.
 	Endpoint string
 }
@@ -80,7 +80,9 @@ type ExplainQuery struct {
 // everything (full: policies:read and identities:read).
 type asked struct {
 	self, full bool
-	who        *Who
+	// readOnly says that the endpoint the question was asked on has exposure rules, so it takes no write.
+	readOnly bool
+	who      *Who
 	// group is the group explained as what its membership gives.
 	group bool
 	// mapping is the stored specification of a CI mapping explained without a token.
@@ -93,7 +95,8 @@ type asked struct {
 // own credential and its own tokens; another principal needs policies:read and identities:read, another's token tokens:read as well,
 // refused with 403 before the reference is resolved, so a refused caller learns nothing of principals. A caller who explains itself
 // gets the answer of a missing repository for one it may not read, and the owners of a name only where it may read the package. Every
-// caller gets that answer for a repository the request's own endpoint hides (Q-AUTHZ-472).
+// caller gets that answer for a repository the request's own endpoint hides, the exposure alone for a package or a path it hides in one
+// it shows, no word of a deployment target it hides, and no ownership of a name on an endpoint with exposure rules (Q-AUTHZ-472).
 func (o *Ownership) Explain(ctx context.Context, idx *Index, caller Subject, eq ExplainQuery, who WhoResolver) (Explanation, error) {
 	if caller.Anonymous {
 		return Explanation{}, Unauthenticated()
@@ -102,6 +105,7 @@ func (o *Ownership) Explain(ctx context.Context, idx *Index, caller Subject, eq 
 		return Explanation{}, err
 	}
 	in := asked{full: o.e.HoldsOn(idx, caller, string(PoliciesRead)) && o.e.HoldsOn(idx, caller, string(IdentitiesRead))}
+	in.readOnly = o.e.o.Ceiling != nil && o.e.o.Ceiling.Admits(idx, caller.Endpoint, Coordinate{Repository: eq.Repository}, Deploy) == CeilingReadOnly
 	sub, err := o.explainSubject(ctx, idx, caller, eq, who, &in)
 	if err != nil {
 		return Explanation{}, err
@@ -118,15 +122,24 @@ func (o *Ownership) Explain(ctx context.Context, idx *Index, caller Subject, eq 
 		o.e.finish(idx, &out, sub, in, o.e.traceMissing(idx, sub, Coordinate{Package: eq.Package, Path: eq.Path}, eq.Actions))
 		return out, nil
 	}
-	c := Coordinate{Repository: eq.Repository, Package: o.e.normalizeName(r.Format, firstNonEmpty(eq.Package, eq.PathPackage)), Path: eq.Path}
+	c := Coordinate{
+		Repository: eq.Repository, Package: o.e.normalizeName(r.Format, firstNonEmpty(eq.Package, eq.PathPackage)), Path: eq.Path, Version: eq.PathVersion,
+	}
 	out.Coordinate.Known, out.Coordinate.Class, out.Coordinate.Format = true, r.Class, r.Format
 	out.Coordinate.Package, out.Coordinate.Path = c.Package, c.Path
 	out.Subject = o.e.subjectFor(idx, sub, in, r)
+	if !o.e.shows(idx, caller, c) {
+		o.e.finish(idx, &out, sub, in, o.e.traceHidden(idx, sub, c, eq.Actions))
+		return out, nil
+	}
 	ats := o.e.traceActions(idx, sub, c, eq.Actions)
 	if err := o.explainWrites(ctx, idx, sub, in, ats); err != nil {
 		return Explanation{}, err
 	}
 	o.e.explainExtras(idx, sub, in, r, ats)
+	for i := range ats {
+		o.e.hideTarget(idx, caller, c, &ats[i])
+	}
 	o.e.finish(idx, &out, sub, in, ats)
 	return out, nil
 }
@@ -388,6 +401,12 @@ func (e *Engine) explains(idx *Index, caller, sub Subject, in asked, name qname.
 	return len(e.ExposedOn(idx, caller, []qname.Repo{name})) > 0 && (!in.self || in.full || e.readsRepository(idx, sub, name))
 }
 
+// shows reports whether the endpoint the caller asks on shows the coordinate: its exposure admits a read of it, a package on its
+// document's path (R-EP-013). A caller without an endpoint is shown everything.
+func (e *Engine) shows(idx *Index, caller Subject, c Coordinate) bool {
+	return e.o.Ceiling == nil || e.o.Ceiling.Admits(idx, caller.Endpoint, e.atPackage(idx, c), Read) == CeilingAdmits
+}
+
 // readsRepository reports whether the subject may read the repository itself, as a listing of repositories decides it.
 func (e *Engine) readsRepository(idx *Index, sub Subject, name qname.Repo) bool {
 	return e.evaluate(idx, sub, Coordinate{Repository: name, Kind: KindMetadata, Actions: []Action{Read}}).Outcome == Allow
@@ -408,7 +427,8 @@ func (e *Engine) normalizeName(format, name string) string {
 
 // explainWrites adds the ownership check of a publish to each deploy the grants allowed on a local repository (R-AUTHZ-018), read in
 // one read-only transaction without the precheck's count and audit, and the shadowing check, which is stated and never probed: it may
-// ask an upstream (R-REPO-048).
+// ask an upstream (R-REPO-048). Asked on an endpoint with exposure rules the ownership is not read, since no publish meets the check
+// there (Q-AUTHZ-53040).
 func (o *Ownership) explainWrites(ctx context.Context, idx *Index, sub Subject, in asked, ats []actionTrace) error {
 	for i := range ats {
 		at := &ats[i]
@@ -441,6 +461,10 @@ func (o *Ownership) explainWrites(ctx context.Context, idx *Index, sub Subject, 
 // does not apply.
 func (o *Ownership) ownershipStep(ctx context.Context, idx *Index, sub Subject, in asked, c Coordinate) (ExplainStep, *Decision, error) {
 	step := ExplainStep{Check: CheckOwnership, Action: Deploy, Result: ResultSkip}
+	if in.readOnly {
+		step.Detail = "Not read here: the endpoint you ask on has exposure rules and takes no write."
+		return step, nil, nil
+	}
 	k, applies, err := o.keyFor(idx, sub, c)
 	if err != nil {
 		return step, nil, err

@@ -41,7 +41,7 @@ func (s *Server) ExplainPermissions(w http.ResponseWriter, r *http.Request) {
 }
 
 // explainQuery reads the question: a repository, at most one of package and path, at most one of principal and token. A path that is
-// not canonical is refused; a canonical one is decided on the package its format gives it (Server.checkedPath).
+// not canonical is refused; a canonical one is decided on the package and the version its format gives it.
 func (s *Server) explainQuery(r *http.Request, in gen.PermissionExplainRequest) (authz.ExplainQuery, error) {
 	var eq authz.ExplainQuery
 	repo, err := qname.ParseRepo(in.Repository)
@@ -66,8 +66,10 @@ func (s *Server) explainQuery(r *http.Request, in gen.PermissionExplainRequest) 
 		if _, err := CheckItemPath(path, PathOptions{}); err != nil {
 			return eq, err
 		}
-		it, _ := s.checkedPath(r.Context(), authz.CheckItem{Repository: repo, Path: path})
-		eq.PathPackage = it.Package
+		if s.o.Files != nil {
+			pc, _, _ := s.o.Files.ClassOf(r.Context(), repo, path)
+			eq.PathPackage, eq.PathVersion = pc.Package, pc.Version
+		}
 	}
 	return eq, nil
 }

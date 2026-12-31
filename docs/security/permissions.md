@@ -528,7 +528,8 @@ show depends on who asks about whom ([Q-AUTHZ-401](../spec/authorization.md#q-au
 | Anyone else | Another principal or token | 403 before the reference is resolved, the same for a token that does not exist, so a refused caller learns nothing of who exists |
 | A CI token | — | 403 `ci_token_restricted`, as on the rest of the management API (Q-CI-18) |
 
-On an endpoint with exposure rules, a repository the endpoint hides answers as a missing one to every row of the table
+On an endpoint with exposure rules, a repository the endpoint hides answers as a missing one to every row of the table, and a package or
+a path it hides with the exposure alone
 ([Q-AUTHZ-472](../spec/authorization.md#q-authz-472--the-endpoint-an-explanation-is-asked-on-decides-whether-the-repository-exists),
 [endpoints-and-exposure.md](endpoints-and-exposure.md#what-a-refusal-reveals)).
 

@@ -13,6 +13,7 @@ import {
   decidingSteps,
   decisionWord,
   explanationText,
+  hiddenWhereAsked,
   principalLink,
   scopeText,
   sourceLink,
@@ -110,8 +111,10 @@ interface StepView {
         <dd>
           @if (answer().coordinate.endpoint; as e) {
             <code translate="no">{{ e }}</code>
+          } @else if (hiddenWhereAsked(answer())) {
+            <ng-container i18n="@@why.fact.asked-endpoint">The one you ask on</ng-container>
           } @else {
-            <span class="muted" i18n="@@why.fact.no-endpoint">None: no exposure rule was applied</span>
+            <span class="muted" i18n="@@why.fact.no-endpoint">None: the decision applies no exposure rule</span>
           }
         </dd>
       </dl>
@@ -174,7 +177,7 @@ interface StepView {
             }
           </ul>
         }
-        @if (v.step.rule || v.step.exposure) {
+        @if (v.step.check === 'exposure' && (v.step.rule || v.step.exposure)) {
           <p class="line muted">
             @if (v.step.rule) {
               <ng-container i18n="@@why.rule">Rule</ng-container>&ngsp;<code translate="no">{{ v.step.rule }}</code>
@@ -359,6 +362,7 @@ export class Explanation {
     return scopeText(s);
   }
 
+  protected readonly hiddenWhereAsked = hiddenWhereAsked;
 
   protected async copy(kind: 'text' | 'json'): Promise<void> {
     const value = kind === 'json' ? JSON.stringify(this.answer(), null, 2) : explanationText(this.answer());

@@ -1321,8 +1321,8 @@ Priority: **MVP** · Covers: quader-only
   are computed after the filter. A holder of `repositories:read-config`, who lists and reads every
   repository without a read grant, is bound the same way (Q-EP-12): the list shows the exposed
   repositories only, and reading another one answers the `404` of a missing one. The decision explanation (R-AUTHZ-024) describes a
-  repository without an enabled rule as a missing one, for every caller
-  ([Q-AUTHZ-472](authorization.md#q-authz-472--the-endpoint-an-explanation-is-asked-on-decides-whether-the-repository-exists)). Capability operations (users, policies, settings) are not content;
+  repository without an enabled rule as a missing one, and answers a package or a path no rule exposes with the exposure alone, for
+  every caller ([Q-AUTHZ-472](authorization.md#q-authz-472--the-endpoint-an-explanation-is-asked-on-decides-whether-the-repository-exists)). Capability operations (users, policies, settings) are not content;
   they need their capability, and the endpoint's credential rules decide who can present one
   (R-EP-010).
 

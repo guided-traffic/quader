@@ -2,8 +2,10 @@ package v1
 
 import (
 	"fmt"
+	"net/http/httptest"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -68,6 +70,15 @@ func TestR_AUTHZ_023_ACheckThatNamesAPathIsDecidedOnThePackageOfThePath(t *testi
 			}
 		})
 	}
+	t.Run("R-AUTHZ-024 an explanation takes the package and the version of its path", func(t *testing.T) {
+		path := "@acme/ui/-/ui-2.0.0.tgz"
+		eq, err := s.explainQuery(httptest.NewRequest("POST", "/api/v1/authz/explain", nil), gen.PermissionExplainRequest{
+			Repository: "it/npm-path", Path: &path, Actions: []gen.PermissionExplainRequestActions{"read"},
+		})
+		if err != nil || eq.Path != path || eq.PathPackage != "@acme/ui" || eq.PathVersion != "2.0.0" {
+			t.Fatalf("%+v %v", eq, err)
+		}
+	})
 	t.Run("R-AUTHZ-023 a refused check is false whatever its grant says", func(t *testing.T) {
 		got := checkAnswers([]bool{true, true, false, false}, []bool{false, true, false, true})
 		if fmt.Sprint(got) != "[{true} {false} {false} {false}]" {

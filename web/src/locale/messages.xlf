@@ -22103,7 +22103,7 @@
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:140</note>
         <note category="location">src/app/features/login/key-failure.ts:160</note>
-        <note category="location">src/app/features/permissions/explanation.ts:367</note>
+        <note category="location">src/app/features/permissions/explanation.ts:371</note>
         <note category="location">src/app/features/repositories/downloads/download-failure.ts:107</note>
         <note category="location">src/app/shared/copy-button.ts:36</note>
         <note category="location">src/app/shared/error-notice.ts:456</note>
@@ -22117,7 +22117,7 @@
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:142</note>
         <note category="location">src/app/features/login/key-failure.ts:162</note>
-        <note category="location">src/app/features/permissions/explanation.ts:369</note>
+        <note category="location">src/app/features/permissions/explanation.ts:373</note>
         <note category="location">src/app/features/repositories/downloads/download-failure.ts:109</note>
         <note category="location">src/app/shared/copy-button.ts:39</note>
         <note category="location">src/app/shared/error-notice.ts:458</note>
@@ -31835,7 +31835,7 @@
     </unit>
     <unit id="why.step.principal-inactive">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:99</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:107</note>
       </notes>
       <segment>
         <source>The principal is disabled or locked: it holds no working credential.</source>
@@ -31843,7 +31843,7 @@
     </unit>
     <unit id="why.step.principal-anonymous">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:100</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:108</note>
       </notes>
       <segment>
         <source>An anonymous visitor: a request without a credential.</source>
@@ -31851,7 +31851,7 @@
     </unit>
     <unit id="why.step.principal-active">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:101</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:109</note>
       </notes>
       <segment>
         <source>The principal is active.</source>
@@ -31859,7 +31859,7 @@
     </unit>
     <unit id="why.step.credential-ended">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:103</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:111</note>
       </notes>
       <segment>
         <source>The token was revoked or has expired: it holds no working credential.</source>
@@ -31867,7 +31867,7 @@
     </unit>
     <unit id="why.step.credential-token">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:104</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:112</note>
       </notes>
       <segment>
         <source>The token is valid. Its scope is a ceiling over what its owner holds.</source>
@@ -31875,7 +31875,7 @@
     </unit>
     <unit id="why.step.credential-own">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:105</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:113</note>
       </notes>
       <segment>
         <source>Your own sign-in, as it asked this question.</source>
@@ -31883,7 +31883,7 @@
     </unit>
     <unit id="why.step.exposure-allow">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:107</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:115</note>
       </notes>
       <segment>
         <source>It is exposed through the endpoint <ph id="0" equiv="endpoint" disp="e"/>.</source>
@@ -31891,15 +31891,23 @@
     </unit>
     <unit id="why.step.exposure-read-only">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:109</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:117</note>
       </notes>
       <segment>
         <source>The endpoint <ph id="0" equiv="endpoint" disp="e"/> serves content under exposure rules and takes no write.</source>
       </segment>
     </unit>
+    <unit id="why.step.exposure-asked">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:119</note>
+      </notes>
+      <segment>
+        <source>The endpoint you ask on does not expose it.</source>
+      </segment>
+    </unit>
     <unit id="why.step.exposure-deny">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:111</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:120</note>
       </notes>
       <segment>
         <source>The endpoint <ph id="0" equiv="endpoint" disp="e"/> does not expose it: no enabled rule admits it.</source>
@@ -31907,7 +31915,7 @@
     </unit>
     <unit id="why.step.repository">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:113</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:122</note>
       </notes>
       <segment>
         <source>No repository of this name is known.</source>
@@ -31915,7 +31923,7 @@
     </unit>
     <unit id="why.step.anonymous-virtual">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:115</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:124</note>
       </notes>
       <segment>
         <source>An anonymous visitor reads through a virtual repository only where it and every member have public artifacts.</source>
@@ -31923,7 +31931,7 @@
     </unit>
     <unit id="why.step.gate-deny">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:118</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:127</note>
       </notes>
       <segment>
         <source>Without read on the virtual repository nothing passes through it.</source>
@@ -31931,15 +31939,23 @@
     </unit>
     <unit id="why.step.gate-allow">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:119</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:128</note>
       </notes>
       <segment>
         <source>Read on the virtual repository opens it; the content is decided on the member that holds it.</source>
       </segment>
     </unit>
+    <unit id="why.step.target-hidden">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:130</note>
+      </notes>
+      <segment>
+        <source>A write is decided on the deployment target, which this endpoint does not show.</source>
+      </segment>
+    </unit>
     <unit id="why.step.target-none">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:122</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:132</note>
       </notes>
       <segment>
         <source>The virtual repository has no deployment target, so it takes no write.</source>
@@ -31947,7 +31963,7 @@
     </unit>
     <unit id="why.step.target">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:123</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:133</note>
       </notes>
       <segment>
         <source>A write is decided on the deployment target <ph id="0" equiv="repository" disp="r"/>.</source>
@@ -31955,7 +31971,7 @@
     </unit>
     <unit id="why.step.bypass">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:125</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:135</note>
       </notes>
       <segment>
         <source>A system role holds <ph id="0" equiv="capability" disp="c"/>, which passes every check.</source>
@@ -31963,7 +31979,7 @@
     </unit>
     <unit id="why.step.metadata-read">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:129</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:139</note>
       </notes>
       <segment>
         <source>With <ph id="0" equiv="capability" disp="c"/>, the metadata of every repository is read, never an artifact.</source>
@@ -31971,7 +31987,7 @@
     </unit>
     <unit id="why.step.grant-one">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:133</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:143</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="action" disp="v"/> is granted by one source:</source>
@@ -31979,7 +31995,7 @@
     </unit>
     <unit id="why.step.grant-many">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:134</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:144</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="action" disp="v"/> is granted by <ph id="1" equiv="count" disp="n"/> sources:</source>
@@ -31987,7 +32003,7 @@
     </unit>
     <unit id="why.step.grant-conditional">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:137</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:147</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="action" disp="v"/> is granted only to a CI job whose claims render to this coordinate:</source>
@@ -31995,7 +32011,7 @@
     </unit>
     <unit id="why.step.grant-unlisted">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:139</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:149</note>
       </notes>
       <segment>
         <source>The repository is unlisted: its level reads no listing, and no grant gives it.</source>
@@ -32003,7 +32019,7 @@
     </unit>
     <unit id="why.step.grant-triggering-user">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:141</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:151</note>
       </notes>
       <segment>
         <source>The CI mappings that give <ph id="0" equiv="action" disp="v"/> here are bound to the person who started the job, who may not do it.</source>
@@ -32011,7 +32027,7 @@
     </unit>
     <unit id="why.step.grant-none">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:143</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:153</note>
       </notes>
       <segment>
         <source>No policy, project role or account grant gives <ph id="0" equiv="action" disp="v"/> here.</source>
@@ -32019,7 +32035,7 @@
     </unit>
     <unit id="why.step.scope-deny">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:146</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:156</note>
       </notes>
       <segment>
         <source>The token&apos;s scope does not admit <ph id="0" equiv="action" disp="v"/> here: a scope is a ceiling over what its owner holds.</source>
@@ -32027,7 +32043,7 @@
     </unit>
     <unit id="why.step.scope-allow">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:147</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:157</note>
       </notes>
       <segment>
         <source>The token&apos;s scope admits it.</source>
@@ -32035,7 +32051,7 @@
     </unit>
     <unit id="why.step.caps-manage">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:150</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:160</note>
       </notes>
       <segment>
         <source>A CI token never holds <ph id="0" equiv="action" disp="v"/>.</source>
@@ -32043,7 +32059,7 @@
     </unit>
     <unit id="why.step.caps">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:151</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:161</note>
       </notes>
       <segment>
         <source>The CI mapping&apos;s cap keeps what it grants to reading.</source>
@@ -32051,7 +32067,7 @@
     </unit>
     <unit id="why.step.shadowing">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:156</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:166</note>
       </notes>
       <segment>
         <source>Not checked here: the first version of a name that a remote member of a virtual repository serves needs <ph id="0" equiv="action" disp="v"/> or a covering claim.</source>
@@ -32059,7 +32075,7 @@
     </unit>
     <unit id="why.step.populate">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:161</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:171</note>
       </notes>
       <segment>
         <source>A read the cache cannot answer fetches from the upstream, which needs <ph id="0" equiv="action" disp="v"/>.</source>
@@ -32067,7 +32083,7 @@
     </unit>
     <unit id="why.step.populate-plain">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:162</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:172</note>
       </notes>
       <segment>
         <source>A read the cache cannot answer fetches from the upstream.</source>
@@ -32075,7 +32091,7 @@
     </unit>
     <unit id="why.step.level-allow">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:170</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:180</note>
       </notes>
       <segment>
         <source>The visibility level is <ph id="0" equiv="level" disp="l"/>, which admits this subject.</source>
@@ -32083,7 +32099,7 @@
     </unit>
     <unit id="why.step.level-unlisted">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:172</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:182</note>
       </notes>
       <segment>
         <source>The level is <ph id="0" equiv="level" disp="l"/>: it admits the repository&apos;s files by their paths, never a listing of it.</source>
@@ -32091,7 +32107,7 @@
     </unit>
     <unit id="why.step.level-ci">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:176</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:186</note>
       </notes>
       <segment>
         <source>The level is <ph id="0" equiv="level" disp="l"/>: it admits internal subjects only, and this CI token is not one: its CI is public, or an external user wrote its mapping or started its job.</source>
@@ -32099,7 +32115,7 @@
     </unit>
     <unit id="why.step.level-external">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:181</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:191</note>
       </notes>
       <segment>
         <source>The level is <ph id="0" equiv="level" disp="l"/>: it admits internal users only, and this subject is external.</source>
@@ -32107,7 +32123,7 @@
     </unit>
     <unit id="why.step.level-private">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:183</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:193</note>
       </notes>
       <segment>
         <source>The level is <ph id="0" equiv="level" disp="l"/>: it admits no one beyond the grants.</source>
@@ -32115,7 +32131,7 @@
     </unit>
     <unit id="why.step.level-none">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:184</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:194</note>
       </notes>
       <segment>
         <source>The level is <ph id="0" equiv="level" disp="l"/>: it admits nothing more for this subject.</source>
@@ -32123,7 +32139,7 @@
     </unit>
     <unit id="why.step.ownership-conditional">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:192</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:202</note>
       </notes>
       <segment>
         <source>Only a job of the project that claims the name publishes it; a token of the job answers for one job.</source>
@@ -32131,7 +32147,7 @@
     </unit>
     <unit id="why.step.ownership-bypass">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:196</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:206</note>
       </notes>
       <segment>
         <source>With <ph id="0" equiv="capability" disp="c"/>, any name is published, whoever owns it.</source>
@@ -32139,7 +32155,7 @@
     </unit>
     <unit id="why.step.ownership-owner">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:199</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:209</note>
       </notes>
       <segment>
         <source>An owner of the name publishes its next version. Its owners:</source>
@@ -32147,7 +32163,7 @@
     </unit>
     <unit id="why.step.ownership-owner-reserved">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:201</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:211</note>
       </notes>
       <segment>
         <source>Under the reservation <ph id="0" equiv="pattern" disp="p"/>, its owners publish a new name.</source>
@@ -32155,7 +32171,7 @@
     </unit>
     <unit id="why.step.ownership-owner-plain">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:202</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:212</note>
       </notes>
       <segment>
         <source>An owner of the name publishes its next version.</source>
@@ -32163,7 +32179,7 @@
     </unit>
     <unit id="why.step.ownership-manage">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:204</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:214</note>
       </notes>
       <segment>
         <source>With <ph id="0" equiv="action" disp="v"/>, a name is published whatever its owners.</source>
@@ -32171,7 +32187,7 @@
     </unit>
     <unit id="why.step.ownership-free">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:206</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:216</note>
       </notes>
       <segment>
         <source>Nobody owns or reserves the name: whoever may deploy publishes it.</source>
@@ -32179,7 +32195,7 @@
     </unit>
     <unit id="why.step.ownership-others-hidden">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:208</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:218</note>
       </notes>
       <segment>
         <source>The name is owned by others.</source>
@@ -32187,7 +32203,7 @@
     </unit>
     <unit id="why.step.ownership-others">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:209</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:219</note>
       </notes>
       <segment>
         <source>The name belongs to other owners:</source>
@@ -32195,7 +32211,7 @@
     </unit>
     <unit id="why.step.ownership-reserved">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:211</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:221</note>
       </notes>
       <segment>
         <source>The name lies under the reservation <ph id="0" equiv="pattern" disp="p"/>, which other owners hold:</source>
@@ -32203,7 +32219,7 @@
     </unit>
     <unit id="why.step.ownership-versions">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:213</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:223</note>
       </notes>
       <segment>
         <source>Nobody owns the name and it holds versions: its next version needs <ph id="0" equiv="action" disp="v"/>.</source>
@@ -32211,7 +32227,7 @@
     </unit>
     <unit id="why.source.via">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:220</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:230</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="source" disp="b"/>, through <ph id="1" equiv="via" disp="v"/></source>
@@ -32219,7 +32235,7 @@
     </unit>
     <unit id="why.source.project-policy">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:227</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:237</note>
       </notes>
       <segment>
         <source>The policy <ph id="0" equiv="policy" disp="n"/> of the project <ph id="1" equiv="project" disp="p"/></source>
@@ -32227,7 +32243,7 @@
     </unit>
     <unit id="why.source.policy">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:228</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:238</note>
       </notes>
       <segment>
         <source>The global policy <ph id="0" equiv="policy" disp="n"/></source>
@@ -32235,7 +32251,7 @@
     </unit>
     <unit id="why.source.role">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:230</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:240</note>
       </notes>
       <segment>
         <source>The role <ph id="0" equiv="role" disp="r"/> in the project <ph id="1" equiv="project" disp="p"/></source>
@@ -32243,7 +32259,7 @@
     </unit>
     <unit id="why.source.account">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:232</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:242</note>
       </notes>
       <segment>
         <source>The repository&apos;s own service account <ph id="0" equiv="account" disp="n"/></source>
@@ -32251,7 +32267,7 @@
     </unit>
     <unit id="why.source.system-role">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:234</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:244</note>
       </notes>
       <segment>
         <source>The system role <ph id="0" equiv="role" disp="r"/></source>
@@ -32259,7 +32275,7 @@
     </unit>
     <unit id="why.source.capability">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:236</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:246</note>
       </notes>
       <segment>
         <source>The capability <ph id="0" equiv="capability" disp="c"/></source>
@@ -32267,7 +32283,7 @@
     </unit>
     <unit id="why.source.visibility">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:238</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:248</note>
       </notes>
       <segment>
         <source>The visibility level <ph id="0" equiv="level" disp="l"/></source>
@@ -32275,7 +32291,7 @@
     </unit>
     <unit id="why.source.ci-inline-template">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:243</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:253</note>
       </notes>
       <segment>
         <source>Inline grant <ph id="0" equiv="ordinal" disp="n"/> of the CI mapping, rendered from a job&apos;s claims: <ph id="1" equiv="template" disp="t"/></source>
@@ -32283,7 +32299,7 @@
     </unit>
     <unit id="why.source.ci-inline">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:247</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:257</note>
       </notes>
       <segment>
         <source>Inline grant <ph id="0" equiv="ordinal" disp="n"/> of the CI mapping</source>
@@ -32291,7 +32307,7 @@
     </unit>
     <unit id="why.source.ownership">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:249</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:259</note>
       </notes>
       <segment>
         <source>An owner of the name or its reservation</source>
@@ -32299,7 +32315,7 @@
     </unit>
     <unit id="why.text.principals">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:314</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:324</note>
       </notes>
       <segment>
         <source>Principals: <ph id="0" equiv="list" disp="x.subject.principals.join(&apos;, &apos;) || &apos;—&apos;"/></source>
@@ -32307,23 +32323,31 @@
     </unit>
     <unit id="why.text.role">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:317</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:327</note>
       </notes>
       <segment>
         <source>Project role: <ph id="0" equiv="role" disp="r.role"/> in <ph id="1" equiv="project" disp="r.project"/> through <ph id="2" equiv="via" disp="r.via.join(&apos;, &apos;)"/></source>
       </segment>
     </unit>
-    <unit id="why.text.no-endpoint">
+    <unit id="why.text.asked-endpoint">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:319</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:329</note>
       </notes>
       <segment>
-        <source>Endpoint: none, so no exposure rule was applied.</source>
+        <source>Endpoint: the one you ask on.</source>
+      </segment>
+    </unit>
+    <unit id="why.text.no-endpoint">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:330</note>
+      </notes>
+      <segment>
+        <source>Endpoint: none, so the decision applies no exposure rule.</source>
       </segment>
     </unit>
     <unit id="why.text.endpoint">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:320</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:331</note>
       </notes>
       <segment>
         <source>Endpoint: <ph id="0" equiv="endpoint" disp="x.coordinate.endpoint"/></source>
@@ -32331,7 +32355,7 @@
     </unit>
     <unit id="why.text.decides">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:322</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:333</note>
       </notes>
       <segment>
         <source>decides</source>
@@ -32339,7 +32363,7 @@
     </unit>
     <unit id="why.text.epoch">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:329</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:340</note>
       </notes>
       <segment>
         <source>Answered at epoch <ph id="0" equiv="epoch" disp="x.epoch"/>.</source>
@@ -32347,7 +32371,7 @@
     </unit>
     <unit id="token-table.scope.admin">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:368</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:379</note>
         <note category="location">src/app/shared/access/token-table.ts:24</note>
       </notes>
       <segment>
@@ -32356,7 +32380,7 @@
     </unit>
     <unit id="token-table.scope.inherit">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:369</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:380</note>
         <note category="location">src/app/shared/access/token-table.ts:25</note>
       </notes>
       <segment>
@@ -32365,7 +32389,7 @@
     </unit>
     <unit id="token-table.scope.none">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:370</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:381</note>
         <note category="location">src/app/shared/access/token-table.ts:28</note>
       </notes>
       <segment>
@@ -32374,7 +32398,7 @@
     </unit>
     <unit id="why.scope.grants">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:371</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:382</note>
       </notes>
       <segment>
         <source>Repository grants: <ph id="0" equiv="count" disp="s.grants"/></source>
@@ -32382,7 +32406,7 @@
     </unit>
     <unit id="why.scope.system">
       <notes>
-        <note category="location">src/app/features/permissions/explanation-words.ts:372</note>
+        <note category="location">src/app/features/permissions/explanation-words.ts:383</note>
       </notes>
       <segment>
         <source>system: <ph id="0" equiv="list" disp="s.system.join(&apos;, &apos;)"/></source>
@@ -32390,7 +32414,7 @@
     </unit>
     <unit id="why.conditional-note">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:57,60</note>
+        <note category="location">src/app/features/permissions/explanation.ts:58,61</note>
       </notes>
       <segment>
         <source> Some of the mapping&apos;s jobs may hold it: a grant renders from the job&apos;s claims. The answer for one job needs one of its tokens. </source>
@@ -32398,7 +32422,7 @@
     </unit>
     <unit id="why.every-check">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:66</note>
+        <note category="location">src/app/features/permissions/explanation.ts:67</note>
       </notes>
       <segment>
         <source>Every check</source>
@@ -32406,7 +32430,7 @@
     </unit>
     <unit id="why.fact.principals">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:78,80</note>
+        <note category="location">src/app/features/permissions/explanation.ts:79,81</note>
       </notes>
       <segment>
         <source>Principals</source>
@@ -32414,7 +32438,7 @@
     </unit>
     <unit id="why.fact.no-principals">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:88,91</note>
+        <note category="location">src/app/features/permissions/explanation.ts:89,92</note>
       </notes>
       <segment>
         <source>None</source>
@@ -32422,7 +32446,7 @@
     </unit>
     <unit id="why.fact.role">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:92,94</note>
+        <note category="location">src/app/features/permissions/explanation.ts:93,95</note>
       </notes>
       <segment>
         <source>Project role</source>
@@ -32430,7 +32454,7 @@
     </unit>
     <unit id="why.fact.role-value">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:94,95</note>
+        <note category="location">src/app/features/permissions/explanation.ts:95,96</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.role }}"/></pc> in <pc id="2" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;[&apos;/projects&apos;, r.project, &apos;members&apos;]&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/a&gt;"><ph id="3" equiv="INTERPOLATION_1" disp="{{ r.project }}"/></pc>, through <ph id="4" equiv="INTERPOLATION_2" disp="{{ r.via.join(&apos;, &apos;) }}"/></source>
@@ -32438,7 +32462,7 @@
     </unit>
     <unit id="why.fact.token">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:98,99</note>
+        <note category="location">src/app/features/permissions/explanation.ts:99,100</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -32446,7 +32470,7 @@
     </unit>
     <unit id="why.fact.scope">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:102,103</note>
+        <note category="location">src/app/features/permissions/explanation.ts:103,104</note>
       </notes>
       <segment>
         <source>Scope</source>
@@ -32454,7 +32478,7 @@
     </unit>
     <unit id="why.fact.project-identity">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:106,107</note>
+        <note category="location">src/app/features/permissions/explanation.ts:107,108</note>
       </notes>
       <segment>
         <source>CI project</source>
@@ -32462,23 +32486,31 @@
     </unit>
     <unit id="why.fact.endpoint">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:109,111</note>
+        <note category="location">src/app/features/permissions/explanation.ts:110,112</note>
       </notes>
       <segment>
         <source>Endpoint</source>
       </segment>
     </unit>
-    <unit id="why.fact.no-endpoint">
+    <unit id="why.fact.asked-endpoint">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:114,117</note>
+        <note category="location">src/app/features/permissions/explanation.ts:115,117</note>
       </notes>
       <segment>
-        <source>None: no exposure rule was applied</source>
+        <source>The one you ask on</source>
+      </segment>
+    </unit>
+    <unit id="why.fact.no-endpoint">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:117,120</note>
+      </notes>
+      <segment>
+        <source>None: the decision applies no exposure rule</source>
       </segment>
     </unit>
     <unit id="why.copy-text">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:130,131</note>
+        <note category="location">src/app/features/permissions/explanation.ts:133,134</note>
       </notes>
       <segment>
         <source>Copy as text</source>
@@ -32486,7 +32518,7 @@
     </unit>
     <unit id="why.copy-json">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:134,135</note>
+        <note category="location">src/app/features/permissions/explanation.ts:137,138</note>
       </notes>
       <segment>
         <source>Copy as JSON</source>
@@ -32494,7 +32526,7 @@
     </unit>
     <unit id="why.decides">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:148,150</note>
+        <note category="location">src/app/features/permissions/explanation.ts:151,153</note>
       </notes>
       <segment>
         <source>Decides</source>
@@ -32502,7 +32534,7 @@
     </unit>
     <unit id="why.rule">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:180</note>
+        <note category="location">src/app/features/permissions/explanation.ts:183</note>
       </notes>
       <segment>
         <source>Rule</source>
@@ -32510,7 +32542,7 @@
     </unit>
     <unit id="why.steps">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:322</note>
+        <note category="location">src/app/features/permissions/explanation.ts:325</note>
       </notes>
       <segment>
         <source>The checks in the order they are evaluated</source>
@@ -32518,7 +32550,7 @@
     </unit>
     <unit id="why.every-check.count-one">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:375</note>
+        <note category="location">src/app/features/permissions/explanation.ts:379</note>
       </notes>
       <segment>
         <source>1 check led to this decision</source>
@@ -32526,7 +32558,7 @@
     </unit>
     <unit id="why.every-check.count">
       <notes>
-        <note category="location">src/app/features/permissions/explanation.ts:375</note>
+        <note category="location">src/app/features/permissions/explanation.ts:379</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> checks led to this decision</source>

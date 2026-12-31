@@ -2733,7 +2733,7 @@ Both halves are built: the effective read (#113, Q-AUTHZ-361) and the explanatio
     or `token` (the ID of a personal, technical or CI token: its owner as it is now, with the token's scope and a CI token's frozen
     grants), or neither, the caller's own credential as it authenticated the request. At most one of the two.
   - **Where**: `repository` and at most one of `package` and `path`; a path is decided on the package its format gives it, as the
-    check of R-AUTHZ-023 decides it. `endpoint` applies the exposure rules of a configured endpoint and names the rule that admits
+    check of R-AUTHZ-023 decides it, and its exposure on the version too. `endpoint` applies the exposure rules of a configured endpoint and names the rule that admits
     or the reason that hides; without it the exposure of no endpoint is applied, which the answer says.
   - **What**: `actions`, one to six of R-AUTHZ-006, each explained in full: a read as a metadata read, any other action as a write,
     as R-AUTHZ-023's check decides them.
@@ -2766,7 +2766,8 @@ Both halves are built: the effective read (#113, Q-AUTHZ-361) and the explanatio
     the allow of them all; `status` is 200, 401, 403 or 404 (R-AUTHZ-016).
   - `steps` are the checks in evaluation order: `principal` or `credential` (the state of the principal or the token), then per
     action `exposure` (only with an endpoint), `repository` (unknown), `anonymous-virtual`, `virtual-gate`, `deploy-target`
-    (`repository` names it, and the steps decided on it), `bypass` (`content:bypass`), `level` (the level and whether it reads for
+    (`repository` names it, and the steps decided on it; one the endpoint of the request hides has the `exposure` `hidden`, no
+    name and no step after it, and carries the decision), `bypass` (`content:bypass`), `level` (the level and whether it reads for
     the subject), `metadata-read`, `grant` (every source that gives the action, also after the first: `policy` with `via`, the
     principal of the set its entry names; `role` with `via`, the member it came through; `account`, the repository's own service
     account, R-AUTHZ-039; `ci-inline` with its `ordinal` and `ownership` mode), `scope` (a token's ceiling, R-AUTHZ-013), `ci-caps`
@@ -2790,7 +2791,9 @@ Both halves are built: the effective read (#113, Q-AUTHZ-361) and the explanatio
     package (R-API-048); a reservation's pattern is named, as the 403 of a publish names it.
   - **From where** ([Q-AUTHZ-472](#q-authz-472--the-endpoint-an-explanation-is-asked-on-decides-whether-the-repository-exists)). A
     repository that the endpoint the request came on does not expose gets that same answer of a missing one, for every caller,
-    administrators included, and for every subject (R-EP-013, R-EP-014). The question's `endpoint` does not lift it.
+    administrators included, and for every subject (R-EP-013, R-EP-014). Inside one it exposes, a package or a path it hides is
+    answered with the exposure alone, and a deployment target it hides is not named. The ownership of a name is not read on an
+    endpoint with exposure rules. The question's `endpoint` lifts none of these.
   - Explanations contain no token values and no claims beyond the issuance record (R-CI-020). An explanation contacts no
     upstream, records no audit event and is not counted in `quader_authz_decisions`; its ownership step reads without the
     precheck's count and audit. The work of one is bounded: at most six evaluations of the subject on the replica's index, one
@@ -9377,7 +9380,8 @@ R-UI-020, Q-UI-323; [terraform-provider.md](terraform-provider.md) R-TFP-013.
 ### Q-AUTHZ-472 · The endpoint an explanation is asked on decides whether the repository exists
 
 Status: **Decided by the development agent** on 2026-12-24 (SR-073) — selected from the options below; it stands until the owner
-objects. Built: `Engine.explains` of [explain_service.go](../../internal/authz/explain_service.go).
+objects. Built: `Engine.explains` and `Engine.shows` of [explain_service.go](../../internal/authz/explain_service.go),
+`Engine.traceHidden` and `Engine.hideTarget` of [explain.go](../../internal/authz/explain.go).
 
 Context: the explained subject carries the question's `endpoint`, or none, in place of the request's. So on an endpoint with exposure
 rules the explanation named class, format and grants of a repository whose list and read answer there as if it did not exist.
@@ -9392,12 +9396,13 @@ rules the explanation named class, format and grants of a repository whose list 
 
 | Endpoint | Decides |
 |---|---|
-| The one the request came on | Whether the repository exists for the asker |
+| The one the request came on | Whether the repository, the package and the path exist for the asker |
 | The one the question names | Whose exposure rules the explained decision applies; none without a name |
 
 A hidden repository is explained on the question as asked, before its format spells the package, so the answer equals a missing one's
-byte for byte. What the explanation of an exposed repository still tells is
-[H-4992](../security/endpoints-and-exposure.md#h-4992--the-explanation-of-an-exposed-repository-names-what-the-endpoint-hides-in-it).
+byte for byte. Inside a repository the endpoint exposes, a package or a path that no rule exposes is answered with the exposure alone,
+and a deployment target the endpoint hides is not named
+([Q-AUTHZ-53040](#q-authz-53040--inside-an-exposed-repository-an-explanation-tells-what-the-endpoint-it-is-asked-on-shows)).
 **Applied in the spec:** R-AUTHZ-024; [endpoints.md](endpoints.md) R-EP-014. Test:
 `TestR_AUTHZ_024_AnEndpointThatHidesARepositoryExplainsItAsMissing` (unit).
 
@@ -9749,6 +9754,34 @@ service asks by `Caller.quietly`; whether a caller may know the repository of a 
 The architecture test refuses `Decide(…).Allowed()` and `Decide(…).Outcome` in `internal/api/v1` and `internal/files`.
 
 **Applied in the spec:** R-AUTHZ-029.
+
+### Q-AUTHZ-53040 · Inside an exposed repository an explanation tells what the endpoint it is asked on shows
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-EXPLAINEP-1) — selected from the options below; it stands until the
+owner objects. **Built:** `Engine.shows` of [explain_service.go](../../internal/authz/explain_service.go), `Engine.traceHidden` and
+`Engine.hideTarget` of [explain.go](../../internal/authz/explain.go). Tests, unit:
+`TestR_AUTHZ_024_AnEndpointExplainsNoMoreOfAnExposedRepositoryThanItShows`,
+`TestR_AUTHZ_024_AnEndpointThatHidesADeploymentTargetDoesNotNameIt`.
+
+Context: an endpoint with exposure rules shows a part of a repository. The explanation names grants, owners, a reservation and whether a
+name holds versions, for whatever the question names.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The rule of Q-AUTHZ-472 one level deeper: what the endpoint of the request hides is answered with the exposure alone (chosen)** | One question to the ceiling, a read of the coordinate, for every caller and subject; decided before a grant or an owner is read | Who has to see it all asks on an endpoint without rules and names the restricted one in the question |
+| (b) The same for callers without `policies:read` | An administrator explains from everywhere | The ceiling binds administrators on every other read (Q-EP-12) |
+| (c) Only the owners and the reservation left out | More of the trace stays | The sources and their count still tell of the package |
+
+**Choice:** (a).
+
+| The question names | The endpoint of the request | The answer |
+|---|---|---|
+| A package or a path | hides it (a path of a version its rules leave out included) | One `exposure` step per action, 404 `deny.exposure`; the same for a name that exists and one that does not |
+| A write on a virtual repository | does not show the package on the deployment target | The decision stays. The `deploy-target` step carries it, with the `exposure` `hidden` and no name; no step decided there follows |
+| `deploy` on a name | has exposure rules | The ownership of the name is not read: the step is `skip`, without owners, reservation or versions, and the decision is the grants'. Such an endpoint takes no write |
+| A write on what it shows | — | Explained in full, but for the ownership of a name. That such an endpoint takes no write is told when the question names it |
+
+**Applied in the spec:** R-AUTHZ-024, Q-AUTHZ-472; [endpoints.md](endpoints.md) R-EP-014.
 
 ## What this does not cover
 

@@ -46,7 +46,7 @@ describe('The explanation (R-UI-028, R-AUTHZ-024)', () => {
     expect(text(grant)).toContain('deploy is granted by 2 sources:');
     const links = [...grant.querySelectorAll('a')].map((a) => a.getAttribute('href'));
     expect(links).toEqual(['/projects/web/members', '/projects/web/policies/team-web-publish']);
-    expect(text(root.querySelector('.facts')!)).toContain('None: no exposure rule was applied');
+    expect(text(root.querySelector('.facts')!)).toContain('None: the decision applies no exposure rule');
     await expectAccessible(root);
   });
 
@@ -111,6 +111,26 @@ describe('The words of an explanation', () => {
     expect(plainTextOf(stepSentence(reserved, x))).toBe('The name lies under the reservation @acme/*, which other owners hold:');
     const hidden = { ...reserved, ownership: { ...reserved.ownership!, owners: null, reservation: null } };
     expect(plainTextOf(stepSentence(hidden, x))).toBe('The name is owned by others.');
+  });
+
+  it('R-AUTHZ-024 the endpoint the question was asked on: a package it hides, and a deployment target it does not name', async () => {
+    const x = denied();
+    const asked = explainStep({ check: 'exposure', action: 'deploy', result: 'deny', reason: 'deny.exposure', decides: true });
+    const hides: PermissionExplanation = { ...x, reason: 'deny.exposure', status: 404, steps: [x.steps[0]!, asked] };
+    expect(plainTextOf(stepSentence(asked, x))).toBe('The endpoint you ask on does not expose it.');
+    expect(explanationText(hides)).toContain('Endpoint: the one you ask on.');
+    const target = explainStep({ check: 'deploy-target', action: 'deploy', result: 'deny', reason: 'deny.no-grant', exposure: 'hidden', decides: true });
+    expect(plainTextOf(stepSentence(target, x))).toBe('A write is decided on the deployment target, which this endpoint does not show.');
+    expect(plainTextOf(stepSentence({ ...target, exposure: null }, x))).toBe('The virtual repository has no deployment target, so it takes no write.');
+
+    const r = await renderScreen(Host);
+    r.fixture.componentInstance.answer.set(hides);
+    await settle(r.fixture);
+    expect(text(r.root.querySelector('.facts')!)).toContain('EndpointThe one you ask on');
+    r.fixture.componentInstance.answer.set({ ...x, reason: 'deny.no-grant', steps: [x.steps[0]!, target] });
+    await settle(r.fixture);
+    expect(text(r.root.querySelector('li.decides')!)).not.toContain('hidden');
+    expect(text(r.root.querySelector('.facts')!)).toContain('None: the decision applies no exposure rule');
   });
 
   it('R-UI-003 the address carries the question, and only a complete one is asked', () => {

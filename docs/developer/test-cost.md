@@ -11588,3 +11588,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/authz` | `TestR_AUTHZ_024_ACIMappingIsExplainedWithTheGrantsAnExchangeFreezes`: six mappings | under 0.01 s | literals | none measurable |
 
 With 25 formats the same: a grant's selector is read before the format is asked.
+
+## 686. What the explanation inside an exposed repository adds (SRF-EXPLAINEP-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/authz` | `TestR_AUTHZ_024_AnEndpointExplainsNoMoreOfAnExposedRepositoryThanItShows`: three callers, five endpoints; `TestR_AUTHZ_024_AnEndpointThatHidesADeploymentTargetDoesNotNameIt`: four cases | under 0.01 s each | literals | none measurable |
+| Unit, `internal/api/v1` | one question of a path in `TestR_AUTHZ_023_ACheckThatNamesAPathIsDecidedOnThePackageOfThePath` | none measurable | literals | none measurable |
+| Web unit, `explanation.spec.ts` | one `R-AUTHZ-024` test of the two sentences | 0.1 s | literals | none measurable |
+
+With 25 formats the same: the decision point asks the ceiling, not the format.

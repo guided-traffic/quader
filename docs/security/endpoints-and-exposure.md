@@ -81,8 +81,11 @@ choose another endpoint's ceiling and a decision on a detached context keeps it 
   byte for byte, for every caller, administrators included, and whatever `endpoint` the question names (`Engine.explains` in
   [explain_service.go](../../internal/authz/explain_service.go),
   [Q-AUTHZ-472](../spec/authorization.md#q-authz-472--the-endpoint-an-explanation-is-asked-on-decides-whether-the-repository-exists);
-  `TestR_AUTHZ_024_AnEndpointThatHidesARepositoryExplainsItAsMissing`). Inside an exposed repository it tells more than the endpoint
-  shows ([H-4992](#h-4992--the-explanation-of-an-exposed-repository-names-what-the-endpoint-hides-in-it)).
+  `TestR_AUTHZ_024_AnEndpointThatHidesARepositoryExplainsItAsMissing`). Inside an exposed repository it answers a package or a path
+  the endpoint hides with the exposure alone, does not name a deployment target the endpoint hides, and does not read the ownership of
+  a name (`traceHidden` and `hideTarget` in [explain.go](../../internal/authz/explain.go);
+  `TestR_AUTHZ_024_AnEndpointExplainsNoMoreOfAnExposedRepositoryThanItShows`,
+  `TestR_AUTHZ_024_AnEndpointThatHidesADeploymentTargetDoesNotNameIt`).
 
 ## What a package document reveals
 
@@ -322,21 +325,6 @@ check 35 cannot find by itself, since nothing in a route says that its document 
 formats (the rows above) serve today is in a fixture. What makes it real: such a route without the call. The checklist in
 [developer/endpoints.md](../developer/endpoints.md#extension-checklists) asks for the fixture entry, and the check fails a narrowing
 format with no virtual case and no local document at all.
-
-### H-4992 · The explanation of an exposed repository names what the endpoint hides in it
-
-Stage: `POST /api/v1/authz/explain` asked on an endpoint with exposure rules about a repository a rule exposes (`Ownership.Explain`).
-
-Live. The request's endpoint decides whether the repository exists for the asker (Q-AUTHZ-472), not what the explanation tells of it.
-Without an `endpoint` in the question, or with another one, a signed-in caller on that endpoint learns, within its own rights:
-
-| Asked about | Named, though the endpoint hides it |
-|---|---|
-| A package no rule exposes | The sources that grant the caller the action; for `deploy`, whether the name holds versions, its owners and its reservation |
-| `deploy` on an exposed virtual repository | The deployment target's name, and the caller's grants and the name's owners there |
-
-Subject: metadata the same credential reads on an endpoint without rules; no content and no version number. What makes it real: a
-leaked credential that reaches only the endpoint with rules.
 
 ### H-5269 · An operation that names a member in a state no test builds is not found
 

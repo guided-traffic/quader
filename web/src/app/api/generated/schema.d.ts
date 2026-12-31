@@ -4034,7 +4034,9 @@ export interface paths {
          *     that is not of the action form (Q-CI-18); a job's refusal is explained by a holder of `tokens:read` with the token's ID. The
          *     caller's own explanation answers a repository it may not read exactly as a missing one, and names a name's owners only where it
          *     may read the package. A repository that the endpoint the request came on does not expose is answered as a missing one to every
-         *     caller, whatever `endpoint` names. An explanation contains no token value and no claim beyond the issuance record (R-CI-020), contacts no
+         *     caller, whatever `endpoint` names; inside one it exposes, a package or a path it hides is answered with one `exposure` step per
+         *     action, and a deployment target it hides is not named: the `deploy-target` step carries the decision, without the steps
+         *     decided there. An explanation contains no token value and no claim beyond the issuance record (R-CI-020), contacts no
          *     upstream, records no audit event and counts no decision. The work is bounded: at most six evaluations of the subject on the
          *     index, one principal or token lookup, and at most two read-only transactions of a few statements (a CI mapping's row; a name's ownership).
          */
@@ -20268,14 +20270,15 @@ export interface components {
             reason: string | null;
             /** @description The step in one English sentence. */
             detail: string;
-            /** @description The repository the step is decided on where it is not the coordinate's own (a virtual repository's deployment target). */
+            /** @description The repository the step is decided on where it is not the coordinate's own (a virtual repository's deployment target); `null` in a `deploy-target` step of a repository without one, or whose target the endpoint the request came on does not show. */
             repository: string | null;
             /** @description The visibility level of a `level` step. */
             level: components["schemas"]["VisibilityLevel"] | null;
+            /** @description The endpoint of an `exposure` step; `null` where it is the one the request came on. */
             endpoint: string | null;
             /** @description The exposure rule that exposes the item, by name. */
             rule: string | null;
-            /** @description Why the endpoint exposes or hides the item, as `POST /api/v1/endpoints/{name}/exposure/check` names it. */
+            /** @description Why the endpoint exposes or hides the item, as `POST /api/v1/endpoints/{name}/exposure/check` names it; `hidden` in a `deploy-target` step whose target the endpoint the request came on does not show. */
             exposure: string | null;
             sources: components["schemas"]["ExplanationSource"][];
             ownership: components["schemas"]["ExplanationOwnership"] | null;

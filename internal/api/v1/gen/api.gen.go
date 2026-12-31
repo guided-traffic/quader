@@ -21870,10 +21870,12 @@ type ExplanationStep struct {
 	Decides bool `json:"decides"`
 
 	// Detail The step in one English sentence.
-	Detail   string  `json:"detail"`
+	Detail string `json:"detail"`
+
+	// Endpoint The endpoint of an `exposure` step; `null` where it is the one the request came on.
 	Endpoint *string `json:"endpoint"`
 
-	// Exposure Why the endpoint exposes or hides the item, as `POST /api/v1/endpoints/{name}/exposure/check` names it.
+	// Exposure Why the endpoint exposes or hides the item, as `POST /api/v1/endpoints/{name}/exposure/check` names it; `hidden` in a `deploy-target` step whose target the endpoint the request came on does not show.
 	Exposure *string `json:"exposure"`
 
 	// Level The visibility level of a `level` step.
@@ -21883,7 +21885,7 @@ type ExplanationStep struct {
 	// Reason The reason code of R-AUTHZ-029 the step gives.
 	Reason *string `json:"reason"`
 
-	// Repository The repository the step is decided on where it is not the coordinate's own (a virtual repository's deployment target).
+	// Repository The repository the step is decided on where it is not the coordinate's own (a virtual repository's deployment target); `null` in a `deploy-target` step of a repository without one, or whose target the endpoint the request came on does not show.
 	Repository *string `json:"repository"`
 
 	// Result `skip`: the check does not apply here (no level reads, ownership is not checked); `info`: a fact that decides nothing; `conditional`: only a CI job whose claims render to the coordinate holds the action.

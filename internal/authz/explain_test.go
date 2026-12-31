@@ -739,3 +739,171 @@ func TestR_AUTHZ_024_AnEndpointThatHidesARepositoryExplainsItAsMissing(t *testin
 		})
 	}
 }
+
+// TestR_AUTHZ_024_AnEndpointExplainsNoMoreOfAnExposedRepositoryThanItShows: inside a repository the endpoint exposes, a package or a path
+// no rule exposes is explained with the exposure alone, whoever asks about whom and whatever endpoint the question names (Q-AUTHZ-472,
+// R-EP-013): neither a grant nor the ownership is read, which the fixture has no database for. An exposed package, and every package
+// on an endpoint without rules, are explained in full. Unit tier, the fixture and a fake resolver, < 50 ms.
+func TestR_AUTHZ_024_AnEndpointExplainsNoMoreOfAnExposedRepositoryThanItShows(t *testing.T) {
+	f := explainFixture().repo("npm-owned", "local", "npm", `{"local":{"packageOwnership":"enforce"}}`)
+	f.policy(policyDef{name: "owned", selectors: []string{"npm-owned"}, entries: map[string][]string{idDevs: {"read", "deploy"}, idBob: {"read", "deploy"}}})
+	f.exposure(ruleDef{endpoint: "customers", name: "sdk", repo: "npm-owned", dims: ruleDims{
+		Packages: PatternLists{Include: []string{"@acme/sdk"}}, Versions: VersionLists{Range: ptr(">=2.0.0")},
+	}})
+	e := newTestEngine(t, f, func(o *Options) { o.Ceiling = exposureCeiling() })
+	o, err := NewOwnership(OwnershipOptions{Engine: e})
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx := e.Index()
+	who := &fakeWho{t: t, principals: map[string]Who{"user:bob": {Kind: principal.KindUser, ID: idBob, Name: "bob", Active: true}}}
+
+	for _, tc := range []struct {
+		name   string
+		caller Subject
+		about  string
+	}{
+		{"a plain caller about itself", aliceSub, ""},
+		{"an administrator about itself", adminSub, ""},
+		{"a holder of policies:read and identities:read about another principal", auditSub, "user:bob"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, named := range []string{"", "default", "partners", "customers"} {
+				for _, eq := range []ExplainQuery{
+					{Package: "@pay/core"},
+					{Path: "@pay/core/-/core-1.0.0.tgz", PathPackage: "@pay/core", PathVersion: "1.0.0"},
+					{Path: "@acme/sdk/-/sdk-1.9.0.tgz", PathPackage: "@acme/sdk", PathVersion: "1.9.0"},
+				} {
+					eq.Principal, eq.Repository, eq.Endpoint, eq.Actions = tc.about, qr("npm-owned"), named, []Action{Read, Deploy, Manage}
+					x := explainOf(t, o, idx, onEP(tc.caller, "customers"), eq, who)
+					if !x.Coordinate.Known || x.Decision.Outcome != DenyHidden || x.Decision.Reason != ReasonExposure || x.Status != 404 || x.Conditional {
+						t.Fatalf("endpoint %q, %+v: %+v", named, eq, x)
+					}
+					want := x.Steps[:1:1] // the principal's or the credential's
+					for _, a := range eq.Actions {
+						want = append(want, ExplainStep{
+							Check: CheckExposure, Action: a, Result: ResultDeny, Decides: true, Reason: ReasonExposure,
+							Detail: "The endpoint you ask on does not expose it.",
+						})
+					}
+					if !reflect.DeepEqual(x.Steps, want) {
+						t.Fatalf("endpoint %q, %+v:\nsteps %+v\nwant  %+v", named, eq, x.Steps, want)
+					}
+				}
+			}
+			ask := func(endpoint string, eq ExplainQuery) Explanation {
+				t.Helper()
+				eq.Principal, eq.Repository, eq.Actions = tc.about, qr("npm-owned"), []Action{Read}
+				return explainOf(t, o, idx, onEP(tc.caller, endpoint), eq, who)
+			}
+			for _, x := range []Explanation{
+				ask("customers", ExplainQuery{Package: "@acme/sdk"}),
+				ask("customers", ExplainQuery{Path: "@acme/sdk/-/sdk-2.1.0.tgz", PathPackage: "@acme/sdk", PathVersion: "2.1.0"}),
+				ask("partners", ExplainQuery{Package: "@pay/core"}),
+				ask("", ExplainQuery{Package: "@pay/core"}),
+			} {
+				if x.Decision.Outcome != Allow || stepOf(x, CheckExposure, Read) != nil {
+					t.Fatalf("%+v", x)
+				}
+			}
+			// Such an endpoint takes no write: the ownership of a name is not read on it, whatever versions of the name it shows.
+			eq := ExplainQuery{Principal: tc.about, Repository: qr("npm-owned"), Package: "@acme/sdk", Actions: []Action{Deploy}}
+			x, err := o.Explain(t.Context(), idx, onEP(tc.caller, "customers"), eq, who)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s := stepOf(x, CheckOwnership, Deploy); s == nil || s.Result != ResultSkip || s.Ownership != nil || !strings.Contains(s.Detail, "takes no write") {
+				t.Fatalf("the ownership on customers: %+v", x.Steps)
+			}
+			if _, err := o.Explain(t.Context(), idx, tc.caller, eq, who); err == nil || !strings.Contains(err.Error(), "transaction runner") {
+				t.Fatalf("asked without an endpoint the ownership is read: %v", err)
+			}
+		})
+	}
+}
+
+// TestR_AUTHZ_024_AnEndpointThatHidesADeploymentTargetDoesNotNameIt: a write on an exposed virtual repository is decided on its
+// deployment target; where the endpoint the question is asked on does not show the package there, the answer keeps the decision and
+// leaves out the target's name and every step decided on it. The step of the target then decides, conditional where a grant was. An endpoint that shows the package on the target names it. Unit tier, the fixture,
+// < 50 ms.
+func TestR_AUTHZ_024_AnEndpointThatHidesADeploymentTargetDoesNotNameIt(t *testing.T) {
+	const hidden = "A write is decided on the deployment target, which this endpoint does not show."
+	virtual := ruleDims{Packages: PatternLists{Include: []string{"@web/*"}}}
+	explain := func(t *testing.T, caller Subject, target *ruleDims) (*Ownership, *Index, Explanation) {
+		t.Helper()
+		f := explainFixture().repo("npm-front", "virtual", "npm", `{"virtual":{"members":["npm-loose"],"deployTarget":"npm-loose"}}`)
+		f.policy(policyDef{name: "front", selectors: []string{"npm-front"}, entries: map[string][]string{idDevs: {"read"}}})
+		f.policy(policyDef{name: "npm-loose-writers", selectors: []string{"npm-loose"}, entries: map[string][]string{idAlice: {"deploy"}}})
+		f.exposure(ruleDef{endpoint: "customers", name: "front", repo: "npm-front", dims: virtual})
+		if target != nil {
+			f.exposure(ruleDef{endpoint: "customers", name: "loose", repo: "npm-loose", dims: *target})
+		}
+		e := newTestEngine(t, f, func(o *Options) { o.Ceiling = exposureCeiling() })
+		o, err := NewOwnership(OwnershipOptions{Engine: e})
+		if err != nil {
+			t.Fatal(err)
+		}
+		q := ExplainQuery{Repository: qr("npm-front"), Package: "@web/ui", Actions: []Action{Read, Deploy, Overwrite}}
+		return o, e.Index(), explainOf(t, o, e.Index(), caller, q, nil)
+	}
+	names := func(x Explanation) bool { return strings.Contains(fmt.Sprintf("%+v", x.Steps), "npm-loose") }
+
+	for _, tc := range []struct {
+		name   string
+		target *ruleDims
+	}{
+		{"no rule on the target", nil},
+		{"a rule on the target that hides the package", &ruleDims{Packages: PatternLists{Include: []string{"@pay/*"}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, x := explain(t, onEP(aliceSub, "customers"), tc.target)
+			_, _, full := explain(t, aliceSub, tc.target)
+			if names(x) || !names(full) {
+				t.Fatalf("on customers %+v\nwithout an endpoint %+v", x.Steps, full.Steps)
+			}
+			if x.Status != full.Status || x.Decision.Outcome != full.Decision.Outcome || x.Decision.Reason != full.Decision.Reason {
+				t.Fatalf("decision %+v, without an endpoint %+v", x.Decision, full.Decision)
+			}
+			deploy, overwrite := x.Steps[len(x.Steps)-3], x.Steps[len(x.Steps)-1]
+			if deploy.Check != CheckDeployTarget || deploy.Action != Deploy || deploy.Result != ResultAllow || !deploy.Decides || deploy.Detail != hidden {
+				t.Fatalf("deploy ends with %+v", deploy)
+			}
+			if overwrite.Check != CheckDeployTarget || overwrite.Result != ResultDeny || overwrite.Reason != ReasonNoGrant || !overwrite.Decides || overwrite.Detail != hidden {
+				t.Fatalf("overwrite ends with %+v", overwrite)
+			}
+			if r := stepOf(x, CheckVirtualGate, Read); r == nil || !r.Decides {
+				t.Fatalf("the read %+v", r)
+			}
+		})
+	}
+
+	t.Run("an endpoint that shows the package on the target names it", func(t *testing.T) {
+		o, idx, x := explain(t, onEP(aliceSub, "customers"), &virtual)
+		if s := stepOf(x, CheckDeployTarget, Deploy); s == nil || s.Repository != "it/npm-loose" || s.Decides || stepOf(x, CheckGrant, Deploy) == nil {
+			t.Fatalf("steps %+v", x.Steps)
+		}
+		// Asked about the repository alone, the target is shown by its rule.
+		x = explainOf(t, o, idx, onEP(aliceSub, "customers"), ExplainQuery{Repository: qr("npm-front"), Actions: []Action{Deploy}}, nil)
+		if !names(x) {
+			t.Fatalf("steps %+v", x.Steps)
+		}
+	})
+
+	t.Run("a condition of the target stays without what it stands on", func(t *testing.T) {
+		o, idx, _ := explain(t, onEP(aliceSub, "customers"), nil)
+		c := Coordinate{Repository: qr("npm-front"), Package: "@web/ui"}
+		for _, result := range []string{ResultDeny, ResultConditional} {
+			at := actionTrace{action: Deploy, c: c, d: Decision{Outcome: DenyVisible, Reason: ReasonNoGrant}, steps: []ExplainStep{
+				{Check: CheckVirtualGate, Action: Deploy, Result: ResultAllow},
+				{Check: CheckDeployTarget, Action: Deploy, Result: ResultInfo, Repository: "it/npm-loose"},
+				{Check: CheckGrant, Action: Deploy, Result: result, Repository: "it/npm-loose"},
+				{Check: CheckShadowing, Action: Deploy, Result: ResultInfo},
+			}}
+			o.e.hideTarget(idx, onEP(aliceSub, "customers"), c, &at)
+			want := ExplainStep{Check: CheckDeployTarget, Action: Deploy, Result: result, Reason: ReasonNoGrant, Exposure: ExposureHidden, Detail: hidden}
+			if len(at.steps) != 2 || !reflect.DeepEqual(at.steps[1], want) {
+				t.Fatalf("%s: %+v", result, at.steps)
+			}
+		}
+	})
+}

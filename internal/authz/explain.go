@@ -64,6 +64,9 @@ const (
 	SourceKindOwnership  = "ownership"
 )
 
+// ExposureHidden is the exposure of a deploy-target step whose target the endpoint the question was asked on does not show.
+const ExposureHidden = "hidden"
+
 // ExplainSource is one source of an action in a step.
 type ExplainSource struct {
 	Kind string
@@ -104,11 +107,13 @@ type ExplainStep struct {
 	// Reason is the reason code of R-AUTHZ-029 the step gives, "" for none.
 	Reason string
 	Detail string
-	// Repository is the repository the step is decided on where it is not the coordinate's own: a virtual repository's deployment target.
+	// Repository is the repository the step is decided on where it is not the coordinate's own: a virtual repository's deployment target,
+	// "" where the endpoint the question was asked on does not show it (hideTarget).
 	Repository string
 	// Level is the visibility level of a level step.
 	Level string
 	// Endpoint, Rule and Exposure are an exposure step's: the endpoint, the rule that exposes the item and why it is exposed or hidden.
+	// Exposure is ExposureHidden in the step of a deployment target the answer does not name.
 	Endpoint, Rule, Exposure string
 	Sources                  []ExplainSource
 	Ownership                *ExplainOwnership
@@ -396,7 +401,8 @@ func (t *trace) deployTarget(name qname.Repo, ok bool) {
 		Detail: fmt.Sprintf("A write is decided on the deployment target %s.", name),
 	}
 	if !ok {
-		s.Result, s.Reason, s.Detail = ResultDeny, ReasonNoGrant, "The virtual repository has no deployment target, so it takes no write."
+		s.Result, s.Reason, s.Repository = ResultDeny, ReasonNoGrant, ""
+		s.Detail = "The virtual repository has no deployment target, so it takes no write."
 	}
 	t.add(s)
 	if ok {
@@ -546,8 +552,49 @@ func (e *Engine) traceMissing(idx *Index, sub Subject, c Coordinate, actions []A
 	return out
 }
 
+// traceHidden explains the actions on a package or a path that the endpoint the question was asked on hides inside a repository it shows
+// (Q-AUTHZ-472): the exposure alone, decided before any grant or owner is read, so a name that exists and one that does not have
+// one answer. The step names no endpoint, which would be the question's, and no rule.
+func (e *Engine) traceHidden(idx *Index, sub Subject, c Coordinate, actions []Action) []actionTrace {
+	out := make([]actionTrace, 0, len(actions))
+	for _, a := range actions {
+		out = append(out, actionTrace{
+			action: a, c: c, d: e.refusal(sub, c, nil, ReasonExposure, a, idx.label.AuthzEpoch),
+			steps: []ExplainStep{{
+				Check: CheckExposure, Action: a, Result: ResultDeny, Reason: ReasonExposure, Detail: "The endpoint you ask on does not expose it.",
+			}},
+		})
+	}
+	return out
+}
+
+// hideTarget leaves out the deployment target of a write on a virtual repository where the endpoint the question was asked on does not
+// show the coordinate c on it (Q-AUTHZ-472): its name and every step decided on it, the grants, the owners and the reservation there.
+// The decision stays, and the target's step carries it.
+func (e *Engine) hideTarget(idx *Index, caller Subject, c Coordinate, at *actionTrace) {
+	i := slices.IndexFunc(at.steps, func(s ExplainStep) bool { return s.Check == CheckDeployTarget && s.Repository != "" })
+	if i < 0 {
+		return
+	}
+	c.Repository = idx.repo(c.Repository).deployTarget
+	if e.shows(idx, caller, c) {
+		return
+	}
+	s := &at.steps[i]
+	s.Repository, s.Exposure, s.Result, s.Reason = "", ExposureHidden, ResultAllow, at.d.Reason
+	s.Detail = "A write is decided on the deployment target, which this endpoint does not show."
+	switch {
+	case slices.ContainsFunc(at.steps[i+1:], func(s ExplainStep) bool { return s.Result == ResultConditional }):
+		s.Result = ResultConditional
+	case at.d.Outcome != Allow:
+		s.Result = ResultDeny
+	}
+	at.steps = at.steps[:i+1]
+}
+
 // markDecides marks the step that decided the action: for a refusal the last step that refused, for an allow the step whose
-// source allowed it (content:bypass, a level, content:metadata-read, a grant, or for a read on a virtual repository its gate).
+// source allowed it (content:bypass, a level, content:metadata-read, a grant, a deployment target the answer does not name, or for a
+// read on a virtual repository its gate).
 func markDecides(at *actionTrace) {
 	steps := at.steps
 	if at.d.Outcome != Allow {
@@ -564,7 +611,7 @@ func markDecides(at *actionTrace) {
 			continue
 		}
 		switch steps[i].Check {
-		case CheckBypass, CheckLevel, CheckMetadataRead, CheckGrant:
+		case CheckBypass, CheckLevel, CheckMetadataRead, CheckGrant, CheckDeployTarget:
 			steps[i].Decides = true
 			return
 		case CheckVirtualGate:
