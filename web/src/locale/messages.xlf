@@ -7459,7 +7459,7 @@
     <unit id="principal-field.failed">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:429</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:643</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:645</note>
       </notes>
       <segment>
         <source>The search failed. Change the text to try again.</source>
@@ -7468,7 +7468,7 @@
     <unit id="principal-field.searching">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:430</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:644</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:646</note>
       </notes>
       <segment>
         <source>Searching…</source>
@@ -7477,7 +7477,7 @@
     <unit id="principal-field.one-match">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:437</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:666</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:668</note>
       </notes>
       <segment>
         <source>1 match.</source>
@@ -7486,7 +7486,7 @@
     <unit id="principal-field.matches">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:437</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:666</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:668</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> matches.</source>
@@ -23783,15 +23783,15 @@
     </unit>
     <unit id="group.add-member-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:166,168</note>
+        <note category="location">src/app/features/groups/group-detail.html:166,167</note>
       </notes>
       <segment>
-        <source>A user or a service account: type its name.</source>
+        <source>A user or a service account: type its name. The local administrator joins no group.</source>
       </segment>
     </unit>
     <unit id="group.add-member-submit">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:168,170</note>
+        <note category="location">src/app/features/groups/group-detail.html:169,171</note>
       </notes>
       <segment>
         <source>Add</source>
@@ -23799,7 +23799,7 @@
     </unit>
     <unit id="group.roles">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:176,177</note>
+        <note category="location">src/app/features/groups/group-detail.html:177,178</note>
       </notes>
       <segment>
         <source>System roles</source>
@@ -23807,7 +23807,7 @@
     </unit>
     <unit id="group.roles-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:178,180</note>
+        <note category="location">src/app/features/groups/group-detail.html:179,181</note>
       </notes>
       <segment>
         <source>The roles bound to this group.</source>
@@ -23815,7 +23815,7 @@
     </unit>
     <unit id="group.no-roles">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:181,183</note>
+        <note category="location">src/app/features/groups/group-detail.html:182,184</note>
       </notes>
       <segment>
         <source>No system role is bound to this group.</source>
@@ -23823,7 +23823,7 @@
     </unit>
     <unit id="group.roles-link">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:199,201</note>
+        <note category="location">src/app/features/groups/group-detail.html:200,202</note>
       </notes>
       <segment>
         <source>Manage role bindings</source>
@@ -23831,7 +23831,7 @@
     </unit>
     <unit id="group.policies">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:206,207</note>
+        <note category="location">src/app/features/groups/group-detail.html:207,208</note>
       </notes>
       <segment>
         <source>Permission policies naming this group</source>
@@ -23839,7 +23839,7 @@
     </unit>
     <unit id="group.policies-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:208,210</note>
+        <note category="location">src/app/features/groups/group-detail.html:209,211</note>
       </notes>
       <segment>
         <source>Read only: the policies that grant to this group.</source>
@@ -23847,7 +23847,7 @@
     </unit>
     <unit id="group.no-policies">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:211,213</note>
+        <note category="location">src/app/features/groups/group-detail.html:212,214</note>
       </notes>
       <segment>
         <source>No policy names this group.</source>
@@ -23855,7 +23855,7 @@
     </unit>
     <unit id="group.advanced">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:227,228</note>
+        <note category="location">src/app/features/groups/group-detail.html:228,229</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -23863,7 +23863,7 @@
     </unit>
     <unit id="group.advanced-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:229,231</note>
+        <note category="location">src/app/features/groups/group-detail.html:230,232</note>
       </notes>
       <segment>
         <source>Delete this group.</source>
@@ -23871,7 +23871,7 @@
     </unit>
     <unit id="group.delete-note">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:231,232</note>
+        <note category="location">src/app/features/groups/group-detail.html:232,233</note>
       </notes>
       <segment>
         <source>Deleting the group removes its memberships and the role bindings of the group. Policies that name it stop granting to its members.</source>
@@ -23879,7 +23879,7 @@
     </unit>
     <unit id="group.delete">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:232,233</note>
+        <note category="location">src/app/features/groups/group-detail.html:233,234</note>
       </notes>
       <segment>
         <source>Delete group</source>
@@ -23887,7 +23887,7 @@
     </unit>
     <unit id="group.loading">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:237,239</note>
+        <note category="location">src/app/features/groups/group-detail.html:238,240</note>
       </notes>
       <segment>
         <source>Loading the group.</source>
@@ -98639,7 +98639,7 @@
     </unit>
     <unit id="principal-field.none-member">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:650</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:652</note>
       </notes>
       <segment>
         <source>No member of the project matches “<ph id="0" equiv="text" disp="text"/>”.</source>
@@ -98647,7 +98647,7 @@
     </unit>
     <unit id="principal-field.none-user">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:652</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:654</note>
       </notes>
       <segment>
         <source>Nobody matches “<ph id="0" equiv="text" disp="text"/>”. A person can be found after their first sign-in.</source>
@@ -98655,7 +98655,7 @@
     </unit>
     <unit id="principal-field.none">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:653</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:655</note>
       </notes>
       <segment>
         <source>Nothing matches “<ph id="0" equiv="text" disp="text"/>”.</source>
@@ -98663,7 +98663,7 @@
     </unit>
     <unit id="principal-field.more">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:657</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:659</note>
       </notes>
       <segment>
         <source>More match. Type more of the name.</source>
@@ -98671,7 +98671,7 @@
     </unit>
     <unit id="principal-field.list">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:719</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:721</note>
       </notes>
       <segment>
         <source>Matches for <ph id="0" equiv="field" disp="this.label()"/></source>
@@ -98679,7 +98679,7 @@
     </unit>
     <unit id="principal-field.chosen">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:723</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:725</note>
       </notes>
       <segment>
         <source>Chosen for <ph id="0" equiv="field" disp="this.label()"/></source>
@@ -98687,7 +98687,7 @@
     </unit>
     <unit id="principal-field.remove">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:727</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:729</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="name" disp="this.primaryOf(c)"/></source>

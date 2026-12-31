@@ -163,7 +163,8 @@
           [exclude]="memberRefs()"
           [(value)]="newMember"
           i18n-hint="@@group.add-member-hint"
-          hint="A user or a service account: type its name."
+          hint="A user or a service account: type its name. The local administrator joins no group."
+          [localAdministrator]="false"
         />
         <button class="btn btn-confirm" type="submit" [disabled]="busy() || newMember().length === 0" [quaderBusy]="busy()" i18n="@@group.add-member-submit">Add</button>
       </form>

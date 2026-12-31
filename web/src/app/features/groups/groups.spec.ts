@@ -1,8 +1,10 @@
 import { PolicyApi } from '../../api/authz-api';
 import { IdentityApi } from '../../api/identity-api';
 import { ApiError } from '../../api/problem';
+import { SearchApi } from '../../api/search-api';
 import { FakeIdentityApi } from '../../api/testing/access-fakes';
-import { buttonByText, choosePrincipal, renderScreen, settle, text, typeInto } from '../../testing/screen';
+import { FakeSearchApi } from '../../api/testing/fakes-search';
+import { buttonByText, choosePrincipal, principalSearchAnswered, renderScreen, settle, text, typeInto, waitUntil } from '../../testing/screen';
 import { seriousViolations } from '../../testing/axe';
 import { GroupDetail } from './group-detail';
 import { GroupList } from './group-list';
@@ -43,6 +45,22 @@ describe('Groups (R-UI-025)', () => {
     const row = [...root.querySelectorAll('tbody tr')].find((r) => text(r).startsWith('sam'));
     expect(row).toBeTruthy();
     expect(text(row!)).toContain('Manual');
+  });
+
+  it('R-UI-150 a group offers no local administrator as a member, and the field says that it joins no group', async () => {
+    const { fixture, root } = await renderScreen(GroupDetail, {
+      inputs: { name: 'platform' },
+      setup: (get) => {
+        (get(SearchApi) as FakeSearchApi).users = [
+          { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a21', username: 'admin', displayName: null, origin: 'system', disabled: false, avatarUrl: null },
+        ];
+      },
+    });
+    typeInto(root, 'Add a member', 'adm');
+    await waitUntil(fixture, principalSearchAnswered, 'the answer of the search');
+    expect(root.querySelectorAll('quader-principal-field [role="option"]')).toHaveLength(0);
+    expect(text(root)).toContain('Nobody matches “adm”.');
+    expect(text(root)).toContain('A user or a service account: type its name. The local administrator joins no group.');
   });
 
   it('R-UI-151 a member row shows the avatar, the name and the username; a service account its icon and its kind', async () => {

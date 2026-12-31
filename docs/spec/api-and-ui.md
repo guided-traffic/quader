@@ -10487,7 +10487,9 @@ the match ([Q-UI-580](#q-ui-580--one-shared-field-names-a-principal-everywhere-a
   ([Q-UI-581](#q-ui-581--the-field-searches-what-its-caller-may-already-search)): with a project, the project's lookup
   (R-API-077, its Owner and `identities:read`); without one, the suggestions of the admin area's kinds (R-API-078, `identities:read`).
   The admin area offers the instance-wide service accounts, the accounts that a role, a group or a global policy can name; a filter by
-  owner or actor offers every account. A disabled user is not offered. A caller who may not call the lookup but reads the project's
+  owner or actor offers every account. A disabled user is not offered. Where the server never accepts the local
+  administrator, a group's members among them, the field does not offer it
+  ([Q-UI-128490](#q-ui-128490--the-local-administrator-is-left-out-where-the-server-refuses-it)). A caller who may not call the lookup but reads the project's
   members (a Maintainer) searches those members (`GET /api/v1/projects/{projectKey}/members?q=`: users and groups whose name or display
   name holds the text, at most 20, "No member of the project matches “…”." when none does,
   [Q-UI-43630](#q-ui-43630--the-person-field-asks-the-members-read-and-the-members-screen-reads-every-page)); a **CI mapping** of the project
@@ -50785,3 +50787,24 @@ several sections gives the section to show, [signature-settings.ts](../../web/sr
 [general-settings.ts](../../web/src/app/features/settings/general-settings.ts),
 [limit-mode.ts](../../web/src/app/features/limits/limit-mode.ts) and
 [bastion-limits.ts](../../web/src/app/features/bastions/bastion-limits.ts). Tests: the cases R-UI-042 of their specs.
+
+### Q-UI-128490 · The local administrator is left out where the server refuses it
+
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until the owner objects.
+R-UI-150.
+
+Context: the local administrator joins no group (R-AUTH-018, `409 break_glass_immutable`). No other write that takes its principal from
+this field refuses the account, and a filter finds it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The field takes from its form whether it offers the local administrator, and the hint of a group's field says why it is missing (chosen)** | Nothing is offered that is refused; every other field keeps it | One input more |
+| (b) The field offers it nowhere | One rule | A role binding, a project's Owner and the filters lose an account they may name |
+| (c) It is shown, greyed out with its reason | The reason stands at the match | A row nobody can ever take, in a list of ten |
+
+**Choice:** (a), for the field of a group's members.
+
+**Applied in the spec:** R-UI-150. Code: `localAdministrator` of [principal-field.ts](../../web/src/app/shared/ui/principal-field.ts),
+[group-detail.html](../../web/src/app/features/groups/group-detail.html). Tests: the cases R-UI-150 of
+[principal-field.spec.ts](../../web/src/app/shared/ui/principal-field.spec.ts) and
+[groups.spec.ts](../../web/src/app/features/groups/groups.spec.ts).

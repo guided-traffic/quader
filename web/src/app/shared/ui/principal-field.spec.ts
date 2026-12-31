@@ -22,6 +22,7 @@ import { PRINCIPAL_DEBOUNCE_MS, PrincipalChoice, PrincipalField, PrincipalKind, 
         [project]="project()"
         [accounts]="accounts()"
         [exclude]="exclude()"
+        [localAdministrator]="localAdministrator()"
         [source]="source()"
         [help]="help()"
         [(value)]="value"
@@ -40,6 +41,7 @@ class Host {
   readonly project = signal<string | null>(null);
   readonly accounts = signal<'instance' | 'all'>('instance');
   readonly exclude = signal<readonly string[]>([]);
+  readonly localAdministrator = signal(true);
   readonly value = signal<readonly string[]>([]);
   readonly picked = signal<PrincipalChoice | null>(null);
   readonly refusal = signal<ApiError | null>(null);
@@ -114,6 +116,26 @@ describe('The principal field (R-UI-150)', () => {
     expect(options()[0]!.querySelector('.material-icons')?.textContent).toBe('groups');
     expect(text(options()[0]!)).toContain('web-leads');
     expect(text(options()[0]!)).toContain('Group');
+  });
+
+  it('R-UI-150 the local administrator is offered, but not where the server never accepts it: not listed, not counted, and Enter takes the other', async () => {
+    const people = [
+      { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a21', username: 'admin', displayName: null, origin: 'system' as const, disabled: false, avatarUrl: null },
+      { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a22', username: 'adele', displayName: 'Adele Moss', origin: 'jit' as const, disabled: false, avatarUrl: null },
+    ];
+    for (const offered of [true, false]) {
+      const { fixture, root, host, key, options, search } = await render((h) => {
+        h.kinds.set(['user']);
+        h.localAdministrator.set(offered);
+      });
+      search.users = people;
+      typeInto(root, 'Bind to', 'ad');
+      await waitUntil(fixture, principalSearchAnswered, 'the answer of the search');
+      expect(options().map((o) => text(o).includes('@adele'))).toEqual(offered ? [false, true] : [true]);
+      expect(text(root.querySelector('[role="status"]')!)).toBe(offered ? '2 matches.' : '1 match.');
+      await key('Enter');
+      expect(host.value()).toEqual(offered ? [] : ['user:adele']);
+    }
   });
 
   it('R-UI-150 the arrows move the active match, Enter takes it as the value, Escape closes the list and then empties the text', async () => {
