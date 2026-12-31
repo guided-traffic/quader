@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/limits"
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 // ArrivingAnswer is how the host answers a request from a file that is still arriving (Request.Arriving).
@@ -354,7 +355,7 @@ func (e *Engine) holdCut(ctx context.Context, fl *flight, broke error) {
 	}
 	if ended {
 		if fl.res.err != nil {
-			broke = fl.res.err
+			broke = errs.ForRequest(fl.res.err, observability.RequestID(ctx))
 		} else if _, gate := errs.As(broke); !gate {
 			return // lost to another fetch: no reason is known
 		}

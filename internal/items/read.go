@@ -118,8 +118,11 @@ func Unreadable(ctx context.Context, cause error) *errs.Error {
 	return errs.BlobUnreadable(observability.RequestID(ctx), cause)
 }
 
-// RequestRef is [errs.RequestRef] for the request of ctx: " (request ID <id>)", or "" outside a request (Q-STOR-847).
-func RequestRef(ctx context.Context) string { return errs.RequestRef(observability.RequestID(ctx)) }
+// WithRequestRef is [errs.WithRequestRef] for the request of ctx: the sentence ends with its ID, and stays as it is outside a request
+// (Q-STOR-847).
+func WithRequestRef(ctx context.Context) errs.Option {
+	return errs.WithRequestRef(observability.RequestID(ctx))
+}
 
 // Usable is [ContentError] for a read that may ask the object store: a file whose blob is marked missing is looked for
 // again once the mark's last look is MissingRecheckInterval old (blob.Store.RecheckMissing, Q-STOR-153), and an object that

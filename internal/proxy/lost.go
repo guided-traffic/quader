@@ -54,17 +54,8 @@ func IsLost(err error) bool { return errors.Is(err, errLost) }
 func unrepairedError(ctx context.Context, left time.Duration) *errs.Error {
 	return errs.E(errs.Unavailable, errs.CodeContentUnavailable,
 		"The stored copy of this file cannot be read from Quader's storage, and the last fetch from the upstream could not restore it; "+
-			"it is fetched again later"+items.RequestRef(ctx)+".",
-		errs.WithRetryAfter(max(left, time.Second)), errs.WithCause(errUnrepaired))
-}
-
-// ownUnrepaired is err for the request of ctx: the answer of an unrepaired item that a flight's leader built names the leader's
-// request ID, so a request that reads the flight's result answers its own, with the same Retry-After. Any other error stays.
-func ownUnrepaired(ctx context.Context, err error) error {
-	if ee, ok := errs.As(err); ok && errors.Is(err, errUnrepaired) {
-		return unrepairedError(ctx, ee.RetryAfter)
-	}
-	return err
+			"it is fetched again later.",
+		items.WithRequestRef(ctx), errs.WithRetryAfter(max(left, time.Second)), errs.WithCause(errUnrepaired))
 }
 
 // unrepairedKey is the key of an item in the backoff.
@@ -132,11 +123,11 @@ func lostContent(ctx context.Context, damage, why string, cause error) *errs.Err
 	if ee, ok := errs.As(cause); ok && ee.RetryAfter > 0 {
 		retry = ee.RetryAfter
 	}
-	opts := []errs.Option{errs.WithRetryAfter(retry)}
+	opts := []errs.Option{items.WithRequestRef(ctx), errs.WithRetryAfter(retry)}
 	if cause != nil {
 		opts = append(opts, errs.WithCause(cause))
 	}
-	return errs.E(errs.Unavailable, errs.CodeContentUnavailable, damageWords(damage)+" and "+why+"; retry later"+items.RequestRef(ctx)+".", opts...)
+	return errs.E(errs.Unavailable, errs.CodeContentUnavailable, damageWords(damage)+" and "+why+"; retry later.", opts...)
 }
 
 // refetchFailed is the answer for a client's request of a cached item whose object is missing or damaged when the fetch from the
@@ -203,8 +194,8 @@ func storedBytesError(ctx context.Context, err error) error {
 	if errors.Is(err, blob.ErrCorrupt) {
 		return errs.Own(errs.E(errs.Unavailable, errs.CodeContentUnavailable,
 			"A stored copy of this file turned out damaged in Quader's storage while it was read, through no fault of the client or of "+
-				"an upstream; retry, the next read takes another copy or fetches it again"+items.RequestRef(ctx)+".",
-			errs.WithRetryAfter(lostRetry), errs.WithCause(err)))
+				"an upstream; retry, the next read takes another copy or fetches it again.",
+			items.WithRequestRef(ctx), errs.WithRetryAfter(lostRetry), errs.WithCause(err)))
 	}
 	return storedObjectError(ctx, err)
 }
@@ -293,7 +284,7 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 			return withStatus(res.err, fwd) // the store that lost the object cannot take it either: its own 503 (R-STOR-036)
 		}
 		if errors.Is(res.err, errUnrepaired) {
-			return withStatus(ownUnrepaired(ctx, res.err), fwd)
+			return withStatus(res.err, fwd)
 		}
 		return withStatus(refetchFailed(ctx, damage, res.err), failedStatus(res.err, res.status))
 	case res.negative:
@@ -336,8 +327,8 @@ func (e *Engine) refill(ctx context.Context, rq Request, restoredAt time.Time, w
 		return ctx, nil, errs.Own(lostContent(ctx, damage, "the upstream no longer has it", nil))
 	case doc.Digest != want:
 		return ctx, nil, errs.Own(errs.E(errs.Unavailable, errs.CodeContentUnavailable,
-			"The stored copy of this document could not be read from Quader's storage; the upstream's copy, which is stored now, differs from it; retry"+
-				items.RequestRef(ctx)+".", errs.WithRetryAfter(changedRetry)))
+			"The stored copy of this document could not be read from Quader's storage; the upstream's copy, which is stored now, differs from it; retry.",
+			items.WithRequestRef(ctx), errs.WithRetryAfter(changedRetry)))
 	}
 	return ctx, doc, nil
 }

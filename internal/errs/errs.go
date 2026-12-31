@@ -170,6 +170,11 @@ type Error struct {
 	heldBack bool
 	// installationOnly are the extension members a caller of a Bastion does not read ([WithInstallationExtension]).
 	installationOnly map[string]bool
+	// Ref is the request ID the detail ends with ([WithRequestRef]), "" for a detail that names none; it is never rendered by itself.
+	// [ForRequest] reads it.
+	Ref string
+	// refs says that the detail ends with the ID of the request it answers, where that has one ([WithRequestRef]).
+	refs bool
 	// shown says that the detail of an Internal error is written for its caller ([WithShownDetail]).
 	shown bool
 	// reason is why a 401 or 403 was refused, as a short code of the code's own ([WithReason]). It is for the request record alone:

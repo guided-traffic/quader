@@ -133,7 +133,9 @@ func trickleWorld(t *testing.T) (*largeWorld, *busSignals, func(path string) int
 // heldFlights is the flight lock of a client replica that finds every flight held by a background fetch of another process.
 type heldFlights struct{ kv.FlightLock }
 
-func (heldFlights) HeldInBackground(context.Context, kv.FlightKey) (bool, error) { return true, nil }
+func (heldFlights) Marks(context.Context, kv.FlightKey) (kv.Marks, error) {
+	return kv.Marks{Background: true}, nil
+}
 
 func TestR_REPO_055_AClientsTakeOverOfABackgroundFetchOpensNoYieldWindow(t *testing.T) {
 	t.Run("R-REPO-078 on the fetch's own replica the take-over raises no signal, and the remote's next background request starts at once", func(t *testing.T) {

@@ -6934,18 +6934,23 @@ type FlightLock interface {
 	// or when ctx ends (then with ctx's error). The caller then repeats the proxy's checks
 	// and may call Acquire again.
 	Wait(ctx context.Context, f FlightKey) (Outcome, error)
+	// Marks reads what the holder says of itself on the lock, all of it in one read and so of one holder.
+	Marks(ctx context.Context, f FlightKey) (Marks, error)
 }
+
+// Marks: the holder is a background fetch; it shortened its lock; its fetch moves unpaced.
+type Marks struct{ Background, Watched, Free bool }
 
 // Release deletes the lock if this hold still owns it and publishes the outcome, with the
 // leader's traceparent when it has one (empty: none). It may be called again and then does nothing.
 func (h *FlightHold) Release(ctx context.Context, o Outcome, traceparent string) error
 
 // Shorten gives the lock the expiry ttl from now on, never a longer one; only the first call counts.
-// The token is marked with it, which FlightLock.Watched reads, whoever holds the lock.
+// The token is marked with it, which FlightLock.Marks reads, whoever holds the lock.
 func (h *FlightHold) Shorten(ttl time.Duration)
 
 // Follow says whether the holder's fetch moves and nothing of its own request paces it. The last call counts; a
-// shortened lock carries it as a second mark from its next extension on, which FlightLock.Free reads.
+// shortened lock carries it as a second mark from its next extension on, which FlightLock.Marks reads.
 func (h *FlightHold) Follow(on bool)
 
 // Lost reports that an extension found the key gone or owned by another token.
@@ -6962,11 +6967,11 @@ func (h *FlightHold) Lost() bool
   owned by another token, the holder carries on, because its fetch stays correct. It stops
   extending, counts `quader_flight_lock_lost_total`, and never deletes the other holder's key. A holder that lets a client wait for
   it shortens the TTL to 1 s, renewed every third of it (`Shorten`; [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-732),
-  and marks its token with `.watched`, which tells the waiter that its holder knows of it (`Watched`, Q-REPO-734). A client's fetch that
+  and marks its token with `.watched`, which tells the waiter that its holder knows of it (Q-REPO-734). A client's fetch that
   outlasts the wait bound does the same unasked (Q-REPO-85320): there the mark lets a request for the whole artifact fetch beside it.
-  A second mark, `.free`, is set and taken back while a client's fetch of an artifact moves and nothing of its request paces it (`Free`,
-  Q-REPO-142110). It stands behind `.watched`, changes no expiry and is written by the extension alone, so the key holds one of two
-  values while a call is unanswered, and a release tries both.
+  A second mark, `.free`, is set and taken back while a client's fetch of an artifact moves and nothing of its request paces it
+  (Q-REPO-142110). It stands behind `.watched`, changes no expiry and is written by the extension alone, so the key holds one of two
+  values while a call is unanswered, and a release tries both. A waiter reads all marks with one `GET` (`Marks`).
 - **Release.** After the entry has committed, after an upstream `404` or `410` has been recorded
   as a negative entry, or after the fetch has failed, the hold runs `DELIFEQ <key> <token>` and then
   `PUBLISH quader:<ks>:fill:v1:<f> <stored|failed>`, in that order, so a woken waiter finds the lock gone. A recorded

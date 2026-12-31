@@ -212,9 +212,8 @@ func (e *Engine) beforeFetch(ctx context.Context, rq Request, held heldCopy) (do
 
 // refetchOr is the answer of a flight that failed: for a client's request of a lost document, the refetch's failure in Quader's
 // words (refetchFailed, Q-REPO-701); for a background request's, the failure marked with its cause (refetching, Q-REPO-702); otherwise
-// the failure. The backoff's answer is the request's own (ownUnrepaired).
+// the failure.
 func (e *Engine) refetchOr(ctx context.Context, rq Request, held heldCopy, err error) error {
-	err = ownUnrepaired(ctx, err)
 	switch {
 	case !held.lost:
 		return err

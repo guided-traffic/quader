@@ -2,13 +2,19 @@ package formathost
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 
+	"go.opentelemetry.io/otel/trace"
+
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/items"
 )
 
 // joinedLoad is a load of one key of a cache, and how many wait for the one in flight.
@@ -142,6 +148,46 @@ func TestR_ARCH_012_ACallerThatWaitedIsNotAnsweredWithAnothersRefusal(t *testing
 			again := false
 			if v, err := l.load(t.Context(), func(context.Context) (string, error) { again = true; return "read again", nil }); err != nil || again == l.kept {
 				t.Errorf("afterwards: %q, %v, loaded again: %t", v, err, again)
+			}
+		})
+	}
+}
+
+// TestR_STOR_012_ACallerThatWaitedReadsItsOwnRequestID: the sentence of a file that cannot be read ends with the request ID of the answer
+// it stands in, also for a caller that waited for the load that met it. Microseconds, words.
+func TestR_STOR_012_ACallerThatWaitedReadsItsOwnRequestID(t *testing.T) {
+	tracedAs := func(id string) context.Context {
+		tid, err := trace.TraceIDFromHex(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return trace.ContextWithSpanContext(t.Context(), trace.NewSpanContext(trace.SpanContextConfig{TraceID: tid, SpanID: trace.SpanID{1}}))
+	}
+	first, second := strings.Repeat("a", 32), strings.Repeat("b", 32)
+	for name, l := range joinedLoads(t) {
+		t.Run(name, func(t *testing.T) {
+			in, release := make(chan struct{}), make(chan struct{})
+			lose := func(ctx context.Context) (string, error) {
+				close(in)
+				<-release
+				return "", fmt.Errorf("the document: %w", items.Missing(ctx, errors.New("the object is gone")))
+			}
+			ask := func(id string) <-chan error {
+				out := make(chan error, 1)
+				go func() { _, err := l.load(tracedAs(id), lose); out <- err }()
+				return out
+			}
+			led := ask(first)
+			<-in
+			waited := ask(second)
+			for l.waiters() < 1 {
+				runtime.Gosched()
+			}
+			close(release)
+			for id, c := range map[string]<-chan error{first: led, second: waited} {
+				if e, ok := errs.As(<-c); !ok || !errs.ContentLost(e) || !strings.HasSuffix(e.Detail, " (request ID "+id+").") {
+					t.Errorf("the caller %s reads %v, want its own ID at the end", id, e)
+				}
 			}
 		})
 	}

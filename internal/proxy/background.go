@@ -271,15 +271,9 @@ func (e *Engine) raiseTakeover(ctx context.Context, f kv.FlightKey, rq Request, 
 		return
 	}
 	payload := takeoverPayload(f, clientOf(rq, st))
-	if bg, err := e.o.Flights.HeldInBackground(ctx, f); err == nil && bg && e.throttle("flight_takeover\x00"+payload, yieldEvery) {
+	if m, err := e.o.Flights.Marks(ctx, f); err == nil && m.Background && e.throttle("flight_takeover\x00"+payload, yieldEvery) {
 		e.o.Signals.Publish(cluster.AreaFlightTakeover, payload)
 	}
-}
-
-// watched says that the lock of a flight carries its holder's mark, a background fetch's or a client's.
-func (e *Engine) watched(ctx context.Context, f kv.FlightKey) bool {
-	ok, err := e.o.Flights.Watched(ctx, f)
-	return err == nil && ok
 }
 
 // The marks end the payload of a flight_takeover, by what the client would get early of a fetch of its own ([client]): nothing, only a file

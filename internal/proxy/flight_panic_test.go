@@ -79,7 +79,7 @@ func TestR_ARCH_028_APanicUnderARemotesFetchEndsTheFlightNotTheReplica(t *testin
 		rq := Request{Remote: Remote{id: 1}, Path: "pkg/a", Kind: Metadata, Adapter: panickingAdapter{}}
 		f := rq.Remote.flightKey(rq.Path, rq.Variant)
 		key = f.String()
-		fl, leader := e.joinOrLead(key, nil, "")
+		fl, leader := e.joinOrLead(key, Request{})
 		if !leader {
 			t.Fatal("the first request does not lead the flight")
 		}
@@ -145,7 +145,7 @@ func TestR_ARCH_033_APanicUnderTheFlightLockGivesTheHoldBack(t *testing.T) {
 	rq := Request{Remote: Remote{id: 1}, Path: "pkg/c", Kind: Metadata, Adapter: panickingAdapter{}}
 	f := rq.Remote.flightKey(rq.Path, rq.Variant)
 	key := f.String()
-	fl, _ := e.joinOrLead(key, nil, "")
+	fl, _ := e.joinOrLead(key, Request{})
 	e.runFlight(t.Context(), f, key, fl, rq, &reqState{}) // a panic escaping here fails the test
 	wantInternal(t, fl.res.err)
 	if !strings.Contains(logs.String(), "the re-check under the flight lock panicked") {

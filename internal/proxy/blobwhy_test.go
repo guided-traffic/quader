@@ -11,6 +11,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
@@ -119,13 +120,10 @@ func TestR_REPO_025_ABackgroundRefetchAndTheBackoffSayWhy(t *testing.T) {
 		if e.Status() != 503 || e.RetryAfter != 42*time.Second || !strings.HasSuffix(e.Detail, "it is fetched again later "+ref+".") {
 			t.Fatalf("%d %s %q", e.Status(), e.RetryAfter, e.Detail)
 		}
-		leader := unrepairedError(context.Background(), 42*time.Second)
-		own, _ := errs.As(ownUnrepaired(ctx, leader))
+		leader := unrepairedError(tracedAs(t, strings.Repeat("a", 32)), 42*time.Second)
+		own, _ := errs.As(errs.ForRequest(leader, observability.RequestID(ctx)))
 		if own == nil || !strings.HasSuffix(own.Detail, ref+".") || own.RetryAfter != 42*time.Second || !errors.Is(own, errUnrepaired) {
 			t.Fatalf("%v", own)
-		}
-		if got := ownUnrepaired(ctx, up); !errors.Is(got, up) {
-			t.Fatalf("another failure became %v", got)
 		}
 	})
 }

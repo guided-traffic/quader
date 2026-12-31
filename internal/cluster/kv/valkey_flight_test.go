@@ -165,15 +165,15 @@ func TestFlightLockAcquire(t *testing.T) {
 	})
 	t.Run("R-REPO-078 a background hold names its holder in the token, a waiter reads it, and the hold extends and releases as any", func(t *testing.T) {
 		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
-		if bg, err := fx.lock.HeldInBackground(t.Context(), testFlight); err != nil || bg {
-			t.Fatalf("HeldInBackground of a free flight = %v, %v", bg, err)
+		if m, err := fx.lock.Marks(t.Context(), testFlight); err != nil || m != (Marks{}) {
+			t.Fatalf("the marks of a free flight = %+v, %v", m, err)
 		}
 		h, ok, err := fx.lock.Acquire(t.Context(), testFlight)
 		if err != nil || !ok {
 			t.Fatalf("Acquire = %v, %v", ok, err)
 		}
-		if bg, err := fx.lock.HeldInBackground(t.Context(), testFlight); err != nil || bg {
-			t.Fatalf("HeldInBackground of a client's hold = %v, %v", bg, err)
+		if m, err := fx.lock.Marks(t.Context(), testFlight); err != nil || m != (Marks{}) {
+			t.Fatalf("the marks of a client's hold = %+v, %v", m, err)
 		}
 		_ = h.Release(t.Context(), OutcomeStored, "")
 		h, ok, err = fx.lock.AcquireBackground(t.Context(), testFlight)
@@ -184,8 +184,8 @@ func TestFlightLockAcquire(t *testing.T) {
 		if !regexp.MustCompile(`^test-pod\.[A-Za-z0-9_-]{22}\.bg$`).MatchString(token) {
 			t.Fatalf("token = %q, want <instance uid>.<16 random bytes, base64url>.bg", token)
 		}
-		if bg, err := fx.lock.HeldInBackground(t.Context(), testFlight); err != nil || !bg {
-			t.Fatalf("HeldInBackground of a background hold = %v, %v", bg, err)
+		if m, err := fx.lock.Marks(t.Context(), testFlight); err != nil || m != (Marks{Background: true}) {
+			t.Fatalf("the marks of a background hold = %+v, %v", m, err)
 		}
 		if _, ok, _ := fx.lock.Acquire(t.Context(), testFlight); ok {
 			t.Fatal("a client acquired a flight a background fetch holds")
@@ -334,8 +334,8 @@ func TestR_REPO_078_AShortenedLockFreesItsWaiterSoonAfterTheHoldersDeath(t *test
 	}
 	watched := func(want bool) {
 		t.Helper()
-		if got, err := fx.lock.Watched(t.Context(), testFlight); err != nil || got != want {
-			t.Fatalf("Watched = %v, %v, want %v", got, err, want)
+		if m, err := fx.lock.Marks(t.Context(), testFlight); err != nil || m != (Marks{Background: true, Watched: want}) {
+			t.Fatalf("the marks = %+v, %v, want a background hold, watched: %v", m, err, want)
 		}
 	}
 	h.Shorten(time.Minute) // longer than it is: nothing
@@ -349,9 +349,6 @@ func TestR_REPO_078_AShortenedLockFreesItsWaiterSoonAfterTheHoldersDeath(t *test
 		t.Fatalf("the lock's expiries: %v, want 30000 and then 900 twice", got)
 	}
 	watched(true)
-	if bg, err := fx.lock.HeldInBackground(t.Context(), testFlight); err != nil || !bg {
-		t.Fatalf("HeldInBackground of a shortened hold = %v, %v", bg, err)
-	}
 	looks := fx.srv.count("GET")
 	res := startWait(t.Context(), fx.lock, testFlight)
 	eventually(t, "the first look at the key", waitGuard, func() bool { return fx.srv.count("GET") == looks+1 })
@@ -389,14 +386,11 @@ func TestR_REPO_026_TheMarkOfAShortenedLockIsReadForEveryHolder(t *testing.T) {
 			}
 			marked := func() bool {
 				t.Helper()
-				watched, err := fx.lock.Watched(t.Context(), testFlight)
-				if err != nil {
-					t.Fatal(err)
+				m, err := fx.lock.Marks(t.Context(), testFlight)
+				if err != nil || m.Background != c.background || m.Free {
+					t.Fatalf("the marks = %+v, %v, want background: %v", m, err, c.background)
 				}
-				if bg, err := fx.lock.HeldInBackground(t.Context(), testFlight); err != nil || bg != c.background {
-					t.Fatalf("HeldInBackground = %v, %v, want %v", bg, err, c.background)
-				}
-				return watched
+				return m.Watched
 			}
 			if marked() {
 				t.Fatal("a lock nobody shortened is marked")
@@ -476,17 +470,11 @@ func newFollowFixture(t *testing.T) *followFixture {
 // free reads the second mark, and checks that the first is there and that the holder reads as a client's.
 func (fx *followFixture) free(t *testing.T) bool {
 	t.Helper()
-	free, err := fx.lock.Free(t.Context(), testFlight)
-	if err != nil {
-		t.Fatal(err)
+	m, err := fx.lock.Marks(t.Context(), testFlight)
+	if err != nil || !m.Watched || m.Background {
+		t.Fatalf("the marks = %+v, %v, want a client's shortened hold", m, err)
 	}
-	if watched, err := fx.lock.Watched(t.Context(), testFlight); err != nil || !watched {
-		t.Fatalf("Watched beside the second mark %v = %v, %v, want true", free, watched, err)
-	}
-	if bg, err := fx.lock.HeldInBackground(t.Context(), testFlight); err != nil || bg {
-		t.Fatalf("HeldInBackground of a client's hold = %v, %v", bg, err)
-	}
-	return free
+	return m.Free
 }
 
 // written is the number of SETs of the lock that Valkey took.
@@ -564,8 +552,8 @@ func TestR_REPO_026_TheSecondMarkSaysWhatTheHolderSaidLast(t *testing.T) {
 		eventually(t, "the extension's ticker", waitGuard, func() bool { return fx.clk.armed() == 1 })
 		fx.clk.Advance(10 * time.Second)
 		eventually(t, "an extension", waitGuard, func() bool { return fx.written() > n })
-		if free, err := fx.lock.Free(t.Context(), testFlight); err != nil || free {
-			t.Fatalf("Free of a lock nobody shortened = %v, %v", free, err)
+		if m, err := fx.lock.Marks(t.Context(), testFlight); err != nil || m != (Marks{}) {
+			t.Fatalf("the marks of a lock nobody shortened = %+v, %v", m, err)
 		}
 		fx.shorten(t)
 		if !fx.free(t) {
@@ -638,10 +626,10 @@ func TestR_REPO_026_TheSecondMarkSaysWhatTheHolderSaidLast(t *testing.T) {
 		}
 		h.Follow(true)
 		h.Shorten(followShort)
-		eventually(t, "both marks", waitGuard, func() bool { free, err := fx.lock.Free(t.Context(), testFlight); return err == nil && free })
-		if bg, err := fx.lock.HeldInBackground(t.Context(), testFlight); err != nil || !bg {
-			t.Fatalf("HeldInBackground with both marks = %v, %v", bg, err)
-		}
+		eventually(t, "both marks", waitGuard, func() bool {
+			m, err := fx.lock.Marks(t.Context(), testFlight)
+			return err == nil && m == Marks{Background: true, Watched: true, Free: true}
+		})
 		if err := h.Release(t.Context(), OutcomeStored, ""); err != nil {
 			t.Fatal(err)
 		}
@@ -1232,3 +1220,39 @@ type deadlineReached struct {
 }
 
 func (d deadlineReached) Deadline() (time.Time, bool) { return d.at, true }
+
+// TestR_REPO_026_TheMarksOfALockAreReadTogether: what a holder says of itself is read off its token with one command, so that the marks are
+// those of one holder; a value no hold of this package writes says nothing. The fixture's stand-in Valkey, milliseconds.
+func TestR_REPO_026_TheMarksOfALockAreReadTogether(t *testing.T) {
+	const hold = "test-pod.AAAAAAAAAAAAAAAAAAAAAA"
+	for _, c := range []struct {
+		name, token string
+		want        Marks
+	}{
+		{"nobody holds it", "", Marks{}},
+		{"a client's hold", hold, Marks{}},
+		{"a background hold", hold + ".bg", Marks{Background: true}},
+		{"a client's shortened hold", hold + ".watched", Marks{Watched: true}},
+		{"a background's shortened hold", hold + ".bg.watched", Marks{Background: true, Watched: true}},
+		{"a client's that moves unpaced", hold + ".watched.free", Marks{Watched: true, Free: true}},
+		{"a background's that moves unpaced", hold + ".bg.watched.free", Marks{Background: true, Watched: true, Free: true}},
+		{"marks in another order", hold + ".watched.bg.free", Marks{}},
+		{"the last mark alone", hold + ".free", Marks{}},
+		{"other text behind a mark", hold + ".watched.free ", Marks{}},
+		{"text that is no token", "watched", Marks{}},
+	} {
+		t.Run("R-REPO-026 "+c.name, func(t *testing.T) {
+			fx := newFlightFixture(t, fixtureTTL, fixturePoll)
+			if c.token != "" {
+				fx.srv.set([]string{"SET", lockKeyName(testFlight), c.token})
+			}
+			n := fx.srv.count("GET")
+			if m, err := fx.lock.Marks(t.Context(), testFlight); err != nil || m != c.want {
+				t.Errorf("the marks of %q = %+v, %v, want %+v", c.token, m, err, c.want)
+			}
+			if got := fx.srv.count("GET") - n; got != 1 {
+				t.Errorf("%d reads of the lock, want 1", got)
+			}
+		})
+	}
+}

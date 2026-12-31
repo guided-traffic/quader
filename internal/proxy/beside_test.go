@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -193,21 +194,13 @@ func (o *otherReplica) Wait(ctx context.Context, _ kv.FlightKey) (kv.Outcome, er
 	}
 }
 
-func (o *otherReplica) HeldInBackground(context.Context, kv.FlightKey) (bool, error) {
-	return o.background.Load(), nil
-}
-
-func (o *otherReplica) Watched(context.Context, kv.FlightKey) (bool, error) {
+func (o *otherReplica) Marks(context.Context, kv.FlightKey) (kv.Marks, error) {
 	o.reads.Add(1)
-	return o.marked.Load(), nil
-}
-
-func (o *otherReplica) Free(context.Context, kv.FlightKey) (bool, error) {
 	select {
 	case <-o.broken:
-		return false, kv.ErrUnavailable
+		return kv.Marks{}, kv.ErrUnavailable
 	default:
-		return o.free.Load(), nil
+		return kv.Marks{Background: o.background.Load(), Watched: o.marked.Load(), Free: o.free.Load()}, nil
 	}
 }
 
@@ -414,6 +407,43 @@ func TestR_REPO_026_AWholeDownloadFetchesBesideAHolderThatGoesOn(t *testing.T) {
 		}
 		w.ends(t, 0, "")
 	})
+}
+
+// R-REPO-026: every look at the lock of another replica's holder is one read, whatever is asked of it, so that its answers are those of one
+// holder.
+func TestR_REPO_026_ALookAtTheHoldersLockIsOneRead(t *testing.T) {
+	for _, c := range []struct {
+		name                     string
+		background, free, stream bool
+		by                       waitsFor
+		ends                     error
+	}{
+		{"a background fetch that lets a client wait", true, false, true, waitsForBackground, nil},
+		{"a client's that moves unpaced, for a part far into the file", false, true, false, waitsForClient, nil},
+		{"a client's that is paced, for such a part", false, false, false, waitsForNobody, errFollowed},
+		{"a client's, for a whole download", false, false, true, waitsForNobody, errBeside},
+	} {
+		t.Run("R-REPO-026 "+c.name, func(t *testing.T) {
+			w := newBesideWorld(t)
+			w.other.marked.Store(true)
+			w.other.background.Store(c.background)
+			w.other.free.Store(c.free)
+			fl, f := &flight{}, w.rem.flightKey("file", "")
+			if c.stream {
+				fl.streams.Store(1)
+				fl.near.Store(1)
+			}
+			if by := w.e.waitsOn(context.Background(), f, fl); by != c.by || w.other.reads.Load() != 1 {
+				t.Errorf("the end of the bound: %d after %d reads, want %d after 1", by, w.other.reads.Load(), c.by)
+			}
+			ctx, end := context.WithCancelCause(context.Background())
+			defer end(nil)
+			w.e.lookBeside(ctx, f, fl, !c.stream, end)
+			if cause := context.Cause(ctx); !errors.Is(cause, c.ends) || w.other.reads.Load() != 2 {
+				t.Errorf("the look: %v after %d reads, want %v after 1", cause, w.other.reads.Load()-1, c.ends)
+			}
+		})
+	}
 }
 
 // flight is the flight of "file" on this replica.

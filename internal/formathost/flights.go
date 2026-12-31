@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 // flights joins what makes the value of one key in flight (Q-ARCH-1360): many clients that ask a document nobody rendered yet, after a
@@ -34,7 +35,8 @@ func (fl *flight[V]) leadersOwn() bool {
 
 // load is Load over get and put: a hit, else the result of the call in flight for k, else a call of its own that every load of k
 // meanwhile waits for. A waiter calls again under its own context when the leader's says nothing about the value: the leader's context
-// ended, or its error is its request's own ([errs.Own]). Each caller calls at most once and one call of a key runs at a time. what names
+// ended, or its error is its request's own ([errs.Own]). An error it shares
+// names the waiter's own request ([errs.ForRequest]). Each caller calls at most once and one call of a key runs at a time. what names
 // the value in the error of a call that panics.
 func (f *flights[K, V]) load(ctx context.Context, what string, k K, get func(K) (V, bool), put func(K, V),
 	call func(context.Context) (V, error),
@@ -53,7 +55,7 @@ func (f *flights[K, V]) load(ctx context.Context, what string, k K, get func(K) 
 			if ctx.Err() == nil && fl.leadersOwn() {
 				continue
 			}
-			return fl.v, fl.err
+			return fl.v, errs.ForRequest(fl.err, observability.RequestID(ctx))
 		}
 		if v, ok := get(k); ok {
 			f.mu.Unlock()

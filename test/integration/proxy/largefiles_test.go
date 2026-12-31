@@ -151,21 +151,30 @@ func (r *receivedBytes) Reader(rd io.Reader) io.Reader            { return io.Te
 func (r *receivedBytes) Write(p []byte) (int, error)              { r.n.Add(int64(len(p))); return len(p), nil }
 
 // watchedFlights counts the times a waiter found that the holder answers for its wait, and the flights it took itself. The first such
-// question waits for the holder to have heard of the client: the signal has the whole wait bound for that, 120 s by default and 1 s in the
-// test that sets it.
+// question after a wait waits for the holder to have heard of the client first: the signal has the whole wait bound for that, 120 s by default and 1 s in
+// the test that sets it. The look before the wait, which raises that signal, is answered at once.
 type watchedFlights struct {
 	kv.FlightLock
 	n, taken atomic.Int64
+	waited   atomic.Bool
 }
 
-func (w *watchedFlights) Watched(ctx context.Context, f kv.FlightKey) (bool, error) {
+func (w *watchedFlights) Wait(ctx context.Context, f kv.FlightKey) (kv.Outcome, error) {
+	defer w.waited.Store(true)
+	return w.FlightLock.Wait(ctx, f)
+}
+
+func (w *watchedFlights) Marks(ctx context.Context, f kv.FlightKey) (kv.Marks, error) {
 	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(20 * time.Millisecond) {
-		ok, err := w.FlightLock.Watched(ctx, f)
-		if ok {
+		m, err := w.FlightLock.Marks(ctx, f)
+		if !w.waited.Load() {
+			return m, err
+		}
+		if m.Watched {
 			w.n.Add(1)
 		}
-		if ok || err != nil || w.n.Load() > 0 || time.Now().After(deadline) {
-			return ok, err
+		if m.Watched || err != nil || w.n.Load() > 0 || time.Now().After(deadline) {
+			return m, err
 		}
 	}
 }
@@ -359,12 +368,12 @@ type followedFlights struct {
 	free, taken atomic.Int64
 }
 
-func (f *followedFlights) Free(ctx context.Context, k kv.FlightKey) (bool, error) {
-	ok, err := f.FlightLock.Free(ctx, k)
-	if ok {
+func (f *followedFlights) Marks(ctx context.Context, k kv.FlightKey) (kv.Marks, error) {
+	m, err := f.FlightLock.Marks(ctx, k)
+	if m.Free {
 		f.free.Add(1)
 	}
-	return ok, err
+	return m, err
 }
 
 func (f *followedFlights) Acquire(ctx context.Context, k kv.FlightKey) (*kv.FlightHold, bool, error) {

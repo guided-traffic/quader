@@ -15873,7 +15873,7 @@ problem body `blob_unreadable`. A remote and a virtual take `blob_unreadable` fo
 ### Q-STOR-847 · The sentence of a lost file says whose and names the request ID
 
 Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY) — selected from the options below; it stands until the
-owner objects. Built: `ContentMissing`, `BlobUnreadable` and `RequestRef` of [errs/content.go](../../internal/errs/content.go)
+owner objects. Built: `ContentMissing`, `BlobUnreadable`, `WithRequestRef` and `ForRequest` of [errs/content.go](../../internal/errs/content.go)
 ([Q-STOR-849](#q-stor-849--the-two-answers-of-a-file-without-a-readable-copy-are-built-in-one-place)), `lostContent`,
 `storedObjectError` and `storedBytesError` of [proxy/lost.go](../../internal/proxy/lost.go); the kit's check 17 holds each format's
 answer to its declared error shape with the sentence ([formats.md](../developer/formats.md)).
@@ -15888,7 +15888,7 @@ Context: every format renders a failure's sentence in its own shape (`errs.Probl
 | (c) Name the connection and the key | An administrator sees the copy at once | A storage detail to every reader of the repository; it stays in the log line and the finding |
 
 **Choice:** (a). The cause with the copies' states (`blob <digest> is corrupt; copies: <connection>=<state> …`) goes only into the log
-line of the request, under its ID. The missing file's sentence: "No stored copy of this file is in Quader's storage just now, through no
+line of the request, under its ID. Who waited for a shared read gets its own ID in the sentence. The missing file's sentence: "No stored copy of this file is in Quader's storage just now, through no
 fault of the client or of an upstream; retry later, a restore or a repair can bring it back (request ID …)." A remote's stored document
 whose copy turns out damaged at the end of its read, before the format answers, is `503 content_unavailable` with `Retry-After`, not
 `blob_unreadable`: the copy is marked, and another copy or a fetch again serves the next request (`storedBytesError`). **Applied in the
@@ -15915,7 +15915,7 @@ R-STOR-055.
 ### Q-STOR-849 · The two answers of a file without a readable copy are built in one place
 
 Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY-2) — selected from the options below; it stands until the
-owner objects. Built: `ContentMissing`, `BlobUnreadable` and `RequestRef` of [errs/content.go](../../internal/errs/content.go), which
+owner objects. Built: `ContentMissing`, `BlobUnreadable` and `WithRequestRef` of [errs/content.go](../../internal/errs/content.go), which
 `items.Missing`, `items.Unreadable` and the kit's check 17 (`lostObjects`) call; unit
 `TestR_STOR_055_TheAnswersOfAFileWithoutAReadableCopyAreBuiltOnce`.
 

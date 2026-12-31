@@ -68,20 +68,21 @@ func (e *Engine) outlasts(t *transfer) bool {
 // lookBeside looks at the lock of the holder fl waits for, now and every [takeoverGrace] until the wait's ctx ends, and ends the wait with
 // [errBeside] once a client's fetch holds it that goes on and a request of fl would stream a fetch of its own ([flight.streamsTo]). A
 // background fetch is taken over or waited for instead (R-REPO-078 rule 1). A wait that follows a client's fetch past the bound ends with
-// [errFollowed] once that is over ([Engine.unfollowed]).
+// [errFollowed] once that is over: a request joined that does not follow it, or [unfollowed]. One read of the lock answers both.
 func (e *Engine) lookBeside(ctx context.Context, f kv.FlightKey, fl *flight, follows bool, end context.CancelCauseFunc) {
 	if ctx.Err() != nil {
 		return
 	}
-	if fl.streams.Load() > 0 && e.watched(ctx, f) {
-		if bg, err := e.o.Flights.HeldInBackground(ctx, f); err == nil && !bg {
+	if streams := fl.streams.Load() > 0; streams || follows {
+		m, err := e.o.Flights.Marks(ctx, f)
+		switch {
+		case streams && err == nil && m.Watched && !m.Background:
 			end(errBeside)
 			return
+		case follows && (err == nil && unfollowed(m) || fl.near.Load() > 0):
+			end(errFollowed)
+			return
 		}
-	}
-	if follows && e.unfollowed(ctx, f, fl) {
-		end(errFollowed)
-		return
 	}
 	e.after(takeoverGrace, func() { e.lookBeside(ctx, f, fl, follows, end) })
 }

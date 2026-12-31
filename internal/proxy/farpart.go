@@ -96,28 +96,20 @@ const (
 	waitsForClient
 )
 
-// waitsOn says who answers for the wait of fl when its bound ends.
+// waitsOn says who answers for the wait of fl when its bound ends, by one read of the lock.
 func (e *Engine) waitsOn(ctx context.Context, f kv.FlightKey, fl *flight) waitsFor {
-	if e.watched(ctx, f) {
-		if bg, err := e.o.Flights.HeldInBackground(ctx, f); err == nil && bg {
-			return waitsForBackground
-		}
-	}
-	if fl.near.Load() == 0 {
-		if free, err := e.o.Flights.Free(ctx, f); err == nil && free {
-			return waitsForClient
-		}
+	m, err := e.o.Flights.Marks(ctx, f)
+	switch {
+	case err != nil:
+		return waitsForNobody
+	case m.Watched && m.Background:
+		return waitsForBackground
+	case m.Free && fl.near.Load() == 0:
+		return waitsForClient
 	}
 	return waitsForNobody
 }
 
-// unfollowed says that fl waits past the bound for a client's fetch no longer: a request joined that does not follow it, or the holder
-// took its mark back. A lock that is gone, one that a new holder has just taken, and a Valkey that does not answer are the wait's own to
-// see.
-func (e *Engine) unfollowed(ctx context.Context, f kv.FlightKey, fl *flight) bool {
-	if fl.near.Load() > 0 {
-		return true
-	}
-	free, err := e.o.Flights.Free(ctx, f)
-	return err == nil && !free && e.watched(ctx, f)
-}
+// unfollowed says that the holder of a client's fetch took back that it moves unpaced. A lock that is gone, one that a new holder has just
+// taken, and a Valkey that does not answer are the wait's own to see.
+func unfollowed(m kv.Marks) bool { return m.Watched && !m.Free }

@@ -29,9 +29,7 @@ func (f endingFlights) Wait(context.Context, kv.FlightKey) (kv.Outcome, error) {
 	return "", f.end
 }
 
-func (endingFlights) HeldInBackground(context.Context, kv.FlightKey) (bool, error) { return false, nil }
-
-func (endingFlights) Watched(context.Context, kv.FlightKey) (bool, error) { return false, nil }
+func (endingFlights) Marks(context.Context, kv.FlightKey) (kv.Marks, error) { return kv.Marks{}, nil }
 
 // R-REPO-026 step 4: a wait for another replica's fetch that ends without its outcome (the bound proxy.fetch_wait_timeout_seconds is
 // over, or Valkey gave the call up) fetches without the lock only when the holder left nothing to answer with. The holder may have ended

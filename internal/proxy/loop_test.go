@@ -31,7 +31,7 @@ func TestR_REPO_025_AFetchThatCameBackIsRefusedBeforeItJoinsAFlight(t *testing.T
 	rem := Remote{Repo: repository.Repository{ID: "7", Name: qname.Repo{Project: "it", Key: "r"}, Class: repository.Remote}, id: 7}
 	rq := Request{Remote: rem, Path: "pkg/doc", Kind: Metadata}
 	key := rem.flightKey(rq.Path, rq.Variant).String()
-	outer, leader := e.joinOrLead(key, nil, "") // the outer request's flight: it waits for the inner request's answer and never ends here
+	outer, leader := e.joinOrLead(key, Request{}) // the outer request's flight: it waits for the inner request's answer and never ends here
 	if !leader {
 		t.Fatal("the outer flight is not the first")
 	}

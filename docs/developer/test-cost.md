@@ -12022,3 +12022,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `proxy` | `TestR_REPO_047_ARequestThatFindsTheFileStoredWhenItsTurnComesIsAHit`: one replica, two fetches | 0.6 s | one file of 4 KiB | `integration (proxy)` that much |
 
 With 25 formats nothing grows: the engine is tested once.
+
+## 725. What an answer of its own for who waited adds (SRF-FLIGHTFOLLOWERBUSY-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | three tests of `follower_own_test.go`, and `TestR_REPO_026_ALookAtTheHoldersLockIsOneRead` | milliseconds | at most three requests of 80 KiB | none measurable |
+| Unit, `internal/proxy/upstream` | `TestR_ARCH_028_APanicInABuildEndsItForEverybody` | milliseconds | none | none measurable |
+| Unit, `internal/formathost`, `internal/errs` | the request ID of a caller that waited, of a shared error | milliseconds | none | none measurable |
+| Unit, `internal/cluster/kv` | `TestR_REPO_026_TheMarksOfALockAreReadTogether`: eleven values of a lock, a stand-in Valkey | milliseconds | none | none measurable |
+
+No integration and no end-to-end case. With 25 formats nothing grows: the engine is tested once.

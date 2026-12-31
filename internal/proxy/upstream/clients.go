@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/outbound"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/secrets"
 )
@@ -234,19 +235,26 @@ func (c *Clients) For(ctx context.Context, r repository.Repository, s repository
 // the client or the build finds its mark; c.mu is taken before the cache's lock, never after it. The client is kept with Cache.Set and not
 // by the fill rule of R-ARCH-018, which a change of any repository would stop: the next request would build, and handshake, again.
 func (c *Clients) keep(k clientKey, repo string, cl *Client, err error) (*Client, error) {
-	c.mu.Lock()
-	overtaken := c.calls[k].overtaken
-	if !overtaken && err == nil {
-		c.cache.Set(k, cl)
-	}
-	c.mu.Unlock()
-	if !overtaken {
+	if !c.wasOvertaken(k, cl, err) {
 		return cl, err
 	}
 	if cl != nil {
 		cl.Close()
 	}
 	return nil, versionNotStored(repo)
+}
+
+// wasOvertaken reads the mark of the build of k, and keeps its client where there is none.
+func (c *Clients) wasOvertaken(k clientKey, cl *Client, err error) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.calls[k].overtaken {
+		return true
+	}
+	if err == nil {
+		c.cache.Set(k, cl)
+	}
+	return false
 }
 
 // overtake marks the builds in flight whose key a change evicts. It comes before the eviction.
@@ -261,7 +269,9 @@ func (c *Clients) overtake(gone func(clientKey) bool) {
 }
 
 // once shares one build among the concurrent callers of a key. The build belongs
-// to every caller, so it does not end with the first one's request.
+// to every caller, so it does not end with the first one's request. A build that
+// panics ends as well: every caller gets the internal error, and the next one builds
+// (R-ARCH-028).
 func (c *Clients) once(ctx context.Context, k clientKey, fn func(context.Context) (*Client, error)) (*Client, error) {
 	c.mu.Lock()
 	if cl, ok := c.calls[k]; ok {
@@ -278,7 +288,9 @@ func (c *Clients) once(ctx context.Context, k clientKey, fn func(context.Context
 	c.mu.Unlock()
 
 	bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
-	cl.cl, cl.err = fn(bctx)
+	if err := panics.Contain(c.o.Log, "the build of a remote's client", func() { cl.cl, cl.err = fn(bctx) }); err != nil {
+		cl.cl, cl.err = nil, errs.Wrap(err, "upstream.build")
+	}
 	cancel()
 
 	c.mu.Lock()

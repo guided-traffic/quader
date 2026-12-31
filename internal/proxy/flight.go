@@ -10,7 +10,9 @@ import (
 
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/panics"
+	"github.com/guided-traffic/quader/internal/proxy/upstream"
 )
 
 // The reasons a fetch goes on without the cross-replica lock
@@ -94,6 +96,8 @@ type flight struct {
 	lead     leadReader
 	// contest is whose request leads the flight, and whether another caller waits for it; nil for a fetch nobody joins.
 	contest *contest
+	// version is the version of its repository's settings that the request which leads the flight holds ([flight.staleSettings]).
+	version int64
 	// streams counts the requests that wait for the flight and would read a fetch of its own from the first byte on ([flight.streamsTo]).
 	streams atomic.Int64
 	// near counts the requests that wait for the flight and are no part far into the file ([Engine.farPart]).
@@ -230,15 +234,23 @@ const (
 	endAnswered
 )
 
-// joinOrLead returns the flight of key on this replica, or makes one that a request of caller leads; bg is the leader's background slot,
-// nil for a client's request.
-func (e *Engine) joinOrLead(key string, bg *bgSlot, caller string) (*flight, bool) {
+// staleSettings says that the flight ended because the request that led it holds settings of its repository that are not the stored ones,
+// and that rq holds newer ones (Q-REPO-8400): the refusal is the leader's own.
+func (fl *flight) staleSettings(rq Request) bool {
+	return rq.Remote.Repo.Version > fl.version && errors.Is(fl.res.err, upstream.ErrVersionNotStored)
+}
+
+// joinOrLead returns the flight of key on this replica, or makes one that rq leads.
+func (e *Engine) joinOrLead(key string, rq Request) (*flight, bool) {
 	e.fmu.Lock()
 	defer e.fmu.Unlock()
 	if fl, ok := e.flights[key]; ok {
 		return fl, false
 	}
-	fl := &flight{done: make(chan struct{}), arrived: make(chan struct{}), bg: bg, contest: newContest(caller)}
+	fl := &flight{
+		done: make(chan struct{}), arrived: make(chan struct{}),
+		bg: slotLeader(rq), contest: newContest(rq.spoolKey()), version: rq.Remote.Repo.Version,
+	}
 	e.flights[key] = fl
 	return fl, true
 }
@@ -303,7 +315,7 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 		deadline = time.Now().Add(st.refresh)
 	}
 	for round := 0; ; round++ {
-		fl, leader := e.joinOrLead(key, slotLeader(rq), rq.spoolKey())
+		fl, leader := e.joinOrLead(key, rq)
 		fl.enter()
 		left := e.counts(fl, rq, st)
 		if leader {
@@ -327,14 +339,16 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 		if end != endDone {
 			return flightResult{}, end
 		}
-		if fl.res.usable() {
-			return fl.res, endDone
+		if fl.res.usable() && !fl.staleSettings(rq) {
+			res := fl.res
+			res.err = errs.ForRequest(res.err, observability.RequestID(ctx))
+			return res, endDone
 		}
 		if !rq.background() && fl.contest.answers(fl.res.own, rq.Caller.SpoolKey) {
 			st.share = fl.res.own
 			return fl.res, endDone
 		}
-		// The flight served its own client only (pass-through) or stored nothing: look
+		// The flight served its own client only (pass-through), stored nothing or was refused for its leader's older settings: look
 		// again, and fetch ourselves when there is still nothing to read.
 		res, ok, err := e.recheck(ctx, rq, st)
 		if err != nil {

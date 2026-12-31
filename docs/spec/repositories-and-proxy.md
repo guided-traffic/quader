@@ -3990,7 +3990,10 @@ PostgreSQL advisory lock. The protocol:
 2. **In-process.** Requests on one replica join one flight
    ([singleflight](https://pkg.go.dev/golang.org/x/sync/singleflight)). The leader runs steps 3 to 6;
    followers read the file while it arrives (below), or wait for its result and then read the stored entry, or receive its error, unless
-   that is the leader's own ([Q-REPO-149](#q-repo-149--a-background-requests-own-outcomes-stay-with-the-request-that-led-the-flight)).
+   that is the leader's own ([Q-REPO-149](#q-repo-149--a-background-requests-own-outcomes-stay-with-the-request-that-led-the-flight)) or
+   the refusal of settings older than theirs
+   ([Q-REPO-8400](#q-repo-8400--a-client-of-a-remote-repository-is-built-only-for-the-configuration-version-that-is-stored)). A sentence
+   that ends with a request ID ends with that of the request it answers.
 3. **Cross-replica lock.** The leader calls `FlightLock.Acquire` and never talks to Valkey itself.
    `Acquire` tries once: `SET quader:<ks>:lock:fetch:v1:<f> <token> NX PX 30000`, with the TTL
    `cluster.flight_lock_ttl` (30 s by default) and a token unique to this acquisition
@@ -5682,7 +5685,7 @@ timeouts.
 
 | Rule | Where it is built |
 |---|---|
-| 1 | `preemptFlight`, `acquireFlight`, `raiseTakeover` and `onTakeover` of [background.go](../../internal/proxy/background.go), `slots.preemptRun` of [slots.go](../../internal/proxy/slots.go); the signal area `flight_takeover` of [areas.go](../../internal/cluster/areas.go), whose bursts `encodeSignal` of [signal_coalescer.go](../../internal/cluster/signal_coalescer.go) sends key by key; the lock's mark `AcquireBackground` and `HeldInBackground` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go); a pre-emption while the lock is taken, `takeLock` of [valkey_ops.go](../../internal/cluster/kv/valkey_ops.go) and `lead` of [flight.go](../../internal/proxy/flight.go); the wait for a fetch that is almost done or whose client is held, `takeOver`, `almostDone`, `client` and `moving` of [takeover.go](../../internal/proxy/takeover.go), and `FlightHold.Shorten` and `Watched` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go) |
+| 1 | `preemptFlight`, `acquireFlight`, `raiseTakeover` and `onTakeover` of [background.go](../../internal/proxy/background.go), `slots.preemptRun` of [slots.go](../../internal/proxy/slots.go); the signal area `flight_takeover` of [areas.go](../../internal/cluster/areas.go), whose bursts `encodeSignal` of [signal_coalescer.go](../../internal/cluster/signal_coalescer.go) sends key by key; the lock's mark `AcquireBackground` and `Marks` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go); a pre-emption while the lock is taken, `takeLock` of [valkey_ops.go](../../internal/cluster/kv/valkey_ops.go) and `lead` of [flight.go](../../internal/proxy/flight.go); the wait for a fetch that is almost done or whose client is held, `takeOver`, `almostDone`, `client` and `moving` of [takeover.go](../../internal/proxy/takeover.go), and `FlightHold.Shorten` and `Marks` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go) |
 | 2 | `tailAtVerification` of [artifact.go](../../internal/proxy/artifact.go); the format declares the address with `formats.DigestAddressed` (Debian's by-hash paths, OCI's blobs and manifests by digest, a Hugging Face file of a commit) |
 | 3 | `formats.RefusalReader` of [remote.go](../../internal/formats/remote.go) ([ADR-357](../decisions.md#adr-357--the-format-contract-gains-the-reader-of-an-upstreams-refusal)), read by `respond` of [fetch.go](../../internal/proxy/fetch.go), the HEAD of [artifact.go](../../internal/proxy/artifact.go) and the probe of [probe.go](../../internal/proxy/probe.go); implemented by Hugging Face ([refusal.go](../../internal/formats/huggingface/refusal.go)) |
 | 4 | `RateLimitWait` of [ratelimit.go](../../internal/proxy/upstream/ratelimit.go), read by `RateLimitOf` for a mirror pass and a background download and by `retryAfterOf` of [classify.go](../../internal/proxy/classify.go) for the circuit a client's request opens, there capped at `availability.circuitOpenSeconds` as `Retry-After` is |
@@ -5694,7 +5697,7 @@ sequenceDiagram
   participant W as Worker (background download)
   W->>V: AcquireBackground (token ends in .bg)
   C->>V: Acquire: held
-  C->>V: HeldInBackground: yes
+  C->>V: Marks: a background fetch
   C-->>W: flight_takeover (the flight's key; .held: the client gets no byte early, .part: only of a spooled file, .staged: only of a staged one)
   alt received and stored within 2 s at its pace
     W->>V: the lock expires 1 s after its last renewal
@@ -16224,8 +16227,8 @@ reason after the damage. A local repository does not fetch (R-STOR-012). **Appli
 
 Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY-2) — selected from the options below; it stands until the
 owner objects. Built: `refetchError`, `refetching` and `Describe` of [failure.go](../../internal/proxy/failure.go), `Fill` of
-[fill.go](../../internal/proxy/fill.go), `refetchOr` of [metadata.go](../../internal/proxy/metadata.go), `unrepairedError` and
-`ownUnrepaired` of [lost.go](../../internal/proxy/lost.go), `RefetchCause` of [sentence.go](../../internal/remotecuration/sentence.go),
+[fill.go](../../internal/proxy/fill.go), `refetchOr` of [metadata.go](../../internal/proxy/metadata.go), `unrepairedError`
+of [lost.go](../../internal/proxy/lost.go), `ForRequest` of [errs/content.go](../../internal/errs/content.go), `RefetchCause` of [sentence.go](../../internal/remotecuration/sentence.go),
 `withheldDetail` of [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go); unit
 `TestR_REPO_025_ABackgroundRefetchAndTheBackoffSayWhy` and a subtest of `TestR_CUR_036_TheDetailsGoToTheirReaders`.
 
@@ -16569,7 +16572,7 @@ reading while the object store takes a part.
 ### Q-REPO-734 · The signal says that its client is held, and the lock that its holder knows
 
 Status: **Decided by the development agent** on 2026-12-22 (package HELD-WAIT) — selected from the options below; it stands until the
-owner objects. Built: `takeoverPayload`, `onTakeover` and `watched` of [background.go](../../internal/proxy/background.go), `Watched` of
+owner objects. Built: `takeoverPayload`, `onTakeover` of [background.go](../../internal/proxy/background.go), `Marks` of
 [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go). Tests: `TestR_REPO_078_TheSignalOfATakeOverSaysThatItsClientIsHeld` (unit,
 `internal/proxy`), `TestR_REPO_078_AShortenedLockFreesItsWaiterSoonAfterTheHoldersDeath`,
 `TestR_REPO_078_AReleaseThatCrossesTheMarkOfAShortenedLockLeavesNoLock` (unit, `internal/cluster/kv`),
@@ -18133,7 +18136,7 @@ larger spool; a reader that was in the window when its file was stored counts `r
 Status: **Decided by the development agent on 2026-12-29** (package SRF-RANGEOTHERREPLICA-1) — selected from the options below; it stands
 until the owner objects. Narrowed the same day (package SRF-HOLDERPACE-1): a request that is not a whole download keeps the bound.
 **Built:** `announceLong` and `lookBeside` of [beside.go](../../internal/proxy/beside.go), `lead` and `waitOnce` of
-[flight.go](../../internal/proxy/flight.go), `resume` of [resume.go](../../internal/proxy/resume.go), `Watched` of
+[flight.go](../../internal/proxy/flight.go), `resume` of [resume.go](../../internal/proxy/resume.go), `Marks` of
 [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go). Tests: the acceptance criteria of R-REPO-026.
 
 Context: a request that reaches another replica than the one that fetches waited until `proxy.fetch_wait_timeout_seconds` ended and then
@@ -18198,7 +18201,7 @@ How the waiter learns it:
 Status: **Decided by the development agent on 2026-12-31** (package SRF-PARTFOLLOWS-1) — selected from the options below; it stands
 until the owner objects. **Built:** `firstByte`, `farPart`, `waitsOn`, `unfollowed` and `follow` of
 [farpart.go](../../internal/proxy/farpart.go), `lead` and `waitOnce` of [flight.go](../../internal/proxy/flight.go), `askLater` and
-`lookBeside` of [beside.go](../../internal/proxy/beside.go), `Follow` and `Free` of
+`lookBeside` of [beside.go](../../internal/proxy/beside.go), `Follow` and `Marks` of
 [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go). Tests: the acceptance criteria of R-REPO-026.
 
 Context: a fetch of the waiting replica's own begins at the file's first byte. For a part far into the file it reaches the part's place no
@@ -18597,7 +18600,8 @@ until the owner objects. **Built:** `buildSaved` and `keep` of [clients.go](../.
 [secrets_store.go](../../internal/repository/secrets_store.go), `ReadStored` of [reader.go](../../internal/repository/reader.go), the pass's
 `reread` of [pass.go](../../internal/mirror/pass.go), `backgroundUpstream` of
 [background_upstream.go](../../internal/formathost/background_upstream.go), `metadataAnswer` of
-[metadata.go](../../internal/proxy/metadata.go). Tests: `TestR_REPO_033_AClientIsBuiltOnlyForTheStoredVersion`,
+[metadata.go](../../internal/proxy/metadata.go), `staleSettings` of [flight.go](../../internal/proxy/flight.go). Tests:
+`TestR_REPO_033_AClientIsBuiltOnlyForTheStoredVersion`, `TestR_REPO_033_ARequestWithNewerSettingsIsNotAnsweredWithTheRefusalOfOlderOnes`,
 `TestR_REPO_033_ABuildAChangeOvertookIsNotKept`, `TestR_REPO_033_ARunsRefusedReadIsNotAnsweredFromTheStore`,
 `TestR_REPO_033_APassGoesOnWithTheStoredVersion`, `TestR_REPO_033_ARunGoesOnWithTheStoredVersion` (unit),
 `TestR_REPO_033_TheVersionIsReadWithTheSecrets` (integration).
@@ -18615,7 +18619,7 @@ has replaced meanwhile.
 
 **Choice:** (a). A request answers `503 unavailable` with `Retry-After`; it is counted toward no circuit and no budget, and a client's
 request for a document that is stored is answered from the store where a failed refresh is (R-REPO-029). The shadowing check counts
-the name as unchecked. The test of a saved repository says that the repository was changed and has to be started again. A build that
+the name as unchecked. A request that joined the fetch of a request with older settings fetches for itself. The test of a saved repository says that the repository was changed and has to be started again. A build that
 a change of its repository overtook is refused the same way, and its client is not kept. A mirror pass or a background run reads the
 repository again and goes on with the stored version: from the database where the replica has not taken the change yet; its refusal
 is never answered from the store. A repository that is gone, being deleted, disabled or no longer a remote ends the run as it would
