@@ -13505,3 +13505,11 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/apk` | `TestR_APK_019_AFailedMemberAnswersWhereNoOtherListsThePackage`, `TestR_APK_019_AFailedIndexKeepsNoOtherMemberFromServing` | under 0.2 s | two packages of about 600 bytes | none measurable |
 
 With 25 formats the same: the merge is Alpine's.
+
+## 860. What a scan that ends without calling the scanner adds (SRF-SCANMISSINGCALL-1, 2026-12-31)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/vuln/imagescan` | a case of `TestR_VULN_050_AnImageWhoseBlobsAreOnTheirWayIsScannedAfterThem` asserts more | below 0.01 s | none | none |
+
+With 25 formats the same: only images are scanned.

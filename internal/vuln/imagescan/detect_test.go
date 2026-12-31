@@ -558,20 +558,21 @@ func TestR_VULN_048_WhileTheScannersLoadTheDatabaseTheRunEndsAndNoRowChanges(t *
 	}
 }
 
-// R-VULN-050, Q-VULN-282: a manifest whose blobs are still on their way into the repository is not analysed: the row is put off by the
-// scan delay without a call and without an attempt. A manifest stored longer ago than the wait is analysed, and the scanner's answer counts
-// as before; a stored analysis needs no blob and is detected at once.
+// R-VULN-050, R-VULN-034: the scanner is not called for a manifest whose blobs the repository does not hold. While they may be on their way
+// the row is put off by the scan delay without an attempt; stored longer ago than the wait, the scan ends layer_missing, which is due again.
+// A stored analysis needs no blob and is detected at once. Unit, milliseconds.
 func TestR_VULN_050_AnImageWhoseBlobsAreOnTheirWayIsScannedAfterThem(t *testing.T) {
 	const delay = 30 * time.Second
 	for _, c := range []struct {
-		name     string
-		stored   string
-		age      time.Duration
-		deferred bool
+		name             string
+		stored           string
+		age              time.Duration
+		called           bool
+		failed, deferred string
 	}{
-		{"blobs on their way", "", time.Minute, true},
-		{"stored longer ago than the wait", "", blobsWait + time.Second, false},
-		{"an analysis is stored already", testAnalyser, time.Minute, false},
+		{"blobs on their way", "", time.Minute, false, "[]", "[blobs_pending 30s]"},
+		{"stored longer ago than the wait", "", blobsWait + time.Second, false, "[{layer_missing the repository does not hold 2 blobs of the image 1m0s }]", "[]"},
+		{"an analysis is stored already", testAnalyser, time.Minute, true, "[]", "[]"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := newJobRig(t, c.stored)
@@ -582,12 +583,9 @@ func TestR_VULN_050_AnImageWhoseBlobsAreOnTheirWayIsScannedAfterThem(t *testing.
 			if err := r.svc.RunScan(t.Context(), &fakeRun{}); err != nil {
 				t.Fatal(err)
 			}
-			called := len(r.scanner.analyses) > 0 || len(r.applied) > 0
-			if c.deferred && (called || len(r.rows.failed) != 0 || fmt.Sprint(r.rows.deferred) != "[blobs_pending 30s]") {
-				t.Fatalf("called %v, failed %v, deferred %v; want only [blobs_pending 30s]", called, r.rows.failed, r.rows.deferred)
-			}
-			if !c.deferred && (!called || len(r.rows.deferred) != 0) {
-				t.Fatalf("called %v, deferred %v; want the scanner called", called, r.rows.deferred)
+			called := len(r.scanner.analyses)+len(r.scanner.detects) > 0
+			if called != c.called || fmt.Sprint(r.rows.failures) != c.failed || fmt.Sprint(r.rows.deferred) != c.deferred {
+				t.Fatalf("called %v, failed %v, deferred %v; want %v, %s, %s", called, r.rows.failures, r.rows.deferred, c.called, c.failed, c.deferred)
 			}
 		})
 	}

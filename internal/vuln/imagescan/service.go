@@ -48,7 +48,7 @@ const (
 	maxBackoff   = 6 * time.Hour
 	// versionsDifferWait is the wait of a row whose detection met two scanner versions in one cycle (R-VULN-048).
 	versionsDifferWait = time.Minute
-	// blobsWait is how long after a manifest was stored its analysis waits for the blobs it names without calling the scanner
+	// blobsWait is how long after a manifest was stored its analysis waits for the blobs it names without spending an attempt
 	// (Q-VULN-282); minBlobsRecheck is the shortest wait between two looks when the scan delay is shorter.
 	blobsWait       = 30 * time.Minute
 	minBlobsRecheck = time.Second
@@ -533,15 +533,8 @@ func (s *Service) scoped(ctx context.Context, ref ImageRef) (bool, error) {
 // one replaces. The call is logged with the repository, the image, the digest, the code and the scan ID, never the token (R-VULN-041).
 func (s *Service) analyse(ctx context.Context, ref ImageRef, repo qname.Repo) (store.StoredAnalysis, error) {
 	digest := ref.DigestString()
-	// A fill stores a manifest before its blobs: while they are on their way the analysis waits for them, without a call and without an
-	// attempt, and looks again after a scan delay (Q-VULN-282). Past blobsWait the scanner is called and ends layer_missing as before.
-	if missing, age, err := s.o.Images.BlobsMissing(ctx, ref.RepoID, ref.Name, ref.Digest); err != nil {
+	if err := s.blobsStored(ctx, ref); err != nil {
 		return store.StoredAnalysis{}, err
-	} else if missing > 0 && age < blobsWait {
-		return store.StoredAnalysis{}, &ScanError{
-			Code: CodeBlobsPending, Defer: max(s.o.Delay, minBlobsRecheck),
-			Detail: fmt.Sprintf("%d blobs of the image are not stored in the repository yet; the scan waits for them", missing),
-		}
 	}
 	tok, sid, err := s.o.Tokens.IssueScan(repo, ref.Name, digest, s.o.Now())
 	if err != nil {
@@ -562,6 +555,24 @@ func (s *Service) analyse(ctx context.Context, ref ImageRef, repo qname.Repo) (s
 	}
 	s.log.DebugContext(ctx, "the scanner analysed an image", "call", call, "analyser", a.AnalyserVersion, "bytes", a.DecodedBytes, "gzip_bytes", len(a.Gzip), "packages", a.Packages)
 	return stored, nil
+}
+
+// blobsStored ends an analysis without a call while the repository lacks a blob the manifest names, for the scanner reads the same rows. A
+// fill stores a manifest before its blobs: while they may be on their way the scan waits for them without an attempt and looks again after a
+// scan delay (Q-VULN-282). Past blobsWait it ends layer_missing, which is due again (Q-VULN-64150). A blob that goes between this look and
+// the pull is the scanner's to answer.
+func (s *Service) blobsStored(ctx context.Context, ref ImageRef) error {
+	missing, age, err := s.o.Images.BlobsMissing(ctx, ref.RepoID, ref.Name, ref.Digest)
+	switch {
+	case err != nil || missing == 0:
+		return err
+	case age < blobsWait:
+		return &ScanError{
+			Code: CodeBlobsPending, Defer: max(s.o.Delay, minBlobsRecheck),
+			Detail: fmt.Sprintf("%d blobs of the image are not stored in the repository yet; the scan waits for them", missing),
+		}
+	}
+	return &ScanError{Code: CodeLayerMissing, Detail: "the repository does not hold " + counted(missing, "blob") + " of the image"}
 }
 
 // recordDetection applies a detection in one transaction: the advisories, the findings and the scan row with the facts of the analysis.
