@@ -570,6 +570,7 @@ export class RepositoryList {
         const outcome = await this.shadowing.run(
           (confirm) => this.api.delete(ref, newIdempotencyKey(), answer.checked, confirm),
           'delete',
+          { virtual: row.class === 'virtual' },
         );
         if (outcome === null) return;
         // The deletion is accepted: the repository leaves the remembered places at once, also while its job runs (R-UI-167).

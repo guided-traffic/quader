@@ -820,7 +820,7 @@ export class UpstreamRegistry {
     r: UpstreamRepository,
     write: (confirmShadowing: string | null, termsAccepted: string | null) => Promise<LoadedUpstreamRepository>,
   ): Promise<LoadedUpstreamRepository | null> {
-    return this.terms.run((accepted) => this.shadowing.run((confirm) => write(confirm, accepted), 'save', r.displayName));
+    return this.terms.run((accepted) => this.shadowing.run((confirm) => write(confirm, accepted), 'save', { registry: r.displayName }));
   }
 
   private async askAccount(hosts: readonly string[]): Promise<AccountAgainAnswer | undefined> {

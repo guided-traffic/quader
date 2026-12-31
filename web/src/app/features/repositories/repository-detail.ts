@@ -1944,6 +1944,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
       const outcome = await this.shadowing.run(
         (confirm) => this.api.delete(this.ref(), newIdempotencyKey(), false, confirm),
         'delete',
+        { virtual: this.stored()?.class === 'virtual' },
       );
       if (outcome === null) return;
       // The deletion is accepted: the repository leaves the remembered places at once, also while its job runs (R-UI-167).

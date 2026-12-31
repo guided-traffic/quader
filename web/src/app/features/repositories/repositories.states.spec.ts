@@ -430,6 +430,15 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
     );
   });
 
+  it('The delete of a virtual repository whose members had claims: whose claims kept the names (R-REPO-048)', async () => {
+    await expectState('shadowing-dialog-delete-virtual', () =>
+      openDialog(ShadowingDialog, {
+        width: '36rem',
+        data: { shadowed: ['billing-api', 'customer-portal'], unchecked: [], confirmation: 'e'.repeat(64), action: 'delete', virtual: true },
+      }),
+    );
+  });
+
   it('Claims saved that let other members answer for the names they kept: both lists (R-REPO-048)', async () => {
     await expectState('shadowing-dialog-claims', () =>
       openDialog(ShadowingDialog, {

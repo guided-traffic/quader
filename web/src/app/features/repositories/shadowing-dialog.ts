@@ -41,7 +41,12 @@ export interface ShadowingData {
    * registry whose address the save changes.
    */
   readonly registry?: string;
+  /** With `delete`, the repository is a virtual one: it has no claims, those of its members kept the names (Q-REPO-530). */
+  readonly virtual?: boolean;
 }
+
+/** What the change is about, where the dialog's sentences name it. */
+export type ShadowingSubject = Pick<ShadowingData, 'registry' | 'virtual'>;
 
 /**
  * The act a confirmation completes: `save` a configuration change, which lets local packages answer first, `claims` saved, which lets the
@@ -90,6 +95,8 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
       }
       @if (switchOn) {
         <p>{{ switchOnWhat() }}</p>
+      } @else if (data.action === 'delete' && data.virtual) {
+        <p i18n="@@shadowing.delete.what-virtual">After the delete, the other members of the virtual repositories that list this one answer for these names, which the claims of its members kept until now.</p>
       } @else if (data.action === 'delete') {
         <p i18n="@@shadowing.delete.what">After the delete, the other members of the virtual repositories answer for these names, which this repository's claims kept to it until now.</p>
       } @else if (others) {
@@ -267,7 +274,7 @@ export class ShadowingConfirm {
   private readonly dialog = inject(QuaderDialog);
 
   /** The write's result, or null when the dialog was cancelled. */
-  async run<T>(write: (confirmation: string | null) => Promise<T>, action: ShadowingAction = 'save', registry?: string): Promise<T | null> {
+  async run<T>(write: (confirmation: string | null) => Promise<T>, action: ShadowingAction = 'save', about: ShadowingSubject = {}): Promise<T | null> {
     let confirmation: string | null = null;
     for (;;) {
       try {
@@ -275,7 +282,7 @@ export class ShadowingConfirm {
       } catch (e) {
         const data = shadowingOf(asApiError(e));
         if (!data) throw e;
-        const shown: ShadowingData = { ...data, changed: confirmation !== null, action, ...(registry ? { registry } : {}) };
+        const shown: ShadowingData = { ...data, changed: confirmation !== null, action, ...about };
         const ref = this.dialog.open<ShadowingDialog, ShadowingData, true>(ShadowingDialog, { data: shown, width: '36rem' });
         if (!(await firstValueFrom(ref.closed))) return null;
         confirmation = data.confirmation;

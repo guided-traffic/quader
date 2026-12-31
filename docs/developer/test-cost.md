@@ -12832,3 +12832,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Web unit, `ci-issuer-screens.spec.ts` | one test, the form twice | 0.05 s | none | `web` 0.05 s of one worker |
 
 With 25 formats the same: the form knows no format.
+
+## 801. What the words of a virtual repository's delete add (SRF-VIRTDELETEWORDS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `shadowing-dialog.spec.ts`, `repository-detail.spec.ts` | two tests: the dialog, and the page that opens it | 0.4 s | literals | `web` 0.4 s of one worker |
+| Component states, `repositories.states.spec.ts` | one state, both windows, in English and in German | 1.7 s a language | none | `ui-states` 3.4 s |
+
+With 25 formats the same: the dialog knows no format.

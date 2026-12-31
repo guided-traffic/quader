@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ApiError } from '../../api/problem';
 import { seriousViolations } from '../../testing/axe';
 import { QuaderDialog } from '../../shared/ui/dialog';
-import { ShadowingAction, ShadowingConfirm, shadowingOf } from './shadowing-dialog';
+import { ShadowingAction, ShadowingConfirm, ShadowingSubject, shadowingOf } from './shadowing-dialog';
 
 const dialogEl = () => document.querySelector<HTMLElement>('[data-testid="shadowing-dialog"]');
 const turn = () => new Promise((resolve) => setTimeout(resolve));
@@ -98,6 +98,18 @@ describe('Confirming a configuration change that shadows packages (R-REPO-048)',
     expect(sends).toEqual([null, 'c'.repeat(64)]);
   });
 
+  it('R-REPO-048 R-REPO-013 the delete of a virtual repository says that the claims of its members kept the names', async () => {
+    const result = TestBed.inject(ShadowingConfirm).run(write([], [refusal(['acme-x'], [], 'c'.repeat(64))]), 'delete', { virtual: true });
+    await until(() => items('shadowing-shadowed').length > 0);
+    expect(title()).toBe('Let other members answer for these names?');
+    expect(dialogEl()?.textContent).toContain(
+      'After the delete, the other members of the virtual repositories that list this one answer for these names, which the claims of its members kept until now.',
+    );
+    expect(dialogEl()?.textContent).not.toContain("this repository's claims");
+    button('Delete repository').click();
+    expect(await result).toBe('saved');
+  });
+
   it('R-REPO-048 saved claims that let other members answer say so and confirm with Save', async () => {
     const sends: (string | null)[] = [];
     const result = TestBed.inject(ShadowingConfirm).run(write(sends, [refusal(['acme-x', 'acme-y'], ['flaky'], 'c'.repeat(64))]), 'claims');
@@ -155,8 +167,8 @@ describe('Confirming a configuration change that shadows packages (R-REPO-048)',
     const unsaved = () => document.querySelector('[data-testid="shadowing-unsaved"]')?.textContent?.trim();
     const answer = (count: object, confirmation: string) =>
       new ApiError(409, { code: 'shadowing_unconfirmed', detail: 'The change gives…', shadowed: [], unchecked: ['billing-api', 'mail-relay'], ...count, confirmation }, null);
-    const shown = async (count: object, action?: ShadowingAction, registry?: string) => {
-      const result = TestBed.inject(ShadowingConfirm).run(write([], [answer(count, 'f'.repeat(64))]), action, registry);
+    const shown = async (count: object, action?: ShadowingAction, about?: ShadowingSubject) => {
+      const result = TestBed.inject(ShadowingConfirm).run(write([], [answer(count, 'f'.repeat(64))]), action, about);
       await until(() => items('shadowing-unchecked').length === 2);
       const text = unsaved();
       button('Cancel').click();
@@ -167,7 +179,7 @@ describe('Confirming a configuration change that shadows packages (R-REPO-048)',
     expect(await shown({ uncheckedUnsaved: 2 })).toBe(
       "This save changes the repository's upstream settings, and an upstream is asked only with settings that are stored. To have these names asked about first: cancel, disable the repository, save, then enable it.",
     );
-    expect(await shown({ uncheckedUnsaved: 2 }, 'save', 'npm public registry')).toBe(
+    expect(await shown({ uncheckedUnsaved: 2 }, 'save', { registry: 'npm public registry' })).toBe(
       "This save changes the registry's address, and an upstream is asked only at an address that is stored. To have these names asked about first: cancel, switch the registry off, save the address, then switch it on.",
     );
     expect(await shown({ uncheckedUnsaved: 0 })).toBeUndefined();

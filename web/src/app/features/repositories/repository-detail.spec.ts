@@ -103,6 +103,23 @@ describe('Repository edit form', () => {
     expect(fake.deleteCalls.map((c) => c.key)).toEqual(['web/generic-local']);
   });
 
+  it('R-REPO-048 R-REPO-013 the delete of a virtual repository asks with the words of its members\' claims', async () => {
+    const r = await open((fake) => {
+      fake.repositories.push({ key: 'all', project: 'web', class: 'virtual', format: 'generic', description: 'Everything', virtual: { members: ['generic-local'], deployTarget: null } });
+      fake.deleteErrors = [
+        new ApiError(409, { code: 'shadowing_unconfirmed', detail: 'Deleting the repository would let…', shadowed: ['acme-x'], unchecked: [], confirmation: 'c'.repeat(64) }, null),
+      ];
+    }, 'all');
+    button(r.root, 'Delete repository').click();
+    await settle(r.fixture);
+    const body = r.root.ownerDocument.body;
+    type(body.querySelector<HTMLInputElement>('#confirm-name')!, 'all');
+    await settle(r.fixture);
+    button(body.querySelector<HTMLElement>('[role="dialog"]')!, 'Delete repository').click();
+    await settle(r.fixture);
+    expect(text(body.querySelector('[data-testid="shadowing-dialog"]')!)).toContain('which the claims of its members kept until now');
+  });
+
   it('R-VULN-002 the section Vulnerability scanning is a closed detail of a scanned format and saves its member alone; a generic repository has none', async () => {
     const r = await open(withNpmLocal(), 'npm-local');
     const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;

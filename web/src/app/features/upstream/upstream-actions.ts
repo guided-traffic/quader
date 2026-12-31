@@ -132,7 +132,7 @@ export class UpstreamActions {
     // Switching on a registry whose provider attaches terms asks for them (R-REPO-062); one that virtual repositories list beside local
     // packages asks for those names (R-REPO-048).
     const loaded = await this.terms.run((accepted) =>
-      this.shadowing.run((confirm) => this.api.setState(r.key, on ? 'on' : 'off', confirm, accepted), 'switch-on', r.displayName),
+      this.shadowing.run((confirm) => this.api.setState(r.key, on ? 'on' : 'off', confirm, accepted), 'switch-on', { registry: r.displayName }),
     );
     if (!loaded) return null;
     const saved = loaded.value;

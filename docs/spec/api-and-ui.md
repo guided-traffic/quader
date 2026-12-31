@@ -50683,3 +50683,22 @@ Context: a new issuer's audiences start with two values made of this server's ad
 signing keys take the address of the key file from the repository's own answer ([Q-EP-65420](endpoints.md#q-ep-65420--every-address-an-answer-gives-a-client-names-a-host-that-serves-it-by-the-rule-of-the-client-setup)),
 whose failure is the page's. Code: `addressFailure` of [issuer-form.ts](../../web/src/app/features/ci/issuer-form.ts). Tests: `R-UI-035 R-UI-216 a failed read …` of
 [ci-issuer-screens.spec.ts](../../web/src/app/features/ci/ci-issuer-screens.spec.ts).
+
+### Q-UI-125490 · The question before the delete of a virtual repository speaks of its members' claims
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-VIRTDELETEWORDS-1) — selected from the options below; it stands until
+the owner objects. R-REPO-013, R-REPO-048,
+[Q-REPO-530](repositories-and-proxy.md#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first).
+
+Context: a virtual repository holds no claims. Its delete takes its members, and the claims they hold, out of the virtual repositories that
+list it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The page and the list tell the dialog that the repository is a virtual one, and the dialog has a sentence for it (chosen)** | The reader learns whose claims kept the names and which repositories change their answer; nothing of the API changes | One sentence more |
+| (b) One sentence that fits every class | Nothing to pass | It cannot say whose claims they were |
+
+**Choice:** (a). Code: `ShadowingSubject` of [shadowing-dialog.ts](../../web/src/app/features/repositories/shadowing-dialog.ts). Tests:
+`R-REPO-048 R-REPO-013 the delete of a virtual repository …` of
+[shadowing-dialog.spec.ts](../../web/src/app/features/repositories/shadowing-dialog.spec.ts), and of the page,
+[repository-detail.spec.ts](../../web/src/app/features/repositories/repository-detail.spec.ts); the state `shadowing-dialog-delete-virtual`.
