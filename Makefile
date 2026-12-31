@@ -212,7 +212,7 @@ actionlint: $(SHELLCHECK_BIN) ## actionlint (ACTIONLINT_VERSION, on PATH: go ins
 	actionlint -shellcheck=$(SHELLCHECK_BIN)
 
 .PHONY: web-lint
-web-lint: ## ESLint, the type check of web/e2e (the renders' answers against the API's schemas) and the R-UI-046 rules in web/, with the renders' rules of typed answers and of walks without English words (after web-ci)
+web-lint: ## ESLint, the type checks of web/e2e (the renders' answers against the API's schemas) and of the unit tests and component states, and the R-UI-046 rules in web/, with the renders' rules of typed answers and of walks without English words (after web-ci)
 	cd web && npm run lint
 
 .PHONY: web-test

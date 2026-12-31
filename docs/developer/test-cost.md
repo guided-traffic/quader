@@ -11793,3 +11793,13 @@ Measured on the first development machine (`darwin/arm64`) [V].
 | Unit, `internal/bastion/engine` | `TestR_BAS_022_AnAnonymousCallerLearnsNothingOfWhatAnotherAddressAsked`, `TestR_BAS_020_WhatTheAnonymousCallerReadsIsSharedByEveryAddress`, `TestR_BAS_022_ANarrowedRepositoryRefusesEveryAddress`, `TestR_BAS_025_AnAnonymousRefusalMarksItsPathForItsOwnAddressAlone`, `TestR_BAS_020_TheSharedRecordOfAnAnonymousRefusalNamesNoAddress` | 0.05 s together | bytes | the unit leg, below 0.1 s |
 
 No integration or end-to-end case. With 25 formats the same.
+
+## 704. What the type check of the web interface's tests adds (SRF-SPECTYPES-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Lint | `tsc --noEmit -p tsconfig.spec.json` in `make web-lint`: the application, its unit tests and the component states | 6 s | the sources | the web's lint, 6 s here, more on a runner [estimated] |
+
+No test, and nothing that grows with the number of formats beside their own sources.
