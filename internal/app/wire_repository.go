@@ -83,7 +83,7 @@ func (a *App) registerRepositoryJobs(r *jobs.Registry) {
 	// The purge of a retired well-known repository, enqueued by the reconcile of quader migrate (R-REPO-067 step 5).
 	r.Register(repository.UpstreamPurgeKind,
 		a.repoSvc.handler("repository service", func(ctx context.Context, svc *repository.Service, run *jobs.Run) error {
-			return svc.RunUpstreamPurgeJob(ctx, run)
+			return svc.RunUpstreamPurgeJob(ctx, run.Args, run)
 		}))
 	// The names whose automatic claims a first publish set, enqueued by its pre-commit step (Q-VULN-401).
 	r.RegisterKind(vuln.KindClaimedNames, jobs.KindSpec{

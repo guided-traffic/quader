@@ -77,6 +77,13 @@ SELECT (max(finished_at) FILTER (WHERE outcome = 'completed'))::timestamptz AS l
  WHERE repo_id = sqlc.arg(repository_id)::bigint
 HAVING count(*) > 0;
 
+-- name: HoldRetiredUpstreamRepository :many
+-- The question of each transaction of the purge that deletes, one row while the repository is retired, FOR SHARE: a release that
+-- declares it again waits for that transaction, or this one waits for it and finds no row (R-REPO-067 step 5).
+SELECT repository_id FROM upstream_repository
+ WHERE repository_id = sqlc.arg(repository_id)::bigint AND retired_at IS NOT NULL
+   FOR SHARE;
+
 -- name: PurgeUpstreamRepository :exec
 -- The last transaction of the purge of a retired repository (R-REPO-067 step 5): what the removal of its row would have taken with
 -- it, while the row stays (upstream_repository_purge, last replaced by 00096).

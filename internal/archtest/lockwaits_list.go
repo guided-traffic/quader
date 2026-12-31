@@ -26,6 +26,7 @@ func unwordedWaits() map[string][]unwordedWait {
 		"ConanSweepLockRevision":           {{waitNoRequest, "conan.unfinishedLocked"}},
 		"EndpointsLockRule":                {{waitNoRequest, "authz.exposureReplay.apply"}},
 		"FileLinksSealedAfter":             {{waitNoRequest, "filelinks.Reseal"}},
+		"HoldRetiredUpstreamRepository":    {{waitNoRequest, "repository.Service.whileRetired"}},
 		"IdentityLockGroup":                {{waitNoRequest, "authz.resolveOne, principal.replayGroupSwitch, principal.replayGroupUpdated"}},
 		"ItemScriptsHold":                  {{waitNoRequest, "scripts.Beside"}},
 		"JournalOwnership":                 {{waitNoRequest, "authz.replayOwnerRemoved"}},

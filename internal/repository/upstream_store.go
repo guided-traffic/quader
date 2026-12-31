@@ -537,17 +537,18 @@ type UpstreamPurgeArgs struct {
 	Key    string `json:"key"`
 }
 
+// PurgeRun is what the purge uses of its job's run ([jobs.Run]).
+type PurgeRun interface {
+	SaveProgress(ctx context.Context, done, total int64, unit jobs.Unit) error
+}
+
 // RunUpstreamPurgeJob is the handler of [UpstreamPurgeJobKind]: the items in batches as the deletion job removes them, then in one
-// transaction what the row's removal would have taken with it, by upstream_repository_purge (last replaced by migration 00096). A
-// repository the catalog declared again before the end keeps what is left.
-func (s *Service) RunUpstreamPurgeJob(ctx context.Context, run *jobs.Run) error {
+// transaction what the row's removal would have taken with it, by upstream_repository_purge. A repository the catalog declared again
+// before the end keeps what is left: every transaction that deletes holds the answer to its end ([Service.whileRetired]).
+func (s *Service) RunUpstreamPurgeJob(ctx context.Context, args json.RawMessage, run PurgeRun) error {
 	var a UpstreamPurgeArgs
-	if err := json.Unmarshal(run.Args, &a); err != nil {
+	if err := json.Unmarshal(args, &a); err != nil {
 		return jobs.Permanent(fmt.Errorf("upstream-purge: arguments: %w", err))
-	}
-	retired, err := s.retired(ctx, a.RepoID)
-	if err != nil || !retired {
-		return err
 	}
 	total, err := s.countItems(ctx, a.RepoID)
 	if err != nil {
@@ -558,8 +559,12 @@ func (s *Service) RunUpstreamPurgeJob(ctx context.Context, run *jobs.Run) error 
 		if err := ctx.Err(); err != nil {
 			return context.Cause(ctx)
 		}
-		n, err := s.deleteBatch(ctx, a.RepoID)
-		if err != nil {
+		var n int64
+		retired, err := s.whileRetired(ctx, a.RepoID, func(qs *q.Queries) (err error) {
+			n, err = s.deleteItems(ctx, qs, a.RepoID)
+			return err
+		})
+		if err != nil || !retired {
 			return err
 		}
 		done += n
@@ -570,29 +575,25 @@ func (s *Service) RunUpstreamPurgeJob(ctx context.Context, run *jobs.Run) error 
 			break
 		}
 	}
-	return s.run.InTx(ctx, func(tx meta.Tx) error {
-		qs, err := queries(tx)
-		if err != nil {
-			return err
-		}
-		facts, err := qs.GetUpstreamRepositoryFacts(ctx, a.RepoID)
-		if err != nil || len(facts) == 0 || !facts[0].RetiredAt.Valid {
-			return err
-		}
-		return qs.PurgeUpstreamRepository(ctx, a.RepoID)
-	})
+	_, err = s.whileRetired(ctx, a.RepoID, func(qs *q.Queries) error { return qs.PurgeUpstreamRepository(ctx, a.RepoID) })
+	return err
 }
 
-func (s *Service) retired(ctx context.Context, id int64) (bool, error) {
-	var out bool
+// whileRetired runs remove in a transaction that holds the repository's retirement, so a return waits for it
+// ([upstreamStore.Unretire] takes the repository's row, which the purge asks for in no mode that conflicts, and then this one). false,
+// and nothing run, for a repository that is not retired.
+func (s *Service) whileRetired(ctx context.Context, id int64, remove func(*q.Queries) error) (bool, error) {
+	var retired bool
 	err := s.run.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)
 		if err != nil {
 			return err
 		}
-		facts, err := qs.GetUpstreamRepositoryFacts(ctx, id)
-		out = err == nil && len(facts) == 1 && facts[0].RetiredAt.Valid
-		return err
+		held, err := qs.HoldRetiredUpstreamRepository(ctx, id)
+		if retired = len(held) > 0; err != nil || !retired {
+			return err
+		}
+		return remove(qs)
 	})
-	return out, err
+	return retired, err
 }

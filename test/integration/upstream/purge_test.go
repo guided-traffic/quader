@@ -3,8 +3,16 @@
 package upstream
 
 import (
+	"context"
+	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // TestR_REPO_067_ThePurgeOfARetiredRepository: the purge removes what the removal of the row would have taken with it and keeps the
@@ -42,6 +50,103 @@ func TestR_REPO_067_ThePurgeOfARetiredRepository(t *testing.T) {
 		}
 		if f.id("galaxy") != id || f.e.Number("SELECT count(*) FROM virtual_members WHERE member_id = $1", id) != 1 {
 			t.Error("the tombstone or the member row went")
+		}
+	})
+}
+
+// afterBatch is the run of a purge that calls next after each batch with the items removed so far.
+type afterBatch func(done int64)
+
+func (f afterBatch) SaveProgress(_ context.Context, done, _ int64, _ jobs.Unit) error {
+	f(done)
+	return nil
+}
+
+// beforeTx is a runner that calls do before its n-th transaction.
+type beforeTx struct {
+	meta.Runner
+	n  int
+	do func()
+}
+
+func (r *beforeTx) InTx(ctx context.Context, fn func(meta.Tx) error) error {
+	if r.n--; r.n == 0 {
+		r.do()
+	}
+	return r.Runner.InTx(ctx, fn)
+}
+
+// noNotifier is the change log of a purge, which notes nothing.
+type noNotifier struct{}
+
+func (noNotifier) Notify(meta.Tx, string, int, any) error { return nil }
+
+// TestR_REPO_067_ThePurgeStopsWhenTheRepositoryIsDeclaredAgain: a release that declares the repository again while its purge runs leaves
+// it what the purge has not removed yet, whichever of the purge's transactions it comes before, and a purge of a retired one removes all
+// of it. Integration tier, three folders, under 1 s beside the fixture.
+func TestR_REPO_067_ThePurgeStopsWhenTheRepositoryIsDeclaredAgain(t *testing.T) {
+	f := newFixture(t)
+	id := f.id("galaxy")
+	db, err := postgres.Open(t.Context(), f.e.Cfg, "purge", "worker", testenv.Quiet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	svc, err := repository.NewService(repository.Options{Runner: db, Notifier: noNotifier{}, DeleteBatch: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.e.Exec(`INSERT INTO items (repo_id, path, parent_path, kind, explicit_folder) SELECT $1, 'dir' || i, '', 'folder', true FROM generate_series(1, 3) i`, id)
+	f.e.Exec(`INSERT INTO remote_url_map (repo_id, path, upstream_url) VALUES ($1, 'x', 'https://galaxy.ansible.com/api/x')`, id)
+	purge := func(t *testing.T, next func(done int64)) (items, mapped int64) {
+		t.Helper()
+		f := f.at(t)
+		f.e.Exec("UPDATE upstream_repository SET retired_at = now() WHERE repository_id = $1", id)
+		if err := svc.RunUpstreamPurgeJob(t.Context(), fmt.Appendf(nil, `{"repoId":%d,"key":"upstream/galaxy"}`, id), afterBatch(next)); err != nil {
+			t.Fatal(err)
+		}
+		return f.e.Number("SELECT count(*) FROM items WHERE repo_id = $1", id), f.e.Number("SELECT count(*) FROM remote_url_map WHERE repo_id = $1", id)
+	}
+	t.Run("declared again after the first batch it keeps the rest", func(t *testing.T) {
+		items, mapped := purge(t, func(done int64) {
+			if done == 1 {
+				if err := reconcile(t, f.e, nil); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+		if items != 2 || mapped != 1 {
+			t.Errorf("%d items and %d URL mappings stayed, want 2 and 1", items, mapped)
+		}
+	})
+	t.Run("declared again before any of its transactions it removes nothing more", func(t *testing.T) {
+		const transactions = 6              // the count, three batches of one, the empty one and the last step
+		for k := transactions; k > 0; k-- { // the last leaves its items to the next case
+			f := f.at(t)
+			f.e.Exec("DELETE FROM items WHERE repo_id = $1", id)
+			f.e.Exec(`INSERT INTO items (repo_id, path, parent_path, kind, explicit_folder) SELECT $1, 'dir' || i, '', 'folder', true FROM generate_series(1, 3) i`, id)
+			f.e.Exec("UPDATE upstream_repository SET retired_at = now() WHERE repository_id = $1", id)
+			noted := int64(-1)
+			svc, err := repository.NewService(repository.Options{Notifier: noNotifier{}, DeleteBatch: 1, Runner: &beforeTx{Runner: db, n: k, do: func() {
+				f.e.Exec("UPDATE upstream_repository SET retired_at = NULL WHERE repository_id = $1", id)
+				noted = f.e.Number("SELECT count(*) FROM items WHERE repo_id = $1", id)
+			}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := svc.RunUpstreamPurgeJob(t.Context(), fmt.Appendf(nil, `{"repoId":%d,"key":"upstream/galaxy"}`, id), afterBatch(func(int64) {})); err != nil {
+				t.Fatal(err)
+			}
+			items := f.e.Number("SELECT count(*) FROM items WHERE repo_id = $1", id)
+			mapped := f.e.Number("SELECT count(*) FROM remote_url_map WHERE repo_id = $1", id)
+			if items != noted || mapped != 1 {
+				t.Errorf("declared again before transaction %d with %d items left: %d items and %d URL mappings stayed", k, noted, items, mapped)
+			}
+		}
+	})
+	t.Run("retired to the end it keeps nothing", func(t *testing.T) {
+		if items, mapped := purge(t, func(int64) {}); items != 0 || mapped != 0 {
+			t.Errorf("%d items and %d URL mappings stayed, want none", items, mapped)
 		}
 	})
 }

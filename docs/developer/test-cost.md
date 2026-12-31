@@ -13293,3 +13293,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/repository` | `TestR_REPO_061_AWriteWithACredentialReadsTheSameRowsWhateverItIs`: three writes against a database that counts | under 0.1 s | literals | none measurable |
 
 With 25 formats the same: a remote's credentials know no format.
+
+## 842. What a purge that asks before every batch adds (SRF-PURGEUNRETIRE-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `upstream` | `TestR_REPO_067_ThePurgeStopsWhenTheRepositoryIsDeclaredAgain`: a repository declared again after the first batch and before each of the purge's six transactions, and one that stays retired | 1.4 s | three folders, eight times | the shard of `upstream` 1.4 s |
+| Integration, `ansibleremote` | a case in `TestR_BAK_008_TheAnsiblePurgerEmptiesARemoteCacheAndForgetsItsRecordedDigests`, on its installation: what a purge removed is fetched again | 0.3 s | one archive of some KB | the shard of `ansibleremote`, the same |
+
+With 25 formats the same: the purge knows no format.

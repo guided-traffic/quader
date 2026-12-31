@@ -149,6 +149,34 @@ func (q *Queries) GetUpstreamRepositoryFacts(ctx context.Context, repositoryID i
 	return items, nil
 }
 
+const holdRetiredUpstreamRepository = `-- name: HoldRetiredUpstreamRepository :many
+SELECT repository_id FROM upstream_repository
+ WHERE repository_id = $1::bigint AND retired_at IS NOT NULL
+   FOR SHARE
+`
+
+// The question of each transaction of the purge that deletes, one row while the repository is retired, FOR SHARE: a release that
+// declares it again waits for that transaction, or this one waits for it and finds no row (R-REPO-067 step 5).
+func (q *Queries) HoldRetiredUpstreamRepository(ctx context.Context, repositoryID int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, holdRetiredUpstreamRepository, repositoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var repository_id int64
+		if err := rows.Scan(&repository_id); err != nil {
+			return nil, err
+		}
+		items = append(items, repository_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertUpstreamRepository = `-- name: InsertUpstreamRepository :exec
 INSERT INTO upstream_repository (repository_id, kind)
 VALUES ($1::bigint, $2::text)

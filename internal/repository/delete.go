@@ -357,10 +357,14 @@ func (s *Service) deleteBatch(ctx context.Context, id int64) (int64, error) {
 		if err != nil {
 			return err
 		}
-		n, err = qs.DeleteRepositoryItemsBatch(ctx, q.DeleteRepositoryItemsBatchParams{ID: id, Batch: int32(s.batch)}) //nolint:gosec // bounded by Options
+		n, err = s.deleteItems(ctx, qs, id)
 		return err
 	})
 	return n, err
+}
+
+func (s *Service) deleteItems(ctx context.Context, qs *q.Queries, id int64) (int64, error) {
+	return qs.DeleteRepositoryItemsBatch(ctx, q.DeleteRepositoryItemsBatchParams{ID: id, Batch: int32(s.batch)}) //nolint:gosec // bounded by Options
 }
 
 // finishDelete removes the row and records the completion in one transaction,
