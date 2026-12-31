@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	sgate "github.com/guided-traffic/quader/internal/signatures/gate"
 )
 
 // CopyFacts is what a repository's format says about a copy (storage.md R-STOR-019, Q-STOR-741): whether it is served at /files/ and
@@ -148,6 +149,9 @@ type copyOp struct {
 	srcClass PathClass
 	// claims says the target's format holds claims: each version's package name passes the shadowing check (Q-STOR-761).
 	claims bool
+	// checks is how many files' pending checks the run may still ask the source for, over all its batches (maxCopyChecks); nil for a dry
+	// run, which changes nothing.
+	checks *int
 	// limit is the target's storage.maxUploadSize in bytes, 0 for none: a file above it is refused as its deploy is.
 	limit int64
 }
@@ -254,6 +258,10 @@ func (s *Service) prepareCopy(ctx context.Context, c Caller, req CopyRequest) (c
 		return copyOp{}, err
 	}
 	op := copyOp{req: req, source: src, target: tgt, deploy: dec, srcClass: st.class, limit: limit}
+	if !req.DryRun {
+		checks := maxCopyChecks
+		op.checks = &checks
+	}
 	if err := s.copySources(op); err != nil {
 		return copyOp{}, err
 	}
@@ -819,14 +827,20 @@ func (s *Service) refuseUnit(ctx context.Context, op copyOp, gates *sourceGates,
 	if path, code, text := s.refusedTarget(op, u, srcOK, tgtOK); code != "" {
 		return refusedWith(u, path, code, text), nil
 	}
-	for _, f := range u.Files {
+	for i, f := range u.Files {
 		code, text, err := gates.refusal(ctx, f)
 		if err != nil {
 			return nil, err
 		}
-		if code != "" {
-			return refusedWith(u, f.Source, code, text), nil
+		if code == "" {
+			continue
 		}
+		if sgate.Pends(code) {
+			if err := gates.askRest(ctx, u.Files[i+1:]); err != nil {
+				return nil, err
+			}
+		}
+		return refusedWith(u, f.Source, code, text), nil
 	}
 	if size := unitSize(u); size > 0 {
 		if err := s.quota.Admit(ctx, repository.QuotaTarget(op.target), admitted+size); err != nil {

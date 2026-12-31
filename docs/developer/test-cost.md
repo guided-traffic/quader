@@ -11485,3 +11485,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Web unit, `copy-model.spec.ts` | two codes more in one test | none measurable | literals | none measurable |
 
 With 25 formats the same: the check is the copy's, not a format's.
+
+## 677. What a copy that asks for a pending check adds (SRF-COPYSCAN-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/files` | `TestR_STOR_019_ACopyAsksForTheCheckItWaitsFor`, `TestR_STOR_019_AJobsBatchesShareWhatTheyAskFor` | 0.01 s | at most 101 rows in memory | none measurable |
+| Unit, `internal/signatures/gate` | `TestR_STOR_019_HoldAskingAsksWhatADownloadAsks` | under 0.01 s | none | none measurable |
+| Integration, `malware` | one file and two copies more in `TestR_MAL_014_TheSwitchWithoutAScannerHoldsADownloadAndThen503s` | under 0.1 s [I] | 8 bytes | none measurable |
+
+With 25 formats the same: the asks are the gates', not a format's.

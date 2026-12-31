@@ -3097,7 +3097,9 @@ Content-Type: application/json
   rules), the source's include and exclude patterns, whether a stored copy of its bytes can be read (`content_unavailable`,
   `blob_unreadable`), the format's serve check, and the gates of a download (malware, the vulnerability block, the delivery rules,
   signatures), asked without a wait. What is kept is left out as if the path held nothing: a path or a version
-  that is kept whole is a `404`. Every other refusal refuses its unit with the code the download would answer. A job asks again before each
+  that is kept whole is a `404`. Every other refusal refuses its unit with the code the download would answer. A run asks for the checks
+  that are still pending, for at most 100 files, every file of a refused version counted; a dry run asks for none
+  ([Q-STOR-90170](#q-stor-90170--one-run-of-a-copy-asks-for-the-checks-of-at-most-100-files)). A job asks again before each
   batch, and the transaction refuses a file whose bytes are not those that were asked about (`source_gone`)
   ([Q-STOR-865](#q-stor-865--a-copy-takes-only-what-the-caller-could-download-from-the-source-at-that-moment)).
 - A target the caller may not know is a `404`, before its class or format is told (R-AUTHZ-016). Whether the caller may know the
@@ -16191,7 +16193,9 @@ source's malware verdict, vulnerability block, delivery rules, signature gate or
 | (c) As (a), but a holder of `delete` moves held content | Quarantined content could be moved aside | An infected blob is refused in every repository, so nothing is gained for malware; for a block and a signature it is the bypass |
 
 **Choice:** (a). The gates are asked as the caller and without a wait: right after an upload into a repository that serves only checked
-artifacts, a copy answers `malware_check_pending` where a download would wait; the same copy passes once the scan is done. Who may write to
+artifacts, a copy answers `malware_check_pending` where a download would wait, and asks for the check as the download does, for at most 100
+files a run (a dry run asks for none, [Q-STOR-90170](#q-stor-90170--one-run-of-a-copy-asks-for-the-checks-of-at-most-100-files)); the same
+copy passes once the scan is done. Who may write to
 the source passes its signature gate where the format's signing tools read the artifact first, as in a pull (Q-SIG-211); the copy's
 `artifact.copied` is its trace. A file whose stored bytes are missing or damaged is refused with the download's code
 (`content_unavailable`, `blob_unreadable`), by a copy and a move, and a deploy by checksum finds no content in it; the log names the
@@ -17436,6 +17440,29 @@ Context: no action implies another ([authorization.md](authorization.md) R-AUTHZ
 **Choice:** (a). A creator who loses `read` pauses the link (`creatorWithoutAccess`), and it opens again with the right (Q-STOR-647). List
 and revoke ask `deploy` alone, so who may no longer read still ends a link. **Applied in the spec:** R-STOR-112, R-STOR-113, R-API-088,
 [authorization.md](authorization.md) R-AUTHZ-044, R-UI-278.
+
+### Q-STOR-90170 · One run of a copy asks for the checks of at most 100 files
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-COPYSCAN-1) — selected from the options below; it stands until
+the owner objects. **Built:** `sourceGates` and `maxCopyChecks` of [files/copy_source.go](../../internal/files/copy_source.go), `refuseUnit` of
+[files/copy.go](../../internal/files/copy.go), `Serve.HoldAsking` of [gate/serve.go](../../internal/signatures/gate/serve.go) and the `Ask` of
+both gates. Tests: unit `TestR_STOR_019_ACopyAsksForTheCheckItWaitsFor`, `TestR_STOR_019_AJobsBatchesShareWhatTheyAskFor`,
+`TestR_STOR_019_HoldAskingAsksWhatADownloadAsks`; integration, a case of
+`TestR_MAL_014_TheSwitchWithoutAScannerHoldsADownloadAndThen503s`.
+
+Context: a download that waits for a check asks for it first. A copy waits for nothing and is repeated, so it asks as well, and a folder may
+hold any number of files.
+
+| Option | For | Against |
+|---|---|---|
+| (a) No bound, as each download asks for its file | The whole folder is ready soonest | One request puts any number of files before what other people wait for |
+| (b) At most 100 files a run (chosen) | A version, also a large image, is asked for whole; a folder's rest is checked in its turn | A copy of a large new folder may need more tries |
+
+**Choice:** (b). A version is refused at its first file and its other files are asked for too, so one further try is enough. The
+batches of a job share the 100. A request that hands the copy to its job, and each attempt of the job, is a run of its own. A file
+that is refused for another reason asks for nothing, and a deploy by checksum, which looks for any file that is served, asks for
+none.
+**Applied in the spec:** R-STOR-019, Q-STOR-865, [malware-scanning.md](malware-scanning.md) R-MAL-014, [signatures.md](signatures.md) R-SIG-069.
 
 ### H-4810 · A file that a copy adds to a held PyPI file or gem is stored and not named
 

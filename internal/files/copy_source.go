@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	sgate "github.com/guided-traffic/quader/internal/signatures/gate"
 )
 
 // What the source of a copy or a move gives the caller (storage.md R-STOR-019, Q-STOR-865): content enters another repository by
@@ -213,10 +214,10 @@ func sourcePaths(u items.CopyUnit) []string {
 
 // asDownload asks of the stored file at the path what its download would answer the caller now, by the checks of Stat after its decision
 // and in their order: what the repository keeps from the caller (k), its patterns, whether a stored copy of its bytes can be read, the
-// format's serve check and the gates, asked without a wait and without a record (Hold). code is the code of the refusal; found is false
-// for a path that holds nothing or whose item is kept, which read alike. mayWrite, when set, answers the writer's pass of the signature
-// gate (signatures.md Q-SIG-211).
-func (s *Service) asDownload(ctx context.Context, c Caller, k *kept, path string, mayWrite func(context.Context) (bool, error)) (it items.Item, found bool, code string, err error) {
+// format's serve check and the gates, asked without a wait and without a record (Hold); ask has a check that is still pending asked for as
+// that download would (HoldAsking). code is the code of the refusal; found is false for a path that holds nothing or whose item is
+// kept, which read alike. mayWrite, when set, answers the writer's pass of the signature gate (signatures.md Q-SIG-211).
+func (s *Service) asDownload(ctx context.Context, c Caller, k *kept, path string, mayWrite func(context.Context) (bool, error), ask bool) (it items.Item, found bool, code string, err error) {
 	repo := k.repo
 	it, found, err = k.live(ctx, s.liveRef(repo, path, true), path)
 	if err != nil || !found || it.Kind != items.KindFile {
@@ -243,7 +244,11 @@ func (s *Service) asDownload(ctx context.Context, c Caller, k *kept, path string
 		return items.Item{}, false, "", err
 	}
 	srv.SignaturesOf.MayWrite = mayWrite
-	code, err = srv.Hold(ctx)
+	hold := srv.Hold
+	if ask {
+		hold = srv.HoldAsking
+	}
+	code, err = hold(ctx)
 	return it, true, code, err
 }
 
@@ -269,7 +274,14 @@ type sourceGates struct {
 	kept  *kept
 	write func(path string) func(context.Context) (bool, error)
 	asked map[string]heldFile
+	// checks is how many files' pending checks the run may still ask for (maxCopyChecks), nil for a run that asks for none.
+	checks *int
 }
+
+// maxCopyChecks is for how many files one run of a copy or a move asks for the checks the source has not made yet, every batch of a job
+// counted: a version is asked for whole, and a folder of any size does not go before everybody's downloads (storage.md Q-STOR-90170). The
+// other files are checked in their turn.
+const maxCopyChecks = 100
 
 // heldFile is what the source answered of a file: the digest it holds now, "" for a file that is gone, and the code that refuses it.
 type heldFile struct {
@@ -278,7 +290,7 @@ type heldFile struct {
 }
 
 func (s *Service) gatesOf(c Caller, op copyOp) *sourceGates {
-	g := &sourceGates{s: s, c: c, kept: s.keptFrom(c, op.source, nil, serves), asked: map[string]heldFile{}}
+	g := &sourceGates{s: s, c: c, kept: s.keptFrom(c, op.source, nil, serves), asked: map[string]heldFile{}, checks: op.checks}
 	if s.facts(op.source).ReadToSign {
 		g.write = func(path string) func(context.Context) (bool, error) {
 			return func(ctx context.Context) (bool, error) {
@@ -288,6 +300,23 @@ func (s *Service) gatesOf(c Caller, op copyOp) *sourceGates {
 		}
 	}
 	return g
+}
+
+// asks says that the run may ask for one more file's pending checks.
+func (g *sourceGates) asks() bool { return g.checks != nil && *g.checks > 0 }
+
+// askRest asks for the pending checks of the files, the rest of a unit refused over one: the copy that is repeated then finds the whole
+// unit checked. What the source answers of them is not told.
+func (g *sourceGates) askRest(ctx context.Context, files []items.CopyFile) error {
+	for _, f := range files {
+		if !g.asks() {
+			return nil
+		}
+		if _, _, err := g.refusal(ctx, f); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // refusal is the code and the text the file is refused with, "" for one the source serves the caller now. A file that is gone, kept from
@@ -312,9 +341,13 @@ func (g *sourceGates) refusal(ctx context.Context, f items.CopyFile) (code, text
 		if g.write != nil {
 			mayWrite = g.write(f.Source)
 		}
-		it, found, code, err := g.s.asDownload(ctx, g.c, g.kept, f.Source, mayWrite)
+		ask := g.asks()
+		it, found, code, err := g.s.asDownload(ctx, g.c, g.kept, f.Source, mayWrite, ask)
 		if err != nil {
 			return "", "", err
+		}
+		if ask && sgate.Pends(code) {
+			*g.checks--
 		}
 		if found {
 			h = heldFile{digest: it.Digest[:], code: code}
@@ -329,14 +362,14 @@ func (g *sourceGates) refusal(ctx context.Context, f items.CopyFile) (code, text
 
 // refusalText is the sentence of a refusal's code, "" without one.
 func refusalText(code string) string {
-	switch code {
-	case "":
+	switch {
+	case code == "":
 		return ""
-	case errs.CodeMalwareCheckPending, errs.CodeSignatureCheckPending, errs.CodeUnavailable:
+	case sgate.Pends(code) || code == errs.CodeUnavailable:
 		return "The source is still checking this file; try again shortly."
-	case errs.CodeContentUnavailable:
+	case code == errs.CodeContentUnavailable:
 		return "No stored copy of this file can be read in the source now, so it is not copied."
-	case errs.CodeBlobUnreadable:
+	case code == errs.CodeBlobUnreadable:
 		return "Every stored copy of this file is damaged in the source, so it is not copied."
 	}
 	return "The source does not serve you this file now, so it is not copied."

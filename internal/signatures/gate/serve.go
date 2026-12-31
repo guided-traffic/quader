@@ -123,30 +123,65 @@ func (s Serve) Hold(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return s.code(d), nil
+}
+
+// HoldAsking is Hold for an operation that is refused with the answer and repeated later (a copy, storage.md R-STOR-019): where a check is
+// still pending it is asked for as the download that waits for it asks (Begin), each of the two gates that is pending, and no slot is
+// held.
+func (s Serve) HoldAsking(ctx context.Context) (string, error) {
+	d, err := s.decide(ctx)
+	if err != nil {
+		return "", err
+	}
+	code := s.code(d)
+	if !Pends(code) {
+		return code, nil
+	}
+	if d.mdec == malware.Wait {
+		if err := s.Malware.Ask(ctx, s.MalwareOf); err != nil {
+			return "", err
+		}
+	}
+	if d.sv != nil && d.sv.Outcome == Pending {
+		if err := s.Signatures.Ask(ctx, d.sv); err != nil {
+			return "", err
+		}
+	}
+	return code, nil
+}
+
+// Pends says that the code Hold answered is that of a check still pending.
+func Pends(code string) bool {
+	return code == errs.CodeMalwareCheckPending || code == errs.CodeSignatureCheckPending
+}
+
+// code is the answer of Hold to a decision.
+func (s Serve) code(d decision) string {
 	switch d.at {
 	case stopMalwareFound:
-		return errs.CodeMalwareFound, nil
+		return errs.CodeMalwareFound
 	case stopVulnBlocked:
-		return errs.CodeVulnerabilityBlocked, nil
+		return errs.CodeVulnerabilityBlocked
 	case stopRules:
 		if e, ok := errs.As(s.Rules); ok && e.Code != "" {
-			return e.Code, nil
+			return e.Code
 		}
-		return errs.CodeNotAllowedInRepository, nil
+		return errs.CodeNotAllowedInRepository
 	case stopSignature:
-		return errs.CodeSignatureNotVerified, nil
+		return errs.CodeSignatureNotVerified
 	case stopMalwareNotChecked:
-		return errs.CodeMalwareNotChecked, nil
+		return errs.CodeMalwareNotChecked
 	}
 	switch {
 	case d.block.Active() && d.block.Refused():
-		return d.block.Code(), nil
+		return d.block.Code()
 	case d.mdec == malware.Wait:
-		return errs.CodeMalwareCheckPending, nil
+		return errs.CodeMalwareCheckPending
 	case d.sv != nil && d.sv.Outcome == Pending:
-		return errs.CodeSignatureCheckPending, nil
+		return errs.CodeSignatureCheckPending
 	}
-	return "", nil
+	return ""
 }
 
 // run is Run's decision and wait; it returns the signature gate's verdict, nil where the gate was not asked, and whether every check

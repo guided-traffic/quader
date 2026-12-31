@@ -300,6 +300,7 @@ flowchart TD
   without a record too (`writesOrKnows`), `TrashRepo` without the path a request names (Q-STOR-9230). `planSight` is `PlanSpec.See`: the store leaves out the rows it calls
   kept and names none it calls unread. `asDownload` asks of one file what `Stat` and the gates would answer, for a copy and for a deploy by
   checksum; `sourceGates` asks it once per source path and run, one read of the item each, and compares the digest with the plan's.
+  `Serve.HoldAsking` also asks for a pending check; `copyOp.checks` counts the files a run may still ask for, over all batches of a job.
   `lockSources` of items/copy.go compares it again in the transaction. A `CopyFile` with `Document` is a remote's cache entry, not an item:
   its `ID` is 0, `sourceGates` asks the patterns alone, and `linkCopy` makes the item from the entry's row (`InsertCopiedDocument`).
 - A target path that breaks a rule of `repository.CheckPath`, in practice one that is too long, refuses the whole plan (`checkTarget`,

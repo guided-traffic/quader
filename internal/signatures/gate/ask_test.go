@@ -5,7 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/malware"
 	"github.com/guided-traffic/quader/internal/signatures"
+	"github.com/guided-traffic/quader/internal/vuln"
 )
 
 // TestR_SIG_067_TheGateAsksForTheFetchItLacks: a refusal over a remote's file waits for the fetch of its signatures while that is queued,
@@ -94,5 +97,74 @@ func TestR_SIG_067_TheGateAsksForTheFetchItLacks(t *testing.T) {
 				t.Errorf("the fetch was not raised: %+v", st.raised)
 			}
 		})
+	}
+}
+
+// TestR_STOR_019_HoldAskingAsksWhatADownloadAsks: a question that asks for the pending checks asks each pending gate for what the wait of a
+// download asks, holds no slot and answers as Hold does; where a check refuses, nothing is asked. Unit, milliseconds, fakes of the gates.
+func TestR_STOR_019_HoldAskingAsksWhatADownloadAsks(t *testing.T) {
+	const target = "tools/tool.tar.gz@sha256:01"
+	clean := malware.Verdict{Known: true, State: malware.StateClean}
+	pendingSig := Row{Subject: fileBlob, State: signatures.StatePending}
+	remote := filesInternal
+	remote.Class, remote.Fetches = classRemote, true
+	for _, tc := range []struct {
+		name            string
+		mv              malware.Verdict
+		of              Repo
+		rows            []Row
+		code            string
+		scans, raised   int32
+		queued, wakened int
+	}{
+		{"both pending", malware.Verdict{}, filesInternal, []Row{pendingSig}, errs.CodeMalwareCheckPending, 1, 1, 0, 1},
+		{"the scan pending", malware.Verdict{}, filesInternal, []Row{valid(fileBlob, TrustInternal, 3)}, errs.CodeMalwareCheckPending, 1, 0, 0, 0},
+		{"the signature pending", clean, filesInternal, []Row{pendingSig}, errs.CodeSignatureCheckPending, 0, 1, 0, 1},
+		{"a remote's signatures not fetched", clean, remote, nil, errs.CodeSignatureCheckPending, 0, 1, 1, 1},
+		{"no signature", malware.Verdict{}, filesInternal, nil, errs.CodeSignatureNotVerified, 0, 0, 0, 0},
+		{"nothing pending", clean, filesInternal, []Row{valid(fileBlob, TrustInternal, 3)}, "", 0, 0, 0, 0},
+	} {
+		// The question and a download whose time has passed, which asks and does not wait.
+		for _, how := range []string{"HoldAsking", "Run"} {
+			st := &fakeStore{}
+			st.set(tc.rows...)
+			ms := &malwareStore{v: tc.mv}
+			s := serveOf(ms, tc.mv, vuln.Block{}, st)
+			queued, wakened := 0, 0
+			s.Signatures = newGate(st, &recorder{}, Options{
+				Wait: 5 * time.Second, Poll: 10 * time.Millisecond,
+				FetchTarget: func(string, string, [32]byte) (string, bool) { return target, true },
+				QueueFetch:  func(context.Context, Fetch, string) error { queued++; return nil },
+				WakeQueues:  func(...string) { wakened++ },
+			})
+			s.SignaturesOf = dl(tc.of)
+			var code string
+			var err error
+			if how == "Run" {
+				if tc.name == "both pending" {
+					continue // a download asks the second gate once it waits at the first
+				}
+				past := time.Now().Add(-time.Hour)
+				s.MalwareOf.Arrived, s.SignaturesOf.Arrived = past, past
+				code = codeOf(t, s.Run(t.Context()))
+			} else {
+				held, herr := s.Hold(t.Context())
+				if herr != nil || ms.asked.Load() != 0 || st.asked.Load() != 0 || queued != 0 || wakened != 0 {
+					t.Errorf("%s: Hold %q %v asked for something", tc.name, held, herr)
+				}
+				if code, err = s.HoldAsking(t.Context()); err != nil || code != held {
+					t.Errorf("%s: %q %v, Hold %q", tc.name, code, err, held)
+				}
+			}
+			if code != tc.code {
+				t.Errorf("%s, %s: %q, want %q", tc.name, how, code, tc.code)
+			}
+			if ms.asked.Load() != tc.scans || st.asked.Load() != tc.raised || queued != tc.queued || wakened != tc.wakened {
+				t.Errorf("%s, %s: %d scans, %d raised, %d queued, %d wakened", tc.name, how, ms.asked.Load(), st.asked.Load(), queued, wakened)
+			}
+			if s.Malware.Waiting() != 0 || len(s.Signatures.slots) != 0 {
+				t.Errorf("%s, %s: a slot is held", tc.name, how)
+			}
+		}
 	}
 }

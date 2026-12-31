@@ -163,7 +163,7 @@ func (s *Service) linkable(ctx context.Context, c Caller, sha [32]byte, refs []i
 			if !allowed[j] {
 				continue
 			}
-			it, found, code, err := s.asDownload(ctx, c, k, p, nil)
+			it, found, code, err := s.asDownload(ctx, c, k, p, nil, false)
 			if err != nil {
 				return items.Item{}, repository.Repository{}, false, err
 			}

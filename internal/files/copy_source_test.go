@@ -3,6 +3,7 @@ package files
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log/slog"
 	"maps"
 	"slices"
@@ -100,7 +101,7 @@ func (*sourceStore) EnqueueJob(context.Context, jobs.EnqueueSpec) (items.DeleteR
 	return items.DeleteResult{}, nil
 }
 
-func (*sourceStore) MaxSyncItems() int { return 100 }
+func (*sourceStore) MaxSyncItems() int { return 200 }
 func (*sourceStore) BatchSize() int    { return 10 }
 
 // rights answers the decision point per repository and action: denied are "<action> <repository key> <path prefix>", hidden the
@@ -248,7 +249,7 @@ func heldSource(t *testing.T, held items.Item, source, target func(*repository.R
 	}
 	o := Options{
 		Items: st, Formats: &sourceSeam{}, Repos: repos{"held": src, "open": tgt},
-		Malware:    mgate.New(mgate.Options{Enabled: true, OnlyChecked: func() bool { return strict }}),
+		Malware:    mgate.New(mgate.Options{Enabled: true, Store: &askedStore{}, OnlyChecked: func() bool { return strict }}),
 		Enforce:    enforce.New(enforce.Options{Enabled: true, States: noData{}}),
 		Signatures: sgate.New(sgate.Options{Enabled: true, Store: noSignatures{}}),
 	}
@@ -379,6 +380,98 @@ func TestR_STOR_019_ACopySaysInTheLogWhichBytesAreLost(t *testing.T) {
 		if got := log.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, held.Digest.Hex()+" is "+tc.status) || !strings.Contains(got, "path="+heldPath) {
 			t.Errorf("%+v: logged %q, want one line with the path and the digest", tc, got)
 		}
+	}
+}
+
+// askedStore is the malware store of a gate that is asked for priority scans: the digests, in the order of the asks.
+type askedStore struct {
+	malware.Store
+	asked []blob.Digest
+}
+
+func (a *askedStore) Ask(_ context.Context, d blob.Digest, _, _ int64) error {
+	a.asked = append(a.asked, d)
+	return nil
+}
+
+// TestR_STOR_019_ACopyAsksForTheCheckItWaitsFor: a copy that is refused because the source still checks its files asks for those checks as a
+// download does (malware-scanning.md R-MAL-014): for every file of the version although it names one, for at most 100 files a run whatever
+// its batches, for none in a dry run and none for a file that is refused for what was found in it. Unit tier, at most 101 rows in memory,
+// milliseconds.
+func TestR_STOR_019_ACopyAsksForTheCheckItWaitsFor(t *testing.T) {
+	ui := &items.CopyVersion{Package: "ui", Version: "1.0.0", TargetPackage: "ui", TargetVersion: "1.0.0"}
+	for _, tc := range []struct {
+		name    string
+		files   int
+		version *items.CopyVersion
+		state   malware.State
+		dry     bool
+		asked   int
+		code    string
+	}{
+		{"a version of two files", 2, ui, malware.StatePending, false, 2, errs.CodeMalwareCheckPending},
+		{"its dry run", 2, ui, malware.StatePending, true, 0, errs.CodeMalwareCheckPending},
+		{"a folder of more files than a run asks for", 101, nil, malware.StatePending, false, 100, errs.CodeMalwareCheckPending},
+		{"a version of more files than a run asks for", 101, ui, malware.StatePending, false, 100, errs.CodeMalwareCheckPending},
+		{"a version malware was found in", 2, ui, malware.StateInfected, false, 0, errs.CodeMalwareFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ms := &askedStore{}
+			svc, st := heldSource(t, items.Item{ID: 1}, nil, nil, true, func(o *Options) {
+				o.Malware = mgate.New(mgate.Options{Enabled: true, Store: ms, OnlyChecked: func() bool { return true }})
+			})
+			st.version, st.byPath = tc.version, map[string]items.Item{}
+			for i := range tc.files {
+				path := fmt.Sprintf("ui/-/ui-1.0.%d.tgz", i)
+				st.byPath[path] = items.Item{ID: int64(i), Path: path, Kind: items.KindFile, Size: 1, Digest: blob.Digest{byte(i), 1}, Malware: malware.Verdict{Known: true, State: tc.state}}
+			}
+			req := CopyRequest{Source: qr("held"), SourcePath: "ui", Target: qr("open"), DryRun: tc.dry}
+			out, err := svc.Copy(t.Context(), caller2(&rights{access: &access{}}), req)
+			if err != nil || len(st.ran) != 0 || len(out.Result.Messages) != tc.files || out.Result.Messages[0].Code != tc.code {
+				t.Fatalf("%v, %d units ran, messages %+v", err, len(st.ran), out.Result.Messages)
+			}
+			if tc.version != nil && !strings.HasPrefix(out.Result.Messages[1].Text, "Not copied: "+out.Result.Messages[0].Path) {
+				t.Errorf("the message of the second file: %+v", out.Result.Messages[1])
+			}
+			distinct := map[blob.Digest]bool{}
+			for _, d := range ms.asked {
+				distinct[d] = true
+			}
+			if len(ms.asked) != tc.asked || len(distinct) != tc.asked {
+				t.Errorf("asked for %d checks of %d files, want %d", len(ms.asked), len(distinct), tc.asked)
+			}
+		})
+	}
+}
+
+// TestR_STOR_019_AJobsBatchesShareWhatTheyAskFor: what one run asks for is counted over its batches, so a job of any number of files asks
+// for no more than a request. Unit tier, 101 rows in memory, milliseconds.
+func TestR_STOR_019_AJobsBatchesShareWhatTheyAskFor(t *testing.T) {
+	ms := &askedStore{}
+	svc, st := heldSource(t, items.Item{ID: 1}, nil, nil, true, func(o *Options) {
+		o.Malware = mgate.New(mgate.Options{Enabled: true, Store: ms, OnlyChecked: func() bool { return true }})
+	})
+	st.byPath = map[string]items.Item{}
+	for i := range 101 {
+		path := fmt.Sprintf("ui/-/ui-1.0.%d.tgz", i)
+		st.byPath[path] = items.Item{ID: int64(i), Path: path, Kind: items.KindFile, Digest: blob.Digest{byte(i), 1}, Malware: malware.Verdict{Known: true, State: malware.StatePending}}
+	}
+	c := caller2(&rights{access: &access{}})
+	op, err := svc.prepareCopy(t.Context(), c, CopyRequest{Source: qr("held"), SourcePath: "ui", Target: qr("open")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := st.PlanCopy(t.Context(), items.PlanSpec{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, batch := range [][]items.CopyUnit{plan.Units[:60], plan.Units[60:]} {
+		if _, err := svc.runCopy(t.Context(), c, st, op, batch, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(ms.asked) != 100 {
+		t.Errorf("two batches of one run asked for %d checks, want 100", len(ms.asked))
 	}
 }
 

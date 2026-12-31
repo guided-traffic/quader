@@ -288,7 +288,8 @@ Each source file is asked as the caller's download of it at that moment: what an
 from the caller is not there (a version kept whole is a 404); the source's patterns, stored bytes that are missing or damaged, the
 format's serve check, the malware gate, the vulnerability block, the delivery rules and the signature gate refuse the unit with the
 download's code, for a move as for a copy. So
-`deploy` on a repository with weaker settings is no way around the source's. The transaction locks each source and compares its digest with
+`deploy` on a repository with weaker settings is no way around the source's. A check that is still pending is asked for as the download would,
+for at most 100 files a run and none in a dry run (Q-STOR-90170). The transaction locks each source and compares its digest with
 the one that was asked about; a file replaced in between is `source_gone`.
 
 A copy out of a remote may ask its upstream before the transaction: a file the source's format names as missing from a version (a Helm

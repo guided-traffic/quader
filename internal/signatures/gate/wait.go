@@ -18,19 +18,14 @@ type Wait struct {
 	ended    bool
 }
 
-// Begin starts the wait of a pending Verdict: a fetch the judgement lacks is queued, the subjects' pending signatures are due at priority
-// 0, a waiting fetch runs first and the job workers are kicked; then the wait takes a slot of the replica. The error is the pending answer when the bound from the request's
-// arrival has passed already or every slot is taken, or a store error.
-func (g *Gate) Begin(ctx context.Context, v *Verdict) (*Wait, error) {
-	now := g.o.Now()
-	arrived := v.d.Arrived
-	if arrived.IsZero() {
-		arrived = now
-	}
+// Ask starts the priority work of a pending Verdict and waits for nothing (R-SIG-067): a fetch the judgement lacks is queued, the
+// subjects' pending signatures are due at priority 0, a waiting fetch runs first and the job workers are kicked. It is the first step of
+// Begin, and all of it for an operation that is refused over the pending check and repeated later (storage.md R-STOR-019).
+func (g *Gate) Ask(ctx context.Context, v *Verdict) error {
 	var due []Fetch
 	if v.asking {
 		if err := g.o.QueueFetch(ctx, *v.ask, v.d.Holder.Format); err != nil {
-			return nil, err
+			return err
 		}
 		due = append(due, *v.ask)
 	}
@@ -40,10 +35,24 @@ func (g *Gate) Begin(ctx context.Context, v *Verdict) (*Wait, error) {
 		}
 	}
 	if err := g.o.Store.GatePrioritize(ctx, v.digests, due); err != nil {
-		return nil, err
+		return err
 	}
 	if g.o.WakeQueues != nil {
 		g.o.WakeQueues(queueSignatures, queueIndex)
+	}
+	return nil
+}
+
+// Begin starts the wait of a pending Verdict: it asks for the checks (Ask) and takes a slot of the replica. The error is the pending answer
+// when the bound from the request's arrival has passed already or every slot is taken, or a store error.
+func (g *Gate) Begin(ctx context.Context, v *Verdict) (*Wait, error) {
+	now := g.o.Now()
+	arrived := v.d.Arrived
+	if arrived.IsZero() {
+		arrived = now
+	}
+	if err := g.Ask(ctx, v); err != nil {
+		return nil, err
 	}
 	deadline := arrived.Add(g.o.Wait)
 	if !deadline.After(now) {

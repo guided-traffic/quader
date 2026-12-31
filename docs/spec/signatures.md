@@ -4209,7 +4209,8 @@ Priority: **P1** · Covers: quader-only
   missing for it. No request waits while a check refuses.
 - **When none refuses and one is pending,** the request waits once, for every pending check together (the malware scan, the signatures),
   until each has decided or the earliest bound of the pending checks, counted from the arrival, is reached; it then decides again, and a check
-  still pending answers its `503`, the malware gate's first.
+  still pending answers its `503`, the malware gate's first. A copy that finds a check pending asks for it as the download does and does
+  not wait for it ([storage.md](storage.md) R-STOR-019).
 - At OCI's handlers the image block of the vulnerability scanning is asked before the serve point, as built (R-VULN-037); the signature
   gate follows it there.
 - The malware gate's `Check` is split for this into its decision and its wait; its answers, events and metrics stay as they are.

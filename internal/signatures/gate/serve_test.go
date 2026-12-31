@@ -3,6 +3,7 @@ package gate
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,11 +16,12 @@ import (
 	"github.com/guided-traffic/quader/internal/vuln/enforce"
 )
 
-// malwareStore is the malware gate's store: a verdict the test sets.
+// malwareStore is the malware gate's store: a verdict the test sets, and how many priority scans were asked for.
 type malwareStore struct {
 	malware.Store
-	mu sync.Mutex
-	v  malware.Verdict
+	mu    sync.Mutex
+	v     malware.Verdict
+	asked atomic.Int32
 }
 
 func (m *malwareStore) Verdict(context.Context, blob.Digest) (malware.Verdict, error) {
@@ -28,7 +30,10 @@ func (m *malwareStore) Verdict(context.Context, blob.Digest) (malware.Verdict, e
 	return m.v, nil
 }
 
-func (m *malwareStore) Ask(context.Context, blob.Digest, int64, int64) error { return nil }
+func (m *malwareStore) Ask(context.Context, blob.Digest, int64, int64) error {
+	m.asked.Add(1)
+	return nil
+}
 
 func (m *malwareStore) set(v malware.Verdict) {
 	m.mu.Lock()
