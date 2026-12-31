@@ -119,6 +119,7 @@ The top bar's field and the results page are the web UI's ([R-UI-095 to R-UI-099
 | The lists `GET /api/v1/repositories?q=`, `GET /api/v1/projects?q=` | `queryMatches`, `projectMatches` | a second pass over the rows, only when the first found nothing the caller sees (Q-API-7501) | every row, in memory |
 | A project's members `GET /api/v1/projects/{projectKey}/members?q=` ([project.sql](../../internal/meta/postgres/queries/project.sql) `ProjectMemberPage`) | `m.rank`: 0 to 3 | none ([Q-API-44100](../spec/api-and-ui.md#q-api-44100--a-projects-members-are-a-paged-list-with-a-search-the-best-match-first)) | every member of the project |
 | The documentation across collections ([docs_search_api.go](../../internal/api/v1/docs_search_api.go) `docSearch`) | tiers 0 to 3, through the index of the words | tiers 4 to 11, `3 +` the place of the similar word: `SearchSimilarWords`, then the same statements with any of the 8 words, only when the page has room (Q-ANS-20240) | the versions with such an entry |
+| A Bastion's packages and documentation ([catalogue](../../internal/bastion/catalogue/reader.go) `Search`, `SearchDocs`) | `rung` 0 to 2, its texts 3; tiers 0 to 3 | `rung` 40 to 47, tiers 4 to 11: the 8 words of the names the search shows (`textfold.Vocabulary`), then the names that hold one ([Q-BAS-137430](../spec/bastion.md#q-bas-137430--a-bastion-finds-a-misspelled-name-by-the-words-of-the-names-it-holds)) | in memory: the words that share a trigram with the text, or, outside ASCII, its start or its end; the names, descriptions and keywords are kept folded |
 
 - **Two measures, one threshold.** `strict_word_similarity` compares the text with the closest run of whole words of a name, `similarity`
   with one word of the vocabulary. They agree where one word is meant; the first also finds `npmlocal` for `npm-local`. The integration test
@@ -206,8 +207,6 @@ them (84 and 37 µs a row); the trigger alone added about 12 % in the comparison
 
 ## What is not built
 
-- The similar names of a Bastion's searches: its package search finds a part of a name, its documentation search the start of a word
-  (R-BAS-125).
 - The mark **Similar name** in the results page's tabs **Repositories**, **Packages**, **Projects** and **Documentation**.
 - A similar name for a text of several words, in any search ([Q-API-13411](../spec/api-and-ui.md#q-api-13411--a-misspelled-word-is-found-only-when-it-is-the-whole-text),
   [H-5128](../spec/api-and-ui.md#h-5128--a-misspelled-word-in-a-text-of-several-words-finds-nothing)).

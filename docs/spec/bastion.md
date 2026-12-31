@@ -8134,7 +8134,7 @@ Priority: **P1** · Covers: quader-only
 | `State()` | `gui`, `docs`, `hideRepositories` (R-BAS-131), whether the switches are known, whether a state is served, `confirmedAt`, `stale_after` and whether it is older, whether the state is kept |
 | `ConfirmedAt()` | the time of the state served; zero without one |
 | `PublicSet()` | the projects and repositories the catalogue shows, each repository with its description (R-BAS-130) |
-| `Search(Query)` | the public packages by `q` (a substring of the name, the description or a keyword, without regard to case), `formats`, `project`, `repositories` (one whose own index holds the package counts, so a virtual repository holds its members' packages), `deprecated`, `names` (a package's name or key, as `Lookup` finds it), sorted by `name` (the default), `createdAt`, `updatedAt` or `relevance` (a leading `-` descending), in pages of 50, at most 100, with the cursor of the page before ([Q-BAS-383](#q-bas-383--the-search-runs-over-the-index-in-memory-with-a-cursor-of-the-last-entrys-sort-key)); from the narrowest index that answers it ([Q-BAS-507](#q-bas-507--a-search-reads-the-narrowest-index-that-answers-it)): exactly one repository its own index while the repositories are shown, a project (or one repository while they are hidden) the project's index filtered by the repositories, neither the catalogue's own; an entry of a scope's index is listed only while the catalogue's own index shows its package |
+| `Search(Query)` | the public packages by `q` (a substring of the name, the description or a keyword, without regard to case; last a name that holds a word like it, [Q-BAS-137430](#q-bas-137430--a-bastion-finds-a-misspelled-name-by-the-words-of-the-names-it-holds)), `formats`, `project`, `repositories` (one whose own index holds the package counts, so a virtual repository holds its members' packages), `deprecated`, `names` (a package's name or key, as `Lookup` finds it), sorted by `name` (the default), `createdAt`, `updatedAt` or `relevance` (a leading `-` descending), in pages of 50, at most 100, with the cursor of the page before ([Q-BAS-383](#q-bas-383--the-search-runs-over-the-index-in-memory-with-a-cursor-of-the-last-entrys-sort-key)); from the narrowest index that answers it ([Q-BAS-507](#q-bas-507--a-search-reads-the-narrowest-index-that-answers-it)): exactly one repository its own index while the repositories are shown, a project (or one repository while they are hidden) the project's index filtered by the repositories, neither the catalogue's own; an entry of a scope's index is listed only while the catalogue's own index shows its package |
 | `Package(id)` | a public package of the index: the summary's members that are the same for every format, and the summary as the main installation answered it |
 | `Lookup(format, name)` | a public package of the format by its name, else by its key, as a page's address names it (R-BAS-118, [Q-BAS-395](#q-bas-395--the-lookup-finds-a-package-by-its-name-then-by-its-key); added by W-35's P9) |
 | `Versions(id, after, limit)` | a page of the package's versions list, as the main installation answered it |
@@ -8166,6 +8166,9 @@ Acceptance criteria:
   public set takes its index with it); `TestR_BAS_131_TheReaderHidesTheRepositoryIndexes` (the switch hides at once: the document not
   served, one repository's search reads the project's index, the state says it, the revision moves; a restart without a configuration
   keeps the stored switch; off again shows the index).
+- Unit: `TestR_BAS_113_TheSearchFindsAMisspelledName` (six packages, milliseconds: after every other match by relevance, at the name's place
+  under another sort, across the pages, never a package that is not public, and no word of one among the 8,
+  `TestR_BAS_113_ANameThatIsNotShownTakesNoPlaceAmongTheSimilarWords`).
 - Unit: the search's pages, sort and keyword match and a sort it refuses, the versions' pages, an index page not served
   (`TestR_BAS_109_ARoundMirrorsTheCatalogueAndReadsOnlyWhatChanged`); `TestR_BAS_113_AnIntegrityFailureIsFetchedAgain` (a document the
   main installation sent that does not verify fails the round and is fetched by the next; a stored document changed on the volume is not
@@ -8671,12 +8674,15 @@ Priority: **P1** · Covers: quader-only
   short description, the package's deprecation) in a list of R-API-010, pages of 50, at most 100. A hit is an entry each of whose words of
   the text (its folded words, `textfold.Words`, [ha-and-helm.md](ha-and-helm.md) Q-HA-511) begins a word of its `searchWords`; the best first: a name equal to
   the text, then one that starts with it, then one that holds it, then a match of the words elsewhere, within that by the entry's name,
-  the package, the repository and the type; a similar name, the main installation's last rung, is not found here. A text of 2 to 100 characters after its control characters are taken out; any other parameter,
+  the package, the repository and the type; last a name that holds a word like a text of one word of 4 characters or more, with
+  `similar: true` ([Q-ANS-20240](formats/ansible.md#q-ans-20240--the-documentations-similar-names-come-from-the-vocabulary-which-its-writer-fills),
+  [Q-BAS-137430](#q-bas-137430--a-bastion-finds-a-misspelled-name-by-the-words-of-the-names-it-holds)); the 8 words are chosen from the names the search shows. A text of 2 to 100 characters after its control characters are taken out; any other parameter,
   text or limit is `400 malformed_request`. A hit is found only while `docs` is on and the repository its tree was read from is public
   with a public wiki; otherwise the list is empty, as for a reader who may read no wiki. The replica builds the index of the trees with
   each round, reading only a tree it has not parsed before; a tree it cannot read is left out and fetched again by the next round. The
   index holds every search word in byte order, so a search reads the entries of its rarest word's prefix range (binary search) and keeps
-  the best `limit+1` in a bounded heap; the answer and the cursor are a full scan's. The entry points of an Ansible role of its own are in
+  the best `limit+1` in a bounded heap, and the names like the text are read by their word only while the page has room; the answer and the cursor
+  are a full scan's. The entry points of an Ansible role of its own are in
   neither this search nor the sitemap ([H-5114](formats/ansible.md#h-5114--the-documentation-search-across-collections-does-not-find-the-entry-points-of-a-role-read-through-a-remote)).
 - **Bounded in memory** ([Q-BAS-44960](#q-bas-44960--the-documentation-index-is-bounded-by-its-memory-and-leaves-out-the-packages-with-the-largest-documentation)).
   The index holds at most `bastion.gui.docs_index_max_bytes` (default 128 MiB) per replica, by an estimate from its entries. The packages
@@ -8688,7 +8694,8 @@ Priority: **P1** · Covers: quader-only
   at the Bastion, [Q-BAS-585](#q-bas-585--the-package-search-at-a-bastion-finds-a-provider-by-a-resources-name-in-its-newest-versions-index)).
   The package search (`GET /ui/data/v1/packages?q`) finds a Terraform provider whose newest version's index names a resource or a data
   source of exactly the text, trimmed and in lower case (`aws_s3_bucket` finds `hashicorp/aws`), while `docs` is on and the repository the
-  index was read from is public with a public wiki; by relevance it ranks below every match of a name, a description or a keyword. A part of
+  index was read from is public with a public wiki; by relevance it ranks below every match of a name, also a similar one, a description or a
+  keyword. A part of
   a name, a function, a guide and a name only an older version documents find nothing. The replica parses the newest versions' indexes
   with the trees, each once.
 - **For the sitemap.** `Reader.DocEntries` lists every entry the search could find, nothing while `docs` is off: the source of the
@@ -8698,7 +8705,7 @@ Priority: **P1** · Covers: quader-only
   sitemap again.
 
 Acceptance criterion (unit, `internal/bastion/catalogue`, under 100 ms): the pages of the indexed search, followed to the end, are a scan's
-matches in R-ANS-058's order, for common, rare, absent and several words, with and without a project, at several page sizes
+matches in R-ANS-058's order, for common, rare, absent, misspelled and several words, with and without a project, at several page sizes
 (`TestR_BAS_125_TheIndexedSearchAnswersAsAScanOfEveryEntry`).
 
 *Built on 2026-12-15 (LO-51):* `parseProviderIndex` and `namedBy` of [docs.go](../../internal/bastion/catalogue/docs.go), the match by
@@ -21538,6 +21545,30 @@ installation. The chart knows the addresses of a declared Bastion (`bastions.dec
 
 **Choice:** (a). **Applied in the spec:** R-BAS-042; [values.yaml](../../deploy/helm/quader/values.yaml); unit
 `TestR_BAS_042_TheChartPassesTheTracePeersAndNamesNone` (chart), `TestTraceContext`.
+
+### Q-BAS-137430 · A Bastion finds a misspelled name by the words of the names it holds
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-BASTIONSIMILAR-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-BAS-113, R-BAS-125. The main installation finds a name with a slip through the vocabulary of its database
+([Q-API-500](api-and-ui.md#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar)). A Bastion searches
+in memory and has no database.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each index keeps the distinct words of its names; a search follows the 8 words most like the text by the rule there is in Go (chosen) | One rule on both sides; the words are compared once, not every name; nothing new crosses the interface | The words and the lists that find them, in memory |
+| (b) The text against every name (`textfold.Likeness`) | No vocabulary | A common slip answers every name that resembles it, and each name is compared on every search |
+| (c) The main installation sends its vocabulary | The same 8 words | The words of private names would reach the public side |
+
+**Choice:** (a). The words are those of the names the search shows at that moment, taken as `search_words_of` takes them: a
+name that left the public set takes no place among the 8, also while the index still holds it. The text is compared with the words that
+share three neighbouring characters with it, and one with a character outside ASCII also with those that start or end as it does. A similar name stands after every match of the text
+in a name, a description or a keyword, and before a provider found by a resource's name alone; the documentation search looks for it only while
+its page has room. The words of the documentation count against `bastion.gui.docs_index_max_bytes`. A badge is answered for a package's own
+name alone. **Applied in the spec:** R-BAS-113, R-BAS-125; [formats/ansible.md](formats/ansible.md) R-ANS-058. Code:
+[vocabulary.go](../../internal/textfold/vocabulary.go), `rung` of [index.go](../../internal/bastion/catalogue/index.go), `SearchDocs` of
+[docs.go](../../internal/bastion/catalogue/docs.go).
 
 ## What this does not cover
 

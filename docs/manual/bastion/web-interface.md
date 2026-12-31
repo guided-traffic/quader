@@ -59,7 +59,7 @@ and nothing more. While the main installation admits no request without a creden
 A visitor opens the start's **Projects**, a project's **Repositories** and **Packages**, a package's versions with their grade, and a
 version's tabs **README** or **Documentation**, **Vulnerabilities**, **Files**, **Signatures** and **Details**. **Install**, **Pull**
 or **Download** gives each client's commands on the Bastion's address, and **Set up client** the steps without a sign-in line or
-publish step. With **Hide repositories** a project opens on its packages. Times are in the installation's **Default time format**
+publish step. The search finds a name with one slip too. With **Hide repositories** a project opens on its packages. Times are in the installation's **Default time format**
 (**Admin area › Settings › General**).
 
 A package's scripts are shown as the package carries them, and so are its changelog, its license file, a chart's `values.yaml`, a

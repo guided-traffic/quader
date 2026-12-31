@@ -54,17 +54,11 @@ func (l Likeness) of(name string, least float32) float32 {
 	if len(l.text) == 0 {
 		return 0
 	}
-	words := trigramWords(name)
 	// No run of words shares more of the text's trigrams than the whole name does, which decides most names at once.
-	all := 0
-	for _, t := range l.text {
-		if slices.ContainsFunc(words, func(w []trigram) bool { return slices.Contains(w, t) }) {
-			all++
-		}
-	}
-	if float32(all)/float32(len(l.text)) < least {
+	if float32(sharedTrigrams(l.text, name))/float32(len(l.text)) < least {
 		return 0
 	}
+	words := trigramWords(name)
 	var best float32
 	for i := range words {
 		var run []trigram
@@ -110,6 +104,41 @@ func trigramWords(s string) [][]trigram {
 		out = append(out, append(w, trigram{t[1], t[2], ' '}))
 	}
 	return out
+}
+
+// sharedTrigrams is how many trigrams of the name's words are among the text's, one that the name holds twice counted twice: never fewer
+// than the text shares with it. It keeps nothing, for the scan of many names.
+func sharedTrigrams(text []trigram, name string) int {
+	// A word of n characters has n+1 trigrams, so a name has at most two for each of its bytes: a share of a long text is out of reach.
+	if float32(2*len(name))/float32(len(text)) < similarityThreshold {
+		return 0
+	}
+	n := 0
+	t := trigram{' ', ' ', ' '}
+	in := func(c byte) {
+		t = trigram{t[1], t[2], c}
+		if slices.Contains(text, t) {
+			n++
+		}
+	}
+	for i := range len(name) {
+		c := name[i]
+		if trigramByte(c) {
+			if 'A' <= c && c <= 'Z' {
+				c += 'a' - 'A'
+			}
+			in(c)
+			continue
+		}
+		if t[2] != ' ' {
+			in(' ')
+		}
+		t = trigram{' ', ' ', ' '}
+	}
+	if t[2] != ' ' {
+		in(' ')
+	}
+	return n
 }
 
 func trigramByte(c byte) bool {

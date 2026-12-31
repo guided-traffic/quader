@@ -68,6 +68,9 @@ func TestR_BAS_125_TheDocumentationIsSearchedAcrossThePackagesNewestVersions(t *
 	if p, _ := r.cat.SearchDocs(catalogue.DocQuery{Q: "ount"}); len(p.Items) != 0 {
 		t.Errorf("a word inside a word is no hit: %v", names(p))
 	}
+	if p, _ := r.cat.SearchDocs(catalogue.DocQuery{Q: "Mounr"}); len(p.Items) != 1 || p.Items[0].Name != "mount" || !p.Items[0].Similar || h.Similar {
+		t.Errorf("a name with another letter: %+v", p.Items)
+	}
 	if p, _ := r.cat.SearchDocs(catalogue.DocQuery{Q: "old"}); len(p.Items) != 0 {
 		t.Errorf("an older version's entry is a hit: %v", names(p))
 	}
@@ -109,8 +112,10 @@ func TestR_BAS_125_TheDocumentationIsSearchedAcrossThePackagesNewestVersions(t *
 	pub.Repositories[0].Wiki = false
 	r.main.SetPublic(pub)
 	r.tick()
-	if p, _ := r.cat.SearchDocs(catalogue.DocQuery{Q: "host"}); len(p.Items) != 0 {
-		t.Errorf("a wiki that is not public: %v", names(p))
+	for _, q := range []string{"host", "hsot"} {
+		if p, _ := r.cat.SearchDocs(catalogue.DocQuery{Q: q}); len(p.Items) != 0 {
+			t.Errorf("a wiki that is not public, %s: %v", q, names(p))
+		}
 	}
 	pub.Repositories[0].Wiki = true
 	r.main.SetPublic(pub)
@@ -121,8 +126,10 @@ func TestR_BAS_125_TheDocumentationIsSearchedAcrossThePackagesNewestVersions(t *
 
 	// docs off: nothing, at once.
 	r.on(true, false)
-	if p, _ := r.cat.SearchDocs(catalogue.DocQuery{Q: "host"}); len(p.Items) != 0 {
-		t.Errorf("docs off: %v", names(p))
+	for _, q := range []string{"host", "hsot"} {
+		if p, _ := r.cat.SearchDocs(catalogue.DocQuery{Q: q}); len(p.Items) != 0 {
+			t.Errorf("docs off, %s: %v", q, names(p))
+		}
 	}
 	if all, _ := r.cat.DocEntries(); len(all) != 0 {
 		t.Errorf("docs off lists %d entries", len(all))

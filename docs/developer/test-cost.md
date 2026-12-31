@@ -12573,3 +12573,15 @@ A new format adds nothing, or one line in its fixture.
 | Unit, Debian, RPM, RubyGems | `TestR_DEB_025_AMembersIndexIsStreamedIntoTheMerge`, `TestR_ARCH_005_ALocalMembersFileIsChargedWhileItIsMerged`, `TestR_ARCH_005_APrimaryIsGivenBackBeforeItsRowsAreWritten`, `TestR_GEMS_020_ABuildChargesAMembersFilesBeforeItReadsThem` | milliseconds | an index of 20 KiB, one package each | none measurable |
 
 With 25 formats the same: the host charges what every format is handed.
+
+## 777. What a Bastion's similar names add (SRF-BASTIONSIMILAR-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/textfold` | `TestR_API_062_TheWordsOfAVocabularyMostLikeAText`: the 8 words against a comparison of each; `…_AWordThatIsNotHeldTakesNoPlace`; `…_ATextIsComparedWithCandidatesAlone`: 100 texts against every word | under 0.1 s; with `-race` 0.4 s | 22 names; 1,000 words of 3 to 6 characters | none measurable |
+| Unit, `internal/bastion/catalogue` | `TestR_BAS_113_TheSearchFindsAMisspelledName`, `TestR_BAS_113_ANameThatIsNotShownTakesNoPlaceAmongTheSimilarWords`, `TestR_BAS_125_AnEntryThatIsNotShownTakesNoPlaceAmongTheSimilarWords`; four misspelled texts in the comparison with a scan | 0.2 s | at most nine packages of about 300 bytes | none measurable |
+| Unit, `internal/bastion/gui` | a case of the badge's refusals | under 0.1 s | one name | none measurable |
+
+With 25 formats the same: the search knows no format.

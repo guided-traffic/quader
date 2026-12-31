@@ -331,6 +331,101 @@ func TestR_BAS_112_TheFeedHooksHideAndResyncWithoutWaitingForThePoll(t *testing.
 	})
 }
 
+// TestR_BAS_113_TheSearchFindsAMisspelledName: a text of one word that no name, description or keyword holds finds the packages whose name
+// holds a word like it (a letter missing, two swapped), whatever the case and the form of the text; by relevance after every other match, the
+// most similar word first, at its name's place under another sort; the pages follow their cursor. A word of a hidden package's name, a
+// word of a filtered one and a text of several words find nothing. Six packages; milliseconds.
+func TestR_BAS_113_TheSearchFindsAMisspelledName(t *testing.T) {
+	r := newRig(t)
+	r.main.SetPublic(public("acme/npm-local", "acme/npm-other"))
+	one := func(id, name, repo string) pkg {
+		return pkg{id: id, name: name, repo: repo, versions: []string{"1.0.0"}}
+	}
+	r.publish(
+		one("pkg_1", "container", "acme/npm-local"), one("pkg_2", "a-container-info", "acme/npm-local"), one("pkg_3", "containers", "acme/npm-local"),
+		one("pkg_4", "zz-cotnainer", "acme/npm-other"), one("pkg_5", "Bru\u0308cke", "acme/npm-local"), one("pkg_6", "zeppelin", "acme/npm-private"),
+	)
+	r.on(true, true)
+	r.tick()
+	find := func(q catalogue.Query) []string {
+		t.Helper()
+		out := []string{}
+		for page := 0; ; page++ {
+			p := r.search(q)
+			for _, e := range p.Items {
+				out = append(out, e.Name)
+			}
+			if p.Next == "" {
+				return out
+			}
+			if page > 10 || len(p.Items) != q.Limit {
+				t.Fatalf("%+v: a page of %d with a next one", q, len(p.Items))
+			}
+			q.After = p.Next
+		}
+	}
+	for _, c := range []struct {
+		q    catalogue.Query
+		want []string
+	}{
+		{catalogue.Query{Q: "contaner", Sort: "relevance"}, []string{"a-container-info", "container", "containers"}},
+		{catalogue.Query{Q: " Cotnainer ", Sort: "relevance"}, []string{"zz-cotnainer", "a-container-info", "container"}},
+		{catalogue.Query{Q: "cotnainer"}, []string{"a-container-info", "container", "zz-cotnainer"}},
+		{catalogue.Query{Q: "cotnainer", Sort: "-name"}, []string{"zz-cotnainer", "container", "a-container-info"}},
+		{catalogue.Query{Q: "cotnainer", Sort: "relevance", Repositories: []string{"acme/npm-local"}}, []string{"a-container-info", "container"}},
+		{catalogue.Query{Q: "BR\u00dcCKE"}, []string{"Bru\u0308cke"}},
+		{catalogue.Query{Q: "br\u00fccek"}, []string{"Bru\u0308cke"}},
+		{catalogue.Query{Q: "zepplin"}, nil},
+		{catalogue.Query{Q: "container-inof"}, nil},
+		{catalogue.Query{Q: "con"}, []string{"a-container-info", "container", "containers"}},
+	} {
+		for _, limit := range []int{1, 100} {
+			c.q.Limit = limit
+			if got := find(c.q); !slices.Equal(got, c.want) && len(got)+len(c.want) > 0 {
+				t.Errorf("%+v: %q, want %q", c.q, got, c.want)
+			}
+		}
+	}
+	// A narrower public set takes the similar names with it, and leaves those of the others.
+	r.main.SetPublic(public("acme/npm-other"))
+	r.tick()
+	if got := find(catalogue.Query{Q: "contaner", Sort: "relevance"}); len(got) != 0 {
+		t.Errorf("the packages of a repository that left the public set: %q", got)
+	}
+}
+
+// TestR_BAS_113_ANameThatIsNotShownTakesNoPlaceAmongTheSimilarWords: the words a text with a slip follows are those of the names the
+// search shows, also while the index still holds the names of a repository that left the public set: a shown name is found beside eight
+// words of theirs, and the cursor counts none of them. At most nine packages; milliseconds.
+func TestR_BAS_113_ANameThatIsNotShownTakesNoPlaceAmongTheSimilarWords(t *testing.T) {
+	// search answers the first hit after the repository of the hidden names left the public set.
+	search := func(shown, hidden []string) catalogue.Page {
+		r := newRig(t)
+		r.main.SetPublic(public("acme/npm-local", "acme/npm-other"))
+		var pkgs []pkg
+		for _, name := range shown {
+			pkgs = append(pkgs, pkg{id: "pkg_" + name, name: name, repo: "acme/npm-other", versions: []string{"1.0.0"}})
+		}
+		for _, name := range hidden {
+			pkgs = append(pkgs, pkg{id: "pkg_" + name, name: name, repo: "acme/npm-local", versions: []string{"1.0.0"}})
+		}
+		r.publish(pkgs...)
+		r.on(true, true)
+		r.tick()
+		r.main.SetPublic(public("acme/npm-other"))
+		r.tick()
+		return r.search(catalogue.Query{Q: "plugn", Sort: "relevance", Limit: 1})
+	}
+	p := search([]string{"plugin"}, []string{"plugan", "plugbn", "plugcn", "plugdn", "plugen", "plugfn", "pluggn", "plughn"})
+	if len(p.Items) != 1 || p.Items[0].Name != "plugin" {
+		t.Errorf("beside eight words of names that are not shown: %+v", p.Items)
+	}
+	beside, alone := search([]string{"plugin", "plugin-two"}, []string{"plugan"}), search([]string{"plugin", "plugin-two"}, nil)
+	if len(alone.Items) != 1 || alone.Next == "" || beside.Next != alone.Next {
+		t.Errorf("the cursor tells of a name that is not shown: %q, without it %q", beside.Next, alone.Next)
+	}
+}
+
 // TestR_BAS_113_AnIntegrityFailureIsFetchedAgain: a document whose bytes the main installation sends do not verify is not kept and
 // fails the round, the next round fetches it; a stored document that fails its verification on a read is deleted, answers not
 // found, and the next round fetches it again.

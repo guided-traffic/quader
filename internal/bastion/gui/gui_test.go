@@ -39,6 +39,8 @@ type reader struct {
 	pkgs  []catalogue.Entry
 	docs  map[string][]byte
 	hits  []catalogue.DocHit
+	// similar are texts the search finds a package for by a name like them, by the package's name.
+	similar map[string]string
 	// reads counts every read, which a request that must not read counts against.
 	reads int
 	// revision is what Packages answers as the revision of the packages.
@@ -124,7 +126,7 @@ func (r *reader) Search(q catalogue.Query) (catalogue.Page, error) {
 			inProject = inProject || strings.HasPrefix(repo, q.Project+"/")
 			inRepository = inRepository || slices.Contains(q.Repositories, repo)
 		}
-		if inProject && inRepository && (q.Q == "" || strings.Contains(e.Name, q.Q)) {
+		if inProject && inRepository && (q.Q == "" || strings.Contains(e.Name, q.Q) || r.similar[q.Q] == e.Name) {
 			out = append(out, e)
 		}
 	}

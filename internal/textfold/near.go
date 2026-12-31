@@ -68,7 +68,8 @@ func nearWord(text []rune, name string) bool {
 	if len(text) == 0 {
 		return false
 	}
-	var w []rune
+	var word [MaxNear]rune
+	w := word[:0]
 	for _, r := range Fold(name) {
 		if nameWordRune(r) {
 			w = append(w, r)

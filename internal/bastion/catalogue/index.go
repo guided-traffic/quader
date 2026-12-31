@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // Entry is a package of the catalogue's index (R-BAS-113): the members of the main installation's package summary (R-API-029)
@@ -32,6 +34,10 @@ type Entry struct {
 	// GradeRank is the rank of the newest version's grade the summary carries (GradeRank), 0 for none: the sort grade's key.
 	GradeRank int64
 	Summary   json.RawMessage
+
+	// fold is the name folded (textfold.Fold, Q-HA-511), texts the description and the keywords: what the search compares.
+	fold  string
+	texts []string
 }
 
 // index is the catalogue's index of packages, built from its documents index/<n>.
@@ -44,6 +50,10 @@ type index struct {
 	// in two projects is two entries.
 	byName map[string][]*Entry
 	byKey  map[string][]*Entry
+	// names are the words of the entries' names with the entries that hold them, similar their vocabulary: the similar rung follows those most
+	// like a text (Q-API-500).
+	names   []docWord
+	similar *textfold.Vocabulary
 }
 
 // scopedIndexes are the indexes of the project view (R-BAS-130): a project's by its key and a repository's by its qualified name, each
@@ -159,6 +169,7 @@ func (c *Catalogue) indexOf(
 		}
 	}
 	sort.Slice(idx.entries, func(i, j int) bool { return byName(idx.entries[i], idx.entries[j]) })
+	idx.names, idx.similar = similarNames(len(idx.entries), func(i int) string { return idx.entries[i].fold })
 	return idx, nil
 }
 
@@ -215,9 +226,14 @@ func parsePage(raw []byte) ([]*Entry, error) {
 			ID: s.ID, Format: s.Format, Name: s.Name, Key: s.Key, LatestVersion: s.LatestVersion, Keywords: s.Keywords,
 			Repositories: s.Repositories, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt, Summary: bytes.Clone(item),
 			Deprecated: len(s.Deprecation) > 0 && string(s.Deprecation) != "null", GradeRank: GradeRank(s.Grade),
+			fold: textfold.Fold(s.Name),
 		}
 		if s.Description != nil {
 			e.Description = *s.Description
+			e.texts = append(e.texts, textfold.Fold(e.Description))
+		}
+		for _, k := range e.Keywords {
+			e.texts = append(e.texts, textfold.Fold(k))
 		}
 		out = append(out, e)
 	}
@@ -249,35 +265,35 @@ func (s *snapshot) wiki(e *Entry) bool {
 	return false
 }
 
-// matches reports whether an entry holds q in its name, its description or a keyword, without regard to case.
-func matches(e *Entry, q string) bool {
-	if q == "" {
-		return true
-	}
-	if strings.Contains(strings.ToLower(e.Name), q) || strings.Contains(strings.ToLower(e.Description), q) {
-		return true
-	}
-	for _, k := range e.Keywords {
-		if strings.Contains(strings.ToLower(k), q) {
-			return true
-		}
-	}
-	return false
-}
+// The rungs of the package search under the sort relevance (Q-ANS-121, without the format's rank): the name equal to the text, starting with
+// it, holding it, a match in the description or a keyword, a name with a word like it (4 and the word's place, "40" to "47"), a match by the
+// documentation alone (R-API-029). They are compared as text, and are one digit but for the similar names'.
+const (
+	rankEqual   = "0"
+	rankPrefix  = "1"
+	rankPart    = "2"
+	rankText    = "3"
+	rankSimilar = "4"
+	rankDocs    = "5"
+)
 
-// relevance ranks a match of q as the main installation's list does: a name equal to it, one that starts with it, one that holds
-// it, then a match in the description or a keyword (Q-ANS-121, without the format's rank).
-func relevance(e *Entry, q string) int {
-	name := strings.ToLower(e.Name)
+// rung is the rung on which the entry matches q, the folded text, "" for none; similar are the words like it (textfold.Vocabulary.Like).
+func (s *snapshot) rung(e *Entry, q string, similar []string) string {
 	switch {
-	case q == "":
-		return 0
-	case name == q:
-		return 0
-	case strings.HasPrefix(name, q):
-		return 1
-	case strings.Contains(name, q):
-		return 2
+	case q == "" || e.fold == q:
+		return rankEqual
+	case strings.HasPrefix(e.fold, q):
+		return rankPrefix
+	case strings.Contains(e.fold, q):
+		return rankPart
+	case slices.ContainsFunc(e.texts, func(t string) bool { return strings.Contains(t, q) }):
+		return rankText
 	}
-	return 3
+	if i := slices.IndexFunc(similar, func(w string) bool { return textfold.HasWord(e.fold, w) }); i >= 0 {
+		return rankSimilar + strconv.Itoa(i)
+	}
+	if s.namedBy(e, q) {
+		return rankDocs
+	}
+	return ""
 }

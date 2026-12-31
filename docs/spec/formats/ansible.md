@@ -2581,7 +2581,7 @@ The owner's decision d3 = b of W-30 (2026-11-25, [Q-ANS-125](#q-ans-125--the-doc
 - **The wiki gate** holds per repository and version (R-ANS-037, R-AUTHZ-034): a collection whose documentation the reader may not read is
   left out before any entry is read, so its entries are no hit and are counted nowhere
   ([Q-ANS-126](#q-ans-126--the-wiki-gate-is-decided-per-version-before-an-entry-is-read)).
-- **At a Bastion** (amended on 2026-11-26 by W-35's P11, [bastion.md](../bastion.md) R-BAS-125): the same rule, without the similar names, over the trees of the
+- **At a Bastion** (amended on 2026-11-26 by W-35's P11, [bastion.md](../bastion.md) R-BAS-125): the same rule over the trees of the
   public packages' newest versions in the Bastion's catalogue, at `/ui/data/v1/search/documentation` in this operation's shape, while the
   Bastion's switch `docs` is on; links and anchors (R-ANS-048) are those of the catalogue's documents.
 - **Where.** `GET /api/v1/search/documentation?q=` (a list of R-API-010), the kind `documentation` of the suggestions (R-API-060), the group

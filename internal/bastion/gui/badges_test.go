@@ -174,6 +174,7 @@ func TestR_SIG_079_ABastionsBadgeSaysWhyASignatureIsNotTrusted(t *testing.T) {
 // check and form.
 func TestR_API_087_EveryRefusalOfABastionIsTheMainInstallationsNotFound(t *testing.T) {
 	r := badgeReader()
+	r.similar = map[string]string{"acme.wbe": "acme.web"}
 	h := newGUI(t, r, nil)
 	for _, c := range statusbadge.Checks() {
 		want := statusbadge.Render(statusbadge.NotFound(c))
@@ -189,6 +190,7 @@ func TestR_API_087_EveryRefusalOfABastionIsTheMainInstallationsNotFound(t *testi
 					"unknown repository":   "/ui/data/v1/projects/acme/repositories/private/badges/" + file + "?package=@acme/ui",
 					"unknown package":      badgeAt + file + "?package=@acme/none",
 					"another repository's": "/ui/data/v1/projects/web/repositories/galaxy/badges/" + file + "?package=@acme/ui",
+					"misspelled package":   "/ui/data/v1/projects/web/repositories/galaxy/badges/" + file + "?package=acme.wbe",
 					"unknown version":      badgeAt + file + "?package=@acme/ui&version=9.9.9",
 					"unknown file":         "/ui/data/v1/projects/tools/repositories/downloads/badges/" + file + "?path=nothing.bin",
 				} {

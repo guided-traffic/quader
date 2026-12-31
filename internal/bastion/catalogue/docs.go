@@ -37,6 +37,8 @@ type DocHit struct {
 	Name             string          `json:"name"`
 	ShortDescription string          `json:"shortDescription"`
 	Deprecation      json.RawMessage `json:"deprecation,omitempty"`
+	// Similar marks an entry found only because its name holds a word like the text (Q-ANS-20240).
+	Similar bool `json:"similar,omitempty"`
 
 	// words are the entry's search words (the tree's searchWords, R-BAS-124), lower is its name folded (textfold.Fold, Q-HA-511).
 	words []string
@@ -60,13 +62,15 @@ type docTree struct {
 	bytes int64
 }
 
-// The fixed part of what the index holds in memory of an entry (its parsed form, its hit and the hit's pointer), of a search word (its
-// header, and its place in the sorted list of every word) and of a provider's name (its place in the map), for weigh, which adds the bytes
+// The fixed part of what the index holds in memory of an entry (its parsed form, its hit and the hit's pointer), of a search word or a
+// word of a name (its header, and its place in the sorted list of every word) and of a provider's name (its place in the map), for weigh, which adds the bytes
 // of their texts.
 const (
 	docEntryBytes = 72 + 208 + 8
 	docWordBytes  = 16 + 24
 	docNameBytes  = 40
+	// docTrigramBytes is a word's place in the list of one of its trigrams, one more than it has characters.
+	docTrigramBytes = 4
 )
 
 // weigh estimates the memory the index holds for the tree, against bastion.gui.docs_index_max_bytes: a name is held twice, as it is and
@@ -77,6 +81,9 @@ func (t *docTree) weigh() int64 {
 		n += docEntryBytes + int64(len(e.typ)+2*len(e.name)+len(e.short))
 		for _, w := range e.words {
 			n += docWordBytes + int64(len(w)) + 1
+		}
+		for _, w := range textfold.NameWords(textfold.Fold(e.name)) {
+			n += docWordBytes + docTrigramBytes*int64(len(w)+1)
 		}
 	}
 	for name := range t.names {
@@ -101,15 +108,19 @@ type docIndex struct {
 	// words are every search word of every hit, in byte order (then by hit): the hits a query word begins a word of are one range,
 	// found by binary search, so a search reads the range of its rarest word instead of every hit.
 	words []docWord
+	// names are the words of every hit's name in the same order, and similar is their vocabulary: the similar rung reads the hits that hold
+	// one of the words most like the text (Q-ANS-20240).
+	names   []docWord
+	similar *textfold.Vocabulary
 }
 
-// docWord is a search word of the hit at an index of docIndex.hits.
+// docWord is a search word, or a word of the name, of the hit at an index of docIndex.hits, or a word of the name of an entry of index.entries.
 type docWord struct {
 	word string
 	hit  int32
 }
 
-// indexWords builds the sorted list of the hits' search words, each word of a hit once.
+// indexWords builds the sorted lists of the hits' search words, each word of a hit once, and of the words of their names.
 func (x *docIndex) indexWords() {
 	n := 0
 	for _, h := range x.hits {
@@ -123,12 +134,35 @@ func (x *docIndex) indexWords() {
 			}
 		}
 	}
-	slices.SortFunc(x.words, func(a, b docWord) int {
-		if c := strings.Compare(a.word, b.word); c != 0 {
-			return c
+	sortWords(x.words)
+	x.names, x.similar = similarNames(len(x.hits), func(i int) string { return x.hits[i].lower })
+}
+
+// similarNames are the words of n folded names, sorted as docIndex.names, and their vocabulary: what the similar rung of a search reads.
+func similarNames(n int, name func(i int) string) ([]docWord, *textfold.Vocabulary) {
+	names := make([]string, n)
+	var words []docWord
+	for i := range names {
+		names[i] = name(i)
+		for _, w := range textfold.NameWords(names[i]) {
+			words = append(words, docWord{word: w, hit: int32(i)}) //nolint:gosec // G115: a snapshot holds far fewer names
 		}
-		return int(a.hit) - int(b.hit)
+	}
+	sortWords(words)
+	return slices.Clip(words), textfold.NewVocabulary(names)
+}
+
+func sortWords(words []docWord) {
+	slices.SortFunc(words, func(a, b docWord) int {
+		return cmp.Or(strings.Compare(a.word, b.word), cmp.Compare(a.hit, b.hit))
 	})
+}
+
+// namedWith is the range of the names, of similarNames, that hold the whole word w.
+func namedWith(names []docWord, w string) []docWord {
+	lo, _ := slices.BinarySearchFunc(names, w, func(d docWord, w string) int { return strings.Compare(d.word, w) })
+	rest := names[lo:]
+	return rest[:sort.Search(len(rest), func(i int) bool { return rest[i].word != w })]
 }
 
 // prefixed is the range of words that begin with w.
@@ -439,6 +473,9 @@ func (h *DocHit) hitMatches(words []string) bool {
 	return true
 }
 
+// docTierSimilar is the tier of a name with the word most like the text; one with the next word is a tier further down.
+const docTierSimilar = 4
+
 // tier ranks the entry's name against the text: 0 equal, 1 starts with it, 2 holds it, 3 a match of the words elsewhere.
 func (h *DocHit) tier(text string) int {
 	switch {
@@ -484,7 +521,7 @@ func (s *snapshot) visibleHit(h *DocHit) bool {
 }
 
 // SearchDocs implements [Reader]: the entries of the newest version of every public package with documentation whose every word
-// begins a word of the entry's search words, the best first (R-ANS-058's order), a page at a time. A text the search does not take
+// begins a word of the entry's search words, the best first (R-ANS-058's order), then those whose name holds a word like the text, a page at a time. A text the search does not take
 // is [ErrQuery]; a text without a letter or a digit finds nothing.
 func (c *Catalogue) SearchDocs(q DocQuery) (DocPage, error) {
 	s, err := c.served()
@@ -513,41 +550,42 @@ func (c *Catalogue) SearchDocs(q DocQuery) (DocPage, error) {
 	if len(words) == 0 || s.docIndex == nil {
 		return page, nil
 	}
-	// The best limit+1 hits after the cursor, kept in a heap whose top is the worst of them: one more than the page says whether a
-	// page follows, and a common word costs the selection, not a sort of every match.
-	best := &docHeap{}
-	for _, i := range s.docIndex.candidates(words) {
-		h := s.docIndex.hits[i]
-		if (q.Project != "" && h.Project != q.Project) || !s.visibleHit(h) || !h.hitMatches(words) {
-			continue
-		}
-		k := docKey{T: h.tier(text), N: h.Name, P: h.Package, R: h.Project + "/" + h.Repository, Y: h.Type}
-		if from != nil && !from.less(k) {
-			continue
-		}
-		e := docRanked{h: h, k: k, i: i}
-		switch {
-		case best.Len() <= limit:
-			heap.Push(best, e)
-		case e.before((*best)[0]):
-			(*best)[0] = e
-			heap.Fix(best, 0)
+	best := &docBest{from: from, most: limit + 1}
+	x := s.docIndex
+	shown := func(h *DocHit) bool { return (q.Project == "" || h.Project == q.Project) && s.visibleHit(h) }
+	for _, i := range x.candidates(words) {
+		if h := x.hits[i]; shown(h) && h.hitMatches(words) {
+			best.take(h, h.tier(text), i)
 		}
 	}
-	hits := []docRanked(*best)
-	slices.SortFunc(hits, func(a, b docRanked) int {
-		if a.before(b) {
-			return -1
+	if !best.full() {
+		// The page has room: the entries with a name like the text, those of the most similar word first (Q-ANS-20240).
+		similar := x.similar.Like(text, func(w string) bool {
+			return slices.ContainsFunc(namedWith(x.names, w), func(d docWord) bool { return shown(x.hits[d.hit]) })
+		})
+		for place, w := range similar {
+			for _, d := range namedWith(x.names, w) {
+				h := x.hits[d.hit]
+				above := slices.ContainsFunc(similar[:place], func(o string) bool { return textfold.HasWord(h.lower, o) })
+				if !above && shown(h) && !h.hitMatches(words) {
+					best.take(h, docTierSimilar+place, d.hit)
+				}
+			}
+			if best.full() {
+				break // the names with the next word come after these
+			}
 		}
-		return 1
-	})
+	}
+	hits := best.sorted()
 	for i, h := range hits {
 		if i == limit {
 			b, _ := json.Marshal(hits[i-1].k)
 			page.Next = base64.RawURLEncoding.EncodeToString(b)
 			break
 		}
-		page.Items = append(page.Items, *h.h)
+		item := *h.h
+		item.Similar = h.k.T >= docTierSimilar
+		page.Items = append(page.Items, item)
 	}
 	return page, nil
 }
@@ -564,6 +602,43 @@ func (a docRanked) before(b docRanked) bool {
 		return true
 	}
 	return !b.k.less(a.k) && a.i < b.i
+}
+
+// docBest are the best hits after a cursor, at most most of them, in a heap whose top is the worst: one more than a page holds says whether
+// another follows, and a common word costs the selection, not a sort of every match.
+type docBest struct {
+	from *docKey
+	most int
+	heap docHeap
+}
+
+func (b *docBest) full() bool { return len(b.heap) >= b.most }
+
+// take adds a match on a tier; i is its index in the index.
+func (b *docBest) take(h *DocHit, tier int, i int32) {
+	k := docKey{T: tier, N: h.Name, P: h.Package, R: h.Project + "/" + h.Repository, Y: h.Type}
+	if b.from != nil && !b.from.less(k) {
+		return
+	}
+	e := docRanked{h: h, k: k, i: i}
+	switch {
+	case !b.full():
+		heap.Push(&b.heap, e)
+	case e.before(b.heap[0]):
+		b.heap[0] = e
+		heap.Fix(&b.heap, 0)
+	}
+}
+
+// sorted are the hits, the best first.
+func (b *docBest) sorted() []docRanked {
+	slices.SortFunc(b.heap, func(x, y docRanked) int {
+		if x.before(y) {
+			return -1
+		}
+		return 1
+	})
+	return b.heap
 }
 
 // docHeap is a heap of matches whose top is the last in the order.

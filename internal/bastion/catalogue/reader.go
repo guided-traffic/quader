@@ -15,6 +15,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/bastion/cache"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // Reader is what the web interface (W-35's P9) and the anonymous answers of W-34 read of the catalogue (R-BAS-113). Every answer
@@ -95,7 +96,7 @@ type Document struct {
 }
 
 // Query is a search of the public packages (the main installation's list, R-API-029, as W-35's B.8 has it): Q a substring of the
-// name, the description or a keyword without regard to case; Formats, Project and Repositories filters; Deprecated only the
+// name, the description or a keyword without regard to case, or one word like a word of the name (textfold.Vocabulary.Like); Formats, Project and Repositories filters; Deprecated only the
 // deprecated ones; Names only the packages of these names or keys, as Lookup finds them (a version's page asks which of its
 // dependencies the repositories that hold it hold, R-UI-221); Sort one of name (the default), createdAt, updatedAt and relevance, a
 // leading - descending; After the Next of the page before; Limit 50 by default, at most 100.
@@ -471,20 +472,15 @@ type sortKey struct {
 	I string `json:"i"`
 }
 
-// keyOf is the entry's place in the order of the sort field; byDocs is a match by the documentation alone, which relevance ranks below
-// every other (R-API-029).
-func keyOf(e *Entry, field, q string, byDocs bool) sortKey {
+// keyOf is the entry's place in the order of the sort field; rung is the one it matches the text on.
+func keyOf(e *Entry, field, rung string) sortKey {
 	switch field {
 	case "createdAt":
 		return sortKey{A: fmt.Sprintf("%020d", e.CreatedAt.UnixNano()), B: e.Name, I: e.ID}
 	case "updatedAt":
 		return sortKey{A: fmt.Sprintf("%020d", e.UpdatedAt.UnixNano()), B: e.Name, I: e.ID}
 	case "relevance":
-		rank := relevance(e, q)
-		if byDocs {
-			rank = 4
-		}
-		return sortKey{A: fmt.Sprint(rank), B: e.Name, I: e.ID}
+		return sortKey{A: rung, B: e.Name, I: e.ID}
 	case "grade":
 		return sortKey{L: e.GradeRank == 0, A: fmt.Sprintf("%020d", e.GradeRank), B: e.Name, I: e.ID}
 	}
@@ -531,7 +527,7 @@ func (c *Catalogue) Search(q Query) (Page, error) {
 		}
 		from = &k
 	}
-	needle := strings.ToLower(strings.TrimSpace(q.Q))
+	needle := textfold.Fold(strings.TrimSpace(q.Q))
 	type hit struct {
 		e *Entry
 		k sortKey
@@ -539,16 +535,19 @@ func (c *Catalogue) Search(q Query) (Page, error) {
 	var hits []hit
 	idx, f, scoped := s.searchIndex(q)
 	if idx != nil {
+		found := func(e *Entry) bool { return s.shown(e, scoped) && s.filtered(e, f) }
+		similar := idx.similar.Like(needle, func(w string) bool {
+			return slices.ContainsFunc(namedWith(idx.names, w), func(d docWord) bool { return found(idx.entries[d.hit]) })
+		})
 		for _, e := range idx.entries {
-			if !s.shown(e, scoped) || !s.filtered(e, f) {
+			if !found(e) {
 				continue
 			}
-			byName := matches(e, needle)
-			byDocs := !byName && s.namedBy(e, needle)
-			if !byName && !byDocs {
+			rung := s.rung(e, needle, similar)
+			if rung == "" {
 				continue
 			}
-			k := keyOf(e, field, needle, byDocs)
+			k := keyOf(e, field, rung)
 			if from != nil && !from.less(k, desc) {
 				continue
 			}
