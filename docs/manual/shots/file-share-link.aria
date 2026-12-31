@@ -29,7 +29,7 @@
     - code: qdr_lnk_<link>…
     - text: Active Created <time> ·
     - time: <time>
-    - text: by priya <n> downloads last <time> ·
+    - text: by priya <n> downloads last used <time> ·
     - time: <time>
     - button "Show link"
     - button "More actions for the link qdr_lnk_<link>…"

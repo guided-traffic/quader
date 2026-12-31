@@ -111,6 +111,7 @@ import { provideSearchFakes } from './fakes-search';
 import { provideUpstreamFakes } from './fakes-upstream';
 import { provideMalwareFakes } from './fakes-malware';
 import { provideDownloadLinksFakes } from './fakes-download-links';
+import { provideFileLinksFakes } from './fakes-file-links';
 import { provideSignatureFakes } from './fakes-signatures';
 import { provideSigningFakes } from './fakes-signing';
 // <<< upstream
@@ -841,6 +842,7 @@ export function provideFakeApis(): Provider[] {
     // >>> download-links
     ...provideDownloadLinksFakes(),
     // <<< download-links
+    ...provideFileLinksFakes(),
     // >>> signatures
     ...provideSignatureFakes(),
     ...provideSigningFakes(),

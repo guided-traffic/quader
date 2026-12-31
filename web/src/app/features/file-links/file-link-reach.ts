@@ -1,4 +1,6 @@
 import { Injectable, inject } from '@angular/core';
+import { FileLinksApi } from '../../api/file-links-api';
+import { PagedList } from '../../api/pagination';
 import { SessionStore } from '../../core/session-store';
 
 /** How long an answer is kept: the session's checks keep theirs as long (R-UI-005). */
@@ -13,6 +15,7 @@ const KEPT_MS = 60_000;
 @Injectable({ providedIn: 'root' })
 export class FileLinkReach {
   private readonly session = inject(SessionStore);
+  private readonly api = inject(FileLinksApi);
   private readonly asked = new Map<string, { readonly at: number; readonly answer: Promise<boolean> }>();
 
   mayLink(repository: string): Promise<boolean> {
@@ -25,5 +28,16 @@ export class FileLinkReach {
       .catch(() => false);
     this.asked.set(repository, { at: now, answer });
     return answer;
+  }
+
+  /**
+   * Whether the repository has a link the reader may manage, which decides the section **Shared links** of its page (Q-UI-104530): asked
+   * for one link, and only for a reader who may manage any.
+   */
+  async anyLink(repository: string): Promise<boolean> {
+    if (!(await this.mayLink(repository))) return false;
+    // An empty page with a cursor is read on, a few times (READ_ON_REQUESTS); a cursor left then says that more links follow.
+    const one = new PagedList((cursor, limit) => this.api.list(repository, null, cursor, limit), (l) => l.id, 1);
+    return (await one.loadMore()).length > 0 || one.hasMore;
   }
 }

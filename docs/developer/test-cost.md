@@ -10999,3 +10999,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 The count is the point, so the project is filled to it, in one statement and without the trigger that reads the whole project once per
 row: with it the same fill takes 2.9 s. No client and no end-to-end case. With 25 formats the same.
+
+## 637. What the section of a repository's links adds (SRF-LINKSOFREPO-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `web` | seven cases in `repository-links.spec.ts` | 1.0 s | up to 72 rows in memory | none measurable |
+| Render | `repository-shared-links` and `repository-consumer-shared-links` | locally with the other renders | the links the seed has | none |
+
+No integration, no client and no end-to-end case: the list has its own tests (R-API-088). With 25 formats the same.

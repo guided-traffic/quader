@@ -2197,7 +2197,7 @@
   {
    "id": "revokeFileLink",
    "sources": [
-    "web/src/app/features/file-links/file-link-dialog.ts"
+    "web/src/app/features/file-links/file-link-acts.ts"
    ]
   },
   {

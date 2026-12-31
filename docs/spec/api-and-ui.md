@@ -15564,6 +15564,7 @@ gefunden werden können." A publisher makes and ends a link ([storage.md](storag
 | A stored file's page (a generic file, a package format's raw file) | a button with its word among the file's acts, after **Download** |
 | A file's row in a folder | the link's icon at the row's end |
 | A version's file of npm, NuGet, Ansible Galaxy and Debian | the link's icon after the file's path |
+| A local repository's details | the closed section **Shared links**: every link to a file of the repository, each with its file, **Show link** on the caller's own and **Revoke**; only while there is one ([Q-UI-104530](#q-ui-104530--a-repositorys-links-are-a-closed-section-of-its-details)) |
 
 - **Who.** A reader who may `deploy` in the repository that holds the file (R-API-088), the repository local, not disabled and no
   system repository, the file no image's (Q-STOR-538); absent, never disabled, for anyone else. A visitor without a session asks nothing
@@ -15580,7 +15581,17 @@ gefunden werden können." A publisher makes and ends a link ([storage.md](storag
   ([Q-API-577](#q-api-577--the-reveal-of-a-link-that-ended-answers-404)); **Revoke** behind the row's menu, on every live link, the caller's or
   another's, asks the product's confirmation ([Q-UI-1866](#q-ui-1866--show-link-only-on-the-callers-own-link-every-live-link-is-revoked)).
   The pages shown are read again every 30 seconds while the dialog is open (R-UI-213).
+- **A repository's links.** The section **Shared links** stands in the settings after **Download links**, and under the facts of a caller who
+  does not read the configuration, for the same reader as above. Each row is the dialog's, starting with the file's name, which leads to
+  the file's page, and its folder; a deleted file's name leads nowhere. A link shown again stands at its row. The page asks for one link to know whether
+  there is one; the section reads when it is opened, a page at a time with **Load more**, and again every 30 seconds while it is open.
 - **Not there.** An expiry, a link to a folder or a version, a budget per link, a landing page (Q-STOR-539).
+
+*Built on 2026-12-31 (package SRF-LINKSOFREPO-1):* [repository-links.ts](../../web/src/app/features/file-links/repository-links.ts) in
+[repository-detail.html](../../web/src/app/features/repositories/repository-detail.html), with the dialog's row
+[file-link-row.ts](../../web/src/app/features/file-links/file-link-row.ts), its shown link
+[file-link-shown.ts](../../web/src/app/features/file-links/file-link-shown.ts) and its acts
+[file-link-acts.ts](../../web/src/app/features/file-links/file-link-acts.ts).
 
 *Built on 2026-12-01 (package L4):* [file-links-api.ts](../../web/src/app/api/file-links-api.ts),
 [file-link-dialog.ts](../../web/src/app/features/file-links/file-link-dialog.ts), [file-link-act.ts](../../web/src/app/features/file-links/file-link-act.ts),
@@ -15597,10 +15608,15 @@ Acceptance criteria:
   link through the reveal, or the failure and no link when the link ended before it; the first page with "Showing … of …" and **Load
   more**, the whole list with its number, a new link listed and counted, a failed next page with **Retry** below the rows, and the pages
   shown read again.
+- Unit ([repository-links.spec.ts](../../web/src/app/features/file-links/repository-links.spec.ts), the repository's page in jsdom, a second):
+  the section closed in both layouts with one link asked for; absent without a link, for a remote or a disabled repository and for a
+  reader, who asks nothing; each row's file and folder; an empty page with a cursor read on; **Load more**; **Show link** at its row and
+  **Revoke** with its question; the read again every 30 seconds, and none once closed.
 - Rendered (rule 11, [file-links.ts](../../web/e2e/renders/file-links.ts)): `files-share-link` (the file's page, the dialog with a link in
   each state, the caller's and another's, one paused, the caller's shown again, one created; power and admin, German as power),
   `files-share-link-many` (72 links: the first page, its end with **Load more**, then all; power, German too), `files-share-link-plain`
-  (no act), `files-share-link-row`, and a version's files of npm, NuGet, Ansible and Debian
+  (no act), `repository-shared-links` (the section with a link in each state, a link shown again, its end with **Load more**, then all; in the
+  settings and for a caller who may deploy but not read them), `files-share-link-row`, and a version's files of npm, NuGet, Ansible and Debian
   (`package-version-*-share-link`); the manual's shot `file-share-link`.
 
 ### R-UI-279 · The CI view
@@ -40184,6 +40200,7 @@ Options: a section **Links** on the file's page (the research's proposal); a dia
 dialog**. A file's page shows what every reader of the file needs; links are a publisher's detail (simple by default, details on demand),
 and the same dialog serves a folder's row and a version's file of the package formats, which have no page per file. The new link is
 shown at once in it, with every address; a link is shown again from its row, since the publisher may need it again (Q-STOR-535).
+A repository's links as a whole are a section of its details ([Q-UI-104530](#q-ui-104530--a-repositorys-links-are-a-closed-section-of-its-details)).
 **Applied in the spec:** R-UI-278.
 
 ### Q-UI-1688 · A project's CI screen says why it cannot take a mapping and marks a suspended one
@@ -50300,6 +50317,23 @@ most running replicas have, the newest of several. The line of the earlier repli
 `listOrder` and `contactHealth` of [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts), `ownFigures` and
 `belowMinimumLines` of [bastion-shared-state.ts](../../web/src/app/features/bastions/bastion-shared-state.ts), `headWarnings` of
 [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts). Tests: as in Q-UI-85430.
+
+### Q-UI-104530 · A repository's links are a closed section of its details
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-LINKSOFREPO-1) — selected from the options below; it stands until the
+owner objects. R-UI-278.
+
+Context: a link has no end and opens its file to whoever holds it; the dialog of a file lists that file's links, and the API the
+repository's (R-API-088).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A closed section Shared links in the repository's details, for who may `deploy`, with Revoke (chosen)** | Details on demand; the list, its rights and its paging exist | One more section |
+| (b) A tab of its own | Easy to find | A tab for something most repositories have none of |
+| (c) The API alone | No work | Only a script sees which files are open |
+
+**Choice:** (a). The section stands only while the repository has a link. No tab, no end date, no groups.
+**Applied in the spec:** R-UI-278. Tests: [repository-links.spec.ts](../../web/src/app/features/file-links/repository-links.spec.ts).
 
 ### Q-UI-94880 · A Bastion's signs stand first on its card, and the acts that help stand once under them
 

@@ -1,7 +1,7 @@
-import { APIRequestContext, Browser, Page, expect } from '@playwright/test';
+import { APIRequestContext, Browser, Locator, Page, expect } from '@playwright/test';
 import { authFile, edge } from './paths';
-import { answer, read } from './answer';
-import { Api, expectStatus, kinds, lit, mainProject, patient, psql, repoId } from './seed';
+import { Schema, answer, read } from './answer';
+import { Api, expectStatus, kinds, lit, mainProject, otherProject, patient, psql, repoId } from './seed';
 
 /*
  * Share by link (R-UI-278, storage.md R-STOR-112): a file of the generic repository `assets` with a link in each state, which the dialog
@@ -9,7 +9,8 @@ import { Api, expectStatus, kinds, lit, mainProject, patient, psql, repoId } fro
  * was uploaded again, the administrator's active one, and one paused because its creator, the auditor, is no longer a developer of the
  * project), and the dialog itself as it opens, with the caller's own link shown again and after Create link. A link is made by a person
  * signed in (Q-STOR-644): every link of the seed is made in its creator's session. The controls are found by their place, never by their
- * words: the German pass walks it. A second file has more links than a page of the dialog's list holds.
+ * words: the German pass walks it. A second file has more links than a page of the dialog's list holds, and so has the repository, whose
+ * page lists them all under **Shared links** (Q-UI-104530).
  */
 
 /** The file the links open: its folder, its name and its bytes. */
@@ -215,4 +216,58 @@ export async function* manyLinks(page: Page): AsyncGenerator<string> {
   await dialog.locator('.lead').scrollIntoViewIfNeeded();
   await page.waitForLoadState('networkidle');
   yield 'more';
+}
+
+/** The section **Shared links** of the repository's page, opened, its links shown. */
+async function openShared(page: Page): Promise<Locator> {
+  const section = page.locator('main quader-repository-links');
+  await section.locator('button[aria-expanded]').click();
+  await expect(section.locator('[data-testid="repo-links"]')).toBeVisible();
+  await section.scrollIntoViewIfNeeded();
+  await page.waitForLoadState('networkidle');
+  return section;
+}
+
+/**
+ * The section **Shared links** of a repository's settings: its first page, which holds a link in each state, the caller's first live
+ * one shown again at its row, the page's end with **Load more**, and every link after it.
+ */
+export async function* repositoryLinks(page: Page): AsyncGenerator<string> {
+  const section = await openShared(page);
+  yield '';
+  await section.locator('.link-acts .btn-default').first().click();
+  await expect(section.locator('[data-testid="link-shown"] quader-address-field').first()).toBeVisible();
+  yield 'shown';
+  const more = section.locator('[data-testid="repo-links-more"]');
+  await more.scrollIntoViewIfNeeded();
+  yield 'end';
+  await more.click();
+  await expect(more).toHaveCount(0);
+  await page.waitForLoadState('networkidle');
+  yield 'more';
+}
+
+/** The section under the facts of a caller who may deploy but not read the configuration. */
+export async function* consumerLinks(page: Page): AsyncGenerator<string> {
+  await openShared(page);
+  yield '';
+}
+
+/** The links of the project platform's `downloads`, which the seed makes none of: three, two of the power user's. */
+export async function answerConsumerLinks(page: Page): Promise<void> {
+  const link = (n: number, path: string, over: Partial<Schema<'FileLink'>>): Schema<'FileLink'> => ({
+    id: `0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e0${n}`, path, name: path.slice(path.lastIndexOf('/') + 1), hint: `qdr_lnk_7Hq${n}`, state: 'active',
+    createdAt: '2026-12-01T10:14:03Z', createdBy: `user:${kinds.power}`, createdByCaller: true, revokedAt: null, revokedBy: null, downloads: 41,
+    lastUsedAt: '2026-12-18T08:02:11Z', ...over,
+  });
+  await page.route((url) => url.pathname === `/api/v1/projects/${otherProject}/repositories/downloads/links`, (route) =>
+    answer<'FileLinkList'>(route, {
+      items: [
+        link(1, 'edge-gateway/4.2.0/edge-gateway-4.2.0-linux-arm64.tar.gz', {}),
+        link(2, 'edge-gateway/4.1.3/edge-gateway-4.1.3-linux-arm64.tar.gz', { createdBy: `user:${kinds.admin}`, createdByCaller: false, downloads: 1 }),
+        link(3, 'edge-gateway/checksums.txt', { state: 'revoked', downloads: 0, lastUsedAt: null, revokedAt: '2026-12-03T09:00:00Z', revokedBy: `user:${kinds.power}` }),
+      ],
+      nextCursor: null,
+    }),
+  );
 }

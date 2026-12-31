@@ -58,7 +58,7 @@ import {
   tarGz,
 } from './seed';
 import { fileCommands, folderUpload, rowFileCommands } from './file-commands';
-import { linkedFile, linkedFilePage, manyLinks, manyLinksPage, shareByLink, shareFromRow } from './file-links';
+import { answerConsumerLinks, consumerLinks, linkedFile, linkedFilePage, manyLinks, manyLinksPage, repositoryLinks, shareByLink, shareFromRow } from './file-links';
 import { descriptionOpened, repositoryItems } from './descriptions';
 import { gradedPackage, manyVersionsPackage, publicGradedPackage, runtimeEndedPackage } from './advisories';
 import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen-upload';
@@ -8369,6 +8369,9 @@ export const screens: readonly Screen[] = [
   // at the end of a file's row and of a version's file in npm, NuGet, Ansible and Debian; a plain user's page, which has none. A file with
   // more links than a page of the list: its first page, the page's end, then every link after Load more.
   { id: 'files-share-link-many', path: manyLinksPage, kinds: ['power'], walk: manyLinks, de: true, only: narrowAndWide },
+  // Every link of a repository on its page (Q-UI-104530): in the settings, and under the facts of who may deploy but not read them.
+  { id: 'repository-shared-links', path: `${P}/repositories/assets/settings`, kinds: ['power'], walk: repositoryLinks, de: true },
+  { id: 'repository-consumer-shared-links', path: `${O}/repositories/downloads/settings`, kinds: ['power'], walk: consumerLinks, answers: answerConsumerLinks, de: true, only: narrowAndWide },
   { id: 'files-share-link', path: linkedFilePage, kinds: owners, walk: shareByLink, de: ['power'] },
   { id: 'files-share-link-plain', path: linkedFilePage, kinds: ['plain'] },
   { id: 'files-share-link-row', path: `${P}/repositories/assets/files/${linkedFile.folder}`, kinds: owners, walk: shareFromRow },

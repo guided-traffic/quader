@@ -48,7 +48,7 @@ import { ownExplainLink } from '../permissions/explain-entry';
 import { ErrorSummary, SummaryItem, fieldMessage } from '../../shared/field-errors';
 import { JobProgress } from '../../shared/job-progress';
 import { JsonObject } from '../../shared/merge-patch';
-import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
+import { asApiError, failureOf, readAgainWhileFailed, valueOf } from '../../shared/paged-resource';
 import { HasUnsavedChanges } from '../../shared/unsaved-guard';
 import { GrowArea } from '../../shared/ui/grow-area';
 import { Disclosure } from '../../shared/ui/disclosure';
@@ -97,6 +97,8 @@ import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstre
 import { MemberChange, VirtualMembers } from './virtual-members';
 import { ShadowingConfirm } from './shadowing-dialog';
 import { TermsConfirm } from './terms-dialog';
+import { FileLinkReach } from '../file-links/file-link-reach';
+import { RepositoryLinks } from '../file-links/repository-links';
 import { RepositoryServiceAccounts } from '../service-accounts/repository-service-accounts';
 import { RepositoryLimitsSection } from '../limits/repository-limits-section';
 import { UpstreamApi, UpstreamRepository } from '../../api/upstream-api';
@@ -162,7 +164,7 @@ const OTHER_SECTION: Readonly<Record<string, string>> = {
 
 @Component({
   selector: 'quader-repository-detail',
-  imports: [AgentMark, Busy, Loading, 
+  imports: [AgentMark, Busy, Loading, RepositoryLinks,
     GrowArea,
     AnsibleImportTasks,
     ManagedByNote,
@@ -602,15 +604,30 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected readonly consumerMirrorShown = computed(
     () => valueOf(this.consumerMirror)?.mode === 'mirror' || (this.consumerMirror.error() != null && this.consumer() !== null),
   );
+  private readonly linkReach = inject(FileLinkReach);
+  /**
+   * Whether the closed section **Shared links** stands on the page (R-UI-278, Q-UI-104530): a local repository whose files can be shared
+   * by link (no image's, not a system repository's or a disabled one's), a caller who may `deploy` there, and at least one link.
+   */
+  private readonly anyLink = resource({
+    params: () => {
+      const repo = this.stored() ?? this.consumer();
+      const shares = repo?.class === 'local' && repo.format !== 'oci' && !repo.disabled && !this.systemRepository();
+      return shares && this.stored()?.lifecycle !== 'deleting' ? this.ref() : undefined;
+    },
+    loader: ({ params }) => this.linkReach.anyLink(params),
+  });
+  protected readonly sharedLinksShown = computed(() => valueOf(this.anyLink) === true);
   /**
    * What the API lets a person do, the screen offers (R-UI-087): under the facts of the consumer view a holder of `manage` finds the
    * panels of its acts, by the same permission check, every reader the import tasks, and a disabled remote the place of Delete cache,
-   * which shows itself to a holder of `delete`; a reader finds no panel of `manage`.
+   * which shows itself to a holder of `delete`, and who may deploy the repository's links; a reader finds no panel of `manage`.
    */
   protected readonly consumerPanels = computed(
     () =>
       this.consumer() !== null &&
       (this.ansibleImportsSection() ||
+        this.sharedLinksShown() ||
         (this.manages() &&
           (this.keysFormat() !== null ||
             this.indexFormat() !== null ||
@@ -1032,6 +1049,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
   });
 
   constructor() {
+    readAgainWhileFailed(this.anyLink);
     // The settings take the assistant's fill; a move's target and the delete's confirmation open as by their controls (R-AGENT-011).
     const forms = inject(AgentForms);
     const destroyed = inject(DestroyRef);

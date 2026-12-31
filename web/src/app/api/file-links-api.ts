@@ -25,9 +25,10 @@ export type FileLinkState = FileLink['state'];
 export abstract class FileLinksApi {
   /**
    * `GET …/links?path=`: a page of the file's links with their `total`, those nobody revoked first, each half newest first, without the
-   * link itself.
+   * link itself. With `path` null those of the whole repository whose file the caller may publish to, without a `total`; such a page can
+   * be short, or empty, while its cursor is set.
    */
-  abstract list(repository: string, path: string, cursor: string | null, limit: number): Promise<Page<FileLink>>;
+  abstract list(repository: string, path: string | null, cursor: string | null, limit: number): Promise<Page<FileLink>>;
   /** `POST …/links?path=`: a new link, with `url` and `address`. */
   abstract create(repository: string, path: string): Promise<RevealedFileLink>;
   /** `POST …/links/{id}/reveal`: the caller's own live link shown again, with `url` and `address`; another's is 403, an ended one 404. */
@@ -40,7 +41,7 @@ export abstract class FileLinksApi {
 export class HttpFileLinksApi extends FileLinksApi {
   private readonly client = inject(ApiClient);
 
-  override async list(repository: string, path: string, cursor: string | null, limit: number): Promise<Page<FileLink>> {
+  override async list(repository: string, path: string | null, cursor: string | null, limit: number): Promise<Page<FileLink>> {
     return (await this.client.getJson<Schema<'FileLinkList'>>(`${repositoryUrl(repository)}/links`, { params: cleanQuery({ path, cursor, limit }) })).body;
   }
 
