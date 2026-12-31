@@ -18,6 +18,7 @@ import { QuaderDialog } from '../../shared/ui/dialog';
 import { Loading } from '../../shared/ui/loading';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { factsOf } from './ci-profiles';
+import { NoSnippet } from './no-snippet';
 import { ProvisioningDialog, ProvisioningDialogData } from './provisioning-dialog';
 import { jobOf, without } from './provisioning-list';
 import { choiceWords } from './provisioning-words';
@@ -33,7 +34,7 @@ import { choiceWords } from './provisioning-words';
  */
 @Component({
   selector: 'quader-ci-project-provisioning',
-  imports: [Busy, CodeWindow, DataTable, ErrorNotice, Loading, TimeAgo],
+  imports: [Busy, CodeWindow, DataTable, ErrorNotice, Loading, NoSnippet, TimeAgo],
   template: `
     <div class="section-head">
       <h2 id="ci-p-provisioning" i18n="@@ci.project-provisioning.heading">Pipelines that administer the project</h2>
@@ -157,7 +158,7 @@ import { choiceWords } from './provisioning-words';
                         >&ngsp;<a [href]="jobManual" target="_blank" rel="noopener" i18n="@@ci.provisioning.job-manual">What the job does</a>
                       </p>
                       @if (jobError(c.key); as e) {
-                        <quader-error-notice [error]="e" (retry)="readJob(c.key, c.mapping.issuer, c.mapping.name, job.kind)" />
+                        <quader-no-snippet [error]="e" (retry)="readJob(c.key, c.mapping.issuer, c.mapping.name, job.kind)" />
                       } @else if (jobText(c.key); as text) {
                         <quader-code-window [content]="text" language="yaml" [fileName]="job.name" [copyLabel]="copyJob" />
                       } @else {

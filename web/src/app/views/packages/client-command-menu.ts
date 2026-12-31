@@ -616,7 +616,7 @@ export class ClientCommandMenu {
     const a = this.address();
     const d = this.chosenDestination();
     if (a === null || d === null) return a;
-    return onDestination(a, this.destinationsRead.value()?.main ?? null, d);
+    return onDestination(a, d);
   });
 
   /** The query of Set up client's link: the client, and the place the commands install from. */

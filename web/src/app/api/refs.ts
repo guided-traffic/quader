@@ -23,6 +23,11 @@ export function isFilesAddress(template: string): boolean {
   return template.startsWith('/files/');
 }
 
+/** True for a client address of the raw files family, as the server names a repository's `addresses` (R-REPO-002). */
+export function isFilesUrl(address: string): boolean {
+  return /^[a-z]+:\/\/[^/]+\/files\//i.test(address);
+}
+
 /**
  * The address for downloads by path of a repository on an origin (R-REPO-002, R-API-025): `<origin>/files/<project>/<key>`. The
  * Bastion's pages of a public generic repository build it on the origin they were loaded from (Q-UI-1455); the main installation's

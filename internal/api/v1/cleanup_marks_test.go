@@ -71,7 +71,7 @@ func TestR_STOR_041_AVersionsReadCarriesEachRepositorysMark(t *testing.T) {
 		12: {markAt("stale-cache", day(3), &later), markAt("by-button", day(2), nil)},
 		13: {markAt("old-tags", day(4), &sooner)},
 	}
-	out := versionOf("https://quader.example.com", d)
+	out := versionOf(oneBase("https://quader.example.com"), d)
 	versionCleanups(d, marks, &out)
 	if out.Cleanup != nil {
 		t.Errorf("the version carries %+v, though the row the page describes has no mark", out.Cleanup)
@@ -88,7 +88,7 @@ func TestR_STOR_041_AVersionsReadCarriesEachRepositorysMark(t *testing.T) {
 
 	// The row the page describes is marked too: the version's own member is that row's, by the button, after every timed mark.
 	marks[11] = []cleanup.UnitMark{markAt("by-button", day(5), nil)}
-	out = versionOf("https://quader.example.com", d)
+	out = versionOf(oneBase("https://quader.example.com"), d)
 	versionCleanups(d, marks, &out)
 	if out.Cleanup == nil || out.Cleanup.Rule != "by-button" || out.Cleanup.ExecuteAt != nil || out.Repositories[0].Cleanup == nil {
 		t.Errorf("the described row's mark: %+v, the local entry's %+v", out.Cleanup, out.Repositories[0].Cleanup)

@@ -205,7 +205,7 @@ import { runningJob } from './job-units';
 import { disclosureCountTip, figureTip, headerCountTip, tabCountTip } from './number-tips';
 import { debUpload } from './deb-upload';
 import { uploadElsewhere } from './upload-hosts';
-import { clientsElsewhere } from './clients-elsewhere';
+import { addressesElsewhere, clientsElsewhere } from './clients-elsewhere';
 import { brokenDeb, debRefused, debRelationLookups, debScripts, debScriptStates, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
 import { managePanels } from './manage-panels';
 import { nugetReindex } from './nuget-reindex';
@@ -6605,7 +6605,7 @@ async function* refusalsWalk(page: Page): AsyncGenerator<string> {
 async function* gateSetup(page: Page): AsyncGenerator<string> {
   const doc = `**/api/v1/projects/${mainProject}/repositories/${gateRepo}`;
   await reloadWith<'RepositoryRead'>(page, doc, (b) =>
-    'addresses' in b
+    'signatureGate' in b
       ? { ...b, signatureGate: true }
       : { ...b, signatures: { fetch: b.signatures?.fetch ?? true, onlyVerified: true, anchors: chosenAnchors.slice(0, 3) } },
   );
@@ -7200,10 +7200,10 @@ export const screens: readonly Screen[] = [
   { id: 'search-results-upstream-off', path: '/ui/search?q=docker-hub&kind=repository', kinds: ['admin'] },
   { id: 'repository-npm-local', path: `${P}/repositories/npm-internal`, kinds: all, de: true, tables: repositoryItems },
   // The tab Details, the last of the strip (Q-UI-1067): a local repository's address for downloads by path, a remote's upstream and
-  // address, a virtual one's members.
+  // address, a virtual one's members and its address on a clients' host of its own (endpoints.md Q-EP-65420).
   { id: 'repository-npm-local-details', path: `${P}/repositories/npm-internal/details`, kinds: all, de: true },
   { id: 'repository-oci-remote-details', path: `${O}/repositories/docker-hub-remote/details`, kinds: ['plain', 'admin'], de: true },
-  { id: 'repository-npm-virtual-details', path: `${P}/repositories/npm/details`, kinds: ['power'] },
+  { id: 'repository-npm-virtual-details', path: `${P}/repositories/npm/details`, kinds: ['power'], walk: addressesElsewhere },
   // A local Terraform repository: the host bound to it in the header, or that none is, and its signing key (R-TF-008, R-TF-013).
   { id: 'repository-terraform-details', path: `${O}/repositories/modules/details`, kinds: ['plain'], walk: boundRepository, de: true },
   // Its key rotation, details on demand for whoever manages the repository (R-TF-021): folded, opened, a next key and its promotion.
@@ -9511,8 +9511,16 @@ export const screens: readonly Screen[] = [
   { id: 'admin-ci-issuer-configured', path: `/ui/admin/ci/${ciIssuer}?tab=settings`, kinds: ['admin'], walk: helmIssuer, de: true, states: overlays('delete') },
   { id: 'admin-ci-test', path: `/ui/admin/ci/${ciIssuer}/test`, kinds: ['admin'] },
   { id: 'admin-ci-mapping', path: editorPaths.systemMapping, kinds: ['admin'] },
-  // The CI snippet for Terraform (R-CI-027, formats/terraform.md R-TF-009): the token of the bound host and init.
-  { id: 'admin-ci-mapping-terraform', path: editorPaths.systemMapping, kinds: ['admin'], walk: ciSnippetTerraform },
+  // The CI snippet for Terraform (R-CI-027, formats/terraform.md R-TF-009): the token of the bound host and init, then the sentence where
+  // no host can be named (endpoints.md Q-EP-65420).
+  {
+    id: 'admin-ci-mapping-terraform',
+    path: editorPaths.systemMapping,
+    kinds: ['admin'],
+    walk: ciSnippetTerraform,
+    de: true,
+    expected: [{ match: /^GET \/api\/v1\/ci\/issuers\/[^/]+\/snippets\/.* answered 409$/, why: 'the state nowhere, which the walk answers in the browser' }],
+  },
   { id: 'admin-ci-mapping-new', path: `/ui/admin/ci/${ciIssuer}/mappings/new`, kinds: ['admin'] },
   // A new issuer of each CI system (R-UI-035, R-CI-031), and a Bitbucket mapping that writes with the note of R-CI-032 in its editor
   // and in the issuer's list; in German too.

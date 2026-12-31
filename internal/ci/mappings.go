@@ -42,8 +42,6 @@ type MappingsOptions struct {
 	Revoker Revoker
 	// Config is the ci section: the mapping limit, the cache's safety TTL and the token lifetimes.
 	Config config.CI
-	// BaseURL is server.base_url, which the snippet names.
-	BaseURL string
 	// LoginIssuer answers the issuer of a login provider of auth.oidc.providers by its ID, for the save rules of
 	// triggering_user (R-CI-024, Q-CI-103); nil knows no provider, so every triggering_user is unknown_login_provider.
 	LoginIssuer func(provider string) (issuer string, known bool)

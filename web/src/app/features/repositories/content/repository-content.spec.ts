@@ -1220,6 +1220,15 @@ describe('Repository content page', () => {
     await expectAccessible(r.root);
   });
 
+  it('R-EP-005 R-UI-052 the address for downloads by path names the host the server names for it, and Details has none where none is named', async () => {
+    const at = (host: string | null) => open(NPM_REPO, ({ catalog }) => (catalog.clientsUrlResult = host), undefined, { tab: 'details' });
+    const field = (r: { root: HTMLElement }) => r.root.querySelector<HTMLInputElement>('.repository-details quader-address-field input');
+    expect(field(await at('https://clients.example.com:8443'))?.value).toBe('https://clients.example.com:8443/files/web/npm-local/');
+    const none = await at(null);
+    expect(field(none)).toBeNull();
+    expect(text(none.root)).not.toContain('Address for downloads by path');
+  });
+
   it('R-UI-052 Details is a tab of its own, the last, with its address, in place of a section under the list', async () => {
     // The full document of an Owner: the address for downloads by path is built as the reader's view lists it.
     const local = await open(NPM_REPO);

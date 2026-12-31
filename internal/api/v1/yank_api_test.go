@@ -219,7 +219,7 @@ func TestR_API_085_AYankedVersionCarriesItsYankInTheListAndTheDetails(t *testing
 	if got := entry(view.VersionSummary{Version: "1.17.0", PublishedAt: at}); strings.Contains(got, "yanked") {
 		t.Errorf("an entry that is not yanked = %s", got)
 	}
-	b, _ := json.Marshal(versionOf("", view.VersionDetail{Version: "1.16.0", PublishedAt: at, Yanked: &view.Yank{Reason: "broken"}}))
+	b, _ := json.Marshal(versionOf(oneBase(""), view.VersionDetail{Version: "1.16.0", PublishedAt: at, Yanked: &view.Yank{Reason: "broken"}}))
 	if !strings.Contains(string(b), `"yanked":{"reason":"broken"}`) {
 		t.Errorf("the details = %s", b)
 	}

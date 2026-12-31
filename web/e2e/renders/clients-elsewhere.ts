@@ -52,3 +52,14 @@ export function clientsElsewhere(sentence: string, states: readonly State[]): (p
     }
   };
 }
+
+/** The tab Details of a repository whose files another host serves: the address for downloads by path names it (Q-EP-65420). */
+export async function* addressesElsewhere(page: Page): AsyncGenerator<string> {
+  await reloadWith<'RepositoryRead'>(
+    page,
+    (url) => /^\/api\/v1\/projects\/[^/]+\/repositories\/[^/]+$/.test(url.pathname),
+    (b) => ({ ...b, addresses: (b.addresses ?? []).map((a) => a.replace(new URL(a).origin, 'https://packages.example.com')) }),
+  );
+  await expect(page.locator('main .repository-details quader-address-field input')).toHaveValue(/^https:\/\/packages\.example\.com\//);
+  yield 'elsewhere';
+}

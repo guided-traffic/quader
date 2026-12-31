@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bidi"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -718,8 +719,7 @@ func (s *Server) GetPackageVersion(w http.ResponseWriter, r *http.Request, id ge
 		httpserver.Problem(w, r, err)
 		return
 	}
-	base := httpserver.InfoFrom(ctx).BaseURL
-	out := versionOf(base, d)
+	out := versionOf(s.addressBases(ctx), d)
 	out.Refreshing = refreshingRep(refreshUpstream(ctx, ps, sc.Topology(), format, name, d.Version, remoteHolders(d.Repositories)))
 	if err := linkAlternate(ctx, ps, sc, format, out.Deprecation); err != nil {
 		httpserver.Problem(w, r, err)
@@ -894,7 +894,7 @@ func servesVersion(ctx context.Context, reader repository.Reader, repo repositor
 	return false, nil
 }
 
-func versionOf(base string, d view.VersionDetail) gen.PackageVersion {
+func versionOf(bases addressBases, d view.VersionDetail) gen.PackageVersion {
 	out := gen.PackageVersion{
 		PackageId: d.PackageID, Format: d.Format, Name: d.Name, Version: d.Version, Prerelease: d.Prerelease,
 		PublishedAt: d.PublishedAt, ArrivedBy: gen.VersionArrival(d.ArrivedBy), Licenses: d.Licenses, Keywords: d.Keywords, SizeBytes: d.SizeBytes, SizePartial: d.SizePartial, DownloadCount: d.DownloadCount,
@@ -916,7 +916,7 @@ func versionOf(base string, d view.VersionDetail) gen.PackageVersion {
 	}
 	for _, f := range d.Files {
 		out.Files = append(out.Files, gen.PackageFile{
-			Path: f.Path, SizeBytes: f.SizeBytes, Sha256: f.SHA256, Sha1: f.SHA1, DownloadUrl: downloadURL(base, d.Format, f.Repo, f.Path),
+			Path: f.Path, SizeBytes: f.SizeBytes, Sha256: f.SHA256, Sha1: f.SHA1, DownloadUrl: downloadURL(bases, d.Format, f.Repo, f.Path),
 			// f.Path is the path of the file item in f.Repo, the repository that holds it (PackageViewFiles).
 			ContentUrl: edge.ContentPath(f.Repo, f.Path), Lead: &f.Lead, StoredAt: f.StoredAt,
 		})
@@ -977,8 +977,9 @@ func metadataOf(m map[string]any) gen.PackageVersion_Metadata {
 // downloadURL is the URL a client downloads a file from: the format's protocol
 // path of the repository when the format has one, at the path the format names for
 // the stored one (formats.DownloadPather, a model's file's {id}/resolve/{commit}/{file})
-// or the stored one, else the raw file path. Every segment is escaped once (R-ARCH-007).
-func downloadURL(base, format string, repo qname.Repo, path string) string {
+// or the stored one, else the raw file path. Every segment is escaped once (R-ARCH-007). It lies on the host that serves the path; nil
+// where none can be named (Q-EP-65420).
+func downloadURL(bases addressBases, format string, repo qname.Repo, path string) *string {
 	f, known := formats.Lookup(format)
 	if dp := formats.CapabilitiesOf(f).DownloadPather; known && dp != nil {
 		if p, ok := dp.DownloadPath(path); ok {
@@ -989,12 +990,16 @@ func downloadURL(base, format string, repo qname.Repo, path string) string {
 	for i, s := range segs {
 		segs[i] = url.PathEscape(s)
 	}
-	escaped := strings.Join(segs, "/")
-	base = strings.TrimSuffix(base, "/")
+	family, address := config.SurfaceFiles, qname.FilesBase(repo)
 	if known && len(f.Routes()) > 0 {
-		return base + qname.ProtocolBase(f.Descriptor().ProtocolBasePath, repo) + escaped
+		family, address = addressFamily(f), qname.ProtocolBase(f.Descriptor().ProtocolBasePath, repo)
 	}
-	return base + qname.FilesBase(repo) + escaped
+	base := bases(family, repo)
+	if base == "" {
+		return nil
+	}
+	u := base + address + strings.Join(segs, "/")
+	return &u
 }
 
 // readmeTag is the strong tag of a README answer: the source, the stored files its

@@ -70,8 +70,10 @@ func (s *Server) filesService() (*files.Service, error) {
 	return s.o.Files, nil
 }
 
-func (s *Server) links(r *http.Request) edge.Links {
-	return edge.Links{Base: httpserver.InfoFrom(r.Context()).BaseURL}
+// links builds the addresses of an answer: the API's own on the request's endpoint, a file's on the one that serves files. The context
+// holds the caller's decisions (requestHolder), so an endpoint with exposure rules is named where it shows the repository.
+func (s *Server) links(ctx context.Context) edge.Links {
+	return edge.Links{Base: httpserver.InfoFrom(ctx).BaseURL, Files: s.addressBases(ctx).files}
 }
 
 // itemPath validates the path parameter of an items operation: an item path
@@ -93,8 +95,9 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, projectKey, rep
 	}
 	var it items.Item
 	var c files.Caller
+	var acc *edge.Access
 	if err == nil {
-		if c, err = s.filesCaller(r, repoKey); err == nil {
+		if c, acc, err = s.filesAccess(r, repoKey); err == nil {
 			it, err = svc.ItemInfo(r.Context(), c, repoKey, path)
 		}
 	}
@@ -103,7 +106,7 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, projectKey, rep
 	if err == nil {
 		shown.Repository = c.Subject.Shown(repoKey, it.Repository)
 	}
-	view := s.describeItem(r.Context(), shown, s.links(r))
+	view := s.describeItem(r.Context(), shown, s.links(edge.WithAccess(r.Context(), acc)))
 	if err == nil && shown.Repository != repoKey {
 		// The item of the member a read through the virtual repository is served from (R-STOR-016), named as the member list names it.
 		from := repository.MemberRef(repoKey.Project, it.Repository)

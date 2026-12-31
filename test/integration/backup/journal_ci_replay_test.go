@@ -49,7 +49,7 @@ func newCIServices(t *testing.T, s *twinSide) ciServices {
 	// The login provider gitlab-sso has gitlab-g's issuer, so a mapping of gitlab-g can bind its jobs to the triggering user.
 	login := func(p string) (string, bool) { return "https://gitlab-g.example.com", p == "gitlab-sso" }
 	mappings, err := ci.NewMappings(ci.MappingsOptions{
-		DB: s.db, Changes: s.changes, Recorder: s.rec, Revoker: revoker, Config: cfg, BaseURL: "https://quader.example.com", LoginIssuer: login,
+		DB: s.db, Changes: s.changes, Recorder: s.rec, Revoker: revoker, Config: cfg, LoginIssuer: login,
 	})
 	if err != nil {
 		t.Fatal(err)

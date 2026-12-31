@@ -11,9 +11,12 @@ const NEXT = signingKey('B7C1000000000000000000000000000000001122', 'next', { ke
 const WITHHELD = signingKey('C9D2000000000000000000000000000000003344', 'withheld', { keyCreatedAt: '2026-10-20T08:00:00Z', withheldAt: '2026-11-07T09:00:00Z' });
 const RETIRED = signingKey('D0E3000000000000000000000000000000005566', 'retired', { retiredAt: '2026-10-01T09:00:00Z' });
 
-async function render(keys = [PRIMARY_KEY], canManage = true, fail?: ApiError, rotation: KeyRotation = 'co-sign') {
+/** The address a repository's clients use, as the server names it. */
+const addressOf = (format: string, ref: string, host = 'https://quader.example.net'): string => `${host}/api/${format}/${ref}/`;
+
+async function render(keys = [PRIMARY_KEY], canManage = true, fail?: ApiError, rotation: KeyRotation = 'co-sign', address: string | null = addressOf('deb', 'web/deb-local')) {
   const r = await renderScreen(RepositorySigningKeys, {
-    inputs: { key: 'web/deb-local', canManage, format: DEB_FORMAT },
+    inputs: { key: 'web/deb-local', canManage, format: DEB_FORMAT, address },
     setup: (get) => {
       const fake = get(SigningKeysApi) as FakeSigningKeysApi;
       fake.keys = [...keys];
@@ -340,6 +343,14 @@ describe('Signing keys panel', () => {
     expect(file.querySelector('quader-copy-button button')?.getAttribute('aria-label')).toBe("Copy the key file's address");
   });
 
+  it('R-EP-005 R-UI-290 the key file stands on the host the repository\'s clients use, and none is named without one', async () => {
+    const { r } = await render(undefined, true, undefined, undefined, addressOf('deb', 'web/deb-local', 'https://clients.example.com:8443'));
+    expect(r.root.querySelector('[data-testid="signing-key-file"] code')?.textContent).toBe('https://clients.example.com:8443/api/deb/web/deb-local/signing-key.asc');
+    const none = await render(undefined, true, undefined, undefined, null);
+    expect(states(none.r.root)).toEqual(['primary']);
+    expect(none.r.root.querySelector('[data-testid="signing-key-file"]')).toBeNull();
+  });
+
   it('R-UI-290 R-APK-011 an apk repository names one key file per served key, its public keys, the key id beside the fingerprint, and the rules of its RSA key', async () => {
     const id = 'a1b2c3d4'.repeat(4);
     const primary = signingKey('ab'.repeat(32), 'primary', { kind: 'rsa', algorithm: 1, bits: 4096, keyName: 'alpine-local-a1b2c3d4.rsa.pub', keyId: id, boundSince: null });
@@ -347,7 +358,7 @@ describe('Signing keys panel', () => {
     const retired = signingKey('ef'.repeat(32), 'retired', { kind: 'rsa', algorithm: 1, bits: 4096, keyName: 'alpine-local-99999999.rsa.pub', keyId: '9'.repeat(32), boundSince: null });
     const apk = (keys: SigningKey[]) =>
       renderScreen(RepositorySigningKeys, {
-        inputs: { key: 'web/alpine-local', canManage: true, format: { ...DEB_FORMAT, name: 'apk', protocolBasePath: DEB_FORMAT.protocolBasePath.replace('deb', 'apk'), signingKeys: { kind: 'rsa', rotation: 'co-sign', remotes: false } } },
+        inputs: { key: 'web/alpine-local', canManage: true, address: addressOf('apk', 'web/alpine-local'), format: { ...DEB_FORMAT, name: 'apk', protocolBasePath: DEB_FORMAT.protocolBasePath.replace('deb', 'apk'), signingKeys: { kind: 'rsa', rotation: 'co-sign', remotes: false } } },
         setup: (get) => {
           const fake = get(SigningKeysApi) as FakeSigningKeysApi;
           fake.keys = keys;
@@ -386,7 +397,7 @@ describe('Signing keys panel', () => {
     const next = signingKey('cd'.repeat(32), 'next', { kind: 'rsa', algorithm: 1, bits: 2048, sshFingerprint: null, boundSince: null });
     const hex = (keys: SigningKey[]) =>
       renderScreen(RepositorySigningKeys, {
-        inputs: { key: 'web/hex-local', canManage: true, format: { ...DEB_FORMAT, name: 'hex', protocolBasePath: DEB_FORMAT.protocolBasePath.replace('deb', 'hex'), signingKeys: { kind: 'rsa', rotation: 'announce', remotes: true } } },
+        inputs: { key: 'web/hex-local', canManage: true, address: addressOf('hex', 'web/hex-local'), format: { ...DEB_FORMAT, name: 'hex', protocolBasePath: DEB_FORMAT.protocolBasePath.replace('deb', 'hex'), signingKeys: { kind: 'rsa', rotation: 'announce', remotes: true } } },
         setup: (get) => {
           const fake = get(SigningKeysApi) as FakeSigningKeysApi;
           fake.keys = keys;

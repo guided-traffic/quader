@@ -60,6 +60,16 @@ describe('ServerAddress', () => {
     expect(repos.baseUrlCalls).toBe(1);
   });
 
+  it('R-EP-005 a format\'s clients use the host the server names for them, and none where it names none', async () => {
+    const { address, repos } = setup([]);
+    repos.clientsUrlResult = 'https://clients.example.com:8443';
+    expect(await address.clientsUrl('generic')).toBe('https://clients.example.com:8443');
+    expect(await address.baseUrl()).toBe('https://quader.example.net');
+    expect(await address.clientsUrl('no-such-format')).toBeNull();
+    repos.clientsUrlResult = null;
+    expect(await address.clientsUrl('generic')).toBeNull();
+  });
+
   it('R-REPO-002 the protocol path fills the key, percent-encoded', () => {
     expect(protocolPath(PACKAGE_FORMAT, 'web/web-libs')).toBe(API + '/npm/web/web-libs/');
   });

@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/ci/claims"
-	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // The snippets of GitHub Actions and Bitbucket Pipelines (R-CI-027, R-CI-025, R-CI-033): the same exchange, client
@@ -70,34 +69,30 @@ func clientScript(in snippetInput) []string {
 		}
 		return out
 	}
-	keys, writes := in.keys()
-	target, canWrite := publishTarget(keys, writes)
 	var out []string
 	if in.Format == FormatNuGet {
+		target, instead := in.publishes("push", "dotnet")
 		out = append(out, "dotnet restore", "dotnet pack -c Release -o out --no-restore")
-		if !canWrite {
-			return append(out, "# The mapping's grants name no repository this job can push to; add your dotnet commands here.")
+		if instead != "" {
+			return append(out, instead)
 		}
-		return append(out, fmt.Sprintf(`dotnet nuget push "out/*.nupkg" --source "$QUADER_URL%sv3/index.json" --api-key "$QUADER_TOKEN"`,
-			protocolBase(nugetBaseTemplate, target)))
+		return append(out, fmt.Sprintf(`dotnet nuget push "out/*.nupkg" --source "%s%sv3/index.json" --api-key "$QUADER_TOKEN"`,
+			in.inShell(in.Registries[target].BaseURL), protocolBase(nugetBaseTemplate, target)))
 	}
-	out = append(out, "cat > .npmrc <<'EOF'", "registry="+in.BaseURL+protocolBase(npmBaseTemplate, target))
-	auth := keys
-	if len(auth) == 0 {
-		auth = []qname.Repo{target}
-	}
-	for _, k := range auth {
-		out = append(out, "//"+in.host()+protocolBase(npmBaseTemplate, k)+":_authToken=${QUADER_TOKEN}")
+	target, instead := in.publishes("publish", "npm")
+	out = append(out, "cat > .npmrc <<'EOF'", "registry="+in.address(npmBaseTemplate, target))
+	for _, k := range in.configured() {
+		out = append(out, in.authLine(k))
 	}
 	out = append(out, "EOF", "npm ci")
-	if !canWrite {
-		return append(out, "# The mapping's grants name no repository this job can publish to; add your npm commands here.")
+	if instead != "" {
+		return append(out, instead)
 	}
-	return append(out, "npm publish --registry "+in.BaseURL+protocolBase(npmBaseTemplate, target))
+	return append(out, "npm publish --registry "+in.address(npmBaseTemplate, target))
 }
 
 // terraformScript is the shell of a Terraform job (formats/terraform.md R-TF-009, Q-TF-10), one step per entry: a "#" line is a
-// comment, a step with line breaks a block. The token of the exchange goes to the host the request's endpoint binds to the mapping's
+// comment, a step with line breaks a block. The token of the exchange goes to the host the registry's endpoint binds to the mapping's
 // first Terraform repository, then init runs. TF_TOKEN_<host> has no form for a host with a port; the credentials block of the CLI
 // configuration file takes it then, which the shell writes because the file expands no variable. A module address starts with the host,
 // so a repository bound to none gets the sentence of how one is bound.
@@ -111,10 +106,7 @@ func terraformScript(in snippetInput) []string {
 			initLine,
 		}
 	}
-	var host, variable string
-	if in.Registry != nil {
-		host, variable = in.Registry(keys[0])
-	}
+	host, variable := in.Registries[keys[0]].Host, in.Registries[keys[0]].TokenVariable
 	switch {
 	case host == "":
 		return []string{
@@ -137,7 +129,7 @@ func terraformScript(in snippetInput) []string {
 // the configuration holds (formats/terraform.md Q-TF-19), then init, plan and apply of one saved plan.
 func provisioningScript(in snippetInput) []string {
 	tf := terraformScript(in)
-	out := append([]string{`export QUADER_ENDPOINT="$QUADER_URL"`}, tf[:len(tf)-1]...)
+	out := append([]string{`export QUADER_ENDPOINT="` + in.inShell(in.API) + `"`}, tf[:len(tf)-1]...)
 	out = append(out, backendBlock()...)
 	return append(out, tf[len(tf)-1], "terraform plan -input=false -out=quader.tfplan", "terraform apply -input=false quader.tfplan")
 }
@@ -165,7 +157,13 @@ func backendBlock() []string {
 	}
 }
 
-const revokeLine = `printf 'Authorization: Bearer %s\n' "$QUADER_TOKEN" | curl -sS -X DELETE -H @- "$QUADER_URL/api/v1/tokens/current"`
+// revokeLine is the revocation of the job's token at the API's host.
+func (in snippetInput) revokeLine() string {
+	return `printf 'Authorization: Bearer %s\n' "$QUADER_TOKEN" | curl -sS -X DELETE -H @- "` + in.inShell(in.API) + `/api/v1/tokens/current"`
+}
+
+// notRevoked stands in place of the revocation where no host takes one (SnippetHosts.API).
+const notRevoked = "# No host that can be named here takes the revocation of the CI token; it ends with its lifetime."
 
 // pinnedBranch is the branch the mapping pins with equals on the profile's ref claim, "" when it pins none.
 func pinnedBranch(in snippetInput) string {
@@ -227,7 +225,7 @@ func renderGitHubSnippet(in snippetInput) string {
 		branch = "[" + yamlString(branch) + "]"
 	}
 	w("# Quader: CI snippet for %s %q of the CI issuer %q (%s), a GitHub Actions workflow.", in.what(), in.Mapping.Name, in.Issuer, in.Format)
-	w("# It holds no secret. The ID token and the CI token exist only inside the job; the CI token is revoked as its last step.")
+	w("%s", in.secretLine("job", "step"))
 	w("name: %s", in.workflow())
 	w("on:")
 	w("  push:")
@@ -236,7 +234,7 @@ func renderGitHubSnippet(in snippetInput) string {
 	w("  id-token: write")
 	w("  contents: read")
 	w("env:")
-	w("  QUADER_URL: %q", in.BaseURL)
+	w("  QUADER_URL: %q", in.Exchange)
 	w("jobs:")
 	w("  %s:", in.workflow())
 	w("    runs-on: ubuntu-latest")
@@ -267,10 +265,14 @@ func renderGitHubSnippet(in snippetInput) string {
 	}
 	w("        run: |")
 	block("          ", clientScript(in))
+	if in.API == "" {
+		w("      %s", notRevoked)
+		return b.String()
+	}
 	w("      - name: Revoke the Quader token")
 	w("        if: always() && env.QUADER_TOKEN != ''")
 	w("        run: |")
-	w("          %s", revokeLine)
+	w("          %s", in.revokeLine())
 	return b.String()
 }
 
@@ -296,7 +298,7 @@ func renderBitbucketSnippet(in snippetInput) string {
 		image = "hashicorp/terraform:1.17"
 	}
 	w("# Quader: CI snippet for %s %q of the CI issuer %q (%s), a bitbucket-pipelines.yml fragment.", in.what(), in.Mapping.Name, in.Issuer, in.Format)
-	w("# It holds no secret. The ID token and the CI token exist only inside the step; the CI token is revoked as its last command.")
+	w("%s", in.secretLine("step", "command"))
 	w("options:")
 	w("  oidc:")
 	w("    audiences:")
@@ -309,7 +311,7 @@ func renderBitbucketSnippet(in snippetInput) string {
 	w("          image: %s   # example", image)
 	w("          oidc: true")
 	w("          script:")
-	w("            - export QUADER_URL=%q", in.BaseURL)
+	w("            - export QUADER_URL=%q", in.Exchange)
 	w("            - |")
 	block("              ", installTools())
 	w("            - |")
@@ -317,8 +319,12 @@ func renderBitbucketSnippet(in snippetInput) string {
 	w("              export QUADER_TOKEN")
 	w("            - |")
 	block("              ", clientScript(in))
+	if in.API == "" {
+		w("            %s", notRevoked)
+		return b.String()
+	}
 	w("            # Last command: revoke the CI token, so it does not outlive the step (R-CI-017).")
 	w("            - |")
-	w("              %s", revokeLine)
+	w("              %s", in.revokeLine())
 	return b.String()
 }

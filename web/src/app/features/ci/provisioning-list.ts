@@ -22,6 +22,7 @@ import { formatCount } from '../../shared/format-count';
 import { Count } from '../../shared/ui/figure';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { factsOf } from './ci-profiles';
+import { NoSnippet } from './no-snippet';
 import { ProvisioningDialog, ProvisioningDialogData } from './provisioning-dialog';
 import { choiceWords } from './provisioning-words';
 
@@ -36,7 +37,7 @@ import { choiceWords } from './provisioning-words';
  */
 @Component({
   selector: 'quader-ci-provisioning-list',
-  imports: [Busy, CodeWindow, DataTable, ErrorNotice, Loading, Needs, PageHeader, TimeAgo],
+  imports: [Busy, CodeWindow, DataTable, ErrorNotice, Loading, NoSnippet, Needs, PageHeader, TimeAgo],
   template: `
     <quader-page-header
       i18n-heading="@@ci.provisioning.heading"
@@ -171,7 +172,7 @@ import { choiceWords } from './provisioning-words';
                         >&ngsp;<a [href]="jobManual" target="_blank" rel="noopener" i18n="@@ci.provisioning.job-manual">What the job does</a>
                       </p>
                       @if (jobError(c.key); as e) {
-                        <quader-error-notice [error]="e" (retry)="readJob(c.key, c.mapping.issuer, c.mapping.name, job.kind)" />
+                        <quader-no-snippet [error]="e" (retry)="readJob(c.key, c.mapping.issuer, c.mapping.name, job.kind)" />
                       } @else if (jobText(c.key); as text) {
                         <quader-code-window [content]="text" language="yaml" [fileName]="job.name" [copyLabel]="copyJob" />
                       } @else {

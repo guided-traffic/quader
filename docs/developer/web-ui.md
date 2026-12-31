@@ -2427,8 +2427,13 @@ request is needed. The server fills it from the configured base URL of the endpo
 `null` means that none is configured, and the screen shows no address (the creation form's request a placeholder) instead of a wrong one. A
 `null` or a failed read is not remembered.
 
-`clientAddress(baseUrl, format, key)` and `apiAddress(baseUrl, path)` in [repository-model.ts](../../web/src/app/features/repositories/repository-model.ts)
-build the strings. Lists and the consumer view show the absolute `addresses` of the server unchanged. A spec that proves the rule renders a screen under
+`baseUrl()` is the page's own host, for the management API: `apiAddress(baseUrl, path)` in
+[repository-model.ts](../../web/src/app/features/repositories/repository-model.ts) builds those strings. A client may use another host
+([Q-EP-65420](../spec/endpoints.md#q-ep-65420--every-address-an-answer-gives-a-client-names-a-host-that-serves-it-by-the-rule-of-the-client-setup)), so its address is never built from `baseUrl()`:
+a repository's come whole from its `addresses` (`isFilesUrl` of [refs.ts](../../web/src/app/api/refs.ts) tells the one for downloads by path), a file's
+from its `downloadUrl`, and commands that belong to no repository's page take `clientsUrl(format)`. Each may be missing, and the
+screen then shows no address. A CI job's snippet without a host is one sentence (`<quader-no-snippet>`,
+[no-snippet.ts](../../web/src/app/features/ci/no-snippet.ts)). A spec that proves the rule renders a screen under
 jsdom's own origin and asserts that the shown address carries the fake's configured base URL and not `location.origin`
 ([server-address.spec.ts](../../web/src/app/core/server-address.spec.ts) also covers a caller with `repositories:write-config` and nothing else).
 

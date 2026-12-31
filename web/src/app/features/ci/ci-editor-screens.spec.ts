@@ -457,6 +457,19 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     await expectAccessible(root);
   });
 
+  it('R-EP-005 R-UI-035 where no host takes the job, one sentence stands in the snippet\'s place', async () => {
+    const { root, fixture, get } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com', mapping: 'team-a-release' } });
+    vi.spyOn(ci(get), 'snippet').mockRejectedValue(new ApiError(409, { code: 'ci_host_unknown', detail: '' }, null));
+    await answerOf(fixture, () => buttonByText(root, 'CI snippet').click());
+    const card = root.querySelector('#ci-m-snippet')!;
+    expect(card.querySelector('pre.snippet')).toBeNull();
+    expect(text(card.querySelector('[data-testid="snippet-nowhere"]')!)).toBe(
+      "No host that takes a CI job's token and serves what this job needs can be named here. Ask an administrator which host CI jobs use.",
+    );
+    expect(card.querySelector('quader-error-notice')).toBeNull();
+    await expectAccessible(root);
+  });
+
   it.each([
     ['a text', (): Promise<string> => Promise.resolve('npm-line')],
     ['a failure', (): Promise<string> => Promise.reject(new Error('late'))],

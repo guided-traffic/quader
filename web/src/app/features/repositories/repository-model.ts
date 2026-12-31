@@ -1,5 +1,4 @@
 import { FormatDescriptor, Repository, RepositoryVisibility } from '../../api/repositories-api';
-import { protocolPath } from '../../core/server-address';
 import { JsonObject } from '../../shared/merge-patch';
 import { shellQuote } from '../../shared/shell-quote';
 import { SettingSchema, pruneDefaults } from './settings-schema';
@@ -348,20 +347,6 @@ export function createBodyOf(
       : {}),
     ...(extras.visibility ? { visibility: extras.visibility } : {}),
   } as Repository;
-}
-
-/**
- * The client address of the repository `ref` (`<project>/<key>`): the server's base URL (ServerAddress, Q-UI-69) plus the
- * format's `protocolBasePath`. Empty while the base URL is unknown; the page's own location is
- * never a substitute.
- */
-export function clientAddress(
-  baseUrl: string | null | undefined,
-  format: FormatDescriptor | undefined,
-  ref: string,
-): string {
-  if (!format || !baseUrl) return '';
-  return baseUrl.replace(/(?<!\/)\/+$/, '') + protocolPath(format, ref);
 }
 
 /** The management API address of a path, or the path with a marker while the base URL is unknown. */

@@ -1,16 +1,20 @@
 package v1
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -225,5 +229,208 @@ func TestR_EP_005_TheClientSetupNamesAHostThatServesPackages(t *testing.T) {
 				t.Errorf("the class's guide is at %q, want %q", g.RegistryURL, want)
 			}
 		})
+	}
+}
+
+// oneBase is the bases of an installation that serves everything on one host.
+func oneBase(base string) addressBases { return func(string, qname.Repo) string { return base } }
+
+// TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt: the hosts of a CI snippet, a repository's client addresses, the download
+// address of a file and of a version's file, and each format's base address in the list of formats lie on an endpoint that serves them,
+// by the rule for who is told of another one (endpoints.md Q-EP-65420). A snippet names an endpoint only where it takes a CI token, for the
+// exchange, the API and the registry apart. No database; milliseconds.
+func TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt(t *testing.T) {
+	endpoint := func(host, exposure string, types []string, surface ...string) config.ResolvedEndpoint {
+		return config.ResolvedEndpoint{
+			Name: host, Listen: ":8443", BaseURL: "https://" + host, Hosts: []string{strings.Split(host, ":")[0]}, Surface: surface,
+			Exposure: exposure, Anonymous: true, TokenTypes: types,
+		}
+	}
+	const pageURL, clientsURL, filesURL, rulesURL, stsURL = "https://quader.example.com", "https://clients.example.com:8443",
+		"https://files.example.com", "https://a-rules.example.com", "https://sts.example.com"
+	page := endpoint("quader.example.com", config.ExposureAll, nil, "ui", "api")
+	page.Default = true
+	whole := page
+	whole.Surface = config.Surfaces()
+	clients := endpoint("clients.example.com:8443", config.ExposureAll, nil, "ci_exchange", "packages", "files")
+	noCI := endpoint("clients.example.com:8443", config.ExposureAll, []string{"pat"}, "ci_exchange", "packages", "files")
+	boundOnly := clients
+	boundOnly.BoundTokensOnly = true
+	packages := endpoint("clients.example.com:8443", config.ExposureAll, []string{"cit"}, "packages")
+	files := endpoint("files.example.com", config.ExposureAll, nil, "files")
+	sts := endpoint("sts.example.com", config.ExposureAll, []string{"cit"}, "api", "ci_exchange")
+	rules := endpoint("a-rules.example.com", config.ExposureRules, nil, "packages", "files")
+	patOnly := page
+	patOnly.TokenTypes = []string{"pat"}
+	visitor := func(*http.Request) (httpcaller.Principal, error) { return httpcaller.AnonymousPrincipal(), nil }
+	const npm, raw = "/api/npm/it/npm-local/", "/files/it/npm-local/"
+
+	type snippet struct {
+		exchange, api, registry string // "" for none; the exchange or the registry without a host is the 409
+		readOnly                bool
+	}
+	for name, c := range map[string]struct {
+		page                config.ResolvedEndpoint
+		further             []config.ResolvedEndpoint
+		caller              func(*http.Request) (httpcaller.Principal, error)
+		reads               bool // the caller reads the repository on an endpoint with rules
+		snippet             snippet
+		addresses           []string
+		npmBase, fileBase   string // the formats' base addresses, null as ""
+		fileURL, versionURL string // the download addresses, none as ""
+	}{
+		"everything on the page's host": {
+			whole,
+			[]config.ResolvedEndpoint{clients},
+			authed, true,
+			snippet{exchange: pageURL, api: pageURL, registry: pageURL},
+			[]string{pageURL + npm, pageURL + raw},
+			pageURL, pageURL, pageURL + raw + "a.tgz", pageURL + npm + "a.tgz",
+		},
+		"a host for clients beside the page's": {
+			page,
+			[]config.ResolvedEndpoint{rules, clients},
+			authed, true,
+			snippet{exchange: clientsURL, api: pageURL, registry: clientsURL},
+			[]string{clientsURL + npm, clientsURL + raw},
+			clientsURL, clientsURL, clientsURL + raw + "a.tgz", clientsURL + npm + "a.tgz",
+		},
+		"a host for each": {
+			page,
+			[]config.ResolvedEndpoint{packages, files, sts},
+			authed, true,
+			snippet{exchange: stsURL, api: stsURL, registry: clientsURL},
+			[]string{clientsURL + npm, filesURL + raw},
+			clientsURL, filesURL, filesURL + raw + "a.tgz", clientsURL + npm + "a.tgz",
+		},
+		"a host that takes no CI token": {
+			page,
+			[]config.ResolvedEndpoint{noCI},
+			authed, true,
+			snippet{},
+			[]string{clientsURL + npm, clientsURL + raw},
+			clientsURL, clientsURL, clientsURL + raw + "a.tgz", clientsURL + npm + "a.tgz",
+		},
+		"a host that takes only tokens bound to it": {
+			page,
+			[]config.ResolvedEndpoint{boundOnly},
+			authed, true,
+			snippet{},
+			[]string{clientsURL + npm, clientsURL + raw},
+			clientsURL, clientsURL, clientsURL + raw + "a.tgz", clientsURL + npm + "a.tgz",
+		},
+		"no host for the revocation": {
+			patOnly,
+			[]config.ResolvedEndpoint{clients},
+			authed, true,
+			snippet{exchange: clientsURL, registry: clientsURL},
+			[]string{clientsURL + npm, clientsURL + raw},
+			clientsURL, clientsURL, clientsURL + raw + "a.tgz", clientsURL + npm + "a.tgz",
+		},
+		"packages only on a host with exposure rules": {
+			page,
+			[]config.ResolvedEndpoint{rules, sts},
+			authed, true,
+			snippet{exchange: stsURL, api: stsURL, registry: rulesURL, readOnly: true},
+			[]string{rulesURL + npm, rulesURL + raw},
+			"", "", rulesURL + raw + "a.tgz", rulesURL + npm + "a.tgz",
+		},
+		"a host whose rules do not show the repository": {
+			page,
+			[]config.ResolvedEndpoint{rules, sts},
+			authed, false,
+			snippet{exchange: stsURL, api: stsURL},
+			[]string{},
+			"", "", "", "",
+		},
+		"no other host": {page, nil, authed, true, snippet{}, []string{}, "", "", "", ""},
+		"a visitor":     {page, []config.ResolvedEndpoint{clients}, visitor, true, snippet{}, []string{}, "", "", "", ""},
+	} {
+		t.Run("R-EP-005 "+name, func(t *testing.T) {
+			ep, err := httpserver.NewEndpoint(c.page, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			change := func(o *Options) { o.Endpoints.Endpoints = append([]config.ResolvedEndpoint{c.page}, c.further...) }
+			var list struct {
+				Formats []struct {
+					Name           string
+					ClientsBaseURL *string `json:"clientsBaseUrl"`
+				}
+			}
+			if w := get(setupServerOn(t, ep, c.caller, change), "/api/v1/formats"); w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &list) != nil {
+				t.Fatalf("the formats: %d %s", w.Code, w.Body)
+			}
+			for _, f := range list.Formats {
+				want, ok := map[string]string{"npm": c.npmBase, "generic": c.fileBase}[f.Name]
+				if ok && derefStr(f.ClientsBaseURL) != want {
+					t.Errorf("the base address of %s: %q, want %q", f.Name, derefStr(f.ClientsBaseURL), want)
+				}
+			}
+
+			decider := packagesDecider{}
+			if c.reads {
+				decider.reads = []string{"it/npm-local"}
+			}
+			askOn(t, ep, c.caller, change, decider, func(ctx context.Context, s *Server) {
+				repo := qr("npm-local")
+				bases := s.addressBases(ctx)
+				if got := bases.addresses(repo, repository.Document{Key: repo.Key, Format: "npm"}); !slices.Equal(got, c.addresses) {
+					t.Errorf("the client addresses %q, want %q", got, c.addresses)
+				}
+				if got := s.links(ctx).File(repo, "a.tgz", false); got != c.fileURL {
+					t.Errorf("the file's address %q, want %q", got, c.fileURL)
+				}
+				if got := derefStr(downloadURL(bases, "npm", repo, "a.tgz")); got != c.versionURL {
+					t.Errorf("the address of a version's file %q, want %q", got, c.versionURL)
+				}
+				hosts, err := s.snippetHosts(ctx)
+				if (err != nil) != (c.snippet.exchange == "") {
+					t.Fatalf("the snippet's hosts: %v, want the exchange at %q", err, c.snippet.exchange)
+				}
+				if err != nil {
+					if e, ok := errs.As(err); !ok || e.Code != errs.CodeCIHostUnknown || strings.Contains(err.Error(), "example.com") {
+						t.Errorf("the refusal %v, want %s and no host", err, errs.CodeCIHostUnknown)
+					}
+					return
+				}
+				got := snippet{exchange: hosts.Exchange, api: hosts.API}
+				if reg, err := hosts.Registry(repo); err == nil {
+					got.registry, got.readOnly = reg.BaseURL, reg.ReadOnly
+				}
+				if got != c.snippet {
+					t.Errorf("the snippet's hosts %+v, want %+v", got, c.snippet)
+				}
+			})
+		})
+	}
+}
+
+// askOn calls fn with the context of a request on the endpoint, behind its chain and with the caller's decisions taken.
+func askOn(t *testing.T, ep *httpserver.Endpoint, authn func(*http.Request) (httpcaller.Principal, error), change func(*Options), d packagesDecider,
+	fn func(context.Context, *Server),
+) {
+	t.Helper()
+	res, err := httpserver.NewResolver(nil, ep.BaseURL(), nil, httpserver.ForEndpoint(ep))
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := Options{}
+	change(&o)
+	router, asked := httpserver.NewClientRouter(), false
+	router.HandleFunc("GET /api/v1/ask", func(_ http.ResponseWriter, r *http.Request) {
+		asked = true
+		ctx, _, err := requestHolder(r.Context(), d)
+		if err != nil {
+			t.Error(err)
+		}
+		if _, ok := edge.AccessFrom(ctx); !ok {
+			t.Error("the request holds no decisions")
+		}
+		fn(ctx, New(o))
+	})
+	h := httpserver.Chain{Router: router, Endpoint: ep, Resolver: res, Authenticate: httpcaller.Stage(authn)}.Handler()
+	if w := get(h, "/api/v1/ask"); !asked {
+		t.Fatalf("the request did not arrive: %d %s", w.Code, w.Body)
 	}
 }

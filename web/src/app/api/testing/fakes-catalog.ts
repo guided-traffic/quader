@@ -237,6 +237,7 @@ export const GENERIC_FORMAT: FormatDescriptor = {
   reindex: false,
   upstreamSignatures: false,
   screenUpload: null,
+  clientsBaseUrl: 'https://quader.example.net',
   refusedKeys: [],
   refusedKeysReason: null,
 };
@@ -282,6 +283,7 @@ export const CLAMAV_DEFINITIONS_FORMAT: FormatDescriptor = {
   reindex: false,
   upstreamSignatures: false,
   screenUpload: null,
+  clientsBaseUrl: 'https://quader.example.net',
   refusedKeys: [],
   refusedKeysReason: null,
 };
@@ -371,6 +373,7 @@ export const RICH_SETTINGS_SCHEMA = {
 export const PACKAGE_FORMAT: FormatDescriptor = {
   ...GENERIC_FORMAT,
   screenUpload: { served: true, hosts: [] },
+  clientsBaseUrl: 'https://quader.example.net',
   unlistable: false,
   name: 'npm',
   reindex: true,
@@ -693,6 +696,7 @@ export const ANSIBLE_FORMAT: FormatDescriptor = {
 export const TERRAFORM_FORMAT: FormatDescriptor = {
   ...PACKAGE_FORMAT,
   screenUpload: null,
+  clientsBaseUrl: 'https://quader.example.net',
   name: 'terraform',
   displayName: 'Terraform',
   classes: ['local', 'remote', 'virtual'],
@@ -910,6 +914,8 @@ export const HELM_FORMAT: FormatDescriptor = {
 /** A repository of the fake: the project is writable so that a test can move one. */
 export type FakeRepository = { -readonly [K in keyof Repository]: Repository[K] };
 
+const FILES_TEMPLATE = '/files/{project}/{key}/';
+
 @Injectable()
 export class FakeRepositoriesApi extends RepositoriesApi {
   formatsResult: readonly FormatDescriptor[] = [GENERIC_FORMAT, CLAMAV_DEFINITIONS_FORMAT];
@@ -917,6 +923,8 @@ export class FakeRepositoriesApi extends RepositoriesApi {
   /** The `baseUrl` of the formats answer. */
   baseUrlResult: string | null = 'https://quader.example.net';
   baseUrlCalls = 0;
+  /** The host the formats' clients use, `clientsBaseUrl` of every format and the host of the repositories' `addresses`; null: none is named. */
+  clientsUrlResult: string | null = 'https://quader.example.net';
   repositories: FakeRepository[] = [
     {
       key: 'generic-local',
@@ -966,7 +974,15 @@ export class FakeRepositoriesApi extends RepositoriesApi {
 
   override async formats(): Promise<readonly FormatDescriptor[]> {
     if (this.formatsError) throw this.formatsError;
-    return this.formatsResult;
+    return this.formatsResult.map((f) => ({ ...f, clientsBaseUrl: this.clientsUrlResult }));
+  }
+
+  /** The client addresses of a repository, as the server names them: the format's protocol first, then the raw files. */
+  private addressesOf(r: Pick<Repository, 'key' | 'format'> & { readonly project?: string }): string[] {
+    const template = this.formatsResult.find((f) => f.name === r.format)?.protocolBasePath ?? FILES_TEMPLATE;
+    return this.clientsUrlResult === null
+      ? []
+      : [...new Set([template, FILES_TEMPLATE])].map((t) => this.clientsUrlResult + t.replace('{project}/{key}', refOf(r)));
   }
 
   override async baseUrl(): Promise<string | null> {
@@ -999,7 +1015,7 @@ export class FakeRepositoriesApi extends RepositoriesApi {
         avatarUrl: r.avatarUrl ?? null,
         visibility: r.visibility ?? { artifacts: 'private', wiki: 'private' },
         bastions: r.bastions ?? [],
-        addresses: [`https://quader.example.net/files/${refOf(r)}/`],
+        addresses: this.addressesOf(r),
         disabled: r.disabled ?? false,
         lifecycle: (r.lifecycle ?? 'active') as 'active' | 'deleting',
         lastActivityAt: r.lastActivityAt ?? null,
@@ -1040,7 +1056,7 @@ export class FakeRepositoriesApi extends RepositoriesApi {
           layout: 'generic',
           visibility: repo.visibility ?? { artifacts: 'private', wiki: 'private' },
           bastions: repo.bastions ?? [],
-          addresses: [`https://quader.example.net/files/${ref}/`],
+          addresses: this.addressesOf(repo),
           disabled: repo.disabled ?? false,
           signatureGate: repo.signatures?.onlyVerified === true,
           // As the server: a local repository's package ownership, absent for every other (Q-API-572).
@@ -1049,7 +1065,7 @@ export class FakeRepositoriesApi extends RepositoriesApi {
         etag: `"${this.version(key)}-consumer"`,
       };
     }
-    return { value: structuredClone(repo), etag: `"${this.version(key)}"` };
+    return { value: { ...structuredClone(repo), addresses: this.addressesOf(repo) }, etag: `"${this.version(key)}"` };
   }
 
   override async create(project: string, doc: Repository, idempotencyKey: string): Promise<Versioned<Repository>> {
@@ -1072,7 +1088,7 @@ export class FakeRepositoriesApi extends RepositoriesApi {
     const stored = sealed({ ...(structuredClone(doc) as unknown as JsonObject), project }) as unknown as Repository;
     this.repositories.push(stored);
     this.versions.set(repoRef(project, doc.key), 1);
-    return { value: structuredClone(stored), etag: '"1"' };
+    return { value: { ...structuredClone(stored), addresses: this.addressesOf(stored) }, etag: '"1"' };
   }
 
   override async patch(
@@ -1106,7 +1122,7 @@ export class FakeRepositoriesApi extends RepositoriesApi {
             },
           ]
         : [];
-    return { value: { ...structuredClone(next), warnings: warned }, etag: `"${this.version(key)}"` };
+    return { value: { ...structuredClone(next), addresses: this.addressesOf(next), warnings: warned }, etag: `"${this.version(key)}"` };
   }
 
   deleteCalls: { key: string; idempotencyKey: string; detach: boolean; confirmShadowing: string | null }[] = [];
@@ -1133,7 +1149,7 @@ export class FakeRepositoriesApi extends RepositoriesApi {
     if (!current) throw notFound();
     const moved = { ...current, project: targetProject } as Repository;
     this.repositories[index] = moved;
-    return { value: structuredClone(moved), etag: '"1"' };
+    return { value: { ...structuredClone(moved), addresses: this.addressesOf(moved) }, etag: '"1"' };
   }
 
   /** The answers of `GET …/mirror`: the next ones are taken in order, the last one stays. */

@@ -22167,9 +22167,10 @@ type FileHit struct {
 	// it is enabled again; the search offers neither (Q-UI-2139).
 	Disabled bool `json:"disabled"`
 
-	// DownloadUrl The file's URL below `/files/` at the base URL of the request.
-	DownloadUrl string `json:"downloadUrl"`
-	Format      string `json:"format"`
+	// DownloadUrl The file's URL below `/files/`, on the endpoint that serves files; null where the caller is told of none (endpoints.md
+	// Q-EP-65420).
+	DownloadUrl *string `json:"downloadUrl"`
+	Format      string  `json:"format"`
 
 	// Label As `PackageFile.label`; absent for a file that has a name of its own.
 	Label *string `json:"label,omitempty"`
@@ -22324,6 +22325,11 @@ type FormatDescriptor struct {
 	// guide for every class and client (R-UI-049, `GET /api/v1/formats/{format}/guide`); empty for a format
 	// without one. generic, addressed with any HTTP client, names curl (R-GENERIC-016).
 	Clients []FormatClient `json:"clients"`
+
+	// ClientsBaseUrl The base URL the format's clients use, without a trailing slash: the answer's `baseUrl` where this endpoint serves them, else
+	// that of the endpoint the client setup names (R-EP-005, endpoints.md Q-EP-65420). `null` where the caller is told of none, as
+	// one without a credential is of no other endpoint.
+	ClientsBaseUrl *string `json:"clientsBaseUrl"`
 
 	// Copies Whether a version of the format can be copied into another repository of the format (the format has a copier, R-STOR-019,
 	// R-STOR-119): a version's page offers **Copy to…** only for such a format. `false` for a format without versions (generic)
@@ -22899,7 +22905,7 @@ type Item struct {
 	DeclaredDigests *Digests `json:"declaredDigests,omitempty"`
 	Digests         *Digests `json:"digests,omitempty"`
 
-	// DownloadUrl Files only.
+	// DownloadUrl Files only, on the endpoint that serves files; absent where the caller is told of none (endpoints.md Q-EP-65420).
 	DownloadUrl *string `json:"downloadUrl,omitempty"`
 
 	// Explicit Folders only; false for a folder that exists because a file lies below it.
@@ -25970,8 +25976,8 @@ type PackageFile struct {
 	// ContentUrl The relative URL of the content route of the file item (`/api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}`), which the session cookie authenticates on the role `api`; the UI's downloads use it (R-API-025, R-API-029, Q-UI-106).
 	ContentUrl string `json:"contentUrl"`
 
-	// DownloadUrl Absolute, built on the public base URL.
-	DownloadUrl string `json:"downloadUrl"`
+	// DownloadUrl Absolute, on the endpoint that serves it; null where the caller is told of none (endpoints.md Q-EP-65420).
+	DownloadUrl *string `json:"downloadUrl"`
 
 	// Label What a person knows the file by, present only for a file whose upstream names it by a content address (a RubyGems remote's
 	// gem built for one Ruby, formats/rubygems.md R-GEMS-024): its platform and the Ruby it needs, never the address. No two files
@@ -28802,9 +28808,13 @@ type ReplicaSummary struct {
 // Repository The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
 // read and the base of a patch. A member that does not apply to the class or the format is absent.
 // Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
-// `lastActivityAt`, `warnings`, `credentialCheck`, `managedBy`, `termsConfirmation`, `boundHost` and `avatarUrl` are read-only:
+// `lastActivityAt`, `warnings`, `credentialCheck`, `managedBy`, `termsConfirmation`, `boundHost`, `addresses` and `avatarUrl` are read-only:
 // a body obtained by `GET` can be sent back, and they are ignored.
 type Repository struct {
+	// Addresses The client addresses, as the consumer view and the list name them: absolute URLs, each on the endpoint that serves it
+	// (endpoints.md Q-EP-65420). An address is left out where the caller is told of no such endpoint.
+	Addresses *[]string `json:"addresses,omitempty"`
+
 	// AdminNotes Only for holders of `repositories:read-config`.
 	AdminNotes *string `json:"adminNotes,omitempty"`
 
@@ -29220,7 +29230,8 @@ type RepositoryClaimsInputClaimsScope string
 
 // RepositoryConsumerView What a caller sees who may read a repository but not its configuration (R-REPO-010).
 type RepositoryConsumerView struct {
-	// Addresses The client addresses: absolute URLs, the public base URL followed by the repository's path.
+	// Addresses The client addresses: absolute URLs, the base URL of the endpoint that serves the address followed by the repository's
+	// path. An address is left out where the caller is told of no such endpoint (endpoints.md Q-EP-65420).
 	Addresses []string `json:"addresses"`
 
 	// AvatarUrl The path of the repository's picture (`/api/v1/projects/<projectKey>/repositories/<repoKey>/avatar/<sha256>`, R-API-055), `null` without one. It
@@ -29489,21 +29500,21 @@ type RepositorySet struct {
 	// Local The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
 	// read and the base of a patch. A member that does not apply to the class or the format is absent.
 	// Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
-	// `lastActivityAt`, `warnings`, `credentialCheck`, `managedBy`, `termsConfirmation`, `boundHost` and `avatarUrl` are read-only:
+	// `lastActivityAt`, `warnings`, `credentialCheck`, `managedBy`, `termsConfirmation`, `boundHost`, `addresses` and `avatarUrl` are read-only:
 	// a body obtained by `GET` can be sent back, and they are ignored.
 	Local Repository `json:"local"`
 
 	// Remote The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
 	// read and the base of a patch. A member that does not apply to the class or the format is absent.
 	// Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
-	// `lastActivityAt`, `warnings`, `credentialCheck`, `managedBy`, `termsConfirmation`, `boundHost` and `avatarUrl` are read-only:
+	// `lastActivityAt`, `warnings`, `credentialCheck`, `managedBy`, `termsConfirmation`, `boundHost`, `addresses` and `avatarUrl` are read-only:
 	// a body obtained by `GET` can be sent back, and they are ignored.
 	Remote Repository `json:"remote"`
 
 	// Virtual The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
 	// read and the base of a patch. A member that does not apply to the class or the format is absent.
 	// Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
-	// `lastActivityAt`, `warnings`, `credentialCheck`, `managedBy`, `termsConfirmation`, `boundHost` and `avatarUrl` are read-only:
+	// `lastActivityAt`, `warnings`, `credentialCheck`, `managedBy`, `termsConfirmation`, `boundHost`, `addresses` and `avatarUrl` are read-only:
 	// a body obtained by `GET` can be sent back, and they are ignored.
 	Virtual Repository `json:"virtual"`
 }
@@ -29595,7 +29606,8 @@ type RepositorySuggestions struct {
 
 // RepositorySummary defines model for RepositorySummary.
 type RepositorySummary struct {
-	// Addresses The client addresses: absolute URLs, the public base URL followed by the repository's path.
+	// Addresses The client addresses: absolute URLs, the base URL of the endpoint that serves the address followed by the repository's
+	// path. An address is left out where the caller is told of no such endpoint (endpoints.md Q-EP-65420).
 	Addresses []string `json:"addresses"`
 
 	// AvatarUrl The path of the repository's picture (`/api/v1/projects/<projectKey>/repositories/<repoKey>/avatar/<sha256>`, R-API-055), `null` without one. It

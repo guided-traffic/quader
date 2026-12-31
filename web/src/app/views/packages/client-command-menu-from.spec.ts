@@ -6,7 +6,7 @@ import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
 import { FakeClientSetupReads, GENERIC_REPOSITORY, OCI_REPOSITORIES } from '../../api/testing/fakes-packages';
 import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { ClientCommandMenu } from './client-command-menu';
-import { DESTINATIONS } from './destinations';
+import { DESTINATIONS, onDestination } from './destinations';
 
 /** `partners` distributes the repositories with two deployments; `off` is disabled now and offers none (bastion.md R-BAS-134). */
 const DISTRIBUTED: Repository['bastions'] = [
@@ -137,6 +137,13 @@ describe('From in the panel of a version\'s commands (R-UI-271)', () => {
     expect(address()).toBe('https://quader.example.net/files/web/generic-local/dist/tool.tgz');
     await pick(panel, '0', r);
     expect(address()).toBe('https://packages.example.com/files/web/generic-local/dist/tool.tgz');
+  });
+
+  it('R-EP-005 R-UI-271 a download address on a host other than the page\'s own moves to the deployment chosen too', () => {
+    const partners = { name: 'partners', address: 'https://packages.example.com/' };
+    const file = 'https://clients.example.com:8443/files/web/generic-local/dist/tool.tgz';
+    expect(onDestination(file, partners as never)).toBe('https://packages.example.com/files/web/generic-local/dist/tool.tgz');
+    expect(onDestination(file, { ...partners, address: '' } as never)).toBeNull();
   });
 
   it('R-UI-271 the Bastion\'s application binds no destinations: its panels have no From and read no repository', async () => {

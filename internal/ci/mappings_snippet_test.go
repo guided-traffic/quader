@@ -27,13 +27,31 @@ func snippetOf(project, format string, g claims.Spec, protected bool) string {
 		eq := []byte(`true`)
 		m.Match = claims.Node{All: []claims.Node{{Claim: "ref_protected", Equals: eq}}}
 	}
-	return renderSnippet(snippetInput{
-		BaseURL: "https://packages.example.com", Audience: "https://packages.example.com", Issuer: "gitlab-main", Mapping: m, Format: format,
+	return renderSnippet(at("https://packages.example.com", snippetInput{
+		Audience: "https://packages.example.com", Issuer: "gitlab-main", Mapping: m, Format: format,
 		Formats: map[qname.Repo]string{
 			{Project: "web", Key: "npm-internal"}: "npm", {Project: "web", Key: "nuget-internal"}: "nuget", {Project: "web", Key: "npm-other"}: "npm",
 		},
 		Roles: gitlabRoles(),
-	})
+	}))
+}
+
+// at is the input of a job that reaches everything on one host.
+func at(base string, in snippetInput) snippetInput {
+	in.Exchange, in.API, in.Registries = base, base, map[qname.Repo]SnippetRegistry{}
+	for _, k := range in.configured() {
+		in.Registries[k] = SnippetRegistry{BaseURL: base}
+	}
+	return in
+}
+
+// bound is in with the host an endpoint binds to a repository, where the job configures it.
+func (in snippetInput) bound(repo qname.Repo, host, variable string) snippetInput {
+	if reg, ok := in.Registries[repo]; ok {
+		reg.Host, reg.TokenVariable = host, variable
+		in.Registries[repo] = reg
+	}
+	return in
 }
 
 func grantOn(repo string, actions ...claims.Action) claims.InlineGrant {
@@ -137,10 +155,10 @@ func TestR_CI_027_TheGitHubAndBitbucketSnippets(t *testing.T) {
 	write := claims.Spec{Inline: []claims.InlineGrant{grantOn("web/npm-internal", claims.Read, claims.Deploy)}}
 	formats := map[qname.Repo]string{{Project: "web", Key: "npm-internal"}: "npm", {Project: "web", Key: "nuget-internal"}: "nuget"}
 	in := func(kind string, match claims.Node, format string) snippetInput {
-		return snippetInput{
-			BaseURL: "https://packages.example.com", Audience: "https://packages.example.com", Issuer: "ci", Format: format, Formats: formats,
+		return at("https://packages.example.com", snippetInput{
+			Audience: "https://packages.example.com", Issuer: "ci", Format: format, Formats: formats,
 			Mapping: Mapping{Name: "publish", Grants: write, Match: match}, Roles: Issuer{Kind: kind}.Profile().Roles,
-		}
+		})
 	}
 	eq := func(claim, v string) claims.Node { return claims.Node{Claim: claim, Equals: []byte(`"` + v + `"`)} }
 	gh := renderGitHubSnippet(in(KindGitHub, claims.Node{All: []claims.Node{eq("repository_id", "74"), {Claim: "ref_protected", Equals: []byte(`true`)}}}, FormatNPM))
@@ -172,27 +190,19 @@ func TestR_CI_027_TheGitHubAndBitbucketSnippets(t *testing.T) {
 }
 
 // TestR_TF_009_TheCISnippetOfATerraformRepository: the job of format=terraform (formats/terraform.md R-TF-009, R-TF-012, Q-TF-10)
-// exports the exchanged token as TF_TOKEN_<host> of the host the request's endpoint binds to the mapping's Terraform repository and runs
+// exports the exchanged token as TF_TOKEN_<host> of the host the registry's endpoint binds to the mapping's Terraform repository and runs
 // init; a host with a port gets the credentials block the shell writes, a repository bound to no host the sentence of how one is bound. In
 // all three kinds the document is YAML, holds no secret and revokes the token last.
 //
 // Unit: the renderers, no store; milliseconds.
 func TestR_TF_009_TheCISnippetOfATerraformRepository(t *testing.T) {
 	read := claims.Spec{Inline: []claims.InlineGrant{grantOn("infra/tf-local", claims.Read)}}
-	registry := func(host, variable string) func(qname.Repo) (string, string) {
-		return func(r qname.Repo) (string, string) {
-			if r != (qname.Repo{Project: "infra", Key: "tf-local"}) {
-				t.Errorf("the snippet asks the host of %s, want infra/tf-local", r)
-			}
-			return host, variable
-		}
-	}
-	in := func(kind string, grants claims.Spec, reg func(qname.Repo) (string, string)) snippetInput {
-		return snippetInput{
-			BaseURL: "https://quader.example.com", Audience: "https://quader.example.com", Issuer: "ci", Format: FormatTerraform,
+	in := func(kind string, grants claims.Spec, host, variable string) snippetInput {
+		return at("https://quader.example.com", snippetInput{
+			Audience: "https://quader.example.com", Issuer: "ci", Format: FormatTerraform,
 			Formats: map[qname.Repo]string{{Project: "infra", Key: "tf-local"}: "terraform", {Project: "web", Key: "npm-internal"}: "npm"},
-			Mapping: Mapping{Name: "provision", Grants: grants}, Roles: Issuer{Kind: kind}.Profile().Roles, Registry: reg,
-		}
+			Mapping: Mapping{Name: "provision", Grants: grants}, Roles: Issuer{Kind: kind}.Profile().Roles,
+		}).bound(qname.Repo{Project: "infra", Key: "tf-local"}, host, variable)
 	}
 	const initLine = "terraform init -input=false"
 	for name, tc := range map[string]struct {
@@ -201,24 +211,24 @@ func TestR_TF_009_TheCISnippetOfATerraformRepository(t *testing.T) {
 	}{
 		"a bound host": {
 			in: func(k string) snippetInput {
-				return in(k, read, registry("tf-registry.example.com", "TF_TOKEN_tf__registry_example_com"))
+				return in(k, read, "tf-registry.example.com", "TF_TOKEN_tf__registry_example_com")
 			},
 			want: []string{`export TF_TOKEN_tf__registry_example_com="$QUADER_TOKEN"`, initLine},
 		},
 		"a bound host with a port": {
-			in: func(k string) snippetInput { return in(k, read, registry("tf.example.com:8443", "")) },
+			in: func(k string) snippetInput { return in(k, read, "tf.example.com:8443", "") },
 			want: []string{
 				"touch ~/.terraformrc && chmod 600 ~/.terraformrc", "cat >>~/.terraformrc <<EOF", `credentials "tf.example.com:8443" {`,
 				`  token = "$QUADER_TOKEN"`, initLine,
 			},
 		},
 		"a repository bound to no host": {
-			in:   func(k string) snippetInput { return in(k, read, registry("", "")) },
+			in:   func(k string) snippetInput { return in(k, read, "", "") },
 			want: []string{"# No host is bound to infra/tf-local here: an operator binds one in endpoints.<name>.hostRoots", initLine},
 		},
 		"no Terraform repository in the grants": {
 			in: func(k string) snippetInput {
-				return in(k, claims.Spec{Inline: []claims.InlineGrant{grantOn("web/npm-internal", claims.Read)}}, nil)
+				return in(k, claims.Spec{Inline: []claims.InlineGrant{grantOn("web/npm-internal", claims.Read)}}, "", "")
 			},
 			want: []string{"# The mapping's grants name no Terraform repository", initLine},
 		},
@@ -332,11 +342,15 @@ func TestR_TFP_012_TheProvisioningSnippetOfEachKind(t *testing.T) {
 				Name: "platform", Tier: TierProvisioning, Issuer: "ci", Match: tc.match, MaxTTLSeconds: &ttl,
 				Grants: claims.Spec{Inline: []claims.InlineGrant{grantOn("platform/tf-local", claims.Read)}},
 			}
-			in := snippetInputOf("https://quader.example.com/", is, choice,
-				map[qname.Repo]string{{Project: "platform", Key: "tf-local"}: FormatTerraform},
-				SnippetRequest{Kind: tc.snippet, Format: FormatTerraform, Tier: TierProvisioning, Registry: func(qname.Repo) (string, string) {
-					return "tf.example.com", "TF_TOKEN_tf_example_com"
-				}})
+			in, err := snippetInputOf(
+				SnippetHosts{Exchange: "https://quader.example.com", API: "https://quader.example.com", Registry: func(qname.Repo) (SnippetRegistry, error) {
+					return SnippetRegistry{BaseURL: "https://quader.example.com", Host: "tf.example.com", TokenVariable: "TF_TOKEN_tf_example_com"}, nil
+				}}, is, choice, map[qname.Repo]string{{Project: "platform", Key: "tf-local"}: FormatTerraform},
+				SnippetRequest{Kind: tc.snippet, Format: FormatTerraform, Tier: TierProvisioning},
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
 			text := renderKind(tc.snippet, in)
 			var doc map[string]any
 			if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
@@ -424,10 +438,10 @@ func TestR_CI_027_AStoredValueIsOneQuotedScalarOfTheSnippet(t *testing.T) {
 		if !roles.Environment.IsZero() {
 			match.All = append(match.All, claims.Node{Claim: roles.Environment.Top(), Equals: raw})
 		}
-		text := renderKind(Issuer{Kind: kind}.Profile().Snippet, snippetInput{
-			BaseURL: "https://quader.example.com", Audience: value, Issuer: "ci", Format: FormatTerraform, Provisioning: true, Roles: roles,
+		text := renderKind(Issuer{Kind: kind}.Profile().Snippet, at("https://quader.example.com", snippetInput{
+			Audience: value, Issuer: "ci", Format: FormatTerraform, Provisioning: true, Roles: roles,
 			Mapping: Mapping{Name: "platform", Tier: TierProvisioning, Match: match},
-		})
+		}))
 		if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
 			t.Fatalf("%s with %q is not YAML: %v\n%s", kind, value, err, text)
 		}
@@ -485,4 +499,116 @@ func firstKey(v any) any {
 		}
 	}
 	return nil
+}
+
+// TestR_CI_027_TheSnippetNamesAHostForEachThingTheJobAsks: the exchange, the registry and the API each on its own host
+// (endpoints.md R-EP-005, Q-EP-65420). QUADER_URL is the exchange's, each repository's line of .npmrc its registry's, and the
+// revocation asks the API's; where no host takes the revocation the snippet says so in its place, a registry that takes no publish gets a
+// comment in place of the command, and a repository without a host is the answer's error. In all three kinds the document is YAML.
+//
+// Unit: the renderers, no store; milliseconds.
+func TestR_CI_027_TheSnippetNamesAHostForEachThingTheJobAsks(t *testing.T) {
+	const exchange, api, registry, downloads = "https://sts.example.com", "https://quader.example.com", "https://clients.example.com:8443", "https://mirror.example.com"
+	repo := func(key string) qname.Repo { return qname.Repo{Project: "web", Key: key} }
+	formats := map[qname.Repo]string{repo("npm-a"): FormatNPM, repo("npm-b"): FormatNPM, repo("nuget-a"): FormatNuGet, repo("tf-a"): FormatTerraform}
+	hosts := SnippetHosts{Exchange: exchange, API: api, Registry: func(r qname.Repo) (SnippetRegistry, error) {
+		switch r.Key {
+		case "npm-b":
+			return SnippetRegistry{BaseURL: downloads, ReadOnly: true}, nil
+		case "gone":
+			return SnippetRegistry{}, HostUnknown("the packages of " + r.String())
+		}
+		return SnippetRegistry{BaseURL: registry, Host: "tf.example.com", TokenVariable: "TF_TOKEN_tf_example_com"}, nil
+	}}
+	silent := hosts
+	silent.API = ""
+	write := func(keys ...string) claims.Spec {
+		var out claims.Spec
+		for _, k := range keys {
+			out.Inline = append(out.Inline, grantOn("web/"+k, claims.Read, claims.Deploy))
+		}
+		return out
+	}
+	for name, tc := range map[string]struct {
+		hosts        SnippetHosts
+		format, tier string
+		grants       claims.Spec
+		want, absent []string
+	}{
+		"npm": {
+			hosts, FormatNPM, "", write("npm-a", "npm-b"),
+			[]string{
+				"registry=" + registry + "/api/npm/web/npm-a/", "//clients.example.com:8443/api/npm/web/npm-a/:_authToken=${QUADER_TOKEN}",
+				"//mirror.example.com/api/npm/web/npm-b/:_authToken=${QUADER_TOKEN}", "npm publish --registry " + registry + "/api/npm/web/npm-a/",
+				`-H @- "` + api + `/api/v1/tokens/current"`,
+			},
+			[]string{"registry=" + exchange, `"$QUADER_URL/api/v1/tokens/current"`},
+		},
+		"npm without a repository in the grants": {
+			hosts, FormatNPM, "",
+			claims.Spec{Policies: []string{"ci-read"}},
+			[]string{"registry=" + registry + "/api/npm/<project>/<repository>/", "add your npm commands here."},
+			nil,
+		},
+		"npm on a host that takes no publish": {
+			hosts, FormatNPM, "", write("npm-b"),
+			[]string{"registry=" + downloads + "/api/npm/web/npm-b/", "# The host of web/npm-b serves downloads only, so this job does not publish"},
+			[]string{"npm publish --registry"},
+		},
+		"nuget": {
+			hosts, FormatNuGet, "", write("nuget-a"),
+			[]string{registry + `/api/nuget/web/nuget-a/v3/index.json"`},
+			[]string{`"$QUADER_URL/api/nuget/`},
+		},
+		"terraform": {
+			hosts, FormatTerraform, TierProvisioning, write("tf-a"),
+			[]string{`export QUADER_ENDPOINT="` + api + `"`, `export TF_TOKEN_tf_example_com="$QUADER_TOKEN"`},
+			[]string{`"$QUADER_URL"`},
+		},
+		"no host for the revocation": {
+			silent, FormatNPM, "", write("npm-a"),
+			[]string{"# No host that can be named here takes the revocation of the CI token; it ends with its lifetime."},
+			[]string{"tokens/current", "is revoked"},
+		},
+	} {
+		for _, kind := range []string{KindGitLab, KindGitHub, KindBitbucket} {
+			t.Run(name+" in "+kind, func(t *testing.T) {
+				is := Issuer{Name: "ci", Kind: kind, AllowedAudiences: []string{exchange}}
+				m := Mapping{Name: "publish", Tier: tc.tier, Grants: tc.grants}
+				in, err := snippetInputOf(tc.hosts, is, m, formats, SnippetRequest{Format: tc.format, Tier: tc.tier})
+				if err != nil {
+					t.Fatal(err)
+				}
+				text := renderKind(is.Profile().Snippet, in)
+				var doc map[string]any
+				if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+					t.Fatalf("not YAML: %v\n%s", err, text)
+				}
+				for _, want := range append([]string{exchange, `"$QUADER_URL/api/v1/auth/oidc/token"`}, tc.want...) {
+					if !strings.Contains(text, want) {
+						t.Errorf("the snippet lacks %q:\n%s", want, text)
+					}
+				}
+				for _, absent := range tc.absent {
+					if strings.Contains(text, absent) {
+						t.Errorf("the snippet holds %q:\n%s", absent, text)
+					}
+				}
+			})
+		}
+	}
+	formats[repo("gone")] = FormatNPM
+	for name, tc := range map[string]struct {
+		hosts  SnippetHosts
+		req    SnippetRequest
+		grants claims.Spec
+	}{
+		"a repository without a host":               {hosts, SnippetRequest{Format: FormatNPM}, write("npm-a", "gone")},
+		"a provisioning job without the API's host": {silent, SnippetRequest{Format: FormatTerraform, Tier: TierProvisioning}, write("tf-a")},
+	} {
+		_, err := snippetInputOf(tc.hosts, Issuer{Kind: KindGitLab}, Mapping{Grants: tc.grants}, formats, tc.req)
+		if e, ok := errs.As(err); !ok || e.Status() != 409 || e.Code != errs.CodeCIHostUnknown {
+			t.Errorf("%s: %v, want 409 %s", name, err, errs.CodeCIHostUnknown)
+		}
+	}
 }

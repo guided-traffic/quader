@@ -14,7 +14,12 @@ import (
 // Links builds the absolute URLs a description carries from the public base URL
 // (R-ARCH-007: content links come from one place). Base is the base URL the
 // request's endpoint resolved (httpserver.InfoFrom(ctx).BaseURL).
-type Links struct{ Base string }
+type Links struct {
+	Base string
+	// Files answers the base URL, without a trailing slash, of the endpoint that serves the repository's raw file addresses, "" where
+	// none can be named (endpoints.md Q-EP-65420); nil where the request's own serves them.
+	Files func(qname.Repo) string
+}
 
 func (l Links) base() string { return strings.TrimSuffix(l.Base, "/") }
 
@@ -30,9 +35,15 @@ func escapePath(p string) string {
 	return strings.Join(segs, "/")
 }
 
-// File is the URL of a file or folder below /files/.
+// File is the URL of a file or folder below /files/; "" where no host that serves it can be named.
 func (l Links) File(repo qname.Repo, path string, folder bool) string {
-	u := l.base() + strings.TrimSuffix(qname.FilesBase(repo), "/") + "/" + escapePath(path)
+	base := l.base()
+	if l.Files != nil {
+		if base = l.Files(repo); base == "" {
+			return ""
+		}
+	}
+	u := base + strings.TrimSuffix(qname.FilesBase(repo), "/") + "/" + escapePath(path)
 	if folder && path != "" {
 		u += "/"
 	}
@@ -169,8 +180,7 @@ func DescribeItem(it items.Item, l Links, types *items.ContentTypes, to ItemAudi
 	}
 	status := it.ContentStatus
 	v.ContentStatus = &status
-	dl := l.File(it.Repository, it.Path, false)
-	v.DownloadURL = &dl
+	v.DownloadURL = nonEmpty(l.File(it.Repository, it.Path, false))
 	content := ContentPath(it.Repository, it.Path)
 	v.ContentURL = &content
 	return v

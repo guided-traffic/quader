@@ -56,7 +56,7 @@
     (expandedChange)="open('signing-keys', $event)"
   >
     @if (isOpened('signing-keys')) {
-      <quader-repository-signing-keys [key]="ref()" [canManage]="canManage()" [format]="format" />
+      <quader-repository-signing-keys [key]="ref()" [canManage]="canManage()" [format]="format" [address]="clientsAddress()" />
     }
   </quader-disclosure>
 </ng-template>

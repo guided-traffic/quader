@@ -78,12 +78,12 @@ export function destinationLabel(d: Destination): string {
 }
 
 /**
- * An address of this installation on a Bastion's deployment: a file's download address (Q-UI-1331) with the deployment's base URL in place
- * of this installation's. Null where the address is not on this installation's base URL, so the panel shows none rather than a wrong one.
+ * An address of this installation on a Bastion's deployment: a file's download address (Q-UI-1331) with the deployment's origin in place
+ * of the host the server built it on, which need not be the page's own (endpoints.md Q-EP-65420). Null where the deployment has no
+ * address, so the panel shows none rather than a wrong one.
  */
-export function onDestination(address: string, main: string | null, d: Destination): string | null {
-  if (main === null || d.address === '') return null;
-  const base = main.replace(/(?<!\/)\/+$/, '');
-  if (address !== base && !address.startsWith(`${base}/`)) return null;
-  return d.address.replace(/(?<!\/)\/+$/, '') + address.slice(base.length);
+export function onDestination(address: string, d: Destination): string | null {
+  const path = /^[a-z]+:\/\/[^/]+(\/.*)$/i.exec(address)?.[1];
+  if (!path || d.address === '') return null;
+  return d.address.replace(/(?<!\/)\/+$/, '') + path;
 }

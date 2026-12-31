@@ -114,7 +114,7 @@ func TestRepositoryConsumerView(t *testing.T) {
 				Repository: repository.Repository{Name: qname.Repo{Project: "web", Key: "assets"}, Disabled: disabled},
 				Document:   repository.Document{Key: "assets", Class: repository.Local, Format: "generic"},
 			}
-			v := consumerRep("https://quader.example", st)
+			v := consumerRep(oneBase("https://quader.example"), st)
 			if v.Disabled != disabled {
 				t.Fatalf("disabled = %v, want %v", v.Disabled, disabled)
 			}
@@ -130,7 +130,7 @@ func TestRepositoryConsumerView(t *testing.T) {
 				Repository: repository.Repository{Name: qname.Repo{Project: "web", Key: "npm"}},
 				Document:   repository.Document{Key: "npm", Class: class, Format: "npm", Local: local},
 			}
-			raw, err := json.Marshal(consumerRep("https://quader.example", st))
+			raw, err := json.Marshal(consumerRep(oneBase("https://quader.example"), st))
 			if err != nil {
 				t.Fatal(err)
 			}

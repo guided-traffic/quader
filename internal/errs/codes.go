@@ -184,6 +184,8 @@ const (
 	// CodeSessionRequired: an operation that only a person in a UI session takes, called with a token (403): a connected account's
 	// access, sealed with the session cookie; the approval of a command-line login; a link to a stored file (storage.md Q-STOR-644).
 	CodeSessionRequired = "session_required"
+	// CodeCIHostUnknown: a CI snippet for which no host can be named that serves what the job needs and takes its token (409).
+	CodeCIHostUnknown = "ci_host_unknown"
 	// CodeCIProviderTokenOnly: a connect through an app at a connection without an app registration (409).
 	CodeCIProviderTokenOnly = "ci_provider_token_only"
 	// CodeCIProviderAppOnly: a pasted token at a connection with an app registration (409).
@@ -1642,6 +1644,7 @@ var registry = []CodeInfo{
 	{CodeSecurityKeyRequired, Unauthenticated, "Security key required", "A security key is declared for the local administrator: the sign-in needs the password and the assertion of a declared key, from POST /auth/local/challenge and the browser's security-key step."},
 	{CodeSecurityKeyNotDeclared, Conflict, "No security key declared", "No security key is declared for the local administrator, so there is no challenge to answer; sign in with the password alone."},
 	{CodeSessionRequired, Forbidden, "Session required", "The operation is taken only by a person signed in in the browser: a connected account's access, which is sealed with the session's cookie, the approval of a command-line login, making or showing again a link to a stored file, and a turn of the assistant. A personal access token, a service-account token or a CI token never reaches it."},
+	{CodeCIHostUnknown, Conflict, "No host for the CI job", "The CI snippet names a host for the token exchange and one for each repository, each an endpoint that serves it and takes CI tokens (endpoints.<name>.auth.tokenTypes with cit, boundTokensOnly off); no such endpoint can be named to the caller."},
 	{CodeCIProviderTokenOnly, Conflict, "Connect with a token", "The provider connection has no app registration: paste a token with read access instead."},
 	{CodeCIProviderAppOnly, Conflict, "Connect through the app", "The provider connection has an app registration: connect through it instead of pasting a token."},
 	{CodeCIProviderTokenRejected, Unprocessable, "Token rejected by the provider", "The provider did not accept the token: it is unknown, expired or lacks read access to the user's account."},

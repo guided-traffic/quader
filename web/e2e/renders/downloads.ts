@@ -556,10 +556,10 @@ export async function whoReads(p: Page, name: string | null = null): Promise<Rea
   const manager =
     ((await check.json()) as { results: { allowed: boolean }[] }).results[0]?.allowed === true ||
     ((await authzMe.json()) as { roles: string[] }).roles.includes('admin');
-  // The full document goes to who reads the configuration; any other reader gets the consumer view with its addresses (R-REPO-010).
+  // The full document goes to who reads the configuration; any other reader gets the consumer view (R-REPO-010).
   const repo = await api.get(`/api/v1/projects/${project}/repositories/${key}`);
   await expectStatus(repo, [200], 'repository');
-  const config = !('addresses' in ((await repo.json()) as object));
+  const config = !('signatureGate' in ((await repo.json()) as object));
   return { me, manager, config, name };
 }
 

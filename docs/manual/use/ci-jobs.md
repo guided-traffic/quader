@@ -11,7 +11,7 @@ Let a CI job trade its ID token for a Quader token that lives minutes: the job f
 | curl 7.55 or later and jq in the job's image | Your image |
 
 For GitLab, GitHub Actions and Bitbucket Pipelines, **CI snippet** in the mapping's editor writes the whole job for that mapping,
-with npm or NuGet.
+with npm or NuGet, and names the hosts that serve CI jobs.
 
 ## The exchange
 

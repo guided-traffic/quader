@@ -206,12 +206,31 @@ export async function* keyRotation(page: Page): AsyncGenerator<string> {
   await page.unroute(signingKeysRead);
 }
 
-/** The CI snippet of a mapping for the client Terraform (R-CI-027, formats/terraform.md R-TF-009): the section opened, Terraform chosen. */
+/**
+ * The CI snippet of a mapping for the client Terraform (R-CI-027, formats/terraform.md R-TF-009): the section opened, Terraform chosen;
+ * then the sentence in its place where no host can be named for the job (endpoints.md Q-EP-65420), answered in the browser: the profile's
+ * quader has one endpoint, which serves every family.
+ */
 export async function* ciSnippetTerraform(page: Page): AsyncGenerator<string> {
   await page.getByRole('button', { name: ui('ci.editor.snippet', locale), exact: true }).click();
   await page.locator('#ci-m-snippet select').selectOption('terraform');
   await expect(page.locator('#ci-m-snippet pre.snippet')).toContainText('terraform init -input=false');
   yield 'terraform';
+  const snippets = '**/api/v1/ci/issuers/*/snippets/**';
+  await page.route(snippets, (route) =>
+    problem(route, {
+      type: 'about:blank',
+      title: 'No host for a CI job',
+      status: 409,
+      code: 'ci_host_unknown',
+      detail: 'No host that serves the token exchange and takes the token of a CI job can be named here.',
+      requestId: '7c1f0b52d8a94e63',
+    }),
+  );
+  await page.locator('#ci-m-snippet select').selectOption('npm');
+  await expect(page.locator('#ci-m-snippet [data-testid="snippet-nowhere"]')).toBeVisible();
+  yield 'nowhere';
+  await page.unroute(snippets);
 }
 
 /** The version of a provider the walk {@link upstreamSignature} gives a remote's covering document. */

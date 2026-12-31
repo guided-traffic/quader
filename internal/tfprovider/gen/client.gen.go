@@ -2395,6 +2395,11 @@ type FormatDescriptor struct {
 	// without one. generic, addressed with any HTTP client, names curl (R-GENERIC-016).
 	Clients []FormatClient `json:"clients"`
 
+	// ClientsBaseUrl The base URL the format's clients use, without a trailing slash: the answer's `baseUrl` where this endpoint serves them, else
+	// that of the endpoint the client setup names (R-EP-005, endpoints.md Q-EP-65420). `null` where the caller is told of none, as
+	// one without a credential is of no other endpoint.
+	ClientsBaseUrl *string `json:"clientsBaseUrl"`
+
 	// Copies Whether a version of the format can be copied into another repository of the format (the format has a copier, R-STOR-019,
 	// R-STOR-119): a version's page offers **Copy to…** only for such a format. `false` for a format without versions (generic)
 	// and for one whose copy answers `422 copy_not_supported`; a copy of its files into a generic repository is still taken.
@@ -3688,9 +3693,13 @@ type RemoteSettingsOutboundProxyMode string
 // Repository The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
 // read and the base of a patch. A member that does not apply to the class or the format is absent.
 // Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
-// `lastActivityAt`, `warnings`, `credentialCheck`, `managedBy`, `termsConfirmation`, `boundHost` and `avatarUrl` are read-only:
+// `lastActivityAt`, `warnings`, `credentialCheck`, `managedBy`, `termsConfirmation`, `boundHost`, `addresses` and `avatarUrl` are read-only:
 // a body obtained by `GET` can be sent back, and they are ignored.
 type Repository struct {
+	// Addresses The client addresses, as the consumer view and the list name them: absolute URLs, each on the endpoint that serves it
+	// (endpoints.md Q-EP-65420). An address is left out where the caller is told of no such endpoint.
+	Addresses *[]string `json:"addresses,omitempty"`
+
 	// AdminNotes Only for holders of `repositories:read-config`.
 	AdminNotes *string `json:"adminNotes,omitempty"`
 
@@ -3956,7 +3965,8 @@ type RepositoryBastions = []RepositoryBastion
 
 // RepositoryConsumerView What a caller sees who may read a repository but not its configuration (R-REPO-010).
 type RepositoryConsumerView struct {
-	// Addresses The client addresses: absolute URLs, the public base URL followed by the repository's path.
+	// Addresses The client addresses: absolute URLs, the base URL of the endpoint that serves the address followed by the repository's
+	// path. An address is left out where the caller is told of no such endpoint (endpoints.md Q-EP-65420).
 	Addresses []string `json:"addresses"`
 
 	// AvatarUrl The path of the repository's picture (`/api/v1/projects/<projectKey>/repositories/<repoKey>/avatar/<sha256>`, R-API-055), `null` without one. It

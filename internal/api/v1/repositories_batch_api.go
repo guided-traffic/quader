@@ -250,8 +250,9 @@ func (s *Server) batchWrite(w http.ResponseWriter, r *http.Request, svc *reposit
 			// Pictures are written by requests of their own, so what stands outside this transaction is the present one.
 			icons := s.iconsAfterWrite(ctx, stored...)
 			out := batchStored{Repositories: make([]repositoryRep, len(stored))}
+			bases := s.uncommittedBases(ctx)
 			for i, st := range stored {
-				rep := toRep(s.listedBastions(st), icons[st.Repository.ID], cfg, true)
+				rep := toRep(bases, s.listedBastions(st), icons[st.Repository.ID], cfg, true)
 				rep.TermsConfirmation = termsConfirmation(st, cfg, internalCaller(ctx))
 				// The writes have not committed: the markers are read in their transaction (R-TFP-013).
 				if rep.ManagedBy, err = markerInTx(ctx, tx, managed.Repository(st.Repository.ID)); err != nil {
@@ -315,7 +316,7 @@ func (s *Server) BatchGetRepositories(w http.ResponseWriter, r *http.Request, pr
 		return
 	}
 	out := batchRead{Repositories: map[string]any{}, ConfigVersions: map[string]int64{}, Missing: []string{}}
-	base := httpserver.InfoFrom(ctx).BaseURL
+	bases := s.addressBases(ctx)
 	for _, k := range in.Keys {
 		st, ok := found[k]
 		if _, done := out.Repositories[k]; done {
@@ -328,12 +329,12 @@ func (s *Server) BatchGetRepositories(w http.ResponseWriter, r *http.Request, pr
 			}
 			continue
 		case cfg:
-			rep := toRep(s.listedBastions(st), icons[st.Repository.ID], true, false)
+			rep := toRep(bases, s.listedBastions(st), icons[st.Repository.ID], true, false)
 			rep.TermsConfirmation = termsConfirmation(st, true, internalCaller(ctx))
 			out.Repositories[k] = rep
 		default:
 			out.Repositories[k] = consumerViewRep{
-				ConsumerView: consumerRep(base, s.listedBastions(st)), AvatarURL: repositoryAvatarURL(st.Repository.Name, icons[st.Repository.ID]),
+				ConsumerView: consumerRep(bases, s.listedBastions(st)), AvatarURL: repositoryAvatarURL(st.Repository.Name, icons[st.Repository.ID]),
 			}
 		}
 		out.ConfigVersions[k] = st.Repository.Version

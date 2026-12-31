@@ -516,7 +516,7 @@ func TestR_API_087_TheVersionMarksTheRepositoriesWhoseBadgeAnswers(t *testing.T)
 		d := view.VersionDetail{Name: name, Version: "1.0.0", Repositories: []view.RepositoryEntry{
 			{Repo: qr("npm-pub"), Class: "local"}, {Repo: qr("npm-local"), Class: "local"}, {Repo: qr("nope"), Class: "local"},
 		}}
-		out := versionOf("https://quader.example.com", d)
+		out := versionOf(oneBase("https://quader.example.com"), d)
 		if err := f.srv.addBadges(ctx, d, &out); err != nil {
 			t.Fatal(err)
 		}

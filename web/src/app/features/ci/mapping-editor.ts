@@ -69,6 +69,7 @@ import {
 import { ConditionBuilder } from './condition-builder';
 import { IssuerProfileInput, factsOf, pathLabel } from './ci-profiles';
 import { NamePicker } from './name-picker';
+import { NoSnippet } from './no-snippet';
 import { PageHeader } from '../../shared/ui/page-header';
 import { PrincipalField, choiceFromRef, refOf } from '../../shared/ui/principal-field';
 import { Busy } from '../../shared/ui/busy';
@@ -114,6 +115,7 @@ const DERIVED_POINTERS = ['/grants/serviceAccounts', '/grants/groupsFromClaim', 
     UnconfirmedNote,
     CopyButton,
     ErrorNotice,
+    NoSnippet,
     ErrorSummary,
     NamePicker,
     Needs,
@@ -1024,7 +1026,7 @@ export class MappingEditor implements HasUnsavedChanges {
   /** The number of the last question for a snippet: only its answer counts, however late, and the load shows until then (R-UI-217). */
   private snippetAsked = 0;
 
-  private async loadSnippet(): Promise<void> {
+  protected async loadSnippet(): Promise<void> {
     const asked = ++this.snippetAsked;
     this.snippet.set(null);
     this.snippetError.set(null);

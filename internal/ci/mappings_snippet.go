@@ -139,20 +139,91 @@ func (s *MappingService) Snippet(ctx context.Context, issuer string, req Snippet
 		return "", err
 	}
 	req.Format = format
-	return renderKind(req.Kind, snippetInputOf(s.o.BaseURL, is, m, formats, req)), nil
+	hosts, err := req.Hosts()
+	if err != nil {
+		return "", err
+	}
+	in, err := snippetInputOf(hosts, is, m, formats, req)
+	if err != nil {
+		return "", err
+	}
+	return renderKind(req.Kind, in), nil
 }
 
 // snippetInputOf is what a snippet is rendered from: the issuer's first allowed audience, the one a job asks for, and its profile's
-// roles; the mapping; the formats of the repositories its grants name.
-func snippetInputOf(baseURL string, is Issuer, m Mapping, formats map[qname.Repo]string, req SnippetRequest) snippetInput {
+// roles; the mapping; the formats of the repositories its grants name; and the hosts of what the job uses, an error where one has none.
+func snippetInputOf(hosts SnippetHosts, is Issuer, m Mapping, formats map[qname.Repo]string, req SnippetRequest) (snippetInput, error) {
 	var audience string
 	if len(is.AllowedAudiences) > 0 {
 		audience = is.AllowedAudiences[0]
 	}
-	return snippetInput{
-		BaseURL: strings.TrimRight(baseURL, "/"), Audience: audience, Issuer: is.Name, Mapping: m, Format: req.Format, Formats: formats,
-		Roles: is.Profile().Roles, Registry: req.Registry, Provisioning: req.Tier == TierProvisioning,
+	in := snippetInput{
+		Exchange: hosts.Exchange, API: hosts.API, Audience: audience, Issuer: is.Name, Mapping: m, Format: req.Format, Formats: formats,
+		Roles: is.Profile().Roles, Registries: map[qname.Repo]SnippetRegistry{}, Provisioning: req.Tier == TierProvisioning,
 	}
+	if in.Provisioning && in.API == "" {
+		return snippetInput{}, HostUnknown("the API") // the provider's endpoint, without which the job does nothing
+	}
+	for _, k := range in.configured() {
+		ask := k
+		if k == placeholderRepo {
+			ask = qname.Repo{}
+		}
+		reg, err := hosts.Registry(ask)
+		if err != nil {
+			return snippetInput{}, err
+		}
+		in.Registries[k] = reg
+	}
+	return in, nil
+}
+
+// configured are the repositories the job's client configuration names: those of the mapping in the client's format, else the placeholder;
+// of a Terraform job the first one, and none without one.
+func (in snippetInput) configured() []qname.Repo {
+	keys, _ := in.keys()
+	switch {
+	case in.Format == FormatTerraform:
+		return keys[:min(len(keys), 1)]
+	case len(keys) == 0:
+		return []qname.Repo{placeholderRepo}
+	}
+	return keys
+}
+
+// address is the base URL of the repository's registry and its protocol path.
+func (in snippetInput) address(tmpl string, r qname.Repo) string {
+	return in.Registries[r].BaseURL + protocolBase(tmpl, r)
+}
+
+// authLine is the line of .npmrc that gives the token to one repository.
+func (in snippetInput) authLine(r qname.Repo) string {
+	base := in.Registries[r].BaseURL
+	if u, err := url.Parse(base); err == nil && u.Host != "" {
+		base = u.Host + strings.TrimSuffix(u.Path, "/")
+	}
+	return "//" + base + protocolBase(npmBaseTemplate, r) + ":_authToken=${QUADER_TOKEN}"
+}
+
+// inShell is the base URL as the job's shell writes it: $QUADER_URL where it is the exchange's.
+func (in snippetInput) inShell(base string) string {
+	if base == in.Exchange {
+		return "$QUADER_URL"
+	}
+	return base
+}
+
+// publishes picks the repository the job publishes to, and the comment that stands in place of the command where it cannot: the grants name
+// none, or its host takes none. verb and tool name the client's act.
+func (in snippetInput) publishes(verb, tool string) (target qname.Repo, instead string) {
+	target, canWrite := publishTarget(in.keys())
+	switch {
+	case !canWrite:
+		return target, "# The mapping's grants name no repository this job can " + verb + " to; add your " + tool + " commands here."
+	case in.Registries[target].ReadOnly:
+		return target, "# The host of " + target.String() + " serves downloads only, so this job does not " + verb + "; add your " + tool + " commands here."
+	}
+	return target, ""
 }
 
 // renderKind renders the snippet of the kind: GitLab's, GitHub's or Bitbucket's file.
@@ -171,7 +242,9 @@ func renderKind(kind string, in snippetInput) string {
 func yamlString(s string) string { return strconv.Quote(s) }
 
 type snippetInput struct {
-	BaseURL  string
+	// Exchange and API are the base URLs of SnippetHosts.
+	Exchange string
+	API      string
 	Audience string
 	Issuer   string
 	Mapping  Mapping
@@ -181,8 +254,8 @@ type snippetInput struct {
 	Formats map[qname.Repo]string
 	// Roles are the issuer profile's (R-CI-031): the protection claim the job's rules test.
 	Roles claims.Roles
-	// Registry is SnippetRequest.Registry: the bound host of a Terraform repository and its token variable.
-	Registry func(qname.Repo) (host, tokenVariable string)
+	// Registries is where the client reaches each repository of configured.
+	Registries map[qname.Repo]SnippetRegistry
 	// Provisioning is the job of a provisioning choice (terraform-provider.md R-TFP-012, Q-CI-140): the exchange asks for
 	// admin read and the choice's lifetime, the job exports the provider's endpoint and runs init, plan and apply.
 	Provisioning bool
@@ -216,17 +289,15 @@ func literalRepositories(m Mapping) (keys []qname.Repo, writes map[qname.Repo]bo
 }
 
 func renderSnippet(in snippetInput) string {
-	host := in.host()
-	keys, writes := in.keys()
 	var b strings.Builder
 	w := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 
 	w("# Quader: CI snippet for %s %q of the CI issuer %q (%s).", in.what(), in.Mapping.Name, in.Issuer, in.Format)
-	w("# It holds no secret. The ID token and the CI token exist only inside the job; the CI token is revoked as its last step.")
+	w("%s", in.secretLine("job", "step"))
 	w("stages: [%s]", in.stage())
 	w("")
 	w("variables:")
-	w("  QUADER_URL: %q", in.BaseURL)
+	w("  QUADER_URL: %q", in.Exchange)
 	w("")
 	w("# Hidden job: requests the ID token and exchanges it in before_script.")
 	w(".quader:")
@@ -243,11 +314,11 @@ func renderSnippet(in snippetInput) string {
 	w("")
 	switch in.Format {
 	case FormatNuGet:
-		writeNuGetJob(w, in, host, keys, writes)
+		writeNuGetJob(w, in)
 	case FormatTerraform:
 		writeTerraformJob(w, in)
 	default:
-		writeNPMJob(w, in, host, keys, writes)
+		writeNPMJob(w, in)
 	}
 	return b.String()
 }
@@ -266,6 +337,16 @@ func (in snippetInput) what() string {
 		return "the provisioning choice"
 	}
 	return "the mapping"
+}
+
+// secretLine is the snippet's second line: the tokens live in the unit of the CI system and end with the revocation, its last part, where a
+// host takes one.
+func (in snippetInput) secretLine(unit, last string) string {
+	line := "# It holds no secret. The ID token and the CI token exist only inside the " + unit
+	if in.API == "" {
+		return line + "."
+	}
+	return line + "; the CI token is revoked as its last " + last + "."
 }
 
 // lines writes each line with the indent, unformatted: a line of the shell may hold a %.
@@ -301,14 +382,6 @@ func (in snippetInput) keys() ([]qname.Repo, map[qname.Repo]bool) {
 	return keys, writes
 }
 
-// host is the host of the base URL, as the npm auth lines name it.
-func (in snippetInput) host() string {
-	if u, err := url.Parse(in.BaseURL); err == nil && u.Host != "" {
-		return u.Host
-	}
-	return in.BaseURL
-}
-
 // provisioningRules runs the job of a provisioning choice only where its token can match: on the branch the choice pins, and
 // protected where the choice requires it.
 func provisioningRules(in snippetInput, w func(string, ...any)) {
@@ -333,8 +406,8 @@ func jobRules(in snippetInput, w func(string, ...any)) {
 	}
 }
 
-func writeNPMJob(w func(string, ...any), in snippetInput, host string, keys []qname.Repo, writes map[qname.Repo]bool) {
-	target, canWrite := publishTarget(keys, writes)
+func writeNPMJob(w func(string, ...any), in snippetInput) {
+	target, instead := in.publishes("publish", "npm")
 	w("publish-npm:")
 	w("  stage: publish")
 	w("  image: node:24-bookworm   # example")
@@ -344,26 +417,22 @@ func writeNPMJob(w func(string, ...any), in snippetInput, host string, keys []qn
 	w("    # npm expands ${QUADER_TOKEN} at run time; the token is never written to disk.")
 	w("    - |")
 	w("      cat > .npmrc <<'EOF'")
-	w("      registry=%s%s", in.BaseURL, protocolBase(npmBaseTemplate, target))
-	for _, k := range keys {
-		w("      //%s%s:_authToken=${QUADER_TOKEN}", host, protocolBase(npmBaseTemplate, k))
-	}
-	if len(keys) == 0 {
-		w("      //%s%s:_authToken=${QUADER_TOKEN}", host, protocolBase(npmBaseTemplate, target))
+	w("      registry=%s", in.address(npmBaseTemplate, target))
+	for _, k := range in.configured() {
+		w("      %s", in.authLine(k))
 	}
 	w("      EOF")
 	w("    - npm ci")
-	if canWrite {
-		w("    - npm publish --registry %s%s", in.BaseURL, protocolBase(npmBaseTemplate, target))
+	if instead == "" {
+		w("    - npm publish --registry %s", in.address(npmBaseTemplate, target))
 	} else {
-		w("    # The mapping's grants name no repository this job can publish to; add your npm commands here.")
+		w("    %s", instead)
 	}
-	revocation(w)
+	revocation(w, in)
 }
 
-func writeNuGetJob(w func(string, ...any), in snippetInput, host string, keys []qname.Repo, writes map[qname.Repo]bool) {
-	_ = host
-	target, canWrite := publishTarget(keys, writes)
+func writeNuGetJob(w func(string, ...any), in snippetInput) {
+	target, instead := in.publishes("push", "dotnet")
 	w("push-nuget:")
 	w("  stage: publish")
 	w("  image: mcr.microsoft.com/dotnet/sdk:10.0   # example")
@@ -376,7 +445,7 @@ func writeNuGetJob(w func(string, ...any), in snippetInput, host string, keys []
 	w("    #   <configuration>")
 	w("    #     <packageSources>")
 	w("    #       <clear />")
-	w(`    #       <add key="quader" value="%s%sv3/index.json" />`, in.BaseURL, protocolBase(nugetBaseTemplate, target))
+	w(`    #       <add key="quader" value="%sv3/index.json" />`, in.address(nugetBaseTemplate, target))
 	w("    #     </packageSources>")
 	w("    #     <packageSourceCredentials>")
 	w("    #       <quader>")
@@ -387,17 +456,17 @@ func writeNuGetJob(w func(string, ...any), in snippetInput, host string, keys []
 	w("    #   </configuration>")
 	w("    - dotnet restore")
 	w("    - dotnet pack -c Release -o out --no-restore -p:PackageVersion=\"${CI_COMMIT_TAG#v}\"")
-	if canWrite {
+	if instead == "" {
 		// dotnet takes the API key only as an argument (Q-UI-1336); the job's container runs nothing of anybody else.
 		w("    # dotnet takes the API key only as an argument; the job's container shows it to nobody else.")
 		w("    - >-")
 		w("      dotnet nuget push \"out/*.nupkg\"")
-		w("      --source \"$QUADER_URL%sv3/index.json\"", protocolBase(nugetBaseTemplate, target))
+		w("      --source \"%s%sv3/index.json\"", in.inShell(in.Registries[target].BaseURL), protocolBase(nugetBaseTemplate, target))
 		w("      --api-key \"$QUADER_TOKEN\"")
 	} else {
-		w("    # The mapping's grants name no repository this job can push to; add your dotnet commands here.")
+		w("    %s", instead)
 	}
-	revocation(w)
+	revocation(w, in)
 }
 
 // writeTerraformJob is the job of a Terraform configuration (formats/terraform.md R-TF-009, R-TF-012, Q-TF-10): the token of the
@@ -434,14 +503,18 @@ func writeTerraformJob(w func(string, ...any), in snippetInput) {
 			w("    - %s", step)
 		}
 	}
-	revocation(w)
+	revocation(w, in)
 }
 
 // revocation is the last line of `script`, not an after_script: after_script runs in a separate shell
 // that does not see the variables exported in before_script (R-CI-028).
-func revocation(w func(string, ...any)) {
+func revocation(w func(string, ...any), in snippetInput) {
+	if in.API == "" {
+		w("    %s", notRevoked)
+		return
+	}
 	w("    # Last step: revoke the CI token, so it does not outlive the job (R-CI-017).")
 	// A block scalar: a plain scalar with a colon and a space in it ("Authorization: Bearer") is a YAML mapping.
 	w("    - |")
-	w(`      printf 'Authorization: Bearer %%s\n' "$QUADER_TOKEN" | curl -sS -X DELETE -H @- "$QUADER_URL/api/v1/tokens/current"`)
+	w("      %s", in.revokeLine())
 }

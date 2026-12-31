@@ -433,7 +433,7 @@ func (s *Server) searchItems(r *http.Request) (Page[gen.FileHit], error) {
 	if err != nil {
 		return Page[gen.FileHit]{}, err
 	}
-	hits, err := s.fileHits(ctx, svc, sc, page.Hits, edge.Links{Base: httpserver.InfoFrom(ctx).BaseURL})
+	hits, err := s.fileHits(ctx, svc, sc, page.Hits, s.links(ctx))
 	if err != nil {
 		return Page[gen.FileHit]{}, err
 	}
@@ -484,7 +484,7 @@ func fileHit(repo repository.Repository, h items.Hit, mediaType string, versions
 	out := gen.FileHit{
 		Project: repo.Name.Project, Repository: repo.Name.Key, Disabled: repo.Disabled, Format: repo.Format, Path: h.Path, Name: h.Name,
 		Size: h.Size, MediaType: mediaType, CreatedAt: h.CreatedAt, ModifiedAt: h.ModifiedAt, Sha256: h.SHA256, Match: nameMatch(h.Match),
-		ContentUrl: edge.ContentPath(repo.Name, h.Path), DownloadUrl: links.File(repo.Name, h.Path, false),
+		ContentUrl: edge.ContentPath(repo.Name, h.Path), DownloadUrl: optString(links.File(repo.Name, h.Path, false)),
 	}
 	if v, ok := versions[h.VersionID]; ok && h.VersionID != 0 {
 		p := filePackage(v)

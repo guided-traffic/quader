@@ -2934,6 +2934,10 @@ Every stored value the snippet writes into the file as YAML (the audience, a pin
 scalar, the examples it writes in their place too, for example `aud: "https://packages.example.com"` and `branches: ["main"]`
 ([Q-CI-201](#q-ci-201--a-ci-snippet-quotes-every-stored-value)).
 
+Each thing the job asks stands on a host that serves it and takes a CI token: the exchange (`QUADER_URL`), each repository's registry, and the
+management API for the revocation. Where no host can be named, the answer is `409 ci_host_unknown`, and the editor shows one sentence in the
+snippet's place ([Q-EP-65420](endpoints.md#q-ep-65420--every-address-an-answer-gives-a-client-names-a-host-that-serves-it-by-the-rule-of-the-client-setup)).
+
 The snippet contains no secret. Required permission: system administrator, or the delegate who
 owns the mapping (`?tier=delegation:<id>`, the declaration's `ciDelegation`, as the delegation's dry run).
 
@@ -2947,7 +2951,7 @@ a delegation's tier with a project answers 422 on `/tier`). The `.npmrc` or
 their addresses `/api/<format>/<projectKey>/<repoKey>/`; a
 mapping that names none (patterns, classes, templates, policies) gets a placeholder the administrator replaces. The job of `terraform`
 (TF-5, [mappings_snippet_providers.go](../../internal/ci/mappings_snippet_providers.go) `terraformScript`) exports the token as
-`TF_TOKEN_<host>` of the host the endpoint the snippet is read on binds to that repository, writes the `credentials` block into
+`TF_TOKEN_<host>` of the host the registry's endpoint binds to that repository, writes the `credentials` block into
 `~/.terraformrc` for a host with a port, and says how a host is bound when none is; its GitLab job is the stage `provision` on the image
 `hashicorp/terraform` with its entrypoint cleared, and the hidden job `.quader` installs curl and jq with `apk` on an Alpine image
 ([Q-CI-133](#q-ci-133--the-hidden-job-installs-curl-and-jq-with-the-images-own-package-manager)). The UI shows it on the CI identity screen

@@ -33,7 +33,7 @@ async function open(depth = 2, consumer = false, folders = true) {
   repos.repositories = [
     ...repos.repositories,
     (consumer
-      ? { key: 'rpm-local', project: 'web', class: 'local', format: 'rpm', addresses: ['https://quader.example.com/api/rpm/web/rpm-local/'] }
+      ? { key: 'rpm-local', project: 'web', class: 'local', format: 'rpm', addresses: ['https://quader.example.com/api/rpm/web/rpm-local/'], signatureGate: false }
       : { key: 'rpm-local', project: 'web', class: 'local', format: 'rpm', rpm: { depth } }) as never,
   ];
   const unit = (u: string, at: string) => ({

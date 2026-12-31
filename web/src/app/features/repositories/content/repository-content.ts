@@ -8,7 +8,7 @@ import { AgentForms } from '../../../shared/agent-fill';
 import { Router, RouterLink } from '@angular/router';
 import { ClientCommand } from '../../../views/packages/client-command';
 import { newIdempotencyKey } from '../../../api/client';
-import { FilesApi, Item, isFilesAddress } from '../../../api/files-api';
+import { FilesApi, Item, isFilesAddress, isFilesUrl } from '../../../api/files-api';
 import { ApiError } from '../../../api/problem';
 import { knownSort } from '../../../api/query';
 import {
@@ -23,7 +23,6 @@ import {
 } from '../../../api/repositories-api';
 import { Notifier } from '../../../core/notifier';
 import { filesCommands, setupCommands } from '../../../core/project-links';
-import { ServerAddress } from '../../../core/server-address';
 import { SessionStore } from '../../../core/session-store';
 import { isSystemRepository, isUpstreamProject, repositoryDescription, wordedByProduct } from '../../../core/upstream-project';
 import { systemClosed } from '../../../core/system-clients';
@@ -40,7 +39,6 @@ import { asApiError, failureOf, valueOf } from '../../../shared/paged-resource';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { AddressField } from '../../../shared/address-field';
 import { FrequentPlaces } from '../../../core/frequent-places';
-import { clientAddress } from '../repository-model';
 import { classIcon, classLabel, classHelp, classTip, shownClass } from '../repository-class';
 import { Tooltip } from '../../../shared/ui/tooltip';
 import { contentShapeOf } from '../../../views/repositories/content-shape';
@@ -178,9 +176,7 @@ export class RepositoryContent {
   private readonly confirm = inject(Confirm);
   private readonly frequent = inject(FrequentPlaces);
   private readonly dialog = inject(QuaderDialog);
-  private readonly serverAddress = inject(ServerAddress);
   private readonly locale = inject(LOCALE_ID);
-  private readonly baseUrl = resource({ loader: () => this.serverAddress.baseUrl() });
 
   /** Route parameters, bound by the router's component input binding. */
   readonly project = input.required<string>();
@@ -228,7 +224,7 @@ export class RepositoryContent {
    * the repository's stands; read once and never again, a page that came back after its backend restarted said "not scanned for
    * vulnerabilities" of an npm repository (the reproduction of 2026-11-25).
    */
-  protected readonly failure = failureOf(this.loaded, { also: [this.formats, this.baseUrl] });
+  protected readonly failure = failureOf(this.loaded, { also: [this.formats] });
   /**
    * The formats' failure where the page states whether its format is scanned (R-UI-216, Q-UI-1196): while the catalog cannot be read,
    * the page cannot know, and says why instead of "not scanned"; it stays until the formats answer, which they do by themselves.
@@ -408,14 +404,10 @@ export class RepositoryContent {
   /** The strip: two tabs or more. */
   protected readonly tabStrip = computed(() => this.remoteTabs() || this.hasDetails() || this.cleanupTab());
   /**
-   * Whether the page knows that it has no Details: the reader's view carries its addresses; the full document's address is built from
-   * the catalog and the server's base URL, which may answer after the repository.
+   * Whether the page knows that it has no Details: which of the repository's addresses stands there follows from the catalog, which may
+   * answer after the repository.
    */
-  private readonly detailsKnown = computed(() => {
-    const r = this.repository();
-    if (!r) return false;
-    return isConsumerView(r) || (!this.formats.isLoading() && !this.baseUrl.isLoading());
-  });
+  private readonly detailsKnown = computed(() => !!this.repository() && !this.formats.isLoading());
   /** The action a client's fill needs here: the full document has it, a reader's view does not (then `read`, the default). */
   protected readonly fillAction = computed<'read' | 'deploy'>(() => {
     const r = this.repository();
@@ -438,43 +430,21 @@ export class RepositoryContent {
   }
 
   /**
-   * The repository's addresses: the consumer view carries them; the full document does not, so they are built from the server's base
-   * URL as the settings page builds them: the format's address, then the address for downloads by path where it differs, in the
-   * consumer view's order (R-REPO-002), so that a reader of the full document finds the same Details as anyone else.
+   * The address for downloads by path (R-REPO-002, R-API-025), the one of the raw files in the server's `addresses`, on the host that
+   * serves files (endpoints.md Q-EP-65420); empty where the server names none.
    */
-  protected readonly addresses = computed<readonly string[]>(() => {
-    const r = this.repository();
-    if (!r) return [];
-    if (isConsumerView(r)) return r.addresses;
-    const a = clientAddress(valueOf(this.baseUrl), this.descriptor(), this.ref());
-    if (!a) return [];
-    const files = this.filesAddress();
-    return files && files !== a ? [a, files] : [a];
-  });
+  protected readonly filesAddress = computed(() => this.repository()?.addresses?.find(isFilesUrl) ?? '');
   /**
-   * The client address, the first of the repository's addresses, is Set up client's (R-UI-169). The API lists the address of the
-   * format's protocol first and the raw file address after it, once, where the two differ (R-REPO-002, `ConsumerView` of
-   * internal/repository/document.go), so a further address is the one for downloads by path; Details shows it with that label, so
-   * that no field stands without a name (Q-UI-320). Set up client does not show it, so it stays here (R-UI-169).
+   * The address of the format's protocol is Set up client's (R-UI-169), which does not show the one for downloads by path where the two
+   * differ; it stands here with that label, so that no field stands without a name (Q-UI-320).
    */
-  protected readonly otherAddresses = computed(() =>
+  protected readonly otherAddresses = computed(() => {
+    const value = this.filesAddress();
+    const template = this.descriptor()?.protocolBasePath;
     // A system repository and a disabled one answer every download by path 404: no address of it is offered (Q-UI-898, Q-UI-965).
-    (this.system() || this.disabled() ? [] : this.addresses())
-      .slice(1)
-      .map((value) => {
-        const label = $localize`:@@repo.content.files-address:Address for downloads by path (curl, wget)`;
-        return { value, label, copyLabel: $localize`:@@repo.content.copy-files-address:Copy address for downloads by path` };
-      }),
-  );
-  /**
-   * The address for downloads by path, the raw files address of R-REPO-002: the last of the server's addresses in the consumer
-   * view; for the full document the generic format's address template of the catalog, which is the raw files family's (R-API-025).
-   */
-  protected readonly filesAddress = computed(() => {
-    const r = this.repository();
-    if (!r) return '';
-    if (isConsumerView(r)) return r.addresses.at(-1) ?? '';
-    return clientAddress(valueOf(this.baseUrl), (valueOf(this.formats) ?? []).find((f) => f.name === 'generic'), this.ref());
+    if (!value || !template || isFilesAddress(template) || this.system() || this.disabled()) return [];
+    const label = $localize`:@@repo.content.files-address:Address for downloads by path (curl, wget)`;
+    return [{ value, label, copyLabel: $localize`:@@repo.content.copy-files-address:Copy address for downloads by path` }];
   });
   protected readonly actionsLabel = $localize`:@@repo.content.more:More actions`;
 

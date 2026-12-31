@@ -31,7 +31,7 @@ export interface UploadRequest {
   readonly signal?: AbortSignal;
 }
 
-export { contentPath, encodePath, isFilesAddress, repositoryOfContent } from './refs';
+export { contentPath, encodePath, isFilesAddress, isFilesUrl, repositoryOfContent } from './refs';
 
 /** SHA-256 of the file as the `Repr-Digest` value of RFC 9530, hashed in slices whatever its size (R-UI-012). */
 export async function reprDigestOf(file: Blob): Promise<string | undefined> {

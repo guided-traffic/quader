@@ -1760,9 +1760,17 @@
         <source>This sign-in has no access to your account at the provider, or the provider no longer accepts it. Connect the account again to go on.</source>
       </segment>
     </unit>
-    <unit id="problem.ci.sso-required">
+    <unit id="problem.ci.host-unknown">
       <notes>
         <note category="location">src/app/core/http/problem-messages-ci.ts:68</note>
+      </notes>
+      <segment>
+        <source>No host that takes a CI job&apos;s token and serves what this job needs can be named here. Ask an administrator which host CI jobs use.</source>
+      </segment>
+    </unit>
+    <unit id="problem.ci.sso-required">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:70</note>
       </notes>
       <segment>
         <source>GitHub shows this organization only after you authorize the app for its single sign-on. Authorize it at GitHub, then search again.</source>
@@ -1770,7 +1778,7 @@
     </unit>
     <unit id="problem.ci.provider-rate-limited">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:70</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:72</note>
       </notes>
       <segment>
         <source>The provider limits the requests of your account for now. Search again after the time it names.</source>
@@ -1778,7 +1786,7 @@
     </unit>
     <unit id="problem.ci.pick-not-supported">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:72</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:74</note>
       </notes>
       <segment>
         <source>The tokens of this CI system carry no claim for what was picked, so it cannot become a condition.</source>
@@ -1786,7 +1794,7 @@
     </unit>
     <unit id="problem.ci.browse-provider-invalid">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:74</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:76</note>
       </notes>
       <segment>
         <source>Choose a provider connection of this CI system&apos;s kind, or none.</source>
@@ -1794,7 +1802,7 @@
     </unit>
     <unit id="problem.ci.outside-delegation">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:76</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:78</note>
       </notes>
       <segment>
         <source>This is outside what the delegation allows: its CI repositories, its repositories, its actions and its lifetime.</source>
@@ -1802,7 +1810,7 @@
     </unit>
     <unit id="problem.ci.outside-own-rights">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:78</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:80</note>
       </notes>
       <segment>
         <source>This is beyond your own rights in the project: a Maintainer&apos;s mapping grants only what the Maintainer holds itself.</source>
@@ -1810,7 +1818,7 @@
     </unit>
     <unit id="problem.ci.mappings-outside-delegation">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:80</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:82</note>
       </notes>
       <segment>
         <source>The change would leave mappings of the delegation outside it. Change or delete them first.</source>
@@ -1818,7 +1826,7 @@
     </unit>
     <unit id="problem.ci.derived-not-in-tier">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:82</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:84</note>
       </notes>
       <segment>
         <source>Not in this mapping: service accounts and groups from a claim belong to the mappings of the whole issuer, and the bound by the person who started the job to every mapping but the one every job reads with.</source>
@@ -1826,7 +1834,7 @@
     </unit>
     <unit id="problem.ci.unknown-service-account">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:84</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:86</note>
       </notes>
       <segment>
         <source>No service account has this name.</source>
@@ -1834,7 +1842,7 @@
     </unit>
     <unit id="problem.ci.claim-groups-public">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:86</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:88</note>
       </notes>
       <segment>
         <source>This issuer is public: anyone can create a group at its CI service and join it, so a claim proves no membership. Groups from a claim are not offered here.</source>
@@ -1842,7 +1850,7 @@
     </unit>
     <unit id="problem.ci.claim-groups-unanchored">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:88</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:90</note>
       </notes>
       <segment>
         <source>Each allowed pattern needs a fixed part, such as gitlab-*: a pattern of only * and ? would let the claim name any group.</source>
@@ -1850,7 +1858,7 @@
     </unit>
     <unit id="problem.ci.unknown-login-provider">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:90</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:92</note>
       </notes>
       <segment>
         <source>This installation has no login provider of this name. Choose one of the list.</source>
@@ -1858,7 +1866,7 @@
     </unit>
     <unit id="problem.ci.login-provider-mismatch">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:92</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:94</note>
       </notes>
       <segment>
         <source>This login provider belongs to another server than the CI system. A person is found only through the login provider of the same server, such as the same GitLab.</source>
@@ -1866,7 +1874,7 @@
     </unit>
     <unit id="problem.ci.invalid-snippet">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:94</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:96</note>
       </notes>
       <segment>
         <source>No snippet can be made for this mapping and client.</source>
@@ -2881,7 +2889,7 @@
     <unit id="problem.reserved_name">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:137</note>
-        <note category="location">src/app/features/repositories/repository-model.ts:39</note>
+        <note category="location">src/app/features/repositories/repository-model.ts:38</note>
       </notes>
       <segment>
         <source>This name is reserved.</source>
@@ -13415,7 +13423,7 @@
     <unit id="ci.editor.pick">
       <notes>
         <note category="location">src/app/features/ci/delegation-form.ts:390</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:170</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:172</note>
       </notes>
       <segment>
         <source>Pick from <ph id="0" equiv="provider" disp="providerName(b.provider.kind)"/>…</source>
@@ -15801,7 +15809,7 @@
     <unit id="ci.editor.general">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:48,49</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:582</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:584</note>
       </notes>
       <segment>
         <source>General</source>
@@ -15818,8 +15826,8 @@
     <unit id="ci.editor.name">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:67,68</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:341</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:574</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:343</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:576</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -15828,8 +15836,8 @@
     <unit id="ci.editor.description">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:79,81</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:342</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:575</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:344</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:577</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -15838,8 +15846,8 @@
     <unit id="ci.editor.priority">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:89,91</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:343</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:576</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:345</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:578</note>
       </notes>
       <segment>
         <source>Priority</source>
@@ -15856,7 +15864,7 @@
     <unit id="ci.editor.enabled">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:100,101</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:344</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:346</note>
       </notes>
       <segment>
         <source>Enabled</source>
@@ -15865,8 +15873,8 @@
     <unit id="ci.editor.condition">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:106,107</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:345</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:578</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:347</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:580</note>
       </notes>
       <segment>
         <source>Condition</source>
@@ -15987,8 +15995,8 @@
     <unit id="ci.editor.grants">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:207,208</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:346</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:580</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:348</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:582</note>
       </notes>
       <segment>
         <source>Grants</source>
@@ -16157,7 +16165,7 @@
     <unit id="ci.editor.derived">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:348,349</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:579</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:581</note>
       </notes>
       <segment>
         <source>Grants that follow the job&apos;s subject</source>
@@ -16278,7 +16286,7 @@
     <unit id="ci.editor.options">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:471,472</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:581</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:583</note>
       </notes>
       <segment>
         <source>Options and lifetime</source>
@@ -16287,8 +16295,8 @@
     <unit id="ci.editor.max-ttl">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:476,477</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:347</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:577</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:349</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:579</note>
       </notes>
       <segment>
         <source>Maximum token lifetime (seconds)</source>
@@ -16297,7 +16305,7 @@
     <unit id="ci.editor.allow-unprotected">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:486,488</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:348</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:350</note>
       </notes>
       <segment>
         <source> Allow unprotected refs to use write grants </source>
@@ -16417,7 +16425,7 @@
     </unit>
     <unit id="ci.editor.policies-loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:236</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:238</note>
       </notes>
       <segment>
         <source>Loading policies…</source>
@@ -16425,7 +16433,7 @@
     </unit>
     <unit id="ci.editor.issuers-loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:243</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:245</note>
       </notes>
       <segment>
         <source>Loading issuers…</source>
@@ -16433,7 +16441,7 @@
     </unit>
     <unit id="ci.editor.max-ttl-hint-delegation">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:250</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:252</note>
       </notes>
       <segment>
         <source>At most the delegation&apos;s <ph id="0" equiv="lifetime" disp="formatDuration(ttl, this.locale)"/>; empty takes it.</source>
@@ -16441,7 +16449,7 @@
     </unit>
     <unit id="ci.editor.max-ttl-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:251</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:253</note>
       </notes>
       <segment>
         <source>Empty: the limit of the issuer and of the installation.</source>
@@ -16449,7 +16457,7 @@
     </unit>
     <unit id="ci.editor.repositories-hint-delegation">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:255</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:257</note>
       </notes>
       <segment>
         <source>One of the delegation&apos;s repositories, or a repository one of them covers, per line. No template.</source>
@@ -16457,7 +16465,7 @@
     </unit>
     <unit id="ci.editor.repositories-hint-own">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:257</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:259</note>
       </notes>
       <segment>
         <source>One key per line of a repository you hold the actions on. A pattern, @any or a template only with actions you hold on every repository of the project.</source>
@@ -16465,7 +16473,7 @@
     </unit>
     <unit id="ci.editor.repositories-hint-project">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:259</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:261</note>
       </notes>
       <segment>
         <source>One key or pattern per line. A template needs literal text next to the claim.</source>
@@ -16473,7 +16481,7 @@
     </unit>
     <unit id="ci.editor.repositories-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:260</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:262</note>
       </notes>
       <segment>
         <source>One project/key or pattern per line, or a class such as @any-local. A template needs literal text next to the claim.</source>
@@ -16481,7 +16489,7 @@
     </unit>
     <unit id="ci.editor.providers-loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:279</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:281</note>
       </notes>
       <segment>
         <source>Loading login providers…</source>
@@ -16489,7 +16497,7 @@
     </unit>
     <unit id="ci.editor.if-unknown.deny">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:287</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:289</note>
       </notes>
       <segment>
         <source>Refuse the token</source>
@@ -16497,7 +16505,7 @@
     </unit>
     <unit id="ci.editor.if-unknown.mapping-only">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:288</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:290</note>
       </notes>
       <segment>
         <source>Use the mapping&apos;s grants</source>
@@ -16505,7 +16513,7 @@
     </unit>
     <unit id="ci.editor.derived-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:291</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:293</note>
       </notes>
       <segment>
         <source>Limit the job to what the person who started it may do, or add what service accounts and the groups a claim names may do.</source>
@@ -16513,7 +16521,7 @@
     </unit>
     <unit id="ci.editor.derived-hint-bound">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:292</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:294</note>
       </notes>
       <segment>
         <source>Limit the job to what the person who started it may do.</source>
@@ -16521,7 +16529,7 @@
     </unit>
     <unit id="ci.editor.claim-groups-template-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:293</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:295</note>
       </notes>
       <segment>
         <source>Made of each name of the claim: <ph id="0" equiv="value" disp="&apos;{{ value }}&apos;"/> is the name, <ph id="1" equiv="slug" disp="&apos;{{ value | slug }}&apos;"/> its letters and digits in lower case, joined by -.</source>
@@ -16529,7 +16537,7 @@
     </unit>
     <unit id="ci.editor.kind.packages">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:329</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:331</note>
       </notes>
       <segment>
         <source>Package names</source>
@@ -16537,7 +16545,7 @@
     </unit>
     <unit id="ci.editor.kind.paths">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:330</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:332</note>
       </notes>
       <segment>
         <source>Paths</source>
@@ -16545,7 +16553,7 @@
     </unit>
     <unit id="ci.editor.ownership.default">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:333</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:335</note>
       </notes>
       <segment>
         <source>Default (bind the project when the actions write)</source>
@@ -16553,7 +16561,7 @@
     </unit>
     <unit id="ci.editor.ownership.bind">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:334</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:336</note>
       </notes>
       <segment>
         <source>Bind the package name to the project</source>
@@ -16561,7 +16569,7 @@
     </unit>
     <unit id="ci.editor.ownership.none">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:335</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:337</note>
       </notes>
       <segment>
         <source>None (the mapping owns the names)</source>
@@ -16569,7 +16577,7 @@
     </unit>
     <unit id="ci.editor.include-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:521</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:523</note>
       </notes>
       <segment>
         <source>One pattern per line, for example <ph id="0" equiv="example" disp="&apos;@{{ namespace_path | slug }}/*&apos;"/></source>
@@ -16577,7 +16585,7 @@
     </unit>
     <unit id="ci.editor.grant-label">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:530</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:532</note>
       </notes>
       <segment>
         <source>Inline grant <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -16585,7 +16593,7 @@
     </unit>
     <unit id="ci.editor.name-hint-project">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:535</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:537</note>
       </notes>
       <segment>
         <source>Unique within the project <ph id="0" equiv="project" disp="key"/> and cannot be changed later. Lower-case letters, digits, dot, underscore and hyphen.</source>
@@ -16593,7 +16601,7 @@
     </unit>
     <unit id="ci.editor.name-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:536</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:538</note>
       </notes>
       <segment>
         <source>It cannot be changed later. Lower-case letters, digits, dot, underscore and hyphen.</source>
@@ -16601,7 +16609,7 @@
     </unit>
     <unit id="ci.editor.name-taken">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:628</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:630</note>
       </notes>
       <segment>
         <source>A mapping of this issuer has this name.</source>
@@ -16609,7 +16617,7 @@
     </unit>
     <unit id="ci.editor.delegation-pins">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:705</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:707</note>
       </notes>
       <segment>
         <source>The delegation&apos;s <ph id="0" equiv="claim" disp="claim"/>:</source>
@@ -16617,7 +16625,7 @@
     </unit>
     <unit id="ci.editor.draft-restored">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:729</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:731</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the mapping again.</source>
@@ -16625,7 +16633,7 @@
     </unit>
     <unit id="ci.editor.issuer-choose">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:771</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:773</note>
       </notes>
       <segment>
         <source>Choose an issuer</source>
@@ -16633,7 +16641,7 @@
     </unit>
     <unit id="ci.editor.connect-denied">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:881</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:883</note>
       </notes>
       <segment>
         <source>The provider was not allowed to connect your account, so nothing can be picked. You can write the condition by hand.</source>
@@ -16641,7 +16649,7 @@
     </unit>
     <unit id="ci.editor.connect-failed">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:882</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:884</note>
       </notes>
       <segment>
         <source>Your account could not be connected, so nothing can be picked. Try again, or write the condition by hand.</source>
@@ -16649,7 +16657,7 @@
     </unit>
     <unit id="ci.editor.picked">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:940</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:942</note>
       </notes>
       <segment>
         <source>The condition now pins what you picked.</source>
@@ -16657,7 +16665,7 @@
     </unit>
     <unit id="ci.editor.json-invalid">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:973</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:975</note>
       </notes>
       <segment>
         <source>This is not a JSON object. The condition keeps the last valid version until it is.</source>
@@ -16665,7 +16673,7 @@
     </unit>
     <unit id="ci.editor.managed-title">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:1063</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:1065</note>
       </notes>
       <segment>
         <source>Save the changes to <ph id="0" equiv="name" disp="stored.name"/>?</source>
@@ -16673,7 +16681,7 @@
     </unit>
     <unit id="ci.editor.managed-confirm">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:1065</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:1067</note>
       </notes>
       <segment>
         <source>Save mapping</source>
@@ -16681,7 +16689,7 @@
     </unit>
     <unit id="ci.editor.created">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:1090</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:1092</note>
       </notes>
       <segment>
         <source>Mapping created.</source>
@@ -16689,7 +16697,7 @@
     </unit>
     <unit id="ci.editor.saved">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:1124</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:1126</note>
       </notes>
       <segment>
         <source>Mapping saved.</source>
@@ -17836,7 +17844,7 @@
     </unit>
     <unit id="ci.project-provisioning.heading">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:39,41</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:40,42</note>
       </notes>
       <segment>
         <source>Pipelines that administer the project</source>
@@ -17844,8 +17852,8 @@
     </unit>
     <unit id="ci.provisioning.choose">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:50,53</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:59,61</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:51,54</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:60,62</note>
       </notes>
       <segment>
         <source> Choose a pipeline </source>
@@ -17853,7 +17861,7 @@
     </unit>
     <unit id="ci.project-provisioning.may">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:56,58</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:57,59</note>
       </notes>
       <segment>
         <source>Such a pipeline changes members, policies, repositories and CI mappings of this project with the role Owner of the user who chose it, while that user is an Owner. It never reaches another project or a setting of the installation.</source>
@@ -17861,7 +17869,7 @@
     </unit>
     <unit id="ci.project-provisioning.manual">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:58,62</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:59,63</note>
       </notes>
       <segment>
         <source>How a pipeline administers a project</source>
@@ -17869,7 +17877,7 @@
     </unit>
     <unit id="ci.project-provisioning.loading">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:69,70</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:70,71</note>
       </notes>
       <segment>
         <source>Loading the pipelines that administer the project.</source>
@@ -17877,7 +17885,7 @@
     </unit>
     <unit id="ci.project-provisioning.empty">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:73,75</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:74,76</note>
       </notes>
       <segment>
         <source>No pipeline administers this project.</source>
@@ -17885,8 +17893,8 @@
     </unit>
     <unit id="ci.provisioning.disabled">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:97,98</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:108,110</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:98,99</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:109,111</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -17894,9 +17902,9 @@
     </unit>
     <unit id="ci.provisioning.branch">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:104</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:105</note>
         <note category="location">src/app/features/ci/provisioning-dialog.ts:134</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:114</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:115</note>
       </notes>
       <segment>
         <source>branch</source>
@@ -17904,9 +17912,9 @@
     </unit>
     <unit id="ci.provisioning.environment">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:107</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:108</note>
         <note category="location">src/app/features/ci/provisioning-dialog.ts:139</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:117</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:118</note>
       </notes>
       <segment>
         <source>environment</source>
@@ -17914,7 +17922,7 @@
     </unit>
     <unit id="ci.project-provisioning.no-environment">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:115,117</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:116,118</note>
       </notes>
       <segment>
         <source>Every job of this branch administers the project. Pin an environment to let only the deployment job do it.</source>
@@ -17922,7 +17930,7 @@
     </unit>
     <unit id="ci.project-provisioning.not-owner">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:127,130</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:128,131</note>
       </notes>
       <segment>
         <source>No longer an Owner: the pipeline administers nothing until an Owner chooses it again.</source>
@@ -17930,8 +17938,8 @@
     </unit>
     <unit id="ci.provisioning.never">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:135,137</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:144,146</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:136,138</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:145,147</note>
       </notes>
       <segment>
         <source>Never</source>
@@ -17939,8 +17947,8 @@
     </unit>
     <unit id="ci.provisioning.remove">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:141</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:155</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:142</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:156</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -17948,8 +17956,8 @@
     </unit>
     <unit id="ci.provisioning.job-line">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:155,157</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:169,171</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:156,158</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:170,172</note>
       </notes>
       <segment>
         <source>Add this job to <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ job.file }}"/></pc> of the repository with the Terraform files, and the state&apos;s block from its comment to <pc id="2" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">backend.tf</pc>.</pc></source>
@@ -17957,8 +17965,8 @@
     </unit>
     <unit id="ci.provisioning.job-manual">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:157,159</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:171,173</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:158,160</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:172,174</note>
       </notes>
       <segment>
         <source>What the job does</source>
@@ -17966,8 +17974,8 @@
     </unit>
     <unit id="ci.provisioning.job-loading">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:164,166</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:178,180</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:165,167</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:179,181</note>
       </notes>
       <segment>
         <source>Loading the pipeline&apos;s job.</source>
@@ -17975,8 +17983,8 @@
     </unit>
     <unit id="ci.provisioning.job-copy">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:263</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:266</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:264</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:267</note>
       </notes>
       <segment>
         <source>Copy the job</source>
@@ -17984,7 +17992,7 @@
     </unit>
     <unit id="ci.project-provisioning.unknown-user">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:264</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:265</note>
       </notes>
       <segment>
         <source>A deleted user</source>
@@ -17992,7 +18000,7 @@
     </unit>
     <unit id="ci.project-provisioning.caption">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:272</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:273</note>
       </notes>
       <segment>
         <source>Pipelines that administer this project</source>
@@ -18000,8 +18008,8 @@
     </unit>
     <unit id="ci.provisioning.col.pipeline">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:274</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:274</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:275</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:275</note>
       </notes>
       <segment>
         <source>Pipeline</source>
@@ -18009,7 +18017,7 @@
     </unit>
     <unit id="ci.project-provisioning.col.chosen-by">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:277</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:278</note>
       </notes>
       <segment>
         <source>Chosen by</source>
@@ -18017,7 +18025,7 @@
     </unit>
     <unit id="ci.project-provisioning.col.chosen-by-help">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:279</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:280</note>
       </notes>
       <segment>
         <source>The pipeline acts with this user&apos;s role Owner, and only while the user is an Owner of the project.</source>
@@ -18025,8 +18033,8 @@
     </unit>
     <unit id="ci.provisioning.col.last">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:281</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:281</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:282</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:282</note>
       </notes>
       <segment>
         <source>Last exchange</source>
@@ -18034,8 +18042,8 @@
     </unit>
     <unit id="ci.provisioning.col.actions">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:282</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:282</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:283</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:283</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -18043,8 +18051,8 @@
     </unit>
     <unit id="ci.provisioning.job-of">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:358</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:359</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:359</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:360</note>
       </notes>
       <segment>
         <source>Pipeline job of <ph id="0" equiv="pipeline" disp="pipeline"/></source>
@@ -18052,7 +18060,7 @@
     </unit>
     <unit id="ci.project-provisioning.remove-title">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:417</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:418</note>
       </notes>
       <segment>
         <source>Stop <ph id="0" equiv="pipeline" disp="name"/> administering <ph id="1" equiv="project" disp="project"/>?</source>
@@ -18060,7 +18068,7 @@
     </unit>
     <unit id="ci.project-provisioning.remove-text">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:419</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:420</note>
       </notes>
       <segment>
         <source>Its tokens end at once, also the token of a job that runs now. What it changed in the project stays.</source>
@@ -18068,8 +18076,8 @@
     </unit>
     <unit id="ci.provisioning.remove-confirm">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:421</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:423</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:422</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:424</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -18077,7 +18085,7 @@
     </unit>
     <unit id="ci.project-provisioning.removed">
       <notes>
-        <note category="location">src/app/features/ci/project-provisioning-list.ts:430</note>
+        <note category="location">src/app/features/ci/project-provisioning-list.ts:431</note>
       </notes>
       <segment>
         <source>The project <ph id="0" equiv="project" disp="project"/> is no longer administered by <ph id="1" equiv="pipeline" disp="name"/>.</source>
@@ -18262,7 +18270,7 @@
     <unit id="ci.provisioning.no-environment">
       <notes>
         <note category="location">src/app/features/ci/provisioning-dialog.ts:147,149</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:124,127</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:125,128</note>
       </notes>
       <segment>
         <source>Every job of this branch provisions. Pin an environment to let only the deployment job do it.</source>
@@ -18287,7 +18295,7 @@
     <unit id="ci.provisioning.all">
       <notes>
         <note category="location">src/app/features/ci/provisioning-dialog.ts:185,186</note>
-        <note category="location">src/app/features/ci/provisioning-list.ts:137,139</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:138,140</note>
       </notes>
       <segment>
         <source>All configuration</source>
@@ -18519,7 +18527,7 @@
     </unit>
     <unit id="ci.provisioning.heading">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:43,44</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:44,45</note>
       </notes>
       <segment>
         <source>Provisioning pipelines</source>
@@ -18527,7 +18535,7 @@
     </unit>
     <unit id="ci.provisioning.description">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:46,50</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:47,51</note>
       </notes>
       <segment>
         <source>The pipelines whose CI token administers this installation when their job asks for admin.</source>
@@ -18535,7 +18543,7 @@
     </unit>
     <unit id="ci.provisioning.may">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:68,70</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:69,71</note>
       </notes>
       <segment>
         <source>Such a pipeline creates and changes projects, repositories, members, policies, CI mappings and settings. It never reads artifacts beyond what its choice reads, issues a token, binds a role or runs maintenance.</source>
@@ -18543,7 +18551,7 @@
     </unit>
     <unit id="ci.provisioning.manual">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:70,73</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:71,74</note>
       </notes>
       <segment>
         <source>How a pipeline provisions Quader</source>
@@ -18551,7 +18559,7 @@
     </unit>
     <unit id="ci.provisioning.loading">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:81,82</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:82,83</note>
       </notes>
       <segment>
         <source>Loading the provisioning pipelines.</source>
@@ -18559,7 +18567,7 @@
     </unit>
     <unit id="ci.provisioning.empty">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:85,87</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:86,88</note>
       </notes>
       <segment>
         <source>No pipeline provisions this installation.</source>
@@ -18567,7 +18575,7 @@
     </unit>
     <unit id="ci.provisioning.projects">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:133</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:134</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -18575,7 +18583,7 @@
     </unit>
     <unit id="ci.provisioning.caption">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:272</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:273</note>
       </notes>
       <segment>
         <source>Pipelines that provision this installation</source>
@@ -18583,7 +18591,7 @@
     </unit>
     <unit id="ci.provisioning.col.scope">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:277</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:278</note>
       </notes>
       <segment>
         <source>Administers</source>
@@ -18591,7 +18599,7 @@
     </unit>
     <unit id="ci.provisioning.col.scope-help">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:279</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:280</note>
       </notes>
       <segment>
         <source>All configuration, or only the projects whose key matches; a choice of projects creates only such a project and changes no setting of the installation.</source>
@@ -18599,7 +18607,7 @@
     </unit>
     <unit id="ci.provisioning.remove-title">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:419</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:420</note>
       </notes>
       <segment>
         <source>Stop <ph id="0" equiv="pipeline" disp="name"/> provisioning this installation?</source>
@@ -18607,7 +18615,7 @@
     </unit>
     <unit id="ci.provisioning.remove-text">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:421</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:422</note>
       </notes>
       <segment>
         <source>Its tokens end at once, also the token of a job that runs now. From then on its exchange that asks for admin is refused.</source>
@@ -18615,7 +18623,7 @@
     </unit>
     <unit id="ci.provisioning.removed">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:432</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:433</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="pipeline" disp="name"/> no longer provisions this installation.</source>
@@ -18623,7 +18631,7 @@
     </unit>
     <unit id="ci.provisioning.count-one">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:442</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:443</note>
       </notes>
       <segment>
         <source>1 pipeline chosen to administer this installation</source>
@@ -18631,7 +18639,7 @@
     </unit>
     <unit id="ci.provisioning.count">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-list.ts:442</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:443</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> pipelines chosen to administer this installation</source>
@@ -29580,7 +29588,7 @@
     <unit id="files.delete.confirm">
       <notes>
         <note category="location">src/app/features/packages/conan-delete-act.ts:119</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:902</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:872</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -36178,7 +36186,7 @@
         <note category="location">src/app/features/projects/project-storage-quota.ts:116</note>
         <note category="location">src/app/features/repositories/remote-cache.ts:453</note>
         <note category="location">src/app/features/repositories/repository-delivery.ts:168</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:847</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:850</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:131</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:103</note>
         <note category="location">src/app/features/repositories/repository-names.ts:326</note>
@@ -37624,8 +37632,8 @@
         <note category="location">src/app/features/repositories/repository-create.html:101,103</note>
         <note category="location">src/app/features/repositories/repository-create.ts:695</note>
         <note category="location">src/app/features/repositories/repository-detail.html:246,248</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1125</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1155</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1128</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1158</note>
       </notes>
       <segment>
         <source>Description (optional)</source>
@@ -37637,8 +37645,8 @@
         <note category="location">src/app/features/repositories/repository-create.html:215,216</note>
         <note category="location">src/app/features/repositories/repository-create.ts:697</note>
         <note category="location">src/app/features/repositories/repository-detail.html:690,691</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1135</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1157</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1138</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1160</note>
       </notes>
       <segment>
         <source>Administrator notes</source>
@@ -37648,7 +37656,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:71</note>
         <note category="location">src/app/features/repositories/repository-create.ts:699</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1159</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1162</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:48,50</note>
       </notes>
       <segment>
@@ -37659,7 +37667,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:73</note>
         <note category="location">src/app/features/repositories/repository-create.ts:701</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1161</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1164</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:66,68</note>
       </notes>
       <segment>
@@ -37670,7 +37678,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:75</note>
         <note category="location">src/app/features/repositories/repository-create.ts:703</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1163</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1166</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:109,111</note>
       </notes>
       <segment>
@@ -42223,7 +42231,7 @@
     </unit>
     <unit id="repo.content.sentence.remote">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:278</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:274</note>
       </notes>
       <segment>
         <source>A cache of another registry. It lists what clients have fetched through it.</source>
@@ -42231,7 +42239,7 @@
     </unit>
     <unit id="repo.content.sentence.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:280</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:276</note>
       </notes>
       <segment>
         <source>Combines other repositories behind one address. It lists what they resolve to.</source>
@@ -42239,7 +42247,7 @@
     </unit>
     <unit id="repo.content.sentence.local2">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:282</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:278</note>
       </notes>
       <segment>
         <source>Holds what is published to it.</source>
@@ -42247,7 +42255,7 @@
     </unit>
     <unit id="repo.badge.bound-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:361</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:357</note>
       </notes>
       <segment>
         <source>Bound host: clients read this repository at the root of this host, without its project and key in the address.</source>
@@ -42255,7 +42263,7 @@
     </unit>
     <unit id="repo.badge.no-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:362</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:358</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu read a registry only at the root of a host. An operator binds a host to this repository in the installation&apos;s endpoints; publishing works without one.</source>
@@ -42263,7 +42271,7 @@
     </unit>
     <unit id="repo.content.files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:465</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:446</note>
       </notes>
       <segment>
         <source>Address for downloads by path (curl, wget)</source>
@@ -42271,7 +42279,7 @@
     </unit>
     <unit id="repo.content.copy-files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:466</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:447</note>
       </notes>
       <segment>
         <source>Copy address for downloads by path</source>
@@ -42279,7 +42287,7 @@
     </unit>
     <unit id="repo.content.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:479</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:449</note>
       </notes>
       <segment>
         <source>More actions</source>
@@ -42287,7 +42295,7 @@
     </unit>
     <unit id="repo.item.invalid-path">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:508</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:478</note>
       </notes>
       <segment>
         <source>The address of this page names no file or folder: its path is not one a repository can hold. Open the repository&apos;s files and choose one.</source>
@@ -42295,7 +42303,7 @@
     </unit>
     <unit id="repo.content.upload-collection">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:615</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:585</note>
       </notes>
       <segment>
         <source>Upload collection</source>
@@ -42303,7 +42311,7 @@
     </unit>
     <unit id="repo.content.upload-chart">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:617</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:587</note>
       </notes>
       <segment>
         <source>Upload chart</source>
@@ -42311,7 +42319,7 @@
     </unit>
     <unit id="repo.content.upload-module">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:619</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:589</note>
       </notes>
       <segment>
         <source>Upload module</source>
@@ -42319,7 +42327,7 @@
     </unit>
     <unit id="repo.content.upload-model-files">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:621</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:591</note>
       </notes>
       <segment>
         <source>Upload files</source>
@@ -42327,7 +42335,7 @@
     </unit>
     <unit id="repo.content.upload-gem">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:623</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:593</note>
       </notes>
       <segment>
         <source>Upload gem</source>
@@ -42335,7 +42343,7 @@
     </unit>
     <unit id="repo.content.upload-extension">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:625</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:595</note>
       </notes>
       <segment>
         <source>Upload extension</source>
@@ -42343,7 +42351,7 @@
     </unit>
     <unit id="repo.content.upload-package">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:626</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:596</note>
       </notes>
       <segment>
         <source>Upload package</source>
@@ -42351,7 +42359,7 @@
     </unit>
     <unit id="repo.content.gem-push">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:645</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:615</note>
       </notes>
       <segment>
         <source>Push command</source>
@@ -42359,7 +42367,7 @@
     </unit>
     <unit id="repo.content.gem-push-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:646</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:616</note>
       </notes>
       <segment>
         <source>Copy the push command</source>
@@ -42367,7 +42375,7 @@
     </unit>
     <unit id="repo.content.pub-publish-to">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:662</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:632</note>
       </notes>
       <segment>
         <source>Line for pubspec.yaml</source>
@@ -42375,7 +42383,7 @@
     </unit>
     <unit id="repo.content.pub-publish-to-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:663</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:633</note>
       </notes>
       <segment>
         <source>Copy the line for pubspec.yaml</source>
@@ -42383,7 +42391,7 @@
     </unit>
     <unit id="repo.content.cargo-publish">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:664</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:634</note>
       </notes>
       <segment>
         <source>Publish command</source>
@@ -42391,7 +42399,7 @@
     </unit>
     <unit id="repo.content.cargo-publish-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:665</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:635</note>
       </notes>
       <segment>
         <source>Copy the publish command</source>
@@ -42399,7 +42407,7 @@
     </unit>
     <unit id="files.file-actions">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:729</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:699</note>
       </notes>
       <segment>
         <source>More actions for this file</source>
@@ -42407,7 +42415,7 @@
     </unit>
     <unit id="files.copy.pending">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:745</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:715</note>
       </notes>
       <segment>
         <source>The operation goes on in the background.</source>
@@ -42415,7 +42423,7 @@
     </unit>
     <unit id="files.moved">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:747</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:717</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> moved to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -42423,7 +42431,7 @@
     </unit>
     <unit id="files.copied">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:750</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:720</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> copied to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -42431,7 +42439,7 @@
     </unit>
     <unit id="files.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:760</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:730</note>
       </notes>
       <segment>
         <source>Deleting items</source>
@@ -42439,7 +42447,7 @@
     </unit>
     <unit id="files.delete.folder-many-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:875</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:845</note>
       </notes>
       <segment>
         <source>The folder holds more than <ph id="0" equiv="limit" disp="TYPE_TO_CONFIRM_ABOVE"/> items.</source>
@@ -42447,7 +42455,7 @@
     </unit>
     <unit id="files.delete.folder-one-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:877</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:847</note>
       </notes>
       <segment>
         <source>The folder holds 1 item.</source>
@@ -42455,7 +42463,7 @@
     </unit>
     <unit id="files.delete.folder-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:878</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:848</note>
       </notes>
       <segment>
         <source>The folder holds <ph id="0" equiv="count" disp="count"/> items.</source>
@@ -42463,7 +42471,7 @@
     </unit>
     <unit id="files.delete.mirror">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:895</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:865</note>
       </notes>
       <segment>
         <source>This repository mirrors its upstream: the mirror&apos;s next pass fetches again what it covers. To keep it out, narrow what the mirror covers.</source>
@@ -42471,7 +42479,7 @@
     </unit>
     <unit id="files.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:900</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:870</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="path" disp="shown"/>?</source>
@@ -42479,7 +42487,7 @@
     </unit>
     <unit id="files.delete.mirror-settings">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:905</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:875</note>
       </notes>
       <segment>
         <source>Change what the mirror covers</source>
@@ -42487,8 +42495,8 @@
     </unit>
     <unit id="files.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:913</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:923</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:883</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:893</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="shown"/> deleted.</source>
@@ -42496,7 +42504,7 @@
     </unit>
     <unit id="files.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:924</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:894</note>
       </notes>
       <segment>
         <source>The deletion failed. Some items may be gone.</source>
@@ -47732,7 +47740,7 @@
         <note category="location">src/app/features/repositories/repository-create.html:236,237</note>
         <note category="location">src/app/features/repositories/repository-detail.html:158</note>
         <note category="location">src/app/features/repositories/repository-detail.html:424</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1129</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1132</note>
       </notes>
       <segment>
         <source>Mirror</source>
@@ -50125,7 +50133,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:226,227</note>
         <note category="location">src/app/features/repositories/repository-detail.html:551,552</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1133</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1136</note>
       </notes>
       <segment>
         <source>Access details</source>
@@ -50272,7 +50280,7 @@
     <unit id="repo.detail.api.copy-request">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.ts:498</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1039</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1042</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:309</note>
       </notes>
       <segment>
@@ -50539,7 +50547,7 @@
     <unit id="upstream.heading">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:345,346</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1127</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1130</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:171</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:212,214</note>
       </notes>
@@ -50751,7 +50759,7 @@
     <unit id="repo.enable.confirm">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:826,828</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1884</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1887</note>
       </notes>
       <segment>
         <source>Enable repository</source>
@@ -50776,7 +50784,7 @@
     <unit id="repo.disable.confirm">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:830,832</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1878</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1881</note>
       </notes>
       <segment>
         <source>Disable repository</source>
@@ -50840,7 +50848,7 @@
     </unit>
     <unit id="wellknown.account.basic-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:365</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:368</note>
       </notes>
       <segment>
         <source>Username and password of <ph id="0" equiv="user" disp="remote.username"/></source>
@@ -50848,7 +50856,7 @@
     </unit>
     <unit id="upstream.auth.basic">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:366</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:369</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:190</note>
         <note category="location">src/app/features/upstream/upstream-account.ts:15</note>
       </notes>
@@ -50858,7 +50866,7 @@
     </unit>
     <unit id="upstream.auth.bearer">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:368</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:371</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:192</note>
         <note category="location">src/app/features/upstream/upstream-account.ts:16</note>
       </notes>
@@ -50868,7 +50876,7 @@
     </unit>
     <unit id="wellknown.account.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:370</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:373</note>
       </notes>
       <segment>
         <source>No account</source>
@@ -50876,7 +50884,7 @@
     </unit>
     <unit id="repo.settings.access-hint-remote">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:396</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:399</note>
       </notes>
       <segment>
         <source>What callers without access learn about the repository.</source>
@@ -50884,7 +50892,7 @@
     </unit>
     <unit id="repo.settings.access-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:397</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:400</note>
       </notes>
       <segment>
         <source>Which paths the repository admits, and what callers without access learn about it.</source>
@@ -50892,7 +50900,7 @@
     </unit>
     <unit id="repo.settings.index-hint-state">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:479</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:482</note>
       </notes>
       <segment>
         <source>The state of the repository&apos;s indexes.</source>
@@ -50900,7 +50908,7 @@
     </unit>
     <unit id="repo.settings.index-hint-both">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:481</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:484</note>
       </notes>
       <segment>
         <source>The state of the repository&apos;s indexes, and a rebuild.</source>
@@ -50908,7 +50916,7 @@
     </unit>
     <unit id="repo.settings.index-hint-rebuild">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:482</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:485</note>
       </notes>
       <segment>
         <source>A rebuild of the repository&apos;s indexes.</source>
@@ -50916,7 +50924,7 @@
     </unit>
     <unit id="repo.settings.reindex-running">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:527</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:530</note>
       </notes>
       <segment>
         <source>Reading the packages again</source>
@@ -50924,7 +50932,7 @@
     </unit>
     <unit id="repo.settings.npm-reindex-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:532</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:535</note>
       </notes>
       <segment>
         <source>Read the stored tarballs again after a fix of the tarball reader.</source>
@@ -50932,7 +50940,7 @@
     </unit>
     <unit id="repo.settings.nuget-reindex-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:533</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:536</note>
       </notes>
       <segment>
         <source>Read the stored packages again after a fix of the package reader.</source>
@@ -50940,7 +50948,7 @@
     </unit>
     <unit id="repo.no-copy.ahead">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:707</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:710</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:800,801</note>
       </notes>
       <segment>
@@ -50949,7 +50957,7 @@
     </unit>
     <unit id="archive-keys.no-user-id">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:750</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:753</note>
         <note category="location">src/app/shared/archive-keys.ts:127</note>
       </notes>
       <segment>
@@ -50958,7 +50966,7 @@
     </unit>
     <unit id="deb.upstream-keys.remove-title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:753</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:756</note>
       </notes>
       <segment>
         <source>Remove the upstream keys of <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -50966,7 +50974,7 @@
     </unit>
     <unit id="deb.upstream-keys.remove-text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:755</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:758</note>
       </notes>
       <segment>
         <source>The remote then stores what its upstream sends without checking its signature, and apt verifies it with the keys of each machine. A remote without keys cannot be a mirror or a member of a virtual repository.</source>
@@ -50974,7 +50982,7 @@
     </unit>
     <unit id="deb.upstream-keys.remove-confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:758</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:761</note>
       </notes>
       <segment>
         <source>Remove the keys</source>
@@ -50982,7 +50990,7 @@
     </unit>
     <unit id="deb.upstream-keys.removed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:789</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:792</note>
       </notes>
       <segment>
         <source>Upstream keys removed.</source>
@@ -50990,7 +50998,7 @@
     </unit>
     <unit id="repo.detail.api.copy-document">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1038</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1041</note>
       </notes>
       <segment>
         <source>Copy the stored document</source>
@@ -50998,8 +51006,8 @@
     </unit>
     <unit id="repo.edit.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1248</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1274</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1251</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1277</note>
       </notes>
       <segment>
         <source>Repository saved.</source>
@@ -51007,7 +51015,7 @@
     </unit>
     <unit id="repo.visibility.lower-managed-title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1398</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1401</note>
       </notes>
       <segment>
         <source>Lower the visibility of <ph id="0" equiv="repository" disp="stored.key"/>?</source>
@@ -51015,7 +51023,7 @@
     </unit>
     <unit id="repo.visibility.lower-managed-confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1400</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1403</note>
       </notes>
       <segment>
         <source>Lower the visibility</source>
@@ -51023,7 +51031,7 @@
     </unit>
     <unit id="repo.visibility.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1411</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1414</note>
       </notes>
       <segment>
         <source>Visibility saved.</source>
@@ -51031,7 +51039,7 @@
     </unit>
     <unit id="repo.malware.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1478</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1481</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded from this repository now.</source>
@@ -51039,7 +51047,7 @@
     </unit>
     <unit id="repo.malware.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1479</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1482</note>
       </notes>
       <segment>
         <source>This repository follows the installation&apos;s malware setting again.</source>
@@ -51047,7 +51055,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-mirror">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1503</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1506</note>
       </notes>
       <segment>
         <source>A mirror keeps every artifact it discovers.</source>
@@ -51055,7 +51063,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-installation">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1505</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1508</note>
       </notes>
       <segment>
         <source>The installation lets only checked artifacts be downloaded, and only a kept copy is checked.</source>
@@ -51063,7 +51071,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-malware">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1508</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1511</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded from this repository, and only a kept copy is checked.</source>
@@ -51071,7 +51079,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-signatures">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1511</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1514</note>
       </notes>
       <segment>
         <source>Only artifacts with a verified signature can be downloaded from this repository, and only a kept copy is verified.</source>
@@ -51079,7 +51087,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-images">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1515</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1518</note>
       </notes>
       <segment>
         <source>Only images scanned for vulnerabilities can be downloaded from this repository, and only a kept copy is scanned.</source>
@@ -51087,7 +51095,7 @@
     </unit>
     <unit id="repo.cache.store.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1532</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1535</note>
       </notes>
       <segment>
         <source>This repository keeps a copy of every downloaded artifact again.</source>
@@ -51095,7 +51103,7 @@
     </unit>
     <unit id="repo.cache.store.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1533</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1536</note>
       </notes>
       <segment>
         <source>This repository keeps no copy now: every download is fetched from the upstream.</source>
@@ -51103,7 +51111,7 @@
     </unit>
     <unit id="repo.vuln.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1572</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1575</note>
       </notes>
       <segment>
         <source>The vulnerability scanning of this repository is saved.</source>
@@ -51111,7 +51119,7 @@
     </unit>
     <unit id="repo.vuln.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1573</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1576</note>
       </notes>
       <segment>
         <source>This repository&apos;s versions are no longer checked for vulnerabilities.</source>
@@ -51119,7 +51127,7 @@
     </unit>
     <unit id="repo.links.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1635</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1638</note>
       </notes>
       <segment>
         <source>Large downloads of this repository may go by signed links again.</source>
@@ -51127,7 +51135,7 @@
     </unit>
     <unit id="repo.links.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1636</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1639</note>
       </notes>
       <segment>
         <source>Quader delivers every download of this repository itself now.</source>
@@ -51135,7 +51143,7 @@
     </unit>
     <unit id="repo.quota.removed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1675</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1678</note>
       </notes>
       <segment>
         <source>Storage quota of this repository removed.</source>
@@ -51143,7 +51151,7 @@
     </unit>
     <unit id="repo.quota.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1676</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1679</note>
       </notes>
       <segment>
         <source>Storage quota of this repository saved.</source>
@@ -51151,7 +51159,7 @@
     </unit>
     <unit id="delivery.saved-only-allowed-one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1715</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1718</note>
       </notes>
       <segment>
         <source>Saved. 1 stored package is allowed, and the repository delivers only what is allowed.</source>
@@ -51159,7 +51167,7 @@
     </unit>
     <unit id="delivery.saved-only-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1717</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1720</note>
       </notes>
       <segment>
         <source>Saved. <ph id="0" equiv="count" disp="allowed"/> stored packages are allowed, and the repository delivers only what is allowed.</source>
@@ -51167,7 +51175,7 @@
     </unit>
     <unit id="delivery.saved-only">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1719</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1722</note>
       </notes>
       <segment>
         <source>Saved. The repository delivers only what is allowed.</source>
@@ -51175,7 +51183,7 @@
     </unit>
     <unit id="delivery.saved-all">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1720</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1723</note>
       </notes>
       <segment>
         <source>Saved. The repository delivers everything except what is blocked.</source>
@@ -51183,7 +51191,7 @@
     </unit>
     <unit id="syncs.settings.saved-paused">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1742</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1745</note>
       </notes>
       <segment>
         <source>Saved. No sync of this repository starts a run until they are resumed.</source>
@@ -51191,7 +51199,7 @@
     </unit>
     <unit id="syncs.settings.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1743</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1746</note>
       </notes>
       <segment>
         <source>Saved. The syncs of this repository run at the new interval from their next run.</source>
@@ -51199,7 +51207,7 @@
     </unit>
     <unit id="repo.members.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1777</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1780</note>
       </notes>
       <segment>
         <source>Members saved.</source>
@@ -51207,7 +51215,7 @@
     </unit>
     <unit id="mirror.paused-notice">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1806</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1809</note>
       </notes>
       <segment>
         <source>Mirror paused.</source>
@@ -51215,7 +51223,7 @@
     </unit>
     <unit id="mirror.resumed-notice">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1806</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1809</note>
       </notes>
       <segment>
         <source>Mirror resumed.</source>
@@ -51223,7 +51231,7 @@
     </unit>
     <unit id="repo.disable.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1874</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1877</note>
       </notes>
       <segment>
         <source>Disable repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -51231,7 +51239,7 @@
     </unit>
     <unit id="repo.disable.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1876</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1879</note>
       </notes>
       <segment>
         <source>Clients can no longer download from it or publish to it, and virtual repositories skip it, until it is enabled again. Its content stays.</source>
@@ -51239,7 +51247,7 @@
     </unit>
     <unit id="repo.enable.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1882</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1885</note>
       </notes>
       <segment>
         <source>Enable repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -51247,7 +51255,7 @@
     </unit>
     <unit id="repo.enable.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1883</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1886</note>
       </notes>
       <segment>
         <source>Clients can download from it and publish to it again.</source>
@@ -51255,7 +51263,7 @@
     </unit>
     <unit id="repo.disable.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1922</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1925</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> disabled.</source>
@@ -51263,7 +51271,7 @@
     </unit>
     <unit id="repo.enable.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1923</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1926</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> enabled.</source>
@@ -51271,7 +51279,7 @@
     </unit>
     <unit id="repo.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1930</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1933</note>
         <note category="location">src/app/features/repositories/repository-list.ts:557</note>
       </notes>
       <segment>
@@ -51280,7 +51288,7 @@
     </unit>
     <unit id="repo.delete.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1932</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1935</note>
         <note category="location">src/app/features/repositories/repository-list.ts:559</note>
       </notes>
       <segment>
@@ -51289,7 +51297,7 @@
     </unit>
     <unit id="repo.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1934</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1937</note>
         <note category="location">src/app/features/repositories/repository-list.ts:561</note>
         <note category="location">src/app/features/repositories/shadowing-dialog.ts:133,135</note>
       </notes>
@@ -51299,7 +51307,7 @@
     </unit>
     <unit id="repo.move.choose">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1974</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1977</note>
       </notes>
       <segment>
         <source>Choose a project</source>
@@ -51307,7 +51315,7 @@
     </unit>
     <unit id="repo.move.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2014</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2017</note>
       </notes>
       <segment>
         <source>Move repository <ph id="0" equiv="key" disp="this.ref()"/> to project <ph id="1" equiv="project" disp="target"/>?</source>
@@ -51315,7 +51323,7 @@
     </unit>
     <unit id="repo.move.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2016</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2019</note>
       </notes>
       <segment>
         <source>The repository gets a new address; clients must switch to it. Policies, pins, virtual memberships and CI mappings that name it in this project stop applying, and the move is refused while any of them exists.</source>
@@ -51323,7 +51331,7 @@
     </unit>
     <unit id="repo.move.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2018</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2021</note>
       </notes>
       <segment>
         <source>Move repository</source>
@@ -51331,7 +51339,7 @@
     </unit>
     <unit id="repo.move.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2027</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2030</note>
       </notes>
       <segment>
         <source>Repository moved to project <ph id="0" equiv="project" disp="target"/>.</source>
@@ -51339,7 +51347,7 @@
     </unit>
     <unit id="repo.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2041</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2044</note>
         <note category="location">src/app/features/repositories/repository-list.ts:610</note>
       </notes>
       <segment>
@@ -51348,7 +51356,7 @@
     </unit>
     <unit id="repo.delete.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2046</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2049</note>
         <note category="location">src/app/features/repositories/repository-list.ts:600</note>
       </notes>
       <segment>
@@ -51357,7 +51365,7 @@
     </unit>
     <unit id="repo.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2051</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2054</note>
         <note category="location">src/app/features/repositories/repository-list.ts:497</note>
       </notes>
       <segment>
@@ -51366,7 +51374,7 @@
     </unit>
     <unit id="repo.gate.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2057</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2060</note>
       </notes>
       <segment>
         <source>Only artifacts with a verified signature can be downloaded from this repository now.</source>
@@ -51374,7 +51382,7 @@
     </unit>
     <unit id="repo.gate.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2060</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2063</note>
       </notes>
       <segment>
         <source>This repository serves artifacts whatever their signatures say again.</source>
@@ -51382,7 +51390,7 @@
     </unit>
     <unit id="repo.signatures.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2063</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2066</note>
       </notes>
       <segment>
         <source>Quader no longer fetches the upstream&apos;s signatures for this repository.</source>
@@ -51390,7 +51398,7 @@
     </unit>
     <unit id="repo.signatures.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2064</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2067</note>
       </notes>
       <segment>
         <source>Quader fetches the upstream&apos;s signatures for this repository again.</source>
@@ -52424,7 +52432,7 @@
     </unit>
     <unit id="repo.key.shape">
       <notes>
-        <note category="location">src/app/features/repositories/repository-model.ts:19</note>
+        <note category="location">src/app/features/repositories/repository-model.ts:18</note>
       </notes>
       <segment>
         <source>Use 2 to 64 lower-case letters and digits, with ., _, __ or - between them.</source>
@@ -52432,7 +52440,7 @@
     </unit>
     <unit id="repo.key.refused.conda">
       <notes>
-        <note category="location">src/app/features/repositories/repository-model.ts:37</note>
+        <note category="location">src/app/features/repositories/repository-model.ts:36</note>
       </notes>
       <segment>
         <source>conda reads an address that ends in a subdir such as noarch or linux-64 as that subdir of the channel before it, so a Conda repository&apos;s key is none of conda&apos;s subdirs.</source>
@@ -53024,7 +53032,7 @@
     </unit>
     <unit id="signing-key.state.primary">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:35</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:34</note>
       </notes>
       <segment>
         <source>Primary</source>
@@ -53032,7 +53040,7 @@
     </unit>
     <unit id="signing-key.state.next">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:37</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:36</note>
       </notes>
       <segment>
         <source>Next</source>
@@ -53040,7 +53048,7 @@
     </unit>
     <unit id="signing-key.state.withheld">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:39</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:38</note>
       </notes>
       <segment>
         <source>Withheld</source>
@@ -53048,7 +53056,7 @@
     </unit>
     <unit id="signing-key.state.retired">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:41</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:40</note>
       </notes>
       <segment>
         <source>Retired</source>
@@ -53056,7 +53064,7 @@
     </unit>
     <unit id="signing-keys.promote.span.co-sign.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:71</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:70</note>
       </notes>
       <segment>
         <source>Both keys have signed for less than a day.</source>
@@ -53064,7 +53072,7 @@
     </unit>
     <unit id="signing-keys.promote.span.co-sign.one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:72</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:71</note>
       </notes>
       <segment>
         <source>Both keys have signed for 1 day.</source>
@@ -53072,7 +53080,7 @@
     </unit>
     <unit id="signing-keys.promote.span.co-sign">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:73</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:72</note>
       </notes>
       <segment>
         <source>Both keys have signed for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -53080,7 +53088,7 @@
     </unit>
     <unit id="signing-keys.promote.span.announce.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:75</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:74</note>
       </notes>
       <segment>
         <source>The key file has announced the next key for less than a day.</source>
@@ -53088,7 +53096,7 @@
     </unit>
     <unit id="signing-keys.promote.span.announce.one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:76</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:75</note>
       </notes>
       <segment>
         <source>The key file has announced the next key for 1 day.</source>
@@ -53096,7 +53104,7 @@
     </unit>
     <unit id="signing-keys.promote.span.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:77</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:76</note>
       </notes>
       <segment>
         <source>The key file has announced the next key for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -53104,7 +53112,7 @@
     </unit>
     <unit id="signing-key.state.primary.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:83</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:82</note>
       </notes>
       <segment>
         <source>Signs every index and is served to clients.</source>
@@ -53112,7 +53120,7 @@
     </unit>
     <unit id="signing-keys.state.next.co-sign">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:86</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:85</note>
       </notes>
       <segment>
         <source>Co-signs every index and is served to clients, until it is promoted or removed.</source>
@@ -53120,7 +53128,7 @@
     </unit>
     <unit id="signing-keys.state.next.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:87</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:86</note>
       </notes>
       <segment>
         <source>Is served to clients beside the primary key and signs nothing, until it is promoted or removed.</source>
@@ -53128,7 +53136,7 @@
     </unit>
     <unit id="signing-key.state.withheld.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:89</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:88</note>
       </notes>
       <segment>
         <source>A restore withheld this key. It neither signs nor is served; its private key is kept until you confirm the retirement or reinstate it.</source>
@@ -53136,7 +53144,7 @@
     </unit>
     <unit id="signing-key.state.retired.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:91</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:90</note>
       </notes>
       <segment>
         <source>Neither signs nor is served; its private key is erased. The certificate stays as the record of what signed.</source>
@@ -53144,7 +53152,7 @@
     </unit>
     <unit id="signing-key.err.in-use">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:104</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:103</note>
       </notes>
       <segment>
         <source>This key is already known to Quader, in this or another repository, in some state. A retired or withheld key cannot come back by import.</source>
@@ -53152,7 +53160,7 @@
     </unit>
     <unit id="signing-key.err.unsupported.rsa">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:107</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:106</note>
       </notes>
       <segment>
         <source>Quader cannot use this key. It needs an RSA private key of 2048 to 8192 bits in PEM, as PKCS#1 or PKCS#8; an encrypted PKCS#8 key needs PBKDF2 of at most 1,000,000 iterations and AES-CBC, and its passphrase.</source>
@@ -53160,7 +53168,7 @@
     </unit>
     <unit id="signing-key.err.unsupported">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:108</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:107</note>
       </notes>
       <segment>
         <source>Quader cannot use this key. It needs an EdDSALegacy (Ed25519) or RSA primary key of at least 3072 bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.</source>
@@ -53168,7 +53176,7 @@
     </unit>
     <unit id="signing-keys.err.state">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:110</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:109</note>
       </notes>
       <segment>
         <source>The key is not in a state that allows this, or there is no next key to promote. The list shows the keys as they are now.</source>
@@ -53176,7 +53184,7 @@
     </unit>
     <unit id="signing-keys.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:132,134</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:131,133</note>
       </notes>
       <segment>
         <source>Signing keys</source>
@@ -53184,7 +53192,7 @@
     </unit>
     <unit id="signing-keys.intro">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:140,142</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:139,141</note>
       </notes>
       <segment>
         <source> Every index of this repository is signed. Clients trust the key through the key file the setup snippet installs. To change the key without breaking clients, create a next key, let the clients replace their key file while both keys sign, then promote the next key. </source>
@@ -53192,7 +53200,7 @@
     </unit>
     <unit id="signing-keys.intro.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:146,149</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:145,148</note>
       </notes>
       <segment>
         <source> Every index of this repository is signed by its primary key alone. To change the key, create a next key: the key file then announces it beside the primary key. Clients that keep the key in a file fetch the file again before you promote the next key; a client that holds only the old key fails to update after the promotion. </source>
@@ -53200,7 +53208,7 @@
     </unit>
     <unit id="signing-keys.no-primary">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:155,157</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:154,156</note>
       </notes>
       <segment>
         <source> This repository has no primary key, so its builds publish nothing and the last published indexes stay served. Reinstate a withheld key, or create a next key and promote it. </source>
@@ -53208,7 +53216,7 @@
     </unit>
     <unit id="signing-keys.withheld-note">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:164,166</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:163,165</note>
       </notes>
       <segment>
         <source> A restore withheld a key because the journal records its retirement. Confirm the retirement to erase the private key, or reinstate the key if the entry is wrong. </source>
@@ -53216,7 +53224,7 @@
     </unit>
     <unit id="signing-keys.overlap">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:172</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:171</note>
       </notes>
       <segment>
         <source>Both keys sign since</source>
@@ -53224,7 +53232,7 @@
     </unit>
     <unit id="signing-keys.overlap-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:172,174</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:171,173</note>
       </notes>
       <segment>
         <source>Quader cannot know which clients replaced their key file. A client that holds only the old key fails to update after the promotion.</source>
@@ -53232,7 +53240,7 @@
     </unit>
     <unit id="signing-keys.announced">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:174</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:173</note>
       </notes>
       <segment>
         <source>The next key is announced since</source>
@@ -53240,7 +53248,7 @@
     </unit>
     <unit id="signing-keys.announced-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:174,177</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:173,176</note>
       </notes>
       <segment>
         <source>Quader cannot know which clients fetched the key file again. A client that holds only the old key fails to update after the promotion.</source>
@@ -53248,7 +53256,7 @@
     </unit>
     <unit id="signing-keys.refetch">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:179,180</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:178,179</note>
       </notes>
       <segment>
         <source>Each client fetches the key file again with this command; zypper also imports it.</source>
@@ -53256,7 +53264,7 @@
     </unit>
     <unit id="signing-keys.promote">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:224,225</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:223,224</note>
       </notes>
       <segment>
         <source>Promote</source>
@@ -53264,7 +53272,7 @@
     </unit>
     <unit id="signing-keys.remove">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:225,226</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:224,225</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -53272,7 +53280,7 @@
     </unit>
     <unit id="signing-keys.reinstate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:227,228</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:226,227</note>
       </notes>
       <segment>
         <source>Reinstate</source>
@@ -53280,7 +53288,7 @@
     </unit>
     <unit id="signing-keys.confirm-retirement">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:228,230</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:227,229</note>
       </notes>
       <segment>
         <source>Confirm retirement</source>
@@ -53288,7 +53296,7 @@
     </unit>
     <unit id="signing-keys.next.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:258,260</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:257,259</note>
       </notes>
       <segment>
         <source>Next key</source>
@@ -53296,7 +53304,7 @@
     </unit>
     <unit id="signing-keys.next.exists">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:261,263</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:260,262</note>
       </notes>
       <segment>
         <source> A next key exists. Promote it or remove it before you create another. </source>
@@ -53304,7 +53312,7 @@
     </unit>
     <unit id="signing-keys.next.intro">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:266,268</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:265,267</note>
       </notes>
       <segment>
         <source> Creating a next key starts the overlap: from the next build both keys sign every index. </source>
@@ -53312,7 +53320,7 @@
     </unit>
     <unit id="signing-keys.next.intro.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:270,272</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:269,271</note>
       </notes>
       <segment>
         <source> Creating a next key announces it: from the next build the key file serves it beside the primary key. It signs once you promote it. </source>
@@ -53320,7 +53328,7 @@
     </unit>
     <unit id="signing-keys.generate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:276,277</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:275,276</note>
       </notes>
       <segment>
         <source> Generate a next key </source>
@@ -53328,7 +53336,7 @@
     </unit>
     <unit id="signing-keys.import">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:279,280</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:278,279</note>
       </notes>
       <segment>
         <source> Import a key </source>
@@ -53336,7 +53344,7 @@
     </unit>
     <unit id="signing-keys.import.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:298,299</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:297,298</note>
       </notes>
       <segment>
         <source> For an archive whose clients already trust a key. It is sent once over this connection and sealed on the server; it is never shown again. </source>
@@ -53344,7 +53352,7 @@
     </unit>
     <unit id="signing-keys.import.pass">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:306,308</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:305,307</note>
       </notes>
       <segment>
         <source>Passphrase</source>
@@ -53352,7 +53360,7 @@
     </unit>
     <unit id="signing-keys.import.pass-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:317,319</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:316,318</note>
       </notes>
       <segment>
         <source> Only if the key is protected. It is used once and never stored. </source>
@@ -53360,7 +53368,7 @@
     </unit>
     <unit id="signing-keys.import.submit">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:321,322</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:320,321</note>
       </notes>
       <segment>
         <source> Import as next key </source>
@@ -53368,7 +53376,7 @@
     </unit>
     <unit id="signing-keys.loading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:329,331</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:328,330</note>
       </notes>
       <segment>
         <source>Loading the keys.</source>
@@ -53376,7 +53384,7 @@
     </unit>
     <unit id="signing-keys.key-file">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:426</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:423</note>
       </notes>
       <segment>
         <source>Key file</source>
@@ -53384,7 +53392,7 @@
     </unit>
     <unit id="signing-keys.copy-key-file">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:426</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:423</note>
       </notes>
       <segment>
         <source>Copy the key file&apos;s address</source>
@@ -53392,7 +53400,7 @@
     </unit>
     <unit id="signing-keys.key-file.public-key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:430</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:427</note>
       </notes>
       <segment>
         <source>Public key file</source>
@@ -53400,7 +53408,7 @@
     </unit>
     <unit id="signing-keys.copy-key-file.public-key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:430</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:427</note>
       </notes>
       <segment>
         <source>Copy the public key file&apos;s address</source>
@@ -53408,7 +53416,7 @@
     </unit>
     <unit id="signing-keys.key-file.primary">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:437</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:434</note>
       </notes>
       <segment>
         <source>Key file of the primary key</source>
@@ -53416,7 +53424,7 @@
     </unit>
     <unit id="signing-keys.copy-key-file.primary">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:437</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:434</note>
       </notes>
       <segment>
         <source>Copy the address of the primary key&apos;s file</source>
@@ -53424,7 +53432,7 @@
     </unit>
     <unit id="signing-keys.key-file.next">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:438</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:435</note>
       </notes>
       <segment>
         <source>Key file of the next key</source>
@@ -53432,7 +53440,7 @@
     </unit>
     <unit id="signing-keys.copy-key-file.next">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:438</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:435</note>
       </notes>
       <segment>
         <source>Copy the address of the next key&apos;s file</source>
@@ -53440,7 +53448,7 @@
     </unit>
     <unit id="signing-keys.import.key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:441</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:438</note>
       </notes>
       <segment>
         <source>Armored secret key</source>
@@ -53448,7 +53456,7 @@
     </unit>
     <unit id="signing-keys.import.key.pem">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:442</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:439</note>
       </notes>
       <segment>
         <source>PEM private key</source>
@@ -53456,7 +53464,7 @@
     </unit>
     <unit id="signing-keys.public-key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:463</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:460</note>
       </notes>
       <segment>
         <source>Public key</source>
@@ -53464,7 +53472,7 @@
     </unit>
     <unit id="signing-keys.certificate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:463</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:460</note>
       </notes>
       <segment>
         <source>Public certificate</source>
@@ -53472,7 +53480,7 @@
     </unit>
     <unit id="signing-keys.copy-public-key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:467</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:464</note>
       </notes>
       <segment>
         <source>Copy public key</source>
@@ -53480,7 +53488,7 @@
     </unit>
     <unit id="signing-keys.copy-certificate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:468</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:465</note>
       </notes>
       <segment>
         <source>Copy public certificate</source>
@@ -53488,7 +53496,7 @@
     </unit>
     <unit id="signing-keys.origin.imported">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:474</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:471</note>
       </notes>
       <segment>
         <source>Imported</source>
@@ -53496,7 +53504,7 @@
     </unit>
     <unit id="signing-keys.origin.generated">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:475</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:472</note>
       </notes>
       <segment>
         <source>Generated</source>
@@ -53504,7 +53512,7 @@
     </unit>
     <unit id="signing-keys.caption">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:476</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:473</note>
       </notes>
       <segment>
         <source>Signing keys of this repository</source>
@@ -53512,7 +53520,7 @@
     </unit>
     <unit id="signing-keys.col.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:478</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:475</note>
       </notes>
       <segment>
         <source>Key created</source>
@@ -53520,7 +53528,7 @@
     </unit>
     <unit id="signing-keys.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:479</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:476</note>
       </notes>
       <segment>
         <source>State</source>
@@ -53528,7 +53536,7 @@
     </unit>
     <unit id="signing-keys.col.type">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:480</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:477</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -53536,7 +53544,7 @@
     </unit>
     <unit id="signing-keys.col.origin">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:481</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:478</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -53544,7 +53552,7 @@
     </unit>
     <unit id="signing-keys.col.since">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:482</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:479</note>
       </notes>
       <segment>
         <source>In this state since</source>
@@ -53552,7 +53560,7 @@
     </unit>
     <unit id="signing-keys.col.actions">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:484</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:481</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -53560,7 +53568,7 @@
     </unit>
     <unit id="signing-keys.actions-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:537</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:530</note>
       </notes>
       <segment>
         <source>Actions for the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
@@ -53568,7 +53576,7 @@
     </unit>
     <unit id="hash.mix-fingerprint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:548</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:541</note>
       </notes>
       <segment>
         <source>Fingerprint in Mix</source>
@@ -53576,7 +53584,7 @@
     </unit>
     <unit id="signing-keys.fingerprints-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:555</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:548</note>
       </notes>
       <segment>
         <source>Fingerprint of the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
@@ -53584,7 +53592,7 @@
     </unit>
     <unit id="signing-keys.done.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:613</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:606</note>
       </notes>
       <segment>
         <source>The next key was created. Both keys sign from the next build.</source>
@@ -53592,7 +53600,7 @@
     </unit>
     <unit id="signing-keys.done.created.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:614</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:607</note>
       </notes>
       <segment>
         <source>The next key was created. The key file announces it from the next build.</source>
@@ -53600,7 +53608,7 @@
     </unit>
     <unit id="signing-keys.done.imported">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:641</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:634</note>
       </notes>
       <segment>
         <source>The key was imported as the next key. Both keys sign from the next build.</source>
@@ -53608,7 +53616,7 @@
     </unit>
     <unit id="signing-keys.done.imported.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:642</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:635</note>
       </notes>
       <segment>
         <source>The key was imported as the next key. The key file announces it from the next build.</source>
@@ -53616,7 +53624,7 @@
     </unit>
     <unit id="signing-keys.promote.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:654</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:647</note>
       </notes>
       <segment>
         <source>Promote the next key</source>
@@ -53624,7 +53632,7 @@
     </unit>
     <unit id="signing-keys.promote.line1">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:656</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:649</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, becomes the primary key. The old primary key is retired: it stops signing, leaves the key file clients fetch and its private key is erased.</source>
@@ -53632,7 +53640,7 @@
     </unit>
     <unit id="signing-keys.promote.line2">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:658</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:651</note>
       </notes>
       <segment>
         <source>A client that never replaced its key file fails to update from then on.</source>
@@ -53640,7 +53648,7 @@
     </unit>
     <unit id="signing-keys.promote.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:660</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:653</note>
       </notes>
       <segment>
         <source>Promote</source>
@@ -53648,7 +53656,7 @@
     </unit>
     <unit id="signing-keys.done.promoted">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:665</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:658</note>
       </notes>
       <segment>
         <source>The key was promoted.</source>
@@ -53656,7 +53664,7 @@
     </unit>
     <unit id="signing-keys.confirm.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:675</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:668</note>
       </notes>
       <segment>
         <source>Confirm the retirement of the key</source>
@@ -53664,7 +53672,7 @@
     </unit>
     <unit id="signing-keys.remove.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:676</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:669</note>
       </notes>
       <segment>
         <source>Remove the next key</source>
@@ -53672,7 +53680,7 @@
     </unit>
     <unit id="signing-keys.confirm.line1">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:679</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:672</note>
       </notes>
       <segment>
         <source>The key created <ph id="0" equiv="date" disp="keyDate(k)"/> is retired and its private key is erased. This cannot be undone.</source>
@@ -53680,7 +53688,7 @@
     </unit>
     <unit id="signing-keys.remove.line1">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:680</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:673</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, stops signing and leaves the key file clients fetch. Its private key is erased and the key cannot be imported again.</source>
@@ -53688,7 +53696,7 @@
     </unit>
     <unit id="signing-keys.confirm.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:683</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:676</note>
       </notes>
       <segment>
         <source>Retire the key</source>
@@ -53696,7 +53704,7 @@
     </unit>
     <unit id="signing-keys.remove.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:684</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:677</note>
       </notes>
       <segment>
         <source>Remove the key</source>
@@ -53704,7 +53712,7 @@
     </unit>
     <unit id="signing-keys.done.retired">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:689</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:682</note>
       </notes>
       <segment>
         <source>The key was retired.</source>
@@ -53712,7 +53720,7 @@
     </unit>
     <unit id="signing-keys.done.reinstated">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:697</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:690</note>
       </notes>
       <segment>
         <source>The key was reinstated.</source>
@@ -67556,8 +67564,8 @@
     <unit id="malware.settings.only-checked">
       <notes>
         <note category="location">src/app/features/settings/malware-settings.html:28,29</note>
-        <note category="location">src/app/features/settings/malware-settings.ts:227</note>
-        <note category="location">src/app/features/settings/malware-settings.ts:389</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:228</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:390</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded</source>
@@ -67598,7 +67606,7 @@
     <unit id="malware.settings.scanning">
       <notes>
         <note category="location">src/app/features/settings/malware-settings.html:63</note>
-        <note category="location">src/app/features/settings/malware-settings.ts:230</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:231</note>
       </notes>
       <segment>
         <source>Scanning</source>
@@ -67648,7 +67656,7 @@
     <unit id="malware.rescan.confirm">
       <notes>
         <note category="location">src/app/features/settings/malware-settings.html:106,109</note>
-        <note category="location">src/app/features/settings/malware-settings.ts:415</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:416</note>
       </notes>
       <segment>
         <source>Scan everything again</source>
@@ -67825,7 +67833,7 @@
     </unit>
     <unit id="malware.settings.only-checked-note">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:228</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:229</note>
       </notes>
       <segment>
         <source>Artifacts that are not checked yet wait for their scan; artifacts that could not be checked are refused until an instance auditor releases them under Security audit › Malware.</source>
@@ -67833,7 +67841,7 @@
     </unit>
     <unit id="malware.settings.backlog-note">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:231</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:232</note>
       </notes>
       <segment>
         <source>Under the switch, an artifact without a verdict waits for its scan when it is downloaded; one that could not be checked is refused.</source>
@@ -67841,7 +67849,7 @@
     </unit>
     <unit id="malware.settings.backlog-uncounted">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:322</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:323</note>
       </notes>
       <segment>
         <source>Quader has not counted yet how many artifacts have no verdict or could not be checked. They will wait or be refused until they are scanned or released.</source>
@@ -67849,7 +67857,7 @@
     </unit>
     <unit id="malware.settings.backlog-unchecked-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:331</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:332</note>
       </notes>
       <segment>
         <source>1 artifact has no verdict yet</source>
@@ -67857,7 +67865,7 @@
     </unit>
     <unit id="malware.settings.backlog-unchecked">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:332</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:333</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> artifacts have no verdict yet</source>
@@ -67865,7 +67873,7 @@
     </unit>
     <unit id="malware.settings.backlog-not-checkable-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:335</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:336</note>
       </notes>
       <segment>
         <source>1 could not be checked</source>
@@ -67873,7 +67881,7 @@
     </unit>
     <unit id="malware.settings.backlog-not-checkable">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:336</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:337</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="m"/> could not be checked</source>
@@ -67881,7 +67889,7 @@
     </unit>
     <unit id="malware.settings.backlog-question">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:337</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:338</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="unchecked" disp="first"/> and <ph id="1" equiv="notCheckable" disp="second"/>. They will wait or be refused until they are scanned or released.</source>
@@ -67889,7 +67897,7 @@
     </unit>
     <unit id="malware.settings.confirm-title">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:348</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:349</note>
       </notes>
       <segment>
         <source>Let only checked artifacts be downloaded?</source>
@@ -67897,7 +67905,7 @@
     </unit>
     <unit id="malware.settings.confirm">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:350</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:351</note>
       </notes>
       <segment>
         <source>Switch on</source>
@@ -67905,7 +67913,7 @@
     </unit>
     <unit id="malware.settings.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:361</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:362</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded now.</source>
@@ -67913,7 +67921,7 @@
     </unit>
     <unit id="malware.settings.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:362</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:363</note>
       </notes>
       <segment>
         <source>Artifacts that are not checked can be downloaded again.</source>
@@ -67921,7 +67929,7 @@
     </unit>
     <unit id="malware.rescan.title">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:411</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:412</note>
       </notes>
       <segment>
         <source>Scan every artifact again?</source>
@@ -67929,7 +67937,7 @@
     </unit>
     <unit id="malware.rescan.text">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:413</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:414</note>
       </notes>
       <segment>
         <source>Every verdict is scanned again with the signature database in use, after the work that waits. Each verdict stays in force until its new scan.</source>
@@ -67937,7 +67945,7 @@
     </unit>
     <unit id="malware.rescan.done-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:425</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:426</note>
       </notes>
       <segment>
         <source>1 verdict is marked to be scanned again.</source>
@@ -67945,7 +67953,7 @@
     </unit>
     <unit id="malware.rescan.done">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:426</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:427</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> verdicts are marked to be scanned again.</source>
@@ -89329,7 +89337,7 @@
     </unit>
     <unit id="vuln.sources.caption">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:466</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:475</note>
       </notes>
       <segment>
         <source>Advisory sources</source>
@@ -89337,7 +89345,7 @@
     </unit>
     <unit id="vuln.sources.empty">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:467</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:476</note>
       </notes>
       <segment>
         <source>There is no advisory source yet.</source>
@@ -89345,7 +89353,7 @@
     </unit>
     <unit id="vuln.sources.copy">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:468</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:477</note>
       </notes>
       <segment>
         <source>Copy the commands</source>
@@ -89353,7 +89361,7 @@
     </unit>
     <unit id="vuln.sources.database-fill">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:469</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:478</note>
       </notes>
       <segment>
         <source>Fill the repository of the image database</source>
@@ -89361,7 +89369,7 @@
     </unit>
     <unit id="vuln.sources.database-fill-hint-grype">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:472</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:481</note>
       </notes>
       <segment>
         <source>Grype&apos;s database comes from a generic local repository of this installation. Where the task does not fetch it from the publisher, download the listing and the archive it names on a connected machine, then upload the archive and, last, the listing.</source>
@@ -89369,7 +89377,7 @@
     </unit>
     <unit id="vuln.sources.database-fill-hint">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:473</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:482</note>
       </notes>
       <segment>
         <source>The image database comes from a local repository of this installation, which makes no request for it. Copy the database into it with oras, from a machine that reaches both the publisher and this installation, or in two steps through a file.</source>
@@ -89377,7 +89385,7 @@
     </unit>
     <unit id="vuln.sources.col-source">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:483</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:492</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -89385,7 +89393,7 @@
     </unit>
     <unit id="vuln.sources.col-mode">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:484</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:493</note>
       </notes>
       <segment>
         <source>Mode</source>
@@ -89393,7 +89401,7 @@
     </unit>
     <unit id="vuln.sources.help-mode">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:484</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:493</note>
       </notes>
       <segment>
         <source>online reads the public archive, repository reads a mirror repository, off stops the sync and keeps the data as it was.</source>
@@ -89401,7 +89409,7 @@
     </unit>
     <unit id="vuln.sources.col-state">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:485</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:494</note>
       </notes>
       <segment>
         <source>State</source>
@@ -89409,7 +89417,7 @@
     </unit>
     <unit id="vuln.sources.help-state">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:485</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:494</note>
       </notes>
       <segment>
         <source>Stale means the last successful sync is older than the configured limit.</source>
@@ -89417,7 +89425,7 @@
     </unit>
     <unit id="vuln.sources.col-synced">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:486</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:495</note>
       </notes>
       <segment>
         <source>Last sync</source>
@@ -89425,7 +89433,7 @@
     </unit>
     <unit id="vuln.sources.col-failures">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:488</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:497</note>
       </notes>
       <segment>
         <source>Failures</source>
@@ -89433,7 +89441,7 @@
     </unit>
     <unit id="vuln.sources.help-failures">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:489</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:498</note>
       </notes>
       <segment>
         <source>The count of consecutive failed runs and the error of the last one.</source>
@@ -89441,7 +89449,7 @@
     </unit>
     <unit id="vuln.sources.col-records">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:491</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:500</note>
       </notes>
       <segment>
         <source>Records</source>
@@ -89449,7 +89457,7 @@
     </unit>
     <unit id="vuln.sources.col-rejected">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:492</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:501</note>
       </notes>
       <segment>
         <source>Rejected</source>
@@ -89457,7 +89465,7 @@
     </unit>
     <unit id="vuln.sources.help-rejected">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:492</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:501</note>
       </notes>
       <segment>
         <source>Records of the last run that were rejected: they failed validation or crossed the size or compression limit of a record. Below it, the count of the last full sync, which an incremental run does not change. A rejected record that was stored before keeps its stored copy.</source>
@@ -89465,7 +89473,7 @@
     </unit>
     <unit id="vuln.sources.col-unevaluable">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:493</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:502</note>
       </notes>
       <segment>
         <source>Unevaluable</source>
@@ -89473,7 +89481,7 @@
     </unit>
     <unit id="vuln.sources.help-unevaluable">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:493</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:502</note>
       </notes>
       <segment>
         <source>Affected ranges Quader cannot compare with a version; a version they name is not flagged by them.</source>
@@ -89481,7 +89489,7 @@
     </unit>
     <unit id="vuln.sources.col-next">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:494</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:503</note>
       </notes>
       <segment>
         <source>Next run</source>
@@ -89489,7 +89497,7 @@
     </unit>
     <unit id="vuln.sources.mode-online">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:512</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:521</note>
       </notes>
       <segment>
         <source>Online</source>
@@ -89497,7 +89505,7 @@
     </unit>
     <unit id="vuln.sources.mode-repository">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:514</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:523</note>
       </notes>
       <segment>
         <source>Mirror repository</source>
@@ -89505,7 +89513,7 @@
     </unit>
     <unit id="vuln.sources.mode-off">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:516</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:525</note>
       </notes>
       <segment>
         <source>Off</source>
@@ -89513,7 +89521,7 @@
     </unit>
     <unit id="vuln.sources.error.unknown">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:529</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:538</note>
       </notes>
       <segment>
         <source>The last run failed.</source>
@@ -89521,7 +89529,7 @@
     </unit>
     <unit id="vuln.sources.queued">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:555</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:564</note>
       </notes>
       <segment>
         <source>The run is queued. Reload the page to see its result.</source>

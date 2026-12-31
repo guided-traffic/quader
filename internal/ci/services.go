@@ -5,6 +5,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/ci/subject"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -63,10 +64,35 @@ type SnippetRequest struct {
 	// plan and apply. "delegation:<id>" names a mapping of that delegation's tier, for its delegate (R-CI-027). Empty for a
 	// mapping of the system or the project's tier.
 	Tier string
-	// Registry names the host the request's endpoint binds to a repository and the variable a Terraform client
-	// reads that host's token from (formats/terraform.md R-TF-009, ADR-346): "" for a repository bound to no host,
-	// and no variable for a host with a port. The handler sets it; nil binds nothing.
-	Registry func(qname.Repo) (host, tokenVariable string)
+	// Hosts answers where the job reaches the installation, or why no host can be named ([HostUnknown]); asked once the mapping is found.
+	Hosts func() (SnippetHosts, error)
+}
+
+// SnippetHosts are the hosts a snippet names (endpoints.md R-EP-005, Q-EP-65420): each the base URL, without a trailing slash, of an
+// endpoint that serves the family and takes the job's CI token.
+type SnippetHosts struct {
+	// Exchange is the base URL of the token exchange, the job's QUADER_URL.
+	Exchange string
+	// API is the base URL of the management API: the revocation of the token and the Terraform provider's endpoint. "" where no endpoint
+	// that can be named takes the token there: the token then ends with its lifetime.
+	API string
+	// Registry answers where the job's client reaches a repository; the zero name stands for one the reader fills in.
+	Registry func(qname.Repo) (SnippetRegistry, error)
+}
+
+// SnippetRegistry is where a client reaches one repository.
+type SnippetRegistry struct {
+	BaseURL string
+	// ReadOnly says that the endpoint serves under exposure rules and takes no publish (R-EP-012).
+	ReadOnly bool
+	// Host is the host the endpoint binds to the repository and TokenVariable the variable a Terraform client reads that host's token
+	// from (formats/terraform.md R-TF-009, ADR-346): "" for a repository bound to no host, and no variable for a host with a port.
+	Host, TokenVariable string
+}
+
+// HostUnknown is the 409 of a snippet for which no host can be named: what names what the job needs.
+func HostUnknown(what string) error {
+	return errs.E(errs.Conflict, errs.CodeCIHostUnknown, "No host that serves "+what+" and takes the token of a CI job can be named here.")
 }
 
 // Issuers is the issuer and signing-key service (R-CI-001, R-CI-002, R-CI-003, R-CI-005, Q-CI-16),

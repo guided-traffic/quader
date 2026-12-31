@@ -369,7 +369,7 @@ func TestR_SIG_034_TheMemberSignatures(t *testing.T) {
 	})
 	t.Run("R-SIG-034 a version and each of its files carry the badge, read in one call", func(t *testing.T) {
 		before := len(st.viewQueries)
-		out := versionOf("https://quader.example.com", in.detail)
+		out := versionOf(oneBase("https://quader.example.com"), in.detail)
 		if err := on.addSignatureStatus(context.Background(), in.detail, &out); err != nil {
 			t.Fatal(err)
 		}
@@ -418,7 +418,7 @@ func TestR_SIG_034_EveryAnswerWithTheBadgesStateSaysWhyItIsUntrusted(t *testing.
 		file := items.Item{ID: 71, Repository: local, Kind: items.KindFile, Digest: tgz, Path: "ui/-/ui-1.0.0.tgz", CreatedAt: sigT0()}
 
 		member, err := s.signatureMember(ctx, local, file)
-		version := versionOf("https://quader.example.com", in.detail)
+		version := versionOf(oneBase("https://quader.example.com"), in.detail)
 		rows, err2 := s.versionListSignatures(ctx, "ui", []view.VersionSummary{{Version: "1.0.0", Repositories: []qname.Repo{local}}})
 		report, err3 := s.versionSignatureReport(ctx, sv, in, &local, sigReads{})
 		fileReport, err4 := s.fileSignatureReport(ctx, sv, local, file)

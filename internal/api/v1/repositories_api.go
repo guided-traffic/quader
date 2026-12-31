@@ -151,6 +151,8 @@ type repositoryRep struct {
 	// the endpoint's base URL when it has one; only the read of one repository carries it, and only when a host is bound
 	// (formats/terraform.md R-TF-013, Q-REPO-533).
 	BoundHost string `json:"boundHost,omitempty"`
+	// Addresses are the client addresses, as the list and the consumer view name them, each on the host that serves it (Q-EP-65420).
+	Addresses []string `json:"addresses"`
 }
 
 // MarshalJSON renders the document by its own MarshalJSON (a remote reads back without include and exclude patterns,
@@ -175,9 +177,10 @@ func (r repositoryRep) MarshalJSON() ([]byte, error) {
 		ManagedBy         *gen.ManagedBy                   `json:"managedBy,omitempty"`
 		TermsConfirmation *gen.RepositoryTermsConfirmation `json:"termsConfirmation,omitempty"`
 		BoundHost         string                           `json:"boundHost,omitempty"`
+		Addresses         []string                         `json:"addresses"`
 	}{
 		r.Project, r.Lifecycle, r.CreatedAt, r.UpdatedAt, r.LastActivityAt, r.AvatarURL, r.Warnings, r.CredentialCheck, r.ManagedBy,
-		r.TermsConfirmation, r.BoundHost,
+		r.TermsConfirmation, r.BoundHost, r.Addresses,
 	})
 	if err != nil {
 		return nil, err
@@ -194,12 +197,12 @@ func (r repositoryRep) MarshalJSON() ([]byte, error) {
 
 // readOnlyMembers are the members of the representation that the server adds.
 func readOnlyMembers() []string {
-	return []string{"lifecycle", "createdAt", "updatedAt", "lastActivityAt", "avatarUrl", "warnings", "credentialCheck", "managedBy", "termsConfirmation", "boundHost"}
+	return []string{"lifecycle", "createdAt", "updatedAt", "lastActivityAt", "avatarUrl", "warnings", "credentialCheck", "managedBy", "termsConfirmation", "boundHost", "addresses"}
 }
 
 // toRep renders a stored repository. A caller without repositories:read-config
 // does not see the notes (R-REPO-004). icon is the digest of the repository's icon, "" without one; withWarnings adds the findings of a write.
-func toRep(st repository.Stored, icon string, notes, withWarnings bool) repositoryRep {
+func toRep(bases addressBases, st repository.Stored, icon string, notes, withWarnings bool) repositoryRep {
 	d := st.Document
 	if !notes {
 		d = d.WithoutAdminNotes()
@@ -207,7 +210,7 @@ func toRep(st repository.Stored, icon string, notes, withWarnings bool) reposito
 	rep := repositoryRep{
 		Document: d, Project: optString(st.Repository.Name.Project), Lifecycle: string(st.Repository.Lifecycle),
 		CreatedAt: st.Repository.CreatedAt.UTC(), UpdatedAt: st.Repository.UpdatedAt.UTC(),
-		AvatarURL: repositoryAvatarURL(st.Repository.Name, icon),
+		AvatarURL: repositoryAvatarURL(st.Repository.Name, icon), Addresses: bases.addresses(st.Repository.Name, st.Document),
 	}
 	if t := st.Repository.LastActivityAt; !t.IsZero() {
 		u := t.UTC()
@@ -243,16 +246,6 @@ func protocolBase(format string) string {
 	return ""
 }
 
-// addresses are the client addresses of a repository on the public base URL.
-func addresses(base string, name qname.Repo, d repository.Document) []string {
-	view := d.ConsumerView(protocolBase(d.Format), name)
-	out := make([]string, len(view.Addresses))
-	for i, a := range view.Addresses {
-		out[i] = strings.TrimSuffix(base, "/") + a
-	}
-	return out
-}
-
 // summaryRep is an entry of the default list view (R-REPO-012).
 type summaryRep struct {
 	Key            string     `json:"key"`
@@ -280,10 +273,10 @@ type summaryRep struct {
 	DeployTarget *string `json:"deployTarget,omitempty"`
 }
 
-func toSummary(base string, st repository.Stored, icon string, showLifecycle bool) summaryRep {
+func toSummary(bases addressBases, st repository.Stored, icon string, showLifecycle bool) summaryRep {
 	r := summaryRep{
 		Key: st.Document.Key, Class: string(st.Document.Class), Format: st.Document.Format,
-		Description: st.Document.Description, Addresses: addresses(base, st.Repository.Name, st.Document), Disabled: st.Repository.Disabled,
+		Description: st.Document.Description, Addresses: bases.addresses(st.Repository.Name, st.Document), Disabled: st.Repository.Disabled,
 		Project: optString(st.Repository.Name.Project), Visibility: st.Document.Visibility, Bastions: st.Document.Bastions,
 		AvatarURL: repositoryAvatarURL(st.Repository.Name, icon),
 	}
@@ -305,9 +298,9 @@ func toSummary(base string, st repository.Stored, icon string, showLifecycle boo
 
 // consumerRep is the view of a caller who may read a repository but not its
 // configuration (R-REPO-010).
-func consumerRep(base string, st repository.Stored) repository.ConsumerView {
+func consumerRep(bases addressBases, st repository.Stored) repository.ConsumerView {
 	v := st.Document.ConsumerView(protocolBase(st.Document.Format), st.Repository.Name)
-	v.Addresses = addresses(base, st.Repository.Name, st.Document)
+	v.Addresses = bases.addresses(st.Repository.Name, st.Document)
 	v.Disabled = st.Repository.Disabled
 	return v
 }
@@ -471,6 +464,20 @@ func withConfirmer(tag string, t *gen.RepositoryTermsConfirmation) string {
 	return tag[:len(tag)-1] + hashPart("terms:"+*t.ConfirmedBy) + `"`
 }
 
+// withAddresses adds the client addresses to the tag of a read through a further endpoint: they follow the endpoint of the request and who
+// asks, neither of which is a new revision. On the default endpoint they join it where another host is named.
+func withAddresses(ctx context.Context, tag string, addresses []string) string {
+	own := strings.TrimSuffix(httpserver.InfoFrom(ctx).BaseURL, "/")
+	elsewhere := func(a string) bool { return !strings.HasPrefix(a, own+"/") }
+	if ep := httpserver.EndpointFrom(ctx); ep == nil || ep.IsDefault() && len(addresses) > 0 && !slices.ContainsFunc(addresses, elsewhere) {
+		return tag
+	}
+	if !strings.Contains(tag, ".") { // the activity time comes first (repositoryETag)
+		tag = tag[:len(tag)-1] + `.0"`
+	}
+	return tag[:len(tag)-1] + hashPart("addresses:"+strings.Join(addresses, " ")) + `"`
+}
+
 // hashPart is a part of the suffix of repositoryETag that follows a text: withoutActivity takes decimal numbers alone.
 func hashPart(text string) string {
 	h := fnv.New32a()
@@ -595,6 +602,10 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		// it is sent (Q-API-612).
 		RefusedKeys       []string `json:"refusedKeys"`
 		RefusedKeysReason *string  `json:"refusedKeysReason"`
+		// ClientsBaseURL is the base URL the format's clients use, without a trailing slash: the member baseUrl of the answer where the
+		// endpoint of the request serves them, else that of the host the client setup names (R-EP-005, Q-EP-65420); null where the
+		// caller is told of none.
+		ClientsBaseURL *string `json:"clientsBaseUrl"`
 		// SettingsSchema is the JSON Schema of the format's settings member; null for
 		// a format without settings.
 		SettingsSchema json.RawMessage `json:"settingsSchema"`
@@ -645,6 +656,12 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 			x.Yanks = caps.Yanker != nil
 			x.Copies, x.Renames = caps.ItemsCopier != nil, d.CopyRenames
 			x.ScreenUpload = s.screenUpload(r.Context(), f, caps)
+			switch h := s.clientsHost(r.Context(), f, qname.Repo{}); {
+			case h.other != nil:
+				x.ClientsBaseURL = optString(strings.TrimSuffix(h.other.BaseURL, "/"))
+			case !h.none:
+				x.ClientsBaseURL = out.BaseURL
+			}
 			x.SignatureKinds = signatureKindsOf(f)
 			if m := caps.Remote.Mirror; m != nil {
 				reach := string(m.MirrorReach())
@@ -847,7 +864,7 @@ func (s *Server) listRepositories(w http.ResponseWriter, r *http.Request, projec
 		httpserver.Problem(w, r, err)
 		return
 	}
-	base := httpserver.InfoFrom(ctx).BaseURL
+	bases := s.addressBases(ctx)
 	page := NewPage(lq, rows, func(st repository.Stored) []string { return []string{st.Repository.Name.String()} })
 	icons, err := s.repositoryIcons(ctx, page.Items...)
 	if err != nil {
@@ -856,7 +873,7 @@ func (s *Server) listRepositories(w http.ResponseWriter, r *http.Request, projec
 	}
 	if view == "full" {
 		WritePage(w, r, MapPage(page, func(st repository.Stored) any {
-			return toRep(s.listedBastions(st), icons[st.Repository.ID], true, false)
+			return toRep(bases, s.listedBastions(st), icons[st.Repository.ID], true, false)
 		}))
 		return
 	}
@@ -876,7 +893,7 @@ func (s *Server) listRepositories(w http.ResponseWriter, r *http.Request, projec
 		return
 	}
 	WritePage(w, r, MapPage(page, func(st repository.Stored) any {
-		out := toSummary(base, s.listedBastions(st), icons[st.Repository.ID], own.sees(st.Repository.Name.Project))
+		out := toSummary(bases, s.listedBastions(st), icons[st.Repository.ID], own.sees(st.Repository.Name.Project))
 		out.LogicalBytes = sizes[st.Repository.ID]
 		if t, ok := targets[st.Repository.Name]; ok {
 			out.DeployTarget = &t
@@ -1149,7 +1166,7 @@ func (s *Server) CreateProjectRepository(w http.ResponseWriter, r *http.Request,
 			if err != nil {
 				return Outcome{}, err
 			}
-			rep := toRep(s.listedBastions(st), "", cfg, true) // a new repository has no picture
+			rep := toRep(s.uncommittedBases(ctx), s.listedBastions(st), "", cfg, true) // a new repository has no picture
 			rep.TermsConfirmation = termsConfirmation(st, cfg, internalCaller(ctx))
 			// The create has not committed: its marker is read in its transaction (R-TFP-013).
 			if rep.ManagedBy, err = markerInTx(ctx, tx, managed.Repository(st.Repository.ID)); err != nil {
@@ -1268,19 +1285,20 @@ func (s *Server) GetRepository(w http.ResponseWriter, r *http.Request, projectKe
 		bound = s.boundHost(ctx, s.clientsHost(ctx, f, key), key)
 	}
 	terms := termsConfirmation(st, cfg, internalCaller(ctx))
-	tag := withConfirmer(repositoryETag(st, view, check, bound, icon), terms)
+	bases := s.addressBases(ctx)
+	tag := withConfirmer(withAddresses(ctx, repositoryETag(st, view, check, bound, icon), bases.addresses(key, st.Document)), terms)
 	if NotModified(w, r, tag) {
 		return
 	}
 	w.Header().Set("ETag", tag)
 	if !cfg {
 		writeJSON(w, r, http.StatusOK, consumerViewRep{
-			ConsumerView: consumerRep(httpserver.InfoFrom(ctx).BaseURL, s.listedBastions(st)),
+			ConsumerView: consumerRep(bases, s.listedBastions(st)),
 			AvatarURL:    repositoryAvatarURL(key, icon), BoundHost: bound,
 		})
 		return
 	}
-	rep := toRep(s.listedBastions(st), icon, true, false)
+	rep := toRep(bases, s.listedBastions(st), icon, true, false)
 	rep.CredentialCheck, rep.TermsConfirmation = check, terms
 	if rep.ManagedBy, err = s.markerOf(ctx, managed.Repository(st.Repository.ID)); err != nil {
 		httpserver.Problem(w, r, err)
@@ -1365,7 +1383,7 @@ func (s *Server) writeRepository(w http.ResponseWriter, r *http.Request, name qn
 		httpserver.Problem(w, r, err)
 		return
 	}
-	rep := toRep(s.listedBastions(st), s.iconsAfterWrite(r.Context(), st)[st.Repository.ID], cfg, true)
+	rep := toRep(s.addressBases(r.Context()), s.listedBastions(st), s.iconsAfterWrite(r.Context(), st)[st.Repository.ID], cfg, true)
 	rep.ManagedBy = s.markerAfterWrite(r, managed.Repository(st.Repository.ID))
 	rep.TermsConfirmation = termsConfirmation(st, cfg, internalCaller(r.Context()))
 	SetETag(w, st.Repository.Version, "")
@@ -1462,7 +1480,7 @@ func (s *Server) MoveRepository(w http.ResponseWriter, r *http.Request, projectK
 	w.Header().Set("Location", repositoryURL(r, to))
 	icon := s.iconsAfterWrite(r.Context(), st)[st.Repository.ID]
 	w.Header().Set("ETag", repositoryETag(st, "", nil, "", icon))
-	writeJSON(w, r, http.StatusOK, toRep(s.listedBastions(st), icon, true, false))
+	writeJSON(w, r, http.StatusOK, toRep(s.addressBases(r.Context()), s.listedBastions(st), icon, true, false))
 }
 
 // checkMoveTarget is the second half of the move's permission: the holder of repositories:write-config moves to

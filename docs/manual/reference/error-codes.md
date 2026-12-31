@@ -247,7 +247,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>162 codes</summary>
+<summary>163 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -280,6 +280,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `cargo_version_exists` | **Crate version exists.** The crate version is published with another .crate, is in the trash, or was published with another .crate and deleted; build metadata is ignored. A published version is never replaced, since every Cargo.lock that uses it pins its checksum: publish a new version. |
 | `certificate_in_use` | **Client certificate in use.** Remote repositories name the client certificate; the member repositories names them. Choose another certificate in their settings first. |
 | `checksum_mismatch` | **Checksum mismatch.** A checksum declared for a file differs from the digest Quader computed of its content; the members path, algorithm, declared and computed name the file and both digests. A checksum file uploaded after its file is not stored; one uploaded before its file refuses that file's upload, and nothing is stored. Correct the checksum or the file and upload again. |
+| `ci_host_unknown` | **No host for the CI job.** The CI snippet names a host for the token exchange and one for each repository, each an endpoint that serves it and takes CI tokens (endpoints.\<name\>.auth.tokenTypes with cit, boundTokensOnly off); no such endpoint can be named to the caller. |
 | `ci_provider_app_only` | **Connect through the app.** The provider connection has an app registration: connect through it instead of pasting a token. |
 | `ci_provider_token_only` | **Connect with a token.** The provider connection has no app registration: paste a token with read access instead. |
 | `cleanup_run_active` | **Cleanup run active.** A run of this cleanup rule is queued or running; the answer names it. Wait for it to end, or stop it. |

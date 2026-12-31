@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"slices"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
@@ -13,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // clientsHost is the endpoint a format's clients reach a repository through, as the addresses of a client setup and of a guide name it
@@ -29,11 +31,18 @@ type clientsHost struct {
 // with exposure rules, and one with rules only where they show the caller repo: for the zero name, the guide of a class, none with rules.
 // An endpoint that takes a publish shows every repository, so the first of those takes one too (takesPublish).
 func (s *Server) clientsHost(ctx context.Context, f formats.Format, repo qname.Repo) clientsHost {
-	family := addressFamily(f)
-	if ep := httpserver.EndpointFrom(ctx); ep == nil || slices.Contains(ep.ConfiguredSurface(), family) {
+	return s.hostOf(ctx, addressFamily(f), repo, anyToken)
+}
+
+// hostOf is clientsHost for any route family; takes is asked of an endpoint's token types and of whether it takes only tokens bound to
+// it, and an endpoint it refuses is passed over, the request's own too.
+func (s *Server) hostOf(ctx context.Context, family string, repo qname.Repo, takes func(types []string, boundOnly bool) bool) clientsHost {
+	if ep := httpserver.EndpointFrom(ctx); ep == nil || slices.Contains(ep.ConfiguredSurface(), family) && takes(ep.TokenTypes(), ep.BoundTokensOnly()) {
 		return clientsHost{}
 	}
-	told := s.toldEndpoints(ctx)
+	told := slices.DeleteFunc(s.toldEndpoints(ctx), func(e config.ResolvedEndpoint) bool {
+		return !e.Serves(family) || !takes(e.TokenTypes, e.BoundTokensOnly)
+	})
 	for _, e := range told {
 		if takesPublish(e.Surface, e.Exposure, family) {
 			return clientsHost{other: &e}
@@ -41,11 +50,75 @@ func (s *Server) clientsHost(ctx context.Context, f formats.Format, repo qname.R
 	}
 	for _, e := range told {
 		h := clientsHost{other: &e}
-		if e.Serves(family) && !repo.IsZero() && h.shows(ctx, repo) {
+		if !repo.IsZero() && h.shows(ctx, repo) {
 			return h
 		}
 	}
 	return clientsHost{none: true}
+}
+
+// anyToken asks nothing of an endpoint's credentials: an address names the host, whatever it takes.
+func anyToken([]string, bool) bool { return true }
+
+// takesCIToken reports whether an endpoint takes the token of a CI job, which is bound to no endpoint (R-EP-010, R-EP-011).
+func takesCIToken(types []string, boundOnly bool) bool {
+	return !boundOnly && (len(types) == 0 || slices.Contains(types, string(token.TypeCIT)))
+}
+
+// addressBases answers the base URL, without a trailing slash, that an address of the route family of the repository is built on: that of
+// the request's endpoint where it serves the family, else that of the host clientsHost names, "" where none can be named
+// (endpoints.md Q-EP-65420). Through a Bastion every address is the Bastion's own, which serves what it shows.
+type addressBases func(family string, repo qname.Repo) string
+
+// addressBases are the bases for one answer: the choice that holds for every repository is made once.
+func (s *Server) addressBases(ctx context.Context) addressBases {
+	own := strings.TrimSuffix(httpserver.InfoFrom(ctx).BaseURL, "/")
+	if SubjectFrom(ctx).Bastion != "" {
+		return func(string, qname.Repo) string { return own }
+	}
+	chosen := map[string]string{}
+	return func(family string, repo qname.Repo) string {
+		if b, ok := chosen[family]; ok {
+			return b
+		}
+		h := s.hostOf(ctx, family, repo, anyToken)
+		switch {
+		case h.none:
+			return ""
+		case h.other == nil:
+			chosen[family] = own
+			return own
+		}
+		b := strings.TrimSuffix(h.other.BaseURL, "/")
+		if h.takesPublish() { // one with exposure rules is chosen per repository
+			chosen[family] = b
+		}
+		return b
+	}
+}
+
+// uncommittedBases is addressBases for the answer of a write whose transaction has not committed: no endpoint with exposure rules is asked
+// for the repository, which only the transaction sees yet. The next read names it.
+func (s *Server) uncommittedBases(ctx context.Context) addressBases {
+	return s.addressBases(edge.WithAccess(ctx, nil))
+}
+
+// files is the base of the raw file addresses (edge.Links.Files).
+func (b addressBases) files(repo qname.Repo) string { return b(config.SurfaceFiles, repo) }
+
+// addresses are the client addresses of a repository, each on the host that serves it; one whose host cannot be named is left out.
+func (b addressBases) addresses(name qname.Repo, d repository.Document) []string {
+	out := []string{}
+	for _, a := range d.ConsumerView(protocolBase(d.Format), name).Addresses {
+		family := config.SurfacePackages
+		if strings.HasPrefix(a, "/files/") {
+			family = config.SurfaceFiles
+		}
+		if base := b(family, name); base != "" {
+			out = append(out, base+a)
+		}
+	}
+	return out
 }
 
 // addressFamily is the route family of a format's address: files for a format whose protocol is the files address, else packages.

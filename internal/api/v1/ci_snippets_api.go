@@ -3,9 +3,11 @@ package v1
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/ci"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -20,12 +22,58 @@ import (
 // R-TF-009): the protocol's name, which the format's setup templates write as well.
 const terraformTokenPrefix = "TF_TOKEN_" //nolint:gosec // the prefix of an environment variable's name, not a credential
 
-func snippetRequest(ctx context.Context, kind, mapping string, format *string) ci.SnippetRequest {
-	return ci.SnippetRequest{Kind: kind, Mapping: mapping, Format: derefStr(format), Registry: func(r qname.Repo) (string, string) {
-		// the host the endpoint the snippet is read on binds to the repository, as the setup page names it (ADR-346)
-		host := httpserver.BoundHost(ctx, r)
-		return host, formats.HostVariable(terraformTokenPrefix, host)
+func (s *Server) snippetRequest(ctx context.Context, kind, mapping string, format *string) ci.SnippetRequest {
+	return ci.SnippetRequest{Kind: kind, Mapping: mapping, Format: derefStr(format), Hosts: func() (ci.SnippetHosts, error) {
+		return s.snippetHosts(ctx)
 	}}
+}
+
+// snippetHosts picks the hosts a CI snippet names, by the choice and the rule for who is told of the client setup (clientsHost): the
+// exchange, the API and the registry each on an endpoint that serves the family and takes a CI token (Q-EP-65420). The API is asked on
+// the exchange's host where that one serves it, so a job reaches as few hosts as it can.
+func (s *Server) snippetHosts(ctx context.Context) (ci.SnippetHosts, error) {
+	const what = "The CI snippet"
+	exchange := s.hostOf(ctx, config.SurfaceCIExchange, qname.Repo{}, takesCIToken)
+	if exchange.none {
+		return ci.SnippetHosts{}, ci.HostUnknown("the token exchange")
+	}
+	base, err := exchange.base(ctx, what)
+	if err != nil {
+		return ci.SnippetHosts{}, err
+	}
+	out := ci.SnippetHosts{Exchange: strings.TrimSuffix(base, "/")}
+	api := exchange
+	if exchange.other != nil && !exchange.other.Serves(config.SurfaceAPI) {
+		api = s.hostOf(ctx, config.SurfaceAPI, qname.Repo{}, takesCIToken)
+	}
+	if !api.none {
+		if base, err = api.base(ctx, what); err != nil {
+			return ci.SnippetHosts{}, err
+		}
+		out.API = strings.TrimSuffix(base, "/")
+	}
+	out.Registry = func(repo qname.Repo) (ci.SnippetRegistry, error) {
+		h := s.hostOf(ctx, config.SurfacePackages, repo, takesCIToken)
+		if h.none {
+			if repo.IsZero() {
+				return ci.SnippetRegistry{}, ci.HostUnknown("packages")
+			}
+			return ci.SnippetRegistry{}, ci.HostUnknown("the packages of " + repo.String())
+		}
+		base, err := h.base(ctx, what)
+		if err != nil {
+			return ci.SnippetRegistry{}, err
+		}
+		reg := ci.SnippetRegistry{BaseURL: strings.TrimSuffix(base, "/")}
+		_, reg.ReadOnly = h.endpoint(ctx)
+		if !repo.IsZero() {
+			// The host the endpoint binds to the repository, as the setup page names it (ADR-346).
+			reg.Host = s.boundHost(ctx, h, repo)
+			reg.TokenVariable = formats.HostVariable(terraformTokenPrefix, reg.Host)
+		}
+		return reg, nil
+	}
+	return out, nil
 }
 
 // writeSnippet answers the text of a snippet. It is plain text that nothing interprets: the content type is
@@ -51,7 +99,7 @@ func (s *Server) GetCiSnippet(w http.ResponseWriter, r *http.Request, issuer, ki
 			f := string(*params.Format)
 			format = &f
 		}
-		req := snippetRequest(r.Context(), kind, params.Mapping, format)
+		req := s.snippetRequest(r.Context(), kind, params.Mapping, format)
 		if params.Tier != nil {
 			req.Tier = *params.Tier
 		}

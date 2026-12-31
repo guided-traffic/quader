@@ -10938,6 +10938,7 @@ paths:
                     reindex: true
                     upstreamSignatures: false
                     screenUpload: null
+                    clientsBaseUrl: https://quader.example.com
                     refusedKeys: []
                     refusedKeysReason: null
                     settingsSchema: null
@@ -14767,7 +14768,9 @@ paths:
         for `admin read` and the choice's `maxTtlSeconds`, the job exports `QUADER_ENDPOINT`, `QUADER_TOKEN` and the registry's
         `TF_TOKEN_<host>`, shows the state's `s3` backend with the bucket as a placeholder and runs `terraform init`, `plan` and
         `apply`. With `tier=delegation:<id>` it is the snippet of a mapping of that delegation, which its delegate reads too
-        (R-CI-023, R-CI-027). It holds no secret.
+        (R-CI-023, R-CI-027). It holds no secret. The exchange, the registry and the revocation are each on an endpoint that serves
+        them and takes the job's token; where the caller is told of none for the exchange or for a repository, the answer is
+        `409 ci_host_unknown` (endpoints.md Q-EP-65420).
       x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
@@ -14807,6 +14810,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
         "429":
@@ -16111,7 +16116,7 @@ paths:
         As `getCiSnippet`, for a mapping of the project's tier only: a mapping of another tier answers `404`. A Maintainer or an
         Owner who writes a mapping needs the pipeline that uses it (R-API-035, R-UI-035, Q-CI-26, Q-CI-97). With
         `tier=provisioning` it is the job of the project's provisioning choice (R-CI-041), as `getCiSnippet`'s of the
-        installation's. It holds no secret.
+        installation's. It holds no secret; its hosts are those of `getCiSnippet`, with the same `409 ci_host_unknown`.
       x-quader-ci: provisioning
       x-quader-permission:
         permission: ci:read
@@ -16152,6 +16157,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
         "429":
@@ -44923,7 +44930,7 @@ components:
             type: string
     FormatDescriptor:
       type: object
-      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, packageNames, folderProbe, sourceAccess, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, copies, renames, mirror, mirrorReach, passThrough, wiki, unlistable, systemOnly, namespaces, signatureKinds, signingKeys, indexState, reindex, upstreamSignatures, screenUpload, refusedKeys, refusedKeysReason, settingsSchema]
+      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, packageNames, folderProbe, sourceAccess, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, copies, renames, mirror, mirrorReach, passThrough, wiki, unlistable, systemOnly, namespaces, signatureKinds, signingKeys, indexState, reindex, upstreamSignatures, screenUpload, clientsBaseUrl, refusedKeys, refusedKeysReason, settingsSchema]
       properties:
         name:
           type: string
@@ -45126,6 +45133,12 @@ components:
           oneOf:
             - $ref: "#/components/schemas/FormatScreenUpload"
             - type: "null"
+        clientsBaseUrl:
+          type: [string, "null"]
+          description: |
+            The base URL the format's clients use, without a trailing slash: the answer's `baseUrl` where this endpoint serves them, else
+            that of the endpoint the client setup names (R-EP-005, endpoints.md Q-EP-65420). `null` where the caller is told of none, as
+            one without a credential is of no other endpoint.
         refusedKeys:
           type: array
           maxItems: 64
@@ -46053,7 +46066,7 @@ components:
         The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
         read and the base of a patch. A member that does not apply to the class or the format is absent.
         Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
-        `lastActivityAt`, `warnings`, `credentialCheck`, `managedBy`, `termsConfirmation`, `boundHost` and `avatarUrl` are read-only:
+        `lastActivityAt`, `warnings`, `credentialCheck`, `managedBy`, `termsConfirmation`, `boundHost`, `addresses` and `avatarUrl` are read-only:
         a body obtained by `GET` can be sent back, and they are ignored.
       required: [key, class, format]
       properties:
@@ -46213,6 +46226,17 @@ components:
             clients' endpoint is the one of the request, or the one the client setup names in its place (endpoints.md R-EP-005). Only
             the read of one repository carries it, and only when a host is bound (formats/terraform.md R-TF-013).
           example: tf.example.com
+        addresses:
+          type: array
+          readOnly: true
+          maxItems: 2
+          description: |
+            The client addresses, as the consumer view and the list name them: absolute URLs, each on the endpoint that serves it
+            (endpoints.md Q-EP-65420). An address is left out where the caller is told of no such endpoint.
+          items:
+            type: string
+            maxLength: 2048
+          example: ["https://quader.example.com/api/npm/web/npm-local/", "https://quader.example.com/files/web/npm-local/"]
     RepositoryTermsConfirmation:
       type: object
       readOnly: true
@@ -46472,7 +46496,9 @@ components:
           $ref: "#/components/schemas/RepositoryBastions"
         addresses:
           type: array
-          description: "The client addresses: absolute URLs, the public base URL followed by the repository's path."
+          description: |
+            The client addresses: absolute URLs, the base URL of the endpoint that serves the address followed by the repository's
+            path. An address is left out where the caller is told of no such endpoint (endpoints.md Q-EP-65420).
           items:
             type: string
         disabled:
@@ -46708,7 +46734,9 @@ components:
           $ref: "#/components/schemas/RepositoryBastions"
         addresses:
           type: array
-          description: "The client addresses: absolute URLs, the public base URL followed by the repository's path."
+          description: |
+            The client addresses: absolute URLs, the base URL of the endpoint that serves the address followed by the repository's
+            path. An address is left out where the caller is told of no such endpoint (endpoints.md Q-EP-65420).
           items:
             type: string
         disabled:
@@ -47235,7 +47263,7 @@ components:
             registries; null for the others (Q-CUR-344).
         downloadUrl:
           type: string
-          description: Files only.
+          description: Files only, on the endpoint that serves files; absent where the caller is told of none (endpoints.md Q-EP-65420).
         contentUrl:
           type: string
           description: Files only. The relative URL of the content route of the file (`/api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}`), which the session cookie authenticates on the role `api`; the UI's downloads use it (R-API-025, Q-UI-106).
@@ -48475,8 +48503,8 @@ components:
             The file's SHA-1, computed at ingest for every file of every format (storage.md R-STOR-002), the checksum Maven and Maven
             Central publish beside a file; a detail of the file on the version page, never its name (R-UI-283).
         downloadUrl:
-          type: string
-          description: Absolute, built on the public base URL.
+          type: [string, "null"]
+          description: Absolute, on the endpoint that serves it; null where the caller is told of none (endpoints.md Q-EP-65420).
         contentUrl:
           type: string
           description: The relative URL of the content route of the file item (`/api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}`), which the session cookie authenticates on the role `api`; the UI's downloads use it (R-API-025, R-API-029, Q-UI-106).
@@ -60129,8 +60157,10 @@ components:
           type: string
           description: The relative URL of the content route of the file, which the session cookie authenticates (R-API-025, Q-UI-106).
         downloadUrl:
-          type: string
-          description: The file's URL below `/files/` at the base URL of the request.
+          type: [string, "null"]
+          description: |
+            The file's URL below `/files/`, on the endpoint that serves files; null where the caller is told of none (endpoints.md
+            Q-EP-65420).
         malware:
           $ref: "#/components/schemas/MalwareStatus"
           description: The member of a file (R-MAL-039, Q-API-466); absent for a generated file and while the scanning is off.

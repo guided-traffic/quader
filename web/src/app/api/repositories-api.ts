@@ -100,7 +100,7 @@ export interface RepositoryFilters {
 export function isConsumerView(
   value: Repository | RepositoryConsumerView,
 ): value is RepositoryConsumerView {
-  return 'addresses' in value;
+  return 'signatureGate' in value; // the full document has the whole member signatures in its place
 }
 
 /**

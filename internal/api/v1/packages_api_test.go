@@ -375,7 +375,7 @@ func TestR_API_029_DownloadURLs(t *testing.T) {
 		},
 		{"huggingface", "it/hf", "api/models/acme/tiny", "https://t.example/api/huggingface/it/hf/api/models/acme/tiny"},
 	} {
-		if got := downloadURL("https://t.example/", tc.format, mustRepo(t, tc.repo), tc.path); got != tc.want {
+		if got := derefStr(downloadURL(oneBase("https://t.example"), tc.format, mustRepo(t, tc.repo), tc.path)); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.path, got, tc.want)
 		}
 	}
@@ -567,7 +567,7 @@ func TestR_UI_111_AVersionNamesTheRepositoriesThatServeIt(t *testing.T) {
 	reader := packagesReader{repos: map[string]repository.Repository{
 		"npm-local": local, "npmjs": remote, "npm-other": other, "npm": onlyLocal, "npm-all": both, "npm-outer": outer,
 	}}
-	out := versionOf("https://quader.example.com", d)
+	out := versionOf(oneBase("https://quader.example.com"), d)
 	if err := addAvailable(context.Background(), reader, d, &out); err != nil {
 		t.Fatal(err)
 	}

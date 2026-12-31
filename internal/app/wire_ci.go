@@ -79,7 +79,7 @@ func (a *App) wireCI(_ context.Context, in infra) (ciArea, error) {
 	// collaborator for the cascade of a deletion.
 	mappings, err := ci.NewMappings(ci.MappingsOptions{
 		DB: in.db, Changes: in.changes, Recorder: in.rec, Caches: in.caches, Revoker: out.revoker,
-		Config: a.cfg.CI, BaseURL: a.cfg.Server.BaseURL, LoginIssuer: loginIssuers(a.cfg.Auth.OIDC.Providers),
+		Config: a.cfg.CI, LoginIssuer: loginIssuers(a.cfg.Auth.OIDC.Providers),
 		Log: a.log.With("component", "ci"),
 	})
 	if err != nil {

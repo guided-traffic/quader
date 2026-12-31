@@ -21,7 +21,7 @@ func TestRepositoryRepKeepsTheServerMembers(t *testing.T) {
 			}},
 			Warnings: []repository.Warning{{Code: "member_inactive", Detail: "x"}},
 		}
-		raw, err := json.Marshal(toRep(st, "", true, true))
+		raw, err := json.Marshal(toRep(oneBase("https://quader.example.com"), st, "", true, true))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -179,6 +179,11 @@ sits next to `FormatDescriptor`. Decisions Q-API-175 to Q-API-179 and Q-API-310.
 | Caller | `requestHolder`, `publishTarget` (the target and the publish snippets only with `deploy`), `ReadableAnonymously` for `RequiresAuth` | `SubjectFrom(ctx)`: anonymous or not, its endpoint; the publish snippets for a signed-in caller of a class other than remote |
 | Rendering | `renderGuide`: credentials `env`, or `none` for an anonymous caller; the setup snippets of the client through `renderSnippets` into `snippets`; each applicable section in topic order through `formats.ExecuteGuide`, `applyCredentials`, the renderer; a section that says nothing is dropped, and `keepsSection` drops `publish` and `maintain` for a reader who may not publish to the repository; every text and snippet is checked for the shape of a token | the same, without `keepsSection` |
 
+Every other answer with an address for a client takes its base from `addressBases` ([clients_host.go](../../internal/api/v1/clients_host.go),
+Q-EP-65420), one value per answer: `.addresses` for a repository, `.files` for the raw files (`edge.Links.Files`), the function itself for a
+family. It answers `""` where no host may be named, and the address is then left out or `null`. A write that has not committed uses
+`uncommittedBases`. A new answer never joins an address with `RequestInfo.BaseURL` itself.
+
 `exposureRules` reads the endpoint the addresses name (`clientsHost.endpoint`), so the `endpoint` section appears only on an
 endpoint with rules. The guide renderer is a second `readme.Renderer` with a fixed 256 KiB source bound and no image origins
 ([wire_packages.go](../../internal/app/wire_packages.go), Q-API-178): a guide is the format's own text, which `ui.readme.max_source_bytes` must not cut.

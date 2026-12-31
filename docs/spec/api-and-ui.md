@@ -1563,7 +1563,7 @@ Semantics, payloads and status codes: [repositories-and-proxy.md](repositories-a
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| GET | `/api/v1/formats` | Format descriptors with classes (generated from `Descriptor().Classes`), clients (`clients`: `{id, displayName}` from `Descriptor().Clients`, empty for generic; Q-API-177), settings schema (`settingsSchema`, a JSON Schema 2020-12 or `null`; R-ARCH-008, R-ARCH-010, Q-ARCH-229) and `mirror` (the format's remote can be a mirror, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-050), `screenUpload` (whether this endpoint takes the format's upload from the screen, and which hosts do where it does not; [endpoints.md](endpoints.md) Q-EP-25990), and `baseUrl`: the configured base URL of the endpoint the request arrived on, or `null` (Q-UI-75) | authenticated; anonymous while `publicContent` is true (R-AUTH-037) |
+| GET | `/api/v1/formats` | Format descriptors with classes (generated from `Descriptor().Classes`), clients (`clients`: `{id, displayName}` from `Descriptor().Clients`, empty for generic; Q-API-177), settings schema (`settingsSchema`, a JSON Schema 2020-12 or `null`; R-ARCH-008, R-ARCH-010, Q-ARCH-229) and `mirror` (the format's remote can be a mirror, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-050), `screenUpload` (whether this endpoint takes the format's upload from the screen, and which hosts do where it does not; [endpoints.md](endpoints.md) Q-EP-25990), `clientsBaseUrl` (the base URL the format's clients use, or `null`; [endpoints.md](endpoints.md) Q-EP-65420), and `baseUrl`: the configured base URL of the endpoint the request arrived on, or `null` (Q-UI-75) | authenticated; anonymous while `publicContent` is true (R-AUTH-037) |
 | GET | `/api/v1/repositories` | Instance-wide list over every project; each item carries `project` and `visibility`; filters `class`, `format`, `q`, `state`, `project`, `visibility` (R-API-057); `view`; the cursor orders by project and key | readable repositories, by a grant, a role or a level; configuration fields only with `repositories:read-config`, or as an Owner of the repository's project |
 | GET | `/api/v1/projects/{projectKey}/repositories` | The repositories of one project; the same filters but `project` | as the instance-wide list, within the project |
 | POST | `/api/v1/projects/{projectKey}/repositories` | Create in the project; the key is unique within the project | `admin` or `repository-admin` role (`repositories:write-config`), or Owner of the project (R-AUTHZ-026) |
@@ -2096,7 +2096,7 @@ remain as their owners define them.)
   `aliasesMore` of the content the version's metadata names (`digest`): its other visible versions, read and decided as an entry's
   (an image's other tags, [formats/oci.md](formats/oci.md) R-OCI-041); the details of every other format carry neither. The `downloadUrl` of a file is the protocol URL of the repository
   that holds it where the format has a protocol, else its `/files/` URL, built on the configured base URL of the
-  endpoint and never on the `Host` of the request. Its `contentUrl` is the relative URL of the content route of R-API-025
+  endpoint that serves it and never on the `Host` of the request, and `null` where no host can be named ([endpoints.md](endpoints.md) Q-EP-65420). Its `contentUrl` is the relative URL of the content route of R-API-025
   for the item that holds the file (Q-UI-106): `PackageFile.path` is the path of the file item in the repository that
   holds it (`PackageFile.contentUrl` is built from the pair, and so is `downloadUrl`, below the protocol URL at the path the format's
 `DownloadPath` answers where it stores a file at a path no route of its own matches, a Hugging Face file at its `resolve` URL by commit,
@@ -5670,8 +5670,8 @@ opened item's versions, the ClamAV databases) are views of `views/repositories/`
   column of the tag's time is **Fetched** and not Pushed, and an empty remote says that it has cached no images yet (Q-UI-217).
 - The tab **Details** (Q-UI-1067) holds, each under its name, what the repository has of these: the raw file address, labelled
   **Address for downloads by path (curl, wget)** with its copy button (the API's `addresses` list the format's protocol address
-  first and the raw file address after it where the two differ, R-REPO-002; the UI labels by that order and names no path of its own,
-  R-ARCH-007; for the full document of R-REPO-010 the UI builds the two addresses from the catalog in that order), **Caches** with the
+  first and the raw file address after it where the two differ, R-REPO-002; the UI names no path of its own, R-ARCH-007, and shows none where
+  the server names none, [endpoints.md](endpoints.md) Q-EP-65420), **Caches** with the
   upstream a remote repository caches (its URL), and **Resolves from** with the members a virtual repository resolves from, each
   linked to its content page as far as the caller may read them (the consumer view of R-REPO-010 has neither). The tab exists when the
   repository has one of them for its reader.

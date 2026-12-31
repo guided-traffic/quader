@@ -4,7 +4,6 @@ import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed,
 import { AgentForms, noteFill, rowConfirmation } from '../../shared/agent-fill';
 import { FormatDescriptor } from '../../api/repositories-api';
 import { KeyRotation, SigningKey, SigningKeyList, SigningKeyState, SigningKeysApi } from '../../api/signing-keys-api';
-import { ServerAddress, protocolPath } from '../../core/server-address';
 import { CopyButton } from '../../shared/copy-button';
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
@@ -391,7 +390,6 @@ export function keyErrorText(error: ApiError, kind: KeyKind = 'openpgp'): string
 })
 export class RepositorySigningKeys {
   private readonly api = inject(SigningKeysApi);
-  private readonly address = inject(ServerAddress);
   private readonly confirm = inject(Confirm);
   private readonly notifier = inject(Notifier);
   private readonly drafts = inject(DraftStore);
@@ -402,26 +400,25 @@ export class RepositorySigningKeys {
   readonly key = input.required<string>();
   /** Whether to offer the changes (the repository's `manage`, which the server enforces). */
   readonly canManage = input(false);
-  /** The repository's format, whose protocol path the key file's address is built from; without it no address is shown. */
   readonly format = input<FormatDescriptor | null>(null);
+  /** The address the repository's clients use, which the key file's is below; null shows none. */
+  readonly address = input<string | null>(null);
 
   protected readonly keys = signal<readonly SigningKey[] | null>(null);
   /** The rotation of the format, as the list answers it; co-sign until the first answer. */
   protected readonly rotation = signal<KeyRotation>('co-sign');
   /** The key kind of the format, as the list answers it; openpgp until the first answer. */
   protected readonly kind = signal<KeyKind>('openpgp');
-  private readonly baseUrl = signal<string | null>(null);
   /**
-   * The addresses of the key files clients fetch, built from the configured base URL; none without one (Q-UI-75). An OpenPGP format serves
+   * The addresses of the key files clients fetch, below the repository's own; none without one. An OpenPGP format serves
    * one file with every served certificate at `signing-key.asc` of the repository (R-DEB-018, R-RPM-006); apk serves one PEM file per
    * served key at `-/keys/<keyName>`, the primary's and, during a rotation, the next key's (R-APK-011, Q-UI-2365); Hex serves the
    * primary key alone at `public_key`, which a client holds as its one key (formats/hex.md R-HEX-006, Q-HEX-10).
    */
   protected readonly keyFiles = computed<readonly { label: string; url: string; copy: string }[]>(() => {
-    const base = this.baseUrl();
+    const root = this.address();
     const format = this.format();
-    if (!base || !format) return [];
-    const root = `${base}${protocolPath(format, this.key())}`;
+    if (!root || !format) return [];
     if (this.kind() !== 'rsa') {
       return [{ label: $localize`:@@signing-keys.key-file:Key file`, url: `${root}signing-key.asc`, copy: $localize`:@@signing-keys.copy-key-file:Copy the key file's address` }];
     }
@@ -526,10 +523,6 @@ export class RepositorySigningKeys {
       restore.destroy();
       untracked(() => this.restoreChoice());
     });
-    void this.address.baseUrl().then(
-      (base) => this.baseUrl.set(base),
-      () => this.baseUrl.set(null),
-    );
   }
 
   /** The menu of a key's row, named by the key as the row names it (R-UI-163, R-UI-283). */

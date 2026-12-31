@@ -5514,7 +5514,9 @@ export interface paths {
          *     for `admin read` and the choice's `maxTtlSeconds`, the job exports `QUADER_ENDPOINT`, `QUADER_TOKEN` and the registry's
          *     `TF_TOKEN_<host>`, shows the state's `s3` backend with the bucket as a placeholder and runs `terraform init`, `plan` and
          *     `apply`. With `tier=delegation:<id>` it is the snippet of a mapping of that delegation, which its delegate reads too
-         *     (R-CI-023, R-CI-027). It holds no secret.
+         *     (R-CI-023, R-CI-027). It holds no secret. The exchange, the registry and the revocation are each on an endpoint that serves
+         *     them and takes the job's token; where the caller is told of none for the exchange or for a repository, the answer is
+         *     `409 ci_host_unknown` (endpoints.md Q-EP-65420).
          */
         get: operations["getCiSnippet"];
         put?: never;
@@ -6054,7 +6056,7 @@ export interface paths {
          * @description As `getCiSnippet`, for a mapping of the project's tier only: a mapping of another tier answers `404`. A Maintainer or an
          *     Owner who writes a mapping needs the pipeline that uses it (R-API-035, R-UI-035, Q-CI-26, Q-CI-97). With
          *     `tier=provisioning` it is the job of the project's provisioning choice (R-CI-041), as `getCiSnippet`'s of the
-         *     installation's. It holds no secret.
+         *     installation's. It holds no secret; its hosts are those of `getCiSnippet`, with the same `409 ci_host_unknown`.
          */
         get: operations["getProjectCiSnippet"];
         put?: never;
@@ -20509,6 +20511,12 @@ export interface components {
              */
             screenUpload: components["schemas"]["FormatScreenUpload"] | null;
             /**
+             * @description The base URL the format's clients use, without a trailing slash: the answer's `baseUrl` where this endpoint serves them, else
+             *     that of the endpoint the client setup names (R-EP-005, endpoints.md Q-EP-65420). `null` where the caller is told of none, as
+             *     one without a credential is of no other endpoint.
+             */
+            clientsBaseUrl: string | null;
+            /**
              * @description The repository keys the format's clients read as a part of its protocol, which a repository of the format cannot carry
              *     (R-REPO-002, Q-REPO-650): Conda's subdirs (`noarch`, `linux-64`, …; formats/conda.md Q-CONDA-18). A create with one answers
              *     `422 reserved_name` with `refusedKeysReason`; the creation form refuses such a key before it is sent (Q-API-612). Empty for
@@ -21144,7 +21152,7 @@ export interface components {
          * @description The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
          *     read and the base of a patch. A member that does not apply to the class or the format is absent.
          *     Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
-         *     `lastActivityAt`, `warnings`, `credentialCheck`, `managedBy`, `termsConfirmation`, `boundHost` and `avatarUrl` are read-only:
+         *     `lastActivityAt`, `warnings`, `credentialCheck`, `managedBy`, `termsConfirmation`, `boundHost`, `addresses` and `avatarUrl` are read-only:
          *     a body obtained by `GET` can be sent back, and they are ignored.
          */
         Repository: {
@@ -21237,6 +21245,15 @@ export interface components {
              * @example tf.example.com
              */
             readonly boundHost?: string;
+            /**
+             * @description The client addresses, as the consumer view and the list name them: absolute URLs, each on the endpoint that serves it
+             *     (endpoints.md Q-EP-65420). An address is left out where the caller is told of no such endpoint.
+             * @example [
+             *       "https://quader.example.com/api/npm/web/npm-local/",
+             *       "https://quader.example.com/files/web/npm-local/"
+             *     ]
+             */
+            readonly addresses?: string[];
         };
         /**
          * @description The latest confirmation of the terms the provider of a remote's upstream attaches to its use (R-REPO-062, Q-REPO-121420), for a
@@ -21446,7 +21463,10 @@ export interface components {
             layout: string;
             visibility: components["schemas"]["RepositoryVisibility"];
             bastions: components["schemas"]["RepositoryBastions"];
-            /** @description The client addresses: absolute URLs, the public base URL followed by the repository's path. */
+            /**
+             * @description The client addresses: absolute URLs, the base URL of the endpoint that serves the address followed by the repository's
+             *     path. An address is left out where the caller is told of no such endpoint (endpoints.md Q-EP-65420).
+             */
             addresses: string[];
             /** @description The repository is disabled and answers no client; its screens offer no client setup, address or download of it. */
             disabled: boolean;
@@ -21585,7 +21605,10 @@ export interface components {
             readonly avatarUrl: string | null;
             visibility: components["schemas"]["RepositoryVisibility"];
             bastions: components["schemas"]["RepositoryBastions"];
-            /** @description The client addresses: absolute URLs, the public base URL followed by the repository's path. */
+            /**
+             * @description The client addresses: absolute URLs, the base URL of the endpoint that serves the address followed by the repository's
+             *     path. An address is left out where the caller is told of no such endpoint (endpoints.md Q-EP-65420).
+             */
             addresses: string[];
             disabled: boolean;
             /**
@@ -21873,7 +21896,7 @@ export interface components {
              *     registries; null for the others (Q-CUR-344).
              */
             upstreamUrl: string | null;
-            /** @description Files only. */
+            /** @description Files only, on the endpoint that serves files; absent where the caller is told of none (endpoints.md Q-EP-65420). */
             downloadUrl?: string;
             /** @description Files only. The relative URL of the content route of the file (`/api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}`), which the session cookie authenticates on the role `api`; the UI's downloads use it (R-API-025, Q-UI-106). */
             contentUrl?: string;
@@ -22719,8 +22742,8 @@ export interface components {
              *     Central publish beside a file; a detail of the file on the version page, never its name (R-UI-283).
              */
             sha1: string;
-            /** @description Absolute, built on the public base URL. */
-            downloadUrl: string;
+            /** @description Absolute, on the endpoint that serves it; null where the caller is told of none (endpoints.md Q-EP-65420). */
+            downloadUrl: string | null;
             /** @description The relative URL of the content route of the file item (`/api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}`), which the session cookie authenticates on the role `api`; the UI's downloads use it (R-API-025, R-API-029, Q-UI-106). */
             contentUrl: string;
             /**
@@ -30733,8 +30756,11 @@ export interface components {
             package: components["schemas"]["FilePackage"] | null;
             /** @description The relative URL of the content route of the file, which the session cookie authenticates (R-API-025, Q-UI-106). */
             contentUrl: string;
-            /** @description The file's URL below `/files/` at the base URL of the request. */
-            downloadUrl: string;
+            /**
+             * @description The file's URL below `/files/`, on the endpoint that serves files; null where the caller is told of none (endpoints.md
+             *     Q-EP-65420).
+             */
+            downloadUrl: string | null;
             /** @description The member of a file (R-MAL-039, Q-API-466); absent for a generated file and while the scanning is off. */
             malware?: components["schemas"]["MalwareStatus"];
         };
@@ -42075,6 +42101,7 @@ export interface operations {
                      *           "reindex": true,
                      *           "upstreamSignatures": false,
                      *           "screenUpload": null,
+                     *           "clientsBaseUrl": "https://quader.example.com",
                      *           "refusedKeys": [],
                      *           "refusedKeysReason": null,
                      *           "settingsSchema": null
@@ -45227,6 +45254,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
@@ -46230,6 +46258,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];

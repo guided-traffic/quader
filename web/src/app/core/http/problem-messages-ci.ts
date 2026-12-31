@@ -64,6 +64,8 @@ export function describeCiProblem(code: string | null): string | null {
       return $localize`:@@problem.ci.egress-denied:The server may not reach this address.`;
     case 'connect_required':
       return $localize`:@@problem.ci.connect-required:This sign-in has no access to your account at the provider, or the provider no longer accepts it. Connect the account again to go on.`;
+    case 'ci_host_unknown':
+      return $localize`:@@problem.ci.host-unknown:No host that takes a CI job's token and serves what this job needs can be named here. Ask an administrator which host CI jobs use.`;
     case 'ci_provider_sso_required':
       return $localize`:@@problem.ci.sso-required:GitHub shows this organization only after you authorize the app for its single sign-on. Authorize it at GitHub, then search again.`;
     case 'ci_provider_rate_limited':

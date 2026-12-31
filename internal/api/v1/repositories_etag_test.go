@@ -1,11 +1,14 @@
 package v1
 
 import (
+	"context"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -65,6 +68,32 @@ func TestR_API_012_TheTagOfARepositoryReadFollowsItsActivityTime(t *testing.T) {
 		tags := map[string]bool{`"4"`: true, bound: true, repositoryETag(st(4, time.Time{}), "", nil, "tf.example.net", ""): true}
 		if len(tags) != 3 {
 			t.Fatalf("two representations share a tag: %v", tags)
+		}
+	})
+	t.Run("R-EP-005 the client addresses are part of the tag where they are not the default endpoint's own", func(t *testing.T) {
+		endpoint := config.ResolvedEndpoint{Name: "default", Default: true, Listen: ":8080", BaseURL: "https://quader.example.com", Hosts: []string{"quader.example.com"}, Surface: []string{"api"}}
+		further := endpoint
+		further.Name, further.Default = "pages", false
+		tag := func(e config.ResolvedEndpoint, addresses ...string) (out string) {
+			ep, err := httpserver.NewEndpoint(e, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			askOn(t, ep, authed, func(*Options) {}, packagesDecider{}, func(ctx context.Context, _ *Server) { out = withAddresses(ctx, `"4"`, addresses) })
+			return out
+		}
+		const own, other = "https://quader.example.com/files/it/a/", "https://clients.example.com/files/it/a/"
+		if got := tag(endpoint, own); got != `"4"` {
+			t.Errorf("the default endpoint's own addresses move the tag: %s", got)
+		}
+		tags := map[string]bool{`"4"`: true, tag(endpoint): true, tag(endpoint, other): true, tag(further, own): true}
+		if len(tags) != 4 {
+			t.Errorf("two representations share a tag: %v", tags)
+		}
+		for got := range tags {
+			if p := repositoryPrecondition(Precondition{Present: true, Tag: got}); p != repository.MatchVersion(4) {
+				t.Errorf("a write with the tag %s compares %+v, want the revision 4", got, p)
+			}
 		}
 	})
 	pictured := repositoryETag(st(4, time.Time{}), "", nil, "", strings.Repeat("ab", 32))

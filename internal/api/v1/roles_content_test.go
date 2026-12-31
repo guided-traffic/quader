@@ -53,7 +53,7 @@ func TestR_API_029_PackageFileContentURL(t *testing.T) {
 			{Path: "dir with space/a#b.bin", SizeBytes: 1, SHA256: "cd", Repo: qname.Repo{Project: "it", Key: "generic-1"}},
 		},
 	}
-	out := versionOf("https://quader.example.com", d)
+	out := versionOf(oneBase("https://quader.example.com"), d)
 	for i, want := range []string{
 		"/api/v1/projects/it/repositories/npm-local/content/@team-a/ui/-/ui-1.4.0.tgz",
 		"/api/v1/projects/it/repositories/generic-1/content/dir%20with%20space/a%23b.bin",
@@ -62,7 +62,7 @@ func TestR_API_029_PackageFileContentURL(t *testing.T) {
 			t.Errorf("file %d: contentUrl %q, want %q", i, got, want)
 		}
 	}
-	if out.Files[0].DownloadUrl == "" || out.Files[0].DownloadUrl == out.Files[0].ContentUrl {
-		t.Errorf("downloadUrl %q must stay the protocol URL", out.Files[0].DownloadUrl)
+	if derefStr(out.Files[0].DownloadUrl) == "" || derefStr(out.Files[0].DownloadUrl) == out.Files[0].ContentUrl {
+		t.Errorf("downloadUrl %q must stay the protocol URL", derefStr(out.Files[0].DownloadUrl))
 	}
 }

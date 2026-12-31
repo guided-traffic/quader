@@ -640,6 +640,8 @@ Priority: **MVP** · Covers: REPO-055, REPO-056, API-057, API-058
   this order ([api-and-ui.md](api-and-ui.md) R-UI-052). It omits upstream settings, notes, pins,
   claims and members: an internal registry host or another team's repository key is information
   too.
+- Both the document and the consumer view hold `addresses`, read-only and computed for each request: each address on the host that serves
+  it, and none for a family no host can be named for ([Q-EP-65420](endpoints.md#q-ep-65420--every-address-an-answer-gives-a-client-names-a-host-that-serves-it-by-the-rule-of-the-client-setup)).
 - Both the document and the consumer view hold `boundHost` where the endpoint the read arrives on binds a host to the repository
   ([endpoints.md](endpoints.md) R-EP-006, `endpoints.<name>.hostRoots`): its first host, with the port of the endpoint's base URL where
   that is not the scheme's (`tf.example.com`, `tf.example.com:8443`). Where that endpoint does not serve the format's clients, it is the

@@ -298,7 +298,7 @@ func TestR_EP_018_AFileSearchShowsTheAddressedRepository(t *testing.T) {
 			}
 			h := out[0]
 			if h.Project != c.want.Project || h.Repository != c.want.Key || h.ContentUrl != edge.ContentPath(c.want, memberFile) ||
-				!strings.Contains(h.DownloadUrl, "/"+url.PathEscape(c.want.Key)+"/") {
+				!strings.Contains(derefStr(h.DownloadUrl), "/"+url.PathEscape(c.want.Key)+"/") {
 				t.Errorf("rules %v through %q: %+v, want %s", c.rules, c.addressed, h, c.want)
 			}
 			shown := topo.ID(SubjectFrom(r.Context()).Shown(c.addressed, own))

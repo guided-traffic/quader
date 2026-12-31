@@ -10,6 +10,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { newIdempotencyKey } from '../../api/client';
 import { collectAll } from '../../api/pagination';
+import { isFilesUrl } from '../../api/refs';
 import { ApiError, FieldProblem } from '../../api/problem';
 import { ProjectsApi } from '../../api/projects-api';
 import {
@@ -278,6 +279,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected readonly format = computed(
     () => this.formatList().find((f) => f.name === this.stored()?.format) ?? null,
   );
+  /** The address the repository's clients use, on the host that serves them (Q-EP-65420); null where the server names none. */
+  protected readonly clientsAddress = computed(() => (this.stored() ?? this.consumer())?.addresses?.find((a) => !isFilesUrl(a)) ?? null);
   protected readonly formatLabel = computed(() => this.format()?.displayName ?? this.stored()?.format ?? '');
   /**
    * The description as the screen shows it: a repository the product declares in the project upstream has the UI's words for it

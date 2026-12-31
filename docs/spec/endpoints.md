@@ -447,6 +447,10 @@ An endpoint serves only the route families of its `surface`:
   Where the host named accepts no personal access token bound to no endpoint (`token_types` without `pat`, or `bound_tokens_only`), the
   page offers no token there and says that an administrator issues one for that host (`host.personalTokens`)
   ([Q-EP-64020](#q-ep-64020--where-the-pages-host-serves-no-packages-the-client-setup-names-the-first-endpoint-that-does)).
+  Every other address an answer gives a client follows the same choice, each by its own family: the addresses of a repository, the download
+  address of a file, the base URL of a format's clients, and in a CI snippet the exchange, the registry and the management API, each on a host
+  that also takes a CI token. An address no host can be named for is left out; a CI snippet answers `409 ci_host_unknown` instead
+  ([Q-EP-65420](#q-ep-65420--every-address-an-answer-gives-a-client-names-a-host-that-serves-it-by-the-rule-of-the-client-setup)).
 - **`api` on a further endpoint** serves the management API to token callers. Its content
   operations are subject to the endpoint's exposure (R-EP-014); its capability operations need the
   capability as everywhere. Startup logs a warning that names the endpoint when `api` or
@@ -3877,6 +3881,47 @@ not change.
 
 **Applied in the spec:** R-EP-005; [api-and-ui.md](api-and-ui.md) R-API-030, R-UI-121;
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-010, Q-REPO-533.
+
+### Q-EP-65420 · Every address an answer gives a client names a host that serves it, by the rule of the client setup
+
+Status: **Decided by the development agent** on 2026-12-31 (SRF-CLIENTADDRESSHOST-1); it stands until the owner objects. **Built:** `hostOf` and
+`addressBases` of [clients_host.go](../../internal/api/v1/clients_host.go), `snippetHosts` of
+[ci_snippets_api.go](../../internal/api/v1/ci_snippets_api.go), `SnippetHosts` of [services.go](../../internal/ci/services.go), `Links` of
+[links.go](../../internal/api/edge/links.go). Tests: `TestR_EP_005_EveryAddressForAClientNamesAHostThatServesIt` (unit, and integration area
+`ci`), `TestR_CI_027_TheSnippetNamesAHostForEachThingTheJobAsks` (unit), cases of `repository-content.spec.ts`,
+`repository-signing-keys.spec.ts`, `server-address.spec.ts` and `vulnerability-pages.spec.ts`.
+
+Context: a page and an API answer give a client more than the setup's snippets: a repository's addresses, a file's download address, the address of a key
+file, the hosts of a CI job. With `surface: [ui, api]` on the page's host, each of them stands on another endpoint, and not all on one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The server names each address whole, on the host of its family, by the choice of Q-EP-64020 (chosen) | One rule for the choice and for who is told; the web interface and an API client read the same address | A repository's answer depends on the endpoint asked, so its tag does too |
+| (b) The answers carry the endpoints, and each reader chooses | No choice in the server | Every reader repeats the rule; the hosts of other audiences are told |
+| (c) A setting that names the clients' base URL | One value | One host cannot stand for four families, and it says what the endpoints say already |
+
+**Choice:** (a).
+
+| Address | Family | Where no host can be named |
+|---|---|---|
+| `addresses` of a repository, in both views | `packages`; `files` for `/files/…` | the address is left out |
+| `downloadUrl` of an item, a file hit and a version's file | the same, by its path | `null` |
+| `clientsBaseUrl` of a format in `GET /api/v1/formats`, beside `baseUrl`, the page's own host | the family of the format's address | `null` |
+| The exchange of a CI snippet | `ci_exchange` | `409 ci_host_unknown` |
+| The registry of a CI snippet, for each repository it names | `packages` | `409 ci_host_unknown` |
+| The revocation in a CI snippet, and the endpoint of its Terraform provider | `api`, on the exchange's host where that one serves it | the snippet says that the token ends with its lifetime; a provisioning job answers `409 ci_host_unknown` |
+
+An endpoint counts for a CI snippet only where it takes a token of the type `cit` that is bound to no endpoint. Where the registry's host has exposure
+rules, a sentence stands in place of the publish command.
+
+**Rationale:** who is told of another endpoint is decided in one place (`toldEndpoints`), so no answer tells more than the setup does. A
+missing address is better than one that answers `404`, and a snippet is one text that works or not: one sentence stands in its place. The
+answer of a write names no endpoint with rules, because the rules are asked of the stored repository; the next read does. The tag of a repository's
+read holds the addresses where they are not the default endpoint's, so a reader revalidates to what its host is told. A page of a Bastion keeps the
+Bastion's own address, which serves what it shows.
+
+**Applied in the spec:** R-EP-005; [api-and-ui.md](api-and-ui.md) R-API-022, R-UI-035, R-UI-052; [ci-federation.md](ci-federation.md)
+R-CI-027; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-010.
 
 ## What this does not cover
 

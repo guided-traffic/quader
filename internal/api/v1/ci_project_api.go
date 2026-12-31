@@ -260,7 +260,7 @@ func (s *Server) GetProjectCiSnippet(w http.ResponseWriter, r *http.Request, key
 			f := string(*params.Format)
 			format = &f
 		}
-		req := snippetRequest(r.Context(), kind, params.Mapping, format)
+		req := s.snippetRequest(r.Context(), kind, params.Mapping, format)
 		req.Project = key
 		if params.Tier != nil {
 			req.Tier = string(*params.Tier)

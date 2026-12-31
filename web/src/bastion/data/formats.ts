@@ -45,6 +45,7 @@ export function descriptorOf(f: CatalogueFormat): FormatDescriptor {
     reindex: false,
     upstreamSignatures: false,
     screenUpload: null,
+    clientsBaseUrl: null,
     refusedKeys: [],
     refusedKeysReason: null,
   };
