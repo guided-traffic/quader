@@ -198,12 +198,13 @@ type copiedDist struct {
 // companions to the source's blobs; the copier decides what an upload decides:
 //
 //   - a file name the target holds or held with other bytes is refused with pypi_file_exists, a holder of overwrite included (R-PYPI-010,
-//     Q-PYPI-5); the same bytes take a deleted name again; so is a companion with other bytes of a file the target holds (Q-STOR-862);
+//     Q-PYPI-5); the same bytes take a deleted name again; so is a companion with other bytes of a file the target holds, while one the
+//     held file has none of is named at it (nameCompanions, Q-STOR-862);
 //   - the package ownership of R-AUTHZ-018 for the caller and, for the project's first version, the auto claim (Q-STOR-762); of a copy
 //     that brings only companions of held files the host decides it (Q-STOR-861);
 //   - a new version takes the source's display version, facts and lead, and the source's yank, out of a remote the upstream's
-//     (Q-PYPI-61); a version the target holds takes the files it lacks and keeps its own yank (Q-PYPI-59); the same files again change
-//     nothing;
+//     (Q-PYPI-61); a version the target holds takes the files it lacks and keeps its own yank (Q-PYPI-59); the same files again, which
+//     bring nothing new, change nothing;
 //   - each new file's row, the source's with the digest of a companion the copy brought (Q-PYPI-58), and package.published with the
 //     source repository.
 //
@@ -236,6 +237,10 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	if err := keptCompanions(e.Items, dists); err != nil {
 		return err
 	}
+	gained, err := nameCompanions(ctx, tx, st, e.Items, dists)
+	if err != nil {
+		return err
+	}
 	live, err := e.Packages.Versions(ctx, pkg)
 	if err != nil {
 		return err
@@ -247,7 +252,12 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 		}
 	}
 	if cur >= 0 && len(fresh) == 0 {
-		return nil // the same files again
+		if !gained {
+			return nil // the same files again
+		}
+		// The page announces a companion more: no file was published, and what is read by the revision is read anew.
+		_, _, err := e.Packages.BumpRevision(ctx, pkg)
+		return err
 	}
 	target := formats.Target{Package: e.TargetPackage, Version: e.TargetVersion, Path: dists[0].it.Target.Path, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := e.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
@@ -338,6 +348,42 @@ func keptCompanions(items []formats.CopiedItem, dists []copiedDist) error {
 		}
 	}
 	return nil
+}
+
+// nameCompanions writes the digest of each companion the copy stored beside a file the target held, and which the target lacked, into the
+// file's row, from which the project's page announces it (R-PYPI-012, storage.md Q-STOR-862). A row that names another companion keeps it, and
+// the copy is refused. gained says that a row was written.
+func nameCompanions(ctx context.Context, tx formats.Tx, st Store, items []formats.CopiedItem, dists []copiedDist) (gained bool, err error) {
+	brought := map[string]bool{}
+	for _, it := range items {
+		if _, _, ok := companionOf(it.Target.Path); ok && !it.Unchanged && it.Replaced == nil {
+			brought[it.Target.Path] = true
+		}
+	}
+	for _, d := range dists {
+		if !d.it.Unchanged {
+			continue
+		}
+		row := d.row // its companions are the copy's (copiedDists)
+		if !brought[MetadataPath(row.Project, d.filename)] {
+			row.CoreMetadata = nil
+		}
+		if !brought[ProvenancePath(row.Project, d.filename)] {
+			row.Provenance = nil
+		}
+		if row.CoreMetadata == nil && row.Provenance == nil {
+			continue
+		}
+		named, err := st.SetCompanions(ctx, tx, row)
+		if err != nil {
+			return false, err
+		}
+		if !named {
+			return false, fileExists(d.filename, rows.StateLive)
+		}
+		gained = true
+	}
+	return gained, nil
 }
 
 // insertCopied writes the version of a release the target does not hold, as an upload's first file writes it: the source's display

@@ -24,6 +24,17 @@ ON CONFLICT (repo_id, project, filename) DO UPDATE
        provenance_sha256 = EXCLUDED.provenance_sha256, state = 'live', removed_at = NULL,
        uploaded_at = CASE WHEN pypi_files.state = 'live' AND pypi_files.sha256 = EXCLUDED.sha256 THEN pypi_files.uploaded_at ELSE now() END;
 
+-- name: PyPISetCompanions :execrows
+-- Names the companions a copy brought at a live file the repository holds (R-PYPI-012, storage.md Q-STOR-862): each digest given, where the
+-- row names none or the same. A file of other bytes, and one that names another companion, is no row, so nothing a client verified changes.
+UPDATE pypi_files
+   SET core_metadata_sha256 = COALESCE(core_metadata_sha256, sqlc.narg(core_metadata_sha256)::bytea),
+       provenance_sha256 = COALESCE(provenance_sha256, sqlc.narg(provenance_sha256)::bytea)
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND project = sqlc.arg(project)::text AND filename = sqlc.arg(filename)::text
+   AND sha256 = sqlc.arg(sha256)::bytea AND state = 'live'
+   AND (sqlc.narg(core_metadata_sha256)::bytea IS NULL OR COALESCE(core_metadata_sha256, sqlc.narg(core_metadata_sha256)::bytea) = sqlc.narg(core_metadata_sha256)::bytea)
+   AND (sqlc.narg(provenance_sha256)::bytea IS NULL OR COALESCE(provenance_sha256, sqlc.narg(provenance_sha256)::bytea) = sqlc.narg(provenance_sha256)::bytea);
+
 -- name: PyPIRemoveFile :many
 -- Moves a file's row to the trash or to its tombstone and returns its version; a row that is a tombstone already stays one, and a
 -- name without a row returns none.

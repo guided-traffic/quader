@@ -5,6 +5,7 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -15,7 +16,8 @@ import (
 )
 
 // TestR_STOR_019_ACopyKeepsAHeldGemsAttestations: a copy with overwrite that brings other attestations of a .gem the target holds is
-// refused with rubygems_version_exists; attestations the target lacked are taken (Q-STOR-862). Milliseconds; the in-memory twin, one gem of
+// refused with rubygems_version_exists; attestations the target lacked are taken and noted at the .gem, whose next copy takes them along,
+// while the gem's revision and its info stay as they were (Q-STOR-862, R-GEMS-013). Milliseconds; the in-memory twin, one gem of
 // 4 KB with a bundle of a few hundred bytes.
 func TestR_STOR_019_ACopyKeepsAHeldGemsAttestations(t *testing.T) {
 	ctx := context.Background()
@@ -44,8 +46,24 @@ func TestR_STOR_019_ACopyKeepsAHeldGemsAttestations(t *testing.T) {
 			if tc.held != nil {
 				dst.PutItem(att, mediaAttestations, tc.held)
 			}
+			before, _, _ := o.Data.(*twin).Gem(ctx, nil, 2, "acme")
+			rev := dst.RevSeq("acme")
 			if err := copyGem(ctx, t, src, dst, s); codeOf(err) != tc.code {
 				t.Fatalf("the copy answered %v, want %q", err, tc.code)
+			}
+			if tc.code == "" {
+				if err := copyGem(ctx, t, src, dst, s); err != nil {
+					t.Fatalf("the same copy again: %v", err)
+				}
+			}
+			closure, err := New().VersionClosure(ctx, dst, dst.Ref(), formats.CopyVersion{Package: "acme", Version: "1.0.0", TargetPackage: "acme", TargetVersion: "1.0.0"})
+			noted := slices.ContainsFunc(closure, func(c formats.ClosureItem) bool { return c.Source == att })
+			if err != nil || noted != (tc.code == "") {
+				t.Errorf("the target's closure names the attestations: %v (%v)", noted, err)
+			}
+			after, _, _ := o.Data.(*twin).Gem(ctx, nil, 2, "acme")
+			if got := dst.RevSeq("acme"); got != rev || after.InfoMD5 != before.InfoMD5 || after.InfoMD5 == "" {
+				t.Errorf("the revision went from %d to %d, the info's MD5 from %q to %q", rev, got, before.InfoMD5, after.InfoMD5)
 			}
 		})
 	}

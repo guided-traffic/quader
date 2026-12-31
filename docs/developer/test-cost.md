@@ -11518,3 +11518,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/api/v1` | one code more in `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList` | none | none | nothing |
 
 No integration case: `TestR_STOR_019_ANuGetVersionIsCopiedAndMovedAsAPushDecides` runs the query. With 25 formats the same: the rule is NuGet's.
+
+## 680. What a companion that a copy brings later adds (SRF-COMPANION-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pypi` | `TestR_PYPI_012_ACompanionThatArrivesLaterIsNamed`, four cases | 0.02 s | files of a few hundred bytes | none measurable |
+| Unit, `internal/formats/rubygems` | assertions in `TestR_STOR_019_ACopyKeepsAHeldGemsAttestations` | under 0.01 s | none more | none measurable |
+| Integration, `pypilocal` | a step of `TestR_PYPI_026_AnUploadsAttestationsAreCheckedBeforeTheFileIsStored`, on its installation | 0.7 s | the committed wheel of 564 bytes, an sdist of a few hundred | about 1 s |
+| Integration, `rubygemslocal` | a step of `TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove`, on its installation | at most 1.8 s, the host loaded | one gem of 4 KB | about 1 s |
+
+With 25 formats the same: the two steps belong to the two formats that keep a file's companions in its row.

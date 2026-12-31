@@ -16173,7 +16173,8 @@ Context: a copy with `overwrite` of a version the target held replaced the files
 | (a) Refuse the unit (chosen) | A copy decides as a publish, which cannot exchange these files; what a client verified stays | A corrected file needs the version deleted in the target first |
 | (b) Take the new file and write the format's row anew | A promotion can correct it | A way to change a published version that no publish has |
 
-**Choice:** (a). Hex documentation (Q-HEX-61) and Conan's `metadata/` files (R-CONAN-013) are made to be replaced and stay so.
+**Choice:** (a). Hex documentation (Q-HEX-61) and Conan's `metadata/` files (R-CONAN-013) are made to be replaced and stay so. A companion
+the target lacks is taken and named at the held file ([Q-STOR-90200](#q-stor-90200--a-companion-that-a-copy-brings-later-is-named-at-the-held-file)).
 **Applied in the spec:** R-STOR-019.
 
 ### Q-STOR-865 · A copy takes only what the caller could download from the source at that moment
@@ -17489,13 +17490,26 @@ a version are kept; neither names one. A version for which the copy asked its re
 then, whether the remote brought a file or not. A file that is removed or replaced after the question is `source_gone`.
 **Applied in the spec:** R-STOR-019, Q-STOR-866.
 
-### H-4810 · A file that a copy adds to a held PyPI file or gem is stored and not named
+### Q-STOR-90200 · A companion that a copy brings later is named at the held file
 
-Component: the copiers of PyPI and RubyGems ([pypi/copy.go](../../internal/formats/pypi/copy.go),
-[rubygems/copy.go](../../internal/formats/rubygems/copy.go)). Subject: a reader of the target. Live where the target holds a file and a copy
-brings only what belongs to it: a wheel's core metadata, a provenance, a gem's attestations. The file is stored and served at its path, but
-the row of the held file does not name it: PyPI's page does not announce it, and a later copy of the gem or its removal leaves the
-attestations behind. What would close it: the copier writing the companion into the held file's row.
+Status: **Decided by the development agent on 2026-12-31** (package SRF-COMPANION-1) — selected from the options below; it stands until the
+owner objects. **Built:** `nameCompanions` of [pypi/copy.go](../../internal/formats/pypi/copy.go), `noteAttestations` of
+[rubygems/copy.go](../../internal/formats/rubygems/copy.go); unit `TestR_PYPI_012_ACompanionThatArrivesLaterIsNamed`,
+`TestR_STOR_019_ACopyKeepsAHeldGemsAttestations`; a step each of the integration tests of `pypilocal` and `rubygemslocal`.
+
+Context: a wheel's core metadata, a provenance or a gem's attestations can reach the source after the target took the file. What a client
+and a later copy learn of a companion, they learn from the row of its file.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The copier writes the companion into the held file's row (chosen) | The page announces a wheel's provenance, a gem's attestations go with it, whatever the order they arrived in | One write more in two copiers |
+| (b) Refuse a copy that brings only a companion | The held row never changes | A file whose attestations arrived later has none in the target for ever |
+
+**Choice:** (a). The row is written only where it names no other companion and only for the file of the same bytes, under the package's lock,
+so nothing a client verified is exchanged. No `package.published` is recorded, since no file was published; `artifact.copied` records the
+companion. A PyPI project's revision goes up, because its page changes; a gem's does not, because no document of its index names the
+attestations. Whose right a copy of companions alone needs stays Q-STOR-861.
+**Applied in the spec:** Q-STOR-862, R-PYPI-012, R-GEMS-013.
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
 

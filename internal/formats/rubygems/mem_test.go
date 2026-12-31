@@ -336,6 +336,17 @@ func (t *twin) CopyFile(_ context.Context, _ formats.Tx, c rows.CopiedFile) (boo
 	return true, nil
 }
 
+func (t *twin) SetAttestations(_ context.Context, _ formats.Tx, f rows.File) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := t.file(f.RepoID, f.Fold, f.Version, f.Platform)
+	if i < 0 || t.files[i].State != rows.StateLive || t.files[i].SHA256 != f.SHA256 {
+		return false, nil
+	}
+	t.files[i].Attestations = true
+	return true, nil
+}
+
 // proceedResolver lets every first version through the shadowing check.
 type proceedResolver struct{ formattest.Resolver }
 

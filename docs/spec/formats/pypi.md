@@ -496,8 +496,9 @@ details show it; the kit's `YankFixture`; unit `TestR_PYPI_012_AYankIsShownOnThe
 of a version's last file, which takes the version and its companion, and of the project's folder). The `409` on a remote is the
 platform's, held by its operation's test and shown on a PyPI remote by `TestR_PYPI_013_ARemoteServesAnUpstreamIndex` (PY-4). The mark, the banner and the act on the screens are the platform's (R-API-085, Q-UI-2016).
 The copy and the move (M8-6): [copy.go](../../../internal/formats/pypi/copy.go); kit check 31, unit
-`TestR_PYPI_012_ACopiedReleaseKeepsItsFilesCompanionsAndYank`, the case R-PYPI-012 of the integration test above (a project's folder copied
-with its core metadata and a yank, and again `unchanged`). Out of a remote (SW-9, LO-44): `renewRemote` and `sourceYank` of the same file
+`TestR_PYPI_012_ACopiedReleaseKeepsItsFilesCompanionsAndYank`, `TestR_PYPI_012_ACompanionThatArrivesLaterIsNamed`, the case R-PYPI-012 of the
+integration test above (a project's folder copied with its core metadata and a yank, and again `unchanged`) and that of
+`TestR_PYPI_026_AnUploadsAttestationsAreCheckedBeforeTheFileIsStored` (a provenance brought to a held wheel). Out of a remote (SW-9, LO-44): `renewRemote` and `sourceYank` of the same file
 over the data port's `StoredPage`, `StoredPageState` and `BackgroundUpstream`; unit
 `TestR_PYPI_012_ACopyOutOfARemoteTakesTheUpstreamsYankAndCoreMetadata`,
 `TestR_PYPI_012_ACopyOutOfARemoteWhoseUpstreamDoesNotAnswerRefusesAStalePage`, the cases R-PYPI-012 of
@@ -549,7 +550,8 @@ the banner's word is the platform's (Q-UI-2148).
   failure it was and whether copying again can help, in `text` and in the member `fetch`
   ([Q-PYPI-7170](#q-pypi-7170--a-copy-says-why-the-page-was-not-renewed-through-the-one-classification-and-the-refusal-is-a-conflict)). A wheel whose `.metadata`
   did not come is copied without it: the target's page lists it without `core-metadata`, so uv and pip download the whole wheel to resolve
-  it, and a later copy does not add it to a file the target holds. A release with a file an upload would refuse (`pypi.unread`) is refused
+  it. A copy that brings a core metadata or a provenance for a file the target holds writes its digest into the file's row, so the project's
+  page announces it ([storage.md](../storage.md) Q-STOR-90200). A release with a file an upload would refuse (`pypi.unread`) is refused
   with `upload_would_be_refused`, the file and the reason
   ([Q-STOR-2210](../storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
 

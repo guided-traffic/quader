@@ -53,7 +53,8 @@ func (e *env) fileState(key string, s gemtest.Spec) string {
 // versions file, refuses its push naming the trash, and the trash's restore brings the line back as it was; the attestations kept beside a
 // .gem are refused alone and go with it; a delete for good leaves the tombstone, which takes the same bytes again and refuses other bytes;
 // a build per Ruby is a file of its own at its content address, one per platform and Ruby also after a delete (R-GEMS-003, R-GEMS-011); a copy of a version of two platforms serves both .gem files at the target with the
-// same lines and records the source; a copy of a further platform into a version others own is refused as its push is (R-STOR-019); a move
+// same lines and records the source; a copy of a further platform into a version others own is refused as its push is (R-STOR-019); attestations a copy brings to
+// a held .gem go with it into the next copy and with its delete; a move
 // leaves the source each file's tombstone (R-GEMS-010, R-GEMS-013). One installation, about sixty requests, gems of 4 KB.
 func TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove(t *testing.T) {
 	e := newEnv(t)
@@ -176,6 +177,35 @@ func TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove(t *testing.T) {
 		a := e.send(http.MethodPut, files+"gems/acme-built-1.0.0-arm64-darwin.gem", e.tokA, basic, gem)
 		if a.Status != http.StatusUnprocessableEntity || !bytes.Contains(a.Body, []byte(`"canonicalPath":"`+gemtest.Path(stored)+`"`)) {
 			t.Errorf("a deploy at the platform's path: %d %s", a.Status, a.Body)
+		}
+	})
+
+	t.Run("attestations that a copy brings to a held .gem", func(t *testing.T) {
+		e := e.at(t)
+		late := gemtest.Spec{Name: "acme-late", Version: "1.0.0"}
+		status(t, e.pushTo(release, e.tokA, gemtest.Gem(late)), http.StatusOK, "")
+		form, ct := gemtest.Multipart(gemtest.Gem(late), "["+gemtest.Bundle(gemtest.Full(late)+".gem")+"]")
+		status(t, e.send(http.MethodPost, base+"api/v1/gems", e.tokA, bare, form, "Content-Type", ct), http.StatusOK, "")
+		copied := func(from, to, want string) {
+			t.Helper()
+			a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+from+"/packages/acme-late/versions/1.0.0/copy", e.tokA,
+				map[string]any{"target": project + "/" + to})
+			if a.Status != http.StatusOK || !bytes.Contains(a.Body, []byte(want)) {
+				t.Fatalf("the copy from %s to %s: %d %s, want %s", from, to, a.Status, a.Body, want)
+			}
+		}
+		info := e.infoLines(release, "acme-late")
+		copied(repo, release, `"files":1`)
+		if got := e.infoLines(release, "acme-late"); got != info {
+			t.Errorf("the attestations changed the info from %q to %q", info, got)
+		}
+		copied(release, public, `"files":2`)
+		if a := e.st.Do(e.r, http.MethodDelete, "/api/v1/projects/"+project+"/repositories/"+release+"/items?path="+url.QueryEscape(gemtest.Path(late)), e.tokA, nil); a.Status != http.StatusNoContent {
+			t.Fatalf("the delete: %d %s", a.Status, a.Body)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id
+			WHERE r.key = $1 AND i.path LIKE 'gems/acme-late%' AND i.kind = 'file' AND i.trashed_at IS NULL`, release); n != 0 {
+			t.Errorf("after the .gem's delete the repository holds %d files of it", n)
 		}
 	})
 

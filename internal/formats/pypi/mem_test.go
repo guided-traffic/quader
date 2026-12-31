@@ -204,6 +204,27 @@ func (t *twin) PutFile(_ context.Context, _ formats.Tx, f rows.File) error {
 	return nil
 }
 
+func (t *twin) SetCompanions(_ context.Context, _ formats.Tx, f rows.File) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	k := fileKey{f.RepoID, f.Project, f.Filename}
+	held, ok := t.files[k]
+	if !ok || held.State != rows.StateLive || held.SHA256 != f.SHA256 {
+		return false, nil
+	}
+	for _, c := range []struct{ held, brought **[32]byte }{{&held.CoreMetadata, &f.CoreMetadata}, {&held.Provenance, &f.Provenance}} {
+		switch {
+		case *c.brought == nil:
+		case *c.held == nil:
+			*c.held = *c.brought
+		case **c.held != **c.brought:
+			return false, nil
+		}
+	}
+	t.files[k] = held
+	return true, nil
+}
+
 func (t *twin) RemoveFile(_ context.Context, _ formats.Tx, repoID int64, project, filename, state string) (string, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

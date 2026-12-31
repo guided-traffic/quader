@@ -49,8 +49,8 @@ func fixture(t *testing.T, name string) []byte {
 // the wheel with its attestation of a virtual Sigstore whose root is an installation anchor: the file is stored with its provenance,
 // served with its media type, and the worker reads the attestation valid (R-PYPI-027). An attestation that names another file, one of
 // acme/other's workflow and the valid one through a person's token are each refused 400 attestation_invalid, store nothing and record
-// signature.attestation_refused once. The page names the provenance by its absolute URL (R-PYPI-028). The provenance goes with its file;
-// a delete of it alone is 409.
+// signature.attestation_refused once. The page names the provenance by its absolute URL (R-PYPI-028), and so does that of a repository
+// which held the wheel without it once a copy brought it (R-PYPI-012). The provenance goes with its file; a delete of it alone is 409.
 //
 // Integration, area pypilocal: the wheel of 564 bytes and about 19 KB of attestations, committed; the issuer double on the loopback; a
 // few seconds with the replica's start and the worker's check.
@@ -125,6 +125,15 @@ func TestR_PYPI_026_AnUploadsAttestationsAreCheckedBeforeTheFileIsStored(t *test
 			t.Fatalf("the page names the provenance %+v", pg.Files)
 		}
 		e.wantValidAttestation()
+	})
+
+	t.Run("R-PYPI-012 a provenance that a copy brings to a held file is named at it", func(t *testing.T) {
+		e := e.at(t)
+		aProvenanceThatArrivesLater(t, e, plain)
+	})
+
+	t.Run("R-SIG-063 the provenance passes the gate", func(t *testing.T) {
+		e := e.at(t)
 		// R-SIG-063: under the repository's signature gate the provenance passes as the signature file the verifier read, although
 		// its objects are its attestations, each keyed by its own digest. The replica reads the setting at once rather than at its
 		// next poll of the change.

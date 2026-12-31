@@ -66,7 +66,7 @@ type copiedGem struct {
 //   - under the gem's package row and its fold's row: the name's spelling (409), each file once by its name and its SHA-256 and a
 //     content-addressable build once per platform and Ruby, the same file at the same place being the same copy again, a file in the
 //     target's trash and a younger tombstone of other bytes refusing it, a version written otherwise than an equal one refused, as are
-//     other attestations of a .gem the target holds (Q-STOR-862);
+//     other attestations of a .gem the target holds, while those it has none of are noted at it (Q-STOR-862);
 //   - the package's ownership and, for its first version, the auto claim (storage.md Q-STOR-762); of files that join a version the target
 //     holds the host decides it (Q-STOR-861);
 //   - the version with the first new .gem as its lead, or the files joined to the version the target holds; the source's rows with their
@@ -118,9 +118,13 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 			return errs.E(errs.Conflict, errs.CodeRubyGemsVersionExists,
 				"This version of "+name+" ("+k.label()+") is already published with other attestations. Publish a new version.")
 		}
+		if err := noteAttestations(ctx, st, tx, e, *repeat); err != nil {
+			return err
+		}
 	}
 	if len(fresh) == 0 {
-		// The target holds every file with the same bytes: the same copy again changes nothing.
+		// The target holds every file with the same bytes: the same copy again changes nothing, and attestations it brought are in no document
+		// of the index.
 		return nil
 	}
 	vid, claim, err := joinCopied(ctx, e, pkg, fresh)
@@ -132,6 +136,20 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	}
 	// What the version declares is what its live files declare together, the copied ones with those the target held (R-GEMS-025).
 	return st.PutVersionFacts(ctx, tx, int64(vid), e.Target.ID, fold, e.TargetVersion)
+}
+
+// noteAttestations notes at the target's row held of a .gem that the copy stored its attestations beside it, which the target lacked: a
+// later copy of the version takes them along, and a removal of the .gem removes them (R-GEMS-013, storage.md Q-STOR-862).
+func noteAttestations(ctx context.Context, st Store, tx formats.Tx, e formats.CopyEvent, held rows.File) error {
+	path := gemPathOf(held) + attestationsSuffix
+	if !slices.ContainsFunc(e.Items, func(it formats.CopiedItem) bool { return it.Target.Path == path && !it.Unchanged }) {
+		return nil
+	}
+	found, err := st.SetAttestations(ctx, tx, held)
+	if err == nil && !found {
+		return errs.E(errs.Internal, errs.CodeInternal, "rubygems: the row of "+gemFile(gemPathOf(held))+" was not found under its gem's lock")
+	}
+	return err
 }
 
 // replacedAt reports whether the copy replaced another content at the target path.

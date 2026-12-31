@@ -450,6 +450,37 @@ func (q *Queries) RubyGemsRestoreFile(ctx context.Context, arg RubyGemsRestoreFi
 	return result.RowsAffected(), nil
 }
 
+const rubyGemsSetAttestations = `-- name: RubyGemsSetAttestations :execrows
+UPDATE rubygems_files
+   SET attestations = true, changed_at = now()
+ WHERE repo_id = $1::bigint AND name_fold = $2::text AND version = $3::text
+   AND platform = $4::text AND sha256 = $5::bytea AND state = 'live'
+`
+
+type RubyGemsSetAttestationsParams struct {
+	RepoID   int64
+	NameFold string
+	Version  string
+	Platform string
+	Sha256   []byte
+}
+
+// Notes at a live .gem the repository holds that a copy brought its attestations (R-GEMS-013, storage.md Q-STOR-862). A file of other bytes
+// is no row. The info line does not say it, so no document of the index changes.
+func (q *Queries) RubyGemsSetAttestations(ctx context.Context, arg RubyGemsSetAttestationsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, rubyGemsSetAttestations,
+		arg.RepoID,
+		arg.NameFold,
+		arg.Version,
+		arg.Platform,
+		arg.Sha256,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const rubyGemsSetInfoMD5 = `-- name: RubyGemsSetInfoMD5 :execrows
 UPDATE rubygems_gems
    SET info_md5 = $1::text, changed_at = now()

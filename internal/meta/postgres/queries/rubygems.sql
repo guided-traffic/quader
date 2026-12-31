@@ -192,6 +192,14 @@ ON CONFLICT (repo_id, name_fold, version, platform) DO UPDATE
        state = 'live', removed_at = NULL
  WHERE rubygems_files.state <> 'live';
 
+-- name: RubyGemsSetAttestations :execrows
+-- Notes at a live .gem the repository holds that a copy brought its attestations (R-GEMS-013, storage.md Q-STOR-862). A file of other bytes
+-- is no row. The info line does not say it, so no document of the index changes.
+UPDATE rubygems_files
+   SET attestations = true, changed_at = now()
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name_fold = sqlc.arg(name_fold)::text AND version = sqlc.arg(version)::text
+   AND platform = sqlc.arg(platform)::text AND sha256 = sqlc.arg(sha256)::bytea AND state = 'live';
+
 -- name: RubyGemsStoredDocument :one
 -- The upstream's document a remote stores at path (R-GEMS-017): the blob of the stored metadata entry and its size, which a .gem's fill
 -- reads its gem's info line from. No row: none is stored.

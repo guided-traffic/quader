@@ -24590,10 +24590,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-435 questions on [spec/storage.md](spec/storage.md).
+436 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 435 questions</summary>
+<summary>Q-STOR: 436 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25032,6 +25032,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-80000](spec/storage.md#q-stor-80000--a-propertys-value-keeps-its-direction-marks-and-the-screens-show-them) | A property's value keeps its direction marks, and the screens show them | Decided by the development agent on 2026-12-31 (package SRF-KEYBLANK-1, with SRF-VALUEBIDI-1) | (a) The value is stored as it is; the screens cut it at each control and draw the control as a small mark with its short name, its tooltip and accessible name saying what it is, and each run between two marks as an isolate | — |
 | [Q-STOR-90170](spec/storage.md#q-stor-90170--one-run-of-a-copy-asks-for-the-checks-of-at-most-100-files) | One run of a copy asks for the checks of at most 100 files | Decided by the development agent on 2026-12-31 (package SRF-COPYSCAN-1) | (b) At most 100 files a run | — |
 | [Q-STOR-90180](spec/storage.md#q-stor-90180--a-kept-file-inside-a-version-is-counted-like-one-the-caller-may-not-read) | A kept file inside a version is counted like one the caller may not read | Decided by the development agent on 2026-12-31 (package SRF-COPYNAME-1) | (a) Counted in `unreadable`, the version refused whole | — |
+| [Q-STOR-90200](spec/storage.md#q-stor-90200--a-companion-that-a-copy-brings-later-is-named-at-the-held-file) | A companion that a copy brings later is named at the held file | Decided by the development agent on 2026-12-31 | (a) The copier writes the companion into the held file's row | — |
 
 </details>
 

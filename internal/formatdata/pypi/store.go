@@ -125,6 +125,23 @@ func (s *Store) PutFile(ctx context.Context, tx meta.Tx, f rows.File) error {
 	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.PyPIPutFile(ctx, p) })
 }
 
+// SetCompanions implements the port.
+func (s *Store) SetCompanions(ctx context.Context, tx meta.Tx, f rows.File) (named bool, err error) {
+	p := q.PyPISetCompanionsParams{RepoID: f.RepoID, Project: f.Project, Filename: f.Filename, Sha256: f.SHA256[:]}
+	if f.CoreMetadata != nil {
+		p.CoreMetadataSha256 = f.CoreMetadata[:]
+	}
+	if f.Provenance != nil {
+		p.ProvenanceSha256 = f.Provenance[:]
+	}
+	err = s.run(ctx, tx, func(qs *q.Queries) error {
+		n, err := qs.PyPISetCompanions(ctx, p)
+		named = n > 0
+		return err
+	})
+	return named, err
+}
+
 // fileRow is the row of a file as the statement takes it: its Requires-Python is cleaned of what a text column refuses (Q-ARCH-1596).
 func fileRow(f rows.File) q.PyPIPutFileParams {
 	p := q.PyPIPutFileParams{

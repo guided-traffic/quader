@@ -2,6 +2,7 @@ package pypi
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"io"
 	"net/http"
@@ -422,6 +423,73 @@ func TestR_STOR_019_ACopyKeepsAHeldFilesCompanions(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused("the same beside a new sdist")
+}
+
+// TestR_PYPI_012_ACompanionThatArrivesLaterIsNamed: a copy that brings a core metadata and a provenance for a wheel the target holds
+// without them names both at the wheel's row and raises the project's revision once, publishes no file, and changes nothing when it runs
+// again; beside a new sdist it names them as well. A row that names another companion keeps it, and the copy is refused (Q-STOR-862).
+// Milliseconds; the in-memory twin, files of a few hundred bytes.
+func TestR_PYPI_012_ACompanionThatArrivesLaterIsNamed(t *testing.T) {
+	provenance := []byte(`{"version":1}`)
+	sum := sha256.Sum256(provenance)
+	for name, tc := range map[string]struct {
+		sdist bool
+		named *[32]byte
+		code  string
+	}{
+		"the companions alone":     {},
+		"beside a new sdist":       {sdist: true},
+		"the row names another":    {named: &[32]byte{1}, code: errs.CodePyPIFileExists},
+		"the row names it already": {named: &sum},
+	} {
+		t.Run(name, func(t *testing.T) {
+			src, dst := copyHosts()
+			tw := twinOf(dst)
+			if err := wheel("six", "1.17.0")(src); err != nil {
+				t.Fatal(err)
+			}
+			if err := copyPyPI(t, src, dst, "six", "1.17", MetadataPath("six", sixWheel)); err != nil {
+				t.Fatal(err)
+			}
+			src.PutItem(ProvenancePath("six", sixWheel), "application/octet-stream", provenance)
+			name := func(repoID int64, sum *[32]byte) {
+				k := fileKey{repoID, "six", sixWheel}
+				f := tw.files[k]
+				f.Provenance = sum
+				tw.files[k] = f
+			}
+			name(src.Ref().ID, &sum)
+			name(dst.Ref().ID, tc.named)
+			published := len(tw.published)
+			if tc.sdist {
+				if err := sdist("six", "1.17.0")(src); err != nil {
+					t.Fatal(err)
+				}
+				published += 2 // the upload's and the copy's
+			}
+			before := dst.RevSeq("six")
+			err := copyPyPI(t, src, dst, "six", "1.17")
+			if tc.code != "" {
+				if e, ok := errs.As(err); !ok || e.Code != tc.code || dst.RevSeq("six") != before {
+					t.Fatalf("the copy: %v, want %s and the revision %d", err, tc.code, before)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			held, source := tw.files[fileKey{dst.Ref().ID, "six", sixWheel}], tw.files[fileKey{src.Ref().ID, "six", sixWheel}]
+			if held.CoreMetadata == nil || *held.CoreMetadata != *source.CoreMetadata || held.Provenance == nil || *held.Provenance != sum {
+				t.Errorf("the held wheel's row names %x and %x", held.CoreMetadata, held.Provenance)
+			}
+			if got := dst.RevSeq("six"); got != before+1 || len(tw.published) != published {
+				t.Errorf("the revision went from %d to %d, %d files are published, want %d", before, got, len(tw.published), published)
+			}
+			if err := copyPyPI(t, src, dst, "six", "1.17"); err != nil || dst.RevSeq("six") != before+1 {
+				t.Errorf("the same copy again: %v, the revision %d", err, dst.RevSeq("six"))
+			}
+		})
+	}
 }
 
 // TestR_ARCH_019_ACopyTakesTheYankStoredAtItsCommit: a copy out of a remote whose project page was replaced after the closure read it is

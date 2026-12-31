@@ -66,6 +66,9 @@ type Store interface {
 	// CopyFile records the source's live row of a file in the target in tx (R-GEMS-013, Q-GEMS-39), its specification, info line and
 	// publish time unchanged, with the yank given; found is false when the source holds no live row of it, or did not read the file.
 	CopyFile(ctx context.Context, tx formats.Tx, c rows.CopiedFile) (found bool, err error)
+	// SetAttestations notes in tx at the live row of f's file and bytes that its attestations are kept beside it; found is false when there is
+	// no such row.
+	SetAttestations(ctx context.Context, tx formats.Tx, f rows.File) (found bool, err error)
 
 	// The built index of a virtual repository and of a remote with delivery rules (R-GEMS-020, build.go).
 

@@ -17,6 +17,9 @@ type Store interface {
 	File(ctx context.Context, tx formats.Tx, repoID int64, project, filename string) (f rows.File, found bool, err error)
 	// PutFile records a stored file as live in tx.
 	PutFile(ctx context.Context, tx formats.Tx, f rows.File) error
+	// SetCompanions names in tx the companions of f that are set (f.CoreMetadata, f.Provenance) at the live row of f's name and bytes; named
+	// is false when there is no such row or it names another companion, which stays (Q-STOR-862).
+	SetCompanions(ctx context.Context, tx formats.Tx, f rows.File) (named bool, err error)
 	// RemoveFile moves a file's row to state (rows.StateTrashed or rows.StateDeleted) in tx and returns its version; found is false for a
 	// name without a row that is not a tombstone already.
 	RemoveFile(ctx context.Context, tx formats.Tx, repoID int64, project, filename, state string) (version string, found bool, err error)

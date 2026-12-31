@@ -627,7 +627,8 @@ in the transaction that moves the items.
 - **A copy or move** takes the version whole, every platform's `.gem` and its attestations, into another local repository and runs
   R-GEMS-009's checks there: the name's claim, R-GEMS-010's once-only rule against the target's files and tombstones. A platform or
   attestations that join a version the target holds need the gem's ownership, as their push does; other attestations of a held `.gem` are
-  refused with `rubygems_version_exists` ([storage.md](../storage.md) Q-STOR-861, Q-STOR-862).
+  refused with `rubygems_version_exists` ([storage.md](../storage.md) Q-STOR-861, Q-STOR-862). A copy that brings the attestations of a held
+  `.gem` notes them at the file: a later copy takes them along, a removal removes them (Q-STOR-90200).
 
 Acceptance criteria:
 

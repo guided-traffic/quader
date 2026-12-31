@@ -279,6 +279,18 @@ func (s *Store) CopyFile(ctx context.Context, tx meta.Tx, c rows.CopiedFile) (bo
 	return n > 0, err
 }
 
+// SetAttestations implements the port.
+func (s *Store) SetAttestations(ctx context.Context, tx meta.Tx, f rows.File) (bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return false, err
+	}
+	n, err := qs.RubyGemsSetAttestations(ctx, q.RubyGemsSetAttestationsParams{
+		RepoID: f.RepoID, NameFold: f.Fold, Version: f.Version, Platform: f.Platform, Sha256: f.SHA256[:],
+	})
+	return n > 0, err
+}
+
 // RecordPublished writes package.published of a pushed or copied .gem, with the guards of a first version (audit.PublishGuards: the auto claim's
 // outcome, an undetermined shadowing check), and repository.remote_package_shadowed when the version shadows a remote member's gem on
 // the strength of manage (R-REPO-048), in the transaction of the push.

@@ -530,6 +530,42 @@ func (q *Queries) PyPIRestoreFile(ctx context.Context, arg PyPIRestoreFileParams
 	return items, nil
 }
 
+const pyPISetCompanions = `-- name: PyPISetCompanions :execrows
+UPDATE pypi_files
+   SET core_metadata_sha256 = COALESCE(core_metadata_sha256, $1::bytea),
+       provenance_sha256 = COALESCE(provenance_sha256, $2::bytea)
+ WHERE repo_id = $3::bigint AND project = $4::text AND filename = $5::text
+   AND sha256 = $6::bytea AND state = 'live'
+   AND ($1::bytea IS NULL OR COALESCE(core_metadata_sha256, $1::bytea) = $1::bytea)
+   AND ($2::bytea IS NULL OR COALESCE(provenance_sha256, $2::bytea) = $2::bytea)
+`
+
+type PyPISetCompanionsParams struct {
+	CoreMetadataSha256 []byte
+	ProvenanceSha256   []byte
+	RepoID             int64
+	Project            string
+	Filename           string
+	Sha256             []byte
+}
+
+// Names the companions a copy brought at a live file the repository holds (R-PYPI-012, storage.md Q-STOR-862): each digest given, where the
+// row names none or the same. A file of other bytes, and one that names another companion, is no row, so nothing a client verified changes.
+func (q *Queries) PyPISetCompanions(ctx context.Context, arg PyPISetCompanionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, pyPISetCompanions,
+		arg.CoreMetadataSha256,
+		arg.ProvenanceSha256,
+		arg.RepoID,
+		arg.Project,
+		arg.Filename,
+		arg.Sha256,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const pyPIStoredVersions = `-- name: PyPIStoredVersions :many
 SELECT version
 FROM pypi_files
