@@ -16,7 +16,7 @@ import (
 
 	"github.com/openai/openai-go/v4"
 	"github.com/openai/openai-go/v4/option"
-	"github.com/openai/openai-go/v4/packages/ssestream"
+	"github.com/openai/openai-go/v4/packages/respjson"
 
 	"github.com/guided-traffic/quader/internal/agent/tools"
 	"github.com/guided-traffic/quader/internal/observability"
@@ -239,7 +239,11 @@ func (k *kept) add(parts ...string) error {
 }
 
 // assemble adds what Quader reads of a chunk of a streamed answer to acc and counts it in k; its error says what the endpoint streamed.
+// The stream is read in the library's events mode, which hands an event with an error on, so that streamedErrorIn alone decides what is one.
 func assemble(acc *openai.ChatCompletionAccumulator, k *kept, chunk *openai.ChatCompletionChunk) error {
+	if e := streamedErrorIn(chunk); e != nil {
+		return e
+	}
 	onlyRead(chunk)
 	for _, ch := range chunk.Choices {
 		if err := k.add(ch.Delta.Content, ch.Delta.Refusal); err != nil {
@@ -274,25 +278,22 @@ func onlyRead(chunk *openai.ChatCompletionChunk) {
 // conversation, so only the endpoint test shows words of it (R-AGENT-007, Q-AGENT-76).
 type streamedError struct{ kind, code, words string }
 
-// streamedErrorOf reads the error object of err; nil when err is none.
-func streamedErrorOf(err error) *streamedError {
-	var se *ssestream.StreamError
-	if !errors.As(err, &se) {
+// streamedErrorIn reads the member error of a chunk; nil when the chunk has none, or one that is null (Q-AGENT-76).
+func streamedErrorIn(chunk *openai.ChatCompletionChunk) *streamedError {
+	field := chunk.JSON.ExtraFields["error"]
+	raw := field.Raw()
+	if raw == respjson.Omitted || raw == respjson.Null {
 		return nil
-	}
-	var event struct {
-		Error json.RawMessage `json:"error"`
 	}
 	var object struct {
 		Type    json.RawMessage `json:"type"`
 		Code    json.RawMessage `json:"code"`
 		Message string          `json:"message"`
 	}
-	_ = json.Unmarshal(se.Event.Data, &event)
-	_ = json.Unmarshal(event.Error, &object) // an error that is no object has no type, no code and no message
+	_ = json.Unmarshal([]byte(raw), &object) // an error that is no object has no type, no code and no message
 	e := &streamedError{kind: identifier(object.Type), code: identifier(object.Code), words: object.Message}
 	if e.words == "" {
-		e.words = string(event.Error)
+		e.words = raw
 	}
 	return e
 }

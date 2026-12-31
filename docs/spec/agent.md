@@ -2196,9 +2196,9 @@ bounded for the turn, and none of the numbers cuts a real answer. What remains i
 ### Q-AGENT-76 · An error of the model endpoint reaches a user as its status, or its type and code
 
 Status: **Decided by the development agent on 2026-12-24** (SR-176) — it stands until the owner objects. Built: `endpointDoer.Do` and
-`streamedErrorOf` of [model.go](../../internal/agent/model.go), `callError` of [loop.go](../../internal/agent/loop.go), `shown` of
+`streamedErrorIn` of [model.go](../../internal/agent/model.go), `callError` of [loop.go](../../internal/agent/loop.go), `shown` of
 [endpointcheck.go](../../internal/agent/endpointcheck.go). Tests: `TestR_AGENT_003_AnErrorAnswerNamesItsStatus`,
-`TestR_AGENT_007_AStreamedErrorShowsItsTypeAndCodeOnly`.
+`TestR_AGENT_003_AnEmptyErrorMemberIsNoError`, `TestR_AGENT_007_AStreamedErrorShowsItsTypeAndCodeOnly`.
 
 Context: an error answer's body was decoded whole, though Quader reads only the status. An `error` object inside a `200` stream
 reached the user's panel and a log line with every word of the endpoint's, whatever its size, and those words may repeat the conversation.
@@ -2210,8 +2210,8 @@ reached the user's panel and a log line with every word of the endpoint's, whate
 | (c) Hand the library a part of the body, show a user the first 200 characters of the message | Keeps the words | The message may repeat the conversation, which no log line may hold |
 
 **Choice:** (b). The type and the code are shown only when each is at most 40 bytes of letters, digits, `_`, `-` and `.`, so neither can
-carry content. The test's **Tool call** stage shows the error's message, without the key and cut at 1 KiB. **Rationale:** the type and
-the code play the part the status plays for an error answer.
+carry content. The test's **Tool call** stage shows the error's message, without the key and cut at 1 KiB. An `error` that is `null` is none, and the event is read as any other; every other value is an error. **Rationale:** the type and the code play the
+part the status plays for an error answer.
 
 **Applied in the spec:** R-AGENT-003, R-AGENT-007.
 

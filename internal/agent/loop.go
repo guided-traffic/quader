@@ -355,14 +355,14 @@ func (r *Runner) call(ctx context.Context, svc openai.ChatCompletionService, st 
 		Model: st.c.Model, Messages: msgs, Tools: defs,
 		StreamOptions: openai.ChatCompletionStreamOptionsParam{IncludeUsage: openai.Bool(true)},
 	}
-	stream := svc.NewStreaming(ctx, body)
+	stream := svc.NewStreaming(ctx, body).WithEventsMode()
 	defer func() { _ = stream.Close() }()
 	acc := openai.ChatCompletionAccumulator{}
 	defer func() { r.charge(ctx, st, acc.Usage, st.sent.Load()-sent0, st.got.n.Load()-got0, &acc) }()
 	for stream.Next() {
 		chunk := stream.Current()
 		if err := assemble(&acc, &st.kept, &chunk); err != nil {
-			return openai.ChatCompletionMessage{}, modelFailed(0, err.Error())
+			return openai.ChatCompletionMessage{}, r.callError(ctx, err)
 		}
 		for _, ch := range chunk.Choices {
 			if ch.Delta.Content != "" {
@@ -425,7 +425,8 @@ func (r *Runner) callError(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if e := streamedErrorOf(err); e != nil {
+	var e *streamedError
+	if errors.As(err, &e) {
 		r.o.Log.WarnContext(ctx, "agent: the model endpoint reported an error in its stream", "type", e.kind, "code", e.code)
 		return modelFailed(0, e.Error())
 	}

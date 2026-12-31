@@ -174,6 +174,24 @@ func TestR_AGENT_003_AnErrorAnswerNamesItsStatus(t *testing.T) {
 	}
 }
 
+// TestR_AGENT_003_AnEmptyErrorMemberIsNoError: chunks that carry "error": null beside what they say are read as any other, by a turn and
+// by the endpoint test.
+func TestR_AGENT_003_AnEmptyErrorMemberIsNoError(t *testing.T) {
+	event := func(delta string) string {
+		return `data: {"error":null,"choices":[{"index":0,"delta":` + delta + `}]}` + "\n\n"
+	}
+	h := newHarness(t)
+	h.stub.Script(agentstub.Reply{Raw: event(`{"content":"Two "}`) + event(`{"content":"repositories."}`) + doneEvent})
+	if s := h.turn(&reader{}); s.last("error") != "" || !strings.Contains(s.last("done"), `"content":"Two repositories."`) {
+		t.Errorf("events:\n%s", s.all())
+	}
+	h.stub.Script(agentstub.Reply{Raw: event(`{"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"`+testTool+`","arguments":"{}"}}]}`) + doneEvent})
+	r := TestEndpoint(context.Background(), h.runner.o.Client, h.stub.URL(), "stub-model", "", nil)
+	if st := stage(t, r, StageToolCall); !r.Passed || fact(st, "called") != testTool {
+		t.Errorf("%s %+v", states(r), st)
+	}
+}
+
 // TestR_AGENT_007_AStreamedErrorShowsItsTypeAndCodeOnly: the user and the log line get the type and the code of an error object inside a
 // stream, each only when it can carry no content; the administrator who tests the endpoint reads its words, cut and without the key.
 func TestR_AGENT_007_AStreamedErrorShowsItsTypeAndCodeOnly(t *testing.T) {
@@ -187,6 +205,8 @@ func TestR_AGENT_007_AStreamedErrorShowsItsTypeAndCodeOnly(t *testing.T) {
 		{"a type that holds a sentence", `{"type":"` + marker + ` of a user","code":"` + strings.Repeat("c", 41) + `"}`, ""},
 		{"a type that is an object", `{"type":{"a":"` + marker + `"},"message":1}`, ""},
 		{"a string", `"` + marker + `"`, ""},
+		{"an empty string", `""`, ""},
+		{"no words", `false`, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t)
@@ -203,11 +223,19 @@ func TestR_AGENT_007_AStreamedErrorShowsItsTypeAndCodeOnly(t *testing.T) {
 			h.stub.Script(stream(tc.object))
 			r := TestEndpoint(context.Background(), h.runner.o.Client, h.stub.URL(), "stub-model", "", nil)
 			if st := stage(t, r, StageToolCall); st.Reason != outbound.ReasonRequestFailed ||
-				!strings.HasPrefix(st.Detail, "the endpoint failed: it reported an error in its stream"+tc.want+": ") || (tc.name != "a type that is an object" && !strings.Contains(st.Detail, marker)) {
+				!strings.HasPrefix(st.Detail, "the endpoint failed: it reported an error in its stream"+tc.want+": ") || (tc.name != "a type that is an object" && strings.Contains(st.Detail, marker) != strings.Contains(tc.object, marker)) {
 				t.Errorf("%s %+v", states(r), st)
 			}
 		})
 	}
+
+	t.Run("an error beside a chunk's text, in the stream's first event", func(t *testing.T) {
+		h := newHarness(t)
+		h.stub.Script(agentstub.Reply{Raw: `data: {"choices":[{"index":0,"delta":{"content":"` + marker + `"}}],"error":{"code":502}}` + "\n\n" + doneEvent})
+		if s := h.turn(&reader{}); !strings.Contains(s.last("error"), "(code 502)") || strings.Contains(s.all(), marker) || h.budget.charges != 1 {
+			t.Errorf("%d charges, events:\n%s", h.budget.charges, s.all())
+		}
+	})
 
 	t.Run("the test cuts the words and leaves no part of the key", func(t *testing.T) {
 		h := newHarness(t)

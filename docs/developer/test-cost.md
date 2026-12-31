@@ -12927,3 +12927,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/agent` | `TestR_AGENT_009_ACallIsChargedOnceAlsoWhenTheBrowserLeaves`: four turns of one call against the stub | under 0.1 s | bytes | none measurable |
 
 With 25 formats the same: the assistant knows no format.
+
+## 810. What a chunk with an empty error member adds (SRF-AGENTNULL-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/agent` | `TestR_AGENT_003_AnEmptyErrorMemberIsNoError`: a turn and an endpoint test against the stub; three cases more in `TestR_AGENT_007_AStreamedErrorShowsItsTypeAndCodeOnly` | under 0.1 s | bytes | none measurable |
+
+With 25 formats the same: the assistant knows no format.

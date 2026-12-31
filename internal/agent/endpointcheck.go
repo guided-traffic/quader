@@ -341,15 +341,19 @@ func (c *endpointCheck) toolCall(ctx context.Context, s *outbound.Step) error {
 		StreamOptions: openai.ChatCompletionStreamOptionsParam{IncludeUsage: openai.Bool(true)},
 	}
 	svc := openai.NewChatCompletionService(opts...)
-	stream := svc.NewStreaming(ctx, body)
+	stream := svc.NewStreaming(ctx, body).WithEventsMode()
 	defer func() { _ = stream.Close() }()
 	acc := openai.ChatCompletionAccumulator{}
 	answer := kept{max: c.bounds.kept, in: "one answer"}
 	for stream.Next() {
 		chunk := stream.Current()
-		if err := assemble(&acc, &answer, &chunk); pastBound(err) {
+		var reported *streamedError
+		switch err := assemble(&acc, &answer, &chunk); {
+		case errors.As(err, &reported):
+			return outbound.Failed(outbound.ReasonRequestFailed, "the endpoint failed: "+reported.Error()+": "+c.shown(reported.words))
+		case pastBound(err):
 			return readFailure(err)
-		} else if err != nil {
+		case err != nil:
 			return outbound.Failed(ReasonHTTPStatus, "the endpoint streamed "+err.Error())
 		}
 	}
@@ -361,9 +365,6 @@ func (c *endpointCheck) toolCall(ctx context.Context, s *outbound.Step) error {
 	case errors.As(err, &apiErr):
 		return outbound.Failed(ReasonHTTPStatus, fmt.Sprintf("the chat completion answered HTTP %d", apiErr.StatusCode))
 	case err != nil:
-		if e := streamedErrorOf(err); e != nil {
-			return outbound.Failed(outbound.ReasonRequestFailed, "the endpoint failed: "+e.Error()+": "+c.shown(e.words))
-		}
 		return readFailure(err)
 	}
 	if len(acc.Choices) == 0 {
