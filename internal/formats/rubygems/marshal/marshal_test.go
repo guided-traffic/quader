@@ -6,9 +6,11 @@ import (
 	"compress/zlib"
 	"context"
 	"encoding/hex"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemfile"
@@ -122,6 +124,49 @@ func TestR_GEMS_006_ObjectsMetAgainAreLinked(t *testing.T) {
 		}
 	}
 }
+
+// TestR_GEMS_006_ASpecsFileIsWrittenTupleByTuple: the writer's dump is the one its tuples make at once, in parts, with a name, a version and a
+// platform shared across gems; a list of none is an empty list; a count that is not the number of tuples is an error, not a file.
+func TestR_GEMS_006_ASpecsFileIsWrittenTupleByTuple(t *testing.T) {
+	var tuples []Tuple
+	for i := range 3_000 {
+		tuples = append(tuples, Tuple{"gem" + strconv.Itoa(i/3), gemver.MustParse("1." + strconv.Itoa(i%40)), []string{"ruby", "java"}[i%2]})
+	}
+	var parts partsWriter
+	w := NewSpecsWriter(&parts)
+	w.Begin(len(tuples))
+	for _, x := range tuples {
+		if err := w.Add(x); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Add(tuples[0]); err == nil {
+		t.Error("a tuple past the count was taken")
+	}
+	if err := w.End(); err != nil {
+		t.Fatal(err)
+	}
+	// The object numbers follow the tuples: a list, and per tuple its array, with four objects for a new version, one for a new text.
+	if w.Kept() != 1_000+40+2 || w.e.objects != 1+3_000+1_000+3*40+2 || parts.n < 2 {
+		t.Errorf("%d texts kept, %d objects, %d parts", w.Kept(), w.e.objects, parts.n)
+	}
+	same(t, "the parts", parts.Bytes(), DumpSpecs(tuples))
+	same(t, "an empty list", DumpSpecs(nil), []byte{4, 8, '[', 0})
+
+	short := NewSpecsWriter(io.Discard)
+	short.Begin(2)
+	if err := errors.Join(short.Add(tuples[0]), short.End()); err == nil {
+		t.Error("a list of fewer tuples than it was begun with was ended")
+	}
+}
+
+// partsWriter counts the writes it takes.
+type partsWriter struct {
+	bytes.Buffer
+	n int
+}
+
+func (w *partsWriter) Write(p []byte) (int, error) { w.n++; return w.Buffer.Write(p) }
 
 // readLong is marshal.c's r_long, to check long against.
 func readLong(b []byte) int64 {

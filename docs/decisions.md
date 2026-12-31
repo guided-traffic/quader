@@ -21376,10 +21376,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-73 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+74 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 73 questions</summary>
+<summary>Q-GEMS: 74 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21456,6 +21456,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-19940](spec/formats/rubygems.md#q-gems-19940--a-change-builds-the-virtuals-index-at-once-and-a-read-keeps-the-interval) | A change builds the virtual's index at once, and a read keeps the interval | Decided by the development agent on 2026-12-27 | (a) A change of a local member's list, of a repository's settings, rules or claims and a creation enqueue the builds in their transaction, without delay; a read asks as before, after the interval; the job itself holds no interval | — |
 | [Q-GEMS-19941](spec/formats/rubygems.md#q-gems-19941--a-virtuals-info-rz-and-gem-come-from-the-member-the-build-chose) | A virtual's `info`, `.rz` and `.gem` come from the member the build chose | Decided by the development agent on 2026-12-27 | (a) The build writes the member of each name as a row, the changed names alone; a request reads one row and asks that member only | — |
 | [Q-GEMS-28260](spec/formats/rubygems.md#q-gems-28260--filtered-versions-and-names-are-kept-under-what-the-caller-reads) | Filtered `versions` and `names` are kept under what the caller reads | Decided by the development agent on 2026-12-29 | (a). | — |
+| [Q-GEMS-38490](spec/formats/rubygems.md#q-gems-38490--a-build-writes-its-files-gem-by-gem-and-charges-what-it-holds) | A build writes its files gem by gem and charges what it holds | Decided by the development agent on 2026-12-31 | (a). | — |
 
 </details>
 

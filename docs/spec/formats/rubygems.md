@@ -950,7 +950,11 @@ damaged input (SRF-GEMSIDX-1): [build_state.go](../../../internal/formats/rubyge
 [upstream_lines.go](../../../internal/formats/rubygems/upstream_lines.go), `Fold` of
 [index.go](../../../internal/formats/rubygems/index/index.go); unit
 [build_bounds_test.go](../../../internal/formats/rubygems/build_bounds_test.go) and
-[fold_test.go](../../../internal/formats/rubygems/index/fold_test.go).
+[fold_test.go](../../../internal/formats/rubygems/index/fold_test.go). The files gem by gem and what a run holds charged (SRF-GEMSMEM-1):
+[build_files.go](../../../internal/formats/rubygems/build_files.go), `SpecsWriter` of
+[marshal.go](../../../internal/formats/rubygems/marshal/marshal.go); unit
+[build_files_test.go](../../../internal/formats/rubygems/build_files_test.go) and
+[build_memory_test.go](../../../internal/formats/rubygems/build_memory_test.go).
 
 `versions`, `names` and the three specs files of a virtual repository, and of a remote repository with delivery rules, are built by a job
 (an endpoint's exposure filters the build while it is sent, Q-GEMS-52), as a Conda virtual's classic index is (R-CONDA-018; Q-GEMS-24): the files are the size of the upstream's
@@ -980,7 +984,9 @@ damaged input (SRF-GEMSIDX-1): [build_state.go](../../../internal/formats/rubyge
   and it stops when its job does.
 - **What a build does not take**: a member's `versions` over 64 MiB or 5,000,000 version entries fails the run, and the last build stays
   served (Q-GEMS-57); a line over 1 MiB is left out with a warning in the log (Q-GEMS-58); a `state` whose content does not read makes
-  the run a whole one (Q-GEMS-59). The job's memory: H-4841.
+  the run a whole one (Q-GEMS-59).
+- **Its memory.** The files are written gem by gem, and what a run holds is charged to the memory guard: a run without room waits and is
+  tried again, and is not recorded as a failed build (Q-GEMS-38490). What is left: H-4841.
 - **The build appends.** Each run appends a line per name whose served state changed: its new versions, `-<v>` for each removed, and its
   new MD5; on the first run of a month it writes the file anew, as rubygems.org does [V-doc] (Q-GEMS-24), and on the run after a member
   left the repository or was switched off, so that the file names gems of its members alone. A Bundler client's `Range`
@@ -2664,6 +2670,38 @@ validator (H-4238).
 
 **Applied in the spec:** R-GEMS-015, R-GEMS-020, R-GEMS-026, Q-GEMS-43, Q-GEMS-52; H-4238.
 
+### Q-GEMS-38490 · A build writes its files gem by gem and charges what it holds
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMSMEM-1) — selected from the options below; it stands until the
+owner objects. **Built:** [build_files.go](../../../internal/formats/rubygems/build_files.go), `SpecsWriter` of
+[marshal.go](../../../internal/formats/rubygems/marshal/marshal.go). Tests: unit `TestR_GEMS_020_ABuildChargesWhatItHolds`,
+`TestR_GEMS_020_TheBytesOfABuildsFiles`, `TestR_GEMS_020_AFileThatIsNotReadToItsEndLeavesNothingOpen`,
+`TestR_GEMS_006_ASpecsFileIsWrittenTupleByTuple`.
+
+Context: a run needs the versions of every name to find what changed. The six files are made of the same versions, and the store reads
+them one after the other.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each file written gem by gem while the store reads it, and the versions of the names charged (chosen)** | A run holds the versions once, and the guard sees them | The specs files are walked twice: the number of their tuples stands before them |
+| (b) The charge alone | Less to build | A run asks for several times the room and waits longer |
+| (c) The names' versions on disk as well | The memory no longer grows with the upstream | Another store of the same state, and every run reads and writes all of it |
+
+**Choice:** (a). The bytes of the files are the same however they are written.
+
+| What a run holds | Charged | Until |
+|---|---|---|
+| a remote member's `versions` | its size, before it is read | its lines are read |
+| the versions of each name: the last build's, those read, those served | their text, 64 bytes an entry and 192 a name | the run ends |
+| a member's listed files | their text and 192 bytes a file | the run ends |
+| the names, versions and platforms a specs file links to | 96 bytes each | the file is written |
+
+A file is a plain reader that writes the next gem's part when it is read, not a goroutine behind a pipe: nothing runs on where the store
+stops reading. A run the guard refuses says nothing of the members' state, so it is not recorded as a failed build: a request goes on
+being told that the index is being built, and the queue runs the job again.
+
+**Applied in the spec:** R-GEMS-020, H-4841.
+
 ## What this does not cover
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
@@ -2746,12 +2784,14 @@ A `.gem` that Quader does not read either is known by its path alone
 
 ### H-4841 · A build over a very large upstream takes more memory than a default worker has
 
-Component: the job `rubygems-index` (R-GEMS-020, Q-GEMS-57). Subject: a worker of 1 GiB, the chart's default, that builds the index of a
-virtual repository or a remote with rules. The job holds every version and the three specs files in memory and charges none of it to
-the memory guard. Measured on 2026-12-23 in a unit process: about 0.9 GiB of heap for 1.8 million versions, rubygems.org's size, and 2.1
-to 2.5 GiB for 4.9 million of one gem, most of it the lists the specs files are written from. Live for a remote of rubygems.org as a tight
-fit. What makes it real: an upstream that lists several million versions, by growth or on purpose; the worker is then killed and the job
-tried again, while the last build stays served.
+Component: the job `rubygems-index` (R-GEMS-020, Q-GEMS-57). Subject: a worker of 1536 MiB, the chart's default, whose heap gate
+closes at about 1.0 GiB, that builds the index of a virtual repository or a remote with rules. The job holds the versions of every
+name in memory, those of the last build and of this run; it writes its files gem by gem and charges what it holds (Q-GEMS-38490).
+Not measured since: its charges come to some 0.35 GiB for rubygems.org's 1.9 million versions and to twice that for a run that reads
+every member anew beside the last build; the run measured on 2026-12-23, which still held the lists of the specs files, took about
+0.9 GiB of heap for 1.8 million versions. Live for a remote of rubygems.org as a tight fit: beside another job's memory on the worker
+the build finds no room and its attempt ends, five attempts a job, while the last build stays served. What makes it worse: an upstream
+that lists several million versions, by growth or on purpose; its build then reaches the heap gate alone and does not end.
 
 ### H-4973 · A gem whose name ends in a version and a platform is neither stored nor proxied
 

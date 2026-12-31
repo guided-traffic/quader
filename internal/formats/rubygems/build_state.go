@@ -11,10 +11,11 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/index"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The state of a build (R-GEMS-020): what it serves per name, one JSON line per piece of a name, in the names' order. The job writes it
-// (stateOf) and reads it back at its next run (readServed); a request filters it (filteredBuild). Both read it through
+// (writeState) and reads it back at its next run (readServed); a request filters it (filteredBuild). Both read it through
 // walkState, which bounds no line: the bytes are Quader's own, and a line the writer may write is a line the reader takes.
 
 // linePieceBytes is how much text of version entries one line of a build holds, in its state and in its versions; a name with more takes
@@ -67,29 +68,24 @@ func linesOf(l index.VersionsLine) []index.VersionsLine {
 	return out
 }
 
-// stateOf writes a build's state. The pieces of a name's own and of its served entries end together, so its last line holds served entries
-// and the one MD5 a filtered caller may be sent as it is.
-func stateOf(names []string, next map[string]*servedName) []byte {
-	var buf bytes.Buffer
-	for _, n := range names {
-		s := next[n]
-		raw, served := pieces(s.raw), pieces(s.entries)
-		count := max(len(raw), len(served))
-		at := func(ps [][]index.Entry, i int) string {
-			if i -= count - len(ps); i >= 0 {
-				return index.JoinEntries(ps[i])
-			}
-			return ""
+// writeState writes a name of a build's state. The pieces of its own and of its served entries end together, so its last line holds served
+// entries and the one MD5 a filtered caller may be sent as it is.
+func writeState(buf *bytes.Buffer, name string, s *servedName) {
+	raw, served := pieces(s.raw), pieces(s.entries)
+	count := max(len(raw), len(served))
+	at := func(ps [][]index.Entry, i int) string {
+		if i -= count - len(ps); i >= 0 {
+			return index.JoinEntries(ps[i])
 		}
-		for i := range count {
-			line, _ := json.Marshal(stateLine{ //nolint:errcheck // a struct of strings, a number and a bool marshals
-				Name: n, Member: s.member, Raw: at(raw, i), RawMD5: s.rawMD5, Entries: at(served, i), MD5: s.md5, More: i < count-1,
-			})
-			buf.Write(line)
-			buf.WriteByte('\n')
-		}
+		return ""
 	}
-	return buf.Bytes()
+	for i := range count {
+		line, _ := json.Marshal(stateLine{ //nolint:errcheck // a struct of strings, a number and a bool marshals
+			Name: name, Member: s.member, Raw: at(raw, i), RawMD5: s.rawMD5, Entries: at(served, i), MD5: s.md5, More: i < count-1,
+		})
+		buf.Write(line)
+		buf.WriteByte('\n')
+	}
 }
 
 // walkState hands the lines of a build's state to fn in order, one held at a time. A state whose content does not read is an error of the
@@ -135,8 +131,8 @@ func (f *failedReads) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// readServed reads a build's state: every name with its pieces put together.
-func readServed(ctx context.Context, st Store, blob rows.Blob) (map[string]*servedName, error) {
+// readServed reads a build's state: every name with its pieces put together, charged to mem.
+func readServed(ctx context.Context, st Store, blob rows.Blob, mem *workmem.Meter) (map[string]*servedName, error) {
 	rc, err := st.OpenBlob(ctx, blob, 0, blob.Size)
 	if err != nil {
 		return nil, err
@@ -144,6 +140,9 @@ func readServed(ctx context.Context, st Store, blob rows.Blob) (map[string]*serv
 	defer func() { _ = rc.Close() }()
 	out := map[string]*servedName{}
 	err = walkState(ctx, rc, func(l stateLine) error {
+		if err := mem.Add(listCost(l.Raw) + listCost(l.Entries) + int64(len(l.Name)) + buildNameCost); err != nil {
+			return err
+		}
 		raw, err := stateEntries(l.Raw)
 		if err != nil {
 			return err

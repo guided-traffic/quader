@@ -16,6 +16,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"compress/zlib"
+	"errors"
+	"io"
 	"time"
 	"unicode/utf8"
 
@@ -367,19 +369,77 @@ type Tuple struct {
 	Platform string
 }
 
-// DumpSpecs is Marshal.dump of the tuples as the indexer writes a specs file after compact_specs: each name, each version and each
-// platform one object, written once and linked after.
-func DumpSpecs(tuples []Tuple) []byte {
-	e := newEncoder()
-	e.array(len(tuples))
-	names, versions, platforms := map[string]int{}, map[string]int{}, map[string]int{}
-	for _, t := range tuples {
-		e.array(3)
-		e.shared(names, t.Name, func() { e.str(t.Name) })
-		e.shared(versions, t.Version.String(), func() { e.version(t.Version) })
-		e.shared(platforms, t.Platform, func() { e.str(t.Platform) })
+// specsPart is how much of a dump a SpecsWriter holds before it hands it on.
+const specsPart = 32 << 10
+
+// SpecsWriter writes Marshal.dump of the tuples of a specs file as the indexer writes it after compact_specs, tuple by tuple: Begin
+// with their number, which stands before them, Add for each, End. Each name, each version and each platform is one object, written once
+// and linked after, so the writer keeps the distinct ones and nothing else.
+type SpecsWriter struct {
+	w                          io.Writer
+	e                          *encoder
+	left                       int
+	names, versions, platforms map[string]int
+}
+
+// NewSpecsWriter returns a writer of one dump into w.
+func NewSpecsWriter(w io.Writer) *SpecsWriter {
+	return &SpecsWriter{w: w, e: newEncoder(), names: map[string]int{}, versions: map[string]int{}, platforms: map[string]int{}}
+}
+
+// Begin begins the list of count tuples.
+func (s *SpecsWriter) Begin(count int) {
+	s.left = count
+	s.e.array(count)
+}
+
+// Add writes the next tuple.
+func (s *SpecsWriter) Add(t Tuple) error {
+	if s.left--; s.left < 0 {
+		return errors.New("marshal: more tuples than the list was begun with")
 	}
-	return e.bytes()
+	e := s.e
+	e.array(3)
+	e.shared(s.names, t.Name, func() { e.str(t.Name) })
+	e.shared(s.versions, t.Version.String(), func() { e.version(t.Version); clear(e.versions) }) // versions links every later one
+	e.shared(s.platforms, t.Platform, func() { e.str(t.Platform) })
+	if e.buf.Len() < specsPart {
+		return nil
+	}
+	return s.flush()
+}
+
+// End writes what is left.
+func (s *SpecsWriter) End() error {
+	if s.left > 0 {
+		return errors.New("marshal: fewer tuples than the list was begun with")
+	}
+	return s.flush()
+}
+
+// Kept is how many names, versions and platforms the writer keeps for its links.
+func (s *SpecsWriter) Kept() int { return len(s.names) + len(s.versions) + len(s.platforms) }
+
+func (s *SpecsWriter) flush() error {
+	_, err := s.e.buf.WriteTo(s.w)
+	return err
+}
+
+// writeSpecs writes the tuples into w, a buffer or a compressor over one, which does not fail.
+func writeSpecs(w io.Writer, tuples []Tuple) {
+	s := NewSpecsWriter(w)
+	s.Begin(len(tuples))
+	for _, t := range tuples {
+		_ = s.Add(t)
+	}
+	_ = s.End()
+}
+
+// DumpSpecs is Marshal.dump of the tuples as a SpecsWriter writes it.
+func DumpSpecs(tuples []Tuple) []byte {
+	var b bytes.Buffer
+	writeSpecs(&b, tuples)
+	return b.Bytes()
 }
 
 // shared writes the object of key once and a link to it after.
@@ -398,7 +458,7 @@ func (e *encoder) shared(seen map[string]int, key string, write func()) {
 func SpecsGz(tuples []Tuple) []byte {
 	var b bytes.Buffer
 	w := gzip.NewWriter(&b)
-	_, _ = w.Write(DumpSpecs(tuples)) // a bytes.Buffer does not fail
+	writeSpecs(w, tuples)
 	_ = w.Close()
 	return b.Bytes()
 }

@@ -11857,3 +11857,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/signatures/job`, `scheme/all`, `internal/workmem` | a run of checks holds one check's memory; a check without room spends no attempt; a wait for room is not the check's time | below 0.01 s | two RPM packages below 1 KB | none measurable |
 
 No integration and no end-to-end case. A further format takes its job's ticket from the shared code and adds nothing.
+
+## 711. What the files and the memory of a RubyGems build add (SRF-GEMSMEM-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rubygems` | `TestR_GEMS_020_ABuildChargesWhatItHolds`: a run refused at each of its charges, 2,000 gems of five versions | 0.12 s | 130 KB, generated | the unit leg, below 1 s |
+| Unit, `internal/formats/rubygems` | `TestR_GEMS_020_TheBytesOfABuildsFiles`: two runs over 2,000 gems, by digest | 0.05 s | 150 KB, generated | none measurable |
+| Unit, `internal/formats/rubygems` | `TestR_GEMS_020_AFileThatIsNotReadToItsEndLeavesNothingOpen` | below 0.01 s | bytes | none measurable |
+| Unit, `internal/formats/rubygems/marshal` | `TestR_GEMS_006_ASpecsFileIsWrittenTupleByTuple` | below 0.01 s | 3,000 tuples | none measurable |
+
+`BenchmarkSpecsFile` asserts nothing and runs in no leg. No integration and no end-to-end case, and nothing for another format.

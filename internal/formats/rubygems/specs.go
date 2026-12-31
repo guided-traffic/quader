@@ -28,21 +28,23 @@ func (f *Format) handleSpecs(ctx context.Context, rq *formats.Request, w http.Re
 	if err != nil {
 		return err
 	}
-	var files []rows.Listed
+	sort.Slice(gems, func(i, j int) bool { return gems[i].name < gems[j].name })
+	var tuples []marshal.Tuple
 	for _, g := range gems {
-		files = append(files, g.files...)
+		tuples = append(tuples, specsTuples(g.files)[rq.Params.Get(paramSpecs)]...)
 	}
-	body := marshal.SpecsGz(specsTuples(rq.Params.Get(paramSpecs), files))
+	body := marshal.SpecsGz(tuples)
 	sum := sha256.Sum256(body)
 	return writeDoc(w, rq, mediaBytes, body, hex.EncodeToString(sum[:]))
 }
 
-// specsTuples are the tuples of a specs file as the indexer writes them (Gem::Indexer#build_modern_index): every file in the order of its
-// name, version and platform; of releases for specs.4.8.gz, of the newest release of each name and platform for
-// latest_specs.4.8.gz, of pre-releases for prerelease_specs.4.8.gz. A tuple names the platform the file is served at, as a line of the compact
-// index does; the indexer writes the original platform, whose .rz a repository does not serve where RubyGems renamed it (Q-GEMS-61). A file
-// at a content address is left out, as rubygems.org leaves it: a client finds it by its line in info, which names its platform and its Ruby.
-func specsTuples(file string, files []rows.Listed) []marshal.Tuple {
+// specsTuples are the tuples of the files of one gem by the specs file they stand in, as the indexer writes them
+// (Gem::Indexer#build_modern_index): in the order of version and platform the releases for specs.4.8.gz, the newest release of each
+// platform for latest_specs.4.8.gz, the pre-releases for prerelease_specs.4.8.gz. A file lists the gems in the order of their names. A
+// tuple names the platform the file is served at, as a line of the compact index does; the indexer writes the original platform, whose .rz
+// a repository does not serve where RubyGems renamed it (Q-GEMS-61). A file at a content address is left out, as rubygems.org leaves it: a
+// client finds it by its line in info, which names its platform and its Ruby.
+func specsTuples(files []rows.Listed) map[string][]marshal.Tuple {
 	type tuple struct {
 		marshal.Tuple
 		pre bool
@@ -56,46 +58,27 @@ func specsTuples(file string, files []rows.Listed) []marshal.Tuple {
 		all = append(all, tuple{Tuple: marshal.Tuple{Name: f.Name, Version: v, Platform: f.Platform}, pre: f.Prerelease})
 	}
 	sort.SliceStable(all, func(i, j int) bool {
-		a, b := all[i], all[j]
-		if a.Name != b.Name {
-			return a.Name < b.Name
-		}
-		if c := gemver.Compare(a.Version, b.Version); c != 0 {
+		if c := gemver.Compare(all[i].Version, all[j].Version); c != 0 {
 			return c < 0
 		}
-		return a.Platform < b.Platform
+		return all[i].Platform < all[j].Platform
 	})
-	var out []marshal.Tuple
-	switch file {
-	case filePrereleaseSpecs:
-		for _, t := range all {
-			if t.pre {
-				out = append(out, t.Tuple)
-			}
+	var releases, latest, pre []marshal.Tuple
+	at := map[string]int{} // the platforms in the order they first appear
+	for _, t := range all {
+		if t.pre {
+			pre = append(pre, t.Tuple)
+			continue
 		}
-	case fileLatestSpecs:
-		// The newest release of each name and platform, in the order the name and platform first appear.
-		at := map[string]int{}
-		for _, t := range all {
-			if t.pre {
-				continue
-			}
-			k := t.Name + "\x00" + t.Platform
-			i, seen := at[k]
-			switch {
-			case !seen:
-				at[k] = len(out)
-				out = append(out, t.Tuple)
-			case gemver.Compare(t.Version, out[i].Version) > 0:
-				out[i] = t.Tuple
-			}
-		}
-	default:
-		for _, t := range all {
-			if !t.pre {
-				out = append(out, t.Tuple)
-			}
+		releases = append(releases, t.Tuple)
+		i, seen := at[t.Platform]
+		switch {
+		case !seen:
+			at[t.Platform] = len(latest)
+			latest = append(latest, t.Tuple)
+		case gemver.Compare(t.Version, latest[i].Version) > 0:
+			latest[i] = t.Tuple
 		}
 	}
-	return out
+	return map[string][]marshal.Tuple{fileSpecs: releases, fileLatestSpecs: latest, filePrereleaseSpecs: pre}
 }

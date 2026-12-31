@@ -109,7 +109,7 @@ func TestR_GEMS_020_AGemOfManyVersionsTakesSeveralLines(t *testing.T) {
 		t.Errorf("the second run appended %q, want %q", got, want)
 	}
 	all := numbered(0, 7) + "," + numbered(8, 201)
-	state, err := readServed(context.Background(), fx.t, second.Files[rows.BuildState])
+	state, err := readServed(context.Background(), fx.t, second.Files[rows.BuildState], freeMeter())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,9 +151,9 @@ func TestR_GEMS_020_APieceNamesTheMD5OnlyWhereNothingWasLeftOut(t *testing.T) {
 
 	// A member's own entries can take more pieces than those its rules deliver: the last line still holds served ones.
 	raw, _ := index.ParseEntries("1.0,2.0,3.0,4.0,5.0,6.0,7.0")
-	lines := strings.Split(strings.TrimSpace(string(stateOf([]string{"big"}, map[string]*servedName{
-		"big": {member: brID, raw: raw, rawMD5: upMD5, entries: raw[:2], md5: zeroMD5},
-	}))), "\n")
+	var state bytes.Buffer
+	writeState(&state, "big", &servedName{member: brID, raw: raw, rawMD5: upMD5, entries: raw[:2], md5: zeroMD5})
+	lines := strings.Split(strings.TrimSpace(state.String()), "\n")
 	if last := lines[len(lines)-1]; len(lines) != 3 || !strings.Contains(last, `"r":"7.0"`) || !strings.Contains(last, `"s":"1.0,2.0"`) {
 		t.Errorf("the state of a gem whose rules leave two versions: %q", lines)
 	}

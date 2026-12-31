@@ -10,16 +10,17 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/index"
-	"github.com/guided-traffic/quader/internal/formats/rubygems/marshal"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The built index (formats/rubygems.md R-GEMS-020, Q-GEMS-24). versions, names and the three specs files of a virtual repository, and of
@@ -271,7 +272,14 @@ func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, whol
 	case old.Fingerprint == fp:
 		return nil
 	}
-	b := &builder{st: st, repo: r.Ref, keepsPackage: r.KeepsPackage, ms: states, old: old, cfg: cfg, now: now.UTC()}
+	b := &builder{
+		st: st, repo: r.Ref, keepsPackage: r.KeepsPackage, ms: states, old: old, cfg: cfg, now: now.UTC(),
+		mem: workmem.NewMeter(ctx, buildChargeStep), links: workmem.NewMeter(ctx, buildChargeStep),
+	}
+	defer b.close() // after PutBuild has read the files
+	if err := chargeStates(b.mem, states); err != nil {
+		return err
+	}
 	nb, files, ns, err := b.run(ctx)
 	if err != nil {
 		return failBuild(ctx, st, repoID, fp, err)
@@ -284,9 +292,9 @@ func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, whol
 }
 
 // failBuild records that the build of a state failed, so that a request for the same state answers at once; the old build stays served.
-// The error is returned, and the job tries again.
+// The error is returned, and the job tries again. A run the replica's memory had no room for says nothing of the state and is not recorded.
 func failBuild(ctx context.Context, st Store, repoID int64, fp string, err error) error {
-	if ctx.Err() != nil {
+	if ctx.Err() != nil || untrusted.NoRoom(err) {
 		return err
 	}
 	reason := "The index could not be built."
@@ -324,6 +332,9 @@ type builder struct {
 	old          rows.Build
 	cfg          string
 	now          time.Time
+	// mem charges what the run holds until its end, links what the specs file that is written keeps; open are the stored files it reads.
+	mem, links *workmem.Meter
+	open       []io.Closer
 
 	pos     map[int64]int
 	locals  map[int64]map[string]index.GemState
@@ -471,6 +482,7 @@ func (b *builder) resolve(ctx context.Context, name string) (sv *servedName, nee
 			}
 		}
 		var raw *index.GemState
+		cost := int64(0) // of the lines that are made here; the others are charged where they were read
 		if m.local() {
 			if g, ok := b.locals[m.Ref.ID][name]; ok {
 				raw = &g
@@ -484,12 +496,12 @@ func (b *builder) resolve(ctx context.Context, name string) (sv *servedName, nee
 				}
 			case prev != nil && prev.member == m.Ref.ID:
 				g := applyTail(name, prev.raw, prev.rawMD5, rr.tail[name])
-				raw = &g
+				raw, cost = &g, int64(len(g.Versions))*buildEntryCost
 			case prev == nil || b.after(prev.member, i):
 				// The member did not hold the name at the last run: what it appended since is all it holds.
 				if ls := rr.tail[name]; len(ls) > 0 {
 					g := applyTail(name, nil, "", ls)
-					raw = &g
+					raw, cost = &g, int64(len(g.Versions))*buildEntryCost
 				}
 			default:
 				return nil, m.Ref.ID, nil
@@ -499,7 +511,7 @@ func (b *builder) resolve(ctx context.Context, name string) (sv *servedName, nee
 			continue
 		}
 		if sv := serve(m, name, *raw, b.held[m.Ref.ID][name]); sv != nil {
-			return sv, 0, nil
+			return sv, 0, b.mem.Add(cost + int64(len(sv.entries))*buildEntryCost + buildNameCost)
 		}
 	}
 	return nil, 0, nil
@@ -646,7 +658,11 @@ func (b *builder) readRange(ctx context.Context, doc rows.Blob, off, n int64) ([
 		return nil, err
 	}
 	defer func() { _ = rc.Close() }()
-	return io.ReadAll(io.LimitReader(rc, n))
+	data := make([]byte, n)
+	if _, err := io.ReadFull(rc, data); err != nil {
+		return nil, err
+	}
+	return data, nil
 }
 
 // versionsTooLarge refuses a member's versions past what a build reads; the last build stays served.
@@ -654,39 +670,48 @@ func versionsTooLarge() error {
 	return errs.E(errs.Unprocessable, errs.CodeContentRefused, "A member's versions is larger than the most a build reads.")
 }
 
-// readFrom reads a remote member's stored versions from an offset to its end.
-func (b *builder) readFrom(ctx context.Context, doc rows.Blob, off int64) ([]byte, error) {
+// readFrom reads a remote member's stored versions from an offset to its end; release gives its memory back.
+func (b *builder) readFrom(ctx context.Context, doc rows.Blob, off int64) (data []byte, release func(), err error) {
 	if doc.Size-off > MaxDocumentBytes {
-		return nil, versionsTooLarge()
+		return nil, nil, versionsTooLarge()
 	}
-	return b.readRange(ctx, doc, off, doc.Size-off)
+	if release, err = workmem.Charge(ctx, doc.Size-off); err != nil {
+		return nil, nil, err
+	}
+	if data, err = b.readRange(ctx, doc, off, doc.Size-off); err != nil {
+		release()
+		return nil, nil, err
+	}
+	return data, release, nil
 }
 
 // readTail reads the lines a remote member appended after its cursor.
 func (b *builder) readTail(ctx context.Context, rr *remoteRead, s mstate, c rows.Cursor) error {
-	data, err := b.readFrom(ctx, s.versions, c.Offset)
+	data, release, err := b.readFrom(ctx, s.versions, c.Offset)
 	if err != nil {
 		return err
 	}
+	defer release()
 	end := bytes.LastIndexByte(data, '\n') + 1
-	lines, entries, err := versionsLines(ctx, s.m, data[:end], c.Entries)
+	lines, entries, err := b.versionsLines(ctx, s.m, data[:end], c.Entries)
 	if err != nil {
 		return err
 	}
 	rr.tail, rr.cursor = lines, c
 	if end > 0 {
 		c.Offset, c.Entries = c.Offset+int64(end), entries
-		rr.cursor = cursorAt(c, c.Last+string(data[:end]))
+		rr.cursor = cursorAt(c, data[:end])
 	}
 	return nil
 }
 
 // readAll reads a remote member's stored versions whole: every name folded.
 func (b *builder) readAll(ctx context.Context, rr *remoteRead, s mstate) error {
-	data, err := b.readFrom(ctx, s.versions, 0)
+	data, release, err := b.readFrom(ctx, s.versions, 0)
 	if err != nil {
 		return err
 	}
+	defer release()
 	header, _, _ := bytes.Cut(data, []byte("\n"))
 	_, body, ok := bytes.Cut(data, []byte("\n"+index.Separator+"\n"))
 	if !ok {
@@ -698,7 +723,7 @@ func (b *builder) readAll(ctx context.Context, rr *remoteRead, s mstate) error {
 	}
 	end := bytes.LastIndexByte(data, '\n') + 1
 	body = body[:max(0, len(body)-(len(data)-end))]
-	lines, entries, err := versionsLines(ctx, s.m, body, 0)
+	lines, entries, err := b.versionsLines(ctx, s.m, body, 0)
 	if err != nil {
 		return err
 	}
@@ -709,23 +734,21 @@ func (b *builder) readAll(ctx context.Context, rr *remoteRead, s mstate) error {
 		rr.all[n] = index.Fold(n, ls)
 		delete(lines, n)
 	}
-	rr.cursor = cursorAt(rows.Cursor{Member: s.m.Ref.ID, Header: string(header), Offset: int64(end), Entries: entries}, string(data[:end]))
+	rr.cursor = cursorAt(rows.Cursor{Member: s.m.Ref.ID, Header: string(header), Offset: int64(end), Entries: entries}, data[:end])
 	return nil
 }
 
-// cursorAt is the cursor c with the last cursorLast bytes of the text before its offset.
-func cursorAt(c rows.Cursor, before string) rows.Cursor {
-	if len(before) > cursorLast {
-		before = before[len(before)-cursorLast:]
-	}
-	c.Last = before
+// cursorAt is the cursor c with the last cursorLast bytes before its offset: of what it held and read after it.
+func cursorAt(c rows.Cursor, read []byte) rows.Cursor {
+	last := c.Last + string(read[max(0, len(read)-cursorLast):])
+	c.Last = strings.Clone(last[max(0, len(last)-cursorLast):])
 	return c
 }
 
 // versionsLines reads the lines of a member's versions by name, as Bundler does; a line it cannot read is left out, and one that is too
 // long with a warning, since the gem then lacks versions. entries is how many version entries the file lists before body; the count with
 // body's is returned and refused past maxVersionsEntries before a line's entries are read.
-func versionsLines(ctx context.Context, m BuildMember, body []byte, entries int) (map[string][]index.VersionsLine, int, error) {
+func (b *builder) versionsLines(ctx context.Context, m BuildMember, body []byte, entries int) (map[string][]index.VersionsLine, int, error) {
 	out := map[string][]index.VersionsLine{}
 	src := newUpstreamLines(bytes.NewReader(body))
 	for {
@@ -745,8 +768,12 @@ func versionsLines(ctx context.Context, m BuildMember, body []byte, entries int)
 		case len(line) == 0:
 			continue
 		}
-		if entries += bytes.Count(line, []byte(",")) + 1; entries > maxVersionsEntries {
+		listed := bytes.Count(line, []byte(",")) + 1
+		if entries += listed; entries > maxVersionsEntries {
 			return nil, 0, versionsTooLarge()
+		}
+		if err := b.mem.Add(int64(len(line)) + int64(listed)*buildEntryCost + buildNameCost); err != nil {
+			return nil, 0, err
 		}
 		if l, err := index.ParseVersionsLine(string(line)); err == nil {
 			out[l.Name] = append(out[l.Name], l)
@@ -761,7 +788,7 @@ func (b *builder) readState(ctx context.Context) error {
 	if !b.old.Built() || !ok {
 		return nil
 	}
-	before, err := readServed(ctx, b.st, blob)
+	before, err := readServed(ctx, b.st, blob, b.mem)
 	if errors.Is(err, errStateDamaged) {
 		observability.LoggerFrom(ctx).Warn("the state of a repository's built index does not read; the index is built anew",
 			"repository", b.repo.Name.String(), "error", err)
@@ -772,87 +799,10 @@ func (b *builder) readState(ctx context.Context) error {
 	return err
 }
 
-// files writes the build's files from the state of every name: versions appended by the lines of the names whose served lines changed,
-// or written anew on the first run of a month, on the first build and where a member of the old one left (memberLeft);
-// names, the specs files and the state anew when a name changed.
-func (b *builder) files(ctx context.Context, next map[string]*servedName) (rows.Build, map[string]io.Reader, error) {
-	nb := rows.Build{CreatedAt: b.old.CreatedAt}
-	for _, s := range b.ms {
-		nb.Members = append(nb.Members, s.m.Ref.ID)
-		if rr, ok := b.remotes[s.m.Ref.ID]; ok && rr.cursor.Header != "" {
-			nb.Cursors = append(nb.Cursors, rr.cursor)
-		}
-	}
-	names := slices.Sorted(maps.Keys(next))
-	files := map[string]io.Reader{}
-	oldVersions, hasOld := b.old.Files[rows.BuildVersions]
-	month := func(t time.Time) string { return t.UTC().Format("2006-01") }
-	if !hasOld || !b.old.Built() || month(b.old.CreatedAt) != month(b.now) || b.memberLeft() {
-		nb.CreatedAt = b.now.Truncate(time.Second)
-		doc := index.Versions{CreatedAt: nb.CreatedAt.Format(time.RFC3339)}
-		for _, n := range names {
-			doc.Lines = append(doc.Lines, linesOf(index.VersionsLine{Name: n, Versions: next[n].entries, MD5: next[n].md5})...)
-		}
-		files[rows.BuildVersions] = bytes.NewReader(doc.Render())
-	} else {
-		var tail bytes.Buffer
-		changed := map[string]bool{}
-		for n := range b.before {
-			changed[n] = true
-		}
-		for n := range next {
-			changed[n] = true
-		}
-		for _, n := range slices.Sorted(maps.Keys(changed)) {
-			l, ok := appendLine(n, b.before[n], next[n])
-			if !ok {
-				continue
-			}
-			for _, l := range linesOf(l) {
-				tail.WriteString(l.String())
-				tail.WriteByte('\n')
-			}
-		}
-		if tail.Len() > 0 {
-			rc, err := b.st.OpenBlob(ctx, oldVersions, 0, oldVersions.Size)
-			if err != nil {
-				return rows.Build{}, nil, err
-			}
-			files[rows.BuildVersions] = &closingReader{Reader: io.MultiReader(rc, &tail), c: rc}
-		}
-	}
-	if len(files) > 0 || !sameServed(b.before, next) {
-		files[rows.BuildNames] = bytes.NewReader(index.RenderNames(names))
-		listed := listedOfServed(names, next)
-		for _, f := range []string{fileSpecs, fileLatestSpecs, filePrereleaseSpecs} {
-			if err := ctx.Err(); err != nil {
-				return rows.Build{}, nil, err
-			}
-			files[f] = bytes.NewReader(marshal.SpecsGz(specsTuples(f, listed)))
-		}
-		files[rows.BuildState] = bytes.NewReader(stateOf(names, next))
-	}
-	return nb, files, nil
-}
-
 // memberLeft reports whether a member of the old build is none of this run's. The lines appended while it was one name its gems, and who reads
 // every member there is now is sent versions as stored, so none of them stays in it (R-GEMS-020).
 func (b *builder) memberLeft() bool {
 	return slices.ContainsFunc(b.old.Members, func(id int64) bool { _, ok := b.pos[id]; return !ok })
-}
-
-// closingReader closes the reader it reads from once read to its end.
-type closingReader struct {
-	io.Reader
-	c io.Closer
-}
-
-func (r *closingReader) Read(p []byte) (int, error) {
-	n, err := r.Reader.Read(p)
-	if err == io.EOF {
-		_ = r.c.Close()
-	}
-	return n, err
 }
 
 // appendLine is the line a run appends for a name whose served lines changed (R-GEMS-020): the removal of each entry no longer served,
@@ -903,27 +853,4 @@ func sameServed(a, b map[string]*servedName) bool {
 		}
 	}
 	return true
-}
-
-// listedOfServed names the served entries as the specs files list them: the platform as the entry names it, ruby for a pure gem.
-func listedOfServed(names []string, next map[string]*servedName) []rows.Listed {
-	count := 0
-	for _, n := range names {
-		count += len(next[n].entries)
-	}
-	out := make([]rows.Listed, 0, count)
-	for _, n := range names {
-		for _, e := range next[n].entries {
-			v, err := gemver.Parse(e.Version)
-			if err != nil {
-				continue
-			}
-			p := e.Platform
-			if p == "" {
-				p = gemver.Ruby
-			}
-			out = append(out, rows.Listed{Name: n, Version: e.Version, Platform: p, Prerelease: v.Prerelease()})
-		}
-	}
-	return out
 }

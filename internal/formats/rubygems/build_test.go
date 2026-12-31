@@ -343,7 +343,7 @@ func TestR_GEMS_019_ABuildKeepsTheMemberOfEachName(t *testing.T) {
 		if got := fx.t.nameMembers[bvID]; !maps.Equal(got, want) {
 			t.Errorf("%s: members %v, want %v", when, got, want)
 		}
-		state, err := readServed(context.Background(), fx.t, b.Files[rows.BuildState])
+		state, err := readServed(context.Background(), fx.t, b.Files[rows.BuildState], freeMeter())
 		if err != nil {
 			t.Fatal(err)
 		}
