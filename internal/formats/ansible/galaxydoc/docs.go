@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/ansible/docgen"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
@@ -103,17 +104,18 @@ var docKeys = [...]string{
 }
 
 // ParseUpstreamDocs parses the docs-blob document of an upstream (R-ANS-035) into a [rows.DocSet] with the source upstream and the
-// generator 0. The document is bounded by [MaxDocumentBytes] ([ErrDocsTooLarge]), its shape is checked before anything is built, and an item
+// generator 0. The document is read within the bounds of [Decode] ([ErrDocsTooLarge]), its shape is checked before anything is built, and an item
 // without a content_name or a content_type, with a name or a type outside their grammar, or a document that is not the shape, is
 // [ErrDocsInvalid]. An item above 1 MiB of doc_strings is kept as a name and short description with no documentation, and the set is marked
 // truncated; the contents beyond 5,000 items are an error. The HTML members stay as received: they are sanitized on every serving. Only what
 // the database refuses is replaced, in the whole document and before anything of it is measured (Q-ANS-220).
 func ParseUpstreamDocs(doc []byte) (rows.DocSet, error) {
-	if len(doc) > MaxDocumentBytes {
-		return rows.DocSet{}, ErrDocsTooLarge
-	}
 	var b blobDoc
-	if err := json.Unmarshal(storedtext.JSON(doc), &b); err != nil || b.DocsBlob == nil {
+	err := decode(doc, MaxDocumentBytes, "a documentation document", storedtext.JSON, &b)
+	if Crossed(err) != nil {
+		return rows.DocSet{}, fmt.Errorf("%w: %w", ErrDocsTooLarge, err)
+	}
+	if err != nil || b.DocsBlob == nil {
 		return rows.DocSet{}, fmt.Errorf("%w: not a docs_blob object", ErrDocsInvalid)
 	}
 	set := rows.DocSet{Source: rows.DocSourceUpstream}
@@ -147,7 +149,8 @@ func ParseUpstreamDocs(doc []byte) (rows.DocSet, error) {
 		}
 	}
 	if len(items) > maxContents {
-		return rows.DocSet{}, fmt.Errorf("%w: more than %d contents", ErrDocsInvalid, maxContents)
+		return rows.DocSet{}, fmt.Errorf("%w: %w", ErrDocsInvalid, untrusted.TooLarge(fmt.Sprintf("the documentation lists more than %d contents", maxContents),
+			errs.WithBound(errs.BoundUpstreamListEntries, maxContents, int64(len(items)))))
 	}
 	keys := map[string]bool{}
 	for i, raw := range items {
@@ -469,7 +472,7 @@ func UpstreamHref(doc []byte) string {
 	var u struct {
 		Href string `json:"href"`
 	}
-	if len(doc) > MaxDocumentBytes || json.Unmarshal(doc, &u) != nil {
+	if Decode(doc, "a version document", &u) != nil {
 		return ""
 	}
 	return u.Href

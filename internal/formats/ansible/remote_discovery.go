@@ -2,7 +2,6 @@ package ansible
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -12,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection"
+	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
@@ -38,7 +38,11 @@ func parseDiscovery(doc []byte) (*discovery, error) {
 	var d struct {
 		Available map[string]string `json:"available_versions"`
 	}
-	if len(doc) > MaxDocumentBytes || json.Unmarshal(doc, &d) != nil || d.Available == nil {
+	err := galaxydoc.Decode(doc, "an API root", &d)
+	if galaxydoc.Crossed(err) != nil {
+		return nil, err
+	}
+	if err != nil || d.Available == nil {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
 			"The upstream did not answer a Galaxy API root (a JSON object with available_versions). The API root of a Galaxy usually ends in /api/.")
 	}

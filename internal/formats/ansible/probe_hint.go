@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
 )
 
 // HintAPIRootExpected is the code of the upstream test's hint for an address that is not a Galaxy's API root (ADR-329).
@@ -42,5 +43,5 @@ func isAPIRoot(body []byte) bool {
 	var d struct {
 		Available map[string]json.RawMessage `json:"available_versions"`
 	}
-	return json.Unmarshal(body, &d) == nil && d.Available != nil
+	return galaxydoc.Decode(body, "an API root", &d) == nil && d.Available != nil
 }

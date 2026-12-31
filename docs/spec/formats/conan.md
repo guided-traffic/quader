@@ -678,9 +678,9 @@ Status: **Built** (CONAN-6: the adapter [remote.go](../../../internal/formats/co
   remote's metadata period (R-REPO-027) and rendered anew for each answer in R-CONAN-006's form: times in UTC with `Z`, references without
   `@_/_`, a binary search entry reduced to its `content`. An entry without `content` is rendered from `settings`, `options` and `requires`
   as `conaninfo.txt` sections.
-- **An answer that is none of its path's** (no JSON, no list, a `latest` without a revision or a time, past a bound) is `502`, and the
-  document stored before stays. A revision, a package ID, a file or a reference of another form than Conan 2's is left out: no client
-  could ask for it here.
+- **An answer that is none of its path's** (no JSON, no list, a `latest` without a revision or a time, past a bound, which the refusal
+  names) is `502`, and the document stored before stays. A revision, a package ID, a file or a reference of another form than Conan 2's is
+  left out: no client could ask for it here.
 - **Absences**: a `404` (ConanCenter's `{"errors": …}` [V-live]) is the negative cache's (R-REPO-028); `401` and `403` of the upstream are
   the remote's credential's failure (R-REPO-029), answered `502`.
 - **Held revisions** (R-REPO-079, Q-REPO-494): a revision the remote stores and the upstream no longer lists stays in `revisions`, its
@@ -749,6 +749,8 @@ Status: **Built** (CONAN-6: [query.go](../../../internal/formats/conan/query.go)
   [remote.go](../../../internal/formats/remote.go) [V]) with `q` and `ignorecase` as sent, and its answer rendered in R-CONAN-006's form,
   filtered by the pattern, by what the caller may read (R-AUTHZ-009) and by the remote's delivery rules; each answer is cached for 60
   seconds per query (Q-CONAN-22). The references the remote holds are added, so one the upstream dropped is still found.
+- At most 100,000 results; past it the answer is refused with the bound's name (`upstream_list_entries`,
+  [remote-curation.md](../remote-curation.md) R-CUR-034).
 - An upstream that cannot answer leaves the references the remote stores: their search over the rows, marked partial
   (R-REPO-029); its failure is the answer where none matches.
 - A pattern that spells a name the rules or a claim keep from the upstream is not sent, on the remote and through a virtual repository:

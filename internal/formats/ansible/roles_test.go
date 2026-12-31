@@ -37,9 +37,9 @@ func roleFixture(t *testing.T, name string) []byte {
 // the description, the tags, the GitHub repository, the commit and the upstream's download count; a role without a usable id, owner or
 // name is left out, and the upstream's text is bounded.
 func TestR_ANS_056_TheFactsOfARoleAreReadFromTheLookup(t *testing.T) {
-	got := parseRoleFacts(roleFixture(t, "lookup.json"))
-	if len(got) != 1 {
-		t.Fatalf("roles = %+v", got)
+	got, err := parseRoleFacts(roleFixture(t, "lookup.json"))
+	if err != nil || len(got) != 1 {
+		t.Fatalf("roles = %+v, %v", got, err)
 	}
 	r := got[0]
 	if r.ID != 10923 || r.Owner != "geerlingguy" || r.Name != "docker" || r.Description != "Docker for Linux." ||
@@ -58,8 +58,8 @@ func TestR_ANS_056_TheFactsOfARoleAreReadFromTheLookup(t *testing.T) {
 		 "dependencies":["acme.base",{"name":"acme.other"},7]},"name":"web","description":"` + strings.Repeat("d", 5000) + `",
 		 "github_user":"acme\u0000","download_count":-3}
 	]}`
-	got = parseRoleFacts([]byte(odd))
-	if len(got) != 1 {
+	got, err = parseRoleFacts([]byte(odd))
+	if err != nil || len(got) != 1 {
 		t.Fatalf("roles of the odd lookup = %+v", got)
 	}
 	r = got[0]
@@ -91,8 +91,8 @@ func TestR_ANS_056_TheREADMEIsTheContentsHTML(t *testing.T) {
 // TestR_ARCH_028_ARolesTextIsStorable: U+0000 of a role's description and of its README becomes U+FFFD, and the README is measured as it is
 // stored, since its column counts bytes. Unit, the bound of a README, microseconds.
 func TestR_ARCH_028_ARolesTextIsStorable(t *testing.T) {
-	got := parseRoleFacts([]byte(`{"results":[{"id":7,"username":"acme","name":"web","description":"a\u0000b"}]}`))
-	if len(got) != 1 || got[0].Description != "a\uFFFDb" {
+	got, err := parseRoleFacts([]byte(`{"results":[{"id":7,"username":"acme","name":"web","description":"a\u0000b"}]}`))
+	if err != nil || len(got) != 1 || got[0].Description != "a\uFFFDb" {
 		t.Errorf("facts = %+v", got)
 	}
 	readme := func(size int) []byte {

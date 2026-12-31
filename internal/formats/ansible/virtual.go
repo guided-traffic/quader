@@ -287,7 +287,7 @@ func mergeTimes(ctx context.Context, parts []formats.MemberDocument) (formats.Me
 			UpdatedAt  string `json:"updated_at"`
 			Deprecated bool   `json:"deprecated"`
 		}
-		if err := json.Unmarshal(d.Doc, &t); err != nil {
+		if err := galaxydoc.Decode(d.Doc, "a collection document", &t); err != nil {
 			err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "A member's collection document is not a document the registry reads.", errs.WithCause(err))
 			if !formats.LeavesOut(ctx, d, err) {
 				return formats.MergeResult{}, err

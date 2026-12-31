@@ -390,17 +390,14 @@ type upstreamVersion struct {
 }
 
 // ParseUpstreamVersion reads a version document an upstream sent into the neutral form and returns the upstream's download_url, which
-// the caller maps back to the archive path (R-ANS-017). The document is bounded by [MaxDocumentBytes]; the plugin listing of the
+// the caller maps back to the archive path (R-ANS-017). The document is read by [Decode]; the plugin listing of the
 // metadata is dropped here, so a stored or served form never carries it. The identity of the document is checked against itself: a
 // namespace, a name, a version and an archive digest are required, and a name and a collection name that disagree are refused. The
 // caller compares the identity with the one the request named.
 func ParseUpstreamVersion(doc []byte) (Version, string, error) {
-	if len(doc) > MaxDocumentBytes {
-		return Version{}, "", invalid("the version document is larger than %d bytes", MaxDocumentBytes)
-	}
 	var u upstreamVersion
-	if err := json.Unmarshal(doc, &u); err != nil {
-		return Version{}, "", invalid("the version document is not JSON of the expected shape")
+	if err := Decode(doc, "a version document", &u); err != nil {
+		return Version{}, "", err
 	}
 	var ns struct {
 		Name string `json:"name"`
@@ -471,12 +468,9 @@ type upstreamList struct {
 // ParseUpstreamList reads one page of an upstream's version list: its entries in the upstream's order, the count of the whole list and
 // the link of the next page ("" for the last). The link is the upstream's own and the caller never serves it.
 func ParseUpstreamList(doc []byte) (entries []VersionEntry, count int, next string, err error) {
-	if len(doc) > MaxDocumentBytes {
-		return nil, 0, "", invalid("the version list is larger than %d bytes", MaxDocumentBytes)
-	}
 	var l upstreamList
-	if err := json.Unmarshal(doc, &l); err != nil {
-		return nil, 0, "", invalid("the version list is not JSON of the expected shape")
+	if err := Decode(doc, "a version list", &l); err != nil {
+		return nil, 0, "", err
 	}
 	if l.Meta.Count < 0 || l.Meta.Count < len(l.Data) {
 		return nil, 0, "", invalid("meta.count is %d for a page of %d entries", l.Meta.Count, len(l.Data))

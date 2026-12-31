@@ -12,6 +12,9 @@ whole is [ansible.md](ansible.md).
 - **Stored bytes are the upstream's, a response is a rendering.** `Rewrite` and the handlers put the repository's addresses into the documents
   ([galaxydoc](../../internal/formats/ansible/galaxydoc/galaxydoc.go)) and leave the plugin listing out; nothing the upstream sent as an address
   reaches a client.
+- **`galaxydoc.Decode` reads every document of an upstream** ([decode.go](../../internal/formats/ansible/galaxydoc/decode.go)): its size, its
+  values and its depth are checked before anything of it is built, and a crossed bound carries its mark. A function that reads JSON of
+  another kind stands in `ownDocuments` of [documents_test.go](../../internal/formats/ansible/documents_test.go) with what it reads.
 - **Every document is a canonical path with a variant** ([paths.go](../../internal/formats/ansible/paths.go)):
 
 | Document | Path | Variant | Upstream address (below `remote.url` and the prefix of the API root) |

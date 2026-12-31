@@ -375,3 +375,45 @@ func TestR_ARCH_019_ARevisionsTimeIsTheOneStoredAtItsCommit(t *testing.T) {
 		t.Errorf("the revision %+v, want it complete at the new document's time", got)
 	}
 }
+
+// TestR_CONAN_017_AnAnswerThatListsTooMuchNamesTheBound: every list of an upstream is refused past the entries Quader reads, with the bound,
+// its limit and the count. Unit tier, bytes.
+func TestR_CONAN_017_AnAnswerThatListsTooMuchNamesTheBound(t *testing.T) {
+	defer func(n int) { maxAnswerEntries = n }(maxAnswerEntries)
+	maxAnswerEntries = 2
+	const (
+		ref = "v2/conans/zlib/1.3.1/_/_"
+		rev = "/revisions/cac0f6daea041b0ccf42934163defb20"
+	)
+	read := func(path string) func([]byte) error {
+		return func(body []byte) error {
+			_, err := readAnswer(documentAt(t, path), body)
+			return err
+		}
+	}
+	search := func(body []byte) error {
+		_, err := readResults(body)
+		return err
+	}
+	for _, c := range []struct {
+		name, within, past string
+		read               func([]byte) error
+	}{
+		{"a search", `{"results": ["a/1", "b/1"]}`, `{"results": ["a/1", "b/1", "c/1"]}`, search},
+		{"revisions", `{"revisions": [{}, {}]}`, `{"revisions": [{}, {}, {}]}`, read(ref + "/revisions")},
+		{"files", `{"files": {"a": {}, "b": {}}}`, `{"files": {"a": {}, "b": {}, "c": {}}}`, read(ref + rev + "/files")},
+		{"binaries", `{"a": {}, "b": {}}`, `{"a": {}, "b": {}, "c": {}}`, read(ref + "/search")},
+	} {
+		if err := c.read([]byte(c.within)); err != nil {
+			t.Errorf("%s of two: %v", c.name, err)
+		}
+		err := c.read([]byte(c.past))
+		b, ok := errs.BoundOf(err)
+		if !ok || b.Key != errs.BoundUpstreamListEntries || b.Limit != 2 || b.Value != 3 {
+			t.Errorf("%s of three names the bound %+v (%v): %v", c.name, b, ok, err)
+		}
+		if e := new(errs.Error); !errors.As(err, &e) || e.Kind != errs.UpstreamFailed || e.Code != errs.CodeUpstreamError {
+			t.Errorf("%s of three: %v", c.name, err)
+		}
+	}
+}

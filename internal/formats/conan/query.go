@@ -115,8 +115,12 @@ func readResults(body []byte) ([]refs.Ref, error) {
 	}
 	lim := untrusted.DefaultLimits()
 	lim.DocumentBytes = maxAnswerBytes
-	if err := untrusted.UnmarshalJSON(body, lim, &in); err != nil || in.Results == nil || len(in.Results) > maxAnswerEntries {
+	if err := untrusted.UnmarshalJSON(body, lim, &in); err != nil || in.Results == nil {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's answer to the search is not one of a Conan remote.", errs.WithCause(err))
+	}
+	if n := len(in.Results); n > maxAnswerEntries {
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
+			"The upstream's answer to the search names more than 100,000 recipes, the most Quader reads.", pastEntries(n))
 	}
 	out := make([]refs.Ref, 0, len(in.Results))
 	for _, s := range in.Results {

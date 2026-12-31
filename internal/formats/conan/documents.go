@@ -28,11 +28,11 @@ import (
 //	…/search               ─▶ readAnswer ─▶ the upstream's binaries by conaninfo.txt, and the held ones it does not list
 //	…/files/metadata/…     ─▶ the bytes as they came
 
-// The bounds of an upstream's JSON answer (R-CONAN-017).
-const (
-	maxAnswerBytes   = 4 << 20
-	maxAnswerEntries = 100_000
-)
+// maxAnswerBytes bounds an upstream's JSON answer (R-CONAN-017).
+const maxAnswerBytes = 4 << 20
+
+// maxAnswerEntries bounds what one of them lists; a variable for the tests.
+var maxAnswerEntries = 100_000
 
 // docKind is what a document of a remote is.
 type docKind int
@@ -103,6 +103,16 @@ func badAnswer(d document, why string, opts ...errs.Option) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's answer about "+d.l.ref.String()+" is not one of a Conan remote: "+why+".", opts...)
 }
 
+// tooManyEntries is the 502 of a document that lists n of what, above the bound.
+func tooManyEntries(d document, what string, n int) error {
+	return badAnswer(d, "it lists more than "+strconv.Itoa(maxAnswerEntries)+" "+what, pastEntries(n))
+}
+
+// pastEntries names the bound an answer of n entries crossed.
+func pastEntries(n int) errs.Option {
+	return errs.WithBound(errs.BoundUpstreamListEntries, int64(maxAnswerEntries), int64(n))
+}
+
 // answerTooLarge is the 502 of an upstream's JSON answer of size bytes, above the bound.
 func answerTooLarge(size int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
@@ -167,7 +177,7 @@ func readRevisions(d document, body []byte) (docAnswer, error) {
 	case in.Revisions == nil:
 		return docAnswer{}, badAnswer(d, "it has no list of revisions")
 	case len(in.Revisions) > maxAnswerEntries:
-		return docAnswer{}, badAnswer(d, "it lists more than 100000 revisions")
+		return docAnswer{}, tooManyEntries(d, "revisions", len(in.Revisions))
 	}
 	out := make([]rows.Dated, 0, len(in.Revisions))
 	for _, x := range in.Revisions {
@@ -189,7 +199,7 @@ func readFiles(d document, body []byte) (docAnswer, error) {
 	case in.Files == nil:
 		return docAnswer{}, badAnswer(d, "it has no list of files")
 	case len(in.Files) > maxAnswerEntries:
-		return docAnswer{}, badAnswer(d, "it lists more than 100000 files")
+		return docAnswer{}, tooManyEntries(d, "files", len(in.Files))
 	}
 	out := make([]string, 0, len(in.Files))
 	for name := range in.Files {
@@ -233,7 +243,7 @@ func readBinaries(d document, body []byte) (docAnswer, error) {
 	case in == nil:
 		return docAnswer{}, badAnswer(d, "it lists no binaries")
 	case len(in) > maxAnswerEntries:
-		return docAnswer{}, badAnswer(d, "it lists more than 100000 binaries")
+		return docAnswer{}, tooManyEntries(d, "binaries", len(in))
 	}
 	out := make([]rows.Binary, 0, len(in))
 	for id, b := range in {

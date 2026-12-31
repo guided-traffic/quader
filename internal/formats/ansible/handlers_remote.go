@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -171,7 +170,8 @@ func remoteReply(rq *formats.Request, w http.ResponseWriter, tag, status string,
 		return err
 	}
 	if int64(len(body)) > MaxDocumentBytes {
-		return errs.E(errs.Internal, errs.CodeInternal, "The document is larger than the limit of documents held in memory.")
+		return errs.E(errs.Internal, errs.CodeInternal, "The document is larger than the limit of documents held in memory.",
+			errs.WithBound(errs.BoundUpstreamDocumentBytes, MaxDocumentBytes, int64(len(body))))
 	}
 	h.Set("Content-Type", "application/json")
 	h.Set("Content-Length", strconv.Itoa(len(body)))
@@ -446,7 +446,7 @@ func (f *Format) remoteVersion(ctx context.Context, rq *formats.Request, w http.
 		}
 		v, _, err := galaxydoc.ParseUpstreamVersion(raw)
 		if err != nil {
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream sent a version document that Quader cannot use: "+err.Error()+".", errs.WithCause(err))
+			return nil, unreadDocument("a version document", err)
 		}
 		v.Namespace, v.Name, v.Filename = ns, name, collection.FileName(ns, name, ver)
 		if found {
@@ -623,7 +623,7 @@ func pageOffsetOf(doc []byte, entries, count int) int {
 			Next     *string `json:"next"`
 		} `json:"links"`
 	}
-	if json.Unmarshal(doc, &l) != nil || l.Links.Previous == nil {
+	if galaxydoc.Decode(doc, "a version list", &l) != nil || l.Links.Previous == nil { // parsePage has refused what does not read
 		return 0
 	}
 	if l.Links.Next == nil {

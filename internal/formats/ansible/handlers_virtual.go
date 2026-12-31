@@ -281,7 +281,7 @@ func (f *Format) memberHasV1(ctx context.Context, rq *formats.Request) bool {
 		var root struct {
 			Available map[string]json.RawMessage `json:"available_versions"`
 		}
-		if json.Unmarshal(raw, &root) == nil {
+		if galaxydoc.Decode(raw, "an API root", &root) == nil {
 			if _, ok := root.Available["v1"]; ok {
 				return true
 			}

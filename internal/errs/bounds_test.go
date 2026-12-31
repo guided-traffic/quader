@@ -117,6 +117,7 @@ var unmarked = map[string]bool{"../formats/oci/catalogue_tags.go": true, "../for
 
 // anyBound are the files that ask whether any bound was crossed, each with what they say of it.
 var anyBound = map[string]string{
+	"../formats/ansible/galaxydoc/decode.go":   "that a bound was crossed, with the error as it is",
 	"../formats/composer/rewrite.go":           "the words of the reader that refused",
 	"../formats/formattest/checks_tamper.go":   "that a damaged document is refused for what it holds, not for a bound",
 	"../remotecuration/catalogue/catalogue.go": "the words of whoever applied the bound",

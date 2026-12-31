@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
 	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
@@ -216,7 +217,10 @@ func (f *Format) roleSearchKeep(ctx context.Context, rq *formats.Request) (func(
 // unchanged. For a narrow caller, whose read depends on the role, the page counts only what it lists (ownPage).
 func renderRoleSearch(doc []byte, repo string, params url.Values, keep func(pkg string) bool, narrow bool) ([]byte, error) {
 	var page map[string]json.RawMessage
-	if len(doc) > MaxDocumentBytes || json.Unmarshal(doc, &page) != nil || page == nil {
+	if err := galaxydoc.Decode(doc, "a role search", &page); err != nil {
+		return nil, err
+	}
+	if page == nil {
 		return nil, invalidDocument("a role search", "it is not a JSON object")
 	}
 	var results []map[string]json.RawMessage

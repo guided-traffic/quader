@@ -2,13 +2,13 @@ package ansible
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
@@ -44,8 +44,8 @@ func catalogueRoleVersions(ctx context.Context, u discover.Upstream, id string) 
 			NextLink *string            `json:"next_link"`
 			Next     *string            `json:"next"`
 		}
-		if json.Unmarshal(doc, &p) != nil {
-			return nil, false, invalidDocument("a role's version list", "it is not a JSON object")
+		if err := galaxydoc.Decode(doc, "a role's version list", &p); err != nil {
+			return nil, false, err
 		}
 		for _, e := range p.Results {
 			// A version whose archive is on a host the repository does not allow is never offered to a client (R-ANS-017), so it is
@@ -142,7 +142,7 @@ func roleByID(ctx context.Context, u discover.Upstream, id string) (display, des
 	}
 	d, err := parseDiscovery(root)
 	if err != nil || d.v1 == "" {
-		return "", "", nil //nolint:nilerr // an API root the remote cannot read leaves the role without its name, not the lookup failed
+		return "", "", galaxydoc.Crossed(err) // an API root the remote cannot read leaves the role without its name, not the lookup failed
 	}
 	target, err := galaxyURL(u.Base(), d.v1, "", true, "roles", id)
 	if err != nil {
@@ -153,8 +153,8 @@ func roleByID(ctx context.Context, u discover.Upstream, id string) (display, des
 		return "", "", err
 	}
 	var r roleDocument
-	if err := json.Unmarshal(resp.Body, &r); err != nil {
-		return "", "", nil //nolint:nilerr // a role document that does not parse leaves the role without its name, not the lookup failed
+	if err := galaxydoc.Decode(resp.Body, "a role document", &r); err != nil {
+		return "", "", galaxydoc.Crossed(err) // a role document that does not parse leaves the role without its name, not the lookup failed
 	}
 	if strconv.FormatInt(r.ID, 10) != id {
 		return "", "", nil
@@ -177,8 +177,8 @@ func roleByName(ctx context.Context, u discover.Upstream, full string, rq discov
 	var page struct {
 		Results []roleDocument `json:"results"`
 	}
-	if json.Unmarshal(doc, &page) != nil {
-		return discover.PackageInfo{}, false, invalidDocument("a role lookup", "it is not a JSON object")
+	if err := galaxydoc.Decode(doc, "a role lookup", &page); err != nil {
+		return discover.PackageInfo{}, false, err
 	}
 	for _, r := range page.Results {
 		id := strconv.FormatInt(r.ID, 10)

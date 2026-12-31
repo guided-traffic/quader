@@ -2,7 +2,6 @@ package ansible
 
 import (
 	"context"
-	"encoding/json"
 	"sort"
 	"strings"
 
@@ -36,7 +35,7 @@ func aboutOfVersion(doc []byte, ver string) discover.About {
 			Dependencies  map[string]string `json:"dependencies"`
 		} `json:"metadata"`
 	}
-	if !readsAs(doc, &d) {
+	if galaxydoc.Decode(doc, "a version document", &d) != nil {
 		return discover.About{}
 	}
 	m := d.Metadata
@@ -85,8 +84,8 @@ func (remoteAdapter) Readme(ctx context.Context, u discover.Upstream, name, ver 
 				Version string `json:"version"`
 			} `json:"highest_version"`
 		}
-		if !readsAs(doc, &c) || c.Highest == nil {
-			return discover.Readme{}, nil
+		if err := galaxydoc.Decode(doc, "a collection document", &c); err != nil || c.Highest == nil {
+			return discover.Readme{}, galaxydoc.Crossed(err)
 		}
 		ver = c.Highest.Version
 	}
@@ -104,7 +103,8 @@ func (remoteAdapter) Readme(ctx context.Context, u discover.Upstream, name, ver 
 	}
 	if len(doc) > galaxydoc.MaxDocumentBytes {
 		return discover.Readme{}, errs.E(errs.UpstreamFailed, errs.CodeCatalogueAnswerTooLarge,
-			"The upstream's documentation of "+ns+"."+n+" "+ver+" is larger than the bound of a docs-blob (16 MiB).")
+			"The upstream's documentation of "+ns+"."+n+" "+ver+" is larger than the bound of a docs-blob (16 MiB).",
+			errs.WithBound(errs.BoundUpstreamDocumentBytes, galaxydoc.MaxDocumentBytes, int64(len(doc))))
 	}
 	var b struct {
 		DocsBlob *struct {
@@ -113,7 +113,10 @@ func (remoteAdapter) Readme(ctx context.Context, u discover.Upstream, name, ver 
 			} `json:"collection_readme"`
 		} `json:"docs_blob"`
 	}
-	if err := json.Unmarshal(doc, &b); err != nil || b.DocsBlob == nil {
+	if err := galaxydoc.Decode(doc, "a docs-blob", &b); err != nil {
+		return discover.Readme{}, err
+	}
+	if b.DocsBlob == nil {
 		return discover.Readme{}, invalidDocument("a docs-blob", "it is not a docs_blob object")
 	}
 	if rd := b.DocsBlob.CollectionReadme; rd != nil && strings.TrimSpace(rd.HTML) != "" {

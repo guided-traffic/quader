@@ -11377,3 +11377,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | three rows more and two states more of `remote-downloads-limits` | about 2 s a pass of a scheme | answers of 3 KB | one part of the renders, some seconds |
 
 No integration and no end-to-end case. A further format takes the keys of the shared readers and adds rows for its own.
+
+## 669. What one reader of an Ansible upstream's documents adds (SRF-ANSROLES-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/ansible` | `TestR_ANS_031_AnUpstreamsDocumentIsCountedBeforeItIsBuilt`: a table over the readers, the bound lowered | 0.01 s | documents below 1 KB | none measurable |
+| Unit, `internal/formats/ansible` | `TestR_ANS_031_ABoundOfAnUpstreamsDocumentIsNamed`: the size, a list and a README | 0.03 s | 16 MiB of zeros once | none measurable |
+| Unit, `internal/formats/ansible` | `TestR_ANS_031_OneFunctionReadsAnUpstreamsDocument`: a census over two packages | 0.01 s | the sources | none measurable |
+| Unit, `internal/formats/conan` | `TestR_CONAN_017_AnAnswerThatListsTooMuchNamesTheBound`: four lists, the bound lowered | below 0.01 s | bytes | none measurable |
+
+No integration and no end-to-end case, and nothing for another format.

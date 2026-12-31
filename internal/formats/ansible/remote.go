@@ -137,7 +137,7 @@ type fillData struct {
 // PrepareFill checks a fetched metadata document before anything is stored, outside every transaction (R-ARCH-019): an upstream
 // document that is not the document its path promises is the 502 upstream_unavailable with the previous entry kept. It returns the
 // URL-map rows of the archives the document names (R-REPO-043) and the digest a version document announces.
-func (a remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p formats.Path, variant string, body io.ReaderAt, size int64) (formats.Prepared, error) {
+func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, variant string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	t, err := parseTarget(p)
 	if err != nil || variant == "" {
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "The Ansible remote fills metadata documents of the paths it stores only.", errs.WithCause(err))
@@ -191,7 +191,7 @@ func (a remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, 
 	case kindDocs:
 		var set rows.DocSet
 		if set, err = galaxydoc.ParseUpstreamDocs(doc); err != nil {
-			err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream sent a documentation document that Quader cannot use: "+err.Error()+".", errs.WithCause(err))
+			err = unreadDocument("a documentation document", err)
 			break
 		}
 		data.docs = &set
@@ -201,7 +201,7 @@ func (a remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, 
 			break
 		}
 		if err = checkRoleLookup(doc); err == nil {
-			data.roles, data.fetchDocs = parseRoleFacts(doc), memberSettings(rc.Settings).FetchDocumentation
+			data.roles, data.fetchDocs = factsOfRoles(ctx, doc), memberSettings(rc.Settings).FetchDocumentation
 		}
 	case kindRoleContent:
 		var c roleContent
@@ -239,7 +239,7 @@ func (remoteAdapter) checkCollection(doc []byte, t target) (deprecated bool, err
 func (remoteAdapter) checkVersion(rc formats.RemoteContext, hosts []string, doc []byte, t target) ([]formats.URLMapping, rows.Announced, error) {
 	v, dl, err := galaxydoc.ParseUpstreamVersion(doc)
 	if err != nil {
-		return nil, rows.Announced{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream sent a version document that Quader cannot use: "+err.Error()+".", errs.WithCause(err))
+		return nil, rows.Announced{}, unreadDocument("a version document", err)
 	}
 	if !strings.EqualFold(v.Namespace, t.ns) || !strings.EqualFold(v.Name, t.name) || v.Version != t.version {
 		return nil, rows.Announced{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
@@ -437,7 +437,7 @@ func (a remoteAdapter) Rewrite(_ context.Context, rc formats.RemoteContext, p fo
 	case kindVersion:
 		v, _, err := galaxydoc.ParseUpstreamVersion(doc)
 		if err != nil {
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream sent a version document that Quader cannot use: "+err.Error()+".", errs.WithCause(err))
+			return nil, unreadDocument("a version document", err)
 		}
 		v.Filename = ArtifactFile(t.ns, t.name, t.version)
 		return galaxydoc.RenderVersion(v, addr), nil

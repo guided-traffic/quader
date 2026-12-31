@@ -10,8 +10,10 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
@@ -64,13 +66,14 @@ type upstreamRole struct {
 }
 
 // parseRoleFacts reads the roles of a lookup document the upstream sent; a role without a usable id, owner or name is left out, as the
-// rendering of the lookup leaves a role without an id out.
-func parseRoleFacts(doc []byte) []rows.Role {
+// rendering of the lookup leaves a role without an id out. A document that does not read has none; one past a bound of Quader's is the
+// error.
+func parseRoleFacts(doc []byte) ([]rows.Role, error) {
 	var page struct {
 		Results []json.RawMessage `json:"results"`
 	}
-	if len(doc) > MaxDocumentBytes || json.Unmarshal(doc, &page) != nil {
-		return nil
+	if err := galaxydoc.Decode(doc, "a role lookup", &page); err != nil {
+		return nil, galaxydoc.Crossed(err)
 	}
 	var out []rows.Role
 	for _, raw := range page.Results {
@@ -78,7 +81,16 @@ func parseRoleFacts(doc []byte) []rows.Role {
 			out = append(out, r)
 		}
 	}
-	return out
+	return out, nil
+}
+
+// factsOfRoles is parseRoleFacts for a fill, which stores the lookup without the roles' facts where a bound was crossed.
+func factsOfRoles(ctx context.Context, doc []byte) []rows.Role {
+	list, err := parseRoleFacts(doc)
+	if err != nil {
+		observability.LoggerFrom(ctx).Warn("ansible: the facts of a lookup's roles are left out", "error", err)
+	}
+	return list
 }
 
 func roleFacts(raw json.RawMessage) (rows.Role, bool) {
@@ -162,8 +174,8 @@ func parseRoleContent(doc []byte) (roleContent, error) {
 		Readme     *string `json:"readme"`
 		ReadmeHTML *string `json:"readme_html"`
 	}
-	if len(doc) > MaxDocumentBytes || json.Unmarshal(doc, &c) != nil {
-		return roleContent{}, invalidDocument("a role's content", "it is not a JSON object")
+	if err := galaxydoc.Decode(doc, "a role's content", &c); err != nil {
+		return roleContent{}, err
 	}
 	var out roleContent
 	if c.Readme != nil {
@@ -174,7 +186,7 @@ func parseRoleContent(doc []byte) (roleContent, error) {
 		if len(out.HTML) > rows.MaxRoleReadmeBytes {
 			return roleContent{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 				"The upstream's README of the role is larger than "+strconv.Itoa(rows.MaxRoleReadmeBytes)+" bytes.",
-				errs.WithBound(errs.BoundUpstreamDocumentBytes, rows.MaxRoleReadmeBytes, int64(len(out.HTML))))
+				errs.WithBound(errs.BoundUpstreamEntryBytes, rows.MaxRoleReadmeBytes, int64(len(out.HTML))))
 		}
 	}
 	return out, nil

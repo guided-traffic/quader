@@ -218,7 +218,10 @@ func indexPage(ctx context.Context, u discover.Upstream, d *discovery, offset in
 			Name      string `json:"name"`
 		} `json:"data"`
 	}
-	if len(resp.Body) > maxIndexBytes || json.Unmarshal(resp.Body, &doc) != nil || doc.Meta.Count < 0 {
+	if err := galaxydoc.DecodeUpTo(resp.Body, maxIndexBytes, "a collection index", &doc); err != nil {
+		return nil, 0, err
+	}
+	if doc.Meta.Count < 0 {
 		return nil, 0, invalidDocument("a collection index", "it is not a page of collections")
 	}
 	out := make([]indexEntry, 0, len(doc.Data))
@@ -280,7 +283,7 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 		}
 		v, _, err := galaxydoc.ParseUpstreamVersion(doc)
 		if err != nil {
-			return discover.Plan{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream sent a version document that Quader cannot use: "+err.Error()+".", errs.WithCause(err))
+			return discover.Plan{}, unreadDocument("a version document", err)
 		}
 		plan.Items = append(plan.Items, discover.Item{Version: p.raw, Path: ArtifactPath(ns, n, p.raw), Size: v.Size})
 	}

@@ -67,7 +67,10 @@ func getPage(ctx context.Context, u discover.Upstream, target *url.URL, what str
 		return galaxyPage{}, false, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The Galaxy answered "+strconv.Itoa(resp.Status)+" for "+what+".")
 	}
 	var p galaxyPage
-	if err := json.Unmarshal(resp.Body, &p); err != nil || p.Meta.Count < 0 {
+	if err := galaxydoc.DecodeUpTo(resp.Body, maxIndexBytes, what, &p); err != nil {
+		return galaxyPage{}, false, err
+	}
+	if p.Meta.Count < 0 {
 		return galaxyPage{}, false, invalidDocument(what, "it is not a page of the v3 API")
 	}
 	return p, true, nil
@@ -336,7 +339,10 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 				Version string `json:"version"`
 			} `json:"highest_version"`
 		}
-		_ = json.Unmarshal(doc, &c) //nolint:errcheck // a collection document that does not read marks nothing
+		// A collection document that does not read marks nothing.
+		if err := galaxydoc.Crossed(galaxydoc.Decode(doc, "a collection document", &c)); err != nil {
+			return discover.PackageInfo{}, err
+		}
 		deprecated, pop.Downloads = c.Deprecated, nonNegative(c.Downloads)
 		if c.Highest != nil {
 			if pop.Keywords, pop.Signed, about, err = highestFacts(ctx, u, ns, n, c.Highest.Version); err != nil {
@@ -438,8 +444,8 @@ func highestFacts(ctx context.Context, u discover.Upstream, ns, name, ver string
 		} `json:"metadata"`
 		Signatures *[]json.RawMessage `json:"signatures"`
 	}
-	if !readsAs(doc, &d) {
-		return nil, nil, discover.About{}, nil
+	if err := galaxydoc.Decode(doc, "a version document", &d); err != nil {
+		return nil, nil, discover.About{}, galaxydoc.Crossed(err)
 	}
 	var signed *bool
 	if d.Signatures != nil {
@@ -454,6 +460,3 @@ func isVersion(v string) bool {
 	_, err := version.Parse(v)
 	return err == nil
 }
-
-// readsAs reports whether the document reads into v: a document that does not tells nothing.
-func readsAs(doc []byte, v any) bool { return json.Unmarshal(doc, v) == nil }

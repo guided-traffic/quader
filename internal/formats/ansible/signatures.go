@@ -78,9 +78,6 @@ func (a signatureAdapter) Detect(_ context.Context, ev formats.SignatureEvent) (
 	if err != nil {
 		return nil, err
 	}
-	if err := untrusted.CheckJSON(data, untrusted.Limits{}); err != nil {
-		return nil, err
-	}
 	v, _, err := galaxydoc.ParseUpstreamVersion(data)
 	if err != nil {
 		return nil, err
