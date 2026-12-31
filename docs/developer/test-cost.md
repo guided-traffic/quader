@@ -11803,3 +11803,11 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Lint | `tsc --noEmit -p tsconfig.spec.json` in `make web-lint`: the application, its unit tests and the component states | 6 s | the sources | the web's lint, 6 s here, more on a runner [estimated] |
 
 No test, and nothing that grows with the number of formats beside their own sources.
+
+## 705. What the names of a tab's pictures add (SRF-RENDERTABNAME-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Rule of the renders, `selection.spec.ts`, Chromium's project alone | `a picture of a tab never has the name of another screen's picture`: two pairs and the ids of every screen | 1 ms | none | none measurable |

@@ -15,6 +15,7 @@ import { lowContrast } from './contrast';
 import { Kind } from './seed';
 import { KEEP_OPEN, Screen, screens } from './screens';
 import { budgetProblems, rendered, selection } from './selection';
+import { shotName } from './shot-name';
 
 /**
  * The renders of `make ui-renders` (hard rule 11 of docs/projektplan/rules.md; docs/developer/web-ui.md#renders-of-every-screen):
@@ -350,8 +351,7 @@ async function shoot(
   // Every text and icon against what it is painted on (R-UI-044, Q-UI-2147), in each scheme: the colours are the scheme's.
   findings.push(...(await page.evaluate(lowContrast)));
   const judged = judge(screen.id, findings);
-  const name = `${screen.id}${tab ? `-${slug(tab)}` : ''}-${scheme}-${width}.png`;
-  const file = join(kind, name);
+  const file = join(kind, shotName({ screen: screen.id, tab, scheme, width }));
   mkdirSync(join(outDir, kind), { recursive: true });
   const t0 = Date.now();
   await page.screenshot({ path: join(outDir, file), animations: 'disabled', caret: 'hide' });
@@ -385,16 +385,6 @@ function sidewaysRegions(): { what: string; overflowX: number }[] {
     }
   }
   return regions;
-}
-
-function slug(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/\(\d+\)|\d+$/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
 }
 
 /**

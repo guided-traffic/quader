@@ -534,7 +534,7 @@ beside `.out/ui-renders` (`-de`, `-firefox`, `-webkit-de`, `-cold`), with its ow
 
 | What | Where |
 |---|---|
-| The pictures | `.out/ui-renders/<kind>/<screen>[-<tab>]-<scheme>-<width>.png`; `<kind>` is `plain`, `power`, `admin`, `auditor` or `anonymous`, `<scheme>` `light` or `dark`, `<width>` 1440, 1024 or 390 |
+| The pictures | `.out/ui-renders/<kind>/<screen>[--<tab>]-<scheme>-<width>.png`; `<kind>` is `plain`, `power`, `admin`, `auditor` or `anonymous`, `<scheme>` `light` or `dark`, `<width>` 1440, 1024 or 390 |
 | The contact sheet | `.out/ui-renders/index.html`: the failures, the screens whose page scrolls sideways at any width and those with a region that scrolls sideways at 1024 px and wider, each with its widest element, then every screen with a row per kind and tab |
 | What each picture measured | `.out/ui-renders/report.json` (how far the content and each region scroll sideways, the `offender`: the innermost element that reaches furthest past the panel's edge, hidden ones in closed sections included, not one a box between it and the panel scrolls or clips, Q-UI-2374), `failures.txt` |
 | The logs of what it started | `.out/ui-renders.backend.log` (read for requests to the internet, below), `.out/ui-renders.web.log`, `.out/ui-renders.bastion.log` |

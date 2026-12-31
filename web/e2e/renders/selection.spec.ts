@@ -2,6 +2,7 @@ import { expect, test } from './fixture-page';
 import { Kind } from './seed';
 import { screens } from './screens';
 import { BUDGET, BUDGET_PAIRS, FORMATS, budgetProblems, formatsOf, parseSelection, rendered } from './selection';
+import { shotName } from './shot-name';
 
 /**
  * The rule of which screens a push renders (selection.ts, Q-ARCH-1096), against the screens of screens.ts: no stack, no browser
@@ -48,4 +49,12 @@ test('the nightly, which names no format, renders every screen', () => {
   }
   expect(() => parseSelection('cocoapods')).toThrow(/cocoapods is no format of the render set/);
   expect([...(parseSelection('npm,deb') as ReadonlySet<string>)].sort()).toEqual(['deb', 'npm']);
+});
+
+test('a picture of a tab never has the name of another screen\'s picture', () => {
+  const name = (screen: string, tab: string | null): string => shotName({ screen, tab, scheme: 'light', width: 1440 });
+  expect(name('package-version-nuget', 'Details')).not.toBe(name('package-version-nuget-details', null));
+  expect(name('package-version', 'NuGet details')).not.toBe(name('package-version-nuget', 'Details'));
+  // Two hyphens stand before the tab alone: no screen's id holds them, and none begins or ends with one.
+  expect(screens.map((s) => s.id).filter((id) => !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id))).toEqual([]);
 });
