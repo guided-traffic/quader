@@ -88,6 +88,8 @@ type flight struct {
 	// bg is the background slot of the request that leads the flight, nil for a client's: a client's request that finds the flight
 	// takes it over while its upstream exchange runs (R-REPO-078 rule 1). Set when the flight is made, never changed.
 	bg *bgSlot
+	// runEnded says that the fetch was cancelled because the background request that led it has gone.
+	runEnded atomic.Bool
 	flightTakeover
 	// arriving is the file the flight receives, for the requests that read it meanwhile; arrived closes when it is there, and is nil for a
 	// fetch nobody joins (arriving.go).
@@ -117,8 +119,8 @@ type flight struct {
 // wait ([Engine.takeOver]).
 func (fl *flight) awaited() bool { return fl.joined.Load() > 0 || fl.watched.Load() }
 
-// errAbandoned ends a fetch whose every waiter left before it held its slot: an outcome of the flight's own, so a request that
-// joins it late finds it empty and fetches for itself.
+// errAbandoned ends a fetch whose every waiter left before it held its slot, and one whose background run ended while nobody waited: an
+// outcome of the flight's own, so a request that joins it late finds it empty and fetches for itself.
 var errAbandoned = errors.New("proxy: every request that waited for the fetch has gone")
 
 // enter counts a request that waits for the flight.
@@ -459,6 +461,9 @@ func (e *Engine) runFlight(reqCtx context.Context, f kv.FlightKey, key string, f
 		// A client's request pre-empted the background fetch before its fetch ran under the slot (R-REPO-078 rule 1): whatever step saw
 		// the cancellation is the leader's own, so the client that pre-empted it fetches for itself.
 		fl.res = flightResult{own: ErrPreempted}
+	case fl.runEnded.Load() && dctx.Err() == nil && !fl.res.usableStored():
+		// The run ended before a client joined its download: its end is no answer for that client, which fetches for itself.
+		fl.res = flightResult{own: errAbandoned}
 	}
 }
 

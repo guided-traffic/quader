@@ -15,6 +15,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // A client's take-over of a background fetch opens no yield window (R-REPO-055, R-REPO-078 rule 1, Q-REPO-604), at the unit tier: the
@@ -244,5 +245,97 @@ func TestR_REPO_078_AFetchPreemptedWhileItTakesTheLockStopsThere(t *testing.T) {
 	if err := w.e.m.bypass.WithLabelValues(bypassValkey).Write(&m); err != nil || m.GetCounter().GetValue() != 1 {
 		t.Fatalf("quader_flight_lock_bypass_total{reason=valkey_unavailable} = %v (%v), want 1: the client's own fetch, not the pre-empted one",
 			m.GetCounter().GetValue(), err)
+	}
+}
+
+// endingAdapter is the format of a background fetch whose run ends while its answer is checked: it says that the check began, waits for
+// the end of the fetch's context, says so, and goes on once held is closed.
+type endingAdapter struct {
+	sharingAdapter
+	checking, ended chan<- struct{}
+	held            <-chan struct{}
+}
+
+func (a endingAdapter) AcceptResponse(_ string, resp *http.Response) error {
+	close(a.checking)
+	<-resp.Request.Context().Done()
+	close(a.ended)
+	<-a.held
+	return nil
+}
+
+// R-REPO-078 rule 1: a client that joins a background download whose run has ended, before that download is over, gets the file by a fetch
+// of its own, and not the end of the run. The adapter holds the download in between. A file of 80 KiB asked for twice, milliseconds.
+func TestR_REPO_078_AClientThatJoinsADownloadAsItsRunEndsFetchesForItself(t *testing.T) {
+	var gets atomic.Int64
+	w := newLargeWorld(t, func(rw http.ResponseWriter, _ *http.Request) {
+		gets.Add(1)
+		rw.Header().Set("Content-Length", strconv.Itoa(80<<10))
+		_, _ = rw.Write(bodyOf(80 << 10))
+	})
+	run, end := context.WithCancel(context.Background())
+	defer end()
+	checking, ended, held := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	rq := w.artifact("file")
+	rq.Priority, rq.Ceiling, rq.Adapter = PriorityBackground, 1, endingAdapter{checking: checking, ended: ended, held: held}
+	rq, sctx, release, err := w.e.holdBackground(run, rq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	background := make(chan waitEnd, 1)
+	go func() {
+		defer release()
+		_, how := w.e.collapse(sctx, rq, &reqState{role: roleLeader})
+		background <- how
+	}()
+	within(t, "the background fetch's answer", 5*time.Second, checking)
+	end()
+	within(t, "the end of the background fetch's context", 5*time.Second, ended)
+	_, results := w.client(w.artifact("file"))
+	w.joinedBy(t, "file", 1)
+	close(held)
+	if res := within(t, "the client's answer", 5*time.Second, results); !res.stored {
+		t.Errorf("the client's answer: %+v, want the file", res)
+	}
+	if how := within(t, "the end of the background request", 5*time.Second, background); how != endGone {
+		t.Errorf("the background request ended with %d, want the end of its run", how)
+	}
+	if n := gets.Load(); n != 2 {
+		t.Errorf("the upstream was asked %d times, want 2", n)
+	}
+}
+
+// The other side of it: a client that joined before the run ended is waited for, and what the upstream answered then is its answer too,
+// a failure included. Bytes, milliseconds.
+func TestR_REPO_078_AClientThatJoinedBeforeItsRunEndedReadsWhatTheUpstreamAnswered(t *testing.T) {
+	var gets atomic.Int64
+	asked, answer := make(chan struct{}), make(chan struct{})
+	w := newLargeWorld(t, func(rw http.ResponseWriter, _ *http.Request) {
+		gets.Add(1)
+		close(asked)
+		<-answer
+		rw.WriteHeader(http.StatusForbidden)
+	})
+	bg := w.backgroundUnder(t, "file", 1)
+	within(t, "the background fetch's request", 5*time.Second, asked)
+	rq := w.artifact("file")
+	results := make(chan flightResult, 1)
+	w.e.fmu.Lock()
+	fl := w.e.flights[flightKeyOf(rq)]
+	w.e.fmu.Unlock()
+	fl.joined.Add(1) // a client whose take-over is not what this is about
+	bg.stop()
+	within(t, "the end of the run", 5*time.Second, bg.ended)
+	go func() {
+		res, _ := w.e.collapse(context.Background(), rq, &reqState{role: roleLeader, get: true})
+		results <- res
+	}()
+	w.joinedBy(t, "file", 2)
+	close(answer)
+	if res := within(t, "the client's answer", 5*time.Second, results); res.err == nil || errs.KindOf(res.err) != errs.UpstreamFailed {
+		t.Errorf("the client's answer: %+v, want the upstream's refusal", res)
+	}
+	if n := gets.Load(); n != 1 {
+		t.Errorf("the upstream was asked %d times, want once", n)
 	}
 }

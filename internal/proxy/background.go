@@ -368,6 +368,7 @@ func (b *bgSlot) link(ctx context.Context, fl *flight) (context.Context, func())
 	stop := context.AfterFunc(b.ctx, func() {
 		cause := context.Cause(b.ctx)
 		if errors.Is(cause, ErrPreempted) || !fl.awaited() {
+			fl.runEnded.Store(true) // a client may join from here on, and wait for what is cancelled ([Engine.runFlight])
 			cancel(cause)
 		}
 	})

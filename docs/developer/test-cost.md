@@ -12035,3 +12035,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/cluster/kv` | `TestR_REPO_026_TheMarksOfALockAreReadTogether`: eleven values of a lock, a stand-in Valkey | milliseconds | none | none measurable |
 
 No integration and no end-to-end case. With 25 formats nothing grows: the engine is tested once.
+
+## 726. What a client that joins an ending background download adds (SRF-ENDEDFLIGHT-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | two tests of `takeover_test.go`, one for each side of the run's end | 0.02 s | one file of 80 KiB, asked for twice | none measurable |
+
+No integration and no end-to-end case. With 25 formats nothing grows: the engine is tested once.

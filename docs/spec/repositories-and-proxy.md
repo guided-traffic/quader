@@ -5736,6 +5736,7 @@ sequenceDiagram
    the fetch slots (R-REPO-040) takes nothing over: its own fetch would find no slot, so it waits for the background fetch. A background
    fetch past its exchange (Q-REPO-235) is not pre-empted; a client then waits for its commit
    ([H-2927](#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing)).
+   The end of a background run is no answer for a client that joined its download: it fetches for itself.
 
    **A fetch that is almost done is not cut** ([Q-REPO-731](#q-repo-731--a-client-waits-at-most-two-seconds-for-a-background-fetch-that-is-almost-done)).
    The process that runs it reads what is left at the pace of its last second, and adds what the replica's last files of the format took
