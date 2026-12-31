@@ -196,8 +196,7 @@ func (c *Collector) Take(name string, read func(io.Writer) error) error {
 func (c *Collector) takeSource(view, name string, read func(io.Writer) error) error {
 	src := c.sources[view]
 	if len(src) >= c.Limits.Files {
-		src = append(src, hclread.File{Name: name, Skip: fmt.Sprintf("more than %d .tf files", c.Limits.Files)})
-		c.sources[view] = src[:min(len(src), c.Limits.Files+c.Limits.Skips)]
+		c.skipSource(view, name, fmt.Sprintf("more than %d .tf files", c.Limits.Files))
 		return read(io.Discard)
 	}
 	room := min(int64(c.Limits.FileBytes), max(c.Limits.TotalBytes-c.used, 0))
@@ -216,6 +215,14 @@ func (c *Collector) takeSource(view, name string, read func(io.Writer) error) er
 	}
 	c.sources[view] = append(src, file)
 	return nil
+}
+
+// skipSource names a .tf file of a view that is not read, once and with its first reason, while the view's list has room for it.
+func (c *Collector) skipSource(view, name, reason string) {
+	src := c.sources[view]
+	if n := len(src); n < c.Limits.Files+c.Limits.Skips && (n == 0 || src[n-1].Name != name) {
+		c.sources[view] = append(src, hclread.File{Name: name, Skip: reason})
+	}
 }
 
 // Module is what the walk found: the root's README and interface, and each view with a README or a .tf file in the order of their paths.
@@ -329,7 +336,8 @@ func FromTarGz(ctx context.Context, r io.Reader, l untrusted.Limits, root string
 	}
 }
 
-// FromZip reads what the module at root documents in a zip archive of size bytes, through the bounded reader with l.
+// FromZip reads what the module at root documents in a zip archive of size bytes, through the bounded reader with l, as [FromZipReader]
+// does.
 func FromZip(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits, root string) (Module, error) {
 	z, err := untrusted.NewZip(ctx, ra, size, l)
 	if err != nil {
@@ -339,24 +347,32 @@ func FromZip(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits
 	return FromZipReader(z, root)
 }
 
-// FromZipReader reads what the module at root documents in an opened zip archive within the bounds it was opened with: in each
-// directory the files of a README's name from the highest rank down, in the archive's order within a rank, until one has text. Only
-// those files are read.
+// FromZipReader reads what the module at root documents in an opened zip archive within the bounds it was opened with, and nothing else
+// of it:
+//
+//	first the READMEs    in each directory the names from the highest rank down, in the archive's order within a rank, until one has text
+//	then the .tf files   in the archive's order
+//
+//	an entry is damaged or past a bound            ─▶ it costs itself: the next README is tried, a .tf file is named as skipped
+//	any other error, the end of the time included  ─▶ the read ends: what was read comes with the error, the .tf files left as skipped
 func FromZipReader(z *untrusted.ZipReader, root string) (Module, error) {
 	c := NewCollector(root)
-	// The views in the order the archive names them, as a walk over a tar archive keeps them.
+	c.nameViews(z)
+	err := c.zipSources(z, c.zipReadmes(z))
+	return c.Module(), err
+}
+
+// nameViews takes the views in the order the archive names them, as a walk over a tar archive keeps them.
+func (c *Collector) nameViews(z *untrusted.ZipReader) {
 	for _, e := range z.Entries() {
 		if view, rest, ok := c.ViewOf(e.Name); !e.Dir && ok && (Rank(rest) > 0 || hclread.IsSource(rest)) {
 			c.finder(view)
 		}
 	}
-	for _, e := range z.Entries() {
-		if view, rest, ok := c.ViewOf(e.Name); !e.Dir && ok && hclread.IsSource(rest) && c.finder(view) != nil {
-			if err := c.takeSource(view, rest, func(w io.Writer) error { _, err := z.StreamEntry(e, 0, w); return err }); err != nil {
-				return Module{}, err
-			}
-		}
-	}
+}
+
+// zipReadmes keeps the README of each directory. Its error is the one that ends the read.
+func (c *Collector) zipReadmes(z *untrusted.ZipReader) error {
 	for rank := 3; rank > 0; rank-- {
 		for _, e := range z.Entries() {
 			view, rest, ok := c.ViewOf(e.Name)
@@ -367,10 +383,52 @@ func FromZipReader(z *untrusted.ZipReader, root string) (Module, error) {
 			if f == nil || f.rank > 0 {
 				continue // a view past the bound, or one whose README a higher rank gave
 			}
-			if err := f.Take(rest, func(w io.Writer) error { _, err := z.StreamEntry(e, 0, w); return err }); err != nil {
-				return Module{}, err
+			if err := f.Take(rest, func(w io.Writer) error { _, err := z.StreamEntry(e, 0, w); return err }); err != nil && !ofEntry(err) {
+				return err
 			}
 		}
 	}
-	return c.Module(), nil
+	return nil
+}
+
+// zipSources keeps the .tf files of each directory. ended is the error that ended the read before them, nil for none; the one that ends it
+// is returned.
+func (c *Collector) zipSources(z *untrusted.ZipReader, ended error) error {
+	for _, e := range z.Entries() {
+		view, rest, ok := c.ViewOf(e.Name)
+		if e.Dir || !ok || !hclread.IsSource(rest) || c.finder(view) == nil {
+			continue
+		}
+		err := ended
+		if err == nil {
+			err = c.takeSource(view, rest, func(w io.Writer) error { _, err := z.StreamEntry(e, 0, w); return err })
+		}
+		if err == nil {
+			continue
+		}
+		c.skipSource(view, rest, unreadReason(err))
+		if !ofEntry(err) {
+			ended = err
+		}
+	}
+	return ended
+}
+
+// ofEntry reports whether an error says something of the entry alone: it is damaged or past a bound. The end of the read's time does not,
+// nor does a failure of what the archive is read from.
+func ofEntry(err error) bool {
+	return !untrusted.IsTimeUp(err) && (untrusted.IsRefused(err) || untrusted.IsTooLarge(err))
+}
+
+// unreadReason is why a .tf file of a zip archive was not read, as the interface names it.
+func unreadReason(err error) string {
+	switch {
+	case untrusted.IsTimeUp(err):
+		return hclread.ReasonTime
+	case untrusted.IsTooLarge(err):
+		return "past a bound of the archive's read"
+	case untrusted.IsRefused(err):
+		return "damaged in the archive"
+	}
+	return "the archive could not be read"
 }

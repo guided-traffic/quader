@@ -93,7 +93,7 @@ flowchart LR
 | [names.go](../../internal/formats/terraform/names.go) | The module address grammar of R-TF-003 (held against terraform-registry-address v0.5.0), `Normalize`, the stored layout (`ArchivePath`, `ParsePath`) |
 | [provider_names.go](../../internal/formats/terraform/provider_names.go) | The provider address grammar, `Provider`, the stored layout of a provider version (`ProviderFilePath`, `ParseProviderPath`, the folder `publisher/`), `SigningKeyPath` |
 | [version/](../../internal/formats/terraform/version/version.go) | A leaf: SemVer 2.0.0 without build metadata, the leading `v` of an upload, the memcmp-ordered key of `versionkey` |
-| [archive.go](../../internal/formats/terraform/archive.go) | `readArchive`: zip or tar.gz by the first bytes, regular files and directories only (`uploadedLink` says what to do about a link, Q-TF-122), no absolute name or `..`, a configuration file at the root (Q-TF-6); the README at the root and the views, read in the same pass (`tarNames` with a `moduledoc.Collector`, `zipNames`) |
+| [archive.go](../../internal/formats/terraform/archive.go) | `readArchive`: zip or tar.gz by the first bytes, regular files and directories only (`uploadedLink` says what to do about a link, Q-TF-122), no absolute name or `..`, a configuration file at the root (Q-TF-6); the README at the root and the views, read in the same pass (`tarNames` with a `moduledoc.Collector`; `zipNames` checks a zip's names and hands back the opened archive, which `zipDocs` reads once at the module's root) |
 | [moduledoc/](../../internal/formats/terraform/moduledoc/moduledoc.go) | A leaf the format and its data port share: the ranking of a README's names at the module's root (`Rank`), the bound and the clean-up of its text (`Text`, `rows.MaxReadmeBytes`), the readers `FromTarGz`, `FromZip`, `FromZipReader`, the archives' `Limits`; the `Collector` that reads the root's README and the views `modules/<name>`, `examples/<name>` below a given root (R-TF-022, Q-TF-88), and their `.tf` files for hclread |
 | [hclread/](../../internal/formats/terraform/hclread/hclread.go) | A leaf on `github.com/hashicorp/hcl/v2`: `Read` turns one directory's `.tf` files into `rows.Interface` (inputs, outputs, `required_version`, skipped files), the guards on the lexed tokens and `DefaultLimits` (Q-TF-90); `IsSource` names the files it reads |
 | [upload.go](../../internal/formats/terraform/upload.go) | The module publish and `Inspect`: `deploy` on the path the first bytes complete (`archiveType`) before the body is spooled (Q-TF-160); `201` with the answer of R-TF-004, `200` for the same bytes, `409` otherwise; the item properties `terraform.*` |
@@ -323,7 +323,7 @@ the live module archives by path, at most 200 per transaction, and writes `tf_ve
 path names the module, the version and the type. The only bytes it reads are the README's: `moduleReadme` opens the stored archive
 through ranged reads of the blob (`Options.Ranges`, `terraformRanges` of [wire_nuget_blobs.go](../../internal/app/wire_nuget_blobs.go)),
 a zip by its central directory and the README's entry, a tar.gz from its start until a `README.md` at the root, else to its end; a refusal, a bound or the
-deadline of `moduledoc.Limits` writes the version without a README, a blob that cannot be read fails the step. A tombstoned number is left alone; a row it finds as it
+deadline of `moduledoc.Limits` writes the version with what was read of a zip until then and with nothing of a tar.gz; a blob that cannot be read fails the step. A tombstoned number is left alone; a row it finds as it
 is stays untouched (the upserts count only the rows they change), so the revision of a module rises only when its rows changed. The job
 checkpoints by path; its result counts `read`, `written` and `skipped`.
 
@@ -437,6 +437,13 @@ kept beside the version's row (Q-TF-70, Q-TF-88).
 - **The text.** `moduledoc.Text`: the first 64 KiB (`rows.MaxReadmeBytes`), a cut rune dropped, invalid UTF-8 as U+FFFD, a NUL ends it,
   a BOM dropped, white space alone is none. A README that fails the archive reader's checks (a CRC, the entry's bound) is none and the
   version is stored without it (Q-TF-71); the archive's own rules still refuse an archive.
+- **What cannot be read in a zip.** `FromZipReader` reads the READMEs, then the `.tf` files:
+
+  | What fails | What it costs | Who is told |
+  |---|---|---|
+  | an entry (`ofEntry`: damaged, past a bound) | itself; the next README in rank is tried | a `.tf` file: `skipped` of the interface |
+  | the read (its time, the archive's source) | what was not read yet | the `.tf` files left: `skipped`; a remote's fill: one line of the log (`remoteModuleArchive.unread`) |
+  | the replica's memory, the end of the request | the publish or the fill (`zipDocs`) | the client |
 - **Stored.** `tf_versions.readme` and `readme_file` (migration 00235: both or neither, a module's only, at most 65,536 octets),
   written by `PutVersion` and its upsert, so a reindex that finds another README changes the row and raises the revision.
 - **Read.** `View.Describe` asks `ViewRows` with `readme` only when the README is wanted (`formats.ViewReadme`); the details carry

@@ -81,6 +81,9 @@ func IsSource(name string) bool {
 	return ok && base != "" && !strings.Contains(name, "/") && base != "override" && !strings.HasSuffix(base, "_override")
 }
 
+// ReasonTime is the reason of a file that the time of a read left out.
+const ReasonTime = "the read's time ran out"
+
 // Read reads the files of one directory, in the order of their names, until deadline; nil when there is no file at all.
 func Read(files []File, l Limits, deadline time.Time) *rows.Interface {
 	if len(files) == 0 {
@@ -98,7 +101,7 @@ func Read(files []File, l Limits, deadline time.Time) *rows.Interface {
 		case len(f.Data) > l.FileBytes:
 			r.skip(f.Name, fmt.Sprintf("larger than %d KiB", l.FileBytes>>10))
 		case time.Now().After(deadline):
-			r.skip(f.Name, "the read's time ran out")
+			r.skip(f.Name, ReasonTime)
 		default:
 			if reason := r.file(f); reason != "" {
 				r.skip(f.Name, reason)

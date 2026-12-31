@@ -58,7 +58,7 @@ type source interface {
 // bytes, and what it documents (R-TF-022): every entry a regular file or a directory with a relative name that stays inside the archive,
 // the bounds of l, and a configuration file at the root. Nothing is extracted: the names are read and every byte of the tar stream passes
 // through the bounded reader once, the READMEs' first bytes kept on the way. A refusal is 422 terraform_invalid_archive naming the
-// rule, a bound 413; a README that cannot be read is none and refuses nothing.
+// rule, a bound 413; a README or a .tf file that cannot be read costs its own documentation and refuses nothing.
 func readArchive(ctx context.Context, src source, l untrusted.Limits) (string, moduledoc.Module, error) {
 	rc, err := src.Open()
 	if err != nil {
@@ -78,7 +78,7 @@ func readArchive(ctx context.Context, src source, l untrusted.Limits) (string, m
 	case ArchiveZip:
 		var ra io.ReaderAt
 		if ra, err = src.ReaderAt(); err == nil {
-			names, doc, err = zipNames(ctx, ra, src.Size(), l)
+			names, doc, err = readZip(ctx, ra, src.Size(), l)
 		}
 	case ArchiveTarGz:
 		c := moduledoc.NewCollector("")
@@ -96,39 +96,70 @@ func readArchive(ctx context.Context, src source, l untrusted.Limits) (string, m
 	return typ, doc, nil
 }
 
-// zipNames reads the names of a zip archive and what it documents: in each directory of the module the one entry of the highest rank,
-// read once the names passed. A README the reader cannot read costs what was read; the archive is not refused for it.
-func zipNames(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) ([]string, moduledoc.Module, error) {
-	z, err := untrusted.NewZip(ctx, ra, size, l)
+// readZip reads the names of a published zip archive and what it documents at its root. What of the documentation cannot be read is none
+// and refuses nothing (R-TF-022).
+func readZip(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) ([]string, moduledoc.Module, error) {
+	z, names, err := zipNames(ctx, ra, size, l)
 	if err != nil {
 		return nil, moduledoc.Module{}, err
 	}
 	defer z.Close()
+	doc, _, err := zipDocs(ctx, z, "")
+	return names, doc, err
+}
+
+// zipNames opens a zip archive and checks its names, within the bounds of l. The caller reads what it needs of the archive's content and
+// closes it.
+func zipNames(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) (z *untrusted.ZipReader, names []string, err error) {
+	if z, err = untrusted.NewZip(ctx, ra, size, l); err != nil {
+		return nil, nil, err
+	}
+	if names, err = checkZipNames(z, l); err != nil {
+		z.Close()
+		return nil, nil, err
+	}
+	return z, names, nil
+}
+
+// checkZipNames checks the names, the declared sizes and the ratios of an opened zip archive and returns the names.
+func checkZipNames(z *untrusted.ZipReader, l untrusted.Limits) ([]string, error) {
 	l = untrusted.DefaultLimits().Tighten(l)
 	var total int64
 	out := make([]string, 0, len(z.Entries()))
 	for _, e := range z.Entries() {
 		name, err := entryName(e.Name, e.Dir)
 		if err != nil {
-			return nil, moduledoc.Module{}, err
+			return nil, err
 		}
 		if !e.Dir {
 			// The declared size and ratio of each file, and the expanded size of the whole archive, against the bound of a pass that
 			// keeps nothing.
 			if err := z.CheckEntry(e, l.StreamBytes); err != nil {
-				return nil, moduledoc.Module{}, err
+				return nil, err
 			}
 			if total += e.Size; total > l.StreamBytes {
-				return nil, moduledoc.Module{}, untrusted.TooLarge("the archive expands to more than the bound of a module")
+				return nil, untrusted.TooLarge("the archive expands to more than the bound of a module")
 			}
 		}
 		out = append(out, name)
 	}
-	doc, err := moduledoc.FromZipReader(z, "")
-	if err != nil {
-		doc = moduledoc.Module{} // a damaged README costs the version its documentation, not its publish (R-TF-022)
+	return out, nil
+}
+
+// zipDocs reads what the module at root documents in a zip archive whose names passed: all that could be read, and in unread the error that
+// ended the read before its end (moduledoc.FromZipReader). err is no word on the archive: the request ended, or the replica's memory had no
+// room for the read.
+func zipDocs(ctx context.Context, z *untrusted.ZipReader, root string) (doc moduledoc.Module, unread, err error) {
+	doc, unread = moduledoc.FromZipReader(z, root)
+	switch {
+	case untrusted.NoRoom(unread):
+		return moduledoc.Module{}, nil, unread
+	case unread != nil:
+		if err := untrusted.Interrupted(ctx); err != nil {
+			return moduledoc.Module{}, nil, err
+		}
 	}
-	return out, doc, nil
+	return doc, unread, nil
 }
 
 // uploadedLink says a publisher whose archive holds a symbolic link why it is refused and what to do about it (Q-TF-122); every other

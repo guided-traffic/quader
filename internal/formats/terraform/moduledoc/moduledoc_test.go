@@ -6,10 +6,12 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -350,5 +352,114 @@ func TestR_TF_022_TheInterfaceOfAModuleAndItsViews(t *testing.T) {
 	}
 	if i := c.Module().Interface; len(i.Outputs) != 1 || len(i.Skipped) != 1 || !strings.HasPrefix(i.Skipped[0].Reason, "the module's .tf files exceed") {
 		t.Errorf("past the version's total: %+v", i)
+	}
+}
+
+// failingAt is an archive whose bytes at off cannot be had: the read of them returns err.
+type failingAt struct {
+	*bytes.Reader
+	off int64
+	err error
+}
+
+func (f failingAt) ReadAt(p []byte, off int64) (int, error) {
+	if off <= f.off && f.off < off+int64(len(p)) && off > 0 {
+		return 0, f.err
+	}
+	return f.Reader.ReadAt(p, off)
+}
+
+// TestR_TF_022_AnEntryOfAZipThatCannotBeReadCostsItself: a damaged .tf file of a view is named as skipped and every other file is read; a
+// damaged README leaves the directory the next in rank; the views stand as the archive names them; and an error that says nothing of an
+// entry ends the read with it, what was read before kept and the .tf files after it named. A file past the count that is damaged too is named once.
+// One zip below 1 KiB, no wait.
+func TestR_TF_022_AnEntryOfAZipThatCannotBeReadCostsItself(t *testing.T) {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, f := range []file{
+		{"modules/b/one.tf", "variable \"b1\" {}\n"},
+		{"modules/b/two.tf", "variable \"b2\" {}\n"},
+		{"modules/a/main.tf", "variable \"a\" {}\n"},
+		{"main.tf", "variable \"root\" {}\n"},
+		{"modules/a/README.md", "# A\n"},
+		{"README.md", "# Damaged\n"},
+		{"README.txt", "Plain\n"},
+	} {
+		w, err := zw.CreateHeader(&zip.FileHeader{Name: f.name, Method: zip.Store})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write([]byte(f.body))
+	}
+	_ = zw.Close()
+	body := bytes.Replace(bytes.Replace(buf.Bytes(), []byte("# Damaged"), []byte("# damaged"), 1), []byte(`"b1"`), []byte(`"B1"`), 1)
+	// said is what the interface of a directory holds: its inputs, then its skipped files with their reasons.
+	said := func(i *rows.Interface) (out []string) {
+		if i == nil {
+			return nil
+		}
+		for _, in := range i.Inputs {
+			out = append(out, in.Name)
+		}
+		for _, s := range i.Skipped {
+			out = append(out, s.File+": "+s.Reason)
+		}
+		return out
+	}
+	broken := errors.New("the store is gone")
+	for _, c := range []struct {
+		name       string
+		ra         io.ReaderAt
+		err        error
+		root, a, b []string
+	}{
+		{"every other entry reads", bytes.NewReader(body), nil, []string{"root"}, []string{"a"}, []string{"b2", "one.tf: damaged in the archive"}},
+		{
+			"the store fails in the second .tf file",
+			failingAt{bytes.NewReader(body), int64(bytes.Index(body, []byte(`"b2"`))), broken},
+			broken,
+			[]string{"main.tf: the archive could not be read"},
+			[]string{"main.tf: the archive could not be read"},
+			[]string{"one.tf: damaged in the archive", "two.tf: the archive could not be read"},
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m, err := FromZip(t.Context(), c.ra, int64(len(body)), Limits, "")
+			if !errors.Is(err, c.err) || c.err == nil && err != nil {
+				t.Fatalf("the read: %v, want %v", err, c.err)
+			}
+			if m.Readme != (rows.Readme{File: "README.txt", Text: "Plain\n"}) || !slices.Equal(said(m.Interface), c.root) {
+				t.Errorf("the root: %+v %q, want README.txt and %q", m.Readme, said(m.Interface), c.root)
+			}
+			if len(m.Views) != 2 || m.Views[0].Readme.Text != "# A\n" || !slices.Equal(said(m.Views[0].Interface), c.a) || !slices.Equal(said(m.Views[1].Interface), c.b) {
+				t.Errorf("the views: %+v", m.Views)
+			}
+		})
+	}
+	z, err := untrusted.NewZip(t.Context(), bytes.NewReader(body), int64(len(body)), Limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	c := NewCollector("")
+	for i := range rows.MaxModuleViews - 1 { // room for one view more: the first the archive names, whose README comes after another's
+		c.finder(fmt.Sprintf("examples/%d", i))
+	}
+	c.nameViews(z)
+	if err := c.zipSources(z, c.zipReadmes(z)); err != nil || c.order[len(c.order)-1] != "modules/b" {
+		t.Errorf("the last view %s, %v; want modules/b", c.order[len(c.order)-1], err)
+	}
+	// The first .tf file fills the bound of a directory, and the second is past it and damaged: it is named once.
+	c = NewCollector("modules/b")
+	c.Limits.Files = 1
+	swapped := bytes.Replace(bytes.Replace(body, []byte(`"B1"`), []byte(`"b1"`), 1), []byte(`"b2"`), []byte(`"B2"`), 1)
+	z2, err := untrusted.NewZip(t.Context(), bytes.NewReader(swapped), int64(len(swapped)), Limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z2.Close()
+	c.nameViews(z2)
+	if err := c.zipSources(z2, nil); err != nil || !slices.Equal(said(c.Module().Interface), []string{"b1", "two.tf: more than 1 .tf files"}) {
+		t.Errorf("a damaged file past the count: %q, %v; want it named once", said(c.Module().Interface), err)
 	}
 }

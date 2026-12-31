@@ -11257,3 +11257,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `postgres` | two versions stored before and after their list, one stored anew | 0.3 s alone, 1.0 s on the loaded machine | no bytes, one cloned database | 0.3 s |
 
 No end-to-end case. A further format that says it adds rows to its own fill's table.
+
+## 658. What a module's file that cannot be read adds (SRF-MODULEREADME-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/terraform` | a zip whose source or README is damaged or late, five cases; one read without room in memory | 0.05 s, of which 0.04 s are the two waits | zips of two entries, below 1 KiB | none measurable |
+| Unit, `internal/formats/terraform/moduledoc` | a zip with a damaged `.tf` file and a damaged README, read whole and from a store that fails | milliseconds | one zip below 1 KiB | none measurable |
+
+No integration and no end-to-end case.

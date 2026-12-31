@@ -594,7 +594,7 @@ type remoteModuleArchive struct {
 	// archive is the stored archive's type, ArchiveTarGz or ArchiveZip.
 	archive string
 	doc     moduledoc.Module
-	// unread is why doc is empty although the archive is a module's: the README and the sources of a zip were not read.
+	// unread is the error that ended the read of a zip's documentation before its end; doc holds what was read until then.
 	unread error
 }
 
@@ -619,7 +619,7 @@ func inspectRemoteModule(ctx context.Context, rc formats.RemoteContext, sp forma
 		return nil, refusedArchive(p, err)
 	}
 	if a.unread != nil {
-		observability.LoggerFrom(ctx).Warn("terraform: a module is stored without what its archive documents, which was not read",
+		observability.LoggerFrom(ctx).Warn("terraform: a module is stored without a part of what its archive documents, whose read ended early",
 			"repo", rc.Repo.Name.String(), "path", p.Path, "error", observability.Scrub(a.unread.Error()))
 	}
 	props := properties(m, s.Archive)
@@ -649,17 +649,15 @@ func readRemoteArchive(ctx context.Context, sp formats.Spooled, l formats.Limits
 		if err != nil {
 			return err
 		}
-		if _, _, err := zipNames(ctx, ra, sp.Size(), l); err != nil || !known {
+		z, _, err := zipNames(ctx, ra, sp.Size(), l)
+		if err != nil {
 			return err
 		}
-		doc, err := moduledoc.FromZip(ctx, ra, sp.Size(), l, root)
-		if untrusted.NoRoom(err) {
-			return err
+		defer z.Close()
+		if known {
+			a.doc, a.unread, err = zipDocs(ctx, z, root)
 		}
-		if a.doc, a.unread = doc, err; err != nil {
-			return untrusted.Interrupted(ctx)
-		}
-		return nil
+		return err
 	case typ == ArchiveTarGz && bytes.HasPrefix(head, []byte(magicGzip)):
 		var doc *moduledoc.Collector
 		if known {

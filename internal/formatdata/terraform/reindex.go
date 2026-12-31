@@ -213,8 +213,8 @@ type BlobRanges interface {
 }
 
 // moduleDoc reads what a stored module archive of a local repository documents (R-TF-022) as the publish read it: at the archive's
-// root, through the bounded readers with the format's limits. An archive the readers refuse or that crosses a bound documents nothing; a
-// failure of the blob store fails the step, which the job runs again.
+// root, through the bounded readers with the format's limits. An archive the readers refuse or that crosses a bound documents nothing,
+// one whose read runs out of time what was read of it until then; a failure of the blob store fails the step, which the job runs again.
 func (s *Store) moduleDoc(ctx context.Context, file string, sha256 []byte, size int64) (moduledoc.Module, error) {
 	if s.o.Ranges == nil {
 		return moduledoc.Module{}, errNotBuilt("the reindex of the modules without the blob store")
@@ -235,7 +235,7 @@ func (s *Store) moduleDoc(ctx context.Context, file string, sha256 []byte, size 
 	case ctx.Err() != nil:
 		return moduledoc.Module{}, ctx.Err()
 	case untrusted.IsRefused(err) || untrusted.IsTooLarge(err) || errors.Is(err, context.DeadlineExceeded):
-		return moduledoc.Module{}, nil // the archive cannot be read: the version documents nothing, as at its publish
+		return doc, nil // what was read before, as at the publish: nothing of an archive that does not open or of a tar archive
 	}
 	return moduledoc.Module{}, err
 }

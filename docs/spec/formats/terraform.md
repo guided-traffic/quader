@@ -1437,10 +1437,13 @@ flowchart LR
   `[A-Za-z0-9._-]` (not `.` or `..`) and which holds a README or a `.tf` file; at most 64 per version, the first in the archive's order
   ([Q-TF-88](#q-tf-88--a-submodule-and-an-example-are-views-of-the-version-addressed-by-their-directory)).
 - **What is stored:** each README's file name and its first 64 KiB as text, the root's beside the version's row, a view's in
-  `tf_module_views`; a cut rune is dropped, an invalid sequence becomes U+FFFD, a NUL ends the text, and text of white space alone is
-  none ([Q-TF-70](#q-tf-70--a-modules-readme-is-read-once-when-the-version-is-stored),
-  [Q-TF-71](#q-tf-71--a-readme-is-cut-at-64-kib-and-never-refuses-a-version)). A README that cannot be read stores the version without
-  it: it never fails a publish or a fill; for a remote's zip archive one line of the log says so, with the repository, the path and the reason. A provider has none: its zips hold the executable only.
+  `tf_module_views`; a cut rune is dropped, an invalid sequence becomes U+FFFD, a NUL ends the text, and text of white space alone
+  is none ([Q-TF-70](#q-tf-70--a-modules-readme-is-read-once-when-the-version-is-stored),
+  [Q-TF-71](#q-tf-71--a-readme-is-cut-at-64-kib-and-never-refuses-a-version)). A damaged file costs its own documentation, never
+  another file's, a publish or a fill; the READMEs are read before the `.tf` files, and a read whose time ends leaves the files
+  after it unread. A module of a remote is read once, when it is stored; where that read of a zip archive ends early, one line of
+  the log says so, with the repository, the path and the reason. A replica whose memory has no room for the read answers
+  `503 server_busy` and stores nothing (R-ARCH-028). A provider has none: its zips hold the executable only.
 - **A linked file:** in an archive Quader wrote it is a file with its target's content and is documented as one
   ([Q-TF-121](#q-tf-121--a-link-of-a-modules-repository-is-stored-as-a-copy-of-what-it-names)); in an archive
   stored as served a link has no content and documents nothing
@@ -1473,7 +1476,9 @@ Acceptance criteria:
   name below the root not taken, the bound, an archive without one; the views of both archives, a view's ranking, a root below the
   archive's, the bound of 64 views; a remote's GitHub archive with its README below the top directory, and a module of a subdirectory
   documented from that subdirectory (unit). The inputs and outputs of the root and of a view, a type and a default as written, a
-  malformed or refused file skipped with its reason, each bound, and a fuzz target of the read (unit, `hclread`, `moduledoc`).
+  malformed, damaged or refused file skipped with its reason, each bound, and a fuzz target of the read (unit, `hclread`, `moduledoc`). A
+  `.tf` file of a zip archive that is damaged or whose read runs out of time leaves the README (unit,
+  `TestR_TF_022_ASourceThatCannotBeReadCostsNoReadme`, `TestR_TF_022_AnEntryOfAZipThatCannotBeReadCostsItself`).
 - A published module with a README answers it on the README read on a replica of the role `api`, one without answers `404`; its
   submodule and example are named in the details and answer their READMEs, a view it lacks `404`; the reindex gives a version back its
   README and views (integration area `terraformlocal`); a filled remote module answers its README, a module of a subdirectory the
