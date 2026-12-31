@@ -245,6 +245,53 @@ func TestR_GENERIC_021_AMovingNameServesItsTarget(t *testing.T) {
 	}
 }
 
+// chainRemote is a remote that keeps the names n0 to n5, each of the next one's path, and none of their files.
+type chainRemote struct{ *movingRemote }
+
+func (chainRemote) EntryState(_ context.Context, _ *formats.Request, p formats.Path) (formats.EntryState, error) {
+	return formats.EntryState{Stored: strings.HasPrefix(p.Path, "n")}, nil
+}
+
+func (r chainRemote) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, error) {
+	r.Docs[p.Path] = []byte("n" + string(p.Path[1]+1))
+	return r.MemRemote.Metadata(ctx, rq, p, variant)
+}
+
+// TestR_UI_299_ADownloadTheHandlerRefusesIsToldToTheHost: both refusals the handler gives itself after the upstream answered are told
+// with the path the client asked for; a served file and a missing one are not. Unit tier, the kit's in-memory host, bytes of a dozen.
+func TestR_UI_299_ADownloadTheHandlerRefusesIsToldToTheHost(t *testing.T) {
+	moving, itself, chain := newMoving(), newMoving(), chainRemote{newMoving()}
+	itself.target = "latest/x"
+	for _, c := range []struct {
+		what, path string
+		up         formats.RemoteFetcher
+		mem        *formattest.MemRemote
+		code       int
+		told       string
+	}{
+		{"a served file", "latest/x", moving, moving.MemRemote, http.StatusOK, ""},
+		{"a missing file", "v9/x", moving, moving.MemRemote, http.StatusNotFound, ""},
+		{"a file that moves while its name does not", "latest/x", itself, itself.MemRemote, http.StatusBadGateway, errs.CodeUpstreamMoved},
+		{"a chain of names beyond the bound", "n0", chain, chain.MemRemote, http.StatusBadGateway, errs.CodeUpstreamError},
+	} {
+		if resp, _ := serveOn(t, c.up, http.MethodGet, c.path); resp.Code != c.code {
+			t.Errorf("%s answered %d, want %d", c.what, resp.Code, c.code)
+		}
+		told := c.mem.RefusalsSeen()
+		if c.told == "" {
+			if len(told) != 0 {
+				t.Errorf("%s: the host was told %+v", c.what, told)
+			}
+			continue
+		}
+		if len(told) != 1 || told[0].Path != c.path {
+			t.Errorf("%s: the host was told %+v, want once of %s", c.what, told, c.path)
+		} else if e, ok := errs.As(told[0].Err); !ok || e.Code != c.told {
+			t.Errorf("%s: the host was told of %v", c.what, told[0].Err)
+		}
+	}
+}
+
 // TestR_GENERIC_025_QuadersDigestWhereTheUpstreamHasNoChecksumFile: a checksum file the upstream does not have is answered from the
 // stored file's digest, as text with its own content address, on a HEAD without the body; with neither stored, the upstream's 404
 // stands (Q-GENERIC-28). Unit tier, the kit's in-memory host.

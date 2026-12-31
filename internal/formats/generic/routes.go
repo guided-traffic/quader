@@ -52,7 +52,19 @@ func authorizeRead(ctx context.Context, rq *formats.Request, p string) error {
 // stored under p unless it came through a redirect within the upstream's origin; then the name is asked and its target served
 // (names.go). A HEAD of a path the remote knows nothing of asks the name first, so that its probe names the file a download would store,
 // and answers the SHA-256 the upstream stated in that answer (R-GENERIC-013).
+//
+// A refusal of its own (a name that does not say where the file moved, a chain of names beyond the bound) follows exchanges that all
+// succeeded, so it tells the host of the failed download (R-UI-299).
 func serveFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, p string) error {
+	err := serveNamed(ctx, rq, w, p)
+	if isMoved(err) || isTooManyNames(err) {
+		rq.Host.Remote().DownloadRefused(ctx, rq, formats.Path{Path: p}, err)
+	}
+	return err
+}
+
+// serveNamed is serveFile without the record of its refusals.
+func serveNamed(ctx context.Context, rq *formats.Request, w http.ResponseWriter, p string) error {
 	head := rq.Method == http.MethodHead
 	t, err := resolve(ctx, rq, p, head)
 	if err != nil {

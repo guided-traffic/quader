@@ -97,11 +97,12 @@ func TestR_GENERIC_021_AStoredFileIsKeptWithinThePeriodAndAMissingOneIsRemembere
 	}
 }
 
-// Integration, area genericremote: two files of 64 bytes behind redirects, over a remote with the period and one without.
+// Integration, area genericremote: files of 64 bytes behind redirects, over a remote with the period and two others.
 func TestR_GENERIC_021_ARedirectWithinTheOriginIsANameThatMoves(t *testing.T) {
 	e := newEnv(t)
 	e.repo("gr", nil, nil)
 	e.repo("gr-now", map[string]any{"metadataTtlSeconds": 0}, nil)
+	e.repo("gr-chain", nil, map[string]any{"downloadOnProbe": false})
 	e.start()
 	a, b := bytesOf("release A ", 64), bytesOf("release B ", 64)
 	moveTo := func(tag string, body []byte) {
@@ -179,6 +180,34 @@ func TestR_GENERIC_021_ARedirectWithinTheOriginIsANameThatMoves(t *testing.T) {
 		served(t, "a file another host delivers", e.get("gr-now", "stable/z"), a)
 		delivered(b)
 		served(t, "the file replaced at the other host", e.get("gr-now", "stable/z"), b)
+	})
+
+	t.Run("R-UI-299 a download the remote refuses itself is listed among its failed downloads", func(t *testing.T) {
+		e := e.at(t)
+		// Each path is asked for its name before the next one moves, so the remote keeps one name after the other.
+		const names = 5
+		link := func(i int) string { return "c" + strconv.Itoa(i) + "/z" }
+		for i := range names {
+			e.stub.file(link(i+1), "application/octet-stream", a)
+			e.stub.set(filesHost, "/releases/"+link(i), answer{status: http.StatusFound, location: e.stub.url(filesHost, "/releases/"+link(i+1))})
+			if a := e.do(http.MethodHead, "gr-chain", link(i), nil); a.Status != http.StatusOK {
+				t.Fatalf("the HEAD of %s answered %d", link(i), a.Status)
+			}
+		}
+		e.stub.set(filesHost, "/releases/turn/z", answer{status: http.StatusFound, head: http.StatusOK, location: e.stub.url(filesHost, "/releases/"+link(names))})
+		for p, want := range map[string]struct{ code, class string }{
+			link(0): {"upstream_error", "bound"}, "turn/z": {"upstream_moved", "upstream_unexpected"},
+		} {
+			if a := e.get("gr-chain", p); a.Status != http.StatusBadGateway || a.Code(t) != want.code {
+				t.Errorf("%s: %d %s, want 502 %s", p, a.Status, a.Body, want.code)
+			}
+			const q = `SELECT coalesce(max(d.failure->>'class'), '') FROM remote_download d JOIN repositories r ON r.id = d.repo_id
+				WHERE r.key = 'gr-chain' AND d.origin = 'client' AND d.failure->>'file' = $1`
+			testenv.WaitFor(t, "the refused download of "+p+" is listed", 5*time.Second, func() bool { return e.st.Text(q, p) != "" })
+			if got := e.st.Text(q, p); got != want.class {
+				t.Errorf("%s is listed as %s, want %s", p, got, want.class)
+			}
+		}
 	})
 }
 

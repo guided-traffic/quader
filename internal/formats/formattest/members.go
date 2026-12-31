@@ -133,6 +133,10 @@ func (r memberRemote) IntegrityMismatch(ctx context.Context, rq *formats.Request
 	r.of(rq).IntegrityMismatch(ctx, rq, p, sha256)
 }
 
+func (r memberRemote) DownloadRefused(ctx context.Context, rq *formats.Request, p formats.Path, err error) {
+	r.of(rq).DownloadRefused(ctx, rq, p, err)
+}
+
 func (r memberRemote) MayAsk(ctx context.Context, rq *formats.Request, p formats.Path) bool {
 	return r.of(rq).MayAsk(ctx, rq, p)
 }

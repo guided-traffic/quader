@@ -931,6 +931,12 @@ type RemoteFetcher interface {
 	// (sha256), and the mismatch of the integrity metric, as a fill the format refuses for that reason records them (R-REPO-041). The
 	// format refuses the request itself; the call never fails and changes no answer.
 	IntegrityMismatch(ctx context.Context, rq *Request, p Path, sha256 []byte)
+	// DownloadRefused records a client's download of p that the format refuses itself after the upstream answered (a path the upstream redirects
+	// through more of its paths than Quader follows, formats/generic.md R-GENERIC-021): a failed download with err as its failure, which
+	// the engine records as it records a fetch that failed, with the same exceptions and at most one per file, replica and minute
+	// (remote-curation.md R-CUR-011, api-and-ui.md R-UI-299). The format answers its client with err; the call never fails and changes no
+	// answer.
+	DownloadRefused(ctx context.Context, rq *Request, p Path, err error)
 	// MayAsk reports whether the request may make the remote contact its upstream for p: it is no cache view and no only-if-cached
 	// request, and its caller may fill the cache (R-AUTHZ-008, R-EP-019). It asks nothing of the upstream and audits nothing, so that a
 	// format that would only refresh what it can serve as it is leaves the question to a caller who may ask it.

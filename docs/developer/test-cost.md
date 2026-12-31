@@ -13159,3 +13159,14 @@ Measured on the development machine and, for the integration, on the second one 
 | Integration, `genericremote` | a subtest of `TestR_GENERIC_021_ARedirectWithinTheOriginIsANameThatMoves` on its replica | 0.2 s | two files below 1 KiB | the shard of `genericremote` 0.2 s |
 
 With 25 formats the same: the question is the engine's.
+
+## 831. What a refused download in the list of failed ones adds (SRF-GENERIC502ROW-1, 2026-12-31)
+
+Measured on the development machine and, for the integration, on the second one (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/generic` | `TestR_UI_299_ADownloadTheHandlerRefusesIsToldToTheHost` | under 0.01 s | names alone | none measurable |
+| Integration, `genericremote` | a subtest of `TestR_GENERIC_021_ARedirectWithinTheOriginIsANameThatMoves` with a repository of its own | 0.2 s | six files of a few bytes | the shard of `genericremote` 0.2 s |
+
+With 25 formats the same: another format whose handler refuses a download adds one unit case.

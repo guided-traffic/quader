@@ -768,6 +768,7 @@ formats.RemoteDocument: method Current() bool
 formats.RemoteDocument: method Found() bool
 formats.RemoteFetcher: method Artifact(context.Context, *Request, Path, Digests, http.ResponseWriter) error
 formats.RemoteFetcher: method Cached(context.Context, *Request, Path) (Item, bool, error)
+formats.RemoteFetcher: method DownloadRefused(context.Context, *Request, Path, error)
 formats.RemoteFetcher: method EnsureCurrent(context.Context, *Request, Path, string) (*RemoteDocument, Currency, error)
 formats.RemoteFetcher: method EntryState(context.Context, *Request, Path) (EntryState, error)
 formats.RemoteFetcher: method Exchange(context.Context, *Request, Exchange) (*http.Response, error)

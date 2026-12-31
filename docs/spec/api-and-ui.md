@@ -16833,6 +16833,7 @@ gerade in den Downloads aus. Hier fehlt leider auch der Fortschrittsbalken."
 - **The row says it in one sentence.** A failed or waiting row of the tab **Downloads** (a person's, a bulk's, a sync's, a probe's, a
   client's failed fetch) shows in its column **Status** one plain sentence in the screen's language, written from the failure's code, side
   and members ([remote-curation.md](remote-curation.md) R-CUR-034, Q-CUR-169): what went wrong, whose it was, and what the reader can do.
+  A refusal a format's handler gives itself after the upstream answered is listed too ([formats/generic.md](formats/generic.md) Q-GENERIC-41840).
   "Quader does not take this model: its manifest names 12,000 layers, more than the 10,000 Quader reads." "registry.npmjs.org answered
   503 Service Unavailable." "The connection to registry.example.com:443 failed: its certificate is not trusted here. An administrator
   adds its CA in the remote's settings." A limit of Quader's own is named with its value and with who raises it: no setting, an operator

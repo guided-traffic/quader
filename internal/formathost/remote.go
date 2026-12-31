@@ -38,6 +38,7 @@ type RemoteEngine interface {
 	Exchange(ctx context.Context, rem proxy.Remote, req *http.Request, caller proxy.CallerFacts) (*http.Response, error)
 	Query(ctx context.Context, rq proxy.QueryRequest) (*proxy.QueryResponse, error)
 	IntegrityMismatch(ctx context.Context, rq proxy.Request, sha256 []byte)
+	DownloadRefused(ctx context.Context, rq proxy.Request, err error)
 }
 
 var _ RemoteEngine = (*proxy.Engine)(nil)
@@ -280,6 +281,17 @@ func (r *remote) IntegrityMismatch(ctx context.Context, rq *formats.Request, p f
 		return
 	}
 	r.e.IntegrityMismatch(ctx, preq, sha256)
+}
+
+// DownloadRefused implements [formats.RemoteFetcher]: the engine records the failed download for the request it builds of rq. A request that is
+// no remote's records nothing.
+func (r *remote) DownloadRefused(ctx context.Context, rq *formats.Request, p formats.Path, refusal error) {
+	preq, err := r.request(ctx, rq, p, "", proxy.Artifact)
+	if err != nil {
+		r.h.o.Log.Warn("a download the format refused could not be recorded", "path", p.Path, "error", err)
+		return
+	}
+	r.e.DownloadRefused(ctx, preq, refusal)
 }
 
 // MayAsk implements [formats.RemoteFetcher]: the engine's own check before a refresh (its mode, the populate check), without a request.

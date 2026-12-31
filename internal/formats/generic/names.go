@@ -314,3 +314,9 @@ func tooManyNames() error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream redirects the path through more than 5 of its paths.",
 		errs.WithBound(errs.BoundPathRedirects, maxNameHops, maxNameHops+1))
 }
+
+// isTooManyNames reports whether err is the refusal of tooManyNames.
+func isTooManyNames(err error) bool {
+	b, ok := errs.BoundOf(err)
+	return ok && b.Key == errs.BoundPathRedirects
+}

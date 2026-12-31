@@ -706,6 +706,10 @@ integration `TestR_GENERIC_021_AStoredFileIsKeptWithinThePeriodAndAMissingOneIsR
   costs three upstream exchanges (the `GET` whose answer shows the move and is not stored, the `HEAD`, the target's `GET`), one more where
   the `HEAD` is repeated as a `GET`; a path that does not move costs one. An upstream that does not answer leaves the last target in use
   within `cache.maxStaleSeconds` (R-REPO-027).
+
+  Two refusals of the remote itself answer `502`: `upstream_moved`, where the file is redirected and the question names no other path,
+  and `upstream_error`, where more than five stored names follow each other. Both refusals stand in the tab **Downloads**
+  ([Q-GENERIC-41840](#q-generic-41840--the-handler-tells-the-host-of-a-download-it-refuses-itself)).
 - **The negative cache** (R-REPO-028): an upstream `404` or `410` is remembered for `cache.notFoundTtlSeconds` (1800 s); a request within
   it answers `404` without an upstream request.
 - **The type** ([Q-GENERIC-24](#q-generic-24--a-fetched-file-keeps-the-upstreams-type)): the item stores the `Content-Type` the upstream
@@ -734,6 +738,9 @@ Acceptance criteria:
   another host delivers is fetched again once the digest that host states is another.
 - Unit (`internal/proxy`, `TestR_GENERIC_021_AnUpstreamThatTakesNoHeadIsAskedWithAGet`): a `HEAD` answered `403`, `404` or `500` is
   followed by no `GET`; after a `405` or `501` the replica starts with the `GET` until the period ends.
+- Integration (`genericremote`): a chain of names beyond the bound and a file that moves while its name does not each answer `502` and
+  are listed as a client's failed download. Unit (`TestR_UI_299_ADownloadTheHandlerRefusesIsToldToTheHost`): a served and a missing file
+  are not told.
 
 ### R-GENERIC-022 · Remote: large files, `Range` and many clients
 Priority: **P1** · Covers: PKG-GENERIC-006
@@ -2341,6 +2348,25 @@ flowchart LR
 again; a path that answers neither method says nothing of the others. A `GET`'s redirect to another origin is then followed once with a
 `HEAD`, without a credential, as after a `HEAD` (Q-GENERIC-51). A stored file is compared with its upstream by the same question
 (Q-GENERIC-3800). **Applied in the spec:** R-GENERIC-021, [architecture.md](../architecture.md) R-ARCH-008 (`RedirectNamer`).
+
+### Q-GENERIC-41840 · The handler tells the host of a download it refuses itself
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-GENERIC502ROW-1) — selected from the options below; it stands until
+the owner objects. **Built:** `serveFile` of [routes.go](../../../internal/formats/generic/routes.go), `Engine.DownloadRefused` of
+[failure.go](../../../internal/proxy/failure.go).
+
+Context: the engine lists a client's fetch that failed (R-CUR-011). The two refusals of a name that moves (R-GENERIC-021) are the handler's:
+each exchange before them succeeded.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A method of the remote's port, `RemoteFetcher.DownloadRefused`, records the refusal through the recorder of a failed fetch (chosen) | One recorder, with its exceptions and its one write per file, replica and minute; any format can call it | The contract grows by one method |
+| (b) The engine follows names itself | No method | The engine learns what a path's name is, for one format (Q-ARCH-1176) |
+| (c) The last exchange is marked failed | No method | The upstream answered it well, and the row would say otherwise |
+
+**Choice:** (a). `serveFile` calls it at one place, with the path the client asked for. An addition, so `ContractVersion` stays 43
+(R-ARCH-025). **Applied in the spec:** R-GENERIC-021; [api-and-ui.md](../api-and-ui.md) R-UI-299; [architecture.md](../architecture.md)
+R-ARCH-008.
 
 ## What this does not cover
 

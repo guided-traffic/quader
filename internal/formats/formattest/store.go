@@ -1538,6 +1538,8 @@ type MemRemote struct {
 	MayNotFill bool
 	// Mismatches are the integrity mismatches of stored artifacts the format told the fake of (IntegrityMismatch), in order.
 	Mismatches []MemMismatch
+	// Refusals are the downloads the format refused itself and told the fake of (DownloadRefused), in order.
+	Refusals []MemRefusal
 
 	note  func([]byte)
 	asked []string
@@ -1594,6 +1596,26 @@ func (m *MemRemote) IntegrityMismatch(_ context.Context, _ *formats.Request, p f
 	m.mu.Lock()
 	m.Mismatches = append(m.Mismatches, MemMismatch{Path: p.Path, SHA256: append([]byte(nil), sha256...)})
 	m.mu.Unlock()
+}
+
+// MemRefusal is one download a format refused itself and told a [MemRemote] of: the path the client asked for and the refusal.
+type MemRefusal struct {
+	Path string
+	Err  error
+}
+
+// DownloadRefused records the refusal: the fake keeps no list of downloads.
+func (m *MemRemote) DownloadRefused(_ context.Context, _ *formats.Request, p formats.Path, err error) {
+	m.mu.Lock()
+	m.Refusals = append(m.Refusals, MemRefusal{Path: p.Path, Err: err})
+	m.mu.Unlock()
+}
+
+// RefusalsSeen returns a copy of the refusals recorded so far.
+func (m *MemRemote) RefusalsSeen() []MemRefusal {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]MemRefusal(nil), m.Refusals...)
 }
 
 // MismatchesSeen returns a copy of the integrity mismatches recorded so far.

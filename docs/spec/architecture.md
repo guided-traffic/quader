@@ -4125,7 +4125,9 @@ goes the same way with `Probe.Held` ([ADR-919](../decisions.md#adr-919--a-format
 the path of a stored artifact the format refuses because its bytes are not those the format knows of it, and the SHA-256 of the stored
 bytes; the engine writes the security event `proxy.integrity_mismatch` and counts the mismatch, as for a fill the format refused, and the
 call never fails or changes the answer ([ADR-636](../decisions.md#adr-636--a-format-records-the-integrity-mismatch-of-a-stored-artifact-through-its-remote-fetcher),
-formats/go.md Q-GO-45). A fill that learns what the upstream has at a path now reads the stored artifacts it is about with
+formats/go.md Q-GO-45). `RemoteFetcher.DownloadRefused` takes the path and the error of a client's download the format refuses itself after the
+upstream answered; the engine lists it as a client's failed fetch, and the call never fails or changes the answer (formats/generic.md
+Q-GENERIC-41840). A fill that learns what the upstream has at a path now reads the stored artifacts it is about with
 `FillEvent.Held`, each a `HeldFile` (path, SHA-256, size, the time it was stored, and the `ETag` and `Last-Modified` of the answer whose body
 was stored); where the upstream has another file it removes the held one with `FillEvent.DropFiles` and writes `proxy.upstream_replaced` with
 `FillEvent.RecordReplaced`, whose `ReplacedFile` states both sides. `RemoteFetcher.MayAsk` says whether a request may contact the upstream for

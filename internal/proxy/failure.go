@@ -654,6 +654,12 @@ func (f *fetcher) clientFailure(ctx context.Context, err error) {
 	rec.ClientFailure(context.WithoutCancel(ctx), f.rq.Remote.ID(), f.rq.Package, f.rq.Version, f.rq.Path, fl)
 }
 
+// DownloadRefused records a client's download that the format refused itself after the upstream answered
+// (formats.RemoteFetcher.DownloadRefused, api-and-ui.md R-UI-299): every exchange before the refusal ended well, so no fetch recorded a failure.
+func (e *Engine) DownloadRefused(ctx context.Context, rq Request, err error) {
+	(&fetcher{e: e, rq: rq}).clientFailure(ctx, err)
+}
+
 // refetchError is the failure of a background request's fetch that should restore a stored copy Quader could not read (damage, its
 // blob's content state): a mirror's pass or a row of the download queue, which [Describe] begins with that cause as a client's failure
 // begins with it (Q-REPO-702). It is err for every other reader.

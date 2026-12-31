@@ -18,7 +18,9 @@ and sends nothing; the upstream log record has no `flight_role`. npm: [npm.md](n
 `RemoteFetcher.IntegrityMismatch` records that a stored artifact is not what its format knows of it (a Go version's stored file its checksum
 database contradicts, Q-GO-45): `Engine.IntegrityMismatch` in [artifact.go](../../internal/proxy/artifact.go) writes `proxy.integrity_mismatch`
 with the path and the stored bytes' SHA-256 and counts the mismatch, the event `fillRefused` writes for a fill the format refused
-(R-REPO-041, ADR-636). The format refuses the request itself; the call never fails.
+(R-REPO-041, ADR-636). The format refuses the request itself; the call never fails. `RemoteFetcher.DownloadRefused` lists a client's
+download the format refused itself after the upstream answered (the generic remote's two refusals of a name that moves, Q-GENERIC-41840):
+`Engine.DownloadRefused` in [failure.go](../../internal/proxy/failure.go) writes it as `clientFailure` writes a failed fetch.
 
 `FillEvent.Upstream` is the `remote.url` the document's request was built from. The repository's may be another by the time the fill commits; a
 format that records facts of its upstream compares the two in the fill's transaction (Debian's release, Q-DEB-45090, ADR-937). For a format
