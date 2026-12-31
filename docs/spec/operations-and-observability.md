@@ -1978,6 +1978,7 @@ backup alerts' expressions.
 | Backup job | The newest backup in the target is older than the run table's bound when it is verified | `quader_backup_verified_snapshot_timestamp_seconds`, `quader_backup_expected_interval_seconds` | `QuaderBackupTargetBehind` (Q-BAK-85) |
 | Mirror mode (phase 6b) | A mirror's passes fail again and again ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-053) | `quader_mirror_consecutive_failures` | `QuaderMirrorFailing` (new, Q-OPS-160, Q-OPS-171): `max by (repo) (quader_mirror_consecutive_failures) >= 3`, the threshold of the status's `failing` |
 | Mirror mode (phase 6b) | A mirror is behind its schedule (no process claims the queue `mirror`, a pass stuck behind rate limits, a lost job, a mirror that never completed a pass) | `quader_mirror_next_pass_timestamp_seconds` | `QuaderMirrorStale` (new, Q-OPS-160, Q-OPS-171): `time() - max by (repo) (quader_mirror_next_pass_timestamp_seconds) > 3600` for 30 minutes |
+| Remote repositories | Fetches keep waiting in vain for a slot ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040) | `quader_remote_fetch_slot_refusals_total` | `QuaderFetchQueueFull` ([ha-and-helm.md](ha-and-helm.md) R-HA-045) |
 
 - **Metrics only.** Every alert reads families of R-OPS-008, families of the owning pages (the
   object-store circuit `quader_storage_s3_circuit_open` of [storage.md](storage.md)), or

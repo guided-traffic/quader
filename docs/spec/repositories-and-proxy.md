@@ -7374,6 +7374,9 @@ Priority: **MVP** · Covers: quader-only
 | Merged document served from the merged-metadata cache | `quader; hit; ttl=<seconds left>` |
 | Merged document built for this request | `quader; fwd=miss` |
 
+`fwd` stands only where this request's own fetch asked the upstream; one that found the file stored when its turn came is a hit
+([Q-REPO-153550](#q-repo-153550--an-answer-is-forwarded-only-where-its-own-request-asked-the-upstream)).
+
 `quader_virtual_resolutions_total` counts one resolution per artifact request and per metadata
 request of a virtual repository, by the tier that served it: `local`, `cache` (a merged document
 served from the merged-metadata cache or built from stored remote documents only, an artifact from
@@ -18231,6 +18234,25 @@ What the holder says:
 
 **Applied in the spec:** R-REPO-026, Q-REPO-734, Q-REPO-85320, H-2927, H-5145; [architecture.md](architecture.md) R-ARCH-033, H-49.
 
+### Q-REPO-153550 · An answer is forwarded only where its own request asked the upstream
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-COLLAPSEDSTATUS-1) — selected from the options below; it stands
+until the owner objects. **Built:** `storedStatus` of [artifact.go](../../internal/proxy/artifact.go), for a miss and for a lost file that is
+filled again. **Tests:** `TestR_REPO_047_OnlyARequestThatAskedTheUpstreamAnswersForwarded` (unit),
+`TestR_REPO_047_ARequestThatFindsTheFileStoredWhenItsTurnComesIsAHit` (integration, `proxy`).
+
+Context: a request that leads a flight looks at the entry once more before it fetches (R-REPO-026), and may find the file stored by
+another request since its first look. It sends nothing.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `fwd` where the request's own fetch ran, `hit` otherwise, with `collapsed` where it waited for another one (chosen) | The header, and the log line that carries it, say what happened; the count of forwarded answers is the count of fetches | — |
+| (b) `fwd` for every request that found nothing at its first look | One rule by the first lookup | Names an upstream request and a status nobody sent or received |
+
+**Choice:** (a). A request that waited for another one and then fetched for itself is forwarded too.
+
+**Applied in the spec:** R-REPO-047.
+
 ### Q-REPO-8170 · The check asks for a directory's indexes once, shares the requests and remembers a directory the upstream lacks
 
 Status: **Decided by the development agent** on 2026-12-29 (package GAP-20) — selected from the options below; it stands until the owner
@@ -19140,7 +19162,7 @@ installation's own reads, which count on nobody (R-REPO-040); a set is asked onc
 | the first client of a staged file paces its fetch beyond the window ([H-5145](#h-5145--the-first-client-of-a-staged-fill-above-the-window-paces-it)) | the caller's part |
 
 What makes it real: many callers that fetch large files not yet cached at once.
-`quader_remote_fetch_slot_refusals_total{bound="repository"}` shows it. What would end the first and the fourth: a count over all replicas,
+`quader_remote_fetch_slot_refusals_total{bound="repository"}` shows it, and the alert `QuaderFetchQueueFull` (R-HA-045) says so. What would end the first and the fourth: a count over all replicas,
 which would need Valkey for every fetch; the last ends with H-5145.
 
 ### H-5204 · The shadowing check does not renew an index a remote has stored

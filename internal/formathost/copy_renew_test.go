@@ -113,7 +113,7 @@ func TestR_STOR_019_ADocumentACopyCouldNotRenewSaysWhoseFailureItWas(t *testing.
 		},
 		{
 			"a request without an answer", failsWith(unanswered()),
-			remotecuration.ClassNetwork, remotecuration.SideConnection, errs.CodeUpstreamTimeout, 0, remotecuration.RetryMayPass, "did not answer in the time a copy waits for it." + again,
+			remotecuration.ClassNetwork, remotecuration.SideConnection, errs.CodeUpstreamTimeout, 0, remotecuration.RetryMayPass, "The upstream had not answered when the time was over that Quader gives this request in a copy; it may only be slow." + again,
 		},
 		{
 			"no turn at all", func(ctx context.Context) (*proxy.Document, error) { <-ctx.Done(); return nil, ctx.Err() },

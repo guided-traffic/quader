@@ -79,7 +79,7 @@ func (b *backgroundUpstream) Renew(ctx context.Context, path, variant string) (f
 // unanswered is the error of a request that was sent and had no answer when the copy's time was over: the connection's failure, as the
 // engine's own timeout.
 func unanswered() error {
-	return errs.E(errs.UpstreamTimeout, errs.CodeUpstreamTimeout, "The upstream did not answer in the time a copy waits for it.",
+	return errs.E(errs.UpstreamTimeout, errs.CodeUpstreamTimeout, "The upstream had not answered when the time was over that Quader gives this request in a copy; it may only be slow.",
 		errs.WithCause(&proxy.Exchange{Step: remotecuration.StepRequest}))
 }
 

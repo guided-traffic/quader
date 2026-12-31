@@ -302,10 +302,7 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 		return withStatus(errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail,
 			"The artifact could not be stored again; retry.", errs.WithRetryAfter(5*time.Second)), fwd)
 	}
-	cs := CacheStatus{Forwarded: "uri-miss", FwdStatus: http.StatusOK, Stored: true}
-	if st.collapsed {
-		cs = CacheStatus{Hit: true, Collapsed: true, TTL: -1}
-	}
+	cs := storedStatus(st, res)
 	again, found, err := e.o.Items.Live(ctx, e.liveRef(rem.Repo, rq.Facts), rq.Path)
 	switch {
 	case err != nil:

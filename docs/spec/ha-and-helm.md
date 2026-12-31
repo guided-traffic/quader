@@ -6824,11 +6824,11 @@ mirror mode (R-OPS-046); `QuaderClientCertificateExpiring` (warning, a client ce
 ended, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034,
 [Q-OPS-485](operations-and-observability.md#q-ops-485--one-alert-warns-of-a-client-certificate-14-days-before-its-end-and-after-it));
 `QuaderBlobMissing` (severity `critical`, summed over the replicas, [storage.md](storage.md)
-Q-STOR-152); and these twenty-three rows of the table below: `QuaderReplicasNotReady`, `QuaderDatabaseUnreachable`, `QuaderObjectStoreUnreachable`,
+Q-STOR-152); and these twenty-four rows of the table below: `QuaderReplicasNotReady`, `QuaderDatabaseUnreachable`, `QuaderObjectStoreUnreachable`,
 `QuaderObjectStoreUnreachableSingleReplica`, `QuaderDatabasePoolSaturated`, `QuaderControlConnectionWaits`, `QuaderJobsStuck`, `QuaderLeaseLost`,
 `QuaderMixedVersions`, `QuaderSpoolNearlyFull`, `QuaderTLSCertificateExpiring`, `QuaderTLSCertificateExpired`, `QuaderGCStale`, `QuaderDeletionsPaused`, `QuaderValkeyUnavailable`, `QuaderValkeyUnavailableSingleReplica`,
 `QuaderValkeySentinelsDegraded`, `QuaderValkeyFailoverFlapping`, `QuaderValkeyPrimaryDisagreement`, `QuaderBastionCallersPooled`,
-`QuaderBastionForbiddenBehaviour`, `QuaderBastionSuspicious` and `QuaderBastionAttackPassing`. The object-store alerts are per
+`QuaderBastionForbiddenBehaviour`, `QuaderBastionSuspicious`, `QuaderBastionAttackPassing` and `QuaderFetchQueueFull`. The object-store alerts are per
 connection ([storage.md](storage.md) R-STOR-060, R-HA-072): `QuaderObjectStoreUnreachable` for every connection down on every replica,
 `QuaderObjectStoreConnectionUnreachable` for one of several (Q-HA-391), `QuaderObjectStoreUnreachableSingleReplica` per connection,
 `QuaderStorageReplicationBacklog`, `QuaderStorageCopyDamaged`, `QuaderStorageScrubBehind`, `QuaderStorageConnectionDetached` and
@@ -6918,6 +6918,7 @@ templates over metrics the MVP already exports, so the change adds no backend wo
 | `QuaderTLSCertificateExpired` | the same `- time() < 0`: it has ended and is still served | 0m | critical |
 | `QuaderTLSRevocationListStale` | `min by (kind, listener, name) (quader_tls_revocation_list_next_update_timestamp_seconds) - time() < 0`: a revocation list of a listener's client CAs is past its next update and stays in use, one alert per file ([architecture.md](architecture.md) R-ARCH-035, [H-67](../security/transport-encryption.md#h-67--a-revoked-client-certificate-is-refused-only-from-a-list-the-operator-delivers)) | 15m | warning |
 | `QuaderClientCertificateExpiring` | `min by (name) (quader_client_certificate_expiry_timestamp_seconds) - time() < 14 * 86400`: a client certificate for upstreams ends within 14 days or has ended, one alert per name ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034) | 1h | warning |
+| `QuaderFetchQueueFull` | `sum by (repo, bound) (increase(quader_remote_fetch_slot_refusals_total{bound=~"replica\|repository"}[15m])) > 10`: fetches through a remote kept waiting in vain for a slot, by whose slots were short; a caller at its own part (`caller`) is left out ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040, [Q-HA-63320](#q-ha-63320--one-alert-says-that-a-remotes-fetch-queue-is-full-and-leaves-a-single-caller-out)) | 15m | warning |
 | `QuaderBlobMissing` | `increase(quader_storage_blobs_damaged_total{status="missing"}[1h]) > 0`: no connection holds the blob any more | 0m | critical |
 | `QuaderBlobCorrupt` | `increase(quader_storage_blobs_damaged_total{status="corrupt"}[1h]) > 0`: no connection holds the blob whole ([storage.md](storage.md) R-STOR-052) | 0m | critical |
 | `QuaderGCStale` | `time() - max(quader_gc_last_success_timestamp_seconds) > 172800` | 1h | warning |
@@ -16127,3 +16128,22 @@ development agent would revisit this if the backup tool exported its retention.
 [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl), [platform.go](../../internal/backup/platform/platform.go). **Tests:**
 `TestR_HA_023_TheBaseBackupAlertsReadTheBackupToolsMetric`, the cases of `QuaderDatabaseRecoveryWindowShort` in
 [rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml).
+
+### Q-HA-63320 · One alert says that a remote's fetch queue is full, and leaves a single caller out
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-COLLAPSEDSTATUS-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: `quader_remote_fetch_slot_refusals_total{repo,bound}` counts the fetches that got no slot in `proxy.queue_timeout_seconds` and were
+answered `503 fetch_queue_timeout` (R-REPO-040). `bound` says whose slots were short.
+
+| Option | For | Against |
+|---|---|---|
+| (a) More than ten refusals of a remote in 15 minutes, for 15 minutes, for `replica` and `repository` (chosen) | A burst passes in silence; the label names the setting to look at | The number is chosen, not measured at a busy installation |
+| (b) As (a), with `caller` | Every refusal is seen | One caller at its own part is no state of the installation |
+| (c) The wait of `quader_remote_fetch_queue_wait_seconds` | Speaks before anything is refused | A wait is what the queue is for |
+
+**Choice:** (a), a warning. The development agent would revisit the number when an installation reports what is normal there.
+
+**Applied in the spec:** R-HA-045. **Built:** [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl). **Tests:** the case of
+`QuaderFetchQueueFull` in [rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml).

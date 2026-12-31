@@ -12009,3 +12009,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `condavirtual` | a subtest: three first uploads beside a channel that answers `403` for what it lacks | 0.5 s | three packages below a kilobyte, a channel of two | the integration leg 0.5 s |
 
 With 25 formats the same: the reasons and the proof know no format.
+
+## 724. What a truthful status of a remote's answer adds (SRF-COLLAPSEDSTATUS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_REPO_047_OnlyARequestThatAskedTheUpstreamAnswersForwarded` | milliseconds | none | none measurable |
+| Unit, `web` | one failure more in the two tests of `copy-fetch-words.spec.ts` | milliseconds | none | none measurable |
+| Chart | one case of `QuaderFetchQueueFull` in `rules_test.yaml` | milliseconds | five series | none measurable |
+| Integration, `proxy` | `TestR_REPO_047_ARequestThatFindsTheFileStoredWhenItsTurnComesIsAHit`: one replica, two fetches | 0.6 s | one file of 4 KiB | `integration (proxy)` that much |
+
+With 25 formats nothing grows: the engine is tested once.

@@ -66,6 +66,7 @@ func alertSeverities() []alertSeverity {
 		{"QuaderSigningBacklog", "warning"},
 		{"QuaderMirrorFailing", "warning"},
 		{"QuaderMirrorStale", "warning"},
+		{"QuaderFetchQueueFull", "warning"},
 
 		{"QuaderBlobMissing", "critical"},
 		{"QuaderBlobCorrupt", "critical"},
@@ -190,7 +191,7 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 			"QuaderStorageConnectionDetached": "15m", "QuaderStorageUnknownKey": "10m", "QuaderBlobCorrupt": "", "QuaderDatabasePoolSaturated": "10m", "QuaderControlConnectionWaits": "10m",
 			"QuaderJobsStuck": "5m", "QuaderLeaseLost": "", "QuaderMixedVersions": "2h", "QuaderSpoolNearlyFull": "10m",
 			"QuaderTLSCertificateExpiring": "1h", "QuaderTLSCertificateExpired": "", "QuaderTLSRevocationListStale": "15m", "QuaderClientCertificateExpiring": "1h",
-			"QuaderBlobMissing": "", "QuaderGCStale": "1h", "QuaderDeletionsPaused": "", "QuaderValkeyUnavailable": "2m", "QuaderValkeyUnavailableSingleReplica": "5m",
+			"QuaderFetchQueueFull": "15m", "QuaderBlobMissing": "", "QuaderGCStale": "1h", "QuaderDeletionsPaused": "", "QuaderValkeyUnavailable": "2m", "QuaderValkeyUnavailableSingleReplica": "5m",
 			"QuaderValkeySentinelsDegraded": "5m", "QuaderValkeyFailoverFlapping": "", "QuaderValkeyPrimaryDisagreement": "5m", "QuaderBastionCallersPooled": "15m",
 			"QuaderBastionForbiddenBehaviour": "", "QuaderBastionSuspicious": "5m", "QuaderBastionAttackPassing": "5m",
 			"QuaderBackupCheckFailed": "1h", "QuaderDatabaseBaseBackupStale": "1h", "QuaderDatabaseRecoveryWindowShort": "1h", "QuaderDatabaseBaseBackupUnwatched": "1h", "QuaderRevocationJournalBacklog": "15m", "QuaderRevocationJournalQuarantined": "", "QuaderAuditEventsDropped": "", "QuaderLocalAdministratorSignedIn": "", "QuaderSecurityKeyCounterStalled": "", "QuaderBackupStale": "", "QuaderBackupFailed": "", "QuaderBackupRunningLong": "",

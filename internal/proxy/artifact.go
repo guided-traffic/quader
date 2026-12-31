@@ -235,7 +235,6 @@ func (e *Engine) artifactAnswer(ctx context.Context, rq Request, st *reqState, w
 	if st.collapsed {
 		e.m.collapsed.WithLabelValues(rem.Repo.Name.String()).Inc()
 	}
-	cs := CacheStatus{Hit: true, Collapsed: st.collapsed, TTL: -1}
 	switch {
 	case st.budget != nil:
 		// Step 9a refused this request's own fetch: nothing is fetched, no negative entry, the circuit untouched (R-LIM-022).
@@ -248,17 +247,22 @@ func (e *Engine) artifactAnswer(ctx context.Context, rq Request, st *reqState, w
 		return withStatus(errs.UpstreamMissing(),
 			CacheStatus{Hit: true, Negative: true, Detail: detailNegative, Collapsed: st.collapsed})
 	case res.stored:
-		switch {
-		case res.linked:
-			// Linked from content the cache held: nothing was forwarded (Q-OCI-280).
-			cs = CacheStatus{Hit: true, Stored: true, Collapsed: st.collapsed, Detail: detailShared}
-		case !st.collapsed:
-			cs = CacheStatus{Forwarded: "uri-miss", FwdStatus: http.StatusOK, Stored: true}
-		}
-		return e.serveStored(ctx, rq, w, cs)
+		return e.serveStored(ctx, rq, w, storedStatus(st, res))
 	}
 	return errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail,
 		"The artifact could not be stored and a ranged request cannot be answered from the transfer; retry.", errs.WithRetryAfter(5*time.Second))
+}
+
+// storedStatus is the status of an answer from the item a flight left stored: forwarded where the request's own fetch asked the upstream,
+// else a hit, also for a request that led its flight and found the file stored when its turn came (R-REPO-047).
+func storedStatus(st *reqState, res flightResult) CacheStatus {
+	switch {
+	case res.linked: // from content the cache held: nothing was forwarded (Q-OCI-280)
+		return CacheStatus{Hit: true, Stored: true, Collapsed: st.collapsed, Detail: detailShared}
+	case st.fetched.Load():
+		return CacheStatus{Forwarded: "uri-miss", FwdStatus: http.StatusOK, Stored: true}
+	}
+	return CacheStatus{Hit: true, Collapsed: st.collapsed, TTL: -1}
 }
 
 // serveStored serves the item a fill stored, with the status header.

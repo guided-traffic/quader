@@ -57,6 +57,7 @@ func (f *fetcher) linkShared(ctx context.Context) (res flightResult, linked bool
 	}, d)
 	switch {
 	case errors.Is(err, errDigestChanged):
+		f.st.fetched.Store(false)               // nothing was sent
 		return flightResult{stored: true}, true // another flight stored the entry: everybody is served it (R-REPO-026)
 	case err != nil:
 		if errs.KindOf(err) != errs.NotFound {

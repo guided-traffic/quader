@@ -44058,9 +44058,18 @@
         <target>Der Upstream begrenzt, wie oft Quader ihn fragen darf.</target>
       </segment>
     </unit>
-    <unit id="copy.fetch.lost">
+    <unit id="copy.fetch.timeout">
       <notes>
         <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:45</note>
+      </notes>
+      <segment>
+        <source>The upstream had not answered when the time was over that Quader gives this request in a copy; it may only be slow.</source>
+        <target>Der Upstream hatte noch nicht geantwortet, als die Zeit abgelaufen war, die Quader dieser Anfrage bei einer Kopie gibt; vielleicht ist er nur langsam.</target>
+      </segment>
+    </unit>
+    <unit id="copy.fetch.lost">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:47</note>
       </notes>
       <segment>
         <source>The source&apos;s stored copy of the file cannot be read.</source>
@@ -44069,7 +44078,7 @@
     </unit>
     <unit id="copy.fetch.own-limit">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:50</note>
+        <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:52</note>
       </notes>
       <segment>
         <source>A limit of Quader&apos;s own refused what the upstream sent.</source>
@@ -44078,7 +44087,7 @@
     </unit>
     <unit id="copy.fetch.busy">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:54</note>
+        <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:56</note>
       </notes>
       <segment>
         <source>Quader could not run the fetch at that moment.</source>
@@ -44087,7 +44096,7 @@
     </unit>
     <unit id="copy.fetch.repeats-always">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:70</note>
+        <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:72</note>
       </notes>
       <segment>
         <source>Copying it again ends the same.</source>
@@ -44096,7 +44105,7 @@
     </unit>
     <unit id="copy.fetch.repeats">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:71</note>
+        <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:73</note>
       </notes>
       <segment>
         <source>Copying it again ends the same until that is changed.</source>
@@ -44105,7 +44114,7 @@
     </unit>
     <unit id="copy.fetch.again-in">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:74</note>
+        <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:76</note>
       </notes>
       <segment>
         <source>Copy it again in <ph id="0" equiv="seconds" disp="formatCount(f.retryAfter)"/> s.</source>
@@ -44114,7 +44123,7 @@
     </unit>
     <unit id="copy.fetch.again">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:75</note>
+        <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:77</note>
       </notes>
       <segment>
         <source>Copy it again later.</source>
@@ -44123,7 +44132,7 @@
     </unit>
     <unit id="copy.fetch.offline-stored">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:82</note>
+        <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:84</note>
       </notes>
       <segment>
         <source>The source is offline, so Quader sent no request.</source>

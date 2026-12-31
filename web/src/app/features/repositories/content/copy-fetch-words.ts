@@ -41,6 +41,8 @@ function ownSentence(f: CopyFetchFailure): string | null {
       return $localize`:@@copy.fetch.circuit:Requests of the source failed several times in a row, so Quader sends none for a while.`;
     case 'upstream_rate_limited':
       return $localize`:@@copy.fetch.rate-limited:The upstream limits how often Quader may ask it.`;
+    case 'upstream_timeout':
+      return $localize`:@@copy.fetch.timeout:The upstream had not answered when the time was over that Quader gives this request in a copy; it may only be slow.`;
     case 'content_unavailable':
       return $localize`:@@copy.fetch.lost:The source's stored copy of the file cannot be read.`;
     case 'upstream_item_too_large':

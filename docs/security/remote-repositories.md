@@ -550,7 +550,7 @@ What one party can take on a replica:
 | the pass-through queries of a remote | a quarter of its share | 16 of 64 | `TestR_REPO_040_QueriesHoldAtMostAQuarterOfTheRepositorysShare` |
 
 Several callers together still fill a repository's share ([H-5150](../spec/repositories-and-proxy.md#h-5150--a-callers-part-of-the-fetch-slots-is-each-replicas-own)), and four
-remotes at their cap every slot. `quader_remote_fetch_slot_refusals_total` counts the refused fetches by what was short.
+remotes at their cap every slot. `quader_remote_fetch_slot_refusals_total` counts the refused fetches by what was short; the alert `QuaderFetchQueueFull` reads it.
 
 ## The token handshake and the credential hosts
 

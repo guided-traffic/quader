@@ -21599,10 +21599,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-327 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+328 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 327 questions</summary>
+<summary>Q-HA: 328 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21933,6 +21933,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-35020](spec/ha-and-helm.md#q-ha-35020--an-update-whose-object-is-already-within-its-after-state-is-in-effect) | An update whose object is already within its after-state is in effect | Decided by the development agent | (A) The rule gets a case: an object that grants nothing beyond the after-state is `already in effect` | — |
 | [Q-HA-43040](spec/ha-and-helm.md#q-ha-43040--the-default-memory-limit-of-an-api-pod-is-2gi) | The default memory limit of an `api` pod is 2Gi | Decided by the development agent on 2026-12-28 | (a), in `values.yaml`, for `api` in the three profiles, for `packages` in the profile `small`, which had 1280Mi as well, and in `ci/endpoints-pool.yaml`. | — |
 | [Q-HA-51880](spec/ha-and-helm.md#q-ha-51880--a-recovery-window-that-became-shorter-is-read-from-the-backup-tools-oldest-recoverable-point-once-it-has-moved) | A recovery window that became shorter is read from the backup tool's oldest recoverable point, once it has moved | Decided by the development agent on 2026-12-30 (package SRF-RECOVERABLEPOINT-1) | (a) A warning when the oldest point is younger than the window and moved forward within eight days | — |
+| [Q-HA-63320](spec/ha-and-helm.md#q-ha-63320--one-alert-says-that-a-remotes-fetch-queue-is-full-and-leaves-a-single-caller-out) | One alert says that a remote's fetch queue is full, and leaves a single caller out | Decided by the development agent on 2026-12-31 (package SRF-COLLAPSEDSTATUS-1) | (a), a warning. | — |
 
 </details>
 
@@ -23632,10 +23633,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-450 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+451 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 450 questions</summary>
+<summary>Q-REPO: 451 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24087,6 +24088,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-131470](spec/repositories-and-proxy.md#q-repo-131470--the-question-of-a-change-that-shadows-has-one-wording-for-every-configuration-change) | The question of a change that shadows has one wording for every configuration change | Decided by the development agent on 2026-12-31 (package SRF-SHADOWADDRESSUPSTREAM-1) | (a) One wording that holds for all: after saving, a local package answers first for these names, before a package of the same name from another repository | — |
 | [Q-REPO-142090](spec/repositories-and-proxy.md#q-repo-142090--the-check-of-a-change-that-enables-a-remote-has-its-index-read-while-it-is-disabled) | The check of a change that enables a remote has its index read while it is disabled | Decided by the development agent on 2026-12-31 (package SRF-SHADOWFILLDISABLED-1) | (a), for 15 minutes from each try, which is longer than any of the four fills may run. | — |
 | [Q-REPO-142110](spec/repositories-and-proxy.md#q-repo-142110--a-part-far-into-a-file-follows-a-fetch-on-another-replica-that-moves-unpaced) | A part far into a file follows a fetch on another replica that moves unpaced | Decided by the development agent on 2026-12-31 | (a) of each table. | — |
+| [Q-REPO-153550](spec/repositories-and-proxy.md#q-repo-153550--an-answer-is-forwarded-only-where-its-own-request-asked-the-upstream) | An answer is forwarded only where its own request asked the upstream | Decided by the development agent on 2026-12-31 | (a) `fwd` where the request's own fetch ran, `hit` otherwise, with `collapsed` where it waited for another one | — |
 | [Q-REPO-153590](spec/repositories-and-proxy.md#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream) | A folder the upstream refuses counts as missing only with a later read of the same upstream | Decided by the development agent on 2026-12-31 (package SRF-SHADOWFORBIDDEN-1) | (a) A directory of which every index is `404`, `410` or `403` is missing if the remote, with the credential it has now, reads an index of this upstream after the directory's last `403` and the index refused last is refused again | — |
 | [Q-REPO-153600](spec/repositories-and-proxy.md#q-repo-153600--a-name-that-is-not-checked-says-whether-its-remote-member-was-late-or-failed) | A name that is not checked says whether its remote member was late or failed | Decided by the development agent on 2026-12-31 (package SRF-SHADOWFORBIDDEN-1) | (b) Late and failed told apart, and "no usable answer in time" where a job reads the index | — |
 

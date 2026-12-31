@@ -53,6 +53,8 @@ type sharedItems struct {
 	item   items.Item
 	links  []items.CommitSpec
 	linked []blob.Digests
+	// refuse, when set, is what every link ends with.
+	refuse error
 }
 
 func (s *sharedItems) Live(_ context.Context, _ items.RepoRef, path string) (items.Item, bool, error) {
@@ -63,6 +65,9 @@ func (s *sharedItems) Live(_ context.Context, _ items.RepoRef, path string) (ite
 }
 
 func (s *sharedItems) CommitLinked(_ context.Context, spec items.CommitSpec, d blob.Digests) (items.CommitResult, error) {
+	if s.refuse != nil {
+		return items.CommitResult{}, s.refuse
+	}
 	s.links = append(s.links, spec)
 	s.linked = append(s.linked, d)
 	return items.CommitResult{Created: true}, nil
@@ -277,9 +282,36 @@ func TestR_REPO_025_AnOfflineRemoteOrOneWhoseCircuitIsOpenServesSharedContentItH
 	})
 }
 
-// Q-OCI-280: the Cache-Status of an answer linked from what the cache held says that nothing was forwarded.
-func TestR_REPO_047_ALinkedArtifactIsAStoredHitThatForwardedNothing(t *testing.T) {
-	if got := (CacheStatus{Hit: true, Stored: true, Detail: detailShared}).Header(); got != "quader; hit; stored; detail=shared" {
-		t.Fatalf("%q", got)
+// R-REPO-047: an answer from the stored item is forwarded only where the request's own fetch asked the upstream; the other answers are hits,
+// one linked from what the cache held included (Q-OCI-280). Unit tier, milliseconds.
+func TestR_REPO_047_OnlyARequestThatAskedTheUpstreamAnswersForwarded(t *testing.T) {
+	for _, c := range []struct {
+		name                       string
+		fetched, collapsed, linked bool
+		want                       string
+	}{
+		{"its own fetch", true, false, false, "quader; fwd=uri-miss; fwd-status=200; stored"},
+		{"its own fetch after it had waited for another one", true, true, false, "quader; fwd=uri-miss; fwd-status=200; stored"},
+		{"another request's fetch", false, true, false, "quader; hit; collapsed"},
+		{"stored when its turn came", false, false, false, "quader; hit"},
+		{"linked", true, false, true, "quader; hit; stored; detail=shared"},
+	} {
+		st := &reqState{collapsed: c.collapsed}
+		st.fetched.Store(c.fetched)
+		if got := storedStatus(st, flightResult{stored: true, linked: c.linked}).Header(); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
 	}
+	t.Run("another request stored the path while this one linked it", func(t *testing.T) {
+		sum := sha256.Sum256([]byte("layer"))
+		st := &sharedItems{held: "a", item: items.Item{Path: "a", Kind: items.KindFile, Digest: sum, ContentStatus: "ok"}, refuse: errDigestChanged}
+		w := newLargeWorld(t, func(http.ResponseWriter, *http.Request) { t.Error("the upstream was asked") })
+		w.e.o.Items = st
+		rq := w.artifact("b")
+		rq.Adapter, rq.Expected = sharingAdapter{source: "a"}, Digests{SHA256: sum[:]}
+		own := &reqState{}
+		if res := w.e.fetchDirect(t.Context(), rq, own); !res.stored || res.linked || storedStatus(own, res).Header() != "quader; hit" {
+			t.Fatalf("%+v answered as %q, want a hit", res, storedStatus(own, res).Header())
+		}
+	})
 }

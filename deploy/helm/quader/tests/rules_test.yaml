@@ -657,6 +657,28 @@ tests:
     alert_rule_test:
       - {eval_time: 400m, alertname: QuaderMirrorStale, exp_alerts: []}
 
+  # --- QuaderFetchQueueFull --------------------------------------------------------------------------------
+  # More than ten refused fetches of one remote in 15 minutes, for 15 minutes; a caller at its own part of the slots is no state of the
+  # installation.
+  - name: QuaderFetchQueueFull fires for a remote whose fetches keep waiting in vain for a slot, and not for one caller at its own part
+    interval: 1m
+    input_series:
+      - {series: 'quader_remote_fetch_slot_refusals_total{namespace="default",repo="main/npm",bound="repository",pod="p1"}', values: '0+0.4x60 24x60'}
+      - {series: 'quader_remote_fetch_slot_refusals_total{namespace="default",repo="main/npm",bound="repository",pod="p2"}', values: '0+0.4x60 24x60'}
+      - {series: 'quader_remote_fetch_slot_refusals_total{namespace="default",repo="main/npm",bound="caller",pod="p1"}', values: '0+7x120'}
+      - {series: 'quader_remote_fetch_slot_refusals_total{namespace="default",repo="main/few",bound="replica",pod="p1"}', values: '0+0.6x120'}
+      - {series: 'quader_remote_fetch_slot_refusals_total{namespace="other",repo="elsewhere",bound="repository",pod="p1"}', values: '0+7x120'}
+    alert_rule_test:
+      - {eval_time: 25m, alertname: QuaderFetchQueueFull, exp_alerts: []}
+      - eval_time: 50m
+        alertname: QuaderFetchQueueFull
+        exp_alerts:
+          - exp_labels: {severity: warning, repo: main/npm, bound: repository}
+            exp_annotations:
+              summary: Downloads through the remote main/npm wait in vain for a free fetch slot.
+              description: "Fetches through main/npm waited their whole time for a slot and were answered 503 fetch_queue_timeout. bound replica: the replica's slots (config.proxy.max_concurrent_fetches, of which one repository gets at most a quarter); repository: the remote's limits.maxConcurrentFetches, divided among the replicas that fetch for clients (R-REPO-040). Look at the pace of the upstream first; then raise the limit that is named, or add replicas of packages. Refusals of a single caller at its own part of the slots are not counted here."
+      - {eval_time: 90m, alertname: QuaderFetchQueueFull, exp_alerts: []}
+
   # --- QuaderBlobMissing -----------------------------------------------------------------------------------
   # A replica counts a blob it found missing once (R-HA-024): the alert fires at once and clears an hour after the last one.
   - name: QuaderBlobMissing fires when a replica found the object of a blob missing within the last hour, and clears after it

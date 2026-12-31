@@ -24,6 +24,7 @@ const FAILURES: readonly CopyFetchFailure[] = [
   failure({ class: 'upstream_auth', side: 'upstream', step: 'status', code: 'upstream_auth_failed', status: 401 }),
   failure({ class: 'upstream_invalid', side: 'upstream', step: 'parse', code: 'upstream_error', status: 200 }),
   failure({ class: 'network', side: 'connection', step: 'connect', code: 'upstream_unreachable' }, 'may_pass'),
+  failure({ class: 'network', side: 'connection', step: 'request', code: 'upstream_timeout' }, 'may_pass'),
   failure({ class: 'tls', side: 'connection', step: 'tls', code: 'tls_untrusted' }),
   failure({ class: 'circuit_open', step: 'request', code: 'upstream_assumed_offline', retryAfter: 20 }, 'may_pass'),
   failure({ class: 'bound', step: 'body', code: 'upstream_item_too_large', bound: { key: 'provenance_bytes', limit: 10, value: 20, raisedBy: 'nobody' } }),
@@ -72,6 +73,10 @@ describe('Why a copy could not fetch a file, in the dialog (R-UI-299)', () => {
     );
     expect(refusalOf('pypi_page_stale', upstreamError)).toBe(
       `${page}The upstream answered 502 Bad Gateway, an error of its own. A later attempt may succeed. Copy it again later.`,
+    );
+    // The time is Quader's, and the upstream may only be slow.
+    expect(refusalOf('pypi_page_stale', failure({ class: 'network', side: 'connection', step: 'request', code: 'upstream_timeout' }, 'may_pass'))).toBe(
+      `${page}The upstream had not answered when the time was over that Quader gives this request in a copy; it may only be slow. Copy it again later.`,
     );
     // A limit no setting raises: there is nothing to change before another copy; without its bound a limit says whose it is.
     const ratio = { key: 'archive_ratio', limit: 100, value: 101 } as const;
