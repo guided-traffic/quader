@@ -359,7 +359,7 @@ handlers never read a session by its id alone, and never take the image name fro
 **The mount.** `handleMount` validates the digest (400 `DIGEST_INVALID`), parses `from` with `MountSource` (the shared host:
 `<projectKey>/<repoKey>/<name>`; a bound host, `rq.Endpoint.Bound`: an image name of the addressed repository; a key with `~cache` is the base
 repository of a remote's cache view and `cache` is true), decides `deploy` on the target blob path, asks the ownership rule without a publish (`checkOwnership`, Q-OCI-115), and calls
-`Ingest().Link(rq, SourceRef{repo, BlobPath(srcName, digest)}, Commit{...})`. The host ([linkSource](../../internal/formathost/ingest.go)) resolves the repository by name and
+`Ingest().Link(rq, SourceRef{repo, BlobPath(srcName, digest), Mount: true}, Commit{...})`; `Mount` has `Link` record the read at the source once the blob is stored (Q-OCI-57050). The host ([linkSource](../../internal/formathost/ingest.go)) resolves the repository by name and
 refuses one of another format than the target's; decides the read as a read is decided (`Host.Authorize` on a request derived for the source: the decision, the repository's include and exclude
 patterns, the refusal of a claimed name for a remote; for a virtual source the routing, `SourceRouter`, and `MemberUsableOn` per routed member); and checks that the item is a live file whose blob is served
 and that no finding blocks it. It does not run the format's serve check. Every failure of that is `errs.NotFound`, and `handleMount` answers a `NotFound`, a `from` that names no image, and a `mount` without `from` the same way:

@@ -1255,10 +1255,20 @@ func (i ingestor) Stored(ctx context.Context, _ *formats.Request, it formats.Ite
 	return Spool(append([]byte(nil), rec.data...)), nil
 }
 
+// Linked are the sources the format asked Ingest().Link for, in the order of the calls.
+func (h *Host) Linked() []formats.SourceRef {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.Clone(h.linked)
+}
+
 // Link commits an item with the content of the item named by from (the Host's own repository only), which the Host must hold live and the caller (HostOptions.Allow) may
 // read; anything else is errs.NotFound, as the production host answers (ADR-161). The commit is Commit's, hooks included.
 func (i ingestor) Link(ctx context.Context, rq *formats.Request, from formats.SourceRef, c formats.Commit) (formats.Committed, error) {
 	h := i.h
+	h.mu.Lock()
+	h.linked = append(h.linked, from)
+	h.mu.Unlock()
 	if from.Repo != h.ref.Name { // the in-memory Host holds one repository
 		return formats.Committed{}, errs.E(errs.NotFound, errs.CodeNotFound, "The content is not stored.")
 	}

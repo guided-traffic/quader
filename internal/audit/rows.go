@@ -145,7 +145,7 @@ type GroupItem struct {
 	Size       int64
 	SizeKnown  bool
 	Replica    string
-	// Delivery is how a downloaded item was delivered when not by Quader's own bytes: "link", "handover".
+	// Delivery is how a downloaded item was delivered when not by Quader's own bytes: "link", "handover", "mount".
 	Delivery string
 }
 

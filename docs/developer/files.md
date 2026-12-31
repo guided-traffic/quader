@@ -70,7 +70,7 @@ quotas are P1 (all built).
 | [formathost/hooks.go](../../internal/formathost/hooks.go) | `FilesSeam`, the `Formats` of the composition root: `Classify` over the registry, `ServeCheck`, `RawDeploy` (`/files/` deploys only into a format whose protocol is `/files/`, Q-ARCH-223), `CheckRemoval` (the ownership of the packages a delete removes, Q-AUTHZ-161), `Unexposed` (a format's `PathExposer`, Q-EP-119) |
 | [app/wire_files.go](../../internal/app/wire_files.go) | `wireFiles` (the store, then the service, then the delete job's guard over `auth.JobStanding`), `filesComponent` (flush loops, `Flusher`; its `Stop` logs what no flush could write), `registerFiles`, `registerFilesJobs`, `filesDecider`, `repositoryAPI` |
 | [audit/events_copy.go](../../internal/audit/events_copy.go) | `artifact.copied`, `artifact.moved` (transactional) |
-| [audit/events_files.go](../../internal/audit/events_files.go) | `artifact.deployed`, `artifact.deleted`, `artifact.restored`, `artifact.purged` (transactional), `artifact.downloaded` and `artifact.delete_stopped` (asynchronous; a delete job its guard stopped, Q-STOR-193) |
+| [audit/events_files.go](../../internal/audit/events_files.go) | `artifact.deployed`, `artifact.deleted`, `artifact.restored`, `artifact.purged` (transactional), `artifact.downloaded` (with `delivery` for a link, a handover and a mount) and `artifact.delete_stopped` (asynchronous; a delete job its guard stopped, Q-STOR-193) |
 
 ## What is kept from a caller
 

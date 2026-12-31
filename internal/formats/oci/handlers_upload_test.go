@@ -457,6 +457,32 @@ func TestR_OCI_012_AMountLinksTheBlobWithoutUploadingBytes(t *testing.T) {
 	fx.wantStatus(fx.post("team/app/blobs/uploads/", "mount="+d+"&"+mountFrom, nil), http.StatusCreated, "")
 }
 
+// TestR_OCI_012_TheClientsMountAloneIsMarkedAsOne: the link of a mount tells the host that the client named the source; the link of a tag
+// to the manifest the repository stores does not. Unit, the in-memory host, milliseconds.
+func TestR_OCI_012_TheClientsMountAloneIsMarkedAsOne(t *testing.T) {
+	fx, _, d := mountHost(t, nil)
+	fx.wantStatus(fx.post("team/app/blobs/uploads/", "mount="+d+"&"+mountFrom, nil), http.StatusCreated, "")
+	mounted := fx.h.Linked()
+	if len(mounted) != 1 || !mounted[0].Mount || mounted[0].Path != BlobPath("base", d) {
+		t.Fatalf("the mount linked %+v", mounted)
+	}
+	config := fx.blob("team/app", []byte("{}"))
+	doc := []byte(`{"schemaVersion":2,"mediaType":"` + ctImage + `","config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":"` +
+		config + `","size":2},"layers":[]}`)
+	for _, ref := range []string{digestOfString(string(doc)), "1"} {
+		fx.wantStatus(fx.put("team/app/manifests/"+ref, doc, ctImage), http.StatusCreated, "")
+	}
+	own := fx.h.Linked()[1:]
+	if len(own) == 0 {
+		t.Fatal("the push by tag linked nothing")
+	}
+	for _, l := range own {
+		if l.Mount {
+			t.Errorf("a link of the push is marked as a mount: %+v", l)
+		}
+	}
+}
+
 // shape is what a client can see of an answer that opened a session: the status, the headers that do not carry the session, the body.
 func shape(resp *formattest.Response) string {
 	h := resp.Header().Clone()

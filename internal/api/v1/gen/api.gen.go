@@ -16212,7 +16212,7 @@ type AuditGroupItem struct {
 	// Action The item's event, such as `artifact.deployed` or `package.published`.
 	Action string `json:"action"`
 
-	// Delivery `link` or `handover` for an item not delivered by Quader's own bytes.
+	// Delivery `link`, `handover` or `mount` for an item not delivered by Quader's own bytes; `mount` is a blob linked into another repository.
 	Delivery *string `json:"delivery"`
 
 	// Id The ID of the item's event.

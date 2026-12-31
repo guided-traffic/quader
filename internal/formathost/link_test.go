@@ -29,6 +29,8 @@ type linkItems struct {
 	digests blob.Digests
 	commits int
 	err     error
+	held    bool // the target holds the same content already
+	served  []items.ServedEvent
 }
 
 func (l *linkItems) Live(_ context.Context, repo items.RepoRef, path string) (items.Item, bool, error) {
@@ -39,8 +41,10 @@ func (l *linkItems) Live(_ context.Context, repo items.RepoRef, path string) (it
 func (l *linkItems) CommitLinked(_ context.Context, spec items.CommitSpec, d blob.Digests) (items.CommitResult, error) {
 	l.spec, l.digests = spec, d
 	l.commits++
-	return items.CommitResult{Created: true, Item: items.Item{ID: 99}}, l.err
+	return items.CommitResult{Created: !l.held, Item: items.Item{ID: 99}}, l.err
 }
+
+func (l *linkItems) Served(_ context.Context, e items.ServedEvent) { l.served = append(l.served, e) }
 
 // mayDeploy gives the request the allowed deploy decision on a path that a format asks for before it links to it.
 func mayDeploy(rq *formats.Request, path string) {
@@ -211,6 +215,71 @@ func TestR_STOR_008_LinkResolvesTheSourceByNameAndChecksIt(t *testing.T) {
 			t.Fatalf("err %v", err)
 		}
 	})
+}
+
+// R-OCI-012, R-OPS-015, R-STOR-015: a mount that stores a blob of another repository is recorded at the source's item, a virtual
+// source's at the member's, by the caller, with the delivery `mount` and counted in no statistics. A mount that stores nothing, one of the
+// target's own repository, one that is refused and a link the format makes of its own record none. Unit, in memory, under a millisecond.
+func TestR_OCI_012_AMountIsRecordedAtItsSource(t *testing.T) {
+	const path = "base/_blobs/sha256:aa"
+	repo := func(id, key string) repository.Repository {
+		return repository.Repository{ID: id, Name: qr(key), Class: repository.Local, Format: "probe"}
+	}
+	target, other, second := repo("42", "key"), repo("3", "other"), repo("4", "second")
+	virt := repository.Assemble(repository.Repository{ID: "5", Name: qr("both"), Class: repository.Virtual, Format: "probe"}, []repository.Repository{other, second}, nil, 60)
+	item := func(id, repoID int64, key string) items.Item {
+		return items.Item{ID: id, RepoID: repoID, Repository: qr(key), Path: path, Kind: items.KindFile, Size: 42, ContentStatus: "ok"}
+	}
+	for name, c := range map[string]struct {
+		from  formats.SourceRef
+		held  bool
+		err   error
+		wants int64 // the item the event is of, 0 for none
+	}{
+		"a mount from another repository":                 {from: formats.SourceRef{Repo: qr("other"), Path: path, Mount: true}, wants: 5},
+		"a mount through a virtual repository":            {from: formats.SourceRef{Repo: qr("both"), Path: path, Mount: true}, wants: 6},
+		"a mount of content the target holds":             {from: formats.SourceRef{Repo: qr("other"), Path: path, Mount: true}, held: true},
+		"a mount inside one repository":                   {from: formats.SourceRef{Repo: qr("key"), Path: path, Mount: true}},
+		"a mount of a source that is not there":           {from: formats.SourceRef{Repo: qr("ghost"), Path: path, Mount: true}},
+		"a mount whose commit fails":                      {from: formats.SourceRef{Repo: qr("other"), Path: path, Mount: true}, err: errs.E(errs.Unavailable, errs.CodeInternal, "no")},
+		"a link of the format's own from another storage": {from: formats.SourceRef{Repo: qr("other"), Path: path}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			li := &linkItems{held: c.held, err: c.err, live: map[string]items.Item{
+				"it/other/" + path: item(5, 3, "other"), "it/key/" + path: item(7, 42, "key"),
+			}}
+			if c.from.Repo == qr("both") {
+				li.live = map[string]items.Item{"it/second/" + path: item(6, 4, "second")}
+			}
+			h, err := New(Options{
+				Runner: nopRunner{}, Decider: &linkDecider{fakeDecider: &fakeDecider{decision: authz.Decision{Outcome: authz.Allow}}},
+				Items: li, Packages: mustPackages(t), Repos: linkRepos{by: map[qname.Repo]repository.Repository{qr("key"): target, qr("other"): other, qr("both"): virt}},
+				Deps: Deps{
+					Formats: func(string) (formats.Format, bool) { return classFormat{portFormat{id: "probe"}}, true },
+					Refusal: linkRouter{members: virt.Members(), admitted: true},
+				},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			rq := testRequest(formats.Upload)
+			defer h.Begin(rq)()
+			mayDeploy(rq, "app/_blobs/sha256:aa")
+			_, _ = h.Ingest().Link(context.Background(), rq, c.from, formats.Commit{Path: formats.Path{Path: "app/_blobs/sha256:aa"}, CreateOnly: true})
+			if c.wants == 0 {
+				if len(li.served) != 0 {
+					t.Fatalf("recorded %+v, want nothing", li.served)
+				}
+				return
+			}
+			if len(li.served) != 1 {
+				t.Fatalf("%d downloads recorded (%d commits), want one", len(li.served), li.commits)
+			}
+			if e := li.served[0]; e.Item.ID != c.wants || e.CountStats || e.Delivery != items.DeliveryMount || !e.LinkExpiresAt.IsZero() || e.Endpoint != rq.Subject.Endpoint {
+				t.Errorf("recorded %+v", e)
+			}
+		})
+	}
 }
 
 // scopeDecider decides as the decision point does about a token's scope (R-AUTH-024): a subject without a scope reads every

@@ -189,6 +189,10 @@ type Ingestor interface {
 type SourceRef struct {
 	Repo qname.Repo
 	Path string
+	// Mount says that the client named the source itself (an OCI mount): a link that stores a file from another repository is recorded at
+	// the source as a download with the delivery `mount`, counted in no statistics (R-OCI-012). A link the format makes of its own, inside
+	// one repository or in a push through a virtual one, leaves it false.
+	Mount bool
 }
 
 // SessionRef names a session in a call: its id and the binding the format started it with. Every call repeats both, so a session

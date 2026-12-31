@@ -620,6 +620,11 @@ Priority: **P1** · Covers: PKG-DOCKER-019, PKG-OCI-006
   with the cache suffix is the cache view of a remote repository. The blob item the mount commits must hold the content its digest names, whatever the source (409 `DENIED`
   otherwise). The registry token's `pull` on the source is checked by the registry root with the parser the format exports (`oci.MountSource`;
   every format with a mount below `/v2/` has its own, [Q-OCI-920](#q-oci-920--the-pull-check-on-a-mounts-source-is-made-for-every-route-that-takes-a-mount)).
+- **What the source's log says.** With `audit.record_downloads` a mount that stored the blob writes `artifact.downloaded` at the source, by
+  the caller, with `delivery: mount`; through a virtual source it stands at the member that holds the blob. It is no download in the
+  statistics ([storage.md](../storage.md) R-STOR-015). It does not name the target. A mount answered `202`, one of a blob the target holds
+  already and a link inside one repository write none
+  ([Q-OCI-57050](#q-oci-57050--a-mount-is-recorded-at-its-source-and-counts-no-download)).
 
 Acceptance criteria:
 
@@ -7535,6 +7540,29 @@ R-REPO-019 and R-REPO-023. Code: `ruleFor` and `pinFor` of [ruling.go](../../../
 `TestR_REPO_018_ANestedPinRuleOnEitherNameDecidesTheDockerHubMember`, `TestR_CUR_002_AClaimOnEitherNameKeepsBothWordsFromDockerHub`,
 `TestR_CUR_002_AnExcludePatternOfADockerHubRemoteKeepsBothWords`, `TestR_REPO_048_AClaimOnEitherNameCountsForTheShadowingChecks`,
 `TestR_REPO_023_TheRefusedNamesAreWhatTheRemoteRefuses`.
+
+### Q-OCI-57050 · A mount is recorded at its source and counts no download
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-MOUNTAUDIT-1) — selected from the options below; it stands until the
+owner objects. **Built:** `SourceRef.Mount` of [host.go](../../../internal/formats/host.go), set by `handleMount` of
+[handlers_mount.go](../../../internal/formats/oci/handlers_mount.go) alone, `Link` of [ingest.go](../../../internal/formathost/ingest.go),
+`DeliveryMount` of [stats.go](../../../internal/items/stats.go). Tests: unit `TestR_OCI_012_AMountIsRecordedAtItsSource`,
+`TestR_OCI_012_AMountsEventNamesNoTimeAndCountsNothing`, `TestR_OCI_012_ADownloadsEventNamesAKnownDelivery`,
+`TestR_OCI_012_TheClientsMountAloneIsMarkedAsOne`.
+
+Context: a mount links a blob of one repository into another without a transfer. Two logs could name it, the source's and the target's.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `artifact.downloaded` at the source with `delivery: mount`, without a count (chosen) | Who reads the source's log sees who took its content | Told from a `GET`; the download figures, by which cleanup rules may decide, do not grow with every push that shares a base layer | One value more of `delivery` |
+| (b) The source's name on the target's event | One event | Nothing at the source | Can name to the target's readers a repository they cannot see |
+| (c) No event | The target's log alone holds the mount | One value of `delivery` less | Who reads the source's log does not see who took its content |
+
+**Choice:** (a). The caller may read the content from then on under the target's name. A deploy by checksum is counted
+([Q-STOR-36060](../storage.md#q-stor-36060--a-deploy-by-checksum-is-a-download-of-its-source)): a person's single act. Clients mount shared
+layers with every push. The contract gains a member of `SourceRef`; `ContractVersion` stays.
+**Applied in the spec:** R-OCI-012, [storage.md](../storage.md) R-STOR-015,
+[operations-and-observability.md](../operations-and-observability.md) R-OPS-015 and its table of events.
 
 ### Q-OCI-47190 · A manifest that embeds a blob's content is refused by its tag to who may not read the blob
 

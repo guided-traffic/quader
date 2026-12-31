@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/blob"
@@ -39,6 +40,29 @@ func TestR_BAS_059_TheGetOfAHeadRecordsNoDownload(t *testing.T) {
 	s.Served(context.Background(), ServedEvent{Item: it, CountStats: true})
 	if len(rec.events) != 1 || len(act.repos) != 1 || s.stats.pending[7] == nil || s.stats.pending[7].n != 1 {
 		t.Fatalf("a GET recorded %d events, %d activities, statistics %+v", len(rec.events), len(act.repos), s.stats.pending[7])
+	}
+}
+
+// R-OCI-012, R-STOR-015: the event of a mount names its delivery and no time and adds nothing to the
+// statistics; a download handed to a link keeps the link's time. Unit, in memory, under a millisecond.
+func TestR_OCI_012_AMountsEventNamesNoTimeAndCountsNothing(t *testing.T) {
+	rec := &recorded{}
+	s := &Store{rec: rec, download: true, stats: NewStats(nil, 0, nil)}
+	it := Item{ID: 7, RepoID: 1, Repository: qname.Repo{Project: "web", Key: "base"}, Path: "app/_blobs/sha256:ab", Size: 512}
+	at := time.Date(2026, 12, 31, 8, 0, 0, 0, time.UTC)
+	s.Served(context.Background(), ServedEvent{Item: it, Delivery: DeliveryMount})
+	if len(s.stats.pending) != 0 {
+		t.Errorf("a mount counted %+v", s.stats.pending)
+	}
+	for _, d := range []string{"link", DeliveryHandover} {
+		s.Served(context.Background(), ServedEvent{Item: it, Delivery: d, LinkExpiresAt: at, CountStats: true})
+	}
+	for i, want := range []map[string]any{{"delivery": "mount"}, {"delivery": "link", "linkExpiresAt": "2026-12-31T08:00:00Z"}, {"delivery": "handover", "linkExpiresAt": "2026-12-31T08:00:00Z"}} {
+		var got map[string]any
+		_ = json.Unmarshal(rec.events[i].Details, &got)
+		if got["delivery"] != want["delivery"] || got["linkExpiresAt"] != want["linkExpiresAt"] {
+			t.Errorf("%v: %v", want, got)
+		}
 	}
 }
 

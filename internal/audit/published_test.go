@@ -127,6 +127,21 @@ func TestR_OPS_014_PackagePublishedDataIsItsSchema(t *testing.T) {
 	}
 }
 
+// R-OCI-012, R-OPS-015: the event of a download names one of the deliveries Quader has, a mount's among them. Unit, literals.
+func TestR_OCI_012_ADownloadsEventNamesAKnownDelivery(t *testing.T) {
+	et, ok := Lookup(EventArtifactDownloaded)
+	if !ok {
+		t.Fatal("artifact.downloaded is not registered")
+	}
+	validate := compileSchema(t, et.Schema)
+	for delivery, known := range map[string]bool{"link": true, "handover": true, "mount": true, "copy": false} {
+		err := validate([]byte(`{"path":"app/_blobs/x","sha256":"` + strings.Repeat("ab", 32) + `","size":5,"delivery":"` + delivery + `"}`))
+		if (err == nil) != known {
+			t.Errorf("delivery %s: %v", delivery, err)
+		}
+	}
+}
+
 // compileSchema compiles an event's schema into a validator of its data.
 func compileSchema(t *testing.T, schema string) func([]byte) error {
 	t.Helper()

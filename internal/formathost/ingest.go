@@ -213,6 +213,13 @@ func (i ingestor) Link(ctx context.Context, rq *formats.Request, from formats.So
 	if err != nil {
 		return formats.Committed{}, err
 	}
+	if from.Mount && res.Created && src.RepoID != rq.Repo.NumericID() {
+		// The source's log says who took the content; it does not say into which repository (R-OCI-012).
+		i.h.o.Items.Served(ctx, items.ServedEvent{
+			Item: src, Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx),
+			Endpoint: rq.Subject.Endpoint, Delivery: items.DeliveryMount, Unit: i.h.downloadUnit(rq, src.Path),
+		})
+	}
 	return formats.Committed{
 		Item:    formats.ItemRef{ID: res.Item.ID, Repo: repoRef(*rq.Repo), Path: c.Path.Path},
 		Created: res.Created, Overwritten: res.Overwritten, Identical: !res.Created,

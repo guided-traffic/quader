@@ -1023,6 +1023,7 @@ formats.SourceAccess: field Note string
 formats.SourceAccess: field Region string
 formats.SourceAccess: field SSHKey []byte
 formats.SourceAccess: field Sign string
+formats.SourceRef: field Mount bool
 formats.SourceRef: field Path string
 formats.SourceRef: field Repo qname.Repo
 formats.SourceSpeller: method SourceSpellings(string, Path) []Path

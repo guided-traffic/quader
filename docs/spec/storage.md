@@ -2665,7 +2665,8 @@ Priority: **P1** · Covers: ART-029
   scanning's database through the item store (R-VULN-044), which are no requests.
 - Through a virtual repository the count goes to the item of the serving member.
 - A deploy by checksum that stored a file counts one download of the file whose content it linked, by the caller
-  ([Q-STOR-36060](#q-stor-36060--a-deploy-by-checksum-is-a-download-of-its-source)).
+  ([Q-STOR-36060](#q-stor-36060--a-deploy-by-checksum-is-a-download-of-its-source)). A mount of a blob from another repository counts none
+  ([Q-OCI-57050](formats/oci.md#q-oci-57050--a-mount-is-recorded-at-its-source-and-counts-no-download)).
 - A download a Bastion serves from its cache counts when its replica reports it, about once a minute, per repository and content
   ([bastion.md](bastion.md) R-BAS-140): every live item of the repositories the registration distributes that holds the content takes the
   count and the time, through a virtual repository every distributed member's, in item id order like this buffer; the downloader stays

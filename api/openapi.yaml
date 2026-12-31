@@ -38389,7 +38389,7 @@ components:
           type: [string, "null"]
         delivery:
           type: [string, "null"]
-          description: "`link` or `handover` for an item not delivered by Quader's own bytes."
+          description: "`link`, `handover` or `mount` for an item not delivered by Quader's own bytes; `mount` is a blob linked into another repository."
     AuditTimeline:
       type: object
       additionalProperties: false

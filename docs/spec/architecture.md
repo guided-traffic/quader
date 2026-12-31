@@ -4466,7 +4466,7 @@ func (m *MemberRules) Refusal(rq *Request, name string) error
 // Ingestor.Link(ctx, rq, from SourceRef, Commit) (Committed, error) commits an item with the content of the item `from` names, with no
 // body (deploy by checksum, R-STOR-008): the mount of an OCI blob from another repository, the link step of a push through a virtual
 // repository, the tag item of a push by tag whose manifest is stored. SourceRef is the qualified name of the source's repository and a
-// path; the host resolves the repository by name (a virtual one through its members, in order) and checks, as the caller of the request,
+// path, and Mount where the client named the source itself (recorded at the source, formats/oci.md R-OCI-012); the host resolves the repository by name (a virtual one through its members, in order) and checks, as the caller of the request,
 // that the item is a live untrashed file whose blob the store serves, that no finding blocks its version, that rq.Subject may read it and
 // that a download of it by rq.Subject through the source would be served now (the format's ServeCheck and the serve point's checks of
 // R-SIG-069, the holder's delivery rules among them, asked without a wait; a pending check counts as a refusal; a holder that is the

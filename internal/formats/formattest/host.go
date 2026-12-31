@@ -182,6 +182,9 @@ type Host struct {
 	txMu        sync.Mutex
 	interleaved []func()
 
+	// linked are the sources of the calls of Ingest().Link, in their order (Linked).
+	linked []formats.SourceRef
+
 	// sums are the checksum files of Ingest().DeclareChecksum (checksums.go).
 	sums checksums
 

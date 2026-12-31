@@ -15681,7 +15681,7 @@ export interface components {
             version: string | null;
             size: number | null;
             replica: string | null;
-            /** @description `link` or `handover` for an item not delivered by Quader's own bytes. */
+            /** @description `link`, `handover` or `mount` for an item not delivered by Quader's own bytes; `mount` is a blob linked into another repository. */
             delivery: string | null;
         };
         /** @description The cells of a range of the audit log's strip (R-OPS-017, R-UI-037), oldest first. */

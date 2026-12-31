@@ -11100,3 +11100,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `condaremote` | one case of `TestR_CONDA_012_ARemoteServesAnUpstreamChannel`, one repository more | 0.9 s | files under a kilobyte | `integration` the same |
 
 With 25 formats the same but the reading of the source, which grows with it by some milliseconds a format.
+
+## 645. What a mount's event at its source adds (SRF-MOUNTAUDIT-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | `TestR_OCI_012_AMountIsRecordedAtItsSource`, seven cases | under 0.01 s | literals | none measurable |
+| Unit, `internal/items`, `internal/audit` | the event's members and its schema, one test each | under 1 ms | literals | none measurable |
+| Unit, `internal/formats/oci` | `TestR_OCI_012_TheClientsMountAloneIsMarkedAsOne` | under 0.01 s | a blob and a manifest under a kilobyte | none measurable |
+
+With 25 formats the same: one format takes a mount that names its source.

@@ -64,7 +64,7 @@ func (f *Format) handleMount(ctx context.Context, addr *formats.Request, w http.
 	if err := checkOwnership(ctx, rq, name, path); err != nil {
 		return err
 	}
-	_, err = rq.Host.Ingest().Link(ctx, rq, formats.SourceRef{Repo: repo, Path: BlobPath(srcName, digest)},
+	_, err = rq.Host.Ingest().Link(ctx, rq, formats.SourceRef{Repo: repo, Path: BlobPath(srcName, digest), Mount: true},
 		formats.Commit{Path: formats.Path{Path: path}, MediaType: blobContentType})
 	if err == nil {
 		return blobCreated(w, addr, name, digest)

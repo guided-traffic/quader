@@ -216,11 +216,12 @@ type ServedEvent struct {
 	Source   audit.Source
 	Endpoint string
 	// CountStats is false for a request that asked not to be counted
-	// (`?stats=false`).
+	// (`?stats=false`) and for a mount (R-OCI-012).
 	CountStats bool
 	// Delivery is "link" for a download handed to a signed link of the object store, counted when the link was issued (storage.md
-	// R-STOR-073, Q-STOR-292), "handover" for one handed over to a Bastion (R-STOR-095); empty for a download whose bytes Quader
-	// wrote. LinkExpiresAt is the link's expiry.
+	// R-STOR-073, Q-STOR-292), "handover" for one handed over to a Bastion (R-STOR-095), "mount" for a blob a mount linked
+	// into another repository (R-OCI-012); empty for a download whose bytes Quader wrote. LinkExpiresAt is the link's expiry, zero where
+	// no link was handed out.
 	Delivery      string
 	LinkExpiresAt time.Time
 	// Bastion, Connection and Encrypted name a handover's registration, the connection its link names and whether the copy is
@@ -245,6 +246,9 @@ type DownloadUnit struct {
 
 // DeliveryHandover is the delivery of a download handed over to a Bastion (storage.md R-STOR-095).
 const DeliveryHandover = "handover"
+
+// DeliveryMount is the delivery of a blob a mount linked into another repository (formats/oci.md R-OCI-012).
+const DeliveryMount = "mount"
 
 // Served records a download that was answered with its content: 200 with the
 // whole file, or 206 for a range that starts at byte 0 (R-STOR-015). HEAD, 304
@@ -275,7 +279,10 @@ func (s *Store) Served(ctx context.Context, e ServedEvent) {
 			}
 		}
 		if e.Delivery != "" {
-			details["delivery"], details["linkExpiresAt"] = e.Delivery, e.LinkExpiresAt.UTC().Format(time.RFC3339)
+			details["delivery"] = e.Delivery
+		}
+		if !e.LinkExpiresAt.IsZero() {
+			details["linkExpiresAt"] = e.LinkExpiresAt.UTC().Format(time.RFC3339)
 		}
 		if e.Delivery == DeliveryHandover {
 			details["bastion"], details["connection"], details["encrypted"] = e.Bastion, e.Connection, e.Encrypted
