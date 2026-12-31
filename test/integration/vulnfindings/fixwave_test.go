@@ -538,8 +538,8 @@ func (e *env) commit(svc *evaluate.Service, db *postgres.DB, repo, name, version
 // publish of a name, whose auto claim the transaction holds, records one match per live advisory of the name, with its kind, and its
 // security event once; the next version finds it there and writes no second event. A match the advisories no longer hold is pruned
 // in a second round trip. A name a claim's prefilter passes and the rule does not cover (`*` stops at `/`) is public: the rows the
-// insert wrote are removed in a second round trip, it gets its finding and no event. Data: four advisory rows, four versions; about
-// 3 s.
+// insert wrote are removed in a second round trip, it gets its finding and no event. Data: six advisory rows, six versions; about
+// 2 s.
 func TestR_VULN_010_TheClaimedNameMatchesWrittenWithTheReadsAreTheRulesDecision(t *testing.T) {
 	e := newEnv(t)
 	e.setComplete("npm", true)
@@ -561,8 +561,7 @@ func TestR_VULN_010_TheClaimedNameMatchesWrittenWithTheReadsAreTheRulesDecision(
 	}
 	testenv.WaitFor(t, "the security event", 10*time.Second, func() bool { return e.events("vulnerability.claimed_name_match") == 1 })
 	e.publish("npm-local", name, "1.1.0")
-	time.Sleep(500 * time.Millisecond) // the event is written after the commit, asynchronously
-	if got := e.events("vulnerability.claimed_name_match"); got != 1 {
+	if got := e.claimedNameEvents("a"); got != 1 {
 		t.Errorf("the event was written %d times after the next version, want once per advisory and name", got)
 	}
 	if got := e.findings("npm-local", name, "", ""); got != 0 {
@@ -595,8 +594,7 @@ func TestR_VULN_010_TheClaimedNameMatchesWrittenWithTheReadsAreTheRulesDecision(
 	if got := e.findings("npm-noclaim", scoped, "1.0.0", "GHSA-9202"); got != 1 {
 		t.Errorf("%d findings of a name no claim covers, want 1", got)
 	}
-	time.Sleep(500 * time.Millisecond)
-	if got := e.events("vulnerability.claimed_name_match"); got != 1 {
+	if got := e.claimedNameEvents("b"); got != 1 {
 		t.Errorf("%d security events, want only the first publish's", got)
 	}
 }

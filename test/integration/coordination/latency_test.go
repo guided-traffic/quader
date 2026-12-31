@@ -79,7 +79,7 @@ func TestJobPickup(t *testing.T) {
 			}
 			enqueued := map[string]time.Time{}
 			for range mode.n {
-				time.Sleep(time.Duration(rand.Int64N(int64(mode.spread))))
+				time.Sleep(time.Duration(rand.Int64N(int64(mode.spread)))) // another phase of the poll in every round
 				t0 := time.Now()
 				res, err := web.enqueueTx(context.Background(), jobs.EnqueueSpec{Kind: "it.pickup"})
 				if err != nil {
@@ -147,7 +147,7 @@ func TestChangePropagation(t *testing.T) {
 			if mode.valkey == vkLive {
 				waitValkey(t, a)
 				waitValkey(t, b)
-				time.Sleep(300 * time.Millisecond)
+				time.Sleep(300 * time.Millisecond) // the subscriptions are up
 			}
 			// B caches per key and evicts the key a change names.
 			cfg := cache.Register[string, string](b.caches, "it_cfg", cache.Options[string, string]{
@@ -163,7 +163,7 @@ func TestChangePropagation(t *testing.T) {
 			for i := range mode.n {
 				key := "k" + time.Now().Format("150405.000000") + string(rune('a'+i%26))
 				cfg.Set(key, "old")
-				time.Sleep(time.Duration(rand.Int64N(int64(mode.spread))))
+				time.Sleep(time.Duration(rand.Int64N(int64(mode.spread)))) // another phase of the poll in every round
 				// P-13 runs from the commit: the writer's own transaction (its statements
 				// and the COMMIT on PostgreSQL) is not part of it. The stamp is the first
 				// After hook, so it is taken once the commit returned and before the

@@ -164,8 +164,16 @@ func TestJobs(t *testing.T) {
 	}
 	var ready atomic.Bool
 	ready.Store(true)
+	var refused atomic.Int64 // the asks for the readiness that were answered no
+	readiness := func() bool {
+		ok := ready.Load()
+		if !ok {
+			refused.Add(1)
+		}
+		return ok
+	}
 	web := e.newReplica("jobs-web", replicaOpts{role: "web", valkey: vkLive, kinds: kinds})
-	a := e.newReplica("jobs-a", replicaOpts{role: "worker", valkey: vkLive, kinds: kinds, ready: ready.Load})
+	a := e.newReplica("jobs-a", replicaOpts{role: "worker", valkey: vkLive, kinds: kinds, ready: readiness})
 	b := e.newReplica("jobs-b", replicaOpts{role: "worker", valkey: vkLive, kinds: kinds})
 	waitValkey(t, web)
 	waitValkey(t, a)
@@ -402,6 +410,8 @@ func TestJobs(t *testing.T) {
 		e := e.at(t)
 		res, _ := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.hang"})
 		e.waitState(web, res.Job.ID, jobs.StateRunning, 10*time.Second)
+		ended := func() float64 { return attemptsEnded(t, a.reg, "it.hang") + attemptsEnded(t, b.reg, "it.hang") }
+		before := ended()
 		e.exec(`UPDATE job SET locked_by = $2::uuid WHERE id = $1::uuid`, res.Job.ID, uuidV4())
 		select {
 		case cause := <-causes:
@@ -411,7 +421,7 @@ func TestJobs(t *testing.T) {
 		case <-time.After(5 * time.Second):
 			t.Fatal("the handler was not cancelled")
 		}
-		time.Sleep(500 * time.Millisecond)
+		waitFor(t, "the end of the attempt", 30*time.Second, func() bool { return ended() > before })
 		if j := e.job(web, res.Job.ID); j.State != jobs.StateRunning {
 			t.Fatalf("the worker that lost the job wrote its end: state %s", j.State)
 		}
@@ -446,10 +456,16 @@ func TestJobs(t *testing.T) {
 		// Only worker a is gated by ready; b keeps claiming, so stop b for this
 		// subtest by letting it drain.
 		b.worker.Drain(ctx)
+		// The claim loop asks for the readiness before every claim: an ask answered no comes after the claim before it has ended.
+		asksRefused := func(n int64) {
+			t.Helper()
+			from := refused.Load()
+			waitFor(t, "the claim loop to ask for the readiness", 30*time.Second, func() bool { return refused.Load() >= from+n })
+		}
 		ready.Store(false)
-		time.Sleep(300 * time.Millisecond)
+		asksRefused(1)
 		res, _ := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.quick"})
-		time.Sleep(2500 * time.Millisecond) // more than two poll intervals
+		asksRefused(3)
 		if j := e.job(web, res.Job.ID); j.State != jobs.StateQueued {
 			t.Fatalf("an unready worker claimed the job: %s", j.State)
 		}
@@ -460,7 +476,10 @@ func TestJobs(t *testing.T) {
 	t.Run("R-ARCH-016 a kind no worker knows is never claimed (rolling upgrade)", func(t *testing.T) {
 		e := e.at(t)
 		e.exec(`INSERT INTO job (id, kind) VALUES ('00000000-0000-7000-8000-00000000f00d', 'it.from_the_future')`)
-		time.Sleep(2500 * time.Millisecond)
+		// One claim takes every due job there is a slot for, the oldest first: once a younger one of a known kind has run, a claim
+		// has passed this one over.
+		younger, _ := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.quick"})
+		e.waitState(web, younger.Job.ID, jobs.StateSucceeded, 10*time.Second)
 		if j := e.job(web, "00000000-0000-7000-8000-00000000f00d"); j.State != jobs.StateQueued || j.Attempt != 0 {
 			t.Fatalf("a kind unknown to the worker was claimed: %+v", j)
 		}

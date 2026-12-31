@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/backup"
+	"github.com/guided-traffic/quader/internal/backup/create"
 )
 
 // TestR_BAK_029_ConsistencyUnderLoad is scenario 1 of R-BAK-029 without a cluster: a loop publishes files, deletes some, trashes
@@ -27,7 +28,7 @@ func TestR_BAK_029_ConsistencyUnderLoad(t *testing.T) {
 	})
 
 	r := in.newRig(t)
-	r.cfg.Copy.Concurrency = 1 // a copy that takes a while, so that the loop runs during it
+	r.cfg.Copy.Concurrency = 1 // a copy that takes a while: the loop runs beside it too
 	var (
 		wg          sync.WaitGroup
 		stop        = make(chan struct{})
@@ -96,14 +97,40 @@ func TestR_BAK_029_ConsistencyUnderLoad(t *testing.T) {
 		}
 	}()
 
-	time.Sleep(500 * time.Millisecond) // the loop runs before the backup starts
-	mu.Lock()
-	before := [2]int{published, collections}
-	mu.Unlock()
-	res, err := in.run(ctx, r, backup.CreateOptions{NoPrune: true})
-	mu.Lock()
-	during := [2]int{published - before[0], collections - before[1]}
-	mu.Unlock()
+	// more waits until the loop has published eight more files and collected twice more, or has failed.
+	more := func(ctx context.Context) error {
+		counts := func() (int, int, error) { mu.Lock(); defer mu.Unlock(); return published, collections, failure }
+		p, c, _ := counts()
+		for {
+			np, nc, err := counts()
+			if err != nil || np >= p+8 && nc >= c+2 {
+				return err
+			}
+			select {
+			case <-ctx.Done():
+				return fmt.Errorf("the load made %d publishes and %d collections: %w", np-p, nc-c, ctx.Err())
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+	}
+	// The run is held once its hold is pinned, before it ends its copy, until the load has run beside it.
+	r.mutate = func(d *create.Deps) {
+		d.Fault = func(ctx context.Context, point string) error {
+			if point != create.PointHoldPinned {
+				return nil
+			}
+			ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+			defer cancel()
+			return more(ctx)
+		}
+	}
+	before, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	err := more(before) // the loop runs before the backup starts
+	cancel()
+	var res *backup.Result
+	if err == nil {
+		res, err = in.run(ctx, r, backup.CreateOptions{NoPrune: true})
+	}
 	close(stop)
 	wg.Wait()
 	if failure != nil {
@@ -112,11 +139,7 @@ func TestR_BAK_029_ConsistencyUnderLoad(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create under load: %v", err)
 	}
-	t.Logf("during the run: %d publishes, %d collections", during[0], during[1])
 	t.Logf("loop: %d published, %d deleted, %d trashed, %d collections; backup %s copied %d blobs", published, deleted, trashed, collections, res.BackupID, res.BlobsCopied)
-	if during[1] < 2 || during[0] < 8 {
-		t.Fatalf("the load did not run during the backup: %d publishes, %d collections", during[0], during[1])
-	}
 
 	src := in.sourceOf(t, r, res.BackupID)
 	dst := src.destination()

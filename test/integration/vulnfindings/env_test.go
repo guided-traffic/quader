@@ -244,6 +244,24 @@ func (e *env) events(typ string) int64 {
 	return e.st.Number(`SELECT count(*) FROM audit_event WHERE action = $1`, typ)
 }
 
+// markerNames is the prefix of the names claimedNameEvents publishes.
+const markerNames = "quader-marker-"
+
+// claimedNameEvents counts the events vulnerability.claimed_name_match once every one recorded so far is stored. An event is written
+// after its commit from the replica's one queue, in order, so the test publishes a claimed name with an advisory of its own, whose event
+// comes behind them, and waits for that one. marker is a name no other call of the test takes; the events of markers are not counted.
+func (e *env) claimedNameEvents(marker string) int64 {
+	e.t.Helper()
+	name, id := markerNames+marker, "GHSA-marker-"+marker
+	e.addAdvisory("npm", id, "", "vulnerability", "high")
+	e.addAffected("npm", id, 0, name, everyVersionRange, nil, true, nil)
+	e.publish("npm-local", name, "1.0.0")
+	testenv.WaitFor(e.t, "the event of the marker "+name, 30*time.Second, func() bool {
+		return e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'vulnerability.claimed_name_match' AND details->>'package' = $1`, name) == 1
+	})
+	return e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'vulnerability.claimed_name_match' AND NOT starts_with(details->>'package', $1)`, markerNames)
+}
+
 // patch sends a merge patch to a repository.
 func (e *env) patch(repo, body string) testenv.Answer {
 	e.t.Helper()

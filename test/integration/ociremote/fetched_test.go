@@ -20,9 +20,19 @@ func TestR_API_081_ARemoteListsATagOnceAClientFetchedItAndEveryCellIsTrue(t *tes
 	if a := e.do(rep, "HEAD", rAnon, "acme/b/manifests/latest"); a.Status != 200 {
 		t.Fatalf("HEAD of the tag: %d", a.Status)
 	}
-	time.Sleep(2500 * time.Millisecond) // two flush intervals: a download, had one been counted, would be in the database
-	if got := e.listing(rep, e.reader, rAnon); len(got) != 0 {
-		t.Fatalf("a tag a client only checked is listed: %v", keysOf(got))
+	// flushed pulls a tag of another image and waits until its download is counted: the replica writes its counts together, so whatever was
+	// counted before it is in the database too.
+	flushed := func(image string) {
+		t.Helper()
+		a := e.get(rep, rAnon, image+"/manifests/1.0")
+		if a.Status != 200 {
+			t.Fatalf("GET of %s: %d %s", image, a.Status, a.Body)
+		}
+		e.fetched(rAnon, a.Header.Get("Docker-Content-Digest"))
+	}
+	flushed("acme/a")
+	if got := e.listing(rep, e.reader, rAnon); len(got) != 1 || got["acme/a"] == nil {
+		t.Fatalf("the repository lists %v, want acme/a alone: a tag a client only checked is no download", keysOf(got))
 	}
 
 	a := e.get(rep, rAnon, "acme/b/manifests/latest")
@@ -89,7 +99,7 @@ func TestR_API_081_ARemoteListsATagOnceAClientFetchedItAndEveryCellIsTrue(t *tes
 	if size, _ := v["sizeBytes"].(float64); size <= partial || v["sizePartial"] != false {
 		t.Errorf("both platforms held: sizeBytes %v (one was %v), sizePartial %v, want the whole sum", v["sizeBytes"], partial, v["sizePartial"])
 	}
-	time.Sleep(2500 * time.Millisecond)
+	flushed("other/c")
 	if v = tag(); v["downloadCount"] != float64(2) {
 		t.Errorf("the platform manifests counted as pulls of the tag: downloadCount %v", v["downloadCount"])
 	}

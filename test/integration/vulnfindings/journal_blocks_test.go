@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/config"
@@ -615,7 +614,6 @@ func TestR_VULN_015_TheStateRowSaysWhetherTheEcosystemSyncedSinceTheRestore(t *t
 	if s := read(); !s.NotSyncedSinceRestore {
 		t.Errorf("restored, not synced since: %+v", s)
 	}
-	time.Sleep(10 * time.Millisecond)
 	e.st.Exec(`UPDATE vuln_source_state SET synced_at = now() WHERE ecosystem = 'npm'`)
 	if s := read(); s.NotSyncedSinceRestore {
 		t.Errorf("restored, synced since: %+v", s)

@@ -137,6 +137,7 @@ func TestShutdownThroughASwitchover(t *testing.T) {
 
 	t.Run("R-ARCH-024 R-HA-011 R-OPS-003 F-146 the final deletion waits through a switchover inside the close phase: the row is gone", func(t *testing.T) {
 		back := e.switchover(t)
+		// The database is away for 2 s of a stop of 20 s.
 		go func() { time.Sleep(2 * time.Second); back() }()
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()

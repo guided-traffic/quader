@@ -162,12 +162,13 @@ func (e *env) virtual(key, cfg, target string, members ...string) {
 	}
 }
 
-// remoteDoc is the document of the remote member: the stub's tree with its key a, metadata for a second, a missing file for a minute.
+// remoteDoc is the document of the remote member: the stub's tree with its key a, metadata for a second. A missing file is remembered
+// for an hour: the test counts the requests for one across several publishes.
 func (e *env) remoteDoc() string {
 	return `{"remote":{"url":"` + e.srv.URL + `/","extraHosts":[],"authMode":"none","username":"","password":null,` +
 		`"clientCertificate":null,"headers":[],"forwardAuthOnRedirect":false,"outboundProxy":{"mode":"direct"},` +
 		`"connectTimeoutMs":5000,"readTimeoutMs":15000,"sourceNetwork":null,"cacheFillAction":"read",` +
-		`"cache":{"storeArtifacts":true,"metadataTtlSeconds":1,"metadataRefreshTimeoutSeconds":10,"notFoundTtlSeconds":60,"maxStaleSeconds":0,"unusedRetentionHours":0},` +
+		`"cache":{"storeArtifacts":true,"metadataTtlSeconds":1,"metadataRefreshTimeoutSeconds":10,"notFoundTtlSeconds":3600,"maxStaleSeconds":0,"unusedRetentionHours":0},` +
 		`"integrity":{"checksumPolicy":"verify-if-available","blockUnexpectedContentTypes":true,"allowedContentTypes":[]},` +
 		`"availability":{"mode":"online","failureThreshold":3,"circuitOpenSeconds":30},` +
 		`"limits":{"maxArtifactBytes":null,"maxMetadataBytes":null,"maxConcurrentFetches":16}},"rpm":{"upstreamKeys":` +

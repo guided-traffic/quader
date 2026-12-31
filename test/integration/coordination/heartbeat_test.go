@@ -109,6 +109,7 @@ func newHBFixture(t *testing.T, e *env, name string, victim func(ctx context.Con
 	w, err := jobs.NewWorker(jobs.WorkerOptions{
 		Role: "worker", Instance: name, UID: f.rep.uid, Main: f.rep.db.Main(), Control: f.hb,
 		Registry: f.rep.jobsReg, Config: f.cfg, Signals: f.rep.signals, WatchdogTimeout: 30 * time.Second, Log: quiet,
+		Metrics: f.rep.reg,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -262,7 +263,7 @@ func TestOwnershipNamesTheAttempt(t *testing.T) {
 		case <-time.After(10 * time.Second):
 			t.Fatal("the run of the older attempt was not stopped")
 		}
-		time.Sleep(500 * time.Millisecond)
+		waitFor(t, "the end of the older attempt", 30*time.Second, func() bool { return attemptsEnded(t, f.rep.reg, "rv.victim") == 1 })
 		j := e.job(f.rep, res.Job.ID)
 		if j.State != jobs.StateRunning || j.Attempt != 2 || len(j.Checkpoint) > 0 && string(j.Checkpoint) != "null" {
 			t.Fatalf("the older run changed the row: state %s attempt %d checkpoint %s", j.State, j.Attempt, j.Checkpoint)

@@ -94,7 +94,11 @@ func TestReplicaRegistry(t *testing.T) {
 		if st := e.list(web, sys)["reg-worker-1"].State; st != "draining" {
 			t.Fatalf("state = %s", st)
 		}
-		time.Sleep(2 * sys.HeartbeatInterval)
+		// Two more heartbeats: the first may have begun before the drain.
+		for range 2 {
+			last := e.list(web, sys)["reg-worker-1"].HeartbeatAt
+			waitFor(t, "a heartbeat after the drain", 10*time.Second, func() bool { return e.list(web, sys)["reg-worker-1"].HeartbeatAt.After(last) })
+		}
 		if st := e.list(web, sys)["reg-worker-1"].State; st != "draining" {
 			t.Fatalf("a heartbeat after Drain reset the state to %s", st)
 		}
@@ -211,7 +215,7 @@ func TestReplicaLostWithDefaults(t *testing.T) {
 		if e.list(web, sys)["def-worker-1"].Lost {
 			t.Fatal("lost at once")
 		}
-		time.Sleep(20 * time.Second)
+		time.Sleep(20 * time.Second) // the time is the point: not lost within 20 s, lost by 31
 		if e.list(web, sys)["def-worker-1"].Lost {
 			t.Fatal("lost after 20 s, before the 30 s window")
 		}

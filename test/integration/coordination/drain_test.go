@@ -23,6 +23,18 @@ type startInfo struct {
 	attempt int
 }
 
+// attemptsEnded counts the attempts of a kind that ended on the worker of a registry, however they ended: the counter is raised once
+// the attempt's last write is done.
+func attemptsEnded(t *testing.T, reg *prometheus.Registry, kind string) (n float64) {
+	t.Helper()
+	for _, o := range []string{
+		jobs.OutcomeSucceeded, jobs.OutcomeFailed, jobs.OutcomeRetried, jobs.OutcomeCancelled, jobs.OutcomeReleased, jobs.OutcomeLost,
+	} {
+		n += counterValue(t, reg, "quader_jobs_completed_total", map[string]string{"kind": kind, "outcome": o})
+	}
+	return n
+}
+
 // counterValue reads a counter series from a replica's registry.
 func counterValue(t *testing.T, reg *prometheus.Registry, name string, labels map[string]string) float64 {
 	t.Helper()

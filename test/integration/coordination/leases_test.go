@@ -55,6 +55,20 @@ func (l *holdLog) all() []*hold {
 	return append([]*hold(nil), l.holders...)
 }
 
+// awaitLeaseTries waits until a worker that holds no lease has tried for one three more times. A worker sends pg_try_advisory_lock on
+// its lease sessions, and pg_stat_activity says when a session sent its last statement.
+func (e *env) awaitLeaseTries(worker string) {
+	e.t.Helper()
+	last := func() int64 {
+		return e.scalar(`SELECT COALESCE((extract(epoch FROM max(query_start)) * 1000000)::bigint, 0) FROM pg_stat_activity
+		    WHERE datname = current_database() AND application_name = $1 AND query LIKE '%pg_try_advisory_lock%'`, "quader:"+worker+":lease")
+	}
+	for range 3 {
+		from := last()
+		waitFor(e.t, "another try of "+worker+" for the lease", 30*time.Second, func() bool { return last() > from })
+	}
+}
+
 // lockSessions lists the backend PIDs that hold the test lease according to pg_locks.
 func (e *env) lockSessions() []int64 {
 	e.t.Helper()
@@ -120,7 +134,12 @@ func TestLeases(t *testing.T) {
 
 	t.Run("R-ARCH-017 exactly one session holds the lease across two workers", func(t *testing.T) {
 		e := e.at(t)
-		time.Sleep(1500 * time.Millisecond) // both have retried a few times
+		holder := log.valid()[0].replica
+		for name := range workers {
+			if name != holder {
+				e.awaitLeaseTries(name)
+			}
+		}
 		if pids := e.lockSessions(); len(pids) != 1 {
 			t.Fatalf("pg_locks shows %d holders of (1, %d), want 1", len(pids), itLease.Number())
 		}

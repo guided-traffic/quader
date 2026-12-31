@@ -13,9 +13,21 @@ import (
 )
 
 // everyMinute is a schedule source with two tasks that fire every minute.
-type everyMinute struct{ blocked atomic.Bool }
+type everyMinute struct {
+	blocked atomic.Bool
+	// asked counts the ticks: the worker that holds the scheduler lease asks for the schedules once in each.
+	asked atomic.Int64
+}
+
+// awaitTicks waits until three more ticks have begun, so that two whole ones have passed since the call.
+func (s *everyMinute) awaitTicks(t *testing.T) {
+	t.Helper()
+	from := s.asked.Load()
+	waitFor(t, "three more ticks of the scheduler", 30*time.Second, func() bool { return s.asked.Load() >= from+3 })
+}
 
 func (s *everyMinute) Schedules(context.Context) ([]jobs.TaskSchedule, error) {
+	s.asked.Add(1)
 	out := []jobs.TaskSchedule{{Name: "it-minutely", Kind: "it.tick", Schedule: "* * * * *"}}
 	if s.blocked.Load() {
 		out = append(out, jobs.TaskSchedule{Name: "it-shared", Kind: "it.tick", Schedule: "* * * * *", DedupKey: "it-shared-key"})
@@ -57,8 +69,13 @@ func TestScheduler(t *testing.T) {
 	}
 
 	t.Run("R-ARCH-017 three workers: exactly one holds the scheduler lease", func(t *testing.T) {
+		e := e.at(t)
 		waitFor(t, "a scheduler", 10*time.Second, func() bool { return len(holders()) == 1 })
-		time.Sleep(1500 * time.Millisecond)
+		for _, w := range workers {
+			if len(w.leases.Held()) == 0 {
+				e.awaitLeaseTries(w.name)
+			}
+		}
 		if h := holders(); len(h) != 1 {
 			t.Fatalf("pg_locks shows %d holders of (1, 1)", len(h))
 		}
@@ -82,19 +99,26 @@ func TestScheduler(t *testing.T) {
 		e.exec(`SELECT pg_terminate_backend($1)`, pid) // the scheduler's session dies mid-run
 		waitFor(t, "a scheduler again", 10*time.Second, func() bool { h := holders(); return len(h) == 1 && h[0] != pid })
 		t.Logf("scheduler lease back %s after pg_terminate_backend (lease_retry_interval = %s)", time.Since(moved).Round(10*time.Millisecond), defaultCluster().LeaseRetryInterval)
-		time.Sleep(4 * time.Second) // several ticks on every worker, with retention running every second
+		src.awaitTicks(t)
 		if dup := e.scalar(`SELECT count(*) FROM (SELECT task, scheduled_for FROM job WHERE task IS NOT NULL GROUP BY 1, 2 HAVING count(*) > 1) d`); dup != 0 {
 			t.Fatalf("%d slots were enqueued twice", dup)
 		}
 		slots := e.scalar(`SELECT count(DISTINCT scheduled_for) FROM job WHERE task = 'it-minutely'`)
 		if slots < 1 || slots > 2 { // two when the test crosses a minute boundary
-			t.Fatalf("%d slots for a ~15 s window", slots)
+			t.Fatalf("%d slots for a window of seconds", slots)
 		}
+		waitFor(t, "the end of a slot's job", 10*time.Second, func() bool {
+			return e.scalar(`SELECT count(*) FROM job WHERE task = 'it-minutely' AND finished_at IS NOT NULL`) >= 1
+		})
 		if ran.Load() < 1 {
 			t.Fatal("no scheduled job ran")
 		}
-		// The slot's job is the latest, and retention (1 s) did not delete it: the
-		// exception that makes job_task_slot keep refusing the slot.
+		// The slot's job is the latest, and retention (1 s) did not delete it, while it did delete a job of no task that finished
+		// at the same time: the exception that makes job_task_slot keep refusing the slot.
+		e.exec(`INSERT INTO job (id, kind, state, finished_at) SELECT '00000000-0000-7000-8000-0000000000a0', 'it.tick', 'succeeded', max(finished_at) FROM job WHERE task = 'it-minutely'`)
+		waitFor(t, "retention of a job as old as the slot's", 30*time.Second, func() bool {
+			return e.scalar(`SELECT count(*) FROM job WHERE id = '00000000-0000-7000-8000-0000000000a0'`) == 0
+		})
 		if n := e.scalar(`SELECT count(*) FROM job WHERE task = 'it-minutely' AND scheduled_for = (SELECT max(scheduled_for) FROM job WHERE task = 'it-minutely')`); n != 1 {
 			t.Fatalf("the job of the latest slot is gone or doubled: %d", n)
 		}
@@ -118,7 +142,7 @@ func TestScheduler(t *testing.T) {
 		e.exec(`INSERT INTO job (id, kind, state, attempt, dedup_key, dedup_mode, locked_by, locked_until, started_at)
 		        VALUES ('00000000-0000-7000-8000-0000000000b1', 'it.tick', 'running', 1, 'it-shared-key', 'exclusive', gen_random_uuid(), now() + interval '1 hour', now())`)
 		src.blocked.Store(true)
-		time.Sleep(3 * time.Second) // several ticks
+		src.awaitTicks(t)
 		if n := e.scalar(`SELECT count(*) FROM job WHERE task = 'it-shared'`); n != 0 {
 			t.Fatalf("the slot was enqueued although the key was held: %d", n)
 		}

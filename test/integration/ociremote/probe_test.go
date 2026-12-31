@@ -213,11 +213,12 @@ func TestR_REPO_065_AProbeOfATagDownloadsTheImageOfTheListedPlatformsInTheBackgr
 
 	t.Run("a second probe of the stored image starts nothing", func(t *testing.T) {
 		e := e.at(t)
-		jobs := e.st.Number(`SELECT count(*) FROM remote_download WHERE origin = 'probe'`)
+		jobs, taken := e.st.Number(`SELECT count(*) FROM remote_download WHERE origin = 'probe'`), e.decisions(rep, rProbe)
 		if a := e.get(rep, rProbe, "library/alpine/manifests/3.20"); a.Status != http.StatusOK {
 			t.Fatalf("the second probe: %d", a.Status)
 		}
-		time.Sleep(2 * time.Second)
+		// A row is inserted before its decision is counted.
+		testenv.WaitFor(t, "the decision on the second probe", 30*time.Second, func() bool { return e.decisions(rep, rProbe) > taken })
 		if n := e.st.Number(`SELECT count(*) FROM remote_download WHERE origin = 'probe'`); n != jobs {
 			t.Errorf("%d jobs after the second probe, %d before", n, jobs)
 		}
@@ -260,7 +261,9 @@ func TestR_REPO_065_TheSwitchAndTheRulesStopABackgroundDownload(t *testing.T) {
 	if a := e.get(rep, rProbeX, "library/nginx/manifests/latest"); a.Status != http.StatusForbidden {
 		t.Fatalf("the blocked image answers %d, want the rule's 403 (R-CUR-004)", a.Status)
 	}
-	time.Sleep(3 * time.Second)
+	// A row is inserted before its decision is counted; one on the blocked image would have begun before its 403.
+	e.awaitDecision(rep, rProbeOff, "off")
+	rep.App.FormatHost().WaitProbes()
 	if n := e.st.Number(`SELECT count(*) FROM remote_download WHERE origin = 'probe'`); n != 0 {
 		t.Errorf("%d background downloads were queued", n)
 	}
@@ -358,6 +361,18 @@ func (e *renv) awaitDecision(rep *testenv.Replica, repo, outcome string) {
 	})
 }
 
+// decisions is how many decisions on probes of the repository the replica took, whatever their outcome; the series completed counts the
+// ends of the downloads.
+func (e *renv) decisions(rep *testenv.Replica, repo string) (n float64) {
+	e.t.Helper()
+	text := rep.Metrics(e.t)
+	for _, outcome := range []string{"started", "stored", "active", "failed", "limited", "off", "not_admitted", "queue_full", "busy"} {
+		series := `quader_remote_downloads_total{origin="probe",outcome="` + outcome + `",repo="` + testenv.DefaultProject + "/" + repo + `"}`
+		n += max(0, testenv.MetricValue(text, series))
+	}
+	return n
+}
+
 // readerID is the principal ID of the person reader, the subject_ref of its usage rows.
 func (e *renv) readerID() string {
 	return e.st.Text(`SELECT id::text FROM principal WHERE kind = 'user' AND name = 'reader'`)
@@ -443,7 +458,27 @@ func TestR_LIM_037_AFirstPullChargesTheCallerItsPlatformAndTheSystemTheOthers(t 
 		return e.st.Number(`SELECT count(*) FROM remote_download d JOIN repositories r ON r.id = d.repo_id
 			WHERE r.key = $1 AND d.origin = 'probe' AND d.state = 'done'`, rProbe2) == 1
 	})
-	time.Sleep(2 * time.Second) // the usage store's flush of the last bytes
+	// The client and the download fetched every file of the index once between them: the flush of the last bytes is in the database
+	// when the two sums hold them all.
+	all, seen := idx.Size, map[string]bool{}
+	count := func(digest string, n int64) {
+		if !seen[digest] {
+			seen[digest] = true
+			all += n
+		}
+	}
+	for _, m := range idx.Manifests {
+		count(m.Digest, m.Size)
+		if m.Config != nil {
+			count(m.Config.Digest, m.Config.Size)
+		}
+		for _, l := range m.Layers {
+			count(l.Digest, l.Size)
+		}
+	}
+	testenv.WaitFor(t, "the usage of the last bytes", 30*time.Second, func() bool {
+		return reader("uncached_bytes")+system("uncached_bytes") >= all
+	})
 	own, ahead := reader("uncached_bytes"), system("uncached_bytes")
 	ceiling(own + max(1, ahead/2))
 	limits := e.st.ExpectClusterLimits(t)

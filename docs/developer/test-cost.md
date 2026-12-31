@@ -13045,3 +13045,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/meta/postgres` | no new test: `TestReadPastTheBoundWithoutADatabase` counts its bounds from the read's first statement | the same, 0.8 s with the race detector | none | none |
 
 With 25 formats the same: the formats of these tests are their own.
+
+## 821. What tests that wait for a state cost in five areas (SRF-TESTWAITS-2, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`), beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `vulnfindings` | no new test: three waits for an event of a marker name | the area 109 s | three versions and three advisories more | none: 1.5 s of pauses less [I] |
+| Integration, `ociremote` | no new test: waits for a probe's decision, a count and a fetch | the area 100 s | three pulls more, of images the stub has | none: 17 s of pauses less [I] |
+| Integration, `coordination` | no new test: waits for ticks, tries, attempts and heartbeats | the area 225 s | two rows more | none: 16 s of pauses less [I] |
+| Integration, `rpmvirtual` | no new test: a wait for the remote's metadata | the area 38 s | none | none: 1 s of pauses less [I] |
+| Integration, `backup` | no new test: the run is held until eight more publishes and two more collections | the area 404 s | none: the files of the loop it had | none measurable |
+
+With 25 formats the same: no wait runs per format.

@@ -49,7 +49,6 @@ const localUpdates = `<?xml version="1.0" encoding="UTF-8"?>
 	`<update from="local" status="final" type="bugfix" version="2"><id>QUADER-LOCAL:0001</id><title>hello</title></update></updates>
 `
 
-// TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderItsOwnKey: one installation, the subtests in order.
 // signedRepoMD reads a root's repomd.xml and its signature as one generation: a change of a member's settings enqueues the virtual
 // repository's build (R-RPM-021), whose new generation can land between the two reads, so the pair is read again until repomd.xml
 // is the same before and after its signature.
@@ -66,6 +65,7 @@ func signedRepoMD(t *testing.T, get func(string) testenv.Answer, root string) (m
 	return nil, nil
 }
 
+// TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderItsOwnKey: one installation, the subtests in order.
 func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderItsOwnKey(t *testing.T) {
 	e := newEnv(t)
 	libfoo, libbar, tool := rpmstub.Packages[0], rpmstub.Packages[1], rpmstub.Packages[2]
@@ -241,10 +241,9 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = e.stub.Publish(false) })
-		time.Sleep(1100 * time.Millisecond) // the period of the remote member's metadata
-		if a := e.get(rRemote, shared+"/repodata/repomd.xml", e.admin); !bytes.Equal(a.Body, e.stub.File(shared+"/repodata/repomd.xml")) {
-			t.Fatalf("the remote member serves the old repomd.xml: %d", a.Status)
-		}
+		testenv.WaitFor(t, "the remote member to serve the new repomd.xml after the period of its metadata", 30*time.Second, func() bool {
+			return bytes.Equal(e.get(rRemote, shared+"/repodata/repomd.xml", e.admin).Body, e.stub.File(shared+"/repodata/repomd.xml"))
+		})
 		e.waitListed(rVirtual, shared, 20*time.Second, e.viaLocal(libfoo), e.viaRemote(tool), e.viaRemote(rpmstub.Added))
 	})
 

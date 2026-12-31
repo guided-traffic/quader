@@ -79,7 +79,7 @@ func TestR_REPO_065_AProbeThroughAVirtualRepositoryDownloadsAtTheMemberThatServe
 		if a := e.do(rep, http.MethodHead, rProbeVOff, "acme/a/manifests/1.0"); a.Status != http.StatusOK {
 			t.Fatalf("HEAD of the tag: %d %s", a.Status, a.Body)
 		}
-		time.Sleep(3 * time.Second)
+		e.awaitDecision(rep, rProbeOff, "off") // counted at the member, after a row would have been inserted
 		if n := e.jobsOf(rProbeOff); n != 0 {
 			t.Errorf("%d background downloads of the member whose switch is off", n)
 		}

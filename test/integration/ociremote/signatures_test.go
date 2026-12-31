@@ -166,7 +166,16 @@ func TestR_SIG_026_ARemotesSignaturesAreFetchedInTheBackground(t *testing.T) {
 	e.stub.Reset()
 	pull("oci-nofetch")
 	pull("oci-pass")
-	time.Sleep(2 * time.Second)
+	// A fetch is queued with the pull that asks for it. The fetch of another image, pulled after these two at a remote whose fetch is on,
+	// is done, and no run is left: whatever the two queued has run.
+	if a := e.doAs(web, e.admin, "pull", http.MethodGet, rBasic, "acme/a/manifests/1.0"); a.Status != http.StatusOK {
+		t.Fatalf("the pull after them: %d %s", a.Status, a.Body)
+	}
+	eventually(t, 30*time.Second, "the fetch for the image pulled after them, and the end of every run", func() bool {
+		return e.st.Number(`SELECT count(*) FROM signature_fetches f JOIN repositories r ON r.id = f.repo_id
+			WHERE r.key = $1 AND f.target LIKE 'acme/a@%' AND f.fetched_at IS NOT NULL`, rBasic) == 1 &&
+			e.st.Number(`SELECT count(*) FROM job WHERE kind = 'signature-fetch' AND state IN ('queued', 'running')`) == 0
+	})
 	if n := e.stub.Counts().ReferrersRequests("acme/signed") + e.stub.Counts().ManifestHeads("acme/signed", sigTag); n != 0 {
 		t.Errorf("a remote whose fetch is off or that passes artifacts through asked %d signature requests", n)
 	}
