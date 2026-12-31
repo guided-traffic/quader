@@ -52,6 +52,7 @@ func (v *validation) put(f errs.FieldError) { v.fields = append(v.fields, f) }
 // unknown) and sets d.Layout to the format's layout.
 func validate(cat *catalog.Registry, d *Document, create bool) (catalog.Entry, *validation) {
 	v := &validation{}
+	d.creating = create
 	if create {
 		if fe := checkKey(d.Key); fe != nil {
 			v.fields = append(v.fields, *fe)

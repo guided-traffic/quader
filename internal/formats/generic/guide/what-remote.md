@@ -9,6 +9,6 @@ A generic remote repository{{if .Repository}}, `{{.Repository}}`,{{end}} fetches
 
 ### The Flutter SDK
 
-This repository holds what the Flutter SDK downloads for itself: its engine, its Dart SDK and its tools. Set `FLUTTER_STORAGE_BASE_URL` to `{{trimslash .RegistryURL}}`, without a slash at the end, where `flutter` runs: in your shell's profile or the CI job's environment. Packages come from a pub repository, which `PUB_HOSTED_URL` names.{{if .AsksCredential}}
+This repository holds what the Flutter SDK downloads for itself: its engine, its Dart SDK and its tools. Set `FLUTTER_STORAGE_BASE_URL` to `{{trimslash .RegistryURL}}`, without a slash at the end, where `flutter` runs: in your shell's profile or the CI job's environment. Packages come from a pub repository, which `PUB_HOSTED_URL` names. A `403` with `not_allowed_in_repository` names a folder this repository does not deliver; someone who manages it can allow the folder.{{if .AsksCredential}}
 
 The SDK sends no token, and this repository asks for one. Someone who manages the repository opens it to the SDK: set the level of its artifacts to Public.{{end}}{{end}}

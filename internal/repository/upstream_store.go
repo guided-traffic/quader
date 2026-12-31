@@ -121,9 +121,10 @@ func presetHosts(in []ExtraHost) []catalog.PresetHost {
 	return out
 }
 
-// Create implements wellknown.Store: the document a create of only key, class and format would store, with the declaration's
-// address, its display name as the description, switched off for a preset (R-REPO-066), and the fixed members of a system
-// repository (R-REPO-070). A local system repository (clamav, R-REPO-075, Q-REPO-411) has no address.
+// Create implements wellknown.Store: the document a create of only key, class and format would store, with the declaration's address, its
+// display name as the description, switched off for a preset (R-REPO-066), the delivery mode and the rules of a preset that carries them,
+// which nothing here writes again (R-REPO-069), and the fixed members of a system repository (R-REPO-070). A local system repository
+// (clamav, R-REPO-075, Q-REPO-411) has no address.
 func (u *upstreamStore) Create(ctx context.Context, decl wellknown.Declaration) error {
 	d := Document{Key: decl.Key, Class: Remote, Format: string(decl.Format)}
 	d.Description = decl.DisplayName
@@ -132,6 +133,11 @@ func (u *upstreamStore) Create(ctx context.Context, decl wellknown.Declaration) 
 		d.Class = Local
 	} else if err := setAddress(&d, decl.Address(), true); err != nil {
 		return err
+	}
+	if len(decl.DeliverOnly) > 0 {
+		if err := setRemote(&d, map[string]any{"delivery": map[string]any{"mode": rc.OnlyAllowed, "allowSections": decl.DeliverOnly}}); err != nil {
+			return err
+		}
 	}
 	if decl.Kind == wellknown.KindSystem {
 		if err := u.s.setFixed(&d, decl.Fixed()); err != nil {

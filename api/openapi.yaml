@@ -45225,6 +45225,14 @@ components:
           description: |
             The `remote.limits.maxUpstreamRequestsPerMinute` a repository on this preset's host starts with, stored with a create or a
             replace that omits it (R-REPO-3270); absent for a preset without one.
+        deliverOnly:
+          type: array
+          items:
+            type: string
+          description: |
+            The sections a remote of this upstream delivers (R-REPO-062). A create whose `url` is this preset's and that names neither
+            `remote.delivery.mode` nor `remote.delivery.allowSections` stores the mode `onlyAllowed` and a rule that allows each; the
+            creation form shows them as the values in its fields. Absent for a preset whose remote delivers everything.
     UpstreamPresetTerms:
       type: object
       required: [url, note, version]
@@ -57301,13 +57309,29 @@ components:
       description: |
         The delivery mode and the switches of the curation of a remote repository (`remote.delivery`, remote-curation.md R-CUR-001,
         R-CUR-020): configuration, which `repositories:write-config` and the project's Owner set. The rules themselves are written through
-        `…/delivery-rules`.
+        `…/delivery-rules`; a create can bring its first ones (`allowSections`).
       properties:
         mode:
           type: string
           enum: [allExceptBlocked, onlyAllowed]
           default: allExceptBlocked
-          description: Everything is delivered unless a rule blocks it, or nothing unless a rule allows it.
+          description: |
+            Everything is delivered unless a rule blocks it, or nothing unless a rule allows it. A create that names neither it nor
+            `allowSections` and whose `url` is a preset's with `deliverOnly` stores `onlyAllowed` (R-REPO-062).
+        allowSections:
+          type: array
+          maxItems: 100
+          x-quader-create-only: true
+          items:
+            type: string
+            maxLength: 1024
+          description: |
+            On a create alone, with the mode `onlyAllowed`: the sections the repository delivers, patterns of a package's name, or of a
+            file's path for a format without package names (generic). Each becomes a delivery rule of the kind `section` that allows
+            (R-CUR-006); `[]` creates a remote that delivers nothing until a rule allows it. The document never holds them: they are read
+            and changed at `…/delivery-rules`. Without that mode it answers 422 with the reason `needs_other`, in any other write than a
+            create with the reason `not_for_kind`. Left out together with `mode`, the sections of the preset whose `url` the create names
+            are stored (`deliverOnly` of the format's preset).
         examineOnRequest:
           type: boolean
           description: |

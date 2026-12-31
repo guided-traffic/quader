@@ -9,11 +9,12 @@ import { QuaderDialog } from '../../shared/ui/dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { firstValueFrom } from 'rxjs';
 import { DeliveryModeChoice, DeliveryModeData, DeliveryModeDialog } from './delivery-mode-dialog';
-import { DeliveryMode, modeName } from './upstream/upstream-words';
+import { DeliveryModes } from './delivery-modes';
+import { DeliveryMode } from './upstream/upstream-words';
 import { Busy } from '../../shared/ui/busy';
 
-/** `remote.delivery` of a remote repository (R-CUR-001, R-CUR-020). */
-export type DeliverySettings = Schema<'DeliverySettings'>;
+/** `remote.delivery` of a stored remote repository (R-CUR-001, R-CUR-020), without what a create alone takes. */
+export type DeliverySettings = Omit<Schema<'DeliverySettings'>, 'allowSections'>;
 
 /** What the section saves: `remote.delivery`, and whether the stored packages are allowed first (R-CUR-025). */
 export interface DeliverySave {
@@ -46,7 +47,7 @@ export function deliveryOf(stored: Partial<DeliverySettings> | undefined | null)
  */
 @Component({
   selector: 'quader-repository-delivery',
-  imports: [Busy, Checkbox, Disclosure, ErrorNotice, RouterLink],
+  imports: [Busy, Checkbox, DeliveryModes, Disclosure, ErrorNotice, RouterLink],
   template: `
     <quader-disclosure
       id="delivery"
@@ -61,16 +62,7 @@ export function deliveryOf(stored: Partial<DeliverySettings> | undefined | null)
         @if (otherError(); as e) {
           <quader-error-notice [error]="e" />
         }
-        <fieldset class="mode" [disabled]="!canChange() || saving()">
-          <legend i18n="@@delivery.mode">Delivery mode</legend>
-          @for (m of modes; track m) {
-            <label class="mode-option">
-              <input type="radio" name="delivery-mode" [value]="m" [checked]="mode() === m" (change)="mode.set(m)" />
-              <span class="mode-title">{{ name(m) }}</span>
-              <span class="hint">{{ sentence(m) }}</span>
-            </label>
-          }
-        </fieldset>
+        <quader-delivery-modes [(mode)]="mode" [byPath]="byPath()" [disabled]="!canChange() || saving()" />
         <p class="rules-link">
           <a [routerLink]="upstreamLink()" i18n="@@delivery.rules-link">The rules are set on the tab Upstream</a>
         </p>
@@ -121,40 +113,6 @@ export function deliveryOf(stored: Partial<DeliverySettings> | undefined | null)
     </quader-disclosure>
   `,
   styles: `
-    .mode {
-      display: flex;
-      flex-direction: column;
-      gap: var(--quader-space-2);
-      max-inline-size: 36rem;
-      margin: 0 0 var(--quader-space-3);
-      padding: 0;
-      border: 0;
-
-      legend {
-        margin-block-end: var(--quader-space-2);
-        font-weight: 600;
-      }
-    }
-    // A choice and its sentence, as the mode of a remote's mirror (mirror-settings.ts).
-    .mode-option {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      column-gap: var(--quader-space-2);
-      padding: var(--quader-space-3);
-      border: 1px solid var(--quader-border);
-      border-radius: var(--quader-radius-l);
-
-      input {
-        grid-row: 1 / span 2;
-      }
-      .hint {
-        grid-column: 2;
-        margin: 0;
-      }
-    }
-    .mode-title {
-      font-weight: 600;
-    }
     .rules-link {
       margin: 0 0 var(--quader-space-4);
     }
@@ -203,8 +161,6 @@ export class RepositoryDeliverySection {
   readonly keepsNoCopy = input(false);
   readonly save = output<DeliverySave>();
 
-  protected readonly modes: readonly DeliveryMode[] = ['allExceptBlocked', 'onlyAllowed'];
-  protected readonly name = modeName;
   protected readonly mode = signal<DeliveryMode>('allExceptBlocked');
   protected readonly examine = signal(true);
   protected readonly days = signal<string | number>(30);
@@ -241,17 +197,6 @@ export class RepositoryDeliverySection {
         queueMicrotask(() => (this.host.nativeElement as HTMLElement).scrollIntoView?.({ block: 'start' }));
       });
     });
-  }
-
-  protected sentence(m: DeliveryMode): string {
-    if (this.byPath()) {
-      return m === 'onlyAllowed'
-        ? $localize`:@@delivery.mode.only-allowed.hint-files:Nothing is fetched or delivered unless a rule allows its path.`
-        : $localize`:@@delivery.mode.all-except-blocked.hint-files:Every file is fetched and delivered unless a rule blocks its path. This is the default.`;
-    }
-    return m === 'onlyAllowed'
-      ? $localize`:@@delivery.mode.only-allowed.hint:Nothing is delivered unless a rule allows it. Readers ask for what they need, and those who manage the repository decide.`
-      : $localize`:@@delivery.mode.all-except-blocked.hint:Every package and version is delivered unless a rule blocks it. This is the default.`;
   }
 
   protected reset(): void {

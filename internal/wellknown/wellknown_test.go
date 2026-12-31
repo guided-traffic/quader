@@ -89,7 +89,7 @@ func TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemReposito
 			}
 			p := e.UpstreamPresets[i]
 			if d.URL != p.URL || d.DisplayName != p.DisplayName || d.Default != p.Default || !slices.Equal(d.ExtraHosts, p.ExtraHosts) ||
-				string(d.Settings) != string(p.Settings) || d.Allow != nil || d.Private || d.ScanningOff || d.UnusedRetentionHours != 0 ||
+				string(d.Settings) != string(p.Settings) || !slices.Equal(d.DeliverOnly, p.DeliverOnly) || d.Allow != nil || d.Private || d.ScanningOff || d.UnusedRetentionHours != 0 ||
 				d.Class != catalog.Remote {
 				t.Errorf("%s = %+v, preset %+v", d.Key, d, p)
 			}

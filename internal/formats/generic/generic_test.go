@@ -44,12 +44,16 @@ func TestDescriptor(t *testing.T) {
 
 // TestR_GENERIC_026_ThePresets: GitHub's release downloads are the format's default preset (Q-GENERIC-41), and the Flutter SDK's downloads
 // its second, whose connection test asks a file, since the storage's root is none (Q-GENERIC-11750). Neither has an extra host: a GitHub
-// asset's download redirects to another host, which is followed without the credential (R-REPO-062).
+// asset's download redirects to another host, which is followed without the credential (R-REPO-062). The Flutter SDK's preset delivers the
+// two folders the SDK reads; that its connection test asks a file below one of them is held by formats.Validate.
 func TestR_GENERIC_026_ThePresets(t *testing.T) {
 	d := Format{}.Descriptor()
 	want := []catalog.UpstreamPreset{
 		{ID: "github", DisplayName: "GitHub releases", URL: "https://github.com/", Default: true},
-		{ID: "flutter-sdk", DisplayName: "Flutter SDK", URL: "https://storage.googleapis.com/", ProbePath: "flutter_infra_release/releases/releases_linux.json"},
+		{
+			ID: "flutter-sdk", DisplayName: "Flutter SDK", URL: "https://storage.googleapis.com/", ProbePath: "flutter_infra_release/releases/releases_linux.json",
+			DeliverOnly: []string{"flutter_infra_release/**", "download.flutter.io/**"},
+		},
 	}
 	if !reflect.DeepEqual(d.UpstreamPresets, want) {
 		t.Fatalf("presets = %+v, want %+v", d.UpstreamPresets, want)

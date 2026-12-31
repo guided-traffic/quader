@@ -20587,6 +20587,12 @@ export interface components {
              *     replace that omits it (R-REPO-3270); absent for a preset without one.
              */
             maxUpstreamRequestsPerMinute?: number | null;
+            /**
+             * @description The sections a remote of this upstream delivers (R-REPO-062). A create whose `url` is this preset's and that names neither
+             *     `remote.delivery.mode` nor `remote.delivery.allowSections` stores the mode `onlyAllowed` and a rule that allows each; the
+             *     creation form shows them as the values in its fields. Absent for a preset whose remote delivers everything.
+             */
+            deliverOnly?: string[];
         };
         /**
          * @description The terms the upstream's provider attaches to its use through a proxy (R-REPO-062, Q-REPO-651); absent for a preset without.
@@ -28867,15 +28873,25 @@ export interface components {
         /**
          * @description The delivery mode and the switches of the curation of a remote repository (`remote.delivery`, remote-curation.md R-CUR-001,
          *     R-CUR-020): configuration, which `repositories:write-config` and the project's Owner set. The rules themselves are written through
-         *     `…/delivery-rules`.
+         *     `…/delivery-rules`; a create can bring its first ones (`allowSections`).
          */
         DeliverySettings: {
             /**
-             * @description Everything is delivered unless a rule blocks it, or nothing unless a rule allows it.
+             * @description Everything is delivered unless a rule blocks it, or nothing unless a rule allows it. A create that names neither it nor
+             *     `allowSections` and whose `url` is a preset's with `deliverOnly` stores `onlyAllowed` (R-REPO-062).
              * @default allExceptBlocked
              * @enum {string}
              */
             mode: "allExceptBlocked" | "onlyAllowed";
+            /**
+             * @description On a create alone, with the mode `onlyAllowed`: the sections the repository delivers, patterns of a package's name, or of a
+             *     file's path for a format without package names (generic). Each becomes a delivery rule of the kind `section` that allows
+             *     (R-CUR-006); `[]` creates a remote that delivers nothing until a rule allows it. The document never holds them: they are read
+             *     and changed at `…/delivery-rules`. Without that mode it answers 422 with the reason `needs_other`, in any other write than a
+             *     create with the reason `not_for_kind`. Left out together with `mode`, the sections of the preset whose `url` the create names
+             *     are stored (`deliverOnly` of the format's preset).
+             */
+            allowSections?: string[];
             /**
              * @description A new request entry starts a download for examination (R-CUR-015). The format's default: `true`, and `false` for a format
              *     without package names (generic), which has no request to examine and answers `true` with 422 with the reason `not_for_kind`.

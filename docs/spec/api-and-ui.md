@@ -6557,6 +6557,12 @@ Priority: **MVP** · Covers: UI-031
   and, on the settings page, the offline switch
   (INV-11). A member is written only where it differs from its default (Q-UI-80); the rest of the `remote` section (the other limits,
   integrity, `sourceNetwork`, the other cache members) is set through the API.
+- Remote of a format without package names (generic): the group **Delivery** in **Advanced settings** of the creation form: the two
+  modes and, under **Only what is allowed**, **Allowed folders**, one pattern per line (`remote.delivery.allowSections`,
+  R-REPO-062). On a preset's address the preset's mode and folders stand in the fields, and they go with another address until
+  somebody edits them; the request names **Only what is allowed** with its folders whenever the form shows it, and **Everything
+  except what is blocked** only over a preset's own
+  ([Q-UI-114460](#q-ui-114460--the-creation-form-shows-what-a-remote-of-files-delivers)).
 - Virtual: the group **Members** of the form with the member picker and the deployment target (R-UI-081), and the section
   **Members** of the settings page (R-UI-022).
 - From phase 6b, on remote repositories of a format whose upstream can be discovered (`mirror: true` in
@@ -50344,6 +50350,25 @@ most running replicas have, the newest of several. The line of the earlier repli
 `listOrder` and `contactHealth` of [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts), `ownFigures` and
 `belowMinimumLines` of [bastion-shared-state.ts](../../web/src/app/features/bastions/bastion-shared-state.ts), `headWarnings` of
 [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts). Tests: as in Q-UI-85430.
+
+### Q-UI-114460 · The creation form shows what a remote of files delivers
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-FLUTTERRULES-1) — selected from the options below; it stands until the
+owner objects. R-UI-021.
+
+Context: the preset **Flutter SDK** brings the folders its remote delivers ([formats/generic.md](formats/generic.md) Q-GENERIC-31150). A
+default is a value in its field, and rules are no part of the plain path (R-UI-067).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A group Delivery in Advanced settings, for a format without package names alone (chosen)** | The preset's folders are seen and edited before the create; the standard part of the form gains nothing | One group more in the details |
+| (b) The same for every format | One form | Packages are chosen in the catalogue on the tab **Upstream**, with a search; a text field would be a second, poorer way |
+| (c) Nothing in the form; the rules stand on the tab **Upstream** after the create | No field | A value nobody saw decides what the repository delivers |
+
+**Choice:** (a), with the modes in the words of the settings' section **Delivery**. **Applied in the spec:** R-UI-021. Code:
+[create-delivery.ts](../../web/src/app/features/repositories/create-delivery.ts), `shownDelivery` of
+[repository-model.ts](../../web/src/app/features/repositories/repository-model.ts). Tests: `R-REPO-062 R-UI-021` of
+[repository-create.spec.ts](../../web/src/app/features/repositories/repository-create.spec.ts).
 
 ### Q-UI-104530 · A repository's links are a closed section of its details
 

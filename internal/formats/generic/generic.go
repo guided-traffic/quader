@@ -29,12 +29,17 @@ const PresetGitHub = "github"
 
 // The preset of the Flutter SDK's own downloads (R-GENERIC-026, Q-GENERIC-11750): its id, its address, which is the one the SDK reads
 // without FLUTTER_STORAGE_BASE_URL, and the file its connection test asks, the list of Flutter's releases for Linux. The SDK appends the
-// name of a storage bucket to the address, so the address is the storage's root (H-5186).
+// name of a storage bucket to the address, so the address is the storage's root, and the preset delivers the two folders the SDK reads
+// below it (flutterFolders, H-5186).
 const (
 	PresetFlutterSDK  = "flutter-sdk"
 	FlutterStorageURL = "https://storage.googleapis.com/"
 	flutterProbePath  = "flutter_infra_release/releases/releases_linux.json"
 )
+
+// flutterFolders are what the preset flutter-sdk delivers: the folders the SDK reads below FLUTTER_STORAGE_BASE_URL, read in its source at
+// 3.38.5 and 3.50.4. A folder a later SDK reads is a rule an administrator adds (R-GENERIC-026).
+func flutterFolders() []string { return []string{"flutter_infra_release/**", "download.flutter.io/**"} }
 
 // Format implements formats.Format for the generic format. The zero value serves every class; only New's remembers which stored files of
 // a remote are not due to be compared with their upstream's.
@@ -66,7 +71,7 @@ func (Format) Descriptor() formats.Descriptor {
 			// setup of that remote has the line that points the SDK at it (SetupFacts).
 			UpstreamPresets: []catalog.UpstreamPreset{
 				{ID: PresetGitHub, DisplayName: "GitHub releases", URL: "https://github.com/", Default: true},
-				{ID: PresetFlutterSDK, DisplayName: "Flutter SDK", URL: FlutterStorageURL, ProbePath: flutterProbePath},
+				{ID: PresetFlutterSDK, DisplayName: "Flutter SDK", URL: FlutterStorageURL, ProbePath: flutterProbePath, DeliverOnly: flutterFolders()},
 			},
 			// The format has no metadata documents of its own: its metadata period is how long a remote keeps the upstream's name of a
 			// path (Q-GENERIC-42) and leaves a stored file uncompared (Q-GENERIC-3800); a missing file is remembered for half an hour

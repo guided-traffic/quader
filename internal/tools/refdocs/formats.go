@@ -547,10 +547,14 @@ func capabilityReference(all []formatFacts) ([]byte, error) {
 			for _, h := range p.ExtraHosts {
 				hosts = append(hosts, code(h.Pattern))
 			}
-			rows = append(rows, []string{code(string(f.d.ID)), code(p.ID), cell(p.DisplayName), code(p.URL), list(hosts), yes(p.Default), yes(p.Terms != nil)})
+			var delivers []string
+			for _, section := range p.DeliverOnly {
+				delivers = append(delivers, code(section))
+			}
+			rows = append(rows, []string{code(string(f.d.ID)), code(p.ID), cell(p.DisplayName), code(p.URL), list(hosts), list(delivers), yes(p.Default), yes(p.Terms != nil)})
 		}
 	}
-	d.table([]string{"Format", "Id and repository key in `upstream`", "Name", "Address", "Further hosts", "Default", "Terms to confirm"}, rows)
+	d.table([]string{"Format", "Id and repository key in `upstream`", "Name", "Address", "Further hosts", "Delivers only", "Default", "Terms to confirm"}, rows)
 	return d.done("the registered formats (`internal/formats/all`)"), nil
 }
 

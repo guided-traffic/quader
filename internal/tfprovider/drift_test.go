@@ -333,3 +333,32 @@ func TestR_TFP_013_AnUnmarkedObjectPlansItsMarker(t *testing.T) {
 		})
 	}
 }
+
+// TestR_TFP_007_TheModeAPresetBringsIsTheServersValue: a remote created from a preset that names what it delivers (R-REPO-062) is sent
+// without a delivery, holds the mode the server stored, and plans no change afterwards; a mode the configuration names is sent.
+func TestR_TFP_007_TheModeAPresetBringsIsTheServersValue(t *testing.T) {
+	const stored = `{"key":"flutter","project":"web","class":"remote","format":"generic","remote":{"url":"https://storage.googleapis.com/","delivery":{"mode":"onlyAllowed"}}}`
+	o := newObject(t, &object{next: []string{stored, with(t, stored, "/remote/delivery/mode", "allExceptBlocked")}})
+	r := newRun(t, o, "quader_repository")
+	remote := map[string]any{"url": "https://storage.googleapis.com/"}
+	cfg := map[string]any{"project": "web", "key": "flutter", "class": "remote", "format": "generic", "remote": remote}
+	if s := r.apply(r.plan(cfg)); s != "" {
+		t.Fatal(s)
+	}
+	if got, _ := o.writes(); len(got) != 1 || strings.Contains(got[0], "delivery") {
+		t.Errorf("the create sent %q, want no delivery", got)
+	}
+	if got := attribute(t, r.state, "remote", "delivery", "mode"); got != "onlyAllowed" {
+		t.Errorf("the state holds the mode %s, want the server's onlyAllowed", got)
+	}
+	r.settled(cfg)
+	remote["delivery"] = map[string]any{"mode": "allExceptBlocked"}
+	o.writes()
+	if s := r.apply(r.plan(cfg)); s != "" {
+		t.Fatal(s)
+	}
+	if got, _ := o.writes(); len(got) != 1 || got[0] != `PATCH /api/v1/projects/web/repositories/flutter {"remote":{"delivery":{"mode":"allExceptBlocked"}}}` {
+		t.Errorf("the change of the mode sent %q", got)
+	}
+	r.settled(cfg)
+}

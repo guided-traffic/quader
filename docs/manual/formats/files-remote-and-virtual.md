@@ -70,10 +70,12 @@ export FLUTTER_STORAGE_BASE_URL=https://quader.example.com/files/platform/flutte
 
 Packages come from a [pub repository](pub.md) through `PUB_HOSTED_URL`; set both.
 
-> [!NOTE]
-> The upstream is `https://storage.googleapis.com/`, all of Google's object storage, because the SDK names the storage bucket in each path.
-> To keep the repository to Flutter, choose **Only what is allowed** and allow the folders the SDK reads; the repository's files show them
-> after a first `flutter` run.
+The repository delivers two folders, `flutter_infra_release/` and `download.flutter.io/`: what the SDK reads (checked with 3.38.5 and
+3.50.4). They stand under **Advanced settings** › **Delivery** when you create it, and on the tab **Upstream** afterwards.
+
+If a newer SDK reads another folder, its download answers `403` with `not_allowed_in_repository` and names the path: "… is not allowed in
+platform/flutter-sdk: this repository delivers only what is allowed." Allow the path's first folder on the tab **Upstream**, for example
+`new_folder/**` *(example)*. The audit log lists refused paths as `remote.delivery.refused`.
 
 ### Without a copy
 

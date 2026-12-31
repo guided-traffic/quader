@@ -84,6 +84,7 @@ flowchart LR
 |---|---|
 | `key`, `class`, `format`, `project` | the resource's own attributes, each forcing a new resource |
 | a `readOnly` member or schema | nothing: an answer, not a setting |
+| a member with `x-quader-create-only` (`remote.delivery.allowSections`) | nothing: no answer holds it and no update takes it; its rules are resources of their own |
 | a member named by a value of `class` | that class's block, refused at plan on another class |
 | a member whose schema is `<Member>Settings` | that format's block, refused at plan on another format |
 | string, boolean, integer, array of strings | an attribute with the schema's enum, pattern, length, bounds, count and uniqueness as validators |

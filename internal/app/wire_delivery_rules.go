@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	rubygemsformat "github.com/guided-traffic/quader/internal/formats/rubygems"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -30,7 +31,7 @@ type deliveryRulesArea struct {
 // wireDeliveryRules builds the store, the recorder (whose summed counts a component writes until the process stops) and the decider.
 func (a *App) wireDeliveryRules(ctx context.Context, in infra, repo repositoryArea) (deliveryRulesArea, error) {
 	if err := requireInputs(AreaDeliveryRules, given("database", in.db), given("audit recorder", in.rec),
-		given("change log", in.changes), given("repository reader", repo.reader)); err != nil {
+		given("change log", in.changes), given("repository reader", repo.reader), given("repository service", repo.service)); err != nil {
 		return deliveryRulesArea{}, err
 	}
 	rs, err := store.NewStore(store.Options{
@@ -40,6 +41,7 @@ func (a *App) wireDeliveryRules(ctx context.Context, in infra, repo repositoryAr
 	if err != nil {
 		return deliveryRulesArea{}, err
 	}
+	repo.service.BindSectionAllower(allowsSection(rs))
 	repos := a.tele.metrics.Repos()
 	refusals := a.tele.metrics.NewCounterVec("quader_remote_delivery_refusals_total",
 		"Refusals of clients by the delivery rules of a remote repository (R-CUR-004).", "repo", "reason", "kind")
@@ -53,6 +55,16 @@ func (a *App) wireDeliveryRules(ctx context.Context, in infra, repo repositoryAr
 		return deliveryRulesArea{}, err
 	}
 	return deliveryRulesArea{store: rs, recorder: rec, decider: repository.Decider{Reader: repo.reader}}, nil
+}
+
+// allowsSection is the write of a rule a create of a repository brings (repositories-and-proxy.md R-REPO-062), by the store rs.
+func allowsSection(rs *store.Store) repository.SectionAllower {
+	return func(ctx context.Context, tx meta.Tx, c repository.Caller, r repository.Repository, pattern string) error {
+		t := store.Target{ID: r.NumericID(), Name: r.Name, Format: r.Format, Mode: rc.OnlyAllowed, Spelling: r.Spellings}
+		by := store.Caller{Actor: c.Actor, Source: c.Source, PrincipalID: principal.IDOrEmpty(c.Actor.ID)}
+		_, err := rs.PutTx(ctx, tx, t, by, store.Input{Kind: rc.KindSection, Pattern: pattern, Effect: rc.Allow})
+		return err
+	}
 }
 
 // buildsOnRules enqueues the index builds a change of a remote's rules calls for: of the virtual Debian repositories that list it

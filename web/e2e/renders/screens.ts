@@ -5009,7 +5009,8 @@ async function* goRemoteForm(page: Page): AsyncGenerator<string> {
  * A new generic remote (formats/generic.md R-GENERIC-031, api-and-ui.md Q-UI-2009): GitHub releases pressed and its URL in the field;
  * the test of the folder refused with 404, which offers **Try a file**; the test of a file below it accepted (both answered by the route,
  * so GitHub is not contacted); then Upstream details open with **Reach private addresses**, read-only for an Owner; then Advanced settings
- * open with **Follow files the upstream changes** at its default, on (R-GENERIC-021). Nothing is created.
+ * open with **Follow files the upstream changes** at its default, on (R-GENERIC-021); last the Flutter SDK pressed, with the two folders it
+ * delivers under **Delivery** (R-REPO-062). Nothing is created.
  */
 async function* genericRemoteForm(page: Page): AsyncGenerator<string> {
   await chooseProject(page);
@@ -5054,6 +5055,10 @@ async function* genericRemoteForm(page: Page): AsyncGenerator<string> {
   await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
   await expect(page.locator('#f-generic-followChanges')).toBeChecked();
   yield 'advanced';
+  // Flutter SDK pressed: the folders it brings stand in the group Delivery (R-GENERIC-026).
+  await upstream.getByRole('button', { name: 'Flutter SDK', exact: true }).click();
+  await expect(page.locator('#f-remote-delivery-allowSections')).toHaveValue(/^flutter_infra_release/);
+  yield 'flutter-sdk';
 }
 
 /**

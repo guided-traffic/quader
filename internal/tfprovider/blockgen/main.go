@@ -5,6 +5,8 @@
 //
 // The rules, all read from the document:
 //   - key, class, format and project are the resource's own attributes; a readOnly member or schema is an answer, not a setting;
+//   - a member with x-quader-create-only is one no answer holds and no update takes (remote.delivery.allowSections, whose rules are
+//     resources of their own): it has no attribute;
 //   - a member named by a value of class's enum is that class's block, and a member whose schema is <Member>Settings a format's
 //     block (the convention TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember holds);
 //   - a string, a boolean, an integer, an array of strings, an object with properties and an array of such objects map to their
@@ -142,7 +144,7 @@ type gfield struct {
 // member describes the property name of schema s at the pointer; false for a member without an attribute.
 func (g *generator) member(name string, s schema, at string, inList bool) (gfield, bool, error) {
 	desc := str(s["description"])
-	if s["readOnly"] == true {
+	if s["readOnly"] == true || s["x-quader-create-only"] == true {
 		return gfield{}, false, nil
 	}
 	if ref := refName(s); ref != "" {

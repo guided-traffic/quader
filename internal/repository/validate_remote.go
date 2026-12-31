@@ -90,10 +90,10 @@ func validateRemote(v *validation, info catalog.Entry, d *Document) {
 		v.put(errs.InvalidValue("/remote", errs.ReasonUnreadable, "the section cannot be read"))
 		return
 	}
-	r := &remoteResolver{v: v, info: info, keptVersions: d.keptVersions}
+	r := &remoteResolver{v: v, info: info, keptVersions: d.keptVersions, creating: d.creating || d.probeOnly}
 	s := r.resolve(in)
 	r.passThrough(&s, d)
-	d.pending = r.pending
+	d.pending, d.sections = r.pending, r.sections
 	raw, err := json.Marshal(s)
 	if err != nil {
 		v.put(errs.InvalidValue("/remote", errs.ReasonUnreadable, "the section cannot be written"))
@@ -109,6 +109,9 @@ type remoteResolver struct {
 	pending []pendingSecret
 	// keptVersions are the versions of the stored values by field (Settings.keptVersions).
 	keptVersions map[string]int64
+	// creating is true for a create and an unsaved test, whose delivery may name sections; sections are the ones it stores as rules.
+	creating bool
+	sections []string
 }
 
 // kept is the marker of a stored value the document keeps, with the version it was stored with.

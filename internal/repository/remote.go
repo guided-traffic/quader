@@ -427,6 +427,8 @@ type deliveryInput struct {
 	Mode                  *string `json:"mode"`
 	ExamineOnRequest      *bool   `json:"examineOnRequest"`
 	ExaminedRetentionDays *int    `json:"examinedRetentionDays"`
+	// AllowSections are the sections a create allows, each a delivery rule (allowSections); no stored member.
+	AllowSections []string `json:"allowSections"`
 }
 
 type mirrorInput struct {

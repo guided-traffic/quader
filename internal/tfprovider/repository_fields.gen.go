@@ -832,7 +832,7 @@ func repositoryFields() []field {
 					name:        "delivery",
 					json:        "delivery",
 					kind:        kindObject,
-					description: "The delivery mode and the switches of the curation of a remote repository (`remote.delivery`, remote-curation.md R-CUR-001, R-CUR-020): configuration, which `repositories:write-config` and the project's Owner set. The rules themselves are written through `…/delivery-rules`.",
+					description: "The delivery mode and the switches of the curation of a remote repository (`remote.delivery`, remote-curation.md R-CUR-001, R-CUR-020): configuration, which `repositories:write-config` and the project's Owner set. The rules themselves are written through `…/delivery-rules`; a create can bring its first ones (`allowSections`).",
 					fields: []field{
 						{
 							name:        "examine_on_request",
@@ -853,7 +853,7 @@ func repositoryFields() []field {
 							name:        "mode",
 							json:        "mode",
 							kind:        kindString,
-							description: "Everything is delivered unless a rule blocks it, or nothing unless a rule allows it.",
+							description: "Everything is delivered unless a rule blocks it, or nothing unless a rule allows it. A create that names neither it nor `allowSections` and whose `url` is a preset's with `deliverOnly` stores `onlyAllowed` (R-REPO-062).",
 							def:         "\"allExceptBlocked\"",
 							enum:        []string{"allExceptBlocked", "onlyAllowed"},
 						},

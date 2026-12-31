@@ -21456,10 +21456,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GENERIC
 
-50 questions on [spec/formats/generic.md](spec/formats/generic.md).
+51 questions on [spec/formats/generic.md](spec/formats/generic.md).
 
 <details>
-<summary>Q-GENERIC: 50 questions</summary>
+<summary>Q-GENERIC: 51 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21513,6 +21513,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-3801](spec/formats/generic.md#q-generic-3801--a-gate-asks-for-the-signature-files-beside-a-file) | A gate asks for the signature files beside a file | Decided by the development agent on 2026-12-26 | (a) The gate asks for the fetch where nothing passes the file and its upstream was not asked | [ADR-921](#adr-921--a-signature-gate-asks-for-the-signatures-a-remotes-file-lacks) |
 | [Q-GENERIC-11750](spec/formats/generic.md#q-generic-11750--the-flutter-sdks-downloads-are-a-preset-of-the-generic-remote-whose-own-setup-has-the-line) | The Flutter SDK's downloads are a preset of the generic remote, whose own setup has the line | Decided by the development agent on 2026-12-28 | (a) in both. | — |
 | [Q-GENERIC-21220](spec/formats/generic.md#q-generic-21220--the-ending-of-a-checksum-file-is-not-counted-into-the-bounds-of-a-path) | The ending of a checksum file is not counted into the bounds of a path | Decided by the development agent on 2026-12-30 (package SRF-CHECKSUMNAME-1) | (a) A request's path is measured without the ending; the path of a stored file with it | — |
+| [Q-GENERIC-31150](spec/formats/generic.md#q-generic-31150--the-preset-of-the-flutter-sdks-downloads-allows-the-sdks-folders-alone) | The preset of the Flutter SDK's downloads allows the SDK's folders alone | Decided by the development agent on 2026-12-29 (package SRF-FLUTTERRULES-1) | (a) The preset brings the mode **Only what is allowed** and a rule per folder, as values in the form and at the well-known repository | — |
 
 </details>
 
@@ -25197,10 +25198,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1317 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1318 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1317 questions</summary>
+<summary>Q-UI: 1318 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26521,6 +26522,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-94880](spec/api-and-ui.md#q-ui-94880--a-bastions-signs-stand-first-on-its-card-and-the-acts-that-help-stand-once-under-them) | A Bastion's signs stand first on its card, and the acts that help stand once under them | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSIGNCARD-1) | (a). | — |
 | [Q-UI-104530](spec/api-and-ui.md#q-ui-104530--a-repositorys-links-are-a-closed-section-of-its-details) | A repository's links are a closed section of its details | Decided by the development agent on 2026-12-31 (package SRF-LINKSOFREPO-1) | (a). | — |
 | [Q-UI-104680](spec/api-and-ui.md#q-ui-104680--an-icons-box-is-as-wide-as-its-glyph-whether-the-font-is-there-or-not) | An icon's box is as wide as its glyph, whether the font is there or not | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-UI-114460](spec/api-and-ui.md#q-ui-114460--the-creation-form-shows-what-a-remote-of-files-delivers) | The creation form shows what a remote of files delivers | Decided by the development agent on 2026-12-29 (package SRF-FLUTTERRULES-1) | (a), with the modes in the words of the settings' section **Delivery**. | — |
 
 </details>
 

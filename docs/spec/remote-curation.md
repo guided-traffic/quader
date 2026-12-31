@@ -350,7 +350,7 @@ Priority: **P1** · Covers: SEC-035
 | Read the catalogue (search, levels, a package and its versions) | a signed-in caller with `read` on the repository, of the names they may read ([Q-CUR-343](#q-cur-343--a-reader-of-some-names-sees-the-queue-and-the-catalogue-of-those-names)); in mode `onlyAllowed` a reader without `manage` sees what is delivered, and a lookup of what is not names it without its versions (R-CUR-009) | a signed-in caller who may read it |
 | Read the rules with their notes | `manage` on the repository, `repositories:read-config`, or the system role `admin` | `repositories:read-config` |
 | Ask which rule decides a name and version (`delivery-rules/check`) | `read` | `read` |
-| Add, change or remove a rule | `manage` on the repository (the roles Maintainer and Owner, R-AUTHZ-026), or the system role `admin` | `admin` only: such a repository has no members (R-REPO-066) |
+| Add, change or remove a rule | `manage` on the repository (the roles Maintainer and Owner, R-AUTHZ-026), or the system role `admin`; the first section rules of a new remote come with its create, for which the right to create it is enough (`remote.delivery.allowSections`, R-REPO-062) | `admin` only: such a repository has no members (R-REPO-066) |
 | Set the mode and the repository's switches of R-CUR-020 (`remote.delivery`, `remote.syncs`) | configuration: `repositories:write-config` or the project's Owner (R-AUTHZ-006) | `repositories:write-config` |
 | Download one version the rules deliver | the person's populate right: `read` plus the action of `cacheFillAction` (R-AUTHZ-008), asked without the session-cookie refusal (R-CUR-010) | the same |
 | Download one version the rules do not deliver (examination), every version of a package, a sub-section | `manage`, or `admin` | `admin` |
@@ -439,6 +439,8 @@ R-CUR-015) and the range of
 it bounds every counter at zero from below and every bulk's bounds at one.
 
 - **One rule per subject.** A write of a subject that has a rule replaces its effect and note; the subject is the identity.
+- **A create's rules.** The sections a remote is created with (`remote.delivery.allowSections` or its preset's, R-REPO-062) are written in the
+  create's transaction by the same store, each as a rule written alone: canonical form, limits, event. A refused one leaves no repository.
 - **Canonical forms.** A name is stored by the format's name rule (`catalog.Names.Normalize`); a pattern folded by it; a version by the
   format's canonical form, which the format declares as `catalog.VersionCanon` (new, beside its `catalog.Names`; R-CUR-007): npm and
   Ansible Galaxy the SemVer text as given, NuGet the identity of its versions, the URL form of R-NUGET-003 (normalized, lowercased,

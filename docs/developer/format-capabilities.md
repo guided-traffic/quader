@@ -355,59 +355,59 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 
 ## Upstream presets
 
-| Format | Id and repository key in `upstream` | Name | Address | Further hosts | Default | Terms to confirm |
-|---|---|---|---|---|---|---|
-| `apk` | `alpine` | Alpine Linux | `https://cdn.alpinelinux.org/` | – | yes | – |
-| `apk` | `openwrt` | OpenWrt | `https://downloads.openwrt.org/` | – | – | – |
-| `ansible` | `galaxy` | Ansible Galaxy | `https://galaxy.ansible.com/api/` | `github.com`, `codeload.github.com` | yes | – |
-| `cargo` | `crates-io` | crates.io | `https://index.crates.io/` | `static.crates.io`, `crates.io` | yes | – |
-| `composer` | `packagist` | Packagist | `https://repo.packagist.org/` | `api.github.com`, `codeload.github.com`, `gitlab.com`, `bitbucket.org`, `codeberg.org` | yes | – |
-| `composer` | `drupal` | Drupal | `https://packages.drupal.org/8/` | `ftp.drupal.org` | – | – |
-| `conan` | `conancenter` | ConanCenter | `https://center2.conan.io/` | – | yes | – |
-| `conda` | `conda-forge` | conda-forge | `https://conda.anaconda.org/conda-forge/` | – | yes | – |
-| `conda` | `bioconda` | bioconda | `https://conda.anaconda.org/bioconda/` | – | – | – |
-| `conda` | `anaconda-main` | Anaconda main | `https://repo.anaconda.com/pkgs/main/` | – | – | yes |
-| `conda` | `anaconda-r` | Anaconda R | `https://repo.anaconda.com/pkgs/r/` | – | – | yes |
-| `conda` | `anaconda-msys2` | Anaconda MSYS2 | `https://repo.anaconda.com/pkgs/msys2/` | – | – | yes |
-| `cran` | `cran` | CRAN | `https://cloud.r-project.org/` | – | yes | – |
-| `cran` | `bioconductor` | Bioconductor | `https://bioconductor.org/packages/3.24/bioc/` | – | – | – |
-| `cran` | `bioconductor-annotation` | Bioconductor annotation | `https://bioconductor.org/packages/3.24/data/annotation/` | – | – | – |
-| `cran` | `bioconductor-experiment` | Bioconductor experiment | `https://bioconductor.org/packages/3.24/data/experiment/` | – | – | – |
-| `pub` | `pub-dev` | pub.dev | `https://pub.dev/` | – | yes | – |
-| `deb` | `debian` | Debian | `https://deb.debian.org/debian/` | – | yes | – |
-| `deb` | `debian-security` | Debian security updates | `https://deb.debian.org/debian-security/` | – | – | – |
-| `deb` | `ubuntu` | Ubuntu | `https://archive.ubuntu.com/ubuntu/` | – | – | – |
-| `deb` | `ubuntu-security` | Ubuntu security updates | `https://security.ubuntu.com/ubuntu/` | – | – | – |
-| `deb` | `ubuntu-ports` | Ubuntu ports | `https://ports.ubuntu.com/ubuntu-ports/` | – | – | – |
-| `generic` | `github` | GitHub releases | `https://github.com/` | – | yes | – |
-| `generic` | `flutter-sdk` | Flutter SDK | `https://storage.googleapis.com/` | – | – | – |
-| `go` | `golang` | Go module mirror | `https://proxy.golang.org/` | `sum.golang.org` | yes | – |
-| `helm` | `prometheus-community` | Prometheus Community | `https://prometheus-community.github.io/helm-charts/` | `github.com` | yes | – |
-| `hex` | `hex-pm` | hex.pm | `https://repo.hex.pm/` | – | yes | – |
-| `huggingface` | `huggingface` | Hugging Face | `https://huggingface.co/` | – | yes | – |
-| `maven` | `maven-central` | Maven Central | `https://repo.maven.apache.org/maven2/` | – | yes | – |
-| `maven` | `google` | Google Maven | `https://maven.google.com/` | `dl.google.com` | – | – |
-| `maven` | `gradle-plugins` | Gradle Plugin Portal | `https://plugins.gradle.org/m2/` | `plugins-artifacts.gradle.org`, `repo.maven.apache.org` | – | – |
-| `npm` | `npmjs` | npm public registry | `https://registry.npmjs.org/` | – | yes | – |
-| `nuget` | `nuget-org` | nuget.org | `https://api.nuget.org/v3/index.json` | `*.nuget.org`, `*.blob.core.windows.net` | yes | – |
-| `nuget` | `powershell-gallery` | PowerShell Gallery | `https://www.powershellgallery.com/api/v2/` | `cdn.powershellgallery.com` | – | – |
-| `nuget` | `chocolatey` | Chocolatey community | `https://community.chocolatey.org/api/v2/` | `packages.chocolatey.org` | – | yes |
-| `oci` | `docker-hub` | Docker Hub | `https://registry-1.docker.io/` | `auth.docker.io` | yes | – |
-| `oci` | `quay` | Quay | `https://quay.io/` | – | – | – |
-| `oci` | `ghcr` | GitHub (ghcr.io) | `https://ghcr.io/` | – | – | – |
-| `oci` | `gitlab` | GitLab | `https://registry.gitlab.com/` | `gitlab.com` | – | – |
-| `ollama` | `ollama` | Ollama | `https://registry.ollama.ai/` | – | yes | yes |
-| `ollama` | `huggingface-gguf` | Hugging Face GGUF | `https://huggingface.co/` | – | – | – |
-| `pypi` | `pypi` | PyPI | `https://pypi.org/simple/` | `files.pythonhosted.org` | yes | – |
-| `rpm` | `rocky` | Rocky Linux | `https://dl.rockylinux.org/pub/rocky/` | – | yes | – |
-| `rpm` | `almalinux` | AlmaLinux | `https://repo.almalinux.org/almalinux/` | – | – | – |
-| `rpm` | `centos-stream` | CentOS Stream | `https://mirror.stream.centos.org/` | – | – | – |
-| `rpm` | `fedora` | Fedora | `https://dl.fedoraproject.org/pub/fedora/linux/` | – | – | – |
-| `rpm` | `epel` | EPEL | `https://dl.fedoraproject.org/pub/epel/` | – | – | – |
-| `rpm` | `opensuse` | openSUSE | `https://downloadcontentcdn.opensuse.org/` | – | – | – |
-| `rubygems` | `rubygems` | rubygems.org | `https://rubygems.org/` | `index.rubygems.org` | yes | – |
-| `terraform` | `terraform-registry` | Terraform Registry | `https://registry.terraform.io/` | `releases.hashicorp.com`, `github.com`, `codeload.github.com` | yes | – |
-| `terraform` | `opentofu-registry` | OpenTofu Registry | `https://registry.opentofu.org/` | `api.opentofu.org`, `github.com`, `codeload.github.com` | – | – |
-| `vsx` | `open-vsx` | Open VSX | `https://open-vsx.org/` | `openvsx.eclipsecontent.org` | yes | – |
+| Format | Id and repository key in `upstream` | Name | Address | Further hosts | Delivers only | Default | Terms to confirm |
+|---|---|---|---|---|---|---|---|
+| `apk` | `alpine` | Alpine Linux | `https://cdn.alpinelinux.org/` | – | – | yes | – |
+| `apk` | `openwrt` | OpenWrt | `https://downloads.openwrt.org/` | – | – | – | – |
+| `ansible` | `galaxy` | Ansible Galaxy | `https://galaxy.ansible.com/api/` | `github.com`, `codeload.github.com` | – | yes | – |
+| `cargo` | `crates-io` | crates.io | `https://index.crates.io/` | `static.crates.io`, `crates.io` | – | yes | – |
+| `composer` | `packagist` | Packagist | `https://repo.packagist.org/` | `api.github.com`, `codeload.github.com`, `gitlab.com`, `bitbucket.org`, `codeberg.org` | – | yes | – |
+| `composer` | `drupal` | Drupal | `https://packages.drupal.org/8/` | `ftp.drupal.org` | – | – | – |
+| `conan` | `conancenter` | ConanCenter | `https://center2.conan.io/` | – | – | yes | – |
+| `conda` | `conda-forge` | conda-forge | `https://conda.anaconda.org/conda-forge/` | – | – | yes | – |
+| `conda` | `bioconda` | bioconda | `https://conda.anaconda.org/bioconda/` | – | – | – | – |
+| `conda` | `anaconda-main` | Anaconda main | `https://repo.anaconda.com/pkgs/main/` | – | – | – | yes |
+| `conda` | `anaconda-r` | Anaconda R | `https://repo.anaconda.com/pkgs/r/` | – | – | – | yes |
+| `conda` | `anaconda-msys2` | Anaconda MSYS2 | `https://repo.anaconda.com/pkgs/msys2/` | – | – | – | yes |
+| `cran` | `cran` | CRAN | `https://cloud.r-project.org/` | – | – | yes | – |
+| `cran` | `bioconductor` | Bioconductor | `https://bioconductor.org/packages/3.24/bioc/` | – | – | – | – |
+| `cran` | `bioconductor-annotation` | Bioconductor annotation | `https://bioconductor.org/packages/3.24/data/annotation/` | – | – | – | – |
+| `cran` | `bioconductor-experiment` | Bioconductor experiment | `https://bioconductor.org/packages/3.24/data/experiment/` | – | – | – | – |
+| `pub` | `pub-dev` | pub.dev | `https://pub.dev/` | – | – | yes | – |
+| `deb` | `debian` | Debian | `https://deb.debian.org/debian/` | – | – | yes | – |
+| `deb` | `debian-security` | Debian security updates | `https://deb.debian.org/debian-security/` | – | – | – | – |
+| `deb` | `ubuntu` | Ubuntu | `https://archive.ubuntu.com/ubuntu/` | – | – | – | – |
+| `deb` | `ubuntu-security` | Ubuntu security updates | `https://security.ubuntu.com/ubuntu/` | – | – | – | – |
+| `deb` | `ubuntu-ports` | Ubuntu ports | `https://ports.ubuntu.com/ubuntu-ports/` | – | – | – | – |
+| `generic` | `github` | GitHub releases | `https://github.com/` | – | – | yes | – |
+| `generic` | `flutter-sdk` | Flutter SDK | `https://storage.googleapis.com/` | – | `flutter_infra_release/**`, `download.flutter.io/**` | – | – |
+| `go` | `golang` | Go module mirror | `https://proxy.golang.org/` | `sum.golang.org` | – | yes | – |
+| `helm` | `prometheus-community` | Prometheus Community | `https://prometheus-community.github.io/helm-charts/` | `github.com` | – | yes | – |
+| `hex` | `hex-pm` | hex.pm | `https://repo.hex.pm/` | – | – | yes | – |
+| `huggingface` | `huggingface` | Hugging Face | `https://huggingface.co/` | – | – | yes | – |
+| `maven` | `maven-central` | Maven Central | `https://repo.maven.apache.org/maven2/` | – | – | yes | – |
+| `maven` | `google` | Google Maven | `https://maven.google.com/` | `dl.google.com` | – | – | – |
+| `maven` | `gradle-plugins` | Gradle Plugin Portal | `https://plugins.gradle.org/m2/` | `plugins-artifacts.gradle.org`, `repo.maven.apache.org` | – | – | – |
+| `npm` | `npmjs` | npm public registry | `https://registry.npmjs.org/` | – | – | yes | – |
+| `nuget` | `nuget-org` | nuget.org | `https://api.nuget.org/v3/index.json` | `*.nuget.org`, `*.blob.core.windows.net` | – | yes | – |
+| `nuget` | `powershell-gallery` | PowerShell Gallery | `https://www.powershellgallery.com/api/v2/` | `cdn.powershellgallery.com` | – | – | – |
+| `nuget` | `chocolatey` | Chocolatey community | `https://community.chocolatey.org/api/v2/` | `packages.chocolatey.org` | – | – | yes |
+| `oci` | `docker-hub` | Docker Hub | `https://registry-1.docker.io/` | `auth.docker.io` | – | yes | – |
+| `oci` | `quay` | Quay | `https://quay.io/` | – | – | – | – |
+| `oci` | `ghcr` | GitHub (ghcr.io) | `https://ghcr.io/` | – | – | – | – |
+| `oci` | `gitlab` | GitLab | `https://registry.gitlab.com/` | `gitlab.com` | – | – | – |
+| `ollama` | `ollama` | Ollama | `https://registry.ollama.ai/` | – | – | yes | yes |
+| `ollama` | `huggingface-gguf` | Hugging Face GGUF | `https://huggingface.co/` | – | – | – | – |
+| `pypi` | `pypi` | PyPI | `https://pypi.org/simple/` | `files.pythonhosted.org` | – | yes | – |
+| `rpm` | `rocky` | Rocky Linux | `https://dl.rockylinux.org/pub/rocky/` | – | – | yes | – |
+| `rpm` | `almalinux` | AlmaLinux | `https://repo.almalinux.org/almalinux/` | – | – | – | – |
+| `rpm` | `centos-stream` | CentOS Stream | `https://mirror.stream.centos.org/` | – | – | – | – |
+| `rpm` | `fedora` | Fedora | `https://dl.fedoraproject.org/pub/fedora/linux/` | – | – | – | – |
+| `rpm` | `epel` | EPEL | `https://dl.fedoraproject.org/pub/epel/` | – | – | – | – |
+| `rpm` | `opensuse` | openSUSE | `https://downloadcontentcdn.opensuse.org/` | – | – | – | – |
+| `rubygems` | `rubygems` | rubygems.org | `https://rubygems.org/` | `index.rubygems.org` | – | yes | – |
+| `terraform` | `terraform-registry` | Terraform Registry | `https://registry.terraform.io/` | `releases.hashicorp.com`, `github.com`, `codeload.github.com` | – | yes | – |
+| `terraform` | `opentofu-registry` | OpenTofu Registry | `https://registry.opentofu.org/` | `api.opentofu.org`, `github.com`, `codeload.github.com` | – | – | – |
+| `vsx` | `open-vsx` | Open VSX | `https://open-vsx.org/` | `openvsx.eclipsecontent.org` | – | yes | – |
 
 This page is generated from the registered formats (`internal/formats/all`) by `go generate ./internal/manual`; change the source, not the page.

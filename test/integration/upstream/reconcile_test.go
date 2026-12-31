@@ -87,6 +87,27 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 			t.Errorf("Q-REPO-301 %d APT presets without armored deb.upstreamKeys", n)
 		}
 	})
+	t.Run("R-REPO-069 a preset's repository starts with the sections the preset delivers, which the reconcile never writes again", func(t *testing.T) {
+		f := f.at(t)
+		const preset = "onlyAllowed; section download.flutter.io/** allow, section flutter_infra_release/** allow"
+		if got := f.delivery("flutter-sdk"); got != preset {
+			t.Fatalf("flutter-sdk delivers %q, want %q", got, preset)
+		}
+		if actor := f.e.Text("SELECT string_agg(DISTINCT actor_type || ':' || coalesce(actor_name, ''), ',') FROM audit_event WHERE action = 'remote.rule.created' AND repository = 'upstream/flutter-sdk'"); actor != "system:catalog" {
+			t.Errorf("the rules were written by %s", actor)
+		}
+		if got := f.delivery("github"); got != "allExceptBlocked; " {
+			t.Errorf("github, whose preset names no section, delivers %q", got)
+		}
+		f.e.Exec("DELETE FROM remote_delivery_rules WHERE repo_id = $1 AND pattern = 'download.flutter.io/**'", f.id("flutter-sdk"))
+		f.e.Exec(`UPDATE repositories SET config = jsonb_set(config, '{remote,delivery,mode}', '"allExceptBlocked"') WHERE id = $1`, f.id("flutter-sdk"))
+		if err := reconcile(t, f.e, nil); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.delivery("flutter-sdk"); got != "allExceptBlocked; section flutter_infra_release/** allow" {
+			t.Errorf("after the administrator's change and a reconcile flutter-sdk delivers %q", got)
+		}
+	})
 	t.Run("R-REPO-067 a second run against the same catalog writes nothing and records nothing", func(t *testing.T) {
 		f := f.at(t)
 		before := f.e.Number("SELECT count(*) FROM audit_event WHERE repository LIKE 'upstream/%'")

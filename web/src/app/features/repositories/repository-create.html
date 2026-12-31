@@ -227,6 +227,11 @@
       <quader-repository-fields section="access" [(form)]="form" [fieldErrors]="fieldErrors()" />
       <quader-agent-mark [on]="marks.has('hideExistence')" />
 
+      @if (deliveryGroup()) {
+        <h3 i18n="@@delivery.heading">Delivery</h3>
+        <quader-create-delivery [(form)]="form" [defaults]="upstreamDefaults()" [fieldErrors]="fieldErrors()" />
+      }
+
       @if (mirrorGroup()) {
         <h3 i18n="@@mirror.heading">Mirror</h3>
         <quader-mirror-settings

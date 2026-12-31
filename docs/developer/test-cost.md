@@ -11448,3 +11448,17 @@ host with other work beside (load 30 to 48), the fastest of three runs, whole re
 
 20 of the 40 statements are the 20 accounts, each resolved once; the events of a removal hold 1,000 patterns each. A further format adds
 nothing.
+
+## 674. What the folders of a preset add (SRF-FLUTTERRULES-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository`, `internal/formats`, `internal/tfprovider` | what a create takes and refuses, the refusals of a registration, the provider's plan with the mode the server stored | milliseconds | none | none measurable |
+| Unit, `web/` | three cases of the creation form | 0.3 s | none | none measurable |
+| Integration, `genericremote` | in `TestR_GENERIC_026_TheFlutterPreset`: the folders, the refused paths, seven writes of the API | about 0.5 s more | four files of 64 bytes | 0.5 s, in the leg of `genericremote` |
+| Integration, `upstream` | one subtest of `TestR_REPO_067_Reconcile`: a preset's rules and one reconcile more | 0.2 s | none | 0.2 s, in the leg of `upstream` |
+| Renders | one state more of the screen `new-generic-remote` | about 1 s per scheme and width | none | the leg that renders the screen |
+
+No client and no end-to-end case. With 25 formats the same: a preset without folders costs nothing.

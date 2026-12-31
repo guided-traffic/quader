@@ -243,6 +243,10 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 - A remote of a format without package names is decided on the file's path (R-CUR-001): its `section` rules are path patterns whose `*`
   stays within one segment, matched on the cleaned path the dispatcher hands the format (`Request.Path`); `repository.CleanPath`
   answers `400` for a `.`, `..` or empty segment and decodes escapes once, so no spelling of a path goes around a block. Nothing else names such a file: a rule, request, bulk or sync that names a package answers `422`.
+- A remote created from a preset may start with rules: the preset's sections, or those its creator names, are written once, in the
+  create's transaction together with the mode, so no such remote exists with one and without the other; the well-known repository gets
+  them from the reconcile that creates it. Afterwards only who may write rules changes them (R-CUR-005), and no write of the document
+  carries them ([R-REPO-062](../spec/repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)).
 - A replica that cannot read a repository's rules decides nothing on them: the operations of the queue, the catalogue and the requests
   answer `503`, and a step of a sync queues nothing and is repeated ([Q-CUR-110](../spec/remote-curation.md#q-cur-110--the-ports-of-the-domain-package-speak-in-a-repositorys-id-and-the-decider-reads-no-database)).
   A client's request is decided on the rules of the repository it loaded, so without the snapshot it is not served at all.

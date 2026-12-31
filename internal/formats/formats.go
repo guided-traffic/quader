@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -1019,6 +1020,9 @@ func Validate(f Format) error {
 		if norm, why := repository.NormalizeUpstreamURL(p.URL); why != "" || norm != p.URL {
 			return fmt.Errorf("%q: the URL %q of the upstream preset %q is not in the form R-REPO-024 stores (%s)", id, p.URL, p.ID, norm+why)
 		}
+		if err := checkDeliverOnly(d, p); err != nil {
+			return err
+		}
 	}
 	if d.ProbeChallengeReachable {
 		// The upstream test reads a Bearer challenge of the probe resource as reachable: that is true only for a format whose upstream
@@ -1039,6 +1043,41 @@ func Validate(f Format) error {
 		return fmt.Errorf("%q declares a settings schema and the repository document has no %q member for it", id, id)
 	}
 	return checkRoutes(f, d)
+}
+
+// checkDeliverOnly holds the sections a preset delivers to what a repository of the format stores as its rules (R-REPO-062): each compiles
+// with the matcher of the delivery rules, starts with a literal segment, stands once and in the format's canonical form, all fit the most
+// sections a repository holds, and a format whose rules decide a path delivers the file the preset's connection test asks.
+func checkDeliverOnly(d Descriptor, p catalog.UpstreamPreset) error {
+	if len(p.DeliverOnly) == 0 {
+		return nil
+	}
+	if len(p.DeliverOnly) > rules.MaxSections {
+		return fmt.Errorf("%q: the upstream preset %q delivers %d sections, more than the %d a repository holds", d.ID, p.ID, len(p.DeliverOnly), rules.MaxSections)
+	}
+	probe, seen := d.PackageNames, map[string]bool{}
+	for _, pattern := range p.DeliverOnly {
+		folded, ok := pattern, true
+		if d.Names != nil {
+			folded, ok = d.Names.Normalize(pattern)
+		}
+		match, err := repository.CompileSection(pattern, !d.PackageNames)
+		first, _, _ := strings.Cut(pattern, "/")
+		switch {
+		case err != nil:
+			return fmt.Errorf("%q: the upstream preset %q delivers the section %q: %w", d.ID, p.ID, pattern, err)
+		case !ok || folded != pattern || seen[pattern]:
+			return fmt.Errorf("%q: the upstream preset %q delivers the section %q twice or not in the format's canonical form", d.ID, p.ID, pattern)
+		case strings.ContainsAny(first, `*?[\`):
+			return fmt.Errorf("%q: the upstream preset %q delivers the section %q, whose first segment holds a wildcard", d.ID, p.ID, pattern)
+		}
+		seen[pattern] = true
+		probe = probe || match(d.ProbePathFor(p.URL))
+	}
+	if !probe {
+		return fmt.Errorf("%q: the connection test of the upstream preset %q asks %q, which none of its sections delivers", d.ID, p.ID, d.ProbePathFor(p.URL))
+	}
+	return nil
 }
 
 // checkExposure holds an exposure adapter's dimensions to the format: package names for a rule that narrows by package, version or

@@ -99,6 +99,7 @@ func (r *remoteResolver) delivery(s *RemoteSettings, in remoteInput) {
 		ExaminedRetentionDays: intOr(d.ExaminedRetentionDays, def.ExaminedRetentionDays),
 	}
 	r.oneOf("/remote/delivery/mode", s.Delivery.Mode, string(rc.AllExceptBlocked), string(rc.OnlyAllowed))
+	r.allowSections(s, d)
 	// An examination fetches a requested package's version (R-CUR-015, R-CUR-016): a format without package names has no request to
 	// examine (Q-REPO-545). Its defaults stay accepted, so a document read back is written back unchanged.
 	if !r.info.PackageNames {

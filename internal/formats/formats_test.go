@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -327,6 +329,61 @@ func TestR_REPO_062_RegisterRefusesAPresetURLThatIsNotNormalized(t *testing.T) {
 		}
 	})
 }
+
+// TestR_REPO_062_RegisterRefusesAPresetWhoseSectionsNoRepositoryCanStore: the sections a preset delivers become rules of every remote
+// created from it, so formats.Register refuses one the matcher of the delivery rules refuses, one that starts with a wildcard, one twice or
+// not in the format's canonical form, more than a repository holds, and, where the rules decide a path, a connection test none of them
+// delivers. The registered entry holds its own copy. Unit tier, no I/O.
+func TestR_REPO_062_RegisterRefusesAPresetWhoseSectionsNoRepositoryCanStore(t *testing.T) {
+	withSections := func(id string, packages bool, sections ...string) fake {
+		d := valid(id)
+		d.Classes, d.DownloadUnit = []Class{Local, Remote}, DownloadUnitFile
+		var remote RemoteAdapter = bareRemote{}
+		if packages {
+			remote = stubRemote{}
+			d.Catalogue, d.VersionCanon, d.PackageNames, d.Names = testCatalogue, anyCanon{}, true, lowered{}
+		}
+		d.UpstreamPresets = []catalog.UpstreamPreset{{
+			ID: id, DisplayName: "SDK", URL: "https://files.example.com/", Default: true,
+			ProbePath: "sdk/index.json", DeliverOnly: sections,
+		}}
+		return fake{d: d, remote: remote}
+	}
+	many := make([]string, rules.MaxSections+1)
+	for i := range many {
+		many[i] = "sdk/" + strconv.Itoa(i) + "/**"
+	}
+	for name, c := range map[string]struct {
+		f    fake
+		want string
+	}{
+		"a pattern the matcher refuses":           {withSections("sec-bad", false, "sdk/**", "a//b"), `delivers the section "a//b"`},
+		"a wildcard in the first segment":         {withSections("sec-wild", false, "sdk/**", "*/sdk/**"), "first segment holds a wildcard"},
+		"the wildcard alone":                      {withSections("sec-all", false, "**"), "first segment holds a wildcard"},
+		"one twice":                               {withSections("sec-twice", false, "sdk/**", "sdk/**"), "twice"},
+		"one not in the canonical form":           {withSections("sec-form", true, "Acme/**"), "canonical form"},
+		"more than a repository holds":            {withSections("sec-many", false, many...), "more than the"},
+		"a connection test none of them delivers": {withSections("sec-probe", false, "other/**"), "which none of its sections delivers"},
+	} {
+		if err := Validate(c.f); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", name, err, c.want)
+		}
+	}
+	if err := Validate(withSections("sec-names", true, "acme/**")); err != nil {
+		t.Errorf("a format whose rules decide names: %v", err)
+	}
+	sections := []string{"sdk/**", "tools/**"}
+	Register(withSections("sec-ok", false, sections...))
+	sections[0] = "changed"
+	if e, ok := catalog.Default().Lookup("sec-ok"); !ok || len(e.UpstreamPresets) != 1 || !slices.Equal(e.UpstreamPresets[0].DeliverOnly, []string{"sdk/**", "tools/**"}) {
+		t.Errorf("entry = %+v", e.UpstreamPresets)
+	}
+}
+
+// lowered is a Names whose canonical form is lower case.
+type lowered struct{}
+
+func (lowered) Normalize(s string) (string, bool) { return strings.ToLower(s), true }
 
 // handshakeRemote is a remote adapter that implements the token handshake.
 type handshakeRemote struct{ stubRemote }

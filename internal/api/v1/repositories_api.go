@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -692,6 +693,10 @@ func presetsOf(in []catalog.UpstreamPreset) []gen.UpstreamPreset {
 		// Register validated the settings against the format's schema, so they are an object (catalog.checkPresetSettings).
 		if len(p.Settings) > 0 && json.Unmarshal(p.Settings, &settings) == nil && len(settings) > 0 {
 			preset.Settings = &settings
+		}
+		if len(p.DeliverOnly) > 0 {
+			sections := slices.Clone(p.DeliverOnly)
+			preset.DeliverOnly = &sections
 		}
 		out = append(out, preset)
 	}

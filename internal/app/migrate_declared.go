@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules/store"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
@@ -121,6 +122,13 @@ func ReconcileUpstream(ctx context.Context, s *postgres.MigrationSession, change
 	if err != nil {
 		return err
 	}
+	rs, err := store.NewStore(store.Options{
+		Runner: s, Recorder: recorder, Notifier: changes, Catalog: cat, Compile: repository.CompileSection, MaxRules: cfg.Proxy.Delivery.MaxRules,
+	})
+	if err != nil {
+		return err
+	}
+	svc.BindSectionAllower(allowsSection(rs)) // a preset's repository is created with the sections the preset carries
 	svc.Bind(repository.RemoteDeps{OnUpstreamChanged: upstreamChanged(inv, migrationDocuments(s, recorder, log))})
 	var res wellknown.Result
 	if err := s.InTx(ctx, func(tx meta.Tx) error {

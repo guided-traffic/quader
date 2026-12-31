@@ -331,6 +331,13 @@ type UpstreamPreset struct {
 	// repository holds no artifact of Maven Central, formats/maven.md Q-MVN-33), or does not answer it (registry.ollama.ai's /v2/,
 	// Q-REPO-629; an Ubuntu archive's root, where the format has none, Q-REPO-630). Relative to the URL, as the format's.
 	ProbePath string
+	// DeliverOnly are the sections a remote on this preset delivers, nil for every path: patterns of the format's section rules
+	// (remote-curation.md R-CUR-001). A create whose URL is the preset's and that names neither remote.delivery.mode nor
+	// remote.delivery.allowSections stores the mode onlyAllowed and a rule `section <pattern> allow` for each, and the preset's
+	// well-known repository is created with them; from then on they are an administrator's (R-REPO-062, R-REPO-069).
+	// [formats.Register] refuses a pattern the matcher refuses, one whose first segment holds a wildcard, one twice, more than a
+	// repository holds, and a preset whose connection test asks a path none of them delivers.
+	DeliverOnly []string
 	// Terms are the terms the provider attaches to the use of the registry, nil for none (R-REPO-062, formats/conda.md Q-CONDA-13):
 	// a remote whose URL is on the preset's host is switched on, created or moved there only with the person's confirmation of them.
 	Terms *PresetTerms
@@ -935,6 +942,7 @@ func clonePresets(in []UpstreamPreset) []UpstreamPreset {
 		p.ExtraHosts = slices.Clone(p.ExtraHosts)
 		p.CatalogueHosts = slices.Clone(p.CatalogueHosts)
 		p.Settings = slices.Clone(p.Settings)
+		p.DeliverOnly = slices.Clone(p.DeliverOnly)
 		out[i] = p
 	}
 	return out

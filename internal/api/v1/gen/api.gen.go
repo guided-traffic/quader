@@ -21132,8 +21132,16 @@ type DeliveryRulesSummaryMode string
 
 // DeliverySettings The delivery mode and the switches of the curation of a remote repository (`remote.delivery`, remote-curation.md R-CUR-001,
 // R-CUR-020): configuration, which `repositories:write-config` and the project's Owner set. The rules themselves are written through
-// `…/delivery-rules`.
+// `…/delivery-rules`; a create can bring its first ones (`allowSections`).
 type DeliverySettings struct {
+	// AllowSections On a create alone, with the mode `onlyAllowed`: the sections the repository delivers, patterns of a package's name, or of a
+	// file's path for a format without package names (generic). Each becomes a delivery rule of the kind `section` that allows
+	// (R-CUR-006); `[]` creates a remote that delivers nothing until a rule allows it. The document never holds them: they are read
+	// and changed at `…/delivery-rules`. Without that mode it answers 422 with the reason `needs_other`, in any other write than a
+	// create with the reason `not_for_kind`. Left out together with `mode`, the sections of the preset whose `url` the create names
+	// are stored (`deliverOnly` of the format's preset).
+	AllowSections *[]string `json:"allowSections,omitempty"`
+
 	// ExamineOnRequest A new request entry starts a download for examination (R-CUR-015). The format's default: `true`, and `false` for a format
 	// without package names (generic), which has no request to examine and answers `true` with 422 with the reason `not_for_kind`.
 	ExamineOnRequest *bool `json:"examineOnRequest,omitempty"`
@@ -21142,11 +21150,13 @@ type DeliverySettings struct {
 	// package names (generic) answers another value with 422 with the reason `not_for_kind`.
 	ExaminedRetentionDays *int `json:"examinedRetentionDays,omitempty"`
 
-	// Mode Everything is delivered unless a rule blocks it, or nothing unless a rule allows it.
+	// Mode Everything is delivered unless a rule blocks it, or nothing unless a rule allows it. A create that names neither it nor
+	// `allowSections` and whose `url` is a preset's with `deliverOnly` stores `onlyAllowed` (R-REPO-062).
 	Mode *DeliverySettingsMode `json:"mode,omitempty"`
 }
 
-// DeliverySettingsMode Everything is delivered unless a rule blocks it, or nothing unless a rule allows it.
+// DeliverySettingsMode Everything is delivered unless a rule blocks it, or nothing unless a rule allows it. A create that names neither it nor
+// `allowSections` and whose `url` is a preset's with `deliverOnly` stores `onlyAllowed` (R-REPO-062).
 type DeliverySettingsMode string
 
 // DeliverySwitchInput The switch of a package (no `version`) or of one version turned to delivered or not (R-CUR-024).
@@ -28464,7 +28474,7 @@ type RemoteSettings struct {
 
 	// Delivery The delivery mode and the switches of the curation of a remote repository (`remote.delivery`, remote-curation.md R-CUR-001,
 	// R-CUR-020): configuration, which `repositories:write-config` and the project's Owner set. The rules themselves are written through
-	// `…/delivery-rules`.
+	// `…/delivery-rules`; a create can bring its first ones (`allowSections`).
 	Delivery *DeliverySettings `json:"delivery,omitempty"`
 
 	// DownloadOnProbe A request that names exactly one version or file without fetching its content (the manifest of an OCI tag, an npm version
@@ -33939,6 +33949,11 @@ type UpstreamPackageStored string
 type UpstreamPreset struct {
 	// Default The format's default upstream; exactly one preset of a format has it.
 	Default bool `json:"default"`
+
+	// DeliverOnly The sections a remote of this upstream delivers (R-REPO-062). A create whose `url` is this preset's and that names neither
+	// `remote.delivery.mode` nor `remote.delivery.allowSections` stores the mode `onlyAllowed` and a rule that allows each; the
+	// creation form shows them as the values in its fields. Absent for a preset whose remote delivers everything.
+	DeliverOnly *[]string `json:"deliverOnly,omitempty"`
 
 	// DisplayName The name of the preset's well-known repository (`Docker Hub`, `Debian security updates`) in English; the UI names it by the preset's `id` in the reader's language (R-UI-272).
 	DisplayName string `json:"displayName"`

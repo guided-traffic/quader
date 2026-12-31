@@ -40,6 +40,7 @@ import {
   restrictedNotes,
 } from '../../shared/ui/visibility-level';
 import { VisibilityApi, VisibilityChoices } from '../../api/visibility-api';
+import { CreateDeliverySettings, deliveryPointerLabel, deliveryTarget } from './create-delivery';
 import { FormatSettings, formatPartNodes } from './format-settings';
 import { MemberPicker, memberCandidates } from './member-picker';
 import { ShadowingConfirm } from './shadowing-dialog';
@@ -63,7 +64,7 @@ import {
   refusedKeyText,
 } from './repository-model';
 import { SettingSchema, errorTarget, settingLabel, settingNodes, withPresetDefaults } from './settings-schema';
-import { effectiveUrl, initialUpstream, presetSettingsOf, upstreamDefaultsOf } from './upstream-model';
+import { UpstreamDefaults, effectiveUrl, initialUpstream, presetSettingsOf, upstreamDefaultsOf, withoutPackageNames } from './upstream-model';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { Loading } from '../../shared/ui/loading';
 import { Tooltip } from '../../shared/ui/tooltip';
@@ -74,7 +75,7 @@ import { formatSettingsHeading, newRepositoryHeading } from '../../core/format-n
 type KeyCheck = 'idle' | 'checking' | 'free' | 'taken' | 'unknown';
 
 /** The pointers whose fields are in **Advanced settings**: an error there opens it (R-UI-083). */
-const ADVANCED_POINTERS = ['/adminNotes', '/includePatterns', '/excludePatterns', '/hideExistence', '/remote/mode', '/remote/mirror'];
+const ADVANCED_POINTERS = ['/adminNotes', '/includePatterns', '/excludePatterns', '/hideExistence', '/remote/mode', '/remote/mirror', '/remote/delivery'];
 
 /** The title of the form's route: "New OCI (Docker) repository" (R-UI-080, Q-UI-353); the chooser's title for an unknown format. */
 export const newRepositoryTitle: ResolveFn<string> = async (route: ActivatedRouteSnapshot) => {
@@ -125,6 +126,7 @@ interface CreateDraft {
     GrowArea,
     RouterLink,
     Tooltip,
+    CreateDeliverySettings,
     DocumentBlock,
     Disclosure,
     ErrorNotice,
@@ -364,18 +366,26 @@ export class RepositoryCreate implements HasUnsavedChanges {
   // ---- Format settings and mirror ----
 
   protected readonly mirrorGroup = computed(() => this.cls() === 'remote' && this.descriptor()?.mirror === true);
+  /** The group Delivery: a remote of a format without package names (R-UI-021); the rules of a package are set on the tab Upstream. */
+  protected readonly deliveryGroup = computed(() => this.cls() === 'remote' && withoutPackageNames(this.descriptor()));
   /** The hint of Advanced settings: a remote repository has no paths (R-CUR-002). */
   protected readonly advancedHint = computed(() =>
-    this.cls() === 'remote'
+    this.deliveryGroup()
+      ? $localize`:@@repo.create.advanced-hint-files:Notes, access details, what the repository delivers and the settings of the format. The defaults suit most repositories.`
+      : this.cls() === 'remote'
       ? $localize`:@@repo.create.advanced-hint-remote:Notes, access details, the mirror and the settings of the format. The defaults suit most repositories.`
       : $localize`:@@repo.create.advanced-hint:Notes, paths and the settings of the format. The defaults suit most repositories.`,
+  );
+  /** What a create of a remote stores without being told: the values of the upstream's and the delivery's fields. */
+  protected readonly upstreamDefaults = computed<UpstreamDefaults>(() =>
+    upstreamDefaultsOf(this.descriptor(), this.remoteDefaults(), this.ownPresets()),
   );
   private readonly member = computed<FormatMemberOf | null>(() => {
     const f = this.descriptor();
     if (!f) return null;
     const schema = f.settingsSchema as SettingSchema | null | undefined;
     if (this.cls() !== 'remote') return { name: f.name, schema };
-    const upstream = upstreamDefaultsOf(f, this.remoteDefaults(), this.ownPresets());
+    const upstream = this.upstreamDefaults();
     // A well-known upstream's settings are the values in their fields while its URL stands (R-UI-084, R-REPO-062): Go's checksum database.
     const preset = presetSettingsOf(upstream, effectiveUrl(this.form().upstream, upstream));
     return {
@@ -672,6 +682,8 @@ export class RepositoryCreate implements HasUnsavedChanges {
   }
 
   protected pointerLabel(pointer: string): string {
+    const delivery = deliveryPointerLabel(pointer);
+    if (delivery) return delivery;
     const upstream = this.cls() === 'remote' ? upstreamPointerLabel(pointer) : null;
     if (upstream) return upstream;
     const mirror = mirrorPointerLabel(pointer);
@@ -698,7 +710,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
 
   protected pointerTarget(pointer: string): string {
     if (this.cls() === 'remote') {
-      const target = upstreamTarget(pointer) ?? (this.mirrorGroup() ? mirrorTarget(pointer) : null);
+      const target = (this.deliveryGroup() ? deliveryTarget(pointer) : null) ?? upstreamTarget(pointer) ?? (this.mirrorGroup() ? mirrorTarget(pointer) : null);
       if (target) return target;
     }
     if (pointer === '/description') return 'f-description';

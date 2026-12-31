@@ -691,6 +691,91 @@ describe('The creation form of a repository', () => {
     expect(created(r.fake, 'generic-remote').remote).toBeUndefined();
   });
 
+  it('R-REPO-062 R-UI-021 the Flutter SDK preset brings the folders the remote delivers as values, which go with another URL until they are edited', async () => {
+    const r = await openForm('generic');
+    stayOnPage();
+    await chooseClass(r, 'remote');
+    await openAdvanced(r);
+    const mode = () => $(r, 'input[name="delivery-mode"]:checked').value;
+    const folders = () => r.root.querySelector<HTMLTextAreaElement>('#f-remote-delivery-allowSections');
+    const request = () => text($(r, '.api-request'));
+    const url = async (v: string) => {
+      type($(r, '#f-remote-url'), v);
+      await settle(r.fixture);
+    };
+    expect([mode(), folders()]).toEqual(['allExceptBlocked', null]);
+
+    button(r.root, 'Flutter SDK').click();
+    await settle(r.fixture);
+    expect([mode(), folders()?.value]).toEqual(['onlyAllowed', 'flutter_infra_release/**\ndownload.flutter.io/**']);
+    button(r.root, /Show as API request/).click();
+    await settle(r.fixture);
+    expect(request()).toContain('storage.googleapis.com');
+    expect(request()).toContain('"onlyAllowed"');
+    expect(request()).toContain('"download.flutter.io/**"');
+    await expectAccessible(r.root);
+
+    // Another address of the same host is another remote: nothing of the preset stays.
+    await url('https://storage.googleapis.com/some-bucket/');
+    expect([mode(), folders()]).toEqual(['allExceptBlocked', null]);
+    // The address typed is the preset's, however it is spelled.
+    await url('https://Storage.googleapis.com');
+    expect([mode(), folders()?.value]).toEqual(['onlyAllowed', 'flutter_infra_release/**\ndownload.flutter.io/**']);
+
+    type(folders()!, 'flutter_infra_release/**\n\n fonts/** ');
+    await settle(r.fixture);
+    await url('https://storage.example.com/');
+    expect([mode(), folders()?.value]).toEqual(['onlyAllowed', 'flutter_infra_release/**\n\n fonts/** ']);
+    await create(r);
+    expect(created(r.fake, 'generic-remote').remote).toEqual({
+      url: 'https://storage.example.com/',
+      delivery: { mode: 'onlyAllowed', allowSections: ['flutter_infra_release/**', 'fonts/**'] },
+    });
+  });
+
+  it('R-REPO-062 R-UI-021 what the form shows as allowed alone is sent, also where nothing was edited', async () => {
+    const r = await openForm('generic');
+    stayOnPage();
+    await chooseClass(r, 'remote');
+    // The browser reads this address as the preset's, and the server stores it as it is typed.
+    type($(r, '#f-remote-url'), 'https://storage.googleapis.com/./');
+    await openAdvanced(r);
+    expect($(r, 'input[name="delivery-mode"]:checked').value).toBe('onlyAllowed');
+    await create(r);
+    expect(created(r.fake, 'generic-remote').remote?.delivery).toEqual({
+      mode: 'onlyAllowed',
+      allowSections: ['flutter_infra_release/**', 'download.flutter.io/**'],
+    });
+  });
+
+  it('R-REPO-062 R-UI-021 everything chosen over the preset sends the mode alone, and a refused folder stands at its field', async () => {
+    const errors = [{ pointer: '/remote/delivery/allowSections/0', code: 'invalid_value', reason: 'pattern', detail: 'the pattern is not valid' }] as const;
+    const r = await openForm('generic');
+    stayOnPage();
+    await chooseClass(r, 'remote');
+    button(r.root, 'Flutter SDK').click();
+    await settle(r.fixture);
+    const refused = vi.spyOn(r.fake, 'create').mockRejectedValueOnce(new ApiError(422, { code: 'validation_failed', detail: 'invalid', errors }, null));
+    await create(r);
+    expect(refused).toHaveBeenCalledOnce();
+    // The error opens Advanced settings, where the field is.
+    expect($(r, '#f-remote-delivery-allowSections').getAttribute('aria-invalid')).toBe('true');
+    expect(text($(r, 'quader-error-summary'))).toContain('Allowed folders');
+
+    $(r, 'input[name="delivery-mode"][value="allExceptBlocked"]').click();
+    await settle(r.fixture);
+    expect(r.root.querySelector('#f-remote-delivery-allowSections')).toBeNull();
+    await create(r);
+    expect(created(r.fake, 'generic-remote').remote).toEqual({ url: 'https://storage.googleapis.com/', delivery: { mode: 'allExceptBlocked' } });
+  });
+
+  it('R-UI-021 a remote of a format with package names has no group Delivery: its rules are set on the tab Upstream', async () => {
+    const r = await openForm('nuget');
+    await chooseClass(r, 'remote');
+    await openAdvanced(r);
+    expect(r.root.querySelector('quader-create-delivery')).toBeNull();
+  });
+
   it('R-GENERIC-031 a folder the upstream refuses offers Try a file, which tests the named file with path', async () => {
     const r = await openForm('generic', {
       setup: (fake) =>

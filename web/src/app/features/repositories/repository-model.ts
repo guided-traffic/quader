@@ -3,7 +3,8 @@ import { protocolPath } from '../../core/server-address';
 import { JsonObject } from '../../shared/merge-patch';
 import { shellQuote } from '../../shared/shell-quote';
 import { SettingSchema, pruneDefaults } from './settings-schema';
-import { EMPTY_UPSTREAM, RemoteWrite, UpstreamDefaults, UpstreamForm, sourcesFormOf, upstreamOf } from './upstream-model';
+import { EMPTY_UPSTREAM, RemoteWrite, UpstreamDefaults, UpstreamForm, effectiveUrl, presetOf, sourcesFormOf, upstreamOf } from './upstream-model';
+import { DeliveryMode } from './upstream/upstream-words';
 
 /** The key pattern of R-REPO-002 (INV-5), checked in the creation form; the server decides. */
 export const KEY_PATTERN = /^(?=.{2,64}$)[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$/;
@@ -71,6 +72,32 @@ export function maskSecrets<T>(value: T): T {
   return out as T;
 }
 
+/** What a new remote delivers (R-REPO-062): the mode, and under `onlyAllowed` the sections it starts with, one pattern per line. */
+export interface CreateDelivery {
+  readonly mode: DeliveryMode;
+  readonly folders: string;
+}
+
+/**
+ * What the creation form shows of the delivery: what was edited, else what a create for url stores without being told, the sections of
+ * the preset whose URL it is, or everything.
+ */
+export function shownDelivery(edited: CreateDelivery | null, defaults: UpstreamDefaults, url: string | null): CreateDelivery {
+  if (edited) return edited;
+  const sections = presetOf(defaults.presets, url)?.deliverOnly ?? [];
+  return { mode: sections.length > 0 ? 'onlyAllowed' : 'allExceptBlocked', folders: sections.join('\n') };
+}
+
+/**
+ * `remote.delivery` as a create sends it: `onlyAllowed` is always named with its sections, so that what the form shows does not hang on
+ * the server and the browser reading an address alike; everything is named only over a preset's own.
+ */
+function deliveryJson(edited: CreateDelivery | null, defaults: UpstreamDefaults, url: string | null): JsonObject | null {
+  const shown = shownDelivery(edited, defaults, url);
+  if (shown.mode === 'onlyAllowed') return { mode: shown.mode, allowSections: lines(shown.folders) };
+  return shownDelivery(null, defaults, url).mode === shown.mode ? null : { mode: shown.mode };
+}
+
 /** The editable members of a repository document, in the shape the form controls hold them. */
 export interface RepositoryForm {
   readonly key: string;
@@ -89,6 +116,8 @@ export interface RepositoryForm {
   readonly mirror: JsonObject;
   /** The upstream settings of a remote repository (R-UI-021). */
   readonly upstream: UpstreamForm;
+  /** What a new remote of a format without package names delivers, once edited; null follows the URL's preset (R-UI-021). */
+  readonly delivery: CreateDelivery | null;
 }
 
 /** The format member of a document: its name and the schema that says which values are defaults. */
@@ -120,6 +149,7 @@ export const EMPTY_FORM: RepositoryForm = {
   remoteMode: 'pullThrough',
   mirror: {},
   upstream: EMPTY_UPSTREAM,
+  delivery: null,
 };
 
 export function lines(text: string): string[] {
@@ -142,6 +172,7 @@ export function formOf(repo: Repository): RepositoryForm {
     remoteMode: repo.remote?.mode === 'mirror' ? 'mirror' : 'pullThrough',
     mirror: { ...(repo.remote?.mirror ?? {}) } as JsonObject,
     upstream: upstreamFormOf(repo),
+    delivery: null,
   };
 }
 
@@ -215,6 +246,11 @@ export function remoteOf(
   parts: RemoteParts = {},
 ): JsonObject | undefined {
   const out: JsonObject = parts.upstream ? upstreamOf(form.upstream, parts.upstream, write) : {};
+  // The rules of a stored repository are changed at its delivery-rules: a create alone brings the first ones (R-REPO-062).
+  if (parts.upstream && write === 'sparse') {
+    const delivery = deliveryJson(form.delivery, parts.upstream, effectiveUrl(form.upstream, parts.upstream));
+    if (delivery) out['delivery'] = delivery;
+  }
   if (parts.mirror ?? true) {
     if (write === 'structural') {
       out['mode'] = form.remoteMode;

@@ -843,7 +843,7 @@ Priority: **P1** · Covers: PKG-GENERIC-006
 
 Status: **Built**: the presets `github` (GN-1) and `flutter-sdk` (GAP-73b) with their well-known repositories
 ([generic.go](../../../internal/formats/generic/generic.go), `TestR_GENERIC_026_ThePresets`, `TestR_GENERIC_026_TheFlutterPreset` of the
-integration area `genericremote`), the public-address rule's addition (GN-P6, R-GENERIC-033) and the test's file (GN-P4,
+integration area `genericremote`), with what the preset `flutter-sdk` delivers, the public-address rule's addition (GN-P6, R-GENERIC-033) and the test's file (GN-P4,
 `TestR_GENERIC_026_TheUpstreamTestTriesAFileBelowTheURL` of [upstream_path_test.go](../../../test/integration/repository/upstream_path_test.go),
 on a fixture format without package names), and the screens (GN-3): GitHub releases pressed in the form and **Try a file** in the test's
 result (`tryFile` of [upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts), `upstreamTestBody` of
@@ -865,6 +865,17 @@ result (`tryFile` of [upstream-settings.ts](../../../web/src/app/features/reposi
   | `github`, the default | `https://github.com/` | GitHub's release downloads, by the owner's choice (Q-GENERIC-41) | the address |
   | `flutter-sdk` | `https://storage.googleapis.com/` | what the Flutter SDK downloads for itself: its engine, the Dart SDK, its tools (Q-GENERIC-11750) | `flutter_infra_release/releases/releases_linux.json`, the list of Flutter's releases: the address alone is no file |
 
+The preset `flutter-sdk` brings what it delivers: the mode `onlyAllowed` with `section flutter_infra_release/** allow` and
+  `section download.flutter.io/** allow`, the two folders the Flutter SDK reads below the address in `FLUTTER_STORAGE_BASE_URL`
+  (checked with 3.38.5 and 3.50.4;
+  [Q-GENERIC-31150](#q-generic-31150--the-preset-of-the-flutter-sdks-downloads-allows-the-sdks-folders-alone)). A create from the
+  preset's address that names neither `remote.delivery.mode` nor `remote.delivery.allowSections` stores them, the form shows them as
+  values, and the well-known repository is created with them (R-REPO-062). From then on they are ordinary rules: whoever manages the
+  repository changes them, and nothing writes them again. Every other path answers `403 not_allowed_in_repository` without a request
+  upstream. An allowed path that the upstream redirects to another file of its origin is decided by that file's path
+  (R-GENERIC-024): where the rules refuse it, the answer is the same `403` and nothing is stored. A folder that a later SDK reads
+  needs a rule of its own.
+
   Neither stores an extra host. A GitHub release asset's download redirects to `release-assets.githubusercontent.com`, which the remote
   follows without the credential; a private repository's assets need `authMode` `bearer` with a GitHub token, sent to `github.com` alone.
   An installation's own file servers stay its administrator's registry presets (R-REPO-076).
@@ -879,7 +890,9 @@ Acceptance criteria:
   `path` of an npm remote's test answers `422 not_applicable`.
 - Integration (`genericremote`, GAP-73b), against the area's stand-in at the preset's address: the connection test of `flutter-sdk` asks
   its probe and passes, a file of the storage is fetched once for two downloads, and the client setup has the line while anonymous callers
-  read the repository.
+  read the repository. A file below each of the preset's two folders is served; any other path, and an allowed one that redirects to it,
+  answers `403 not_allowed_in_repository`; a `HEAD` of the repository's own address answers as at a remote without rules. A create with
+  its own mode or `allowSections` gets those alone, one at another address of the storage none, and a patch that names them answers `422`.
 
 ### R-GENERIC-033 · Remote: private addresses only with an administrator's flag
 Priority: **P1** · Covers: quader-only
@@ -1106,7 +1119,7 @@ By the owner's "simple by default, details on demand" (api-and-ui.md R-UI-067):
 
 | Screen | Plain path | Details on demand |
 |---|---|---|
-| **New generic repository**, class Remote | the key, **Upstream URL** (`https://github.com/`, the format's default, in the field; GitHub releases, Flutter SDK and the installation's registry presets as one-click choices, R-UI-082), **Authentication** at None, **Test connection**; when the folder answered `403` or `404`, the result offers **Try a file** with a path field that runs the test on that file ([api-and-ui.md](../api-and-ui.md) Q-UI-2009) | **Upstream details**: further hosts, **Reach private addresses** (R-GENERIC-033, [api-and-ui.md](../api-and-ui.md) Q-UI-2013), the negative cache period (1800), the background download on a `HEAD`; **Advanced settings**: notes, access details, the artifact limit in a field for twelve digits |
+| **New generic repository**, class Remote | the key, **Upstream URL** (`https://github.com/`, the format's default, in the field; GitHub releases, Flutter SDK and the installation's registry presets as one-click choices, R-UI-082), **Authentication** at None, **Test connection**; when the folder answered `403` or `404`, the result offers **Try a file** with a path field that runs the test on that file ([api-and-ui.md](../api-and-ui.md) Q-UI-2009) | **Upstream details**: further hosts, **Reach private addresses** (R-GENERIC-033, [api-and-ui.md](../api-and-ui.md) Q-UI-2013), the negative cache period (1800), the background download on a `HEAD`; **Advanced settings**: notes, access details, **Delivery** with the mode and the allowed folders, the preset's in the fields for Flutter SDK ([api-and-ui.md](../api-and-ui.md) Q-UI-114460), the artifact limit in a field for twelve digits |
 | **New generic repository**, class Virtual | the key, **Members**: repositories of every format of the project and of `upstream`, each with its format's icon and name, in an order the person sets ([api-and-ui.md](../api-and-ui.md) Q-UI-2010); **Deployment target** among the local members, "none: read-only" by default | **Advanced settings**: notes, paths, access details |
 | The remote's tab **Upstream** | the delivery mode and the path rules (`section` only, a path pattern), no catalogue, no search, no requests panel ([api-and-ui.md](../api-and-ui.md) Q-UI-2012) | — |
 | The remote's tab **Downloads** | the queue: the files fetched in the background after a client's `HEAD` and the clients' failed fetches, under **File**, with their cause; no download ahead, bulk or sync ([api-and-ui.md](../api-and-ui.md) Q-UI-2021) | a row's whole failure, opened in place |
@@ -2213,7 +2226,7 @@ no source for them.
 
 | What serves them | For | Against |
 |---|---|---|
-| (a) A generic remote with the preset `flutter-sdk` at `https://storage.googleapis.com/` (chosen) | The remote as it is: files stored once, followed and served by path; one click, one well-known repository | The address is the whole of Google's object storage (H-5186) |
+| (a) A generic remote with the preset `flutter-sdk` at `https://storage.googleapis.com/` (chosen) | The remote as it is: files stored once, followed and served by path; one click, one well-known repository | The address is the whole of Google's object storage, so the preset brings delivery rules (Q-GENERIC-31150) |
 | (b) The same at the folder `flutter_infra_release/` | The remote reaches Flutter's files alone | The SDK appends that folder's name itself, and reads a second one beside it: no line would fit |
 | (c) Routes of the pub format | One repository for packages and SDK | A second protocol in a format that has nothing to do with it |
 
@@ -2248,6 +2261,33 @@ request was measured with the ending. Maven asks for the checksum of every file 
 full, so no name needs more room in a table than before, and an upload of such a file is refused before its body is read. A remote
 asks its upstream for no checksum file it could not store: Quader's own digest of the stored file answers. **Applied in the spec:**
 R-GENERIC-002, R-GENERIC-025; [maven.md](maven.md) R-MVN-003.
+
+### Q-GENERIC-31150 · The preset of the Flutter SDK's downloads allows the SDK's folders alone
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-FLUTTERRULES-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: the preset's address is the root of a storage that holds the public files of many others (Q-GENERIC-11750), and the SDK reads two
+folders below it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The preset brings the mode **Only what is allowed** and a rule per folder, as values in the form and at the well-known repository (chosen) | A choice named for Flutter delivers Flutter, and nobody has to know the folders | A folder a later SDK adds is refused until someone adds a rule |
+| (b) The preset stays an address | Nothing can be missing | More than the name says, in the network the choice is made for |
+| (c) A paragraph in the guide | Cheap | Protects who reads it |
+
+| Question | Rule | Why |
+|---|---|---|
+| When the values apply | The create's `remote.url` equals the preset's address, compared as it is stored, not its host alone | The host holds every bucket: a remote of `https://storage.googleapis.com/my-bucket/` gets none of Flutter's folders |
+| A create that names the mode or `allowSections` | The preset adds neither | A request that says something about the delivery is taken at its word; `onlyAllowed` alone is a remote that delivers nothing yet |
+| A later change of the URL to the preset's | Adds nothing | The rules are the administrator's after the create, and a save of the connection does not change what is delivered |
+| The well-known repository | Its creation writes mode and rules once | They are an administrator's (R-REPO-069) |
+| A segment before the folder, which only a build of the engine uses | Refused until a rule allows it | Its name is not fixed, and a rule for any name would let in every bucket that holds a folder of that name |
+| The preset `github` | Brings no rules | Its releases stand below no fixed folder (Q-GENERIC-41) |
+
+**Choice:** (a). **Applied in the spec:** R-GENERIC-026, H-5186; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062,
+R-REPO-024, R-REPO-069; [remote-curation.md](../remote-curation.md) R-CUR-005, R-CUR-006; [api-and-ui.md](../api-and-ui.md) R-UI-021,
+Q-UI-114460.
 
 ## What this does not cover
 
@@ -2302,10 +2342,11 @@ it only when a client asks for it or a gate does (Q-GENERIC-3801); until then th
 a file whose path is too long for a target (about 950 bytes), which the gate refuses until a client fetched its signature. What makes it
 real: a generic remote without a gate, whose badge someone reads as the publisher's word.
 
-### H-5186 · A remote of the Flutter SDK's downloads can fetch any public file of Google's object storage
+### H-5186 · A remote at the Flutter SDK's address without the preset's rules can fetch any public file of Google's object storage
 
-Component: the preset `flutter-sdk` (R-GENERIC-026, Q-GENERIC-11750). Subject: whoever reads the repository. Live where the preset is
-switched on or a remote is created from it. The SDK's paths start with the name of a storage bucket, so the upstream is the storage's
-root, and a path that names another public bucket is fetched, stored and served too. What makes it real: a network where Quader is the
-only way out and that way is meant for Flutter alone. The delivery mode **Only what is allowed** with a rule for each folder the SDK reads
-closes it (R-GENERIC-024); the preset sets no rule of its own.
+Component: the preset `flutter-sdk` (R-GENERIC-026, Q-GENERIC-31150). Subject: whoever reads the repository. Live for a remote whose mode is
+**Everything except what is blocked**, and one whose URL was changed to the storage's address after its creation: a later write brings no
+rule. The SDK's paths start with the name of a storage bucket, so the upstream is the storage's root, and a path that names another public
+bucket is then fetched, stored and served too. What makes it real: such a remote in a network where Quader is the only way out and that way
+is meant for Flutter alone. What would end it: the mode **Only what is allowed** with a rule for each folder, which a remote created from
+the preset has.

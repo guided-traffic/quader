@@ -1634,6 +1634,7 @@ catalog.UpstreamPreset: field AnonymousRequestsPerHour int
 catalog.UpstreamPreset: field AsksContact bool
 catalog.UpstreamPreset: field CatalogueHosts []PresetHost
 catalog.UpstreamPreset: field Default bool
+catalog.UpstreamPreset: field DeliverOnly []string
 catalog.UpstreamPreset: field DisplayName string
 catalog.UpstreamPreset: field ExtraHosts []PresetHost
 catalog.UpstreamPreset: field ID string

@@ -124,6 +124,10 @@ type Settings struct {
 	// keysStand marks an update that leaves deb.upstreamKeys and rpm.upstreamKeys, and acceptExpiredKeys beside them, as they are stored (sameArchiveKeys): they were checked
 	// when they were saved and are not checked again (Q-RPM-1870).
 	keysStand bool
+	// creating marks the document of a create, whose remote.delivery may name the sections its rules allow (remoteResolver.allowSections);
+	// sections are those it stores as rules.
+	creating bool
+	sections []string
 	// keptVersions are, on an update, the versions of the stored secret values by field: a value the document keeps ({"set": true})
 	// keeps its version (R-REPO-033).
 	keptVersions map[string]int64

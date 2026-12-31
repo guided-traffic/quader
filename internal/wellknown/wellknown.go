@@ -161,9 +161,13 @@ type Declaration struct {
 	// RequestsPerMinute is the product's pace of the address (remote.limits.maxUpstreamRequestsPerMinute, R-REPO-3270), 0 for none.
 	RequestsPerMinute int
 	// Allow are the package names a system repository delivers, each the product's delivery rule `package <name> allow` in mode
-	// onlyAllowed (scanner-trivy delivers only its image, R-REPO-070, remote-curation.md R-CUR-002); nil for a preset, whose delivery
-	// mode and rules are an administrator's and the holders' of manage (R-REPO-069), and for a local system repository.
+	// onlyAllowed (scanner-trivy delivers only its image, R-REPO-070, remote-curation.md R-CUR-002); the reconcile holds them. nil for a preset (DeliverOnly) and for a
+	// local system repository.
 	Allow []string
+	// DeliverOnly are the sections a preset's repository is created with (catalog.UpstreamPreset.DeliverOnly), in mode onlyAllowed; nil for
+	// every path. They are written with the create and never compared again: the mode and the rules of a preset's repository are an
+	// administrator's and the holders' of manage (R-REPO-069).
+	DeliverOnly []string
 	// Private is true for a repository whose levels are fixed at private (scanner-trivy); false for clamav, whose level the switch
 	// of its clients decides (it is created private, Level).
 	Private bool
@@ -208,7 +212,7 @@ func Declared(cat *catalog.Registry) []Declaration {
 			out = append(out, Declaration{
 				Key: p.ID, Format: e.ID, Class: catalog.Remote, Kind: KindPreset, DisplayName: p.DisplayName, Default: p.Default,
 				URL: p.URL, ExtraHosts: slices.Clone(p.ExtraHosts), Settings: cloneRaw(p.Settings), Level: PresetLevel,
-				RequestsPerMinute: p.UpstreamRequestsPerMinute,
+				RequestsPerMinute: p.UpstreamRequestsPerMinute, DeliverOnly: slices.Clone(p.DeliverOnly),
 			})
 		}
 	}

@@ -208,6 +208,8 @@ type Service struct {
 	readFile func(string) ([]byte, error)
 	// guard answers the shadowing check of a configuration change (BindShadowGuard).
 	guard atomic.Pointer[ShadowGuard]
+	// allowSection writes the rules of a create's sections (BindSectionAllower).
+	allowSection atomic.Pointer[SectionAllower]
 	// malwareEnabled is Options.MalwareEnabled.
 	malwareEnabled bool
 	// claimKeys is Options.ClaimKeys.
@@ -469,6 +471,9 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 		return Stored{}, err
 	}
 	if err := s.afterWrite(ctx, tx, c, EventCreated, out.Repository, []string{"key", "class", "format"}); err != nil {
+		return Stored{}, err
+	}
+	if err := s.writeSections(ctx, tx, c, out.Repository, d.sections); err != nil {
 		return Stored{}, err
 	}
 	if err := s.recordTerms(ctx, tx, qs, c, &out, terms); err != nil {
