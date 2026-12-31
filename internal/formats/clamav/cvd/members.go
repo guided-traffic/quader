@@ -37,8 +37,18 @@ type Bounds struct {
 	Deadline time.Duration
 }
 
-// DefaultBounds are the bounds of R-MAL-033: 1,000 entries and 2 GiB decompressed.
+// DefaultBounds are the bounds of R-MAL-033: 1,000 entries, 2 GiB decompressed and five minutes.
 func DefaultBounds() Bounds { return Bounds{Entries: 1000, Bytes: 2 << 30, Deadline: 5 * time.Minute} }
+
+// context gives a read its time, that of [DefaultBounds] where b has none. It may lie past the time an archive's inspection has by default:
+// the read keeps no member, and no client waits for it (Q-CLAMAV-20).
+func (b Bounds) context(ctx context.Context) (context.Context, context.CancelFunc) {
+	d := b.Deadline
+	if d <= 0 {
+		d = DefaultBounds().Deadline
+	}
+	return untrusted.PassContext(ctx, d)
+}
 
 // Archive is what a read of a container's archive found.
 type Archive struct {
@@ -84,8 +94,8 @@ func ReadMembers(ctx context.Context, archive io.Reader, b Bounds) (Archive, err
 	if b.Entries <= 0 || b.Bytes <= 0 {
 		b = DefaultBounds()
 	}
-	l := untrusted.Limits{Entries: b.Entries, StreamBytes: b.Bytes, UncompressedBytes: 1 << 20, ManifestEntryBytes: 1 << 20, Deadline: b.Deadline}
-	ctx, cancel := untrusted.DefaultLimits().Tighten(l).Context(ctx)
+	l := untrusted.Limits{Entries: b.Entries, StreamBytes: b.Bytes, UncompressedBytes: 1 << 20, ManifestEntryBytes: 1 << 20}
+	ctx, cancel := b.context(ctx)
 	defer cancel()
 	br := bufio.NewReader(archive)
 	var opts []untrusted.TarOption

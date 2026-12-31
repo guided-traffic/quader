@@ -12508,3 +12508,11 @@ Web unit, `upstream-registry.spec.ts`: four cases with the fakes, 0.2 s together
 `make ui-layout-test`, `folds.spec.ts` on the second development machine (`darwin/arm64`) [V]: four regions stopped at a quarter of their motion and one
 open, in Chromium, Firefox and WebKit. 15 cases, 1.1 s of test time together, a page of 16 paragraphs at most. The leg `ui-layout-fixtures`
 gains about 1 s; no other leg gains any.
+
+## 771. What the time of ClamAV's member list adds (SRF-MEMBERLISTTIME-1, 2026-12-31)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/clamav/cvd` | `TestR_CLAMAV_003_TheTimeOfTheMembersRead`: the deadline a read gets, read and not waited for | under 0.01 s | literals | none measurable |
+
+With 25 formats the same: the read is ClamAV's alone.

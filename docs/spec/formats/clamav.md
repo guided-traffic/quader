@@ -151,13 +151,15 @@ Everything the container and its signature file hold, stored per version in `cla
 | state | the format's rows | **In use**, **Previous** (the set before it, which a put-back needs), **Superseded** (stored until the cleanup), **Files removed** (history) |
 | times | stored at, files removed at | |
 
+- The members are read within five minutes, not within the 30 s an archive's inspection has by default
+  ([Q-CLAMAV-20](#q-clamav-20--the-members-of-a-container-are-read-within-five-minutes)).
 - A member list that the bounds of R-MAL-033 cut short says "Members not read: the container holds more than the bounds allow." and the
   version is stored all the same: its signature verified it.
 - Nothing of a version is a secret, and nothing of it is markup: names and texts are shown as text.
 
 Acceptance criteria: unit (`internal/formats/clamav`, under a second, containers of hundreds of bytes written by the test): the header's
 fields, the level table's boundary and its "newer than" case, a member list from a test container's index with line counts, the cut list
-past the bounds; web unit (R-UI-194's spec): **Outdated** on a `daily` past 7 days and not at 7, never on `main` or `bytecode`.
+past the bounds, the time of the read (`TestR_CLAMAV_003_TheTimeOfTheMembersRead`); web unit (R-UI-194's spec): **Outdated** on a `daily` past 7 days and not at 7, never on `main` or `bytecode`.
 
 ## The endpoint
 
@@ -814,6 +816,24 @@ to write the repository, which has no upload route.
 
 **Choice:** (a). **Applied in the spec:** R-CLAMAV-001. Code: `nameIn` of
 [ownership.go](../../../internal/authz/ownership.go).
+
+### Q-CLAMAV-20 · The members of a container are read within five minutes
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-MEMBERLISTTIME-1) — selected from the options below; it stands
+until the owner objects. Built: `Bounds` of [members.go](../../../internal/formats/clamav/cvd/members.go), `PassContext` of
+[bounded.go](../../../internal/formats/untrusted/bounded.go). Test: unit `TestR_CLAMAV_003_TheTimeOfTheMembersRead`.
+
+Context: a container's archive is read to its end for the size, the digest and the lines of every member, up to 2 GiB decompressed. The
+time an archive's inspection has by default, 30 s, is meant for an upload a client waits for.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A time of its own, five minutes, for this pass alone (chosen)** | The member list of a large database is read on a busy worker too; the other bounds stay | One run of the database task may work on one archive for minutes |
+| (b) The default of 30 s | One time for every archive | A `.cvd` that takes longer is stored without its members, and a `.cld` is not taken at all |
+| (c) A configuration key | An operator may choose | A setting for a time nobody would look for |
+
+**Choice:** (a). The database task is a job no client waits for, and it keeps nothing of a member but its facts. A wait for room in the memory of the process does not count ([architecture.md](../architecture.md) R-ARCH-028).
+**Applied in the spec:** R-CLAMAV-003; [malware-scanning.md](../malware-scanning.md) R-MAL-033.
 
 ## What this does not cover
 

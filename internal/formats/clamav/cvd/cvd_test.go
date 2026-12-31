@@ -125,6 +125,28 @@ func TestR_MAL_033_AContainerPastTheBoundsIsReadWithoutMembers(t *testing.T) {
 	}
 }
 
+// TestR_CLAMAV_003_TheTimeOfTheMembersRead: a read of the members has the five minutes of its bounds, which is more than the time an
+// archive's inspection has by default, a shorter time where its bounds say one, and the default's where they say none (Q-CLAMAV-20). It
+// reads the deadline and waits for nothing. Microseconds.
+func TestR_CLAMAV_003_TheTimeOfTheMembersRead(t *testing.T) {
+	for name, c := range map[string]struct {
+		b    cvd.Bounds
+		want time.Duration
+	}{
+		"the default":        {cvd.DefaultBounds(), 5 * time.Minute},
+		"a shorter time":     {cvd.Bounds{Entries: 1, Bytes: 1, Deadline: 2 * time.Second}, 2 * time.Second},
+		"bounds without one": {cvd.Bounds{Entries: 1, Bytes: 1}, 5 * time.Minute},
+	} {
+		start := time.Now()
+		ctx, cancel := cvd.ReadContext(t.Context(), c.b)
+		end, ok := ctx.Deadline()
+		cancel()
+		if !ok || end.Before(start.Add(c.want)) || end.After(time.Now().Add(c.want)) {
+			t.Errorf("%s: the read ends after %s (%t), want %s", name, end.Sub(start), ok, c.want)
+		}
+	}
+}
+
 // TestR_CLAMAV_003_TheDetachedSignatureIsCountedNotParsed: a detached signature file counts its lines after #clamsign-1.0; one without
 // that first line, or above 64 KiB, is refused (R-CLAMAV-003, R-MAL-033). Milliseconds.
 func TestR_CLAMAV_003_TheDetachedSignatureIsCountedNotParsed(t *testing.T) {

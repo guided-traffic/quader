@@ -47,7 +47,7 @@ product declares and the malware scanning's database task writes in process. The
 | [signatures.go](../../internal/formats/clamav/signatures.go) | `Signatures`: none, with the reason that a container's signature is ClamAV's file format, checked by the import ([Q-SIG-96](../spec/signatures.md#q-sig-96--the-clamav-definitions-declare-no-signature-their-containers-signature-is-the-imports)) |
 | [view.go](../../internal/formats/clamav/view.go) | The package view: `Compare` as integers, `Stored`, `Describe` with `Metadata` (R-CLAMAV-003, R-CLAMAV-007) |
 | [setup.go](../../internal/formats/clamav/setup.go), [guide/](../../internal/formats/clamav/guide/) | The snippets of `freshclam` and its guide (R-CLAMAV-006) |
-| [cvd/](../../internal/formats/clamav/cvd/) | A leaf: the header of a container (`ParseHeader`, every field), the names (`Container`, `Sign`, `SignName`), the table of functionality levels (`LevelOf`), the member list of an archive (`ReadMembers`, `DefaultBounds`), the count of a detached signature (`SignatureCount`) |
+| [cvd/](../../internal/formats/clamav/cvd/) | A leaf: the header of a container (`ParseHeader`, every field), the names (`Container`, `Sign`, `SignName`), the table of functionality levels (`LevelOf`), the member list of an archive (`ReadMembers`, `DefaultBounds`, five minutes for the read), the count of a detached signature (`SignatureCount`) |
 | [cvd/cvdtest/](../../internal/formats/clamav/cvd/cvdtest/) | Containers of a few hundred bytes for the tests: every header field, the archive's MD5 in field 6, an index |
 | [rows/](../../internal/formats/clamav/rows/) | The values of the data port |
 | [internal/formatdata/clamav](../../internal/formatdata/clamav/store.go) | The data port over `clamav_version` (migrations [00094_clamav.sql](../../internal/meta/postgres/migrations/00094_clamav.sql) and [00181_clamav_cld.sql](../../internal/meta/postgres/migrations/00181_clamav_cld.sql), statements in [clamav.sql](../../internal/meta/postgres/queries/clamav.sql)) and the methods of the database task |
@@ -261,7 +261,7 @@ state in the answers of the list and the item.
 
 | Test | Tier | Time | Data |
 |---|---|---|---|
-| [cvd_test.go](../../internal/formats/clamav/cvd/cvd_test.go): the header, the level table, the members, the bounds, the detached signature | unit | milliseconds | containers of hundreds of bytes |
+| [cvd_test.go](../../internal/formats/clamav/cvd/cvd_test.go): the header, the level table, the members, the bounds, the time of the read, the detached signature | unit | milliseconds | containers of hundreds of bytes |
 | [conformance_test.go](../../internal/formats/clamav/conformance_test.go): the kit with exactly six skips | unit | milliseconds | the same |
 | [format_test.go](../../internal/formats/clamav/format_test.go): the descriptor, the refusals of a system-only format, the routes, the version in use, `WriteError`'s table, the snippet, the view, the refused commits | unit | milliseconds | the same |
 | `TestR_UI_194_StatesComeFromTheFormatsMetadataInOneRead` ([view_test.go](../../internal/packages/view/view_test.go)): `include=state` | unit | milliseconds | none |

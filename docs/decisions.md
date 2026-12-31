@@ -20465,10 +20465,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CLAMAV
 
-19 questions on [spec/formats/clamav.md](spec/formats/clamav.md).
+20 questions on [spec/formats/clamav.md](spec/formats/clamav.md).
 
 <details>
-<summary>Q-CLAMAV: 19 questions</summary>
+<summary>Q-CLAMAV: 20 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20491,6 +20491,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CLAMAV-17](spec/formats/clamav.md#q-clamav-17--a-commit-without-its-metadata-is-refused) | A commit without its metadata is refused | Decided by the development agent | (a) `OnCommit` refuses a commit at a path outside the layout and one without the payload of its kind (`rows.Container`, `rows.Signature`) whose database and version agree with the path | — |
 | [Q-CLAMAV-18](spec/formats/clamav.md#q-clamav-18--the-guide-names-the-endpoints-on-which-a-certificate-reads-the-repository-now) | The guide names the endpoints on which a certificate reads the repository now | Decided by the development agent | (a) A field `GuideData.CertificateURLs`: the registry URL on every endpoint with `auth.client_certificates` on which a certificate subject reads the repository now, asked of the decision point | [ADR-232](#adr-232--the-guide-data-names-the-addresses-on-which-a-client-certificate-reads-the-repository) |
 | [Q-CLAMAV-19](spec/formats/clamav.md#q-clamav-19--a-system-only-format-has-no-package-ownership) | A system-only format has no package ownership | Decided by the development agent | (a) Ownership does not exist on a system-only format: the owner operations answer as for a format without package names (404 for a caller who manages the repository, the refusal of the change for every other) | — |
+| [Q-CLAMAV-20](spec/formats/clamav.md#q-clamav-20--the-members-of-a-container-are-read-within-five-minutes) | The members of a container are read within five minutes | Decided by the development agent on 2026-12-31 | (a). | — |
 
 </details>
 
