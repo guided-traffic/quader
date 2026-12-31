@@ -11941,3 +11941,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | a state more of `admin-ci-mapping-terraform`, in German too, and of `repository-npm-virtual-details` | about 5 s each [I] | none, answered in the browser | the legs of `ui-layout` that hold the screens about 15 s |
 
 With 25 formats the same: one function chooses the host, by the route family.
+
+## 718. What the removal of examined versions by the stored settings adds (SRF-EXAMINEDRETENTIONREAD-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `cleanup` | `TestR_CUR_016_TheRemovalGoesByWhatIsStored`: six runs of the clean-up over the database, beside an installation and one replica | 2.2 s, nearly all of it the installation and the replica | three files of one byte, as rows | 2.2 s, in the leg of `cleanup` |
+| Integration, `cleanup` | two steps more in `TestR_REPO_046_TheCacheCleanupRemovesTheDocumentsNoClientUsed` | below 0.1 s | none | none measurable |
+
+No client and no end-to-end case. With 25 formats the same.

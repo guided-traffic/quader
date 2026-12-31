@@ -8,11 +8,14 @@ import (
 	"crypto/sha1" //nolint:gosec // the blob row's sha1 column
 	"crypto/sha256"
 	"crypto/sha512"
+	"sync"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/remotecache"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -40,7 +43,8 @@ func (o openBatch) OnDocumentsRemoved(ctx context.Context, tx meta.Tx, repo item
 
 // aChangedPeriodHoldsForTheNextBatch: a save that gives a remote a longer period while remote-cache-cleanup removes a batch
 // of its files, or of its metadata entries, waits for that batch and holds for the next one: the run removes nothing more in the
-// repository and names it under held. Three files and three entries of one byte written into the database.
+// repository and names it under held; so it is where the repository is marked for deletion between two batches. Three files and three
+// entries of one byte written into the database.
 func aChangedPeriodHoldsForTheNextBatch(t *testing.T, e *env, db meta.Runner) {
 	body := []byte("x")
 	s1, s2, s5, s512 := sha1.Sum(body), sha256.Sum256(body), md5.Sum(body), sha512.Sum512(body) //nolint:gosec // blob columns
@@ -95,4 +99,46 @@ func aChangedPeriodHoldsForTheNextBatch(t *testing.T, e *env, db meta.Runner) {
 		t.Errorf("%+v, %v, %d files left: want the one removed whose batch the save waited for", res, err, n)
 	}
 	left(res)
+	// A repository marked for deletion between two batches: its deletion removes the rest.
+	period(48)
+	var once sync.Once
+	res, err = run(func() error {
+		once.Do(func() { e.st.Exec(`UPDATE repositories SET lifecycle = 'deleting' WHERE key = 'npm-short'`) })
+		return nil
+	})
+	if n := e.st.Number(files); err != nil || res.Removed != 1 || n != 1 {
+		t.Errorf("%+v, %v, %d files left: want the one removed whose batch began before the repository was marked", res, err, n)
+	}
+	left(res)
+}
+
+// aRepositoryThatGoesHasNoRetention: what the removals of maven-sweep and oci-sweep read of a repository's retention is there while the
+// repository is active and not once it is marked for deletion. The statements alone, no data.
+func aRepositoryThatGoesHasNoRetention(t *testing.T, e *env, db meta.Runner) {
+	e.st.Repository("jars", "local", "maven", `{"maven":{"snapshotBuildSweep":true}}`)
+	settings := func() (n int) {
+		t.Helper()
+		id := func(key string) int64 { return e.st.Number(`SELECT id FROM repositories WHERE key = $1`, key) }
+		if err := db.InTx(context.Background(), func(tx meta.Tx) error {
+			ptx, _ := postgres.Unwrap(tx)
+			qs := q.New(ptx)
+			jars, err := qs.MavenSweepSetting(context.Background(), id("jars"))
+			if err != nil {
+				return err
+			}
+			images, err := qs.OCIUntaggedSetting(context.Background(), id("images"))
+			n = len(jars) + len(images)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := settings(); n != 2 {
+		t.Errorf("%d retentions of the two active repositories, want 2", n)
+	}
+	e.st.Exec(`UPDATE repositories SET lifecycle = 'deleting' WHERE key IN ('jars', 'images')`)
+	if n := settings(); n != 0 {
+		t.Errorf("%d retentions of the two repositories marked for deletion, want none", n)
+	}
 }

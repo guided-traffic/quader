@@ -17528,6 +17528,7 @@ creates is in no row the save reads.
 | Fill whose documents are checked with settings; fill or renewal of a format with a `NameServer`, and RPM's record of a root ([Q-REPO-85600](repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)) | **the settings shared**, the row `FOR KEY SHARE`, the entry or the root |
 | A removal of `maven-sweep` or `oci-sweep` ([Q-ARCH-114060](#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)) | the package's row, **the settings shared**, for the installation's OCI retention its row `FOR SHARE`, the files |
 | A batch of `remote-cache-cleanup` | **the settings shared**, the files or the entries |
+| A removal of `remote-examination-cleanup` | **the settings shared**, the version's examination row, the files |
 | Update, delete of a local or remote repository, retiring a well-known one | for a virtual repository, and for the delete of one that a virtual repository lists, `(4, 1)` and the repository locks (5); the project; **the settings exclusively**; the row `FOR NO KEY UPDATE` |
 | Several repositories of the project `upstream` | the project, **the settings of all exclusively**, their rows `FOR NO KEY UPDATE`, each in id order |
 | Delete of a virtual repository | as an update, the row `FOR UPDATE`: it removes the row, for which every key share has to end |
@@ -17594,9 +17595,10 @@ the queries of every format, and each new format brings more.
 
 Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until the owner objects.
 
-Context: three runs remove for good by a retention a person sets on a repository: `maven-sweep`
-([formats/maven.md](formats/maven.md) R-MVN-009), the untagged manifests of `oci-sweep` ([formats/oci.md](formats/oci.md) R-OCI-018) and
-`remote-cache-cleanup` ([storage.md](storage.md) R-STOR-045). A run takes many transactions, and a save can come between two of them.
+Context: four runs remove for good by a retention a person sets on a repository: `maven-sweep`
+([formats/maven.md](formats/maven.md) R-MVN-009), the untagged manifests of `oci-sweep` ([formats/oci.md](formats/oci.md) R-OCI-018),
+`remote-cache-cleanup` ([storage.md](storage.md) R-STOR-045) and `remote-examination-cleanup`
+([remote-curation.md](remote-curation.md) R-CUR-016). A run takes many transactions, and a save can come between two of them.
 
 **1. How a removal is ordered with a save.**
 
@@ -17625,20 +17627,29 @@ when the removal commits.
   ([H-5221](../security/oci-content.md#h-5221--the-first-save-of-the-installations-untagged-retention-is-not-ordered-with-a-removal-in-flight)).
   A value the configuration declares does not change while the process runs and is not read again.
 - `oci-sweep` still sets and clears its marks and sweeps the layers no manifest references: neither goes by the retention.
+- `remote-examination-cleanup` takes one version per transaction, so it leaves that version and goes on with the next. It holds the
+  version's examination row too, which a rule of the package or the version that comes to deliver it removes, and compares the revision of
+  the rules with the one it read: a section rule's write removes at most 100,000 rows.
+- A repository that is marked for deletion has no retention any more: a run leaves it to the deletion.
 - A removal that holds the package's row and then asks for the settings takes them in the order of a first publish. Where a save waits
   between a writer that holds a file's row and a removal that needs it, PostgreSQL's deadlock check decides, as for the steps of
-  Q-ARCH-97070.
+  Q-ARCH-97070, and between a person's discard, which takes a version's files before its examination row, and the clean-up of the same version.
+  The transaction that is ended runs again, up to three times; a person's request that still does not get through answers
+  `503 unavailable` with `Retry-After`.
 - A dry run removes nothing and takes no lock. A wait for the settings that ends in the database's error fails that version of
   `maven-sweep`, that image name of `oci-sweep` or that repository of `remote-cache-cleanup`; the run goes on with the next one, fails
-  at its end, and the queue runs it again.
+  at its end, and the queue runs it again. `remote-examination-cleanup` ends at it and keeps what it did; its next scheduled
+  run takes the rest.
 
-**Applied in the spec:** R-ARCH-017, Q-ARCH-97070, R-MVN-009, R-OCI-018, R-STOR-045, R-REPO-046. Code: `sweptRepo.unchanged` in
+**Applied in the spec:** R-ARCH-017, Q-ARCH-97070, R-MVN-009, R-OCI-018, R-STOR-045, R-REPO-046, R-CUR-016. Code: `sweptRepo.unchanged` in
 [maven/sweep.go](../../internal/formatdata/maven/sweep.go), `untaggedRepo.unchanged` in
 [oci/sweep_untagged.go](../../internal/formatdata/oci/sweep_untagged.go), `Cleaner.batch` in
-[cleanup.go](../../internal/remotecache/cleanup.go). Tests: `TestR_MVN_009_AChangedRetentionIsNotTheRuns`,
+[cleanup.go](../../internal/remotecache/cleanup.go), `Service.stillDue` for `Service.cleanupRow` in
+[retention.go](../../internal/remotecuration/retention/retention.go). Tests: `TestR_MVN_009_AChangedRetentionIsNotTheRuns`,
 `TestR_OCI_018_AChangedRetentionIsNotTheRuns`, `TestR_STOR_045_AChangedPeriodIsNotTheRuns` (unit); a case each of
 `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (area `mavenlocal`), `TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest`
-(area `ocilocal`) and `TestR_REPO_046_TheCacheCleanupRemovesTheDocumentsNoClientUsed` (area `cleanup`).
+(area `ocilocal`) and `TestR_REPO_046_TheCacheCleanupRemovesTheDocumentsNoClientUsed` (area `cleanup`), and
+`TestR_CUR_016_TheRemovalGoesByWhatIsStored` (area `cleanup`).
 
 ### Q-ARCH-1129 · The Terraform provider builds its own HTTP client
 

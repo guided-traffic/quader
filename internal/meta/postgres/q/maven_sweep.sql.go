@@ -121,12 +121,13 @@ const mavenSweepSetting = `-- name: MavenSweepSetting :many
 SELECT COALESCE(CASE WHEN (r.config -> 'maven' ->> 'snapshotBuildRetentionDays') ~ '^[0-9]{1,4}$'
                      THEN (r.config -> 'maven' ->> 'snapshotBuildRetentionDays')::int END, 0)::int AS retention_days
 FROM repositories r
-WHERE r.id = $1::bigint AND r.format = 'maven' AND r.class = 'local'
+WHERE r.id = $1::bigint AND r.format = 'maven' AND r.class = 'local' AND r.lifecycle = 'active'
   AND r.config -> 'maven' -> 'snapshotBuildSweep' = 'true'::jsonb
 `
 
-// The window in days of one repository that sweeps, as MavenSweepRepositories reads it; no row for one that does not. A removal reads it in
-// the statement after it shared the lock of the repository's settings (cluster.LockSettings), so it is the saved one to the commit.
+// The window in days of one repository that sweeps, as MavenSweepRepositories reads it; no row for one that does not or that is being
+// deleted. A removal reads it in the statement after it shared the lock of the repository's settings (cluster.LockSettings), so it is the
+// saved one to the commit.
 func (q *Queries) MavenSweepSetting(ctx context.Context, repoID int64) ([]int32, error) {
 	rows, err := q.db.Query(ctx, mavenSweepSetting, repoID)
 	if err != nil {

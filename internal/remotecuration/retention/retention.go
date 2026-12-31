@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -334,8 +335,8 @@ const minRetentionDays = 1
 // examination rows older than a day in batches of 1,000, the oldest first, keyed so that a row that stays (younger than its
 // repository's days) is passed and not read again in the run; a row whose version the rules deliver now goes without an eviction
 // (Q-CUR-142); a row older than its repository's days whose version they still do not deliver is discarded with the actor
-// system:examination-cleanup, each version in a transaction of its own, so that a run that stops keeps what it did. Then it removes the
-// request entries without an asker after requestRetention.
+// system:examination-cleanup, each version in a transaction of its own that goes by what is stored then ([Service.stillDue]), so that a run
+// that stops keeps what it did. Then it removes the request entries without an asker after requestRetention.
 func (s *Service) Cleanup(ctx context.Context, requestRetention time.Duration) (CleanupResult, error) {
 	var res CleanupResult
 	now := s.o.Now()
@@ -405,14 +406,13 @@ func (s *Service) cleanupRow(ctx context.Context, row q.RemoteExaminationsOlderR
 			return err
 		})
 	}
-	days := st.Delivery.ExaminedRetentionDays
-	if days < minRetentionDays {
-		days = repository.DefaultExaminedRetentionDays
-	}
-	if !row.FetchedAt.Time.Before(now.Add(-time.Duration(days) * 24 * time.Hour)) {
+	if !pastDays(row.FetchedAt.Time, st.Delivery.ExaminedRetentionDays, now) {
 		return nil
 	}
 	return s.o.Runner.InTx(ctx, func(tx meta.Tx) error {
+		if ok, err := s.stillDue(ctx, tx, row, repo, now); err != nil || !ok {
+			return err
+		}
 		out, err := s.DiscardTx(ctx, tx, repo, Caller{Actor: CleanupActor}, Subject{Name: row.Name, Version: row.Version}, CauseRetention)
 		if errs.KindOf(err) == errs.Conflict {
 			return nil // delivered meanwhile
@@ -424,6 +424,39 @@ func (s *Service) cleanupRow(ctx context.Context, row q.RemoteExaminationsOlderR
 		res.Files += out.Files
 		return nil
 	})
+}
+
+// pastDays says whether what was fetched for examination at fetched is older than days, the repository's own or the default for none.
+func pastDays(fetched time.Time, days int, now time.Time) bool {
+	if days < minRetentionDays {
+		days = repository.DefaultExaminedRetentionDays
+	}
+	return fetched.Before(now.Add(-time.Duration(days) * 24 * time.Hour))
+}
+
+// stillDue says whether the removal the run chose by repo, its snapshot of the repository, holds by what is stored (Q-ARCH-114060). It
+// shares the lock of the repository's settings to the end of the transaction, so a save that comes later waits, and holds the version's
+// examination row, so the rule of the package or the version that comes to deliver it does. False leaves the version to the next run:
+// another revision of the rules than the run decided by, another mode, days it is not older than, or no row, which a rule that delivers the
+// version, a discard or the deletion of the repository leaves.
+func (s *Service) stillDue(ctx context.Context, tx meta.Tx, row q.RemoteExaminationsOlderRow, repo repository.Repository, now time.Time) (bool, error) {
+	if err := cluster.LockSettings(ctx, tx, []int64{row.RepoID}, false, "The settings of the repository are being changed"); err != nil {
+		return false, err
+	}
+	qs, err := queries(tx)
+	if err != nil {
+		return false, err
+	}
+	held, err := qs.RemoteExaminationHold(ctx, q.RemoteExaminationHoldParams{RepoID: row.RepoID, Name: row.Name, Version: row.Version})
+	if err != nil || len(held) == 0 {
+		return false, err
+	}
+	mode := held[0].Mode
+	if mode == "" {
+		mode = repository.DefaultDeliverySettings().Mode
+	}
+	set := repo.Delivery()
+	return held[0].DeliveryRulesRevision == set.Revision() && mode == string(set.Mode()) && pastDays(held[0].FetchedAt.Time, int(held[0].RetentionDays), now), nil
 }
 
 // pruneRequests removes the request entries nobody asks in any more, in batches.

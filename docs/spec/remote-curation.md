@@ -1697,7 +1697,10 @@ CREATE INDEX remote_examinations_age ON remote_examinations (fetched_at);
 - **Removal after a time without a decision:** the task `remote-examination-cleanup` (daily, `0 4 * * *`, R-OPS-019) removes the stored
   files of every version whose examination row is older than the repository's `remote.delivery.examinedRetentionDays` (30 by default, 1
   to 365) and that the rules still do not deliver. It writes the same event with the actor `system:examination-cleanup`, in batches of
-  1,000, each version in a transaction of its own so that a run that stops keeps what it did. It also drops the rows of versions the rules
+  1,000, each version in a transaction of its own so that a run that stops keeps what it did. The removing transaction shares the lock of
+  the repository's settings and holds the examination row, so a longer time, a changed mode or an allow that was saved before it holds for
+  it; a version whose repository's rules changed since the run read them is left to the next run
+  ([Q-ARCH-114060](architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)). It also drops the rows of versions the rules
   deliver now without removing anything (Q-CUR-142), and removes the request entries without an asker after
   `proxy.delivery.request_retention` (R-CUR-015). It removes content, so it is mutating: it does not run in read-only maintenance mode
   (R-OPS-024).
@@ -1712,6 +1715,8 @@ Acceptance criteria:
 
 - Integration (area `npm`, `TestR_CUR_016_…`, about 2 s, a test clock): an examined version older than the days is removed by the task and
   its event recorded; a delivered one stays; a discard records the journal entry, and its replay unit evicts a restored copy.
+- Integration (area `cleanup`, `TestR_CUR_016_TheRemovalGoesByWhatIsStored`): the run keeps a version whose stored days, mode or examination
+  row say so when it removes.
 
 ### R-CUR-017 · Future versions, and the mirror
 Priority: **P1** · Covers: quader-only

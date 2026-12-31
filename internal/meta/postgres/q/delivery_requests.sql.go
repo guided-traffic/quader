@@ -731,6 +731,59 @@ func (q *Queries) RemoteExaminationDelete(ctx context.Context, arg RemoteExamina
 	return result.RowsAffected(), nil
 }
 
+const remoteExaminationHold = `-- name: RemoteExaminationHold :many
+SELECT x.fetched_at, r.delivery_rules_revision, COALESCE(r.config -> 'remote' -> 'delivery' ->> 'mode', '')::text AS mode,
+       COALESCE(CASE WHEN (r.config -> 'remote' -> 'delivery' ->> 'examinedRetentionDays') ~ '^[0-9]{1,4}$'
+                     THEN (r.config -> 'remote' -> 'delivery' ->> 'examinedRetentionDays')::int END, 0)::int AS retention_days
+  FROM remote_examinations x
+  JOIN repositories r ON r.id = x.repo_id
+ WHERE x.repo_id = $1::bigint AND x.name = $2::text AND x.version = $3::text
+   AND r.class = 'remote' AND r.lifecycle = 'active'
+   FOR UPDATE OF x
+`
+
+type RemoteExaminationHoldParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+type RemoteExaminationHoldRow struct {
+	FetchedAt             pgtype.Timestamptz
+	DeliveryRulesRevision int64
+	Mode                  string
+	RetentionDays         int32
+}
+
+// The examination row of one version, held to the end of the transaction, with the revision of the repository's rules, and the delivery
+// mode and the days of the examined content as the repository has them stored (” and 0 for what the document leaves out). The retention's removal reads it in the statement after it
+// shared the lock of the repository's settings (cluster.LockSettings). No row: a rule that delivers the version, a discard or a decline
+// removed it, or the repository goes.
+func (q *Queries) RemoteExaminationHold(ctx context.Context, arg RemoteExaminationHoldParams) ([]RemoteExaminationHoldRow, error) {
+	rows, err := q.db.Query(ctx, remoteExaminationHold, arg.RepoID, arg.Name, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RemoteExaminationHoldRow{}
+	for rows.Next() {
+		var i RemoteExaminationHoldRow
+		if err := rows.Scan(
+			&i.FetchedAt,
+			&i.DeliveryRulesRevision,
+			&i.Mode,
+			&i.RetentionDays,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const remoteExaminationMakeDue = `-- name: RemoteExaminationMakeDue :exec
 INSERT INTO remote_examinations (repo_id, name, version, fetched_at)
 VALUES ($1::bigint, $2::text, $3::text, to_timestamp(0))
@@ -857,7 +910,7 @@ type RemoteExaminationsOlderRow struct {
 }
 
 // One batch of the examination rows fetched before a time, the oldest first, after the keyset of the previous batch (the retention
-// task of R-CUR-016, which reads each repository's days from its snapshot).
+// task of R-CUR-016, which chooses by each repository's days in its snapshot and removes by RemoteExaminationHold).
 func (q *Queries) RemoteExaminationsOlder(ctx context.Context, arg RemoteExaminationsOlderParams) ([]RemoteExaminationsOlderRow, error) {
 	rows, err := q.db.Query(ctx, remoteExaminationsOlder,
 		arg.BeforeUs,

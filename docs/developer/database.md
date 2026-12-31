@@ -672,8 +672,10 @@ The locks of the row of `repositories`:
   repository's row, then deletes the mirror's names and the upstream's wait (`mirror.Readdress`). It waits at most for one write of a running
   pass, which holds `mirror_state` and asks for no more than the key share of the repository, so neither closes a cycle.
 - **A run that removes by the repository's retention** (`maven-sweep`, the untagged manifests of `oci-sweep`, `remote-cache-cleanup`) shares
-  `(9, id)` in every removing transaction and reads the retention again in the next statement; where it changed, the run leaves the
-  repository ([Q-ARCH-114060](../spec/architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)).
+  `(9, id)` in every removing transaction and reads the retention again in the next statement; where it changed, or the repository is
+  marked for deletion, the run leaves the repository. `remote-examination-cleanup` does the same for each version it removes, holds the
+  version's examination row (`RemoteExaminationHold`), compares the revision of the rules and leaves that version alone
+  ([Q-ARCH-114060](../spec/architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)).
 - **The repository before its names.** The removal of a repository takes its row, then by the cascade the rows that name it, its
   packages among them, then the ownership rows of its domain (`OwnershipHook.OnRemoved`,
   [Q-AUTHZ-33690](../spec/authorization.md#q-authz-33690--the-removal-of-a-repository-clears-its-ownership-rows-after-the-row-has-gone)).

@@ -14,12 +14,13 @@ WHERE r.format = 'maven' AND r.class = 'local' AND r.config -> 'maven' -> 'snaps
 ORDER BY r.id;
 
 -- name: MavenSweepSetting :many
--- The window in days of one repository that sweeps, as MavenSweepRepositories reads it; no row for one that does not. A removal reads it in
--- the statement after it shared the lock of the repository's settings (cluster.LockSettings), so it is the saved one to the commit.
+-- The window in days of one repository that sweeps, as MavenSweepRepositories reads it; no row for one that does not or that is being
+-- deleted. A removal reads it in the statement after it shared the lock of the repository's settings (cluster.LockSettings), so it is the
+-- saved one to the commit.
 SELECT COALESCE(CASE WHEN (r.config -> 'maven' ->> 'snapshotBuildRetentionDays') ~ '^[0-9]{1,4}$'
                      THEN (r.config -> 'maven' ->> 'snapshotBuildRetentionDays')::int END, 0)::int AS retention_days
 FROM repositories r
-WHERE r.id = sqlc.arg(repo_id)::bigint AND r.format = 'maven' AND r.class = 'local'
+WHERE r.id = sqlc.arg(repo_id)::bigint AND r.format = 'maven' AND r.class = 'local' AND r.lifecycle = 'active'
   AND r.config -> 'maven' -> 'snapshotBuildSweep' = 'true'::jsonb;
 
 -- name: MavenSweepVersions :many

@@ -69,6 +69,7 @@ var settingsReaders = map[string][]reading{
 	// The remote's cache, delivery and downloads.
 	"ProxyRepositoryKeyShare":         {{afterLock, "fetcher.holdRepository, Store.PutRemoteRoot"}},
 	"RemoteCacheRetention":            {{afterLock, "Cleaner.batch"}, {job, "remote-cache-cleanup"}},
+	"RemoteExaminationHold":           {{afterLock, "Service.stillDue"}},
 	"DeliveryRulesRaiseRevisionMode":  {{rowShare, "SwitchTx, AllowStoredTx"}},
 	"RemoteCacheDeletable":            {{rowShare, "remotecache.Deleter.Delete"}},
 	"UpstreamDownloadRepositoryNames": {{serving, "the list of downloads"}},

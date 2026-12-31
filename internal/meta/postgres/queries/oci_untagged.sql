@@ -17,12 +17,12 @@ ORDER BY r.id;
 
 -- name: OCIUntaggedSetting :many
 -- The own retention in days of one local OCI repository, as OCIUntaggedRepositories reads it (0 for the installation's value); no row when
--- the repository is gone. A removal reads it in the statement after it shared the lock of the repository's settings
+-- the repository is gone or being deleted. A removal reads it in the statement after it shared the lock of the repository's settings
 -- (cluster.LockSettings), so it is the saved one to the commit.
 SELECT COALESCE(CASE WHEN (r.config -> 'oci' ->> 'untaggedManifestRetentionDays') ~ '^[0-9]{1,4}$'
                      THEN (r.config -> 'oci' ->> 'untaggedManifestRetentionDays')::int END, 0)::int AS retention_days
 FROM repositories r
-WHERE r.id = sqlc.arg(repo_id)::bigint AND r.format = 'oci' AND r.class = 'local';
+WHERE r.id = sqlc.arg(repo_id)::bigint AND r.format = 'oci' AND r.class = 'local' AND r.lifecycle = 'active';
 
 -- name: OCIUntaggedInstallation :many
 -- The administrator's retention of the installation (system_state) as JSON text, shared to the commit of the removal that reads it: a change

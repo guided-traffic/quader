@@ -91,4 +91,8 @@ func TestR_REPO_046_TheCacheCleanupRemovesTheDocumentsNoClientUsed(t *testing.T)
 		e := e.at(t)
 		aChangedPeriodHoldsForTheNextBatch(t, e, db)
 	})
+	t.Run("a repository marked for deletion has no retention", func(t *testing.T) {
+		e := e.at(t)
+		aRepositoryThatGoesHasNoRetention(t, e, db)
+	})
 }

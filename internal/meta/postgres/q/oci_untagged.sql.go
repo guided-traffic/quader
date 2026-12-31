@@ -404,11 +404,11 @@ const oCIUntaggedSetting = `-- name: OCIUntaggedSetting :many
 SELECT COALESCE(CASE WHEN (r.config -> 'oci' ->> 'untaggedManifestRetentionDays') ~ '^[0-9]{1,4}$'
                      THEN (r.config -> 'oci' ->> 'untaggedManifestRetentionDays')::int END, 0)::int AS retention_days
 FROM repositories r
-WHERE r.id = $1::bigint AND r.format = 'oci' AND r.class = 'local'
+WHERE r.id = $1::bigint AND r.format = 'oci' AND r.class = 'local' AND r.lifecycle = 'active'
 `
 
 // The own retention in days of one local OCI repository, as OCIUntaggedRepositories reads it (0 for the installation's value); no row when
-// the repository is gone. A removal reads it in the statement after it shared the lock of the repository's settings
+// the repository is gone or being deleted. A removal reads it in the statement after it shared the lock of the repository's settings
 // (cluster.LockSettings), so it is the saved one to the commit.
 func (q *Queries) OCIUntaggedSetting(ctx context.Context, repoID int64) ([]int32, error) {
 	rows, err := q.db.Query(ctx, oCIUntaggedSetting, repoID)

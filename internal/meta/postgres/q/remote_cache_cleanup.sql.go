@@ -99,13 +99,13 @@ const remoteCacheRetention = `-- name: RemoteCacheRetention :many
 SELECT COALESCE(CASE WHEN (r.config -> 'remote' -> 'cache' ->> 'unusedRetentionHours') ~ '^[0-9]{1,5}$'
                      THEN (r.config -> 'remote' -> 'cache' ->> 'unusedRetentionHours')::int END, 0)::int AS retention_hours
 FROM repositories r
-WHERE r.id = $1::bigint AND r.class = 'remote'
+WHERE r.id = $1::bigint AND r.class = 'remote' AND r.lifecycle = 'active'
 `
 
 // The task remote-cache-cleanup (storage.md R-STOR-045): the cached files and the metadata entries of a remote repository whose last use
 // is older than the repository's remote.cache.unusedRetentionHours.
 // The period in hours after which a remote repository's unused content is removed (remote.cache.unusedRetentionHours; 0 for none); no row
-// when the repository is gone. A run reads it when it starts with the repository, and each batch again in the statement after it shared the
+// when the repository is gone or being deleted. A run reads it when it starts with the repository, and each batch again in the statement after it shared the
 // lock of the repository's settings (cluster.LockSettings), so it is the saved one to the batch's commit.
 func (q *Queries) RemoteCacheRetention(ctx context.Context, repoID int64) ([]int32, error) {
 	rows, err := q.db.Query(ctx, remoteCacheRetention, repoID)

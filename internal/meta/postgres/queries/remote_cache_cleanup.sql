@@ -3,12 +3,12 @@
 
 -- name: RemoteCacheRetention :many
 -- The period in hours after which a remote repository's unused content is removed (remote.cache.unusedRetentionHours; 0 for none); no row
--- when the repository is gone. A run reads it when it starts with the repository, and each batch again in the statement after it shared the
+-- when the repository is gone or being deleted. A run reads it when it starts with the repository, and each batch again in the statement after it shared the
 -- lock of the repository's settings (cluster.LockSettings), so it is the saved one to the batch's commit.
 SELECT COALESCE(CASE WHEN (r.config -> 'remote' -> 'cache' ->> 'unusedRetentionHours') ~ '^[0-9]{1,5}$'
                      THEN (r.config -> 'remote' -> 'cache' ->> 'unusedRetentionHours')::int END, 0)::int AS retention_hours
 FROM repositories r
-WHERE r.id = sqlc.arg(repo_id)::bigint AND r.class = 'remote';
+WHERE r.id = sqlc.arg(repo_id)::bigint AND r.class = 'remote' AND r.lifecycle = 'active';
 
 -- name: RemoteCacheUnused :many
 -- The cached file items of a remote repository whose last use is before the cut-off, in path order after a cursor. The last use is the

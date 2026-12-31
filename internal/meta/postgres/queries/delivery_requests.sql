@@ -201,7 +201,7 @@ DELETE FROM remote_examinations
 
 -- name: RemoteExaminationsOlder :many
 -- One batch of the examination rows fetched before a time, the oldest first, after the keyset of the previous batch (the retention
--- task of R-CUR-016, which reads each repository's days from its snapshot).
+-- task of R-CUR-016, which chooses by each repository's days in its snapshot and removes by RemoteExaminationHold).
 SELECT x.repo_id, x.name, x.version, x.fetched_at
   FROM remote_examinations x
  WHERE x.fetched_at < to_timestamp(sqlc.arg(before_us)::bigint / 1000000.0)
@@ -210,6 +210,20 @@ SELECT x.repo_id, x.name, x.version, x.fetched_at
           sqlc.arg(after_version)::text)
  ORDER BY x.fetched_at, x.repo_id, x.name, x.version
  LIMIT sqlc.arg(max_rows)::int;
+
+-- name: RemoteExaminationHold :many
+-- The examination row of one version, held to the end of the transaction, with the revision of the repository's rules, and the delivery
+-- mode and the days of the examined content as the repository has them stored ('' and 0 for what the document leaves out). The retention's removal reads it in the statement after it
+-- shared the lock of the repository's settings (cluster.LockSettings). No row: a rule that delivers the version, a discard or a decline
+-- removed it, or the repository goes.
+SELECT x.fetched_at, r.delivery_rules_revision, COALESCE(r.config -> 'remote' -> 'delivery' ->> 'mode', '')::text AS mode,
+       COALESCE(CASE WHEN (r.config -> 'remote' -> 'delivery' ->> 'examinedRetentionDays') ~ '^[0-9]{1,4}$'
+                     THEN (r.config -> 'remote' -> 'delivery' ->> 'examinedRetentionDays')::int END, 0)::int AS retention_days
+  FROM remote_examinations x
+  JOIN repositories r ON r.id = x.repo_id
+ WHERE x.repo_id = sqlc.arg(repo_id)::bigint AND x.name = sqlc.arg(name)::text AND x.version = sqlc.arg(version)::text
+   AND r.class = 'remote' AND r.lifecycle = 'active'
+   FOR UPDATE OF x;
 
 -- name: RemoteExaminationMakeDue :exec
 -- The replay of a discard (R-CUR-016): the version's examination row is made due for the next retention run, which removes what is
