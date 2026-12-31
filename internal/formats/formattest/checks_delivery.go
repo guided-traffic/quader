@@ -252,6 +252,17 @@ func (r rulesRemote) Artifact(ctx context.Context, rq *formats.Request, p format
 	return r.RemoteFetcher.Artifact(ctx, rq, p, d, w)
 }
 
+// FetchOwn is held to the rules as Artifact is.
+func (r rulesRemote) FetchOwn(ctx context.Context, rq *formats.Request, p formats.Path, d formats.Digests, keep int64) ([]byte, error) {
+	if err := r.refusal(rq, p, rules.KindArtifact); err != nil {
+		return nil, err
+	}
+	if err := r.fileRefusal(ctx, rq, p); err != nil {
+		return nil, err
+	}
+	return r.RemoteFetcher.FetchOwn(ctx, rq, p, d, keep)
+}
+
 // delivery is check 23.
 func (r *run) delivery() {
 	fx := r.fx.Delivery

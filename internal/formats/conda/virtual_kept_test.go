@@ -174,6 +174,13 @@ func (r viewRemoteOf) Artifact(ctx context.Context, rq *formats.Request, p forma
 	return r.sourceRemote.Artifact(ctx, rq, p, want, w)
 }
 
+func (r viewRemoteOf) FetchOwn(ctx context.Context, rq *formats.Request, p formats.Path, want formats.Digests, keep int64) ([]byte, error) {
+	if err := r.called(rq, p.Path); err != nil {
+		return nil, err
+	}
+	return r.sourceRemote.FetchOwn(ctx, rq, p, want, keep)
+}
+
 // viewResolver plans the members the caller reads and states its read of each.
 type viewResolver struct {
 	formattest.Resolver

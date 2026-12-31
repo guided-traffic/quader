@@ -11087,3 +11087,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/ansible` | a publish and a fill refused at each charge | below 0.01 s | a collection of one module | none measurable |
 
 No integration and no end-to-end case.
+
+## 644. What a file a format fetches for itself adds (SRF-OWNFETCHCOUNT-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | `TestR_STOR_015_AFileTheFormatFetchesForItselfIsNobodysDownload`, `TestR_STOR_015_AnOwnFetchOfAStoredFileMeetsEveryCheckAndRecordsNothing` | under 0.01 s | literals | none measurable |
+| Unit, `internal/archtest` | `TestR_STOR_015_AFormatFetchesIntoTheClientsResponseAlone`, a reading of the source of every format, with the callers of `FetchOwn` by name | 0.25 s | none | `unit` 0.25 s |
+| Unit, `internal/formats/conda`, `internal/formats/vsx` | one test each of the format's own fetch | 0.01 s | the kit's packages | none measurable |
+| Integration, `condaremote` | one case of `TestR_CONDA_012_ARemoteServesAnUpstreamChannel`, one repository more | 0.9 s | files under a kilobyte | `integration` the same |
+
+With 25 formats the same but the reading of the source, which grows with it by some milliseconds a format.

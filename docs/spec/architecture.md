@@ -4084,6 +4084,10 @@ was stored); where the upstream has another file it removes the held one with `F
 `FillEvent.RecordReplaced`, whose `ReplacedFile` states both sides. `RemoteFetcher.MayAsk` says whether a request may contact the upstream for
 a path, so that a format which only refreshes what it can serve anyway asks for no caller who may not fill the cache
 ([ADR-920](../decisions.md#adr-920--a-fill-compares-what-a-remote-holds-with-what-its-upstream-states), formats/generic.md R-GENERIC-021).
+`RemoteFetcher.FetchOwn` fetches an artifact for the format itself, a part it reads to answer another request, and returns its bytes:
+decided, checked, limited and stored as `Artifact`'s, and nobody's download ([storage.md](storage.md) R-STOR-015). It takes no writer;
+`Artifact` is for the client's response alone. Its errors are `ErrOwnFetchTooLong`, a file longer than the format said it reads, and
+`ErrOwnFetchCut`, one that did not arrive whole.
 `FillEvent.Upstream` is `remote.url` as the document's request was built from it, so that a format which records facts of its upstream can
 refuse a fill of an address the repository has left
 ([ADR-937](../decisions.md#adr-937--a-fill-names-the-upstream-address-its-document-was-fetched-from), formats/debian.md R-DEB-019).

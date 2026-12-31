@@ -274,13 +274,13 @@ type firstRefused struct {
 	started, release chan struct{}
 }
 
-func (r *firstRefused) Artifact(ctx context.Context, rq *formats.Request, p formats.Path, want formats.Digests, w http.ResponseWriter) error {
+func (r *firstRefused) FetchOwn(ctx context.Context, rq *formats.Request, p formats.Path, want formats.Digests, keep int64) ([]byte, error) {
 	if r.fetches.Add(1) > 1 {
-		return r.MemRemote.Artifact(ctx, rq, p, want, w)
+		return r.MemRemote.FetchOwn(ctx, rq, p, want, keep)
 	}
 	close(r.started)
 	<-r.release
-	return errs.E(errs.Forbidden, errs.CodePopulateNotPermitted, "not this caller")
+	return nil, errs.E(errs.Forbidden, errs.CodePopulateNotPermitted, "not this caller")
 }
 
 // TestR_CONDA_015_AFetchIsItsCallersOwn: two callers of one read set ask a shard index whose rendering needs a shard the remote has not

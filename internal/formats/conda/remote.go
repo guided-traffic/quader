@@ -669,25 +669,14 @@ func (f *Format) shardBytes(ctx context.Context, rq *formats.Request, subdir str
 		defer rc.Close()
 		return readBounded(rc, maxShardBytes, "shard")
 	}
-	// The fetch's answer is read here: a GET of the shard alone, whatever the client's request was.
-	hr := rq.Clone(ctx)
-	hr.Method = http.MethodGet
-	for _, h := range []string{"Range", "If-Range", "If-None-Match", "If-Match", "If-Modified-Since", "If-Unmodified-Since"} {
-		hr.Header.Del(h)
-	}
-	srq := *rq
-	srq.Request = hr
-	var c capture
-	if err := rq.Host.Remote().Artifact(ctx, &srq, p, formats.Digests{}, &c); err != nil {
-		return nil, err
-	}
-	if c.status != http.StatusOK {
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The shard of "+name+" could not be read ("+strconv.Itoa(c.status)+").")
-	}
-	if c.over {
+	body, err := rq.Host.Remote().FetchOwn(ctx, rq, p, formats.Digests{}, maxShardBytes)
+	switch {
+	case errors.Is(err, formats.ErrOwnFetchTooLong):
 		return nil, tooLarge("shard of "+name, maxShardBytes, maxShardBytes+1)
+	case errors.Is(err, formats.ErrOwnFetchCut):
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The shard of "+name+" could not be read.", errs.WithCause(err))
 	}
-	return c.body, nil
+	return body, err
 }
 
 // readBounded reads r whole, at most max bytes.
@@ -700,39 +689,6 @@ func readBounded(r io.Reader, max int64, what string) ([]byte, error) {
 		return nil, tooLarge(what, max, int64(len(b)))
 	}
 	return b, nil
-}
-
-// capture is the answer of a fetch the format reads itself: its status and at most maxShardBytes of its body.
-type capture struct {
-	header http.Header
-	status int
-	body   []byte
-	over   bool
-}
-
-func (c *capture) Header() http.Header {
-	if c.header == nil {
-		c.header = http.Header{}
-	}
-	return c.header
-}
-
-func (c *capture) WriteHeader(code int) {
-	if c.status == 0 {
-		c.status = code
-	}
-}
-
-func (c *capture) Write(b []byte) (int, error) {
-	if c.status == 0 {
-		c.status = http.StatusOK
-	}
-	if int64(len(c.body)+len(b)) > maxShardBytes {
-		c.over = true
-		return len(b), nil
-	}
-	c.body = append(c.body, b...)
-	return len(b), nil
 }
 
 // classicDoc reads the stored classic index of a subdir through the engine (R-CONDA-013): repodata.json.zst first; after its 404 or its

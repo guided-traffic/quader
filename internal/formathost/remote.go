@@ -98,6 +98,11 @@ type artifactFlow struct{}
 
 // Artifact implements [formats.RemoteFetcher].
 func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Path, expected formats.Digests, w http.ResponseWriter) error {
+	return r.artifact(ctx, rq, p, expected, w, false)
+}
+
+// artifact is Artifact, and with own the fetch of [remote.FetchOwn]: w is then the host's own writer, and nothing records a download.
+func (r *remote) artifact(ctx context.Context, rq *formats.Request, p formats.Path, expected formats.Digests, w http.ResponseWriter, own bool) error {
 	if err := r.handsOut(rq, p); err != nil {
 		return err
 	}
@@ -171,7 +176,7 @@ func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 	}
 	preq.Serve = func(ctx context.Context, w http.ResponseWriter, it items.Item) error {
 		fi := itemOf(rq.RepoRef(), it)
-		return r.h.Items().Serve(ctx, rq, w, fi, formats.ServeStored)
+		return itemStore{r.h}.serve(ctx, rq, w, fi, formats.ServeStored, own)
 	}
 	// The headers edge.ServeItem gives a stored answer that do not depend on the body, for the
 	// answer the engine streams while it fetches (Q-NUGET-86).
@@ -180,15 +185,17 @@ func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 		h.Set("Cache-Control", edge.CacheControl(rq.Request))
 	}
 	// The first answer of a miss, given to its client from the transfer, is a download as much as the stored answers after it
-	// (R-STOR-015, Q-REPO-331), and so is a body the engine did not store (Q-REPO-605).
-	counted := r.h.countsDownload(ctx, rq, p.Path)
+	// (R-STOR-015, Q-REPO-331), and so is a body the engine did not store (Q-REPO-605). A file the format reads itself is nobody's.
+	counted := !own && r.h.countsDownload(ctx, rq, p.Path)
 	if counted {
 		preq.Streamed = func(ctx context.Context, d proxy.Delivered) { r.h.o.Items.Served(ctx, r.h.deliveredEvent(ctx, rq, d)) }
 	}
 	preq.Arriving = r.h.arriving(rq, p.Path, preq.Remote.ID())
 	// A body the engine does not store (a pass-through, a held fill the object store refused) counts nothing, and its status line
 	// carries no Quader-Bastion-Counted (Q-BAS-576).
-	preq.Uncounted = bastionmain.NoteUnstored
+	if !own { // an own fetch is no answer, so it says nothing of the one the request gets
+		preq.Uncounted = bastionmain.NoteUnstored
+	}
 	// The first answer of a miss is a download counted once its body is complete (Streamed above), and a hit is the item
 	// store's serve: through a Bastion the status line of either carries Quader-Bastion-Counted (R-BAS-059, Q-BAS-186).
 	if counted {

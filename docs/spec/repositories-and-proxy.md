@@ -14885,6 +14885,7 @@ audit trail, with `audit.record_downloads` on, only in the request log ([Q-REPO-
 | (c) An event of its own (`proxy.passed_through`) | A new type | Separable | A download a reader of downloads does not find |
 
 **Choice:** (a). A body cut before its end (a refusal of the gate, a digest mismatch, a client gone) is no download, as for a stored one.
+A body a format fetches for itself is given to no client and is not handed to `Request.Streamed` ([storage.md](storage.md) R-STOR-015).
 **Applied in the spec:** R-REPO-044, [operations-and-observability.md](operations-and-observability.md) R-OPS-015 and its table of
 events, [bastion.md](bastion.md) R-BAS-059.
 

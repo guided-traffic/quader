@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
-	"net/http"
 	"slices"
 	"time"
 
@@ -98,44 +97,12 @@ func fetchManifest(ctx context.Context, h formats.Host, rq *formats.Request, l l
 	if _, found, err := h.Remote().Cached(ctx, rq, p); err != nil || found {
 		return err
 	}
-	// The fetch is a GET of the manifest alone, whatever the client's request was.
-	hr := rq.Clone(ctx)
-	hr.Method = http.MethodGet
-	for _, name := range []string{"Range", "If-Range", "If-None-Match", "If-Match", "If-Modified-Since", "If-Unmodified-Since"} {
-		hr.Header.Del(name)
+	_, err := h.Remote().FetchOwn(ctx, rq, p, formats.Digests{}, 0)
+	if errors.Is(err, formats.ErrOwnFetchCut) {
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The manifest of the revision "+l.revision()+" could not be read.", errs.WithCause(err))
 	}
-	mrq := *rq
-	mrq.Request = hr
-	var w discard
-	if err := h.Remote().Artifact(ctx, &mrq, p, formats.Digests{}, &w); err != nil {
-		return err
-	}
-	if w.status != 0 && w.status != http.StatusOK {
-		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The manifest of the revision "+l.revision()+" could not be read.")
-	}
-	return nil
+	return err
 }
-
-// discard is the answer of a fetch the format makes for the store alone.
-type discard struct {
-	header http.Header
-	status int
-}
-
-func (d *discard) Header() http.Header {
-	if d.header == nil {
-		d.header = http.Header{}
-	}
-	return d.header
-}
-
-func (d *discard) WriteHeader(code int) {
-	if d.status == 0 {
-		d.status = code
-	}
-}
-
-func (d *discard) Write(b []byte) (int, error) { return len(b), nil }
 
 // InspectsFill declares the check of every file of a revision.
 func (remoteAdapter) InspectsFill(p formats.Path) bool {

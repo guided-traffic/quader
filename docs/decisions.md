@@ -24573,10 +24573,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-430 questions on [spec/storage.md](spec/storage.md).
+431 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 430 questions</summary>
+<summary>Q-STOR: 431 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25010,6 +25010,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-60750](spec/storage.md#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit) | An act of several packages takes all their package rows before its first unit | Decided by the development agent on 2026-12-30 (package SRF-COPYLOCKORDER-1) | (b) All package rows first, through one hook the platform calls once per act | — |
 | [Q-STOR-70150](spec/storage.md#q-stor-70150--a-link-is-made-shown-again-and-opened-with-its-creators-read-of-the-file-beside-deploy) | A link is made, shown again and opened with its creator's read of the file beside deploy | Decided by the development agent on 2026-12-30 | (a) `read` of the artifact and `deploy`, when a link is made, shown again and at every use; list and revoke with `deploy` | — |
 | [Q-STOR-70210](spec/storage.md#q-stor-70210--a-formats-property-is-cut-where-it-is-written) | A format's property is cut where it is written | Decided by the development agent on 2026-12-30 (package SRF-LONGTEXT-1) | (a) The shared writer cuts every value | — |
+| [Q-STOR-79970](spec/storage.md#q-stor-79970--a-file-a-format-fetches-for-itself-is-fetched-by-a-call-that-takes-no-writer) | A file a format fetches for itself is fetched by a call that takes no writer | Decided by the development agent on 2026-12-31 (package SRF-OWNFETCHCOUNT-1) | (a) A call of its own, `FetchOwn`, that takes no writer and returns the bytes | — |
 
 </details>
 

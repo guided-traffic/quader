@@ -29,6 +29,7 @@ import (
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/vuln/enforce"
 )
 
 // signedLinkItems is the item store of the serve point's tests: the row it was given, its bytes, and what was served and opened.
@@ -73,6 +74,8 @@ type linkServe struct {
 	format formats.Format // the format "probe" is registered as; nil leaves it unregistered
 	decide *fakeDecider   // nil: every read is allowed
 	record bool           // the format answers and records the download itself (RecordDownload) instead of serving the item
+	own    bool           // the format fetched the item for itself (FetchOwn) and reads it from the store
+	enf    *enforce.Enforcer
 }
 
 var (
@@ -125,7 +128,7 @@ func (c *linkServe) serve() *httptest.ResponseRecorder {
 	if c.decide == nil {
 		c.decide = &fakeDecider{}
 	}
-	o := Options{Runner: nopRunner{}, Decider: c.decide, Items: c.items, Packages: pk, Repos: c.repos, Links: c.links, Malware: c.malw}
+	o := Options{Runner: nopRunner{}, Decider: c.decide, Items: c.items, Packages: pk, Repos: c.repos, Links: c.links, Malware: c.malw, Enforce: c.enf}
 	if c.format != nil {
 		o.Formats = func(string) (formats.Format, bool) { return c.format, true }
 	}
@@ -175,7 +178,7 @@ func (c *linkServe) serve() *httptest.ResponseRecorder {
 		h.Items().RecordDownload(ctx, rq, it)
 		return rec
 	}
-	if err := h.Items().Serve(ctx, rq, rec, it, formats.ServeStored); err != nil {
+	if err := (itemStore{h}).serve(ctx, rq, rec, it, formats.ServeStored, c.own); err != nil {
 		e, _ := errs.As(err)
 		rec.Code = e.Status()
 		rec.Header().Set("X-Code", e.Code)

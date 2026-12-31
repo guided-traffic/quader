@@ -2,12 +2,15 @@ package conda
 
 import (
 	"bytes"
+	"context"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
@@ -55,7 +58,7 @@ func times(up *formattest.MemRemote, path string) (n int) {
 }
 
 // channelRemote is a remote over up that remembers an absence for ttl seconds.
-func channelRemote(f *Format, up *formattest.MemRemote, ttl int) *formattest.Host {
+func channelRemote(f *Format, up formats.RemoteFetcher, ttl int) *formattest.Host {
 	o := hostOptions()
 	o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, up
 	o.Document = map[string]any{"cache": map[string]any{"notFoundTtlSeconds": ttl}}
@@ -102,6 +105,41 @@ func TestR_CONDA_012_AFileIsReadFromTheIndexTheUpstreamServes(t *testing.T) {
 				t.Errorf("listed %t, %v; want %q (asked %v)", listed, err, c.code, up.Asked())
 			}
 		})
+	}
+}
+
+// ownFails is an upstream whose files the format cannot read for itself.
+type ownFails struct {
+	*formattest.MemRemote
+	err error
+}
+
+func (r ownFails) FetchOwn(context.Context, *formats.Request, formats.Path, formats.Digests, int64) ([]byte, error) {
+	return nil, r.err
+}
+
+// TestR_CONDA_012_TheGateReadsAShardForItself: a shard the remote does not store is fetched for the format, and never as an answer to the
+// client (R-STOR-015); one that is too long or does not arrive whole refuses the file and names the shard's name. Unit tier, a channel of
+// one package in memory.
+func TestR_CONDA_012_TheGateReadsAShardForItself(t *testing.T) {
+	spec := condatest.Spec{Name: "acme-hello", Version: "1.0", Build: "py_0", Noarch: "python"}
+	c := condatest.NewChannel([]condatest.Spec{spec}, condatest.ChannelOptions{})
+	up := &formattest.MemRemote{Docs: c.Docs, Artifacts: c.Shards}
+	f := New()
+	if listed, err := gateOf(t, f, channelRemote(f, up, 600), condatest.FileName(spec)); err != nil || !listed {
+		t.Fatalf("listed %t, %v", listed, err)
+	}
+	if want := []string{"metadata " + shardsPath, "own " + c.ShardPath(noarch, spec.Name)}; !slices.Equal(up.Asked(), want) {
+		t.Errorf("asked %q, want %q", up.Asked(), want)
+	}
+	for _, e := range []struct {
+		cause error
+		code  string
+	}{{formats.ErrOwnFetchTooLong, errs.CodeUpstreamItemTooLarge}, {formats.ErrOwnFetchCut, errs.CodeUpstreamError}} {
+		_, err := gateOf(t, f, channelRemote(f, ownFails{up, e.cause}, 600), condatest.FileName(spec))
+		if got, _ := errs.As(err); got == nil || got.Code != e.code || !strings.Contains(got.Detail, "shard of "+spec.Name) {
+			t.Errorf("%v: %v, want %s that names the shard", e.cause, err, e.code)
+		}
 	}
 }
 

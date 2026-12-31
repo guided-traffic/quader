@@ -298,7 +298,7 @@ func TestR_CONAN_018_TheManifestIsFetchedFirst(t *testing.T) {
 		return err
 	}
 	recipe := kitRecipe(kitKept)
-	if err := gate(recipe, "conan_sources.tgz"); err != nil || !slices.Equal(up.Asked(), []string{"artifact " + recipe.Stored("conanmanifest.txt")}) {
+	if err := gate(recipe, "conan_sources.tgz"); err != nil || !slices.Equal(up.Asked(), []string{"own " + recipe.Stored("conanmanifest.txt")}) {
 		t.Errorf("the gate of an archive: %v, asked %q", err, up.Asked())
 	}
 	if err := gate(recipe, "conanmanifest.txt"); err != nil {

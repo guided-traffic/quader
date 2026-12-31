@@ -31,6 +31,11 @@ transaction, without their locks, since `DropFiles` takes them in the removal's 
 contact the upstream, without an audited denial. `RemoteFetcher.MetadataSince` is `Metadata` for a stored document the upstream must have been
 asked for after a given time (apk's index after a change of its keys, ADR-925); the discovery of a mirror pass uses it with its start.
 
+A format that reads a file itself calls `RemoteFetcher.FetchOwn` ([fetch_own.go](../../internal/formathost/fetch_own.go)); `Artifact` is for the
+client's response alone, which `CheckClientWriters` of [clientwriter.go](../../internal/archtest/clientwriter.go) checks. An own fetch sets
+neither `Request.Streamed` nor `Uncounted`, and a stored file passes `serve` of [ingest.go](../../internal/formathost/ingest.go) with every
+check and no record (R-STOR-015).
+
 Capabilities only some formats have are optional interfaces of the adapter, read off it once by `formats.Register` into `formats.RemoteCaps`
 (`formats.RemoteCapabilities(id)`), and adapted by `formathost` to `proxy.Adapter` (Q-ARCH-267, Q-ARCH-268):
 

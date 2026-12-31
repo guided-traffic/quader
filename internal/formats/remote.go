@@ -853,6 +853,15 @@ type EntryState struct {
 	GoneAt time.Time
 }
 
+// What [RemoteFetcher.FetchOwn] says of a file it fetched and cannot hand to the format; the cause of its error, so that the format names
+// the file in its own words.
+var (
+	// ErrOwnFetchTooLong: the file is longer than the format keeps.
+	ErrOwnFetchTooLong = errors.New("formats: the fetched file is longer than the format reads")
+	// ErrOwnFetchCut: the file did not arrive whole, or the engine answered no file.
+	ErrOwnFetchCut = errors.New("formats: the fetched file did not arrive whole")
+)
+
 // RemoteFetcher is the format-facing view of the remote engine. The host computes
 // whether a fill may happen from rq.Subject, rq.Index and rq.Endpoint (R-AUTHZ-008,
 // R-EP-019), so a format cannot set it (C-4).
@@ -865,7 +874,14 @@ type RemoteFetcher interface {
 	// since that stays asks once. Where the upstream may not or cannot be asked, or its answer is refused, the stored document is the answer.
 	MetadataSince(ctx context.Context, rq *Request, p Path, variant string, since time.Time) (*RemoteDocument, error)
 	// Artifact serves an artifact with Range, HEAD and the withheld tail.
+	// It is for the client's response alone: a format that reads a file itself calls FetchOwn.
 	Artifact(ctx context.Context, rq *Request, p Path, expected Digests, w http.ResponseWriter) error
+	// FetchOwn fetches an artifact for the format itself: a part it reads to answer another request. It is decided, checked, limited
+	// and stored as Artifact's is, asks the upstream with a GET of the whole file whatever the client's request was, and is nobody's
+	// download: no audit event and no count (storage.md R-STOR-015). It returns the bytes, at most keep; a longer file is an
+	// [ErrOwnFetchTooLong], and one that did not arrive whole an [ErrOwnFetchCut]. With keep 0 it returns none and the file is only stored. It
+	// takes no writer, so that nothing of it reaches the client's response.
+	FetchOwn(ctx context.Context, rq *Request, p Path, expected Digests, keep int64) ([]byte, error)
 	// Cached reads the cache tier and never contacts the upstream. An item whose object is lost is a 503
 	// content_unavailable error, not a miss: the cache holds it and cannot serve it (Q-REPO-205).
 	Cached(ctx context.Context, rq *Request, p Path) (Item, bool, error)

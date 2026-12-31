@@ -1006,20 +1006,36 @@ func (r notingRemote) Artifact(ctx context.Context, rq *formats.Request, p forma
 	if err := r.h.mayHandOut(ctx, rq.Repo.Name, p.Path); err != nil {
 		return err
 	}
-	r.h.mu.Lock()
-	rec, cached := r.h.items[p.Path]
-	cached = cached && !rec.removed
-	var it formats.Item
-	if cached {
-		it = r.h.itemOf(rec)
-	}
-	r.h.mu.Unlock()
-	if cached {
+	if it, cached := r.cached(p); cached {
 		return itemStore{r.h}.Serve(ctx, rq, w, it, formats.ServeStored)
 	}
 	err := r.RemoteFetcher.Artifact(ctx, rq, p, d, w)
 	r.note(p, err)
 	return err
+}
+
+// cached is the file the Host holds at the path.
+func (r notingRemote) cached(p formats.Path) (formats.Item, bool) {
+	r.h.mu.Lock()
+	defer r.h.mu.Unlock()
+	rec, ok := r.h.items[p.Path]
+	if !ok || rec.removed {
+		return formats.Item{}, false
+	}
+	return r.h.itemOf(rec), true
+}
+
+// FetchOwn answers a file the Host holds at the path through its item store too, and any other the fake engine.
+func (r notingRemote) FetchOwn(ctx context.Context, rq *formats.Request, p formats.Path, d formats.Digests, keep int64) ([]byte, error) {
+	if _, cached := r.cached(p); cached {
+		return fetchOwn(ctx, r, rq, p, d, keep)
+	}
+	if err := r.h.mayHandOut(ctx, rq.Repo.Name, p.Path); err != nil {
+		return nil, err
+	}
+	b, err := r.RemoteFetcher.FetchOwn(ctx, rq, p, d, keep)
+	r.note(p, err)
+	return b, err
 }
 
 // Resolver implements formats.Host.
@@ -1501,6 +1517,10 @@ func (unsupportedRemote) MetadataSince(context.Context, *formats.Request, format
 
 func (unsupportedRemote) Artifact(context.Context, *formats.Request, formats.Path, formats.Digests, http.ResponseWriter) error {
 	return notSupported()
+}
+
+func (unsupportedRemote) FetchOwn(context.Context, *formats.Request, formats.Path, formats.Digests, int64) ([]byte, error) {
+	return nil, notSupported()
 }
 
 func (unsupportedRemote) Cached(context.Context, *formats.Request, formats.Path) (formats.Item, bool, error) {

@@ -93,6 +93,10 @@ func (r memberRemote) Artifact(ctx context.Context, rq *formats.Request, p forma
 	return r.of(rq).Artifact(ctx, rq, p, d, w)
 }
 
+func (r memberRemote) FetchOwn(ctx context.Context, rq *formats.Request, p formats.Path, d formats.Digests, keep int64) ([]byte, error) {
+	return r.of(rq).FetchOwn(ctx, rq, p, d, keep)
+}
+
 func (r memberRemote) Cached(ctx context.Context, rq *formats.Request, p formats.Path) (formats.Item, bool, error) {
 	return r.of(rq).Cached(ctx, rq, p)
 }

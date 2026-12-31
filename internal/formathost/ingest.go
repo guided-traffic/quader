@@ -575,6 +575,12 @@ func (s itemStore) Check(ctx context.Context, rq *formats.Request, it formats.It
 // conditional headers, Range, Repr-Digest and the streaming of the generic layer,
 // and the download statistics.
 func (s itemStore) Serve(ctx context.Context, rq *formats.Request, w http.ResponseWriter, it formats.Item, mode formats.ServeMode) error {
+	return s.serve(ctx, rq, w, it, mode, false)
+}
+
+// serve is Serve, and with own the read of a file the format fetched for itself (fetch_own.go): every check and limit of Serve decides it,
+// it records no download, and its bytes come from the store, never by a signed link or a handover.
+func (s itemStore) serve(ctx context.Context, rq *formats.Request, w http.ResponseWriter, it formats.Item, mode formats.ServeMode, own bool) error {
 	if err := s.h.handsOutItem(stateOf(rq), it); err != nil {
 		return err
 	}
@@ -626,6 +632,10 @@ func (s itemStore) Serve(ctx context.Context, rq *formats.Request, w http.Respon
 	// first fills the item of a remote repository again when its object is missing (R-STOR-027). Through a Bastion the
 	// status line of an answer this serve counts carries Quader-Bastion-Counted (R-BAS-059, Q-BAS-186).
 	o := edge.ServeOptions{Admit: admit, Buffer: s.h.o.DownloadBuffer}
+	open := func(rng *items.Range) (io.ReadCloser, error) { return s.h.o.Items.Open(ctx, row, rng) }
+	if own {
+		return edge.ServeItem(w, rq.Request, row, open, o)
+	}
 	if s.h.countsDownload(ctx, rq, row.Path) {
 		w = bastionmain.CountingWriter(rq.Request, w)
 		o.Served = func() {
@@ -639,8 +649,7 @@ func (s itemStore) Serve(ctx context.Context, rq *formats.Request, w http.Respon
 	// forward that offered one with a handover per blob (R-STOR-095); a Bastion's request never gets a link.
 	s.linkOptions(ctx, rq, it, row, decided, &o)
 	s.handoverOptions(ctx, rq, row, decided, &o)
-	return edge.ServeItem(w, rq.Request, row,
-		func(rng *items.Range) (io.ReadCloser, error) { return s.h.o.Items.Open(ctx, row, rng) }, o)
+	return edge.ServeItem(w, rq.Request, row, open, o)
 }
 
 // RecordDownload implements [formats.ItemStore]: the download statistics, the repository's activity and the audit event of a

@@ -1518,8 +1518,8 @@ func (m *MemRemote) ask(what string) {
 	m.mu.Unlock()
 }
 
-// Asked returns a copy of the upstream requests the fake answered so far, as "metadata <path>", "artifact <path>", "exchange <method>
-// <path>" or "query <path>".
+// Asked returns a copy of the upstream requests the fake answered so far, as "metadata <path>", "artifact <path>", "own <path>" (a
+// file the format fetched for itself), "exchange <method> <path>" or "query <path>".
 func (m *MemRemote) Asked() []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -1615,6 +1615,11 @@ func (m *MemRemote) MetadataSince(ctx context.Context, rq *formats.Request, p fo
 
 func (m *MemRemote) Artifact(_ context.Context, _ *formats.Request, p formats.Path, _ formats.Digests, w http.ResponseWriter) error {
 	m.ask("artifact " + p.Path)
+	return m.file(p, w)
+}
+
+// file answers the file the upstream has at p.
+func (m *MemRemote) file(p formats.Path, w http.ResponseWriter) error {
 	b, ok := m.Artifacts[p.Path]
 	if !ok {
 		return errs.UpstreamMissing()

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -113,8 +114,8 @@ func plainDoc(t *testing.T, name string, body []byte) []byte {
 	return out
 }
 
-// Integration, area condaremote: one installation, seven remotes over the stub (a channel with shards and its bases on a CDN host, the same
-// again under delivery rules and once unread, one without shards, one that refuses what it does not have, one without a .zst, one that names
+// Integration, area condaremote: one installation, eight remotes over the stub (a channel with shards and its bases on a CDN host, the same
+// again under delivery rules and once unread, once for its counts, one without shards, one that refuses what it does not have, one without a .zst, one that names
 // another channel) and a local channel for a copy, thirteen packages of 600 to 900 bytes (R-CONDA-012 to R-CONDA-015). The stub's counts show each document and shard asked
 // once, a revalidation with the stored ETag, and nothing asked for a refused file; the items show what a refusal leaves unstored. A caller
 // who may read one name gets that name's indexes and shards only (R-CONDA-015), and the shadowing check reads the stored indexes without
@@ -136,6 +137,7 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 	e.repo("conda-related", "related", nil)
 	e.repo("conda-rules", "main", nil)
 	e.repo("conda-fresh", "main", nil)
+	e.repo("conda-counted", "main", nil)
 	e.st.Repository("conda-kept", "local", "conda", "")
 	e.st.DeliveryRule("conda-rules", testenv.VersionRule(hello10.Name, hello10.Version, "block"))
 	e.st.DeliveryRule("conda-rules", testenv.PackageRule(tool.Name, "block"))
@@ -568,6 +570,28 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 		}
 		if n := e.stub.Counts().Total(); n != 0 {
 			t.Errorf("the check asked the upstream %d times", n)
+		}
+	})
+
+	t.Run("R-STOR-015 the first GET of a file is one download, of that file, and its shard is stored and counted for nobody", func(t *testing.T) {
+		e := e.at(t)
+		if a := e.get("conda-counted", file(hello11)); a.Status != http.StatusOK || !bytes.Equal(a.Body, up.Files[file(hello11)]) {
+			t.Fatalf("the file: %d %s", a.Status, snippet(a.Body))
+		}
+		// A replica writes its events in the order it recorded them and its counts together: with the file's there, all are.
+		paths := map[string]string{
+			"recorded": `SELECT coalesce(string_agg(path, ' '), '') FROM audit_event WHERE action = 'artifact.downloaded' AND repository = 'it/' || $1`,
+			"counted": `SELECT coalesce(string_agg(i.path, ' '), '') FROM item_download_stats s JOIN items i ON i.id = s.item_id
+				JOIN repositories r ON r.id = i.repo_id WHERE r.key = $1 AND s.downloads > 0`,
+		}
+		for what, q := range paths {
+			testenv.WaitFor(t, "the file to be "+what, 10*time.Second, func() bool { return strings.Contains(e.st.Text(q, "conda-counted"), file(hello11)) })
+			if got := e.st.Text(q, "conda-counted"); got != file(hello11) {
+				t.Errorf("%s: %q, want %q alone", what, got, file(hello11))
+			}
+		}
+		if p := up.ShardPath("noarch", hello11.Name); e.stored("conda-counted", p) != 1 {
+			t.Errorf("the shard %s the gate read is not stored", p)
 		}
 	})
 

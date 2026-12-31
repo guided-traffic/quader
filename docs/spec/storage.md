@@ -2674,6 +2674,10 @@ Priority: **P1** · Covers: ART-029
   ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-331). A document a format answers from a store of its own with the
   bytes of an item (a remote OCI tag's manifest) counts on that item through `ItemStore.RecordDownload` (Q-OCI-222). Which downloads are
   the fetches of a version is the format's rule ([api-and-ui.md](api-and-ui.md) R-API-079).
+- A file a format fetches through a remote for itself, to answer another request (the part of a Conda index that names a package, a Conan
+  revision's manifest, a `.vsix` of which one file is asked), is no download: nobody received it. It is decided, checked and limited as every
+  fetch, and it writes no `artifact.downloaded` (`RemoteFetcher.FetchOwn`,
+  [Q-STOR-79970](#q-stor-79970--a-file-a-format-fetches-for-itself-is-fetched-by-a-call-that-takes-no-writer)).
 - Each `web` replica aggregates counts in memory and flushes them every
   `storage.stats.flush_interval` with one upsert per item (`downloads = downloads + n`,
   `last_download_at = greatest(…)`, `last_downloader` of the latest download), in one transaction
@@ -17279,6 +17283,30 @@ their length, a property holds 2,400 characters, and a longer one failed the com
 client's answer rests on a value that can be longer: those that are read back (a mark, a stamp, a kind, a checksum, a module's
 subdirectory of at most 255 bytes) are short.
 **Applied in the spec:** R-STOR-020.
+
+### Q-STOR-79970 · A file a format fetches for itself is fetched by a call that takes no writer
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-OWNFETCHCOUNT-1) — selected from the options below; it stands until
+the owner objects. **Built:** `RemoteFetcher.FetchOwn` of [remote.go](../../internal/formats/remote.go),
+[fetch_own.go](../../internal/formathost/fetch_own.go), `serve` of [ingest.go](../../internal/formathost/ingest.go). Tests: unit
+`TestR_STOR_015_AFileTheFormatFetchesForItselfIsNobodysDownload`,
+`TestR_STOR_015_AnOwnFetchOfAStoredFileMeetsEveryCheckAndRecordsNothing`, the check of the source
+`TestR_STOR_015_AFormatFetchesIntoTheClientsResponseAlone`; integration, a case of `TestR_CONDA_012_ARemoteServesAnUpstreamChannel`.
+
+Context: a download is a file its caller received. A format also fetches files it reads itself, and the host must know which of the two a
+fetch is.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A call of its own, `FetchOwn`, that takes no writer and returns the bytes (chosen) | One method more on `RemoteFetcher` | The client's response cannot be passed to it; the header code of three formats is written once | The fakes that embed no fetcher need it too |
+| (b) A mark on the request or its context | No new method | Small | A fetch into the client's response could carry the mark |
+
+**Choice:** (a). An own fetch asks the upstream with a plain `GET` of the whole file whatever the client's request was. Every check of a
+served file and every limit holds, and it is never answered with a signed link or a handover, which would put no bytes into the format's
+hands. A check of the source holds each format to `Artifact` for the client's response alone. The contract gains a method and two errors;
+`ContractVersion` stays.
+**Applied in the spec:** R-STOR-015, [architecture.md](architecture.md) R-ARCH-008, [operations-and-observability.md](operations-and-observability.md)
+R-OPS-015.
 
 ### Q-STOR-70150 · A link is made, shown again and opened with its creator's read of the file beside deploy
 

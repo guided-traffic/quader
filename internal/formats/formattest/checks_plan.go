@@ -179,6 +179,17 @@ func (p *planRemote) Artifact(ctx context.Context, rq *formats.Request, path for
 	return err
 }
 
+// FetchOwn is Artifact for the format itself.
+func (p *planRemote) FetchOwn(ctx context.Context, rq *formats.Request, path formats.Path, d formats.Digests, keep int64) ([]byte, error) {
+	p.mu.Lock()
+	offline := p.offline
+	p.mu.Unlock()
+	if !offline {
+		return p.MemRemote.FetchOwn(ctx, rq, path, d, keep)
+	}
+	return fetchOwn(ctx, p, rq, path, d, keep)
+}
+
 func (p *planRemote) Cached(_ context.Context, rq *formats.Request, path formats.Path) (formats.Item, bool, error) {
 	p.h.mu.Lock()
 	rec, ok := p.h.items[path.Path]

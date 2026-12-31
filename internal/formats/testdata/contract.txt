@@ -766,6 +766,7 @@ formats.RemoteFetcher: method Cached(context.Context, *Request, Path) (Item, boo
 formats.RemoteFetcher: method EnsureCurrent(context.Context, *Request, Path, string) (*RemoteDocument, Currency, error)
 formats.RemoteFetcher: method EntryState(context.Context, *Request, Path) (EntryState, error)
 formats.RemoteFetcher: method Exchange(context.Context, *Request, Exchange) (*http.Response, error)
+formats.RemoteFetcher: method FetchOwn(context.Context, *Request, Path, Digests, int64) ([]byte, error)
 formats.RemoteFetcher: method Gate(context.Context, *Request, Path) error
 formats.RemoteFetcher: method GateWith(context.Context, *Request, Path, ServeFacts) (ServeFacts, error)
 formats.RemoteFetcher: method IntegrityMismatch(context.Context, *Request, Path, []byte)
@@ -1284,6 +1285,8 @@ formats.DownloadUnitVersion: value = (repeated, place 2 of its group)
 formats.EmbeddedIcon: value = "icon"
 formats.EmbeddedLicense: value = "license"
 formats.ErrOffline: value = errors.New("formats: the remote repository may not contact its upstream")
+formats.ErrOwnFetchCut: value = errors.New("formats: the fetched file did not arrive whole")
+formats.ErrOwnFetchTooLong: value = errors.New("formats: the fetched file is longer than the format reads")
 formats.ErrStillUnread: value = errors.New("the format's reader refuses the stored file still")
 formats.FetchAnyFile: value = (repeated, place 2 of its group)
 formats.FetchDocument: value = (repeated, place 3 of its group)

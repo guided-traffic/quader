@@ -39,6 +39,10 @@ func (unsupportedRemote) Artifact(context.Context, *formats.Request, formats.Pat
 	return errNoRemote()
 }
 
+func (unsupportedRemote) FetchOwn(context.Context, *formats.Request, formats.Path, formats.Digests, int64) ([]byte, error) {
+	return nil, errNoRemote()
+}
+
 func (unsupportedRemote) Cached(context.Context, *formats.Request, formats.Path) (formats.Item, bool, error) {
 	return formats.Item{}, false, errNoRemote()
 }

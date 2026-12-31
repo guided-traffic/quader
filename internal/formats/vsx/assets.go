@@ -314,62 +314,22 @@ func storedVSIX(ctx context.Context, rq *formats.Request, l location) (formats.I
 	if err != nil {
 		return formats.Item{}, err
 	}
-	hr := rq.Clone(ctx)
-	hr.Method = http.MethodGet
-	for _, name := range []string{"Range", "If-Range", "If-None-Match", "If-Match", "If-Modified-Since", "If-Unmodified-Since"} {
-		hr.Header.Del(name)
-	}
-	frq := *rq
-	frq.Request = hr
-	var sink discard
-	if err := fillOnly(ctx, &frq, p, d, &sink); err != nil {
+	if _, err := rq.Host.Remote().FetchOwn(ctx, rq, p, d, 0); err != nil {
+		if errors.Is(err, formats.ErrOwnFetchCut) {
+			return formats.Item{}, notStoredVSIX(l, err)
+		}
 		return formats.Item{}, err
-	}
-	if sink.status != 0 && sink.status != http.StatusOK {
-		return formats.Item{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The .vsix of "+l.ext.id()+" "+l.version+" could not be stored.")
 	}
 	it, found, err = rq.Host.Items().Stat(ctx, rq.RepoRef(), p)
 	if err == nil && (!found || it.Folder) {
-		err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The .vsix of "+l.ext.id()+" "+l.version+" could not be stored.")
+		err = notStoredVSIX(l, nil)
 	}
 	return it, err
 }
 
-// fillOnly has the engine fetch and store an artifact into a writer that keeps nothing: a fill that fails after its first bytes went out
-// ends the stream (http.ErrAbortHandler), which is this request's error here, not a cut answer.
-func fillOnly(ctx context.Context, rq *formats.Request, p formats.Path, d formats.Digests, w http.ResponseWriter) (err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			if e, ok := r.(error); ok && errors.Is(e, http.ErrAbortHandler) {
-				err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's .vsix could not be stored.")
-				return
-			}
-			panic(r)
-		}
-	}()
-	return rq.Host.Remote().Artifact(ctx, rq, p, d, w)
+func notStoredVSIX(l location, cause error) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The .vsix of "+l.ext.id()+" "+l.version+" could not be stored.", errs.WithCause(cause))
 }
-
-// discard is the answer of a fetch the format makes for the store alone.
-type discard struct {
-	header http.Header
-	status int
-}
-
-func (d *discard) Header() http.Header {
-	if d.header == nil {
-		d.header = http.Header{}
-	}
-	return d.header
-}
-
-func (d *discard) WriteHeader(code int) {
-	if d.status == 0 {
-		d.status = code
-	}
-}
-
-func (d *discard) Write(b []byte) (int, error) { return len(b), nil }
 
 // writeFile answers a file the format read whole: its ETag and the answers of If-None-Match, immutable as a version's files are.
 func writeFile(rq *formats.Request, w http.ResponseWriter, body []byte, etag, media string) error {

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -301,4 +302,42 @@ func vsixWithLargePackage(t *testing.T) []byte {
 		t.Fatal(err)
 	}
 	return buf.Bytes()
+}
+
+// cutFile is an upstream whose .vsix does not arrive whole.
+type cutFile struct{ *formattest.MemRemote }
+
+func (cutFile) FetchOwn(context.Context, *formats.Request, formats.Path, formats.Digests, int64) ([]byte, error) {
+	return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The file could not be read.", errs.WithCause(formats.ErrOwnFetchCut))
+}
+
+// TestR_VSX_012_AMembersArchiveIsFetchedForTheFormat: the first member asked of a .vsix the remote does not store has the archive fetched
+// for the format alone, never as the client's answer (R-STOR-015); one that does not arrive whole is 502 and names the version. The fake
+// upstream stores nothing, so both end there. Unit tier, an archive of a few kilobytes in memory.
+func TestR_VSX_012_AMembersArchiveIsFetchedForTheFormat(t *testing.T) {
+	const member = "vscode/unpkg/kit/core/" + kitKept + "/extension/package.json"
+	for _, cut := range []bool{false, true} {
+		up := kitRemote(kitKept)
+		o := remoteOptions()
+		o.Remote, o.Data = up, newTwin()
+		if cut {
+			o.Remote = cutFile{up}
+		}
+		resp := restGet(t, formattest.NewHost(New(), o), member)
+		if resp.Code != http.StatusBadGateway || !strings.Contains(resp.Body.String(), "The .vsix of kit.core "+kitKept+" could not be stored.") {
+			t.Errorf("cut %v: %d %s", cut, resp.Code, resp.Body)
+		}
+		own := 0
+		for _, a := range up.Asked() {
+			if strings.HasPrefix(a, "artifact ") {
+				t.Errorf("cut %v: the .vsix was asked as an answer: %s", cut, a)
+			}
+			if strings.HasPrefix(a, "own ") && strings.HasSuffix(a, ".vsix") {
+				own++
+			}
+		}
+		if !cut && own != 1 {
+			t.Errorf("asked %q, want the .vsix once", up.Asked())
+		}
+	}
 }
