@@ -73,12 +73,21 @@ SELECT r.id::text AS id, r.endpoint, r.name, r.description, r.repo_id, (pp.key |
  WHERE r.endpoint = sqlc.arg(endpoint)::text AND r.name = sqlc.arg(name)::text;
 
 -- name: EndpointsRepositoryByName :many
--- The repository a rule names by its project key and key, resolved in the transaction
--- of the write: an active repository only, so a key that is being deleted is unknown.
+-- The repository a rule names by its project key and key, for the replacement of a rule and for the checks: an active
+-- repository only, so a key that is being deleted is unknown. A new rule reads it with EndpointsRepositoryShare.
 SELECT r.id, p.key AS project_key, r.key, r.format, r.class, r.config
   FROM repositories r
   JOIN project p ON p.id = r.project_id
  WHERE p.key = sqlc.arg(project)::text AND r.key = sqlc.arg(key)::text AND r.lifecycle = 'active';
+
+-- name: EndpointsRepositoryShare :many
+-- The active repository a new rule names, locked FOR SHARE: its deletion waits for the rule and records it, or the rule finds the
+-- repository gone (R-EP-012).
+SELECT r.id, r.format, r.class
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE p.key = sqlc.arg(project)::text AND r.key = sqlc.arg(key)::text AND r.lifecycle = 'active'
+   FOR SHARE OF r;
 
 -- name: EndpointsLockRuleCount :one
 -- Counts the rules of an endpoint and locks them, so that two creates near the

@@ -6975,7 +6975,7 @@ export interface paths {
          *     1,000 rules per endpoint (`409 exposure_rule_limit_reached`); an inert endpoint takes no new
          *     rule (`409 endpoint_not_configured`). Audited as `endpoint.exposure.created`.
          *     A write that waits too long for another write of the endpoint's rules answers `503 change_in_progress` with `Retry-After`, and
-         *     nothing is stored (Q-ARCH-48850).
+         *     nothing is stored (Q-ARCH-48850); one that waits too long for a change of the repository answers `503 repository_busy`.
          */
         post: operations["createExposureRule"];
         delete?: never;

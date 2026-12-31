@@ -17508,7 +17508,7 @@ the project's or the account's row in a change of it.
 
 | Code | `waitedFor` | What was waited for |
 |---|---|---|
-| `repository_busy` | none | the lock of a repository's settings (Q-ARCH-97070), its row (a save, a delete, a move, a change of claims, the virtual repositories a delete detaches, a grant or an account that names the repository), and the repository locks of what is served together with it |
+| `repository_busy` | none | the lock of a repository's settings (Q-ARCH-97070), its row (a save, a delete, a move, a change of claims, the virtual repositories a delete detaches, a grant, an account or a new exposure rule that names the repository), and the repository locks of what is served together with it |
 | `change_in_progress` | `project` | a change or the deletion of the project |
 | `change_in_progress` | `endpoint_rules` | another write of the endpoint's exposure rules |
 | `change_in_progress` | `oci_settings` | another save of the installation's retention of untagged images, or a removal of `oci-sweep` that goes by it |

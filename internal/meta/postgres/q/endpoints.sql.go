@@ -515,8 +515,8 @@ type EndpointsRepositoryByNameRow struct {
 	Config     json.RawMessage
 }
 
-// The repository a rule names by its project key and key, resolved in the transaction
-// of the write: an active repository only, so a key that is being deleted is unknown.
+// The repository a rule names by its project key and key, for the replacement of a rule and for the checks: an active
+// repository only, so a key that is being deleted is unknown. A new rule reads it with EndpointsRepositoryShare.
 func (q *Queries) EndpointsRepositoryByName(ctx context.Context, arg EndpointsRepositoryByNameParams) ([]EndpointsRepositoryByNameRow, error) {
 	rows, err := q.db.Query(ctx, endpointsRepositoryByName, arg.Project, arg.Key)
 	if err != nil {
@@ -534,6 +534,47 @@ func (q *Queries) EndpointsRepositoryByName(ctx context.Context, arg EndpointsRe
 			&i.Class,
 			&i.Config,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const endpointsRepositoryShare = `-- name: EndpointsRepositoryShare :many
+SELECT r.id, r.format, r.class
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE p.key = $1::text AND r.key = $2::text AND r.lifecycle = 'active'
+   FOR SHARE OF r
+`
+
+type EndpointsRepositoryShareParams struct {
+	Project string
+	Key     string
+}
+
+type EndpointsRepositoryShareRow struct {
+	ID     int64
+	Format string
+	Class  string
+}
+
+// The active repository a new rule names, locked FOR SHARE: its deletion waits for the rule and records it, or the rule finds the
+// repository gone (R-EP-012).
+func (q *Queries) EndpointsRepositoryShare(ctx context.Context, arg EndpointsRepositoryShareParams) ([]EndpointsRepositoryShareRow, error) {
+	rows, err := q.db.Query(ctx, endpointsRepositoryShare, arg.Project, arg.Key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EndpointsRepositoryShareRow{}
+	for rows.Next() {
+		var i EndpointsRepositoryShareRow
+		if err := rows.Scan(&i.ID, &i.Format, &i.Class); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

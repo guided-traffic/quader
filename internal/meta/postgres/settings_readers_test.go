@@ -54,7 +54,7 @@ var settingsReaders = map[string][]reading{
 
 	// Access and distribution.
 	"AuthzBuildRepositories":    {{serving, "the replicas' grant index"}},
-	"EndpointsRepositoryByName": {{serving, "ExposureService.Check; the write of a rule takes the id, format and class from it"}},
+	"EndpointsRepositoryByName": {{serving, "ExposureService.Check; the replacement of a rule takes the id, format and class from it"}},
 	"BastionGatedRepositories":  {{serving, "the content feed of a Bastion"}},
 	"MalwareScanListenerBlob":   {{serving, "the scan listener"}},
 	"MalwareSweepBatch":         {{job, "malware-scan"}},

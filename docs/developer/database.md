@@ -663,7 +663,7 @@ The locks of the row of `repositories`:
 | `FOR KEY SHARE`, by the foreign key | every transaction that stores a row naming the repository: a publish, a fill, an index build, a job | the holders of the last line only |
 | `FOR KEY SHARE`, after `(9, id)` shared | a first publish's pre-commit step (`HoldRepositoryForPublish`, `HoldExposureRowsForPublish`), a fill or a renewal of a format with checked settings or with a `NameServer` (`ProxyRepositoryKeyShare`), RPM's snapshot of a root and its record of a root the upstream lacks (`PutRemoteRoot`, `RpmRemoteAbsent`) | the holders of the last line only |
 | `FOR KEY SHARE`, alone | an addressed upload (`UploadLockAddressed`), the usage fold (`FoldUpsertRepositoryUsage`), a change of a Debian file's coordinates and an owner change through the API (`RepositoryKeyShare`) | the holders of the last line only |
-| `FOR SHARE` | a binding (`AuthzBindRepository`), an identity's repository (`IdentityRepositoryShare`), the members of a virtual save (`LockRepositoriesByKeys`), the asked deletion of a disabled remote's cache (`RemoteCacheDeletable`, job `remote-cache-delete`), Debian's upstream keys (`DebRemoteUpstreamShared`), and the triggers `policy_selector_project_guard`, `virtual_same_project_guard` and `repository_bastion_allowed` | every update of the row |
+| `FOR SHARE` | a binding (`AuthzBindRepository`), an identity's repository (`IdentityRepositoryShare`), a new exposure rule (`EndpointsRepositoryShare`), the members of a virtual save (`LockRepositoriesByKeys`), the asked deletion of a disabled remote's cache (`RemoteCacheDeletable`, job `remote-cache-delete`), Debian's upstream keys (`DebRemoteUpstreamShared`), and the triggers `policy_selector_project_guard`, `virtual_same_project_guard` and `repository_bastion_allowed` | every update of the row |
 | `FOR NO KEY UPDATE`, after `(9, id)` exclusive | the update, the delete that marks the repository, the writes of the well-known repositories, a batch for its entries (`LockRepositoryForSave`, `LockRepositoriesForWrite`) | every update and share, no key share |
 | `FOR NO KEY UPDATE`, alone | claims, their replay, a remote download, the repository's keys, an upload, the cascade of a lowered project | every update and share, no key share |
 | `FOR UPDATE` | the delete of a virtual repository, after `(9, id)` exclusive (`LockRepositoryByName`); the replay, a move, a single lowered repository, the virtual repositories a delete detaches | all of them |
@@ -708,6 +708,9 @@ The run `remote-cache-cleanup` is not among them: it shares `(9, id)` (Q-ARCH-11
   row naming the repository afterwards takes those two the other way round from the removal: PostgreSQL ends one of the two after
   `deadlock_timeout` and the runner runs it again
   ([R-ARCH-019](../spec/architecture.md#r-arch-019--database-access-connection-naming-and-budget)).
+- **The repository before an endpoint's rules.** A new exposure rule shares its repository's row (`EndpointsRepositoryShare`) and then
+  locks the rules of its endpoint (`EndpointsLockRuleCount`). The removal of a repository takes its row and then, by the cascade, its
+  rules. A replacement or a deletion of a rule locks the rule and no repository.
 - **Two calls of a step.** The step of a first publish takes the settings' locks in two calls, its own repository's and then those of the
   remote members and the claims' repositories; the order of the queue is promised for each call. Where two steps each wait in the second
   call behind a save, and each save waits for the other step, PostgreSQL's deadlock check decides after `deadlock_timeout`: it lets a step
@@ -723,9 +726,9 @@ The run `remote-cache-cleanup` is not among them: it shares `(9, id)` (Q-ARCH-11
     with `Retry-After`, and nothing is stored.
   - An entry takes these rows when its turn comes: those of the members of a virtual repository it updates (`lockMembers`), those of the
     virtual repositories a detach rewrites (`lockReferencing`).
-  - Where a batch and another writer then wait for each other (a batch over the same repositories, a first publish into one of them, a
-    step in its second call), PostgreSQL ends one after `deadlock_timeout` and the runner runs it again
-    (`TestR_ARCH_019_ABatchInACycleOfWaitsRunsAgainByItself`).
+- Where a batch and another writer then wait for each other (a batch over the same repositories, a first publish into one of them,
+    a step in its second call, a new exposure rule on a virtual repository a detach rewrites), PostgreSQL ends one after
+    `deadlock_timeout` and the runner runs it again (`TestR_ARCH_019_ABatchInACycleOfWaitsRunsAgainByItself`).
 - **Its own statement.** The settings are read in the statement after the lock. A read in the statement that waited returns the row as it
   was before the save committed.
 - **A new writer** that decides by a repository's settings takes `cluster.LockSettings` shared and then its key share, in a pre-commit step.

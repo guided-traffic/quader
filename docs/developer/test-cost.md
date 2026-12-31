@@ -12866,3 +12866,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `postgres` | the filters of those subjects in `TestR_API_029_CompiledRowsAgreeInTheDatabase` | 0.6 s with every filter | names and versions of the file | none measurable |
 
 With 25 formats the same: the decision point compiles rows for every format alike.
+
+## 804. What creating an exposure rule beside a deletion adds (SRF-EXPOSURELATERULE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `repository` | two subtests of `TestR_EP_020_DeletingARepositoryRecordsItsExposureRules`: a deletion that meets a rule being created, a rule for a repository being deleted | 0.6 s | two empty repositories, one rule | the shard of `repository` 0.6 s |
+
+With 25 formats the same: a rule names a repository, whatever its format.

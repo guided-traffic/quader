@@ -1190,7 +1190,8 @@ CREATE INDEX endpoint_exposure_rule_repo ON endpoint_exposure_rule (repo_id);
     Valkey.
   - Deleting a repository deletes its rules through the foreign key, audited as
     `endpoint.exposure.deleted` with cause `repository_deleted`; a repository created later under
-    the same address is not exposed.
+    the same address is not exposed. A rule is created under a share of the repository's row, so the
+    deletion waits for it and records it, or the rule finds the repository gone (422).
   - Rules whose endpoint is not configured stay stored and inert: the API reports them with
     `"inert": true`, and a replica logs a warning per such endpoint name with its rule count at
     startup (H-58).

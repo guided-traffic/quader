@@ -533,35 +533,83 @@ type resolvedRule struct {
 	dims   ruleDims
 }
 
+// ruleRepository is what resolve needs of the active repository a rule names.
+type ruleRepository struct {
+	id     int64
+	format string
+	class  repository.Class
+}
+
+// repositoryRead reads the active repository of a name; ok is false when there is none.
+type repositoryRead func(ctx context.Context, name qname.Repo) (repo ruleRepository, ok bool, err error)
+
+// namedRepository reads the repository without a lock, for a rule that exists and for a draft.
+func namedRepository(qs *q.Queries) repositoryRead {
+	return func(ctx context.Context, name qname.Repo) (ruleRepository, bool, error) {
+		rows, err := qs.EndpointsRepositoryByName(ctx, q.EndpointsRepositoryByNameParams{Project: name.Project, Key: name.Key})
+		if err != nil || len(rows) == 0 {
+			return ruleRepository{}, false, err
+		}
+		return ruleRepository{id: rows[0].ID, format: rows[0].Format, class: repository.Class(rows[0].Class)}, true, nil
+	}
+}
+
+// sharedRepository reads the repository of a new rule and keeps it active until the transaction ends: its deletion waits for the
+// rule and records it (R-EP-012). It comes before the lock on the endpoint's rules, as the removal of a repository takes its row
+// before its rules. A batch of deletes holds the rules of a virtual repository it removed when it takes the row of one a detach
+// rewrites; where the batch and a new rule then wait for each other, PostgreSQL ends one and the runner runs it again (R-ARCH-019).
+func sharedRepository(qs *q.Queries) repositoryRead {
+	return func(ctx context.Context, name qname.Repo) (ruleRepository, bool, error) {
+		rows, err := postgres.TakeRows(ctx, postgres.RepositoryWait("The repository "+name.String()+" is being changed"),
+			func() ([]q.EndpointsRepositoryShareRow, error) {
+				return qs.EndpointsRepositoryShare(ctx, q.EndpointsRepositoryShareParams{Project: name.Project, Key: name.Key})
+			})
+		if err != nil || len(rows) == 0 {
+			return ruleRepository{}, false, err
+		}
+		return ruleRepository{id: rows[0].ID, format: rows[0].Format, class: repository.Class(rows[0].Class)}, true, nil
+	}
+}
+
 // resolve validates an input completely in the transaction of the write: the
-// syntax, the repository (an active one, read from PostgreSQL), and the format's
-// dimensions. Validation answers 422 with the code of the first problem and
-// every problem as a field error.
-func (s *ExposureService) resolve(ctx context.Context, qs *q.Queries, in ExposureRuleInput, prefix string) (resolvedRule, error) {
+// syntax, the repository (an active one, read from PostgreSQL by read), and the
+// format's dimensions. Validation answers 422 with the code of the first problem
+// and every problem as a field error.
+func (s *ExposureService) resolve(ctx context.Context, read repositoryRead, in ExposureRuleInput, prefix string) (resolvedRule, error) {
 	in = normInput(in)
 	ps := validateSyntax(in, prefix)
 	rr := resolvedRule{in: in}
 	if in.Repository != "" {
-		rows, err := repositoryByName(ctx, qs, in.Repository)
+		found, err := s.resolveRepository(ctx, read, &rr, prefix)
 		if err != nil {
 			return rr, err
 		}
-		if _, ok := repoName(in.Repository); !ok {
-			// A rule names its repository in an instance context: a bare key is refused, never
-			// read as a name that matches nothing (R-AUTHZ-004, Q-AUTHZ-216).
-			ps = append(ps, errs.InvalidValue(prefix+"/repository", errs.ReasonPattern, fmt.Sprintf("%q is no repository name <project>/<key>", in.Repository)))
-		} else if len(rows) == 0 {
-			ps = append(ps, errs.InvalidValue(prefix+"/repository", errs.ReasonUnknown, fmt.Sprintf("no repository %q exists", in.Repository)))
-		} else {
-			rr.repoID, rr.format = rows[0].ID, rows[0].Format
-			ps = append(ps, s.validateFor(in, rr.format, repository.Class(rows[0].Class), prefix)...)
-		}
+		ps = append(ps, found...)
 	}
 	if err := problemError(ps); err != nil {
 		return rr, err
 	}
 	rr.dims = dimsOf(in)
 	return rr, nil
+}
+
+// resolveRepository reads the repository the rule names into rr and checks the rule against it.
+func (s *ExposureService) resolveRepository(ctx context.Context, read repositoryRead, rr *resolvedRule, prefix string) ([]ProblemField, error) {
+	name, ok := repoName(rr.in.Repository)
+	if !ok {
+		// A rule names its repository in an instance context: a bare key is refused, never
+		// read as a name that matches nothing (R-AUTHZ-004, Q-AUTHZ-216).
+		return []ProblemField{errs.InvalidValue(prefix+"/repository", errs.ReasonPattern, fmt.Sprintf("%q is no repository name <project>/<key>", rr.in.Repository))}, nil
+	}
+	repo, ok, err := read(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return []ProblemField{errs.InvalidValue(prefix+"/repository", errs.ReasonUnknown, fmt.Sprintf("no repository %q exists", rr.in.Repository))}, nil
+	}
+	rr.repoID, rr.format = repo.id, repo.format
+	return s.validateFor(rr.in, repo.format, repo.class, prefix), nil
 }
 
 // validateFor checks an input against the repository it names, of the format and the class: the dimensions the format supports and
@@ -708,7 +756,7 @@ func (s *ExposureService) Create(ctx context.Context, tx meta.Tx, actor Subject,
 	if err := s.writableEndpoint(ctx, qs, endpoint); err != nil {
 		return ExposureRule{}, err
 	}
-	rr, err := s.resolve(ctx, qs, in, "")
+	rr, err := s.resolve(ctx, sharedRepository(qs), in, "")
 	if err != nil {
 		return ExposureRule{}, err
 	}
@@ -782,7 +830,7 @@ func (s *ExposureService) Replace(ctx context.Context, actor Subject, endpoint, 
 			return errs.E(errs.Invalid, errs.CodeValidation, "An immutable member was changed.", errs.WithFields(errs.InvalidValue("/repository", errs.ReasonFixedValue,
 				"a rule belongs to its repository; create a new rule instead")))
 		}
-		rr, err := s.resolve(ctx, qs, in, "")
+		rr, err := s.resolve(ctx, namedRepository(qs), in, "")
 		if err != nil {
 			return err
 		}
@@ -1208,7 +1256,7 @@ func (s *ExposureService) storedOf(ctx context.Context, repo q.EndpointsReposito
 // withDraft validates the draft of the rule editor and puts it in place of the
 // stored rule of its name, or adds it.
 func (s *ExposureService) withDraft(ctx context.Context, qs *q.Queries, stored []*compiledRule, draft ExposureRuleInput, repoKey string) ([]*compiledRule, error) {
-	rr, err := s.resolve(ctx, qs, draft, "/rule")
+	rr, err := s.resolve(ctx, namedRepository(qs), draft, "/rule")
 	if err != nil {
 		return nil, err
 	}
