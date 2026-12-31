@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -439,7 +440,8 @@ func writeEntries(ctx context.Context, qs *q.Queries, name string, defs []Defini
 
 // validate holds a set to its rules, with one entry per offender: the name (on a create), the description, each definition (a
 // valid key outside the reserved namespaces, once per set; a known value type; allowed values for single and multi only, each a
-// valid value, once; a default that is a valid value and, where there is a choice, one of it), and the bounds.
+// valid value without a bidirectional control, once; a default that is a valid value and, where there is a choice, one of it), and the
+// bounds.
 func (s *Service) validate(in Set, create bool) error {
 	var fields []errs.FieldError
 	put := func(f errs.FieldError) { fields = append(fields, f) }
@@ -489,6 +491,9 @@ func (s *Service) validate(in Set, create bool) error {
 		for j, v := range d.Allowed {
 			if f, bad := properties.ValueField(ptr+"/allowedValues/"+strconv.Itoa(j), v); bad {
 				put(f)
+			} else if bidi.Contains(v) {
+				// A browser draws a choice as plain text, where no mark can show the control as it does in a value (Q-STOR-80000).
+				put(errs.InvalidValue(ptr+"/allowedValues/"+strconv.Itoa(j), errs.ReasonPlainText, "the value holds an invisible character that changes the direction of the text"))
 			} else if vals[v] {
 				put(errs.Duplicate(ptr+"/allowedValues/"+strconv.Itoa(j), "the value "+strconv.Quote(v)+" is allowed twice"))
 			}

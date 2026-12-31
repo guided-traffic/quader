@@ -2,16 +2,22 @@ import type { PropertiesPatch, PropertyDefinition, RepositoryPropertySet } from 
 
 /*
  * The rules of an item's properties as the editor checks them before the server does (storage.md R-STOR-020): a key of 1 to 255
- * characters without control characters, characters that are not displayed and `= , ; |`, never below a reserved namespace in any letter
- * case; a value of at most 2,400 characters without control characters but tab. The server decides again and its refusal is shown whole.
+ * characters without control characters, characters that are not displayed, a space at an end and `= , ; |`, never below a reserved
+ * namespace in any letter case; a value of at most 2,400 characters without control characters but tab. The server decides again and its
+ * refusal is shown whole.
  */
 
 export const KEY_MAX = 255;
 export const VALUE_MAX = 2400;
 
 const KEY_FORBIDDEN = /[=,;|]/;
-/** The controls and what no reader sees: format characters (zero-width, bidirectional) and the line and paragraph separators. */
-const KEY_HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+/**
+ * The controls and what no reader sees, the properties the server's isInvisible names (internal/properties), from the browser's tables: format characters (zero-width,
+ * bidirectional), the line and paragraph separators, every other default-ignorable character, the variation selectors, the blank Braille
+ * pattern, and every space but the plain one.
+ */
+const KEY_HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\p{Variation_Selector}\u2800]|(?! )\p{Zs}/u;
+const KEY_SPACE_AT_END = /^ | $/;
 // eslint-disable-next-line no-control-regex
 const VALUE_CONTROL = /[\u0000-\u0008\u000a-\u001f\u007f]/;
 
@@ -62,12 +68,13 @@ export function splitProperties(properties: Readonly<Record<string, readonly str
 }
 
 /** What is wrong with a key, or null: the words the editor shows under its field. */
-export type KeyProblem = 'empty' | 'long' | 'character' | 'reserved' | 'twice';
+export type KeyProblem = 'empty' | 'long' | 'character' | 'space' | 'reserved' | 'twice';
 
 export function keyProblem(key: string, prefixes: readonly string[], others: readonly string[]): KeyProblem | null {
   if (key === '') return 'empty';
   if (key.length > KEY_MAX) return 'long';
   if (KEY_FORBIDDEN.test(key) || KEY_HIDDEN.test(key)) return 'character';
+  if (KEY_SPACE_AT_END.test(key)) return 'space';
   if (reservedPrefixOf(key, prefixes) !== null) return 'reserved';
   if (others.includes(key)) return 'twice';
   return null;

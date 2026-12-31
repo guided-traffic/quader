@@ -5,6 +5,7 @@ import { ItemPropertiesReach, PropertiesApi, PropertyDefinition } from '../../ap
 import { ApiError } from '../../api/problem';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
+import { DIRECTION_MARKS, codePointOf, controlsIn, markedText } from '../../shared/direction-marks';
 import { Busy } from '../../shared/ui/busy';
 import { Checkbox } from '../../shared/ui/checkbox';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/ui/dialog';
@@ -85,24 +86,26 @@ const newId = (): number => nextRowId++;
               }
             </div>
             <div class="props-values-edit">
-              @if (r.definition?.valueType === 'single' && r.definition!.allowedValues.length > 0) {
-                <select
-                  class="select-input"
-                  [attr.aria-labelledby]="'prop-key-' + r.id"
-                  (change)="setValues(r.id, [$any($event.target).value])"
-                >
-                  @for (a of choicesOf(r); track a) {
-                    <option [value]="a" [selected]="a === r.values[0]" translate="no">{{ a }}</option>
-                  }
-                </select>
-              } @else if (r.definition?.valueType === 'multi' && r.definition!.allowedValues.length > 0) {
-                <div class="props-choices" role="group" [attr.aria-labelledby]="'prop-key-' + r.id">
-                  @for (a of choicesOf(r); track a) {
-                    <quader-checkbox [checked]="r.values.includes(a)" (checkedChange)="toggle(r.id, a, $event)"
-                      ><span translate="no">{{ a }}</span></quader-checkbox
-                    >
-                  }
-                </div>
+              @if (isChoice(r)) {
+                @if (r.definition!.valueType === 'single') {
+                  <select
+                    class="select-input"
+                    [attr.aria-labelledby]="'prop-key-' + r.id"
+                    (change)="setValues(r.id, [$any($event.target).value])"
+                  >
+                    @for (a of choicesOf(r); track a) {
+                      <option [value]="a" [selected]="a === r.values[0]" translate="no">{{ marked(a) }}</option>
+                    }
+                  </select>
+                } @else {
+                  <div class="props-choices" role="group" [attr.aria-labelledby]="'prop-key-' + r.id">
+                    @for (a of choicesOf(r); track a) {
+                      <quader-checkbox [checked]="r.values.includes(a)" (checkedChange)="toggle(r.id, a, $event)"
+                        ><span translate="no">{{ marked(a) }}</span></quader-checkbox
+                      >
+                    }
+                  </div>
+                }
               } @else {
                 @for (v of r.values; track $index; let j = $index) {
                   <div class="props-value-line">
@@ -114,6 +117,7 @@ const newId = (): number => nextRowId++;
                       [attr.aria-label]="valueLabel(r, j)"
                       [value]="v"
                       [attr.aria-invalid]="valueError(v) ? 'true' : null"
+                      [attr.aria-describedby]="directionNote(r, j) ? 'prop-direction-' + r.id + '-' + j : null"
                       (input)="setValue(r.id, j, $any($event.target).value)"
                     />
                     @if (r.values.length > 1) {
@@ -133,13 +137,16 @@ const newId = (): number => nextRowId++;
               <span class="material-icons" aria-hidden="true">delete</span>
             </button>
           </div>
-          <!-- The row's refusals under it, across its columns: the key's, then each value's. -->
+          <!-- The row's refusals under it, across its columns: the key's, then each value's, with what a field cannot draw of it. -->
           @if (keyError(r); as e) {
             <p class="field-error" data-testid="props-key-error">{{ e }}</p>
           }
-          @for (v of r.values; track $index) {
+          @for (v of r.values; track $index; let j = $index) {
             @if (valueError(v); as e) {
               <p class="field-error">{{ e }}</p>
+            }
+            @if (directionNote(r, j); as n) {
+              <p class="hint props-direction" [id]="'prop-direction-' + r.id + '-' + j">{{ n }}</p>
             }
           }
           <quader-agent-mark [on]="marks.has(r.key)" />
@@ -233,7 +240,7 @@ const newId = (): number => nextRowId++;
       gap: var(--quader-space-1) var(--quader-space-3);
       align-items: start;
     }
-    .props-item .field-error {
+    .props-item :is(.field-error, .props-direction) {
       margin: var(--quader-space-1) 0 0;
     }
     .props-key {
@@ -422,6 +429,14 @@ export class PropertiesDialog {
     this.update((rows) => rows.map((r) => (r.id === id ? f(r) : r)));
   }
 
+  /** The key takes the set's form: one of its values, or several. */
+  protected isChoice(r: PropertyRow): boolean {
+    return r.definition !== null && r.definition.valueType !== 'any' && r.definition.allowedValues.length > 0;
+  }
+
+  /** A choice's words: the browser draws them as plain text, so a bidirectional control stands in them by its short name. */
+  protected readonly marked = markedText;
+
   /** The allowed values of a set's key, with a stored value the set no longer allows kept, so that it shows as it is. */
   protected choicesOf(r: PropertyRow): readonly string[] {
     const allowed = r.definition?.allowedValues ?? [];
@@ -486,6 +501,20 @@ export class PropertiesDialog {
     return p === null ? null : valueWords(p);
   }
 
+  /**
+   * A field and a choice draw no mark for a bidirectional control, so the row says which ones a value holds (Q-STOR-80000); of several
+   * values, which value it is.
+   */
+  protected directionNote(r: PropertyRow, j: number): string | null {
+    const held = controlsIn(r.values[j]!).map((c) => `${DIRECTION_MARKS.get(c)} (${codePointOf(c)})`);
+    if (held.length === 0) return null;
+    const note =
+      held.length === 1
+        ? $localize`:@@props.value.direction:This value holds a character that changes the direction of the text: ${held[0]}:mark:. It is kept.`
+        : $localize`:@@props.value.directions:This value holds characters that change the direction of the text: ${held.join(', ')}:marks:. They are kept.`;
+    return r.values.length > 1 ? `${$localize`:@@props.value.nth:Value ${j + 1}:n::`} ${note}` : note;
+  }
+
   protected valueLabel(r: PropertyRow, j: number): string {
     return r.values.length > 1 ? $localize`:@@props.dialog.value-n:Value ${j + 1}:n: of ${r.key}:key:` : $localize`:@@props.dialog.value-of:Value of ${r.key}:key:`;
   }
@@ -521,6 +550,8 @@ function keyWords(p: KeyProblem, key: string, prefixes: readonly string[]): stri
       return $localize`:@@props.key.long:A key has at most 255\u00a0characters.`;
     case 'character':
       return $localize`:@@props.key.character:A key has no = , ; or | and no control or invisible characters.`;
+    case 'space':
+      return $localize`:@@props.key.space:A key does not start or end with a space.`;
     case 'reserved': {
       const prefix = reservedPrefixOf(key, prefixes) ?? '';
       return $localize`:@@props.key.reserved:Keys below ${prefix}:prefix: are set by Quader.`;

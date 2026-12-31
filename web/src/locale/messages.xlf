@@ -36432,8 +36432,8 @@
     </unit>
     <unit id="props.heading">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:60,62</note>
         <note category="location">src/app/features/properties/item-properties.ts:62,64</note>
+        <note category="location">src/app/features/properties/item-properties.ts:64,66</note>
       </notes>
       <segment>
         <source>Properties</source>
@@ -36441,7 +36441,7 @@
     </unit>
     <unit id="props.edit">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:67,68</note>
+        <note category="location">src/app/features/properties/item-properties.ts:69,70</note>
       </notes>
       <segment>
         <source>Edit properties</source>
@@ -36449,7 +36449,7 @@
     </unit>
     <unit id="props.from">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:76,77</note>
+        <note category="location">src/app/features/properties/item-properties.ts:78,79</note>
       </notes>
       <segment>
         <source>From</source>
@@ -36457,7 +36457,7 @@
     </unit>
     <unit id="props.from-read-only">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:80,82</note>
+        <note category="location">src/app/features/properties/item-properties.ts:82,84</note>
       </notes>
       <segment>
         <source>: read only here, change them in that repository.</source>
@@ -36465,8 +36465,8 @@
     </unit>
     <unit id="props.reserved">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:99</note>
-        <note category="location">src/app/features/properties/item-properties.ts:220</note>
+        <note category="location">src/app/features/properties/item-properties.ts:101</note>
+        <note category="location">src/app/features/properties/item-properties.ts:222</note>
       </notes>
       <segment>
         <source>Set by Quader</source>
@@ -36474,7 +36474,7 @@
     </unit>
     <unit id="props.loading">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:117,119</note>
+        <note category="location">src/app/features/properties/item-properties.ts:119,121</note>
       </notes>
       <segment>
         <source>Loading the properties.</source>
@@ -36482,7 +36482,7 @@
     </unit>
     <unit id="props.none-folder">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:219</note>
+        <note category="location">src/app/features/properties/item-properties.ts:221</note>
       </notes>
       <segment>
         <source>This folder has no properties.</source>
@@ -36490,7 +36490,7 @@
     </unit>
     <unit id="props.none">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:219</note>
+        <note category="location">src/app/features/properties/item-properties.ts:221</note>
       </notes>
       <segment>
         <source>No properties.</source>
@@ -36498,7 +36498,7 @@
     </unit>
     <unit id="props.reserved-help">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:221</note>
+        <note category="location">src/app/features/properties/item-properties.ts:223</note>
       </notes>
       <segment>
         <source>Quader and the format write the keys below quader. and below the format&apos;s own namespace. Nobody changes them.</source>
@@ -36506,7 +36506,7 @@
     </unit>
     <unit id="props.dialog.title">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:55,56</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:56,57</note>
       </notes>
       <segment>
         <source>Edit properties</source>
@@ -36514,7 +36514,7 @@
     </unit>
     <unit id="props.dialog.empty">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:61,63</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:62,64</note>
       </notes>
       <segment>
         <source>No properties yet. Add one, or take one of the property sets below.</source>
@@ -36522,8 +36522,8 @@
     </unit>
     <unit id="props.dialog.key">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:80</note>
-        <note category="location">src/app/features/properties/properties-dialog.ts:400</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:81</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:407</note>
       </notes>
       <segment>
         <source>Key</source>
@@ -36531,7 +36531,7 @@
     </unit>
     <unit id="props.dialog.add-value">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:128,129</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:132,133</note>
       </notes>
       <segment>
         <source>Add value</source>
@@ -36539,7 +36539,7 @@
     </unit>
     <unit id="props.dialog.add">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:156,157</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:163,164</note>
       </notes>
       <segment>
         <source>Add property</source>
@@ -36547,7 +36547,7 @@
     </unit>
     <unit id="props.dialog.sets-loading">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:162,163</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:169,170</note>
       </notes>
       <segment>
         <source>Loading the property sets.</source>
@@ -36555,7 +36555,7 @@
     </unit>
     <unit id="props.dialog.suggest">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:165,166</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:172,173</note>
       </notes>
       <segment>
         <source>From the property sets</source>
@@ -36563,8 +36563,8 @@
     </unit>
     <unit id="props.dialog.recursive">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:179,180</note>
-        <note category="location">src/app/features/properties/properties-dialog.ts:401</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:186,187</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:408</note>
       </notes>
       <segment>
         <source>Also apply to everything below</source>
@@ -36572,7 +36572,7 @@
     </unit>
     <unit id="props.dialog.reach-loading">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:188,190</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:195,197</note>
       </notes>
       <segment>
         <source>Counting what is below this folder.</source>
@@ -36580,7 +36580,7 @@
     </unit>
     <unit id="props.dialog.cancel">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:199,200</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:206,207</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -36588,7 +36588,7 @@
     </unit>
     <unit id="props.dialog.save">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:201,203</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:208,210</note>
       </notes>
       <segment>
         <source>Save properties</source>
@@ -36596,7 +36596,7 @@
     </unit>
     <unit id="props.dialog.recursive-help">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:402</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:409</note>
       </notes>
       <segment>
         <source>The keys you change here are set or removed on every file and folder below this folder as well. The others keep their own properties.</source>
@@ -36604,7 +36604,7 @@
     </unit>
     <unit id="props.dialog.reach-too-many">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:409</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:416</note>
       </notes>
       <segment>
         <source>Too many files and folders for one change: the most is <ph id="0" equiv="limit" disp="n(r.limit)"/>. Change a folder further down.</source>
@@ -36612,7 +36612,7 @@
     </unit>
     <unit id="props.dialog.reach-none">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:412</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:419</note>
       </notes>
       <segment>
         <source>Nothing is below this folder.</source>
@@ -36620,7 +36620,7 @@
     </unit>
     <unit id="props.dialog.reach-one">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:413</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:420</note>
       </notes>
       <segment>
         <source>Changes this folder and 1 file or folder below it.</source>
@@ -36628,15 +36628,39 @@
     </unit>
     <unit id="props.dialog.reach-many">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:414</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:421</note>
       </notes>
       <segment>
         <source>Changes this folder and <ph id="0" equiv="count" disp="n(below)"/> files and folders below it.</source>
       </segment>
     </unit>
+    <unit id="props.value.direction">
+      <notes>
+        <note category="location">src/app/features/properties/properties-dialog.ts:513</note>
+      </notes>
+      <segment>
+        <source>This value holds a character that changes the direction of the text: <ph id="0" equiv="mark" disp="held[0]"/>. It is kept.</source>
+      </segment>
+    </unit>
+    <unit id="props.value.directions">
+      <notes>
+        <note category="location">src/app/features/properties/properties-dialog.ts:514</note>
+      </notes>
+      <segment>
+        <source>This value holds characters that change the direction of the text: <ph id="0" equiv="marks" disp="held.join(&apos;, &apos;)"/>. They are kept.</source>
+      </segment>
+    </unit>
+    <unit id="props.value.nth">
+      <notes>
+        <note category="location">src/app/features/properties/properties-dialog.ts:515</note>
+      </notes>
+      <segment>
+        <source>Value <ph id="0" equiv="n" disp="j + 1"/>:</source>
+      </segment>
+    </unit>
     <unit id="props.dialog.value-n">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:490</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:519</note>
       </notes>
       <segment>
         <source>Value <ph id="0" equiv="n" disp="j + 1"/> of <ph id="1" equiv="key" disp="r.key"/></source>
@@ -36644,7 +36668,7 @@
     </unit>
     <unit id="props.dialog.value-of">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:490</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:519</note>
       </notes>
       <segment>
         <source>Value of <ph id="0" equiv="key" disp="r.key"/></source>
@@ -36652,7 +36676,7 @@
     </unit>
     <unit id="props.dialog.remove-value">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:494</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:523</note>
       </notes>
       <segment>
         <source>Remove value <ph id="0" equiv="n" disp="j + 1"/> of <ph id="1" equiv="key" disp="r.key"/></source>
@@ -36660,7 +36684,7 @@
     </unit>
     <unit id="props.dialog.remove">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:498</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:527</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="key" disp="r.key"/></source>
@@ -36668,7 +36692,7 @@
     </unit>
     <unit id="props.dialog.remove-row">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:498</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:527</note>
       </notes>
       <segment>
         <source>Remove property <ph id="0" equiv="n" disp="i + 1"/></source>
@@ -36676,7 +36700,7 @@
     </unit>
     <unit id="props.key.empty">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:519</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:548</note>
         <note category="location">src/app/features/property-sets/property-set-editor.ts:651</note>
       </notes>
       <segment>
@@ -36685,7 +36709,7 @@
     </unit>
     <unit id="props.key.long">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:521</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:550</note>
         <note category="location">src/app/features/property-sets/property-set-editor.ts:653</note>
       </notes>
       <segment>
@@ -36694,16 +36718,25 @@
     </unit>
     <unit id="props.key.character">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:523</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:552</note>
         <note category="location">src/app/features/property-sets/property-set-editor.ts:655</note>
       </notes>
       <segment>
         <source>A key has no = , ; or | and no control or invisible characters.</source>
       </segment>
     </unit>
+    <unit id="props.key.space">
+      <notes>
+        <note category="location">src/app/features/properties/properties-dialog.ts:554</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:657</note>
+      </notes>
+      <segment>
+        <source>A key does not start or end with a space.</source>
+      </segment>
+    </unit>
     <unit id="props.key.reserved">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:526</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:557</note>
       </notes>
       <segment>
         <source>Keys below <ph id="0" equiv="prefix" disp="prefix"/> are set by Quader.</source>
@@ -36711,7 +36744,7 @@
     </unit>
     <unit id="props.key.twice">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:529</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:560</note>
       </notes>
       <segment>
         <source>This key is set above.</source>
@@ -36719,8 +36752,8 @@
     </unit>
     <unit id="props.value.long">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:534</note>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:665</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:565</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:667</note>
       </notes>
       <segment>
         <source>A value has at most 2,400 characters.</source>
@@ -36728,7 +36761,7 @@
     </unit>
     <unit id="props.value.character">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:534</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:565</note>
       </notes>
       <segment>
         <source>A value has no control characters but tab.</source>
@@ -37043,7 +37076,7 @@
     </unit>
     <unit id="propset.problem.reserved">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:657</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:659</note>
       </notes>
       <segment>
         <source>Keys below quader. are set by Quader.</source>
@@ -37051,7 +37084,7 @@
     </unit>
     <unit id="propset.problem.twice">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:659</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:661</note>
       </notes>
       <segment>
         <source>This key is in the set twice.</source>
@@ -37059,7 +37092,7 @@
     </unit>
     <unit id="propset.problem.allowed-empty">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:661</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:663</note>
       </notes>
       <segment>
         <source>Enter at least one allowed value.</source>
@@ -37067,10 +37100,18 @@
     </unit>
     <unit id="propset.problem.allowed-many">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:663</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:665</note>
       </notes>
       <segment>
         <source>At most 1,000 allowed values.</source>
+      </segment>
+    </unit>
+    <unit id="propset.problem.value-direction">
+      <notes>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:669</note>
+      </notes>
+      <segment>
+        <source>An allowed value holds no invisible character that changes the direction of the text.</source>
       </segment>
     </unit>
     <unit id="propsets.heading">
@@ -97698,6 +97739,110 @@
       </notes>
       <segment>
         <source>Show all <ph id="0" equiv="count" disp="this.chips().length"/> filters</source>
+      </segment>
+    </unit>
+    <unit id="bidi.tip">
+      <notes>
+        <note category="location">src/app/shared/ui/literal-text.ts:57</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="name" disp="directionMarkName(control)"/>, <ph id="1" equiv="code" disp="codePointOf(control)"/>: an invisible character that changes the order in which text is shown</source>
+      </segment>
+    </unit>
+    <unit id="bidi.alm">
+      <notes>
+        <note category="location">src/app/shared/ui/literal-text.ts:63</note>
+      </notes>
+      <segment>
+        <source>Arabic letter mark</source>
+      </segment>
+    </unit>
+    <unit id="bidi.lrm">
+      <notes>
+        <note category="location">src/app/shared/ui/literal-text.ts:65</note>
+      </notes>
+      <segment>
+        <source>Left-to-right mark</source>
+      </segment>
+    </unit>
+    <unit id="bidi.rlm">
+      <notes>
+        <note category="location">src/app/shared/ui/literal-text.ts:67</note>
+      </notes>
+      <segment>
+        <source>Right-to-left mark</source>
+      </segment>
+    </unit>
+    <unit id="bidi.lre">
+      <notes>
+        <note category="location">src/app/shared/ui/literal-text.ts:69</note>
+      </notes>
+      <segment>
+        <source>Left-to-right embedding</source>
+      </segment>
+    </unit>
+    <unit id="bidi.rle">
+      <notes>
+        <note category="location">src/app/shared/ui/literal-text.ts:71</note>
+      </notes>
+      <segment>
+        <source>Right-to-left embedding</source>
+      </segment>
+    </unit>
+    <unit id="bidi.pdf">
+      <notes>
+        <note category="location">src/app/shared/ui/literal-text.ts:73</note>
+      </notes>
+      <segment>
+        <source>End of an embedding or override</source>
+      </segment>
+    </unit>
+    <unit id="bidi.lro">
+      <notes>
+        <note category="location">src/app/shared/ui/literal-text.ts:75</note>
+      </notes>
+      <segment>
+        <source>Left-to-right override</source>
+      </segment>
+    </unit>
+    <unit id="bidi.rlo">
+      <notes>
+        <note category="location">src/app/shared/ui/literal-text.ts:77</note>
+      </notes>
+      <segment>
+        <source>Right-to-left override</source>
+      </segment>
+    </unit>
+    <unit id="bidi.lri">
+      <notes>
+        <note category="location">src/app/shared/ui/literal-text.ts:79</note>
+      </notes>
+      <segment>
+        <source>Left-to-right isolate</source>
+      </segment>
+    </unit>
+    <unit id="bidi.rli">
+      <notes>
+        <note category="location">src/app/shared/ui/literal-text.ts:81</note>
+      </notes>
+      <segment>
+        <source>Right-to-left isolate</source>
+      </segment>
+    </unit>
+    <unit id="bidi.fsi">
+      <notes>
+        <note category="location">src/app/shared/ui/literal-text.ts:83</note>
+      </notes>
+      <segment>
+        <source>Isolate in the direction of its first letter</source>
+      </segment>
+    </unit>
+    <unit id="bidi.pdi">
+      <notes>
+        <note category="location">src/app/shared/ui/literal-text.ts:85</note>
+      </notes>
+      <segment>
+        <source>End of an isolate</source>
       </segment>
     </unit>
     <unit id="managed.note.by">

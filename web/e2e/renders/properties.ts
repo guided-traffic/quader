@@ -10,7 +10,7 @@ import { Api, ansiblePackage, expectStatus, mainProject, npmPackage, otherProjec
  * set leaves it as it is; the properties are set again, which changes nothing that is set.
  */
 
-/** The archive of the collection's version 1.2.0: its own keys beside Ansible Galaxy's. */
+/** The archive of the collection's version 1.2.0: its own keys beside Ansible Galaxy's, two of their values with direction marks. */
 export const propertiesFile = {
   repository: `${otherProject}/${ansiblePackage.repo}`,
   path: `collections/${ansiblePackage.namespace}/${ansiblePackage.name}/${ansiblePackage.namespace}-${ansiblePackage.name}-${ansiblePackage.versions[1]}.tar.gz`,
@@ -68,7 +68,15 @@ export async function seedProperties(admin: Api): Promise<void> {
   for (const s of sets) await expectStatus(await admin.post('/api/v1/property-sets', s), [201, 409], `property set ${s.name}`);
   const change = async (where: { repository: string; path: string }, patch: Record<string, unknown>, recursive = false): Promise<void> =>
     expectStatus(await admin.patch(propertiesUrl(where.repository, where.path, recursive), patch), [204], `properties of ${where.path}`);
-  await change(propertiesFile, { 'build.number': '4711', 'build.pipeline': 'https://git.example.invalid/acme/platform/-/pipelines/88213', 'qa.status': 'passed', targets: ['linux', 'darwin'] });
+  // Two values hold direction marks (storage.md Q-STOR-80000): a date of a build machine in an Arabic locale, and a title that turns a part.
+  await change(propertiesFile, {
+    'build.date': '\u0663\u0661\u200f/\u0661\u0662\u200f/\u0662\u0660\u0662\u0666',
+    'build.number': '4711',
+    'build.pipeline': 'https://git.example.invalid/acme/platform/-/pipelines/88213',
+    'qa.status': 'passed',
+    'release.title': 'Platform 1.2.0 \u202e(beta)\u202c',
+    targets: ['linux', 'darwin'],
+  });
   await change(propertiesFolder, { 'release.channel': 'stable', team: 'design-system' }, true);
   await change(propertiesTarball, { 'build.number': '2311', 'qa.status': 'passed' });
   // The cached tag's lead file is its manifest's item, whose path names the digest: read from the version's files.

@@ -455,6 +455,7 @@ refuses them all, because it is an identifier with reserved namespaces.
 | npm name looked up, npm dependency name of a manifest | refused (the dependency is left out) |
 | Project display name, registry preset label, user display name set by an administrator, personal or service-account token description | refused |
 | Property key | refused, with every other character that is not displayed ([item-properties.md](item-properties.md#bounds)) |
+| Property value | admitted; the block **Properties** draws each as a named mark, in the order of the value's characters, and the editor names them under the field. An allowed value of a property set: refused |
 | User display name sent by the identity provider | taken out |
 | Keys, user, group and account names, OCI names and tags, npm dist-tags, NuGet IDs, Ansible and Debian names | cannot hold them (ASCII or letter-only grammars) |
 | Descriptions, administrator notes, package metadata and documentation | admitted: prose in a right-to-left script uses the marks; the screen shows it as text. A rendered document's code and preformatted text lose them ([untrusted-markup.md](untrusted-markup.md#what-it-can-make-a-browser-do)) |

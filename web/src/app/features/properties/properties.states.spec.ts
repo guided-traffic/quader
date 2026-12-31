@@ -86,6 +86,26 @@ describe('the editor of properties in a browser (R-STOR-020, R-STOR-021, R-UI-04
     });
   });
 
+  it('values with direction marks and their notes, a stored value the set does not allow, and a key with an invisible character refused', async () => {
+    const own = [
+      { key: 'build.date', values: ['\u0663\u0661\u200f/\u0661\u0662\u200f/\u0662\u0660\u0662\u0666'] },
+      { key: 'release.title', values: ['Release 2026.12 \u202e(beta)\u202c', 'Dezember'] },
+      { key: 'qa.status', values: ['pas\u200esed'] },
+      { key: 'targets', values: ['linux', 'dar\u200ewin'] },
+    ];
+    await expectState('properties-dialog-direction', async () => {
+      const { panel } = await openDialog(PropertiesDialog, { width: '44rem', maxWidth: '95vw', data: { ...file, own }, setup: sets });
+      await click(panel, /Add property/);
+      const key = panel.querySelector<HTMLInputElement>('.props-key-input')!;
+      key.value = 'qa\u2800note';
+      key.dispatchEvent(new Event('input'));
+      const value = panel.querySelector<HTMLInputElement>('.props-item:last-child .props-value-input')!;
+      value.value = 'checked';
+      value.dispatchEvent(new Event('input'));
+      await quiet();
+    });
+  });
+
   it('its refusal by the server, whole, under the rows', async () => {
     await expectState('properties-dialog-refused', async () => {
       const { panel, get } = await openDialog(PropertiesDialog, { width: '44rem', maxWidth: '95vw', data: file, setup: sets });

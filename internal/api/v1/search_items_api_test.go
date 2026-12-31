@@ -149,6 +149,7 @@ func TestR_API_028_TheFileSearchNeedsASelectiveFilter(t *testing.T) {
 		"name=ab":                             "",
 		"checksum=" + strings.Repeat("a", 64): "",
 		"property=qa.status%3Dpassed":         "",
+		"property=stage%EF%B8%8F%3Dx":         "", // a key stored before a character that is not displayed was refused
 		"property=qa.status":                  "property:invalid",
 		"property=a%3Bb%3D1":                  "property:invalid",
 		"property=%3D1":                       "property:invalid",

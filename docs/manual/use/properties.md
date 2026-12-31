@@ -50,7 +50,12 @@ The value must match whole; you see only files you may list, never those in the 
 
 ## Rules
 
-- A key is up to 255 characters without `=`, `,`, `;`, `|` or an invisible character; a value up to 2,400 characters.
+- A key is up to 255 characters without `=`, `,`, `;`, `|`, an invisible character, a space that is not the plain one (a no-break space),
+  or a space at its start or end; a value up to 2,400 characters.
+- A value may hold an invisible character that changes the direction of the text, as dates and numbers in Arabic, Hebrew or Persian do.
+  **Details** shows each as a small mark with its short name (**RLM**, **LRM**, …), so the value reads in the order of its characters;
+  point at a mark to read what it is. Text copied from there holds the mark's name in place of the character; the editor's field and the
+  API give the value as it is stored. The editor names them under the field and keeps them.
 - Keys below `quader.` and below a format's own namespace (`npm.`, `nuget.`, `oci.`, `deb.`, `ansible.`, `clamav.`) are Quader's: you see
   them and cannot change them. Upper case makes no difference: `Npm.x` is refused too. An older key of that form can be removed, not
   changed.

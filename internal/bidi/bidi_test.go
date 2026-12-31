@@ -1,12 +1,38 @@
 package bidi
 
-import "testing"
+import (
+	"encoding/json"
+	"os"
+	"strconv"
+	"testing"
+	"unicode/utf8"
+)
 
+// The controls are those of controls.json, no more and no fewer: the web draws a mark for each of them
+// (web/src/app/shared/direction-marks.ts), and its spec holds its list to the same file.
 func TestR_ARCH_005_TheBidirectionalControls(t *testing.T) {
-	controls := []rune{0x061C, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069}
-	for _, r := range controls {
-		if !IsControl(r) || !Contains("a"+string(r)+"b") {
-			t.Errorf("U+%04X is a bidirectional control", r)
+	raw, err := os.ReadFile("controls.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []struct{ Code string }
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		t.Fatal(err)
+	}
+	listed := map[rune]bool{}
+	for _, c := range rows {
+		n, err := strconv.ParseInt(c.Code, 16, 32)
+		if err != nil {
+			t.Fatal(err)
+		}
+		listed[rune(n)] = true
+		if !Contains("a" + string(rune(n)) + "b") {
+			t.Errorf("U+%04X is a bidirectional control", n)
+		}
+	}
+	for r := rune(0); r <= utf8.MaxRune; r++ {
+		if IsControl(r) != listed[r] {
+			t.Errorf("U+%04X: IsControl is %v, controls.json says %v", r, IsControl(r), listed[r])
 		}
 	}
 	// The joiners, the zero-width space, the byte order mark and ordinary right-to-left letters move nothing by themselves.

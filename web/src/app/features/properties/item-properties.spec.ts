@@ -44,6 +44,27 @@ describe('The properties of a file, a folder and a version (R-STOR-020)', () => 
     expect(root.querySelector('[data-testid="props-edit"]')).not.toBeNull();
   });
 
+  it('R-STOR-020 a value with a direction mark shows it as a mark, a person’s and a format’s; the editor says that it is kept', async () => {
+    const { root, fixture } = await render({
+      setup: (api) => {
+        api.items.set(`${FILE.repository}\n${FILE.path}`, { note: ['a\u202eb'], targets: ['li\u200fnux'], 'npm.summary': ['x\u200ey'] });
+        api.sets_ = api.sets_.map((s) => ({ ...s, repositories: [FILE.repository] }));
+      },
+    });
+    expect(facts(root, 'props-own')).toEqual([['note', 'aRLOb'], ['targets', 'liRLMnux']]);
+    expect(facts(root, 'props-reserved')).toEqual([['npm.summary', 'xLRMy']]);
+    button(root, /Edit properties/).click();
+    await settle(fixture);
+    const note = dialog().querySelector<HTMLElement>('[data-key="note"] .props-direction')!;
+    expect(text(note)).toBe('This value holds a character that changes the direction of the text: RLO (U+202E). It is kept.');
+    const field = dialog().querySelector<HTMLInputElement>('[data-key="note"] input')!;
+    expect(field.value).toBe('a\u202eb');
+    expect(field.getAttribute('aria-describedby')).toBe(note.id);
+    // A stored value the set does not allow stands among its choices, in the order of its characters.
+    expect(text(dialog().querySelector('[data-key="targets"]')!)).toContain('li[RLM]nux');
+    expect(button(dialog(), 'Save properties').disabled).toBe(true);
+  });
+
   it("R-STOR-020 a version's block leaves out the keys that describe its lead file alone; the file's own block shows them", async () => {
     // A provider version of two platforms: its lead zip carries its platform and h1: hash, which are not the version's (Q-UI-2065).
     const zip = { repository: 'platform/terraform', path: 'providers/acme/dns/1.4.0/terraform-provider-dns_1.4.0_darwin_arm64.zip' };

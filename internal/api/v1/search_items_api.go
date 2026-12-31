@@ -142,7 +142,7 @@ func parseFileSearch(lq ListQuery) (fileSearch, error) {
 }
 
 // parseProperties reads the parameter property (R-API-028), repeated, never split at a comma, which a value may hold: each `key=value`,
-// cut at its first `=` (no key holds one), the key and the value held to the rules of a stored property (R-STOR-020), at most
+// cut at its first `=` (no key holds one), the key held to the rules of a stored one, the value to those of a value (R-STOR-020), at most
 // searchPropertiesMax distinct pairs. A file is kept when it holds every pair.
 func parseProperties(raw []string) ([]items.PropertyMatch, error) {
 	var out []items.PropertyMatch
@@ -151,7 +151,7 @@ func parseProperties(raw []string) ([]items.PropertyMatch, error) {
 		if !ok {
 			return nil, refusedParam(errs.InvalidValue("property", errs.ReasonSyntax, "must be key=value"))
 		}
-		if why := properties.CheckKey(key); why != "" {
+		if why := properties.CheckStoredKey(key); why != "" {
 			return nil, refusedParam(errs.InvalidValue("property", errs.ReasonSyntax, "the key "+why))
 		}
 		if why := properties.CheckValue(value); why != "" {

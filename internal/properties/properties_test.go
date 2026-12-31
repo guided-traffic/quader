@@ -1,6 +1,8 @@
 package properties
 
 import (
+	"encoding/json"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -30,13 +32,8 @@ func TestR_STOR_020_KeysAndValues(t *testing.T) {
 			t.Errorf("CheckKey(%q) is valid, want refused", k)
 		}
 	}
-	// A key is read by people: a character that is not displayed, wherever it stands, makes two keys look alike.
-	for _, k := range []string{"npm\u200b.x", "a\u200db", "a\u00adb", "\ufeffstage", "stage\u202e", "a\u2028b", "a\u2029b", "quader\u2060.x"} {
-		if why := CheckKey(k); why != "contains a character that is not displayed" {
-			t.Errorf("CheckKey(%q) = %q, want refused as not displayed", k, why)
-		}
-	}
-	for _, v := range []string{"", "a\tb", "a=b,c;d|e", strings.Repeat("v", 2400)} {
+	// A value is free text: a date or a number formatted in a right-to-left locale holds direction marks, and none is refused.
+	for _, v := range []string{"", "a\tb", "a=b,c;d|e", strings.Repeat("v", 2400), "\u0663\u0661\u200f/\u0661\u0662\u200f/\u0662\u0660\u0662\u0666", "\u200e-5", "a\u202eb", " a\u00a0b "} {
 		if why := CheckValue(v); why != "" {
 			t.Errorf("CheckValue(%q) = %q, want valid", v, why)
 		}
@@ -44,6 +41,32 @@ func TestR_STOR_020_KeysAndValues(t *testing.T) {
 	for _, v := range []string{"a\nb", "a\x00", strings.Repeat("v", 2401)} {
 		if CheckValue(v) == "" {
 			t.Errorf("CheckValue(%q) is valid, want refused", v)
+		}
+	}
+}
+
+// keyCase is a row of key.cases.json: what a reader does not see in a key, or sees as another blank, is refused, and what is displayed is
+// not. The web's keyProblem (web/src/app/features/properties/property-rules.ts) is held to the same rows by its spec.
+type keyCase struct {
+	Key     string `json:"key"`
+	Refusal string `json:"refusal"` // "", "not_displayed" or "space"
+	Why     string `json:"why"`
+}
+
+func TestR_STOR_020_AKeyShowsEveryCharacterItHolds(t *testing.T) {
+	raw, err := os.ReadFile("key.cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []keyCase
+	if err := json.Unmarshal(raw, &cases); err != nil || len(cases) < 30 {
+		t.Fatalf("key.cases.json: %d cases, %v", len(cases), err)
+	}
+	words := map[string]string{"": "", "not_displayed": "contains a character that is not displayed", "space": "starts or ends with a space"}
+	for _, c := range cases {
+		want, ok := words[c.Refusal]
+		if got := CheckKey(c.Key); !ok || got != want {
+			t.Errorf("CheckKey(%+q), %s, = %q, want %q", c.Key, c.Why, got, want)
 		}
 	}
 }
@@ -84,7 +107,7 @@ func TestR_STOR_020_ReservedNamespacesComeFromTheFormats(t *testing.T) {
 // another letter case, cannot be written, and a stored one is removed or read by its exact bytes. A key Quader or a format writes stays
 // out of a client's reach, and a form no key ever had stays refused.
 func TestR_STOR_020_ARemovalTakesAStoredKeyAsItStands(t *testing.T) {
-	for _, k := range []string{"npm\u200b.x", "stage\u202e", "Npm.deprecated", "QUADER.x"} {
+	for _, k := range []string{"npm\u200b.x", "stage\u202e", "stage\ufe0f", "stage ", "Npm.deprecated", "QUADER.x"} {
 		for _, none := range []string{"null", "[]"} {
 			ch, err := ParsePatch([]byte(`{"`+k+`":`+none+`}`), reserved())
 			if err != nil || !reflect.DeepEqual(ch.Remove, []string{k}) || len(ch.Set) != 0 {

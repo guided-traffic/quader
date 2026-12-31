@@ -89,6 +89,10 @@ describe('The property sets of the admin area (R-STOR-021)', () => {
     const empty = { ...d, definitions: [{ ...d.definitions[2]!, allowed: '\n' }] };
     expect(draftProblems(empty, ['quader.'], false).map((p) => p.kind)).toEqual(['allowed-empty']);
     expect(draftProblems({ ...d, definitions: [{ ...d.definitions[0]!, property: 'quader.origin' }] }, ['quader.'], false).map((p) => p.kind)).toEqual(['key-reserved']);
+    // A choice is drawn as plain text, where no mark can stand: a value with a direction mark is none.
+    expect(draftProblems({ ...d, definitions: [{ ...d.definitions[1]!, allowed: 'passed\nfai\u202eled' }] }, ['quader.'], false)).toEqual([
+      { field: `allowed/${d.definitions[1]!.id}`, kind: 'value-direction' },
+    ]);
   });
 });
 

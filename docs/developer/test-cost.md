@@ -11291,3 +11291,18 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, area `signatures` | in `TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed`: the stored time beside the hold, and one restore more that a release ends | below 0.1 s, within the scatter of the case (0.8 s to 1.1 s) | the release's two documents | none measurable |
 
 No end-to-end case, and nothing that grows with the formats.
+
+## 661. What a key without blanks and a value with its direction marks add (SRF-KEYBLANK-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/properties` | `TestR_STOR_020_AKeyShowsEveryCharacterItHolds`: the 31 keys of `key.cases.json` | under 1 ms | 3 KB | none measurable |
+| Unit, `internal/properties/sets` | `TestR_STOR_021_AnAllowedValueHoldsNoDirectionMark` | under 1 ms | literals | none measurable |
+| Unit, `internal/bidi` | `TestR_ARCH_005_TheBidirectionalControls` now asks every code point against `controls.json` | 0.1 s with the race detector | 1 KB | none measurable |
+| Web unit | `direction-marks.spec.ts`, `literal-text.spec.ts`, three tests more of the properties' specs | 0.2 s | literals | none measurable |
+| Dialog states | `properties-dialog-direction`, two widths, two languages | 1.7 s per language | fixtures | `ui-layout-fixtures` 3.4 s |
+| Renders | two values more in the seed of `properties-file` | none measurable | bytes | none measurable |
+
+With 25 formats the same: a property knows no format.

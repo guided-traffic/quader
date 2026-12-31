@@ -11,6 +11,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { Help } from '../../shared/ui/help';
+import { LiteralText } from '../../shared/ui/literal-text';
 import { Loading } from '../../shared/ui/loading';
 import { PropertiesDialog, PropertiesDialogData } from './properties-dialog';
 import { splitProperties } from './property-rules';
@@ -46,14 +47,15 @@ async function readProperties(api: PropertiesApi, r: Read): Promise<ItemProperti
  * The block **Properties** of a file, a folder or a version (storage.md R-STOR-020, Q-UI-1840): the item's own keys with their
  * values, then under **Set by Quader** the keys below a reserved namespace (`quader.`, `npm.`), read only, the same for every format. A
  * version's block, its lead file's properties, leaves out the keys that describe one file (`fileKeys`: a provider zip's platform, Q-UI-2065). It
- * reads when it is shown (in a closed section, only once that is open) and again while it is seen (R-UI-213). A holder of `annotate`
+ * reads when it is shown (in a closed section, only once that is open) and again while it is seen (R-UI-213). A value stands in the order
+ * of its characters, a bidirectional control in it as a mark (`<quader-literal-text>`, Q-STOR-80000). A holder of `annotate`
  * gets **Edit properties**, the editor with the repository's property sets. Through a virtual repository the keys are its member's,
  * named with a link, and nothing is changed here.
  */
 @Component({
   selector: 'quader-item-properties',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ErrorNotice, Help, Loading, RouterLink],
+  imports: [ErrorNotice, Help, LiteralText, Loading, RouterLink],
   template: `
     <div class="props-head">
       @if (level() === 2) {
@@ -86,7 +88,7 @@ async function readProperties(api: PropertiesApi, r: Read): Promise<ItemProperti
             <dt><code translate="no">{{ e.key }}</code></dt>
             <dd class="props-values">
               @for (value of e.values; track $index) {
-                <code class="props-value" translate="no">{{ value === '' ? '""' : value }}</code>&ngsp;
+                <code class="props-value" translate="no"><quader-literal-text [text]="value === '' ? '&quot;&quot;' : value" /></code>&ngsp;
               }
             </dd>
           }
@@ -106,7 +108,7 @@ async function readProperties(api: PropertiesApi, r: Read): Promise<ItemProperti
               </dt>
               <dd class="props-values">
                 @for (value of e.values; track $index) {
-                  <code class="props-value" translate="no">{{ value === '' ? '""' : value }}</code>&ngsp;
+                  <code class="props-value" translate="no"><quader-literal-text [text]="value === '' ? '&quot;&quot;' : value" /></code>&ngsp;
                 }
               </dd>
             }

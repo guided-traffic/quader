@@ -41288,7 +41288,7 @@ format when discussing one" (2026-11-19); it stands until the owner objects. [st
 | (b) A tab or a column of their own | Seen at once | A setting of experts on the plain path; a column of keys no list has room for |
 
 **Choice:** (a): [item-properties.ts](../../web/src/app/features/properties/item-properties.ts). The block reads again while it is seen
-(R-UI-213). The version's block leaves out the lead file's keys that describe that file alone
+(R-UI-213). A value stands in the order of its characters, a bidirectional control in it as a named mark ([storage.md](storage.md) Q-STOR-80000). The version's block leaves out the lead file's keys that describe that file alone
 ([Q-UI-2065](#q-ui-2065--a-versions-properties-leave-out-the-keys-that-describe-its-lead-file-alone)). The version's block is an act of the main installation (`VERSION_PROPERTIES` of
 [acts.ts](../../web/src/app/views/acts.ts)): a Bastion's view draws none (Q-BAS-338). A virtual repository's own files and folders, which
 it generates, show none; a version whose holder answers its properties `404` to the reader is read through a virtual repository that holds
@@ -41310,7 +41310,8 @@ info sign" (2026-11-12, 2026-11-27); it stands until the owner objects. [storage
 **Choice:** (a): [properties-dialog.ts](../../web/src/app/features/properties/properties-dialog.ts). It saves one merge patch of what
 changed (a field left empty is no value; a key without values is removed), so that a folder's change below it changes only the keys the
 person changed. A key below a reserved namespace, in any letter case, and a key with an invisible character are refused under their row
-before the server is asked ([storage.md](storage.md) Q-STOR-872); a stored key is not judged again, so that the other keys can be saved. The server's refusal stays in the
+before the server is asked ([storage.md](storage.md) Q-STOR-872); a stored key is not judged again, so that the other keys can be saved. A value
+with a bidirectional control is kept, and a note under its row names the control (Q-STOR-80000). The server's refusal stays in the
 dialog, whole. The box for everything below says how many files and folders the change reaches
 ([Q-UI-51531](#q-ui-51531--the-box-for-everything-below-says-how-much-it-reaches)).
 

@@ -37,6 +37,7 @@ A text can hold bidirectional controls, invisible characters that change the ord
 | Where | What the renderer does | Why |
 |---|---|---|
 | `pre`, `code`, `kbd`, `samp`, and every text shown as escaped source or plain text | Removes them, also one written as a character reference | A command reads in the order it is copied |
+| A property's value, which no renderer reads | The page shows it literally, each control as a named mark ([item-properties.md](item-properties.md#bounds)) | The stored text is found by its characters |
 | Prose | Keeps them | Right-to-left scripts use them ([H-133](repository-model.md#h-133--paths-are-compared-byte-for-byte-without-unicode-normalisation)) |
 
 ## What it can make a replica do

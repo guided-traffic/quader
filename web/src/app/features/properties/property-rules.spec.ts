@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import keyCases from '../../../../../internal/properties/key.cases.json';
 import { FAKE_RESERVED, propertySet } from '../../api/testing/fakes-properties';
 import { PropertyRow, keyProblem, patchOf, rowFor, rowsOf, splitProperties, suggestionsOf, valueProblem, valuesOf } from './property-rules';
 
@@ -21,7 +22,7 @@ describe("The rules of an item's properties in the editor (R-STOR-020)", () => {
     expect(keyProblem('', FAKE_RESERVED, [])).toBe('empty');
     expect(keyProblem('a'.repeat(256), FAKE_RESERVED, [])).toBe('long');
     for (const k of ['a=b', 'a,b', 'a;b', 'a|b', 'a\tb']) expect(keyProblem(k, FAKE_RESERVED, [])).toBe('character');
-    for (const k of ['npm\u200b.x', 'stage\u202e', '\ufeffstage', 'a\u2028b', 'a\u0085b']) expect(keyProblem(k, FAKE_RESERVED, [])).toBe('character');
+    expect(keyProblem('a\u0085b', FAKE_RESERVED, [])).toBe('character');
     expect(keyProblem('nuget.owner', FAKE_RESERVED, [])).toBe('reserved');
     for (const k of ['Quader.x', 'NPM.x', '\u212aeep.x']) expect(keyProblem(k, [...FAKE_RESERVED, 'keep.'], [])).toBe('reserved');
     for (const k of ['npmx', 'build.name', 'ü', 'Qa Status', 'my.npm.x']) expect(keyProblem(k, FAKE_RESERVED, [])).toBeNull();
@@ -30,6 +31,16 @@ describe("The rules of an item's properties in the editor (R-STOR-020)", () => {
     expect(valueProblem('a\tb')).toBeNull();
     expect(valueProblem('a\nb')).toBe('character');
     expect(valueProblem('x'.repeat(2401))).toBe('long');
+  });
+
+  it('R-STOR-020 refuses a key for what a reader does not see in it, as the server does (key.cases.json)', () => {
+    const problem = { not_displayed: 'character', space: 'space', '': null } as const;
+    expect(keyCases.length).toBeGreaterThanOrEqual(30);
+    for (const c of keyCases) expect(keyProblem(c.key, FAKE_RESERVED, []), `${JSON.stringify(c.key)}: ${c.why}`).toBe(problem[c.refusal as keyof typeof problem]);
+  });
+
+  it('R-STOR-020 takes a value with a direction mark: a date or a number of a right-to-left locale holds one', () => {
+    for (const v of ['\u0663\u0661\u200f/\u0661\u0662\u200f/\u0662\u0660\u0662\u0666', '\u200e-5', 'a\u202eb']) expect(valueProblem(v)).toBeNull();
   });
 
   it('R-STOR-021 offers the keys of the sets that no row holds, a key once, and puts a definition’s default into its field', () => {

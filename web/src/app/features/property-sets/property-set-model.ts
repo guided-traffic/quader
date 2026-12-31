@@ -1,4 +1,5 @@
 import type { PropertyDefinition, PropertySet, PropertySetInput, PropertyValueType } from '../../api/properties-api';
+import { controlsIn } from '../../shared/direction-marks';
 import { VALUE_MAX, keyProblem } from '../properties/property-rules';
 
 /*
@@ -86,11 +87,13 @@ export interface DraftProblem {
     | 'key-empty'
     | 'key-long'
     | 'key-character'
+    | 'key-space'
     | 'key-reserved'
     | 'key-twice'
     | 'allowed-empty'
     | 'allowed-many'
-    | 'value-long';
+    | 'value-long'
+    | 'value-direction';
 }
 
 export function draftProblems(draft: SetDraft, reserved: readonly string[], creating: boolean): DraftProblem[] {
@@ -106,6 +109,7 @@ export function draftProblems(draft: SetDraft, reserved: readonly string[], crea
     if (d.valueType !== 'any' && allowed.length === 0) out.push({ field: `allowed/${d.id}`, kind: 'allowed-empty' });
     if (allowed.length > ALLOWED_MAX) out.push({ field: `allowed/${d.id}`, kind: 'allowed-many' });
     if (allowed.some((v) => v.length > VALUE_MAX) || d.defaultValue.length > VALUE_MAX) out.push({ field: `allowed/${d.id}`, kind: 'value-long' });
+    if (allowed.some((v) => controlsIn(v).length > 0)) out.push({ field: `allowed/${d.id}`, kind: 'value-direction' });
   }
   return out;
 }

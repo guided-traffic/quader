@@ -3310,15 +3310,21 @@ dry run without `deploy` on the target lists `forbidden` per item and changes no
 Priority: **P1** · Covers: ART-021, ART-022, ART-023, ART-024, ART-025
 
 - Properties are string key/value annotations on files and folders of local and remote repositories; a key holds a set of values.
-  The repository root has no item row and no properties (`400 invalid_path`). Keys: 1–255 characters, no control characters, no
-  character that is not displayed (Unicode Cf, Zl, Zp: zero-width characters, bidirectional controls) and none of `= , ; |`. Values: up to 2,400 characters, no control characters except tab; the empty string is a value. At most
+  The repository root has no item row and no properties (`400 invalid_path`). Keys: 1–255 characters, no control characters, none
+  that Unicode marks as not displayed (Cf, Zl and Zp, every other default-ignorable character, the variation selectors) nor the
+  blank Braille pattern U+2800, no space but U+0020 and none at an end, and none of `= , ; |`
+  ([Q-STOR-872](#q-stor-872--a-property-key-shows-every-character-it-holds-and-a-reserved-namespace-is-reserved-in-every-letter-case)).
+  Values: up to 2,400 characters, no control characters except tab; the empty string is a value. A value keeps a bidirectional
+  control; the block **Properties** draws it as a named mark and the editor names it
+  ([Q-STOR-80000](#q-stor-80000--a-propertys-value-keeps-its-direction-marks-and-the-screens-show-them)). At most
   `storage.properties.max_values_per_item` values per item, every key counted.
 - **Reserved namespaces** ([Q-STOR-620](#q-stor-620--a-formats-property-namespace-is-reserved-like-quader)): keys below `quader.` and
   below the namespace of every registered format (its `PropertyPrefix` in the format catalogue: `ansible.`, `clamav.`, `deb.`, `npm.`,
   `nuget.`, `oci.`) are written by Quader and the formats alone. A client's write of one answers `422 reserved_property`, naming the
   key and the namespace; a read shows them with the others and `reservedPrefixes` names the namespaces. The letter case does not count (`Npm.x` is refused as `npm.x` is,
   [Q-STOR-872](#q-stor-872--a-property-key-shows-every-character-it-holds-and-a-reserved-namespace-is-reserved-in-every-letter-case)).
-  A stored key that breaks the rule on hidden characters or on the letter case is read and removed by its exact bytes, never set.
+  A stored key that breaks the rule on hidden characters, on spaces or on the letter case is read, searched and removed by its
+  exact bytes, never set.
   A new format reserves its own by declaring it.
 - A format's own property is cut at 2,400 characters; the file keeps the whole text
   ([Q-STOR-70210](#q-stor-70210--a-formats-property-is-cut-where-it-is-written)).
@@ -3389,7 +3395,7 @@ Priority: **P1** · Covers: ART-026
 - A property set is an administrator-defined, named list of property definitions (key, value type `any` | `single` | `multi`,
   optional default, allowed values) assigned to local and remote repositories. The UI offers the assigned sets when annotating items;
   the server does not enforce them. A definition's key follows R-STOR-020 and is never below a reserved namespace; `single` and
-  `multi` offer at least one allowed value, `any` none; a default is one of the allowed values where there are some. Bounds
+  `multi` offer at least one allowed value, `any` none; an allowed value holds no bidirectional control (Q-STOR-80000); a default is one of the allowed values where there are some. Bounds
   (constants): 200 definitions per set, 1,000 allowed values per definition, 1,000 repositories per write, a description of 1,024
   characters.
 - API ([Q-STOR-625](#q-stor-625--a-sets-repositories-are-part-of-its-document-a-repository-chooses-its-own-sets)):
@@ -16374,6 +16380,26 @@ grouped under **Set by Quader** only by its exact bytes, so a look-alike never s
 stored before it. A read by `keys`, a `null` in the patch and `DELETE` now name such a key by its exact bytes (`checkStoredKey`); a key
 spelled as Quader or a format writes it stays `422 reserved_property`. Unit `TestR_STOR_020_ARemovalTakesAStoredKeyAsItStands`.
 
+**Amended on 2026-12-31 (package SRF-KEYBLANK-1): the set comes from what Unicode calls invisible, not from three categories.** Characters
+outside Cf, Zl and Zp are drawn as nothing too, and every space reads like the plain one.
+
+| Refused besides Cf, Zl and Zp | Why |
+|---|---|
+| Every other default-ignorable character (the combining grapheme joiner, the Hangul fillers, two Khmer vowels, the reserved ranges) and the variation selectors | Unicode says to draw them as nothing |
+| The blank Braille pattern U+2800 | A symbol by its category, a blank to the eye |
+| Every space but U+0020, and U+0020 at an end | Two keys that differ in it look the same |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refuse them (chosen) | Finishes what (a) above began, at the one place every way in passes | A key with an emoji's variation selector or a no-break space is refused |
+| (b) Show each as a mark | Nothing is refused | A key is compared, searched and typed again; a mark helps one screen and nobody at the API |
+
+Private-use and unassigned characters stay: a font draws a box for them. The web's rule names the same Unicode
+properties. Each side reads the tables of its own runtime, so the two can differ by the characters of a newer Unicode version; the server
+decides. Both are held to the rows of [key.cases.json](../../internal/properties/key.cases.json). Unit
+`TestR_STOR_020_AKeyShowsEveryCharacterItHolds` and
+`property-rules.spec.ts`.
+
 ### Q-STOR-873 · A repository's own list of property sets does not name the sets' other repositories
 
 Status: **Decided by the development agent on 2026-12-24** (package SRL-FILEDETAIL-1) — selected from the options below; it stands until the
@@ -17353,6 +17379,39 @@ hands. A check of the source holds each format to `Artifact` for the client's re
 `ContractVersion` stays.
 **Applied in the spec:** R-STOR-015, [architecture.md](architecture.md) R-ARCH-008, [operations-and-observability.md](operations-and-observability.md)
 R-OPS-015.
+
+### Q-STOR-80000 · A property's value keeps its direction marks, and the screens show them
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-KEYBLANK-1, with SRF-VALUEBIDI-1) — selected from the options
+below; it stands until the owner objects. **Built:** `<quader-literal-text>` of
+[literal-text.ts](../../web/src/app/shared/ui/literal-text.ts), [direction-marks.ts](../../web/src/app/shared/direction-marks.ts), the block
+and the editor of properties, `validate` of [sets.go](../../internal/properties/sets/sets.go). Tests: unit `TestR_STOR_020_KeysAndValues`,
+`TestR_STOR_021_AnAllowedValueHoldsNoDirectionMark`, `TestR_ARCH_005_TheBidirectionalControls`; web unit `literal-text.spec.ts`,
+`direction-marks.spec.ts`, `item-properties.spec.ts`.
+
+Context: a value is free text. A bidirectional control in it ([internal/bidi](../../internal/bidi/bidi.go)) is drawn as nothing and changes
+the order in which the rest is shown. Such controls are ordinary input: a date formatted for an Arabic locale holds U+200F, a negative
+number U+061C there and U+200E in Hebrew, Persian, Urdu and Pashto (Node 26.14 with CLDR 49, 2026-12-25) [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The value is stored as it is; the screens cut it at each control and draw the control as a small mark with its short name, its tooltip and accessible name saying what it is, and each run between two marks as an isolate (chosen) | No write is refused; a value a format wrote is covered too; letters of a right-to-left script read naturally inside their run | A reader of the API gets the stored text, as of any text. Text copied from the block holds a mark's short name where the control stands; the editor's field and the API hold the stored value |
+| (b) The write refuses them | One line; the API's readers are covered | Refuses a deploy for a date of the build machine's locale; a format's own value cannot be refused |
+| (c) The screen leaves them out silently | No mark to draw | What is shown is not what is stored, and nothing on the screen says so |
+| (d) A style that forces left-to-right order | One line of CSS | A control still opens a level of its own inside it, and a Hebrew value reads backwards |
+
+**Choice:** (a). A key is an identifier and refuses them (Q-STOR-872); a value is text.
+
+| Place | What it shows |
+|---|---|
+| The block **Properties** of a file, a folder and a version, a person's values and a format's | The marks |
+| The editor's field, which draws no mark | A note under the row that names each control, and that it is kept |
+| A stored value among a set's choices or boxes | The short name in brackets, and the note |
+| A set's allowed value | None: a list of choices draws plain text, so the set's write refuses one (`422 validation_failed`, `plain_text`) |
+
+A text draws its first 16 controls as marks; past them the rest stands with each control's short name in brackets.
+Only the twelve controls get a mark: a joiner stands in Persian words and in emoji and reorders nothing.
+**Applied in the spec:** R-STOR-020, R-STOR-021.
 
 ### Q-STOR-70150 · A link is made, shown again and opened with its creator's read of the file beside deploy
 

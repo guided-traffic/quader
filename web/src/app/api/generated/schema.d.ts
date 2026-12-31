@@ -6253,8 +6253,10 @@ export interface paths {
          * Set and remove properties of a file or folder
          * @description A JSON merge patch (RFC 7396) of the item's properties (R-STOR-020, R-API-026): a string sets the key to that one value, an
          *     array of strings to those values (an empty array removes the key), `null` removes the key, and a key the body does not name
-         *     stays. A key is 1 to 255 characters without control characters and without `= , ; |`; a value at most 2,400 characters without
-         *     control characters but tab (`422 validation_failed`, one entry per offender). A key below a reserved namespace answers
+         *     stays. A key is 1 to 255 characters without control characters, without a character that is not displayed or a space but U+0020,
+         *     without a space at an end and without `= , ; |`; a value at most 2,400 characters without control characters but tab
+         *     (`422 validation_failed`, one entry per offender). A value may hold characters that change the direction of the text, and
+         *     reads give it back as it was written. A key below a reserved namespace answers
          *     `422 reserved_property`. With `recursive=true` the change applies to the item and every item below it in one transaction; the
          *     files Quader generates are left as they are. Needs `annotate` on the path and, with `recursive`, on every item it changes,
          *     decided before anything changes (`403` and nothing changes otherwise); the declaration below decides `read`, so that a caller
@@ -21649,8 +21651,8 @@ export interface components {
         };
         /**
          * @description A JSON merge patch of an item's properties (RFC 7396): a string sets the key to that one value, an array of strings to those
-         *     values (an empty one removes the key), `null` removes the key. A key is 1 to 255 characters without control characters and
-         *     without `= , ; |`.
+         *     values (an empty one removes the key), `null` removes the key. A key is 1 to 255 characters without control characters,
+         *     without a character that is not displayed or a space but U+0020, without a space at an end and without `= , ; |`.
          */
         PropertiesPatch: {
             [key: string]: string | string[] | null;
@@ -21666,7 +21668,7 @@ export interface components {
             valueType: "any" | "single" | "multi";
             /** @description The value the editor puts into the field; one of `allowedValues` where there are some; `null` for none. */
             defaultValue: string | null;
-            /** @description The choice of a `single` or `multi` property; empty for `any`. */
+            /** @description The choice of a `single` or `multi` property, each a value without a bidirectional control, which a choice on a screen could not show; empty for `any`. */
             allowedValues: string[];
         };
         /** @description A property set as a create or a replace writes it (R-STOR-021). */

@@ -1,4 +1,5 @@
 import { PackageFile } from '../../api/packages-api';
+import { withoutDirectionMarks } from '../../shared/direction-marks';
 
 /*
  * The files of a Hugging Face commit on its page (formats/huggingface.md R-HF-014): every file of the commit's listing, as the format's
@@ -10,7 +11,10 @@ import { PackageFile } from '../../api/packages-api';
 export interface ModelFileRow {
   /** Its path in the model, as the client names it (`model-q4.gguf`, `onnx/model.onnx`). */
   readonly path: string;
-  /** The path as the screen shows it (`shownPath`). */
+  /**
+   * The path as the screen shows it, without its bidirectional controls. An upstream's listing may name a file with one (Q-HF-184), which
+   * Quader neither serves nor stores; every other path of the product holds none.
+   */
   readonly shown: string;
   readonly sizeBytes: number;
   /** Its digest: the SHA-256 of a large file's content, the git blob ID of a small one. */
@@ -18,17 +22,6 @@ export interface ModelFileRow {
   readonly digestKind: 'sha256' | 'git-sha1';
   /** The stored file where the remote holds it, whose address is its download; null for a file the listing names that is not stored. */
   readonly stored: PackageFile | null;
-}
-
-/** The bidirectional controls, which show a text in another order than its characters have (the set of internal/bidi, R-ARCH-005). */
-const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
-
-/**
- * A listing's path without its bidirectional controls. An upstream's listing may name a file with one (Q-HF-184), which Quader neither
- * serves nor stores; every other path of the product holds none.
- */
-function shownPath(path: string): string {
-  return path.replace(BIDI_CONTROLS, '');
 }
 
 /** The files of a commit's listing and how many the listing names: the page lists the first 1,000 by path (Q-HF-39). */
@@ -57,7 +50,7 @@ export function modelFiles(
     return [
       {
         path: r['path'],
-        shown: shownPath(r['path']),
+        shown: withoutDirectionMarks(r['path']),
         sizeBytes: typeof r['sizeBytes'] === 'number' ? r['sizeBytes'] : 0,
         digest: r['digest'],
         digestKind: r['digestKind'] === 'sha256' ? 'sha256' : 'git-sha1',

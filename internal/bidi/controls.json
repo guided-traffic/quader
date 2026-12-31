@@ -1,0 +1,14 @@
+[
+  {"code": "061C", "short": "ALM", "name": "ARABIC LETTER MARK"},
+  {"code": "200E", "short": "LRM", "name": "LEFT-TO-RIGHT MARK"},
+  {"code": "200F", "short": "RLM", "name": "RIGHT-TO-LEFT MARK"},
+  {"code": "202A", "short": "LRE", "name": "LEFT-TO-RIGHT EMBEDDING"},
+  {"code": "202B", "short": "RLE", "name": "RIGHT-TO-LEFT EMBEDDING"},
+  {"code": "202C", "short": "PDF", "name": "POP DIRECTIONAL FORMATTING"},
+  {"code": "202D", "short": "LRO", "name": "LEFT-TO-RIGHT OVERRIDE"},
+  {"code": "202E", "short": "RLO", "name": "RIGHT-TO-LEFT OVERRIDE"},
+  {"code": "2066", "short": "LRI", "name": "LEFT-TO-RIGHT ISOLATE"},
+  {"code": "2067", "short": "RLI", "name": "RIGHT-TO-LEFT ISOLATE"},
+  {"code": "2068", "short": "FSI", "name": "FIRST STRONG ISOLATE"},
+  {"code": "2069", "short": "PDI", "name": "POP DIRECTIONAL ISOLATE"}
+]

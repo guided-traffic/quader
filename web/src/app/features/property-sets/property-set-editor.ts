@@ -653,6 +653,8 @@ function problemWords(p: DraftProblem): string {
       return $localize`:@@props.key.long:A key has at most 255\u00a0characters.`;
     case 'key-character':
       return $localize`:@@props.key.character:A key has no = , ; or | and no control or invisible characters.`;
+    case 'key-space':
+      return $localize`:@@props.key.space:A key does not start or end with a space.`;
     case 'key-reserved':
       return $localize`:@@propset.problem.reserved:Keys below quader. are set by Quader.`;
     case 'key-twice':
@@ -663,5 +665,7 @@ function problemWords(p: DraftProblem): string {
       return $localize`:@@propset.problem.allowed-many:At most 1,000\u00a0allowed values.`;
     case 'value-long':
       return $localize`:@@props.value.long:A value has at most 2,400\u00a0characters.`;
+    case 'value-direction':
+      return $localize`:@@propset.problem.value-direction:An allowed value holds no invisible character that changes the direction of the text.`;
   }
 }

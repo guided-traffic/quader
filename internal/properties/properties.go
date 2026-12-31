@@ -54,20 +54,23 @@ func (s Set) add(key, value string) {
 }
 
 // CheckKey returns why a key cannot be a property key, "" for a valid one: 1 to 255 characters, no control character, none that is not
-// displayed and none of `= , ; |` (R-STOR-020).
+// displayed, no space at an end and none of `= , ; |` (R-STOR-020).
 func CheckKey(k string) string {
-	if why := checkStoredKey(k); why != "" {
+	if why := CheckStoredKey(k); why != "" {
 		return why
 	}
 	if strings.ContainsFunc(k, isInvisible) {
 		return "contains a character that is not displayed"
 	}
+	if strings.HasPrefix(k, " ") || strings.HasSuffix(k, " ") {
+		return "starts or ends with a space"
+	}
 	return ""
 }
 
-// checkStoredKey is CheckKey for a key a read or a removal names, which may be stored from before a key with a character that is not
-// displayed was refused: such a key is named as it stands (storage.md Q-STOR-872).
-func checkStoredKey(k string) string {
+// CheckStoredKey is CheckKey for a key a read, a search or a removal names, which may be stored from before a key with a character that is not
+// displayed, or with a space at an end, was refused: such a key is named as it stands (storage.md Q-STOR-872).
+func CheckStoredKey(k string) string {
 	switch {
 	case k == "":
 		return "is empty"
@@ -84,7 +87,8 @@ func checkStoredKey(k string) string {
 }
 
 // CheckValue returns why a string cannot be a property value, "" for a valid one: at most 2,400 characters and no control
-// character but tab (R-STOR-020). The empty string is a value.
+// character but tab (R-STOR-020). The empty string is a value. A bidirectional control is admitted, dates and numbers of right-to-left
+// locales hold them; the screens draw it as a mark (storage.md Q-STOR-80000).
 func CheckValue(v string) string {
 	switch {
 	case !utf8.ValidString(v):
@@ -99,9 +103,18 @@ func CheckValue(v string) string {
 
 func isControl(r rune) bool { return r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) }
 
-// isInvisible reports whether r is a format character or a line or paragraph separator (Unicode Cf, Zl, Zp): the bidirectional
-// controls, the zero-width characters, U+FEFF. A key is an identifier, so the joiners are refused too (storage.md Q-STOR-872).
-func isInvisible(r rune) bool { return unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) }
+// brailleBlank is the Braille pattern without a dot: a symbol by its category, drawn as nothing.
+const brailleBlank = '\u2800'
+
+// isInvisible reports whether r is drawn as nothing, or as a blank that is not the plain space: a format character or a line or paragraph
+// separator (Unicode Cf, Zl, Zp: the bidirectional controls, the zero-width characters, U+FEFF), every other character Unicode calls
+// default-ignorable, a variation selector, the blank Braille pattern, and every space but U+0020. A key is an identifier, so the joiners
+// are refused too (storage.md Q-STOR-872). The web's KEY_HIDDEN (property-rules.ts) names the same properties from the
+// browser's tables; the server decides.
+func isInvisible(r rune) bool {
+	return unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector) ||
+		r == brailleBlank || (r != ' ' && unicode.Is(unicode.Zs, r))
+}
 
 // Reserved is the set of namespaces no client writes: `quader.` and the namespace of every registered format (its
 // PropertyPrefix, R-STOR-020, FMT-008). A format writes its own facts there through its storage hook and replaces them on its next

@@ -74,7 +74,7 @@ func ParsePatch(body []byte, reserved Reserved) (Change, error) {
 		removes := why == "" && (isNull || len(values) == 0)
 		check := CheckKey
 		if removes {
-			check = checkStoredKey
+			check = CheckStoredKey
 		}
 		if why := check(key); why != "" {
 			fields = append(fields, errs.InvalidValue(ptr, errs.ReasonKey, "the key "+why))
@@ -175,7 +175,7 @@ func ParseKeys(values []string) ([]string, error) {
 				"The query parameter \"keys\" names one key each time it is given (keys=a&keys=b); a comma cannot occur in a key, so "+strconv.Quote(k)+" is no list.",
 				errs.WithFields(errs.InvalidValue("keys", errs.ReasonSyntax, "names one key each time it is given; a comma cannot occur in a key")))
 		}
-		if why := checkStoredKey(k); why != "" {
+		if why := CheckStoredKey(k); why != "" {
 			return nil, errs.E(errs.Invalid, errs.CodeValidation, "The query parameter \"keys\" holds "+strconv.Quote(k)+", whose key "+why+".",
 				errs.WithFields(errs.InvalidValue("keys", errs.ReasonSyntax, "the key "+why)))
 		}

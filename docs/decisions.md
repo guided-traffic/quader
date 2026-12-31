@@ -24585,10 +24585,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-432 questions on [spec/storage.md](spec/storage.md).
+433 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 432 questions</summary>
+<summary>Q-STOR: 433 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25024,6 +25024,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-70210](spec/storage.md#q-stor-70210--a-formats-property-is-cut-where-it-is-written) | A format's property is cut where it is written | Decided by the development agent on 2026-12-30 (package SRF-LONGTEXT-1) | (a) The shared writer cuts every value | — |
 | [Q-STOR-79970](spec/storage.md#q-stor-79970--a-file-a-format-fetches-for-itself-is-fetched-by-a-call-that-takes-no-writer) | A file a format fetches for itself is fetched by a call that takes no writer | Decided by the development agent on 2026-12-31 (package SRF-OWNFETCHCOUNT-1) | (a) A call of its own, `FetchOwn`, that takes no writer and returns the bytes | — |
 | [Q-STOR-79990](spec/storage.md#q-stor-79990--a-copy-asks-what-the-target-refuses-before-it-fetches-and-a-look-at-a-repository-leaves-no-record) | A copy asks what the target refuses before it fetches, and a look at a repository leaves no record | Decided by the development agent on 2026-12-31 (package SRF-COPYFETCHORDER-1) | (b) The target's free questions per unit before its first fetch, the whole unit after it | — |
+| [Q-STOR-80000](spec/storage.md#q-stor-80000--a-propertys-value-keeps-its-direction-marks-and-the-screens-show-them) | A property's value keeps its direction marks, and the screens show them | Decided by the development agent on 2026-12-31 (package SRF-KEYBLANK-1, with SRF-VALUEBIDI-1) | (a) The value is stored as it is; the screens cut it at each control and draw the control as a small mark with its short name, its tooltip and accessible name saying what it is, and each run between two marks as an isolate | — |
 
 </details>
 

@@ -24,7 +24,8 @@ them, what a writer cannot reach, and what the bounds keep a writer from doing t
 | Bound | Value | What it keeps |
 |---|---|---|
 | A key, a value | 255 and 2,400 characters, no control characters (a value may hold a tab); a format's own value is cut there | the index of `item_properties` and the search's `key=value` form |
-| A key's characters | none that is not displayed (Unicode Cf, Zl, Zp: zero-width characters, bidirectional controls, U+FEFF); `400` or `422` as for any malformed key, but for the removal of a stored one ([Q-STOR-872](../spec/storage.md#q-stor-872--a-property-key-shows-every-character-it-holds-and-a-reserved-namespace-is-reserved-in-every-letter-case)) | what a reader sees is the whole key |
+| A key's characters | none that Unicode marks as not displayed: Cf, Zl and Zp (zero-width characters, bidirectional controls, U+FEFF), every other default-ignorable character, the variation selectors; nor the blank Braille pattern; no space but U+0020, and none at an end; `400` or `422` as for any malformed key, but for the removal of a stored one ([Q-STOR-872](../spec/storage.md#q-stor-872--a-property-key-shows-every-character-it-holds-and-a-reserved-namespace-is-reserved-in-every-letter-case)) | what a reader sees is the whole key |
+| A value's bidirectional controls | admitted; each is drawn as a mark with its name, and the control itself is not in the page (`<quader-literal-text>`); an allowed value of a property set holds none, a choice cannot draw a mark ([Q-STOR-80000](../spec/storage.md#q-stor-80000--a-propertys-value-keeps-its-direction-marks-and-the-screens-show-them)) | on a screen a value reads in the order of its characters |
 | Values per item | `storage.properties.max_values_per_item`, 1,000 by default | one item's rows; a change past it is rolled back (`422 property_values_exceeded`) |
 | Items of a recursive change | `storage.properties.max_recursive_items`, 100,000 by default | one transaction's size; counted before a row is read (`422 property_subtree_too_large`); the count asked beforehand stops there |
 | A merge patch's body | `api.max_request_body_bytes` (1 MiB by default) | the request; the event's data keep at most 1,000 keys of 1,000 values |
@@ -45,7 +46,8 @@ data (R-OPS-013) recognised its form, a Quader token or a URL's credentials amon
 
 Component: `CheckKey` and `Reserved.Owner` of [properties.go](../../internal/properties/properties.go) (R-STOR-020, Q-STOR-872). Subject:
 whoever holds `annotate` on a file, and a person who reads its properties. **Live.** A key whose first letters are Cyrillic, Greek or
-full-width can look like `npm.` and is a client's key; so is one with a character outside the refused categories that a font draws as
-nothing, a variation selector for example. It forges nothing for a program: formats read their own keys by their bytes, and the file's page
-lists such a key with the client's keys, never under **Set by Quader**. What makes it real: a person who judges a file by a key alone in
-the API's answer. A table of look-alikes would refuse harmless keys and still miss some; it closes if keys are limited to ASCII.
+full-width can look like `npm.` and is a client's key. So is a key with a character outside the refused set that a font draws as nothing or
+has no glyph for, and a key in the composed spelling of a letter beside one in the decomposed spelling: keys are compared by their bytes,
+without Unicode normalisation. It forges nothing for a program: formats read their own keys by their bytes, and the file's page lists such
+a key with the client's keys, never under **Set by Quader**. What makes it real: a person who judges a file by a key alone in the API's
+answer. A table of look-alikes would refuse harmless keys and still miss some; it closes if keys are limited to ASCII.
