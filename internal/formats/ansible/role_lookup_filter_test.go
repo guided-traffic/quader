@@ -246,8 +246,8 @@ func (claimed) Plan(_ context.Context, rq *formats.Request, _ formats.Path, info
 }
 
 // TestR_ANS_020_ALookupOfAProtectedNameStaysHere: a lookup of a role whose owner and name are a name a rule blocks, no rule can deliver or a
-// claim protects finds no role and tells the upstream nothing; every other lookup is sent, that of a role in mode onlyAllowed as soon as a
-// rule allows a role, which the rules name by its number alone. Unit, a document of 200 bytes, milliseconds.
+// claim protects finds no role and tells the upstream nothing; every other lookup is sent, in mode onlyAllowed that of a role a
+// rule allows by its number and, where a pattern allows roles, of any. Unit, two documents of at most 200 bytes, milliseconds.
 func TestR_ANS_020_ALookupOfAProtectedNameStaysHere(t *testing.T) {
 	block := func(pattern string) *formattest.DeliveryRules {
 		return &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindSection, Pattern: pattern, Effect: rc.Block}}}
@@ -270,7 +270,8 @@ func TestR_ANS_020_ALookupOfAProtectedNameStaysHere(t *testing.T) {
 		{"a name beside a blocked prefix", block("acme.tools_*"), nil, "acme", "tools", true},
 		{"a name no rule names", block("acme.*"), nil, "geerlingguy", "pip", true},
 		{"no rule allows a role", only(rules.Rule{Kind: rc.KindSection, Pattern: "community.*", Effect: rc.Allow}), nil, "geerlingguy", "pip", false},
-		{"a rule allows a role", only(allowRole), nil, "geerlingguy", "pip", true},
+		{"a rule allows the role", only(allowRole), nil, "geerlingguy", "pip", true},
+		{"a rule allows another role", only(allowRole), nil, "geerlingguy", "docker", false},
 		{"a rule allows a role, another blocks the name", only(allowRole, rules.Rule{Kind: rc.KindSection, Pattern: "acme.*", Effect: rc.Block}), nil, "acme", "secret", false},
 		{"a pattern allows roles", only(rules.Rule{Kind: rc.KindSection, Pattern: "role/*", Effect: rc.Allow}), nil, "geerlingguy", "pip", true},
 		{"a claimed name", nil, claimed{}, "acme", "secret", false},
@@ -280,8 +281,9 @@ func TestR_ANS_020_ALookupOfAProtectedNameStaysHere(t *testing.T) {
 		{"a role no claim could name", nil, claimed{}, "0x1", "9", true},
 	} {
 		up := &formattest.MemRemote{Docs: map[string][]byte{
-			RootDocument:       []byte(`{"available_versions":{"v3":"v3/","v1":"v1/"}}`),
-			RoleLookupDocument: []byte(`{"count":1,"next":null,"previous":null,"results":[{"id":16,"url":"/api/v1/roles/16/","name":"x","username":"y"}]}`),
+			RootDocument:           []byte(`{"available_versions":{"v3":"v3/","v1":"v1/"}}`),
+			RoleLookupDocument:     []byte(`{"count":1,"next":null,"previous":null,"results":[{"id":16,"url":"/api/v1/roles/16/","name":"x","username":"y"}]}`),
+			RoleDocumentPath("16"): []byte(`{"id":16,"username":"geerlingguy","name":"pip"}`),
 		}}
 		o := hostOptions()
 		o.Class, o.Remote, o.Delivery = formats.Remote, up, c.delivery

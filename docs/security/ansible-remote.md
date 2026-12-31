@@ -40,6 +40,7 @@ whole (502), and a documentation `href` outside the rule is not used
 | Version list (a page) | 16 MiB; at most 51,200 versions per collection | `meta.count` and the entries parse; a longer list is 502 | `parsePage` |
 | Version | 16 MiB | the namespace, name and version are the path's; `artifact.sha256` is 64 lower-case hexadecimal digits; `download_url` is `http` or `https` on an allowed host without user information | `checkVersion` |
 | Role lookup, a role's version page | 16 MiB | a JSON object with a list of results; a role without a numeric id is left out | `renderRoleLookup`, `parseRoleVersions` |
+| A role by its number | 1 MiB | the id is the number asked for; an owner or a name that no lookup can carry is left out | `checkRoleDocument` |
 
 A document that fails is 502 and the previous stored entry stays; nothing of it is stored. The stored bytes are the upstream's, as received; a
 client sees a rendering of them with Quader's addresses and without the plugin listing (`metadata.contents`, `docs_blob`, `manifest`, `files`), so
@@ -87,7 +88,9 @@ A role is not an archive the Galaxy stores: each version names a `download_url`,
 
 A remote keeps what the upstream says of a role to show it ([R-ANS-056](../spec/formats/ansible.md#r-ans-056--a-role-read-through-a-remote-reads-like-a-role-and-role-search-passes-through)):
 the facts of a lookup ([roles.go](../../internal/formats/ansible/roles.go), the table `ansible_roles` of [roles_store.go](../../internal/formatdata/ansible/roles_store.go))
-and the README of the role's content document. Every part of it is untrusted, and none of it decides a request.
+and the README of the role's content document. Every part of it is untrusted, and one part decides a request: in mode `onlyAllowed` the owner and name the upstream gives for an allowed
+number are the ones a lookup is sent for ([Q-ANS-30180](../spec/formats/ansible.md#q-ans-30180--a-remote-that-allows-roles-by-number-looks-up-those-roles-alone)).
+What is served stays decided by the number.
 
 | What the upstream sends | What Quader does with it | Where |
 |---|---|---|
@@ -144,16 +147,20 @@ What stays: a pattern or a rule by owner (`geerlingguy.*`) cannot be written, an
 answer of its first member with a role left, whose own rules and the caller's read of it decide each role; the virtual repository's own
 patterns do not see a role.
 
-### H-5070 · A remote that allows some roles still tells its upstream the names of others
+### H-5070 · A remote that allows roles by a pattern looks every role up by its name
 
 Stage: a role lookup on a remote in mode `onlyAllowed` (`roleLookupKept` in
 [role_search.go](../../internal/formats/ansible/role_search.go);
-[Q-ANS-1360](../spec/formats/ansible.md#q-ans-1360--a-role-lookup-of-a-protected-name-is-not-sent)).
+[Q-ANS-30180](../spec/formats/ansible.md#q-ans-30180--a-remote-that-allows-roles-by-number-looks-up-those-roles-alone)).
 
-Live on such a remote once a rule can allow a role (`role/16`, `role/*`). A rule names a role by the upstream's number, and only the lookup tells
-which number a name has, so the owner and name of a role no rule allows are sent; the answer then shows none of it. A name that a rule blocks
-or a claim protects is not sent. What makes it real: an internal role name that no block and no claim covers. A role blocked by its number
-alone (`role/16`) is looked up by its name too; that number came from the upstream, which knows the role.
+- **A pattern.** Live once a rule allows roles by a pattern (`role/*`, `**`): any role may be meant, so the owner and name of each lookup are
+  sent, except a name that a rule blocks or a claim protects. Rules on numbers (`role/16`) end it.
+- **A renamed or removed role.** A role renamed at the upstream is looked up by its former name until its number is read again, at most the
+  metadata period later, and longer while the upstream does not answer. A role the upstream removed keeps its last name while its stored
+  document stays. The upstream gave that name.
+
+On a remote with such a pattern, and in the mode that delivers everything not blocked, a role blocked by its number alone (`role/16`) is looked
+up by its name too; that number came from the upstream, which knows the role.
 
 ### H-857 · A republished version whose archive was evicted is trusted at its new digest
 

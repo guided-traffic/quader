@@ -54,7 +54,7 @@ who can make Quader download how much, and what is kept of content that no clien
   | What a client sends | Asked of the guard | Withheld |
   |---|---|---|
   | a query about one package: a version range, a Conan pattern of one name, a branch, a page of tags | the rules' decision on the package; on a remote addressed directly the global claims | answered from what the remote holds; Go answers `403` with the reason |
-  | the lookup of an Ansible role by owner and name | that name exactly: blocks, claims, pin rules ([Q-ANS-1360](../spec/formats/ansible.md#q-ans-1360--a-role-lookup-of-a-protected-name-is-not-sent)) | no role found |
+  | the lookup of an Ansible role by owner and name | that name exactly: blocks, claims, pin rules ([Q-ANS-1360](../spec/formats/ansible.md#q-ans-1360--a-role-lookup-of-a-protected-name-is-not-sent)); in mode `onlyAllowed` with rules on role numbers, whether it is the name of an allowed role ([Q-ANS-30180](../spec/formats/ansible.md#q-ans-30180--a-remote-that-allows-roles-by-number-looks-up-those-roles-alone)) | no role found |
   | one exact name in a search: NuGet's `packageid:` and autocomplete's `id` | that name exactly: blocks, claims, pin rules, exclude patterns (those of the virtual repository included); not the stem of a protected prefix ([Q-CUR-2660](../spec/remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)) | what the remote holds |
   | a free text: NuGet, VS Code, Cargo, Conan's pattern over several names, Ansible's role search | each word that is a name of the format | what the remote holds, or an empty page |
 

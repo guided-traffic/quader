@@ -180,6 +180,8 @@ func upstreamURL(root *url.URL, d *discovery, t target, variant string) (*url.UR
 		return galaxyURL(root, d.v1, "", false, "roles", "archives", t.roleID, t.roleRef+collection.ArchiveSuffix)
 	case kindRoleContent:
 		return galaxyURL(root, d.v1, "", true, "roles", t.roleID, "content")
+	case kindRole:
+		return galaxyURL(root, d.v1, "", true, "roles", t.roleID)
 	}
 	return nil, missing()
 }

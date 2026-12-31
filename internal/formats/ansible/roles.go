@@ -210,11 +210,43 @@ func RoleReadmeOf(doc []byte) (rows.RoleReadme, error) {
 	return c.readme(), nil
 }
 
-// onRoleLookup records the facts of the roles of a lookup in the transaction that stores it (R-ANS-056): the rows, the display name of a
-// role's package that exists (a version of it was cached before its facts came), and the fetch of the README of such a role when it has
-// none for the role's commit. The facts an earlier answer gave of a role this one no longer lists go (UnlistRoles, Q-ANS-14850). The
-// packages are written before the facts, the order in which a removal of role archives locks them.
-func (a remoteAdapter) onRoleLookup(ctx context.Context, tx formats.Tx, ev formats.FillEvent, data fillData) error {
+// maxRoleDocument bounds the document of one role; the public Galaxy's take a few kilobytes.
+const maxRoleDocument = 1 << 20
+
+// checkRoleSize refuses the document of a role above its bound before a byte of it is read.
+func checkRoleSize(size int64) error {
+	if size <= maxRoleDocument {
+		return nil
+	}
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
+		"The upstream's document of the role is larger than "+strconv.Itoa(maxRoleDocument)+" bytes.",
+		errs.WithBound(errs.BoundUpstreamDocumentBytes, maxRoleDocument, size))
+}
+
+// checkRoleDocument reads the facts of a role from its document, which must be that of the number asked for: none where its owner or name is
+// no word of a lookup.
+func checkRoleDocument(doc []byte, id string) ([]rows.Role, error) {
+	var d struct {
+		ID json.Number `json:"id"`
+	}
+	if err := galaxydoc.Decode(doc, "a role document", &d); err != nil {
+		return nil, err
+	}
+	if d.ID.String() != id {
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
+			"The upstream answered the role "+id+" with the document of another one (identity_mismatch).")
+	}
+	if r, ok := roleFacts(doc); ok {
+		return []rows.Role{r}, nil
+	}
+	return nil, nil
+}
+
+// onRoleFacts records the facts of the roles of a lookup, or of a role's document, in the transaction that stores it (R-ANS-056): the
+// rows, the display name of a role's package that exists (a version of it was cached before its facts came), and the fetch of the README of
+// such a role when it has none for the role's commit. The facts an earlier answer gave of a role a lookup no longer lists go (UnlistRoles,
+// Q-ANS-14850). The packages are written before the facts, the order in which a removal of role archives locks them.
+func (a remoteAdapter) onRoleFacts(ctx context.Context, tx formats.Tx, ev formats.FillEvent, data fillData) error {
 	st, err := storeOf(ev.Data)
 	if err != nil {
 		return err

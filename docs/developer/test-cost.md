@@ -11462,3 +11462,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | one state more of the screen `new-generic-remote` | about 1 s per scheme and width | none | the leg that renders the screen |
 
 No client and no end-to-end case. With 25 formats the same: a preset without folders costs nothing.
+
+## 675. What the lookup of allowed roles adds (SRF-ROLERULES-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/remotecuration/rules`, `internal/formats/ansible` | what the rules allow below a folder, which lookups are sent, the bound of what one reads, the role document and what goes with it | milliseconds | documents of a few hundred bytes | none measurable |
+| Integration, `ansibleremote` | `TestR_ANS_020_ARemoteThatDeliversAllowedRolesAsksForThoseAlone`; three statements more in `TestR_STOR_045_TheCleanupsStatementsTakeTheRowsOfWhatTheRemoteDoesNotHold` | 1.1 s with its stack | two roles of the stub, a few hundred bytes | 1.1 s, in the leg of `ansibleremote` |
+| Integration, `ansiblevirtual` | `TestR_ANS_022_ARoleLookupPassesOverAMemberThatDoesNotAllowTheRole` | 2.6 s with its stack | the same two roles | 2.6 s, in the leg of `ansiblevirtual` |
+
+No client and no end-to-end case. With 25 formats the same.

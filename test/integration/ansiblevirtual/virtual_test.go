@@ -59,3 +59,22 @@ func TestR_ANS_023_AMergeThatCannotAskTheRemoteMemberServesThePartialListAndIsCo
 		t.Errorf("after the stub is back: %d %s", a.Status, a.Body)
 	}
 }
+
+// TestR_ANS_022_ARoleLookupPassesOverAMemberThatDoesNotAllowTheRole: the remote member delivers role/16 alone, so a lookup of another role
+// through the virtual repository finds none and does not reach the member's upstream, and one of the allowed role is the member's answer.
+// Integration, about 0.2 s beside the stack: two of the stub's roles, a few hundred bytes.
+func TestR_ANS_022_ARoleLookupPassesOverAMemberThatDoesNotAllowTheRole(t *testing.T) {
+	e := newEnv(t, options{allowed: []string{"role/16"}})
+	for _, tc := range []struct {
+		query string
+		count float64
+	}{{"owner__username=acme&name=rolex", 0}, {"owner__username=geerlingguy&name=pip", 1}} {
+		a := e.get(rVirtual, "v1/roles/?"+tc.query, e.reader)
+		if a.Status != http.StatusOK || a.JSON(t)["count"] != tc.count {
+			t.Errorf("%s: %d %s, want %v role", tc.query, a.Status, a.Body, tc.count)
+		}
+		if n := e.stub.Counts().Requests(http.MethodGet, "/api/v1/roles/"); n != int(tc.count) {
+			t.Errorf("%s: the stub saw %d lookups, want %v", tc.query, n, tc.count)
+		}
+	}
+}

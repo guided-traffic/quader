@@ -123,19 +123,25 @@ func roleName(owner, name string) string {
 }
 
 // roleLookupKept reports whether a role lookup is kept from the remote's upstream (R-CUR-002): its name is one a rule blocks or a claim
-// protects, or, in mode onlyAllowed, no rule allows the name or any role. The rules name a role by the upstream's number (Q-ANS-36), which
-// only the lookup tells: once one of them can allow a role, a name no rule blocks is sent (H-5070).
+// protects, or, in mode onlyAllowed, neither a name a rule allows nor that of a role one allows (Q-ANS-1360, Q-ANS-30180). The rules name a
+// role by the upstream's number (Q-ANS-36): where a pattern allows roles, any name may be one's, and the lookup is sent (H-5070).
 func roleLookupKept(ctx context.Context, rq *formats.Request, owner, name string) (bool, error) {
 	folded, set := roleName(owner, name), formats.Delivery(rq)
-	if set != nil {
-		if set.Package(folded).Reason == rc.ReasonBlocked || set.Package(strings.ToLower(owner+"."+name)).Reason == rc.ReasonBlocked {
-			return true, nil
-		}
-		if !set.Package(folded).Delivered && !set.MayAllowBelow(RolePrefix) {
-			return true, nil
-		}
+	if set.Package(folded).Reason == rc.ReasonBlocked || set.Package(strings.ToLower(owner+"."+name)).Reason == rc.ReasonBlocked {
+		return true, nil
 	}
-	return roleNameKept(ctx, rq, rq.RepoRef(), folded)
+	if away, err := roleNameKept(ctx, rq, rq.RepoRef(), folded); err != nil || away {
+		return away, err
+	}
+	if set.Package(folded).Delivered {
+		return false, nil
+	}
+	ids, every := allowedRoles(rq, set)
+	if every {
+		return false, nil
+	}
+	allowed, err := namesAllowedRole(ctx, rq, ids, folded)
+	return !allowed, err
 }
 
 // roleNameKept reports whether a claim or a pin rule in effect for the request keeps a role's name (roleName) away from the member.

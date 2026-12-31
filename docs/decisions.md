@@ -17983,10 +17983,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-153 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+154 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 153 questions</summary>
+<summary>Q-ANS: 154 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18143,6 +18143,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-14850](spec/formats/ansible.md#q-ans-14850--what-a-remote-keeps-beside-an-archive-goes-with-the-last-of-what-it-was-read-from) | What a remote keeps beside an archive goes with the last of what it was read from | Decided by the development agent on 2026-12-26 | (d); the table of R-ANS-018 names the source of each row. | — |
 | [Q-ANS-19880](spec/formats/ansible.md#q-ans-19880--what-a-roles-archive-says-of-it-is-kept-in-a-row-of-the-archive) | What a role's archive says of it is kept in a row of the archive | Decided by the development agent on 2026-12-26 | (c), as `ansible_collection_versions` holds the manifest. | — |
 | [Q-ANS-20240](spec/formats/ansible.md#q-ans-20240--the-documentations-similar-names-come-from-the-vocabulary-which-its-writer-fills) | The documentation's similar names come from the vocabulary, which its writer fills | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-ANS-30180](spec/formats/ansible.md#q-ans-30180--a-remote-that-allows-roles-by-number-looks-up-those-roles-alone) | A remote that allows roles by number looks up those roles alone | Decided by the development agent on 2026-12-31 | (c). | — |
 
 </details>
 

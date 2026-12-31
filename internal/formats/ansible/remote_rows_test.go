@@ -127,6 +127,33 @@ func TestR_STOR_045_ARemovedGalaxyDocumentTakesTheRowsItsFillWrote(t *testing.T)
 			t.Errorf("notified %v; want acme.kept and acme.tools", n)
 		}
 	})
+	t.Run("R-STOR-045 a role's facts go with the last document that gives them", func(t *testing.T) {
+		h, twin := seed(t)
+		repo := h.Ref().ID
+		lookup := formats.RemovedDocument{Path: formats.Path{Path: RoleLookupDocument}, Variant: lookupVariant("acme", "tools")}
+		stored := func(d formats.RemovedDocument, is bool) {
+			twin.SetStored(repo, rows.DocumentKey{Path: d.Path.Path, Variant: d.Variant}, is)
+		}
+		stored(doc(RoleDocumentPath("16")), true)
+		drop(t, h, twin, lookup)
+		if _, ok := twin.RoleFacts(repo, 16); !ok {
+			t.Error("the facts of role 16 went with a lookup while its own document is stored")
+		}
+		stored(doc(RoleDocumentPath("16")), false)
+		stored(lookup, true)
+		drop(t, h, twin, doc(RoleDocumentPath("16")))
+		if _, ok := twin.RoleFacts(repo, 16); !ok {
+			t.Error("the facts of role 16 went with its document while a lookup of its name is stored")
+		}
+		stored(lookup, false)
+		drop(t, h, twin, doc(RoleDocumentPath("16")), doc(RoleDocumentPath("17")))
+		if _, ok := twin.RoleFacts(repo, 16); ok {
+			t.Error("the facts of role 16 stayed though no document gives them")
+		}
+		if _, ok := twin.RoleFacts(repo, 17); !ok {
+			t.Error("the facts of the held role 17 went with its document")
+		}
+	})
 }
 
 // TestR_ANS_043_ARemovedArchiveTakesTheRowsOfItsVersionThatNoStoredDocumentStandsFor: the documentation of a remote's version, its fetch
@@ -225,6 +252,7 @@ func TestR_ANS_018_WhatARemoteShowsOfARemovedArchiveGoesWithIt(t *testing.T) {
 		{name: "R-ANS-018 the collection document is stored", stored: []rows.DocumentKey{{Path: CollectionDocumentPath("acme", "tools"), Variant: documentVariant}}, flag: true},
 		{name: "R-ANS-018 a lookup in another spelling is stored", stored: []rows.DocumentKey{lookup("ACME", "Web")}, facts: true},
 		{name: "R-ANS-018 the lookup and the content are stored", stored: []rows.DocumentKey{lookup("acme", "web"), {Path: RoleContentDocumentPath("16"), Variant: documentVariant}}, facts: true, readme: true},
+		{name: "R-ANS-018 the role's own document is stored", stored: []rows.DocumentKey{{Path: RoleDocumentPath("16"), Variant: documentVariant}}, facts: true},
 		{name: "R-ANS-018 only the lookup of another role is stored", stored: []rows.DocumentKey{lookup("acme", "webs")}},
 		{name: "R-ANS-018 the stored lookup no longer lists the role", stored: []rows.DocumentKey{lookup("acme", "web")}, unlisted: true},
 	} {

@@ -309,6 +309,55 @@ func (q *Queries) AnsibleRoleGet(ctx context.Context, arg AnsibleRoleGetParams) 
 	return items, nil
 }
 
+const ansibleRoleNames = `-- name: AnsibleRoleNames :many
+SELECT r.role_id, r.owner, r.name,
+       (greatest(r.recorded_at, e.validated_at) > now() - make_interval(secs => $1::integer))::boolean AS current
+  FROM ansible_roles r
+  LEFT JOIN remote_cache_entries e
+    ON e.repo_id = r.repo_id AND e.path = 'roles/' || r.role_id::text || '/role.json' AND e.variant = 'doc'
+ WHERE r.repo_id = $2::bigint AND r.role_id = ANY ($3::bigint[])
+`
+
+type AnsibleRoleNamesParams struct {
+	TtlSeconds int32
+	RepoID     int64
+	Ids        []int64
+}
+
+type AnsibleRoleNamesRow struct {
+	RoleID  int64
+	Owner   string
+	Name    string
+	Current bool
+}
+
+// The owner and name of each of the roles that has facts, and whether they are current (formats/ansible.md Q-ANS-30180): recorded, or
+// confirmed by the upstream for the role's own document, within the last ttl_seconds.
+func (q *Queries) AnsibleRoleNames(ctx context.Context, arg AnsibleRoleNamesParams) ([]AnsibleRoleNamesRow, error) {
+	rows, err := q.db.Query(ctx, ansibleRoleNames, arg.TtlSeconds, arg.RepoID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnsibleRoleNamesRow{}
+	for rows.Next() {
+		var i AnsibleRoleNamesRow
+		if err := rows.Scan(
+			&i.RoleID,
+			&i.Owner,
+			&i.Name,
+			&i.Current,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ansibleRoleQueued = `-- name: AnsibleRoleQueued :execrows
 UPDATE ansible_roles SET readme_state = 'queued'
  WHERE repo_id = $1::bigint AND role_id = $2::bigint
@@ -593,6 +642,9 @@ DELETE FROM ansible_roles r
                      FROM packages pk
                      JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
                     WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text)
+   AND NOT EXISTS (SELECT 1
+                     FROM remote_cache_entries e
+                    WHERE e.repo_id = r.repo_id AND e.path = 'roles/' || r.role_id::text || '/role.json' AND e.variant = 'doc')
 `
 
 type AnsibleRolesDropLookupsParams struct {
@@ -604,7 +656,7 @@ type AnsibleRolesDropLookupsParams struct {
 // The facts of the roles whose lookups the cache cleanup removes (storage.md R-STOR-045, Q-ANS-162), by the owner and the name each
 // lookup asked for, compared without case as the upstream does: owner_patterns and name_patterns are the anchored patterns of
 // textfold.Pattern side by side (R-HA-013). A role the repository holds a live version of (its package role/<id>) keeps its facts and
-// README: its pages show them.
+// README: its pages show them. So does a role whose own document is stored, which gives its facts too.
 func (q *Queries) AnsibleRolesDropLookups(ctx context.Context, arg AnsibleRolesDropLookupsParams) error {
 	_, err := q.db.Exec(ctx, ansibleRolesDropLookups, arg.OwnerPatterns, arg.NamePatterns, arg.RepoID)
 	return err

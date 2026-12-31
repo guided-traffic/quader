@@ -254,6 +254,29 @@ func TestR_ANS_056_TheRoleContentIsAMetadataDocumentOfTheRolesPackage(t *testing
 	}
 }
 
+// TestR_ANS_020_ARolesDocumentIsThatOfTheNumberAskedFor: the document of a role gives its facts; one of another number is refused, as is a
+// body that is no role document, and words that are no role's give no facts. The role document the public Galaxy answered, microseconds.
+func TestR_ANS_020_ARolesDocumentIsThatOfTheNumberAskedFor(t *testing.T) {
+	doc := roleFixture(t, "role.json")
+	if got, err := checkRoleDocument(doc, "10923"); err != nil || len(got) != 1 || got[0].ID != 10923 || got[0].Owner != "geerlingguy" || got[0].Name != "docker" {
+		t.Errorf("the document of the role = %+v, %v", got, err)
+	}
+	if _, err := checkRoleDocument(doc, "16"); errs.KindOf(err) != errs.UpstreamFailed {
+		t.Errorf("the document of another role: %v", err)
+	}
+	for _, bad := range []string{"[]", "{}", `{"id":"x"}`, "<html>"} {
+		if _, err := checkRoleDocument([]byte(bad), "16"); errs.KindOf(err) != errs.UpstreamFailed {
+			t.Errorf("%s: %v", bad, err)
+		}
+	}
+	if read, err := fillRoleOfSize(t, maxRoleDocument+1); read || !hasCode(err, errs.CodeUpstreamItemTooLarge) {
+		t.Errorf("a document above the bound: %v", err)
+	}
+	if got, err := checkRoleDocument([]byte(`{"id":16,"username":"a b","name":"c"}`), "16"); err != nil || len(got) != 0 {
+		t.Errorf("words that are no role's = %+v, %v", got, err)
+	}
+}
+
 // roleUpstream answers the stored documents of a role by path and variant.
 type roleUpstream struct {
 	galaxy
@@ -390,4 +413,21 @@ func TestR_CUR_029_AnAnsibleLookupReadsAnsibleGalaxyAndGalaxysPage(t *testing.T)
 			t.Errorf("ReadLookup(%q) read a name; want the shape error", in)
 		}
 	}
+}
+
+// zeros is a document of zero bytes that notes whether it was read.
+type zeros struct{ read bool }
+
+func (z *zeros) ReadAt(p []byte, _ int64) (int, error) {
+	z.read = true
+	clear(p)
+	return len(p), nil
+}
+
+// fillRoleOfSize fills the document of a role with size bytes and reports whether they were read.
+func fillRoleOfSize(t *testing.T, size int64) (read bool, err error) {
+	t.Helper()
+	var doc zeros
+	_, err = remoteAdapter{}.PrepareFill(t.Context(), formats.RemoteContext{}, formats.Path{Path: RoleDocumentPath("16")}, documentVariant, &doc, size)
+	return doc.read, err
 }

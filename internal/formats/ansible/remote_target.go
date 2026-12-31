@@ -25,6 +25,8 @@ const (
 	kindDocs
 	// kindRoleContent is the content document of a role, whose readme_html is the role's README (R-ANS-056).
 	kindRoleContent
+	// kindRole is the document of a role, the facts a lookup gives of it (Q-ANS-30180).
+	kindRole
 )
 
 // The variants of the stored documents (Q-ANS-12, R-ANS-020): the upstream's bytes as they came, per document. A version list is
@@ -59,7 +61,7 @@ func (t target) pkg() string {
 	switch t.kind {
 	case kindCollection, kindVersions, kindVersion, kindArchive, kindDocs:
 		return t.ns + "." + t.name
-	case kindRoleVersions, kindRoleArchive, kindRoleContent:
+	case kindRoleVersions, kindRoleArchive, kindRoleContent, kindRole:
 		return RolePackage(t.roleID)
 	}
 	return ""
@@ -126,6 +128,9 @@ func parseRoleTarget(rest []string) (target, error) {
 		}
 		if rest[1] == RoleContentDocument {
 			return target{kind: kindRoleContent, roleID: rest[0]}, nil
+		}
+		if rest[1] == roleDocumentFile {
+			return target{kind: kindRole, roleID: rest[0]}, nil
 		}
 		if ref, ok := strings.CutSuffix(rest[1], collection.ArchiveSuffix); ok && roleRefOK(ref) {
 			return target{kind: kindRoleArchive, roleID: rest[0], roleRef: ref}, nil

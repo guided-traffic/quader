@@ -21,9 +21,9 @@ import (
 // the Galaxy documents it removes (storage.md R-STOR-045, formats/ansible.md Q-ANS-162), run against PostgreSQL through the data port. A
 // collection whose archive is cached keeps its deprecation flag, the digest its version document announced, its documentation and its
 // fetch row; a collection the remote holds nothing of loses them. A role the remote holds no version of loses its README with its content
-// document and its row with its lookup, matched without case as the upstream does; a role whose archive is cached keeps both. The rows
-// besides those the fills wrote are written by statement. Integration, about 3 s beside the stack: one collection archive and one role
-// archive of the stub, a few hundred bytes each.
+// document and its row with its lookup, matched without case as the upstream does, unless its own document is stored; a role whose archive
+// is cached keeps both. The rows besides those the fills wrote are written by statement. Integration, about 3 s beside the stack: one
+// collection archive and one role archive of the stub, a few hundred bytes each.
 func TestR_STOR_045_TheCleanupsStatementsTakeTheRowsOfWhatTheRemoteDoesNotHold(t *testing.T) {
 	e := newEnv(t, options{})
 	r := e.start(1)[0]
@@ -88,7 +88,15 @@ func TestR_STOR_045_TheCleanupsStatementsTakeTheRowsOfWhatTheRemoteDoesNotHold(t
 	if s := readme(17); s != "none" {
 		t.Errorf("the README of the unheld role after its content document went: %s, want none", s)
 	}
-	drop(rows.RemovedDocuments{Lookups: []rows.RoleLookup{{Owner: "GeerlingGuy", Name: "PIP"}, {Owner: "ACME", Name: "RoleX"}}})
+	lookups := rows.RemovedDocuments{Lookups: []rows.RoleLookup{{Owner: "GeerlingGuy", Name: "PIP"}, {Owner: "ACME", Name: "RoleX"}}}
+	// The entry of the lookup stands for the role's own document, which gives its facts too.
+	e.st.Exec(`UPDATE remote_cache_entries SET path = 'roles/17/role.json', variant = 'doc' WHERE repo_id = $1 AND variant = 'owner=acme&name=rolex'`, id)
+	drop(lookups)
+	if s := readme(17); s != "none" {
+		t.Errorf("the unheld role whose own document is stored after its lookup went: %s, want its row", s)
+	}
+	e.st.Exec(`DELETE FROM remote_cache_entries WHERE repo_id = $1 AND path = 'roles/17/role.json'`, id)
+	drop(lookups)
 	if s := readme(17); s != "no row" {
 		t.Errorf("the unheld role after its lookup went: %s, want no row", s)
 	}

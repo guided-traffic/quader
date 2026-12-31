@@ -59,6 +59,7 @@ func TestR_ANS_002_ClassifyAndCanonicalPaths(t *testing.T) {
 		{"roles/lookup.json", formats.PathInfo{Kind: formats.PathMetadata, NameFiltered: true}},
 		{"roles/search", formats.PathInfo{Kind: formats.PathMetadata, NameFiltered: true}},
 		{"roles/16/versions.json", formats.PathInfo{Kind: formats.PathMetadata, Package: "role/16"}},
+		{"roles/16/role.json", formats.PathInfo{Kind: formats.PathMetadata, Package: "role/16"}},
 		{"roles/16/v1.0.0.tar.gz", formats.PathInfo{Kind: formats.Content, Package: "role/16"}},
 		{"roles/16/v1.0.0.zip", formats.PathInfo{Kind: formats.PathMetadata, Package: "role/16"}},
 		{"roles/016/v1.0.0.tar.gz", formats.PathInfo{Kind: formats.PathMetadata}},

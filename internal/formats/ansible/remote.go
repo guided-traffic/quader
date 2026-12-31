@@ -123,7 +123,7 @@ type fillData struct {
 	fetchDocs, docsURL bool
 	// docs is the parsed docs-blob document of a documentation fill.
 	docs *rows.DocSet
-	// roles are the facts of the roles of a lookup (R-ANS-056); content is the README of a role's content document.
+	// roles are the facts of the roles of a lookup or of a role's document (R-ANS-056); content is the README of a role's content document.
 	roles   []rows.Role
 	content *roleContent
 	// deprecated is the flag of a collection document (R-ANS-060).
@@ -149,6 +149,11 @@ func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext
 		}
 		return formats.Prepared{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream document is larger than the limit of documents held in memory.",
 			errs.WithBound(errs.BoundUpstreamDocumentBytes, MaxDocumentBytes, size), errs.WithCause(cause))
+	}
+	if t.kind == kindRole {
+		if err := checkRoleSize(size); err != nil {
+			return formats.Prepared{}, err
+		}
 	}
 	doc, err := io.ReadAll(io.NewSectionReader(body, 0, size))
 	if err != nil {
@@ -207,6 +212,10 @@ func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext
 		var c roleContent
 		if c, err = parseRoleContent(doc); err == nil {
 			data.content = &c
+		}
+	case kindRole:
+		if data.roles, err = checkRoleDocument(doc, t.roleID); err == nil {
+			data.fetchDocs = memberSettings(rc.Settings).FetchDocumentation
 		}
 	case kindRoleVersions:
 		if _, ok := parsePageVariant(variant); !ok {
@@ -361,8 +370,8 @@ func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.Fil
 	switch data.kind {
 	case kindRoleVersions:
 		rep.rolesDropped(ev.Repo.Name.String(), data.dropped)
-	case kindRoleLookup:
-		if err := a.onRoleLookup(ctx, tx, ev, data); err != nil {
+	case kindRoleLookup, kindRole:
+		if err := a.onRoleFacts(ctx, tx, ev, data); err != nil {
 			return formats.FillByFetchTime, err
 		}
 	case kindRoleContent:
@@ -441,9 +450,9 @@ func (a remoteAdapter) Rewrite(_ context.Context, rc formats.RemoteContext, p fo
 		}
 		v.Filename = ArtifactFile(t.ns, t.name, t.version)
 		return galaxydoc.RenderVersion(v, addr), nil
-	case kindDocs, kindRoleContent:
+	case kindDocs, kindRoleContent, kindRole:
 		// The documentation and a role's README hold HTML of the upstream, which only the Host's renderer sanitizes: a route or the
-		// screens render it (remoteDocs, R-ANS-056), never this document as it came.
+		// screens render it (remoteDocs, R-ANS-056), never this document as it came. A role's own document is served by no route.
 		return nil, missing()
 	case kindRoleLookup:
 		// No caller here: the request path decides each role for its caller (remoteRoleFind).

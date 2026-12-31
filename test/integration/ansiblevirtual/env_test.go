@@ -61,6 +61,8 @@ type options struct {
 	// levels sets the visibility of repositories before the replica starts: the artifacts level and the wiki level by key (R-AUTHZ-033);
 	// the project is internal then.
 	levels map[string][2]string
+	// allowed are the packages the remote member delivers, in mode onlyAllowed (R-CUR-001); nil leaves it the default mode.
+	allowed []string
 }
 
 func newEnv(t *testing.T, o options) *venv {
@@ -86,6 +88,12 @@ func newEnv(t *testing.T, o options) *venv {
 	}})
 	host := func(h string) map[string]any { return map[string]any{"pattern": h, "sendCredentials": false} }
 	e.remote(rGalaxy, e.run.APIRoot(), host(ansiblestub.DefaultGitHubHost), host(ansiblestub.DefaultCodeloadHost))
+	if o.allowed != nil {
+		e.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{remote,delivery}', '{"mode":"onlyAllowed"}') WHERE key = $1`, rGalaxy)
+	}
+	for _, name := range o.allowed {
+		e.st.DeliveryRule(rGalaxy, testenv.PackageRule(name, "allow"))
+	}
 	local := `{"local":{"autoClaim":false}}`
 	if o.enforce {
 		local = `{"local":{"autoClaim":false,"packageOwnership":"enforce"}}`

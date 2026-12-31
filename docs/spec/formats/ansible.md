@@ -826,7 +826,7 @@ Priority: **P1** · Covers: PKG-ANSIBLE-009
 | The documentation of a version | its `docs-blob/` document | that document or the archive |
 | The announced digest and the documentation's fetch row | the version document | that document or the archive |
 | The upstream's deprecation of a collection | the collection document | that document or an archive of the collection |
-| The facts of a role | `roles/lookup.json` | a lookup of its owner and name that lists it, or an archive of the role |
+| The facts of a role | `roles/lookup.json`, `roles/<id>/role.json` | a lookup of its owner and name that lists it, its own document, or an archive of the role |
 | The README of a role | `roles/<id>/content.json` | that document or an archive of the role |
 
 - **An archive that comes back** has all of it again: what a document that is still stored says is read from that document, though no fill runs,
@@ -912,6 +912,10 @@ serves the three role operations of the client, in the `v1` shape:
 - **A protected name is not looked up** ([Q-ANS-1360](#q-ans-1360--a-role-lookup-of-a-protected-name-is-not-sent)). A lookup whose `<owner>.<name>` a rule blocks or a claim or a pin rule keeps from the remote is
   answered with no role and not sent; so is every lookup in mode `onlyAllowed` while no rule can allow a role. The name is read in lower
   case with `_` for `-`, as a rule or a claim could name it.
+- **In mode `onlyAllowed` an allowed role is looked up, and no other** ([Q-ANS-30180](#q-ans-30180--a-remote-that-allows-roles-by-number-looks-up-those-roles-alone)). Where the rules allow roles by their numbers (`role/16`), a lookup is
+  sent only for the owner and name of one of them; any other is answered with no role and not sent. Quader reads the name by the number, from
+  `v1/roles/<id>/`, and keeps it for the metadata period (`roles/<id>/role.json`, variant `doc`; no route serves it). A pattern that can match
+  a role (`role/*`, `**`) allows any role, so the lookup is sent.
 - **Archive.** The first request for a role archive path fetches the upstream URL that the versions document recorded for exactly that
   path (the URL map of R-REPO-043, same rule: the path is built from the document's own role id and version name, a document cannot
   map another role's path), through the engine, with the redirect from `github.com` to `codeload.github.com` followed under the host
@@ -2416,7 +2420,7 @@ Galaxy of 2026-11-25, recorded in `internal/formats/ansible/testdata/roles/`):
   upstream's id, the owner (`username`, else `summary_fields.namespace.name`), the name (both of the lookup's grammar), the description (at
   most 4,096 characters), the GitHub user, repository and branch (at most 256 bytes each, no control character), the tags and the
   dependencies (at most 64 of 64 and 129 bytes), the download count and the commit. A role the upstream sends without a usable id, owner or
-  name is left out. A role whose package exists gets the display name `<owner>.<name>` there and then. The facts of a role an earlier answer to
+  name is left out. The fill of a role's own document (Q-ANS-30180) writes the row of that role the same way. A role whose package exists gets the display name `<owner>.<name>` there and then. The facts of a role an earlier answer to
   the same lookup listed and this one does not go, or with the role's last archive when the remote holds one. The facts and the README go with
   the last of their document and the role's cached archives (R-ANS-018).
 - **The package.** The fill of a role archive records the package `role/<id>` (display name `<owner>.<name>` when the facts are there,
@@ -4879,7 +4883,7 @@ the `PATCH` of `TestR_ANS_060_ACollectionIsDeprecatedThroughTheManagementAPIAndS
 Status: **Decided by the development agent on 2026-12-14** (package FC-47, [storage.md](../storage.md) H-3650 closed) — selected from the
 options below; it stands until the owner objects. **Built.** [storage.md](../storage.md) R-STOR-045.
 
-Context: a remote's fill writes rows from five kinds of document; the cache cleanup removes a document whose use is older than the period
+Context: a remote's fill writes rows from six kinds of document; the cache cleanup removes a document whose use is older than the period
 (R-STOR-045). The screens read the rows, never the documents, so a document's last use says nothing about whether its page is viewed.
 
 | Document (canonical path) | Rows its fill wrote | Kept while |
@@ -4887,7 +4891,8 @@ Context: a remote's fill writes rows from five kinds of document; the cache clea
 | `collections/<ns>/<name>/collection.json` | the upstream's flag (`ansible_collection_deprecations`, R-ANS-060) | the remote holds a live version of the collection |
 | `collections/<ns>/<name>/<version>.json` | the announced digest (`ansible_upstream_versions`), the documentation's fetch row | the version's archive is a live item (R-ANS-018, Q-ANS-38) |
 | the docs-blob document of a version | the documentation (`ansible_version_docs`, entries and files cascade) and its fetch row | the version's archive is a live item |
-| `roles/lookup.json` (variant `owner=…&name=…`) | the facts of the roles it matched, owner and name without case (`ansible_roles`) | the remote holds a live version of the role (`role/<id>`) |
+| `roles/lookup.json` (variant `owner=…&name=…`) | the facts of the roles it matched, owner and name without case (`ansible_roles`) | the remote holds a live version of the role (`role/<id>`) or its own document |
+| `roles/<id>/role.json` | the facts of the role (`ansible_roles`) | the remote holds a live version of the role or a lookup that names it |
 | `roles/<id>/content.json` | the role's README (state back to none) | the remote holds a live version of the role |
 
 | Option | For | Against |
@@ -5411,7 +5416,7 @@ did not see it, and a remote sent the name also where a block or a claim protect
 | Option | For | Against |
 |---|---|---|
 | (a) Ask `KeepsAway` for the name, as for a word of a search | One call | It holds the stems of a pattern and, in mode `onlyAllowed`, every name no rule allows: a role allowed as `role/16` could not be installed |
-| **(b) Judge the name exactly: a block, a claim or a pin rule of that name keeps it here (chosen)** | What the rules deliver installs as before | In mode `onlyAllowed` with a rule that can allow a role, other lookups are sent ([H-5070](../../security/ansible-remote.md#h-5070--a-remote-that-allows-some-roles-still-tells-its-upstream-the-names-of-others)) |
+| **(b) Judge the name exactly: a block, a claim or a pin rule of that name keeps it here (chosen)** | What the rules deliver installs as before | In mode `onlyAllowed` the number of an allowed role has to be turned into its name first ([Q-ANS-30180](#q-ans-30180--a-remote-that-allows-roles-by-number-looks-up-those-roles-alone)) |
 | (c) Send no lookup in mode `onlyAllowed` | No name leaves | No role can be installed in that mode |
 
 **Choice:** (b), the exact name decides.
@@ -5420,7 +5425,8 @@ did not see it, and a remote sent the name also where a block or a claim protect
 |---|---|
 | a rule blocks it, or a claim or a pin rule keeps it from the remote | not sent, no role found |
 | no rule allows it, and none can allow a role (mode `onlyAllowed`) | not sent, no role found |
-| no rule allows it, and a rule can allow a role (`role/16`, `role/*`, `**`) | sent; each role of the answer is kept as its number is delivered |
+| no rule allows it, and rules allow roles by number alone (`role/16`) | sent if it is the name of one of those roles, else not sent, no role found (Q-ANS-30180) |
+| no rule allows it, and a pattern can match a role (`role/*`, `**`) | sent; each role of the answer is kept as its number is delivered ([H-5070](../../security/ansible-remote.md#h-5070--a-remote-that-allows-roles-by-a-pattern-looks-every-role-up-by-its-name)) |
 | anything else | sent |
 
 Through a virtual repository the member is passed over and the next one is asked; the role search passes a member over the same way, so the
@@ -5599,7 +5605,7 @@ facts without case. A lookup whose answer no longer lists a role drops its facts
 a stored content document itself. No migration.
 
 **Applied:** `ItemsRemoved`, `dropVersions` and `dropRoleFacts` of [remote_rows.go](../../../internal/formats/ansible/remote_rows.go),
-`onRoleLookup` of [roles.go](../../../internal/formats/ansible/roles.go), `queueMissingDocs` of
+`onRoleFacts` of [roles.go](../../../internal/formats/ansible/roles.go), `queueMissingDocs` of
 [remote_fill.go](../../../internal/formats/ansible/remote_fill.go), `roleReadme` of
 [docs_job.go](../../../internal/formatdata/ansible/docs_job.go). Tests: `TestR_ANS_018_WhatARemoteShowsOfARemovedArchiveGoesWithIt`,
 `TestR_ANS_018_ACachedArchivesDocumentationIsFetchedAgain` (unit), `TestR_ANS_018_WhatARemoteKeepsOfAVersionGoesWithWhatItWasReadFrom`
@@ -5654,6 +5660,40 @@ for a version with entry points. A fact past its bound is left out and never ref
 [remote_fill.go](../../../internal/formats/ansible/remote_fill.go),
 [role_archives_store.go](../../../internal/formatdata/ansible/role_archives_store.go), the migration
 [00388_ansible_role_archives](../../../internal/meta/postgres/migrations/00388_ansible_role_archives.sql).
+
+### Q-ANS-30180 · A remote that allows roles by number looks up those roles alone
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-ROLERULES-1) — selected from the options below; it stands until the
+owner objects. **Built.** R-ANS-018, R-ANS-020, R-ANS-056.
+
+Context: a client looks a role up by its owner and name; a rule names it by the upstream's number (Q-ANS-36). In mode `onlyAllowed` a lookup
+should leave only for a role the operator allowed.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A rule may name a role by owner and name | An operator writes what a person reads | `geerlingguy.pip` is a collection's name, and a role's name can change while its number stays; every place that decides `role/<id>` would need both ([H-856](../../security/ansible-remote.md#h-856--the-patterns-of-a-remote-see-a-role-by-its-id-and-not-by-owner-and-name)) |
+| (b) Every lookup is sent once a rule allows a role | Nothing to read first | The mode promises "only what is allowed" |
+| **(c) The name of each allowed number is read by the number, and a lookup is sent for those names alone (chosen)** | The rules stay as they are; the upstream is asked for a number it gave | The first lookup after new rules reads the allowed roles |
+| (d) As (c), and the lookup is answered from the documents read | No lookup leaves | Quader would compose the upstream's lookup answer from another document |
+
+**Choice:** (c).
+
+| Question | Rule |
+|---|---|
+| Which rules | the numbers of the rules on `role/<id>` or on one of its versions that allow, and that the repository's patterns admit; a pattern that can match a role allows any, and the lookup is sent (H-5070) |
+| Where the name is from | the facts of the role (`ansible_roles`) while they are at most the metadata period old, else its document `v1/roles/<id>/`, at most 1 MiB, stored as every document; a number the upstream does not have is remembered for the period of a missing document; a role the upstream removes later keeps its stored document and with it its name (R-REPO-029) |
+| How much one lookup reads | at most 64 documents, four at a time: first the role last known by the name, then the roles never read, then the others |
+| Names still unread after that | the lookup finds no role and is not sent; the next one reads on |
+| A document that cannot be read | the lookup fails with that error and is not sent, unless the role was last known by the name: then it goes on as with every stored document |
+
+**Applied:** `AllowedBelow` of [rules.go](../../../internal/remotecuration/rules/rules.go), `roleLookupKept` of
+[role_search.go](../../../internal/formats/ansible/role_search.go), [role_names.go](../../../internal/formats/ansible/role_names.go),
+`checkRoleDocument` and `onRoleFacts` of [roles.go](../../../internal/formats/ansible/roles.go), `DropDocumentRows` and `dropRoleFacts` of
+[remote_rows.go](../../../internal/formats/ansible/remote_rows.go), `RoleNames` of
+[roles_store.go](../../../internal/formatdata/ansible/roles_store.go). No migration. Tests: `TestR_ANS_020_ALookupIsSentForAnAllowedRoleAlone`,
+`TestR_ANS_020_ALookupReadsABoundedNumberOfRoles`, `TestR_CUR_002_WhatTheRulesAllowBelowAFolder` (unit),
+`TestR_ANS_020_ARemoteThatDeliversAllowedRolesAsksForThoseAlone` (integration `ansibleremote`),
+`TestR_ANS_022_ARoleLookupPassesOverAMemberThatDoesNotAllowTheRole` (integration `ansiblevirtual`).
 
 ## What this does not cover
 

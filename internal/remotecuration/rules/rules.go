@@ -599,22 +599,33 @@ func (s *Set) KeepsAway(term string) bool {
 	return !covered
 }
 
-// MayAllowBelow reports whether a rule of the set that allows can name a package whose name starts with prefix, which ends in "/": a package
-// or a version rule of such a name, or a section whose pattern can match one, read generously: one that holds a "/" or a "**". A format whose
-// upstream is asked for a package by another name than the rules' (Ansible's role, formats/ansible.md R-ANS-020) asks it in mode onlyAllowed.
-func (s *Set) MayAllowBelow(prefix string) bool {
+// AllowedBelow is what the rules that allow say of the packages whose names start with prefix, which ends in "/": the names a package rule, a
+// version rule or a section without a wildcard gives, sorted, and whether a section's pattern can allow others, read generously by what
+// stands before its first wildcard. A format whose upstream is asked for a package by another name than the rules' (Ansible's role,
+// formats/ansible.md R-ANS-020) learns from it which it may ask for in mode onlyAllowed. It walks the rules: one call per request.
+func (s *Set) AllowedBelow(prefix string) (names []string, others bool) {
 	if s == nil {
-		return false
+		return nil, false
 	}
 	for _, sec := range s.sections {
-		if sec.effect == rc.Allow && (strings.Contains(sec.pattern, "/") || strings.Contains(sec.pattern, "**")) {
-			return true
+		if sec.effect != rc.Allow {
+			continue
+		}
+		wild := strings.IndexAny(sec.pattern, `*?\`)
+		switch {
+		case wild < 0:
+			if strings.HasPrefix(sec.pattern, prefix) {
+				names = append(names, sec.pattern)
+			}
+		case strings.HasPrefix(sec.pattern[:wild], prefix) || strings.HasPrefix(prefix, sec.pattern[:wild]):
+			others = others || strings.Contains(sec.pattern, "/") || strings.Contains(sec.pattern, "**")
 		}
 	}
 	for name, p := range s.pkgs {
 		if (p.effect == rc.Allow || p.allows) && strings.HasPrefix(name, prefix) {
-			return true
+			names = append(names, name)
 		}
 	}
-	return false
+	slices.Sort(names)
+	return slices.Compact(names), others
 }

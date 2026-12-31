@@ -38,6 +38,8 @@ type Store struct {
 	packaged map[roleKey]bool
 	// unlisted are the held roles a later lookup did not list any more (UnlistRoles).
 	unlisted map[roleKey]bool
+	// outdated are the roles whose facts are older than the metadata period (OutdateRoles).
+	outdated map[roleKey]bool
 	// roleArchives is what the archives of roles say, by item.
 	roleArchives map[int64]rows.RoleArchive
 	// Changelogs are the changelogs put per version, a nil value for a version recorded as having none (R-ANS-053).

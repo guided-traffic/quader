@@ -24,15 +24,16 @@ var (
 //   - a version document the digest it announced and the fetch row of the version's documentation (R-ANS-018, R-ANS-042);
 //   - a docs-blob document the documentation rows of the version (R-ANS-033);
 //   - a role lookup the facts of the roles of its owner and name (R-ANS-056);
-//   - a role's content document the README of the role.
+//   - a role's content document the README of the role;
+//   - a role's own document the facts of the role, unless a stored lookup names it.
 //
 // What an archive the repository holds still needs stays (the data port's rule): the first digest of a cached version (R-ANS-018), its
 // documentation, the flag of a collection and the facts of a role a cached archive belongs to. The version lists, the discovery document
 // and the versions of a role produce no row of the format (their URL-map rows are the engine's), and a path that is no document of the
 // remote is left alone.
 func (a remoteAdapter) DropDocumentRows(ctx context.Context, tx formats.Tx, e formats.RemovedDocuments) error {
-	d := removedDocuments(e.Documents)
-	if d.Empty() {
+	d, roles := removedDocuments(e.Documents)
+	if d.Empty() && len(roles) == 0 {
 		return nil
 	}
 	st, err := storeOf(e.Data)
@@ -40,6 +41,9 @@ func (a remoteAdapter) DropDocumentRows(ctx context.Context, tx formats.Tx, e fo
 		return err
 	}
 	if err := st.DropDocuments(ctx, tx, e.Repo.ID, d); err != nil {
+		return err
+	}
+	if err := dropRoleFacts(ctx, tx, st, e.Repo.ID, roles); err != nil {
 		return err
 	}
 	// The merges of virtual repositories read the flag, the digests and the documentation of a remote member (R-REPO-020).
@@ -56,10 +60,9 @@ func (a remoteAdapter) DropDocumentRows(ctx context.Context, tx formats.Tx, e fo
 	return nil
 }
 
-// removedDocuments sorts the removed entries by the rows their kind produced; an entry of another variant than the one its kind is
-// stored with was never filled by the format.
-func removedDocuments(docs []formats.RemovedDocument) rows.RemovedDocuments {
-	var d rows.RemovedDocuments
+// removedDocuments sorts the removed entries by the rows their kind produced, roles being the numbers of the removed role documents; an
+// entry of another variant than the one its kind is stored with was never filled by the format.
+func removedDocuments(docs []formats.RemovedDocument) (d rows.RemovedDocuments, roles []int64) {
 	for _, doc := range docs {
 		t, err := parseTarget(doc.Path)
 		if err != nil {
@@ -85,9 +88,13 @@ func removedDocuments(docs []formats.RemovedDocument) rows.RemovedDocuments {
 			if id, err := strconv.ParseInt(t.roleID, 10, 64); err == nil {
 				d.Contents = append(d.Contents, id)
 			}
+		case kindRole:
+			if id, err := strconv.ParseInt(t.roleID, 10, 64); err == nil {
+				roles = append(roles, id)
+			}
 		}
 	}
-	return d
+	return d, roles
 }
 
 // ItemsRemoved implements [RemovalHook]: the cached archives a removal takes (an eviction, a mirror's retention, a person's deletion) take,
@@ -97,7 +104,7 @@ func removedDocuments(docs []formats.RemovedDocument) rows.RemovedDocuments {
 //	the documentation of a version   its docs-blob document
 //	the announced digest             its version document
 //	the upstream's deprecation       the collection document, or another cached version of the collection
-//	the facts of a role              a lookup of its owner and name, or another cached version of the role
+//	the facts of a role              a lookup of its owner and name, its own document, or another cached version of the role
 //	the README of a role             its content document, or another cached version of the role
 //
 // The rows of a stored document go with the document (DropDocumentRows), so whichever goes last takes them. What Quader reads from an
@@ -210,9 +217,9 @@ func dropVersions(ctx context.Context, e formats.ItemsEvent, groups ...map[strin
 // lookupPage is the number of stored lookups dropRoleFacts reads at a time.
 const lookupPage = 5000
 
-// dropRoleFacts drops the facts of those of the roles the repository holds no version of and no stored lookup names (Q-ANS-14850). A lookup
-// is stored as it was asked, so its owner and name are compared without case, as the upstream compares them. Each lookup found is held
-// against its removal, which takes the facts itself when it comes later.
+// dropRoleFacts drops the facts of those of the roles the repository holds no version of, no stored document of the role gives and no stored
+// lookup names (Q-ANS-14850). A lookup is stored as it was asked, so its owner and name are compared without case, as the upstream compares
+// them. Each document found is held against its removal, which takes the facts itself when it comes later.
 func dropRoleFacts(ctx context.Context, tx formats.Tx, st Store, repoID int64, ids []int64) error {
 	if len(ids) == 0 {
 		return nil
@@ -230,7 +237,13 @@ func dropRoleFacts(ctx context.Context, tx formats.Tx, st Store, repoID int64, i
 			asked[fold(r.Owner, r.Name)] = true
 		}
 	}
-	var docs []rows.DocumentKey
+	document := func(id int64) rows.DocumentKey {
+		return rows.DocumentKey{Path: RoleDocumentPath(strconv.FormatInt(id, 10)), Variant: documentVariant}
+	}
+	docs := make([]rows.DocumentKey, 0, len(unheld))
+	for _, r := range unheld {
+		docs = append(docs, document(r.ID))
+	}
 	for after := ""; len(asked) > 0; {
 		variants, err := st.StoredVariants(ctx, tx, repoID, RoleLookupDocument, after, lookupPage)
 		if err != nil {
@@ -246,19 +259,17 @@ func dropRoleFacts(ctx context.Context, tx formats.Tx, st Store, repoID int64, i
 		}
 		after = variants[len(variants)-1]
 	}
+	stored, err := st.StoredDocuments(ctx, tx, repoID, docs)
+	if err != nil {
+		return err
+	}
 	named := map[rows.RoleLookup]bool{}
-	if len(docs) > 0 {
-		stored, err := st.StoredDocuments(ctx, tx, repoID, docs)
-		if err != nil {
-			return err
-		}
-		for d := range stored {
-			if owner, name, ok := parseLookupVariant(d.Variant); ok {
-				named[fold(owner, name)] = true
-			}
+	for d := range stored {
+		if owner, name, ok := parseLookupVariant(d.Variant); ok {
+			named[fold(owner, name)] = true
 		}
 	}
 	return st.DropRoleFacts(ctx, tx, repoID, slices.DeleteFunc(unheld, func(r rows.UnheldRole) bool {
-		return r.Listed && named[fold(r.Owner, r.Name)]
+		return stored[document(r.ID)] || r.Listed && named[fold(r.Owner, r.Name)]
 	}))
 }

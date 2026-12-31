@@ -211,7 +211,7 @@ Priority: **P1** · Covers: quader-only
   package (a version range, a branch, a page of tags) is not sent where the rules do not deliver the package or, on a remote addressed
   directly, a global claim covers it; a free text is read word by word, and one word kept away keeps the whole text here. Both are
   answered from what the remote holds; Go refuses with the reason. A stored document whose upstream request names a package in its query,
-  Ansible's role lookup, is held to the same guard (Q-ANS-1360). Background work and the catalogue ask for themselves.
+  Ansible's role lookup, is held to the same guard (Q-ANS-1360, Q-ANS-30180). Background work and the catalogue ask for themselves.
 - **One exact name is judged for itself** ([Q-CUR-2660](#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)):
   a package a request names, a hit of a search and a name of a merged index are kept from a member only where a rule, a claim, a pin rule
   or a pattern keeps that very name from it. The stem of a protected prefix (`acme` of `acme-*`) protects a typed word alone. Through a

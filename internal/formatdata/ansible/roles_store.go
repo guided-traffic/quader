@@ -3,6 +3,7 @@ package ansible
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"strconv"
 	"time"
 
@@ -90,6 +91,19 @@ func (s roleStore) Role(ctx context.Context, tx meta.Tx, repoID, id int64) (rows
 		return nil
 	})
 	return out, found, err
+}
+
+// RoleNames implements ansible.RoleStore.
+func (s roleStore) RoleNames(ctx context.Context, repoID int64, ids []int64, period time.Duration) (map[int64]rows.RoleName, error) {
+	out := make(map[int64]rows.RoleName, len(ids))
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		list, err := qs.AnsibleRoleNames(ctx, q.AnsibleRoleNamesParams{RepoID: repoID, Ids: ids, TtlSeconds: int32(min(period/time.Second, math.MaxInt32))}) //nolint:gosec // bounded here
+		for _, r := range list {
+			out[r.RoleID] = rows.RoleName{Owner: r.Owner, Name: r.Name, Current: r.Current}
+		}
+		return err
+	})
+	return out, err
 }
 
 // SetRoleReadme implements ansible.RoleStore.

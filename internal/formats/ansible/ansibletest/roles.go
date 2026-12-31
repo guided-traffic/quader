@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
@@ -19,6 +20,7 @@ type roleKey struct{ repo, id int64 }
 func (s *Store) roleInit() {
 	if s.roles == nil {
 		s.roles, s.packaged, s.unlisted = map[roleKey]rows.Role{}, map[roleKey]bool{}, map[roleKey]bool{}
+		s.outdated = map[roleKey]bool{}
 	}
 }
 
@@ -36,6 +38,7 @@ func (s *Store) PutRoles(_ context.Context, _ formats.Tx, repoID int64, roles []
 		}
 		s.roles[k] = r
 		delete(s.unlisted, k)
+		delete(s.outdated, k)
 	}
 	return nil
 }
@@ -89,6 +92,28 @@ func (s *Store) Role(_ context.Context, _ formats.Tx, repoID, id int64) (rows.Ro
 	r.Readme.HTML = ""
 	r.Packaged = s.packaged[roleKey{repoID, id}]
 	return r, ok, nil
+}
+
+// RoleNames reads the owners and names, current until OutdateRoles.
+func (s *Store) RoleNames(_ context.Context, repoID int64, ids []int64, _ time.Duration) (map[int64]rows.RoleName, error) {
+	defer s.lock()()
+	s.roleInit()
+	out := map[int64]rows.RoleName{}
+	for _, id := range ids {
+		if r, ok := s.roles[roleKey{repoID, id}]; ok {
+			out[id] = rows.RoleName{Owner: r.Owner, Name: r.Name, Current: !s.outdated[roleKey{repoID, id}]}
+		}
+	}
+	return out, nil
+}
+
+// OutdateRoles lets the metadata period of every fact recorded so far run out.
+func (s *Store) OutdateRoles() {
+	defer s.lock()()
+	s.roleInit()
+	for k := range s.roles {
+		s.outdated[k] = true
+	}
 }
 
 // SetRoleReadme records the README and its state; the commit is the role's.

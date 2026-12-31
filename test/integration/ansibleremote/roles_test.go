@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/test/ansiblestub"
 	"github.com/guided-traffic/quader/test/ansiblestub/ansiblegen"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 func roleNames(t *testing.T, doc map[string]any) []string {
@@ -153,5 +154,44 @@ func TestR_ANS_020_ARoleArchiveAnnouncesNoDigestAndARequiringRepositoryRefusesIt
 	a := e.get(r, rRequire, "v1/roles/archives/16/2.0.0.tar.gz")
 	if a.Status != http.StatusServiceUnavailable || !strings.Contains(string(a.Body), "digest") {
 		t.Errorf("checksumPolicy require: %d %s", a.Status, a.Body)
+	}
+}
+
+// TestR_ANS_020_ARemoteThatDeliversAllowedRolesAsksForThoseAlone: in mode onlyAllowed with a rule for role/16 the upstream is asked for that
+// role by its number, once within the metadata period, and gets a lookup of its owner and name; a lookup of another name is answered with no
+// role and does not reach the upstream (Q-ANS-30180). After the period the number is asked for again, once. Integration, about 0.5 s beside
+// the stack: two of the stub's roles, a few hundred bytes.
+func TestR_ANS_020_ARemoteThatDeliversAllowedRolesAsksForThoseAlone(t *testing.T) {
+	e := newEnv(t, options{})
+	repo := e.fresh()
+	e.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{remote,delivery}', '{"mode":"onlyAllowed"}') WHERE key = $1`, repo)
+	e.st.DeliveryRule(repo, testenv.PackageRule("role/16", "allow"))
+	r := e.start(1)[0]
+	const allowed, other = "owner__username=geerlingguy&name=pip", "owner__username=acme&name=rolex"
+	step := func(what, query string, roles, byNumber int) {
+		t.Helper()
+		a := e.get(r, repo, "v1/roles/?"+query)
+		if a.Status != http.StatusOK || len(list(a.JSON(t)["results"])) != roles {
+			t.Errorf("%s: %d %s, want %d role", what, a.Status, a.Body, roles)
+		}
+		if n := e.requests("/api/v1/roles/16/"); n != byNumber {
+			t.Errorf("%s: the stub was asked for the role by its number %d times, want %d", what, n, byNumber)
+		}
+	}
+	step("another name", other, 0, 1)
+	if n := e.requests("/api/v1/roles/"); n != 0 {
+		t.Errorf("the stub saw %d lookups after another name, want none", n)
+	}
+	step("the allowed role", allowed, 1, 1)
+	if a := e.get(r, repo, "v1/roles/16/versions/?page_size=50"); a.Status != http.StatusOK {
+		t.Errorf("the versions of the allowed role: %d %s", a.Status, a.Body)
+	}
+	e.expire(repo)
+	e.st.Exec(`UPDATE ansible_roles SET recorded_at = now() - interval '2 hours' WHERE repo_id = $1`, e.repoID(repo))
+	step("another name after the period", other, 0, 2)
+	step("another name again", other, 0, 2)
+	c := e.stub.Counts()
+	if all, sent := c.Requests(http.MethodGet, "/api/v1/roles/"), c.Query(http.MethodGet, "/api/v1/roles/", allowed); all != 1 || sent != 1 {
+		t.Errorf("the stub saw %d lookups, %d of the allowed role; want 1 and 1", all, sent)
 	}
 }

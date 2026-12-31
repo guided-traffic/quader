@@ -24,6 +24,7 @@ whole is [ansible.md](ansible.md).
 | Version list, one page | `collections/<ns>/<name>/versions.json` | `offset=<n>` | `<v3>collections/<ns>/<name>/versions/?limit=100&offset=<n>` |
 | Version | `collections/<ns>/<name>/<version>.json` | `doc` | `<v3>collections/<ns>/<name>/versions/<version>/` |
 | Collection archive | `collections/<ns>/<name>/<ns>-<name>-<version>.tar.gz` | none | the `download_url` of the version document (URL map) |
+| A role by its number (served by no route, Q-ANS-30180) | `roles/<id>/role.json` | `doc` | `<v1>roles/<id>/` |
 | Role lookup | `roles/lookup.json` | `owner=<o>&name=<n>` | `<v1>roles/?owner__username=<o>&name=<n>` |
 | A role's versions, one page | `roles/<id>/versions.json` | `page=<n>` | `<v1>roles/<id>/versions/?page_size=50&page=<n>` |
 | Role archive | `roles/<id>/<ref>.tar.gz` | none | the `download_url` of the version entry (URL map) |
@@ -33,7 +34,7 @@ whole is [ansible.md](ansible.md).
 - **The package of a role is `role/<id>`** ([Q-ANS-36](../spec/formats/ansible.md#q-ans-36--a-role-is-a-package-of-the-cores-name-machinery-named-role-and-its-id)): `Classify`,
   `PackageDocumentPath` and `Names.Normalize` know it, which is what lets the URL map record the archive a version page names. Its display
   name is `<owner>.<name>` once a lookup's facts are kept ([R-ANS-056](../spec/formats/ansible.md#r-ans-056--a-role-read-through-a-remote-reads-like-a-role-and-role-search-passes-through)):
-  the fill of a lookup writes the facts (`onRoleLookup`), the fill of a role archive the package and the version (`commitRole`), the job
+  the fill of a lookup, or of a role's own document, writes the facts (`onRoleFacts`), the fill of a role archive the package and the version (`commitRole`), the job
   ansible-docs-fill the README (`roleReadme` in [docs_job.go](../../internal/formatdata/ansible/docs_job.go)).
 - **One request per document.** However many clients and replicas ask, the engine fetches a document once while it is fresh and once per period
   after; the collapsing across replicas needs Valkey (the integration test starts the stack with it).
@@ -52,7 +53,8 @@ whole is [ansible.md](ansible.md).
 | [`remote_describe.go`](../../internal/formats/ansible/remote_describe.go), [`formatdata/ansible/describe.go`](../../internal/formatdata/ansible/describe.go) | The job `ansible-remote-describe` (R-ANS-060, Q-ANS-152): `DescribeCached` reads the collection document through the remote's background upstream and records the upstream's deprecation with `SetUpstreamDeprecated`; the data port holds the key, `QueueDescribe` and the handler, which the composition root builds over `DescribeCached` (`wire_ansible.go`) |
 | [`roles.go`](../../internal/formats/ansible/roles.go) | a role's facts from a lookup, its README from its content document, the queueing of the README, what the screens show of a role (`describeRole`) and of its archive (`describeRoleArchive`, R-ANS-056) |
 | [`docgen/rolearchive.go`](../../internal/formats/ansible/docgen/rolearchive.go), [`role_archives_store.go`](../../internal/formatdata/ansible/role_archives_store.go) | What a role's archive says of it (Q-ANS-19880): the reader with its bounds; the row, the documentation operations' answer for a role (`roleDocOf`) and the reindex step |
-| [`role_search.go`](../../internal/formats/ansible/role_search.go) | `role search`: the bounds of the client's words, `roleSearchKept` (a search with a protected word is not sent, Q-CUR-1350), `roleLookupKept` (nor is the lookup of a protected name, Q-ANS-1360), `UpstreamQuery`, the hits the caller may see (`renderRoleSearch`); `ownPage`, a narrow reader's page that counts only its own hits (Q-ANS-168) |
+| [`role_search.go`](../../internal/formats/ansible/role_search.go) | `role search`: the bounds of the client's words, `roleSearchKept` (a search with a protected word is not sent, Q-CUR-1350), `roleLookupKept` (nor is the lookup of a protected name, Q-ANS-1360, or of a role no rule allows, Q-ANS-30180), `UpstreamQuery`, the hits the caller may see (`renderRoleSearch`); `ownPage`, a narrow reader's page that counts only its own hits (Q-ANS-168) |
+| [`role_names.go`](../../internal/formats/ansible/role_names.go) | the names of the roles a remote's rules allow by number (Q-ANS-30180): `allowedRoles`, `namesAllowedRole` with its bounds, the read of a role's document |
 | [`catalogue_roles.go`](../../internal/formats/ansible/catalogue_roles.go) | a role in the tab Upstream by `role/<id>` and the version probe of its download (Q-ANS-115) |
 | [`web/…/ansible-role.ts`](../../web/src/app/views/packages/ansible-role.ts) | the page of a role: its facts on Details with what its archive names (`rolePlatforms`), the state of its README and the line on publishing a role inside a collection; the page is addressed by the key `role/<id>` and titled by the summary's name ([api-and-ui.md](../spec/api-and-ui.md) Q-UI-1261) |
 | [`mirror.go`](../../internal/formats/ansible/mirror.go) | `discover.Lister`: the methods, the index listing by offset, the exact names, the plan of a collection |

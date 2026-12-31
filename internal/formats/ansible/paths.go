@@ -157,7 +157,12 @@ func RolePackage(id string) string { return RolePrefix + id }
 const (
 	RoleLookupDocument   = dirRoles + "/lookup" + jsonSuffix
 	roleVersionsDocument = "versions" + jsonSuffix
+	roleDocumentFile     = "role" + jsonSuffix
 )
+
+// RoleDocumentPath is the canonical path of the stored document of a role, roles/<id>/role.json (variant "doc"), which names its owner and
+// name (Q-ANS-30180).
+func RoleDocumentPath(id string) string { return dirRoles + "/" + id + "/" + roleDocumentFile }
 
 // RoleVersionsDocumentPath is the canonical path of the stored version-list page of a role.
 func RoleVersionsDocumentPath(id string) string {

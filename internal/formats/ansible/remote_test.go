@@ -64,6 +64,7 @@ func TestR_ANS_016_UpstreamRequestsAreBuiltFromTheApiRootAndThePrefixes(t *testi
 		{"collections/acme/tools/acme-tools-1.0.0.tar.gz", "", "https://galaxy.example/api/v3/artifacts/collections/acme-tools-1.0.0.tar.gz"},
 		{"roles/lookup.json", "owner=geerlingguy&name=pip", "https://galaxy.example/api/v1/roles/?owner__username=geerlingguy&name=pip"},
 		{"roles/16/versions.json", "page=2", "https://galaxy.example/api/v1/roles/16/versions/?page_size=50&page=2"},
+		{"roles/16/role.json", "doc", "https://galaxy.example/api/v1/roles/16/"},
 	} {
 		req, err := a.UpstreamRequest(context.Background(), rc, formats.Path{Path: tc.path}, tc.variant)
 		if err != nil {

@@ -2,6 +2,7 @@ package ansible
 
 import (
 	"context"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
@@ -168,6 +169,9 @@ type RoleStore interface {
 	PutRoles(ctx context.Context, tx formats.Tx, repoID int64, roles []rows.Role) error
 	// Role reads the facts of a role without the README's HTML, in tx or alone (nil); found is false when the remote has none.
 	Role(ctx context.Context, tx formats.Tx, repoID, id int64) (rows.Role, bool, error)
+	// RoleNames reads the owner and name of those of the roles that have facts, by the role's id, and whether each is current: recorded, or
+	// confirmed for the role's own document, within the period (Q-ANS-30180).
+	RoleNames(ctx context.Context, repoID int64, ids []int64, period time.Duration) (map[int64]rows.RoleName, error)
 	// SetRoleReadme records the README of a role and its state, in the fill's transaction (tx) or alone (nil); a role without facts is
 	// left alone.
 	SetRoleReadme(ctx context.Context, tx formats.Tx, repoID, id int64, r rows.RoleReadme) error

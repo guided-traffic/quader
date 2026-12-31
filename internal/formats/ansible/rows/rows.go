@@ -249,5 +249,11 @@ type VersionKey struct{ Name, Version string }
 // DocumentKey names a stored document of a remote repository: its canonical path and the variant it is stored with.
 type DocumentKey struct{ Path, Variant string }
 
+// RoleName is the owner and name of a role as the upstream last gave them, and whether that was within the metadata period.
+type RoleName struct {
+	Owner, Name string
+	Current     bool
+}
+
 // RoleLookup is the owner and the role name a lookup asked for (the variant of its stored document).
 type RoleLookup struct{ Owner, Name string }

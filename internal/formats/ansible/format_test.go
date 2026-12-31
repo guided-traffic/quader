@@ -98,6 +98,11 @@ func TestRoutesOfARegisteredClassHaveHandlersAndTheRestAnswer501(t *testing.T) {
 // TestR_ANS_001_ADeclaredHandlerIsRunByItsClass: the handler of a class and a route is the one that runs, and no other class's.
 func TestR_ANS_001_ADeclaredHandlerIsRunByItsClass(t *testing.T) {
 	const route = "ansible.test.only"
+	t.Cleanup(func() {
+		handlerRegistry.mu.Lock()
+		defer handlerRegistry.mu.Unlock()
+		delete(handlerRegistry.by[formats.Virtual], route)
+	})
 	var ran formats.Class
 	registerHandler(formats.Virtual, route, func(*Format) formats.HandlerFunc {
 		return func(_ context.Context, rq *formats.Request, _ http.ResponseWriter) error {

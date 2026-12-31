@@ -3,6 +3,7 @@ package ansibletest
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -12,7 +13,8 @@ import (
 // DropDocuments drops the rows of removed documents by the data port's rule (storage.md R-STOR-045, Q-ANS-162): a version row stands for
 // the cached archive of its version (PutCachedVersion), a role MarkPackaged named for a role whose archive the repository holds. The
 // flag of a collection without a version row goes; the digest, the documentation and the fetch row of a version without one go; the
-// facts of an unheld role whose owner and name a lookup names go, compared without case; the README of an unheld role is reset.
+// facts of an unheld role whose owner and name a lookup names go, compared without case, unless the role's own document is stored
+// (SetStored); the README of an unheld role is reset.
 func (s *Store) DropDocuments(_ context.Context, _ formats.Tx, repoID int64, d rows.RemovedDocuments) error {
 	defer s.lock()()
 	s.docInit()
@@ -43,7 +45,8 @@ func (s *Store) DropDocuments(_ context.Context, _ formats.Tx, repoID int64, d r
 		}
 	}
 	for k, r := range s.roles {
-		if k.repo != repoID || s.packaged[k] {
+		own := rows.DocumentKey{Path: "roles/" + strconv.FormatInt(k.id, 10) + "/role.json", Variant: "doc"}
+		if k.repo != repoID || s.packaged[k] || s.stored[storedDocument{repoID, own}] {
 			continue
 		}
 		for _, l := range d.Lookups {

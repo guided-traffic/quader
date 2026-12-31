@@ -2,6 +2,7 @@ package rules
 
 import (
 	"path"
+	"slices"
 	"strings"
 	"testing"
 
@@ -348,27 +349,38 @@ func TestR_CUR_024_WhatASubjectInherits(t *testing.T) {
 	}
 }
 
-// TestR_CUR_002_WhetherARuleCanAllowBelowAFolder holds the question of a format whose upstream knows a package by another name than the rules
-// (MayAllowBelow): a package, a version or a pattern that can name role/16 says yes, a block and a name elsewhere no.
-func TestR_CUR_002_WhetherARuleCanAllowBelowAFolder(t *testing.T) {
+// TestR_CUR_002_WhatTheRulesAllowBelowAFolder holds the question of a format whose upstream knows a package by another name than the rules
+// (AllowedBelow): the names the allowing rules give exactly, by a package, a version or a section without a wildcard, and whether a pattern can
+// allow others; a block and a name elsewhere say nothing, in either mode. Unit, microseconds.
+func TestR_CUR_002_WhatTheRulesAllowBelowAFolder(t *testing.T) {
 	for _, c := range []struct {
-		rule Rule
-		want bool
+		name   string
+		rules  []Rule
+		names  []string
+		others bool
 	}{
-		{pkg("role/16", rc.Allow), true},
-		{ver("role/16", "1.0.0", rc.Allow), true},
-		{sec("role/*", rc.Allow), true},
-		{sec("**", rc.Allow), true},
-		{pkg("role/16", rc.Block), false},
-		{sec("role/*", rc.Block), false},
-		{pkg("acme.tools", rc.Allow), false},
-		{sec("acme.*", rc.Allow), false},
+		{
+			"a package, a version and a section without a wildcard",
+			[]Rule{pkg("role/16", rc.Allow), ver("role/7", "1.0.0", rc.Allow), sec("role/9", rc.Allow), pkg("role/9", rc.Allow)},
+			[]string{"role/16", "role/7", "role/9"},
+			false,
+		},
+		{"a pattern of the folder", []Rule{sec("role/*", rc.Allow), pkg("role/16", rc.Allow)}, []string{"role/16"}, true},
+		{"a pattern of some of the folder", []Rule{sec("role/1?", rc.Allow)}, nil, true},
+		{"a pattern of every name", []Rule{sec("**", rc.Allow)}, nil, true},
+		{"a pattern whose folder is a wildcard", []Rule{sec("r*/16", rc.Allow)}, nil, true},
+		{"a pattern of one level", []Rule{sec("*", rc.Allow), sec("acme.*", rc.Allow)}, nil, false},
+		{"a pattern of another folder", []Rule{sec("acme/**", rc.Allow), sec("roles/*", rc.Allow)}, nil, false},
+		{"blocks and other names", []Rule{pkg("role/16", rc.Block), sec("role/*", rc.Block), pkg("acme.tools", rc.Allow), sec("acme.tools", rc.Allow)}, nil, false},
 	} {
-		if got := compile(t, rc.OnlyAllowed, Canon{}, c.rule).MayAllowBelow("role/"); got != c.want {
-			t.Errorf("%+v: %v, want %v", c.rule, got, c.want)
+		for _, mode := range []rc.Mode{rc.OnlyAllowed, rc.AllExceptBlocked} {
+			names, others := compile(t, mode, Canon{}, c.rules...).AllowedBelow("role/")
+			if !slices.Equal(names, c.names) || others != c.others {
+				t.Errorf("%s, %s: %v, %v, want %v, %v", c.name, mode, names, others, c.names, c.others)
+			}
 		}
 	}
-	if (*Set)(nil).MayAllowBelow("role/") {
+	if names, others := (*Set)(nil).AllowedBelow("role/"); names != nil || others {
 		t.Error("a nil set holds no rule")
 	}
 }
