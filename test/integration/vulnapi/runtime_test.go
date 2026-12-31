@@ -71,7 +71,7 @@ func TestR_VULN_038_ARuntimeAtItsEndOfLifeCapsTheGrade(t *testing.T) {
 	})
 	e.st.Exec(`INSERT INTO vuln_source_state (source, ecosystem, state, synced_at) VALUES ('osv', 'npm', 'complete', now())`)
 	e.st.Exec(`INSERT INTO runtime_eol_line (product, line, release_date, eol_from, latest) VALUES
-		('nodejs', '26', '2026-05-05', '2029-04-30', '26.14.0'), ('nodejs', '14', '2020-04-21', '2023-04-30', '14.21.3')`)
+		('nodejs', '26', '2026-05-05', '2099-04-30', '26.14.0'), ('nodejs', '14', '2020-04-21', '2023-04-30', '14.21.3')`)
 	e.publishWithEngines(t, "old-node", "1.0.0", map[string]string{"node": "^14"})
 	e.publishWithEngines(t, "new-node", "1.0.0", map[string]string{"node": ">=14"})
 	e.publishWithEngines(t, "no-engines", "1.0.0", nil)

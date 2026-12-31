@@ -55,8 +55,13 @@ func TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses(t *testing.T) {
 		t.Errorf("the second run's request: %+v\n%s", c, e.requestLog())
 	}
 
-	// A day passes: Node.js 24 ends today. The document is the same (304), and the run compares the stored days with the clock.
-	e.st.Exec(`UPDATE runtime_eol_line SET eol_from = (now() AT TIME ZONE 'UTC')::date WHERE product = 'nodejs' AND line = '24'`)
+	// A day passes: Node.js 24, which ends tomorrow, ends today. The document is the same (304), and the run compares the stored days with
+	// the clock.
+	const ends = `UPDATE runtime_eol_line SET eol_from = (now() AT TIME ZONE 'UTC')::date + $1::int WHERE product = 'nodejs' AND line = '24'`
+	e.st.Exec(ends, 1)
+	e.mustSucceed(taskEOL, nil)
+	e.st.Exec(`DELETE FROM package_grade_due`)
+	e.st.Exec(ends, 0)
 	j = e.mustSucceed(taskEOL, nil)
 	if !strings.Contains(j.Result, `"gradesDue":true`) || due() == 0 {
 		t.Errorf("a line that ended today: %s, %d due", j.Result, due())

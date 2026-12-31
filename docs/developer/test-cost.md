@@ -13079,3 +13079,14 @@ With 25 formats the same: the seed is one, and the gate renders once more only w
 | Renders | no new screen: the configuration of each image of the seed names one digest for each layer, of its uncompressed bytes | none measurable | a digest of 71 characters for each layer; the layer of the earlier images is a tar of 1 KB | none |
 
 With 25 formats the same: only the images name layers.
+
+## 824. What tests that take their day from the clock add (SRF-TESTCLOCK-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`), beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `vulnsync` | no new test: one more run of the end-of-life task, on the day before the line ends | the area 104 s | none | the shard of `vulnsync` under 0.5 s [I] |
+| Integration, `vulnapi` | no new test: another day in one literal | the area 62 s | none | none |
+
+With 25 formats the same: the days are those of the end-of-life data.

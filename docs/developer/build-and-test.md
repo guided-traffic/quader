@@ -270,7 +270,8 @@ own (a replica that starts, a writer that retries, a loop that repeats) and fail
 `startGuard` in [internal/app](../../internal/app/app_test.go), `settle` in [internal/audit](../../internal/audit/writer_test.go)),
 because a CI runner with a CPU limit and the race detector took tens of times as long as an idle machine. A test waits for a condition
 (poll it) and does not sleep for a fixed time and count what happened in it. A fake clock that a test advances is advanced inside the
-wait, because the code under test reads it at a moment the test does not see. The evidence: the start-up tests of `internal/app` failed in
+wait, because the code under test reads it at a moment the test does not see. A test that compares a fixed date with the clock turns red
+on some later day. Take the date from the same clock. The evidence: the start-up tests of `internal/app` failed in
 50 of 300 processes run at once on 20 CPUs before this rule and in none after it.
 
 ### The cap of the cores
