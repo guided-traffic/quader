@@ -356,3 +356,29 @@ func TestR_DEB_023_WhoContinuesAPendingGeneration(t *testing.T) {
 		}
 	}
 }
+
+// TestR_ARCH_028_AnIndexIsReadAsLongAsTheRunLasts: a run that ended inside a paragraph does not read the paragraph to its end.
+func TestR_ARCH_028_AnIndexIsReadAsLongAsTheRunLasts(t *testing.T) {
+	body := []byte("Package: p1\nDescription: d\n" + strings.Repeat(" "+strings.Repeat("x", 99)+"\n", 4000))
+	ctx, end := context.WithCancel(t.Context())
+	defer end()
+	read := 0
+	_, _, err := parseFile(ctx, newMemGenerations(), body, func(context.Context) (io.ReadCloser, error) {
+		return io.NopCloser(iotest.OneByteReader(readerFunc(func(p []byte) (int, error) {
+			end()
+			n := copy(p, body[read:])
+			read += n
+			if n == 0 {
+				return 0, io.EOF
+			}
+			return n, nil
+		}))), nil
+	}, ParseTuning{}, parseInJob)
+	if !errors.Is(err, context.Canceled) || read > 1 {
+		t.Fatalf("read %d of %d bytes: %v", read, len(body), err)
+	}
+}
+
+type readerFunc func([]byte) (int, error)
+
+func (f readerFunc) Read(p []byte) (int, error) { return f(p) }

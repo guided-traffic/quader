@@ -460,7 +460,7 @@ func (x *exposer) expose(ctx context.Context, gen [3]string) ([]build.File, erro
 	if err := x.readHeld(ctx); err != nil {
 		return nil, err
 	}
-	return build.Expose(x.source(ctx, gen), x.keep)
+	return build.Expose(ctx, x.source(ctx, gen), x.keep)
 }
 
 // appendCutFile appends a cut file to the list of a generation: "<path> <n>\n" and n bytes, its body where the cache did not keep it,

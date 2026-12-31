@@ -2,6 +2,7 @@ package rpm
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha1" //nolint:gosec // an older upstream's checksums are SHA-1
 	"crypto/sha256"
@@ -208,9 +209,9 @@ func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read Roo
 		return 0, 0, err
 	}
 	size := int64(len(body))
-	batch, unread, err := primaryRows(plain, r.Root)
+	batch, unread, err := primaryRows(untrusted.WithContext(ctx, plain), r.Root)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, cmp.Or(ctx.Err(), err) // a list whose read ended with the run is not malformed
 	}
 	workmem.Last(ctx).Release() // the file is read; the rows hold none of it
 	if err := s.putRemotePackages(ctx, repoID, r, batch); err != nil {

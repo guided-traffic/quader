@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"strings"
 	"testing"
 
@@ -137,6 +138,37 @@ func TestR_RPM_016_APackageWithoutARowIsCounted(t *testing.T) {
 		}
 		if unread.Count != 1 || unread.First.Error() != c.fault {
 			t.Errorf("%s: %d left out, the first for %v; want one: %s", c.name, unread.Count, unread.First, c.fault)
+		}
+	}
+}
+
+// brokenList is a primary of 2,000 packages that does not read at its end: a reader that goes on to it says so.
+func brokenList(key string) string {
+	files := memberFiles{}
+	onePackage(files, key)
+	head, tail, _ := strings.Cut(files[key+"/primary.xml"], "<package ")
+	entry, _, _ := strings.Cut(tail, "</package>")
+	return head + strings.Repeat("<package "+entry+"</package>", 2000) + "<package"
+}
+
+// TestR_ARCH_028_ThePrimaryOfARemoteIsReadAsLongAsItsRunLasts: a run that ended while the upstream's list came does not read the list to
+// its end.
+func TestR_ARCH_028_ThePrimaryOfARemoteIsReadAsLongAsItsRunLasts(t *testing.T) {
+	body := []byte(brokenList("a"))
+	sum := sha256.Sum256(body)
+	repomd := `<repomd xmlns="http://linux.duke.edu/metadata/repo"><data type="primary"><checksum type="sha256">` + hex.EncodeToString(sum[:]) +
+		`</checksum><location href="repodata/primary.xml"/></data></repomd>`
+	for _, ends := range []bool{false, true} {
+		ctx, cancel := context.WithCancel(t.Context())
+		_, _, err := (&Store{}).parsePrimary(ctx, nil, func(context.Context, discover.Upstream, string, int64) ([]byte, bool, error) {
+			if ends {
+				cancel()
+			}
+			return body, true, nil
+		}, 1, q.RpmRemoteUnparsedRow{Repomd: []byte(repomd)})
+		cancel()
+		if err == nil || errors.Is(err, context.Canceled) != ends {
+			t.Errorf("a run that ends %v: %v", ends, err)
 		}
 	}
 }

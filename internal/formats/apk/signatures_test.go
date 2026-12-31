@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -219,3 +220,20 @@ func (c blobContent) Bytes(limit int64) ([]byte, error) {
 
 func (c blobContent) Reader() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(c)), nil }
 func (c blobContent) ReaderAt() (io.ReaderAt, error) { return bytes.NewReader(c), nil }
+
+// TestR_ARCH_028_ThePackagesSignaturesAreReadAsLongAsTheUploadLasts: the detector of an upload that ended reads neither form of a package.
+func TestR_ARCH_028_ThePackagesSignaturesAreReadAsLongAsTheUploadLasts(t *testing.T) {
+	v3, _ := v3Signed(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	for name, body := range map[string][]byte{"v2": libjpeg(), "v3": v3} {
+		sum := sha256.Sum256(body)
+		got, err := New().Signatures().Detect(ctx, formats.SignatureEvent{
+			Repo: formats.RepoRef{ID: 1, Class: formats.Local}, Item: formats.ItemRef{ID: 7, Path: "x86_64/a-1-r0.apk"},
+			Path: formats.Path{Path: "x86_64/a-1-r0.apk"}, Digests: formats.Digests{SHA256: sum[:]}, Content: formattest.ContentOf(body),
+		})
+		if !errors.Is(err, context.Canceled) || len(got) != 0 {
+			t.Errorf("%s: %d signatures, %v", name, len(got), err)
+		}
+	}
+}

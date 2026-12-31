@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -392,7 +393,7 @@ func (j *RemoteJobs) fillGeneration(ctx context.Context, g generations, a ParseA
 		limit = int64(tuning.MaxParagraphs)
 	}
 	size := j.batchRows()
-	cr := control.NewReader(r, false)
+	cr := control.NewReader(untrusted.WithContext(ctx, r), false)
 	for {
 		if err := ctx.Err(); err != nil {
 			return cut(err)

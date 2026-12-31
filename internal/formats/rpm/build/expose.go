@@ -2,6 +2,8 @@ package build
 
 import (
 	"bytes"
+	"cmp"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -10,6 +12,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // Keep decides whether an endpoint lists a package element of a root's primary: by its name and its <EVR>, and where it lies, which on an
@@ -29,12 +32,12 @@ const maxPublishedLocation = repodata.MaxLocationBytes + repodata.MemberPathByte
 // byte as the published file holds it, in its order, compressed in chunks as a virtual repository's merge; no attached document, since
 // an advisory, a group or a module names packages the endpoint may hide. The files are primary, filelists and other, in that order, and
 // depend on the published files and on keep alone, so one generation under one view always gives the same names (ExposedRepoMD).
-func Expose(open Source, keep Keep) ([]File, error) {
-	return expose(open, keep, repodata.DefaultLimits())
+func Expose(ctx context.Context, open Source, keep Keep) ([]File, error) {
+	return expose(ctx, open, keep, repodata.DefaultLimits())
 }
 
 // expose is Expose of a root whose members' files were read within lim.
-func expose(open Source, keep Keep, lim repodata.Limits) ([]File, error) {
+func expose(ctx context.Context, open Source, keep Keep, lim repodata.Limits) ([]File, error) {
 	var merged [3]repodata.Chunker
 	// Of a package that is kept, Expose holds the checksum alone: the sum of the rows is bounded by nothing but their number (Q-RPM-209).
 	lim.LocationBytes, lim.KeptBytes = maxPublishedLocation, math.MaxInt64
@@ -43,7 +46,7 @@ func expose(open Source, keep Keep, lim repodata.Limits) ([]File, error) {
 	lim.ElementBytes, lim.TokenBytes = lim.ElementBytes+relocated, lim.TokenBytes+relocated
 	kept := map[string]bool{}
 	listed := 0
-	err := read(open, repodata.Primary, func(r io.Reader) error {
+	err := read(ctx, open, repodata.Primary, func(r io.Reader) error {
 		_, err := repodata.ReadPrimary(r, lim, nil, func(p repodata.PackageRow) error {
 			if keep(p) {
 				kept[p.Checksum] = true
@@ -58,7 +61,7 @@ func expose(open Source, keep Keep, lim repodata.Limits) ([]File, error) {
 		return nil, err
 	}
 	for _, k := range []repodata.Kind{repodata.Filelists, repodata.Other} {
-		err := read(open, k, func(r io.Reader) error {
+		err := read(ctx, open, k, func(r io.Reader) error {
 			_, err := repodata.ReadPackageIDs(r, k, lim, nil, func(id string, raw []byte) error {
 				if kept[id] {
 					return merged[k].Add(raw)
@@ -118,8 +121,8 @@ func ExposedRepoMD(files []File, attached []repodata.Data, at time.Time) ([]byte
 	return repodata.RepoMD(at.Unix(), append(data, attached...)), nil
 }
 
-// read opens one metadata file of a generation, decompresses it and hands it to fn.
-func read(open Source, k repodata.Kind, fn func(io.Reader) error) error {
+// read opens one metadata file of a generation, decompresses it and hands it to fn, as long as ctx lasts.
+func read(ctx context.Context, open Source, k repodata.Kind, fn func(io.Reader) error) error {
 	body, location, err := open(k)
 	if err != nil {
 		return err
@@ -129,5 +132,8 @@ func read(open Source, k repodata.Kind, fn func(io.Reader) error) error {
 	if err != nil {
 		return err
 	}
-	return fn(r)
+	if err := fn(untrusted.WithContext(ctx, r)); err != nil {
+		return cmp.Or(ctx.Err(), err) // a list whose read ended with ctx is not malformed
+	}
+	return nil
 }

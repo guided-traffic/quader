@@ -493,7 +493,15 @@ func (vb *virtualBuild) data(ctx context.Context, root string, in memberInput, d
 	if err != nil {
 		return nil, bad(err)
 	}
-	return r, nil
+	return untrusted.WithContext(ctx, r), nil
+}
+
+// readFault is why the read of a member's list ended early: the end of the build, or a fault of the member's file.
+func readFault(ctx context.Context, m VirtualMember, err error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return &memberError{reason: ReasonMemberInvalid, member: m.Name, err: err}
 }
 
 // keeps decides a member's package: a remote member's delivery rules first, then the virtual repository's patterns, pin rules and
@@ -653,7 +661,7 @@ func (vb *virtualBuild) primary(ctx context.Context, root string, inputs []membe
 			return nil, own
 		}
 		if err != nil {
-			return nil, &memberError{reason: ReasonMemberInvalid, member: in.m.Name, err: err}
+			return nil, readFault(ctx, in.m, err)
 		}
 		if kept > vb.lim.KeptBytes {
 			return nil, vb.together(fmt.Errorf("the packages the members of %s list together hold more than %d bytes, the most Quader merges; %s passed it",
@@ -702,7 +710,7 @@ func (vb *virtualBuild) follow(
 			return nil, own
 		}
 		if err != nil {
-			return nil, &memberError{reason: ReasonMemberInvalid, member: in.m.Name, err: err}
+			return nil, readFault(ctx, in.m, err)
 		}
 		if missing := choice.Missing(in.index, seen); len(missing) <= n {
 			explained += len(missing)

@@ -666,7 +666,7 @@ func (x *Indexer) openMemberIndex(ctx context.Context, part memberInput, suite, 
 		return struct {
 			io.Reader
 			io.Closer
-		}{untrusted.Limit(zr, maxIndexRead), rc}, true, nil
+		}{untrusted.WithContext(ctx, untrusted.Limit(zr, maxIndexRead)), rc}, true, nil
 	}
 	ref, ok := part.refs[base]
 	if !ok {
@@ -692,7 +692,7 @@ func (x *Indexer) openMemberIndex(ctx context.Context, part memberInput, suite, 
 	return struct {
 		io.Reader
 		io.Closer
-	}{r, rc}, true, nil
+	}{untrusted.WithContext(ctx, r), rc}, true, nil
 }
 
 // mergeForm is the form a merged index has: a change of it raises the number, so that every suite is built once in the new form.

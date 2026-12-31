@@ -49,8 +49,8 @@ func (signatureAdapter) Declaration() formats.SignatureDeclaration {
 
 // Detect implements formats.SignatureAdapter: a committed package names each signature it starts with once, by its own bytes, with the
 // package as the subject; a v2 member's signed content is the package's control member. It reads the signature members of a v2 package
-// and the ADB and signature blocks of a v3 one, never the data; a file neither reader reads names nothing.
-func (signatureAdapter) Detect(_ context.Context, ev formats.SignatureEvent) ([]formats.SignatureCandidate, error) {
+// and the ADB and signature blocks of a v3 one, never the data; a file neither reader reads names nothing. The reading ends with ctx.
+func (signatureAdapter) Detect(ctx context.Context, ev formats.SignatureEvent) ([]formats.SignatureCandidate, error) {
 	if ev.Item.ID == 0 || !packagePath(ev.Path.Path) {
 		return nil, nil
 	}
@@ -65,8 +65,11 @@ func (signatureAdapter) Detect(_ context.Context, ev formats.SignatureEvent) ([]
 			Source: formats.SignatureSourceEmbedded, Location: ev.Path.Path, SignedContent: content,
 		}
 	}
-	br := bufio.NewReader(io.NewSectionReader(ra, 0, ev.Content.Size()))
-	head, _ := br.Peek(3)
+	br := bufio.NewReader(untrusted.WithContext(ctx, io.NewSectionReader(ra, 0, ev.Content.Size())))
+	head, err := br.Peek(3)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
 	var out []formats.SignatureCandidate
 	switch {
 	case bytes.HasPrefix(head, []byte{0x1f, 0x8b}):

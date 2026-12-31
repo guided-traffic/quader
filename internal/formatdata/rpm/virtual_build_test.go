@@ -83,13 +83,19 @@ func onePackage(files memberFiles, key string) {
 // its files are closed; after a merge it holds the three lists and nothing else.
 func mergeOf(t *testing.T, vb *virtualBuild, in []memberInput) (out [3]string, err error) {
 	t.Helper()
+	return mergeWithin(t, t.Context(), vb, in)
+}
+
+// mergeWithin is mergeOf of a build that ends with ctx.
+func mergeWithin(t *testing.T, ctx context.Context, vb *virtualBuild, in []memberInput) (out [3]string, err error) {
+	t.Helper()
 	port := indexjobtest.New(t)
 	spools := indexjob.NewSpools(port, nil)
 	defer func() {
 		spools.Close()
 		port.Empty("a merge")
 	}()
-	merged, _, err := vb.merge(t.Context(), "", in, spools)
+	merged, _, err := vb.merge(ctx, "", in, spools)
 	if err != nil {
 		return out, err
 	}
@@ -536,4 +542,36 @@ type memberSees struct {
 func (m memberSees) Allowed(ctx context.Context, id int64, name string) (map[string]bool, error) {
 	m.allowed()
 	return m.memberFiles.Allowed(ctx, id, name)
+}
+
+// endingFiles are the members' files of a build that ends when the first package is decided.
+type endingFiles struct {
+	memberFiles
+	end context.CancelFunc
+}
+
+func (f endingFiles) Allowed(context.Context, int64, string) (map[string]bool, error) {
+	f.end()
+	return map[string]bool{"os/a": true, "os/b": true}, nil
+}
+
+// TestR_ARCH_028_AMembersListIsReadAsLongAsTheBuildLasts: a build that ended reads no member's list to its end, and its end is no fault of
+// the member.
+func TestR_ARCH_028_AMembersListIsReadAsLongAsTheBuildLasts(t *testing.T) {
+	files := memberFiles{}
+	onePackage(files, "a")
+	files["a/primary.xml"] = brokenList("a")
+	vb, in := virtualOf(repodata.DefaultLimits(), files)
+	if _, err := mergeWithin(t, t.Context(), vb, in); err == nil {
+		t.Fatal("a list that breaks off was merged")
+	} else if member, _ := memberFailure(t, err); member != "os/a" {
+		t.Fatalf("the fault names %q", member)
+	}
+	ctx, end := context.WithCancel(t.Context())
+	defer end()
+	vb.allowed, vb.x.Virtual = map[string]map[string]bool{}, endingFiles{files, end}
+	var fault *memberError
+	if _, err := mergeWithin(t, ctx, vb, in); !errors.Is(err, context.Canceled) || errors.As(err, &fault) {
+		t.Fatalf("a build that ended: %v", err)
+	}
 }

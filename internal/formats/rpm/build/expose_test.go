@@ -2,8 +2,10 @@ package build_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -36,7 +38,7 @@ func TestR_RPM_029_AnEndpointsGenerationListsWhatItExposes(t *testing.T) {
 	below2 := func(p repodata.PackageRow) bool {
 		return p.Name != "quader-hello" || rpmver.CompareEVR(p.EVR, rpmver.EVR{Version: "2.0"}) < 0
 	}
-	files, err := build.Expose(sourceOf(t, published), below2)
+	files, err := build.Expose(t.Context(), sourceOf(t, published), below2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +77,7 @@ func TestR_RPM_029_AnEndpointsGenerationListsWhatItExposes(t *testing.T) {
 			t.Errorf("repomd.xml names %s as %+v", k.Type(), d)
 		}
 	}
-	again, err := build.Expose(sourceOf(t, published), below2)
+	again, err := build.Expose(t.Context(), sourceOf(t, published), below2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +86,7 @@ func TestR_RPM_029_AnEndpointsGenerationListsWhatItExposes(t *testing.T) {
 			t.Fatalf("the same generation and view name other files: %s and %s", files[i].Path, again[i].Path)
 		}
 	}
-	none, err := build.Expose(sourceOf(t, published), func(repodata.PackageRow) bool { return false })
+	none, err := build.Expose(t.Context(), sourceOf(t, published), func(repodata.PackageRow) bool { return false })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +134,7 @@ func TestR_RPM_029_MetadataAVirtualPublishedReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := build.Expose(sourceOf(t, virtual), func(p repodata.PackageRow) bool {
+	files, err := build.Expose(t.Context(), sourceOf(t, virtual), func(p repodata.PackageRow) bool {
 		return len(p.Location) == repodata.MaxLocationBytes+repodata.MemberPathBytes
 	})
 	if err != nil {
@@ -166,7 +168,7 @@ func TestR_RPM_029_AMembersLargestElementIsStillCut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := build.ExposeWithin(sourceOf(t, virtual), func(repodata.PackageRow) bool { return true }, lim)
+	files, err := build.ExposeWithin(t.Context(), sourceOf(t, virtual), func(repodata.PackageRow) bool { return true }, lim)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,5 +218,28 @@ func sourceOf(t *testing.T, g build.Generation) build.Source {
 		}
 		t.Fatalf("the generation holds no %s", d.Location)
 		return nil, "", nil
+	}
+}
+
+// TestR_ARCH_028_AListIsCutAsLongAsItsRequestLasts: the cut of a request that ended does not read the published list to its end.
+func TestR_ARCH_028_AListIsCutAsLongAsItsRequestLasts(t *testing.T) {
+	entry := `<package type="rpm"><name>a</name><arch>noarch</arch><version epoch="0" ver="1" rel="1"/><checksum type="sha256" pkgid="YES">` +
+		strings.Repeat("a", 64) + `</checksum><size package="1"/><location href="a.rpm"/></package>`
+	broken := `<metadata xmlns="http://linux.duke.edu/metadata/common" packages="1">` + strings.Repeat(entry, 2000) + "<package"
+	open := func(repodata.Kind) (io.ReadCloser, string, error) {
+		return io.NopCloser(strings.NewReader(broken)), "primary.xml", nil
+	}
+	for _, ends := range []bool{false, true} {
+		ctx, cancel := context.WithCancel(t.Context())
+		_, err := build.Expose(ctx, open, func(repodata.PackageRow) bool {
+			if ends {
+				cancel()
+			}
+			return true
+		})
+		cancel()
+		if err == nil || errors.Is(err, context.Canceled) != ends {
+			t.Errorf("a request that ends %v: %v", ends, err)
+		}
 	}
 }

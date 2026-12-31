@@ -306,3 +306,41 @@ func TestR_DEB_025_AMembersIndexIsStreamedIntoTheMerge(t *testing.T) {
 		t.Errorf("an index of another digest: %v", err)
 	}
 }
+
+// endingIndexes are the members' indexes of a merge that ends when the first package is decided.
+type endingIndexes struct {
+	namedIndexes
+	end context.CancelFunc
+}
+
+func (f endingIndexes) Allowed(ctx context.Context, repoID int64, name string) (map[string]bool, error) {
+	f.end()
+	return f.namedIndexes.Allowed(ctx, repoID, name)
+}
+
+// TestR_ARCH_028_AMembersIndexIsReadAsLongAsTheMergeLasts: a merge that ended reads no member's index to its end.
+func TestR_ARCH_028_AMembersIndexIsReadAsLongAsTheMergeLasts(t *testing.T) {
+	const base = "main/binary-amd64/Packages"
+	long := " " + strings.Repeat("x", 99) + "\n"
+	files := namedIndexes{"team-deb-local/dists/stable/" + base + ".gz": string(packagesIndex(1, 0)) + "Package: p2\nDescription: d\n" + strings.Repeat(long, 4000) + "broken\n"}
+	ref := items.RepoRef{ID: 2, Name: qname.Repo{Project: "os", Key: "team-deb-local"}}
+	part := memberInput{
+		m:     VirtualMember{ID: 2, Key: "team-deb-local", Name: "os/team-deb-local", Class: "local", Ref: ref},
+		local: &rows.LocalSuite{Files: map[string]string{base + ".gz": ""}},
+	}
+	merge := func(ctx context.Context, virtual endingIndexes) error {
+		sm := &suiteMerge{
+			x: &Indexer{Virtual: virtual, Local: files}, suite: "stable", parts: []memberInput{part},
+			allowed: map[string]map[string]bool{}, held: map[string][]rows.HeldFile{},
+		}
+		return sm.mergeMember(ctx, part, []string{base}, &index.Plain{}, index.NewSeen(0), nil)
+	}
+	if err := merge(t.Context(), endingIndexes{files, func() {}}); err == nil {
+		t.Fatal("an index that does not read at its end was merged")
+	}
+	ctx, end := context.WithCancel(t.Context())
+	defer end()
+	if err := merge(ctx, endingIndexes{files, end}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("a merge that ended: %v", err)
+	}
+}

@@ -13327,3 +13327,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/httpserver` | `TestR_API_017_ACutIsOneFailureInTheLog`: a handler cut after 20 ms, one that answers in time | under 0.1 s | none | none measurable |
 
 With 25 formats the same: a format's routes are not cut.
+
+## 845. What the readers bound to their run add (SRF-STREAMDEADLINE-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/rpm`, `internal/formatdata/deb`, `internal/formats/rpm/build`, `internal/formats/apk` | six cases of `TestR_ARCH_028_…AsLongAs…`: a run, a build, a request and an upload that end while a list is read | under 0.1 s each | lists of about 400 KB made in the test, longer than one buffer of their readers | none measurable |
+
+A format with a list of its own adds one such case.
