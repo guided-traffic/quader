@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { APIRequestContext, Page, expect } from '@playwright/test';
 import { root } from './paths';
-import { expectStatus, mainProject, patient, registryToken } from './seed';
+import { expectStatus, mainProject, patient, registryToken, rootfsOf } from './seed';
 
 /*
  * The OCI artifacts that are no image beside the images of `facts` (formats/oci.md R-OCI-053, R-OCI-054), each as its client writes it:
@@ -73,8 +74,9 @@ export async function seedOciKinds(ctx: APIRequestContext, edge: string, pat: st
   const cache = await push(ociKinds.cache.name);
   const fixture = join(root, 'internal', 'formats', 'oci', 'manifest', 'testdata', 'buildcache');
   for (const f of ['cache-config.json', 'layer-1.tar.gz', 'layer-2.tar.gz']) await cache.blob(readFileSync(join(fixture, f)));
-  const imageConfig = await cache.blob(json({ architecture: 'amd64', os: 'linux', rootfs: { type: 'layers', diff_ids: [] }, config: {} }));
-  const imageLayer = await cache.blob(readFileSync(join(fixture, 'layer-1.tar.gz')));
+  const layer = readFileSync(join(fixture, 'layer-1.tar.gz'));
+  const imageConfig = await cache.blob(json({ architecture: 'amd64', os: 'linux', rootfs: rootfsOf([gunzipSync(layer)]), config: {} }));
+  const imageLayer = await cache.blob(layer);
   await cache.manifest(
     ociKinds.cache.image,
     json({

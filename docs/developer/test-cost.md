@@ -13071,3 +13071,11 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | no new screen: the shot `terraform-key-rotation` shows a primary key the walk names | the same | none | none |
 
 With 25 formats the same: the seed is one, and the gate renders once more only when it was refused.
+
+## 823. What the render seed's images that name their layers add (SRF-SCANSEED-1, 2026-12-31)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Renders | no new screen: the configuration of each image of the seed names one digest for each layer, of its uncompressed bytes | none measurable | a digest of 71 characters for each layer; the layer of the earlier images is a tar of 1 KB | none |
+
+With 25 formats the same: only the images name layers.

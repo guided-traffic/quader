@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { APIRequestContext, Page, expect } from '@playwright/test';
-import { expectStatus, kinds, lit, mainProject, patient, psql, registryToken, repoId } from './seed';
+import { expectStatus, kinds, lit, mainProject, patient, psql, registryToken, repoId, rootfsOf, tarEntry } from './seed';
 
 /*
  * The earlier images of a tag (formats/oci.md R-OCI-058), each pushed as docker pushes it:
@@ -76,8 +76,9 @@ export async function seedEarlierImages(ctx: APIRequestContext, edge: string, pa
     };
     /** An image of one platform: its configuration and one layer, both distinct by the build. */
     const image = async (build: string, os = 'linux', architecture = 'amd64'): Promise<Buffer> => {
-      const layer = await blob(Buffer.from(`layer of ${name} build ${build} ${os}/${architecture}\n`));
-      const config = await blob(json({ architecture, os, created: '2026-12-01T09:00:00Z', config: { Labels: { build } }, rootfs: { type: 'layers', diff_ids: [layer.digest] } }));
+      const content = tarEntry('etc/build', Buffer.from(`layer of ${name} build ${build} ${os}/${architecture}\n`));
+      const layer = await blob(content);
+      const config = await blob(json({ architecture, os, created: '2026-12-01T09:00:00Z', config: { Labels: { build } }, rootfs: rootfsOf([content]) }));
       return json({
         schemaVersion: 2,
         mediaType: manifestType,

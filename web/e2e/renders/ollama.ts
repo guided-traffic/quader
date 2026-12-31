@@ -1,6 +1,7 @@
 import { createHash, createPrivateKey, createPublicKey } from 'node:crypto';
 import { APIRequestContext, APIResponse, Page, expect } from '@playwright/test';
 import { Schema, amend } from './answer';
+import { rootfsOf } from './seed';
 
 /*
  * The Ollama models of the renders (formats/ollama.md R-OLL-018, R-OLL-019, api-and-ui.md R-UI-284). The seed pushes through the
@@ -95,9 +96,9 @@ interface Blob {
 const blob = (mediaType: string, data: Buffer): Blob => ({ mediaType, data });
 const descriptor = (b: Blob): { mediaType: string; digest: string; size: number } => ({ mediaType: b.mediaType, digest: digestOf(b.data), size: b.data.length });
 
-/** A model's manifest of a config and its layers, the bytes as a client pushes them. */
+/** A model's manifest of a config, which names its layers, and the layers, the bytes as a client pushes them: no layer is a tar. */
 function model(config: Record<string, unknown>, layers: readonly Blob[]): { manifest: Buffer; blobs: Blob[] } {
-  const cfg = blob(typeConfig, json(config));
+  const cfg = blob(typeConfig, json({ ...config, rootfs: rootfsOf(layers.map((l) => l.data)) }));
   const manifest = json({ schemaVersion: 2, mediaType: typeModel, config: descriptor(cfg), layers: layers.map(descriptor) });
   return { manifest, blobs: [cfg, ...layers] };
 }
@@ -114,7 +115,6 @@ const llamaConfig = (fileType: string, format: string): Record<string, unknown> 
   requires: '0.12.0',
   architecture: 'amd64',
   os: 'linux',
-  rootfs: { type: 'layers', diff_ids: [] },
 });
 
 async function check(res: APIResponse, ok: readonly number[], what: string): Promise<void> {
@@ -140,7 +140,6 @@ export function ollamaCachedModel(): { manifest: Buffer; blobs: Blob[] } {
       context_length: 40960,
       architecture: 'amd64',
       os: 'linux',
-      rootfs: { type: 'layers', diff_ids: [] },
     },
     [
       blob(layer('model'), weights('qwen3:0.6b', 5120)),
@@ -222,7 +221,6 @@ export async function seedOllama(ctx: APIRequestContext, project: string, token:
       context_length: 2048,
       architecture: 'amd64',
       os: 'linux',
-      rootfs: { type: 'layers', diff_ids: [] },
     },
     [blob(layer('model'), weights('nomic-embed', 3072)), blob(layer('license'), Buffer.from('Apache License, Version 2.0\n'))],
   );

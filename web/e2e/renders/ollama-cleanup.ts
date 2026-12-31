@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { APIRequestContext } from '@playwright/test';
 import { SeedRule, rulesOf, scheduleHour, seedRules, weeksAhead } from './cleanup';
 import { ollamaCached, ollamaCachedModel, pullOllamaModel, pushOllamaModel } from './ollama';
-import { Api, cachedSources, expectStatus, otherProject } from './seed';
+import { Api, cachedSources, expectStatus, otherProject, rootfsOf } from './seed';
 
 /*
  * A cleanup rule on a remote Ollama repository (storage.md R-STOR-039, formats/ollama.md Q-OLL-64): the remote ollama-docs-cache holds two
@@ -36,10 +36,6 @@ function q8Model(): ReturnType<typeof ollamaCachedModel> {
   const [config, ...layers] = base.blobs;
   if (!config) throw new Error('the model of 0.6b has no config');
   const cfg = JSON.parse(config.data.toString()) as Record<string, unknown>;
-  const q8 = {
-    mediaType: typeConfig,
-    data: Buffer.from(JSON.stringify({ ...cfg, file_type: 'Q8_0' })),
-  };
   const weights = Buffer.alloc(7168);
   weights.write('GGUF', 0, 'latin1');
   weights.writeUInt32LE(3, 4);
@@ -49,6 +45,10 @@ function q8Model(): ReturnType<typeof ollamaCachedModel> {
       ? { mediaType: l.mediaType, data: weights }
       : l,
   );
+  const q8 = {
+    mediaType: typeConfig,
+    data: Buffer.from(JSON.stringify({ ...cfg, file_type: 'Q8_0', rootfs: rootfsOf(swapped.map((l) => l.data)) })),
+  };
   const descriptor = (b: { mediaType: string; data: Buffer }): Record<string, unknown> => ({
     mediaType: b.mediaType,
     digest: digestOf(b.data),

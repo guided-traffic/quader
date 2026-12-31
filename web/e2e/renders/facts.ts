@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { APIRequestContext } from '@playwright/test';
 import { zipArchive } from './advisories';
 import { png } from './png';
-import { expectStatus, mainProject, otherProject, patient, registryToken, tarEntry, tarGz } from './seed';
+import { expectStatus, mainProject, otherProject, patient, registryToken, rootfsOf, tarEntry, tarGz } from './seed';
 
 /**
  * The facts of a version as every format shows them (W-30 G3, R-UI-221): one package per format whose metadata fills every block of the
@@ -354,13 +354,14 @@ async function pushImage(ctx: APIRequestContext, edge: string, pat: string): Pro
     const put = await ctx.put(location.pathname + location.search, { data: blob, headers: { ...auth, 'Content-Type': 'application/octet-stream' } });
     await expectStatus(put, [201], `upload blob ${repo}`);
   };
-  const layer = gzipSync(tarEntry('etc/acme-gateway', Buffer.from('gateway\n')));
+  const content = tarEntry('etc/acme-gateway', Buffer.from('gateway\n'));
+  const layer = gzipSync(content);
   const config = Buffer.from(
     JSON.stringify({
       architecture: 'amd64',
       os: 'linux',
       config: { Entrypoint: ['/usr/bin/gateway'], ExposedPorts: { '8443/tcp': {} }, Labels: { 'org.opencontainers.image.title': 'gateway' } },
-      rootfs: { type: 'layers', diff_ids: [] },
+      rootfs: rootfsOf([content]),
     }),
   );
   await upload(layer);

@@ -1100,6 +1100,14 @@ export function tarEntry(name: string, content: Buffer, link = ''): Buffer {
   return Buffer.concat([header, content, Buffer.alloc((512 - (content.length % 512)) % 512)]);
 }
 
+/**
+ * The `rootfs` of an image's configuration: the digest of each layer's bytes as a runtime unpacks them, a compressed layer's uncompressed
+ * ones, in the manifest's order. The image scan reads an image whose configuration names each of its layers so.
+ */
+export function rootfsOf(layers: readonly Buffer[]): { type: 'layers'; diff_ids: string[] } {
+  return { type: 'layers', diff_ids: layers.map((b) => `sha256:${createHash('sha256').update(b).digest('hex')}`) };
+}
+
 /** A gzip-compressed tar of the entries, with the two empty blocks of its end. */
 export function tarGz(entries: readonly (readonly [string, Buffer])[]): Buffer {
   return gzipSync(Buffer.concat([...entries.map(([name, content]) => tarEntry(name, content)), Buffer.alloc(1024)]));
@@ -2245,15 +2253,15 @@ async function publishProvider(ctx: APIRequestContext, auth: Record<string, stri
 
 /**
  * Pushes the images of a name through `/v2/` with a registry token (R-OCI-005): each a small image (one layer, a config, a manifest)
- * under each of its tags. Every image of the name has the same layer (`bastions.ts` names its blob's digest), and the first keeps the
- * config and the manifest it always had; the others' configs carry the commit as a label, so each is a manifest of its own. A few
- * hundred bytes per image.
+ * under each of its tags. Every image of the name has the same layer (`bastions.ts` names its blob's digest); the configs of all but the
+ * first carry the commit as a label, so each is a manifest of its own. A few hundred bytes per image.
  */
 export async function pushImage(ctx: APIRequestContext, edge: string, pat: string, image: (typeof images)[number]): Promise<void> {
   const repo = `${image.project}/${image.repo}/${image.name}`;
   const bearer = await registryToken(ctx, edge, pat, repo);
   const auth = { Authorization: `Bearer ${bearer}` };
-  const layer = gzipSync(tarEntry('etc/acme-release', Buffer.from(`${image.name}\n`)));
+  const content = tarEntry('etc/acme-release', Buffer.from(`${image.name}\n`));
+  const layer = gzipSync(content);
   const digestOf = (b: Buffer): string => `sha256:${createHash('sha256').update(b).digest('hex')}`;
   const upload = async (blob: Buffer): Promise<void> => {
     const digest = digestOf(blob);
@@ -2274,7 +2282,7 @@ export async function pushImage(ctx: APIRequestContext, edge: string, pat: strin
     // The commit of a `sha-` tag, else a tag that is a whole commit's hash (both commit tags, Q-OCI-356).
     const commit = tags.find((t) => t.startsWith('sha-'))?.slice(4) ?? tags.find((t) => /^[0-9a-f]{40}$/.test(t));
     if (i > 0 && commit) labels['org.opencontainers.image.revision'] = commit;
-    const config = Buffer.from(JSON.stringify({ architecture: 'amd64', os: 'linux', config: { Labels: labels }, rootfs: { type: 'layers', diff_ids: [] } }));
+    const config = Buffer.from(JSON.stringify({ architecture: 'amd64', os: 'linux', config: { Labels: labels }, rootfs: rootfsOf([content]) }));
     await upload(config);
     const manifest = Buffer.from(
       JSON.stringify({
@@ -2400,10 +2408,11 @@ export async function seedImageFacts(ctx: APIRequestContext, edge: string, pat: 
   }
   const children: { mediaType: string; digest: string; size: number; platform: Record<string, string>; annotations?: Record<string, string> }[] = [];
   // The twenty layers of each platform, uploaded side by side before the manifests that name them (pooled).
-  const layersOf = platforms.map((p) => {
+  const contentsOf = platforms.map((p) => {
     const arch = [p.architecture, p.variant].filter(Boolean).join('');
-    return Array.from({ length: 20 }, (_, i) => gzipSync(tarEntry(`opt/web-api/layer-${i}-${arch}`, Buffer.from(`${arch} ${i}\n`))));
+    return Array.from({ length: 20 }, (_, i) => tarEntry(`opt/web-api/layer-${i}-${arch}`, Buffer.from(`${arch} ${i}\n`)));
   });
+  const layersOf = contentsOf.map((contents) => contents.map((content) => gzipSync(content)));
   await pooled(layersOf.flat(), 8, async (layer) => void (await api.blob(layer)));
   for (const [n, p] of platforms.entries()) {
     const layers = (layersOf[n] ?? []).map((layer) => ({ mediaType: layerType, digest: digestOf(layer), size: layer.length }));
@@ -2422,7 +2431,7 @@ export async function seedImageFacts(ctx: APIRequestContext, edge: string, pat: 
         StopSignal: 'SIGTERM',
         Healthcheck: { Test: ['CMD', 'node', '/opt/web-api/dist/health.js'], Interval: 30_000_000_000, Timeout: 5_000_000_000, Retries: 3 },
       },
-      rootfs: { type: 'layers', diff_ids: [] },
+      rootfs: rootfsOf(contentsOf[n] ?? []),
       history,
     });
     const manifest = json({
@@ -2466,8 +2475,9 @@ export async function seedImageFacts(ctx: APIRequestContext, edge: string, pat: 
 
   // facts/bare: no annotation, no label, one layer.
   const bare = await push(factsImages.bare);
-  const bareLayer = gzipSync(tarEntry('bin/hello', Buffer.from('hello\n')));
-  const bareConfig = json({ architecture: 'amd64', os: 'linux', config: { Cmd: ['/bin/hello'] }, rootfs: { type: 'layers', diff_ids: [] } });
+  const bareContent = tarEntry('bin/hello', Buffer.from('hello\n'));
+  const bareLayer = gzipSync(bareContent);
+  const bareConfig = json({ architecture: 'amd64', os: 'linux', config: { Cmd: ['/bin/hello'] }, rootfs: rootfsOf([bareContent]) });
   const bareManifest = json({
     schemaVersion: 2,
     mediaType: ociManifest,
@@ -2704,8 +2714,9 @@ export async function seedRemoteImages(ctx: APIRequestContext, edge: string, pat
       x ^= x << 5;
       content[i] = x & 0xff;
     }
-    const layer = gzipSync(tarEntry(`opt/agent/agent-${arch}`, content), { level: 1 });
-    const config = Buffer.from(JSON.stringify({ architecture: arch, os: 'linux', config: { Labels: { release } }, rootfs: { type: 'layers', diff_ids: [] } }));
+    const unpacked = tarEntry(`opt/agent/agent-${arch}`, content);
+    const layer = gzipSync(unpacked, { level: 1 });
+    const config = Buffer.from(JSON.stringify({ architecture: arch, os: 'linux', config: { Labels: { release } }, rootfs: rootfsOf([unpacked]) }));
     const manifest = Buffer.from(
       JSON.stringify({
         schemaVersion: 2,
