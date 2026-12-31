@@ -75,6 +75,9 @@ type Holder struct {
 	Conditional bool
 	// Bypass: a system role gives content:bypass, which passes every check of the coordinate (R-AUTHZ-018).
 	Bypass bool
+	// Binds: a CI inline grant with ownership bind_project gives deploy, so a job's publish is judged by the name's owners whatever the
+	// repository's packageOwnership says (R-CI-015).
+	Binds bool
 
 	all ActionSet // the actions that reach every name of a namespace
 }
@@ -308,9 +311,9 @@ func (h *holders) inline(m CIMappingGrants) {
 			src.Template = templateOf(g)
 		}
 		h.add(m.PrincipalID, acts, all.of(acts), src)
-		if templated {
-			h.by[m.PrincipalID].Conditional = true
-		}
+		x := h.by[m.PrincipalID]
+		x.Conditional = x.Conditional || templated
+		x.Binds = x.Binds || acts.Has(Deploy) && g.ResolvedOwnership() == claims.OwnershipBindProject
 	}
 }
 

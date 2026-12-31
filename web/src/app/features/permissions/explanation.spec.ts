@@ -63,6 +63,15 @@ describe('The explanation (R-UI-028, R-AUTHZ-024)', () => {
     expect(r.root.querySelectorAll('ol.steps > li').length).toBe(5);
   });
 
+  it('R-UI-028 a conditional answer says that one job needs a token, whatever made it conditional', async () => {
+    const r = await renderScreen(Host);
+    r.fixture.componentInstance.answer.set({ ...denied(), conditional: true });
+    await settle(r.fixture);
+    expect(text(r.root.querySelector('[data-testid="explanation-conditional"]')!)).toBe(
+      "Some of the mapping's jobs may hold it. The answer for one job needs one of its tokens.",
+    );
+  });
+
   it('R-UI-028 Copy as text and Copy as JSON put the whole answer on the clipboard', async () => {
     const r = await renderScreen(Host);
     const written: string[] = [];

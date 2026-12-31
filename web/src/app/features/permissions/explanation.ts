@@ -55,7 +55,7 @@ interface StepView {
       <p class="summary"><quader-value-text [text]="sentence()" /></p>
       @if (answer().conditional) {
         <p class="muted" data-testid="explanation-conditional" i18n="@@why.conditional-note">
-          Some of the mapping's jobs may hold it: a grant renders from the job's claims. The answer for one job needs one of its tokens.
+          Some of the mapping's jobs may hold it. The answer for one job needs one of its tokens.
         </p>
       }
       @if (compact()) {

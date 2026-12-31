@@ -21578,7 +21578,7 @@ type EffectiveMember struct {
 	Key string `json:"key"`
 }
 
-// EffectiveOwnership What package ownership makes of the coordinate (R-AUTHZ-018). `checked` is true for a local repository of a format with package names whose `packageOwnership` is `enforce`, asked for a name or a namespace; otherwise a holder of `deploy` publishes freely.
+// EffectiveOwnership What package ownership makes of the coordinate (R-AUTHZ-018). `checked` is true for a local repository of a format with package names whose `packageOwnership` is `enforce`, asked for a name or a namespace; otherwise a holder of `deploy` publishes freely, but for a CI mapping whose grant binds the project.
 type EffectiveOwnership struct {
 	Checked bool `json:"checked"`
 
@@ -21609,7 +21609,7 @@ type EffectivePermissions struct {
 	// Namespace The namespace as asked; `null` for a coordinate.
 	Namespace *string `json:"namespace"`
 
-	// Ownership What package ownership makes of the coordinate (R-AUTHZ-018). `checked` is true for a local repository of a format with package names whose `packageOwnership` is `enforce`, asked for a name or a namespace; otherwise a holder of `deploy` publishes freely.
+	// Ownership What package ownership makes of the coordinate (R-AUTHZ-018). `checked` is true for a local repository of a format with package names whose `packageOwnership` is `enforce`, asked for a name or a namespace; otherwise a holder of `deploy` publishes freely, but for a CI mapping whose grant binds the project.
 	Ownership EffectiveOwnership `json:"ownership"`
 
 	// Package The package name, normalized with the format's name rule; `null` when none was asked.
@@ -21664,7 +21664,7 @@ type EffectivePrincipal struct {
 	// Project The project of a project's service account.
 	Project *string `json:"project"`
 
-	// Publish For a local repository, what a publish of the next version of the name (for a namespace: of a new name of it) meets: `bypass` (a system role with `content:bypass`), `manage` (`deploy` and `manage`), `owner` (`deploy`, and an owner of the name or of the reservation that decides it, directly, through an owning group or, for a CI mapping, through the CI projects of `ownerIdentities`), `free` (`deploy` on a name nobody owns or reserves, or where ownership is not checked), `not-owner` (`deploy`, but the name has other owners, lies under another's reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository.
+	// Publish For a local repository, what a publish of the next version of the name (for a namespace: of a new name of it) meets: `bypass` (a system role with `content:bypass`), `manage` (`deploy` and `manage`), `owner` (`deploy`, and an owner of the name or of the reservation that decides it, directly, through an owning group or, for a CI mapping, through the CI projects of `ownerIdentities`), `free` (`deploy` on a name nobody owns or reserves, or where ownership is not checked for the principal), `not-owner` (`deploy`, but the name has other owners, lies under another's reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository.
 	Publish *EffectivePrincipalPublish `json:"publish"`
 	Sources []EffectiveSource          `json:"sources"`
 }
@@ -21962,7 +21962,7 @@ type ExplanationStep struct {
 	// Repository The repository the step is decided on where it is not the coordinate's own (a virtual repository's deployment target); `null` in a `deploy-target` step of a repository without one, or whose target the endpoint the request came on does not show.
 	Repository *string `json:"repository"`
 
-	// Result `skip`: the check does not apply here (no level reads, ownership is not checked); `info`: a fact that decides nothing; `conditional`: only a CI job whose claims render to the coordinate holds the action.
+	// Result `skip`: the check does not apply here (no level reads, ownership is not checked); `info`: a fact that decides nothing; `conditional`: only a CI job whose claims render to the coordinate holds the action, or only a job of a project that owns the name publishes it.
 	Result ExplanationStepResult `json:"result"`
 
 	// Rule The exposure rule that exposes the item, by name.
@@ -21976,7 +21976,7 @@ type ExplanationStepAction string
 // ExplanationStepCheck defines model for ExplanationStep.Check.
 type ExplanationStepCheck string
 
-// ExplanationStepResult `skip`: the check does not apply here (no level reads, ownership is not checked); `info`: a fact that decides nothing; `conditional`: only a CI job whose claims render to the coordinate holds the action.
+// ExplanationStepResult `skip`: the check does not apply here (no level reads, ownership is not checked); `info`: a fact that decides nothing; `conditional`: only a CI job whose claims render to the coordinate holds the action, or only a job of a project that owns the name publishes it.
 type ExplanationStepResult string
 
 // ExplanationSubject Who was explained, as the decision point sees it.
@@ -27155,7 +27155,7 @@ type PermissionExplainRequestActions string
 
 // PermissionExplanation The decision and its trace (R-AUTHZ-024).
 type PermissionExplanation struct {
-	// Conditional A CI mapping explained without a token: an inline grant whose selectors or patterns render from a job's claims may give a refused action to some of its jobs. The answer for one job needs one of its tokens.
+	// Conditional A CI mapping explained without a token: some of its jobs may hold a refused action, through an inline grant whose selectors or patterns render from a job's claims, or as jobs of a project that owns the name. The answer for one job needs one of its tokens.
 	Conditional bool `json:"conditional"`
 
 	// Coordinate What was asked. `class` and `format` are `null` where the repository is unknown to the index, or hidden from a caller who explains itself (R-AUTHZ-016).

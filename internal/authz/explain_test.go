@@ -395,6 +395,43 @@ func TestR_AUTHZ_024_ExplainOwnership(t *testing.T) {
 		})
 	}
 
+	t.Run("R-AUTHZ-024 a mapping without a job's token publishes what a project it admits owns, on that project's job", func(t *testing.T) {
+		mapping := ci
+		mapping.CI = &claims.Frozen{Mappings: ci.CI.Mappings, AuthzEpoch: 1 << 40, Contributions: ci.CI.Contributions}
+		admits := func(project string) *jobOrigin {
+			match, err := claims.ParseCondition([]byte(`{"claim": "project_id", "equals": "` + project + `"}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return &jobOrigin{issuerID: "issuer-1", project: claims.ClaimRef{"project_id"}, match: match}
+		}
+		ofProject := &reservation{pattern: "@web/*", owners: []Owner{ciOwner}}
+		for _, tc := range []struct {
+			name            string
+			state           string
+			owners          []Owner
+			res             *reservation
+			w               OwnershipWrite
+			origin          *jobOrigin
+			verdict, result string
+		}{
+			{"the owning project is admitted", StateClaimed, []Owner{ciOwner, web}, nil, next, admits("4711"), PublishOwner, ResultConditional},
+			{"another project alone is admitted", StateClaimed, []Owner{ciOwner}, nil, next, admits("4712"), PublishNotOwner, ResultDeny},
+			{"no project among the owners", StateClaimed, []Owner{web}, nil, next, admits("4711"), PublishNotOwner, ResultDeny},
+			{"a new name under the project's reservation", StateUnclaimed, nil, ofProject, first, admits("4711"), PublishOwner, ResultConditional},
+			{"versions without a claim under it", StateUnclaimed, nil, ofProject, next, admits("4711"), PublishNotOwner, ResultDeny},
+		} {
+			chk := o.decide(OwnershipCheck{
+				Applies: true, State: tc.state, Owners: tc.owners, reservation: tc.res, key: k, write: tc.w,
+				facts: o.factsOf(idx, mapping, k, c), sub: mapping, c: c, epoch: idx.Epoch(),
+			})
+			s := ownershipStepOf(chk, !tc.w.FirstVersion, asked{full: true, mapping: &claims.Spec{}, origin: tc.origin})
+			if s.Ownership.Verdict != tc.verdict || s.Result != tc.result || strings.Contains(s.Detail, "ci:gitlab-internal:repo:4711") != (tc.verdict == PublishOwner) {
+				t.Errorf("%s: %s, %s: %s", tc.name, s.Ownership.Verdict, s.Result, s.Detail)
+			}
+		}
+	})
+
 	t.Run("R-AUTHZ-024 the owners are named only to a caller who may read the package", func(t *testing.T) {
 		chk := o.decide(OwnershipCheck{
 			Applies: true, State: StateClaimed, Owners: []Owner{web}, reservation: reserved, key: k, write: next,

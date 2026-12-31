@@ -86,9 +86,26 @@ func TestR_AUTHZ_024_TheHoldersOfACoordinate(t *testing.T) {
 			t.Fatalf("policy %+v", h.Sources)
 		}
 		ci := holderOf(hs, idMapAcm)
-		if !ci.Conditional || len(ci.Sources) != 2 || ci.Sources[0].Template != nil || ci.Sources[1].Ordinal != 1 ||
+		if !ci.Conditional || !ci.Binds || len(ci.Sources) != 2 || ci.Sources[0].Template != nil || ci.Sources[1].Ordinal != 1 ||
 			!slices.Contains(ci.Sources[1].Template, "it/{{ project_path }}") {
 			t.Fatalf("CI mapping %+v", ci)
+		}
+	})
+
+	t.Run("a mapping binds only where a grant with ownership bind_project gives deploy", func(t *testing.T) {
+		grant := func(a claims.Action, own claims.Ownership) CIMappingGrants {
+			return CIMappingGrants{PrincipalID: idMapAcm, Inline: []claims.InlineGrant{{Repositories: []string{"it/npm-internal"}, Actions: []claims.Action{a}, Ownership: own}}}
+		}
+		for want, ms := range map[bool][]CIMappingGrants{
+			true:  {grant(claims.Deploy, ""), grant(claims.Deploy, claims.OwnershipBindProject)},
+			false: {grant(claims.Deploy, claims.OwnershipNone), grant(claims.Delete, claims.OwnershipBindProject)},
+		} {
+			for _, m := range ms {
+				hs, _ := e.HoldersOn(idx, HoldersQuery{Repository: qr("npm-internal"), Package: "@acme/ui"}, []CIMappingGrants{m})
+				if h := holderOf(hs, idMapAcm); h == nil || h.Binds != want {
+					t.Errorf("%+v: %+v, want binds %v", m.Inline[0], h, want)
+				}
+			}
 		}
 	})
 
@@ -175,6 +192,11 @@ func TestR_AUTHZ_024_AMappingOwnsThroughItsCIProjects(t *testing.T) {
 		return &jobOrigin{issuerID: "lab", project: claims.ClaimRef{"project_id"}, match: match}
 	}
 	group := from(`{"claim": "namespace_id", "equals": "7"}`)
+	bound := Holder{PrincipalID: idAlice, Actions: SetOf(Read, Deploy), Binds: true}
+	unchecked := func(own EffectiveOwnership) EffectiveOwnership {
+		own.Checked = false
+		return own
+	}
 	for _, c := range []struct {
 		name   string
 		h      Holder
@@ -193,6 +215,10 @@ func TestR_AUTHZ_024_AMappingOwnsThroughItsCIProjects(t *testing.T) {
 		{"the right is missing", Holder{Actions: SetOf(Read)}, named(project("lab", "101")), group, PublishNone, nil},
 		{"a reservation for the project", mapping, EffectiveOwnership{Checked: true, State: StateUnclaimed, Reservation: &EffectiveReservation{Owners: []Owner{project("lab", "101")}}}, group, PublishOwner, []string{"ci:lab:repo:101"}},
 		{"versions without a claim under it", mapping, EffectiveOwnership{Checked: true, State: StateUnclaimed, Versions: true, Reservation: &EffectiveReservation{Owners: []Owner{project("lab", "101")}}}, group, PublishNotOwner, nil},
+		{"bound to the project, not checked, other owners", bound, unchecked(named(Owner{principalID: idWeb})), group, PublishNotOwner, nil},
+		{"bound to the project, not checked, the owning project", bound, unchecked(named(project("lab", "101"))), group, PublishOwner, []string{"ci:lab:repo:101"}},
+		{"bound to the project, not checked, a new name", bound, unchecked(EffectiveOwnership{State: StateUnclaimed}), group, PublishFree, nil},
+		{"not bound, not checked, other owners", mapping, unchecked(named(Owner{principalID: idWeb})), group, PublishFree, nil},
 	} {
 		if got, ids := publishVerdict(c.h, c.own, nil, c.origin); got != c.want || !slices.Equal(ids, c.ids) {
 			t.Errorf("%s: %s %v, want %s %v", c.name, got, ids, c.want, c.ids)

@@ -20143,7 +20143,7 @@ export interface components {
             /** @description Users, then groups, service accounts and CI mappings, each by name. */
             principals: components["schemas"]["EffectivePrincipal"][];
         };
-        /** @description What package ownership makes of the coordinate (R-AUTHZ-018). `checked` is true for a local repository of a format with package names whose `packageOwnership` is `enforce`, asked for a name or a namespace; otherwise a holder of `deploy` publishes freely. */
+        /** @description What package ownership makes of the coordinate (R-AUTHZ-018). `checked` is true for a local repository of a format with package names whose `packageOwnership` is `enforce`, asked for a name or a namespace; otherwise a holder of `deploy` publishes freely, but for a CI mapping whose grant binds the project. */
         EffectiveOwnership: {
             checked: boolean;
             /** @description The name's state; `null` for a namespace and where ownership is not checked. */
@@ -20183,7 +20183,7 @@ export interface components {
             /** @description The actions the sources give together. */
             actions: ("annotate" | "delete" | "deploy" | "manage" | "overwrite" | "read")[];
             sources: components["schemas"]["EffectiveSource"][];
-            /** @description For a local repository, what a publish of the next version of the name (for a namespace: of a new name of it) meets: `bypass` (a system role with `content:bypass`), `manage` (`deploy` and `manage`), `owner` (`deploy`, and an owner of the name or of the reservation that decides it, directly, through an owning group or, for a CI mapping, through the CI projects of `ownerIdentities`), `free` (`deploy` on a name nobody owns or reserves, or where ownership is not checked), `not-owner` (`deploy`, but the name has other owners, lies under another's reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository. */
+            /** @description For a local repository, what a publish of the next version of the name (for a namespace: of a new name of it) meets: `bypass` (a system role with `content:bypass`), `manage` (`deploy` and `manage`), `owner` (`deploy`, and an owner of the name or of the reservation that decides it, directly, through an owning group or, for a CI mapping, through the CI projects of `ownerIdentities`), `free` (`deploy` on a name nobody owns or reserves, or where ownership is not checked for the principal), `not-owner` (`deploy`, but the name has other owners, lies under another's reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository. */
             publish: ("bypass" | "manage" | "owner" | "free" | "not-owner" | "none") | null;
             /** @description For a CI mapping whose `publish` is `owner` only through CI projects: those projects among the owners that decide the name, as `ci:<issuer>:repo:<repository id>`. Only their jobs publish; every other job of the mapping is refused. Empty for every other principal, and for a mapping that is an owner itself. */
             ownerIdentities: string[];
@@ -20234,7 +20234,7 @@ export interface components {
              * @enum {integer}
              */
             status: 200 | 401 | 403 | 404;
-            /** @description A CI mapping explained without a token: an inline grant whose selectors or patterns render from a job's claims may give a refused action to some of its jobs. The answer for one job needs one of its tokens. */
+            /** @description A CI mapping explained without a token: some of its jobs may hold a refused action, through an inline grant whose selectors or patterns render from a job's claims, or as jobs of a project that owns the name. The answer for one job needs one of its tokens. */
             conditional: boolean;
             subject: components["schemas"]["ExplanationSubject"];
             coordinate: components["schemas"]["ExplanationCoordinate"];
@@ -20304,7 +20304,7 @@ export interface components {
             /** @description The action the step decides; `null` for a step of the whole coordinate. */
             action: ("read" | "annotate" | "deploy" | "overwrite" | "delete" | "manage") | null;
             /**
-             * @description `skip`: the check does not apply here (no level reads, ownership is not checked); `info`: a fact that decides nothing; `conditional`: only a CI job whose claims render to the coordinate holds the action.
+             * @description `skip`: the check does not apply here (no level reads, ownership is not checked); `info`: a fact that decides nothing; `conditional`: only a CI job whose claims render to the coordinate holds the action, or only a job of a project that owns the name publishes it.
              * @enum {string}
              */
             result: "allow" | "deny" | "skip" | "info" | "conditional";
@@ -33450,7 +33450,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The body exceeds `api.max_request_body_bytes`. */
+        /** @description The body exceeds `api.max_request_body_bytes`, or its JSON holds more values than the operation reads, 100,000 for most. */
         PayloadTooLarge: {
             headers: {
                 [name: string]: unknown;

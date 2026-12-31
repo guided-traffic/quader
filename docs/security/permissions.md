@@ -514,6 +514,7 @@ coordinate first, so a repository the caller may not see answers as a missing on
 never an e-mail address or a sign-in time. It changes nothing; an answer records no audit event, as no read of the policies does, and a refusal is audited as every refused
 decision. A
 verdict is a reading of the index, not a decision: the publish itself is decided again, under the name's row lock, when it happens.
+A CI mapping whose grant binds the project is judged by the name's owners also where the repository does not check ownership.
 
 ## Why a subject can or cannot act
 

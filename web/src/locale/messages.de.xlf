@@ -36536,8 +36536,8 @@
         <note category="location">src/app/features/permissions/explanation.ts:58,61</note>
       </notes>
       <segment>
-        <source> Some of the mapping&apos;s jobs may hold it: a grant renders from the job&apos;s claims. The answer for one job needs one of its tokens. </source>
-        <target>Einige Jobs der Zuordnung können es dürfen: Eine Berechtigung wird aus den Claims des Jobs gebildet. Die Antwort für einen Job braucht eines seiner Tokens.</target>
+        <source> Some of the mapping&apos;s jobs may hold it. The answer for one job needs one of its tokens. </source>
+        <target>Einige Jobs der Zuordnung dürfen es möglicherweise. Die Antwort für einen Job braucht eines seiner Tokens.</target>
       </segment>
     </unit>
     <unit id="why.every-check">

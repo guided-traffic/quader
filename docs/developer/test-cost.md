@@ -13347,3 +13347,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/untrusted` | two rows in `TestR_ANS_010_ALinkThatLeavesTheArchiveIsRefusedByName` | under 0.01 s | two archives of some hundred bytes | none measurable |
 
 With 25 formats the same: the shared tar reader decides.
+
+## 847. What the verdict of a CI mapping's publish adds (SRF-CIOWNERVERDICT-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/authz` | four rows in `TestR_AUTHZ_024_AMappingOwnsThroughItsCIProjects`, a case each in `TestR_AUTHZ_024_ExplainOwnership` and `TestR_AUTHZ_024_TheHoldersOfACoordinate` | under 0.01 s | none | none measurable |
+| Integration (authz), in process | one case in `TestR_AUTHZ_024_EffectiveReadGate`: two reads where ownership is not checked | 0.03 s | five rows, no package bytes | the leg of the area, the same |
+
+With 25 formats the same: ownership knows no format.

@@ -2712,6 +2712,7 @@ Both halves are built: the effective read (#113, Q-AUTHZ-361) and the explanatio
     nobody owns or reserves), `owner` (an owner of the name, or of the reservation that decides a name without owners and versions,
     itself or through an owning group it is a member of), `not-owner` (the name has other owners, lies under another's
     reservation, or needs `manage`: claimed without owners, or versions without a claim). `null` for a remote or virtual repository.
+    A CI mapping whose grant binds the project is judged by the name's owners also where the repository does not check ownership.
   - `ownerIdentities`, for a CI mapping, are the CI projects (`ci:<issuer>:repo:<id>`, R-CI-015) through which its `publish` is
     `owner`: those among the owners that decide the name whose issuer is the mapping's and whose jobs its condition can admit. Only
     their jobs publish. Empty for every other principal and for a mapping that is an owner itself
@@ -2778,13 +2779,14 @@ Both halves are built: the effective read (#113, Q-AUTHZ-361) and the explanatio
     principal of the set its entry names; `role` with `via`, the member it came through; `account`, the repository's own service
     account, R-AUTHZ-039; `ci-inline` with its `ordinal` and `ownership` mode), `scope` (a token's ceiling, R-AUTHZ-013), `ci-caps`
     (that a CI token never holds `manage`), and for `deploy` on a name of a local repository `ownership` (state, versions, owners,
-    the reservation and its owners, and the verdict in the words of the effective read's `publish`, R-AUTHZ-018) and `shadowing`
+    the reservation and its owners, and the verdict in the words of the effective read's `publish`, R-AUTHZ-018; of a CI mapping
+    explained without a token it is conditional on the job's project where a CI project owns the name) and `shadowing`
     (stated, never probed: it may ask an upstream, R-REPO-048); for a read of a remote repository `populate` (its
     `cacheFillAction`; it decides no asked action, and the explanation does not read an endpoint's `cache_fill`).
   - `result` is `allow`, `deny`, `skip` (the check does not apply here), `info` or `conditional` (only a CI job whose claims render
-    to the coordinate holds the action); the step that decided carries `decides`, one per allowed action and the one refusal.
-  - `conditional` is true where an inline grant of a CI mapping explained without a token may give a refused action to some of its
-    jobs; the answer for one job needs one of its tokens.
+    to the coordinate holds the action, or publishes the name); the step that decided carries `decides`, one per allowed action and the one refusal.
+  - `conditional` is true where a CI mapping explained without a token is refused an action that some of its jobs may hold, through
+    an inline grant or as the owner of the name; the answer for one job needs one of its tokens.
   - A principal that is not active, and a token that is revoked or expired, answer `status` 401 with the one step that says so: it
     holds no working credential.
   - **Who may ask about whom** (Q-AUTHZ-401). Every signed-in caller explains its own credential and its own tokens by ID (a

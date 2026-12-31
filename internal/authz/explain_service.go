@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
@@ -87,6 +88,8 @@ type asked struct {
 	group bool
 	// mapping is the stored specification of a CI mapping explained without a token.
 	mapping *claims.Spec
+	// origin is where the jobs of that mapping can come from, nil where its condition does not parse.
+	origin *jobOrigin
 	// project is the context of a project tier's selectors.
 	project string
 }
@@ -324,6 +327,7 @@ func frozenByMapping(sub *Subject, in *asked, row q.AuthzExplainCIMappingRow) {
 		return
 	}
 	in.mapping, in.project = &spec, row.ProjectKey
+	in.origin = originOf(row.IssuerID, row.IssuerKind, row.IssuerRecipe, row.RepositoryClaim, row.Match)
 	m := claims.FrozenMapping{Ref: "ci:" + sub.Name, ID: row.ID, Tier: row.Tier, Groups: spec.Groups}
 	if row.ProjectID != "" {
 		m.Project = &claims.FrozenProject{Key: row.ProjectKey, ID: row.ProjectID}
@@ -517,7 +521,7 @@ func refusalOf(chk OwnershipCheck) *Decision {
 
 // ownershipStepOf is the step of a check: its verdict in the effective read's words, the owners and the reservation, and for an
 // allow by manage or content:bypass its sources. A CI mapping explained without a token has no project identity, which a job's
-// token claims for (R-CI-015): a refusal for that alone is conditional.
+// token owns and claims through (R-CI-015): a refusal that a job of one of its projects does not meet is conditional.
 func ownershipStepOf(chk OwnershipCheck, versions bool, in asked) ExplainStep {
 	own := &ExplainOwnership{State: chk.State, Versions: versions, Owners: chk.Owners}
 	if res := chk.reservation; res != nil {
@@ -531,7 +535,10 @@ func ownershipStepOf(chk OwnershipCheck, versions bool, in asked) ExplainStep {
 	case chk.Decision.Outcome != Allow:
 		own.Verdict, step.Result = PublishNotOwner, ResultDeny
 		step.Detail = notOwnerDetail(chk)
-		if allowed, claim, _ := judge(chk.State, chk.Owners, chk.write, chk.facts, chk.reservation); allowed && claim && in.mapping != nil {
+		if projects := ownerIdentitiesOf(in.origin, refusingOwners(chk)); len(projects) > 0 {
+			own.Verdict, step.Result = PublishOwner, ResultConditional
+			step.Detail = "Only a job of " + strings.Join(projects, ", ") + " publishes the name; the mapping alone owns nothing."
+		} else if allowed, claim, _ := judge(chk.State, chk.Owners, chk.write, chk.facts, chk.reservation); allowed && claim && in.mapping != nil {
 			step.Result = ResultConditional
 			step.Detail = "A publish would claim the name for the job's project, which only a job's token names; the mapping alone claims for no one."
 		}
@@ -546,6 +553,14 @@ func ownershipStepOf(chk OwnershipCheck, versions bool, in asked) ExplainStep {
 		step.Sources = append(step.Sources, sourceOfDecision(s))
 	}
 	return step
+}
+
+// refusingOwners are the owners a refused publish is none of: the name's, or those of the reservation that decides a new name.
+func refusingOwners(chk OwnershipCheck) []Owner {
+	if len(chk.Owners) == 0 && chk.reservation != nil && chk.State != StateClaimed && chk.write.FirstVersion {
+		return chk.reservation.owners
+	}
+	return chk.Owners
 }
 
 // notOwnerDetail says why the check refuses.

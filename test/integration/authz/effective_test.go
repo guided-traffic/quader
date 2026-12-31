@@ -4,6 +4,7 @@ package authz
 
 import (
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -17,7 +18,7 @@ import (
 // team-web in the database. The read of @acme/new names every holder with its verdict: team-web and dave (through his group) may
 // publish as owners of the reservation, team-mobile and ci-bot hold deploy but not the name, lead publishes through manage, root
 // through content:bypass. After dave's publish the name's owners decide; on the namespace @acme the reservation decides a new name
-// and each holder's reach is said; in npm-loose ownership is not checked. The gate: policies:read or manage answer, a holder of
+// and each holder's reach is said; in npm-loose ownership is not checked but for a CI mapping whose grant binds the project. The gate: policies:read or manage answer, a holder of
 // deploy gets 403, a caller who may not read the repository 404, no credential 401; a disabled user is left out. Integration tier
 // (authz), in process, no package bytes, about 2 s.
 func TestR_AUTHZ_024_EffectiveReadGate(t *testing.T) {
@@ -138,6 +139,33 @@ func TestR_AUTHZ_024_EffectiveReadGate(t *testing.T) {
 		}
 		if v := verdicts(got); v["group:team-mobile"] != "free/" || v["group:team-web"] != "free/" {
 			t.Fatalf("verdicts %v", v)
+		}
+	})
+
+	t.Run("R-AUTHZ-024 there the name's owners judge a CI mapping whose grant binds the project, and only it", func(t *testing.T) {
+		w := w.at(t)
+		m := w.e.ciMapping("gitlab-loose/publish")
+		w.e.exec(`WITH issuer AS (
+		            INSERT INTO ci_issuers (id, name, kind, issuer, allowed_audiences, required_claims, pin_claims, single_use_subject_tokens, public_issuer)
+		            VALUES (gen_random_uuid(), 'gitlab-loose', 'gitlab', 'https://gitlab.example', '{https://quader.test}', '{}', '{project_id}', false, false) RETURNING id)
+		          INSERT INTO ci_mappings (id, issuer_id, principal_id, name, priority, match, grants, created_by)
+		          SELECT gen_random_uuid(), id, $1::uuid, 'publish', 1, '{"claim":"project_id","present":true}',
+		                 '{"inline":[{"repositories":["it/npm-loose"],"actions":["deploy"],"ownership":"bind_project"}]}', 'test' FROM issuer`, m.ID)
+		domain := "repo:" + strconv.FormatInt(w.e.number("SELECT id FROM repositories WHERE key = 'npm-loose'"), 10)
+		w.e.exec("INSERT INTO package_ownership (domain, format, package_name, state) VALUES ($1, 'npm', '@acme/held', 'claimed')", domain)
+		w.e.exec(`INSERT INTO package_owner (id, domain, format, package_name, owner_kind, principal_id, display, reason)
+		          VALUES (gen_random_uuid(), $1, 'npm', '@acme/held', 'principal', $2::uuid, 'team-web', 'first-publish')`, domain, w.web.ID)
+		for name, want := range map[string]string{"@acme/held": "not-owner/", "@acme/new": "free/"} {
+			got, err := read(t, w.root, authz.EffectiveQuery{Repository: qr("npm-loose"), Package: name})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Ownership.Checked || got.Ownership.State != "" || got.Ownership.Owners != nil {
+				t.Fatalf("%s: ownership %+v", name, got.Ownership)
+			}
+			if v := verdicts(got); v["ci:"+m.Name] != want || v["group:team-mobile"] != "free/" {
+				t.Fatalf("%s: verdicts %v", name, v)
+			}
 		}
 	})
 
