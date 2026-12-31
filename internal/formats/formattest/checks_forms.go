@@ -2,6 +2,7 @@ package formattest
 
 import (
 	"bytes"
+	"context"
 	"maps"
 	"net/http"
 	"slices"
@@ -13,6 +14,69 @@ import (
 // The second half of check 12 (R-BAS-013, R-BAS-018, Q-BAS-37530): a document that differs when a request header a Bastion forwards
 // differs names that header in Vary, in every form. A Bastion keeps one copy of a document per value of the headers Vary names, so it
 // would hand a form chosen by a header that is not named there to a client that asked for another one.
+
+// Form is a request header and its value by which a client asks for a form of a document.
+type Form struct{ Header, Value string }
+
+// inForm is a fixture whose Hosts build every GET and HEAD in the form.
+func (fx Fixture) inForm(fm Form) Fixture {
+	host := fx.Host
+	fx.Host = func() HostOptions {
+		var o HostOptions
+		if host != nil {
+			o = host()
+		}
+		o.Form = fm
+		return o
+	}
+	return fx
+}
+
+// inEveryForm runs a check that judges what a document says once more per form of the fixture. A form every content case answers as the
+// default is left out: the check has judged it. A failure names the form, and one the default form has word for word is not repeated.
+func (r *run) inEveryForm(check func(*run)) {
+	for _, name := range slices.Sorted(maps.Keys(r.fx.Forms)) {
+		for _, v := range r.fx.Forms[name] {
+			fm, res := Form{http.CanonicalHeaderKey(name), v}, Result{}
+			if !r.changesADocument(fm) {
+				continue
+			}
+			other := &run{f: r.f, fx: r.fx.inForm(fm), d: r.d, res: &res}
+			func() {
+				defer other.panicked()
+				check(other)
+			}()
+			for _, msg := range res.Failures {
+				if !slices.Contains(r.res.Failures, msg) {
+					r.failf("asked with %s: %s: %s", fm.Header, fm.Value, msg)
+				}
+			}
+		}
+	}
+}
+
+// changesADocument reports whether a content case, asked again on the Host that served it, is answered otherwise in the form.
+func (r *run) changesADocument(fm Form) bool {
+	return slices.ContainsFunc(r.fx.Content, func(c ContentCase) bool {
+		method, ok := readMethod(c)
+		if !ok {
+			return false
+		}
+		h := r.contentHost(c, false, nil)
+		if !r.seeded(c, h) {
+			return false
+		}
+		ask := func(mods ...func(*http.Request)) *Response {
+			resp, err := h.Serve(context.Background(), method, c.Path, bytes.NewReader(c.Body), false, mods...)
+			if err != nil {
+				return nil // a case that matches no route is check 7's finding
+			}
+			return resp
+		}
+		def := ask()
+		return def != nil && formDifference(def, ask(func(rq *http.Request) { rq.Header.Set(fm.Header, fm.Value) })) != ""
+	})
+}
 
 // formAsk is one value of a forwarded request header the kit asks a document with.
 type formAsk struct{ header, value string }

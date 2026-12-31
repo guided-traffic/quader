@@ -12625,3 +12625,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/bastion/engine` | `TestR_BAS_059_AMovedBindingKeepsTheCountOfWhatIsKept`; six more cases of `TestR_BAS_057_WhatAnAnswerLeavesIsKeptForTheRepositoryItNames`, one of them over the TLS store of `maintest` | under 0.1 s | a blob of 4 KiB per case, in memory | none measurable |
 
 With 25 formats the same: the engine's label knows no format.
+
+## 782. What the kit's run per form of a document adds (SRF-KITFORMS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Kit, npm's and PyPI's conformance test | checks 19 to 21, 23, 30, 35 and 38 once more per form: one for npm, two for PyPI | npm 0.05 s, PyPI 0.03 s; with `-race` 0.6 s and 0.3 s | the fixtures' own, kilobytes | under 1 s with `-race` |
+| Unit, `testformat` | `TestR_BAS_086_TheKitJudgesEveryFormOfADocument`, five cases of the seven checks | 0.2 s | bytes | none measurable |
+
+With 25 formats the same per format that names `Forms`; one without gains nothing.

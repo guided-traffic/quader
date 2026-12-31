@@ -125,6 +125,16 @@ func (c Check) judgesRemote() bool {
 	return c == CheckRewrite || c == CheckDelivery || c == CheckCatalogue || c == CheckUpstreamDeleted || c == CheckVersionPlan
 }
 
+// readsForms reports whether the check judges what a document says, so that it runs once more per form of the fixture (Fixture.Forms):
+// a client that asks for another form of a document is served by the same rules.
+func (c Check) readsForms() bool {
+	switch c {
+	case CheckPackageShape, CheckExposedDocuments, CheckDelivery, CheckHidden, CheckCaller, CheckLinks, CheckBastion:
+		return true
+	}
+	return false
+}
+
 // String is the name of the subtest: "R-ARCH-010 check 7 content headers".
 func (c Check) String() string {
 	return fmt.Sprintf("R-ARCH-010 check %d %s", int(c), c.name())
@@ -196,6 +206,8 @@ type Fixture struct {
 	// Forms are the values of a forwarded request header by which the format's own clients ask for another form of a document (npm's
 	// abbreviated type), by header name, where the general values of check 12 do not reach the form: a page or JSON by Accept, gzip by
 	// Accept-Encoding. The check cannot see that a handler reads a header, so a form that is not named here is not held to its Vary.
+	// The checks that judge what a document says (package shapes, exposed documents, delivery rules, hidden answers, caller's answers,
+	// signed links, bastion) run once more per value here that changes a content case's answer.
 	Forms map[string][]string
 	// Changes are the writes of check 9: every storage hook and every Upload,
 	// Delete or Admin route that changes package rows.
@@ -703,11 +715,7 @@ func checkRun(c Check) func(*run) {
 func runCheck(c Check, f formats.Format, fx Fixture) (res Result) {
 	res.Check = c
 	r := &run{f: f, fx: fx, d: f.Descriptor(), res: &res}
-	defer func() {
-		if p := recover(); p != nil {
-			res.Failures = append(res.Failures, fmt.Sprintf("the format panicked: %v", p))
-		}
-	}()
+	defer r.panicked()
 	if reason, skipped := fx.Skip[c]; skipped {
 		switch msg := r.skipProblem(c, reason); {
 		case msg != "":
@@ -717,10 +725,22 @@ func runCheck(c Check, f formats.Format, fx Fixture) (res Result) {
 		}
 		return res
 	}
-	if do := checkRun(c); do != nil {
-		do(r)
+	do := checkRun(c)
+	if do == nil {
+		return res
+	}
+	do(r)
+	if c.readsForms() {
+		r.inEveryForm(do)
 	}
 	return res
+}
+
+// panicked is deferred: a panic of the format is a failure of the check.
+func (r *run) panicked() {
+	if p := recover(); p != nil {
+		r.failf("the format panicked: %v", p)
+	}
 }
 
 // run is the state of one check.

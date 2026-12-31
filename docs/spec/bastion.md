@@ -20688,7 +20688,9 @@ The kit's callers sent no `Accept`, so whether a format names it was held by rea
 | (c) Request headers on a content case | The other forms would come under every check | Every check that builds a request changes |
 | (d) A table of every media type in the kit | No fixture changes | The kit would know the formats |
 
-**Choice:** (b). It stays check 12: the rule is the one it holds, a document that varies names the header.
+**Choice:** (b). It stays check 12: the rule is the one it holds, a document that varies names the header. The checks that judge what a
+document says run once per form of the fixture too (*since 2026-12-31*): 19 to 21, 23, 30, 35 and 38 (`readsForms` of
+[kit.go](../../internal/formats/formattest/kit.go), `TestR_BAS_086_TheKitJudgesEveryFormOfADocument`).
 
 | Header a Bastion forwards | In check 12 |
 |---|---|

@@ -16,12 +16,20 @@ const (
 	// VariesByOwnType serves the short form and names no header in Vary: check 12 fails it once the fixture's Forms name ShortType,
 	// which no general value of the kit reaches.
 	VariesByOwnType Defect = "varies-by-own-type"
+	// ShortListsAnotherPackage lets the short form list what ListsAnotherPackage lists in the document: check 21 in that form alone. Its
+	// variant serves the short form by ServesForms.
+	ShortListsAnotherPackage Defect = "short-lists-another-package"
 	// ServesForms serves the page and the short form and names Accept on every form, so the variant passes check 12.
 	ServesForms Option = "serves-forms"
 
 	// ShortType is the media type of the short form.
 	ShortType = "application/vnd.tf.short+json"
 )
+
+// listsOthers reports whether the document the request asks for lists the other packages of the repository.
+func (f Format) listsOthers(rq *formats.Request) bool {
+	return f.has(string(ListsAnotherPackage)) || (f.has(string(ShortListsAnotherPackage)) && rq.Header.Get("Accept") == ShortType)
+}
 
 // formOf is the form of the package document the request asks for, with the Vary the variant names.
 func (f Format) formOf(w http.ResponseWriter, rq *formats.Request, doc []byte) []byte {

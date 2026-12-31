@@ -66,6 +66,9 @@ type HostOptions struct {
 	// Document holds further members of that remote repository's document beside remote (a format's settings member, remote.integrity
 	// under the key "integrity", remote.cache and remote.availability under "cache" and "availability"); nil adds none.
 	Document map[string]any
+	// Form is a request header every GET and HEAD the Host builds carries, unless its sender sets that header to another value: the form of
+	// a document a client asks for. The kit sets it (Check.readsForms); the zero value sets none.
+	Form Form
 	// BaseURL is the response base URL; [DefaultBaseURL] when empty.
 	BaseURL string
 	// NoPageLinks is an endpoint whose ui_base_url is empty (endpoints.md Q-EP-112): the link builder's Page answers "".
@@ -1691,6 +1694,9 @@ func (h *Host) NewRequest(ctx context.Context, method, escapedPath string, body 
 	hr, err := http.NewRequestWithContext(ctx, method, u.String(), body)
 	if err != nil {
 		return nil, err
+	}
+	if fm := h.opts.Form; fm.Header != "" && (method == http.MethodGet || method == http.MethodHead) {
+		hr.Header.Set(fm.Header, fm.Value)
 	}
 	rq := &formats.Request{
 		Request: hr, Repo: h.repo, Route: route, Params: params, Path: clean, Escaped: escapedPath,

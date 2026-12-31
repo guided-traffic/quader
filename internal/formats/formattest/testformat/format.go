@@ -1470,7 +1470,7 @@ func (f Format) document(ctx context.Context, rq *formats.Request, name string) 
 	if f.has(string(WithWiki)) && (f.has(string(LeaksWiki)) || rq.Host.WikiReadable(ctx, rq, f.documentTarget(name, formats.ActionRead))) {
 		doc["readme"] = ReadmeSample
 	}
-	if f.has(string(ListsAnotherPackage)) {
+	if f.listsOthers(rq) {
 		others, err := f.otherPackages(ctx, rq, name)
 		if err != nil {
 			return nil, false, err

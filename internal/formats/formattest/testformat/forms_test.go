@@ -1,6 +1,7 @@
 package testformat_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -44,6 +45,52 @@ func TestR_BAS_013_ADocumentNamesTheHeaderItChoosesItsFormBy(t *testing.T) {
 			for _, w := range c.want {
 				if !strings.Contains(got, w) {
 					t.Errorf("the failure does not say %q:\n%s", w, got)
+				}
+			}
+		})
+	}
+}
+
+// TestR_BAS_086_TheKitJudgesEveryFormOfADocument: the checks that judge what a document says run once more per form of the fixture. A
+// format whose short form alone lists the packages of others fails check 21, with the form in the failure; with the forms unnamed it
+// passes, one that serves its forms by the same rules passes every one of these checks, and a failure every form has alike is reported once.
+// Unit, in process, bytes.
+func TestR_BAS_086_TheKitJudgesEveryFormOfADocument(t *testing.T) {
+	own := map[string][]string{"Accept": {testformat.ShortType}}
+	judging := []formattest.Check{
+		formattest.CheckPackageShape, formattest.CheckExposedDocuments, formattest.CheckDelivery, formattest.CheckHidden,
+		formattest.CheckCaller, formattest.CheckLinks, formattest.CheckBastion,
+	}
+	const lists, late = "the body differs between a reader of the repository and a reader of ", "came after the status line"
+	for _, c := range []struct {
+		name  string
+		f     testformat.Format
+		forms map[string][]string
+		want  string // part of each failure of check 21; empty: every check passes
+		form  bool   // each failure names the form
+	}{
+		{"both forms keep the rules", testformat.With(testformat.ServesForms), own, "", false},
+		{"the short form lists another package", testformat.New(string(testformat.ServesForms), string(testformat.ShortListsAnotherPackage)), own, lists, true},
+		{"the short form lists another package, unnamed in the fixture", testformat.New(string(testformat.ServesForms), string(testformat.ShortListsAnotherPackage)), nil, "", false},
+		{"a value the format answers as the default", testformat.With(testformat.ShortListsAnotherPackage), map[string][]string{"Accept": {"application/json"}}, "", false},
+		{"a defect of both forms", testformat.New(string(testformat.ServesForms), string(testformat.DecidesAfterItsStatusLine)), own, late, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			fx := sharedFixture()
+			fx.Forms = c.forms
+			rep := formattest.EvaluateChecks(c.f, fx, judging...)
+			if c.want == "" {
+				if failed := rep.Failed(); len(failed) > 0 {
+					t.Fatalf("failed checks = %v:\n%v", failed, rep)
+				}
+				return
+			}
+			if failed := rep.Failed(); !slices.Equal(failed, []formattest.Check{formattest.CheckPackageShape}) {
+				t.Fatalf("failed checks = %v, want check 21 alone:\n%v", failed, rep)
+			}
+			for _, msg := range rep.Result(formattest.CheckPackageShape).Failures {
+				if !strings.Contains(msg, c.want) || strings.HasPrefix(msg, "asked with Accept: "+testformat.ShortType+": ") != c.form {
+					t.Errorf("the failure: %s", msg)
 				}
 			}
 		})
