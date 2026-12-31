@@ -10866,3 +10866,8 @@ package file by a `HEAD` in place of a search in the index. With 25 formats the 
 
 No test was added: `TestR_TF_020_TheArchiveAddressCarriesTheTagOfTheMemberThatAnswered` (unit, microseconds), the case of the kit's check
 21, the area `terraformvirtual` (7.7 s) and the end-to-end set `terraform` read the tag where they read the key. With 25 formats the same.
+
+## 625. What a member's tag in the names of NuGet's vulnerability pages adds (SRF-RPMMEMBERPATH-1, 2026-12-31)
+
+No test was added: `TestR_NUGET_023_AVirtualRenamesAndBoundsItsMembersPages` (unit, microseconds) also tells two long names of one
+beginning apart, and the area `nuget` reads the tag where it read the hash of the member's name. With 25 formats the same.

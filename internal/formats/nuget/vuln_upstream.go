@@ -20,7 +20,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
-	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -49,7 +48,7 @@ const vulnIndexPath = canonVulnerability + "/" + indexFile
 // vulnDigestHex is the length of the digest of a page's canonical path, in hex.
 const vulnDigestHex = 32
 
-// maxVirtualVulnName is the length a page's name in a virtual repository is cut to (R-NUGET-023).
+// maxVirtualVulnName is the length of a page's name in a virtual repository at most (R-NUGET-023).
 const maxVirtualVulnName = 32
 
 // vulnPagePath is the canonical path of a page of an upstream's index: its name and the digest of its address and @updated
@@ -135,15 +134,16 @@ func renderVulnIndex(feed string, entries []remote.VulnEntry, list []servedVuln)
 	return document.Marshal(out)
 }
 
-// vulnMemberName is the name of a member's page in a virtual repository (R-NUGET-023): the first 8 hex of the SHA-256 of the
-// member's name, "<projectKey>/<repoKey>", a hyphen and the page's name, cut to 32 characters.
-func vulnMemberName(member qname.Repo, name string) string {
-	sum := sha256.Sum256([]byte(member.String()))
-	s := hex.EncodeToString(sum[:4]) + "-" + name
-	if len(s) > maxVirtualVulnName {
-		s = s[:maxVirtualVulnName]
+// vulnMemberName is the name of a member's page in a virtual repository (R-NUGET-023): the member's tag (formats.MemberTag), a hyphen
+// and the page's name, together at most 32 characters. A page's name that leaves no room is replaced by as many hex digits of its
+// SHA-256, so that two long names of one beginning, as a member that is a virtual repository of another Quader gives them, stay two.
+func vulnMemberName(memberID int64, name string) string {
+	tag := formats.MemberTag(memberID) + "-"
+	if room := maxVirtualVulnName - len(tag); len(name) > room {
+		sum := sha256.Sum256([]byte(name))
+		name = hex.EncodeToString(sum[:])[:room]
 	}
-	return s
+	return tag + name
 }
 
 // upstreamListing is vulnListing in mode upstream: a remote lists the resource when its upstream's stored service index announces
@@ -253,14 +253,14 @@ type memberVulns struct {
 
 // concatVulnIndexes concatenates the members' pages in their order, each renamed (vulnMemberName), at most
 // remote.MaxVulnEntries (R-NUGET-023): the first member whose pages would pass the bound is dropped with every member after it,
-// and so is a member one of whose names is taken already, which the cut to 32 characters can cause. kept is the number of
+// and so is a member one of whose names is taken already, so that a name never stands for two pages. kept is the number of
 // members taken before the first that was dropped.
 func concatVulnIndexes(members []memberVulns) (out []servedVuln, kept int) {
 	taken := map[string]bool{}
 	for _, m := range members {
 		renamed := make([]servedVuln, 0, len(m.entries))
 		for _, e := range m.entries {
-			n := vulnMemberName(m.via.Repo.Name, e.Name)
+			n := vulnMemberName(m.via.RepoRef().ID, e.Name)
 			if taken[n] {
 				return out, kept
 			}

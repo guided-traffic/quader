@@ -2197,8 +2197,8 @@ restore and audit packages locally.
 - A virtual repository lists the resource when at least one readable remote member offers it and
   that member's own mode is not `off`.
   Its index is the concatenation of the members' entries, with `@name` rewritten to
-  `<first 8 hex of SHA-256 of the member's name, <projectKey>/<repoKey>>-<upstream name>` truncated to 32 characters, and
-  page URLs pointing at the virtual repository. The index MUST NOT exceed 16 entries; members
+  `<member tag>-<upstream name>` (`formats.MemberTag`, 16 hex digits, R-EP-018), an upstream name of more than 15 characters replaced by
+  the first 15 hex digits of its SHA-256, so that a name has at most 32 characters, and page URLs pointing at the virtual repository. The index MUST NOT exceed 16 entries; members
   beyond that are dropped in resolution order and the drop is logged
   ([Q-NUGET-191](#q-nuget-191--a-virtual-repository-takes-the-pages-of-its-remote-members-whose-own-mode-is-not-off)).
 - A page served through a virtual repository leaves out every package whose name is internal for an audit through it
@@ -7681,12 +7681,12 @@ A member has its own `nuget.vulnerabilityInfo`, and a member's key alone is not 
 
 | Option | For | Against |
 |---|---|---|
-| (a) A remote member contributes while its own mode is not `off`; the name's prefix is the SHA-256 of the member's `<projectKey>/<repoKey>`; a member whose pages would pass 16, or one of whose renamed names is taken already, is dropped with every member after it (chosen) | An operator who switches a remote's information off switches it off everywhere; two members of one key in two projects get two prefixes | A member in mode `local` still gives its upstream's pages through the virtual repository |
+| (a) A remote member contributes while its own mode is not `off`; the name's prefix is the member's tag ([Q-EP-44290](../endpoints.md#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id)); a member whose pages would pass 16, or one of whose renamed names is taken already, is dropped with every member after it (chosen) | An operator who switches a remote's information off switches it off everywhere; two members of one key in two projects get two prefixes, and a member's rename moves no page | A member in mode `local` still gives its upstream's pages through the virtual repository |
 | (b) Every readable remote member contributes, whatever its mode | One rule | `off` on a remote does not hold through a virtual repository |
 | (c) Only members in mode `upstream` contribute | Strict | A remote on the default `local` while scanning is on gives nothing, though its upstream offers pages |
 
-**Choice:** (a). The cut to 32 characters can make two names equal; the later member is dropped as a member beyond the bound is,
-so a name never points at two pages. **Applied in the spec:** R-NUGET-023. Code: `vulnMembers`, `vulnMemberName` and
+**Choice:** (a). A page's name that leaves no room below 32 characters is replaced by hex digits of its hash, so two long names of one
+beginning, as a member that is itself another Quader's virtual repository gives them, stay two pages. **Applied in the spec:** R-NUGET-023. Code: `vulnMembers`, `vulnMemberName` and
 `concatVulnIndexes` of [vuln_upstream.go](../../../internal/formats/nuget/vuln_upstream.go). Test:
 `TestR_NUGET_023_AVirtualRenamesAndBoundsItsMembersPages`.
 

@@ -349,11 +349,12 @@ func TestR_ARCH_005_TheNarrowingOfAPageEndsWithTheRequest(t *testing.T) {
 }
 
 // TestR_NUGET_023_AVirtualRenamesAndBoundsItsMembersPages: the concatenation of the members' pages, each named
-// "<first 8 hex of SHA-256 of the member's name>-<name>" cut to 32 characters and served at the virtual repository; a member whose
-// pages would pass 16 is dropped with every member after it.
+// "<member tag>-<name>" and served at the virtual repository, so that no name holds the member's key (R-EP-018); a name that would pass 32
+// characters ends in hex digits of its hash, and two long names of one beginning stay two; a member whose pages would pass 16 is dropped
+// with every member after it.
 func TestR_NUGET_023_AVirtualRenamesAndBoundsItsMembersPages(t *testing.T) {
-	member := func(key string, names ...string) memberVulns {
-		m := memberVulns{via: &formats.Request{Repo: &repository.Repository{Name: qr(key)}}}
+	member := func(id, key string, names ...string) memberVulns {
+		m := memberVulns{via: &formats.Request{Repo: &repository.Repository{ID: id, Name: qr(key)}}}
 		for _, n := range names {
 			m.entries = append(m.entries, remote.VulnEntry{Name: n, ID: "https://up.test/" + n + ".json", Updated: "2026-12-13T00:00:00Z"})
 		}
@@ -364,17 +365,22 @@ func TestR_NUGET_023_AVirtualRenamesAndBoundsItsMembersPages(t *testing.T) {
 		many[i] = "p" + strconv.Itoa(i)
 	}
 	long := strings.Repeat("x", 40)
-	out, kept := concatVulnIndexes([]memberVulns{member("org", "base", long), member("big", many...), member("small", "one")})
-	if kept != 1 || len(out) != 2 {
+	out, kept := concatVulnIndexes([]memberVulns{member("2", "org", "base", long+"1", long+"2"), member("3", "big", many...), member("4", "small", "one")})
+	if kept != 1 || len(out) != 3 {
 		t.Fatalf("kept %d members, %d pages: %+v", kept, len(out), out)
 	}
-	if out[0].name != vulnMemberName(qr("org"), "base") || !strings.HasSuffix(out[0].name, "-base") || len(strings.Split(out[0].name, "-")[0]) != 8 {
-		t.Errorf("name %q", out[0].name)
+	if out[0].name != formats.MemberTag(2)+"-base" {
+		t.Errorf("name %q, want the member's tag before the page's name", out[0].name)
 	}
-	if len(out[1].name) != maxVirtualVulnName || !strings.HasPrefix(out[1].name, strings.Split(out[0].name, "-")[0]+"-xxx") {
-		t.Errorf("a long name is %q", out[1].name)
+	for _, p := range out[1:] {
+		if len(p.name) != maxVirtualVulnName || !strings.HasPrefix(p.name, formats.MemberTag(2)+"-") || strings.Contains(p.name, "org") {
+			t.Errorf("a long name is %q", p.name)
+		}
 	}
-	if out, kept = concatVulnIndexes([]memberVulns{member("org", "base"), member("big", many...)}); kept != 2 || len(out) != 16 {
+	if out[1].name == out[2].name {
+		t.Errorf("two long names of one beginning are both %q", out[1].name)
+	}
+	if out, kept = concatVulnIndexes([]memberVulns{member("2", "org", "base"), member("3", "big", many...)}); kept != 2 || len(out) != 16 {
 		t.Errorf("sixteen pages: kept %d members, %d pages", kept, len(out))
 	}
 	body, err := renderVulnIndex(feedOfAll, nil, out[:1])

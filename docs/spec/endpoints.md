@@ -1628,8 +1628,8 @@ The files address holds to the same: a member's refusal or failure is worded as 
   readers by the operations on the configuration alone
   ([Q-EP-44200](#q-ep-44200--the-management-api-names-the-addressed-repository-by-the-subject-and-one-test-holds-every-operation-to-it)).
   A path, an id or a URL of an answer that must tell a virtual repository's members apart carries the member's tag (`formats.MemberTag`),
-  never its key, on every endpoint: RPM's and Debian's member paths, Ansible's role ids and
-  Terraform's `qdr_member`
+  never its key, on every endpoint: RPM's and Debian's member paths, Ansible's role ids, Terraform's
+  `qdr_member` and the names of NuGet's vulnerability pages
   ([Q-EP-44290](#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id)).
 - **No cache state.** On an endpoint with `exposure: rules` no answer of a format route carries
   `Cache-Status` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-047), whoever set it:
@@ -3878,4 +3878,5 @@ that header is sent. What the tag gives away is
 [H-5270](../security/endpoints-and-exposure.md#h-5270--a-members-tag-gives-its-row-id-to-who-tries-the-numbers).
 
 **Applied in the spec:** R-EP-018, [formats/rpm.md](formats/rpm.md) R-RPM-019, [formats/debian.md](formats/debian.md) R-DEB-025 and R-DEB-027,
-[formats/ansible.md](formats/ansible.md) R-ANS-022, [formats/terraform.md](formats/terraform.md) R-TF-020, [bastion.md](bastion.md) R-BAS-114.
+[formats/ansible.md](formats/ansible.md) R-ANS-022, [formats/terraform.md](formats/terraform.md) R-TF-020, [formats/nuget.md](formats/nuget.md) R-NUGET-023,
+[bastion.md](bastion.md) R-BAS-114.
