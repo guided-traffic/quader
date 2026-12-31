@@ -55,9 +55,9 @@ asymmetric use).
   compact sequence before it is expanded; and a replica parses a document once for all who ask at the same time. H-4500 is
   closed. Measured by the builder on CRAN's files of 2026-12-23: `archive.rds` with 185,695 files holds 25.5 MB at its peak
   instead of 160.3 MB and is charged 30.3 MB, `PACKAGES.gz` 26.7 MB instead of 34.8 MB, charged 43.0 MB; before the fix a stream
-  of 141 bytes made the reader hold 168 MB against 3,384 bytes charged. What stays: a process without client endpoints has no
-  guard, so the charges of mirror and discovery code count nothing (H-4815; the plan's package SRF-MEM-2), and the raw document
-  of up to 64 MiB that the catalogue or a mirror holds is not charged (H-1730; SRF-FILLCHARGE-1).
+  of 141 bytes made the reader hold 168 MB against 3,384 bytes charged. A process without client endpoints has the
+  guard too since SRF-MEM-2 (Q-ARCH-179560, chain 82). What stays: the raw document of up to
+  64 MiB that the catalogue or a mirror holds is not charged (H-1730; SRF-FILLCHARGE-1).
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/cran/upstream.go:326` (`readArchiveCost`), `internal/formats/cran/upstream.go:493`
   (`upstreamArchiveOf`), `internal/formats/cran/remote.go:196` and `:199` (`remoteAdapter.PrepareFill`),
@@ -279,9 +279,9 @@ asymmetric use).
 - **Fixed:** 2026-12-23, by the change "the index of a virtual RubyGems repository keeps being built however many versions an
   upstream lists for a gem" (package SRF-GEMSIDX-1). It held: folding 16,000 entries took 0.41 s and 64,000 took 7.6 s, and a
   cancelled context still built. `Fold`, `appendLine` and `serve` are linear, the bounds of 64 MiB and 5,000,000 entries hold
-  for whole reads and for tails, and the context is read per line and per name. What stays is H-4841: at the bound the job holds
-  2.1 to 2.5 GiB (measured for 4.9 million versions of one gem), more than the chart's default worker of 1 GiB, so a hostile
-  upstream can still get the worker killed while the last build stays served; the plan's package SRF-GEMSMEM-1 takes it.
+  for whole reads and for tails, and the context is read per line and per name. What stayed, the memory the job holds
+  at the bound, is charged since SRF-GEMSMEM-1 (Q-GEMS-38490, chain 82): a build without room waits while the last one stays
+  served. What is left is H-4841.
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/rubygems/index/index.go:161` (`Fold`), `:102` (`ParseVersionsLine`);
   `internal/formats/rubygems/build.go:571` (`readAll`), `:553` (`readTail`), `:606` (`versionsLines`), `:447`

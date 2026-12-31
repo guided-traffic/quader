@@ -630,7 +630,7 @@ for system writes, and its two regression cases in internal/formathost.
   of an entry or of a version; that fragment and those after it stay listed with one warning `docs_fragment_not_read`. Beyond
   the finding: the merge of many different fragments was quadratic too (4,000 tiny ones took 1.6 s) and is linear now. What
   stays is H-4836: the memory of shaped fragments is bounded and not charged to the memory guard (417 MiB from 15 MB of source,
-  measured); the plan's package SRF-ANSMEM-1 takes it.
+  measured). SRF-ANSMEM-1 (chain 78) and, for a reindex, SRF-MEM-2 (chain 82, Q-ARCH-179560) charge it.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/ansible/docgen/fragments.go:106` (`mergeFragments`), `fragments.go:128`
   (`mergeFragment`, lines 137 and 140), `internal/formats/ansible/docgen/docgen.go:409` (`entry`:

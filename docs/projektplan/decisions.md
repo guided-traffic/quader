@@ -16,6 +16,14 @@ long high-availability sets, the upgrade, the Kubernetes versions and every form
 of a push are untouched. After the run the workflow is switched on again and runs once in full; the issues it would confirm, #65 to #82,
 wait for that run. The measurements that need a quiet host wait too, among them the first step of the watching of the Bastions.
 
+## 2026-12-31 · A refused first download stays as he decided on 2026-12-22
+
+- **SRF-FIRSTREFUSAL-1 is closed and not built.** The package was to hold the first byte of a large download back for up to a
+  second, so that a refusal can still be told with its reason. He had answered that question before the package was planned:
+  ["a", leave it](#2026-12-22--a-streamed-download-refused-at-its-end-gives-its-first-client-no-reason). The decision of
+  2026-12-25 for the package did not name his and falls with it. Later requests and the page of the failed download name the
+  reason, as before.
+
 ## 2026-12-31 · What the decision pipeline decided: the rest of the queue is read, and these rows need no package
 
 Every row of [the queue](plans/security-fixes-plan.md#the-queue) that gets a package has its bundle now

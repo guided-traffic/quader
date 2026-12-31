@@ -162,7 +162,9 @@ H-209, H-2877, H-5025 and H-5026, which left 1,169; chain 77 removes none, narro
 H-5269 to H-5271, which left 1,172; chain 78 removes H-4882 and H-4883, narrows H-4836 and H-5219 and adds H-5274, which left
 1,171; chain 79 removes H-5046 and H-5271, amends H-1215 and adds H-5273, which left 1,170; chain 80 removes H-4538 and H-5274,
 narrows H-5217, amends H-133 and H-5044 and adds H-5275, which left 1,169; chain 81 removes H-4810 and H-4992, narrows H-419
-and, each with a new title, H-5070 and H-5186, and adds none, which leaves 1,167.
+and, each with a new title, H-5070 and H-5186, and adds none, which left 1,167; chain 82 removes H-4815, H-4836 and H-5207,
+amends H-10, H-49, H-1026, H-2927, H-4393, H-4673, H-4841 and H-5145, gives H-5099 a new title and adds H-5276, which leaves
+1,165.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest went into SRF-RANGESTAGED-1, which landed with chain 61, and SRF-RANGEOTHERREPLICA-1 with SRF-HOLDERPACE-1, which
@@ -391,8 +393,8 @@ part (Q-NUGET-42900). A name deleted at Hugging Face protects its commit no long
 (Q-HF-15490). GAP-20a narrows H-4036 and H-4123, where the plan said that it closes them; both have a new title. An Alpine
 upload's own directory is asked for at the upstream, and no other (Q-APK-53340, ADR-940). A registry's lookup of a crate is
 asked only for a name with two or more separators, since the two index files settle the others, and a registry without that
-lookup is left (Q-CARGO-28420). What the two left are rows of [the fix run](security-fixes-plan.md#the-queue): SRF-SETUPHOST-1,
-SRF-UPLOADBRIEFLY-1, SRF-SHADOWFORBIDDEN-1 and SRF-SHADOWFILLSHARE-1.
+lookup is left (Q-CARGO-28420). What the two left are rows of [the fix run](security-fixes-plan.md#the-queue): SRF-SETUPHOST-1
+and SRF-UPLOADBRIEFLY-1, built with chain 82, SRF-SHADOWFORBIDDEN-1 and SRF-SHADOWFILLSHARE-1.
 
 **Built otherwise than planned, with chain 60:** GAP-4b closes H-451. The plan had the whole verifying read at the first ranged
 read "per validation"; since every request for a part is a validation, that would have been a whole read for each part. The
@@ -422,12 +424,11 @@ H-2928, and H-4632 too, which the plan did not name.
 from one replica to another. A replica whose fetch takes longer than `proxy.fetch_wait_timeout_seconds` says so, and a request
 for the whole file on another replica then fetches beside it at once (Q-REPO-85320). That narrows H-2927. A request for a part
 waits at most that time and is then fetched by its own replica, as before, so H-2928 stands as chain 61 left it; its rest is
-SRF-PARTFOLLOWS-1 of [the fix run](security-fixes-plan.md#the-queue). The second change of GAP-43a closes H-2544, for the Docker
-Hub member of a virtual repository alone (Q-OCI-29060). What it leaves out stands in two new headings: a rule joins the two
-names of an official image for that member only (`H-5198`), and a pin rule and a claim named an image as it is typed (`H-5203`,
-closed with chain 72 by SRF-SPELLEDCLAIM-1). GAP-60b closes H-4151 and narrows H-4150, as planned (Q-CONDA-52480,
-Q-CONDA-52490). H-4040 was no gap: the key of a project and of a repository has two characters or more, so nothing had to be
-reserved.
+built with SRF-PARTFOLLOWS-1 (Q-REPO-142110, chain 82). The second change of GAP-43a closes H-2544, for the Docker Hub member of
+a virtual repository alone (Q-OCI-29060). What it leaves out stands in two new headings: a rule joins the two names of an
+official image for that member only (`H-5198`), and a pin rule and a claim named an image as it is typed (`H-5203`, closed with
+chain 72 by SRF-SPELLEDCLAIM-1). GAP-60b closes H-4151 and narrows H-4150, as planned (Q-CONDA-52480, Q-CONDA-52490). H-4040 was
+no gap: the key of a project and of a repository has two characters or more, so nothing had to be reserved.
 
 **Built otherwise than planned, with chain 63:** GAP-20b narrows H-4110 and does not close it, and H-4036 is narrowed once more;
 both have a new title. The plan had the check fetch the index of the upload's own folder. A first upload is now compared with
@@ -446,18 +447,18 @@ mended with it.
 
 **Built otherwise than planned, with chain 64:** GAP-60a has a screen, where the plan named none: a Conda version's page has the
 menu with **Copy to…**, and the copy dialog says each refusal in a sentence (Q-CONDA-60770). It closes H-4102 and opens
-`H-5207`: a copy that runs as a job writes its lists outside the memory guard. H-4100 says now that a copy holds the target's
-revision row to its end. A copy is held to an upload's check, so a remote's file whose upload would be refused stays in the
-remote. GAP-95 checks what four members of a record hold, at an upload and at such a copy (Q-CONDA-60790); a form Quader does
-not read whole passes, which H-4955 keeps. GAP-53b narrows H-4130, which has a new title, H-4044 and H-4113, as planned
-(Q-CONDA-60750). One rule was not in the plan: the stored index of a virtual repository is served only to callers who read every
-member whole, and every other caller gets the members' indexes merged as they are at the request, kept for the callers with the
-same reads (SRF-CONDABUILTCHOICE-1, Q-CONDA-8280). GAP-54 narrows H-4537 and H-4238, each with a new title, where the plan said
-it closes them: a caller without a read set still renders each list, and a filtered `versions` is fetched whole after a new
-build (Q-CRAN-21610, Q-GEMS-28260). It rewords H-5156, and a RubyGems virtual repository's built index is handed out whole only
-to a caller who may read every member it was built from. GAP-79 ends with GAP-79b: nothing is sent, by the owner's decision, and
-H-4048 stays (Q-CONDA-60830). No package has a migration, and the format contract stays at version 40, with an addition
-(ADR-947). What is left are rows of [the fix run](security-fixes-plan.md#the-queue).
+`H-5207`: a copy that runs as a job writes its lists outside the memory guard (closed with chain 82 by SRF-MEM-2). H-4100 says
+now that a copy holds the target's revision row to its end. A copy is held to an upload's check, so a remote's file whose upload
+would be refused stays in the remote. GAP-95 checks what four members of a record hold, at an upload and at such a copy
+(Q-CONDA-60790); a form Quader does not read whole passes, which H-4955 keeps. GAP-53b narrows H-4130, which has a new title,
+H-4044 and H-4113, as planned (Q-CONDA-60750). One rule was not in the plan: the stored index of a virtual repository is served
+only to callers who read every member whole, and every other caller gets the members' indexes merged as they are at the request,
+kept for the callers with the same reads (SRF-CONDABUILTCHOICE-1, Q-CONDA-8280). GAP-54 narrows H-4537 and H-4238, each with a
+new title, where the plan said it closes them: a caller without a read set still renders each list, and a filtered `versions` is
+fetched whole after a new build (Q-CRAN-21610, Q-GEMS-28260). It rewords H-5156, and a RubyGems virtual repository's built index
+is handed out whole only to a caller who may read every member it was built from. GAP-79 ends with GAP-79b: nothing is sent, by
+the owner's decision, and H-4048 stays (Q-CONDA-60830). No package has a migration, and the format contract stays at version 40,
+with an addition (ADR-947). What is left are rows of [the fix run](security-fixes-plan.md#the-queue).
 
 **One question of this plan waits for the owner:** whether the two names of an official image are one image for every member of
 a virtual repository (GAP-43, SRF-SPELLEDMEMBER-1, [open.md](../open.md#4--waiting-for-the-owner)); it holds nothing back. He
