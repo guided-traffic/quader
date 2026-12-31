@@ -25194,10 +25194,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1316 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1317 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1316 questions</summary>
+<summary>Q-UI: 1317 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26517,6 +26517,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-85440](spec/api-and-ui.md#q-ui-85440--replicas-lists-what-runs-with-how-a-replica-is-out-of-step-the-earlier-ones-stand-behind-one-closed-line) | Replicas lists what runs, with how a replica is out of step; the earlier ones stand behind one closed line | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) | (a). | — |
 | [Q-UI-94880](spec/api-and-ui.md#q-ui-94880--a-bastions-signs-stand-first-on-its-card-and-the-acts-that-help-stand-once-under-them) | A Bastion's signs stand first on its card, and the acts that help stand once under them | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSIGNCARD-1) | (a). | — |
 | [Q-UI-104530](spec/api-and-ui.md#q-ui-104530--a-repositorys-links-are-a-closed-section-of-its-details) | A repository's links are a closed section of its details | Decided by the development agent on 2026-12-31 (package SRF-LINKSOFREPO-1) | (a). | — |
+| [Q-UI-104680](spec/api-and-ui.md#q-ui-104680--an-icons-box-is-as-wide-as-its-glyph-whether-the-font-is-there-or-not) | An icon's box is as wide as its glyph, whether the font is there or not | Decided by the development agent on 2026-12-31 | (a). | — |
 
 </details>
 

@@ -38,10 +38,10 @@ const fonts = `
   @font-face { font-family: 'Material Icons'; font-weight: 400; src: url(${dataUrl('material-icons/iconfont/material-icons-outlined.woff2')}) format('woff2'); }
 `;
 
-/** The few rules of the app the plain fixtures need, as the app has them (_tokens.scss, _controls.scss, _icons.scss). */
+/** The few rules of the app the plain fixtures need, as the app has them (_tokens.scss, _controls.scss, _icons.scss, _icon-box.scss). */
 const base = `
   body { margin: 0; padding: 16px; font: 400 14px / 1.5 'Inter Variable', sans-serif; font-feature-settings: 'cv05' 1; }
-  .material-icons { font-family: 'Material Icons'; font-size: 24px; line-height: 1; display: inline-block; white-space: nowrap; font-feature-settings: 'liga'; }
+  .material-icons { font-family: 'Material Icons'; font-size: 24px; line-height: 1; display: inline-block; flex-shrink: 0; inline-size: 1em; overflow: hidden; white-space: nowrap; font-feature-settings: 'liga'; }
   .btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-block-size: 32px;
     padding: 0 12px; border: 1px solid #888; font: inherit; font-size: 14px; line-height: 1rem; white-space: nowrap; background: none; }
   .btn-icon { inline-size: 32px; padding: 0; }
@@ -235,6 +235,91 @@ test.describe('a term and its value side by side start on one line (R-UI-175)', 
     expect(only(fixed, 'facts-apart'), describe(fixed)).toEqual([]);
     const stacked = await check(page, mirrorFacts('.panel .facts { grid-template-columns: minmax(0, 1fr); }'), '', true);
     expect(only(stacked, 'facts-apart'), describe(stacked)).toEqual([]);
+  });
+});
+
+test.describe('an icon before its font has arrived (R-UI-175)', () => {
+  const ORIGIN = 'https://icons.example';
+  /** Where every text of the page starts, how high every row is, and how wide each icon's box is beside its font size. */
+  interface Places {
+    readonly font: boolean;
+    readonly texts: readonly string[];
+    readonly icons: readonly string[];
+  }
+  const places = (page: Page): Promise<Places> =>
+    page.evaluate(() => {
+      const px = (n: number): string => (Math.round(n * 4) / 4).toFixed(2);
+      const icons = [...document.querySelectorAll<HTMLElement>('[data-icon]')].map((e) => {
+        const drawn = getComputedStyle(e, e.dataset['icon'] === 'before' ? '::before' : null);
+        return `${e.closest('[data-row]')!.getAttribute('data-row')}: ${px(parseFloat(drawn.width) / parseFloat(drawn.fontSize))} em`;
+      });
+      const texts = [...document.querySelectorAll<HTMLElement>('[data-row]')].map((row) => {
+        const range = document.createRange();
+        range.selectNodeContents(row.querySelector('[data-text]')!);
+        const box = range.getClientRects()[0]!;
+        return `${row.dataset['row']}: text at ${px(box.left)}/${px(box.top)}, row ${px(row.getBoundingClientRect().height)}`;
+      });
+      return { font: document.fonts.check('24px "Material Icons"', 'expand_more'), texts, icons };
+    });
+
+  /** The page read twice: with the icon font's request held open, and once the font has arrived. */
+  async function heldAndArrived(page: Page, css: string, body: string): Promise<[Places, Places]> {
+    let release = (): void => undefined;
+    const held = new Promise<void>((done) => (release = done));
+    const face = `@font-face { font-family: 'Material Icons'; font-weight: 400; font-display: block; src: url('${ORIGIN}/icons.woff2') format('woff2'); }`;
+    await page.route(`${ORIGIN}/**`, async (route) => {
+      if (!route.request().url().endsWith('.woff2')) {
+        // answer-untyped: the test's own page of HTML, no call of the API.
+        return route.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="en"><head><style>${face}${css}</style></head><body>${body}</body></html>` });
+      }
+      await held;
+      // answer-untyped: the icon font's file, no call of the API.
+      return route.fulfill({ contentType: 'font/woff2', body: readFileSync(join(web, 'node_modules/material-icons/iconfont/material-icons-outlined.woff2')) });
+    });
+    const asked = page.waitForRequest(`${ORIGIN}/icons.woff2`);
+    await page.goto(`${ORIGIN}/`, { waitUntil: 'domcontentloaded' });
+    await asked;
+    const before = await places(page);
+    release();
+    await page.evaluate(() => document.fonts.load('24px "Material Icons"', 'expand_more'));
+    return [before, await places(page)];
+  }
+
+  const expectStill = ([before, after]: [Places, Places]): void => {
+    expect([before.font, after.font], 'the font is held at the first reading and there at the second').toEqual([false, true]);
+    expect(before.texts).toEqual(after.texts);
+    for (const icon of [...before.icons, ...after.icons]) expect(icon).toMatch(/: 1\.00 em$/);
+  };
+
+  test('R-UI-175 an icon takes its room before its font has arrived', async ({ context }) => {
+    const page = await context.newPage();
+    const icon = (name: string): string => `<span class="material-icons" data-icon aria-hidden="true">${name}</span>`;
+    expectStill(
+      await heldAndArrived(
+        page,
+        shared(),
+        `<p data-row="text">${icon('expand_more')} <span data-text>after the icon</span></p>
+         <p data-row="button"><button type="button" class="btn">${icon('content_copy')}<span data-text>Copy</span></button></p>
+         <div data-row="flex" style="display: flex; inline-size: 8rem">${icon('unfold_more')}<span data-text>a text that takes the row</span></div>
+         <p data-row="project"><span class="quader-project-mark upstream" data-icon="before"></span> <span data-text>upstream</span></p>
+         <div data-row="strip" style="display: flex"><button type="button" class="tab-strip-fade start" data-icon="before" style="inline-size: auto; margin: 0"></button><span data-text>Versions</span></div>`,
+      ),
+    );
+    await page.close();
+  });
+
+  test('R-UI-175 an icon of the documentation takes its room before its font has arrived', async ({ context }) => {
+    const page = await context.newPage();
+    const css = compile(join(web, 'src', 'docs', 'docs.scss'), { loadPaths: [join(web, 'node_modules'), join(web, 'src', 'styles')] }).css.replace(/@font-face\s*\{[^}]*\}/g, '');
+    expectStill(
+      await heldAndArrived(
+        page,
+        css,
+        `<p data-row="text"><span class="icon" data-icon aria-hidden="true">expand_more</span> <span data-text>after the icon</span></p>
+         <div class="alert alert-note" role="note" data-row="note"><p class="alert-title" data-icon="before"><span data-text>Note</span></p><p>A token is shown once.</p></div>`,
+      ),
+    );
+    await page.close();
   });
 });
 

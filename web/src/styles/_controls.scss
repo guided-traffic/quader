@@ -4,6 +4,7 @@
 // _tokens.scss. The design language: flat controls of one height (32 px) and radius, labels above the
 // field in semibold, a primary ("confirm") button in the accent, a neutral default button, a text-only
 // tertiary button, and a solid focus outline that does not rely on colour alone (WCAG 2.4.7, 2.4.11).
+@use 'icon-box';
 
 // ---- The line a control stands on (R-UI-175, Q-UI-720) ------------------------------------------
 //
@@ -415,11 +416,14 @@ quader-copy-button.on-line {
 
   // The icon font's glyph, as `.material-icons` draws it (_icons.scss).
   &::before {
+    @include icon-box.icon-box;
+
     font-family: 'Material Icons';
     font-size: 1rem;
     font-style: normal;
     font-weight: normal;
     line-height: 1;
+    white-space: nowrap;
     font-feature-settings: 'liga';
     -webkit-font-smoothing: antialiased;
   }

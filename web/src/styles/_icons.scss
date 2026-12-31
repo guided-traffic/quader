@@ -1,5 +1,7 @@
 // Self-hosted icon font used through ligatures (Q-UI-1); no SVG icon registration. The outlined variant (owner,
 // 2026-11-06, Q-UI-128): line icons like the reference's, at the same ligature names.
+@use 'icon-box' as *;
+
 @font-face {
   font-family: 'Material Icons';
   font-style: normal;
@@ -11,6 +13,8 @@
 // The glyph of the built-in project `upstream`'s mark (Q-UI-837): an arrow pointing up of this font, drawn by a `::before` as a
 // project's initial is, so it is not part of the name of the link around it. Its size is the place's.
 @mixin project-arrow {
+  @include icon-box;
+
   content: 'arrow_upward';
   font-family: 'Material Icons';
   font-weight: normal;
@@ -25,6 +29,8 @@
 }
 
 .material-icons {
+  @include icon-box;
+
   font-family: 'Material Icons';
   font-weight: normal;
   font-style: normal;
@@ -32,7 +38,6 @@
   line-height: 1;
   letter-spacing: normal;
   text-transform: none;
-  display: inline-block;
   white-space: nowrap;
   word-wrap: normal;
   direction: ltr;

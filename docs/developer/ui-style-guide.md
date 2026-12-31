@@ -737,7 +737,7 @@ These differ from the reference on the owner's decision. Everything else that di
 | Green | A positive status only, so the badge **It's you** is blue | [Q-UI-96](../spec/api-and-ui.md#q-ui-96--cogpit-blue-as-the-primary-colour-green-only-for-positive-status) |
 | Content width | The panel's full width, the reference centres 1280 px | Owner, 2026-11-06 ([design-language.md](design-language.md#what-this-does-not-cover)) |
 | Links | Underlined in running text; in tables only under the pointer | [Q-UI-128](../spec/api-and-ui.md#q-ui-128--the-references-type-colours-and-measures), R-UI-044 |
-| Icons | Material Icons, outlined; a package format's icon is its owner's logo where allowed ([Lists](#lists)) | Owner, 2026-11-06 and 2026-11-11 |
+| Icons | Material Icons, outlined; a package format's icon is its owner's logo where allowed ([Lists](#lists)). A place that draws the icon font by a rule of its own takes the mixin `icon-box` | Owner, 2026-11-06 and 2026-11-11 |
 
 ## What does not follow this page yet
 

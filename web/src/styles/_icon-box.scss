@@ -1,0 +1,9 @@
+// The box of a glyph of the icon font: as wide as the glyph, whether the font is there or not (R-UI-175, Q-UI-104680). Until the font
+// arrives the box holds the glyph's name in another font, which is wider and stands on another baseline. `overflow: hidden` cuts the
+// name and puts the box's baseline on its bottom edge, where the icon font has its own.
+@mixin icon-box {
+  display: inline-block;
+  flex-shrink: 0;
+  inline-size: 1em;
+  overflow: hidden;
+}

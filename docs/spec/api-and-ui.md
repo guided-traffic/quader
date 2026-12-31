@@ -11236,6 +11236,11 @@ button and the name shared some height. The owner had objected to this class of 
   switch; a select; an input of one line beside its label or value; a chip, a badge, a status (an icon and its word); an avatar,
   a project's mark, a format's or a visibility level's icon, a grade's shield; a copy button; a menu's trigger. An icon is a
   glyph of the icon font. A control that holds an icon is one control: the glyph of a button is the button.
+- An icon takes the room of its glyph from the first paint on, also before the icon font has arrived: its box is as wide as its
+  font size, and what does not fit is cut. So the arrival of the font moves nothing beside or below an icon. This holds in the
+  application, on the Bastion's pages and in the documentation (`icon-box` of
+  [_icon-box.scss](../../web/src/styles/_icon-box.scss),
+  [Q-UI-104680](#q-ui-104680--an-icons-box-is-as-wide-as-its-glyph-whether-the-font-is-there-or-not)).
 - Its text is the nearest text in its row: beside it, or beside a box it stands in, up to the cell of a table or the box that lays
   out the row ([Q-UI-721](#q-ui-721--a-controls-text-is-the-nearest-text-of-its-row-found-through-the-boxes-that-lay-out-the-row)).
 - The exceptions ([Q-UI-724](#q-ui-724--the-exceptions-are-layouts-not-places-above-or-below-a-field-under-its-label-a-picture-a-mark-after-its-text-a-framed-box-a-word-that-wraps)):
@@ -11260,6 +11265,9 @@ Acceptance criteria:
   name's middle within 1 px.
 - Fixture test with the page header's own styles: its action on the heading's line at 600, 800 and 1,440 px, and the box that grew from
   the line's top found at 600 px in Chromium (`R-UI-175 the header as the app styles it …`, `make ui-layout-test`).
+- Fixture test with the application's and the documentation's own styles: with the icon font's request held open, the text after an
+  icon and the height of its row are where they are once the font has arrived
+  (`R-UI-175 an icon takes its room before its font has arrived`, `make ui-layout-test`).
 
 ### R-UI-176 · The checks of a control's line are proven on their own pages, and the render set shows every row with a control
 Priority: **MVP** · Covers: quader-only
@@ -50375,3 +50383,23 @@ speaks of. The two acts are not offered for the kind `through` alone, which a cl
 **Applied in the spec:** R-UI-240, R-BAS-9350. Code: [bastion-signs.ts](../../web/src/app/features/bastions/bastion-signs.ts), `headWarnings` of
 [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts), `acknowledgeSign` of
 [bastions-api.ts](../../web/src/app/api/bastions-api.ts). Tests: [bastion-signs.spec.ts](../../web/src/app/features/bastions/bastion-signs.spec.ts).
+
+### Q-UI-104680 · An icon's box is as wide as its glyph, whether the font is there or not
+
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until the owner objects.
+R-UI-175.
+
+Context: an icon is a word drawn as one glyph by the icon font. Without the font the word has another width and another baseline.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each place that draws the font takes one mixin: `inline-size: 1em`, `overflow: hidden`, no shrinking (chosen)** | Nothing moves, whenever the font arrives; one rule for every icon | A word whose font never arrives is cut to its first letters |
+| (b) The font is preloaded | No change of a rule | Shortens the moment and does not remove it; the file's name carries a hash the page would have to know |
+| (c) As it is | Nothing to build | The first visit's page moves when the font arrives |
+
+**Choice:** (a). The font is served by Quader itself with the page, so a font that never arrives is the exception. The height needs no
+rule: `line-height: 1` gives it in every font.
+
+**Applied in the spec:** R-UI-175. Code: [_icon-box.scss](../../web/src/styles/_icon-box.scss), taken by
+[_icons.scss](../../web/src/styles/_icons.scss), [_controls.scss](../../web/src/styles/_controls.scss) and
+[docs.scss](../../web/src/docs/docs.scss). Tests: [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts).
