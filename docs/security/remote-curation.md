@@ -325,8 +325,8 @@ sequenceDiagram
   [format-capabilities.md](../developer/format-capabilities.md#vulnerabilities); OCI before its analysis) stores it unexamined by them ([H-1727](#h-1727--content-fetched-for-examination-lies-in-the-object-store-until-it-is-discarded)).
 - It is removed by a discard, by a decline, or after the repository's days without a decision (30 by default), each journaled, so a
   restore removes it again (R-CUR-016): the replay makes the version due and queues the retention task, whose run on a worker removes it
-  while the rules still do not deliver it (Q-CUR-144); until that run the restored copy is stored and not served. What a removal takes is
-  what the version's runs recorded and the package rows link to it, and of an image's manifests and layers those only the examination
+  while the rules still do not deliver it (Q-CUR-144); until that run, which waits for the end of a deletion pause (R-HA-025), the restored
+  copy is stored and not served. What a removal takes is what the version's runs recorded and the package rows link to it, and of an image's manifests and layers those only the examination
   fetched and no client downloaded: a layer another stored image shares stays (Q-CUR-140).
 - Who removes it: the holders of `manage` and the administrator (a discard, a decline), and the task as `system:examination-cleanup`.
   A reader of the package who asks for an allow starts an examination charged to the reader's own budget, at most one per entry it opens

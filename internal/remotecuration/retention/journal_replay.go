@@ -19,7 +19,8 @@ import (
 // (a replay never deletes content, R-HA-054): it makes the subject's examination rows due, adding one for a stored version that had
 // none, and enqueues a run of the task remote-examination-cleanup, which a worker runs once the installation serves again. That run
 // evicts what is stored of each due version while the rules, as the restored and replayed state has them, still do not deliver it, and
-// leaves a delivered version (Q-CUR-144). So the replay does what the entry says and nothing else: what a rule allowed in between is
+// leaves a delivered version (Q-CUR-144). While deletions are paused, as a restore onto existing blob stores and a post-restore leave them,
+// the rows stay due and the first run after the pause does it (R-HA-025). So the replay does what the entry says and nothing else: what a rule allowed in between is
 // not removed.
 
 func init() {

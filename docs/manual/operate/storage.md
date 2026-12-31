@@ -119,24 +119,25 @@ installation still uploads.
 
 ## Download links
 
-The last section switches delivery by the object store's signed links ([Download links](../administer/download-links.md)). The page's
+The last section switches the store's signed [download links](../administer/download-links.md). The page's
 figures by API: `/api/v1/storage/…`, `/api/v1/system/storage-connections` and `/api/v1/system/encryption`
 ([Management API](../reference/api.md)).
 
 ## Unused content
 
-Five tasks give space back:
+Six tasks free space:
 
 | Task | What it removes | When |
 |---|---|---|
-| `oci-sweep` | In a local OCI repository, an image no tag reaches, 90 days after the later of losing its tag and its last pull by digest, then the layers nothing references | hourly, at most 10,000 images a run |
-| `ollama-sweep` | In a local Ollama repository, a [layer no model names any more](../formats/ollama.md#delete-a-model) | hourly |
-| `maven-sweep` | In a local Maven repository with `maven.snapshotBuildSweep` on, a superseded snapshot build unread for `maven.snapshotBuildRetentionDays` | hourly |
-| `conan-sweep` | In a local Conan repository, an upload unfinished for seven days, into the trash can | daily, 03:35 UTC |
-| `remote-cache-cleanup` | In a remote repository with `remote.cache.unusedRetentionHours` above 0, the cached files and documents no client used for that period; what the upstream dropped stays gone | daily, 03:00 UTC |
+| `oci-sweep` | Local OCI: an image no tag reaches, 90 days after the later of losing its tag and its last pull by digest, then the layers nothing references | hourly, at most 10,000 images a run |
+| `ollama-sweep` | Local Ollama: a [layer no model names any more](../formats/ollama.md#delete-a-model) | hourly |
+| `maven-sweep` | Local Maven with `maven.snapshotBuildSweep` on: a superseded snapshot build unread for `maven.snapshotBuildRetentionDays` | hourly |
+| `conan-sweep` | Local Conan: an upload unfinished for seven days, into the trash can | daily, 03:35 UTC |
+| `remote-cache-cleanup` | Remotes with `remote.cache.unusedRetentionHours` above 0: the cached files and documents no client used for that period; what the upstream dropped stays gone | daily, 03:00 UTC |
+| `remote-examination-cleanup` | Remotes: what was fetched for examination and is still not delivered after `remote.delivery.examinedRetentionDays` | daily, 04:00 UTC |
 
 The 90 days are `PUT /api/v1/settings/oci` (`untaggedManifestRetentionDays`), or `oci.untagged_manifest_retention` in the values, which
-wins; a repository may set its own. **Start with a dry run**:
+wins; a repository may set its own. **Start with a dry run** (not for remotes):
 `POST /api/v1/system/tasks/<task>/run` with `{"dryRun": true}`; `manifestsUnreachable`, `manifestsMarked`, `manifestsRemoved`,
 `buildsRemoved`, `uploadsRemoved` or `removed` say what it would do, `held` what it leaves.
 A repository's changed time holds even mid-run (`held`). `oci-sweep`'s first run only marks what no tag reaches.

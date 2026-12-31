@@ -1703,7 +1703,8 @@ CREATE INDEX remote_examinations_age ON remote_examinations (fetched_at);
   ([Q-ARCH-114060](architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)). It also drops the rows of versions the rules
   deliver now without removing anything (Q-CUR-142), and removes the request entries without an asker after
   `proxy.delivery.request_retention` (R-CUR-015). It removes content, so it is mutating: it does not run in read-only maintenance mode
-  (R-OPS-024).
+  (R-OPS-024). While deletions are paused ([ha-and-helm.md](ha-and-helm.md) R-HA-025) the run removes nothing and ends with `paused`; the
+  discards a restore replayed wait for the end of the pause.
 - **With R-STOR-045 (built on 2026-12-05):** its task leaves a file an examination row names to this rule, and counts the last use of a
   file from the latest of its last download, its storing and the creation of the repository's newest allowing rule, so an allow is a use
   and an examined file that waited for its decision is not removed just after it. The newest allow of the repository stands for the rule
@@ -6645,12 +6646,16 @@ no snapshot of the rules, and never deletes content (R-HA-054).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The handler makes the subject's examination rows due (fetched at the epoch; a stored version without a row gets one) and queues a run of `remote-examination-cleanup` in its transaction (`jobs.EnqueueTx`); the run evicts each due version the rules still do not deliver (chosen) | The retention's own removal, with the format's hooks and the rules as restored and replayed | No content deleted by the replay; one way to remove; a version a rule allowed in between stays; idempotent (a resumed replay finds the rows due: already in effect) | The content stays until a worker runs the task after the restore; it is not served meanwhile, since the rules do not deliver it |
+| (a) The handler makes the subject's examination rows due (fetched at the epoch; a stored version without a row gets one) and queues a run of `remote-examination-cleanup` in its transaction (`jobs.EnqueueTx`); the run evicts each due version the rules still do not deliver (chosen) | The retention's own removal, with the format's hooks and the rules as restored and replayed | No content deleted by the replay; one way to remove; a version a rule allowed in between stays; idempotent (a resumed replay finds the rows due: already in effect) | The content stays until a worker runs the task after the restore and after the end of a deletion pause; it is not served meanwhile, since the rules do not deliver it |
 | (b) Delete the items in the handler | At once | No wait | Without the format's hooks its rows go stale; R-HA-054 forbids a replay to delete content |
 
 **Choice:** (a). **Rationale:** the development agent would revisit it if a restore must leave no examined byte stored before it serves.
+A restore onto existing blob stores and a post-restore leave deletions paused ([ha-and-helm.md](ha-and-helm.md) R-HA-025). The queued run
+then ends with `paused` and the rows stay due: the first run after **Resume deletions**, the daily one or one started by hand, removes
+what is still not delivered. The pause holds for this task as for every other that removes stored content, so a restore can be judged
+before anything goes.
 
-**Applied in the spec:** R-CUR-016 ("Discard"); [ha-and-helm.md](ha-and-helm.md) the row of `remote.examination.discarded` in R-HA-054.
+**Applied in the spec:** R-CUR-016 ("Discard", "Removal after a time without a decision"), R-HA-025; [ha-and-helm.md](ha-and-helm.md) the row of `remote.examination.discarded` in R-HA-054.
 
 ### Q-CUR-145 · Until the catalogue is wired, an ask is not checked against the upstream
 

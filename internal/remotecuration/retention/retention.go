@@ -323,6 +323,8 @@ type CleanupResult struct {
 	Delivered int `json:"delivered"`
 	// Requests are the request entries removed after proxy.delivery.request_retention without an asker (R-CUR-015).
 	Requests int64 `json:"requests"`
+	// Paused is set when the deletion pause ended the run (ha-and-helm.md R-HA-025); the run after the pause does the rest.
+	Paused bool `json:"paused,omitempty"`
 }
 
 // cleanupBatch is the batch of the retention task (R-CUR-016: batches of 1,000).
@@ -336,7 +338,8 @@ const minRetentionDays = 1
 // repository's days) is passed and not read again in the run; a row whose version the rules deliver now goes without an eviction
 // (Q-CUR-142); a row older than its repository's days whose version they still do not deliver is discarded with the actor
 // system:examination-cleanup, each version in a transaction of its own that goes by what is stored then ([Service.stillDue]), so that a run
-// that stops keeps what it did. Then it removes the request entries without an asker after requestRetention.
+// that stops keeps what it did. While deletions are paused it ends at the first version it would remove, with Paused set (R-HA-025). At its
+// end it removes the request entries without an asker after requestRetention.
 func (s *Service) Cleanup(ctx context.Context, requestRetention time.Duration) (CleanupResult, error) {
 	var res CleanupResult
 	now := s.o.Now()
@@ -367,7 +370,7 @@ func (s *Service) Cleanup(ctx context.Context, requestRetention time.Duration) (
 			return res, err
 		}
 		for _, row := range rows {
-			if err := s.cleanupRow(ctx, row, now, &res); err != nil {
+			if err := s.cleanupRow(ctx, row, now, &res); err != nil || res.Paused {
 				return res, err
 			}
 		}
@@ -410,6 +413,10 @@ func (s *Service) cleanupRow(ctx context.Context, row q.RemoteExaminationsOlderR
 		return nil
 	}
 	return s.o.Runner.InTx(ctx, func(tx meta.Tx) error {
+		var err error
+		if res.Paused, err = deletionsPaused(ctx, tx); err != nil || res.Paused {
+			return err
+		}
 		if ok, err := s.stillDue(ctx, tx, row, repo, now); err != nil || !ok {
 			return err
 		}
@@ -424,6 +431,16 @@ func (s *Service) cleanupRow(ctx context.Context, row q.RemoteExaminationsOlderR
 		res.Files += out.Files
 		return nil
 	})
+}
+
+// deletionsPaused reads the deletion pause in the transaction of a removal (ha-and-helm.md R-HA-025).
+func deletionsPaused(ctx context.Context, tx meta.Tx) (bool, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return false, err
+	}
+	rows, err := qs.DeletionsPaused(ctx)
+	return len(rows) > 0, err
 }
 
 // pastDays says whether what was fetched for examination at fetched is older than days, the repository's own or the default for none.

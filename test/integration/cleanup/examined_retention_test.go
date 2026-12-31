@@ -8,6 +8,7 @@ import (
 	"crypto/sha1" //nolint:gosec // the blob row's sha1 column
 	"crypto/sha256"
 	"crypto/sha512"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -49,8 +50,8 @@ func (noAudit) RecordTx(context.Context, meta.Tx, audit.Event) error { return ni
 func (noAudit) Record(context.Context, audit.Event)                  {}
 
 // TestR_CUR_016_TheRemovalGoesByWhatIsStored: remote-examination-cleanup chooses a version by the replica's snapshot, and its removing
-// transaction goes by the days, the mode and the revision of the rules the repository has stored, by the version's examination row and by a
-// repository that is not being deleted. Integration, about 1 s beside the installation, three files of one byte written into the database.
+// transaction goes by the days, the mode and the revision of the rules the repository has stored, by the version's examination row, by a
+// repository that is not being deleted, and by the deletion pause (R-HA-025). Integration, about 1 s beside the installation, three files of one byte written into the database.
 func TestR_CUR_016_TheRemovalGoesByWhatIsStored(t *testing.T) {
 	e := newEnv(t)
 	loaded, err := config.Load(config.Options{Environ: e.st.Environ(), Command: config.CommandAdmin})
@@ -91,7 +92,8 @@ func TestR_CUR_016_TheRemovalGoesByWhatIsStored(t *testing.T) {
 		}
 	}
 	// run examines the versions of the package widget anew, the first one the longest ago, runs the clean-up with the snapshot, and answers
-	// the files handed to the remover and the versions whose row is left.
+	// the files handed to the remover and the versions whose row is left; last is the run's result as its job records it.
+	last := ""
 	run := func(t *testing.T, during func(), versions ...string) (paths, left []string) {
 		t.Helper()
 		e := e.at(t)
@@ -116,6 +118,11 @@ func TestR_CUR_016_TheRemovalGoesByWhatIsStored(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		raw, err := json.Marshal(res)
+		if err != nil {
+			t.Fatal(err)
+		}
+		last = string(raw)
 		if res.Discarded != len(noted.paths) || res.Files != len(noted.paths) {
 			t.Errorf("the run counts %+v, and %d files were handed to the remover", res, len(noted.paths))
 		}
@@ -159,6 +166,22 @@ func TestR_CUR_016_TheRemovalGoesByWhatIsStored(t *testing.T) {
 		e.st.Exec(`UPDATE repositories SET delivery_rules_revision = delivery_rules_revision - 1 WHERE key = 'npm-exam'`)
 		paths, left = run(t, nil, "1.0.0")
 		want(t, paths, left, []string{"widget/1.0.0"}, nil)
+	})
+	t.Run("R-HA-025 while deletions are paused nothing is removed, and the run says so", func(t *testing.T) {
+		e := e.at(t)
+		e.st.Exec(`INSERT INTO system_state (key, value) VALUES ('deletions_paused_at', to_jsonb(now()::text))
+			ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
+		paths, left := run(t, nil, "1.0.0", "2.0.0")
+		want(t, paths, left, nil, []string{"1.0.0", "2.0.0"})
+		if !strings.Contains(last, `"paused":true`) {
+			t.Errorf("the result of a run while deletions are paused: %s", last)
+		}
+		e.st.Exec(`DELETE FROM system_state WHERE key = 'deletions_paused_at'`)
+		paths, left = run(t, nil, "1.0.0")
+		want(t, paths, left, []string{"widget/1.0.0"}, nil)
+		if strings.Contains(last, "paused") {
+			t.Errorf("the result of a run after the pause: %s", last)
+		}
 	})
 	t.Run("a repository marked for deletion is left to its deletion", func(t *testing.T) {
 		e := e.at(t)

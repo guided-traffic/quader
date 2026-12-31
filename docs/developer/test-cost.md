@@ -11985,3 +11985,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `upstream` | two more assertions, in `TestR_REPO_067_Reconcile` and beside the confirmed terms | none | none | none |
 
 No client and no end-to-end case. With 25 formats the same.
+
+## 722. What the deletion pause in the removal of examined versions adds (SRF-EXAMINEDPAUSE-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `cleanup` | one step in `TestR_CUR_016_TheRemovalGoesByWhatIsStored`: two runs of the clean-up, one while deletions are paused | below 0.1 s | none more | none measurable |
+
+No client and no end-to-end case. With 25 formats the same.
