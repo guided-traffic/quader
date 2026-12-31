@@ -4497,6 +4497,7 @@ export interface paths {
          *     answers `409 already_exists`. The configuration, the audit event and the change-log row are one
          *     transaction, so the repository is usable on every replica as soon as this answers
          *     (R-API-052). The body of the answer is the stored document plus `warnings`.
+         *     A project holds at most 1,000 repositories; the next create answers `409 repository_limit_reached` (Q-REPO-121430).
          *
          *     The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
          *     present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
@@ -4546,8 +4547,8 @@ export interface paths {
          *     (R-REPO-009); the local and remote repositories are created first, so a virtual repository's members may be repositories of
          *     the same batch wherever they stand in it. More entries than `repositories.batch_limit` answer `400 batch_too_large`. A refused
          *     entry creates nothing: the answer has the status and code of the first refused entry, and `errors` points into every refused
-         *     entry (`/repositories/2/format`; `/repositories/2` itself for a refusal without a field, such as `409 already_exists`,
-         *     Q-API-542), up to one whose shadowing check would ask a remote member: a batch refused by then ends there, and the entries
+         *     entry (`/repositories/2/format`; `/repositories/2` itself for a refusal without a field, such as `409 already_exists` or
+         *     `409 repository_limit_reached`, Q-API-542), up to one whose shadowing check would ask a remote member: a batch refused by then ends there, and the entries
          *     behind it are not evaluated (R-REPO-048). An entry whose change shadows names answers `409 shadowing_unconfirmed` for that entry at once, its pointer in
          *     `errors`; `confirmShadowing` takes its `confirmation` under the entry's key (R-REPO-048). The answer is the stored documents
          *     in request order. An entry that names a higher level or a Bastion needs a recent sign-in of a session, as its single create does.
@@ -4668,7 +4669,8 @@ export interface paths {
          *     decides the virtual repository's `members` and `deployTarget`; a part that names them, or another class or format, is `422`.
          *     Each part passes the checks, the audit event and the change-log row of a create (R-REPO-009). A refused part creates nothing:
          *     the answer has the status and code of the first refused part, and `errors` points into each refused part (`/remote/remote/url`,
-         *     `/virtual/key`; a taken key is `409 already_exists` at the part's key, Q-API-552). A format without local, remote or virtual
+         *     `/virtual/key`; a taken key is `409 already_exists` at the part's key, Q-API-552; a part past the 1,000 repositories of a
+         *     project is `409 repository_limit_reached` at the part, Q-REPO-121430). A format without local, remote or virtual
          *     repositories is `422` at `/format`; the project `upstream` answers `409 managed_by_product`.
          */
         post: operations["quickSetupRepositories"];
@@ -4923,7 +4925,8 @@ export interface paths {
          *     both projects, is refused as well while a key selector of a global policy names the repository (kind
          *     `global_policy`, Q-REPO-232): that grant is held by the repository's ID and would follow it into the target
          *     project, whose other Owners cannot remove it; an administrator of Quader moves it or removes the selector. It is refused with `409 already_exists` when the target project has a repository with the key,
-         *     also one being deleted. A target equal to the source changes nothing and answers `200` with the repository as it is. The move needs no
+         *     also one being deleted, and with `409 repository_limit_reached` when the target project holds 1,000 repositories (Q-REPO-121430).
+         *     A target equal to the source changes nothing and answers `200` with the repository as it is. The move needs no
          *     `If-Match`: the path names the source. It records `repository.moved` in the source project and `repository.moved_in` in the target project (Q-REPO-233), notifies `authz`
          *     and `repo_config`, and moves the repository's `ETag`. The caller holds `repositories:write-config`, or is an
          *     Owner of both projects: a target project the caller is no member of answers `404`, one where its role is

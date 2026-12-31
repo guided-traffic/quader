@@ -45,8 +45,8 @@ Users and groups are members, each with one role. Each role holds what the role 
 
 On a virtual repository a role gives `read` and `manage`; a publish through it is decided on its deployment target.
 
-- A user's role is the highest of its own membership and its groups'. To a non-member the project answers `404`, like one that
-  does not exist, unless a visibility level or a policy admits it; a member whose role is too low gets `403`.
+- A user's role is the highest of its own membership and its groups'. To a non-member the project answers `404` unless a
+  visibility level or a policy admits it; a member whose role is too low gets `403`.
 - A role acts through the member's browser session and personal tokens. An Owner administers only through a session or a token with
   the administrator scope; through any other token it acts as a Maintainer.
 - A service account, a CI mapping, `anonymous`, `authenticated` and a group every user joins are never members
@@ -88,7 +88,7 @@ An Owner without `repositories:write-config` sets up remote repositories, but se
 
 ## Move a repository to another project
 
-In the repository's settings, **Advanced › Move to another project**: choose the **Target project** and select **Move repository**.
+In the repository's settings, **Advanced › Move to another project**: choose the **Target project**, then **Move repository**.
 
 - An Owner moves only between projects it owns; an administrator or a holder of `repositories:write-config` moves anywhere. It needs a
   recent sign-in.
@@ -96,7 +96,8 @@ In the repository's settings, **Advanced › Move to another project**: choose t
   every client. Content, owners, findings, mirror state and the repository's service accounts go along.
 - The source project's roles and policies stop reaching it. A global policy that names it follows; a pattern such as `web/*` does not.
 - While something of the source project names it (a virtual repository, a policy, a CI mapping's inline grant), the move answers
-  `409 repository_in_use` with the list in `references`. Remove them first; nothing is rewritten.
+  `409 repository_in_use` with the list in `references`: remove them first.
+- A project holds at most 1,000 repositories (`409 repository_limit_reached`).
 
 ## Policies and service accounts of a project
 

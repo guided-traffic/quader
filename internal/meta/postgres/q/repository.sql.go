@@ -9,6 +9,18 @@ import (
 	"context"
 )
 
+const countProjectRepositories = `-- name: CountProjectRepositories :one
+SELECT count(*)::bigint FROM repositories WHERE project_id = $1::text::uuid AND lifecycle = 'active'
+`
+
+// The active repositories of a project, for its bound (Q-REPO-121430); one being deleted is not counted, so its place is free at once.
+func (q *Queries) CountProjectRepositories(ctx context.Context, projectID string) (int64, error) {
+	row := q.db.QueryRow(ctx, countProjectRepositories, projectID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countRepositoryItems = `-- name: CountRepositoryItems :one
 SELECT count(*)::bigint FROM items WHERE repo_id = $1::bigint
 `

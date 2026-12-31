@@ -5543,6 +5543,7 @@ type ClientInterface interface {
 	// answers `409 already_exists`. The configuration, the audit event and the change-log row are one
 	// transaction, so the repository is usable on every replica as soon as this answers
 	// (R-API-052). The body of the answer is the stored document plus `warnings`.
+	// A project holds at most 1,000 repositories; the next create answers `409 repository_limit_reached` (Q-REPO-121430).
 	//
 	// The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
 	// present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
@@ -5580,6 +5581,7 @@ type ClientInterface interface {
 	// answers `409 already_exists`. The configuration, the audit event and the change-log row are one
 	// transaction, so the repository is usable on every replica as soon as this answers
 	// (R-API-052). The body of the answer is the stored document plus `warnings`.
+	// A project holds at most 1,000 repositories; the next create answers `409 repository_limit_reached` (Q-REPO-121430).
 	//
 	// The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
 	// present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
@@ -6570,6 +6572,7 @@ func (c *Client) PatchProjectPermissionPolicyWithApplicationMergePatchPlusJSONBo
 // answers `409 already_exists`. The configuration, the audit event and the change-log row are one
 // transaction, so the repository is usable on every replica as soon as this answers
 // (R-API-052). The body of the answer is the stored document plus `warnings`.
+// A project holds at most 1,000 repositories; the next create answers `409 repository_limit_reached` (Q-REPO-121430).
 //
 // The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
 // present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
@@ -6617,6 +6620,7 @@ func (c *Client) CreateProjectRepositoryWithBody(ctx context.Context, projectKey
 // answers `409 already_exists`. The configuration, the audit event and the change-log row are one
 // transaction, so the repository is usable on every replica as soon as this answers
 // (R-API-052). The body of the answer is the stored document plus `warnings`.
+// A project holds at most 1,000 repositories; the next create answers `409 repository_limit_reached` (Q-REPO-121430).
 //
 // The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
 // present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
@@ -9433,6 +9437,7 @@ type ClientWithResponsesInterface interface {
 	// answers `409 already_exists`. The configuration, the audit event and the change-log row are one
 	// transaction, so the repository is usable on every replica as soon as this answers
 	// (R-API-052). The body of the answer is the stored document plus `warnings`.
+	// A project holds at most 1,000 repositories; the next create answers `409 repository_limit_reached` (Q-REPO-121430).
 	//
 	// The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
 	// present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
@@ -9470,6 +9475,7 @@ type ClientWithResponsesInterface interface {
 	// answers `409 already_exists`. The configuration, the audit event and the change-log row are one
 	// transaction, so the repository is usable on every replica as soon as this answers
 	// (R-API-052). The body of the answer is the stored document plus `warnings`.
+	// A project holds at most 1,000 repositories; the next create answers `409 repository_limit_reached` (Q-REPO-121430).
 	//
 	// The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
 	// present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
@@ -14803,6 +14809,7 @@ func (c *ClientWithResponses) PatchProjectPermissionPolicyWithApplicationMergePa
 // answers `409 already_exists`. The configuration, the audit event and the change-log row are one
 // transaction, so the repository is usable on every replica as soon as this answers
 // (R-API-052). The body of the answer is the stored document plus `warnings`.
+// A project holds at most 1,000 repositories; the next create answers `409 repository_limit_reached` (Q-REPO-121430).
 //
 // The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
 // present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
@@ -14846,6 +14853,7 @@ func (c *ClientWithResponses) CreateProjectRepositoryWithBodyWithResponse(ctx co
 // answers `409 already_exists`. The configuration, the audit event and the change-log row are one
 // transaction, so the repository is usable on every replica as soon as this answers
 // (R-API-052). The body of the answer is the stored document plus `warnings`.
+// A project holds at most 1,000 repositories; the next create answers `409 repository_limit_reached` (Q-REPO-121430).
 //
 // The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
 // present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a

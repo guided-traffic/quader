@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -23,6 +24,26 @@ func lockProject(ctx context.Context, qs *q.Queries, project string) (id, level 
 		return "", "", errs.E(errs.NotFound, errs.CodeNotFound, "The project does not exist.")
 	}
 	return rows[0].ID, rows[0].Visibility, nil
+}
+
+// MaxProjectRepositories is how many active repositories a project holds (R-REPO-009, Q-REPO-121430): the number of its
+// service accounts, bounded as they and its policies are.
+const MaxProjectRepositories = 1000
+
+// CheckProjectLimit is the 409 of a project that holds more than MaxProjectRepositories with the repository the caller just created in
+// it or moved into it; the refusal rolls the write back. movedInto is the key of a move's target project, empty for a create. A
+// create locks the project FOR SHARE alone, so creates at the same moment do not see each other and may pass the bound by their number.
+func CheckProjectLimit(ctx context.Context, qs *q.Queries, projectID, movedInto string) error {
+	n, err := qs.CountProjectRepositories(ctx, projectID)
+	if err != nil || n <= MaxProjectRepositories {
+		return err
+	}
+	project, helps := "The project", "Delete one first, or use another project."
+	if movedInto != "" {
+		project, helps = fmt.Sprintf("The project %q", movedInto), "Delete one there first."
+	}
+	return errs.E(errs.Conflict, errs.CodeRepositoryLimitReached,
+		fmt.Sprintf("%s holds %d repositories; %d is the most. %s", project, n-1, MaxProjectRepositories, helps))
 }
 
 // projectKeys maps the id of every project to its key.

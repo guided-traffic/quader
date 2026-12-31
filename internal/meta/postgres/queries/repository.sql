@@ -168,6 +168,10 @@ SELECT id::text AS id, key FROM project;
 -- waits for this transaction, so the new repository is counted or the project is gone.
 SELECT id::text AS id, key, visibility FROM project WHERE key = sqlc.arg(key)::text FOR SHARE;
 
+-- name: CountProjectRepositories :one
+-- The active repositories of a project, for its bound (Q-REPO-121430); one being deleted is not counted, so its place is free at once.
+SELECT count(*)::bigint FROM repositories WHERE project_id = sqlc.arg(project_id)::text::uuid AND lifecycle = 'active';
+
 -- name: RepositoryProjectLevel :many
 -- The project a new repository's defaults are read for (R-REPO-063): its id, key and level, without a lock, because the read
 -- writes nothing.

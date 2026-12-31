@@ -247,7 +247,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>161 codes</summary>
+<summary>162 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -370,6 +370,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `reindex_running` | **Reindex running.** A rebuild of the repository's derived metadata is queued or running; the detail names the job. |
 | `repository_enabled` | **Repository enabled.** The cache of a remote repository is deleted only while the repository is disabled, a well-known registry while it is switched off: a repository that serves fetches what a client asks for again. Disable it first. |
 | `repository_in_use` | **Repository in use.** An object of the project still references the repository: a virtual repository's members, pin rules or deployment target, a project policy, or a CI mapping. Remove the references, then move it. |
+| `repository_limit_reached` | **Repository limit reached.** The project holds 1,000 repositories, the most a project holds; delete one first, or use another project. |
 | `repository_not_distributed` | **Repository not distributed.** The Bastion named for the client setup does not distribute the repository, so it would refuse every read of it; the project's Owner chooses the Bastion in the repository's settings first. |
 | `repository_referenced` | **Repository referenced.** Virtual repositories list this repository as a member or deployment target; delete with detach=true or remove the references first. |
 | `role_binding_managed_by_configuration` | **Role binding managed by the Helm configuration.** The binding is declared in config.authz.role\_bindings of the Helm configuration and is applied by quader migrate; remove it there. |

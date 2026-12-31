@@ -182,4 +182,27 @@ func TestR_REPO_060_MoveARepository(t *testing.T) {
 			t.Fatalf("an Owner's move under a pattern: %d %v", status, body)
 		}
 	})
+	// The target is filled with rows of a few bytes, the count being the point (Q-REPO-121430), and without the trigger that reads the
+	// whole project once per row.
+	t.Run("R-REPO-060 a project that holds 1,000 repositories takes no other, and one leaves it", func(t *testing.T) {
+		f := f.at(t)
+		f.e.Exec(`ALTER TABLE repositories DISABLE TRIGGER repositories_within_project;
+		          INSERT INTO repositories (key, class, format, config, project_id)
+		          SELECT 'fill-' || g, 'local', 'npm', '{}'::jsonb, p.id FROM project p, generate_series(1, 999) g WHERE p.key = 'web';
+		          ALTER TABLE repositories ENABLE TRIGGER repositories_within_project`) // beside npm-all
+		version := f.configVersion(id)
+		status, body, code := move(f.admin.Name, "mobile/repositories/npm-libs", "web")
+		if want := `The project "web" holds 1000 repositories; 1000 is the most. Delete one there first.`; status != 409 ||
+			code != "repository_limit_reached" || body["detail"] != want {
+			t.Fatalf("%d %s %v", status, code, body)
+		}
+		if f.projectOfRepo(id) != "mobile" || f.configVersion(id) != version {
+			t.Error("the refused move changed the repository")
+		}
+		for _, m := range [][2]string{{"web/repositories/fill-1", "mobile"}, {"mobile/repositories/npm-libs", "web"}} {
+			if status, body, _ := move(f.admin.Name, m[0], m[1]); status != 200 {
+				t.Errorf("%s to %s: %d %v", m[0], m[1], status, body)
+			}
+		}
+	})
 }

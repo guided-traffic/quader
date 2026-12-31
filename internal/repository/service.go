@@ -427,6 +427,9 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 		return Stored{}, errs.E(errs.Conflict, errs.CodeAlreadyExists,
 			"The project "+strconv.Quote(project)+" has a repository with the key "+strconv.Quote(d.Key)+", or one that is still being deleted; a key stays taken until the deletion job completes.")
 	}
+	if err := CheckProjectLimit(ctx, qs, projectID, ""); err != nil {
+		return Stored{}, err
+	}
 	if err := managed.MarkTx(ctx, qs, managed.Repository(strconv.FormatInt(rows[0].ID, 10))); err != nil {
 		return Stored{}, err
 	}

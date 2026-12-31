@@ -117,6 +117,8 @@ export function describeProblem(error: ApiError): ProblemText {
     // >>> M1 ui-a
     case 'repository_not_found':
       return known($localize`:@@problem.repository_not_found:This repository does not exist, or you may not see it.`);
+    case 'repository_limit_reached':
+      return known($localize`:@@problem.repository_limit_reached:The project holds 1,000\u00a0repositories, the most a project can hold. Delete one first, or use another project.`);
     case 'repository_disabled':
       return known($localize`:@@problem.repository_disabled:This repository is disabled.`);
     case 'repository_enabled':

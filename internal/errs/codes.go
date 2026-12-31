@@ -231,6 +231,10 @@ const CodeExternalCannotIssue = "external_cannot_issue"
 // (authz.maxProjectPolicies, maxProjectPatterns; authorization.md R-AUTHZ-021).
 const CodePolicyLimitReached = "policy_limit_reached"
 
+// CodeRepositoryLimitReached: a create or a move would take a project past the most repositories a project holds
+// (repository.MaxProjectRepositories; repositories-and-proxy.md R-REPO-009, R-REPO-060).
+const CodeRepositoryLimitReached = "repository_limit_reached"
+
 // <<< M1 authz
 //
 // >>> M5a projects
@@ -1645,6 +1649,7 @@ var registry = []CodeInfo{
 	{CodeInvalidPattern, Unprocessable, "Invalid pattern or selector", "A package-name pattern, path pattern or repository selector has invalid syntax or exceeds the limits of R-AUTHZ-005."},
 	{CodeRoleBindingManagedByConfiguration, Conflict, "Role binding managed by the Helm configuration", "The binding is declared in config.authz.role_bindings of the Helm configuration and is applied by quader migrate; remove it there."},
 	{CodePolicyLimitReached, Conflict, "Policy limit reached", "A project holds at most 500 permission policies, with at most 5,000 package and path patterns in all of them together. Delete a policy, or merge patterns, first."},
+	{CodeRepositoryLimitReached, Conflict, "Repository limit reached", "The project holds 1,000 repositories, the most a project holds; delete one first, or use another project."},
 	{CodeExternalCannotIssue, Forbidden, "External users issue no credentials", "An external user issues no technical token, no new secret of one and no CI mapping: what it issued could read every internal repository, which the user does not read. An Owner or an administrator who is not external issues it."},
 	// <<< M1 authz
 	//

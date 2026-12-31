@@ -530,11 +530,14 @@ Priority: **MVP** · Covers: REPO-053, RMT-002, API-052
 |---|---|
 | Request | `POST /api/v1/projects/{projectKey}/repositories`, body: the configuration document; omitted settings take their defaults, format defaults included |
 | Success | 201, `Location: /api/v1/projects/<projectKey>/repositories/<key>`, `ETag: "<config_version>"`, body: the stored document as R-REPO-010 returns it, plus `warnings` |
-| Errors | 400 `malformed_request`; 401; 403; 404 for a project that does not exist or that the caller cannot see; 409 `already_exists` (the key is taken in the project); 422 (R-REPO-008); 503 `change_in_progress` with `Retry-After`, as an update (R-REPO-011) |
+| Errors | 400 `malformed_request`; 401; 403; 404 for a project that does not exist or that the caller cannot see; 409 `already_exists` (the key is taken in the project); 409 `repository_limit_reached` (the project is full); 422 (R-REPO-008); 503 `change_in_progress` with `Retry-After`, as an update (R-REPO-011) |
 | Permission | `repositories:write-config`, or the role `owner` in the project ([R-AUTHZ-026](authorization.md), Q-AUTHZ-173) |
 
 - Create is never an upsert. Configuration, relational rows, sealed secrets and the audit event are
   written in one transaction.
+- A project holds at most 1,000 repositories; the next create, also one of a batch (R-REPO-014) or of a quick setup (R-REPO-015),
+  answers 409 `repository_limit_reached` and says what helps. A repository being deleted is not counted
+  ([Q-REPO-121430](#q-repo-121430--a-project-holds-at-most-1000-repositories)).
 - A format's data port may add rows in that transaction: the repository service runs the creation hook the composition root
   registered for the format, after the repository row and before the audit event, and its error rolls the creation back (a Debian
   local or virtual repository gets its first signing key this way, through the custody of every format that declares keys
@@ -865,7 +868,7 @@ operation of its own ([Q-REPO-217](#q-repo-217--a-repository-moves-to-another-pr
 |---|---|
 | Request | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/move`, body `{"project": "<target project key>"}`; no `If-Match`: the path names the source |
 | Success | 200, `Location: /api/v1/projects/<target>/repositories/<repoKey>`, the new `ETag`, `Quader-Authz-Epoch`; body: the document as R-REPO-010 returns it at the new address |
-| Errors | 400 `malformed_request`; 401; 403; 404 for a source repository or a target project the caller cannot see; 409 `repository_in_use` naming the objects of the source project that name the repository in the problem member `references`, `[{"kind": "virtual_member", "name": "npm-all"}]`; 409 `already_exists` when the target project has the key, also for a repository being deleted there; 409 managed by configuration as code ([R-OPS-029](operations-and-observability.md)); 409 `managed_by_product` when the source or the target is the project `upstream` (R-REPO-069); 503 `repository_busy` with `Retry-After` when the writes open in the repository did not end in time ([Q-ARCH-48850](architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)) |
+| Errors | 400 `malformed_request`; 401; 403; 404 for a source repository or a target project the caller cannot see; 409 `repository_in_use` naming the objects of the source project that name the repository in the problem member `references`, `[{"kind": "virtual_member", "name": "npm-all"}]`; 409 `already_exists` when the target project has the key, also for a repository being deleted there; 409 `repository_limit_reached` when the target project holds 1,000 repositories ([Q-REPO-121430](#q-repo-121430--a-project-holds-at-most-1000-repositories)); 409 managed by configuration as code ([R-OPS-029](operations-and-observability.md)); 409 `managed_by_product` when the source or the target is the project `upstream` (R-REPO-069); 503 `repository_busy` with `Retry-After` when the writes open in the repository did not end in time ([Q-ARCH-48850](architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)) |
 | Permission | `repositories:write-config`, or the role `owner` in both the source and the target project ([authorization.md](authorization.md) R-AUTHZ-026); recent authentication ([api-and-ui.md](api-and-ui.md) R-API-007) |
 
 - **Only while nothing of the source project names it.** The move is refused with 409 `repository_in_use` while a virtual
@@ -946,6 +949,8 @@ Acceptance criteria:
 - While the virtual repository `npm-all` of `web` lists `npm-libs`, the move answers 409 `repository_in_use` naming
   `npm-all` and changes nothing; after the member is removed it succeeds.
 - With `mobile/npm-libs` in place the move answers 409 `already_exists`.
+- With 1,000 repositories in `mobile` the move answers 409 `repository_limit_reached` and `web/npm-libs` stays where it is; a
+  repository of `mobile` still moves to `web`.
 - An Owner of `web` with the role `developer` in `mobile` gets 403; one that is no member of `mobile` gets 404.
 - A global policy with the key selector `web/npm-libs` reads back `mobile/npm-libs` after the move and keeps granting.
 
@@ -15768,6 +15773,38 @@ Context: a remote whose provider attaches terms runs for years; the audit log ke
 send it, and nothing decides by it. It names the preset it was given for, also after the address moved to another host, and stays with a
 repository that moves to another project. A deleted account takes its name along; the version and the time stay. Who confirmed is told as
 Q-API-652 tells who changed a signing key.
+
+### Q-REPO-121430 · A project holds at most 1,000 repositories
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-REPOCOUNT-1) — selected from the options below; it stands until the
+owner objects. **Built:** `CheckProjectLimit` of [project.go](../../internal/repository/project.go), called by every create (`createTx`)
+and by the move ([move.go](../../internal/project/move.go)). Tests: `TestR_REPO_009_AProjectHoldsAtMost1000Repositories` (integration
+`repository`), the last case of `TestR_REPO_060_MoveARepository` (integration `projects`),
+`TestR_REPO_009_TheDeclaredRepositoriesFitTheirProject` (unit).
+
+Context: the repositories of a project are bounded as its service accounts (Q-AUTH-2030) and its policies (Q-AUTHZ-1220) are.
+
+| The number | For | Against |
+|---|---|---|
+| (a) 1,000 (chosen) | The number of the service accounts, those of the repositories included; about seven times a project that uses every one of 25 formats with six repositories each; two requests read a project whole | A team that wants a repository per branch reaches it, and takes another project |
+| (b) 2,000 | More room | Nothing else of a project is 2,000, and the accounts end at 1,000 |
+| (c) 500 | One request reads a project whole | Too near to a large project |
+| (d) A configuration key | An administrator decides | A setting nobody asked for; the other bounds are constants |
+
+| The move into a full project | For | Against |
+|---|---|---|
+| (a) Refused (chosen) | What moves is what is counted, so the bound holds on both ways into a project | Unlike the service accounts, which come along with their repository |
+| (b) Passes | As the accounts | The bound does not hold |
+
+| What is counted | For | Against |
+|---|---|---|
+| (a) The repositories that are not being deleted (chosen) | A deletion frees the place at once | The project's page counts those being deleted too, so for a while it may show more than 1,000 |
+| (b) Every one | One number everywhere | After a deletion the next create is refused until its job ends |
+
+**Choice:** (a) of each. The count runs in the transaction of the create or the move, after the refusal of a taken key; writes at the same
+moment may pass the bound by their number, as the accounts. A project that holds more keeps its repositories and works on. The project
+`upstream` has no exemption: what the product declares there is far below.
+**Applied in the spec:** R-REPO-009, R-REPO-060.
 
 ### Q-REPO-653 · Switch all on leaves a repository with terms off; a batch confirms by key
 

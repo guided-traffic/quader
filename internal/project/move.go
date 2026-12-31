@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The move of a repository to another project (R-REPO-060, Q-REPO-217). The repository keeps its ID, its
@@ -69,7 +70,8 @@ const opMoved = "moved"
 // that does not exist; 409 repository_in_use with the member `references` while an object of the source
 // project names the repository, or the repository is virtual and has members or a deployment target, and,
 // for a restricted caller, while a key selector of a global policy names it (Q-REPO-232); 409
-// already_exists when the target project holds the key, also by a repository being deleted. The caller
+// already_exists when the target project holds the key, also by a repository being deleted; 409
+// repository_limit_reached when it holds as many repositories as a project may (Q-REPO-121430). The caller
 // decided before that the actor may move it: repositories:write-config, or Owner of both projects, which
 // is restricted.
 func (s *service) MoveRepository(ctx context.Context, actor authz.Subject, from qname.Repo, toProject string, restricted bool) (qname.Repo, int64, error) {
@@ -144,6 +146,9 @@ func (s *service) MoveRepository(ctx context.Context, actor authz.Subject, from 
 		}
 		if len(versions) == 0 {
 			return errs.E(errs.NotFound, errs.CodeNotFound, fmt.Sprintf("The repository %q does not exist.", from.String()))
+		}
+		if err := repository.CheckProjectLimit(ctx, qs, toID, toProject); err != nil {
+			return err
 		}
 		id := strconv.FormatInt(repo.ID, 10)
 		// The repository's service accounts move with it (R-AUTH-046, Q-AUTHZ-297): renamed <target>/<repoKey>/<name> and of the

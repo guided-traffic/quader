@@ -10986,3 +10986,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Render | `repository-remote-terms`, at two widths | locally with the other renders | a remote the seed has | none |
 
 No client and no end-to-end case. With 25 formats the same.
+
+## 636. What the bound on a project's repositories adds (SRF-REPOCOUNT-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/wellknown` | `TestR_REPO_009_TheDeclaredRepositoriesFitTheirProject` | under 1 ms | none | none measurable |
+| Integration, `repository` | `TestR_REPO_009_AProjectHoldsAtMost1000Repositories`: create, quick setup, batch and a delete at the bound | 0.4 s | 1,003 rows of a few bytes | `integration` 0.4 s |
+| Integration, `projects` | the last case of `TestR_REPO_060_MoveARepository` | 0.1 s | 999 rows of a few bytes | `integration` 0.1 s |
+
+The count is the point, so the project is filled to it, in one statement and without the trigger that reads the whole project once per
+row: with it the same fill takes 2.9 s. No client and no end-to-end case. With 25 formats the same.
