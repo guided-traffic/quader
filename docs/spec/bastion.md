@@ -2149,7 +2149,7 @@ The Bastion produces only these answers itself; every other body comes from the 
   minutes and to whole minutes from there, as the main installation's refusals are ([usage-and-limits.md](usage-and-limits.md)
   Q-LIM-291). The `detail` (the `message` below `/v2/`) names that wait in words ("Too many requests from this address. Try again in 15
   minutes."); `Retry-After` and the `RateLimit` field's `t` carry it, but at most the longest wait the format of the request tells its
-  clients (`retryAfterMaxSeconds` of the handshake's format table, R-BAS-057): NuGet and Ansible Galaxy 30 s, every other format the
+  clients (`retryAfterMaxSeconds` of the handshake's format table, R-BAS-057): NuGet, Ansible Galaxy and Conan 30 s, every other format the
   whole wait. Every other `Retry-After` of the Bastion's own (`unavailable` 30 s, `busy` 1 s) is held to the same cap.
 
 **What a forward relays** (W-35's P8, built on 2026-11-26, [R-BAS-114](#r-bas-114--a-forwards-problems-name-nothing-of-the-main-installation)).
@@ -4643,8 +4643,8 @@ The contract a format keeps so that every Bastion serves it without a decision o
   the four headers of R-BAS-053, the ClamAV definitions and Ansible Galaxy `503` (Galaxy since E15,
   [Q-BAS-451](#q-bas-451--ansible-galaxy-answers-a-rate-limit-503-because-ansible-galaxy-does-not-survive-the-retry-of-a-429)). A second addition
   ([ADR-299](../decisions.md#adr-299--the-longest-wait-a-formats-client-is-told-is-a-fact-of-the-format)): `RetryAfterMax time.Duration`
-  (0 or whole seconds) with `BastionFacts.CapRetryAfter`, the longest wait the format's clients are told (R-BAS-091). NuGet and Ansible
-  Galaxy declare 30 s, the `maxRetryAfter` of their `WriteError`; npm, OCI, Debian and the ClamAV definitions declare none. npm declares
+  (0 or whole seconds) with `BastionFacts.CapRetryAfter`, the longest wait the format's clients are told (R-BAS-091). NuGet, Ansible
+  Galaxy and Conan declare 30 s, the `maxRetryAfter` of their `WriteError`; npm, OCI, Debian and the ClamAV definitions declare none. npm declares
   the replay header `Npm-Notice` (2026-11-26, R-BAS-099 row 5), NuGet `X-Nuget-Warning` (the day's findings of 2026-11-26, batch B:
   `dotnet` prints it for a refused download, Q-SIG-241, and its text is the forward's since W-35's P8, R-BAS-114).
 - **Kit check 19** (`checks_bastion.go` of the conformance kit): over every content case, the duties above marked "kit check 19"; a
@@ -4696,6 +4696,7 @@ refusals (R-BAS-035 to R-BAS-037) told them the whole wait, a block's 15 minutes
 | OCI | the whole wait | formats/oci.md R-OCI-008: `Retry-After` is never cut, a client told 60 s for a wait of six hours retries into the same refusal; docker exits at a `429` whatever it says, podman waits it |
 | Debian | the whole wait | `WriteError` cuts nothing; APT prints the status line (the manual's table of the clients); whether APT waits a `Retry-After` is not verified |
 | Ansible Galaxy | 30 s | `maxRetryAfter` of its `WriteError` (formats/ansible.md R-ANS-007): the client counts the wait against its own timeout |
+| Conan | 30 s | `maxRetryAfter` of its `WriteError` (formats/conan.md R-CONAN-010, [Q-CONAN-20230](formats/conan.md#q-conan-20230--a-conan-client-is-told-to-wait-at-most-30-seconds)): the client prints nothing while it waits, and the refusal's sentence once it gives up |
 | generic (`/files/`) | the whole wait | no routes and no entry in the table, so a Bastion takes the table's default; the main installation's problem details cut nothing; `curl --retry` waits what it says |
 | ClamAV definitions | the whole wait | a rate limit is `503` (R-CLAMAV-005), which `freshclam` counts as a failed attempt without reading `Retry-After`, so the value reaches no schedule |
 
@@ -4709,12 +4710,12 @@ refusals (R-BAS-035 to R-BAS-037) told them the whole wait, a block's 15 minutes
 Acceptance criteria:
 
 - Unit (`internal/bastion/engine`, milliseconds): a block, a request limit and a failed-authentication timeout of 15 minutes answer
-  `Retry-After: 30` and `t=30` on NuGet's and Galaxy's paths, `900` on npm's and OCI's, and "15 minutes" in every detail
+  `Retry-After: 30` and `t=30` on NuGet's, Galaxy's and Conan's paths, `900` on npm's and OCI's, and "15 minutes" in every detail
   (`TestR_BAS_091_TheBastionsOwnRefusalsKeepTheFormatsLongestWait`); the wait is rounded once (`TestR_BAS_029_ARefusalNamesOneWait`).
 - Kit (every format, milliseconds): check 19 holds `WriteError` to the declaration; the `testformat` defects `CapsRetryAfterUndeclared`
   and `DeclaresRetryAfterCap` fail it (`TestR_BAS_058_KitCheck19`'s table in `testformat`).
-- Unit (`internal/api/v1`, `internal/bastion/iface`, `internal/formats/catalog`): the handshake's table carries 30 for NuGet and Ansible
-  Galaxy and 0 for every other format, equal to the table of `maintest` (`TestR_BAS_057_TheHandshakeCarriesTheFormatTable`); a negative
+- Unit (`internal/api/v1`, `internal/bastion/iface`, `internal/formats/catalog`): the handshake's table carries 30 for NuGet, Ansible
+  Galaxy and Conan and 0 for every other format, equal to the table of `maintest` (`TestR_BAS_057_TheHandshakeCarriesTheFormatTable`); a negative
   value fails `Validate`; Register refuses a negative cap or one of a part of a second.
 - Cost: no integration or e2e case; the kit's duty is two calls of `WriteError` per format, under a millisecond each, about 25 ms with 25
   formats.
@@ -14971,7 +14972,7 @@ paths). The question is where the cap lives so that both sides apply the same on
 | (d) The main installation caps centrally for every format, and the Bastion copies the same constant | One cap for all | Simple | OCI must not be cut (formats/oci.md R-OCI-008), and npm and podman wait honestly what they are told |
 
 **Choice:** (a). The cap is `catalog.Facts.Bastion.RetryAfterMax` and `HandshakeFormat.RetryAfterMaxSeconds`; NuGet and Ansible Galaxy declare
-their `maxRetryAfter`, every other format declares nothing. The Bastion caps every `Retry-After` of its own and the `t` of its guard's
+their `maxRetryAfter`, and Conan since 2026-12-31 (Q-CONAN-20230); every other format declares nothing. The Bastion caps every `Retry-After` of its own and the `t` of its guard's
 RateLimit field; the detail keeps the true wait (R-BAS-029, R-BAS-091). The main installation's caps and the Bastion's come from one
 place, the format's constant. The `t` of the main installation's download limits is capped by it too (R-LIM-020, since 2026-12-28); that of
 its write and endpoint classes is not ([H-2275](#h-2275--the-ratelimit-field-of-the-write-and-endpoint-classes-names-more-than-a-nuget-or-galaxy-clients-longest-wait)).
@@ -20135,7 +20136,7 @@ defaults (2026-12-24) [V]:
 | Then a colleague's sign-in with a registry client and an install of 475 packages, each with a valid unseen token | both refused, `429 auth_timeout` | signed in, installed |
 | 25 requests of a plain HTTP client with one placeholder, then the same two | timeout started, both refused | no timeout, both served |
 | 25 times a Conan 2.35.0 client told to authenticate a readable remote (`conan remote auth --force`) without a token | 25 refused, timeout started | 25 refused, no timeout |
-| Then its login with a valid token | `429`; the client had not come back after four minutes and was stopped | logged in, package downloaded |
+| Then its login with a valid token | `429`; the client had not come back after four minutes and was stopped (the wait it was told is at most 30 s since 2026-12-31, Q-CONAN-20230) | logged in, package downloaded |
 
 **Applied in the spec:** R-BAS-019, R-BAS-036, R-BAS-051, R-BAS-052, R-BAS-057, R-BAS-139; notes at Q-BAS-529, Q-BAS-530 and Q-BAS-589;
 code: `stepCredentials` in [request.go](../../internal/bastion/engine/request.go).
@@ -21949,7 +21950,7 @@ rate one sweep evicts.
 
 ### H-2275 · The RateLimit field of the write and endpoint classes names more than a NuGet or Galaxy client's longest wait
 
-Stage: the class `package_write` of R-API-016 and the class of a further endpoint, on a NuGet or Ansible Galaxy path of the main
+Stage: the class `package_write` of R-API-016 and the class of a further endpoint, on a NuGet, Ansible Galaxy or Conan path of the main
 installation. Subject: the `t` of their RateLimit members, not `Retry-After`.
 
 Live for an upload and on an endpoint with a rate class. Both classes write their member themselves (`setRateLimitFields` of

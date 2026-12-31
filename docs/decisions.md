@@ -3060,7 +3060,7 @@ failed-authentication timeout) are rendered without the format's code and told t
 
 **Decision.**
 - The longest wait a client of a format is told is declared in the format's Bastion facts, 0 for the true wait, whole seconds otherwise.
-  NuGet and Ansible Galaxy declare their `maxRetryAfter` of 30 s; npm, OCI, Debian and the ClamAV definitions declare none; generic has no
+  NuGet and Ansible Galaxy declare their `maxRetryAfter` of 30 s, Conan too since 2026-12-31 (Q-CONAN-20230); npm, OCI, Debian and the ClamAV definitions declare none; generic has no
   entry in the table and gets the true wait.
 - Kit check 19 holds the declaration to the format's `WriteError` for every format, so the main installation's cap and the Bastion's come
   from the one constant of the format.
@@ -20555,10 +20555,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-82 questions on [spec/formats/conan.md](spec/formats/conan.md).
+83 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 82 questions</summary>
+<summary>Q-CONAN: 83 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20644,6 +20644,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-10490](spec/formats/conan.md#q-conan-10490--an-unfinished-upload-goes-to-the-trash-can-seven-days-after-its-last-file) | An unfinished upload goes to the trash can seven days after its last file | Decided by the development agent on 2026-12-27 in building package GAP-58 | (a) A daily task, a fixed period of seven days since the last file, the files to the trash can | — |
 | [Q-CONAN-10500](spec/formats/conan.md#q-conan-10500--a-copy-out-of-a-remote-asks-the-upstream-which-files-a-revision-has) | A copy out of a remote asks the upstream which files a revision has | Decided by the development agent on 2026-12-27 in building package GAP-58 | (a) Read the revision's `files` through the remote, then fetch what it lists; without a list, what the manifest says is missing under Conan's default name | — |
 | [Q-CONAN-10510](spec/formats/conan.md#q-conan-10510--a-rule-that-keeps-the-newest-revisions-has-the-recipe-revision-as-its-unit) | A rule that keeps the newest revisions has the recipe revision as its unit | Decided by the development agent on 2026-12-27 in building package GAP-58 | (a) A condition of the cleanup rules that makes the revision the rule's unit | — |
+| [Q-CONAN-20230](spec/formats/conan.md#q-conan-20230--a-conan-client-is-told-to-wait-at-most-30-seconds) | A Conan client is told to wait at most 30 seconds | Decided by the development agent on 2026-12-31 | (a) At most 30 s, declared by the format as NuGet and Ansible Galaxy do | [ADR-299](#adr-299--the-longest-wait-a-formats-client-is-told-is-a-fact-of-the-format) |
 
 </details>
 

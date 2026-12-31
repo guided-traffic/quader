@@ -11180,3 +11180,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `bastion` | `TestR_BAS_019_PasswordsSwitchedOffAtTheMainInstallationAreRefusedAtTheBastion`: two main replicas, one Bastion | 5.8 s | one tarball of bytes | `integration` 5.8 s |
 
 With 25 formats the same: a password is read before the format decides.
+
+## 652. What the longest wait of a Conan client adds (SRF-CONANWAIT-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conan` | `TestR_CONAN_010_AWaitIsToldUpToThirtySeconds`: three waits | under 0.01 s | none | none measurable |
+| Unit, `internal/bastion/engine`, `internal/api/v1` | Conan's path in `TestR_BAS_091_TheBastionsOwnRefusalsKeepTheFormatsLongestWait`, its row in `TestR_BAS_057_TheHandshakeCarriesTheFormatTable` | under 0.01 s | none | none measurable |
+
+With 25 formats the same: kit check 19 already asks every format for its longest wait.

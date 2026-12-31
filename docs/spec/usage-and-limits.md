@@ -1073,8 +1073,8 @@ codes:
   once, to whole seconds below two minutes and to whole minutes from there, and that one value is `Retry-After`, `retryAfterSeconds`,
   the `t` of the refusal's RateLimit policy and the wait the `detail` names, exactly: "45 seconds", "14 minutes", "113 minutes", and
   from two hours "3 hours" or "2 hours 1 minute". A caller that waits it is never early and waits at most 59 s more than the counters
-  need; a byte or upstream figure's wait stays at most its window. A format that caps `Retry-After` (NuGet and Ansible Galaxy at 30 s,
-  for their clients' timeouts) keeps the detail's wait, which is the limit's; the RateLimit field's `t` is capped with `Retry-After`.
+  need; a byte or upstream figure's wait stays at most its window. A format that caps `Retry-After` (NuGet and Ansible Galaxy at 30 s
+  for their clients' timeouts, Conan at 30 s because its client waits in silence) keeps the detail's wait, which is the limit's; the RateLimit field's `t` is capped with `Retry-After`.
 - **A client that retries a refusal** is admitted once it waits what `Retry-After` says: at a request figure that is a second or two;
   at a byte figure it is the rest of the hour or the day, and a client that waits up to that long holds its command for that time
   (podman: about 16 to 20 minutes before it gives up; the manual names the CI job's timeout as the setting for it). A client that

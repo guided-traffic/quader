@@ -85,8 +85,8 @@ listed on the card, only deployments from them count: list all. `quader_bastion_
 ## What a client is told
 
 A refusal of the Bastion's own limits, a block or the timeout after failed sign-ins answers `429` with `Retry-After` and the whole
-wait in words. On the ClamAV definitions it is `503`. NuGet and Ansible clients are told at most 30 seconds and come back until the
-wait is over.
+wait in words. On the ClamAV definitions it is `503`. NuGet, Ansible and Conan clients are told at most 30 seconds
+at a time; the sentence names the whole wait.
 
 A token the installation rejected is refused by the Bastion itself for five minutes by default (`bastion.answers.period`), at
 `docker login` too. If you enable its owner again, it works there after that time at the latest. Meanwhile it counts as one failed

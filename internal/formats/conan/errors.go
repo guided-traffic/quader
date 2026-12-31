@@ -15,6 +15,11 @@ import (
 // challenge is the WWW-Authenticate of every 401 on a Conan route (R-CONAN-009, R-AUTH-002): the client logs in with Basic credentials.
 const challenge = `Basic realm="quader"`
 
+// maxRetryAfter bounds the Retry-After of a Conan route whatever wait the refusal has (R-CONAN-010): the client sleeps it before each of
+// its retries and reports nothing meanwhile, and the sentence it prints at the end names the whole wait. The descriptor declares it as
+// catalog.Facts.Bastion.RetryAfterMax, so a Bastion's own refusals tell the same (R-BAS-058); kit check 19 holds the two equal.
+const maxRetryAfter = 30 * time.Second
+
 // WriteError renders every error of the format's routes, the chain's refusals included (Q-ARCH-214), as one line "<code>: <sentence>" of
 // text/plain (R-CONAN-010, Q-CONAN-7, Q-CONAN-43, catalog.ShapeText), which the client prints as it is. The format's codes are all 400,
 // since a 400 of an upload is the one answer whose body the client shows and does not repeat:
@@ -48,7 +53,8 @@ func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		h.Set("Allow", strings.Join(e.Allow, ", "))
 	}
 	if e.RetryAfter > 0 || e.Kind == errs.RateLimited || e.Kind == errs.Unavailable {
-		h.Set("Retry-After", strconv.FormatInt(max(1, int64((e.RetryAfter+time.Second-1)/time.Second)), 10))
+		wait := min(e.RetryAfter, maxRetryAfter)
+		h.Set("Retry-After", strconv.FormatInt(max(1, int64((wait+time.Second-1)/time.Second)), 10))
 	}
 	body := oneLine(p.Code + ": " + text)
 	h.Set("Content-Length", strconv.Itoa(len(body)))

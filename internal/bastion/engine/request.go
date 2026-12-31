@@ -577,7 +577,7 @@ func (e *engine) admit(q *rq, v guard.Verdict) bool {
 // refuseVerdict renders a refusal of the guard as the problem details of R-BAS-029 with Retry-After and the
 // RateLimit-Policy and RateLimit fields of R-API-016. The wait is rounded once ([oneWait]); Retry-After and the RateLimit
 // field's t tell at most the longest wait the format of the request declares (R-BAS-058), and the detail names the true
-// wait, so a client of NuGet or Ansible Galaxy that is blocked for an hour comes back within 30 s and its user reads the hour.
+// wait, so a client of NuGet, Ansible Galaxy or Conan that is blocked for an hour comes back within 30 s and its user reads the hour.
 func (e *engine) refuseVerdict(q *rq, v guard.Verdict) {
 	if v.Quiet {
 		MarkQuiet(q.ctx())

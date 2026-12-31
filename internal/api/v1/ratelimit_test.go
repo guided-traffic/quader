@@ -462,7 +462,7 @@ func TestR_LIM_005_AContentRouteDownloadIsChargedAsAFilesDownload(t *testing.T) 
 }
 
 // R-LIM-020: a RateLimit member of the download limits with nothing left tells the wait of the answer's Retry-After, so its t keeps the
-// longest wait the path's format declares (R-NUGET-002, R-ANS-007): 30 s for NuGet and Ansible Galaxy, the true wait for a format
+// longest wait the path's format declares (R-NUGET-002, R-ANS-007, R-CONAN-010): 30 s for NuGet, Ansible Galaxy and Conan, the true wait for a format
 // that declares none and for /files/. It holds for the figure stage 7 refuses with, for a figure the handler's download meets and for
 // the request figures; a member with requests left keeps the end of its window. In-memory counters, a fixed clock, no body.
 func TestR_LIM_020_TheRateLimitFieldKeepsTheLongestWaitOfThePathsFormat(t *testing.T) {

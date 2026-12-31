@@ -80,6 +80,7 @@ one request to ConanCenter; [V-run] Conan 2.35.0 under Python 3.14 (`conan creat
 | An upload asks the remote's `revisions` of the recipe and of each binary first (`404`: absent, upload it; present: "already in server, skipping"), then `check_credentials`, then `PUT`s the revision's files sorted by name, the manifest after the archives and `conanfile.py`, the `metadata/…` files after the manifest; each `PUT` carries `X-Checksum-Sha1`; a dedup `PUT` with `X-Checksum-Deploy: true` and no body is sent only to a remote that announces `checksum_deploy` | [V-doc] `uploader.py`, `rest_client_v2._upload_files`, `file_uploader.py`; [V-run] | R-CONAN-011, Q-CONAN-4 |
 | An upload's `400` is shown as "Error uploading file: <file>, '<body>'" and not retried; `401` and `403` are authentication and permission errors; any other failure (`409`, `413`, `5xx`) is retried `core.upload:retry` times (default 1) after `core.upload:retry_wait` seconds (default 5) and shown as "<status> Client Error: <reason> for url: …" without its body; a failed file does not stop the upload of the next | [V-doc] `file_uploader.py`; [V-run] with `400`, `409` and `413` | R-CONAN-010, Q-CONAN-7 |
 | An error body `{"errors": [{"status", "message"}]}` is shown as "<status>: <message>", a text body as it is, an HTML body as the status's reason | [V-doc] `rest_client_v2.py`, `rest_client.py` | R-CONAN-010 |
+| A `429` with `Retry-After` is waited for before anything is printed: a login refused during a failed-authentication timeout had not come back after four minutes ([bastion.md](../bastion.md) Q-BAS-603). How often the client retries a wait of 30 s, and what it prints then, is not measured | [V] by a run of Conan 2.35.0 (2026-12-24) | R-CONAN-010, Q-CONAN-20230 |
 | `conan install` reads the recipe's `latest`, its `files`, `conanmanifest.txt` and `conanfile.py` (`conan_sources.tgz` only to build from sources), then the binary's `latest`, its `files`, `conanmanifest.txt`, `conaninfo.txt` and `conan_package.tgz`; no download is checked against a digest the server stated | [V-run]; [V-doc] `rest_client_v2.py`, `caching_file_downloader.py` | R-CONAN-006, R-CONAN-023 |
 | A lockfile (`conan.lock`, version 0.5) pins each recipe as `name/version#<rrev>%<seconds>.<microseconds>` from the server's `time`; binaries are not pinned; an install from it reads the recipe's `revisions` list in place of `latest` | [V-run] | R-CONAN-024 |
 | Without `--update` the first remote, in the client's order, that has a reference serves it; with `--update` the newest revision by time over all remotes; a pinned revision comes from the first remote whose `revisions` list holds it; each binary is looked up in the remotes in order, also in another remote than the recipe's | [V-doc] `proxy.py`, `graph_binaries.py` | R-CONAN-021 |
@@ -394,12 +395,15 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CONAN-002
 
 Status: **Built** (CONAN-3: [errors.go](../../../internal/formats/conan/errors.go); unit `TestR_CONAN_010_ErrorsAreOneLineOfText`,
+`TestR_CONAN_010_AWaitIsToldUpToThirtySeconds`,
 `TestR_CONAN_011_TheRefusalOfAFile`, `TestR_CONAN_012_ARevisionIsCheckedWhenItsManifestArrives`, integration `conanlocal`).
 
 - **Every error** Quader writes on a Conan route is one line `<code>: <sentence>` as `text/plain; charset=utf-8` (Q-CONAN-7, Q-CONAN-43),
   which the client prints as it is [V-doc]; the Bastion's shape `text`. The status says what happened: `400` a request or an upload Quader refuses, `401`
   the challenge, `403` a permission, `404` absent, `405` a method the class does not offer, `413` too large, `429` and `503` with
   `Retry-After`.
+- **`Retry-After` is at most 30 s** (Q-CONAN-20230), at the main installation and in a Bastion's own refusals alike
+  ([bastion.md](../bastion.md) R-BAS-091). A shorter wait is told as it is. The sentence names the whole wait.
 - **Every refusal of an upload's file answers `400`** with the sentence, because the client shows a `400`'s body and does not repeat it,
   and shows no other status's body [V-doc, V-run] (Q-CONAN-7). A full storage quota answers `400` as well, with its sentence (Q-CONAN-64,
   R-STOR-029). The platform's other refusals keep their status: `401`, `403` (a permission, the shadowing check's
@@ -1117,7 +1121,8 @@ unit `TestR_CONAN_029_*`, integration `conanlocal`; CONAN-12: the mark on the ta
 - **The Bastion** (bastion.md) serves a Conan repository by its rules alone: files below a revision are Downloads, immutable, with
   `Content-Length` and a strong `ETag` of their SHA-256; the JSON answers are documents with their `ETag` and `304`; `metadata/` files are
   documents; `v1/ping` is Computed; the login routes and the recipe search are `Volatile`, passed through; an upload or a delete is refused
-  `403 read_only` in the shape `text` without the body being read.
+  `403 read_only` in the shape `text` without the body being read. The Bastion's limits, its block and its failed-authentication timeout
+  tell a wait of at most 30 s (R-CONAN-010).
 
 Acceptance criteria:
 
@@ -2571,6 +2576,25 @@ Context: a CI that exports a recipe with each commit adds a revision to one vers
 | Where the editor offers it | **Advanced settings**, for Conan alone | an expert's setting of one format |
 
 **Choice:** (a). **Applied in the spec:** R-CONAN-027; [storage.md](../storage.md) R-STOR-038, R-STOR-039, R-STOR-041, R-STOR-042.
+
+### Q-CONAN-20230 · A Conan client is told to wait at most 30 seconds
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-CONANWAIT-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: R-CONAN-010, [bastion.md](../bastion.md) R-BAS-091. The client sleeps the `Retry-After` of a `429` before it reports anything, and
+a refusal can last a quarter of an hour (a failed-authentication timeout) or a day (a block). It prints the refusal's sentence, which names
+the whole wait, once it gives up [V-doc]; of an upload's file it prints the status alone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) At most 30 s, declared by the format as NuGet and Ansible Galaxy do (chosen) | One mechanism, held by kit check 19 at the main installation and at a Bastion; a short limit during an upload still passes on the retry; the sentence keeps the whole wait | The client still waits its retries before it prints the sentence |
+| (b) Another status, without a wait | The sentence at once | It would say something else than what happened, `401` would ask for credentials again, and a short wait would not be retried |
+| (c) No `Retry-After` at all for a wait above the cap | Short waits honoured, long refusals reported at once | A second meaning of the cap for one format, and an interface change |
+| (d) A smaller cap, such as 5 s | A shorter silence | A wait between 5 and 30 s fails where it would have passed, and nothing measured names the number |
+
+**Choice:** (a). How long the client takes to give up at 30 s is not measured; it depends on its own number of retries. **Applied in the
+spec:** R-CONAN-010, R-CONAN-029; [bastion.md](../bastion.md) R-BAS-029, R-BAS-058, R-BAS-091.
 
 ## What this does not cover
 

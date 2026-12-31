@@ -96,9 +96,9 @@ func TestR_BAS_057_TheHandshakeCarriesTheFormatTable(t *testing.T) {
 	if root, ok := table.RegistryRoot(); !ok || root.ID != "oci" {
 		t.Errorf("registry root %+v %v", root, ok)
 	}
-	for _, id := range []string{"nuget", "ansible"} {
+	for _, id := range []string{"nuget", "ansible", "conan"} {
 		if e := table.Lookup(id); e.RetryAfterMaxSeconds != 30 {
-			t.Errorf("%s tells its clients at most %d s, want 30 (R-NUGET-002, R-BAS-058): %+v", id, e.RetryAfterMaxSeconds, e)
+			t.Errorf("%s tells its clients at most %d s, want 30 (R-NUGET-002, R-CONAN-010, R-BAS-058): %+v", id, e.RetryAfterMaxSeconds, e)
 		}
 	}
 	raw, _ := iface.Marshal(table)

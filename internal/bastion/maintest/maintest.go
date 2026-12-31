@@ -315,7 +315,7 @@ func Configuration(handover bool) iface.Configuration {
 // Formats is the format table a main installation of today sends, filled from the formats' catalog.Facts in the order of
 // the IDs (R-BAS-057):
 // OCI with the registry root, its four replay headers and the bound prefix /v2/; the ClamAV definitions and Ansible Galaxy with
-// 503 for a rate limit; NuGet and Ansible Galaxy with the longest wait of 30 s their clients are told (R-BAS-058); npm with its audit
+// 503 for a rate limit; NuGet, Ansible Galaxy and Conan with the longest wait of 30 s their clients are told (R-BAS-058); npm with its audit
 // notice and NuGet with its warning as a replay header (R-BAS-099 row 5); Terraform with its discovery document as a bound prefix;
 // Hugging Face with the six headers its client reads of an answer (formats/huggingface.md R-HF-010, R-HF-033); Ollama with the manifest's
 // digest as a replay header (formats/ollama.md R-OLL-003) and the bound prefix /v2/ its BoundRegistry derives (R-EP-022); Maven with
@@ -382,6 +382,7 @@ func Formats() iface.HandshakeFormats {
 	pub.ErrorShape = iface.ErrorShapePub
 	conan := plain("conan")
 	conan.ReplayHeaders, conan.ErrorShape = []string{"X-Conan-Server-Capabilities"}, iface.ErrorShapeText
+	conan.RetryAfterMaxSeconds = 30
 	cran := plain("cran")
 	cran.ErrorShape = iface.ErrorShapeText
 	hex := plain("hex")

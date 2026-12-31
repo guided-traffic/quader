@@ -12,7 +12,7 @@ import (
 )
 
 // TestR_BAS_091_TheBastionsOwnRefusalsKeepTheFormatsLongestWait: a Bastion's own refusals (its block list, its limits, its
-// failed-authentication timeout) tell a client of NuGet or Ansible Galaxy to wait at most the 30 s the format declares, in
+// failed-authentication timeout) tell a client of NuGet, Ansible Galaxy or Conan to wait at most the 30 s the format declares, in
 // Retry-After and in the RateLimit field's t, and name the true wait in the detail; npm and OCI, which declare no cap, are told
 // the true wait (R-BAS-029, R-BAS-058, R-BAS-091, Q-BAS-310).
 func TestR_BAS_091_TheBastionsOwnRefusalsKeepTheFormatsLongestWait(t *testing.T) {
@@ -23,6 +23,7 @@ func TestR_BAS_091_TheBastionsOwnRefusalsKeepTheFormatsLongestWait(t *testing.T)
 	}{
 		"nuget":   {"/api/nuget/web/nuget-all/v3/index.json", "30"},
 		"ansible": {"/api/ansible/web/galaxy/api/v3/collections/acme/tools/", "30"},
+		"conan":   {"/api/conan/web/conan-all/v2/users/authenticate", "30"},
 		"npm":     {"/api/npm/web/npm-all/lodash", "900"},
 		"oci":     {"/v2/web/docker-hub/library/alpine/manifests/3", "900"},
 	}

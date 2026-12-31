@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/klauspost/compress/zstd"
 
@@ -543,6 +544,19 @@ func TestR_CONAN_010_ErrorsAreOneLineOfText(t *testing.T) {
 	}
 	if err := errors.New("other"); !errors.Is(ioError(err), err) {
 		t.Error("another error changes")
+	}
+}
+
+// TestR_CONAN_010_AWaitIsToldUpToThirtySeconds: the client sleeps a Retry-After before it reports anything, so a long wait is told as 30
+// s and stays whole in the sentence it prints; a wait up to that is told as it is (R-BAS-091).
+func TestR_CONAN_010_AWaitIsToldUpToThirtySeconds(t *testing.T) {
+	for wait, want := range map[time.Duration]string{time.Second: "1", 30 * time.Second: "30", time.Hour: "30"} {
+		rec := httptest.NewRecorder()
+		New().WriteError(rec, httptest.NewRequest(http.MethodGet, "/", http.NoBody),
+			errs.E(errs.RateLimited, errs.CodeRateLimited, "Try again in "+wait.String()+".", errs.WithRetryAfter(wait)))
+		if got := rec.Header().Get("Retry-After"); rec.Code != http.StatusTooManyRequests || got != want || !strings.Contains(rec.Body.String(), wait.String()) {
+			t.Errorf("a wait of %s: %d, Retry-After %q, want %q: %s", wait, rec.Code, got, want, rec.Body)
+		}
 	}
 }
 

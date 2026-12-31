@@ -32,8 +32,9 @@ type BastionFacts struct {
 	// the wait is (bastion.md R-BAS-058, Q-BAS-310): 0 tells the true wait; otherwise whole seconds, at least one. It is the cap
 	// the format's WriteError applies at the main installation, declared so that a Bastion's own refusals (its limits, its
 	// block, its failed-authentication timeout) apply the same one: NuGet and Ansible Galaxy declare 30 s, because their
-	// clients count a wait against the timeout of the whole command (formats/nuget.md R-NUGET-002). The true wait stays in the
-	// detail of the answer. Kit check 19 holds WriteError to it.
+	// clients count a wait against the timeout of the whole command (formats/nuget.md R-NUGET-002), and Conan declares 30 s,
+	// because its client reports nothing while it waits (formats/conan.md R-CONAN-010). The true wait stays in the detail of
+	// the answer. Kit check 19 holds WriteError to it.
 	RetryAfterMax time.Duration
 	// ErrorShape is the shape a Bastion renders its own answers in on the format's family (bastion.md R-BAS-095, Q-BAS-337):
 	// its refusal of a write, its limits and the table of R-BAS-029. It is the shape of the body the format's clients print a

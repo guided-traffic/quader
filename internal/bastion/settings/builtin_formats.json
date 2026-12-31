@@ -71,7 +71,7 @@
       "X-Conan-Server-Capabilities"
     ],
     "rateLimitedStatus": 429,
-    "retryAfterMaxSeconds": 0,
+    "retryAfterMaxSeconds": 30,
     "boundPrefixes": [],
     "errorShape": "text",
     "readWithBody": [],

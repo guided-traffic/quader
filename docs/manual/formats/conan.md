@@ -41,12 +41,10 @@ conan install --requires=zlib/1.3.1 -r cpp
 | Line | Why |
 |---|---|
 | remote name | the repository's key, other characters than letters, digits, `-` and `_` written `-` |
-| `--index 0`, `conan remote disable conancenter` | every recipe comes through Quader. A local repository is added beside the others instead |
+| `--index 0`, `conan remote disable conancenter` | every recipe comes through Quader. A local repository stands beside the others |
 | `conan remote login` | any user name, a [token](../use/access-tokens.md) as password. Conan keeps it in plain text in `.conan.db` of its home folder |
-| `CONAN_LOGIN_USERNAME_CPP`, `CONAN_PASSWORD_CPP`, then `conan remote auth cpp` | the same in CI without a prompt, also for a job's [CI identity](../use/ci-jobs.md); `CPP` is the remote's name in upper case |
+| `CONAN_LOGIN_USERNAME_CPP`, `CONAN_PASSWORD_CPP`, then `conan remote auth cpp` | the same in CI, also for a job's [CI identity](../use/ci-jobs.md); `CPP` is the remote's name in upper case |
 | a public repository | an install needs no login, an upload does |
-
-The guide below the snippets has the lines for GitLab CI and GitHub Actions.
 
 ## Upload a recipe and its binaries
 
@@ -80,8 +78,8 @@ conan install . -r quader --lockfile=conan.lock
 
 ## Use ConanCenter through Quader
 
-Create a repository of the class **Remote**; **ConanCenter** is filled in. Or an administrator switches on `upstream/conancenter` in
-[Upstream registries](../administer/upstream-registries.md). Then ask Quader in place of ConanCenter:
+Create a repository of the class **Remote**, **ConanCenter** filled in. Or an administrator switches on `upstream/conancenter` in
+[Upstream registries](../administer/upstream-registries.md). Then:
 
 ```sh
 conan remote add center https://quader.example.com/api/conan/platform/conancenter
@@ -96,7 +94,7 @@ conan install --requires="zlib/[>=1.3 <2]" -r center
 | ConanCenter cannot be reached, or dropped a revision | what Quader fetched is still served; the tab **Revisions** marks a dropped revision **No longer upstream** |
 
 **Test connection** asks the remote's `v1/ping` and lists the capabilities it names; it fails for a web page such as
-`https://conan.io/center/` and for a server without `revisions`, which Conan 2 needs.
+`https://conan.io/center/` and for a server without `revisions`.
 
 The tab **Upstream** [searches ConanCenter](../security/remote-curation.md#the-tab-upstream) for a part of a name, the exact name first.
 **Look up by exact name** also takes a reference, a copied `conan install` line and a recipe's page on conan.io.
@@ -107,8 +105,8 @@ Binaries are stored when a client installs them. A **Download** on the tab **Ups
 
 ## One URL for everything: a virtual repository
 
-Create a repository of the class **Virtual**, add the local and the remote ones as members and pick the local one as **Deployment target**.
-Clients then need one remote:
+Create a repository of the class **Virtual** with the local and the remote ones as members and the local one as **Deployment target**.
+Clients need one remote:
 
 ```sh
 conan remote add quader https://quader.example.com/api/conan/platform/cpp-all
@@ -124,7 +122,7 @@ conan upload "hello/1.0.0" -r quader -c          # lands in the deployment targe
 | A file | from the member that holds its revision |
 | A search | every member's recipes, each once |
 | A recipe your local repository holds | from the local one alone; no remote is asked for it |
-| `conan upload`, `conan remove` | go to the deployment target and nowhere else; without a deployment target they are refused with `no_deploy_target` |
+| `conan upload`, `conan remove` | go to the deployment target; without one they are refused with `no_deploy_target` |
 
 A revision a remote member lists is skipped by `conan upload` as "already in server": use **Copy to…**.
 
@@ -174,8 +172,7 @@ Quader does not. The tab **Revisions** marks a signed revision **Scheme not supp
 
 ## Refusals
 
-Conan prints Quader's code and sentence for a refused file, such as `conan_revision_mismatch: The manifest names conanfile.py with
-another MD5.`
+Conan prints Quader's code and sentence for a refused file.
 
 | Code | Means |
 |---|---|
@@ -191,6 +188,9 @@ another MD5.`
 | `conan_not_cached` | a copy out of a remote lacks a file; the message says why |
 | `shadows_remote_package` | a remote repository serves a recipe of this name |
 | `quota_exceeded` | the repository or the project is full; the sentence names the limit. Conan shows it as `400` |
+
+A limit, a block or the timeout after failed logins answers `429`. Conan retries in silence, told at most 30 seconds at a time, then
+prints the sentence with the whole wait; for an upload's file only the status. `curl` of the same address shows it at once.
 
 ## On a customer endpoint
 
