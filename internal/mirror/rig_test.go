@@ -98,6 +98,8 @@ type memStore struct {
 	skipped map[string][]discover.Skip
 	// paused counts the waits for the upstream's quota.
 	paused int
+	// version is the version of a repository's row, as the state's read joins it; nil for none.
+	version func(id int64) int64
 }
 
 type memPending struct {
@@ -197,7 +199,29 @@ func (s *memStore) State(_ context.Context, id int64) (State, bool, error) {
 	if st == nil {
 		return State{}, false, nil
 	}
-	return *st, true, nil
+	out := *st
+	if s.version != nil {
+		out.RepoVersion = s.version(id)
+	}
+	return out, true, nil
+}
+
+// readdress is [Readdress] in memory.
+func (s *memStore) readdress(id int64, now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.pending, id)
+	if st := s.states[id]; st != nil {
+		clearPass(st)
+		forget(st)
+		st.RateLimitedUntil, st.NextPassAt = time.Time{}, now
+	}
+}
+
+// forget clears what the state knows of the upstream.
+func forget(st *State) {
+	st.FeedCursor, st.FeedMethod, st.LastFullPassAt, st.PatternsFingerprint = nil, "", time.Time{}, nil
+	st.BoundReached, st.BoundReachedAt = "", time.Time{}
 }
 
 func (s *memStore) Claim(_ context.Context, c Claim) (bool, error) {
@@ -495,6 +519,9 @@ func (s *memStore) EndPass(_ context.Context, f Fence, e End) (bool, error) {
 	case e.ClearBound:
 		st.BoundReached, st.BoundReachedAt = "", time.Time{}
 	}
+	if e.Forget {
+		forget(st)
+	}
 	return boundNew && e.Bound != "", nil
 }
 
@@ -535,6 +562,30 @@ func (s *memStore) addLogical(id, n int64) {
 type memRepos struct {
 	mu    sync.Mutex
 	repos map[qname.Repo]repository.Repository
+	// former is what a read by id answers until one asks for the stored repository (ByIDAfter): a copy a change has not reached yet.
+	former *repository.Repository
+	// between is what the copy answers after former, to one that asks past the version it holds: newer than former, not the stored one yet.
+	between *repository.Repository
+}
+
+// ByIDAfter reads past the version held, as repository.SnapshotReader does: the copy's, when it has another one, else the stored one.
+func (r *memRepos) ByIDAfter(ctx context.Context, id, _ int64) (repository.Repository, error) {
+	r.mu.Lock()
+	r.former, r.between = r.between, nil
+	r.mu.Unlock()
+	return r.ByID(ctx, id)
+}
+
+// version is the stored version of a repository, whatever the copy holds; 0 for none.
+func (r *memRepos) version(id int64) int64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, repo := range r.repos {
+		if repo.NumericID() == id {
+			return repo.Version
+		}
+	}
+	return 0
 }
 
 func (r *memRepos) ByName(_ context.Context, name qname.Repo) (repository.Repository, error) {
@@ -549,6 +600,9 @@ func (r *memRepos) ByName(_ context.Context, name qname.Repo) (repository.Reposi
 func (r *memRepos) ByID(_ context.Context, id int64) (repository.Repository, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.former != nil && r.former.NumericID() == id {
+		return *r.former, nil
+	}
 	for _, repo := range r.repos {
 		if repo.ID == strconv.FormatInt(id, 10) {
 			return repo, nil
@@ -1014,6 +1068,7 @@ func newRig(t *testing.T, include []string, mirrorSettings string) *rig {
 		t: t, clock: clock, store: newMemStore(clock), repos: &memRepos{repos: map[qname.Repo]repository.Repository{}}, queue: &memQueue{},
 		lister: &fakeLister{methods: []discover.Method{discover.MethodFeed}}, rec: &recorder{},
 	}
+	g.store.version = g.repos.version
 	g.host = &fakeHost{lister: g.lister, store: g.store}
 	g.reg = prometheus.NewRegistry()
 	m, err := NewMetrics(g.reg)
@@ -1068,6 +1123,14 @@ func (g *rig) newEngine(holder string) *Engine {
 func (g *rig) update(include []string, mirrorSettings string) {
 	g.repo = buildRepo(g.t, "npm-mirror", rigRepoID, mirrorDoc(g.t, include, mirrorSettings))
 	g.repos.set(g.repo)
+}
+
+// readdress gives the repository another remote.url and starts its mirror from nothing, as an update does.
+func (g *rig) readdress() {
+	doc := strings.Replace(string(mirrorDoc(g.t, nil, "")), "registry.example.org", "registry.example.net", 1)
+	g.repo = buildRepo(g.t, "npm-mirror", rigRepoID, []byte(doc))
+	g.repos.set(g.repo)
+	g.store.readdress(rigRepoID, g.clock.Now())
 }
 
 // run runs one attempt of the pass as a new job and returns the job's result and error.

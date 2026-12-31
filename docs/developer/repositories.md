@@ -238,7 +238,8 @@ The `remote` section of a remote repository (R-REPO-024) is validated in the sam
   invalidation rolls the update back. It runs as well, with `UpstreamChange.Evidence`, when a setting of the format's member changed that
   the format names in `Facts.UpstreamEvidence` (`upstreamEvidenceChanged`); the hook then also drops every metadata document of the
   remote and the format's rows of them (`remotecache.DropDocuments`, Q-REPO-720). `UpstreamChange.Address`, another `remote.url`, does the
-  same for a format with a `NameServer` (`dropsDocuments`, Q-REPO-85600). The drop runs in the update's transaction, which holds the lock
+  same for a format with a `NameServer` (`dropsDocuments`, Q-REPO-85600) and starts the remote's mirror from nothing for every format
+  (`mirror.Readdress`, Q-REPO-131350). The drop runs in the update's transaction, which holds the lock
   of the repository's settings until every row of the index is deleted: a fill of an index waits for it.
   `quader migrate` binds the same hook over format hooks of its own session (`migrationDocuments`); composing them
   binds none of the process's hooks (Q-ARCH-1497).

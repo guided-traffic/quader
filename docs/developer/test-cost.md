@@ -11352,3 +11352,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/archtest` | `TestR_REPO_033_ARemotesSecretIsOpenedAtTwoPlaces`: a fixture of four files, and the tree with the package's one typed load | 0.1 s | below 1 KB | none measurable |
 
 No integration, no client and no end-to-end case. With 25 formats the same.
+
+## 667. What a mirror at another address adds (SRF-PASSROWHELD-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/mirror` | `TestR_REPO_053_AnotherAddressStartsTheMirrorFromNothing`: six cases over the fakes, two packages each | below 0.01 s | none | none measurable |
+| Integration, `mirror` | `TestR_REPO_053_AnotherAddressClearsTheStateInTheUpdate`: an installation and one web replica, two state rows, a few names | 3.6 s, nearly all of it the installation and the replica | below 1 KB | 3.6 s, in the leg of `mirror` |
+
+No client and no end-to-end case. With 25 formats the same.

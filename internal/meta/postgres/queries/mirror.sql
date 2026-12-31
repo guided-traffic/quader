@@ -79,7 +79,10 @@ ON CONFLICT (repo_id, name, version) DO UPDATE
    SET reason = EXCLUDED.reason, detail = EXCLUDED.detail, skipped_at = EXCLUDED.skipped_at;
 
 -- name: MirrorStateGet :one
+-- repo_version is the version of the repository's row at the read: a pass that claimed the row compares it with the version it holds
+-- (Q-REPO-131350).
 SELECT repo_id,
+       COALESCE((SELECT r.config_version FROM repositories r WHERE r.id = mirror_state.repo_id), 0)::bigint AS repo_version,
        COALESCE(extract(epoch FROM next_pass_at) * 1000000, 0)::bigint AS next_pass_us,
        COALESCE(extract(epoch FROM pass_requested_at) * 1000000, 0)::bigint AS pass_requested_us,
        pass_requested_full,
@@ -367,7 +370,8 @@ UPDATE mirror_state
 -- is kept (a pause, offline), the pending names deleted when the mode changed, the bound, the failure count reset. fenced is 0
 -- when the fence is not ours; bound_new says that the bound was not set before (the transition of R-REPO-052). A version left out
 -- (Q-REPO-69110) goes with the pending names, and at the end of a full pass that discovered everything when the pass did not name its
--- package: a package that still waits after its attempts keeps what its last plan said.
+-- package: a package that still waits after its attempts keeps what its last plan said. forget is the end of a pass whose repository has
+-- another remote.url: the place in the feed, the last full pass and the fingerprint go as well (Q-REPO-131350, MirrorReaddress).
 WITH f AS (
     SELECT repo_id, bound_reached IS NULL AS bound_was_null, pass_started_at,
            pass_kind = 'full' AND pass_discovery_complete AS saw_everything
@@ -387,13 +391,15 @@ WITH f AS (
 ), u AS (
     UPDATE mirror_state s
        SET last_pass = sqlc.arg(last_pass)::text::jsonb,
-           feed_cursor = CASE WHEN sqlc.arg(advance)::boolean THEN s.pass_cursor ELSE s.feed_cursor END,
-           feed_method = CASE WHEN sqlc.arg(advance)::boolean THEN s.pass_method ELSE s.feed_method END,
-           last_full_pass_at = CASE WHEN sqlc.arg(advance)::boolean AND s.pass_kind = 'full'
+           feed_cursor = CASE WHEN sqlc.arg(forget)::boolean THEN NULL WHEN sqlc.arg(advance)::boolean THEN s.pass_cursor ELSE s.feed_cursor END,
+           feed_method = CASE WHEN sqlc.arg(forget)::boolean THEN NULL WHEN sqlc.arg(advance)::boolean THEN s.pass_method ELSE s.feed_method END,
+           last_full_pass_at = CASE WHEN sqlc.arg(forget)::boolean THEN NULL
+                                    WHEN sqlc.arg(advance)::boolean AND s.pass_kind = 'full'
                                     THEN to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0) ELSE s.last_full_pass_at END,
            last_complete_pass_at = CASE WHEN sqlc.arg(completed)::boolean
                                         THEN to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0) ELSE s.last_complete_pass_at END,
-           patterns_fingerprint = CASE WHEN sqlc.arg(advance)::boolean THEN sqlc.arg(fingerprint)::bytea ELSE s.patterns_fingerprint END,
+           patterns_fingerprint = CASE WHEN sqlc.arg(forget)::boolean THEN NULL
+                                       WHEN sqlc.arg(advance)::boolean THEN sqlc.arg(fingerprint)::bytea ELSE s.patterns_fingerprint END,
            pass_started_at = CASE WHEN sqlc.arg(keep_pass)::boolean THEN s.pass_started_at ELSE NULL END,
            pass_kind = CASE WHEN sqlc.arg(keep_pass)::boolean THEN s.pass_kind ELSE NULL END,
            pass_method = CASE WHEN sqlc.arg(keep_pass)::boolean THEN s.pass_method ELSE NULL END,
@@ -486,3 +492,24 @@ UPDATE mirror_state
        last_full_pass_at = CASE WHEN sqlc.arg(without_remote_caches)::boolean THEN NULL ELSE last_full_pass_at END,
        patterns_fingerprint = CASE WHEN sqlc.arg(without_remote_caches)::boolean THEN NULL ELSE patterns_fingerprint END,
        updated_at = now();
+
+-- name: MirrorReaddress :exec
+-- Another remote.url (R-REPO-053, Q-REPO-131350): in the transaction of the update, the pass in progress with its hold, the rate-limit
+-- wait, the bound, the place in the feed, the time of the last full pass and the fingerprint go, and the next pass is due at now. A
+-- request of a pass, the last pass and the failures in a row stay. It runs before MirrorForgetNames: a pass that writes holds this row,
+-- so a statement after this one sees the names it wrote.
+UPDATE mirror_state
+   SET pass_started_at = NULL, pass_kind = NULL, pass_method = NULL, pass_job_id = NULL, pass_holder = NULL, pass_cursor = NULL,
+       pass_discovery_done = false, pass_names = 0, pass_packages_done = 0, pass_packages_failed = 0, pass_items_stored = 0,
+       pass_bytes_stored = 0, pass_discovery_complete = true, pass_discovery_note = NULL, pass_indexes_read = 0, pass_indexes_total = 0,
+       rate_limited_until = NULL, bound_reached = NULL, bound_reached_at = NULL,
+       feed_cursor = NULL, feed_method = NULL, last_full_pass_at = NULL, patterns_fingerprint = NULL,
+       next_pass_at = to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0), updated_at = now()
+ WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: MirrorForgetNames :exec
+-- The pending names of a repository and the versions its passes left out, after MirrorReaddress.
+WITH p AS (
+    DELETE FROM mirror_pending WHERE mirror_pending.repo_id = sqlc.arg(repo_id)::bigint
+)
+DELETE FROM mirror_skipped WHERE mirror_skipped.repo_id = sqlc.arg(repo_id)::bigint;

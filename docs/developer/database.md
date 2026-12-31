@@ -668,6 +668,9 @@ The locks of the row of `repositories`:
 - **Order.** `(9, id)` comes after `(4, 1)`, `(4, 5)` and the repository locks (5), and before any lock of the same repository's row
   stronger than `FOR KEY SHARE`. Several are taken in one call in id order. A transaction that already holds the row more strongly must
   not ask for it: a save that holds the lock and waits for the row would close the cycle.
+- **The mirror's row after the repository's.** An update that changes `remote.url` takes the row of `mirror_state` after `(9, id)` and the
+  repository's row, then deletes the mirror's names and the upstream's wait (`mirror.Readdress`). It waits at most for one write of a running
+  pass, which holds `mirror_state` and asks for no more than the key share of the repository, so neither closes a cycle.
 - **A run that removes by the repository's retention** (`maven-sweep`, the untagged manifests of `oci-sweep`, `remote-cache-cleanup`) shares
   `(9, id)` in every removing transaction and reads the retention again in the next statement; where it changed, the run leaves the
   repository ([Q-ARCH-114060](../spec/architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)).

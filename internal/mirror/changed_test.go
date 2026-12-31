@@ -1,13 +1,16 @@
 package mirror
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -144,12 +147,7 @@ func TestR_REPO_033_APassGoesOnWithTheStoredVersion(t *testing.T) {
 	t.Run("a change of the URL while the indexes are read makes the step again", func(t *testing.T) {
 		g, l := indexRig(t, "")
 		l.gets = true
-		moved := func() {
-			doc := strings.Replace(string(mirrorDoc(t, nil, "")), "registry.example.org", "registry.example.net", 1)
-			g.repo = buildRepo(t, "npm-mirror", rigRepoID, []byte(doc))
-			g.repos.set(g.repo)
-		}
-		changeAt(g, "get", moved)
+		changeAt(g, "get", g.readdress)
 		res, err := g.run()
 		if err != nil || fmt.Sprintf("%v %v", res.get("outcome"), res.get("reason")) != "stopped configuration_changed" {
 			t.Fatalf("%+v, %v", res.v, err)
@@ -159,5 +157,142 @@ func TestR_REPO_033_APassGoesOnWithTheStoredVersion(t *testing.T) {
 		}
 		mustEqual(t, "outcome", fmt.Sprint(res.get("outcome")), "complete")
 		mustContain(t, "the reads", l.reads, "one", "two", "three")
+	})
+}
+
+// TestR_REPO_053_AnotherAddressStartsTheMirrorFromNothing: another remote.url ends the pass of a mirror in every step, a pending name is
+// not asked for at the new address, and the pass after it is due at once, full and without a place in the feed (Q-REPO-131350). Unit
+// tier, fakes, milliseconds.
+func TestR_REPO_053_AnotherAddressStartsTheMirrorFromNothing(t *testing.T) {
+	feed := func(t *testing.T) *rig {
+		g := newRig(t, nil, "")
+		g.lister.pages = []discover.Page{{Names: []string{"a", "b"}, Cursor: json.RawMessage(`{"seq":9}`), Done: true}}
+		g.plan("a", "1.0.0")
+		g.plan("b", "1.0.0")
+		return g
+	}
+	stopped := func(t *testing.T, g *rig, res *result, err error) {
+		t.Helper()
+		if err != nil || fmt.Sprintf("%v %v", res.get("outcome"), res.get("reason")) != "stopped configuration_changed" {
+			t.Fatalf("%+v, %v", res.v, err)
+		}
+		st := g.store.state(rigRepoID)
+		if st.InProgress() || st.PassJobID != "" || len(g.store.names(rigRepoID)) != 0 || st.NextPassAt.After(g.clock.Now()) {
+			t.Fatalf("the state %+v, pending %v", st, g.store.names(rigRepoID))
+		}
+		if n := len(g.rec.of(audit.EventMirrorPassCompleted)); n != 1 {
+			t.Fatalf("%d events of the end, want 1", n)
+		}
+	}
+	full := func(t *testing.T, g *rig) {
+		t.Helper()
+		g.lister.requests = nil
+		res, err := g.run()
+		if err != nil {
+			t.Fatal(err)
+		}
+		mustEqual(t, "outcome", fmt.Sprint(res.get("outcome")), "complete")
+		if rq := g.lister.requests[0]; rq.Kind != discover.PassFull || len(rq.Since) != 0 || len(rq.Cursor) != 0 {
+			t.Fatalf("the first page asked for: %+v", rq)
+		}
+	}
+
+	t.Run("a pass with pending names", func(t *testing.T) {
+		g := feed(t)
+		asked := changeAt(g, "plan", g.readdress)
+		res, err := g.run()
+		if sent := asked(); sent[len(sent)-1] != "plan+0" {
+			t.Errorf("a name of the former address is asked for at the new one: %v", sent)
+		}
+		stopped(t, g, res, err)
+		full(t, g)
+	})
+
+	t.Run("the pass after a complete one", func(t *testing.T) {
+		g := feed(t)
+		if _, err := g.run(); err != nil {
+			t.Fatal(err)
+		}
+		g.lister.requests = nil
+		if _, err := g.run(); err != nil {
+			t.Fatal(err)
+		}
+		mustEqual(t, "the kind while the address stays", g.lister.requests[0].Kind, discover.PassIncremental)
+		g.readdress()
+		full(t, g)
+	})
+
+	t.Run("a pass claimed after the update with the repository of before", func(t *testing.T) {
+		g := feed(t)
+		if _, err := g.run(); err != nil {
+			t.Fatal(err)
+		}
+		before := g.repo
+		g.readdress()
+		g.repos.former = &before
+		g.rec.events, g.lister.requests = nil, nil
+		asked := changeAt(g, "none", nil)
+		res, err := g.run()
+		stopped(t, g, res, err)
+		if sent := asked(); len(sent) != 0 {
+			t.Fatalf("the pass sent %v", sent)
+		}
+		full(t, g)
+	})
+
+	t.Run("a pass claimed after the update whose replica has a version between", func(t *testing.T) {
+		g := feed(t)
+		if _, err := g.run(); err != nil {
+			t.Fatal(err)
+		}
+		before := g.repo
+		g.update(nil, `{"concurrency":1}`)
+		between := g.repo
+		g.readdress()
+		if before.Version >= between.Version || between.Version >= g.repo.Version {
+			t.Fatalf("the versions %d, %d, %d", before.Version, between.Version, g.repo.Version)
+		}
+		g.repos.former, g.repos.between = &before, &between
+		g.lister.requests, g.store.writes = nil, nil
+		asked := changeAt(g, "none", nil)
+		res, err := g.run()
+		if err != nil || fmt.Sprintf("%v %v", res.get("outcome"), res.get("reason")) != "stopped configuration_changed" {
+			t.Fatalf("%+v, %v", res.v, err)
+		}
+		if sent := asked(); len(sent) != 0 || slices.Contains(g.store.writes, "names") || g.store.state(rigRepoID).NextPassAt.After(g.clock.Now()) {
+			t.Fatalf("the pass sent %v, wrote %v", sent, g.store.writes)
+		}
+		g.repos.former = nil
+		full(t, g)
+	})
+
+	t.Run("a pass whose hold the update took", func(t *testing.T) {
+		g := feed(t)
+		g.store.beforeWrite = func(op string) {
+			if op == "names" {
+				g.store.beforeWrite = nil
+				g.readdress()
+			}
+		}
+		res, err := g.run()
+		stopped(t, g, res, err)
+		if len(g.lister.planOrder) != 0 || g.store.writes[len(g.store.writes)-1] != "method" {
+			t.Fatalf("planned %v, written %v", g.lister.planOrder, g.store.writes)
+		}
+		full(t, g)
+	})
+
+	t.Run("a mirror that is paused or off with the same update", func(t *testing.T) {
+		for from, to := range map[string]string{`"mode":"mirror"`: `"mode":"pullThrough"`, `"include"`: `"paused":true,"include"`} {
+			g := feed(t)
+			changeAt(g, "plan", func() {
+				g.readdress()
+				doc := strings.Replace(string(mirrorDoc(t, nil, "")), "registry.example.org", "registry.example.net", 1)
+				doc = strings.Replace(doc, from, to, 1)
+				g.repos.set(buildRepo(t, "npm-mirror", rigRepoID, []byte(doc)))
+			})
+			res, err := g.run()
+			stopped(t, g, res, err)
+		}
 	})
 }

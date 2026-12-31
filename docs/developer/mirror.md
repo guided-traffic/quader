@@ -302,6 +302,14 @@ database.
 - The byte bound can be passed by the artifacts in flight ([H-505](../spec/repositories-and-proxy.md#h-505--the-byte-bound-of-a-mirror-can-be-passed-by-the-artifacts-in-flight)).
 - **The restore of R-REPO-058** is the restore's fix-up `mirror-state` ([backup/fixup/mirror_state.go](../../internal/backup/fixup/mirror_state.go));
   `PGStore.ClearAfterRestore` is called only by tests.
+- **Another `remote.url`** ([Q-REPO-131350](../spec/repositories-and-proxy.md#q-repo-131350--another-upstream-address-resets-the-mirrors-state-in-the-save))
+  clears the state in the update: `upstreamChanged` ([upstream_evidence.go](../../internal/app/upstream_evidence.go)) calls `mirror.Readdress`,
+  whatever the mode is. It takes the row of `mirror_state` first and deletes the names in statements after it, so the names of a pass that was
+  writing are seen. It keeps `pass_requested_*`, `last_pass` and the failures. The dispatch finds the pass due at once.
+  - A running attempt whose hold the update took meets `ErrFenceLost` or reads the new address, and ends `configuration_changed` either way
+    (`movedEnd`; `fenceLost` reads the stored repository to tell this from another job's claim).
+  - An attempt that claims after the update with an older snapshot is told by `State.RepoVersion`, read after the claim (`confirm`). Its hold is
+    valid, so `End.Forget` clears what it wrote.
 
 ## The integration suite
 
@@ -547,7 +555,7 @@ goes on:
 
 | Holder | Goes on with | Ends |
 |---|---|---|
-| A pass (`pass.call`, `reread`, `applySnapshot`) | the repository, its settings, the admission and the upstream, replaced together; the request is repeated and takes them when it runs | as the snapshot check says (deleted, disabled, paused, offline, another mode); `haltChanged` when the same stored version is refused twice, or when the URL changed during the index step, whose addresses are the former URL's; past the index step the pass goes on with the names, the place and the plan it has (H-5217) |
+| A pass (`pass.call`, `reread`, `applySnapshot`) | the repository, its settings, the admission and the upstream, replaced together; the request is repeated and takes them when it runs | as the snapshot check says (deleted, disabled, paused, offline, another mode); `haltChanged` when the same stored version is refused twice; `haltMoved` when the repository has another `remote.url` than the attempt began with, in every step and before anything is built for it (Q-REPO-131350) |
 | A background run (`backgroundUpstream.do`) | the `passUpstream` of the stored version (`with`); documents the run validated stay current while the URL is the same | `errRunOver` for a repository that is gone, being deleted, disabled or no remote; a queue row is then `skipped` |
 
 A background request that names an address (`Get`, `Head`) is repeated only while the URL is the same. A step that reads addresses and asks

@@ -29,7 +29,8 @@ const (
 	haltDeferred      // a rate-limit wait longer than LongWait: the job ends, the dispatch continues the pass
 	haltFatal         // an error of the pass itself or a lost fence
 	haltShutdown      // the host says the process is shutting down: the job is released, nothing is written
-	haltChanged       // the repository was changed so that the attempt cannot go on with it: the pass stays and is due at once
+	haltChanged       // the version of the repository that is read stays refused: the pass stays and is due at once
+	haltMoved         // the repository has another remote.url: the pass is cleared, and the next one begins from nothing
 )
 
 // counters are the counters of the pass in progress as the row holds them; skipped, the versions the plans left out, is the
@@ -47,6 +48,8 @@ type pass struct {
 	id    int64
 	fence Fence
 	args  PassArgs
+	// address is the remote.url the attempt began with: a request of the pass goes to no other one.
+	address string
 
 	// What the pass uses, set up by prepare.
 	lister      discover.Lister
@@ -168,7 +171,7 @@ func (e *Engine) begin(ctx context.Context, jobID string, a PassArgs, res Result
 		return nil, "", errors.Join(err, errors.New("mirror: the state row is gone after the claim"))
 	}
 	p = &pass{
-		e: e, res: res, id: fence.RepoID, fence: fence, args: a, repo: repo, settings: rs, state: st,
+		e: e, res: res, id: fence.RepoID, fence: fence, args: a, address: rs.URL, repo: repo, settings: rs, state: st,
 		fingerprint: fp, kind: st.PassKind, method: st.PassMethod, done: st.PassDiscoveryDone, deferred: map[string]time.Time{},
 		c: counters{names: st.PassNames, done: st.PassPackagesDone, failed: st.PassPackagesFailed, items: st.PassItemsStored, bytes: st.PassBytesStored},
 		m: e.o.Metrics.of(repo.Name.String()),
@@ -295,6 +298,9 @@ func (p *pass) dropRefused(ctx context.Context) error {
 func (p *pass) execute(ctx context.Context) error {
 	if err := p.prepare(ctx); err != nil {
 		return err
+	}
+	if p.state.RepoVersion != p.repo.Version && !p.confirm(ctx) {
+		return nil
 	}
 	if p.offline() {
 		p.setHalt(haltOffline, nil)
@@ -432,6 +438,23 @@ func (p *pass) reread(ctx context.Context, held int64) (moved bool) {
 	return err == nil && repo.Version != held
 }
 
+// confirm reads the repository as it is stored where the claim found another version than the attempt was given: an update before the claim
+// cleared the state for another remote.url, and one after it takes the hold (Q-REPO-131350). A replica's copy may still be older than the
+// version the claim read: the attempt then ends before it asks or writes anything, and the next one is due at once. False: it is halted.
+func (p *pass) confirm(ctx context.Context) bool {
+	p.reread(ctx, p.repo.Version)
+	if repo, _ := p.current(); repo.Version < p.state.RepoVersion {
+		p.setHalt(haltChanged, nil)
+	}
+	return !p.isHalted()
+}
+
+// moved reports whether a repository has another remote.url than the attempt began with.
+func (p *pass) moved(repo repository.Repository) bool {
+	rs, ok := repo.Remote()
+	return ok && rs.URL != p.address
+}
+
 // apply takes the answer of a read of the repository.
 func (p *pass) apply(ctx context.Context, repo repository.Repository, err error) {
 	switch {
@@ -449,6 +472,9 @@ func (p *pass) apply(ctx context.Context, repo repository.Repository, err error)
 func (p *pass) applySnapshot(ctx context.Context, repo repository.Repository) {
 	rs, ok := mirrored(repo)
 	switch {
+	case p.moved(repo):
+		p.setHalt(haltMoved, nil)
+		return
 	case !ok:
 		if _, loaded := repo.Remote(); !loaded {
 			p.setHalt(haltPause, nil)

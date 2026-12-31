@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/formathost"
@@ -12,6 +13,7 @@ import (
 	hexformat "github.com/guided-traffic/quader/internal/formats/hex"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
 	"github.com/guided-traffic/quader/internal/remotecache"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -21,11 +23,20 @@ import (
 // invalidation of scope all, and where a setting changed that the stored documents were checked with (repository.UpstreamChange.Evidence,
 // Q-REPO-720) drops every metadata document of the remote and the format's rows of them, so that none is served again, not even stale while
 // the upstream fails. Another address (UpstreamChange.Address) drops them for a format with a name server: the shadowing check reads the
-// index of the address the remote has now (R-REPO-048, Q-REPO-85600). docs returns the format hooks that drop the rows.
+// index of the address the remote has now (R-REPO-048, Q-REPO-85600). It also starts the remote's mirror from nothing (R-REPO-053,
+// Q-REPO-131350). docs returns the format hooks that drop the rows.
 func upstreamChanged(inv *invalidation.Service, docs func() (remotecache.Documents, error)) func(context.Context, meta.Tx, repository.Caller, repository.Repository, repository.UpstreamChange) error {
 	return func(ctx context.Context, tx meta.Tx, c repository.Caller, r repository.Repository, change repository.UpstreamChange) error {
-		if _, err := inv.InvalidateTx(ctx, tx, c, r, "", invalidation.ScopeAll); err != nil || !dropsDocuments(r, change) {
+		if _, err := inv.InvalidateTx(ctx, tx, c, r, "", invalidation.ScopeAll); err != nil {
 			return err
+		}
+		if change.Address {
+			if err := mirror.Readdress(ctx, tx, r.NumericID(), time.Now()); err != nil {
+				return err
+			}
+		}
+		if !dropsDocuments(r, change) {
+			return nil
 		}
 		d, err := docs()
 		if err != nil {

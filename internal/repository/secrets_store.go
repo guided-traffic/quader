@@ -134,7 +134,8 @@ type UpstreamChange struct {
 	// Address is true when remote.url changed, whoever sent the update: what a
 	// remote of a format with a name server stored of its upstream's index is of
 	// the address before, and is dropped in the update's transaction as well
-	// (R-REPO-011, R-REPO-048, Q-REPO-85600).
+	// (R-REPO-011, R-REPO-048, Q-REPO-85600). The remote's mirror starts from
+	// nothing (R-REPO-053, Q-REPO-131350).
 	Address bool
 }
 

@@ -239,8 +239,7 @@ func (f *earlyFill) fill(ctx context.Context, ix discover.Index, name string) {
 
 // windowedUpstream is the pass's upstream for calls that are not one request each: every request takes its own place in the window
 // and is repeated on its own, so a call that parses for minutes holds none meanwhile. A request goes to the upstream of the repository as
-// the pass read it last. The step reads addresses of the URL it began with, the embedded upstream's, so a change of the URL ends the attempt
-// (haltChanged) and the next one makes the step again.
+// the pass read it last, which has the address the step began with: another one ends the attempt (haltMoved).
 type windowedUpstream struct {
 	discover.Upstream
 	p *pass
@@ -249,12 +248,7 @@ type windowedUpstream struct {
 // request sends one request of the step.
 func (u windowedUpstream) request(ctx context.Context, fn func(context.Context, discover.Upstream) error) error {
 	return u.p.callDiscovery(ctx, func(c context.Context) error {
-		up := u.p.upstream()
-		if up.Base().String() != u.Base().String() {
-			u.p.setHalt(haltChanged, nil)
-			return errHalted
-		}
-		return fn(c, up)
+		return fn(c, u.p.upstream())
 	})
 }
 

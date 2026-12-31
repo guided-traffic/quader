@@ -367,36 +367,38 @@ WITH f AS (
 ), u AS (
     UPDATE mirror_state s
        SET last_pass = $6::text::jsonb,
-           feed_cursor = CASE WHEN $5::boolean THEN s.pass_cursor ELSE s.feed_cursor END,
-           feed_method = CASE WHEN $5::boolean THEN s.pass_method ELSE s.feed_method END,
-           last_full_pass_at = CASE WHEN $5::boolean AND s.pass_kind = 'full'
-                                    THEN to_timestamp($7::bigint / 1000000.0) ELSE s.last_full_pass_at END,
-           last_complete_pass_at = CASE WHEN $8::boolean
-                                        THEN to_timestamp($7::bigint / 1000000.0) ELSE s.last_complete_pass_at END,
-           patterns_fingerprint = CASE WHEN $5::boolean THEN $9::bytea ELSE s.patterns_fingerprint END,
-           pass_started_at = CASE WHEN $10::boolean THEN s.pass_started_at ELSE NULL END,
-           pass_kind = CASE WHEN $10::boolean THEN s.pass_kind ELSE NULL END,
-           pass_method = CASE WHEN $10::boolean THEN s.pass_method ELSE NULL END,
-           pass_job_id = CASE WHEN $10::boolean THEN s.pass_job_id ELSE NULL END,
-           pass_holder = CASE WHEN $10::boolean THEN s.pass_holder ELSE NULL END,
-           pass_cursor = CASE WHEN $10::boolean THEN s.pass_cursor ELSE NULL END,
-           pass_discovery_done = CASE WHEN $10::boolean THEN s.pass_discovery_done ELSE false END,
-           pass_names = CASE WHEN $10::boolean THEN s.pass_names ELSE 0 END,
-           pass_packages_done = CASE WHEN $10::boolean THEN s.pass_packages_done ELSE 0 END,
-           pass_packages_failed = CASE WHEN $10::boolean THEN s.pass_packages_failed ELSE 0 END,
-           pass_items_stored = CASE WHEN $10::boolean THEN s.pass_items_stored ELSE 0 END,
-           pass_bytes_stored = CASE WHEN $10::boolean THEN s.pass_bytes_stored ELSE 0 END,
-           pass_discovery_complete = CASE WHEN $10::boolean THEN s.pass_discovery_complete ELSE true END,
-           pass_discovery_note = CASE WHEN $10::boolean THEN s.pass_discovery_note ELSE NULL END,
-           pass_indexes_read = CASE WHEN $10::boolean THEN s.pass_indexes_read ELSE 0 END,
-           pass_indexes_total = CASE WHEN $10::boolean THEN s.pass_indexes_total ELSE 0 END,
-           consecutive_failures = CASE WHEN $11::boolean THEN 0 ELSE s.consecutive_failures END,
+           feed_cursor = CASE WHEN $7::boolean THEN NULL WHEN $5::boolean THEN s.pass_cursor ELSE s.feed_cursor END,
+           feed_method = CASE WHEN $7::boolean THEN NULL WHEN $5::boolean THEN s.pass_method ELSE s.feed_method END,
+           last_full_pass_at = CASE WHEN $7::boolean THEN NULL
+                                    WHEN $5::boolean AND s.pass_kind = 'full'
+                                    THEN to_timestamp($8::bigint / 1000000.0) ELSE s.last_full_pass_at END,
+           last_complete_pass_at = CASE WHEN $9::boolean
+                                        THEN to_timestamp($8::bigint / 1000000.0) ELSE s.last_complete_pass_at END,
+           patterns_fingerprint = CASE WHEN $7::boolean THEN NULL
+                                       WHEN $5::boolean THEN $10::bytea ELSE s.patterns_fingerprint END,
+           pass_started_at = CASE WHEN $11::boolean THEN s.pass_started_at ELSE NULL END,
+           pass_kind = CASE WHEN $11::boolean THEN s.pass_kind ELSE NULL END,
+           pass_method = CASE WHEN $11::boolean THEN s.pass_method ELSE NULL END,
+           pass_job_id = CASE WHEN $11::boolean THEN s.pass_job_id ELSE NULL END,
+           pass_holder = CASE WHEN $11::boolean THEN s.pass_holder ELSE NULL END,
+           pass_cursor = CASE WHEN $11::boolean THEN s.pass_cursor ELSE NULL END,
+           pass_discovery_done = CASE WHEN $11::boolean THEN s.pass_discovery_done ELSE false END,
+           pass_names = CASE WHEN $11::boolean THEN s.pass_names ELSE 0 END,
+           pass_packages_done = CASE WHEN $11::boolean THEN s.pass_packages_done ELSE 0 END,
+           pass_packages_failed = CASE WHEN $11::boolean THEN s.pass_packages_failed ELSE 0 END,
+           pass_items_stored = CASE WHEN $11::boolean THEN s.pass_items_stored ELSE 0 END,
+           pass_bytes_stored = CASE WHEN $11::boolean THEN s.pass_bytes_stored ELSE 0 END,
+           pass_discovery_complete = CASE WHEN $11::boolean THEN s.pass_discovery_complete ELSE true END,
+           pass_discovery_note = CASE WHEN $11::boolean THEN s.pass_discovery_note ELSE NULL END,
+           pass_indexes_read = CASE WHEN $11::boolean THEN s.pass_indexes_read ELSE 0 END,
+           pass_indexes_total = CASE WHEN $11::boolean THEN s.pass_indexes_total ELSE 0 END,
+           consecutive_failures = CASE WHEN $12::boolean THEN 0 ELSE s.consecutive_failures END,
            rate_limited_until = NULL,
-           next_pass_at = to_timestamp($12::bigint / 1000000.0),
-           bound_reached = CASE WHEN $13::text <> '' THEN $13::text
-                                WHEN $14::boolean THEN NULL ELSE s.bound_reached END,
-           bound_reached_at = CASE WHEN $13::text <> '' THEN COALESCE(s.bound_reached_at, to_timestamp($7::bigint / 1000000.0))
-                                   WHEN $14::boolean THEN NULL ELSE s.bound_reached_at END,
+           next_pass_at = to_timestamp($13::bigint / 1000000.0),
+           bound_reached = CASE WHEN $14::text <> '' THEN $14::text
+                                WHEN $15::boolean THEN NULL ELSE s.bound_reached END,
+           bound_reached_at = CASE WHEN $14::text <> '' THEN COALESCE(s.bound_reached_at, to_timestamp($8::bigint / 1000000.0))
+                                   WHEN $15::boolean THEN NULL ELSE s.bound_reached_at END,
            updated_at = now()
       FROM f
      WHERE s.repo_id = f.repo_id
@@ -412,6 +414,7 @@ type MirrorEndPassParams struct {
 	ClearPending  bool
 	Advance       bool
 	LastPass      string
+	Forget        bool
 	NowUs         int64
 	Completed     bool
 	Fingerprint   []byte
@@ -431,7 +434,8 @@ type MirrorEndPassRow struct {
 // is kept (a pause, offline), the pending names deleted when the mode changed, the bound, the failure count reset. fenced is 0
 // when the fence is not ours; bound_new says that the bound was not set before (the transition of R-REPO-052). A version left out
 // (Q-REPO-69110) goes with the pending names, and at the end of a full pass that discovered everything when the pass did not name its
-// package: a package that still waits after its attempts keeps what its last plan said.
+// package: a package that still waits after its attempts keeps what its last plan said. forget is the end of a pass whose repository has
+// another remote.url: the place in the feed, the last full pass and the fingerprint go as well (Q-REPO-131350, MirrorReaddress).
 func (q *Queries) MirrorEndPass(ctx context.Context, arg MirrorEndPassParams) (MirrorEndPassRow, error) {
 	row := q.db.QueryRow(ctx, mirrorEndPass,
 		arg.RepoID,
@@ -440,6 +444,7 @@ func (q *Queries) MirrorEndPass(ctx context.Context, arg MirrorEndPassParams) (M
 		arg.ClearPending,
 		arg.Advance,
 		arg.LastPass,
+		arg.Forget,
 		arg.NowUs,
 		arg.Completed,
 		arg.Fingerprint,
@@ -535,6 +540,19 @@ func (q *Queries) MirrorFailureWrite(ctx context.Context, arg MirrorFailureWrite
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const mirrorForgetNames = `-- name: MirrorForgetNames :exec
+WITH p AS (
+    DELETE FROM mirror_pending WHERE mirror_pending.repo_id = $1::bigint
+)
+DELETE FROM mirror_skipped WHERE mirror_skipped.repo_id = $1::bigint
+`
+
+// The pending names of a repository and the versions its passes left out, after MirrorReaddress.
+func (q *Queries) MirrorForgetNames(ctx context.Context, repoID int64) error {
+	_, err := q.db.Exec(ctx, mirrorForgetNames, repoID)
+	return err
 }
 
 const mirrorGauges = `-- name: MirrorGauges :many
@@ -893,6 +911,31 @@ func (q *Queries) MirrorPendingNextWake(ctx context.Context, arg MirrorPendingNe
 	return wake_us, err
 }
 
+const mirrorReaddress = `-- name: MirrorReaddress :exec
+UPDATE mirror_state
+   SET pass_started_at = NULL, pass_kind = NULL, pass_method = NULL, pass_job_id = NULL, pass_holder = NULL, pass_cursor = NULL,
+       pass_discovery_done = false, pass_names = 0, pass_packages_done = 0, pass_packages_failed = 0, pass_items_stored = 0,
+       pass_bytes_stored = 0, pass_discovery_complete = true, pass_discovery_note = NULL, pass_indexes_read = 0, pass_indexes_total = 0,
+       rate_limited_until = NULL, bound_reached = NULL, bound_reached_at = NULL,
+       feed_cursor = NULL, feed_method = NULL, last_full_pass_at = NULL, patterns_fingerprint = NULL,
+       next_pass_at = to_timestamp($1::bigint / 1000000.0), updated_at = now()
+ WHERE repo_id = $2::bigint
+`
+
+type MirrorReaddressParams struct {
+	NowUs  int64
+	RepoID int64
+}
+
+// Another remote.url (R-REPO-053, Q-REPO-131350): in the transaction of the update, the pass in progress with its hold, the rate-limit
+// wait, the bound, the place in the feed, the time of the last full pass and the fingerprint go, and the next pass is due at now. A
+// request of a pass, the last pass and the failures in a row stay. It runs before MirrorForgetNames: a pass that writes holds this row,
+// so a statement after this one sees the names it wrote.
+func (q *Queries) MirrorReaddress(ctx context.Context, arg MirrorReaddressParams) error {
+	_, err := q.db.Exec(ctx, mirrorReaddress, arg.NowUs, arg.RepoID)
+	return err
+}
+
 const mirrorRecordPause = `-- name: MirrorRecordPause :execrows
 UPDATE mirror_state
    SET rate_limited_until = to_timestamp($1::bigint / 1000000.0),
@@ -1108,6 +1151,7 @@ func (q *Queries) MirrorSkippedReplace(ctx context.Context, arg MirrorSkippedRep
 
 const mirrorStateGet = `-- name: MirrorStateGet :one
 SELECT repo_id,
+       COALESCE((SELECT r.config_version FROM repositories r WHERE r.id = mirror_state.repo_id), 0)::bigint AS repo_version,
        COALESCE(extract(epoch FROM next_pass_at) * 1000000, 0)::bigint AS next_pass_us,
        COALESCE(extract(epoch FROM pass_requested_at) * 1000000, 0)::bigint AS pass_requested_us,
        pass_requested_full,
@@ -1134,6 +1178,7 @@ SELECT repo_id,
 
 type MirrorStateGetRow struct {
 	RepoID                int64
+	RepoVersion           int64
 	NextPassUs            int64
 	PassRequestedUs       int64
 	PassRequestedFull     bool
@@ -1161,11 +1206,14 @@ type MirrorStateGetRow struct {
 	BoundReachedUs        int64
 }
 
+// repo_version is the version of the repository's row at the read: a pass that claimed the row compares it with the version it holds
+// (Q-REPO-131350).
 func (q *Queries) MirrorStateGet(ctx context.Context, repoID int64) (MirrorStateGetRow, error) {
 	row := q.db.QueryRow(ctx, mirrorStateGet, repoID)
 	var i MirrorStateGetRow
 	err := row.Scan(
 		&i.RepoID,
+		&i.RepoVersion,
 		&i.NextPassUs,
 		&i.PassRequestedUs,
 		&i.PassRequestedFull,

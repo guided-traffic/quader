@@ -44,6 +44,8 @@ type Fence struct {
 // State is a row of mirror_state as the engine reads it. A time that is not set is the zero time.
 type State struct {
 	RepoID int64
+	// RepoVersion is the version of the repository that is stored at the read (repository.Repository.Version).
+	RepoVersion int64
 
 	NextPassAt        time.Time
 	PassRequestedAt   time.Time
@@ -137,6 +139,9 @@ type End struct {
 	KeepPass bool
 	// ClearPending deletes the pending names (a mode change).
 	ClearPending bool
+	// Forget clears what the mirror knew of an upstream it no longer has, as [Readdress] does (Q-REPO-131350); it goes with
+	// ClearPending and ClearBound.
+	Forget bool
 	// Completed records the end as the last complete pass (outcomes complete, partial and bound_reached).
 	Completed bool
 	// Advance moves the pass's cursor to the cursor of the last complete pass and records the time of the last full pass

@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The end of a pass attempt (R-REPO-053 step 4, the stops and the errors): what is written, counted and recorded for each of
@@ -26,6 +27,7 @@ type endOpts struct {
 	resetFails   bool
 	bound        string
 	clearBound   bool
+	moved        bool   // another remote.url: the state is cleared, and a hold the update took is no error
 	reason       string // the job's result says it, "" for none
 }
 
@@ -40,7 +42,7 @@ func (p *pass) finish(ctx context.Context, execErr error) error {
 	}
 	switch {
 	case errors.Is(execErr, ErrFenceLost):
-		return p.fenceLost()
+		return p.fenceLost(ctx)
 	case execErr != nil:
 		return p.fail(ctx, execErr)
 	}
@@ -54,6 +56,8 @@ func (p *pass) finish(ctx context.Context, execErr error) error {
 		return p.end(ctx, OutcomeStopped, endOpts{keep: true, next: now})
 	case haltChanged:
 		return p.end(ctx, OutcomeStopped, endOpts{keep: true, next: now, reason: "configuration_changed"})
+	case haltMoved:
+		return p.movedEnd(ctx)
 	case haltMode:
 		return p.end(ctx, OutcomeStopped, endOpts{clearPending: true, next: now})
 	case haltOffline:
@@ -107,13 +111,12 @@ func (p *pass) end(ctx context.Context, outcome string, o endOpts) error {
 	now := p.e.o.Clock.Now()
 	sum := p.summary(outcome, now)
 	boundNew, err := p.e.o.Store.EndPass(ctx, p.fence, End{
-		Outcome: outcome, LastPass: sum.json(), Now: now, NextPassAt: o.next, KeepPass: o.keep, ClearPending: o.clearPending,
+		Outcome: outcome, LastPass: sum.json(), Now: now, NextPassAt: o.next, KeepPass: o.keep, ClearPending: o.clearPending, Forget: o.moved,
 		Advance: o.advance, Completed: o.completed, Fingerprint: p.fingerprint, ResetFailures: o.resetFails, Bound: o.bound, ClearBound: o.clearBound,
 	})
-	if errors.Is(err, ErrFenceLost) {
-		return p.fenceLost()
-	}
-	if err != nil {
+	if lost := errors.Is(err, ErrFenceLost); lost && !o.moved {
+		return p.fenceLost(ctx)
+	} else if err != nil && !lost {
 		return fmt.Errorf("mirror: the end of the pass is not written: %w", err)
 	}
 	p.m.pass(string(p.kind), outcome)
@@ -169,8 +172,20 @@ func (p *pass) deferredEnd() error {
 	return p.res.SetResult(map[string]string{"deferred": "rate_limited", "until": until.UTC().Format(time.RFC3339)})
 }
 
-// fenceLost ends the job of an attempt that another job has taken the pass from: nothing more is written (Q-ARCH-287).
-func (p *pass) fenceLost() error {
+// movedEnd ends the attempt of a repository that has another remote.url (R-REPO-053, Q-REPO-131350). An update that found the attempt
+// running cleared the state and took the hold, so nothing is written here; one before the claim left the hold, and what the attempt wrote
+// is cleared with it.
+func (p *pass) movedEnd(ctx context.Context) error {
+	return p.end(ctx, OutcomeStopped, endOpts{clearPending: true, clearBound: true, moved: true, next: p.e.o.Clock.Now(), reason: "configuration_changed"})
+}
+
+// fenceLost ends the job of an attempt that lost its hold: to an update that gave the repository another remote.url, or to another job,
+// and then nothing more is written (Q-ARCH-287).
+func (p *pass) fenceLost(ctx context.Context) error {
+	repo, _ := p.current()
+	if now, err := repository.ReadStored(ctx, p.e.o.Repos, p.id, repo.Version); err == nil && p.moved(now) {
+		return p.movedEnd(ctx)
+	}
 	p.m.pass(string(p.kind), OutcomeStopped)
 	p.log.Warn("the pass is owned by another job; this job stops without writing")
 	return p.res.SetResult(map[string]string{"outcome": OutcomeStopped, "reason": "fence_lost"})
@@ -188,7 +203,7 @@ func (p *pass) fail(ctx context.Context, cause error) error {
 	now := p.e.o.Clock.Now()
 	f, err := p.e.o.Store.RecordFailure(ctx, p.fence, now, code, msg, JitterFactor(p.e.o.Jitter.Float64()))
 	if errors.Is(err, ErrFenceLost) {
-		return p.fenceLost()
+		return p.fenceLost(ctx)
 	}
 	out := fmt.Errorf("mirror pass failed (%s): %s", code, msg)
 	if err != nil {

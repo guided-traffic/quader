@@ -116,7 +116,7 @@ func (s *PGStore) State(ctx context.Context, repoID int64) (st State, ok bool, e
 		return State{}, false, err
 	}
 	return State{
-		RepoID: r.RepoID, NextPassAt: fromUs(r.NextPassUs), PassRequestedAt: fromUs(r.PassRequestedUs), PassRequestedFull: r.PassRequestedFull,
+		RepoID: r.RepoID, RepoVersion: r.RepoVersion, NextPassAt: fromUs(r.NextPassUs), PassRequestedAt: fromUs(r.PassRequestedUs), PassRequestedFull: r.PassRequestedFull,
 		PassStartedAt: fromUs(r.PassStartedUs), PassKind: discover.PassKind(r.PassKind), PassMethod: discover.Method(r.PassMethod),
 		PassJobID: r.PassJobID, PassHolder: r.PassHolder, PassCursor: raw(r.PassCursor), PassDiscoveryDone: r.PassDiscoveryDone,
 		PassNames: r.PassNames, PassPackagesDone: r.PassPackagesDone, PassPackagesFailed: r.PassPackagesFailed,
@@ -375,13 +375,16 @@ func (s *PGStore) EndPass(ctx context.Context, f Fence, e End) (boundNew bool, e
 		r, err := qs.MirrorEndPass(ctx, q.MirrorEndPassParams{
 			RepoID: f.RepoID, JobID: f.JobID, Holder: f.Holder, ClearPending: e.ClearPending, LastPass: string(e.LastPass), Advance: e.Advance,
 			NowUs: e.Now.UnixMicro(), Completed: e.Completed, Fingerprint: e.Fingerprint, KeepPass: e.KeepPass, ResetFailures: e.ResetFailures,
-			NextPassUs: e.NextPassAt.UnixMicro(), Bound: e.Bound, ClearBound: e.ClearBound,
+			NextPassUs: e.NextPassAt.UnixMicro(), Bound: e.Bound, ClearBound: e.ClearBound, Forget: e.Forget,
 		})
 		if err != nil {
 			return err
 		}
 		boundNew = r.BoundNew
-		return fenced(r.Fenced)
+		if err := fenced(r.Fenced); err != nil || !e.Forget {
+			return err
+		}
+		return qs.RemoteDownloadLimitClear(ctx, f.RepoID)
 	})
 	return boundNew && e.Bound != "", err
 }
@@ -434,6 +437,25 @@ func (s *PGStore) Gauges(ctx context.Context) (out []GaugeRow, err error) {
 		return e
 	})
 	return out, err
+}
+
+// Readdress is what another remote.url does to the mirror of a repository, in the transaction of the update (R-REPO-053, Q-REPO-131350):
+// what the mirror knew of the upstream before goes, with the wait that upstream asked for, and the next pass is due at now and is full. A
+// pass that runs loses its hold and writes nothing more. It runs in every mode, so a mirror that is switched on again does not go on from
+// the upstream before; a repository that was never a mirror has nothing but the wait.
+func Readdress(ctx context.Context, tx meta.Tx, repoID int64, now time.Time) error {
+	ptx, ok := postgres.Unwrap(tx)
+	if !ok {
+		return errNotPostgres
+	}
+	qs := q.New(ptx)
+	if err := qs.MirrorReaddress(ctx, q.MirrorReaddressParams{RepoID: repoID, NowUs: now.UnixMicro()}); err != nil {
+		return err
+	}
+	if err := qs.MirrorForgetNames(ctx, repoID); err != nil {
+		return err
+	}
+	return qs.RemoteDownloadLimitClear(ctx, repoID)
 }
 
 // ClearAfterRestore is what a restore does to the state (R-REPO-058, Q-REPO-147): the pass in progress, the request, the

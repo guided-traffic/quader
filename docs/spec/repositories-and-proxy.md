@@ -6513,8 +6513,8 @@ Priority: **MVP** · Covers: quader-only
   pulled is kept current and a name a feed missed is caught. `auto` takes the first method the upstream offers; a method
   set explicitly that the upstream does not offer ends the pass with `discovery_unavailable`. What each upstream offers, and
   what of it Quader uses, is on the format pages.
-- **A pass is full** when the repository has no cursor of a complete feed pass; when the method differs from the one of
-  that cursor; when `fullPassIntervalSeconds` is not `0` and the last full pass is older; when `remote.mirror.include` or
+- **A pass is full** when the repository has no cursor of a complete feed pass (another `remote.url` clears it); when the method differs from
+  the one of that cursor; when `fullPassIntervalSeconds` is not `0` and the last full pass is older; when `remote.mirror.include` or
   the revision of the delivery rules changed since the last complete pass (the state keeps a fingerprint of both); and when it is requested
   (R-REPO-056). Otherwise a `feed` pass is incremental.
 - **The scope and the rules bound everything** ([remote-curation.md](remote-curation.md) R-CUR-017). A name that `remote.mirror.include` does not cover or the
@@ -6677,9 +6677,12 @@ Priority: **MVP** · Covers: quader-only
   requests find no client and none is built
   ([Q-REPO-8400](#q-repo-8400--a-client-of-a-remote-repository-is-built-only-for-the-configuration-version-that-is-stored)):
   the pass reads the repository again, stops where these rules say so, and otherwise sends the request once more with the stored version,
-  without counting a failure. Where it cannot go on with it (the URL changed while the indexes of the upstream are read) the attempt ends
-  `stopped`, the pass stays and the next attempt is due at once. Past the indexes it goes on with what it had read
-  ([H-5217](../security/remote-repositories.md#h-5217--a-mirror-goes-on-with-what-it-had-read-when-its-upstream-address-changes)).
+  without counting a failure. Where the version stays refused the attempt ends `stopped`, the pass stays and the next attempt is due at once.
+- **Another `remote.url` ends the pass in every step.** The update clears, in its own transaction, the pass in progress, its pending
+  names, the versions it left out, the feed's place, the time of the last full pass, the fingerprint and the upstream's wait. A pass
+  that runs sends nothing to the new address: it ends `stopped` at its next read of the repository or at its next write, which is
+  bound to the hold the update took. The next pass is due at once and is full
+  ([Q-REPO-131350](#q-repo-131350--another-upstream-address-resets-the-mirrors-state-in-the-save)).
 - **Drain and restart** ([architecture.md](architecture.md) R-ARCH-024). A process that shuts down while it runs a pass
   cancels the pass's in-flight fetches (nothing partial is stored; the host answers such a request with `ErrShuttingDown`, which
   stops the pass like the end of its own context and writes nothing, Q-ARCH-320) and releases the job with its attempt unchanged; another
@@ -17695,6 +17698,34 @@ third of a millisecond at 1,024, one to two milliseconds at 16,384 (measured onc
 
 **Applied in the spec:** R-REPO-040.
 
+### Q-REPO-131350 · Another upstream address resets the mirror's state in the save
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-PASSROWHELD-1) — selected from the options below; it stands
+until the owner objects. **Built:** `Readdress` of [mirror/store_pg.go](../../internal/mirror/store_pg.go), called by `upstreamChanged` of
+[app/upstream_evidence.go](../../internal/app/upstream_evidence.go); `confirm` and `moved` of [mirror/pass.go](../../internal/mirror/pass.go),
+`movedEnd` of [mirror/end.go](../../internal/mirror/end.go). Tests: `TestR_REPO_053_AnotherAddressStartsTheMirrorFromNothing` (unit),
+`TestR_REPO_053_AnotherAddressClearsTheStateInTheUpdate` (integration).
+
+Context: the pending names, the plan of the package in work and the place in the feed belong to the upstream they were read from.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The update clears the state in its transaction and a running pass stops (chosen) | One place for a pass that runs, one between attempts and the next one | The next pass reads everything once |
+| (b) The address is part of the fingerprint, and the claim clears the row | No write of the mirror's row in the update | The former names stay pending until the claim, and a remote switched off as a mirror keeps them |
+| (c) The pass goes on and only the feed's place is dropped | Less is read again | Names read at one address are asked of another |
+
+**Choice:** (a), in every mode, so a mirror that is switched on again begins at its present upstream. A request of a pass, the last pass and the
+failures in a row stay. A change of the account, the headers or the certificate alone clears nothing, and the stored packages stay: a full
+pass asks the new address for them by name (R-REPO-051).
+
+A pass that runs meanwhile asks the new address for nothing and ends `stopped` with the reason `configuration_changed` and its
+event. Where the update found it running, its hold is gone and it writes nothing more. A pass that claims the row reads the version
+of the repository with it; where that is not the version it was given, it reads the repository again before its first request, and
+at another address its end clears what the attempt wrote. Where the replica's copy is still older than the version the claim read,
+the attempt ends before it asks or writes anything, and the next one is due at once.
+
+**Applied in the spec:** R-REPO-051, R-REPO-053, Q-REPO-8400; H-5217.
+
 ### Q-REPO-38640 · A mirror pass leaves the last tenth of its upstream's limit to the clients
 
 Status: **Decided by the development agent on 2026-12-27** (package GAP-62) — selected from the options below; it stands until the owner
@@ -18178,7 +18209,8 @@ is compared with nothing of it while it is closed.
 with the remote's
 ([Q-REPO-61150](#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it)),
 so there is one note for one remote. An entry with nothing else to do is `skipped`, as an entry whose reason is its
-note is elsewhere ([ha-and-helm.md](ha-and-helm.md) R-HA-054). **Applied in the spec:** R-REPO-061, Q-REPO-61150;
+note is elsewhere ([ha-and-helm.md](ha-and-helm.md) R-HA-054). A mirror restored without a list where the journaled one names directories
+stays enabled: until the list is set again it keeps the packages its scope names exactly from every index it has stored. **Applied in the spec:** R-REPO-061, Q-REPO-61150;
 [formats/alpine.md](formats/alpine.md) H-4036.
 
 ### Q-REPO-8360 · A configuration change has the directories of the held names read, with the remote's stored settings
@@ -18439,9 +18471,9 @@ the name as unchecked. The test of a saved repository says that the repository w
 a change of its repository overtook is refused the same way, and its client is not kept. A mirror pass or a background run reads the
 repository again and goes on with the stored version: from the database where the replica has not taken the change yet; its refusal
 is never answered from the store. A repository that is gone, being deleted, disabled or no longer a remote ends the run as it would
-have ended had it started then. When the URL changed, a pass that is reading the upstream's indexes ends its attempt, which is due
-again at once, and a step of a background run that reads addresses and then asks for them starts again; what else a pass or a run
-had read goes on ([H-5217](../security/remote-repositories.md#h-5217--a-mirror-goes-on-with-what-it-had-read-when-its-upstream-address-changes)).
+have ended had it started then. When the URL changed, a mirror pass ends and the next one begins from nothing (R-REPO-053), and a step of a
+background run that reads addresses and then asks for them starts again; what a background run had read by path goes on
+([H-5217](../security/remote-repositories.md#h-5217--a-background-run-goes-on-with-what-it-had-read-when-its-upstream-address-changes)).
 
 **Applied in the spec:** R-REPO-033, R-REPO-049, R-REPO-053; [remote-repositories.md](../security/remote-repositories.md),
 [data-and-secret-flow.md](../security/data-and-secret-flow.md).

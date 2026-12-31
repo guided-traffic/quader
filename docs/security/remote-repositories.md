@@ -652,8 +652,8 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-5094](#h-5094--a-pace-holds-the-minute-of-the-remotes-that-have-one): a pace holds the minute of the remotes that have one, not the hour.
 - [H-5111](#h-5111--parts-of-a-refused-fetch-and-of-a-later-one-can-meet-in-one-client): a client that joins parts of a refused fetch
   with parts of a later one holds bytes of both.
-- [H-5217](#h-5217--a-mirror-goes-on-with-what-it-had-read-when-its-upstream-address-changes): a mirror whose
-  upstream address changes goes on with the names it had read at the former one.
+- [H-5217](#h-5217--a-background-run-goes-on-with-what-it-had-read-when-its-upstream-address-changes): a background run goes on with
+  what it had read when the upstream address of its remote changes, and the new one is asked for the packages the repository holds.
 - [H-5145](../spec/repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-above-the-window-paces-it): the first client of a staged file paces its fetch beyond the
   window (`proxy.staged_fills.read_window`), or from the start where it has none, and holds a fetch slot and the upstream connection
   meanwhile, within its caller's part of the slots.
@@ -898,35 +898,28 @@ it stored stays. What makes it real: a download that is under way in the moment 
 repository's cache after the change, and for a file its removal. What would end it: a fill that stores nothing once the upstream it
 asked is no longer the repository's.
 
-### H-5217 · A mirror goes on with what it had read when its upstream address changes
+### H-5217 · A background run goes on with what it had read when its upstream address changes
 
-Component: a mirror's pass and the background runs of a remote ([pass.go](../../internal/mirror/pass.go),
-[indexes.go](../../internal/mirror/indexes.go), [background_upstream.go](../../internal/formathost/background_upstream.go); R-REPO-053,
+Component: the background runs of a remote and the requests for what its repository holds
+([background_upstream.go](../../internal/formathost/background_upstream.go), [discovery.go](../../internal/mirror/discovery.go),
 [Q-REPO-8400](../spec/repositories-and-proxy.md#q-repo-8400--a-client-of-a-remote-repository-is-built-only-for-the-configuration-version-that-is-stored)).
 
-Subject: the upstream a remote is given, and what the repository stores from it. Live for every remote in mode `mirror` and for the
-background runs of a remote, when `remote.url` is changed while a pass is in progress or a run runs, and, with no pass in progress, for
-every mirror whose next pass is incremental. Once the change is applied on a replica, a new request there is sent by a client of the stored
-version, with that version's address, settings and credentials; what crosses the change is what the pass or the run, or the last complete
-pass, had read before it.
+Subject: the upstream a remote is given, and what the repository stores from it. Live for the background runs of every remote, when
+`remote.url` is changed while a run runs, and for every remote whose repository holds packages, after such a change. What a mirror's pass had
+read is not carried over: the change ends the pass and clears it (R-REPO-053,
+[Q-REPO-131350](../spec/repositories-and-proxy.md#q-repo-131350--another-upstream-address-resets-the-mirrors-state-in-the-save)).
 
 | Case | What holds |
 |---|---|
-| The pass is reading the upstream's indexes | The attempt ends `stopped`; the next one, due at once, reads the indexes of the new address |
-| The pass is past them | It goes on: the names it has pending, its place in the upstream's changes and the plan of the package in work were read at the former address and are asked of the new one. What the new upstream serves for them is stored, within the patterns and the delivery rules of the stored version |
-| A pass in progress between two attempts | The same: a change of the address clears neither the pending names nor the place |
-| No pass in progress | The next incremental pass begins at the former address's place: it asks the new address for the changes since the place the last complete pass had reached. A change of the address alone does not make the next pass full |
-| A step of a background run that reads addresses and then asks for them, run as one step | Starts again at the new address |
-| Any other step of a background run | A request for an address the upstream named fails and its job is retried; a document or a file asked for by its path, and a later request of the same step, go to the new address for what was read at the former |
+| A step that reads addresses and then asks for them, run as one step | Starts again at the new address |
+| Any other step | A request for an address the upstream named fails and its job is retried; a document or a file asked for by its path, and a later request of the same step, go to the new address for what was read at the former |
 | The bytes of a file that was fetched in part | Never continued at another address or with another account ([storage.md](../spec/storage.md) R-STOR-118) |
-| The bounds of a pass's attempt or of a run (its ceiling, its window) | Those of its start, until the next one |
+| The names of the packages the repository holds | A full pass of a mirror (R-REPO-051), the first one after the change among them, and any client's read of such a package ask the new address for them, within the patterns and the delivery rules |
 
-What makes it real: an administrator who gives a mirror the address of a public registry in place of one inside the company while names
-are pending; the public registry is then asked for those names, and its packages of those names are stored.
+What makes it real: an administrator who gives a remote the address of another registry while a run is under way, or gives it to a remote
+whose repository holds packages of the former one.
 
-What helps: switching the remote to `pullThrough` before its address changes. Once no job runs the pass, the next dispatch of the mirror drops
-the pass with its pending names and its place; that dispatch must have run before the mirror is switched on again, otherwise the pass goes
-on. After the mirror is on again, a full pass (`full: true`) reads the new address from the start; an incremental one begins at the place
-the last complete pass had reached.
+What helps: a new repository for another registry, or delivery rules that name what may be fetched, set before the address is changed.
 
-What would end it: a changed address that ends a pass in every step and clears what it had read.
+What would end it: for a run, one that keeps the address it began with and ends when the repository has another; for the held names nothing,
+since a held package is kept current by asking for it.
