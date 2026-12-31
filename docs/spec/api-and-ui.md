@@ -5615,6 +5615,8 @@ opened item's versions, the ClamAV databases) are views of `views/repositories/`
   Packages or Files) at `…/repositories/{key}`; for a remote repository the tabs of [remote-curation.md](remote-curation.md) R-CUR-018
   (the owner's word of 2026-11-23, Q-CUR-1), **Upstream** and **Downloads**, for every signed-in reader (a visitor without a session
   has neither, [Q-CUR-150](remote-curation.md#q-cur-150--the-strip-holds-the-content-upstream-and-downloads-for-every-signed-in-reader-the-strip-counts-the-open-requests-itself));
+  an unlisted remote shows both only to a reader whom their lists answer ([R-GENERIC-018](formats/generic.md),
+  [Q-UI-125465](#q-ui-125465--an-unlisted-remote-shows-the-tabs-of-its-queue-only-to-whom-the-queue-answers));
   and **Details** at `…/repositories/{key}/details`, always the last, on a repository of every format and class that has details
   for its reader (the owner's word of 2026-11-24, [Q-UI-1067](#q-ui-1067--details-is-the-last-tab-of-a-repositorys-page-not-a-section-under-its-list)).
   One tab is no strip (Q-UI-652): a repository whose page would have only its content (a local generic repository) shows none, and
@@ -50609,3 +50611,22 @@ Context: a person compares a pasted key with the one its owner published line by
 **Choice:** (a). A screen without the room wraps the lines. Code: `.key-input` of [_controls.scss](../../web/src/styles/_controls.scss), `keyBlock` of
 `<quader-text-field>` ([fields.ts](../../web/src/app/shared/access/fields.ts)). Tests: `R-UI-176 a field for a key …` of
 [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts).
+
+### Q-UI-125465 · An unlisted remote shows the tabs of its queue only to whom the queue answers
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-QUEUETABS-1) — selected from the options below; it stands until the
+owner objects. R-UI-052, R-GENERIC-018, R-CUR-005.
+
+Context: the queue and the catalogue of an unlisted remote answer `404` to who reads it only by its level. The reader's view of the
+repository says `unlisted`, not by which right the reader reads.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The page of an unlisted remote asks the queue for one row; `404` means no tabs, any other answer, a failure too, shows them (chosen)** | The server decides, by the rule its lists follow; one read, whose counts the strip takes; a listed remote asks nothing | The tabs appear once the answer is there |
+| (b) A member of the reader's view says whether the reader lists | No read of the page's own | A member of the API for one format's setting on one class |
+| (c) The tabs stand and each says why it is empty | Nothing to ask | Two tabs that never show this reader anything |
+
+**Choice:** (a). The address of either tab waits for the answer and leads a reader without them to the content.
+**Applied in the spec:** R-UI-052, R-CUR-005. Code: `unlistedQueue` of
+[repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts). Tests: `R-UI-052 R-CUR-005 an unlisted remote …` of
+[repository-content.spec.ts](../../web/src/app/features/repositories/content/repository-content.spec.ts).

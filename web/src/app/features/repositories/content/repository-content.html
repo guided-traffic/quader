@@ -90,7 +90,7 @@
       [remote]="remoteTabs()"
       [details]="hasDetails()"
       [cleanup]="cleanupTab()"
-      [counts]="currentTab() === 'content' || currentTab() === 'details' || currentTab() === 'cleanup' ? null : queueCounts()"
+      [counts]="stripCounts()"
       [requestCount]="currentTab() === 'upstream' ? requestCount() : undefined"
     />
   }
@@ -147,6 +147,8 @@
       } @else {
         <quader-remote-downloads [repository]="ref()" [format]="r.format" [image]="shape().digest" [upstreamName]="upstreamName()" [byPath]="byPath()" (countsChange)="queueCounts.set($event)" />
       }
+    } @else if (unlistedQueue.isLoading()) {
+      <quader-loading size="page" i18n="@@downloads.loading">Loading the downloads.</quader-loading>
     }
   } @else if (view() === 'upstream') {
     <!-- >>> T-24 upstream -->
@@ -160,6 +162,8 @@
         [byPath]="byPath()"
         (capsChange)="upstreamRead($event)"
       />
+    } @else if (unlistedQueue.isLoading()) {
+      <quader-loading size="page" i18n="@@repo.content.loading">Loading the repository's content.</quader-loading>
     }
     <!-- <<< T-24 upstream -->
   } @else if (view() === 'items') {

@@ -50,7 +50,7 @@ import { FILE_LINK_ACT } from '../../../views/acts';
 import { FileLinkAct } from '../../file-links/file-link-act';
 import { ITEM_SORTS, ItemSort, RepositoryItems } from '../../../views/repositories/repository-items';
 import { FormatIconView } from '../../../shared/format-icon';
-import { RemoteDownloadCounts } from '../../../api/remote-downloads-api';
+import { RemoteDownloadCounts, RemoteDownloadsApi } from '../../../api/remote-downloads-api';
 import { RemoteDownloads } from '../downloads/remote-downloads';
 import { RepositoryTab, RepositoryTabs } from './repository-tabs';
 import { RepositoryQuotaNotice } from './repository-quota-notice';
@@ -301,6 +301,7 @@ export class RepositoryContent {
   /** The repository is disabled: the full document and the reader's view say so alike (R-REPO-010), so every reader's page knows it. */
   protected readonly disabled = computed(() => this.repository()?.disabled ?? false);
   private readonly upstreamApi = inject(UpstreamApi);
+  private readonly remoteDownloads = inject(RemoteDownloadsApi);
   /**
    * Whether a disabled repository of the project `upstream` is retired (R-UI-190, Q-REPO-376), read for who reads every repository's
    * configuration as its settings page reads it (R-REPO-073); its badge says **No longer offered** in place of **Disabled**, with the
@@ -325,9 +326,25 @@ export class RepositoryContent {
 
   /**
    * A remote repository's page has the tabs **Upstream** and **Downloads** beside its content. The catalogue and the queue answer a
-   * signed-in reader only, so a visitor without a session has neither; a local or virtual repository has neither.
+   * signed-in reader only, so a visitor without a session has neither; a local or virtual repository has neither. An unlisted remote
+   * has them for a reader whom its lists answer (formats/generic.md R-GENERIC-018), once the queue has answered.
    */
-  protected readonly remoteTabs = computed(() => this.repository()?.class === 'remote' && this.session.state() === 'authenticated');
+  protected readonly remoteTabs = computed(() => this.signedInAtRemote() && (!this.repository()?.unlisted || valueOf(this.unlistedQueue)?.shown === true));
+  private readonly signedInAtRemote = computed(() => this.repository()?.class === 'remote' && this.session.state() === 'authenticated');
+  /**
+   * One row of an unlisted remote's queue: `404` says that this reader reads the repository by its level alone, whom neither the queue
+   * nor the catalogue lists anything (remote-curation.md R-CUR-005). Any other failure is none about the reader, and the tabs stand.
+   */
+  protected readonly unlistedQueue = resource({
+    params: () => (this.signedInAtRemote() && this.repository()?.unlisted ? this.ref() : undefined),
+    loader: async ({ params }): Promise<{ shown: boolean; counts: RemoteDownloadCounts | null }> => {
+      try {
+        return { shown: true, counts: (await this.remoteDownloads.list(params, {}, null, 1)).counts };
+      } catch (e) {
+        return { shown: asApiError(e).status !== 404, counts: null };
+      }
+    },
+  });
   /**
    * The tab **Details**, the last (Q-UI-1067): where the repository has a further address, an upstream or members for this reader.
    * Without them there is no tab, and the content alone has no strip, for one tab is no strip (Q-UI-652).
@@ -415,6 +432,12 @@ export class RepositoryContent {
   });
   /** The queue's counts as the tab Downloads read them last, for the strip's label. */
   protected readonly queueCounts = signal<RemoteDownloadCounts | null>(null);
+  /** The counts the strip is given: the open tab's; on another tab of an unlisted remote those the page asked for, until a tab read newer. */
+  protected readonly stripCounts = computed(() => {
+    const asked = this.queueCounts() === null ? (valueOf(this.unlistedQueue)?.counts ?? null) : null;
+    const tab = this.currentTab();
+    return tab === 'downloads' || tab === 'upstream' ? (this.queueCounts() ?? asked) : asked;
+  });
   /** The open requests as the tab Upstream read them last (null for a caller who may not answer them), for the strip's label. */
   protected readonly requestCount = signal<number | null | undefined>(undefined);
 
@@ -771,12 +794,12 @@ export class RepositoryContent {
       untracked(() => this.actionFailure.set(null));
     });
     // The address of the tab Downloads or Upstream of a repository that has none (a local or virtual one, or a visitor without a
-    // session) leads to its content.
+    // session, or an unlisted remote whose queue does not answer this reader) leads to its content.
     effect(() => {
       const known = this.session.state() === 'authenticated' || this.session.state() === 'anonymous';
       // A route without the data `tab` (a folder, a file) binds no tab: only the two tabs of a remote lead away.
       const tab = this.tab();
-      if ((tab !== 'downloads' && tab !== 'upstream') || !this.repository() || !known || this.remoteTabs()) return;
+      if ((tab !== 'downloads' && tab !== 'upstream') || !this.repository() || !known || this.unlistedQueue.isLoading() || this.remoteTabs()) return;
       untracked(() => void this.router.navigate(['/projects', this.project(), 'repositories', this.key()], { replaceUrl: true }));
     });
     // The address of the tab Cleanup of a repository without it for this reader (a virtual or system repository, no manage) leads to

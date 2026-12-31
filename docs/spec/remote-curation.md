@@ -375,7 +375,7 @@ Priority: **P1** · Covers: SEC-035
   | any of them, of a request's examination | the deciders alone (Q-CUR-283), then as above |
 
   An unlisted generic remote answers its queue's and its catalogue's lists `404` to who reads it only by its level
-  ([formats/generic.md](formats/generic.md) R-GENERIC-018).
+  ([formats/generic.md](formats/generic.md) R-GENERIC-018). The repository's page shows that reader neither tab.
 - **Rules that cannot be read decide nothing.** While the replica cannot read the repository's rules, the operations of the queue, the
   catalogue and the requests answer `503 unavailable`, and a sync's step waits for the next one
   ([Q-CUR-110](#q-cur-110--the-ports-of-the-domain-package-speak-in-a-repositorys-id-and-the-decider-reads-no-database)).

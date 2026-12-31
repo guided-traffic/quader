@@ -29660,7 +29660,7 @@
     <unit id="files.delete.confirm">
       <notes>
         <note category="location">src/app/features/packages/conan-delete-act.ts:119</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:872</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:895</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -42209,6 +42209,7 @@
     <unit id="repo.content.loading">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:135,137</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:166,168</note>
         <note category="location">src/app/views/repositories/repository-items.ts:81,82</note>
       </notes>
       <segment>
@@ -42218,6 +42219,7 @@
     <unit id="downloads.loading">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:146,147</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:151,153</note>
         <note category="location">src/app/features/repositories/downloads/remote-downloads.html:230,231</note>
       </notes>
       <segment>
@@ -42226,7 +42228,7 @@
     </unit>
     <unit id="repo.content.oci-remote-note3">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:170,172</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:174,176</note>
       </notes>
       <segment>
         <source>Only the tags clients have pulled through this repository are listed here, those it downloaded after a client asked about them, and, in mirror mode, those a pass has fetched.</source>
@@ -42234,7 +42236,7 @@
     </unit>
     <unit id="repo.content.remote-note3">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:172,176</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:176,180</note>
       </notes>
       <segment>
         <source>Only what clients have fetched through this repository is listed here, what it downloaded after a client asked about a version, and, in mirror mode, what a pass has fetched.</source>
@@ -42242,7 +42244,7 @@
     </unit>
     <unit id="files.virtual-note">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:308,310</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:312,314</note>
       </notes>
       <segment>
         <source>A virtual repository stores only what it generates itself, such as an index; the files of its members are on their pages.</source>
@@ -42250,7 +42252,7 @@
     </unit>
     <unit id="files.raw-note">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:310,313</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:314,317</note>
       </notes>
       <segment>
         <source>The raw files of the repository, as Quader stores them.</source>
@@ -42258,7 +42260,7 @@
     </unit>
     <unit id="files.delete">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:333,334</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:337,338</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -42266,7 +42268,7 @@
     </unit>
     <unit id="files.copy-to">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:344,345</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:348,349</note>
         <note category="location">src/app/features/repositories/content/repository-files.ts:91,93</note>
       </notes>
       <segment>
@@ -42275,7 +42277,7 @@
     </unit>
     <unit id="files.move-to">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:346,348</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:350,352</note>
         <note category="location">src/app/features/repositories/content/repository-files.ts:95,97</note>
       </notes>
       <segment>
@@ -42284,7 +42286,7 @@
     </unit>
     <unit id="repo.deleting">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:359,360</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:363,364</note>
         <note category="location">src/app/features/repositories/repository-detail.html:874,875</note>
         <note category="location">src/app/features/repositories/repository-list.html:187,188</note>
       </notes>
@@ -42294,7 +42296,7 @@
     </unit>
     <unit id="repo.item.loading">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:397,399</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:401,403</note>
       </notes>
       <segment>
         <source>Loading the item.</source>
@@ -42302,7 +42304,7 @@
     </unit>
     <unit id="repo.loading.repository">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:404,406</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:408,410</note>
         <note category="location">src/app/features/repositories/repository-detail.html:136,137</note>
       </notes>
       <segment>
@@ -42335,7 +42337,7 @@
     </unit>
     <unit id="repo.badge.bound-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:357</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:374</note>
       </notes>
       <segment>
         <source>Bound host: clients read this repository at the root of this host, without its project and key in the address.</source>
@@ -42343,7 +42345,7 @@
     </unit>
     <unit id="repo.badge.no-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:358</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:375</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu read a registry only at the root of a host. An operator binds a host to this repository in the installation&apos;s endpoints; publishing works without one.</source>
@@ -42351,7 +42353,7 @@
     </unit>
     <unit id="repo.content.files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:446</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:469</note>
       </notes>
       <segment>
         <source>Address for downloads by path (curl, wget)</source>
@@ -42359,7 +42361,7 @@
     </unit>
     <unit id="repo.content.copy-files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:447</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:470</note>
       </notes>
       <segment>
         <source>Copy address for downloads by path</source>
@@ -42367,7 +42369,7 @@
     </unit>
     <unit id="repo.content.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:449</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:472</note>
       </notes>
       <segment>
         <source>More actions</source>
@@ -42375,7 +42377,7 @@
     </unit>
     <unit id="repo.item.invalid-path">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:478</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:501</note>
       </notes>
       <segment>
         <source>The address of this page names no file or folder: its path is not one a repository can hold. Open the repository&apos;s files and choose one.</source>
@@ -42383,7 +42385,7 @@
     </unit>
     <unit id="repo.content.upload-collection">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:585</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:608</note>
       </notes>
       <segment>
         <source>Upload collection</source>
@@ -42391,7 +42393,7 @@
     </unit>
     <unit id="repo.content.upload-chart">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:587</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:610</note>
       </notes>
       <segment>
         <source>Upload chart</source>
@@ -42399,7 +42401,7 @@
     </unit>
     <unit id="repo.content.upload-module">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:589</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:612</note>
       </notes>
       <segment>
         <source>Upload module</source>
@@ -42407,7 +42409,7 @@
     </unit>
     <unit id="repo.content.upload-model-files">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:591</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:614</note>
       </notes>
       <segment>
         <source>Upload files</source>
@@ -42415,7 +42417,7 @@
     </unit>
     <unit id="repo.content.upload-gem">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:593</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:616</note>
       </notes>
       <segment>
         <source>Upload gem</source>
@@ -42423,7 +42425,7 @@
     </unit>
     <unit id="repo.content.upload-extension">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:595</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:618</note>
       </notes>
       <segment>
         <source>Upload extension</source>
@@ -42431,7 +42433,7 @@
     </unit>
     <unit id="repo.content.upload-package">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:596</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:619</note>
       </notes>
       <segment>
         <source>Upload package</source>
@@ -42439,7 +42441,7 @@
     </unit>
     <unit id="repo.content.gem-push">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:615</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:638</note>
       </notes>
       <segment>
         <source>Push command</source>
@@ -42447,7 +42449,7 @@
     </unit>
     <unit id="repo.content.gem-push-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:616</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:639</note>
       </notes>
       <segment>
         <source>Copy the push command</source>
@@ -42455,7 +42457,7 @@
     </unit>
     <unit id="repo.content.pub-publish-to">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:632</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:655</note>
       </notes>
       <segment>
         <source>Line for pubspec.yaml</source>
@@ -42463,7 +42465,7 @@
     </unit>
     <unit id="repo.content.pub-publish-to-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:633</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:656</note>
       </notes>
       <segment>
         <source>Copy the line for pubspec.yaml</source>
@@ -42471,7 +42473,7 @@
     </unit>
     <unit id="repo.content.cargo-publish">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:634</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:657</note>
       </notes>
       <segment>
         <source>Publish command</source>
@@ -42479,7 +42481,7 @@
     </unit>
     <unit id="repo.content.cargo-publish-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:635</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:658</note>
       </notes>
       <segment>
         <source>Copy the publish command</source>
@@ -42487,7 +42489,7 @@
     </unit>
     <unit id="files.file-actions">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:699</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:722</note>
       </notes>
       <segment>
         <source>More actions for this file</source>
@@ -42495,7 +42497,7 @@
     </unit>
     <unit id="files.copy.pending">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:715</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:738</note>
       </notes>
       <segment>
         <source>The operation goes on in the background.</source>
@@ -42503,7 +42505,7 @@
     </unit>
     <unit id="files.moved">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:717</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:740</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> moved to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -42511,7 +42513,7 @@
     </unit>
     <unit id="files.copied">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:720</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:743</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> copied to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -42519,7 +42521,7 @@
     </unit>
     <unit id="files.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:730</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:753</note>
       </notes>
       <segment>
         <source>Deleting items</source>
@@ -42527,7 +42529,7 @@
     </unit>
     <unit id="files.delete.folder-many-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:845</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:868</note>
       </notes>
       <segment>
         <source>The folder holds more than <ph id="0" equiv="limit" disp="TYPE_TO_CONFIRM_ABOVE"/> items.</source>
@@ -42535,7 +42537,7 @@
     </unit>
     <unit id="files.delete.folder-one-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:847</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:870</note>
       </notes>
       <segment>
         <source>The folder holds 1 item.</source>
@@ -42543,7 +42545,7 @@
     </unit>
     <unit id="files.delete.folder-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:848</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:871</note>
       </notes>
       <segment>
         <source>The folder holds <ph id="0" equiv="count" disp="count"/> items.</source>
@@ -42551,7 +42553,7 @@
     </unit>
     <unit id="files.delete.mirror">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:865</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:888</note>
       </notes>
       <segment>
         <source>This repository mirrors its upstream: the mirror&apos;s next pass fetches again what it covers. To keep it out, narrow what the mirror covers.</source>
@@ -42559,7 +42561,7 @@
     </unit>
     <unit id="files.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:870</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:893</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="path" disp="shown"/>?</source>
@@ -42567,7 +42569,7 @@
     </unit>
     <unit id="files.delete.mirror-settings">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:875</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:898</note>
       </notes>
       <segment>
         <source>Change what the mirror covers</source>
@@ -42575,8 +42577,8 @@
     </unit>
     <unit id="files.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:883</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:893</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:906</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:916</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="shown"/> deleted.</source>
@@ -42584,7 +42586,7 @@
     </unit>
     <unit id="files.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:894</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:917</note>
       </notes>
       <segment>
         <source>The deletion failed. Some items may be gone.</source>
@@ -42882,7 +42884,7 @@
     </unit>
     <unit id="repo.tab.upstream.count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-tabs.ts:169</note>
+        <note category="location">src/app/features/repositories/content/repository-tabs.ts:171</note>
       </notes>
       <segment>
         <source>Requests that wait for an answer: <ph id="0" equiv="open" disp="text"/></source>

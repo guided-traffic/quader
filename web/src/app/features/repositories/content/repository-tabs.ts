@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, resource } from '@angular/core';
+import { Component, computed, inject, input, resource, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DeliveryRequestsApi } from '../../../api/delivery-requests-api';
 import { RemoteDownloadCounts, RemoteDownloadsApi } from '../../../api/remote-downloads-api';
@@ -81,7 +81,7 @@ export class RepositoryTabs {
   readonly cleanup = input(false);
   /** The tab **Details**: the repository has a further address, an upstream or members to show (Q-UI-1067). */
   readonly details = input(false);
-  /** The queue's counts as the tab Downloads read them last; `null` makes the strip read them once itself. */
+  /** The queue's counts as the open tab, or the page before the tabs stood, read them last; `null` makes the strip read them itself. */
   readonly counts = input<RemoteDownloadCounts | null>(null);
   /**
    * The open requests as the tab Upstream read them last: a number for those who may answer them, `null` for anyone else;
@@ -106,11 +106,13 @@ export class RepositoryTabs {
   /** The repository whose counts the strip reads itself; null while the open tab passes them. */
   private readonly readsItself = computed(() => (this.remote() && this.given() === null ? `${this.project()}/${this.key()}` : null));
 
-  /** One row of the queue answers the counts; a failure of the read leaves the label as it was. */
+  /** One row of the queue answers the counts, where the page holds none yet; a failure of the read leaves the label as it was. */
   private readonly read = resource({
     params: () => this.readsItself(),
     loader: async ({ params }) => {
       if (!params) return null;
+      const held = untracked(this.counts);
+      if (held) return held;
       try {
         return (await this.api.list(params, {}, null, 1)).counts;
       } catch {

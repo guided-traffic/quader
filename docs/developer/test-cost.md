@@ -12779,3 +12779,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Layout fixture, `layout-checks.spec.ts` | one case in three engines: a field with two lines of 64 characters, wide and at 390 px | 0.2 to 0.4 s each | literals | `ui-layout-fixtures` under 1 s |
 
 With 25 formats the same: every key field takes one class.
+
+## 796. What the tabs of an unlisted remote add (SRF-QUEUETABS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `repository-content.spec.ts` | one test: seven loads of the page, unlisted and listed, by the queue's answer | 0.4 s | literals | `web` 0.4 s of one worker |
+| Renders | `repository-generic-remote-unlisted`, as one reader, in German too; on a push that changes generic, and in the nightly | about 5 s each [I] | none, answered in the browser | none on another push |
+
+With 25 formats the same: only a generic repository is unlisted.

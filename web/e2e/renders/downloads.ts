@@ -1,5 +1,5 @@
 import { Page, expect } from '@playwright/test';
-import { Schema, answer, problem } from './answer';
+import { Schema, amend, answer, problem } from './answer';
 import { Api, expectStatus } from './seed';
 import { holdCalls } from './routes';
 import { packageUrl, previewUrl } from './upstream';
@@ -859,4 +859,20 @@ export async function* genericDownloadsWalk(p: Page): AsyncGenerator<string> {
   await expect(p.locator(rowsOfTab)).toHaveCount(3);
   yield '';
   await p.unroute(listUrl);
+}
+
+/**
+ * A remote of files as who reads it by its level sees it while it is unlisted (formats/generic.md R-GENERIC-018): the repository says
+ * `unlisted`, and the lists of its files and of its queue answer `404`, as the server answers such a reader. The seed's remote is listed.
+ */
+export async function answerUnlistedRemote(p: Page): Promise<void> {
+  const repository = '**/api/v1/projects/*/repositories/*';
+  await p.unroute(repository);
+  await p.route(repository, (route) => (route.request().method() === 'GET' ? amend<'Repository'>(route, { unlisted: true }) : route.fallback()));
+  for (const list of [listUrl, `${repository}/children?*`]) {
+    await p.unroute(list);
+    await p.route(list, (route) =>
+      problem(route, { type: 'about:blank', title: 'Not Found', status: 404, code: 'not_found', detail: 'The path does not exist or you may not read it.', requestId: 'render' }),
+    );
+  }
 }

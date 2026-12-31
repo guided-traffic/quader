@@ -12,6 +12,8 @@ import { PropertiesApi } from '../../../api/properties-api';
 import { FakePropertiesApi } from '../../../api/testing/fakes-properties';
 import { UpstreamApi } from '../../../api/upstream-api';
 import { FakeUpstreamApi } from '../../../api/testing/fakes-upstream';
+import { RemoteDownloadsApi } from '../../../api/remote-downloads-api';
+import { FakeRemoteDownloadsApi } from '../../../api/testing/fakes-remote-downloads';
 import { SessionApi } from '../../../api/session-api';
 import { FakeSessionApi } from '../../../api/testing/fakes';
 import { OwnershipApi } from '../../../api/ownership-api';
@@ -1284,6 +1286,42 @@ describe('Repository content page', () => {
     await settle(r.fixture);
     expect(r.root.querySelector('quader-repository-tabs')).toBeNull();
     expect(r.get(Router).url).toBe('/projects/web/repositories/generic-local');
+  });
+
+  it('R-UI-052 R-CUR-005 an unlisted remote has Upstream and Downloads only for a reader whom its queue answers, read once with its counts, and the address of either tab leads anyone else to the content', async () => {
+    const notFound = (): ApiError => new ApiError(404, null, null, null, { call: { method: 'GET', path: '/api/v1/projects/web/repositories/drops/downloads' } });
+    const at = async (unlisted: boolean, answer: 'counts' | ApiError, tab?: 'downloads' | 'upstream') => {
+      const r = await renderScreen(RepositoryContent, {
+        inputs: { project: 'web', key: 'drops', ...(tab ? { tab } : {}) },
+        setup: (get) => {
+          (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'manage';
+          const catalog = get(RepositoriesApi) as FakeRepositoriesApi;
+          catalog.formatsResult = [GENERIC_FORMAT];
+          catalog.repositories = [{ key: 'drops', project: 'web', class: 'remote', format: 'generic', unlisted, remote: { url: 'https://files.example.org/' } } as never];
+          (get(FilesApi) as FakeFilesApi).children = () => async () => ({ items: [], nextCursor: null });
+          const queue = get(RemoteDownloadsApi) as FakeRemoteDownloadsApi;
+          if (answer === 'counts') queue.counts = { waiting: 0, running: 0, failed: 2, done: 4 };
+          else queue.listError = answer;
+        },
+      });
+      await settle(r.fixture);
+      const queue = r.get(RemoteDownloadsApi) as FakeRemoteDownloadsApi;
+      return { r, reads: queue.listCalls.length, url: r.get(Router).url, tabs: [...r.root.querySelectorAll('quader-repository-tabs a.tab-link')].map((a) => text(a)) };
+    };
+
+    const closed = await at(true, notFound());
+    expect(closed.tabs).toEqual(['Files', 'Details']);
+    expect(closed.reads).toBe(1);
+    for (const tab of ['downloads', 'upstream'] as const) expect((await at(true, notFound(), tab)).url).toBe('/projects/web/repositories/drops');
+
+    const open = await at(true, 'counts');
+    expect(open.tabs).toEqual(['Files', 'Upstream', 'Downloads · 2 failed', 'Details']);
+    expect(open.reads).toBe(1);
+    expect((await at(true, 'counts', 'downloads')).url).toBe('/');
+    // A failure that is no answer about the reader hides nothing.
+    expect((await at(true, new ApiError(503, null, null, null, { call: { method: 'GET', path: '/api/v1/projects/web/repositories/drops/downloads' } }))).tabs).toEqual(['Files', 'Upstream', 'Downloads', 'Details']);
+    // A listed remote has both tabs from the start, whatever its queue answers.
+    expect((await at(false, notFound())).tabs).toEqual(['Files', 'Upstream', 'Downloads', 'Details']);
   });
 
   it('R-UI-052 a disabled repository offers no Set up client and says that it is disabled', async () => {

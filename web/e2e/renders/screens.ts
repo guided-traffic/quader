@@ -191,7 +191,7 @@ import {
 import { auditRows } from './audit-rows';
 import { auditSearch, auditSearchChips } from './audit-search';
 import { avatarCrop } from './avatar';
-import { debDownloadsWalk, downloadsWalk, genericDownloadsWalk, syncEditWalk } from './downloads';
+import { answerUnlistedRemote, debDownloadsWalk, downloadsWalk, genericDownloadsWalk, syncEditWalk } from './downloads';
 import { downloadsFailedWalk } from './downloads-failed';
 import { downloadsLimitsWalk } from './downloads-limits';
 import { downloadsRenamedWalk, modelRenamed } from './downloads-renamed';
@@ -7449,6 +7449,16 @@ export const screens: readonly Screen[] = [
       { match: /^GET \/api\/v1\/projects\/platform\/repositories\/partner-drops\/children\?\S* answered 404$/, why: 'a visitor reads an unlisted repository by its level and lists nothing (R-GENERIC-018)' },
     ],
     de: ['anonymous'],
+  },
+  // An unlisted remote of files as a reader by its level sees it (R-GENERIC-018, R-CUR-005): no list of files, no tab Upstream, no tab
+  // Downloads. The seed's remote with the three answers the server gives such a reader.
+  {
+    id: 'repository-generic-remote-unlisted',
+    path: `${P}/repositories/${genericClasses.remote}`,
+    kinds: ['plain'],
+    answers: answerUnlistedRemote,
+    expected: [{ match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/(children|downloads)\?\S* answered 404$/, why: 'who reads an unlisted remote by its level lists neither its files nor its queue (R-GENERIC-018)' }],
+    de: true,
   },
   // A remote that cached tags of an image of two platforms (W-24): a known size, a partial one and one that is not known. Its list is a
   // table from 1,024 px (Option e), in German too (repository-oci-cache-description).
