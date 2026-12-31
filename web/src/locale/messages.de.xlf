@@ -100992,8 +100992,8 @@
         <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:501</note>
       </notes>
       <segment>
-        <source>Records of the last run that were rejected: they failed validation or crossed the size or compression limit of a record. Below it, the count of the last full sync, which an incremental run does not change. A rejected record that was stored before keeps its stored copy.</source>
-        <target>Datensätze des letzten Laufs, die abgelehnt wurden: Sie haben die Prüfung nicht bestanden oder die Größen- oder Kompressionsgrenze eines Datensatzes überschritten. Darunter steht die Zahl der letzten vollständigen Synchronisierung, die ein inkrementeller Lauf nicht ändert. Ein abgelehnter Datensatz, der zuvor gespeichert war, behält seine gespeicherte Kopie.</target>
+        <source>Records of the last run that Quader did not take, or not completely. Not taken: the record failed validation or crossed a limit; a copy stored before stays. Not completely: it was larger than a record may be, so it applies by its names and version ranges, without some of the versions it lists one by one. Below it, the count of the last full sync, which an incremental run does not change.</source>
+        <target>Datensätze des letzten Laufs, die Quader nicht oder nicht vollständig übernommen hat. Nicht übernommen: Der Datensatz hat die Prüfung nicht bestanden oder eine Grenze überschritten; eine zuvor gespeicherte Kopie bleibt. Nicht vollständig: Er war größer als ein Datensatz sein darf und gilt deshalb mit seinen Namen und Versionsbereichen, ohne einen Teil der einzeln aufgeführten Versionen. Darunter steht die Zahl der letzten vollständigen Synchronisierung, die ein inkrementeller Lauf nicht ändert.</target>
       </segment>
     </unit>
     <unit id="vuln.sources.col-unevaluable">

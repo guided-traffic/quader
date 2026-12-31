@@ -89919,7 +89919,7 @@
         <note category="location">src/app/features/vulnerabilities/vulnerability-sources.ts:501</note>
       </notes>
       <segment>
-        <source>Records of the last run that were rejected: they failed validation or crossed the size or compression limit of a record. Below it, the count of the last full sync, which an incremental run does not change. A rejected record that was stored before keeps its stored copy.</source>
+        <source>Records of the last run that Quader did not take, or not completely. Not taken: the record failed validation or crossed a limit; a copy stored before stays. Not completely: it was larger than a record may be, so it applies by its names and version ranges, without some of the versions it lists one by one. Below it, the count of the last full sync, which an incremental run does not change.</source>
       </segment>
     </unit>
     <unit id="vuln.sources.col-unevaluable">
