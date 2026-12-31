@@ -1,5 +1,5 @@
 import german from '../../../locale/messages.de.xlf' with { loader: 'text' };
-import { byShownName, profileDescription, profileName } from './builtin-profiles';
+import { byShownName, profileDescription, profileName } from './builtin-limits';
 
 /** The German target of a unit of messages.de.xlf. */
 function target(id: string): string {

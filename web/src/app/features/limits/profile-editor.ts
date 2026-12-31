@@ -15,7 +15,7 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { FigureFields, FigureTexts, readTexts, textsOf } from './figure-fields';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
-import { profileDescription, profileName } from './builtin-profiles';
+import { profileDescription, profileName } from './builtin-limits';
 import { AgentMark, lacks } from '../../shared/agent-fill';
 import { agentFill, guarded, text } from '../../shared/agent-fill-map';
 import { figureFills } from './figure-fill';

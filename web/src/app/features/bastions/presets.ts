@@ -2,7 +2,7 @@ import { Bastion, BastionPreset } from '../../api/bastions-api';
 import { CallerKind, LimitProfile, LimitRule } from '../../api/limits-api';
 import { everyLabel } from '../limits/callers';
 import { formatCount } from '../limits/figures';
-import { profileName } from '../limits/builtin-profiles';
+import { profileName } from '../limits/builtin-limits';
 
 /** A registration's limits (R-BAS-093) and the parts of it the screens read. */
 export type BastionLimits = Bastion['limits'];

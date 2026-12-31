@@ -29717,7 +29717,7 @@
     </unit>
     <unit id="limits.builtin.unlimited.name">
       <notes>
-        <note category="location">src/app/features/limits/builtin-profiles.ts:20</note>
+        <note category="location">src/app/features/limits/builtin-limits.ts:21</note>
       </notes>
       <segment>
         <source>Unlimited</source>
@@ -29726,7 +29726,7 @@
     </unit>
     <unit id="limits.builtin.unlimited.description">
       <notes>
-        <note category="location">src/app/features/limits/builtin-profiles.ts:21</note>
+        <note category="location">src/app/features/limits/builtin-limits.ts:22</note>
       </notes>
       <segment>
         <source>No limit on any figure.</source>
@@ -29735,7 +29735,7 @@
     </unit>
     <unit id="limits.builtin.standard.name">
       <notes>
-        <note category="location">src/app/features/limits/builtin-profiles.ts:28</note>
+        <note category="location">src/app/features/limits/builtin-limits.ts:29</note>
       </notes>
       <segment>
         <source>Standard</source>
@@ -29744,7 +29744,7 @@
     </unit>
     <unit id="limits.builtin.standard.description">
       <notes>
-        <note category="location">src/app/features/limits/builtin-profiles.ts:29</note>
+        <note category="location">src/app/features/limits/builtin-limits.ts:30</note>
       </notes>
       <segment>
         <source>Signed-in users without a rule of their own.</source>
@@ -29753,7 +29753,7 @@
     </unit>
     <unit id="limits.builtin.technical.name">
       <notes>
-        <note category="location">src/app/features/limits/builtin-profiles.ts:36</note>
+        <note category="location">src/app/features/limits/builtin-limits.ts:37</note>
       </notes>
       <segment>
         <source>Technical</source>
@@ -29762,7 +29762,7 @@
     </unit>
     <unit id="limits.builtin.technical.description">
       <notes>
-        <note category="location">src/app/features/limits/builtin-profiles.ts:37</note>
+        <note category="location">src/app/features/limits/builtin-limits.ts:38</note>
       </notes>
       <segment>
         <source>Technical tokens and CI projects without a rule of their own.</source>
@@ -29771,7 +29771,7 @@
     </unit>
     <unit id="limits.builtin.restricted.name">
       <notes>
-        <note category="location">src/app/features/limits/builtin-profiles.ts:44</note>
+        <note category="location">src/app/features/limits/builtin-limits.ts:45</note>
       </notes>
       <segment>
         <source>Restricted</source>
@@ -29780,7 +29780,7 @@
     </unit>
     <unit id="limits.builtin.restricted.description">
       <notes>
-        <note category="location">src/app/features/limits/builtin-profiles.ts:45</note>
+        <note category="location">src/app/features/limits/builtin-limits.ts:46</note>
       </notes>
       <segment>
         <source>A narrow budget for callers that need little.</source>
@@ -29789,7 +29789,7 @@
     </unit>
     <unit id="limits.builtin.anonymous.name">
       <notes>
-        <note category="location">src/app/features/limits/builtin-profiles.ts:52</note>
+        <note category="location">src/app/features/limits/builtin-limits.ts:53</note>
       </notes>
       <segment>
         <source>Anonymous</source>
@@ -29798,7 +29798,7 @@
     </unit>
     <unit id="limits.builtin.anonymous.description">
       <notes>
-        <note category="location">src/app/features/limits/builtin-profiles.ts:53</note>
+        <note category="location">src/app/features/limits/builtin-limits.ts:54</note>
       </notes>
       <segment>
         <source>Callers without a credential, per address.</source>
@@ -29807,7 +29807,7 @@
     </unit>
     <unit id="limits.builtin.bastion-anonymous.name">
       <notes>
-        <note category="location">src/app/features/limits/builtin-profiles.ts:60</note>
+        <note category="location">src/app/features/limits/builtin-limits.ts:61</note>
       </notes>
       <segment>
         <source>Bastion: anonymous</source>
@@ -29816,7 +29816,7 @@
     </unit>
     <unit id="limits.builtin.bastion-anonymous.description">
       <notes>
-        <note category="location">src/app/features/limits/builtin-profiles.ts:61</note>
+        <note category="location">src/app/features/limits/builtin-limits.ts:62</note>
       </notes>
       <segment>
         <source>Callers without a credential at a Bastion that faces the internet, per address.</source>
@@ -29825,7 +29825,7 @@
     </unit>
     <unit id="limits.builtin.bastion-signed-in.name">
       <notes>
-        <note category="location">src/app/features/limits/builtin-profiles.ts:68</note>
+        <note category="location">src/app/features/limits/builtin-limits.ts:69</note>
       </notes>
       <segment>
         <source>Bastion: signed-in</source>
@@ -29834,11 +29834,65 @@
     </unit>
     <unit id="limits.builtin.bastion-signed-in.description">
       <notes>
-        <note category="location">src/app/features/limits/builtin-profiles.ts:69</note>
+        <note category="location">src/app/features/limits/builtin-limits.ts:70</note>
       </notes>
       <segment>
         <source>Signed-in callers at a Bastion that faces the internet.</source>
         <target>Angemeldete Aufrufer an einer Bastion, die dem Internet zugewandt ist.</target>
+      </segment>
+    </unit>
+    <unit id="limits.builtin.note.administrators-unlimited">
+      <notes>
+        <note category="location">src/app/features/limits/builtin-limits.ts:98</note>
+      </notes>
+      <segment>
+        <source>Administrators are unlimited.</source>
+        <target>Administratoren sind unbegrenzt.</target>
+      </segment>
+    </unit>
+    <unit id="limits.builtin.note.administrators">
+      <notes>
+        <note category="location">src/app/features/limits/builtin-limits.ts:99</note>
+      </notes>
+      <segment>
+        <source>Administrators.</source>
+        <target>Administratoren.</target>
+      </segment>
+    </unit>
+    <unit id="limits.builtin.note.users">
+      <notes>
+        <note category="location">src/app/features/limits/builtin-limits.ts:100</note>
+      </notes>
+      <segment>
+        <source>Signed-in users.</source>
+        <target>Angemeldete Benutzer.</target>
+      </segment>
+    </unit>
+    <unit id="limits.builtin.note.technical-tokens">
+      <notes>
+        <note category="location">src/app/features/limits/builtin-limits.ts:101</note>
+      </notes>
+      <segment>
+        <source>Technical tokens.</source>
+        <target>Technische Tokens.</target>
+      </segment>
+    </unit>
+    <unit id="limits.builtin.note.ci">
+      <notes>
+        <note category="location">src/app/features/limits/builtin-limits.ts:102</note>
+      </notes>
+      <segment>
+        <source>CI projects.</source>
+        <target>CI-Projekte.</target>
+      </segment>
+    </unit>
+    <unit id="limits.builtin.note.anonymous">
+      <notes>
+        <note category="location">src/app/features/limits/builtin-limits.ts:103</note>
+      </notes>
+      <segment>
+        <source>Callers without a credential.</source>
+        <target>Aufrufer ohne Zugangsdaten.</target>
       </segment>
     </unit>
     <unit id="limits.every.user">
@@ -31020,7 +31074,7 @@
     </unit>
     <unit id="limits.rules.above-maximum">
       <notes>
-        <note category="location">src/app/features/limits/limit-rules.ts:85,87</note>
+        <note category="location">src/app/features/limits/limit-rules.ts:86,88</note>
       </notes>
       <segment>
         <source>Above the maximum</source>
@@ -31029,7 +31083,7 @@
     </unit>
     <unit id="limits.rules.delete">
       <notes>
-        <note category="location">src/app/features/limits/limit-rules.ts:97,98</note>
+        <note category="location">src/app/features/limits/limit-rules.ts:98,99</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -31038,7 +31092,7 @@
     </unit>
     <unit id="limits.rules.caption-instance">
       <notes>
-        <note category="location">src/app/features/limits/limit-rules.ts:157</note>
+        <note category="location">src/app/features/limits/limit-rules.ts:159</note>
       </notes>
       <segment>
         <source>Rules of the instance</source>
@@ -31047,7 +31101,7 @@
     </unit>
     <unit id="limits.rules.caption-project">
       <notes>
-        <note category="location">src/app/features/limits/limit-rules.ts:159</note>
+        <note category="location">src/app/features/limits/limit-rules.ts:161</note>
       </notes>
       <segment>
         <source>Rules of project <ph id="0" equiv="project" disp="place.project"/></source>
@@ -31056,7 +31110,7 @@
     </unit>
     <unit id="limits.rules.caption-repository">
       <notes>
-        <note category="location">src/app/features/limits/limit-rules.ts:161</note>
+        <note category="location">src/app/features/limits/limit-rules.ts:163</note>
       </notes>
       <segment>
         <source>Rules of <ph id="0" equiv="repository" disp="place.repository"/></source>
@@ -31065,7 +31119,7 @@
     </unit>
     <unit id="limits.rules.caption-bastion">
       <notes>
-        <note category="location">src/app/features/limits/limit-rules.ts:163</note>
+        <note category="location">src/app/features/limits/limit-rules.ts:165</note>
       </notes>
       <segment>
         <source>Rules of Bastion <ph id="0" equiv="bastion" disp="place.bastion"/></source>
@@ -31074,7 +31128,7 @@
     </unit>
     <unit id="limits.rules.col-who">
       <notes>
-        <note category="location">src/app/features/limits/limit-rules.ts:169</note>
+        <note category="location">src/app/features/limits/limit-rules.ts:171</note>
       </notes>
       <segment>
         <source>Applies to</source>
@@ -31083,7 +31137,7 @@
     </unit>
     <unit id="limits.rules.col-profile">
       <notes>
-        <note category="location">src/app/features/limits/limit-rules.ts:170</note>
+        <note category="location">src/app/features/limits/limit-rules.ts:172</note>
       </notes>
       <segment>
         <source>Profile</source>
@@ -31092,7 +31146,7 @@
     </unit>
     <unit id="limits.rules.col-actions">
       <notes>
-        <note category="location">src/app/features/limits/limit-rules.ts:171</note>
+        <note category="location">src/app/features/limits/limit-rules.ts:173</note>
         <note category="location">src/app/features/limits/limits-blocks-tab.ts:115</note>
         <note category="location">src/app/features/limits/limits-profiles-tab.ts:146</note>
         <note category="location">src/app/features/limits/limits-projects-tab.ts:159</note>
@@ -31104,7 +31158,7 @@
     </unit>
     <unit id="limits.rules.clamped">
       <notes>
-        <note category="location">src/app/features/limits/limit-rules.ts:243</note>
+        <note category="location">src/app/features/limits/limit-rules.ts:245</note>
       </notes>
       <segment>
         <source>Lowered to what the instance or the project&apos;s maximum allows: <ph id="0" equiv="figures" disp="parts.join(&apos;; &apos;)"/>.</source>
@@ -31113,7 +31167,7 @@
     </unit>
     <unit id="limits.rules.saved">
       <notes>
-        <note category="location">src/app/features/limits/limit-rules.ts:254</note>
+        <note category="location">src/app/features/limits/limit-rules.ts:256</note>
       </notes>
       <segment>
         <source>Rule saved.</source>
@@ -31122,7 +31176,7 @@
     </unit>
     <unit id="limits.rules.delete-title">
       <notes>
-        <note category="location">src/app/features/limits/limit-rules.ts:263</note>
+        <note category="location">src/app/features/limits/limit-rules.ts:265</note>
       </notes>
       <segment>
         <source>Delete the rule for <ph id="0" equiv="name" disp="name"/>?</source>
@@ -31131,7 +31185,7 @@
     </unit>
     <unit id="limits.rules.delete-text">
       <notes>
-        <note category="location">src/app/features/limits/limit-rules.ts:264</note>
+        <note category="location">src/app/features/limits/limit-rules.ts:266</note>
       </notes>
       <segment>
         <source>The caller gets the limits of the next place or of its kind from the next request on.</source>
@@ -31140,7 +31194,7 @@
     </unit>
     <unit id="limits.rules.delete-confirm">
       <notes>
-        <note category="location">src/app/features/limits/limit-rules.ts:265</note>
+        <note category="location">src/app/features/limits/limit-rules.ts:267</note>
       </notes>
       <segment>
         <source>Delete rule</source>
@@ -31149,7 +31203,7 @@
     </unit>
     <unit id="limits.rules.deleted">
       <notes>
-        <note category="location">src/app/features/limits/limit-rules.ts:271</note>
+        <note category="location">src/app/features/limits/limit-rules.ts:273</note>
       </notes>
       <segment>
         <source>Rule deleted.</source>
@@ -31891,7 +31945,7 @@
     <unit id="limits.rule.choose-profile">
       <notes>
         <note category="location">src/app/features/limits/maximum-dialog.ts:122</note>
-        <note category="location">src/app/features/limits/rule-dialog.ts:292</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:294</note>
       </notes>
       <segment>
         <source>Choose a profile</source>
@@ -32327,7 +32381,7 @@
     </unit>
     <unit id="limits.rule.one-changed">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:306</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:308</note>
       </notes>
       <segment>
         <source>1 changed</source>
@@ -32336,7 +32390,7 @@
     </unit>
     <unit id="limits.rule.n-changed">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:306</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:308</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> changed</source>
@@ -32345,7 +32399,7 @@
     </unit>
     <unit id="limits.rule.group">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:465</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:473</note>
       </notes>
       <segment>
         <source>Group</source>
@@ -32354,7 +32408,7 @@
     </unit>
     <unit id="limits.rule.token">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:467</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:475</note>
       </notes>
       <segment>
         <source>Technical token</source>
@@ -32363,7 +32417,7 @@
     </unit>
     <unit id="limits.rule.ci">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:469</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:477</note>
       </notes>
       <segment>
         <source>CI project</source>
@@ -32372,7 +32426,7 @@
     </unit>
     <unit id="limits.rule.user">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:471</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:479</note>
       </notes>
       <segment>
         <source>User</source>
@@ -32381,7 +32435,7 @@
     </unit>
     <unit id="limits.rule.token-hint">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:478</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:486</note>
       </notes>
       <segment>
         <source>Type the token&apos;s name or its account.</source>
@@ -32390,7 +32444,7 @@
     </unit>
     <unit id="limits.rule.ci-hint">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:480</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:488</note>
       </notes>
       <segment>
         <source>Type the project&apos;s path.</source>
@@ -32399,7 +32453,7 @@
     </unit>
     <unit id="limits.rule.group-hint">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:482</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:490</note>
       </notes>
       <segment>
         <source>Type the group&apos;s name.</source>
@@ -32408,7 +32462,7 @@
     </unit>
     <unit id="limits.rule.user-hint">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:484</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:492</note>
       </notes>
       <segment>
         <source>Type a name or a username.</source>
@@ -32417,7 +32471,7 @@
     </unit>
     <unit id="limits.rule.who-required">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:491</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:499</note>
       </notes>
       <segment>
         <source>Choose who the rule applies to.</source>
@@ -32426,7 +32480,7 @@
     </unit>
     <unit id="limits.rule.address-required">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:499</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:507</note>
       </notes>
       <segment>
         <source>Type an address or a range.</source>
@@ -32435,7 +32489,7 @@
     </unit>
     <unit id="limits.rule.address-invalid">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:500</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:508</note>
       </notes>
       <segment>
         <source>An IPv4 or IPv6 address, optionally with a prefix length such as /24.</source>
@@ -32444,7 +32498,7 @@
     </unit>
     <unit id="limits.rule.at-most">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:584</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:592</note>
       </notes>
       <segment>
         <source>At most <ph id="0" equiv="limit" disp="limitText(figure, problem.max, this.locale)"/> here.</source>

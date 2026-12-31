@@ -13,7 +13,7 @@ import { whoRank, whoSortName, whoView } from './callers';
 import { FIGURES, figureName, limitText, overridesSummary } from './figures';
 import { LimitRuleDialog, RuleDialogData } from './rule-dialog';
 import { Busy } from '../../shared/ui/busy';
-import { profileName } from './builtin-profiles';
+import { profileName, ruleNote } from './builtin-limits';
 import { AgentForms, lacks, rowConfirmation } from '../../shared/agent-fill';
 
 /** The rules in the order resolution tries them (R-LIM-013, Q-UI-751): single callers and addresses, groups, kinds; by name within. */
@@ -73,7 +73,8 @@ export function orderBastionRules(rules: readonly LimitRule[]): LimitRule[] {
             </quader-caller-cell>
             <!-- The note under whom the rule applies to (Q-UI-1001): the list keeps its table in a settings column at 1,024 px. -->
             @if (r.note) {
-              <span class="secondary rule-note" translate="no">{{ r.note }}</span>
+              @let note = ruleNote(r);
+              <span class="secondary rule-note" [attr.translate]="note.written ? 'no' : null">{{ note.text }}</span>
             }
           </th>
           <td>
@@ -143,6 +144,7 @@ export class LimitRules {
   /** The number of rules, after each load. */
   readonly counted = output<number>();
 
+  protected readonly ruleNote = ruleNote;
   protected readonly rules = signal<readonly LimitRule[] | null>(null);
   protected readonly profiles = signal<readonly LimitProfile[]>([]);
   protected readonly failure = signal<ApiError | null>(null);

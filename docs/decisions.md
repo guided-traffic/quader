@@ -25335,10 +25335,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1331 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1332 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1331 questions</summary>
+<summary>Q-UI: 1332 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26672,6 +26672,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-128010](spec/api-and-ui.md#q-ui-128010--a-downloads-row-names-a-models-commit-by-the-refs-and-the-date-the-api-answers-with-it) | A download's row names a model's commit by the refs and the date the API answers with it | Decided by the development agent on 2026-12-31 | (b). | — |
 | [Q-UI-128480](spec/api-and-ui.md#q-ui-128480--a-switch-and-a-confirmation-come-back-after-a-recent-sign-in-as-they-were) | A switch and a confirmation come back after a recent sign-in as they were | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-UI-128490](spec/api-and-ui.md#q-ui-128490--the-local-administrator-is-left-out-where-the-server-refuses-it) | The local administrator is left out where the server refuses it | Decided by the development agent on 2026-12-31 | (a), for the field of a group's members. | — |
+| [Q-UI-128500](spec/api-and-ui.md#q-ui-128500--a-built-in-rules-note-is-known-by-its-text) | A built-in rule's note is known by its text | Decided by the development agent on 2027-01-01 | (a) in each. | — |
 | [Q-UI-128540](spec/api-and-ui.md#q-ui-128540--what-a-virtual-repository-serves-of-its-remote-members-is-filled-from-the-members-and-an-empty-setting-is-said) | What a virtual repository serves of its remote members is filled from the members, and an empty setting is said | Decided by the development agent on 2027-01-01 | (a) The form fills the field with what Quader stores of the chosen members and follows them until the field is edited; an empty setting is one sentence with the way to it | — |
 
 </details>

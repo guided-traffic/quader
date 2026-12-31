@@ -1,9 +1,10 @@
 /*
- * The built-in limit profiles in the reader's language (R-LIM-031, R-UI-178). The installation stores each built-in profile with an
+ * The built-in limit profiles and the notes of the built-in rules in the reader's language (R-LIM-031, R-UI-178, R-UI-179). The installation stores each built-in profile with an
  * English name and description, and an administrator may rewrite both. While the stored text is the shipped one, a screen says the
  * profile's words in the reader's language; once an administrator changed it, the stored text as written. The shipped texts are those
  * of migrations 00081 and 00147: a change of one changes this table in the same change. A profile is known by its key, which no
- * administrator's profile can take from a built-in one, so the API needs no flag for an unchanged text.
+ * administrator's profile can take from a built-in one, so the API needs no flag for an unchanged text. A rule is known as built-in by
+ * the API's own flag, and its note by its text: those of the two migrations, which a new Bastion's rules get too.
  */
 
 interface Shipped {
@@ -90,6 +91,22 @@ export function profileNameIn(key: string, stored: string, typed: (name: string)
 export function profileDescription(key: string, stored: string): string {
   const s = SHIPPED[key];
   return s && stored === s.description ? s.local().description : stored;
+}
+
+/** The notes the built-in rules are stored with. */
+const SHIPPED_NOTES: Readonly<Record<string, () => string>> = {
+  'Administrators are unlimited.': () => $localize`:@@limits.builtin.note.administrators-unlimited:Administrators are unlimited.`,
+  'Administrators.': () => $localize`:@@limits.builtin.note.administrators:Administrators.`,
+  'Signed-in users.': () => $localize`:@@limits.builtin.note.users:Signed-in users.`,
+  'Technical tokens.': () => $localize`:@@limits.builtin.note.technical-tokens:Technical tokens.`,
+  'CI projects.': () => $localize`:@@limits.builtin.note.ci:CI projects.`,
+  'Callers without a credential.': () => $localize`:@@limits.builtin.note.anonymous:Callers without a credential.`,
+};
+
+/** The note a screen shows for a rule, and whether a person wrote it: a built-in rule's shipped note is the screen's own words. */
+export function ruleNote(rule: { builtin: boolean; note: string }): { text: string; written: boolean } {
+  const shipped = rule.builtin && Object.hasOwn(SHIPPED_NOTES, rule.note) ? SHIPPED_NOTES[rule.note] : undefined;
+  return shipped ? { text: shipped(), written: false } : { text: rule.note, written: true };
 }
 
 /** The profiles in the order of the names a screen shows, in the reader's language: the API orders them by their stored names. */

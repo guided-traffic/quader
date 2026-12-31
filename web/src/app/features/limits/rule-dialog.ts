@@ -25,7 +25,7 @@ import { everyLabel, whoView } from './callers';
 import { FigureFields, FigureTexts, readTexts, textsOf } from './figure-fields';
 import { FIGURES, compactFigures, limitConflictFields, limitText } from './figures';
 import { Busy } from '../../shared/ui/busy';
-import { byShownName, profileName } from './builtin-profiles';
+import { byShownName, profileName, ruleNote } from './builtin-limits';
 import { AgentMark } from '../../shared/agent-fill';
 import { agentFill, text } from '../../shared/agent-fill-map';
 import { figureFills, profileFill } from './figure-fill';
@@ -270,7 +270,9 @@ export class LimitRuleDialog {
   protected readonly picked = signal<PrincipalChoice | null>(null);
   protected readonly address = signal('');
   protected readonly callerKind = signal<string>('user');
-  protected readonly note = signal(this.data.rule?.note ?? '');
+  /** The note the field shows for the stored one: a built-in rule's shipped note in the reader's language (R-UI-179). */
+  private readonly shownNote = this.data.rule ? ruleNote(this.data.rule).text : '';
+  protected readonly note = signal(this.shownNote);
 
   protected readonly profiles = signal<readonly LimitProfile[] | null>(null);
   /** A default is a value in the field: a technical token's first limit starts from the profile its kind gets (R-LIM-038). */
@@ -351,6 +353,12 @@ export class LimitRuleDialog {
     void this.loadProfiles();
   }
 
+  /** The note to store: a field that still shows a shipped note in the reader's language keeps the stored text, as a profile's does. */
+  private storedNote(): string {
+    const note = this.note().trim();
+    return this.data.rule && note === this.shownNote ? this.data.rule.note : note;
+  }
+
   /** The rule as the dialog holds it, as the create or replace would send it. */
   private agentValues(): Readonly<Record<string, unknown>> {
     const profile = this.profile();
@@ -359,7 +367,7 @@ export class LimitRuleDialog {
       who: this.who(),
       profile: this.profileKey(),
       overrides: profile ? overridesOf(read.figures, this.overridden(), profile.figures) : {},
-      note: this.note().trim(),
+      note: this.storedNote(),
     };
   }
 
@@ -543,7 +551,7 @@ export class LimitRuleDialog {
     const body: LimitRuleWrite = {
       profile: profile.key,
       overrides: overridesOf(read.figures, this.overridden(), profile.figures),
-      note: this.note().trim(),
+      note: this.storedNote(),
     };
     this.busy.set(true);
     this.failure.set(null);

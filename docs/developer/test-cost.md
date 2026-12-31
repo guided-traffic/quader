@@ -13390,7 +13390,7 @@ other runs (both `darwin/arm64`) [V].
 No end-to-end case: no client does anything different. With 25 formats: one question of kit check 42, milliseconds, for each format with a
 `NameServer`, and nothing in another format's leg.
 
-## 850. What the small changes of the web add (SRF-DRAFTMARKED-1, SRF-GROUPUI-1, 2027-01-01)
+## 850. What the small changes of the web add (SRF-DRAFTMARKED-1, SRF-GROUPUI-1, SRF-LIMITNOTESLANG-1, 2027-01-01)
 
 Measured on `darwin/arm64`, beside other runs [V].
 
@@ -13398,5 +13398,7 @@ Measured on `darwin/arm64`, beside other runs [V].
 |---|---|---|---|---|
 | Web unit | one case each of `signature-settings.spec.ts`, `visibility-settings.spec.ts`, `limits.spec.ts` and `bastions.spec.ts`: the page rendered two to five times against the fakes | 0.05 to 0.35 s each, 0.7 s together | the fakes' own | none measurable |
 | Web unit | one case each of `principal-field.spec.ts` and `groups.spec.ts`: a search of two people and one of one | 0.5 s and 0.3 s | the fakes' own | none measurable |
+| Web unit | `limit-rules.spec.ts`, one case in German: six rules listed, one saved | 0.8 to 1.8 s, most of it the German file read once | the fakes' own | none measurable |
+| Unit, `internal/limits` | `TestR_UI_179_TheScreensKnowTheShippedNotesOfTheBuiltinRules`: four source files compared | under 0.01 s | none | none measurable |
 
 It does not grow with the number of formats.

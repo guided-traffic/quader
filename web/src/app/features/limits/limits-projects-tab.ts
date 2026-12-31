@@ -18,7 +18,7 @@ import { ProjectMark } from '../../shared/ui/project-mark';
 import { formatCount } from './figures';
 import { LimitMaximumDialog, MaximumDialogData } from './maximum-dialog';
 import { Busy } from '../../shared/ui/busy';
-import { profileName } from './builtin-profiles';
+import { profileName } from './builtin-limits';
 import { AgentForms, lacks, openWhen, rowConfirmation } from '../../shared/agent-fill';
 
 /** "Technical", "Technical + 2 changes", "None" (R-UI-177). */

@@ -8,7 +8,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { ApiError } from '../../api/problem';
 import { LimitRules } from './limit-rules';
-import { profileName } from './builtin-profiles';
+import { profileName } from './builtin-limits';
 
 /** The title line of a closed section: "2 rules", "1 rule", with the maximum where there is one. */
 export function rulesNote(count: number | null, maximum: string | null): string {

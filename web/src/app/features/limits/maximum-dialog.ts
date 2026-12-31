@@ -11,7 +11,7 @@ import { FigureFields, FigureTexts, readTexts, textsOf } from './figure-fields';
 import { FIGURES, compactFigures } from './figures';
 import { overridesOf } from './rule-dialog';
 import { Busy } from '../../shared/ui/busy';
-import { byShownName, profileName } from './builtin-profiles';
+import { byShownName, profileName } from './builtin-limits';
 import { AgentMark } from '../../shared/agent-fill';
 import { agentFill } from '../../shared/agent-fill-map';
 import { figureFills, profileFill } from './figure-fill';

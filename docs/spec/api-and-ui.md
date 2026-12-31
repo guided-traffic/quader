@@ -11413,9 +11413,11 @@ profile that nothing uses, else shown disabled with the reason ("Used by 3 rules
 A built-in profile's name and description are stored in English and an administrator may rewrite both. Every screen that names a
 profile (this list, the editor's heading, the rules, the project maximums, the Bastion presets, a caller's usage) says them by the
 profile's key in the reader's language while the stored text is the shipped one, and as written once it was changed
-(`profileName`, `profileDescription` of [builtin-profiles.ts](../../web/src/app/features/limits/builtin-profiles.ts)), and so do the
+(`profileName`, `profileDescription` of [builtin-limits.ts](../../web/src/app/features/limits/builtin-limits.ts)), and so do the
 editor's fields; a save that leaves such a field as shown keeps the stored text, and lists sort by the shown name. The API carries no flag for it: the key is the built-in profile's, and the shipped texts are those of
-migrations 00081 and 00147, held to the table by `TestR_UI_178_TheScreensKnowTheShippedTextsOfTheBuiltinProfiles`.
+migrations 00081 and 00147, held to the table by `TestR_UI_178_TheScreensKnowTheShippedTextsOfTheBuiltinProfiles`. The note of a
+built-in rule is translated the same way, in the lists of rules and in the rule's dialog, while nobody changed it (`ruleNote`;
+[Q-UI-128500](#q-ui-128500--a-built-in-rules-note-is-known-by-its-text)).
 
 | Stored text | German screen |
 |---|---|
@@ -41840,7 +41842,7 @@ own.
 **Choice:** (a). Marked: the group, the address and the person of a rule, a project's and a repository's key of a place (`placeText` and
 `placeLabel` of [callers.ts](../../web/src/app/features/limits/callers.ts) take the marker), and a profile's name unless it is a
 built-in profile's unchanged one, which is the UI's own word (`profileNameIn` of
-[builtin-profiles.ts](../../web/src/app/features/limits/builtin-profiles.ts)), in the block's heading and the rule's sentence of
+[builtin-limits.ts](../../web/src/app/features/limits/builtin-limits.ts)), in the block's heading and the rule's sentence of
 [usage-budgets.ts](../../web/src/app/features/usage/usage-budgets.ts) and the steps of
 [limit-explain.ts](../../web/src/app/features/usage/limit-explain.ts). **Applied:** R-UI-214. Tests: `sentence.spec.ts`; the usage's
 Vitest cases (`usage.spec.ts`: the names kept in the rule's sentence, the heading and the explanation's steps).
@@ -50808,3 +50810,26 @@ this field refuses the account, and a filter finds it.
 [group-detail.html](../../web/src/app/features/groups/group-detail.html). Tests: the cases R-UI-150 of
 [principal-field.spec.ts](../../web/src/app/shared/ui/principal-field.spec.ts) and
 [groups.spec.ts](../../web/src/app/features/groups/groups.spec.ts).
+
+### Q-UI-128500 · A built-in rule's note is known by its text
+
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the owner objects.
+R-UI-178, R-UI-179.
+
+Context: the built-in rules are stored with six English notes, such as "Signed-in users.", and an administrator may rewrite them.
+
+| Question | Option | For | Against |
+|---|---|---|---|
+| How a shipped note is known | **(a) The API's `builtin` and the stored text (chosen)** | As the profiles' texts; no member of the API | A built-in rule whose note a person sets to exactly a shipped text is translated too |
+| | (b) A flag of the API | Exact | A member for six words |
+| The rule's dialog | **(a) The field shows what the list shows, and a save that leaves it stores the stored text (chosen)** | One text on both; the profile's editor does the same | The field maps back at the save |
+| | (b) The field shows the stored text | Nothing to map | A reader opens "Angemeldete Benutzer." and finds "Signed-in users." |
+
+**Choice:** (a) in each. A note a person wrote carries `translate="no"`, a shipped one does not.
+
+**Applied in the spec:** R-UI-178. Code: `ruleNote` of [builtin-limits.ts](../../web/src/app/features/limits/builtin-limits.ts),
+[limit-rules.ts](../../web/src/app/features/limits/limit-rules.ts),
+[rule-dialog.ts](../../web/src/app/features/limits/rule-dialog.ts). Tests:
+[limit-rules.spec.ts](../../web/src/app/features/limits/limit-rules.spec.ts);
+`TestR_UI_179_TheScreensKnowTheShippedNotesOfTheBuiltinRules` holds the six texts to the migrations and to what a new Bastion's rules
+get.

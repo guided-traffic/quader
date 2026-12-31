@@ -4,7 +4,7 @@ import { everyPhrase, placeLabel, placeText, whoView } from '../limits/callers';
 import { figureName, formatBytes, formatCount, limitText, unitOf } from '../limits/figures';
 import { UsageMeter } from './usage-meter';
 import { stateOfRatio } from './usage-words';
-import { profileNameIn } from '../limits/builtin-profiles';
+import { profileNameIn } from '../limits/builtin-limits';
 import { Sentence, typedName } from '../../shared/sentence';
 
 /** The windowed figures with a meter, and the rates as text, in the order of R-UI-184. */

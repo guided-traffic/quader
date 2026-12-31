@@ -11,7 +11,7 @@ import { RowDescription } from '../../shared/ui/row-description';
 import { NoValue } from '../../shared/ui/no-value';
 import { compactFigures, formatCount } from './figures';
 import { Busy } from '../../shared/ui/busy';
-import { byShownName, profileDescription, profileName } from './builtin-profiles';
+import { byShownName, profileDescription, profileName } from './builtin-limits';
 import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 
 /** "4 rules, 1 project maximum", "Nothing" (R-UI-178). */
