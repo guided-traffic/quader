@@ -90,6 +90,7 @@ flowchart LR
 | string, boolean, integer, array of strings | an attribute with the schema's enum, pattern, length, bounds, count and uniqueness as validators |
 | object with properties | a nested attribute; every member optional and computed (Q-TFP-23) |
 | a member that may be `null` and whose `default` is `null` | optional, not computed: left out it plans `null`, and the patch clears it (Q-TFP-7790) |
+| an integer that may be `null` and states no `default` (two limits of a remote) | optional and computed; `0` stands for the API's `null` (`zeroIsNull`, Q-TFP-27900); the generator fails until `zeroSentences` says what the `0` means |
 | array of objects | a list of nested attributes whose members are neither computed nor kept from the state (Q-TFP-24) |
 | a `oneOf` with `RepositorySecretField` | `<member>_secret_ref`, `<member>_set` in the block; `<path>_wo`, `<path>_wo_version` at the top level (Q-TFP-21) |
 | an array of objects of a required `name`, a value that is a string or a `RepositorySecretField`, and a boolean that makes it secret | `<member>` (the plain elements), `<member>_secret_ref` and `<member>_set` by name in the block; the map `<path>_wo` and `<path>_wo_version` at the top level (`remote.headers`, Q-TFP-44) |

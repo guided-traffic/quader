@@ -4325,14 +4325,14 @@ when the place it is sent to changes (Q-REPO-503).
   `go generate` and `make generate-check` keep it current. One engine (`fields_schema.go`, `fields_map.go`) builds the schema, the
   validators, the create body, the merge patch, the state and the problem pointers from the table.
 - Every member is optional and computed; one left out keeps the server's value. A nullable member whose default is `null` is not
-  computed: left out it is cleared (Q-TFP-7790). Members of a list element are not computed and are sent whole.
+  computed: left out it is cleared (Q-TFP-7790); one whose default is a number takes `0` for `null` (Q-TFP-27900). Members of a list element are not computed and are sent whole.
 - A `RepositorySecretField` member gives `<n>_secret_ref`, a computed `<n>_set`, and at the top level a write-only `<path>_wo` with
   `<path>_wo_version`, which the server stores beside the value and returns (Q-TFP-7780). The value is sent on a create, when the stored
   version is not the code's, when the stored password is gone, and when a destination of the credential changes; never otherwise.
 - `local` of the OpenAPI is `LocalSettings`, the members the decoder already accepted.
 
-**Consequences.** A new format's `<Format>Settings` member appears as a block on the next `make generate`. Two limits of a
-remote have a default that is a number and cannot be cleared from the code (H-3022). A password replaced in the screen is drift.
+**Consequences.** A new format's `<Format>Settings` member appears as a block on the next `make generate`. A password replaced in the
+screen is drift.
 
 **Alternatives considered.** Generated framework code per block: every rule repeated per format. HashiCorp's OpenAPI generator: no
 `oneOf` secret, merge patch or class block. The write-only argument inside `remote`: refused by the framework while `remote` is computed.
@@ -25255,10 +25255,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TFP
 
-41 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
+42 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
 
 <details>
-<summary>Q-TFP: 41 questions</summary>
+<summary>Q-TFP: 42 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25303,6 +25303,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TFP-7800](spec/terraform-provider.md#q-tfp-7800--an-unmarked-object-plans-its-marker) | An unmarked object plans its marker | Decided by the development agent on 2026-12-28 | (a) The answer says that the token's writes mark; the provider plans the computed attribute `managed_by_pipeline` on an object without a marker, and the update writes the object as it is | [ADR-348](#adr-348--what-a-provisioning-pipeline-writes-is-marked-in-one-table-by-the-edges-decision-and-the-services-transactions) |
 | [Q-TFP-7810](spec/terraform-provider.md#q-tfp-7810--a-412-after-the-providers-own-repeat-is-a-success-when-the-object-is-as-planned) | A `412` after the provider's own repeat is a success when the object is as planned | Decided by the development agent on 2026-12-28 | (a) After a `412` to a request the provider had sent before, it reads the object and compares it with the plan | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
 | [Q-TFP-17370](spec/terraform-provider.md#q-tfp-17370--the-entry-a-mapping-writes-into-its-policy-is-no-change-of-the-policys-plan) | The entry a mapping writes into its policy is no change of the policy's plan | Decided by the development agent on 2026-12-31 | (a) The policy's resource leaves an entry of a CI mapping with exactly `read` out of `entries`, shows it in the computed `mapping_entries` and keeps it when it writes | — |
+| [Q-TFP-27900](spec/terraform-provider.md#q-tfp-27900--0-is-the-null-of-a-limit-whose-default-is-a-number) | `0` is the null of a limit whose default is a number | Decided by the development agent on 2026-12-31 | (a) `0` stands for the API's `null` | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
 
 </details>
 

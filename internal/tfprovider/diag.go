@@ -113,24 +113,53 @@ func diagnose(diags *diag.Diagnostics, a answer, fields attrs) {
 	}
 }
 
-// shadowing is the detail of a 409 shadowing_unconfirmed (R-REPO-048): the names and the confirmation that covers them,
-// and those confirmed before, as the argument confirm_shadowing of the resource takes it (R-TFP-007).
+// The two wordings of the server's refusal the provider reads (shadowingUnconfirmed of internal/repository): where its request parameter
+// begins, and the change of an upstream's address, whose sentence says itself how to have the names asked about.
+const (
+	shadowingResend  = "Nothing was stored; send the request again"
+	shadowingAddress = "another upstream address"
+)
+
+// shadowing is the detail of a 409 shadowing_unconfirmed (R-REPO-048): what the change would do in the server's words, the names, why
+// some were not checked and what helps, and the confirmation that covers them and those confirmed before, as the argument
+// confirm_shadowing of the resource takes it (R-TFP-007).
 func shadowing(a answer) string {
 	var ext struct {
-		Confirmation string   `json:"confirmation"`
-		Shadowed     []string `json:"shadowed"`
-		Unchecked    []string `json:"unchecked"`
+		Detail           string   `json:"detail"`
+		Confirmation     string   `json:"confirmation"`
+		Shadowed         []string `json:"shadowed"`
+		Unchecked        []string `json:"unchecked"`
+		UncheckedLate    int      `json:"uncheckedLate"`
+		UncheckedUnsaved int      `json:"uncheckedUnsaved"`
 	}
 	_ = json.Unmarshal(a.body, &ext)
-	text := fmt.Sprintf("Quader refused to %s: in a virtual repository, local packages would serve names in front of a remote "+
-		"member or another repository's claim. Nothing was changed.", a.op)
+	why, _, ok := strings.Cut(ext.Detail, shadowingResend)
+	if why = strings.TrimSpace(why); !ok || why == "" {
+		why = "In a virtual repository, local packages would serve names in front of a remote member or another repository's claim."
+	}
+	text := fmt.Sprintf("Quader refused to %s. %s Nothing was changed.", a.op, why)
 	if len(ext.Shadowed) > 0 {
 		text += "\nShadowed: " + strings.Join(ext.Shadowed, ", ")
 	}
 	if len(ext.Unchecked) > 0 {
 		text += "\nNot checked: " + strings.Join(ext.Unchecked, ", ")
 	}
+	if n := ext.UncheckedLate; n > 0 {
+		text += fmt.Sprintf("\n%d of them %s not checked because a remote did not answer in time; applying again in a moment may check them.",
+			n, oneOr(n, "was", "were"))
+	}
+	if n := ext.UncheckedUnsaved; n > 0 && !strings.Contains(why, shadowingAddress) {
+		text += fmt.Sprintf("\n%d of them %s to a remote whose upstream settings this change also changes. Apply those settings alone first, "+
+			"then the rest.", n, oneOr(n, "belongs", "belong"))
+	}
 	return text + fmt.Sprintf("\nTo confirm these names, beside those confirmed before, set confirm_shadowing = %q and apply again.", ext.Confirmation)
+}
+
+func oneOr(n int, one, more string) string {
+	if n == 1 {
+		return one
+	}
+	return more
 }
 
 // excerpt is the start of a body that is no problem, for a diagnostic.

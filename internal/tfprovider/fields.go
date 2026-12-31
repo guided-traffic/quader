@@ -48,6 +48,9 @@ type field struct {
 	// nullable is a member whose default is null: it is optional and not computed, so leaving it out plans null and clears the value
 	// the server holds (Q-TFP-7790).
 	nullable bool
+	// zeroIsNull is set for an integer that may be null and whose value the server chooses when it is left out: 0 stands for the
+	// API's null, and the text says what it means (Q-TFP-27900).
+	zeroIsNull string
 
 	// The plan-time validators of the member's schema (R-TFP-004). On a kindSecret, maxLength bounds the write-only value and
 	// pattern the reference's file.

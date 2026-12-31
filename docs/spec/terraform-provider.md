@@ -302,13 +302,16 @@ Built (TFP-4, 2026-12-10): [repository.go](../../internal/tfprovider/repository.
 - a member the configuration leaves out keeps the server's value and is never sent (Q-TFP-23). A member whose default is `null` is
   cleared instead ([Q-TFP-7790](#q-tfp-7790--a-nullable-member-left-out-is-cleared)): `virtual.deploy_target`, `remote.source_network`,
   `remote.client_certificate`, `remote.limits.max_metadata_bytes`, the `max_bytes` of a mirror and of a sync, `deb.upstream_keys`,
-  `rpm.upstream_keys` and `npm.audit.provider_url`. A block left out as a whole keeps all its members; an element of a
+  `rpm.upstream_keys` and `npm.audit.provider_url`. `remote.limits.max_artifact_bytes` and `max_upstream_requests_per_minute` take `0`
+  for the API's `null`, the system's bound and no limit ([Q-TFP-27900](#q-tfp-27900--0-is-the-null-of-a-limit-whose-default-is-a-number));
+  left out they keep the server's value. A block left out as a whole keeps all its members; an element of a
   list of objects (`remote.extra_hosts`, `virtual.pinning.rules`) is sent whole, and a member left out of it takes its default
   (Q-TFP-24); a member the server stores in a normal form (the upstream URL, an extra host's pattern) keeps the configuration's
   spelling, so neither the apply nor the next plan sees a change;
 - a write's `warnings` (R-REPO-008) become warnings of the apply;
 - `confirm_shadowing`: when an update answers `409 shadowing_unconfirmed`, the diagnostic names the confirmation value; set as this
-  argument, the next apply sends it. A later diagnostic lists names not confirmed yet, and its value also covers those confirmed
+  argument, the next apply sends it. The error says how many names were not checked in time and how many belong to an upstream the change
+  changes, and what to do about each (R-REPO-048). A later diagnostic lists names not confirmed yet, and its value also covers those confirmed
   before (R-REPO-048). The provider sends the configured value with every write of the resource, so a value left in the configuration
   confirms a later change only where it shadows the same names in front of the same members at the same addresses; every other change asks
   with a value of its own (R-REPO-048);
@@ -1262,11 +1265,11 @@ narrows Q-TFP-23 for these members.
 |---|---|---|---|
 | (a) A member that may be `null` and whose default is `null` is optional and not computed (chosen) | left out it plans `null`, and the patch sends `null` | removing `deploy_target` from the code makes the virtual repository read-only; the code says what is stored; the generator reads both facts from the API's document | a value set in the screen for a member the code does not name is drift and is cleared |
 | (b) A list `clear = ["virtual.deploy_target"]` | | nothing is cleared unasked | a second way to say what leaving out says; it stays in the code for ever |
-| (c) Every nullable member, whatever its default | | one rule | two limits have a default that is a number: leaving them out would remove it (H-3022) |
+| (c) Every nullable member, whatever its default | | one rule | two limits, `remote.limits.max_artifact_bytes` and `max_upstream_requests_per_minute`, have a default that is a number: leaving them out would remove it. They take `0` instead (Q-TFP-27900) |
 
 **Choice:** (a). It holds within a block the code gives: a block left out as a whole keeps its members, the nullable ones included.
 
-**Applied in the spec:** R-TFP-004, R-TFP-007, H-3022.
+**Applied in the spec:** R-TFP-004, R-TFP-007.
 
 ### Q-TFP-7800 · An unmarked object plans its marker
 
@@ -1331,6 +1334,26 @@ with `read` included, and goes with it.
 **Applied in the spec:** R-TFP-009. Code: `policyState`, `mappingsKept` and `ModifyPlan` of [policy.go](../../internal/tfprovider/policy.go).
 Tests: `TestR_TFP_009_AMappingsEntryIsTheMappings`, `TestR_TFP_009_AMappingAndItsPolicySideBySide` (`tfprovider`).
 
+### Q-TFP-27900 · `0` is the null of a limit whose default is a number
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-TFNOPACE-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: left out, `remote.limits.max_artifact_bytes` and `max_upstream_requests_per_minute` take the format's or the preset's number; the
+API's `null` means the system's bound and no limit. Terraform cannot tell a `null` in the code from leaving out.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `0` stands for the API's `null` (chosen) | a write sends `null` for it; a read's `null` is the code's `0`, else null | one member, one place; the least number either limit takes is 1, so `0` is free | the API and the code spell one value differently |
+| (b) A second attribute, `no_pace = true` | | reads as a sentence | two attributes that can contradict each other, for each such limit |
+| (c) Leaving out clears, as Q-TFP-7790 | | one rule | a remote whose code names no limit would lose the preset's pace |
+
+**Choice:** (a). `blockgen` finds such a member in the document (an integer that may be `null` and states no default) and fails until
+`zeroSentences` says what its `0` means, so the next one is not forgotten.
+
+**Applied in the spec:** R-TFP-007. Code: `zeroIsNull` of [fields.go](../../internal/tfprovider/fields.go). Tests:
+`TestR_TFP_007_ZeroIsTheLimitsNull`, `TestR_TFP_007_ANullWithoutADefaultNeedsItsSentence`, area `tfprovider`.
+
 ## What this does not cover
 
 Not built: the resources [What a pipeline provisions](#what-a-pipeline-provisions) marks as later; validate-only writes, which would let a
@@ -1367,15 +1390,6 @@ gave the code's version. The version is that writer's claim and stands in the re
 with the replacement until the code's version is raised. The screen gives no version, so a replacement there always shows. Live wherever
 the provider manages such a secret; what makes it real is a holder of `repositories:write-config`, or the project's Owner, who hides a
 replacement on purpose. What shows it: the audit event `repository.updated` of the change.
-
-### H-3022 · Two limits of a remote cannot be cleared from the code
-
-Component: Q-TFP-7790. Subject: `remote.limits.max_artifact_bytes` and `remote.limits.max_upstream_requests_per_minute`. Left out of a
-write, each takes a default of the server's that may be a number (the format's, the preset's of the upstream's host), and `null` means
-another thing: the system's bound, or no limit. The configuration cannot tell the two apart, so removing the member from the code plans
-no change and leaves the stored value. Live for every remote the provider manages whose code once set one of them; what makes it real is
-an operator who reads the code as the configuration. What helps: a number in the code, or the member cleared in the screen, which the
-next plan leaves alone.
 
 ### H-3029 · A principal deleted and created again under its name gets back what the code grants
 

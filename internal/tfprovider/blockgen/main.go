@@ -15,6 +15,8 @@
 //   - an array of objects of exactly a required name, a value that is a oneOf of a string and RepositorySecretField, and a boolean
 //     that makes the value a secret is a list of named values (remote.headers, Q-TFP-44);
 //   - a member that may be null and whose default is null is cleared by leaving it out (R-TFP-007, Q-TFP-7790): it is marked nullable;
+//   - an integer that may be null and whose schema states no default takes 0 for the API's null (Q-TFP-27900): its least value is 0 and
+//     its attribute ends with the sentence of zeroSentences, without which the generator fails;
 //   - an object without properties is free-form and has no attribute, and so is a list of other objects with a secret: both are
 //     listed in the file's header.
 package main
@@ -38,6 +40,14 @@ import (
 
 // own are the members the resource declares itself: the identity, immutable, and the project of the path.
 func own() []string { return []string{"key", "class", "format", "project"} }
+
+// zeroSentences say, by JSON pointer, what 0 means for an integer that may be null and whose default is the server's to choose.
+func zeroSentences() map[string]string {
+	return map[string]string{
+		"/remote/limits/maxArtifactBytes":             "`0` is the system's bound, also where the format has a default of its own.",
+		"/remote/limits/maxUpstreamRequestsPerMinute": "`0` is no limit, also where the upstream's preset has one.",
+	}
+}
 
 type schema = map[string]any
 
@@ -127,7 +137,7 @@ func generate(in string) ([]byte, error) {
 // gfield is a member as the generator writes it.
 type gfield struct {
 	name, json, kind, block, description string
-	def                                  string
+	def, zero                            string
 	required, nullable                   bool
 	enum, not                            []string
 	pattern                              string
@@ -183,6 +193,9 @@ func (g *generator) member(name string, s schema, at string, inList bool) (gfiel
 	case "integer":
 		f.kind = "kindInt"
 		f.min, f.max = int64Of(s["minimum"]), int64Of(s["maximum"])
+		if err := f.zeroRule(s, at); err != nil {
+			return f, false, err
+		}
 	case "array":
 		return g.array(f, s, at)
 	case "object":
@@ -217,6 +230,22 @@ func (g *generator) member(name string, s schema, at string, inList bool) (gfiel
 		return f, false, fmt.Errorf("%s: the type %v has no attribute", at, s["type"])
 	}
 	return f, true, nil
+}
+
+// zeroRule makes 0 the null of an integer that may be null and whose schema states no default: left out, the server chooses its value, so
+// null needs a form of its own (Q-TFP-27900).
+func (f *gfield) zeroRule(s schema, at string) error {
+	if _, stated := s["default"]; stated || !slices.Contains(stringsOf(s["type"]), "null") {
+		return nil
+	}
+	if f.min == nil || *f.min < 1 {
+		return fmt.Errorf("%s: 0 is a value of the member, so it cannot stand for its null", at)
+	}
+	if f.zero = zeroSentences()[at]; f.zero == "" {
+		return fmt.Errorf("%s: may be null and states no default; zeroSentences has no sentence for its 0", at)
+	}
+	*f.min = 0
+	return nil
 }
 
 // secretField is the schema of a repository's secret member.
@@ -365,6 +394,9 @@ func (f gfield) literal(depth int) string {
 	}
 	if f.nullable {
 		line("nullable", "true")
+	}
+	if f.zero != "" {
+		line("zeroIsNull", fmt.Sprintf("%q", f.zero))
 	}
 	if len(f.enum) > 0 {
 		line("enum", fmt.Sprintf("%#v", f.enum))

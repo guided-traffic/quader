@@ -49,8 +49,8 @@ func upstreamURL(raw string) string {
 
 // valuesOf maps the members of a document to attribute values. prior are the values the plan or the state held for them: a
 // member the answer leaves out whose prior value is a zero (false, 0, "", an empty list, an object of zeros) keeps it, because
-// the server leaves out such a member (an absent unlisted is false); every other absent member is null. at is the document's
-// JSON pointer, for the normal forms.
+// the server leaves out such a member (an absent unlisted is false); every other absent member is null. A null reads as the 0 the
+// configuration gives for it (zeroIsNull), else as null. at is the document's JSON pointer, for the normal forms.
 func valuesOf(fs []field, doc map[string]any, prior map[string]attr.Value, at string) map[string]attr.Value {
 	out := make(map[string]attr.Value, len(fs))
 	for _, f := range fs {
@@ -70,7 +70,7 @@ func valuesOf(fs []field, doc map[string]any, prior map[string]attr.Value, at st
 
 func valueOf(f field, raw any, present bool, prior attr.Value, at string) attr.Value {
 	if !present || raw == nil {
-		if !present && zero(prior) {
+		if (!present || f.zeroIsNull != "") && zero(prior) {
 			return prior
 		}
 		return nullOf(f)
@@ -282,7 +282,7 @@ func documentOf(fs []field, vals map[string]attr.Value) map[string]any {
 	return out
 }
 
-// jsonOf is a value's JSON; false for a value that is null or unknown.
+// jsonOf is a value's JSON; false for a value that is null or unknown. The 0 that stands for the API's null is null.
 func jsonOf(f field, v attr.Value) (any, bool) {
 	if v == nil || v.IsNull() || v.IsUnknown() {
 		return nil, false
@@ -293,7 +293,11 @@ func jsonOf(f field, v attr.Value) (any, bool) {
 	case kindBool:
 		return v.(types.Bool).ValueBool(), true
 	case kindInt:
-		return v.(types.Int64).ValueInt64(), true
+		n := v.(types.Int64).ValueInt64()
+		if n == 0 && f.zeroIsNull != "" {
+			return nil, true
+		}
+		return n, true
 	case kindStrings:
 		out := []any{}
 		for _, e := range v.(types.List).Elements() {

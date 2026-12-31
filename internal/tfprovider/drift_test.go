@@ -362,3 +362,50 @@ func TestR_TFP_007_TheModeAPresetBringsIsTheServersValue(t *testing.T) {
 	}
 	r.settled(cfg)
 }
+
+// TestR_TFP_007_ZeroIsTheLimitsNull: the two limits of a remote whose null has a meaning beside a default that is a number take 0 for it. A
+// create and a patch send null, the state holds the 0 the code gives, and an answer's null reads as null where the code gives none. A limit
+// left out is not sent and keeps what the server holds.
+func TestR_TFP_007_ZeroIsTheLimitsNull(t *testing.T) {
+	const none = `{"key":"npm-remote","project":"web","class":"remote","format":"npm","remote":{"url":"https://registry.example.com/",
+"limits":{"maxArtifactBytes":null,"maxUpstreamRequestsPerMinute":null}}}`
+	const pace = "/remote/limits/maxUpstreamRequestsPerMinute"
+	limits := map[string]any{}
+	cfg := map[string]any{
+		"project": "web", "key": "npm-remote", "class": "remote", "format": "npm",
+		"remote": map[string]any{"url": "https://registry.example.com/", "limits": limits},
+	}
+	o := newObject(t, &object{next: []string{none, with(t, none, pace, 15), none}})
+	r := newRun(t, o, "quader_repository")
+	step := func(what, want string) {
+		t.Helper()
+		o.writes()
+		if s := r.apply(r.plan(cfg)); s != "" {
+			t.Fatalf("%s: %s", what, s)
+		}
+		if got, _ := o.writes(); len(got) != 1 || !strings.HasSuffix(got[0], want) {
+			t.Errorf("%s sent %q, want %s", what, got, want)
+		}
+		r.settled(cfg)
+	}
+	limits["max_artifact_bytes"], limits["max_upstream_requests_per_minute"] = 0, 0
+	step("a create with 0", `"limits":{"maxArtifactBytes":null,"maxUpstreamRequestsPerMinute":null},"url":"https://registry.example.com/"}}`)
+	if got := attribute(t, r.state, "remote", "limits", "max_upstream_requests_per_minute"); got != "0" {
+		t.Errorf("the state holds %s, want the code's 0", got)
+	}
+	limits["max_upstream_requests_per_minute"] = 15
+	step("a number", ` {"remote":{"limits":{"maxUpstreamRequestsPerMinute":15}}}`)
+	limits["max_upstream_requests_per_minute"] = 0
+	step("a number back to 0", ` {"remote":{"limits":{"maxUpstreamRequestsPerMinute":null}}}`)
+
+	imported := newRun(t, o, "quader_repository")
+	imported.adopt("web/npm-remote")
+	if got := attribute(t, imported.state, "remote", "limits", "max_upstream_requests_per_minute"); got != "null" {
+		t.Errorf("a read without a state holds %s, want null", got)
+	}
+	delete(limits, "max_artifact_bytes")
+	delete(limits, "max_upstream_requests_per_minute")
+	if p := imported.plan(cfg); p.changes {
+		t.Error("a limit left out plans a change")
+	}
+}

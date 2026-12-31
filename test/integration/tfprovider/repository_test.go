@@ -147,7 +147,7 @@ func TestR_TFP_007_R_TFP_010_LocalRemoteAndVirtual(t *testing.T) {
 	up := newUpstream(t)
 	e := newRemoteEnv(t, up)
 	const project = "tfp-repos"
-	body := func(localDesc string, timeout int, deployTarget string) string {
+	body := func(localDesc string, timeout, pace int, deployTarget string) string {
 		return fmt.Sprintf(`resource "quader_project" "p" {
   key          = %q
   display_name = "Repositories"
@@ -176,6 +176,10 @@ resource "quader_repository" "remote" {
     url                = %q
     connect_timeout_ms = %d
     extra_hosts        = [{ pattern = "CDN.example.com" }]
+    limits = {
+      max_artifact_bytes               = 0
+      max_upstream_requests_per_minute = %d
+    }
   }
   timeouts {
     delete = "2m"
@@ -206,10 +210,10 @@ data "quader_repository" "virtual" {
   project = quader_project.p.key
   key     = quader_repository.virtual.key
 }
-`, project, localDesc, strings.TrimSuffix(up.srv.URL, "/"), timeout, deployTarget)
+`, project, localDesc, strings.TrimSuffix(up.srv.URL, "/"), timeout, pace, deployTarget)
 	}
-	first := config(e.endpoint(), e.token, body("Builds", 5000, "quader_repository.local.key"))
-	second := config(e.endpoint(), e.token, body("Builds of the team", 7000, "null"))
+	first := config(e.endpoint(), e.token, body("Builds", 5000, 600, "quader_repository.local.key"))
+	second := config(e.endpoint(), e.token, body("Builds of the team", 7000, 0, "null"))
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: providers(),
 		CheckDestroy:             e.reposGone(project, "npm", "npm-local", "npm-remote"),
@@ -239,6 +243,8 @@ resource "quader_repository" "wrong" {
 					e.wantRepository(project, "npm-remote", map[string]string{
 						"/remote/url": up.srv.URL + "/", "/remote/connectTimeoutMs": "5000",
 						"/remote/extraHosts/0/pattern": "cdn.example.com",
+						// The code's 0 is the API's null.
+						"/remote/limits/maxArtifactBytes": "<nil>", "/remote/limits/maxUpstreamRequestsPerMinute": "600",
 					}),
 					e.wantRepository(project, "npm", map[string]string{
 						"/virtual/members":      "[npm-local npm-remote]",
@@ -270,7 +276,7 @@ resource "quader_repository" "wrong" {
 				Config: second,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					e.wantRepository(project, "npm-local", map[string]string{"/description": "Builds of the team"}),
-					e.wantRepository(project, "npm-remote", map[string]string{"/remote/connectTimeoutMs": "7000", "/remote/readTimeoutMs": "30000"}),
+					e.wantRepository(project, "npm-remote", map[string]string{"/remote/connectTimeoutMs": "7000", "/remote/readTimeoutMs": "30000", "/remote/limits/maxUpstreamRequestsPerMinute": "<nil>"}),
 					e.wantRepository(project, "npm", map[string]string{"/virtual/deployTarget": "<nil>"}),
 					resource.TestCheckResourceAttr("quader_repository.remote", "remote.read_timeout_ms", "30000"),
 				),
@@ -284,13 +290,15 @@ resource "quader_repository" "wrong" {
 				},
 			},
 			{
-				// Import by <project>/<key> fills what the state holds.
-				Config:                  second,
-				ResourceName:            "quader_repository.remote",
-				ImportState:             true,
-				ImportStateId:           project + "/npm-remote",
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"remote.url", "remote.extra_hosts.0.pattern"},
+				// Import by <project>/<key> fills what the state holds; a null limit reads as null, the code's 0 comes with the next apply.
+				Config:            second,
+				ResourceName:      "quader_repository.remote",
+				ImportState:       true,
+				ImportStateId:     project + "/npm-remote",
+				ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{
+					"remote.url", "remote.extra_hosts.0.pattern", "remote.limits.max_artifact_bytes", "remote.limits.max_upstream_requests_per_minute",
+				},
 			},
 		},
 	})

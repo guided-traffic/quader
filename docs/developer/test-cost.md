@@ -13225,3 +13225,15 @@ Measured on the second development machine with the stack in Docker there, besid
 | Integration, area `proxy` | `TestR_REPO_011_AnAnswerToTheSettingsBeforeAChangeIsNotStored`: ten requests whose answer comes after a change of the remote, and an invalidation of the settings in force | 1 s | documents of 5 bytes | the `integration` leg 1 s |
 
 The behaviour is the engine's, so it is tested with the engine's test adapter. With 25 formats: nothing more.
+
+## 836. What a limit's 0 and the reasons of a shadowing error add (SRF-TFNOPACE-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tfprovider` | `TestR_TFP_007_ZeroIsTheLimitsNull`, two cases more of `TestR_TFP_004_AProblemBecomesTheDiagnostic`, `TestR_REPO_048_TheServersSentencesAreTheOnesTheProviderReads` | under 0.2 s | literals | none measurable |
+| Unit, `internal/tfprovider/blockgen` | `TestR_TFP_007_ANullWithoutADefaultNeedsItsSentence`: four documents of one member | under 0.1 s | 200 bytes each | none measurable |
+| Integration, `tfprovider` | two limits more in the configuration of `TestR_TFP_007_R_TFP_010_LocalRemoteAndVirtual`, no step more | none | none | none measurable |
+
+With 25 formats the same: the limits are every remote's.

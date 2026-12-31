@@ -165,8 +165,12 @@ func (f field) resourceAttribute(at level) schema.Attribute {
 		if top {
 			pm = int64planmodifier.UseStateForUnknown()
 		}
+		desc := f.description
+		if f.zeroIsNull != "" {
+			desc += " " + f.zeroIsNull
+		}
 		return schema.Int64Attribute{
-			Optional: true, Computed: true, Description: f.description,
+			Optional: true, Computed: true, Description: desc,
 			Validators: f.intValidators(), PlanModifiers: []planmodifier.Int64{pm},
 		}
 	case kindStrings:

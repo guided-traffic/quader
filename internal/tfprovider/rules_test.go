@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -427,7 +429,24 @@ func TestR_TFP_004_AProblemBecomesTheDiagnostic(t *testing.T) {
 		{
 			"a 409 of names that shadow gives the confirmation", "Local packages would shadow names; confirm them with confirm_shadowing",
 			"Shadowed: acme-app\nNot checked: acme-db\nTo confirm these names, beside those confirmed before, set confirm_shadowing = \"0a1b.Zm9v\" and apply again.",
-			409, body("shadowing_unconfirmed", `,"shadowed":["acme-app"],"unchecked":["acme-db"],"confirmation":"0a1b.Zm9v"`), "",
+			409, body("shadowing_unconfirmed", `,"shadowed":["acme-app"],"unchecked":["acme-db"],"uncheckedLate":0,"uncheckedUnsaved":0,"confirmation":"0a1b.Zm9v"`), "",
+		},
+		{
+			"a 409 of names that shadow says why names were not checked", "Local packages would shadow names; confirm them with confirm_shadowing",
+			"Quader refused to create the project web. Local packages would answer for those names. Nothing was changed.\nNot checked: a, b, c\n" +
+				"2 of them were not checked because a remote did not answer in time; applying again in a moment may check them.\n" +
+				"1 of them belongs to a remote whose upstream settings this change also changes. Apply those settings alone first, then the rest.\n" +
+				"To confirm these names",
+			409, []byte(`{"title":"Refused","status":409,"code":"shadowing_unconfirmed","detail":"Local packages would answer for those names. Nothing was ` +
+				`stored; send the request again with confirmShadowing set to the confirmation of this answer to make it. A remote member did not answer.",` +
+				`"shadowed":[],"unchecked":["a","b","c"],"uncheckedLate":2,"uncheckedUnsaved":1,"confirmation":"0a1b.Zm9v"}`), "",
+		},
+		{
+			"a 409 of another upstream address keeps the server's way to have the names asked", "Local packages would shadow names; confirm them with confirm_shadowing",
+			"disable the repository, store the address, then enable it. Nothing was changed.\nNot checked: a\nTo confirm these names",
+			409, []byte(`{"title":"Refused","status":409,"code":"shadowing_unconfirmed","detail":"The change gives web/npm another upstream address. To have the ` +
+				`names asked about first, disable the repository, store the address, then enable it. Nothing was stored; send the request again.",` +
+				`"shadowed":[],"unchecked":["a"],"uncheckedLate":0,"uncheckedUnsaved":1,"confirmation":"0a1b.Zm9v"}`), "",
 		},
 		{
 			"another problem keeps its title and code", "Refused (project_not_empty)", "Quader answered 409 to create the project web. Because.",
@@ -459,6 +478,20 @@ func TestR_TFP_004_AProblemBecomesTheDiagnostic(t *testing.T) {
 				t.Errorf("attribute path %v, want %q", d, c.attr)
 			}
 		})
+	}
+}
+
+// TestR_REPO_048_TheServersSentencesAreTheOnesTheProviderReads: the two wordings of the server's refusal the provider cuts and tells apart by
+// stand in the code that writes it.
+func TestR_REPO_048_TheServersSentencesAreTheOnesTheProviderReads(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "repository", "shadowing.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{shadowingResend, shadowingAddress} {
+		if !strings.Contains(string(src), s) {
+			t.Errorf("internal/repository/shadowing.go does not write %q", s)
+		}
 	}
 }
 
