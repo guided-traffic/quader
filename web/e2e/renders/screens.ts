@@ -6827,8 +6827,8 @@ const unavailableNotice = [
 
 /**
  * The *Vulnerabilities* tab of an image its repository refuses while it is not checked (R-VULN-015, R-VULN-016, Q-VULN-272): the notice
- * names what the pull is missing and what happens next, first a platform image not scanned yet, then one whose scan stopped at a bound of
- * the scanning, the longest of the reasons. The render database scans no image, so the report is answered in the browser.
+ * names what the pull is missing and what happens next: a platform image not scanned yet, one whose scan is tried again, and one whose scan
+ * stopped at a bound of the scanning, the longest of the reasons. The render database scans no image, so the report is answered in the browser.
  */
 async function* imageNotChecked(page: Page): AsyncGenerator<string> {
   const report = (url: URL): boolean => url.pathname.endsWith('/versions/1.4.0/vulnerabilities');
@@ -6847,7 +6847,7 @@ async function* imageNotChecked(page: Page): AsyncGenerator<string> {
           grade: {
             grade: 'N/A', open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 }, fixable: 0, checkedAt: null,
             evaluation: state === 'failed' ? 'scan_failed' : 'pending_scan', repository: `${mainProject}/images`,
-            state: state === 'failed' ? 'over_limits' : 'queued', stateSince: state === 'failed' ? null : new Date(Date.now() - 13 * 60_000).toISOString(), stateCode: errorCode ?? null,
+            state: missingData === 'image_scan_retried' ? 'scan_failed' : state === 'failed' ? 'over_limits' : 'queued', stateSince: state === 'failed' ? null : new Date(Date.now() - 13 * 60_000).toISOString(), stateCode: errorCode ?? null,
           },
           images: [
             { digest: `sha256:${'a1'.repeat(32)}`, platform: 'linux/amd64', state, ...(errorCode ? { errorCode } : {}), scannedAt: null },
@@ -6858,6 +6858,7 @@ async function* imageNotChecked(page: Page): AsyncGenerator<string> {
     });
   for (const [missingData, state, errorCode, name] of [
     ['image_not_scanned', 'pending', undefined, 'not-scanned'],
+    ['image_scan_retried', 'failed', 'timeout', 'tried-again'],
     ['image_over_limits', 'failed', 'image_too_large', 'over-limits'],
   ] as const) {
     await page.unroute(report);

@@ -40,13 +40,31 @@ func TestR_VULN_034_ATerminalFailureNamesWhatJudgedItAndWaitsForNoTime(t *testin
 			}
 		})
 	}
-	want := store.Retry{MaxAttempts: 5, Judges: []string{judges.Limits, "release:0.123.0"}}
-	if got := (&Service{o: Options{MaxAttempts: 5, Judges: judges}}).retry(""); got.MaxAttempts != want.MaxAttempts || !slices.Equal(got.Judges, want.Judges) {
+	want := store.Retry{Judges: []string{judges.Limits, "release:0.123.0"}, Quick: 5}
+	if got := (&Service{o: Options{Judges: judges, MaxAttempts: 5}}).retry(""); !slices.Equal(got.Judges, want.Judges) || got.Quick != want.Quick {
 		t.Fatalf("retry %+v, want %+v", got, want)
 	}
 	// Without the bounds wired a terminal failure still names a judge: an empty one would read as a failure that may pass, with no wait.
 	if got := (Judges{}).judgedUnder(CodeTooManyEntries, ""); got != LimitsJudge(ContentLimits{}) {
 		t.Fatalf("judged %q without bounds", got)
+	}
+}
+
+// R-VULN-034: a failure that may pass doubles its wait for the quick attempts, and from the last of them on it waits a day, however many
+// attempts were spent. Unit, milliseconds.
+func TestR_VULN_034_AScanThatSpentItsQuickAttemptsIsTriedOnceADay(t *testing.T) {
+	for spent, wait := range map[int]time.Duration{0: time.Minute, 3: 8 * time.Minute, 4: 24 * time.Hour, 40: 24 * time.Hour} {
+		r := newJobRig(t, "")
+		r.rows.due[0].Attempts = spent
+		r.scanner.analyse = func() (Analysis, error) {
+			return Analysis{}, &ScanError{Code: CodeScannerLost, Detail: "the connection broke"}
+		}
+		if err := r.svc.RunScan(t.Context(), &fakeRun{}); err != nil {
+			t.Fatal(err)
+		}
+		if len(r.rows.failures) != 1 || r.rows.failures[0].Backoff != wait || r.rows.failures[0].Judged != "" {
+			t.Errorf("after %d attempts recorded %+v, want a wait of %v", spent, r.rows.failures, wait)
+		}
 	}
 }
 

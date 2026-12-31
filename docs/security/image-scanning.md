@@ -80,7 +80,7 @@ An analyser that a crafted image took over runs as the scanner's user in the sca
 | write the package list of its own image | nothing: the image's own contents decide that list anyway, so a pusher gains nothing it did not have |
 | read the scanner's pair and the internal CA | the pair names the scanner only, and every other side of a link checks the name of the kind it expects ([H-1035](#h-1035--a-taken-over-analyser-holds-the-scanners-pair)) |
 | open connections to any address the pod network reaches | the cluster operator's policy; the chart renders no egress rule ([H-1036](#h-1036--the-chart-restricts-no-egress-of-the-scanner)) |
-| end its own pod's analysis by memory or by writing | `max_attempts`: the call breaks, the worker records `scanner_lost` and spends an attempt ([H-1044](#h-1044--an-image-can-end-a-scanners-analysis-on-every-attempt)) |
+| end its own pod's analysis by memory or by writing | `max_attempts`, then one attempt a day: the call breaks, the worker records `scanner_lost` and spends an attempt ([H-1044](#h-1044--an-image-can-end-a-scanners-analysis-on-every-attempt)) |
 | reach a concurrent analysis of the same pod | only with `slots` above 1 ([H-1037](#h-1037--analyses-that-share-a-scanner-share-its-user)) |
 
 What it cannot: read another repository or push or delete anything (the token's grant and the decision rule of R-OCI-037); reach
@@ -400,7 +400,7 @@ Q-VULN-165). Subject: the findings of remote images. Live, narrowed on 2026-12-0
 every layer not stored, also of a stored platform manifest's (R-REPO-065, Q-REPO-501). Left outside the repository are the layers of a
 manifest pulled by digest by a client that had them (no probe), of a remote with `downloadOnProbe` off (the operator's choice), and of a
 download that step 9a or the queue's bound refused. The scanner never fetches: the scan waits `blobs_pending` for 30 minutes
-(Q-VULN-282), then ends `layer_missing` until `max_attempts` and shows `scan_failed`. Narrowed on 2026-12-26: layers stored later make the
+(Q-VULN-282), then ends `layer_missing`, is tried again as every such failure, and shows `scan_failed`. Narrowed on 2026-12-26: layers stored later make the
 scan due again (Q-VULN-3850), and under `onMissingData: block` the refused read brings them (H-814). What makes it real: digest-only
 clients, or the switch off, on a remote without that setting; the image is then served without a finding.
 
@@ -418,9 +418,10 @@ an installation that switched TLS off, on a CNI without NetworkPolicy.
 
 Component: the scanner pod's limits ([R-HA-065](../spec/ha-and-helm.md#r-ha-065--the-scanner-deployment), Q-VULN-162). Subject: the
 scanners' availability. Live. An image built to exceed the pod's memory or spool ends the analysis each time it is
-tried, and the kubelet restarts the container; the worker spends an attempt per break (`scanner_lost`) and stops after `max_attempts` (5), and
-again for each event that makes the manifest due (a rescan, a new analyser version). Other images wait meanwhile as `scanner_busy` or
-`scanner_unavailable`, without spending attempts. What makes it real: a pusher who repeats such images under new digests, which costs the
+tried, and the kubelet restarts the container; the worker spends an attempt per break (`scanner_lost`), and after
+`max_attempts` (5) it tries the image once a day, behind every scan that has not spent its quick attempts, and again for each event
+that makes the manifest due (a rescan, a new analyser version). Other images wait meanwhile as `scanner_busy` or `scanner_unavailable`,
+without spending attempts. What makes it real: a pusher who repeats such images under new digests, which costs the
 scanning its capacity but never makes an image read as clean.
 
 ### H-1160 · A publisher whose builds keep failing the archive's checks leaves one stored layer per build

@@ -7191,7 +7191,7 @@
             },
             "max_attempts": {
               "default": 5,
-              "description": "Attempts at a scan that fails for a reason that may pass (a layer that has not arrived, an analyser that was killed, a scanner that was lost).",
+              "description": "Attempts in quick succession at a scan that fails for a reason that may pass (a layer that has not arrived, an analyser that was killed, a scanner that was lost). After them the scan is tried once a day.",
               "maximum": 100,
               "minimum": 1,
               "type": "integer",

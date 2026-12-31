@@ -88317,7 +88317,7 @@
         <note category="location">src/app/features/vulnerabilities/vuln-labels.ts:113</note>
       </notes>
       <segment>
-        <source>Try again in a few minutes. Ask an administrator if this persists.</source>
+        <source>Try again later. Ask an administrator if this persists.</source>
       </segment>
     </unit>
     <unit id="vuln.missing-data.next.image-over-limits">

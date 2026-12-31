@@ -99194,8 +99194,8 @@
         <note category="location">src/app/features/vulnerabilities/vuln-labels.ts:113</note>
       </notes>
       <segment>
-        <source>Try again in a few minutes. Ask an administrator if this persists.</source>
-        <target>Versuchen Sie es in einigen Minuten erneut. Wenden Sie sich an einen Administrator, wenn das so bleibt.</target>
+        <source>Try again later. Ask an administrator if this persists.</source>
+        <target>Versuchen Sie es später erneut. Wenden Sie sich an einen Administrator, wenn das so bleibt.</target>
       </segment>
     </unit>
     <unit id="vuln.missing-data.next.image-over-limits">

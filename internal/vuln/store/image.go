@@ -101,11 +101,13 @@ func (s *Images) LayersCame(ctx context.Context) (n int64, err error) {
 	return n, err
 }
 
-// Retry is what makes a failed row due again (R-VULN-034): MaxAttempts bounds a failure that may pass, and Judges are what a terminal
-// failure may have been judged under and still stand (Q-VULN-270); a terminal row judged under none of them is due.
+// Retry is what makes a terminally failed row due again (R-VULN-034): Judges are what it may have been judged under and still stand
+// (Q-VULN-270); a row judged under none of them is due. A failure that may pass is due when its wait ends.
 type Retry struct {
-	MaxAttempts int
-	Judges      []string
+	Judges []string
+	// Quick are the attempts in quick succession (vulnerabilities.images.max_attempts): a failed scan that spent them is taken behind every
+	// other due row.
+	Quick int
 }
 
 // Due returns the next manifests to work on.
@@ -113,7 +115,7 @@ func (s *Images) Due(ctx context.Context, dbDigest string, retry Retry, limit in
 	var out []ImageDue
 	err := s.tx(ctx, func(qs *q.Queries) error {
 		rows, err := qs.VulnImageDue(ctx, q.VulnImageDueParams{
-			MaxAttempts: rows32(retry.MaxAttempts), Judges: nn(retry.Judges), DbDigest: dbDigest, MaxRows: rows32(limit),
+			Judges: nn(retry.Judges), DbDigest: dbDigest, QuickAttempts: rows32(retry.Quick), MaxRows: rows32(limit),
 		})
 		if err != nil {
 			return err
@@ -337,6 +339,9 @@ type ImageVerdict struct {
 	// ErrorCode is the code of R-VULN-034 of a failed scan, Judged what a terminal one was judged under (empty for a failure that may
 	// pass); both empty otherwise.
 	ErrorCode, Judged string
+	// Attempts are the attempts spent since the last detection, RetryIn how long until a failed scan is due again, 0 once it is.
+	Attempts int
+	RetryIn  time.Duration
 	// Image says that the manifest is an image to scan (VulnImageDiscover's selection), or one the repository holds no row of yet; an
 	// index, an attachment and an artifact that holds nothing a runtime runs are not (Q-VULN-271).
 	Image bool
@@ -354,6 +359,7 @@ func (s *Images) Verdict(ctx context.Context, repoID int64, name string, digest 
 			out.Row = vuln.BlockRow{FindingID: r.FindingID, AdvisoryID: r.AdvisoryID, Kind: advisory.Kind(r.Kind), Status: vuln.Status(r.Status)}
 		}
 		out.ScanState, out.Detected, out.Image, out.ErrorCode, out.Judged = r.ScanState, r.Detected, r.Image, r.ErrorCode, r.Judged
+		out.Attempts, out.RetryIn = int(r.Attempts), time.Duration(r.RetrySeconds*float64(time.Second))
 		return nil
 	})
 	return out, err

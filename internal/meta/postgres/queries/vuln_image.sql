@@ -43,7 +43,7 @@ DELETE FROM vuln_image_scan s
 -- name: VulnImageLayersCame :execrows
 -- The failed scans whose layers came after the failure (Q-VULN-3850): a row that ended layer_missing is due again at once, its attempts
 -- back, when the repository holds every blob its manifest names and one of them was stored after the row failed. A row whose blobs were all
--- there before stays as it is and runs out its attempts, so no row is made due again and again. updated_at is when a file was stored,
+-- there before stays as it is and is due when its wait ends, so no row is made due again and again. updated_at is when a file was stored,
 -- replaced or restored from the trash. Every blob of every such row is looked up, so the task's slot runs it and no run a push wakes.
 UPDATE vuln_image_scan s
    SET state = 'pending', not_before = now(), attempts = 0, error_code = NULL, error_detail = NULL, started_at = NULL
@@ -59,8 +59,10 @@ UPDATE vuln_image_scan s
 -- of a repository that is disabled or being deleted are not due (R-VULN-042): the scanner's pull could not address it. The qualified
 -- name of the repository is what the scan token and the call to the scanner name (R-VULN-041). The rows without a detection (pending, or
 -- failed and due) come before the re-detections of scanned rows under a new database, each class by not_before (Q-VULN-200): a pushed
--- image waits for the slots, not for the cycle, and a scanned image keeps its findings while it waits. A terminal failure is due when
--- what it was judged under is none of the judges the job names now (Q-VULN-270): the bounds, the release or the database changed.
+-- image waits for the slots, not for the cycle, and a scanned image keeps its findings while it waits. A failure that may pass is due when
+-- its wait ends, whatever its attempts: after the quick ones the wait is a day, and the row comes behind every other due one, so that it
+-- never stands before an image's first scan (Q-VULN-64160). A terminal failure is due when what it was judged under is none of the judges
+-- the job names now (Q-VULN-270): the bounds, the release or the database changed.
 SELECT s.repo_id::bigint AS repo_id, s.name::text AS name, s.digest AS digest, s.attempts::int AS attempts,
        p.key::text AS project_key, r.key::text AS repo_key
   FROM vuln_image_scan s
@@ -68,10 +70,11 @@ SELECT s.repo_id::bigint AS repo_id, s.name::text AS name, s.digest AS digest, s
   JOIN project p ON p.id = r.project_id
  WHERE r.lifecycle = 'active' AND NOT COALESCE((r.config->>'disabled')::boolean, false)
    AND ((s.state = 'pending' AND s.not_before <= now())
-     OR (s.state = 'failed' AND s.judged IS NULL AND s.not_before <= now() AND s.attempts < sqlc.arg(max_attempts)::int)
+     OR (s.state = 'failed' AND s.judged IS NULL AND s.not_before <= now())
      OR (s.state = 'failed' AND s.judged IS NOT NULL AND NOT (s.judged = ANY(sqlc.arg(judges)::text[])))
      OR (s.state = 'scanned' AND s.db_digest IS DISTINCT FROM sqlc.arg(db_digest)::text))
- ORDER BY (s.state = 'scanned'), s.not_before, s.repo_id, s.name, s.digest
+ ORDER BY (s.state = 'failed' AND s.judged IS NULL AND s.attempts >= sqlc.arg(quick_attempts)::int), (s.state = 'scanned'),
+          s.not_before, s.repo_id, s.name, s.digest
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: VulnImageNextNew :one
@@ -98,7 +101,8 @@ SELECT count(*)::bigint
 -- name: VulnImageUnanalysed :many
 -- The due manifests that have no analysis yet (Q-VULN-168): without a database the job has the scanner analyse them and leaves the rows
 -- pending, so the first database detects without reading a layer. A row whose analysis is stored is not taken again, whatever version
--- made it (Q-VULN-199: the detection's scanner says whether it is current), so the run ends. A terminal failure is due as in VulnImageDue.
+-- made it (Q-VULN-199: the detection's scanner says whether it is current), so the run ends. A terminal failure is due as in VulnImageDue,
+-- and a scan past its quick attempts comes last as there.
 SELECT s.repo_id::bigint AS repo_id, s.name::text AS name, s.digest AS digest, s.attempts::int AS attempts,
        p.key::text AS project_key, r.key::text AS repo_key
   FROM vuln_image_scan s
@@ -106,10 +110,10 @@ SELECT s.repo_id::bigint AS repo_id, s.name::text AS name, s.digest AS digest, s
   JOIN project p ON p.id = r.project_id
  WHERE r.lifecycle = 'active' AND NOT COALESCE((r.config->>'disabled')::boolean, false)
    AND ((s.state = 'pending' AND s.not_before <= now())
-     OR (s.state = 'failed' AND s.judged IS NULL AND s.not_before <= now() AND s.attempts < sqlc.arg(max_attempts)::int)
+     OR (s.state = 'failed' AND s.judged IS NULL AND s.not_before <= now())
      OR (s.state = 'failed' AND s.judged IS NOT NULL AND NOT (s.judged = ANY(sqlc.arg(judges)::text[]))))
    AND NOT EXISTS (SELECT 1 FROM vuln_image_sbom b WHERE b.digest = s.digest AND b.tool = s.tool)
- ORDER BY s.not_before, s.repo_id, s.name, s.digest
+ ORDER BY (s.state = 'failed' AND s.judged IS NULL AND s.attempts >= sqlc.arg(quick_attempts)::int), s.not_before, s.repo_id, s.name, s.digest
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: VulnImageScanned :exec
@@ -311,11 +315,12 @@ UPDATE vuln_finding SET components = sqlc.arg(components)::jsonb
 -- (oci_manifests.image): an index, an attachment, a chart and every other artifact that holds nothing a runtime runs are never scanned, so
 -- the missing-data rule does not hold them (Q-VULN-271); the platform image a client fetches next is gated on its own. A manifest the
 -- repository holds no row of (a remote's miss by digest, before its fetch) counts as an image: what it is is not known yet. error_code and
--- judged say why a scan failed and whether it is tried again, for the text of the refusal. One statement, the finding's unique index and
--- the keys of the scan row and of the manifest row.
+-- judged say why a scan failed and whether it is tried again, attempts and retry_seconds (until the row is due) whether that is soon, for
+-- the text of the refusal. One statement, the finding's unique index and the keys of the scan row and of the manifest row.
 SELECT COALESCE(blk.id::text, '')::text AS finding_id, COALESCE(blk.advisory_id, '')::text AS advisory_id,
        COALESCE(blk.kind, '')::text AS kind, COALESCE(blk.status, '')::text AS status, COALESCE(s.state, '')::text AS scan_state,
        (s.db_digest IS NOT NULL)::boolean AS detected, COALESCE(s.error_code, '')::text AS error_code, COALESCE(s.judged, '')::text AS judged,
+       COALESCE(s.attempts, 0)::int AS attempts, COALESCE(GREATEST(EXTRACT(EPOCH FROM s.not_before - now()), 0), 0)::float8 AS retry_seconds,
        (m.digest IS NULL OR m.image)::boolean AS image
   FROM (SELECT 1) AS one
   LEFT JOIN vuln_image_scan s ON s.repo_id = sqlc.arg(repo_id)::bigint AND s.name = sqlc.arg(name)::text AND s.digest = sqlc.arg(digest)

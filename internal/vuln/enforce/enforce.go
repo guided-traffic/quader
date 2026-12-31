@@ -37,6 +37,9 @@ import (
 // address.
 const DedupWindow = time.Minute
 
+// soon is the longest wait a refusal calls "a few minutes" (R-VULN-016): the quick attempts double their wait and may reach hours.
+const soon = 10 * time.Minute
+
 // maxTracked bounds the maps of the deduplication and of the names.
 const maxTracked = 4096
 
@@ -79,6 +82,9 @@ type Options struct {
 	Names NameReader
 	// Images answers what a pull of an image manifest needs to know; nil refuses no pull.
 	Images ImageReader
+	// ImageScanAttempts are the attempts in quick succession at an image's scan (vulnerabilities.images.max_attempts): while one is left
+	// and minutes away the refusal sends the client back in a few minutes, otherwise later.
+	ImageScanAttempts int
 	// Metrics and Audit are optional.
 	Metrics *metrics.Metrics
 	Audit   audit.Recorder
@@ -414,7 +420,7 @@ func (e *Enforcer) DecideImage(ctx context.Context, p vuln.Policy, r repository.
 		failed := v.ScanState == store.ImageScanFailed
 		b.Missing = vuln.ImageMissingCause(e.o.States.State(advisory.EcosystemOCI).Complete, failed, v.Judged)
 		if failed {
-			b.ScanError = v.ErrorCode
+			b.ScanError, b.RetrySoon = v.ErrorCode, v.Judged == "" && v.Attempts < e.o.ImageScanAttempts && v.RetryIn <= soon
 		}
 	}
 	return b, version, nil
@@ -544,8 +550,12 @@ func missingText(b vuln.Block, ecosystem string) string {
 	case vuln.MissingImageNotScanned:
 		return "the image has not been scanned for vulnerabilities yet, and the repository refuses unscanned images; try again in a minute"
 	case vuln.MissingImageScanRetried:
+		when := "later"
+		if b.RetrySoon {
+			when = "in a few minutes"
+		}
 		return "the vulnerability scan of the image did not finish" + code + " and is tried again, and the repository refuses unscanned images; " +
-			"try again in a few minutes, and ask an administrator if it stays refused"
+			"try again " + when + ", and ask an administrator if it stays refused"
 	case vuln.MissingImageOverLimits:
 		return "the image cannot be scanned for vulnerabilities, it exceeds the scanning's limits" + code +
 			", and the repository refuses unscanned images; ask an administrator"

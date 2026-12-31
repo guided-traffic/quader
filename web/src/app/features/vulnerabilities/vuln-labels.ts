@@ -110,7 +110,7 @@ export function missingDataNext(m: VulnerabilityMissingData | null | undefined):
     case 'image_not_scanned':
       return $localize`:@@vuln.missing-data.next.image-not-scanned:Pulls are served once its scan has finished, usually within a minute.`;
     case 'image_scan_retried':
-      return $localize`:@@vuln.missing-data.next.image-scan-retried:Try again in a few minutes. Ask an administrator if this persists.`;
+      return $localize`:@@vuln.missing-data.next.image-scan-retried:Try again later. Ask an administrator if this persists.`;
     case 'image_over_limits':
       return $localize`:@@vuln.missing-data.next.image-over-limits:Ask an administrator: the limits of the image scanning can be raised.`;
     case 'image_unreadable':

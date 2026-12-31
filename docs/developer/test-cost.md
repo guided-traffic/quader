@@ -13513,3 +13513,13 @@ With 25 formats the same: the merge is Alpine's.
 | Unit, `internal/vuln/imagescan` | a case of `TestR_VULN_050_AnImageWhoseBlobsAreOnTheirWayIsScannedAfterThem` asserts more | below 0.01 s | none | none |
 
 With 25 formats the same: only images are scanned.
+
+## 861. What the daily attempt of a spent image scan adds (SRF-SCANSPENTWORDS-1, 2026-12-31)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/vuln/imagescan`, `internal/vuln/enforce` | `TestR_VULN_034_AScanThatSpentItsQuickAttemptsIsTriedOnceADay`, three cases of the refusal's texts | below 0.01 s | none | none |
+| Integration, `vulnimage` | five readings more in `TestR_VULN_034_ATerminalFailureIsDueWhenWhatJudgedItChanges` | none measurable | the test's two rows | none measurable |
+| Renders | one state more of `package-version-oci-not-checked`, `tried-again`, in two languages | about 1 s a picture | an answer of the browser's | the job `ui-layout` a few seconds |
+
+With 25 formats the same: only images are scanned.

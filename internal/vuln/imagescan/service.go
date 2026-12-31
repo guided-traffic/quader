@@ -46,6 +46,9 @@ const (
 	// failure has no back-off: it is due again when what it was judged under changes (Judges, Q-VULN-270).
 	retryBackoff = time.Minute
 	maxBackoff   = 6 * time.Hour
+	// spentBackoff is the wait after the last quick attempt (Options.MaxAttempts) and after every one behind it: a scan that failed for a
+	// reason that may pass is tried once a day, without an end (Q-VULN-64160).
+	spentBackoff = 24 * time.Hour
 	// versionsDifferWait is the wait of a row whose detection met two scanner versions in one cycle (R-VULN-048).
 	versionsDifferWait = time.Minute
 	// blobsWait is how long after a manifest was stored its analysis waits for the blobs it names without spending an attempt
@@ -115,7 +118,8 @@ type Options struct {
 	// RunSlice is how long one job keeps its slot before it hands the rest to the next run, so that an advisory sync waiting on the same
 	// queue gets its turn.
 	RunSlice time.Duration
-	// MaxAttempts bounds the retries of a scan that failed for a reason that may pass.
+	// MaxAttempts are the attempts in quick succession at a scan that fails for a reason that may pass; after them it is tried once a day,
+	// behind every other scan that is due.
 	MaxAttempts int
 	// Judges are what a terminal failure is judged under: the bounds and the release (Q-VULN-270), and for a distribution the database does
 	// not know the database in use (R-VULN-057). A row judged under none of them any more is due again. An empty Limits stands for the
@@ -426,22 +430,26 @@ func (s *Service) record(ctx context.Context, d store.ImageDue, err error, datab
 	return s.recordFailure(ctx, d, "scan_error", "the scan failed; the worker's log has the cause", false, database)
 }
 
-// recordFailure records a scan that did not finish. A failure that may pass is due again after a doubling back-off, up to MaxAttempts; a
-// terminal one is not retried after a time: it names what it was judged under and is due again when that changes (Q-VULN-270).
+// recordFailure records a scan that did not finish. A failure that may pass is due again after a doubling back-off, and once MaxAttempts are
+// spent after a day; a terminal one is not retried after a time: it names what it was judged under and is due again when that changes
+// (Q-VULN-270).
 func (s *Service) recordFailure(ctx context.Context, d store.ImageDue, code, detail string, terminal bool, database string) error {
 	// The detail holds the scanner's and the analyser's text, which the image's page shows: it passes the log scrubber (R-OPS-013).
 	f := store.ImageFailure{Code: code, Detail: observability.Scrub(detail), Backoff: min(retryBackoff<<min(d.Attempts, 10), maxBackoff)}
-	if terminal {
+	switch {
+	case terminal:
 		f.Backoff, f.Judged = 0, s.o.Judges.judgedUnder(code, database)
+	case d.Attempts+1 >= s.o.MaxAttempts:
+		f.Backoff = spentBackoff
 	}
 	s.log.WarnContext(ctx, "an image could not be scanned", "repository", d.Repo.String(), "name", d.Name, "code", code, "judged", f.Judged)
 	return s.o.Images.Failed(ctx, d.RepoID, d.Name, d.Digest, f)
 }
 
-// retry is what makes a failed row due again: the attempts of a failure that may pass, the judges of a terminal one under the database in
-// use (empty while none is).
+// retry is what makes a terminally failed row due again, the judges under the database in use (empty while none is), and the quick attempts,
+// after which a row is taken last.
 func (s *Service) retry(database string) store.Retry {
-	return store.Retry{MaxAttempts: s.o.MaxAttempts, Judges: s.o.Judges.all(database)}
+	return store.Retry{Judges: s.o.Judges.all(database), Quick: s.o.MaxAttempts}
 }
 
 // recordDeferred records a scan that did not start or did not finish for a reason of the installation (R-VULN-034, Q-VULN-162): the row

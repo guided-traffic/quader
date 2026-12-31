@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -40,9 +41,26 @@ func TestR_VULN_016_AnImagesMissingDataRefusalNamesTheStateOfItsScan(t *testing.
 		{"pending", true, store.ImageVerdict{Image: true, ScanState: store.ImageScanPending}, vuln.MissingImageNotScanned, "try again in a minute"},
 		{
 			"failed, tried again", true,
-			store.ImageVerdict{Image: true, ScanState: store.ImageScanFailed, ErrorCode: "timeout"},
+			store.ImageVerdict{Image: true, ScanState: store.ImageScanFailed, ErrorCode: "timeout", Attempts: 4, RetryIn: 8 * time.Minute},
 			vuln.MissingImageScanRetried,
-			"the vulnerability scan of the image did not finish (timeout) and is tried again",
+			"the vulnerability scan of the image did not finish (timeout) and is tried again, and the repository refuses unscanned images; try again in a few minutes, and ask",
+		},
+		{
+			"failed, the next quick attempt hours away", true,
+			store.ImageVerdict{Image: true, ScanState: store.ImageScanFailed, ErrorCode: "timeout", Attempts: 9, RetryIn: 4 * time.Hour},
+			vuln.MissingImageScanRetried,
+			"(timeout) and is tried again, and the repository refuses unscanned images; try again later, and ask an administrator if it stays refused",
+		},
+		{
+			"failed, tried again once a day", true,
+			store.ImageVerdict{Image: true, ScanState: store.ImageScanFailed, ErrorCode: "timeout", Attempts: 10, RetryIn: 5 * time.Minute},
+			vuln.MissingImageScanRetried,
+			"(timeout) and is tried again, and the repository refuses unscanned images; try again later, and ask an administrator if it stays refused",
+		},
+		{
+			"failed, tried again with the next database", true,
+			store.ImageVerdict{Image: true, ScanState: store.ImageScanFailed, ErrorCode: "distribution_unsupported", Judged: vuln.JudgedDatabasePrefix + "sha256:1", Attempts: 1},
+			vuln.MissingImageScanRetried, "try again later, and ask an administrator",
 		},
 		{
 			"failed at a bound", true,
@@ -63,7 +81,7 @@ func TestR_VULN_016_AnImagesMissingDataRefusalNamesTheStateOfItsScan(t *testing.
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t, states{advisory.EcosystemOCI: {Complete: tc.database}}, vuln.EnforceBlocks)
-			f.e.o.Images = imageReader{tc.v}
+			f.e.o.Images, f.e.o.ImageScanAttempts = imageReader{tc.v}, 10
 			err := f.e.gateImage(context.Background(), imagePolicy(true), imagePull())
 			e, ok := errs.As(err)
 			if !ok || e.Code != errs.CodeVulnerabilityDataMissing {

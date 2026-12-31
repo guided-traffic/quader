@@ -91,8 +91,8 @@ func TestR_VULN_015_ARefusedReadOfARemotesImageBringsTheImageAndALaterTryPasses(
 }
 
 // R-VULN-034, R-VULN-042: a scan that ended layer_missing and spent its attempts is due again, with its attempts back, once every blob of
-// the manifest is stored and one came after the failure; it stays while a blob is missing, and a row whose blobs were all stored before it
-// failed runs out its attempts. Integration, a fifth of a second, rows of bytes.
+// the manifest is stored and one came after the failure; it waits on while a blob is missing, and so does a row whose blobs were all stored
+// before it failed. Integration, a fifth of a second, rows of bytes.
 func TestR_VULN_034_AnImageWhoseLayersCameAfterItsLastAttemptIsDueAgain(t *testing.T) {
 	w := newWake(t)
 	w.st.Repository("docker", "remote", "oci", "")
@@ -119,7 +119,7 @@ func TestR_VULN_034_AnImageWhoseLayersCameAfterItsLastAttemptIsDueAgain(t *testi
 	blob("late", "config")
 	blob("whole", "config")
 	blob("whole", "layer")
-	w.st.Exec(`UPDATE vuln_image_scan SET state = 'failed', error_code = 'layer_missing', attempts = 5, failed_at = now()`)
+	w.st.Exec(`UPDATE vuln_image_scan SET state = 'failed', error_code = 'layer_missing', attempts = 5, failed_at = now(), not_before = now() + interval '1 day'`)
 	if due := next(); len(due) != 0 {
 		t.Fatalf("%+v due while a layer is missing or the layers were there before the failure", due)
 	}

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -312,7 +313,8 @@ func (s *selection) listGrade(name string) *imageGrade {
 
 // R-VULN-034, Q-VULN-270: a terminal failure is due again when what judged it changes, and not after a time: a row of a code of reading
 // judged under another release and a row of a code of a bound judged under other bounds are due, the same rows under the current judges
-// are not, whatever their attempts; a failure that may pass is due after its back-off below max_attempts. Integration, about 2 s, bytes.
+// are not, whatever their attempts; a failure that may pass is due once its wait has ended, also after its quick attempts, with a database
+// and without one, and then behind every other due row. Integration, about 2 s, bytes.
 func TestR_VULN_034_ATerminalFailureIsDueWhenWhatJudgedItChanges(t *testing.T) {
 	s := newSelection(t)
 	images, _ := s.multiPlatform("app")
@@ -326,9 +328,12 @@ func TestR_VULN_034_ATerminalFailureIsDueWhenWhatJudgedItChanges(t *testing.T) {
 	const limits = "limits:max_layers=256,max_image_size=3221225472,max_uncompressed_size=34359738368,max_entries=5000000"
 	due := func(judges ...string) []string {
 		t.Helper()
-		rows, err := s.images.Due(t.Context(), dbDigest(1), store.Retry{MaxAttempts: 5, Judges: judges}, 10)
+		rows, err := s.images.Due(t.Context(), dbDigest(1), store.Retry{Judges: judges}, 10)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if first, err := s.images.Unanalysed(t.Context(), store.Retry{Judges: judges}, 10); err != nil || !reflect.DeepEqual(first, rows) {
+			t.Fatalf("without a database %+v are due (%v), want %+v", first, err, rows)
 		}
 		var out []string
 		for _, r := range rows {
@@ -353,7 +358,30 @@ func TestR_VULN_034_ATerminalFailureIsDueWhenWhatJudgedItChanges(t *testing.T) {
 
 	fail(images[0], "timeout", "", 4)
 	fail(images[1], "timeout", "", 5)
-	if got := due(limits, "release:0.122.1"); !slices.Equal(got, []string{images[0]}) {
-		t.Fatalf("failures that may pass: %q are due, want the one below max_attempts (of %q)", got, both)
+	if got := due(limits, "release:0.122.1"); !slices.Equal(got, both) {
+		t.Fatalf("failures that may pass, one with its quick attempts spent: %q are due, want %q", got, both)
 	}
+	s.st.Exec(`UPDATE vuln_image_scan SET not_before = now() + interval '1 minute' WHERE attempts = 5`)
+	if got := due(limits, "release:0.122.1"); !slices.Equal(got, []string{images[0]}) {
+		t.Fatalf("while the other's wait lasts %q are due, want %q alone", got, images[0])
+	}
+
+	// A scan past its quick attempts is taken behind an image's first scan, whichever waits longer, and behind a re-detection.
+	s.st.Exec(`UPDATE vuln_image_scan SET attempts = 5, not_before = now() - interval '1 hour' WHERE repo_id = $1`, s.repoID)
+	s.st.Exec(`UPDATE vuln_image_scan SET state = 'pending', attempts = 0, error_code = NULL, not_before = now() - interval '1 second'
+		WHERE repo_id = $1 AND digest = decode($2, 'hex')`, s.repoID, strings.TrimPrefix(images[1], "sha256:"))
+	retry := store.Retry{Judges: []string{limits}, Quick: 5}
+	first := func(what string, rows []store.ImageDue, err error) {
+		t.Helper()
+		if err != nil || len(rows) != 1 || "sha256:"+hex.EncodeToString(rows[0].Digest[:]) != images[1] {
+			t.Errorf("%s comes first before a scan past its quick attempts: %+v (%v), want %s", what, rows, err, images[1])
+		}
+	}
+	rows, err := s.images.Due(t.Context(), dbDigest(1), retry, 1)
+	first("the first scan", rows, err)
+	rows, err = s.images.Unanalysed(t.Context(), retry, 1)
+	first("the first analysis", rows, err)
+	s.scanned("app", images[1])
+	rows, err = s.images.Due(t.Context(), dbDigest(2), retry, 1)
+	first("the re-detection", rows, err)
 }

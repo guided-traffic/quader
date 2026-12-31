@@ -79,7 +79,7 @@ and through a virtual repository the member that stores the artifact decides.
 | Code | Status | Why | Do |
 |---|---|---|---|
 | `vulnerability_blocked` | 403 | A finding blocks this version: a known malicious package, or a triager's block | Use another version; only a triager lifts it ([Vulnerabilities](../security/vulnerabilities.md)) |
-| `vulnerability_data_missing` | 403 | The repository refuses what it cannot check yet: no advisory data, or an image not scanned yet | Follow the sentence: an image scan finishes within minutes; otherwise ask an administrator |
+| `vulnerability_data_missing` | 403 | Not checked yet: no advisory data, or an unscanned image | Follow the sentence: an image scan takes minutes; one that keeps failing repeats daily; otherwise ask an administrator |
 | `malware_found` | 403 | The malware scan found a signature | Use another version; an auditor can release a false find ([Malware scanning](../security/malware-scanning.md#the-finds)) |
 | `malware_not_checked` | 403 | Only checked artifacts are served, and the scan could not read the file | Ask an auditor ([Could not be checked](../security/malware-scanning.md#could-not-be-checked)) |
 | `malware_check_pending` | 503 | The file is scanned for the first time | Repeat in a minute; npm, NuGet and APT retry, Docker and `ansible-galaxy` do not |

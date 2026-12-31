@@ -135,6 +135,9 @@ type Block struct {
 	// every other reason.
 	Missing   MissingCause
 	ScanError string
+	// RetrySoon says of a failed scan that is tried again (MissingImageScanRetried) that a quick attempt is left and is
+	// minutes away (R-VULN-034).
+	RetrySoon bool
 	// Enforced is false in the mode report: the condition holds and nothing is refused.
 	Enforced bool
 	// Provisional is a remote miss's alone (Evaluator.EvaluateMiss): the version was compared under a name its file may replace, so the

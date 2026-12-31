@@ -57,7 +57,7 @@ func (w *wake) row(repo, name string, after time.Duration) {
 // due is what the run's look at the due rows returns.
 func (w *wake) due() []store.ImageDue {
 	w.t.Helper()
-	rows, err := w.images.Due(w.t.Context(), dbDigest(1), store.Retry{MaxAttempts: 5}, 10)
+	rows, err := w.images.Due(w.t.Context(), dbDigest(1), store.Retry{}, 10)
 	if err != nil {
 		w.t.Fatal(err)
 	}

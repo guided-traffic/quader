@@ -12,7 +12,7 @@ import (
 func (s *Images) Unanalysed(ctx context.Context, retry Retry, limit int) ([]ImageDue, error) {
 	var out []ImageDue
 	err := s.tx(ctx, func(qs *q.Queries) error {
-		rows, err := qs.VulnImageUnanalysed(ctx, q.VulnImageUnanalysedParams{MaxAttempts: rows32(retry.MaxAttempts), Judges: nn(retry.Judges), MaxRows: rows32(limit)})
+		rows, err := qs.VulnImageUnanalysed(ctx, q.VulnImageUnanalysedParams{Judges: nn(retry.Judges), QuickAttempts: rows32(retry.Quick), MaxRows: rows32(limit)})
 		if err != nil {
 			return err
 		}
