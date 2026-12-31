@@ -11815,3 +11815,11 @@ Measured on the second development machine (`darwin/arm64`) [V].
 ## 706. What the sign-in window of the UI development profile adds (SRF-RENDERPASSSIGNIN-1, 2026-12-31)
 
 No test: `recent_auth_window` is a value of the profile. No CI leg gains or loses time.
+
+## 707. What the rule of no style attribute adds (SRF-WEBKITSTYLE-1, 2026-12-31)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Lint | one search more of `check-rules.mjs` over the templates and the code | milliseconds [estimated] | the sources | none measurable |
+
+A look by hand, no test: 311 pages of the embedded build with the installation's policy in WebKit, once, 4.4 min [V].

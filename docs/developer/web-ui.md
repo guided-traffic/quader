@@ -526,6 +526,10 @@ about 4.4 s on the development machine (6.4 s before, for the nightly's pass alo
 `UI_RENDERS_ENGINE=firefox` or `webkit` runs the same walk in that engine, its layout checks first in that engine; it is a look by
 hand for a screen that draws (the severities' trend, a bar), not a job of the pipeline
 ([Q-UI-1049](../spec/api-and-ui.md#q-ui-1049--the-renders-run-in-firefox-or-webkit-on-demand-into-a-folder-of-their-own)).
+WebKit reports two refused styles on a page served with the content security policy, and neither is the interface's: one of its own inside
+every `<select>`, which looks the same without it, and the browser driver's, which hides the caret and stops animations for a picture. The
+run in WebKit leaves both out. The interface writes no style attribute: `make web-lint` refuses `style="…"`, `[attr.style]` and
+`setAttribute('style', …)`; a class or a `[style.x]` binding does it.
 The renders run in Warm, the installation's theme unless set; `UI_RENDERS_THEME=cold` renders the same screens in Cold, a look by hand
 for a change of a colour or a form, not a job of the pipeline (it adds no second to a leg). The seed sets the installation's theme
 (`PUT /api/v1/system/theme`) and resets each user's own. The docs shots are Warm's: `make docs-shots` refuses Cold, and a Cold run

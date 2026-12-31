@@ -1,6 +1,8 @@
 // Repository rules that are plain text searches over web/. They run as part of `npm run lint`.
 //  - R-ARCH-004: no NgModule(, provideZoneChangeDetection or zone.js in src or angular.json.
 //  - R-UI-001: no bypassSecurityTrust or addSvgIcon in src.
+//  - R-UI-001: no style attribute in a template or in code (style="…", [attr.style], setAttribute('style', …)): the pages' policy refuses
+//    one. A class or a [style.x] binding, which Angular sets through the object model, is no attribute.
 //  - R-ARCH-007: no string literal that starts with /files/ or /api/<format>/ in src, except the
 //    files client in src/app/api/ and generated code.
 //  - Q-UI-335: every number field of a template names its width (field-width-rule.mjs).
@@ -100,6 +102,11 @@ const sources = [...walk(join(root, 'src'))].filter((p) => /\.(ts|html|scss|css)
 const rules = [
   { id: 'R-ARCH-004', re: /NgModule\(|provideZoneChangeDetection|zone\.js/, files: [...sources, join(root, 'angular.json')] },
   { id: 'R-UI-001', re: /bypassSecurityTrust|addSvgIcon/, files: sources },
+  {
+    id: 'R-UI-001',
+    re: /(^|[\s'"`])style="|\[attr\.style\]|setAttribute\(\s*['"`]style['"`]/,
+    files: sources.filter((p) => /\.(ts|html)$/.test(p) && !p.endsWith('.spec.ts')),
+  },
   {
     id: 'Q-UI-552',
     re: /<details[\s>]/,

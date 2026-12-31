@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { Page, expect, test } from '@playwright/test';
 import { LayoutFinding, emptyScroll, findingLine, hashPrimary, headerWords, innerScroll, judge, layoutFindings, loadingPlace, panelOverflow, panelSideways, sidebarScroll, stackedFits } from './layout';
-import { bastionEdge, edge, inShard, locale, manifestDir, outDir, passId } from './paths';
+import { bastionEdge, edge, engine, inShard, locale, manifestDir, outDir, passId } from './paths';
 import { getsOf, trackRequests, watchCalls } from './requests';
 import { awaitAnswersOnUnroute, endScreen } from './routes';
 import { watchWrites } from './writes';
@@ -410,6 +410,13 @@ const DEV_CHECK_WARNING = /\bNG0\d{3,4}\b/;
 const ARIA_VIOLATIONS = /^Violations found on element/;
 
 /**
+ * WebKit's line for a style the page's policy refuses, on the pages served with one (the Bastion's, the documentation's). It writes it for
+ * two styles that are no page's: one of its own inside every `<select>` it builds, and the browser driver's, which stops the animations and
+ * hides the caret for a picture. The interface writes no style attribute (check-rules.mjs), and Chromium's run names a style it refuses.
+ */
+const WEBKIT_OWN_STYLE = /^Refused to apply a stylesheet because /;
+
+/**
  * The failures of a screen: the console's errors, the development checks' warnings (DEV_CHECK_WARNING, ARIA_VIOLATIONS), uncaught
  * errors, the app's API calls answered 4xx or 5xx that the screen does not expect, and every call the server refused to pass on to a host
  * outside this machine (`egress_denied`), expected or not.
@@ -435,6 +442,7 @@ function watch(page: Page, screen: Screen): { notices: string[]; list(): Promise
     if (m.type() !== 'error') return;
     // The browser's own line for a failed fetch repeats the response below.
     if (/^Failed to load resource: the server responded with a status of/.test(text)) return;
+    if (engine === 'webkit' && WEBKIT_OWN_STYLE.test(text)) return;
     seen.push(`console error: ${text.slice(0, 300)}`);
   });
   page.on('pageerror', (e) => seen.push(`uncaught: ${e.message.slice(0, 300)}`));
