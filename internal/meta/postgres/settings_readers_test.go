@@ -9,22 +9,18 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	_ "github.com/guided-traffic/quader/internal/formats/all" // registers every format, whose WritesHoldSettings the list is held to
-	"github.com/guided-traffic/quader/internal/formats/catalog"
 )
 
 // How a statement that reads a repository's settings is ordered with a save of them
 // (docs/developer/database.md, "Reading a setting in a write").
 const (
-	save         = "save"           // the read or write of a save, a delete or a replay, under the lock it takes to write the row
-	afterLock    = "after-lock"     // a writer's read in the statement after cluster.LockSettings, shared; by: the function that takes it
-	heldByFormat = "held-by-format" // a write of a format that sets catalog.Facts.WritesHoldSettings; by: the format
-	rowShare     = "row-share"      // a read under the row FOR SHARE or stronger, taken in the statement or before it; by: the function
-	namedRow     = "named-row"      // the delete of a thing a setting names, under that thing's row, which a save that names it shares; by: the function
-	serving      = "serving"        // a read for an answer, which a later request reads again; by: who answers
-	job          = "job"            // a read in a job, which its next run reads again; by: the job's kind
-	gap          = "gap"            // a road that is not ordered; by: the heading of docs/security that states it
+	save      = "save"       // the read or write of a save, a delete or a replay, under the lock it takes to write the row
+	afterLock = "after-lock" // a writer's read in the statement after cluster.LockSettings, shared; by: the function that takes it
+	rowShare  = "row-share"  // a read under the row FOR SHARE or stronger, taken in the statement or before it; by: the function
+	namedRow  = "named-row"  // the delete of a thing a setting names, under that thing's row, which a save that names it shares; by: the function
+	serving   = "serving"    // a read for an answer, which a later request reads again; by: who answers
+	job       = "job"        // a read in a job, which its next run reads again; by: the job's kind
+	gap       = "gap"        // a road that is not ordered; by: the heading of docs/security that states it
 )
 
 // reading is one way a statement is used: its kind and what the kind asks to be named.
@@ -76,14 +72,14 @@ var settingsReaders = map[string][]reading{
 	"UpstreamDownloadLimited":         {{serving, "the list of downloads"}},
 
 	// Formats.
-	"DebConfiguredArchitectures": {{heldByFormat, "deb"}, {save, "IndexSettingsChanged"}},
-	"DebAddIndexSums":            {{heldByFormat, "deb"}},
+	"DebConfiguredArchitectures": {{serving, "IndexTakes, a refusal ahead of the commit; applySums decides again after the lock"}, {save, "IndexSettingsChanged"}},
+	"DebAddIndexSums":            {{afterLock, "Raiser.GoesBy, for applySums"}},
 	"DebRepositoryOf":            {{job, "deb-index"}},
 	"DebRepositoryMeta":          {{job, "deb-index"}},
 	"DebVirtualsDue":             {{job, "deb-index-refresh"}},
 	"DebRemoteUpstreamShared":    {{rowShare, "RecordVerified, UpstreamNow"}},
 	"DebRemoteRepoMeta":          {{job, "deb-index, deb-remote-parse"}, {serving, "ServesName, a mirror's pass and a read of an index"}},
-	"RpmLockDepth":               {{heldByFormat, "rpm"}},
+	"RpmDepth":                   {{afterLock, "Store.moveRows; Raiser.GoesBy, for settleDepth, which reads again what heldDepth read in the body"}},
 	"RpmIndexRepository":         {{job, "rpm-index"}},
 	"RpmRemoteAbsent":            {{afterLock, "Store.MarkRemoteRootAbsent"}},
 	"HexRemoteSettings":          {{afterLock, "fetcher.holdRepository"}},
@@ -125,7 +121,7 @@ var settingsReaders = map[string][]reading{
 
 // TestR_REPO_011_EveryReaderOfTheSettingsSaysHowItIsOrderedWithASave holds settingsReaders to the SQL: a statement that starts to read
 // a repository's settings fails until its uses are in the list. It holds the statements, not their callers: one listed as serving that a
-// write's transaction decides by passes. Unit, over the SQL files, the format catalog and the headings of docs/security.
+// write's transaction decides by passes. Unit, over the SQL files and the headings of docs/security.
 func TestR_REPO_011_EveryReaderOfTheSettingsSaysHowItIsOrderedWithASave(t *testing.T) {
 	var queries, objects []string
 	for _, f := range sqlFiles(t, "queries/*.sql") {
@@ -139,10 +135,6 @@ func TestR_REPO_011_EveryReaderOfTheSettingsSaysHowItIsOrderedWithASave(t *testi
 	for _, f := range sqlFiles(t, "migrations/*.sql") {
 		objects = append(objects, readSQL(t, f))
 	}
-	holds := func(format string) bool {
-		e, ok := catalog.Default().Lookup(format)
-		return ok && e.WritesHoldSettings
-	}
 	var headings strings.Builder
 	for _, f := range sqlFiles(t, "../../../docs/security/*.md") {
 		headings.WriteString(readSQL(t, f))
@@ -153,7 +145,7 @@ func TestR_REPO_011_EveryReaderOfTheSettingsSaysHowItIsOrderedWithASave(t *testi
 	if len(found) == 0 {
 		t.Fatal("no statement reads a repository's settings: the test reads nothing")
 	}
-	for _, p := range readerProblems(found, settingsReaders, holds, open) {
+	for _, p := range readerProblems(found, settingsReaders, open) {
 		t.Error(p)
 	}
 }
@@ -161,7 +153,6 @@ func TestR_REPO_011_EveryReaderOfTheSettingsSaysHowItIsOrderedWithASave(t *testi
 // TestR_REPO_011_AReaderThatIsNotListedAsItIsFails: each way the list and the statements can differ is reported.
 func TestR_REPO_011_AReaderThatIsNotListedAsItIsFails(t *testing.T) {
 	const read = "-- name: Read :one\nSELECT r.config FROM repositories r;\n"
-	holds := func(f string) bool { return f == "rpm" }
 	open := func(id string) bool { return id == "H-1" }
 	for name, c := range map[string]struct {
 		sql, object string
@@ -174,8 +165,6 @@ func TestR_REPO_011_AReaderThatIsNotListedAsItIsFails(t *testing.T) {
 		"an entry whose statement is gone": {sql: "-- name: Other :one\nSELECT 1;", list: map[string][]reading{"Read": {{serving, "a page"}}}, want: "Read is listed"},
 		"a writing statement as serving":   {sql: "-- name: Read :exec\nINSERT INTO t SELECT r.config FROM repositories r;", list: map[string][]reading{"Read": {{serving, "a page"}}}, want: "writes"},
 		"a lock is no write":               {sql: "-- name: Read :one\nSELECT r.config FROM repositories r FOR NO KEY UPDATE;", list: map[string][]reading{"Read": {{serving, "a page"}}}},
-		"a format that holds":              {sql: read, list: map[string][]reading{"Read": {{heldByFormat, "rpm"}}}},
-		"a format that does not hold":      {sql: read, list: map[string][]reading{"Read": {{heldByFormat, "deb"}}}, want: "WritesHoldSettings"},
 		"a gap with its heading":           {sql: read, list: map[string][]reading{"Read": {{gap, "H-1"}}}},
 		"a gap without a heading":          {sql: read, list: map[string][]reading{"Read": {{gap, "H-2"}}}, want: "H-2"},
 		"an unknown kind":                  {sql: read, list: map[string][]reading{"Read": {{"other", "x"}}}, want: "no kind"},
@@ -192,7 +181,7 @@ func TestR_REPO_011_AReaderThatIsNotListedAsItIsFails(t *testing.T) {
 		"a view, and who selects from it":  {sql: "-- name: Read :one\nSELECT v.a FROM v;", object: "CREATE VIEW v AS SELECT r.config AS a FROM repositories r;", list: map[string][]reading{"v()": {{serving, "Read"}}}, want: "Read reads"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got := readerProblems(settingsStatements([]string{c.sql}, []string{c.object}), c.list, holds, open)
+			got := readerProblems(settingsStatements([]string{c.sql}, []string{c.object}), c.list, open)
 			if c.want == "" && len(got) != 0 || c.want != "" && (len(got) != 1 || !strings.Contains(got[0], c.want)) {
 				t.Errorf("problems %q, want one with %q", got, c.want)
 			}
@@ -200,10 +189,10 @@ func TestR_REPO_011_AReaderThatIsNotListedAsItIsFails(t *testing.T) {
 	}
 }
 
-// readerProblems says where list differs from the statements found, by name. holds says whether a format sets WritesHoldSettings, open
-// whether a page of docs/security has the heading of a gap.
-func readerProblems(found map[string]string, list map[string][]reading, holds, open func(string) bool) []string {
-	const how = `list it in settingsReaders with how each use is ordered with a save of the settings: save, after-lock, held-by-format, ` +
+// readerProblems says where list differs from the statements found, by name. open says whether a page of docs/security has the heading of
+// a gap.
+func readerProblems(found map[string]string, list map[string][]reading, open func(string) bool) []string {
+	const how = `list it in settingsReaders with how each use is ordered with a save of the settings: save, after-lock, ` +
 		`row-share, named-row, serving, job or gap (docs/developer/database.md, "Reading a setting in a write")`
 	var out []string
 	for _, name := range slices.Sorted(maps.Keys(found)) {
@@ -218,7 +207,7 @@ func readerProblems(found map[string]string, list map[string][]reading, holds, o
 			continue
 		}
 		for _, r := range list[name] {
-			if p := readingProblem(r, sql, holds, open); p != "" {
+			if p := readingProblem(r, sql, open); p != "" {
 				out = append(out, name+": "+p)
 			}
 		}
@@ -232,16 +221,14 @@ var (
 )
 
 // readingProblem is what is wrong with one listed use of the statement sql, "" for nothing.
-func readingProblem(r reading, sql string, holds, open func(string) bool) string {
+func readingProblem(r reading, sql string, open func(string) bool) string {
 	switch {
-	case !slices.Contains([]string{save, afterLock, heldByFormat, rowShare, namedRow, serving, job, gap}, r.kind):
+	case !slices.Contains([]string{save, afterLock, rowShare, namedRow, serving, job, gap}, r.kind):
 		return fmt.Sprintf("%q is no kind", r.kind)
 	case r.by == "":
 		return "the kind " + r.kind + " names nothing"
 	case r.kind == serving && writes.MatchString(rowLock.ReplaceAllString(sql, "")):
 		return "a statement that writes is no read for an answer"
-	case r.kind == heldByFormat && !holds(r.by):
-		return "the format " + r.by + " does not set WritesHoldSettings, so a save does not wait for its writes"
 	case r.kind == gap && !open(r.by):
 		return "no page of docs/security has the heading " + r.by
 	}

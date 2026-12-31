@@ -12093,3 +12093,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `test/integration/oci`, `ociremote`, `packages` | two pushes and nine requests in the existing test of the hundred tags; the two parts in the existing test of the list by content; three refusals in the existing table | the test of the hundred tags 1.2 s as a whole; the others one or two requests more | two images of about 1 KiB; the rows the tests write already | below 1 s of the `integration` leg |
 
 No client and no end-to-end case, and nothing for another format.
+
+## 731. What a write that goes by a setting adds (SRF-DEBSTEPSETTINGS-1, 2026-12-31)
+
+A write shares the settings' lock in its commit step (architecture.md Q-ARCH-180850). Measured on the development machine
+(`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/indexjob`, `internal/formatdata/rpm`, `internal/meta` | `TestR_REPO_011_AWriteIsHeldToTheSettingsBeforeItsUnitsAreRaised`, `TestR_REPO_011_AWriteTheSettingsRefuseRaisesNothing`, `TestR_RPM_002_AWriteTheDepthOvertookRunsAgain`; one stage more in `TestR_REPO_023_ThePreCommitHooksRunStageByStage` | under 0.01 s | none | none measurable |
+| Integration, `deblocal` | `TestR_DEB_009_ASaveDoesNotWaitForOpenUploads`: a description, both orders of a change of the architectures and an upload, and uploads, deletions and saves side by side for 2 s; the case of an open upload left `TestR_DEB_009_ASuitesArchitecturesAreBounded` | 7.2 s | packages of a few hundred bytes | `integration` about 7 s |
+| Integration, `repository` | one case fewer in `TestR_ARCH_019_ABatchInACycleOfWaitsRunsAgainByItself`: two batches over the same RPM repositories take their locks in one order | about 0.1 s less | rows alone | none measurable |
+| Integration, `rpmlocal` | an upload held in its body beside the change of the depth, in `TestR_RPM_002_AChangeOfTheFolderDepth`, in place of a transaction of the test's own | under 0.2 s | one package | none measurable |
+
+With 25 formats nothing grows: the lock and its stage are the shared frame's, tested once.

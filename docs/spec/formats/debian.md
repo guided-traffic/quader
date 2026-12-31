@@ -564,8 +564,9 @@ Built (2026-12-25, package SRF-DEBROOTSUM-1): the bound of a suite's architectur
   API, a second upload of the bytes or a copy onto them changed it, and a restore of an older backup sets them again (R-DEB-032).
 - **Bounds.** 64 suites per repository, 32 components and 32 architectures per suite, 32 coordinates per file; more answers 422
   `validation_failed` with the field error `out_of_range` at `/coordinates` (Q-DEB-49), a change of `deb.architectures` that would take a
-  suite past its bound the same at `/deb/architectures`. A change of `architectures` waits for the uploads open in the repository and is
-  then counted against every suite ([Q-ARCH-97070](../architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)).
+  suite past its bound the same at `/deb/architectures`. A change is ordered with the uploads by their commit, not by their start: whichever commits second is
+  counted with the other
+  ([Q-ARCH-180850](../architecture.md#q-arch-180850--a-write-that-goes-by-a-setting-shares-the-settings-lock-in-its-commit-step)).
   A request's coordinates are counted as sent, a repeated one included, before
   they are read ([Q-ARCH-1585](../architecture.md#q-arch-1585--an-upstreams-yank-reason-is-cleaned-where-the-page-is-parsed-a-debian-coordinate-list-is-counted-before-its-loop));
   the bounds of the repository and of a suite are checked in the transaction after the rows are written, so a crossing rolls the change back.

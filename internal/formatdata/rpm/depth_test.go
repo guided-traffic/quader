@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -109,6 +110,17 @@ func TestR_RPM_002_AMovedRowIsTheOneAnUploadWrites(t *testing.T) {
 	cut := render(t, name).Primary
 	if _, err := relocated(1, 1, []q.RpmRowsToMoveRow{{Path: path, PrimaryXml: cut[:len(cut)/2]}}); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Errorf("a cut frame: %v, want the refusal with its cause", err)
+	}
+}
+
+// TestR_RPM_002_AWriteTheDepthOvertookRunsAgain: a write whose folder depth is another one at its commit is a concurrent change, which the
+// runner answers with another attempt; one whose depth still holds goes on.
+func TestR_RPM_002_AWriteTheDepthOvertookRunsAgain(t *testing.T) {
+	if err := sameHeldDepth(1, 1); err != nil {
+		t.Errorf("the depth that still holds: %v", err)
+	}
+	if err := sameHeldDepth(1, 0); !errors.Is(err, meta.ErrConcurrentChange) || codeOf(err) != errs.CodeUnavailable {
+		t.Errorf("another depth: %v, want a concurrent change", err)
 	}
 }
 

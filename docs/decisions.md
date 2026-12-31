@@ -17818,9 +17818,8 @@ behind each format's data port: a table, a statement and a backup class per form
 
 ### ADR-950 · A format says that its writes hold a setting of the repository from their body on
 
-**Status:** Decided by the development agent on 2026-12-29, building package SRF-REPOSAVEGATE-1
-([Q-ARCH-97070](spec/architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)); it stands until the owner
-objects. An addition: `ContractVersion` stays 40.
+**Status:** Superseded by [Q-ARCH-180850](spec/architecture.md#q-arch-180850--a-write-that-goes-by-a-setting-shares-the-settings-lock-in-its-commit-step)
+(2026-12-31). It was decided by the development agent on 2026-12-29, building package SRF-REPOSAVEGATE-1.
 
 **Context.** An update of a repository takes the lock of its settings and does not wait for the writes open in the repository. An RPM
 upload reads the folder depth in its body and holds the repository's row to its commit, so a change of the depth has to wait for it; an
@@ -18571,10 +18570,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-546 questions on [spec/architecture.md](spec/architecture.md).
+547 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 546 questions</summary>
+<summary>Q-ARCH: 547 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19102,7 +19101,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-72520](spec/architecture.md#q-arch-72520--the-readings-have-a-budget-of-their-own-of-128-mib) | The readings have a budget of their own of 128 MiB | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-ARCH-80570](spec/architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry) | A caller's read of a repository is a value a rendition key can carry | Decided by the development agent on 2026-12-28 | (a). | [ADR-944](#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value), [ADR-947](#adr-947--a-read-scope-seals-the-marks-a-format-makes-of-its-own) |
 | [Q-ARCH-88660](spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation) | The fingerprint of a read set is made with a key of the installation | Decided by the development agent on 2026-12-28 | (a). | [ADR-944](#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value), [ADR-947](#adr-947--a-read-scope-seals-the-marks-a-format-makes-of-its-own) |
-| [Q-ARCH-97070](spec/architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own) | The settings of a repository have a lock of their own | Decided by the development agent on 2026-12-29 | (a) in each: a lock of the settings' own, keyed by the repository's id, and RPM's and Debian's local updates as before. | [ADR-950](#adr-950--a-format-says-that-its-writes-hold-a-setting-of-the-repository-from-their-body-on) |
+| [Q-ARCH-97070](spec/architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own) | The settings of a repository have a lock of their own | Decided by the development agent on 2026-12-29 | (a) in each: a lock of the settings' own, keyed by the repository's id. | — |
 | [Q-ARCH-105540](spec/architecture.md#q-arch-105540--a-statement-that-reads-a-repositorys-settings-says-how-it-is-ordered-with-a-save) | A statement that reads a repository's settings says how it is ordered with a save | Decided by the development agent on 2026-12-29 | (a), with the sentence of (c) beside it: the test fails the build, the sentence says what to do then. | — |
 | [Q-ARCH-114060](spec/architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run) | A saved retention holds for the next removal of a run | Decided by the development agent on 2026-12-29 | (a) in both. | — |
 | [Q-ARCH-122640](spec/architecture.md#q-arch-122640--a-panic-in-one-items-work-of-a-job-is-that-items-failure) | A panic in one item's work of a job is that item's failure | Decided by the development agent on 2026-12-30 | (a). | — |
@@ -19124,6 +19123,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-169330](spec/architecture.md#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads) | What an archive reader keeps of the entries is charged while it reads | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-ARCH-169340](spec/architecture.md#q-arch-169340--the-parse-of-a-manifest-is-charged-by-its-number-of-values) | The parse of a manifest is charged by its number of values | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-ARCH-179560](spec/architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard) | Every process that runs jobs has a memory guard | Decided by the development agent on 2026-12-31 | (a), no new setting. | — |
+| [Q-ARCH-180850](spec/architecture.md#q-arch-180850--a-write-that-goes-by-a-setting-shares-the-settings-lock-in-its-commit-step) | A write that goes by a setting shares the settings' lock in its commit step | Decided by the development agent on 2026-12-31 | (a). | [ADR-950](#adr-950--a-format-says-that-its-writes-hold-a-setting-of-the-repository-from-their-body-on) |
 
 </details>
 
@@ -24172,7 +24172,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-42](spec/formats/rpm.md#q-rpm-42--a-package-is-uploaded-under-rpms-file-name) | A package is uploaded under rpm's file name | Decided by the development agent on 2026-12-17 while building RPM-4 | (a) The file name must be `<name>-<version>-<release>.<arch>.rpm` of the header; any other `422 rpm_file_name` naming the right one | — |
 | [Q-RPM-43](spec/formats/rpm.md#q-rpm-43--a-row-goes-with-its-item-triggers-mark-its-root) | A row goes with its item; triggers mark its root | Decided by the development agent on 2026-12-17 while building RPM-4 | (a), as `apk_packages` keeps its rows with its items (Q-APK-25). | — |
 | [Q-RPM-44](spec/formats/rpm.md#q-rpm-44--an-attached-document-is-a-row-of-its-root-read-as-metadata) | An attached document is a row of its root, read as metadata | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) A row of `rpm_root_files` per root and name with its bytes (at most 16 MiB), its SHA-256 and its upload time; a trigger marks the root; `GET` and `HEAD` are a `Metadata` route of every class, `PUT` an `Upload` and `DELETE` a `Delete` of the local class | — |
-| [Q-RPM-45](spec/formats/rpm.md#q-rpm-45--a-change-of-the-folder-depth-is-checked-and-applied-in-the-repositorys-update) | A change of the folder depth is checked and applied in the repository's update | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) A repository hook in the update's transaction takes the repository's row `FOR UPDATE`, refuses with `409 rpm_depth_conflict` (a package above the depth, two live packages of one `<NEVRA>` in a new root, an attached document), or moves every row to its new root with its `primary` entry's location rewritten and enqueues the build; an upload's commit takes the row `FOR KEY SHARE` and refuses with `409 rpm_depth_conflict` when the depth it read is not the row's | [ADR-950](#adr-950--a-format-says-that-its-writes-hold-a-setting-of-the-repository-from-their-body-on) |
+| [Q-RPM-45](spec/formats/rpm.md#q-rpm-45--a-change-of-the-folder-depth-is-checked-and-applied-in-the-repositorys-update) | A change of the folder depth is checked and applied in the repository's update | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) A repository hook in the update's transaction refuses with `409 rpm_depth_conflict` (a package above the depth, two live packages of one `<NEVRA>` in a new root, an attached document), or moves every row to its new root with its `primary` entry's location rewritten and enqueues the build; an upload's commit refuses with `409 rpm_depth_conflict` when the depth it read is not the repository's | [ADR-950](#adr-950--a-format-says-that-its-writes-hold-a-setting-of-the-repository-from-their-body-on) |
 | [Q-RPM-46](spec/formats/rpm.md#q-rpm-46--a-root-that-a-change-of-the-depth-left-is-retired-then-dropped) | A root that a change of the depth left is retired, then dropped | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) The build marks the old root retired and keeps its last generation served for `rpm.metadata_keep`; then one publication removes its files and its row; the index state lists only the roots at the depth | — |
 | [Q-RPM-47](spec/formats/rpm.md#q-rpm-47--a-build-publishes-each-root-in-a-snapshot-and-a-transaction-of-its-own) | A build publishes each root in a snapshot and a transaction of its own | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) The build lists the due roots, then reads, renders, signs and publishes each root in a snapshot and a transaction of its own | — |
 | [Q-RPM-48](spec/formats/rpm.md#q-rpm-48--modulesyaml-takes-module-translations-as-well) | `modules.yaml` takes module translations as well | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) `modulemd`, `modulemd-defaults`, `modulemd-obsoletes` and `modulemd-translations` | — |

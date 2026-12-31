@@ -22,8 +22,8 @@ func (s *Store) EnqueueBuild(ctx context.Context, tx meta.Tx, repoID int64, dela
 	return indexjob.Enqueue(ctx, tx, s.o.Jobs, IndexJobKind, repoID, delay)
 }
 
-// EnqueueVirtualBuilds enqueues, in the transaction of a claims write, the build of every virtual Debian repository that lists the
-// repository as a member, or of every virtual Debian repository for a change of a global claim (R-REPO-023, R-DEB-025): a claim
+// EnqueueVirtualBuilds enqueues, in the transaction of an update of the repository or of a claims write, the build of every virtual Debian
+// repository that lists the repository as a member, or of every virtual Debian repository for a change of a global claim (R-REPO-023, R-DEB-025): a claim
 // changes which member may serve a name, so the merged index changes now, not at the next periodic check. The builds coalesce on
 // their key.
 func (s *Store) EnqueueVirtualBuilds(ctx context.Context, tx meta.Tx, memberID int64, all bool) error {

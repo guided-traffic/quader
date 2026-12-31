@@ -11,8 +11,8 @@ import (
 )
 
 // The lock pass of a batch (R-REPO-014, Q-REPO-102370): a batch of updates or deletes takes the locks of all its entries before its first
-// entry, in the order a single update or delete keeps. An entry still takes these rows in its turn: that of a repository lockWhole locks,
-// the members' of a virtual update (lockMembers), those a detach rewrites (lockReferencing).
+// entry, in the order a single update or delete keeps. An entry still takes these rows in its turn: the members' of a virtual update
+// (lockMembers), those a detach rewrites (lockReferencing).
 
 // heldLocks are the locks a batch's lock pass took for its entries. An entry asks it instead of the database: a lock that is held is
 // granted, one that is not ends the run with meta.ErrConcurrentChange before anything is asked for, because a lock taken now would stand
@@ -96,17 +96,16 @@ type batchStore interface {
 // lockBatch is the lock pass of a batch of updates or deletes: the lock of virtual membership when an entry is a virtual repository or a
 // delete of one that a virtual repository lists; the repository locks of those virtual repositories, of the ones above them and of the
 // members the updates add; the project; the settings' locks and the rows of the entries. An entry whose key names no repository is left
-// out. So are, from the settings and the rows, the updates whole returns true for: they take the row FOR UPDATE when their turn comes
-// (lockForUpdating).
+// out.
 //
 // What is read before the lock of virtual membership can change until the entry runs, which then finds a lock missing (heldLocks). What is
 // read under it stands to the commit: every change of a member list takes that lock.
-func lockBatch(ctx context.Context, st batchStore, entries []batchEntry, whole func(Class, string) bool) (*heldLocks, error) {
+func lockBatch(ctx context.Context, st batchStore, entries []batchEntry) (*heldLocks, error) {
 	held := &heldLocks{}
 	var found []batchEntry // the entries with a repository, by position beside virtual
 	var virtual []int64    // the id of a virtual repository, 0 for another one
-	var keys []string      // the entries whose settings and rows the pass takes
-	var ids []int64        // the ids of keys
+	var keys []string      // the keys of found
+	var ids []int64        // the ids of found
 	for _, en := range entries {
 		rows, err := st.identity(ctx, en.key)
 		if err != nil {
@@ -116,7 +115,7 @@ func lockBatch(ctx context.Context, st batchStore, entries []batchEntry, whole f
 			continue
 		}
 		r := rows[0]
-		found = append(found, en)
+		found, keys, ids = append(found, en), append(keys, en.key), append(ids, r.ID)
 		if Class(r.Class) == Virtual {
 			held.membership = true
 			virtual = append(virtual, r.ID)
@@ -129,9 +128,6 @@ func lockBatch(ctx context.Context, st batchStore, entries []batchEntry, whole f
 				}
 				held.membership = len(by) > 0
 			}
-		}
-		if en.apply == nil || !whole(Class(r.Class), r.Format) {
-			keys, ids = append(keys, en.key), append(ids, r.ID)
 		}
 	}
 	if held.membership {
@@ -150,7 +146,7 @@ func lockBatch(ctx context.Context, st batchStore, entries []batchEntry, whole f
 	if len(found) == 0 {
 		return held, nil
 	}
-	if exists, err := st.lockProject(ctx); err != nil || !exists || len(keys) == 0 {
+	if exists, err := st.lockProject(ctx); err != nil || !exists {
 		return held, err
 	}
 	locked, err := st.lockRows(ctx, keys)
@@ -274,6 +270,5 @@ func (s *Service) lockEntries(ctx context.Context, tx meta.Tx, project string, e
 	if err != nil {
 		return nil, err
 	}
-	return lockBatch(ctx, batchTx{s: s, tx: tx, qs: qs, project: project}, entries,
-		func(class Class, format string) bool { return s.lockForUpdating(class, format) == lockWhole })
+	return lockBatch(ctx, batchTx{s: s, tx: tx, qs: qs, project: project}, entries)
 }

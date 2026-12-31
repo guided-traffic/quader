@@ -38,6 +38,7 @@ func (s *Store) raiser() indexjob.Raiser[rootSeq] {
 	return indexjob.Raiser[rootSeq]{
 		Slot: "rpm", Replay: s.o.Replay,
 		RaiseAbove: raiseVirtuals,
+		Settle:     settleDepth,
 		Raise: func(ctx context.Context, tx meta.Tx, repoID int64, roots []string) (map[string]rootSeq, error) {
 			qs, err := txQueries(tx)
 			if err != nil {

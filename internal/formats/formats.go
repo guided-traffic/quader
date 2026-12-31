@@ -117,8 +117,10 @@ import (
 // Version 42 is what a removal asks of the package writer (formats/rpm.md Q-RPM-70720): [PackageWriter.KeepVersion] says whether a version
 // one of whose files was removed still holds a file, and gives it a lead where it lost its own. The same version marks the steps of an
 // upload (usage-and-limits.md Q-LIM-34980): [Route.UploadStep] says that a route's request publishes nothing by itself.
+// Version 43 is a save that takes one lock for every format (Q-ARCH-180850): catalog.Facts.WritesHoldSettings goes; a write that goes by a
+// setting shares the settings' lock in its commit step.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 42
+const ContractVersion = 43
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

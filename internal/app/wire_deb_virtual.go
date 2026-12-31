@@ -163,19 +163,12 @@ func (debRepositoryHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository
 	if !repository.ServingChanged(before, after) {
 		return nil
 	}
-	ids, err := st.VirtualsOfMember(ctx, after.NumericID())
-	if err != nil {
-		return err
-	}
 	if after.Class == repository.Virtual {
-		ids = append([]int64{after.NumericID()}, ids...)
-	}
-	for _, id := range ids {
-		if err := st.EnqueueBuild(ctx, tx, id, 0); err != nil {
+		if err := st.EnqueueBuild(ctx, tx, after.NumericID(), 0); err != nil {
 			return err
 		}
 	}
-	return nil
+	return st.EnqueueVirtualBuilds(ctx, tx, after.NumericID(), false)
 }
 
 // sameIndexSettings says that two documents of a local repository give the same indexes.

@@ -21,7 +21,7 @@ import (
 )
 
 // twin is the in-memory twin of the data port: the rows of rpm_packages by item in the order of their uploads, the change_seq of every
-// root, the attached documents, the published events, the repository's public key block and its folder depth as LockDepth reads it.
+// root, the attached documents, the published events, the repository's public key block and its folder depth as HoldDepth reads it.
 type twin struct {
 	mu        sync.Mutex
 	rows      map[int64]rows.Package
@@ -310,7 +310,7 @@ func (t *twin) RootSeq(_ context.Context, _ formats.Tx, repoID int64, root strin
 	return nil
 }
 
-func (t *twin) LockDepth(context.Context, formats.Tx, int64) (int, error) {
+func (t *twin) HoldDepth(context.Context, formats.Tx, int64) (int, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.depth, nil

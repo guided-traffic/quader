@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -310,7 +309,7 @@ func (e *env) coordinatesTakeTheRepositoryFirst() {
 
 // R-DEB-009: the architectures of a suite are the configured ones and those of its files, at most 32. An upload of one more answers 422
 // and stores nothing, a change of the settings that would make one more answers 422 as well, and the suite's index builds throughout.
-// Three packages of a few hundred bytes, the rest of the bound is configured; the rows of a fourth upload are stored without its file.
+// Three packages of a few hundred bytes, the rest of the bound is configured.
 func TestR_DEB_009_ASuitesArchitecturesAreBounded(t *testing.T) {
 	names := []string{"amd64"}
 	for i := len(names); i < 32; i++ {
@@ -359,59 +358,4 @@ func TestR_DEB_009_ASuitesArchitecturesAreBounded(t *testing.T) {
 	if s := e.waitIndex("stable", e.changeSeq("stable")); s.State != "current" {
 		t.Errorf("the suite is %s %s", s.State, s.Reason)
 	}
-
-	// An upload whose suite is new to the repository and not yet committed counts as well: the change waits for it, and does not hold the lock
-	// of the repository's settings meanwhile, which a first publish takes before its commit (architecture.md Q-ARCH-97070). The new list
-	// fits the suite stable and not the new one, whose files have two architectures outside it.
-	next := append(slices.Clone(names[:30]), "archnew")
-	a := e.besideAnUploadIntoANewSuite("testing", []string{"arm64", names[30]}, func() testenv.Answer { return configure(next) })
-	refused("settings that do not fit a suite just created", a, "/deb/architectures")
-	if n := e.st.Number(`SELECT count(*) FROM repositories WHERE key = $1 AND config #> '{deb,architectures}' = to_jsonb($2::text[])`,
-		repo, names[:31]); n != 1 {
-		t.Error("the refused change left another list than the one before it")
-	}
-}
-
-// besideAnUploadIntoANewSuite makes a change of the architectures while another transaction has stored the rows of an upload into a suite
-// the repository did not have, whose files have the architectures archs.
-func (e *env) besideAnUploadIntoANewSuite(suite string, archs []string, change func() testenv.Answer) testenv.Answer {
-	e.t.Helper()
-	ctx := e.t.Context()
-	conn, err := pgx.Connect(ctx, testenv.PgDSN(e.t, e.st.Database()))
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	e.t.Cleanup(func() { _ = conn.Close(context.Background()) })
-	id := e.st.Number(`SELECT id FROM repositories WHERE key = $1`, repo)
-	tx, err := conn.Begin(ctx)
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	if _, err := tx.Exec(ctx, `INSERT INTO quader.deb_suites (repo_id, suite) VALUES ($1, $2)`, id, suite); err != nil {
-		e.t.Fatal(err)
-	}
-	if _, err := tx.Exec(ctx, `INSERT INTO quader.deb_index_sums (repo_id, suite, component, architecture, paragraphs, bytes)
-		SELECT $1, $2, 'main', a, 1, 1 FROM unnest($3::text[]) a`, id, suite, archs); err != nil {
-		e.t.Fatal(err)
-	}
-	answer := make(chan testenv.Answer, 1)
-	go func() { answer <- change() }()
-	testenv.WaitFor(e.t, "the change of the architectures waiting for the open upload", 20*time.Second, func() bool {
-		return len(answer) > 0 || e.st.Number(`SELECT count(*) FROM pg_locks WHERE NOT granted AND locktype IN ('transactionid', 'tuple')`) > 0
-	})
-	if len(answer) > 0 {
-		a := <-answer
-		e.t.Fatalf("the change of the architectures did not wait for the open upload: %d %s", a.Status, a.Body)
-	}
-	var free bool
-	if err := tx.QueryRow(ctx, `SELECT pg_try_advisory_xact_lock_shared(9, $1::int)`, id).Scan(&free); err != nil {
-		e.t.Fatal(err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		e.t.Fatal(err)
-	}
-	if !free {
-		e.t.Error("the change of the architectures holds the lock of the settings while it waits for an open upload, whose commit takes it")
-	}
-	return <-answer
 }

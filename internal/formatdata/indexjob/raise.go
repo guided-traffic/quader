@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -25,6 +26,11 @@ type Raiser[S any] struct {
 	// RaiseAbove raises, in tx, change_seq of the units the virtual repositories have, when the replay withholds them with a member's; nil
 	// in a format whose virtual repositories store no index.
 	RaiseAbove func(ctx context.Context, tx meta.Tx, virtuals []int64, units []string) error
+	// Settle holds the write of tx to the settings of a repository named to [Raiser.GoesBy], under their shared lock; nil in a format whose
+	// raise reads them.
+	Settle func(ctx context.Context, tx meta.Tx, repoID int64) error
+	// share takes the shared locks of the settings; nil is shareSettings, which a unit test without a database replaces.
+	share func(ctx context.Context, tx meta.Tx, repoIDs []int64) error
 }
 
 // After runs in the pre-commit step after the raise of a repository's units, with the numbers of the units it raised: the reading of the
@@ -58,6 +64,67 @@ func (r Raiser[S]) Add(tx meta.Tx, repoID int64, units []string, changed bool, a
 	if after != nil {
 		pr.after = append(pr.after, after)
 	}
+}
+
+// GoesBy says that the write of tx goes by a setting of the repository. Before the units are raised the transaction shares the lock of the
+// settings to its commit (cluster.LockSettings), so a save has committed before that, and is read by [Raiser.Settle] and by the raise, or
+// waits for this commit (Q-ARCH-180850). A transaction that holds the repository's row more strongly than FOR KEY SHARE, or a unit's row
+// a save raises, must not call it: the save holds the lock while it waits for either. A call after meta.StageRepositorySettings panics: the
+// locks are taken by then, and the write would go by a setting it does not hold.
+func (r Raiser[S]) GoesBy(tx meta.Tx, repoID int64) {
+	key := settingsKey{r.Slot}
+	p, _ := tx.Value(key).(*goneBy)
+	if p == nil {
+		p = &goneBy{repos: map[int64]bool{}}
+		tx.SetValue(key, p)
+		tx.BeforeAt(meta.StageRepositorySettings, func(ctx context.Context, tx meta.Tx) error { return r.settle(ctx, tx, p) })
+	}
+	if p.settled {
+		panic("indexjob: a write goes by a repository's settings after their locks were taken")
+	}
+	p.repos[repoID] = true
+}
+
+type settingsKey struct{ name string }
+
+// goneBy are the repositories whose settings a transaction attempt goes by. They rewind with a savepoint (meta.Rewindable), so a copy's
+// refused unit holds no setting of its target; settled, which says that their locks were taken, does not.
+type goneBy struct {
+	repos   map[int64]bool
+	settled bool
+}
+
+// Checkpoint implements meta.Rewindable.
+func (g *goneBy) Checkpoint() func() {
+	saved := maps.Clone(g.repos)
+	return func() { g.repos = saved }
+}
+
+func shareSettings(ctx context.Context, tx meta.Tx, repoIDs []int64) error {
+	return cluster.LockSettings(ctx, tx, repoIDs, false, "The settings of the repository are being changed")
+}
+
+// settle takes the locks of all the repositories in one call, in the order of their ids, and then holds the write to each one's settings,
+// read in a later statement than the lock.
+func (r Raiser[S]) settle(ctx context.Context, tx meta.Tx, p *goneBy) error {
+	p.settled = true
+	ids := slices.Sorted(maps.Keys(p.repos))
+	if len(ids) == 0 {
+		return nil
+	}
+	share := r.share
+	if share == nil {
+		share = shareSettings
+	}
+	if err := share(ctx, tx, ids); err != nil || r.Settle == nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := r.Settle(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // pending is the transaction's pending raises of the format, registering the pre-commit step with the first.

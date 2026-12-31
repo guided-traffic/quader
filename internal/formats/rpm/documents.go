@@ -192,9 +192,9 @@ func (f *Format) documentWrite(ctx context.Context, rq *formats.Request, a forma
 }
 
 // sameDepth refuses a write that a change of the folder depth overtook (Q-RPM-45): the depth it read is not the one its transaction
-// holds under the share lock of the repository's row.
+// goes by to its commit.
 func sameDepth(ctx context.Context, st Store, tx formats.Tx, repoID int64, depth int) error {
-	now, err := st.LockDepth(ctx, tx, repoID)
+	now, err := st.HoldDepth(ctx, tx, repoID)
 	if err != nil {
 		return err
 	}

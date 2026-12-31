@@ -195,8 +195,8 @@ func TestR_REPO_014_ABatchTakesItsLocksBeforeItsFirstEntry(t *testing.T) {
 }
 
 // TestR_ARCH_019_ABatchInACycleOfWaitsRunsAgainByItself holds what the lock pass leaves to an entry's turn, and the two calls of a first
-// publish's step (Q-REPO-102370): the rows of local RPM and Debian repositories an update changes, the members' rows of a virtual
-// repository's update, and the settings a publish shares one repository after the other. Each case lets a batch and another writer wait for
+// publish's step (Q-REPO-102370): the members' rows of a virtual repository's update, and the settings a publish shares one repository after
+// the other. Each case lets a batch and another writer wait for
 // each other: PostgreSQL ends one, the runner runs it again, and every batch is stored. Every step waits for the lock before it, so no pause
 // decides an order. Integration tier, about 1 s with the database's deadlock_timeout at 50 ms, a few rows.
 func TestR_ARCH_019_ABatchInACycleOfWaitsRunsAgainByItself(t *testing.T) {
@@ -250,31 +250,6 @@ func TestR_ARCH_019_ABatchInACycleOfWaitsRunsAgainByItself(t *testing.T) {
 			t.Errorf("%d of %d repositories hold %d changes", n, repositories, changes)
 		}
 	}
-
-	t.Run("R-REPO-014 two batches that update the same two local RPM repositories in opposite order are both stored", func(t *testing.T) {
-		a := a.at(t)
-		e := e.at(t)
-		runs.Store(0)
-		a.mustCreate("whole-a", "local", "rpm", "")
-		a.mustCreate("whole-b", "local", "rpm", "")
-		// Each batch goes on from its first entry, whose row it holds, once the other one holds its own.
-		holds := map[string]chan struct{}{"whole-a": make(chan struct{}), "whole-b": make(chan struct{})}
-		meet := func(first, other string) func(string, int) error {
-			return func(key string, call int) error {
-				if key != first || call > 1 {
-					return nil
-				}
-				close(holds[first])
-				return reach(holds[other])
-			}
-		}
-		one := batch(meet("whole-a", "whole-b"), "whole-a", "whole-b")
-		two := batch(meet("whole-b", "whole-a"), "whole-b", "whole-a")
-		if err1, err2 := <-one, <-two; err1 != nil || err2 != nil {
-			t.Fatalf("the batches answered %v and %v", err1, err2)
-		}
-		wantStored(t, e, "whole-%", 2, 2)
-	})
 
 	t.Run("R-REPO-018 a batch of two virtual repositories and a batch of their members in the other order are both stored", func(t *testing.T) {
 		a := a.at(t)

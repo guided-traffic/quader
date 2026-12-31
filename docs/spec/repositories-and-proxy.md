@@ -1131,8 +1131,7 @@ flowchart LR
   virtual membership, the repository locks, the project, the settings' locks, the rows in id order. An entry that would need a lock the
   batch did not take (a repository deleted and created again, a virtual repository that came to list it meanwhile) runs the batch again,
   up to three times (R-ARCH-019); then the answer is 503 `unavailable` with `Retry-After`, and nothing is stored. An entry takes a few
-  rows when its turn comes (the row of a local RPM or Debian repository it updates, the members' rows of a virtual repository); where a
-  batch and another writer then wait for each other, PostgreSQL ends one after `deadlock_timeout` and the runner runs it again.
+  rows when its turn comes (the members' rows of a virtual repository); where a batch and another writer then wait for each other, PostgreSQL ends one after `deadlock_timeout` and the runner runs it again.
 - Every `batch-update` entry MUST carry `ifMatch` ([api-and-ui.md](api-and-ui.md) R-API-012): the
   `config_version` the caller read (digits, or the `ETag` of its read; batch-get returns it under `configVersions`), or `*` to
   overwrite whatever is stored, so a blind write is an explicit choice. An entry without it fails the batch with 428
@@ -18663,10 +18662,6 @@ flowchart LR
   order. The transaction runs again, and the next pass takes the lock. Member lists change under `(4, 1)` alone, so only what is read before it can
   differ: whether a repository is virtual or listed, and which one a key names. After three more runs the caller reads 503 `unavailable`,
   and nothing is stored.
-- **An update of a local RPM or Debian repository is the exception** (`WritesHoldSettings`, [architecture.md](architecture.md)
-  Q-ARCH-97070): it takes its row `FOR UPDATE` when its turn comes, and not the lock of the settings. Its row waits for the open writes in
-  the repository, and no place in the pass orders it with all of them. A delete of such a repository marks it as every delete does and is
-  in the pass.
 - **Rows an entry takes in its turn beside its own:** those of the members of a virtual repository it updates, `FOR SHARE`, and those of the
   virtual repositories a detach rewrites, `FOR UPDATE`. The row of a virtual repository it deletes, which the pass holds, it raises to
   `FOR UPDATE`.

@@ -2439,13 +2439,14 @@ repository hooks inside it. An upload reads the depth when it starts and commits
 
 | Option | For | Against |
 |---|---|---|
-| (a) A repository hook in the update's transaction takes the repository's row `FOR UPDATE`, refuses with `409 rpm_depth_conflict` (a package above the depth, two live packages of one `<NEVRA>` in a new root, an attached document), or moves every row to its new root with its `primary` entry's location rewritten and enqueues the build; an upload's commit takes the row `FOR KEY SHARE` and refuses with `409 rpm_depth_conflict` when the depth it read is not the row's (chosen) | The setting and the rows change together or not at all; no build reads a half-moved repository; a key share lock does not conflict with the claims' updates of the row, so uploads do not wait for each other | The update holds the row while it rewrites every package's row; since Q-RPM-35380 the index job moves the rows |
+| (a) A repository hook in the update's transaction refuses with `409 rpm_depth_conflict` (a package above the depth, two live packages of one `<NEVRA>` in a new root, an attached document), or moves every row to its new root with its `primary` entry's location rewritten and enqueues the build; an upload's commit refuses with `409 rpm_depth_conflict` when the depth it read is not the repository's (chosen) | The setting and the rows change together or not at all; no build reads a half-moved repository | The update rewrites every package's row; since Q-RPM-35380 the index job moves the rows |
 | (b) A job moves the rows after the setting is saved | The update answers at once | Between the save and the job the rows lie in roots of the old depth: builds of that time publish roots nobody asked for, and a refusal comes after the setting already changed |
 | (c) Refuse a change of the depth while the repository holds packages | No move at all | A repository grown at depth 0 cannot split by release and architecture without re-uploading every package |
 
 **Choice:** (a). The attached documents are refused rather than moved, because a group file of `el10/x86_64` is not the group file of
-`el10`. An update of a local RPM repository takes the row `FOR UPDATE` from its start, where another format's waits for less
-([Q-ARCH-97070](../architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)). **Applied in the spec:** R-RPM-002, R-RPM-009.
+`el10`. A change is ordered with the uploads by their commit, not by their start: an upload that commits first is checked with the other
+packages, one that comes after the change is held to the new depth
+([Q-ARCH-180850](../architecture.md#q-arch-180850--a-write-that-goes-by-a-setting-shares-the-settings-lock-in-its-commit-step)). **Applied in the spec:** R-RPM-002, R-RPM-009.
 
 ### Q-RPM-46 · A root that a change of the depth left is retired, then dropped
 

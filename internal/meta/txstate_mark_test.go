@@ -78,7 +78,7 @@ func TestR_STOR_019_DiscardRewindsAValueAKeptHookHolds(t *testing.T) {
 
 // TestR_REPO_023_ThePreCommitHooksRunStageByStage: the pre-commit hooks run stage by stage and in registration order within one; a
 // hook that a hook registers runs before every hook of a later stage, so the claims version an auto claim's check registers is
-// raised after the rows of the repository its body registered and before the instance's rows, the change log and, last, the audit events (Q-REPO-624, Q-BAS-52670).
+// raised after the lock of the settings and the rows of the repository its body registered and before the instance's rows, the change log and, last, the audit events (Q-REPO-624, Q-BAS-52670).
 func TestR_REPO_023_ThePreCommitHooksRunStageByStage(t *testing.T) {
 	var s TxState
 	var ran []string
@@ -89,6 +89,7 @@ func TestR_REPO_023_ThePreCommitHooksRunStageByStage(t *testing.T) {
 	s.BeforeAt(StageChangeLog, hook("change log"))
 	s.BeforeAt(StageInstanceRows, hook("malware scan"))
 	s.BeforeAt(StageRepositoryRows, hook("suite"))
+	s.BeforeAt(StageRepositorySettings, hook("settings"))
 	s.Before(func(_ context.Context, tx Tx) error {
 		ran = append(ran, "check")
 		tx.BeforeAt(StageRepositoryRows, hook("claims version"))
@@ -98,7 +99,7 @@ func TestR_REPO_023_ThePreCommitHooksRunStageByStage(t *testing.T) {
 	if err := s.RunBefore(t.Context(), &s); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"check", "second check", "suite", "claims version", "malware scan", "change log", "audit events"}
+	want := []string{"check", "second check", "settings", "suite", "claims version", "malware scan", "change log", "audit events"}
 	if !slices.Equal(ran, want) {
 		t.Fatalf("ran %v, want %v", ran, want)
 	}

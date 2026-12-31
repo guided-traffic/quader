@@ -187,7 +187,8 @@ func pendingOf(tx meta.Tx, repoID int64) map[indexKey]indexSum {
 }
 
 // count adds a file's coordinates, or with left takes them, to the sums of the repository: once, in the pre-commit step, under the rows of
-// the suites, which the step raised or the transaction created.
+// the suites, which the step raised or the transaction created. A file that joins is held to the settings as they stand at the commit; one
+// that leaves crosses no bound.
 func (g *group) count(tx meta.Tx, repoID int64, architecture string, bytes int64, coordinates []rows.Coordinate, left bool) {
 	if len(coordinates) == 0 {
 		return
@@ -208,6 +209,8 @@ func (g *group) count(tx meta.Tx, repoID int64, architecture string, bytes int64
 	one := indexSum{Paragraphs: 1, Bytes: bytes}
 	if left {
 		one = indexSum{Paragraphs: -1, Bytes: -bytes}
+	} else {
+		g.raiser().GoesBy(tx, repoID) // applySums holds the suites to deb.architectures
 	}
 	for _, c := range coordinates {
 		k := indexKey{c.Suite, c.Component, architecture}

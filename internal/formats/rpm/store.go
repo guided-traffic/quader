@@ -66,9 +66,9 @@ type Store interface {
 	// RootSeq hands got the change_seq a root holds at the commit of tx, read in its pre-commit step: what an upload answers and a client
 	// waits on (R-RPM-012, R-API-090).
 	RootSeq(ctx context.Context, tx formats.Tx, repoID int64, root string, got func(changeSeq int64)) error
-	// LockDepth reads the repository's folder depth in tx under a share lock of its row, so that a change of the depth cannot overtake
-	// the write (Q-RPM-45).
-	LockDepth(ctx context.Context, tx formats.Tx, repoID int64) (int, error)
+	// HoldDepth reads the repository's folder depth the write of tx goes by. A write that a change of the depth overtakes before its commit
+	// runs again, and reads the new depth here (Q-RPM-45).
+	HoldDepth(ctx context.Context, tx formats.Tx, repoID int64) (int, error)
 	// Document reads an attached document of a root (R-RPM-011); found is false for a root that holds none of the name.
 	Document(ctx context.Context, repoID int64, root, name string) (d rows.Document, found bool, err error)
 	// PutDocument writes or replaces an attached document of a root in tx; created is false for a replacement.

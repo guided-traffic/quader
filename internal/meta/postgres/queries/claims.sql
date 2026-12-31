@@ -168,9 +168,8 @@ SELECT v.id AS virtual_id, v.config_version AS virtual_version,
 -- name: HoldRepositoryForPublish :one
 -- The row of a repository a first publish goes to, in the publish's pre-commit step after the configuration locks and the shared lock of
 -- its settings (cluster.LockSettings), which its own update and delete take exclusively, with its configuration version, its claims
--- version and the number of its automatic claims. FOR KEY SHARE orders the step with what takes the row FOR UPDATE: a move, the row's
--- removal, the update of a repository of a format with WritesHoldSettings. The first publishes into one repository do not wait for each
--- other here (Q-REPO-624, Q-ARCH-97070). The count includes the claims this transaction inserted before. Nothing is written.
+-- version and the number of its automatic claims. FOR KEY SHARE orders the step with what takes the row FOR UPDATE: a move and the
+-- row's removal. The first publishes into one repository do not wait for each other here (Q-REPO-624, Q-ARCH-97070). The count includes the claims this transaction inserted before. Nothing is written.
 SELECT r.id, r.config_version, r.claims_version,
        (SELECT count(*) FROM namespace_claims c WHERE c.repo_id = r.id AND c.source = 'auto')::bigint AS auto_claims
   FROM repositories r

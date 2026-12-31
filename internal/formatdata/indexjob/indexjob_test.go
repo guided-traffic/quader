@@ -3,6 +3,7 @@ package indexjob
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"testing"
@@ -76,6 +77,84 @@ func TestR_REPO_081_ThePreCommitStepRaisesThenBuildsThenReads(t *testing.T) {
 	}
 	if got["a"] != 90 || got["z"] != 91 {
 		t.Fatalf("the reader got %v", got)
+	}
+}
+
+// TestR_REPO_011_AWriteIsHeldToTheSettingsBeforeItsUnitsAreRaised: the repositories a write goes by are locked in one call in the order of
+// their ids and then held to their settings, all before the raise of the first unit; a repository only a refused unit named is not
+// among them.
+func TestR_REPO_011_AWriteIsHeldToTheSettingsBeforeItsUnitsAreRaised(t *testing.T) {
+	var log []string
+	note := func(what string, id int64) error { log = append(log, fmt.Sprintf("%s %d", what, id)); return nil }
+	r := Raiser[int64]{
+		Slot:   "test",
+		Settle: func(_ context.Context, _ meta.Tx, repoID int64) error { return note("settle", repoID) },
+		Raise: func(_ context.Context, _ meta.Tx, repoID int64, _ []string) (map[string]int64, error) {
+			return nil, note("raise", repoID)
+		},
+		share: func(_ context.Context, _ meta.Tx, repoIDs []int64) error {
+			log = append(log, fmt.Sprintf("share %v", repoIDs))
+			return nil
+		},
+	}
+	tx := &meta.TxState{}
+	r.Add(tx, 3, []string{"stable"}, false, nil)
+	r.GoesBy(tx, 9)
+	mark := tx.Mark()
+	r.GoesBy(tx, 5) // the refused unit
+	tx.Discard(mark)
+	r.GoesBy(tx, 3)
+	r.GoesBy(tx, 9)
+	if err := tx.RunBefore(t.Context(), tx); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"share [3 9]", "settle 3", "settle 9", "raise 3"}; !slices.Equal(log, want) {
+		t.Fatalf("the steps ran %v, want %v", log, want)
+	}
+}
+
+// TestR_REPO_011_AWriteTheSettingsRefuseRaisesNothing: the refusal of the settings ends the commit step before a unit is raised.
+func TestR_REPO_011_AWriteTheSettingsRefuseRaisesNothing(t *testing.T) {
+	refused := errors.New("refused")
+	r := Raiser[int64]{
+		Slot:   "test",
+		Settle: func(context.Context, meta.Tx, int64) error { return refused },
+		Raise: func(context.Context, meta.Tx, int64, []string) (map[string]int64, error) {
+			t.Error("a unit was raised")
+			return nil, nil
+		},
+		share: func(context.Context, meta.Tx, []int64) error { return nil },
+	}
+	tx := &meta.TxState{}
+	r.Add(tx, 3, []string{"stable"}, true, nil)
+	r.GoesBy(tx, 3)
+	if err := tx.RunBefore(t.Context(), tx); !errors.Is(err, refused) {
+		t.Fatalf("the commit step answered %v, want the refusal", err)
+	}
+}
+
+// TestR_REPO_011_AWriteNamesItsSettingsBeforeTheirStageEnds: a hook of a later stage that names a repository to GoesBy panics, as one that
+// registers a hook of an earlier stage does: the locks are taken, and the write would commit without this one.
+func TestR_REPO_011_AWriteNamesItsSettingsBeforeTheirStageEnds(t *testing.T) {
+	r := Raiser[int64]{Slot: "test", share: func(_ context.Context, _ meta.Tx, repoIDs []int64) error {
+		if !slices.Equal(repoIDs, []int64{1}) {
+			t.Errorf("the locks of %v were taken, want those of [1]", repoIDs)
+		}
+		return nil
+	}}
+	tx := &meta.TxState{}
+	r.GoesBy(tx, 1)
+	tx.BeforeAt(meta.StageRepositoryRows, func(_ context.Context, tx meta.Tx) error {
+		defer func() {
+			if recover() == nil {
+				t.Error("a repository was named after the locks of the settings were taken, and nothing said so")
+			}
+		}()
+		r.GoesBy(tx, 2)
+		return nil
+	})
+	if err := tx.RunBefore(t.Context(), tx); err != nil {
+		t.Fatal(err)
 	}
 }
 

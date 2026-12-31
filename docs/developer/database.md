@@ -600,7 +600,8 @@ Rules that hold for them:
   first publish, which a copy takes first), the waiting row of a coalesced job (`index:<repository id>`, `malware-scan`) and the
   change log's epoch are taken in a pre-commit step, never in the body
   ([Q-ARCH-1118](../spec/architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)),
-  and in a stage after the work of every step (`meta.Tx.BeforeAt`): `meta.StageRepositoryRows` for the claims version, the suites,
+  and in a stage after the work of every step (`meta.Tx.BeforeAt`): `meta.StageRepositorySettings` for the shared lock of the settings a
+  write goes by (`indexjob.Raiser.GoesBy`), `meta.StageRepositoryRows` for the claims version, the suites,
   Conda's revision and the index job, `meta.StageInstanceRows` for the `malware-scan` job, `meta.StageChangeLog` for the epoch,
   `meta.StageAudit` for the rows of the audit events alone (Q-BAS-52670); `Before` is `meta.StageWork`. A check never runs while the transaction holds a row another publish waits for
   ([Q-REPO-624](../spec/repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)).
@@ -659,15 +660,20 @@ The locks of the row of `repositories`:
 |---|---|---|
 | `FOR KEY SHARE`, by the foreign key | every transaction that stores a row naming the repository: a publish, a fill, an index build, a job | the holders of the last line only |
 | `FOR KEY SHARE`, after `(9, id)` shared | a first publish's pre-commit step (`HoldRepositoryForPublish`, `HoldExposureRowsForPublish`), a fill or a renewal of a format with checked settings or with a `NameServer` (`ProxyRepositoryKeyShare`), RPM's snapshot of a root and its record of a root the upstream lacks (`PutRemoteRoot`, `RpmRemoteAbsent`) | the holders of the last line only |
-| `FOR KEY SHARE`, alone | RPM's folder depth (`RpmLockDepth`: an upload, a restore, a batch of the move after a change of the depth), an addressed upload (`UploadLockAddressed`), the usage fold (`FoldUpsertRepositoryUsage`), a change of a Debian file's coordinates (`RepositoryKeyShare`) | the holders of the last line only |
+| `FOR KEY SHARE`, alone | an addressed upload (`UploadLockAddressed`), the usage fold (`FoldUpsertRepositoryUsage`), a change of a Debian file's coordinates (`RepositoryKeyShare`) | the holders of the last line only |
 | `FOR SHARE` | a binding (`AuthzBindRepository`), an identity's repository (`IdentityRepositoryShare`), the members of a virtual save (`LockRepositoriesByKeys`), the remote cache's cleanup (`RemoteCacheDeletable`), Debian's upstream keys (`DebRemoteUpstreamShared`) | every update of the row |
 | `FOR NO KEY UPDATE`, after `(9, id)` exclusive | the update, the delete that marks the repository, the writes of the well-known repositories, a batch for its entries (`LockRepositoryForSave`, `LockRepositoriesForWrite`) | every update and share, no key share |
 | `FOR NO KEY UPDATE`, alone | claims, their replay, a remote download, the repository's keys, an upload, the cascade of a lowered project | every update and share, no key share |
-| `FOR UPDATE` | the delete of a virtual repository, after `(9, id)` exclusive, and an update of a local RPM or Debian repository, without it (`LockRepositoryByName`); the replay, a move, RPM's change of depth (inside the update, which holds the row already), a single lowered repository, the virtual repositories a delete detaches | all of them |
+| `FOR UPDATE` | the delete of a virtual repository, after `(9, id)` exclusive (`LockRepositoryByName`); the replay, a move, a single lowered repository, the virtual repositories a delete detaches | all of them |
 
 - **Order.** `(9, id)` comes after `(4, 1)`, `(4, 5)` and the repository locks (5), and before any lock of the same repository's row
   stronger than `FOR KEY SHARE`. Several are taken in one call in id order. A transaction that already holds the row more strongly must
   not ask for it: a save that holds the lock and waits for the row would close the cycle.
+- **Debian and RPM.** A write that adds a file shares `(9, id)` in the stage `StageRepositorySettings`, before it raises a suite or a root,
+  and then reads the setting it goes by: Debian the architectures its suites are held to, RPM the folder depth its body cut the root at. A
+  depth that changed since the body read it runs the write again (`settleDepth` of [depth.go](../../internal/formatdata/rpm/depth.go)). A
+  batch of the move after a change of the depth shares `(9, id)` as its first statement
+  ([Q-ARCH-180850](../spec/architecture.md#q-arch-180850--a-write-that-goes-by-a-setting-shares-the-settings-lock-in-its-commit-step)).
 - **The mirror's row after the repository's.** An update that changes `remote.url` takes the row of `mirror_state` after `(9, id)` and the
   repository's row, then deletes the mirror's names and the upstream's wait (`mirror.Readdress`). It waits at most for one write of a running
   pass, which holds `mirror_state` and asks for no more than the key share of the repository, so neither closes a cycle.
@@ -698,16 +704,16 @@ The locks of the row of `repositories`:
     list it meanwhile) runs the batch again, up to three times
     ([R-ARCH-019](../spec/architecture.md#r-arch-019--database-access-connection-naming-and-budget)); then the answer is 503 `unavailable`
     with `Retry-After`, and nothing is stored.
-  - An entry takes these rows when its turn comes: that of a local RPM or Debian repository it updates, those of the members of a virtual
-    repository it updates (`lockMembers`), those of the virtual repositories a detach rewrites (`lockReferencing`).
+  - An entry takes these rows when its turn comes: those of the members of a virtual repository it updates (`lockMembers`), those of the
+    virtual repositories a detach rewrites (`lockReferencing`).
   - Where a batch and another writer then wait for each other (a batch over the same repositories, a first publish into one of them, a
     step in its second call), PostgreSQL ends one after `deadlock_timeout` and the runner runs it again
     (`TestR_ARCH_019_ABatchInACycleOfWaitsRunsAgainByItself`).
 - **Its own statement.** The settings are read in the statement after the lock. A read in the statement that waited returns the row as it
   was before the save committed.
 - **A new writer** that decides by a repository's settings takes `cluster.LockSettings` shared and then its key share, in a pre-commit step.
-  One that has to hold a setting to its commit without that lock sets `WritesHoldSettings` in its format's facts (RPM, Debian): an update
-  of a local repository of the format then takes the row `FOR UPDATE` and waits for every open write in it.
+  A write of a format's index frame calls `Raiser.GoesBy` ([raise.go](../../internal/formatdata/indexjob/raise.go)), which takes the lock
+  before the units are raised; a setting its body went by is read again in `Raiser.Settle`.
 - On a request a wait ends at `database.request_statement_timeout` (5 s by default), or earlier when the wait for one holder reaches
   `database.session.lock_timeout`, and answers `503 repository_busy`, also to a writer that waited for a save. A job's wait ends at
   the session's `lock_timeout` and has the same code.
@@ -733,16 +739,15 @@ a statement can have several kinds.
 |---|---|---|
 | `save` | a save's, a delete's or a replay's own, under the lock it writes the row with. One that only chooses the repositories comes before the lock, and the row is read again under it | the function or the change |
 | `after-lock` | a writer's, in the statement after `cluster.LockSettings` shared | the function that takes the lock |
-| `held-by-format` | a write's of a format that sets `WritesHoldSettings`: an update waits for it | the format |
 | `row-share` | made under the row `FOR SHARE` or stronger, taken in the same statement or before it | the function |
 | `named-row` | the delete's of a thing a setting names (a client certificate, an outbound proxy), under that thing's row `FOR UPDATE`; a save that names the thing shares that row | the function |
-| `serving` | for an answer; a later request reads again | who answers |
+| `serving` | for an answer; a later request reads again. A read ahead of the decision (Debian's `IndexTakes`) is `serving` too, also inside a write's transaction: the commit step reads the setting again after the lock and decides | who answers |
 | `job` | a job's: the run ends under the settings it read, the next run reads them again. Three reads that start a run that removes by a retention are `job` (`MavenSweepRepositories`, `OCIUntaggedRepositories`, the start's read of `RemoteCacheRetention`) because each removal of those runs reads the retention again, listed `after-lock` (`MavenSweepSetting`, `OCIUntaggedSetting`, `RemoteCacheRetention`). The test holds each entry; it does not hold that a `job` read of a removing run has such a second read | the job's kind |
 | `gap` | not ordered | the `H-` heading of [docs/security](../security/README.md) that states it |
 
-- **A new write** takes `after-lock`. `held-by-format` and `row-share` are for a write that has a reason not to.
+- **A new write** takes `after-lock`. `row-share` is for a write that has a reason not to.
 - **The test fails** for a reader that is not in the list, an entry whose statement is gone or reads no setting any more, a statement that
-  writes and is listed as `serving`, a `held-by-format` whose format does not set the fact, and a `gap` without its heading.
+  writes and is listed as `serving`, and a `gap` without its heading.
 - **What it reads:** the named queries of `queries/*.sql`, the hand-written ones of `internal/meta/postgres/q`, and the functions and views
   of the migrations, listed as `name()`; who calls such a function reads the setting too.
 - **What it does not hold.** The test holds the list of queries, not their callers: a query that reads a setting for an answer must not be

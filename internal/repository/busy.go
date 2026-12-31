@@ -44,28 +44,23 @@ const (
 	lockToSave rowLock = iota
 	// lockToRemove takes the lock of the settings, then the row FOR UPDATE, which the removal of the row in this transaction needs.
 	lockToRemove
-	// lockWhole takes the row FOR UPDATE and not the lock of the settings: the write waits for every open transaction that stores a row
-	// naming the repository. Who shares the lock of the settings holds the row FOR KEY SHARE too, so the row alone orders the two.
-	lockWhole
 )
 
-// lockRow locks the repository name for a write of its row, in the locks as chooses by its class and format; nil chooses lockToSave. The
+// lockRow locks the repository name for a write of its row, in the locks as chooses by its class; nil chooses lockToSave. The
 // settings come before the row in every transaction that takes both (Q-ARCH-97070); held has them for an entry of a batch. No row when the
 // repository does not exist.
-func lockRow(ctx context.Context, tx meta.Tx, qs *q.Queries, held *heldLocks, name qname.Repo, as func(class Class, format string) rowLock) ([]q.Repository, error) {
+func lockRow(ctx context.Context, tx meta.Tx, qs *q.Queries, held *heldLocks, name qname.Repo, as func(class Class) rowLock) ([]q.Repository, error) {
 	keys, err := qs.RepositoryLockKeys(ctx, q.RepositoryLockKeysParams{Project: name.Project, Key: name.Key})
 	if err != nil || len(keys) == 0 {
 		return nil, err
 	}
 	mode := lockToSave
 	if as != nil {
-		mode = as(Class(keys[0].Class), keys[0].Format)
+		mode = as(Class(keys[0].Class))
 	}
 	busy := "The repository " + name.String() + " is being written to"
-	if mode != lockWhole {
-		if err := held.lockSettings(ctx, tx, keys[0].ID, busy); err != nil {
-			return nil, err
-		}
+	if err := held.lockSettings(ctx, tx, keys[0].ID, busy); err != nil {
+		return nil, err
 	}
 	rows, err := postgres.TakeRows(ctx, postgres.RepositoryWait(busy), func() ([]q.Repository, error) {
 		if mode == lockToSave {
@@ -84,20 +79,9 @@ func lockRow(ctx context.Context, tx meta.Tx, qs *q.Queries, held *heldLocks, na
 
 // lockForDeletion is how a delete locks its repository: a virtual one's row goes in the same transaction, every other delete only marks
 // the row.
-func lockForDeletion(class Class, _ string) rowLock {
+func lockForDeletion(class Class) rowLock {
 	if class == Virtual {
 		return lockToRemove
-	}
-	return lockToSave
-}
-
-// lockForUpdating is how an update locks its repository: a local one of a format whose writes hold a setting they read in their own
-// transaction, in the body or in a pre-commit step (catalog.Facts.WritesHoldSettings), as a whole, because a change of that setting waits
-// for every open write. Such a write shares the lock of the settings only at its commit, so an update that held that lock while it waits
-// for the write would close a cycle.
-func (s *Service) lockForUpdating(class Class, format string) rowLock {
-	if info, ok := s.cat.Lookup(format); ok && info.WritesHoldSettings && class == Local {
-		return lockWhole
 	}
 	return lockToSave
 }

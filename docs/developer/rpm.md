@@ -93,18 +93,21 @@ flowchart LR
 | [formatdata/rpm/index.go](../../internal/formatdata/rpm/index.go) | The job kind `rpm-index` on `indexjob`, the raiser of the roots' sequences, `Reindex` and `KeepsIndex` (a local and a virtual repository, Q-RPM-102), `EnqueueFullBuilds` (the restore's fixup), the index state's `Roots` and `WaitRoot` |
 | [formatdata/rpm/build.go](../../internal/formatdata/rpm/build.go) | `Indexer.Build`: `settledRoots` (the move, then the depth and the due roots in one snapshot), the due roots, each read in a snapshot of its own and published in a transaction of its own (Q-RPM-47); the keys, opened once the lists are written (`withoutKey` records a root that has none by then, without a retry), the date by `indexbuild.PickDate`, the signature by the primary key, the retention, the retirement of a root the depth left (Q-RPM-46); `BeforeCommit`, the tests' fault injection |
 | [formatdata/rpm/build_lists.go](../../internal/formatdata/rpm/build_lists.go) | The lists on their way through the spool ([Q-RPM-51830](../spec/formats/rpm.md#q-rpm-51830--a-build-reads-its-packages-in-pages-and-writes-its-lists-to-the-spool)): `writeLists` from pages of frames, `listFile` (a `repodata.Writer` over an `indexjob.SpoolFile`), `spooledLists`, which holds each body to the digest its writer named. The virtual's merge uses the last two |
-| [formatdata/rpm/depth.go](../../internal/formatdata/rpm/depth.go), [documents.go](../../internal/formatdata/rpm/documents.go) | `DepthChanged` in the update's transaction: `reroot` checks every row without its frames, then the new roots and the job; `moveRows` in the job ([Q-RPM-35380](../spec/formats/rpm.md#q-rpm-35380--a-change-of-the-folder-depth-is-checked-at-once-and-the-index-job-moves-the-packages)); `moveTrashed` at a restore; the documents' statements and `LockDepth` |
+| [formatdata/rpm/depth.go](../../internal/formatdata/rpm/depth.go), [documents.go](../../internal/formatdata/rpm/documents.go) | `DepthChanged` in the update's transaction: `reroot` checks every row without its frames, then the new roots and the job; `moveRows` in the job ([Q-RPM-35380](../spec/formats/rpm.md#q-rpm-35380--a-change-of-the-folder-depth-is-checked-at-once-and-the-index-job-moves-the-packages)); `moveTrashed` at a restore; `heldDepth` and `settleDepth`, the depth a write goes by; the documents' statements and `HoldDepth` |
 | [formats/rpm/build/build.go](../../internal/formats/rpm/build/build.go) | The leaf: the root of a path at a depth, `Assemble` (the attached documents' files and the `repomd.xml` that names them and the lists), the retention's decision for a retired root |
 | [repodata/attached.go](../../internal/formats/rpm/repodata/attached.go) | The three document kinds, `CheckAttached`, `RelocatePrimary` (a stored entry at its new `href`) |
 | [app/wire_rpm_index.go](../../internal/app/wire_rpm_index.go) | The indexer's wiring, the index state service `rpmIndex`, the repository hook that calls `DepthChanged`; `rpmIndex.Upstream`, what a remote holds of its upstream (Q-RPM-27610) |
 | [backup/fixup/rpm.go](../../internal/backup/fixup/rpm.go) | After a restore: a full build of every local and virtual RPM repository |
 
-**Locks.** An upload or a document write reads the depth in its transaction under `FOR KEY SHARE` of the repository's row, which the
-claims' updates of the row do not block; `DepthChanged` takes the row `FOR UPDATE`, so it waits for those writes and the next ones see the
-new depth. The update of a local RPM repository takes the row so from its start, whatever it changes (`WritesHoldSettings` of the
-format's facts, [database.md](database.md#what-a-save-of-a-repository-waits-for)). Each batch of the move and a restore from the trash hold the same `FOR KEY SHARE`, so a second change of the depth waits for one
-batch and an upload waits for none but the batch that writes its root. A `FOR SHARE` there deadlocked fifty parallel uploads with the
-auto-claim's update of the same row.
+**Locks.** The save of the repository does not wait for an open upload. An upload that reaches its commit after a save is held to
+the saved folder depth: an upload, a document write and a restore from the trash read the depth in the body without a lock
+(`heldDepth`), share the settings' lock in the commit step (`Raiser.GoesBy`,
+[database.md](database.md#what-a-save-of-a-repository-waits-for)) and read the depth again (`settleDepth`). Another depth runs the
+write again, whose body then answers 409 `rpm_depth_conflict`; a restore puts the package into the new root. What the request read
+of the repository before its transaction (the disabled mark, the patterns, the quota) stays the request's, as in every format. A
+change of the depth also raises every root, so it waits for a write that has stored a row in one. A batch of the move shares the
+settings' lock before it reads the depth, so a second change of the depth waits for one batch, and an upload waits for none but the
+batch that writes its root.
 
 **Versions.** A version is the `<EVR>` (R-RPM-004); `Classify` names the version `<version>-<release>` of the file name, which has no
 epoch, and the row and the version screens carry the `<EVR>` with it. In a remote the version of a stored package is its row's, else its

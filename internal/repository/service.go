@@ -774,7 +774,7 @@ func (s *Service) lockForUpdate(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 	if err != nil {
 		return q.Repository{}, "", err
 	}
-	rows, err := lockRow(ctx, tx, qs, held, name, s.lockForUpdating)
+	rows, err := lockRow(ctx, tx, qs, held, name, nil)
 	if err != nil {
 		return q.Repository{}, "", err
 	}

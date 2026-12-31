@@ -180,17 +180,6 @@ func (s virtualStore) CacheState(ctx context.Context, memberID int64) (string, e
 	return out, err
 }
 
-// VirtualsOfMember lists the virtual Debian repositories that list the repository as a member.
-func (s virtualStore) VirtualsOfMember(ctx context.Context, memberID int64) ([]int64, error) {
-	var out []int64
-	err := s.read(ctx, nil, func(qs *q.Queries) error {
-		var err error
-		out, err = qs.DebVirtualsOfMember(ctx, memberID)
-		return err
-	})
-	return out, err
-}
-
 // Repositories reads the key, class and upstream of repositories by id.
 func (s virtualStore) Repositories(ctx context.Context, ids []int64) ([]rows.RepositoryMeta, error) {
 	var out []rows.RepositoryMeta

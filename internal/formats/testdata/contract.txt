@@ -1,4 +1,4 @@
-contract version 42
+contract version 43
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -1276,7 +1276,7 @@ formats.AuthSchemeNone: value AuthScheme = ""
 formats.AuthSchemeToken: value AuthScheme = "token"
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 42
+formats.ContractVersion: value = 43
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"
@@ -1554,7 +1554,6 @@ catalog.Facts: field UpstreamEvidence []string
 catalog.Facts: field UpstreamPresets []UpstreamPreset
 catalog.Facts: field WholeIndex bool
 catalog.Facts: field Wiki bool
-catalog.Facts: field WritesHoldSettings bool
 catalog.Facts: method BoundPrefixes() []string
 catalog.Facts: method DefaultPreset() (UpstreamPreset, bool)
 catalog.Facts: method PresetAnonymousCeiling(string) int

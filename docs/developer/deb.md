@@ -174,16 +174,19 @@ replay) and `leaveRow` with a purge. The changes wait in the transaction (they r
 nothing) and are written once, when the step holds the suites' rows; a writer that skips `count` leaves the sums wrong. `IndexTakes` gives
 the same refusals before anything is stored, without a lock: the upload asks it before its commit, the copy per file.
 
-A change of a local repository's `architectures`, `compression`, `origin` or `label` raises its suites (`IndexSettingsChanged`, called by
-`debRepositoryHook`). The update of a local Debian repository takes the row `FOR UPDATE` from its start (`WritesHoldSettings` of the
-format's facts): it waits for every open upload, so the recount sees every suite, also one an upload has just created. `PUT …/deb/coordinates`
-([deb_coordinates.go](../../internal/api/v1/deb_coordinates.go)) resolves the repository and the caller; `debCoordinates` in the composition root
-([wire_deb_api.go](../../internal/app/wire_deb_api.go)) decides deploy and delete per side, enforces ownership and writes in one transaction, because
-the API layer imports no format (Q-DEB-48). A change of a file's coordinates takes the repository's row `FOR KEY SHARE` before the
-ownership check (`repository.HoldForWrite`): the removal of the repository waits for it, and the change answers 404
-`repository_not_found` when the row has gone. Every change (this one, a second
-upload's, a copy's onto the stored bytes) writes `deb.coordinates.changed` with the coordinates the file has after it as the journal entry
-(Q-DEB-302).
+A change of a local repository's `architectures`, `compression`, `origin` or `label` raises its suites (`IndexSettingsChanged`,
+called by `debRepositoryHook`). The save of the repository does not wait for an open upload. An upload that reaches its commit after
+a save is held to the saved architectures: `count` names the repository to `Raiser.GoesBy` when coordinates join, so the step shares
+the settings' lock before it raises a suite, and `applySums` reads the architectures after that
+([Q-ARCH-180850](../spec/architecture.md#q-arch-180850--a-write-that-goes-by-a-setting-shares-the-settings-lock-in-its-commit-step)).
+What the request read of the repository before its transaction (the disabled mark, the patterns, the quota) stays the request's, as
+in every format. `PUT …/deb/coordinates` ([deb_coordinates.go](../../internal/api/v1/deb_coordinates.go)) resolves the repository
+and the caller; `debCoordinates` in the composition root ([wire_deb_api.go](../../internal/app/wire_deb_api.go)) decides deploy and
+delete per side, enforces ownership and writes in one transaction, because the API layer imports no format (Q-DEB-48). A change of a
+file's coordinates takes the repository's row `FOR KEY SHARE` before the ownership check (`repository.HoldForWrite`): the removal of
+the repository waits for it, and the change answers 404 `repository_not_found` when the row has gone. Every change (this one, a
+second upload's, a copy's onto the stored bytes) writes `deb.coordinates.changed` with the coordinates the file has after it as the
+journal entry (Q-DEB-302).
 
 An upload that stores a new package file writes `package.published` in its commit (`commitFile` in [hooks.go](../../internal/formats/deb/hooks.go),
 `RecordPublished` in [published.go](../../internal/formatdata/deb/published.go)); the name's first version carries the auto claim's outcome and an
@@ -213,7 +216,7 @@ The target's `dists/` are generated items and never travel: the target's build l
 
 **Enqueueing.** Every writer of a change calls `group.raise` ([changes.go](../../internal/formatdata/deb/changes.go)): upload, change of coordinates,
 deletion, restore from the trash, withholding and reinstating a file. It adds the suites to the shared frame's `indexjob.Raiser` ([index-builds.md](index-builds.md)), whose one pre-commit step
-(stage `meta.StageRepositoryRows`, after the work of every step) raises them, per repository in id order, and enqueues `deb-index` under the key `index:<repository id>` after
+(stage `meta.StageRepositoryRows`, after the work of every step and after the settings' lock of `meta.StageRepositorySettings`) raises them, per repository in id order, and enqueues `deb-index` under the key `index:<repository id>` after
 `deb.index_delay` (a waiting job is moved to the earlier time, Q-ARCH-384; an enqueue that moves nothing shares the waiting job's row,
 Q-ARCH-1310); the suite rows and the waiting job are so held for the commit only, and
 the numbers of an upload's answer are read in the same step

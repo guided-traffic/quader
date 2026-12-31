@@ -12729,9 +12729,8 @@ paths:
         asked because the change changes its upstream settings or writes a credential value for it.
         The resend carries the answer's `confirmation` in `confirmShadowing`.
         The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
-        other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
-        for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
-        stored (R-REPO-011, Q-ARCH-97070).
+        other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
+        `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
         A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
       x-quader-ci: provisioning
       x-quader-permission:
@@ -12811,9 +12810,8 @@ paths:
         asked because the change changes its upstream settings or writes a credential value for it.
         The resend carries the answer's `confirmation` in `confirmShadowing`.
         The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
-        other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
-        for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
-        stored (R-REPO-011, Q-ARCH-97070).
+        other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
+        `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
         A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
       x-quader-ci: provisioning
       x-quader-permission:

@@ -155,17 +155,11 @@ RETURNING (xmax = 0) AS created;
 DELETE FROM rpm_root_files
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text AND name = sqlc.arg(name)::text;
 
--- name: RpmLockDepth :one
--- The folder depth of a repository under a key share lock of its row, in the transaction of an upload: a change of the depth takes the
--- row FOR UPDATE (RpmLockForDepth), so an upload commits either before it, and is checked with every other package, or after it with the
--- new depth (Q-RPM-45). A batch of the move and a restore take it too (Q-RPM-35380). A key share lock does not conflict with the updates of the row that other uploads make (their claims, R-REPO-023).
+-- name: RpmDepth :one
+-- The folder depth of a repository. A write that goes by it reads it in its body and again under the shared lock of the settings in its
+-- commit step, a batch of the move reads it under that lock (Q-RPM-45, Q-RPM-35380).
 SELECT COALESCE(CASE WHEN (config #>> '{rpm,depth}') ~ '^[0-9]{1,4}$' THEN (config #>> '{rpm,depth}')::int END, 0)::int AS depth
-  FROM repositories WHERE id = sqlc.arg(id)::bigint FOR KEY SHARE;
-
--- name: RpmLockForDepth :exec
--- Takes a repository's row FOR UPDATE in the transaction that changes its folder depth: it waits for the uploads that read the old depth
--- and makes the next ones wait for the change (Q-RPM-45).
-SELECT id FROM repositories WHERE id = sqlc.arg(id)::bigint FOR UPDATE;
+  FROM repositories WHERE id = sqlc.arg(id)::bigint;
 
 -- name: RpmRerootRows :many
 -- Every package row of a repository, live and in the trash, with what it counts in a root and without its frames: what a change of the

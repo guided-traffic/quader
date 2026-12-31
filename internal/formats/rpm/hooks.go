@@ -14,7 +14,7 @@ var _ formats.ItemsRestorer = (*Format)(nil)
 // OnCommit runs in the transaction that wrote a package file (R-RPM-009). It takes the package row lock of the name, so that the checks
 // after it run alone among the commits that could break them: the path once and the <NEVRA> once per root (R-RPM-010; the <NEVRA>
 // holds the name, so every package that could take it waits for the same lock), the name's first version, and the folder depth the root
-// was cut at, under the share lock of the repository's row (Q-RPM-45). It creates the version, or joins it when another architecture or
+// was cut at, to which the write is held until its commit (Q-RPM-45). It creates the version, or joins it when another architecture or
 // root holds the same name and <EVR>, sets the file's properties and its scripts (R-RPM-8530) and records the file's row
 // with its frames, which raises its root's change_seq and enqueues its build, and package.published. A file a remote cached is recorded as
 // the version of its package (commitFill). Anything else is refused: a package enters a local RPM repository through its upload; a file

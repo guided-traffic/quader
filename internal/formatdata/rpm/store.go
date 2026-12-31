@@ -215,7 +215,7 @@ func (s *Store) Trash(ctx context.Context, tx meta.Tx, repoID, itemID int64) (bo
 // left in another root moves to its root first (Q-RPM-35380).
 func (s *Store) Restore(ctx context.Context, tx meta.Tx, repoID, itemID int64) error {
 	return s.changing(ctx, tx, repoID, func(qs *q.Queries) error {
-		if err := moveTrashed(ctx, qs, repoID, itemID); err != nil {
+		if err := s.moveTrashed(ctx, tx, qs, repoID, itemID); err != nil {
 			return err
 		}
 		roots, err := qs.RpmSetState(ctx, q.RpmSetStateParams{State: rows.StateLive, RepoID: repoID, ItemID: itemID})
@@ -250,13 +250,13 @@ func (s *Store) Left(ctx context.Context, tx meta.Tx, repoID int64, paths []stri
 	})
 }
 
-// Trashed implements the port: under the lock of the folder depth, which holds until the restore of tx commits, so that the root it names
-// is the one Restore puts the package into.
+// Trashed implements the port, with the root of the folder depth the write of tx goes by (heldDepth): the one Restore puts the package
+// into.
 func (s *Store) Trashed(ctx context.Context, tx meta.Tx, repoID, itemID int64) (rows.Package, bool, error) {
 	var out rows.Package
 	var found bool
-	err := s.run(ctx, tx, func(qs *q.Queries) error {
-		depth, err := qs.RpmLockDepth(ctx, repoID)
+	err := s.runTx(ctx, tx, func(tx meta.Tx, qs *q.Queries) error {
+		depth, err := s.heldDepth(ctx, tx, qs, repoID)
 		if err != nil {
 			return err
 		}

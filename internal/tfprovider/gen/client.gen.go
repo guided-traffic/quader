@@ -5716,9 +5716,8 @@ type ClientInterface interface {
 	// asked because the change changes its upstream settings or writes a credential value for it.
 	// The resend carries the answer's `confirmation` in `confirmShadowing`.
 	// The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
-	// other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
-	// for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
-	// stored (R-REPO-011, Q-ARCH-97070).
+	// other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
+	// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
 	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
 	// Takes any type of body and a specified content type.
@@ -5749,9 +5748,8 @@ type ClientInterface interface {
 	// asked because the change changes its upstream settings or writes a credential value for it.
 	// The resend carries the answer's `confirmation` in `confirmShadowing`.
 	// The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
-	// other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
-	// for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
-	// stored (R-REPO-011, Q-ARCH-97070).
+	// other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
+	// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
 	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
@@ -6793,9 +6791,8 @@ func (c *Client) GetRepository(ctx context.Context, projectKey ProjectKey, repoK
 // asked because the change changes its upstream settings or writes a credential value for it.
 // The resend carries the answer's `confirmation` in `confirmShadowing`.
 // The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
-// other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
-// for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
-// stored (R-REPO-011, Q-ARCH-97070).
+// other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
+// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
 // A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
 // Takes any type of body and a specified content type.
@@ -6836,9 +6833,8 @@ func (c *Client) UpdateRepositoryWithBody(ctx context.Context, projectKey Projec
 // asked because the change changes its upstream settings or writes a credential value for it.
 // The resend carries the answer's `confirmation` in `confirmShadowing`.
 // The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
-// other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
-// for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
-// stored (R-REPO-011, Q-ARCH-97070).
+// other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
+// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
 // A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
 // Takes a body of the `application/merge-patch+json` content type.
@@ -9630,9 +9626,8 @@ type ClientWithResponsesInterface interface {
 	// asked because the change changes its upstream settings or writes a credential value for it.
 	// The resend carries the answer's `confirmation` in `confirmShadowing`.
 	// The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
-	// other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
-	// for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
-	// stored (R-REPO-011, Q-ARCH-97070).
+	// other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
+	// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
 	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -9663,9 +9658,8 @@ type ClientWithResponsesInterface interface {
 	// asked because the change changes its upstream settings or writes a credential value for it.
 	// The resend carries the answer's `confirmation` in `confirmShadowing`.
 	// The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
-	// other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
-	// for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
-	// stored (R-REPO-011, Q-ARCH-97070).
+	// other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
+	// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
 	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
@@ -15034,9 +15028,8 @@ func (c *ClientWithResponses) GetRepositoryWithResponse(ctx context.Context, pro
 // asked because the change changes its upstream settings or writes a credential value for it.
 // The resend carries the answer's `confirmation` in `confirmShadowing`.
 // The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
-// other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
-// for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
-// stored (R-REPO-011, Q-ARCH-97070).
+// other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
+// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
 // A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -15073,9 +15066,8 @@ func (c *ClientWithResponses) UpdateRepositoryWithBodyWithResponse(ctx context.C
 // asked because the change changes its upstream settings or writes a credential value for it.
 // The resend carries the answer's `confirmation` in `confirmShadowing`.
 // The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
-// other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
-// for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
-// stored (R-REPO-011, Q-ARCH-97070).
+// other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
+// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
 // A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).

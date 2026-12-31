@@ -415,9 +415,8 @@ type HoldRepositoryForPublishRow struct {
 
 // The row of a repository a first publish goes to, in the publish's pre-commit step after the configuration locks and the shared lock of
 // its settings (cluster.LockSettings), which its own update and delete take exclusively, with its configuration version, its claims
-// version and the number of its automatic claims. FOR KEY SHARE orders the step with what takes the row FOR UPDATE: a move, the row's
-// removal, the update of a repository of a format with WritesHoldSettings. The first publishes into one repository do not wait for each
-// other here (Q-REPO-624, Q-ARCH-97070). The count includes the claims this transaction inserted before. Nothing is written.
+// version and the number of its automatic claims. FOR KEY SHARE orders the step with what takes the row FOR UPDATE: a move and the
+// row's removal. The first publishes into one repository do not wait for each other here (Q-REPO-624, Q-ARCH-97070). The count includes the claims this transaction inserted before. Nothing is written.
 func (q *Queries) HoldRepositoryForPublish(ctx context.Context, id int64) (HoldRepositoryForPublishRow, error) {
 	row := q.db.QueryRow(ctx, holdRepositoryForPublish, id)
 	var i HoldRepositoryForPublishRow
