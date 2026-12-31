@@ -61,7 +61,7 @@ func (e rootsEnv) refresh(r shipped.Refreshed, want bool) {
 func (e rootsEnv) refused(r shipped.Refreshed, floor int64) {
 	e.t.Helper()
 	row := func() string {
-		return e.st.Text(`SELECT concat_ws(' ', anchor_epoch, trust_root_checked_at, trusted_root_held_for, npm_keys_held_for, roots_let_go_at) || ', ' ||
+		return e.st.Text(`SELECT concat_ws(' ', anchor_epoch, trust_root_checked_at, trusted_root_held_for, npm_keys_held_for, roots_held_at, roots_let_go_at) || ', ' ||
 			(SELECT string_agg(name || ' ' || tuf_version_number, ', ' ORDER BY name) FROM signature_trust_roots) FROM signature_settings`)
 	}
 	before := row()
@@ -140,6 +140,18 @@ func (e rootsEnv) hold() string {
 	return e.st.Text(`SELECT trusted_root_held_for || ' ' || npm_keys_held_for || ' ' || (roots_let_go_at IS NOT NULL) FROM signature_settings`)
 }
 
+// heldAt compares the stored time of the hold with that of the entry it is for, nil for no hold.
+func (e rootsEnv) heldAt(o *journal.Object) {
+	e.t.Helper()
+	want := "none"
+	if o != nil {
+		want = o.At.UTC().Format("2006-01-02 15:04:05.000000")
+	}
+	if got := e.st.Text(`SELECT COALESCE(to_char(roots_held_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US'), 'none') FROM signature_settings`); got != want {
+		e.t.Errorf("the documents are held for the refresh of %s, want %s", got, want)
+	}
+}
+
 // backup keeps the stored documents, and restore brings them back.
 func (e rootsEnv) backup() {
 	e.st.Exec(`CREATE TABLE backup_roots AS SELECT * FROM signature_trust_roots`)
@@ -155,8 +167,8 @@ func (e rootsEnv) restore() {
 // backup it puts the narrowed document out of use, in one transaction with the epoch, the narrowing of the anchors that read it and a
 // queued refresh, and a second pass changes nothing. The scopes then hold no public root, or no anchor npmjs. A refresh below the higher of
 // the two versions held for is refused and changes nothing; one that reaches it brings both back. So does the migration to a release that
-// ships the journaled version or a later one, document by document, not one that ships an earlier one (R-SIG-017, R-SIG-041, Q-SIG-8430,
-// Q-SIG-45710). Integration in process, about a second, the release's two documents.
+// ships the journaled version or a later one, document by document, not one that ships an earlier one, unless it was built after the refresh
+// held for, whose time stands with the hold and goes with it (R-SIG-017, R-SIG-041, Q-SIG-8430, Q-SIG-45710, Q-SIG-55600). Integration in process, about a second, the release's two documents.
 func TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed(t *testing.T) {
 	e, rel := newRootsEnv(t), shipped.Release()
 
@@ -213,6 +225,7 @@ func TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed(t *testing.T) {
 	if got := e.state(); got != held {
 		t.Fatalf("a second pass: %s, was %s", got, held)
 	}
+	e.heldAt(&journaled[1])
 
 	at := e.epoch()
 	e.refused(refreshOf(rel.TrustedRoot, rel.NPMKeys, rel.TUFVersion+1), rel.TUFVersion+3)
@@ -220,6 +233,7 @@ func TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed(t *testing.T) {
 	e.inUse(nil, false)
 	e.refresh(refreshOf(noLog, noKey, rel.TUFVersion+3), true)
 	e.inUse(noLog, true)
+	e.heldAt(nil)
 	if e.epoch() != at+1 {
 		t.Errorf("the refresh that ended the hold moved the epoch from %d to %d", at, e.epoch())
 	}
@@ -244,6 +258,17 @@ func TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed(t *testing.T) {
 	if e.epoch() != at+1 {
 		t.Errorf("the migration that ended the hold moved the epoch from %d to %d", at, e.epoch())
 	}
+	e.heldAt(nil)
+
+	e.restore()
+	e.replay(journaled[0])
+	e.heldAt(&journaled[0])
+	// Built after the refresh, below its version; without stored targets, the release's are the ones in use.
+	next.TUFVersion, next.BuiltAt = rel.TUFVersion+1, journaled[0].At.Add(time.Second)
+	e.st.Exec(`DELETE FROM signature_trust_roots WHERE name IN ('trusted_root.json', 'registry.npmjs.org/keys.json')`)
+	e.migrate(next)
+	e.inUse(noLog, true)
+	e.heldAt(nil)
 	if codes := e.bad.list(); len(codes) > 0 {
 		t.Errorf("statements failed: %v", codes)
 	}

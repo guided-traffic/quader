@@ -1074,7 +1074,7 @@ together with their preset; no general list of public code-signing CAs; every sh
   replaced its key, is let go: the refresh writes what it verified over it and stores the two targets, whatever number stood there, and
   `signature.trust_root.updated` names in `letGo` each role and version above what the refresh verified.
 - **After a restore** the public root, npm's keys or both are out of use where a refresh after the backup took something from them, until a
-  refresh reaches the version the document is held for or a release ships that state (R-SIG-041, [Q-SIG-8430](#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)).
+  refresh reaches the version the document is held for, or a release ships that state or was built after that refresh (R-SIG-041, [Q-SIG-8430](#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)).
   While the root is held a signature that needs it reads **Signed · signer not trusted**, an upload whose attestation needs it is refused,
   and npm is offered no provenance the root verified; while npm's keys are held the anchor `npmjs` holds none. Anchors with a root or keys of
   their own are not touched. The admin page and the settings' `trustRoot.heldRootVersion` and `heldNpmKeysVersion` say so.
@@ -2291,7 +2291,8 @@ Priority: **P1** · Covers: quader-only
   applied and `suspended` again for what it suspended.
 - **The replay of a refresh holds the document it narrowed** ([Q-SIG-8430](#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)):
   the public root, npm's keys or both, until a newer state is there. It never writes a document. `signature_settings` keeps the version each
-  is held for (`trusted_root_held_for`, `npm_keys_held_for`).
+  is held for (`trusted_root_held_for`, `npm_keys_held_for`) and when the refresh ran that they are held for (`roots_held_at`), the latest
+  that set the hold or raised it.
 
   | The restored installation | Outcome |
   |---|---|
@@ -2310,7 +2311,7 @@ Priority: **P1** · Covers: quader-only
   | What comes | Both documents are back in use where |
   |---|---|
   | a refresh | its snapshot reaches the higher of the two versions they are held for; with `roots_let_go_at` it also let the restored snapshot go, because the numbers before and after a change of its keys do not order. A change of another role's keys does not touch them |
-  | `quader migrate` of a release | the version in use reaches the one held for, each document by itself; with `roots_let_go_at` the release was also built after that refresh. One built before that lets the restored snapshot go clears `roots_let_go_at` and leaves the versions, which order from then on |
+  | `quader migrate` of a release | the release was built after the refresh they are held for (`roots_held_at`), and after `roots_let_go_at` where that is set, whatever its number ([Q-SIG-55600](#q-sig-55600--a-release-built-after-the-refresh-a-restore-holds-for-ends-the-hold-whatever-its-number)); or, without `roots_let_go_at`, the version in use reaches the one held for, each document by itself. One built before that lets the restored snapshot go clears `roots_let_go_at` and leaves the versions, which order from then on |
 
   Any other refresh fails like a step back: it stores nothing, the hold stays, and **Last failure** names both versions, or that the
   repository still serves metadata of before the change of its keys. What a number does not say is
@@ -2326,7 +2327,7 @@ Priority: **P1** · Covers: quader-only
     held: Out of use
     use --> held: the replay finds a later refresh that narrowed it
     held --> use: a refresh reaches the held version
-    held --> use: quader migrate of a release that ships that state
+    held --> use: quader migrate of a release that ships that state or was built after that refresh
   ```
 - **What the replay writes carries its epoch:** the anchor's `narrowed_epoch` and a replayed block's `anchor_epoch` are the epoch the write
   raised, so a trust row a platform restore kept counts for neither until the trust job wrote it again (R-SIG-066).
@@ -2343,6 +2344,7 @@ writer and the replay agree (`TestR_SIG_041_TheWriterAndTheReplayAgree`); the cu
 under a second): the replay's writes into a restored database with their epochs. The held root: unit
 (`TestR_SIG_041_WhatTheReplayHoldsOfAJournaledRefresh`, `TestR_SIG_041_AHoldTakesTheNumbersOfAfterAChangeOfKeys`,
 `TestR_SIG_041_WhichRefreshEndsAHold`, `TestR_SIG_039_WhatARefreshJournals`, `TestR_SIG_017_WhatAReleaseEndsOfAHold`,
+`TestR_SIG_041_AReleaseBuiltAfterTheHeldRefreshEndsTheHoldWhateverItsNumber`,
 `TestR_SIG_041_ARefusalSaysThatThePublicRootIsOutOfUse`, milliseconds); integration (area `signatures`, `TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed`, about 1 s): what a refresh journals, the
 hold over the backup's documents, and its end by a refresh and by a release; `TestR_SIG_041_AHoldAfterAChangeOfTheSnapshotsKeys`: its end
 where the numbers do not order; `TestR_SIG_041_AReplayAfterRefreshesThatPassedAChangeOfKeys`: a replay over a database that has passed the
@@ -10006,6 +10008,9 @@ held for (Q-SIG-8430). The numbers of the snapshot order only while its keys sta
 | Two held documents | Together, at the higher of the two versions (chosen) | One snapshot's version covers both |
 | | Each at its own | A refresh between the two would bring one back from a state the repository has left |
 
+A release's build time says it also where the numbers start again: a replay that finds such a release in use sets no hold, so an upgrade to it
+ends one ([Q-SIG-55600](#q-sig-55600--a-release-built-after-the-refresh-a-restore-holds-for-ends-the-hold-whatever-its-number)).
+
 **Rationale:** a hold exists because a later state took something away, so what ends it has to be that state or one after it. A mirror that
 lags does not bring the root back into use after a restore; **Last failure** says why.
 
@@ -10032,6 +10037,35 @@ of a change of keys the database has not passed is remembered also where it chan
 its number. The hold gets no column. **Applied in the spec:** R-SIG-039, R-SIG-041. Code:
 [roots_hold.go](../../internal/signatures/store/roots_hold.go) `decideRoots`, `passed`;
 [rollback.go](../../internal/signatures/shipped/rollback.go) `SnapshotRoot`.
+
+### Q-SIG-55600 · A release built after the refresh a restore holds for ends the hold, whatever its number
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-TRUSTRENUMBER-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a hold ends where the held version is reached (Q-SIG-45710). An update repository can start the numbers of its snapshot again when
+it replaces the snapshot's keys (Q-SIG-4040), and it can do so after the last refresh a restore replays. The held number is then one the
+repository may not reach again.
+
+| What ends such a hold | For | Against |
+|---|---|---|
+| (a) A release built after the refresh the documents are held for, whatever its number (chosen) | The replay's own rule: it sets no hold where such a release is in use, so a restore before and after the upgrade ends the same. It needs no act of trust and no internet | Until that release the documents stay out of use |
+| (b) A refresh whose snapshot is signed by keys newer than the held one's, by keys kept in the journal entry | Ends without a release | A second rule about keys beside Q-SIG-45720; only where the installation reaches a current source |
+| (c) A button of the administrator | At once | It trusts again what a refresh had taken away, by a person who cannot see what that was |
+| (d) A sentence in the manual | Nothing to build | It would name no way out |
+
+**Choice:** (a). `roots_held_at` keeps when the refresh ran that the documents are held for, the latest replayed one that set the hold or
+raised it; it never moves back, and it is written and cleared with the hold. With `roots_let_go_at` the release was built after both. The
+build time counts only where the release's documents are the ones in use: a refresh's have none. Both documents are then in use again, and
+the release's own number is the floor of the next refresh. A release built before changes nothing of Q-SIG-45710. What the build time does
+not say is
+[H-5275](../security/artifact-signatures.md#h-5275--a-release-counts-as-later-than-a-refresh-by-the-time-its-snapshot-was-read).
+
+**Rationale:** the hold waits for the state after a refresh, and a release that read the repository later holds it. Until one is installed the
+documents stay out of use, which is the safe side. The development agent would revisit this if an update repository numbered anew as a rule.
+
+**Applied in the spec:** R-SIG-017, R-SIG-041, Q-SIG-45710. Code: [roots_hold.go](../../internal/signatures/store/roots_hold.go) `after`,
+`before`, `heldAt`; the column is [00410](../../internal/meta/postgres/migrations/00410_signature_roots_held_at.sql).
 
 ### Q-SIG-8750 · A Sigstore signature is verified with the hash its signer used
 

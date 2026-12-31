@@ -103,8 +103,9 @@ puts that document out of use ([Q-SIG-8430](../spec/signatures.md#q-sig-8430--af
 upload's attestations, with no fallback to the release's snapshot, and npm's attestations endpoint answers nothing that rests on the root
 (`SignaturePublicProvenance` of [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql)). The hold ends when a refresh
 reaches the held version, which the replay queues ([Q-SIG-45710](../spec/signatures.md#q-sig-45710--a-refresh-ends-a-restores-hold-only-where-it-reaches-the-held-version),
-[H-5219](#h-5219--after-two-changes-of-the-snapshots-keys-a-refreshs-number-does-not-say-that-it-reached-a-restores-hold)), or with a release that
-ships that state; no switch ends it. The admin page's section **Public Sigstore root** shows it.
+[H-5219](#h-5219--after-two-changes-of-the-snapshots-keys-a-refreshs-number-does-not-say-that-it-reached-a-restores-hold)), or with a release
+that ships that state, or one whose snapshot was read after the refresh they are held for
+([H-5275](#h-5275--a-release-counts-as-later-than-a-refresh-by-the-time-its-snapshot-was-read)); no switch ends it. The admin page's section **Public Sigstore root** shows it.
 
 ## What a verdict rests on
 
@@ -424,6 +425,17 @@ installed after the replay takes the place of that refresh: it lets the restored
 counts. What bounds it: the metadata must be signed and not expired. What makes it real: a mirror last synchronised between the two
 changes, or a release built between them that is installed after the restore. What shows it: **Fetched** is new and **Version** is not the
 update repository's. What ends it: the first refresh from a current source, or a release that ships that state.
+
+### H-5275 · A release counts as later than a refresh by the time its snapshot was read
+
+Component: the hold of the public Sigstore root and npm's keys after a restore (R-SIG-041,
+[Q-SIG-55600](../spec/signatures.md#q-sig-55600--a-release-built-after-the-refresh-a-restore-holds-for-ends-the-hold-whatever-its-number),
+[roots_hold.go](../../internal/signatures/store/roots_hold.go), `decideRoots`, `after`). Subject: an installation restored from a backup that
+runs, or is upgraded to, a release whose snapshot was read after the refresh a document is held for, from a source that still served the
+state of before it, or by a clock ahead of the installation's. Dormant until such a release meets such a restore. No hold is set, or the
+hold ends, and the release's documents are in use with what that refresh had taken away. What bounds it: they are the release's own,
+verified metadata of the update repository that had not expired when it was read, the same a new installation of that release uses, never
+the backup's. What ends it: the next refresh from a current source, which replaces them.
 
 ### H-1171 · A verified signature says who signed, not that the content is safe
 

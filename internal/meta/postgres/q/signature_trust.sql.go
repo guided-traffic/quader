@@ -1398,12 +1398,13 @@ func (q *Queries) SignatureRetryFailed(ctx context.Context) (int64, error) {
 }
 
 const signatureRootsHeldLock = `-- name: SignatureRootsHeldLock :one
-SELECT trusted_root_held_for, npm_keys_held_for, roots_let_go_at FROM signature_settings WHERE id FOR UPDATE
+SELECT trusted_root_held_for, npm_keys_held_for, roots_held_at, roots_let_go_at FROM signature_settings WHERE id FOR UPDATE
 `
 
 type SignatureRootsHeldLockRow struct {
 	TrustedRootHeldFor int64
 	NpmKeysHeldFor     int64
+	RootsHeldAt        pgtype.Timestamptz
 	RootsLetGoAt       pgtype.Timestamptz
 }
 
@@ -1412,26 +1413,38 @@ type SignatureRootsHeldLockRow struct {
 func (q *Queries) SignatureRootsHeldLock(ctx context.Context) (SignatureRootsHeldLockRow, error) {
 	row := q.db.QueryRow(ctx, signatureRootsHeldLock)
 	var i SignatureRootsHeldLockRow
-	err := row.Scan(&i.TrustedRootHeldFor, &i.NpmKeysHeldFor, &i.RootsLetGoAt)
+	err := row.Scan(
+		&i.TrustedRootHeldFor,
+		&i.NpmKeysHeldFor,
+		&i.RootsHeldAt,
+		&i.RootsLetGoAt,
+	)
 	return i, err
 }
 
 const signatureRootsHold = `-- name: SignatureRootsHold :exec
 UPDATE signature_settings
    SET trusted_root_held_for = $1::bigint, npm_keys_held_for = $2::bigint,
-       roots_let_go_at = NULLIF($3::text, '')::timestamptz
+       roots_held_at = NULLIF($3::text, '')::timestamptz,
+       roots_let_go_at = NULLIF($4::text, '')::timestamptz
  WHERE id
 `
 
 type SignatureRootsHoldParams struct {
 	TrustedRootHeldFor int64
 	NpmKeysHeldFor     int64
+	HeldAt             string
 	LetGoAt            string
 }
 
 // Sets the hold; 0 ends one (” for no time).
 func (q *Queries) SignatureRootsHold(ctx context.Context, arg SignatureRootsHoldParams) error {
-	_, err := q.db.Exec(ctx, signatureRootsHold, arg.TrustedRootHeldFor, arg.NpmKeysHeldFor, arg.LetGoAt)
+	_, err := q.db.Exec(ctx, signatureRootsHold,
+		arg.TrustedRootHeldFor,
+		arg.NpmKeysHeldFor,
+		arg.HeldAt,
+		arg.LetGoAt,
+	)
 	return err
 }
 

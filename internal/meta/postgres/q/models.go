@@ -3125,6 +3125,7 @@ type SignatureSetting struct {
 	TrustedRootHeldFor  int64
 	NpmKeysHeldFor      int64
 	RootsLetGoAt        pgtype.Timestamptz
+	RootsHeldAt         pgtype.Timestamptz
 }
 
 type SignatureTrust struct {

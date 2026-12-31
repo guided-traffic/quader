@@ -2206,18 +2206,20 @@ by the unit tests of [units_test.go](../../internal/fills/units_test.go) and the
 ([Q-SIG-536](../spec/signatures.md#q-sig-536--the-roots-age-counts-from-the-last-refresh-that-confirmed-it)). The table stays `data`. Tested by
 `TestR_SIG_039_EveryRefreshThatSucceedsConfirmsTheRoot` ([epoch_test.go](../../test/integration/signatures/epoch_test.go)).
 
-## The hold of the public trust roots after a restore (00401)
+## The hold of the public trust roots after a restore (00401, 00410)
 
-[00401_signature_roots_held](../../internal/meta/postgres/migrations/00401_signature_roots_held.sql) adds three columns to
+[00401_signature_roots_held](../../internal/meta/postgres/migrations/00401_signature_roots_held.sql) adds three columns and
+[00410_signature_roots_held_at](../../internal/meta/postgres/migrations/00410_signature_roots_held_at.sql) one to
 `signature_settings`, written by the journal's replay and cleared by a refresh that reaches the held version or a release that ships that state
 ([Q-SIG-8430](../spec/signatures.md#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)):
 
 | Column | Value |
 |---|---|
 | `trusted_root_held_for`, `npm_keys_held_for` | The TUF version the document is out of use for, 0 while it is in use. Numbers of the update repository, so no revision columns |
+| `roots_held_at` | When the refresh ran that the documents are held for, NULL without a hold. A release built later ends the hold ([Q-SIG-55600](../spec/signatures.md#q-sig-55600--a-release-built-after-the-refresh-a-restore-holds-for-ends-the-hold-whatever-its-number)) |
 | `roots_let_go_at` | When the last replayed refresh that let the kept snapshot go ran, NULL for none: numbers before and after it do not order. A release that lets the restored snapshot go clears it and leaves the versions |
 
-`SignatureSettings` and `SignatureEpoch` read the first two, `SignatureRootsHeldLock` all three; `SignaturePublicProvenance` answers nothing while the
+`SignatureSettings` and `SignatureEpoch` read the first two, `SignatureRootsHeldLock` all four; `SignaturePublicProvenance` answers nothing while the
 root is held. Tested by `TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed` and `TestR_SIG_041_AHoldAfterAChangeOfTheSnapshotsKeys`
 ([trust_root_restore_test.go](../../test/integration/signatures/trust_root_restore_test.go)).
 

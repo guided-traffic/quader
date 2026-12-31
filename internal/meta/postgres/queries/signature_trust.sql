@@ -534,12 +534,13 @@ ON CONFLICT (name) DO UPDATE SET document = EXCLUDED.document, tuf_version_numbe
 -- name: SignatureRootsHeldLock :one
 -- The hold of the public root and npm's keys after a restore (Q-SIG-8430), with the settings row locked: the first statement of the
 -- transactions that set or end it.
-SELECT trusted_root_held_for, npm_keys_held_for, roots_let_go_at FROM signature_settings WHERE id FOR UPDATE;
+SELECT trusted_root_held_for, npm_keys_held_for, roots_held_at, roots_let_go_at FROM signature_settings WHERE id FOR UPDATE;
 
 -- name: SignatureRootsHold :exec
 -- Sets the hold; 0 ends one ('' for no time).
 UPDATE signature_settings
    SET trusted_root_held_for = sqlc.arg(trusted_root_held_for)::bigint, npm_keys_held_for = sqlc.arg(npm_keys_held_for)::bigint,
+       roots_held_at = NULLIF(sqlc.arg(held_at)::text, '')::timestamptz,
        roots_let_go_at = NULLIF(sqlc.arg(let_go_at)::text, '')::timestamptz
  WHERE id;
 

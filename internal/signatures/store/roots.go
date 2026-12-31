@@ -214,7 +214,8 @@ func documentsInUse(have map[string]StoredRoot) (docs shipped.Snapshot, stored b
 // snapshot dropped a log or an npm key holds back the rows of the previous documents until the trust job computed them again. Replicas
 // of the previous release read the recorded documents from the commit on, since they are newer than their own snapshot, so during a
 // rollout every trust job computes with the same root. A release older than what is stored changes no document. The hold of a restore ends
-// for a document whose version in use reached the one it is held for ([rootsHold.afterRelease], Q-SIG-8430).
+// for a document whose version in use reached the one it is held for, and for both with a release in use that was built after the refresh
+// they are held for ([rootsHold.afterRelease], Q-SIG-8430, Q-SIG-55600).
 func (s *Store) ApplyRelease(ctx context.Context, tx meta.Tx, rel shipped.Snapshot) error {
 	qs, err := queries(tx)
 	if err != nil {

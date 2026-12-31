@@ -11280,3 +11280,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, the format kit | check 6 refuses the first three charges of a read in turn, check 39 each of its small fill; two cases of the kit's own | about 0.2 s a format whose reader meets an archive of 100,000 entries, else milliseconds; within the scatter under the race detector | none of its own | the same |
 
 No integration and no end-to-end case. A further format has the check by the kit.
+
+## 660. What the time a restore's hold is for adds (SRF-TRUSTRENUMBER-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/store` | `TestR_SIG_041_AReleaseBuiltAfterTheHeldRefreshEndsTheHoldWhateverItsNumber`; five rows of the table of what a release ends | below 1 ms | literals | none measurable |
+| Integration, area `signatures` | in `TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed`: the stored time beside the hold, and one restore more that a release ends | below 0.1 s, within the scatter of the case (0.8 s to 1.1 s) | the release's two documents | none measurable |
+
+No end-to-end case, and nothing that grows with the formats.
