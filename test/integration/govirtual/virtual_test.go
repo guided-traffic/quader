@@ -225,7 +225,7 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 		// dave may deploy to the target and is no owner of the module.
 		fill(second)
 		for _, dryRun := range []bool{true, false} {
-			outcome(e.dave, second, dryRun, "unchanged go_copied_unverified")
+			outcome(e.dave, second, dryRun, "unchanged go_copied_unverified_not_owner")
 		}
 		recorded("")
 		outcome(e.admin, second, false, "unchanged")

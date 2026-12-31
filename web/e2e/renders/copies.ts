@@ -231,8 +231,9 @@ export async function* notDescribedCopy(page: Page): AsyncGenerator<string> {
  * Module versions copied out of the Go remote, one of which no checksum database verified (formats/go.md Q-GO-16940), as a power user meets
  * it: the folder's Copy to… into the local repository, the dry run's note under the version, and the report of the copy, which stays open to
  * say it again. The note is the server's own of the version the seed's remote holds, whose module its private paths name; the target holds that
- * version already, so its line is given in the browser as a first copy's. A second version joins it there, and the copy's answer is the dry
- * run's, so no copy runs and the seed stays as the other screens expect it.
+ * version already, so its line is given in the browser as a first copy's. A second version joins it there, and a third the target holds,
+ * whose verification an owner of the module brings (Q-GO-23372); the copy's answer is the dry run's, so no copy runs and the seed stays as
+ * the other screens expect it.
  */
 export async function* goUnverifiedCopy(page: Page): AsyncGenerator<string> {
   let copied: Schema<'CopyResult'> | undefined;
@@ -249,6 +250,15 @@ export async function* goUnverifiedCopy(page: Page): AsyncGenerator<string> {
         versions: [
           ...b.versions.map((v) => ({ ...v, outcome: 'done' as const })),
           { package: money, version: 'v0.9.0', targetPackage: money, targetVersion: 'v0.9.0', outcome: 'done', files: 2 },
+          {
+            package: money,
+            version: 'v0.8.0',
+            targetPackage: money,
+            targetVersion: 'v0.8.0',
+            outcome: 'unchanged',
+            files: 2,
+            note: { code: 'go_copied_unverified_not_owner', text: `No checksum database has verified ${money} v0.8.0.` },
+          },
         ],
       };
       return copied;
@@ -261,11 +271,11 @@ export async function* goUnverifiedCopy(page: Page): AsyncGenerator<string> {
   await dialogReady(page);
   await dialog(page).locator('#copy-target').selectOption(`${otherProject}/${goRepos.local}`);
   await dryRun(page);
-  await expect(dialog(page).locator('[data-testid="copy-report"] li')).toHaveCount(2);
-  await expect(dialog(page).locator('[data-testid="copy-note"]')).toHaveCount(1);
+  await expect(dialog(page).locator('[data-testid="copy-report"] li')).toHaveCount(3);
+  await expect(dialog(page).locator('[data-testid="copy-note"]')).toHaveCount(2);
   yield 'dry-run';
   await dialog(page).locator('[data-testid="copy-run"]').click();
-  await expect(dialog(page).locator('[data-testid="copy-note"]')).toBeVisible();
+  await expect(dialog(page).locator('[data-testid="copy-note"]')).toHaveCount(2);
   yield 'report';
   await page.keyboard.press('Escape');
   await page.unroute(copy);

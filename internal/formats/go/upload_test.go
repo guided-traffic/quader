@@ -118,6 +118,23 @@ func TestR_GO_006_WhatTheGoCommandLeavesOutIsLeftOutOfThePublish(t *testing.T) {
 	}
 }
 
+// TestR_GO_006_ThePublishsLineNamesThreeOfWhatItLeftOutAndCountsTheRest: the answer stays one short line however many folders a zip holds
+// that the go command leaves out (Q-GO-34070). Microseconds; no zip.
+func TestR_GO_006_ThePublishsLineNamesThreeOfWhatItLeftOutAndCountsTheRest(t *testing.T) {
+	folders := []string{"tools", "vendor/a", "vendor/b", "vendor/c", "vendor/d"}
+	for n, want := range map[int]string{
+		0: "",
+		3: "; left out: tools, vendor/a, vendor/b",
+		4: "; left out: tools, vendor/a, vendor/b and 1 more",
+		5: "; left out: tools, vendor/a, vendor/b and 2 more",
+	} {
+		o := outcome{module: "example.com/m", version: "v1.2.0", leftOut: folders[:n]}
+		if got := o.line(); got != "example.com/m v1.2.0 published"+want+"\n" {
+			t.Errorf("%d folders left out: %q, want %q", n, got, want)
+		}
+	}
+}
+
 // TestR_GO_006_AToolchainIsNotPublished: the go command takes a toolchain only as the checksum database lists it, and a local repository
 // relays none, so a publish of golang.org/toolchain is refused by the PUT and by the deploy through /files/ with the reason and the ways
 // that work, before the body is read and with nothing stored. A module whose path only begins alike is published. Milliseconds; zips

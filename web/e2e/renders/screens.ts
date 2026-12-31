@@ -7782,7 +7782,8 @@ export const screens: readonly Screen[] = [
   // report says so plainly and leaves Copy on, the copy offers Copy again; at every width, in both schemes.
   { id: 'copy-npm-not-described', path: ver(P, cachedNpm, cachedNpm.version), kinds: ['power'], walk: notDescribedCopy, de: true },
   // Module versions copied out of the Go remote, one of which no checksum database verified (formats/go.md Q-GO-16940, copies.ts): the note
-  // under its line in the dry run's report and in the copy's, at every width, in both schemes.
+  // under its line in the dry run's report and in the copy's, and the one for who is no owner of the module there
+  // (Q-GO-23372), at every width, in both schemes.
   { id: 'copy-go-unverified', path: `${P}/repositories/${goRepos.cache}/files/${goPrefix}`, kinds: ['power'], walk: goUnverifiedCopy, de: true, expected: [
     { match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/children\?.* answered 404$/, why: 'the target the dialog opens on does not hold the folder yet, which it offers to create' },
   ] },

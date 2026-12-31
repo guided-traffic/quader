@@ -21558,10 +21558,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-60 questions on [spec/formats/go.md](spec/formats/go.md).
+61 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 60 questions</summary>
+<summary>Q-GO: 61 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21625,6 +21625,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-23371](spec/formats/go.md#q-go-23371--a-copy-brings-a-record-only-of-the-target-versions-own-hashes-and-replaces-the-one-held) | A copy brings a record only of the target version's own hashes, and replaces the one held | Decided by the development agent on 2026-12-27 | (a), for the first copy and for the copy again. | — |
 | [Q-GO-23372](spec/formats/go.md#q-go-23372--a-copy-again-brings-a-record-for-who-may-change-the-module) | A copy again brings a record for who may change the module | Decided by the development agent on 2026-12-27 | (a), asked as a change that publishes and claims nothing. | — |
 | [Q-GO-23373](spec/formats/go.md#q-go-23373--the-note-asks-for-any-databases-record-the-relay-for-its-own) | The note asks for any database's record, the relay for its own | Decided by the development agent on 2026-12-27 | (a). | — |
+| [Q-GO-34070](spec/formats/go.md#q-go-34070--the-answer-of-a-publish-names-three-of-the-folders-it-left-out) | The answer of a publish names three of the folders it left out | Decided by the development agent on 2026-12-31 | (a). | — |
 
 </details>
 

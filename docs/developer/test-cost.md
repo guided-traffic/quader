@@ -13170,3 +13170,15 @@ Measured on the development machine and, for the integration, on the second one 
 | Integration, `genericremote` | a subtest of `TestR_GENERIC_021_ARedirectWithinTheOriginIsANameThatMoves` with a repository of its own | 0.2 s | six files of a few bytes | the shard of `genericremote` 0.2 s |
 
 With 25 formats the same: another format whose handler refuses a download adds one unit case.
+
+## 832. What the publish line and the owner's note of the Go format add (SRF-GOPUBLISHLINE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/go` | `TestR_GO_006_ThePublishsLineNamesThreeOfWhatItLeftOutAndCountsTheRest`; the code in the cases of the copy again | under 0.01 s | literals | none measurable |
+| Web unit, `copy-model.spec.ts` | one expectation more | none measurable | literals | none measurable |
+| Renders | one version more in the two states of `copy-go-unverified` | none measurable | answered in the browser | none measurable |
+
+With 25 formats the same: line and note are the Go format's.

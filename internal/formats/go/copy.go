@@ -11,8 +11,12 @@ import (
 
 var _ formats.ItemsCopier = (*Format)(nil)
 
-// noteCopiedUnverified is the note of an upstream's version the target holds without a verified record (Q-GO-16940).
-const noteCopiedUnverified = "go_copied_unverified"
+// The notes of an upstream's version the target holds without a verified record: the source has none (Q-GO-16940), or it has one that
+// the caller, who is no owner of the module in the target, may not bring (Q-GO-23372).
+const (
+	noteCopiedUnverified         = "go_copied_unverified"
+	noteCopiedUnverifiedNotOwner = "go_copied_unverified_not_owner"
+)
 
 // OnItemsCopied implements formats.ItemsCopier (R-GO-009, storage.md R-STOR-019, Q-GO-40): a module version copied into a local Go
 // repository is stored there as a publish of the same files stores it, in the copy's transaction. The platform has linked the zip and
@@ -115,7 +119,7 @@ func bringRecord(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 
 // noteUnverified says of an upstream's version (one of a remote, or one with the upstream mark) that the target now holds it without a
 // verified record of its own two hashes, what a virtual repository's relay makes of that (virtualPrivate), and what changes it
-// (Q-GO-16940): a verification through a remote, or, where the source has one the caller may not bring (kept), who may. A version its own
+// (Q-GO-16940): a verification through a remote, or, where the source has one the caller may not bring (kept), who may, by a code of its own. A version its own
 // team published, which no checksum database holds, is copied without a word.
 func noteUnverified(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, src rows.Version, kept bool) error {
 	if e.Source.Class != formats.Remote && !e.SourceVersion.Upstream {
@@ -125,15 +129,16 @@ func noteUnverified(ctx context.Context, tx formats.Tx, st Store, e formats.Copy
 	if err != nil || found && proves(held, src) {
 		return err
 	}
-	target, source := e.Target.Name.String(), e.Source.Name.String()
+	code, target, source := noteCopiedUnverified, e.Target.Name.String(), e.Source.Name.String()
 	remedy := "download the version with the go command through " + source + ", with a checksum database set there that holds the module, and copy it again."
 	switch {
 	case kept:
+		code = noteCopiedUnverifiedNotOwner
 		remedy = "an owner of the module in " + target + ", or who manages " + target + ", copies the version again from " + source + "."
 	case e.Source.Class != formats.Remote:
 		remedy = "download the version with the go command through a remote repository with a checksum database that holds the module, and copy it from there."
 	}
-	e.Say(formats.CopyNote{Code: noteCopiedUnverified, Text: "No checksum database has verified " + e.TargetPackage + " " + e.TargetVersion +
+	e.Say(formats.CopyNote{Code: code, Text: "No checksum database has verified " + e.TargetPackage + " " + e.TargetVersion +
 		": virtual repositories that contain " + target + " answer checksum lookups of the module as for a private module (GONOSUMDB)." +
 		" To change that, " + remedy})
 	return nil

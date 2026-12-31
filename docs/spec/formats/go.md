@@ -299,7 +299,9 @@ curl --fail --config - -T lib.zip https://quader.example.com/api/go/acme/go-loca
   Every publish of this module path, `/files/` and a virtual's deploy target included, answers `400 invalid_module` with the reason and
   the ways that work, before the body is read.
 - **Derived, never uploaded**: the `.mod` (R-GO-005) and the `.info`, whose `Time` is the publish's (R-GO-008).
-- **Answers**: `201` with the line `<module> <version> published`, and `; left out: <folders>` when R-GO-005 left files out; `200` with
+- **Answers**: `201` with the line `<module> <version> published`, and `; left out: <folders>` when R-GO-005 left files out, which names
+  the first three and counts the others (`; left out: tools, vendor/a, vendor/b and 41 more`,
+  [Q-GO-34070](#q-go-34070--the-answer-of-a-publish-names-three-of-the-folders-it-left-out)); `200` with
   `<module> <version> is published with the same files` for a repeat (R-GO-007); `400`, `403` and `409` with one line naming the reason.
 - **`/files/`**: `PUT /files/<p>/<r>/<emodule>/@v/<version>.zip` (`RawDeployer`, R-STOR-007) runs the same; a `PUT` of any other path
   answers `400` with the path a zip belongs at. The screen's upload (`ScreenPublisher`, **Upload module** on a local repository's page)
@@ -312,6 +314,7 @@ Acceptance criteria:
 - Integration (`golocal`, zips of a few hundred bytes built in the test): a `PUT` stores the version with its `.mod`; a zip of another
   module's prefix `400`; a `go.mod` naming another module `400`; a caller without `deploy` `403`; the `/files/` path stores it, the
   repository's root `400` naming the path.
+- Unit (`go`, `TestR_GO_006_ThePublishsLineNamesThreeOfWhatItLeftOutAndCountsTheRest`): the line with no, three, four and five folders.
 - Unit (`go`, `TestR_GO_006_AToolchainIsNotPublished`): `golang.org/toolchain` refused by both ways in with no byte read.
 
 ### R-GO-007 · A version is published once
@@ -421,7 +424,9 @@ record a copy brings, and for whom (Q-GO-23371, Q-GO-23372), unit
 
   A version of an upstream's (out of a remote, or a copy of one) that the target then holds without a `verified` record of its own hashes
   carries the note `go_copied_unverified`, in the dry run too
-  ([Q-GO-16940](#q-go-16940--a-copy-of-a-version-no-checksum-database-verified-is-done-and-says-so)).
+  ([Q-GO-16940](#q-go-16940--a-copy-of-a-version-no-checksum-database-verified-is-done-and-says-so)); `go_copied_unverified_not_owner` where
+  the source has the record and the caller may not bring it
+  ([Q-GO-23372](#q-go-23372--a-copy-again-brings-a-record-for-who-may-change-the-module)).
 
   A **move** is the copy and the source's permanent removal: the source keeps the version's tombstone, which takes back only the same
   files (R-GO-007).
@@ -435,7 +440,8 @@ Acceptance criteria:
   hold and one with a record of other hashes refused; a verified one stored byte for byte with its record.
 - Unit (`go`, `TestR_GO_009_ACopySaysWhatNoDatabaseVerifiedAndASecondOneBringsTheRecord`) and integration (`govirtual`): the note on a
   version without a `verified` record, in the dry run and in the copy, and none on a verified version or a team's own; after the source
-  verified the version, the same copy brings the record, carries no note, and the virtual relays the version's lookup.
+  verified the version, the same copy brings the record, carries no note, and the virtual relays the version's lookup. For a caller who
+  may not bring the record, the note has its own code.
 - Unit (`go`, the in-memory host until the platform's trash exists): the trash takes the `.mod` and moves the row, the restore brings both
   back.
 - Integration (`golocal`): a version copied into a second local repository is listed there, serves the source's `.mod` and `.zip` byte for
@@ -2230,7 +2236,8 @@ flowchart LR
 | (b) `refused` with `package_owned_by_other_owner` | The code of the first copy | Reads as a failed copy of a version the target holds |
 | (c) No question | Nothing to build | A module's state would not be its owners' alone |
 
-**Choice:** (a), asked as a change that publishes and claims nothing. A target with `packageOwnership` `off` asks nothing. **Applied in the
+**Choice:** (a), asked as a change that publishes and claims nothing. A target with `packageOwnership` `off` asks nothing. The note has a
+code of its own, `go_copied_unverified_not_owner`, so the dialog's sentence names who helps instead of a download. **Applied in the
 spec:** R-GO-009. Code: `bringRecord` of [copy.go](../../../internal/formats/go/copy.go).
 
 ### Q-GO-23373 · The note asks for any database's record, the relay for its own
@@ -2245,6 +2252,22 @@ the owner objects.
 
 **Choice:** (a). Code: `proves` of [copy.go](../../../internal/formats/go/copy.go), `GomodHoldsUnverified`; the step of `govirtual` holds the
 two to the same cases.
+
+### Q-GO-34070 · The answer of a publish names three of the folders it left out
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-GOPUBLISHLINE-1) — selected from the options below; it stands until
+the owner objects. **Built:** `outcome.line` of [upload.go](../../../internal/formats/go/upload.go).
+
+Context: a module may hold hundreds of vendored packages and nested modules. The answer is one line a person or a pipeline's log reads
+(R-GO-006).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The first three in byte order, the others counted (chosen)** | One short line that still says what kind of folder is left out | The rest is not in the answer |
+| (b) Every folder | Complete | Kilobytes in one line |
+| (c) The number alone | Shortest | Does not say whether a folder is missed that the publisher meant to send |
+
+**Choice:** (a). The event `package.published` keeps every name. **Applied in the spec:** R-GO-006.
 
 ## What this does not cover
 

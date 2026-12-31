@@ -404,6 +404,7 @@ export function refusalText(code: string | undefined): string {
 export function copyNotes(): Record<CopyNoteCode, string> {
   return {
     go_copied_unverified: $localize`:@@copy.note.go-unverified:No checksum database has verified it, so virtual repositories with this target treat its module as private (GONOSUMDB). To change that, download the version with the go command through a remote whose checksum database holds it, then copy it from there.`,
+    go_copied_unverified_not_owner: $localize`:@@copy.note.go-unverified-not-owner:No checksum database has verified it here, so virtual repositories with this target treat its module as private (GONOSUMDB). An owner of the module in the target, or someone who manages the target, can change that by copying the version again from this source.`,
     conan_metadata_missing: $localize`:@@copy.note.conan-metadata:The copy may lack files below metadata/ (build logs, software bills of materials): the source could not read them all from its upstream. The package itself is whole. Copy the version again later to add them.`,
   };
 }

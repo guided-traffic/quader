@@ -94,6 +94,7 @@ describe('A report that takes nothing (R-UI-013)', () => {
   it('R-UI-013 R-GO-009 a version taken with a note has its sentence, is neither refused nor left out, and the run stays open to say it', () => {
     const noted = { ...version('done'), note: { code: 'go_copied_unverified', text: 'x' } } as const;
     expect(copyNotes()[noted.note.code]).toContain('treat its module as private (GONOSUMDB). To change that, download the version');
+    expect(copyNotes().go_copied_unverified_not_owner).toContain('An owner of the module in the target, or someone who manages the target, can change that by copying the version again');
     expect(copyNotes().conan_metadata_missing).toContain('The package itself is whole.');
     const r = reportOf(copyResult({ versions: [noted] }));
     expect([r.leftOut, r.refused.length, refusedAll(r, false)]).toEqual([0, 0, false]);

@@ -333,7 +333,7 @@ func TestR_GO_009_ACopySaysWhatNoDatabaseVerifiedAndASecondOneBringsTheRecord(t 
 // TestR_GO_009_ACopyBringsARecordOnlyWhereItIsTheTargetVersionsAndTheCallerMayChangeTheModule: a copy brings the source's verified record
 // only where its two hashes are the target version's own, the first copy as the copy again; it replaces a record the target holds of
 // another database or of other hashes. The copy again brings one only for a caller who may change the module, asked as a write that
-// claims nothing: for any other the version stays as it is, and the note says who brings the record; a failure of the question ends the
+// claims nothing: for any other the version stays as it is, and the note, of a code of its own, says who brings the record; a failure of the question ends the
 // copy, and a copy with nothing to bring asks nothing (Q-GO-23371, Q-GO-23372). Milliseconds; one module zip of a few hundred bytes.
 func TestR_GO_009_ACopyBringsARecordOnlyWhereItIsTheTargetVersionsAndTheCallerMayChangeTheModule(t *testing.T) {
 	const mod, v, db, otherDB = "git.example.com/acme/lib", "v1.0.0", "sum.golang.org", "sum.example.com"
@@ -403,8 +403,13 @@ func TestR_GO_009_ACopyBringsARecordOnlyWhereItIsTheTargetVersionsAndTheCallerMa
 			if found != (c.after != nil) || found && got != *c.after {
 				t.Errorf("the target's record is %+v (held: %v), want %+v", got, found, c.after)
 			}
-			if (said.Text != "") != (c.note != "") || !strings.Contains(said.Text, c.note) {
-				t.Errorf("the copy says %q, want %q", said.Text, c.note)
+			code := map[string]string{"": "", bringer: "go_copied_unverified_not_owner"}
+			want, ok := code[c.note]
+			if !ok {
+				want = "go_copied_unverified"
+			}
+			if said.Code != want || (said.Text != "") != (c.note != "") || !strings.Contains(said.Text, c.note) {
+				t.Errorf("the copy says %q, %q, want %q, %q", said.Code, said.Text, want, c.note)
 			}
 		})
 	}

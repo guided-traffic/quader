@@ -54,6 +54,9 @@ type outcome struct {
 	leftOut         []string
 }
 
+// maxNamed bounds how many of the folders and files a publish left out its line names; the version's event keeps them all (Q-GO-34070).
+const maxNamed = 3
+
 // line is the one line of the answer (R-GO-006).
 func (o outcome) line() string {
 	if o.repeat {
@@ -61,7 +64,10 @@ func (o outcome) line() string {
 	}
 	s := o.module + " " + o.version + " published"
 	if len(o.leftOut) > 0 {
-		s += "; left out: " + strings.Join(o.leftOut, ", ")
+		s += "; left out: " + strings.Join(o.leftOut[:min(len(o.leftOut), maxNamed)], ", ")
+		if more := len(o.leftOut) - maxNamed; more > 0 {
+			s += " and " + strconv.Itoa(more) + " more"
+		}
 	}
 	return s + "\n"
 }
