@@ -1,4 +1,4 @@
-import { rubygemsDependencies, rubygemsDescription, rubygemsFacts, rubygemsLinks, rubygemsPlatforms, rubygemsYankedPlatforms } from './rubygems-facts';
+import { rubygemsDependencies, rubygemsDescription, rubygemsFacts, rubygemsLinks, rubygemsPlatforms, rubygemsYankedFiles, rubygemsYankedPlatforms } from './rubygems-facts';
 import { dependencyNames } from './version-metadata';
 
 /** A version's metadata as the format's view sends it (formats/rubygems.md R-GEMS-024, internal/formats/rubygems/view.go). */
@@ -76,6 +76,17 @@ describe('A gem version shows its dependencies by type, its facts and its links 
     // A build for another Ruby pushed after the yank: the platform is listed again.
     expect(rubygemsYankedPlatforms({ ...partly, platforms: [...partly.platforms, mac] })).toEqual([]);
     expect(rubygemsYankedPlatforms(metadata)).toEqual([]);
+  });
+
+  it('R-GEMS-024 names the files of the platforms yanked alone by their SHA-256, each build of one; none of a version yanked whole', () => {
+    const [mac, ...rest] = metadata.platforms;
+    const other = { ...mac, sha256: 'd'.repeat(64), yanked: true };
+    const files = (platforms: unknown[]) => [...rubygemsYankedFiles({ ...metadata, platforms })];
+    expect(files([{ ...mac, yanked: true }, ...rest])).toEqual([mac!.sha256]);
+    expect(files([{ ...mac, yanked: true }, other, ...rest])).toEqual([mac!.sha256, other.sha256]);
+    // The server says it of no file of a version yanked whole, whose mark stands at its title.
+    expect(files(metadata.platforms)).toEqual([]);
+    expect([...rubygemsYankedFiles({ kind: 'go-module', platforms: [other] })]).toEqual([]);
   });
 
   it("R-GEMS-024 links the homepage, then the *_uri keys in rubygems.org's order, each address once, an unsafe one to nowhere", () => {

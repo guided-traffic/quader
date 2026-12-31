@@ -192,7 +192,7 @@ The migrations [00317_rubygems_builds.sql](../../internal/meta/postgres/migratio
 | [clients.ts](../../web/src/app/features/setup/clients.ts) | The clients' tabs and each snippet's caption and fold on **Set up client** |
 | [rubygems-api.ts](../../web/src/app/api/rubygems-api.ts), [rubygems-upload-dialog.ts](../../web/src/app/features/repositories/content/rubygems-upload-dialog.ts) | **Upload gem** (R-GEMS-011): the name, the version and the platform read from the `.gem`'s `metadata.gz` in the browser, the deploy to `gems/<full>.gem` through `/files/` with an upload token, `rubygems_deploy_path` followed once, which leads a content-addressable build to its address |
 | [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts) | **Upload gem** and the `gem push` line, read without a credential, in the toolbar of a local and a virtual repository (R-GEMS-024) |
-| [rubygems-facts.ts](../../web/src/app/views/packages/rubygems-facts.ts) | A version's dependencies, facts, links and description; a gem's page reads each version's platforms by `include=platforms` of the version list ([service.go](../../internal/packages/view/service.go)) |
+| [rubygems-facts.ts](../../web/src/app/views/packages/rubygems-facts.ts) | A version's dependencies, facts, links and description, and which of its files are yanked alone (the mark in **Files**); a gem's page reads each version's platforms by `include=platforms` of the version list ([service.go](../../internal/packages/view/service.go)) |
 
 ## The leaves
 

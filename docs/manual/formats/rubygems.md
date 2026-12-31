@@ -103,7 +103,7 @@ verified artifacts refuses it, whatever its trust anchors: a holder of `vulnerab
 
 A yanked version carries **Yanked**; it leaves the index, and a `Gemfile.lock` that pinned it fails as it would against rubygems.org.
 `gem yank <gem> --version <version> --platform <platform>` withdraws one platform's file, a broken build for example: the others stay
-listed, and the version's page names it under **Yanked platforms**. **Undo yank** in the version's menu lists every platform again.
+listed, and the version's page names it under **Yanked platforms** and marks its file **Yanked** in **Files**. **Undo yank** in the version's menu lists every platform again.
 
 Quader answers a refusal with one line, `<code>: <sentence>`, which `gem` and Bundler print; the guide's **Troubleshooting** lists every
 code.

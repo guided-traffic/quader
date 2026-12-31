@@ -12358,3 +12358,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `test/integration/rubygemsvirtual` | in the case "a read keeps the interval and a push does not": two pushes, `took_ms` written by hand | 0.4 s | two gems of 4 KB | 0.4 s in the leg of `integration` that runs the area |
 
 One migration, which adds a column to a table a backup leaves out. Nothing for another format.
+
+## 753. What the mark of a yanked platform's file adds (SRF-GEMYANKEDFILE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | a case each of `package-version.spec.ts`, `rubygems-facts.spec.ts` and `deprecation-mark.spec.ts` | under 0.3 s together | a version of three files in the fake API | the job `web`: under 0.3 s |
+
+No new render: `package-version-rubygems` holds a platform yanked alone. Nothing for another format.

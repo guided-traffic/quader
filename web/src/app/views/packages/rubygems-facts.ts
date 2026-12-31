@@ -79,6 +79,18 @@ export function rubygemsYankedPlatforms(m: Record<string, unknown>): string[] {
 }
 
 /**
+ * The SHA-256 of each file of a platform yanked alone, by which the tab **Files** marks it (R-GEMS-024, Q-GEMS-38900); none of a version
+ * yanked whole, whose mark stands at its title: the server states the yank of no single file there.
+ */
+export function rubygemsYankedFiles(m: Record<string, unknown>): ReadonlySet<string> {
+  if (!isGem(m)) return new Set();
+  const yanked = list(m['platforms'])
+    .map(rec)
+    .filter((p) => p['yanked'] === true);
+  return new Set(yanked.map((p) => str(p['sha256'])).filter((sha) => sha !== ''));
+}
+
+/**
  * The facts of **Package details**: the Ruby and the RubyGems the gem requires (absent where it runs on any), the RubyGems that built it,
  * the files that build its native extensions (`runs`, Q-GEMS-8430), the platforms it is listed for and those yanked alone; an absent one is
  * left out.

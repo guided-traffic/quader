@@ -125,6 +125,12 @@ dl.digests {
   overflow-wrap: anywhere;
 }
 
+// A file's own yank, a line between its path and its size (Q-GEMS-38900).
+.file-state {
+  display: block;
+  margin-block: var(--quader-space-1);
+}
+
 // A file's size under its path (Q-UI-1002), a line of its own, and at its end the checksums button (R-UI-283), on the line's middle by the
 // line rule of _controls.scss (R-UI-175).
 .file-size {

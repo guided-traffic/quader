@@ -131,7 +131,7 @@ import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha1Fact, 
 import { commitTagFact, commitTagName, commitTagsOf, isCommitTag, splitCommitTags } from '../../shared/commit-tag';
 import { apkDependencies, apkFacts, apkFileHashes } from './apk-facts';
 import { condaDependencies, condaFacts, condaFileHashes, condaFileRows, condaFilesCut, condaLinks } from './conda-facts';
-import { rubygemsDependencies, rubygemsDescription, rubygemsFacts, rubygemsLinks } from './rubygems-facts';
+import { rubygemsDependencies, rubygemsDescription, rubygemsFacts, rubygemsLinks, rubygemsYankedFiles } from './rubygems-facts';
 import { KeptText, pubDependencies, pubFacts, pubLinks, pubRequires, pubText } from './pub-facts';
 import { hexDependencies, hexDocsPath, hexFacts, hexFileHashes, hexLinks, hexRequires } from './hex-facts';
 import { KeptTextBlock } from './kept-text';
@@ -807,6 +807,8 @@ export class PackageVersionView {
       .map(([t]) => t),
   );
   protected readonly metadata = computed(() => this.detail()?.metadata ?? {});
+  /** The SHA-256 of the files that are yanked beside files that are not (a gem's platform, Q-GEMS-38900), which **Files** marks. */
+  protected readonly yankedFiles = computed(() => rubygemsYankedFiles(this.metadata()));
   /**
    * The version's dependencies in the one block of every format (R-UI-221): npm's fields, NuGet's target frameworks, an Ansible
    * collection's list, Debian's relations, a Helm chart's dependencies, a Go module's `require` lines.

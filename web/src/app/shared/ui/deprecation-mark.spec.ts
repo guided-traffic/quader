@@ -8,7 +8,7 @@ import { DeprecationLike, DeprecationMark, UpstreamGoneLike, YankLike, deprecate
 @Component({
   imports: [DeprecationMark],
   template: `<p>
-    <quader-deprecation-mark [format]="format()" [deprecation]="deprecation()" [yanked]="yanked()" [unlisted]="unlisted()" [upstreamGone]="upstreamGone()" />
+    <quader-deprecation-mark [format]="format()" [deprecation]="deprecation()" [yanked]="yanked()" [unlisted]="unlisted()" [upstreamGone]="upstreamGone()" [yankedOf]="yankedOf()" />
   </p>`,
 })
 class Host {
@@ -17,6 +17,7 @@ class Host {
   readonly yanked = signal<YankLike | boolean | null>(null);
   readonly unlisted = signal(false);
   readonly upstreamGone = signal<UpstreamGoneLike | null>(null);
+  readonly yankedOf = signal<'version' | 'file'>('version');
 }
 
 describe('The mark of a deprecated or unlisted version (R-API-085)', () => {
@@ -26,8 +27,10 @@ describe('The mark of a deprecated or unlisted version (R-API-085)', () => {
     yanked: YankLike | boolean | null = null,
     upstreamGone: UpstreamGoneLike | null = null,
     format = 'npm',
+    yankedOf: 'version' | 'file' = 'version',
   ): HTMLElement {
     const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.yankedOf.set(yankedOf);
     fixture.componentInstance.format.set(format);
     fixture.componentInstance.deprecation.set(deprecation);
     fixture.componentInstance.yanked.set(yanked);
@@ -105,6 +108,14 @@ describe('The mark of a deprecated or unlisted version (R-API-085)', () => {
     expect(root.querySelector('i')).toBeNull();
     expect(root.querySelector('[data-testid="deprecated-mark"]')).toBeNull();
     expect(render(null, false, { reason: '' }).querySelector('[data-testid="yanked-mark"]')?.getAttribute('title')).toContain('exactly this version');
+  });
+
+  it("R-GEMS-024 a yanked file's mark says what the yank does to a file, as its title and its accessible name; a version's has its word alone", () => {
+    const file = render(null, false, true, null, 'rubygems', 'file').querySelector('[data-testid="yanked-mark"]')!;
+    const said = 'Yanked: new installations do not pick this file; it can still be downloaded.';
+    expect([file.getAttribute('title'), file.getAttribute('role'), file.getAttribute('aria-label')]).toEqual([said, 'img', said]);
+    const version = render(null, false, true, null, 'rubygems').querySelector('[data-testid="yanked-mark"]')!;
+    expect([version.getAttribute('role'), version.getAttribute('aria-label')]).toEqual([null, null]);
   });
 
   it('R-REPO-079 a version its upstream no longer offers is a plain mark of its own words, its title the date Quader learned it and that the copy stays served', () => {

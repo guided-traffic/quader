@@ -39,7 +39,7 @@ export interface UpstreamGoneLike {
       </span>
     }
     @if (isYanked()) {
-      <span class="badge warn" data-testid="yanked-mark" [attr.title]="yankTitle()">
+      <span class="badge warn" data-testid="yanked-mark" [attr.title]="yankTitle()" [attr.role]="yankedFile() ? 'img' : null" [attr.aria-label]="yankedFile()">
         <span class="material-icons" aria-hidden="true">remove_circle_outline</span>
         {{ yankedText() }}
       </span>
@@ -70,6 +70,11 @@ export class DeprecationMark {
   readonly deprecation = input<DeprecationLike | boolean | null | undefined>(null);
   /** The yank, `true` when only its existence is known, nothing for none. */
   readonly yanked = input<YankLike | boolean | null | undefined>(null);
+  /**
+   * What is yanked: the version, or one of its files (RubyGems' platform yanked alone, formats/rubygems.md Q-GEMS-38900), whose title, which
+   * is the mark's accessible name too, says what the yank does to a file.
+   */
+  readonly yankedOf = input<'version' | 'file'>('version');
   /** The version is unlisted (NuGet, R-NUGET-006). */
   readonly unlisted = input<boolean | null | undefined>(false);
   /** The upstream of a remote that holds the version no longer offers it (R-REPO-079), nothing while it does. */
@@ -86,8 +91,13 @@ export class DeprecationMark {
   });
   protected readonly isYanked = computed(() => !!this.yanked());
   protected readonly yankedText = computed(() => yankedWord(this.format()));
-  /** The reason as the badge's title, plain text; what a yank does where the publisher gave none. */
+  protected readonly yankedFile = computed(() =>
+    this.yankedOf() === 'file' ? $localize`:@@mark.yanked-file-title:Yanked: new installations do not pick this file; it can still be downloaded.` : null,
+  );
+  /** The reason as the badge's title, plain text; what a yank does where the publisher gave none, and for a file. */
   protected readonly yankTitle = computed(() => {
+    const file = this.yankedFile();
+    if (file !== null) return file;
     const y = this.yanked();
     if (typeof y === 'object' && y?.reason) return y.reason;
     switch (this.format()) {

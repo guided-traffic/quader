@@ -592,7 +592,7 @@ Status: **Built** (GEMS-4; one platform: GAP-61): [yank.go](../../../internal/fo
 | | `versions`, `info`, specs files | `.rz` | `.gem` | the version's page |
 |---|---|---|---|---|
 | version yanked | no file of it | `404` | served | marked **Yanked**, with the reason |
-| one platform yanked | the other platforms | `404` for that platform | served | **Yanked platforms** names it |
+| one platform yanked | the other platforms | `404` for that platform | served | **Yanked platforms** names it, and **Files** marks its file |
 
 Acceptance criteria:
 
@@ -1184,8 +1184,9 @@ a native extension and names the files that build it, which stand in **Package d
   its stages (R-GEMS-018). The virtual's is the key, **Members** and **Deployment target**. Access is the members and the visibility.
 - **A gem's page** lists its versions newest first, each with its platforms, each platform once however many files it has and none that is
   yanked; **a version's page** shows the summary, the description, the authors, the licenses, the homepage and the `metadata` links
-  (`source_code_uri`, `changelog_uri`), **Requires Ruby**, **Dependencies** (runtime and development), the platform files with **Download**, **Platforms** and, for a platform yanked alone, **Yanked platforms**
-  (its menu then offers **Undo yank** beside **Yank version**), the marks of a yanked and a held version, and the `gem` and Bundler
+  (`source_code_uri`, `changelog_uri`), **Requires Ruby**, **Dependencies** (runtime and development), the platform files with
+  **Download**, **Platforms** and, for a platform yanked alone, **Yanked platforms** (its menu then offers **Undo yank** beside **Yank
+  version**); the file of a platform yanked alone is marked **Yanked** in the tab **Files** (Q-GEMS-38900). It shows the marks of a yanked and a held version, and the `gem` and Bundler
   lines to install it. The SHA-256 and a signing certificate's fingerprint stand in the details with a copy action (R-UI-283).
 - Where another format offers an upload, a local RubyGems repository offers the upload of a `.gem` (R-GEMS-011) beside its `gem push` line,
   to who may deploy; a virtual one with a deploy target too, whose upload and push go to that target (R-GEMS-021). The push line is read
@@ -1193,6 +1194,8 @@ a native extension and names the files that build it, which stand in **Package d
 
 Acceptance criteria:
 
+- Web unit (`package-version.spec.ts`, `rubygems-facts.spec.ts`): of a version's files the one of a platform yanked alone carries **Yanked**
+  and its download; a version yanked whole marks no file.
 - Renders (`rubygems-*`, `setup-rubygems-*`): the three creation flows, a gem of three versions with two platforms, a yanked version,
   a version of twelve dependencies, both schemes, wide and narrow (hard rule 11).
 
@@ -2771,6 +2774,26 @@ Context: a changed gem enqueues the build at once (Q-GEMS-19940), and a build re
 **Choice:** (a). The length runs from the read of the members to the build's store; the fetch of a member's first `versions` before it is a
 wait for its upstream and does not count. The run that comes too soon asks for the one that builds and ends, so no worker waits. A change
 of the settings, the rules or the claims, a first build and a reindex do not wait. **Applied in the spec:** R-GEMS-020, Q-GEMS-19940.
+
+### Q-GEMS-38900 · The tab Files marks the file of a platform yanked alone
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMYANKEDFILE-1) — selected from the options below; it stands
+until the owner objects. Built: `rubygemsYankedFiles` of [rubygems-facts.ts](../../../web/src/app/views/packages/rubygems-facts.ts),
+`yankedOf` of [deprecation-mark.ts](../../../web/src/app/shared/ui/deprecation-mark.ts). Tests: web unit `package-version.spec.ts`,
+`rubygems-facts.spec.ts`, `deprecation-mark.spec.ts`; render `package-version-rubygems`.
+
+Context: the version's metadata says which file is yanked beside files that are not (R-GEMS-024). Such a file leaves the index and stays
+served (R-GEMS-012).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The mark **Yanked** of the version list under the file's name (chosen) | One look of a yank everywhere; the reader sees it where the download is | One more line in that file's cell |
+| (b) A column for the state of a file | The state has a place of its own | Empty for nearly every version, and the narrow table has no room for it |
+| (c) The file without its download | Nobody takes it by mistake | The file is served, and a `Gemfile.lock` may need it |
+
+**Choice:** (a). The mark's tooltip and accessible name say what the yank does to the file: "Yanked: new installations do not pick this file;
+it can still be downloaded." A version yanked whole carries the mark at its title and none at its files. **Applied in the spec:** R-GEMS-012,
+R-GEMS-024.
 
 ## What this does not cover
 

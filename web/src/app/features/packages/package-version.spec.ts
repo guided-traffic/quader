@@ -404,6 +404,30 @@ describe('The page of a version (R-UI-111)', () => {
     expect(card.querySelector('quader-copy-button button')!.getAttribute('aria-label')).toBe('Copy file name');
   });
 
+  it('R-GEMS-024 the file of a platform yanked alone is marked Yanked under its name and keeps its download; a version yanked whole marks none', async () => {
+    const opened = (alone: boolean) =>
+      open({ tab: 'files', format: 'rubygems' }, (fake) => {
+        for (const p of fake.packages) if (p.name === '@team-a/ui') p.format = 'rubygems';
+        fake.versionList = fake.versionList.map((v) => {
+          const one = v.files[0]!;
+          const files = ['', '-arm64-darwin', '-java'].map((last, i) => ({ ...one, path: `gems/acme-1.0${last}.gem`, contentUrl: `/c/gems/acme-1.0${last}.gem`, sha256: String(i).repeat(64) }));
+          const platforms = ['ruby', 'arm64-darwin', 'java'].map((platform, i) => ({ platform, sha256: String(i).repeat(64), ...(alone && i === 1 ? { yanked: true } : {}) }));
+          const yanked = alone ? {} : { yanked: { reason: '' } };
+          return v.version === '1.4.0' ? { ...v, format: 'rubygems', files, metadata: { kind: 'rubygems-gem', platforms }, ...yanked } : v;
+        });
+      });
+    const r = await opened(true);
+    const cells = [...r.root.querySelectorAll('.version-files tbody th[scope="row"]')];
+    const said = 'Yanked: new installations do not pick this file; it can still be downloaded.';
+    expect(cells.map((c) => c.querySelector('[data-testid="yanked-mark"]')?.getAttribute('title') ?? null)).toEqual([null, said, null]);
+    const mark = cells[1]!.querySelector('[data-testid="yanked-mark"]')!;
+    expect([mark.getAttribute('role'), mark.getAttribute('aria-label')]).toEqual(['img', said]);
+    expect(text(mark)).toContain('Yanked');
+    expect(cells[1]!.querySelector('a[download]')!.getAttribute('href')).toBe('/c/gems/acme-1.0-arm64-darwin.gem');
+    await expectAccessible(r.root);
+    expect((await opened(false)).root.querySelector('.version-files [data-testid="yanked-mark"]')).toBeNull();
+  });
+
   it('R-UI-193 a version a system repository alone holds offers no Download and no command, and says why', async () => {
     const r = await open({ tab: 'files' }, (fake) => {
       fake.versionList = fake.versionList.map((v) =>

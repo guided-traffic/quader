@@ -1094,6 +1094,10 @@
                         } @else {
                           <span class="file-path" translate="no">{{ f.label ?? f.path }}</span>
                         }
+                        <!-- A file yanked beside files that are not leaves the index and stays served: marked, with its download (Q-GEMS-38900). -->
+                        @if (yankedFiles().has(f.sha256)) {
+                          <span class="file-state"><quader-deprecation-mark [format]="format()" [yanked]="true" yankedOf="file" /></span>
+                        }
                         <!-- The size under the path (Q-UI-1002); the file's SHA-256 and SHA-1 are a detail behind the checksums button at the end of
                              the size's line, each whole and with its copy action in the card (R-UI-283). -->
                         <span class="secondary file-size"
