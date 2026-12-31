@@ -103,35 +103,45 @@ func TestR_REPO_048_TheRefusalCountsTheNamesNoRemoteAnsweredInTime(t *testing.T)
 }
 
 // TestR_REPO_048_TheRefusalSaysWhyANameIsUnchecked: each reason has a sentence of its own, given only where a name has it: a remote member
-// that did not answer in time, with another try; a name Quader did not get to in time, which counts as no late one and is offered no other
+// that did not answer in time, with another try; one that failed, which another try does not help, and one that gave no usable answer in
+// time, each counted (Q-REPO-153600); a name Quader did not get to in time, which counts as no late one and is offered no other
 // try; settings to store first, which uncheckedUnsaved counts, 0 included (Q-REPO-45760, Q-REPO-8370). Another address of a remote member
 // says it once, in the sentence of the change (Q-REPO-8380). Microseconds, no data.
 func TestR_REPO_048_TheRefusalSaysWhyANameIsUnchecked(t *testing.T) {
 	v, r := qname.Repo{Project: "it", Key: "all"}, Repository{ID: "1", rid: 1}
 	sentences := map[ShadowAnswer]string{
-		ShadowLate:    "did not answer in time for some of the names that are not checked; the change sent again in a moment",
-		ShadowUnread:  "Quader did not get to all of the names in the time a change has for them",
-		ShadowUnsaved: "Store those settings first, then send the rest of the change again",
+		ShadowLate: "did not answer in time for some of the names that are not checked; the change sent again in a moment",
+		ShadowFailed: "A remote member refused the request, or its answer could not be used, for some of the names that are not checked; " +
+			"sending the change again does not help, the connection test of the remote members says why.",
+		ShadowUnsettled: "A remote member gave no usable answer in time for some of the names that are not checked.",
+		ShadowUnread:    "Quader did not get to all of the names in the time a change has for them",
+		ShadowUnsaved:   "Store those settings first, then send the rest of the change again",
 	}
-	for _, answer := range []ShadowAnswer{ShadowUnchecked, ShadowLate, ShadowUnread, ShadowUnsaved} {
+	counted := map[ShadowAnswer]string{
+		ShadowLate: "uncheckedLate", ShadowFailed: "uncheckedFailed", ShadowUnsettled: "uncheckedUnsettled", ShadowUnsaved: "uncheckedUnsaved",
+	}
+	for _, answer := range []ShadowAnswer{ShadowUnchecked, ShadowLate, ShadowUnread, ShadowUnsaved, ShadowFailed, ShadowUnsettled} {
 		cd := ShadowCandidate{Virtual: Repository{Name: v}, Name: "acme-app", Remotes: []Repository{r}}
 		shadowed, unchecked, why := shadowLists(shadowFindings([]ShadowCandidate{cd}, map[ShadowKey]ShadowAnswer{cd.Key(r): answer}))
 		e, _ := errs.As(shadowingUnconfirmed(shadowScope{}, nil, shadowed, unchecked, why, "token"))
-		late, unsaved := 0, 0
-		switch answer {
-		case ShadowLate:
-			late = 1
-		case ShadowUnsaved:
-			unsaved = 1
+		if answer == ShadowUnsaved {
 			address, _ := errs.As(shadowingUnconfirmed(shadowScope{changed: []int64{rowRemote}, cause: causeAddress}, shadowRows(nil), shadowed, unchecked, why, "token"))
 			if address.Extensions["uncheckedUnsaved"] != 1 || strings.Contains(address.Detail, sentences[ShadowUnsaved]) ||
 				strings.Count(address.Detail, "The change gives it/upstream another upstream address.") != 1 || strings.Count(address.Detail, "stored settings alone") != 1 {
 				t.Errorf("another address: %v unsaved, detail %q; want 1 and its own sentence alone", address.Extensions["uncheckedUnsaved"], address.Detail)
 			}
 		}
-		if len(shadowed) != 0 || !slices.Equal(unchecked, []string{"acme-app"}) || e.Extensions["uncheckedLate"] != late || e.Extensions["uncheckedUnsaved"] != unsaved {
-			t.Errorf("answer %d: shadowed %v, unchecked %v, %v late, %v unsaved; want acme-app unchecked, %d and %d",
-				answer, shadowed, unchecked, e.Extensions["uncheckedLate"], e.Extensions["uncheckedUnsaved"], late, unsaved)
+		if len(shadowed) != 0 || !slices.Equal(unchecked, []string{"acme-app"}) {
+			t.Errorf("answer %d: shadowed %v, unchecked %v; want acme-app unchecked", answer, shadowed, unchecked)
+		}
+		for of, extension := range counted {
+			want := 0
+			if of == answer {
+				want = 1
+			}
+			if e.Extensions[extension] != want {
+				t.Errorf("answer %d: %s is %v, want %d", answer, extension, e.Extensions[extension], want)
+			}
 		}
 		for of, sentence := range sentences {
 			if strings.Contains(e.Detail, sentence) != (of == answer) {
@@ -383,7 +393,7 @@ func TestR_REPO_048_AnAnswerCountsForTheRemoteAsItWasAsked(t *testing.T) {
 			t.Errorf("%s: asked again %v, want %v", c.name, again, c.again)
 		}
 		shadowed, unchecked, why := shadowLists(shadowFindings(cands, c.answers))
-		if len(shadowed) != 0 || !slices.Equal(unchecked, c.want) || why != (uncheckedWhy{}) {
+		if len(shadowed) != 0 || !slices.Equal(unchecked, c.want) || len(why) != 0 {
 			t.Errorf("%s: shadowed %v, unchecked %v for %+v; want %v unchecked without a reason", c.name, shadowed, unchecked, why, c.want)
 		}
 	}

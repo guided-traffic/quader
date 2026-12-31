@@ -612,7 +612,8 @@ back (`shadowAsk`); `WithShadowing` asks the bound `ShadowGuard`, the engine's `
 stored state first, at most `ConfigShadowProbes` probes), outside every transaction and runs the write again. All rounds share one end,
 `shadowAskEnd`: 10 s after the first question, at most half of what `Options.RequestCut` (`httpserver.BoundDeadline`) leaves. The engine
 asks under a context cancelled at that end (`askUntil`) and answers what is open then `ShadowLate` where a remote member was waited for on
-the name's account, else `ShadowUnread`; only the request's own end is an error. The names of a format with a `NameServer` are asked per
+the name's account, `ShadowUnsettled` where a job was to read its index, else `ShadowUnread`; a probe that ended undetermined is `ShadowLate`
+or `ShadowFailed` by its `Why` (Q-REPO-153600); only the request's own end is an error. The names of a format with a `NameServer` are asked per
 pair: read without waiting while the index is read, else one wait for all of them (Q-REPO-45760). A remote member is asked as its
 stored row, switched on, on every road (`asStored`, read after the write rolled back; Q-REPO-8370); one whose upstream settings the
 write changes, or for which it carries a credential value (the mark of `remoteUpdated`), is neither asked nor read, nor is one that is
@@ -688,8 +689,9 @@ type Remotes interface {
 	Cached(ctx, rc RemoteCall) (bool, error)                      // the member's rule refusal, else proxy.Engine.Cached: Request{Path, Kind from the path}
 	Metadata(ctx, rc RemoteCall) (*RemoteDoc, error)              // proxy.Engine.Metadata: Request{Mode Normal, MayFill: rc.MayFill}
 	EntryState(ctx, repoID int64, path string) (EntryState, error) // proxy.Engine.EntryState, plus the three fields below
-	Probe(ctx, rc RemoteCall) (ProbeResult, error)                // proxy.Engine.Probe: Served | NotServed | Undetermined(retryAfter)
+	Probe(ctx, rc RemoteCall) (ProbeResult, error)                // proxy.Engine.Probe: Served | NotServed | Undetermined(retryAfter, why, refused)
 	CachedArtifacts(ctx, repoID int64, prefix string) ([]string, error) // proxy.Engine.CachedArtifacts
+	StoredIndex(ctx, repoID int64, names []string) (string, bool, error) // proxy.Engine.StoredIndex: the control probe's path (Q-REPO-153590)
 }
 ```
 

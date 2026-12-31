@@ -42,6 +42,11 @@ func (v *View) CachedArtifacts(ctx context.Context, repoID int64, prefix string)
 	return v.e.CachedArtifacts(ctx, repoID, prefix)
 }
 
+// StoredIndex is [Engine.StoredIndex]: a stored document by its last path segment.
+func (v *View) StoredIndex(ctx context.Context, repoID int64, names []string) (string, bool, error) {
+	return v.e.StoredIndex(ctx, repoID, names)
+}
+
 // Peek is [Engine.Peek]: a current negative entry, the offline mode and the remaining open time of the circuit.
 func (v *View) Peek(ctx context.Context, rem Remote, path, variant string) (Peek, error) {
 	return v.e.Peek(ctx, rem, path, variant)

@@ -42,6 +42,14 @@ const (
 	gatedAll    = "conda-gated-all"
 )
 
+// A third one, whose remote's channel answers 403 for every path it lacks.
+const (
+	sparse       = "sparse"
+	sparseLocal  = "conda-sparse-local"
+	sparseRemote = "conda-sparse"
+	sparseAll    = "conda-sparse-all"
+)
+
 // path is the path of a spec's package file.
 func path(s condatest.Spec) string {
 	sub := s.Subdir
@@ -69,19 +77,26 @@ func path(s condatest.Spec) string {
 //     serves the name (R-REPO-048, R-CONDA-016); his first publish of a name no member serves is taken and listed by the next index.
 //   - Beside a channel that answers 403 for a subdir it lacks: eve, who holds no manage, is refused, and a second upload within the time
 //     the answer named makes the remote ask nothing; a holder of manage uploads, and the event says that nothing was found out.
+//   - Beside a channel of noarch and linux-64 alone that answers 403 for every other path, whose two indexes a client read through the
+//     remote: eve's first upload of a new name is taken after one more read of a stored index and a second refusal of each
+//     subdir, a name the channel lists is refused, and the next new name asks nothing (Q-REPO-153590).
 //
-// Integration, area condavirtual, fifteen packages of 600 to 900 bytes, about three seconds with the stack's start.
+// Integration, area condavirtual, eighteen packages of 600 to 900 bytes, about three seconds with the stack's start.
 func TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember(t *testing.T) {
-	var eve string // she may deploy to the pair beside the channel gated, without manage
+	var eve string // she may deploy to the pairs beside the channels gated and sparse, without manage
 	e := newEnv(t, func(e *tenv) {
 		e.st.Repository(gatedLocal, "local", "conda", "")
 		e.st.Repository(gatedRemote, "remote", "conda", remoteConfig(t, e.url(gated)))
 		e.virtual(gatedAll, gatedLocal, gatedRemote)
+		e.st.Repository(sparseLocal, "local", "conda", "")
+		e.st.Repository(sparseRemote, "remote", "conda", remoteConfig(t, e.url(sparse)))
+		e.virtual(sparseAll, sparseLocal, sparseRemote)
 		p := e.st.User("eve")
-		e.st.Policy("conda-gated-deployers", []string{"read", "deploy"}, []string{gatedLocal, gatedAll}, p)
+		e.st.Policy("conda-gated-deployers", []string{"read", "deploy"}, []string{gatedLocal, gatedAll, sparseLocal, sparseAll}, p)
 		eve = e.st.Token(p, scope.Default())
 	})
 	e.stub.SetChannel(gated, condastub.Options{Forbidden: []string{"osx-arm64"}})
+	e.stub.SetChannel(sparse, condastub.Options{ForbidMissing: true}, upOther, upTool)
 	e.stub.SetChannel(channel, condastub.Options{CDN: true}, upHello10, upHello11, upTool, upBin, upOther, upClaimed, upWin)
 	up := e.stub.Channel(channel)
 
@@ -295,6 +310,35 @@ func TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember(t *testing.T) 
 		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE repository = $1 AND details->>'shadowCheck' = 'undetermined'`,
 			project+"/"+gatedLocal); n != 1 {
 			t.Errorf("%d events of an undetermined check, want the one of the manager's upload", n)
+		}
+	})
+
+	t.Run("R-REPO-048 a subdir the upstream refuses is one it lacks while the remote reads the channel", func(t *testing.T) {
+		e := e.at(t)
+		for _, subdir := range []string{"noarch", "linux-64"} {
+			if a := e.get(sparseRemote, subdir+"/repodata_shards.msgpack.zst"); a.Status != http.StatusOK {
+				t.Fatalf("the %s index: %d %.300s", subdir, a.Status, a.Body)
+			}
+		}
+		// The five subdirs of the catalogue the channel lacks, three indexes each, one read of a stored index after them and
+		// one more request for each of the five.
+		for _, c := range []struct {
+			name          string
+			status, asked int
+		}{
+			{"acme-sparse", http.StatusCreated, 5*3 + 1 + 5},
+			{upTool.Name, http.StatusForbidden, 0},
+			{"acme-sparse-tools", http.StatusCreated, 0},
+		} {
+			e.stub.Reset()
+			s := condatest.Spec{Name: c.name, Version: "9.0", Build: "py_0", Noarch: "python"}
+			a := e.send(http.MethodPut, sparseAll, path(s), eve, condatest.Build(s))
+			if a.Status != c.status || c.status == http.StatusForbidden && a.Code(t) != "shadows_remote_package" {
+				t.Errorf("%s: %d %.300s, want %d", c.name, a.Status, a.Body, c.status)
+			}
+			if n := e.stub.Counts().Total(); n != c.asked {
+				t.Errorf("%s: %d requests, want %d", c.name, n, c.asked)
+			}
 		}
 	})
 }

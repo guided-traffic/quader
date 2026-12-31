@@ -76,7 +76,7 @@ apk add hello=1.0-r0
 | Code | Means |
 |---|---|
 | `shadows_remote_package` | a remote member serves this name: a manager of the repository uploads it first |
-| `shadow_check_unavailable` | Quader could not learn whether a remote member serves this name: its upstream did not answer within 10 seconds, failed, or sent an index that does not verify. Nothing was stored. Upload again after the answer's `Retry-After`, or have a manager upload it. A named directory that keeps failing fails every try: a holder of `repositories:write-config` removes it, adds its key to **Upstream keys**, or names the tree's directories |
+| `shadow_check_unavailable` | Quader could not learn whether a remote member serves this name: its upstream was late, refused, or sent an index that does not verify; the answer says which. Nothing was stored. Upload again after the answer's `Retry-After`, or have a manager upload it. A named directory that keeps failing fails every try: a holder of `repositories:write-config` removes it, adds its key to **Upstream keys**, or names the tree's directories |
 
 **Upload package** on a local repository's page asks for the `.apk`, the **Directory**, what your hosts' line names after the repository's
 address (`v3.25/main`), and the **Architecture**; both hold your last upload's. A `noarch` package is uploaded into each architecture's

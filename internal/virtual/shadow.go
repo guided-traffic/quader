@@ -27,6 +27,8 @@ type ShadowOutcome struct {
 	// Undetermined is set when the write proceeds although a remote member could not be asked:
 	// the publish's audit event records `shadowCheck: undetermined`.
 	Undetermined bool
+	// Why is why a remote member could not be asked: failed where one of them failed, else late; what Err tells a refused writer.
+	Why Why
 	// Unasked is set when no remote is known to serve the name and one of them could be asked only by a replica that contacts upstreams
 	// (errs.ErrUpstreamElsewhere, the role api): the check decided nothing and counted nothing, whoever the caller is. Proceed is false,
 	// and the write belongs to a job.
@@ -50,7 +52,7 @@ type ShadowOutcome struct {
 // Err is the refusal of an outcome that does not proceed: 403 shadows_remote_package naming the
 // package and the virtual repositories the caller can read, with what a version of its own changes
 // for a name the repository holds only as copies, or 503 shadow_check_unavailable with
-// Retry-After, or errs.UpstreamElsewhere for a check that asked nobody (Unasked). It is nil for an outcome that proceeds.
+// the reason and Retry-After, naming no remote repository, or errs.UpstreamElsewhere for a check that asked nobody (Unasked). It is nil for an outcome that proceeds.
 func (o ShadowOutcome) Err(pkg string) error {
 	if o.Proceed {
 		return nil
@@ -60,7 +62,7 @@ func (o ShadowOutcome) Err(pkg string) error {
 	}
 	if o.Code == errs.CodeShadowCheckUnavailable {
 		return errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
-			"Whether a remote repository already serves the package "+pkg+" could not be determined; retry later.",
+			"Whether a remote repository already serves the package "+pkg+" could not be determined"+undeterminedBecause(o.Why),
 			errs.WithRetryAfter(o.RetryAfter))
 	}
 	detail := "Publishing the package " + pkg + " would replace a package that a remote repository serves for the clients of the virtual repositories that contain this repository; a holder of manage decides that, or claims the name first."
@@ -74,6 +76,18 @@ func (o ShadowOutcome) Err(pkg string) error {
 	}
 	return errs.E(errs.Forbidden, errs.CodeShadowsRemotePackage, detail,
 		errs.WithExtension("package", pkg), errs.WithExtension("virtualRepositories", o.Virtuals))
+}
+
+// undeterminedBecause ends the sentence of a refusal of a name that could not be checked.
+func undeterminedBecause(w Why) string {
+	switch w {
+	case WhyLate:
+		return ": a remote repository did not answer in time; retry later."
+	case WhyFailed:
+		return ": a remote repository refused the request, or its answer could not be used. Trying again does not help until that is mended: " +
+			"test the connection of the remote repositories. A holder of manage can publish the name, or claims it first."
+	}
+	return ": a remote repository gave no usable answer in time; retry later."
 }
 
 // NameServers answers the shadowing check for a format without a package document (R-REPO-048, Q-REPO-270): it asks the remote member
@@ -95,12 +109,13 @@ type NameServers interface {
 // HeldName is a package name a local member holds, with the path of the first file it holds of it, "" for none.
 type HeldName struct{ Name, Path string }
 
-// HeldAnswer is what a remote member answers for a held name. Late says of an undetermined one that an index set it needs was waited for in
-// vain or is held in doubt, so that the question asked again in a moment may be answered; Unread that the end of the asking came before the
-// name was read, while no set of its own was waited for.
+// HeldAnswer is what a remote member answers for a held name. Why says of an undetermined one why an index set it needs was not settled:
+// WhyLate where the question asked again in a moment may be answered, WhyFailed where one of its sets failed; Unread that the end of the
+// asking came before the name was read, while no set of its own was asked for in vain.
 type HeldAnswer struct {
-	Outcome      ProbeOutcome
-	Late, Unread bool
+	Outcome ProbeOutcome
+	Why     Why
+	Unread  bool
 }
 
 // HeldQuestion is the question of a configuration change to one pair of a virtual repository and a remote member (NameServers.Held).
@@ -116,6 +131,7 @@ type HeldQuestion interface {
 type shadowResult struct {
 	outcome ProbeOutcome
 	retry   time.Duration
+	why     Why
 	// unasked is set beside Undetermined when this replica contacts no upstream (errs.ErrUpstreamElsewhere).
 	unasked bool
 	err     error
@@ -203,6 +219,7 @@ func (r *Resolver) ShadowCheck(ctx context.Context, c Caller, local repository.R
 
 	var served, undetermined, unasked bool
 	var retry time.Duration
+	var why Why
 	for _, x := range remotes {
 		res := results[key(x)]
 		if res.err != nil {
@@ -213,7 +230,7 @@ func (r *Resolver) ShadowCheck(ctx context.Context, c Caller, local repository.R
 			served = true
 		case Undetermined:
 			undetermined, unasked = true, unasked || res.unasked
-			retry = max(retry, res.retry)
+			retry, why = max(retry, res.retry), max(why, res.why)
 		}
 	}
 	if unasked && !served {
@@ -241,7 +258,7 @@ func (r *Resolver) ShadowCheck(ctx context.Context, c Caller, local repository.R
 			out.Code, out.Outcome = errs.CodeShadowsRemotePackage, OutcomeRefused
 		}
 	default:
-		out.Undetermined = true
+		out.Undetermined, out.Why = true, why
 		if manage {
 			out.Proceed, out.Outcome = true, OutcomeUndeterminedAllowed
 		} else {
@@ -272,7 +289,7 @@ func (r *Resolver) serves(ctx context.Context, c Caller, x Exposure, name, docPa
 			}
 			return shadowResult{outcome: Undetermined, unasked: errs.IsUpstreamElsewhere(err)}
 		}
-		return shadowResult{outcome: pr.Outcome, retry: pr.RetryAfter}
+		return shadowResult{outcome: pr.Outcome, retry: pr.RetryAfter, why: pr.Why}
 	}
 	if r.o.Remotes == nil {
 		// Without the remote engine nothing can be asked, and an unreachable upstream fails closed.
@@ -311,7 +328,7 @@ func (r *Resolver) serves(ctx context.Context, c Caller, x Exposure, name, docPa
 		case pr.Outcome == Served:
 			return shadowResult{outcome: Served}
 		case pr.Outcome == Undetermined:
-			res.outcome, res.retry = Undetermined, max(res.retry, pr.RetryAfter)
+			res.outcome, res.retry, res.why = Undetermined, max(res.retry, pr.RetryAfter), max(res.why, pr.Why)
 		}
 	}
 	return res

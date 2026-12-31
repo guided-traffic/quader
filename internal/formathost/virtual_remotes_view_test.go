@@ -97,3 +97,7 @@ func TestR_ARCH_001_VirtualRemotesOverAReadOnlyView(t *testing.T) {
 		}
 	})
 }
+
+func (*viewOnly) StoredIndex(context.Context, int64, []string) (string, bool, error) {
+	return "", false, nil
+}

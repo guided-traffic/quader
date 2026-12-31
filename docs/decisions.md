@@ -23632,10 +23632,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-448 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+450 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 448 questions</summary>
+<summary>Q-REPO: 450 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24087,6 +24087,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-131470](spec/repositories-and-proxy.md#q-repo-131470--the-question-of-a-change-that-shadows-has-one-wording-for-every-configuration-change) | The question of a change that shadows has one wording for every configuration change | Decided by the development agent on 2026-12-31 (package SRF-SHADOWADDRESSUPSTREAM-1) | (a) One wording that holds for all: after saving, a local package answers first for these names, before a package of the same name from another repository | — |
 | [Q-REPO-142090](spec/repositories-and-proxy.md#q-repo-142090--the-check-of-a-change-that-enables-a-remote-has-its-index-read-while-it-is-disabled) | The check of a change that enables a remote has its index read while it is disabled | Decided by the development agent on 2026-12-31 (package SRF-SHADOWFILLDISABLED-1) | (a), for 15 minutes from each try, which is longer than any of the four fills may run. | — |
 | [Q-REPO-142110](spec/repositories-and-proxy.md#q-repo-142110--a-part-far-into-a-file-follows-a-fetch-on-another-replica-that-moves-unpaced) | A part far into a file follows a fetch on another replica that moves unpaced | Decided by the development agent on 2026-12-31 | (a) of each table. | — |
+| [Q-REPO-153590](spec/repositories-and-proxy.md#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream) | A folder the upstream refuses counts as missing only with a later read of the same upstream | Decided by the development agent on 2026-12-31 (package SRF-SHADOWFORBIDDEN-1) | (a) A directory of which every index is `404`, `410` or `403` is missing if the remote, with the credential it has now, reads an index of this upstream after the directory's last `403` and the index refused last is refused again | — |
+| [Q-REPO-153600](spec/repositories-and-proxy.md#q-repo-153600--a-name-that-is-not-checked-says-whether-its-remote-member-was-late-or-failed) | A name that is not checked says whether its remote member was late or failed | Decided by the development agent on 2026-12-31 (package SRF-SHADOWFORBIDDEN-1) | (b) Late and failed told apart, and "no usable answer in time" where a job reads the index | — |
 
 </details>
 

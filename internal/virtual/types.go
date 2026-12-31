@@ -379,14 +379,30 @@ const (
 	Undetermined
 )
 
-// ProbeResult is the outcome of a probe with, for Undetermined, how long to wait.
+// Why is why a remote member's answer to the shadowing check is undetermined (Q-REPO-153600).
+type Why uint8
+
+// The reasons. A failed one outranks a late one where a question has both: another try does not help then.
+const (
+	// WhyUnknown: a failure of Quader's own, or nothing says it.
+	WhyUnknown Why = iota
+	// WhyLate: the upstream gave no answer in time or asked for patience; a later try may be answered.
+	WhyLate
+	// WhyFailed: the upstream refused the request, or its answer could not be used.
+	WhyFailed
+)
+
+// ProbeResult is the outcome of a probe with, for Undetermined, how long to wait and why it is, and whether the upstream refused the
+// path: a 403 without a Retry-After.
 type ProbeResult struct {
 	Outcome    ProbeOutcome
 	RetryAfter time.Duration
+	Why        Why
+	Refused    bool
 }
 
 // Remotes is what the virtual engine asks of the remote engine (plan section 3.4: Cached,
-// Metadata, EntryState, Probe, CachedArtifacts). Each call is made on behalf of a caller, and none of
+// Metadata, EntryState, Probe, StoredIndex, CachedArtifacts). Each call is made on behalf of a caller, and none of
 // them stores a negative entry for a shadowing probe.
 type Remotes interface {
 	// Cached reports whether the path is stored in the cache of the remote member (an artifact
@@ -403,6 +419,9 @@ type Remotes interface {
 	// Probe is R-REPO-048 steps 3 to 5 for a path with nothing stored: offline is NotServed, an
 	// open circuit is Undetermined, else one GET through the fetch client, storing nothing.
 	Probe(ctx context.Context, rc RemoteCall) (ProbeResult, error)
+	// StoredIndex is the path of a stored metadata document of a remote member whose last segment is one of names, the one the upstream
+	// confirmed last and none it deleted: what a check asks the upstream for to see that the member reads it. ok is false for none.
+	StoredIndex(ctx context.Context, repoID int64, names []string) (path string, ok bool, err error)
 	// CachedArtifacts lists the cached artifact paths below a prefix.
 	CachedArtifacts(ctx context.Context, repoID int64, prefix string) ([]string, error)
 }

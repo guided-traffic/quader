@@ -919,6 +919,7 @@ Built (2026-12-17, package APK-5): `serveVirtualPackage` of [virtual.go](../../.
 |---|---|
 | one is there | the remote fetches, verifies and stores it as for a client (R-APK-015, R-APK-016) |
 | `404` or `410` for all three | the upstream has no such directory; remembered by the replica for `notFoundTtlSeconds` (Q-REPO-8170) |
+| `404`, `410` or `403` without `Retry-After` for all three, one `403` at least | the upstream has no such directory if the remote reads another index of it afterwards and the file refused last is refused again after that ([Q-REPO-153590](../repositories-and-proxy.md#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream)); else undetermined |
 | anything else, an index that does not verify or read, or no end within 10 s | undetermined: `503 shadow_check_unavailable` without `manage`; the directory is asked for again after the answer's `Retry-After`, a minute at most ([Q-REPO-8240](../repositories-and-proxy.md#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named)) |
 
   Once every directory is settled the names of the stored indexes decide. A remote at another address than a preset's that names no
@@ -3183,7 +3184,8 @@ Component: the shadowing check (R-APK-019, Q-APK-8190,
 [Q-REPO-8240](../repositories-and-proxy.md#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named)).
 Subject: a first publish of a name, or a restore from the trash can of its first version, by a caller with `deploy` and without `manage`
 into a local member that stands beside a remote member, where the upstream's answer for one of the directories the remote names, or for the
-upload's own, is neither an index the remote verifies and reads nor `404` or `410`. Live with APK-5. Every first publish beside the remote
+upload's own, is neither an index the remote verifies and reads nor `404` or `410` nor a `403` with the proof of
+[Q-REPO-153590](../repositories-and-proxy.md#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream). Live with APK-5. Every first publish beside the remote
 has the named directories read, so one of them that stays unsettled makes each first publish of a name that no stored index lists and that
 the remote's delivery rules deliver `503 shadow_check_unavailable`, at every try and whichever directory it goes to. A restore is skipped
 with the same code and its entries stay in the trash can. The package is not stored, and no name the remote delivers passes uncompared. A
@@ -3191,7 +3193,8 @@ holder of `manage` uploads the name, or claims it, and later versions of a name 
 `notFoundTtlSeconds: 0` no absence is noted (Q-REPO-8170): every first publish then asks again for each named directory the upstream lacks,
 and is undetermined where they are not all answered within the check's 10 s. What makes it real: a named directory whose index no key of
 `apk.upstreamKeys` verifies (a release signed with another key than the remote holds) or whose index is larger than Quader reads; an
-upstream that answers `401` or `403`, not `404`, for a directory it lacks, which at an address of no preset can be both default directories.
+upstream that answers `401` for a directory, or `403` while the remote reads none of its indexes, as at an address of no preset whose tree
+has neither default directory.
 What would end it: a holder of `repositories:write-config` takes the directory out of `apk.mirror.directories`, adds its key to
 `apk.upstreamKeys`, or names the directories the tree has.
 

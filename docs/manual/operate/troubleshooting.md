@@ -61,7 +61,7 @@ client that shows the server's message shows the ID.
 | `upstream_assumed_offline`, `upstream_rate_limited` | The upstream is down, or limits Quader | Wait `Retry-After` |
 | `fetch_queue_timeout` | Every fetch slot, or your share of them, stayed busy, as the message says | Wait `Retry-After`; if it stays, raise the remote's `limits.maxConcurrentFetches` if the upstream allows (a remote gets at most a quarter of `proxy.max_concurrent_fetches` per replica) or, for your share, `proxy.max_caller_fetch_percent` |
 | `upstream_paced` | The remote's requests per minute to its upstream are used up; nothing was fetched | Wait `Retry-After`. If it stays, raise the remote's **Requests to the upstream per minute, at most** as far as the upstream allows |
-| `shadow_check_unavailable` | Whether a remote serves the name could not be learned; nothing was stored | Retry later |
+| `shadow_check_unavailable` | Unclear whether a remote serves the name; nothing stored | Retry later; if it refused, test its connection |
 | `vulnerability_data_unavailable` | The ecosystem's advisory data is not imported yet | Wait for the first import |
 | `malware_check_pending`, `signature_check_pending` | The artifact is still being checked | [Below](#a-download-is-refused) |
 | `provider_unavailable` | Browser sign-in cannot start now; tokens keep working | Retry; check the identity provider |

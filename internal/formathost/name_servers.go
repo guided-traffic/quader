@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
-	"slices"
 	"sync"
 	"time"
 
@@ -240,7 +239,8 @@ type heldName struct {
 }
 
 // Held implements [virtual.NameServers] for a format whose indexes stand beside its packages. A read that fails, or that ctx ends, leaves
-// its name without a set, and Ask reads it again. A set the replica holds in doubt is not one to ask.
+// its name without a set, and Ask reads it again. A set the replica holds in doubt is not one to ask, except a refused one that
+// has no proof yet (setDoubt).
 func (n nameServers) Held(ctx context.Context, x virtual.Exposure, names []virtual.HeldName) virtual.HeldQuestion {
 	h := &heldQuestion{n: n, ns: n.of(formats.ID(x.Remote.Format)), ix: n.indexer(x.Remote), x: x, names: make([]heldName, len(names))}
 	q := n.query(x)
@@ -269,7 +269,7 @@ func (n nameServers) Held(ctx context.Context, x virtual.Exposure, names []virtu
 	for _, hn := range h.names {
 		for _, set := range hn.left {
 			k := keyOfSet(x.Remote, set)
-			if _, noted := n.upstream.noted(k); !noted && !seen[k] {
+			if a, noted := n.upstream.noted(x.Remote, set); (!noted || !a.refusedAt.IsZero()) && !seen[k] {
 				h.sets = append(h.sets, set)
 			}
 			seen[k] = true
@@ -283,27 +283,31 @@ func (h *heldQuestion) Sets() int { return len(h.sets) }
 
 // Ask implements [virtual.HeldQuestion]. The sets are asked as a publish's are (nameIndexes.settle), and what the upstream lacks is
 // remembered for all names of the pair. Then each name is read once (look), for which a part of the time is kept; no set is asked for a
-// second time. A name the reading does not reach is late where a set of its own is, else unread.
+// second time. A name the reading does not reach is late or failed where a set of its own is, else unread.
 func (h *heldQuestion) Ask(ctx context.Context, most int, end time.Time) []virtual.HeldAnswer {
-	absent, waits := map[setKey]bool{}, map[setKey]time.Duration{}
+	absent, waits := map[setKey]bool{}, map[setKey]setAnswer{}
 	// Asking until a time that has passed would hold every set without a request.
 	if sets := h.sets[:min(most, len(h.sets))]; len(sets) > 0 && time.Now().Before(end) {
 		// A failure that is no answer of the upstream, a replica that contacts none, leaves its sets open.
 		waits, _ = h.n.upstream.settle(ctx, h.x, sets, end.Add(-time.Until(end)/heldReadShare), absent)
 	}
-	// late reports whether one of the sets was waited for in vain or is held in doubt.
-	late := func(sets [][]formats.Path) bool {
-		return slices.ContainsFunc(sets, func(set []formats.Path) bool {
-			k := keyOfSet(h.x.Remote, set)
-			_, waited := waits[k]
-			a, noted := h.n.upstream.noted(k)
-			return waited || noted && a.outcome == virtual.Undetermined
-		})
+	// why says whether one of the sets was asked for in vain or is held in doubt, and why: failed where one of them failed, else late.
+	why := func(sets [][]formats.Path) (why virtual.Why, open bool) {
+		for _, set := range sets {
+			a, asked := waits[keyOfSet(h.x.Remote, set)]
+			if !asked {
+				a, asked = h.n.upstream.noted(h.x.Remote, set)
+			}
+			if asked && a.outcome == virtual.Undetermined {
+				why, open = max(why, a.why), true
+			}
+		}
+		return why, open
 	}
 	out := make([]virtual.HeldAnswer, len(h.names))
 	for i, hn := range h.names { // what holds for a name the reading does not reach
-		out[i] = virtual.HeldAnswer{Outcome: virtual.Undetermined, Late: late(hn.left)}
-		out[i].Unread = !out[i].Late
+		w, open := why(hn.left)
+		out[i] = virtual.HeldAnswer{Outcome: virtual.Undetermined, Why: w, Unread: !open}
 	}
 	reading, stop := context.WithDeadline(ctx, end)
 	defer stop()
@@ -322,7 +326,8 @@ func (h *heldQuestion) Ask(ctx context.Context, most int, end time.Time) []virtu
 		if outcome == virtual.NotServed && hn.q.Path == "" && !hn.q.Offline {
 			outcome = virtual.Undetermined // no file says which directory to compare the name with
 		}
-		out[i] = virtual.HeldAnswer{Outcome: outcome, Late: late(left)}
+		w, _ := why(left)
+		out[i] = virtual.HeldAnswer{Outcome: outcome, Why: w}
 	})
 	return out
 }

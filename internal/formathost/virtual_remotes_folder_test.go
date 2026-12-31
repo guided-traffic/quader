@@ -112,3 +112,7 @@ func (storedEngine) Metadata(context.Context, proxy.Request) (*proxy.Document, e
 func (storedEngine) Probe(context.Context, proxy.Remote, string, proxy.Adapter) (proxy.ProbeResult, error) {
 	panic("the stored state probed the upstream")
 }
+
+func (*storedEntries) StoredIndex(context.Context, int64, []string) (string, bool, error) {
+	return "", false, nil
+}

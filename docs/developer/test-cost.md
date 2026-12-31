@@ -11995,3 +11995,17 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `cleanup` | one step in `TestR_CUR_016_TheRemovalGoesByWhatIsStored`: two runs of the clean-up, one while deletions are paused | below 0.1 s | none more | none measurable |
 
 No client and no end-to-end case. With 25 formats the same.
+
+## 723. What a refused folder and the reason of an unchecked name add (SRF-SHADOWFORBIDDEN-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_REPO_048_AProbeThatDecidesNothingSaysWhy`: what a probe met, one row each | 0.7 s with race | seventeen requests without content at a stub on loopback | the unit leg 0.7 s |
+| Unit, `internal/formathost` | `TestR_REPO_048_AnAbsenceIsKeptFileByFile`, `TestR_REPO_048_ARefusedDirectoryIsMissingOnlyWithAProof` (a fake clock), `TestR_REPO_048_TheCheckGetsTheReasonOfAProbe` and two subtests of the name servers | 0.02 s | none | none measurable |
+| Unit, `internal/virtual`, `internal/repository` | rows for the reasons in three tests | below 0.01 s | none | none |
+| Unit, `web` | one case of the dialog's spec, two dialog states in English and German | 0.1 s, 7 s with the pictures' browser | none | the leg of the dialog states about 4 s |
+| Integration, `condavirtual` | a subtest: three first uploads beside a channel that answers `403` for what it lacks | 0.5 s | three packages below a kilobyte, a channel of two | the integration leg 0.5 s |
+
+With 25 formats the same: the reasons and the proof know no format.

@@ -263,6 +263,21 @@ SELECT path
  ORDER BY path
  LIMIT sqlc.arg(max_rows)::int;
 
+-- name: ProxyStoredIndex :one
+-- The metadata document of one repository that the upstream confirmed last among those whose last path segment is one of names, without
+-- one that is marked gone: what the shadowing check asks the upstream for to see that the repository reads it (R-REPO-048). It looks at
+-- the 1,000 documents used last, which the index of the unused documents serves whatever the repository stores.
+SELECT path
+  FROM (SELECT path, validated_at, upstream_gone_at
+          FROM remote_cache_entries
+         WHERE repo_id = sqlc.arg(repo_id)::bigint AND kind = 'metadata'
+         ORDER BY last_used_at DESC
+         LIMIT 1000) AS used
+ WHERE upstream_gone_at IS NULL
+   AND regexp_replace(path, '^.*/', '') = ANY (sqlc.arg(names)::text[])
+ ORDER BY validated_at DESC, path
+ LIMIT 1;
+
 -- name: ProxyCircuitLoad :many
 -- The state of a repository's circuit. open_remaining_us is how long it stays open
 -- on the database clock (0 when closed or past), so a replica converts it to its own

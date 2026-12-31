@@ -18,16 +18,17 @@ import (
 
 // shadowRefusal is the body of a 409 shadowing_unconfirmed.
 type shadowRefusal struct {
-	Code          string   `json:"code"`
-	Shadowed      []string `json:"shadowed"`
-	Unchecked     []string `json:"unchecked"`
-	UncheckedLate int      `json:"uncheckedLate"`
-	Confirmation  string   `json:"confirmation"`
+	Code         string   `json:"code"`
+	Shadowed     []string `json:"shadowed"`
+	Unchecked    []string `json:"unchecked"`
+	Late         int      `json:"uncheckedLate"`
+	Unsettled    int      `json:"uncheckedUnsettled"`
+	Confirmation string   `json:"confirmation"`
 }
 
 // TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent: a remote member is added beside a local one while its upstream does not
 // answer. The change is answered with 409 shadowing_unconfirmed inside the handler's bound, the names without an answer unchecked and
-// counted as late, and the same change with the confirmation is stored (R-REPO-048 "Configuration changes", Q-REPO-45760), also when
+// counted, a package document as late, an index a job reads as unsettled, and the same change with the confirmation is stored (R-REPO-048 "Configuration changes", Q-REPO-45760), also when
 // the upstream leaves another of the listed names without an answer by then (Q-REPO-53370).
 // Integration tier: one replica of the whole server with a handler's bound of 10 s, two charts and two npm packages of about 200 bytes,
 // 10 s. The asking takes half of what the first run of the write left, and the second run and the answer have the other half, 5 s, for what
@@ -89,7 +90,8 @@ func TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent(t *testing.T) {
 		return st.For(t).Do(r, http.MethodPatch, "/api/v1/projects/"+testenv.DefaultProject+"/repositories/"+format+"-all"+query, token,
 			[]byte(`{"virtual":{"members":["`+format+`-local","`+format+`-remote"]}}`), "Content-Type", "application/merge-patch+json", "If-Match", "*")
 	}
-	refused := func(t *testing.T, format string, shadowed, unchecked []string) string {
+	// refused holds the refusal to late and unsettled names, which are the unchecked ones.
+	refused := func(t *testing.T, format string, shadowed, unchecked []string, late, unsettled int) string {
 		t.Helper()
 		a := change(t, format, "")
 		var got shadowRefusal
@@ -97,8 +99,9 @@ func TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent(t *testing.T) {
 			t.Fatal(err)
 		}
 		if a.Status != http.StatusConflict || got.Code != "shadowing_unconfirmed" || !slices.Equal(got.Shadowed, shadowed) ||
-			!slices.Equal(got.Unchecked, unchecked) || got.UncheckedLate != len(unchecked) {
-			t.Fatalf("the change: %d %s, want 409 shadowing_unconfirmed with %v shadowed and %v unchecked and late", a.Status, a.Body, shadowed, unchecked)
+			!slices.Equal(got.Unchecked, unchecked) || got.Late != late || got.Unsettled != unsettled {
+			t.Fatalf("the change: %d %s, want 409 shadowing_unconfirmed with %v shadowed and %v unchecked, %d late and %d unsettled",
+				a.Status, a.Body, shadowed, unchecked, late, unsettled)
 		}
 		return got.Confirmation
 	}
@@ -114,12 +117,12 @@ func TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent(t *testing.T) {
 	t.Run("a silent upstream", func(t *testing.T) {
 		t.Run("an index without an answer", func(t *testing.T) {
 			t.Parallel()
-			stored(t, "helm", refused(t, "helm", []string{}, names))
+			stored(t, "helm", refused(t, "helm", []string{}, names, 0, len(names)))
 		})
 		t.Run("another name without an answer when it is confirmed", func(t *testing.T) {
 			t.Parallel()
 			st := st.For(t)
-			confirmation := refused(t, "npm", names[1:], names[:1])
+			confirmation := refused(t, "npm", names[1:], names[:1], 1, 0)
 			unanswered.Store(names[1])
 			stored(t, "npm", confirmation)
 			// The events are of the storing request's own check: acme-app is served now, acme-db unchecked.

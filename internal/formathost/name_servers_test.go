@@ -114,6 +114,8 @@ func TestR_REPO_048_TheCheckWaitsForTheFillOfAnUnreadIndex(t *testing.T) {
 type dirNameServer struct {
 	dirs  []string
 	lists map[string]bool
+	// files are the indexes of a directory in the order they are asked, v2 and v3 unless set.
+	files []string
 	// between runs once, after the first read of what is stored.
 	between func()
 	mu      sync.Mutex
@@ -154,7 +156,14 @@ func (s *dirNameServer) unread(q formats.NameQuery) [][]formats.Path {
 	var sets [][]formats.Path
 	for _, d := range append([]string{q.Path}, s.dirs...) {
 		if !s.stored[d] {
-			sets = append(sets, []formats.Path{{Path: d + "/v2"}, {Path: d + "/v3"}})
+			var set []formats.Path
+			for _, f := range s.files {
+				set = append(set, formats.Path{Path: d + "/" + f})
+			}
+			if set == nil {
+				set = []formats.Path{{Path: d + "/v2"}, {Path: d + "/v3"}}
+			}
+			sets = append(sets, set)
 		}
 	}
 	return sets
@@ -179,6 +188,15 @@ type dirUpstream struct {
 	refused map[string]bool
 	probe   func(ctx context.Context) error
 	fetch   error
+	// forbids are the paths answered 403, those in once at the first request alone; why is the reason of the other undetermined answers, late
+	// unless set; took is how long an answer takes.
+	forbids map[string]bool
+	once    map[string]bool
+	why     map[string]virtual.Why
+	took    map[string]time.Duration
+	// index is the path of an index the remote stores, "" for none; indexNames are the names it was asked for by.
+	index      string
+	indexNames []string
 	// unseen says that the format's rows do not hold what a fetch stored.
 	unseen bool
 
@@ -197,6 +215,7 @@ func (u *dirUpstream) Cached(_ context.Context, c virtual.RemoteCall) (bool, err
 
 func (u *dirUpstream) Probe(ctx context.Context, c virtual.RemoteCall) (virtual.ProbeResult, error) {
 	u.mu.Lock()
+	again := slices.ContainsFunc(u.probed, func(p virtual.RemoteCall) bool { return p.Path == c.Path })
 	u.probed = append(u.probed, c)
 	u.mu.Unlock()
 	if u.probe != nil {
@@ -204,7 +223,26 @@ func (u *dirUpstream) Probe(ctx context.Context, c virtual.RemoteCall) (virtual.
 			return virtual.ProbeResult{}, err
 		}
 	}
-	return virtual.ProbeResult{Outcome: u.has[c.Path], RetryAfter: u.retry[c.Path]}, nil
+	select {
+	case <-time.After(u.took[c.Path]):
+	case <-ctx.Done():
+		return virtual.ProbeResult{Outcome: virtual.Undetermined}, nil
+	}
+	r := virtual.ProbeResult{Outcome: u.has[c.Path], RetryAfter: u.retry[c.Path]}
+	switch {
+	case u.forbids[c.Path] && (!again || !u.once[c.Path]):
+		r = virtual.ProbeResult{Outcome: virtual.Undetermined, Refused: true, Why: virtual.WhyFailed}
+	case r.Outcome == virtual.Undetermined:
+		r.Why = max(u.why[c.Path], virtual.WhyLate)
+	}
+	return r, nil
+}
+
+func (u *dirUpstream) StoredIndex(_ context.Context, _ int64, names []string) (string, bool, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.indexNames = names
+	return u.index, u.index != "", nil
 }
 
 func (u *dirUpstream) Metadata(ctx context.Context, c virtual.RemoteCall) (*virtual.RemoteDoc, error) {
@@ -557,7 +595,7 @@ func (stuckNames) ServesName(ctx context.Context, _ formats.Host, _ formats.Name
 // data.
 func TestR_REPO_048_AConfigurationChangeHasTheDirectoriesOfHeldNamesRead(t *testing.T) {
 	const served, not, open = virtual.Served, virtual.NotServed, virtual.Undetermined
-	late, unread := virtual.HeldAnswer{Outcome: open, Late: true}, virtual.HeldAnswer{Outcome: open, Unread: true}
+	late, unread := virtual.HeldAnswer{Outcome: open, Why: virtual.WhyLate}, virtual.HeldAnswer{Outcome: open, Unread: true}
 	// The upstream has a and c, lacks b; a lists a-7, c lists b-3. Every publish has to have read c as well.
 	upstream := func() *dirUpstream {
 		return &dirUpstream{
@@ -622,6 +660,37 @@ func TestR_REPO_048_AConfigurationChangeHasTheDirectoriesOfHeldNamesRead(t *test
 		n, x := servers(t, u, nil), dirExposure(t, 1, 600)
 		ask(t, n, u, x, names("a/a-1", "b/b-1", "b/b-3"), 50, 10*time.Second, 3, 4, late, of(not), of(served))
 		ask(t, n, u, x, names("a/a-1", "b/b-1"), 50, 10*time.Second, 0, 0, late, of(not)) // held in doubt
+	})
+	run("a directory the upstream refuses", func(t *testing.T) {
+		failed, u := virtual.HeldAnswer{Outcome: open, Why: virtual.WhyFailed}, upstream()
+		u.s.dirs, u.forbids = nil, map[string]bool{"a/v2": true, "a/v3": true}
+		n, x := servers(t, u, nil), dirExposure(t, 1, 600)
+		ask(t, n, u, x, names("a/a-1", "b/b-1"), 50, 10*time.Second, 2, 4, failed, of(not)) // no index was read, none is stored
+		ask(t, n, u, x, names("a/a-1", "b/b-1"), 50, 10*time.Second, 0, 0, failed, of(not)) // the hold keeps the reason
+		time.Sleep(nameServersRetry)
+		u.index = "c/v2"
+		ask(t, n, u, x, names("a/a-1"), 50, 10*time.Second, 1, 4, of(not))
+	})
+	run("a directory whose proof is out", func(t *testing.T) {
+		u := upstream()
+		u.s.dirs, u.forbids, u.index = nil, map[string]bool{"a/v2": true, "a/v3": true}, "c/v2"
+		u.took = map[string]time.Duration{"c/v2": 2 * time.Second}
+		n, x := servers(t, u, nil), dirExposure(t, 1, 600)
+		first := make(chan []virtual.HeldAnswer)
+		go func() {
+			first <- n.Held(t.Context(), x, names("a/a-1")).Ask(t.Context(), 50, time.Now().Add(10*time.Second))
+		}()
+		time.Sleep(time.Second)
+		ask(t, n, u, x, names("a/a-1"), 50, 10*time.Second, 1, 3, of(not)) // the proofs of both, and no index of a before them
+		if got := <-first; !slices.Equal(got, []virtual.HeldAnswer{of(not)}) {
+			t.Errorf("the change that asked first got %v", got)
+		}
+	})
+	run("one directory late and one refused", func(t *testing.T) {
+		u := upstream()
+		u.s.dirs, u.has["b/v2"], u.why = []string{"a", "b"}, open, map[string]virtual.Why{"a/v2": virtual.WhyFailed}
+		u.has["a/v2"] = open
+		ask(t, servers(t, u, nil), u, dirExposure(t, 1, 600), names("a/a-1"), 50, 10*time.Second, 2, 2, virtual.HeldAnswer{Outcome: open, Why: virtual.WhyFailed})
 	})
 	run("a directory without an answer until the end", func(t *testing.T) {
 		u := upstream()

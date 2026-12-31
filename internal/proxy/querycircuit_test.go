@@ -35,6 +35,8 @@ type queryWorld struct {
 	rem Remote
 	run *countingRunner
 	now time.Time
+	// clients makes a client of other settings.
+	clients *upstream.Clients
 }
 
 func newQueryWorld(t *testing.T, h http.HandlerFunc, mutate ...func(*repository.RemoteSettings)) *queryWorld {
@@ -68,7 +70,7 @@ func newQueryWorld(t *testing.T, h http.HandlerFunc, mutate ...func(*repository.
 		t.Fatal(err)
 	}
 	t.Cleanup(cl.Close)
-	w := &queryWorld{run: &countingRunner{}, now: time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)}
+	w := &queryWorld{run: &countingRunner{}, clients: clients, now: time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)}
 	w.e, err = newEngine(Options{Runner: w.run, Items: noItems{}, Caches: reg, Clients: staticClients{cl}, Config: pcfg, Now: func() time.Time { return w.now }}, false)
 	if err != nil {
 		t.Fatal(err)

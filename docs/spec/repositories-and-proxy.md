@@ -2161,10 +2161,16 @@ none (`NameIndexer`, [ADR-945](../decisions.md#adr-945--a-name-server-names-ever
 ADR-940): apk the sets of the published path's directory and of the directories R names (R-APK-019), Conda those of `noarch`, of the
 platforms Quader knows and of the published path's subdir. The check asks the upstream for each such set itself, within the same 10 s and
 four sets at a time: step 5's probe of each index of the set in turn, which names no package, stores nothing and reads no negative entry;
-the first that is there is fetched and stored through R as the system's fill, with R's verification, bounds and charges. Then the rows are
-read once more, and they decide. A set of which the upstream has no index adds nothing to compare; the replica that asked remembers it for
-R's `notFoundTtlSeconds`, in its own memory and for R's configuration as it stands, and first publishes that need the same set at the same
-time share its requests
+the first that is there is fetched and stored through R as the system's fill, with R's verification, bounds and charges. A `403` without
+`Retry-After` does not end the asking of a set: the next index is asked. A set of which every index is `404`, `410` or `403` is one the
+upstream lacks if R reads the upstream with the same credential after the asking's last `403`, by another set's index or else by one probe
+of an index R stores that is answered `2xx`, and the set's index refused last is refused again when it is asked once more after that read
+([Q-REPO-153590](#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream)).
+Every other answer to that request leaves the set undetermined, nothing is remembered, and the next asking starts the set anew.
+Without that proof, at a `401` and at a `403` with `Retry-After` the set is undetermined. Then the rows are read once more, and they decide.
+A set of which the upstream has no index adds nothing to compare; the replica that asked remembers each `404` and `410` by its file, and a
+set settled by the proof as a whole, for R's `notFoundTtlSeconds`, in its own memory and for R's configuration as it stands, and first
+publishes that need the same set at the same time share its requests
 ([Q-REPO-8170](#q-repo-8170--the-check-asks-for-a-directorys-indexes-once-shares-the-requests-and-remembers-a-directory-the-upstream-lacks)).
 "Not served" is answered only on a reading that stayed the same: the sets a format names are read before its rows and, where the answer
 rests on them, once more after the rows; where the two differ, sets and rows are read once more, and a second difference is undetermined.
@@ -2217,7 +2223,9 @@ The role `api` probes nothing: where no stored state shows that a remote serves 
   `lodash` (or `@acme/*`) on `npm-patches`, after which a release job holding only `deploy`
   publishes there.
 - The error body names the package and the virtual repositories in which the publish would shadow a
-  remote package, limited to those the caller holds `read` on. It never names remote members.
+  remote package, limited to those the caller holds `read` on. It never names remote members. The `503`
+  says whether a remote repository was late or refused the request, or gave an answer that could not be used; for Debian, Helm, RPM and CRAN,
+  whose index a job reads, it says that no usable answer came in time ([Q-REPO-153600](#q-repo-153600--a-name-that-is-not-checked-says-whether-its-remote-member-was-late-or-failed)).
 - The check reads L's committed versions and claims before the commit transaction and needs no
   lock. A concurrent first publish of the same name can at worst make the check run once more than
   needed; an uncommitted publish never causes it to be skipped.
@@ -2291,10 +2299,10 @@ sequenceDiagram
   |---|---|---|
   | Reads of what Quader stores | 10,000 (remote member, name) pairs: a stored document, or the index a `NameServer` answers from | unchecked |
   | Probes, 8 names or pairs (V, R) at once | 50: one per name of a format with a package document, one per pair whose index R has not read, waited for once for all its names, and one per index set a format whose indexes stand beside the packages has asked of an upstream: each index of the set is probed in turn and the first one found is fetched, four sets of a pair at a time | unchecked |
-  | Time of the asking, from the first question, over all runs of the write | 10 s, at most half of what `api.handler_timeout` leaves the request | unchecked, and **late** where a remote member was waited for on the name's account |
+  | Time of the asking, from the first question, over all runs of the write | 10 s, at most half of what `api.handler_timeout` leaves the request | unchecked, and **late** where a remote member was waited for on the name's account, **unsettled** where a job was to read its index |
 
-  An undetermined probe and a replica without the remote engine (role `api`) are unchecked too. A name nothing got to before the time ended,
-  by Quader's own reading or because its probe was not started, is unchecked and not late, also beside a late one: `detail` says that Quader
+  A replica without the remote engine (role `api`) leaves its names unchecked too, and an undetermined probe does, late or **failed** by what
+  it met. A name nothing got to before the time ended, by Quader's own reading or because its probe was not started, has none of these reasons: `detail` says that Quader
   did not get to all of the names in time, and offers no other try for them. A batch whose earlier entry was refused asks nothing: it
   answers the refusals so far. A remote member's silence never fails the change, and a probe the bound ends counts toward no circuit. Each
   question is asked once per change; the write runs again with the answers, at most three times, and a name another write adds meanwhile is
@@ -2304,7 +2312,7 @@ sequenceDiagram
   each held name with the path of the first file the local member holds of it. What R stores answers first. For the names that
   leaves open, the index sets their paths name and of which R stores none are asked of R's upstream, once per pair (V, R); then the rows
   decide. A name is not served where every set its path names is stored or missing upstream and no row lists it; it is unchecked where one
-  of them was not settled, and late where that set was waited for or the replica holds it in doubt. An index that is found is stored through
+  of them was not settled, late or failed as that set's answer was, also where the replica holds it in doubt. An index that is found is stored through
   R as the system's fill, also where the change is then not confirmed.
 - R is asked as it is stored, switched on: with its stored address, credentials and format settings, for a package's document, for the
   index a name server reads and for index sets alike ([Q-REPO-8370](#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)).
@@ -2315,7 +2323,7 @@ sequenceDiagram
   write that enables it. Where the format's name server holds no index of it (CRAN, Debian, Helm, RPM), the fill the check queues reads
   the upstream while the remote is disabled, for the configuration version that is stored; a fill may begin until 15 minutes after the last
   try of the write and runs to its end ([Q-REPO-142090](#q-repo-142090--the-check-of-a-change-that-enables-a-remote-has-its-index-read-while-it-is-disabled)).
-  A try that ends before the index is read lists the names as late; one sent after it compares them. A client's request to the
+  A try that ends before the index is read lists the names as unsettled; one sent after it compares them. A client's request to the
   remote answers 404 `repository_disabled` until it is enabled.
 - Another address counts the remote as new: every name a local member serves in front of it is asked about again, whatever decided it
   before, and no confirmation given before covers it, since the address is part of what a value counts for.
@@ -2324,7 +2332,8 @@ sequenceDiagram
   address, and its names are compared at that try or a later one.
 - A change with names that shadow or are unchecked answers `409 shadowing_unconfirmed`, stores nothing, and lists them in
   `shadowed` and `unchecked` (every name, each list sorted), `uncheckedLate`, how many of the unchecked names are late,
-  `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes its upstream settings or writes a
+  `uncheckedFailed`, how many belong to a remote member that refused the request or whose answer could not be used, `uncheckedUnsettled`,
+  how many to one whose index a job had not read in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes its upstream settings or writes a
   credential value for it, and `confirmation`, one opaque string. Sent again with `confirmShadowing=<confirmation>` it is stored, and each name records `repository.remote_package_shadowed` in its transaction, with the
   pairs and `change`, the repository whose configuration or claims changed, or the well-known repository switched on. The decision is
   the caller's, who may make the change: `repositories:write-config`, which a project's Owner holds there
@@ -2345,7 +2354,9 @@ sequenceDiagram
   member, another address or in another virtual repository is asked about, also where another name of the value was shown in front of it. The audit records what the storing request's own check
   found. The dialog of the screens lists every name of both lists, each in a bounded box that
   scrolls (R-UI-215), with the count in its heading; where names are late it adds "A remote repository did not answer in time. Cancel and
-  try again in a moment: these names may be checked then." Where names are unchecked for unsaved upstream settings it adds "This save
+  try again in a moment: these names may be checked then." Where names failed it adds "A remote repository refused the request, or its answer
+  could not be used. Trying again does not help: test the connection of the remote repositories first.", where names are unsettled "A
+  remote repository gave no usable answer in time." Where names are unchecked for unsaved upstream settings it adds "This save
   changes the repository's upstream settings, and an upstream is asked only with settings that are stored. To have these names asked about
   first: cancel, disable the repository, save, then enable it.", and for a registry under **Upstream registries** the same with its switch.
   The answer's `detail` and the dialog say what answers for the names:
@@ -18223,8 +18234,8 @@ What the holder says:
 ### Q-REPO-8170 · The check asks for a directory's indexes once, shares the requests and remembers a directory the upstream lacks
 
 Status: **Decided by the development agent** on 2026-12-29 (package GAP-20) — selected from the options below; it stands until the owner
-objects. **Built:** [name_indexes.go](../../internal/formathost/name_indexes.go). Test: `TestR_REPO_048_EverySetAFormatNamesIsAskedOnce`
-(unit).
+objects. **Built:** [name_indexes.go](../../internal/formathost/name_indexes.go). Tests: `TestR_REPO_048_EverySetAFormatNamesIsAskedOnce`,
+`TestR_REPO_048_AnAbsenceIsKeptFileByFile` (unit).
 
 Context: the shadowing check asks a remote's upstream for the indexes of a directory the remote has none of (R-REPO-048). Where the upstream
 lacks the directory nothing is stored, so the next first publish of any name asked again.
@@ -18236,10 +18247,12 @@ lacks the directory nothing is stored, so the next first publish of any name ask
 | (c) A table of absent directories | Shared by the replicas, survives a restart | A migration and a table for what is a cache |
 | (d) No note | Nothing to build | The upstream is asked for a directory it lacks at every first publish of a name |
 
-**Choice:** (a). The note is the replica's own observation, kept in its memory (`name_index_absent`, 4,096 entries), keyed by the remote, its
-configuration's version and the directory, written only while the remote is online; a value from Valkey admits nothing (R-ARCH-030).
+**Choice:** (a). The note is the replica's own observation, kept in its memory (`name_index_absent`, 12,288 entries), keyed by the remote, its
+configuration's version and the file, written at each `404` or `410` while the remote is online, so that an asking its end cut keeps what it
+learned; a directory settled by a later read of the upstream ([Q-REPO-153590](#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream)) is noted as a whole. A value from Valkey admits nothing (R-ARCH-030).
 `notFoundTtlSeconds: 0` keeps no note: a directory the upstream lacks is then asked for at every first publish of a new name. The name's
-delivery is decided before the directory is asked and is no part of the note. **Applied in the spec:** R-REPO-048;
+delivery is decided before the directory is asked and is no part of the note. Another value in the file behind a `secretRef` is no change
+of the configuration: a note made with the account before it stands until its end. **Applied in the spec:** R-REPO-048;
 [formats/alpine.md](formats/alpine.md) R-APK-019, [formats/conda.md](formats/conda.md) R-CONDA-016.
 
 ### Q-REPO-8240 · A directory the check could not settle is not asked for again for the time its answer named
@@ -18263,7 +18276,9 @@ failed or did not answer in time was asked again for the next first publish, for
 **Choice:** (a). The hold is the replica's own observation (`name_index_doubt`, 4,096 entries, a minute at most), kept apart from the note of
 what an upstream lacks and read only to answer "undetermined". It is written when the asking of a directory ended with neither "there" nor
 "missing" and when the check's 10 s ended first, not when the caller left. It is as long as the `Retry-After` the answer named, 10 s at
-least. `notFoundTtlSeconds: 0` keeps no note of an absence (Q-REPO-8170), and the hold does not stand in for one: it would refuse the next
+least. The hold keeps whether the remote was late or failed. A directory that waits for the proof of
+[Q-REPO-153590](#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream)
+is held with its refusal: a publish that meets it goes on with the proof and asks for none of the directory's indexes first. `notFoundTtlSeconds: 0` keeps no note of an absence (Q-REPO-8170), and the hold does not stand in for one: it would refuse the next
 upload. **Applied in the spec:** R-REPO-048; [formats/alpine.md](formats/alpine.md) R-APK-019, [formats/conda.md](formats/conda.md)
 R-CONDA-016.
 
@@ -18335,8 +18350,10 @@ asked about.
   repository before somebody who may enable it asked to. Since
   [Q-REPO-8370](#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all) the remote member is asked as it is
   stored for every question of the change, and the stored indexes of a member that is not asked are not read either.
-- **Each set asked is one of the change's 50 probes.** A set that is not settled leaves the names whose path names it unchecked, late where
-  the set was waited for or the replica holds it in doubt (Q-REPO-8240). A name nothing got to in time is not late.
+- **Each set asked is one of the change's 50 probes.** A set that is not settled leaves the names whose path names it unchecked, late or
+  failed as its answer was, also where the replica holds it in doubt (Q-REPO-8240, Q-REPO-153600). A name nothing got to in time is neither.
+  The control probe of Q-REPO-153590 is one request more per pair, and the second request for a refused directory one more for each; neither
+  is one of them.
 
 **Applied in the spec:** R-REPO-048 "Configuration changes", Q-REPO-45760, H-10; [formats/alpine.md](formats/alpine.md) R-APK-019, H-4036;
 [formats/conda.md](formats/conda.md) R-CONDA-016, H-4110; [storage.md](storage.md) Q-STOR-8240.
@@ -18746,6 +18763,67 @@ change is then not confirmed.
 
 **Applied in the spec:** R-REPO-004, R-REPO-048 "Configuration changes", Q-REPO-8380, H-10; [backup-and-restore.md](backup-and-restore.md) R-BAK-004.
 
+### Q-REPO-153590 · A folder the upstream refuses counts as missing only with a later read of the same upstream
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-SHADOWFORBIDDEN-1) — selected from the options below; it stands
+until the owner objects. **Built:** `askSet`, `refusedSets`, `control` and `refusedAgain` of [name_indexes.go](../../internal/formathost/name_indexes.go);
+`StoredIndex` of [store.go](../../internal/proxy/store.go). Tests: `TestR_REPO_048_ARefusedDirectoryIsMissingOnlyWithAProof` (unit), a subtest in
+`condavirtual` (integration).
+
+Context: the shadowing check asks a remote's upstream for the indexes of each directory a format names and of which the remote stores none
+(R-REPO-048). A host may answer `403`, not `404`, for a file it does not have, and it answers a credential it refuses in the same way.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A directory of which every index is `404`, `410` or `403` is missing if the remote, with the credential it has now, reads an index of this upstream after the directory's last `403` and the index refused last is refused again (chosen) | A refused credential reads no index, so it never counts as an absence; a host that answers `403` for a missing file is settled | One request more where no other directory's answer came later, and one more for each refused directory |
+| (b) A `403` is missing | No proof to ask for | A credential the upstream refuses would read as "nothing there", and the name would pass uncompared |
+| (c) A `403` leaves the directory undetermined | Nothing to build | At such a host each first publish of a new name is `503` for who may only upload |
+
+**Choice:** (a). The question is what the remote member serves: a path its account may not read is served to no client through it, so nothing
+is hidden from them. A credential the upstream refuses fails the proof too.
+
+| The proof | Counts |
+|---|---|
+| An index of another directory of this asking whose answer came after the last `403` | yes; a `2xx` is a read, whatever becomes of the fetch |
+| One that came before it | no: the credential may have been refused since. One control probe follows, for all refused directories together, of an index this asking read, else of the stored one the upstream confirmed last |
+| No index read and none stored, or a control probe with another answer than `2xx` | no, for each refused directory of the asking: undetermined, late or failed as that answer was |
+| The index refused last, asked once more after that read | `403` without `Retry-After` again: the directory is missing. Every other answer: undetermined, and nothing is noted |
+
+A `401`, and a `403` with `Retry-After`, end the asking of the directory undetermined. A `403` is never noted as an absence; the directory settled
+by the proof is, as Q-REPO-8170 keeps one. The control probe names no package, stores nothing and takes a fetch slot and the remote's pace as
+every probe does. What stays is H-5277. **Applied in the spec:** R-REPO-048, Q-REPO-8170, Q-REPO-8240, Q-REPO-8360;
+[formats/conda.md](formats/conda.md) R-CONDA-016, Q-CONDA-8240, H-5208, H-5277;
+[formats/alpine.md](formats/alpine.md) R-APK-019, H-5210.
+
+### Q-REPO-153600 · A name that is not checked says whether its remote member was late or failed
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-SHADOWFORBIDDEN-1) — selected from the options below; it stands
+until the owner objects. **Built:** `WhyOf` and `whyOfAnswer` of [probe.go](../../internal/proxy/probe.go), `undeterminedBecause` of
+[shadow.go](../../internal/virtual/shadow.go), `shadowingUnconfirmed` of [shadowing.go](../../internal/repository/shadowing.go), the dialog
+[shadowing-dialog.ts](../../web/src/app/features/repositories/shadowing-dialog.ts). Tests: `TestR_REPO_048_AProbeThatDecidesNothingSaysWhy`,
+`TestR_REPO_048_TheRefusalSaysWhyANameIsUnchecked` (unit), the dialog's spec.
+
+Context: whether a remote member serves a name can stay open because its upstream is slow, or because it refuses the request. A person
+waits in the first case and mends the connection in the second.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One sentence for all | Nothing to build | The reader cannot tell whether to wait or to mend the connection |
+| (b) Late and failed told apart, and "no usable answer in time" where a job reads the index (chosen) | The sentence says what helps | Two counts more in the refusal of a change |
+| (c) The technical details per remote member in the dialog | The whole cause | The reader may not be allowed to read that member; they stand in the connection test (R-UI-288) |
+
+**Choice:** (b).
+
+| Reason | What the probe met |
+|---|---|
+| late: a later try may be answered | an open circuit, the end of the queue for a fetch slot, a timeout, `429`, any status with `Retry-After`, the end of the asking |
+| failed: a later try does not help | every other status; a failure of the name lookup, the connection or TLS; an address, a credential or a request Quader refuses to send; an answer that decides nothing |
+| unsettled | Debian, Helm, RPM, CRAN: a job had not read the index when the time ended, whatever it met |
+
+Where two remote members differ, failed is said before late at a publish; a change counts each. No sentence names a remote member or an
+upstream's status, since the reader may not be allowed to read that member. Status, code and `Retry-After` of the answers do not depend on
+the reason, and neither does what a confirmation covers. **Applied in the spec:** R-REPO-048, Q-REPO-8240, Q-REPO-8360.
+
 ### Q-REPO-131280 · The format that read the document for a file says that it leaves the version out
 
 Status: **Decided by the development agent on 2026-12-31** (package SRF-DELISTMARK-1) — selected from the options below; it stands until
@@ -18862,6 +18940,8 @@ remains, live with the MVP:
   `@acme/` name not yet published, or one only the deleted repository held) reaches the remote members unasked. Every member of a
   remote member's `remote` section but `url` (a credential, a header, a client certificate, the outbound proxy and the source network
   among them), its format settings, and the address a release of Quader brings for a well-known repository, ask nothing. A format with a `NameServer` answers from an index read with other credentials or headers until the remote renews it.
+  A name that was let through unchecked, by a holder of `manage` or by a confirmed change, is not compared again when the remote member
+  stores an index that lists it later.
 - **Unclaimed past the limit.** The first publish of a name into a repository that holds 10,000 automatic claims claims nothing, so a
   public package registered later under that name is offered beside it
   ([H-5045](../security/repository-model.md#h-5045--a-name-first-published-at-the-bound-of-the-automatic-claims-is-not-claimed)). A manual claim of a prefix is always accepted and
@@ -19047,7 +19127,9 @@ file that is spooled is not concerned
 ### H-5150 · A caller's part of the fetch slots is each replica's own
 
 Component: the fetch slots (R-REPO-040), [caller_slots.go](../../internal/proxy/caller_slots.go). Subject: the callers that may fetch through
-a remote. Live for every remote; one caller is bounded, and this stays:
+a remote. Live for every remote; one caller is bounded, and this stays. The probes and index fetches of the shadowing check are among the
+installation's own reads, which count on nobody (R-REPO-040); a set is asked once at a time per replica, and what was learned is kept
+(Q-REPO-8170, Q-REPO-8240).
 
 | What stays | Bounded by |
 |---|---|

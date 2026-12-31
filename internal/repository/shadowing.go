@@ -88,9 +88,11 @@ type ShadowAnswer uint8
 
 // The answers. ShadowUnchecked is a remote member that could not be asked (an open circuit, a failed probe, a replica without the
 // remote engine) or that the bound of the probes left unasked: it counts like a served name, so the change needs the
-// confirmation. ShadowLate is an unchecked name whose remote member did not answer within the time of the asking; ShadowUnread one that
-// nothing got to in that time: Quader's own reading ended before it, or its probe was not started; ShadowUnsaved one whose remote member is not
-// asked because the change itself changes what its upstream is asked with (Q-REPO-8370).
+// confirmation. ShadowLate is an unchecked name whose remote member did not answer within the time of the asking, or asked for patience;
+// ShadowUnread one that nothing got to in that time: Quader's own reading ended before it, or its probe was not started; ShadowUnsaved one
+// whose remote member is not asked because the change itself changes what its upstream is asked with (Q-REPO-8370); ShadowFailed one whose
+// remote member refused the request or gave an answer that could not be used, ShadowUnsettled one whose remote member's index a job had not
+// read in that time, whatever the job met (Q-REPO-153600).
 const (
 	ShadowNotServed ShadowAnswer = iota + 1
 	ShadowServed
@@ -98,6 +100,8 @@ const (
 	ShadowLate
 	ShadowUnread
 	ShadowUnsaved
+	ShadowFailed
+	ShadowUnsettled
 )
 
 // ShadowGuard answers the questions of the candidates outside every transaction: the stored state of the remote members first,
@@ -637,20 +641,15 @@ type shadowFinding struct {
 	served    []shadowPair
 	unchecked []shadowPair
 	claimedBy []shadowPair
-	// late says that one of the unchecked pairs is so because its remote member did not answer in time, unread that one is because it was
-	// not got to in time, unsaved that one is because the change moves what its upstream is asked with.
-	late, unread, unsaved bool
+	// why are the answers of the unchecked pairs, but for ShadowUnchecked, which gives no reason.
+	why map[ShadowAnswer]bool
 }
 
 type shadowPair struct{ virtual, other qname.Repo }
 
-// uncheckedWhy is why names of a change are unchecked, where the refusal says it: how many a remote member did not answer in time
-// (ShadowLate), how many belong to a remote member that was not asked (ShadowUnsaved), and whether some were not got to in time
-// (ShadowUnread).
-type uncheckedWhy struct {
-	late, unsaved int
-	unread        bool
-}
+// uncheckedWhy is why names of a change are unchecked, where the refusal says it: how many have a remote member with each of the answers
+// ShadowLate, ShadowFailed, ShadowUnsettled, ShadowUnsaved and ShadowUnread.
+type uncheckedWhy map[ShadowAnswer]int
 
 // shadowFindings groups the candidates the answers make shadow by local repository and name, in the order of the candidates.
 func shadowFindings(cands []ShadowCandidate, answers map[ShadowKey]ShadowAnswer) []*shadowFinding {
@@ -664,7 +663,7 @@ func shadowFindings(cands []ShadowCandidate, answers map[ShadowKey]ShadowAnswer)
 		k := key{cd.Local.rid, cd.Name}
 		f, ok := at[k]
 		if !ok {
-			f = &shadowFinding{local: cd.Local, name: cd.Name, change: cd.change}
+			f = &shadowFinding{local: cd.Local, name: cd.Name, change: cd.change, why: map[ShadowAnswer]bool{}}
 			at[k] = f
 			out = append(out, f)
 		}
@@ -681,11 +680,12 @@ func shadowFindings(cands []ShadowCandidate, answers map[ShadowKey]ShadowAnswer)
 			case ShadowServed:
 				f := get(cd)
 				f.served = append(f.served, shadowPair{cd.Virtual.Name, r.Name})
-			case ShadowUnchecked, ShadowLate, ShadowUnread, ShadowUnsaved:
+			case ShadowUnchecked, ShadowLate, ShadowUnread, ShadowUnsaved, ShadowFailed, ShadowUnsettled:
 				f := get(cd)
 				f.unchecked = append(f.unchecked, shadowPair{cd.Virtual.Name, r.Name})
-				f.late, f.unread = f.late || answer == ShadowLate, f.unread || answer == ShadowUnread
-				f.unsaved = f.unsaved || answer == ShadowUnsaved
+				if answer != ShadowUnchecked {
+					f.why[answer] = true
+				}
 			}
 		}
 		for _, o := range cd.ClaimedBy {
@@ -700,7 +700,7 @@ func shadowFindings(cands []ShadowCandidate, answers map[ShadowKey]ShadowAnswer)
 // repeats, with the reasons of the second. A name counts as shadowed when one pair serves it or a claim it outranks decides it, else as
 // unchecked.
 func shadowLists(findings []*shadowFinding) (shadowed, unchecked []string, why uncheckedWhy) {
-	isShadowed, isUnchecked, isLate, isUnsaved := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
+	isShadowed, isUnchecked, because := map[string]bool{}, map[string]bool{}, map[ShadowAnswer]map[string]bool{}
 	for _, f := range findings {
 		if len(f.served) > 0 || len(f.claimedBy) > 0 {
 			isShadowed[f.name] = true
@@ -709,14 +709,17 @@ func shadowLists(findings []*shadowFinding) (shadowed, unchecked []string, why u
 	for _, f := range findings {
 		if !isShadowed[f.name] && len(f.unchecked) > 0 {
 			isUnchecked[f.name] = true
-			if f.late {
-				isLate[f.name] = true
+			for answer := range f.why {
+				if because[answer] == nil {
+					because[answer] = map[string]bool{}
+				}
+				because[answer][f.name] = true
 			}
-			if f.unsaved {
-				isUnsaved[f.name] = true
-			}
-			why.unread = why.unread || f.unread
 		}
+	}
+	why = uncheckedWhy{}
+	for answer, names := range because {
+		why[answer] = len(names)
 	}
 	list := func(set map[string]bool) []string {
 		out := make([]string, 0, len(set))
@@ -726,34 +729,41 @@ func shadowLists(findings []*shadowFinding) (shadowed, unchecked []string, why u
 		sort.Strings(out)
 		return out
 	}
-	why.late, why.unsaved = len(isLate), len(isUnsaved)
 	return list(isShadowed), list(isUnchecked), why
 }
 
 // shadowingUnconfirmed is the refusal of a change that shadows, sent without a confirmation that covers it: every name that would be
 // shadowed and every name whose remote members could not be asked (the bounds of ShadowGuard leave the rest unchecked, never
-// unlisted), how many of those a remote member did not answer in time and how many belong to one that was not asked, and the confirmation
-// that covers the names (confirmShadowing). Where names are among them that nothing got to in time, it says so and offers no other try,
+// unlisted), how many of those have a remote member that did not answer in time, that failed, whose index was not read in time or that was
+// not asked, and the confirmation that covers the names (confirmShadowing). Where names are among them that nothing got to in time, it says so and offers no other try,
 // and where unsaved names are, what to store first (Q-REPO-8370); the sentence of another address says that itself (Q-REPO-8380).
 // Its sentence says what answers for the names instead, by the cause of the change; it names no remote member but the well-known repositories the caller switches on, which the request names itself.
 func shadowingUnconfirmed(sc shadowScope, after *snapshot, shadowed, unchecked []string, why uncheckedWhy, confirmation string) error {
 	detail := shadowSentence(sc, after)
-	if why.late > 0 {
+	if why[ShadowLate] > 0 {
 		detail += " A remote member did not answer in time for some of the names that are not checked; the change sent again in a moment, " +
 			"without the confirmation, may check them."
 	}
-	if why.unread {
+	if why[ShadowFailed] > 0 {
+		detail += " A remote member refused the request, or its answer could not be used, for some of the names that are not checked; sending " +
+			"the change again does not help, the connection test of the remote members says why."
+	}
+	if why[ShadowUnsettled] > 0 {
+		detail += " A remote member gave no usable answer in time for some of the names that are not checked."
+	}
+	if why[ShadowUnread] > 0 {
 		detail += " Quader did not get to all of the names in the time a change has for them; those it did not reach are listed as not checked, " +
 			"and the change can be confirmed with them."
 	}
-	if why.unsaved > 0 && sc.cause != causeAddress {
+	if why[ShadowUnsaved] > 0 && sc.cause != causeAddress {
 		detail += " Some of the names that are not checked belong to a remote member that was not asked: this change changes its upstream " +
 			"settings or writes a credential value for it, and an upstream is asked with stored settings alone. Store those settings first, " +
 			`then send the rest of the change again without them, a stored credential value as {"set": true}.`
 	}
 	return errs.E(errs.Conflict, errs.CodeShadowingUnconfirmed, detail,
-		errs.WithExtension("shadowed", shadowed), errs.WithExtension("unchecked", unchecked), errs.WithExtension("uncheckedLate", why.late),
-		errs.WithExtension("uncheckedUnsaved", why.unsaved), errs.WithExtension("confirmation", confirmation))
+		errs.WithExtension("shadowed", shadowed), errs.WithExtension("unchecked", unchecked), errs.WithExtension("uncheckedLate", why[ShadowLate]),
+		errs.WithExtension("uncheckedFailed", why[ShadowFailed]), errs.WithExtension("uncheckedUnsettled", why[ShadowUnsettled]),
+		errs.WithExtension("uncheckedUnsaved", why[ShadowUnsaved]), errs.WithExtension("confirmation", confirmation))
 }
 
 // shadowSentence is the detail of the refusal by the change's cause: local packages before what a remote member or a claim serves (a

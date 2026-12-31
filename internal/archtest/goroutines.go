@@ -79,7 +79,7 @@ var GoroutineAllowed = map[string]string{
 	"internal/bastion/engine/forward.go follow AfterFunc":         "cancels a context",
 	"internal/bastion/engine/handover.go startCooldown AfterFunc": "sets a gauge",
 	"internal/blob/s3/idle.go Touch AfterFunc":                    "sets a flag and cancels a context",
-	"internal/formathost/name_indexes.go askSets AfterFunc":       "cancels a context",
+	"internal/formathost/name_indexes.go settle AfterFunc":        "cancels a context",
 	"internal/httpserver/server.go holdFlushing AfterFunc":        "takes an entry out of a set",
 	"internal/proxy/authenticator.go leadToken AfterFunc":         "cancels a context",
 	"internal/proxy/background.go link AfterFunc":                 "cancels a context with its cause",

@@ -74,6 +74,7 @@ func TestR_REPO_048_ConfigurationChangeReadsStoredStateFirstAndBoundsItsProbes(t
 type silentRemote struct {
 	*vt.Remote
 	answers map[string]virtual.ProbeOutcome
+	whys    map[string]virtual.Why
 
 	mu       sync.Mutex
 	asked    int
@@ -83,7 +84,7 @@ type silentRemote struct {
 
 func (s *silentRemote) Probe(ctx context.Context, rc virtual.RemoteCall) (virtual.ProbeResult, error) {
 	if o, ok := s.answers[rc.Path]; ok {
-		return virtual.ProbeResult{Outcome: o}, nil
+		return virtual.ProbeResult{Outcome: o, Why: s.whys[rc.Path]}, nil
 	}
 	s.mu.Lock()
 	s.asked++
@@ -188,26 +189,31 @@ func shadowQuestions(ctx context.Context, t *testing.T, remotes virtual.Remotes,
 }
 
 // TestR_REPO_048_TheAskingOfAConfigurationChangeEndsAtItsBound: the check answers at its bound whatever a remote member does
-// (Q-REPO-45760). A name without an answer then is late where a remote member was waited for on its account, else unread, also beside a late
-// one; one answered before keeps its answer, no question starts afterwards, and the probes end by a cancel, which no circuit counts. The end
+// (Q-REPO-45760). A name without an answer then is late where a remote member was waited for on its account, unsettled where the index a job
+// reads was, else unread, also beside a late one; an undetermined probe is late or failed by its reason (Q-REPO-153600); one answered before keeps its answer, no question starts afterwards, and the probes end by a cancel, which no circuit counts. The end
 // of the request itself fails the check. On a test clock: no real wait, no data.
 func TestR_REPO_048_TheAskingOfAConfigurationChangeEndsAtItsBound(t *testing.T) {
 	const bound = 10 * time.Second
 	t.Run("a remote that answers no document", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			rem := &silentRemote{Remote: vt.NewRemote(), answers: map[string]virtual.ProbeOutcome{"n-000": virtual.Served, "n-001": virtual.NotServed, "n-002": virtual.Undetermined}}
+			rem := &silentRemote{Remote: vt.NewRemote(), answers: map[string]virtual.ProbeOutcome{
+				"n-000": virtual.Served, "n-001": virtual.NotServed, "n-002": virtual.Undetermined, "n-003": virtual.Undetermined, "n-004": virtual.Undetermined,
+			}, whys: map[string]virtual.Why{"n-003": virtual.WhyFailed, "n-004": virtual.WhyLate}}
 			rem.Register(remote)
 			start := time.Now()
 			answers, err := shadowQuestions(t.Context(), t, rem, nil, 20, start.Add(bound))
 			if err != nil || time.Since(start) != bound {
 				t.Fatalf("%v after %s, want the answers at the bound of %s", err, time.Since(start), bound)
 			}
-			want := map[string]repository.ShadowAnswer{"n-000": repository.ShadowServed, "n-001": repository.ShadowNotServed, "n-002": repository.ShadowUnchecked}
+			want := map[string]repository.ShadowAnswer{
+				"n-000": repository.ShadowServed, "n-001": repository.ShadowNotServed, "n-002": repository.ShadowUnchecked,
+				"n-003": repository.ShadowFailed, "n-004": repository.ShadowLate,
+			}
 			for name, a := range answers {
 				w, ok := want[name]
 				switch {
 				case ok:
-				case name <= "n-010":
+				case name <= "n-012":
 					w = repository.ShadowLate // the eight that were asked in vain
 				default:
 					w = repository.ShadowUnread // their turn did not come
@@ -238,8 +244,8 @@ func TestR_REPO_048_TheAskingOfAConfigurationChangeEndsAtItsBound(t *testing.T) 
 				t.Fatalf("%d answers and %v after %s, want 120 at the bound of %s", len(answers), err, time.Since(start), bound)
 			}
 			for name, a := range answers {
-				if a != repository.ShadowLate {
-					t.Errorf("%s answered %v, want late", name, a)
+				if a != repository.ShadowUnsettled {
+					t.Errorf("%s answered %v, want unsettled", name, a)
 				}
 			}
 			if ns.asked != 2 || ns.waited != 1 {
@@ -431,29 +437,35 @@ func TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes(t *
 			case "apk-mine/open":
 				return virtual.HeldAnswer{Outcome: virtual.Undetermined}
 			case "apk-mine/late":
-				return virtual.HeldAnswer{Outcome: virtual.Undetermined, Late: true}
+				return virtual.HeldAnswer{Outcome: virtual.Undetermined, Why: virtual.WhyLate}
+			case "apk-mine/failed", "apk-theirs/late-failed":
+				return virtual.HeldAnswer{Outcome: virtual.Undetermined, Why: virtual.WhyFailed}
+			case "apk-mine/late-failed", "apk-theirs/failed":
+				return virtual.HeldAnswer{Outcome: virtual.Undetermined, Why: virtual.WhyLate}
 			case "apk-mine/unread":
 				return virtual.HeldAnswer{Outcome: virtual.Undetermined, Unread: true}
 			}
 			return virtual.HeldAnswer{Outcome: virtual.NotServed}
 		}}
 		var cands []repository.ShadowCandidate
-		for _, n := range []string{"listed", "both", "served", "open", "late", "unread", "clear"} {
+		for _, n := range []string{"listed", "both", "served", "open", "late", "unread", "clear", "failed", "late-failed"} {
 			cands = append(cands, cand(first, mine, n, &stored))
 		}
-		answers, rows, _ := run(t, s, append(cands, cand(first, theirs, "both", &stored), cand(first, theirs, "open", &stored)))
+		answers, rows, _ := run(t, s, append(cands, cand(first, theirs, "both", &stored), cand(first, theirs, "open", &stored),
+			cand(first, theirs, "failed", &stored), cand(first, theirs, "late-failed", &stored)))
 		for name, want := range map[string]repository.ShadowAnswer{
 			"listed": repository.ShadowServed, "both": repository.ShadowServed, "served": repository.ShadowServed,
 			"open": repository.ShadowUnchecked, "late": repository.ShadowLate, "unread": repository.ShadowUnread, "clear": repository.ShadowNotServed,
+			"failed": repository.ShadowFailed, "late-failed": repository.ShadowFailed, // whichever local member's directory failed
 		} {
 			if got := answers[of(first, name)]; got != want {
 				t.Errorf("%s answered %v, want %v", name, got, want)
 			}
 		}
-		if want := []string{"both", "served", "open", "late", "unread", "clear", "both", "open"}; !slices.Equal(rows.FirstAsked, want) {
+		if want := []string{"both", "served", "open", "late", "unread", "clear", "failed", "late-failed", "both", "open", "failed", "late-failed"}; !slices.Equal(rows.FirstAsked, want) {
 			t.Errorf("the first files were read of %v, want %v", rows.FirstAsked, want)
 		}
-		if len(s.asked) != 1 || s.asked[0].Remote.Version != 3 || s.asked[0].Virtual.Name != first.Name || len(s.names) != 8 {
+		if len(s.asked) != 1 || s.asked[0].Remote.Version != 3 || s.asked[0].Virtual.Name != first.Name || len(s.names) != 12 {
 			t.Errorf("asked %+v of the names %v, want one question to the stored row", s.asked, s.names)
 		}
 	})

@@ -337,11 +337,25 @@ const (
 	Undetermined
 )
 
-// ProbeResult is the outcome and, for Undetermined, how long a caller should wait
-// before it asks again.
+// ProbeWhy is why a probe is undetermined; zero where a failure of Quader's own is the reason, or nothing says it.
+type ProbeWhy uint8
+
+// The reasons (Q-REPO-153600).
+const (
+	// WhyLate: the upstream gave no answer in time or asked for patience: a timeout, 429, a Retry-After, an open circuit, no fetch slot or
+	// turn within the queue timeout. A later try may be answered.
+	WhyLate ProbeWhy = iota + 1
+	// WhyFailed: the upstream refused the request, its answer decides nothing, or the request cannot be sent as the repository is configured.
+	WhyFailed
+)
+
+// ProbeResult is the outcome and, for Undetermined, how long a caller should wait before it asks again, why the probe decided nothing, and
+// whether the upstream refused the path (Refused, [errs.ForbidsPath]).
 type ProbeResult struct {
 	Outcome    ProbeOutcome
 	RetryAfter time.Duration
+	Why        ProbeWhy
+	Refused    bool
 }
 
 // UpstreamBase is what an adapter builds an upstream URL from: the normalized url

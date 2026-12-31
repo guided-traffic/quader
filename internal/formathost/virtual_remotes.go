@@ -26,6 +26,7 @@ type RemotesReader interface {
 	StoredBelow(ctx context.Context, repoID int64, prefix string) (bool, error)
 	Peek(ctx context.Context, rem proxy.Remote, path, variant string) (proxy.Peek, error)
 	CachedArtifacts(ctx context.Context, repoID int64, prefix string) ([]string, error)
+	StoredIndex(ctx context.Context, repoID int64, names []string) (path string, ok bool, err error)
 }
 
 // RemotesEngine is the part of the remote engine the virtual engine's seam uses to fetch and probe on top of the
@@ -278,7 +279,7 @@ func (v *vremotes) Probe(ctx context.Context, rc virtual.RemoteCall) (virtual.Pr
 	if err != nil {
 		return virtual.ProbeResult{}, err
 	}
-	out := virtual.ProbeResult{RetryAfter: res.RetryAfter}
+	out := virtual.ProbeResult{RetryAfter: res.RetryAfter, Refused: res.Refused, Why: whyOf(res.Why)}
 	switch res.Outcome {
 	case proxy.Served:
 		out.Outcome = virtual.Served
@@ -288,6 +289,22 @@ func (v *vremotes) Probe(ctx context.Context, rc virtual.RemoteCall) (virtual.Pr
 		out.Outcome = virtual.Undetermined
 	}
 	return out, nil
+}
+
+// whyOf is the engine's reason of an undetermined probe as the virtual engine names it.
+func whyOf(w proxy.ProbeWhy) virtual.Why {
+	switch w {
+	case proxy.WhyLate:
+		return virtual.WhyLate
+	case proxy.WhyFailed:
+		return virtual.WhyFailed
+	}
+	return virtual.WhyUnknown
+}
+
+// StoredIndex implements [virtual.Remotes].
+func (v *vremotes) StoredIndex(ctx context.Context, repoID int64, names []string) (string, bool, error) {
+	return v.rd.StoredIndex(ctx, repoID, names)
 }
 
 // CachedArtifacts implements [virtual.Remotes].

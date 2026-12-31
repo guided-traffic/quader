@@ -227,6 +227,9 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   settled are held in doubt by the replica for the time the answer named, a minute at most: the hold refuses a `deploy` holder without a
   request and admits nothing
   ([Q-REPO-8240](../spec/repositories-and-proxy.md#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named)).
+  A `403` counts as a missing directory only where the same remote reads the same upstream after it and the directory's index is refused
+  again after that read
+  ([Q-REPO-153590](../spec/repositories-and-proxy.md#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream)).
   A configuration change asks a remote member with its stored settings and credentials alone, whatever its format; a member whose upstream
   settings the same change changes, or for which it writes a credential value, is not asked and not read, and its names are
   confirmed unchecked ([Q-REPO-8370](../spec/repositories-and-proxy.md#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)).
@@ -314,6 +317,8 @@ The gaps of the spec pages whose mechanism this page describes:
   an Alpine name the upstream lists only in a directory Quader does not ask for is not found by the shadowing check.
 - [H-4110](../spec/formats/conda.md#h-4110--a-name-the-upstream-lists-only-in-a-subdir-quader-does-not-ask-for-is-not-found-by-the-shadowing-check):
   a Conda name the upstream lists only in a subdir Quader does not ask for is not found by the shadowing check.
+- [H-5277](../spec/formats/conda.md#h-5277--an-index-the-upstream-refuses-for-a-time-is-read-as-a-directory-it-lacks):
+  a Conda or Alpine index the upstream refuses for a time is read as a directory it lacks.
 
 ### H-1026 · Switching a well-known repository on widens every virtual repository that lists it
 

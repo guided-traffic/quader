@@ -338,6 +338,11 @@ func (f *Remote) Probe(_ context.Context, rc virtual.RemoteCall) (virtual.ProbeR
 	return res, nil
 }
 
+// StoredIndex implements virtual.Remotes over the documents of the repository; no test here has one to find.
+func (f *Remote) StoredIndex(context.Context, int64, []string) (string, bool, error) {
+	return "", false, nil
+}
+
 // CachedArtifacts implements virtual.Remotes.
 func (f *Remote) CachedArtifacts(_ context.Context, id int64, prefix string) ([]string, error) {
 	f.mu.Lock()

@@ -3,6 +3,7 @@ package formathost
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
@@ -78,6 +79,45 @@ func TestR_CUR_002_TheShadowingProbeAsksNoUpstreamForANameTheRulesBlock(t *testi
 					t.Fatalf("outcome %v after %d upstream questions, want %v after %d", res.Outcome, len(eng.probed), want, requests)
 				}
 			})
+		}
+	}
+}
+
+// answeredEngine answers every Probe with one result.
+type answeredEngine struct {
+	askedEngine
+	result proxy.ProbeResult
+}
+
+func (e *answeredEngine) Probe(context.Context, proxy.Remote, string, proxy.Adapter) (proxy.ProbeResult, error) {
+	return e.result, nil
+}
+
+// TestR_REPO_048_TheCheckGetsTheReasonOfAProbe: what the engine says of an undetermined probe, its reason and that the upstream refused the
+// request, reaches the shadowing check (Q-REPO-153600). Unit tier, no upstream, microseconds.
+func TestR_REPO_048_TheCheckGetsTheReasonOfAProbe(t *testing.T) {
+	f := npm.New()
+	repo, err := repository.Build(7, 1, qr("npm-remote"), repository.Remote, "npm", []byte(`{"remote":{"url":"https://upstream.example.org/"}}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		engine proxy.ProbeResult
+		want   virtual.ProbeResult
+	}{
+		{proxy.ProbeResult{Outcome: proxy.Undetermined, RetryAfter: time.Minute, Why: proxy.WhyLate}, virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: time.Minute, Why: virtual.WhyLate}},
+		{proxy.ProbeResult{Outcome: proxy.Undetermined, Why: proxy.WhyFailed, Refused: true}, virtual.ProbeResult{Outcome: virtual.Undetermined, Why: virtual.WhyFailed, Refused: true}},
+		{proxy.ProbeResult{Outcome: proxy.Undetermined}, virtual.ProbeResult{Outcome: virtual.Undetermined}},
+	} {
+		r, err := NewVirtualRemotes(VirtualRemotesOptions{
+			Engine: &answeredEngine{result: c.engine}, Repos: noRepos{}, Decider: &fakeDecider{},
+			Deps: Deps{Formats: func(string) (formats.Format, bool) { return f, true }},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := r.Probe(t.Context(), virtual.RemoteCall{Remote: repo, Path: "lodash", Package: "lodash"}); err != nil || got != c.want {
+			t.Errorf("%+v: %+v, %v; want %+v", c.engine, got, err, c.want)
 		}
 	}
 }

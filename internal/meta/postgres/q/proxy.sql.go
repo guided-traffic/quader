@@ -885,6 +885,34 @@ func (q *Queries) ProxyRepositoryKeyShare(ctx context.Context, repoID int64) ([]
 	return items, nil
 }
 
+const proxyStoredIndex = `-- name: ProxyStoredIndex :one
+SELECT path
+  FROM (SELECT path, validated_at, upstream_gone_at
+          FROM remote_cache_entries
+         WHERE repo_id = $1::bigint AND kind = 'metadata'
+         ORDER BY last_used_at DESC
+         LIMIT 1000) AS used
+ WHERE upstream_gone_at IS NULL
+   AND regexp_replace(path, '^.*/', '') = ANY ($2::text[])
+ ORDER BY validated_at DESC, path
+ LIMIT 1
+`
+
+type ProxyStoredIndexParams struct {
+	RepoID int64
+	Names  []string
+}
+
+// The metadata document of one repository that the upstream confirmed last among those whose last path segment is one of names, without
+// one that is marked gone: what the shadowing check asks the upstream for to see that the repository reads it (R-REPO-048). It looks at
+// the 1,000 documents used last, which the index of the unused documents serves whatever the repository stores.
+func (q *Queries) ProxyStoredIndex(ctx context.Context, arg ProxyStoredIndexParams) (string, error) {
+	row := q.db.QueryRow(ctx, proxyStoredIndex, arg.RepoID, arg.Names)
+	var path string
+	err := row.Scan(&path)
+	return path, err
+}
+
 const proxyUrlMapDelete = `-- name: ProxyUrlMapDelete :exec
 DELETE FROM remote_url_map
  WHERE repo_id = $1::bigint AND path = ANY ($2::text[] COLLATE "C")

@@ -868,11 +868,11 @@ repository, integration `condavirtual` (CONDA-10)).
   |---|---|
   | one is there | the remote fetches, checks and stores it as for a client (R-CONDA-012, R-CONDA-013) |
   | `404` or `410` for all three | the upstream has no such subdir; the replica remembers it for the remote's `notFoundTtlSeconds` ([Q-REPO-8170](../repositories-and-proxy.md#q-repo-8170--the-check-asks-for-a-directorys-indexes-once-shares-the-requests-and-remembers-a-directory-the-upstream-lacks)) |
+  | `404`, `410` or `403` without `Retry-After` for all three, one `403` at least | the upstream has no such subdir if the remote reads another index of it afterwards and the file refused last is refused again after that ([Q-REPO-153590](../repositories-and-proxy.md#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream)); else undetermined |
   | anything else, an index the remote refuses, or no end within 10 s | undetermined: `503 shadow_check_unavailable` without `manage`. The replica holds the subdir in doubt for the answer's `Retry-After`, a minute at most, and asks for it again after that ([Q-REPO-8240](../repositories-and-proxy.md#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named)) |
 
-  Once every subdir is settled the names of the stored indexes decide. An upstream that answers `401` or `403`, not `404`, for the indexes
-  of a subdir it lacks keeps that subdir undetermined ([Q-CONDA-8240](#q-conda-8240--an-upstreams-401-or-403-for-a-subdirs-indexes-leaves-a-first-publish-undetermined),
-  [H-5208](#h-5208--a-channel-whose-host-answers-401-or-403-for-a-subdir-it-lacks-leaves-every-first-publish-of-a-name-undetermined)).
+  Once every subdir is settled the names of the stored indexes decide. A `401` keeps the subdir undetermined, and so does a `403` without
+  that proof ([H-5208](#h-5208--a-channel-that-refuses-every-subdir-the-check-asks-for-leaves-every-first-publish-of-a-name-undetermined)).
   A stored index is not renewed for the check
   ([H-5204](../repositories-and-proxy.md#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)). A stored index whose
   bytes the object store has lost counts as not read: the check has the remote fetch it again, as an index it stores none of. No other
@@ -3223,7 +3223,7 @@ a time within the check's 10 s; what a try fetched stays stored.
 ### Q-CONDA-8240 · An upstream's `401` or `403` for a subdir's indexes leaves a first publish undetermined
 
 Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWDOUBT-1) — selected from the options below; it stands until the
-owner objects. Nothing was built for it: the probe of R-REPO-048 step 5 answers so.
+owner objects. Superseded for `403` by [Q-REPO-153590](../repositories-and-proxy.md#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream); `401` stays undetermined.
 
 Context: a name's first publish has `noarch`, the six platforms of the catalogue and its own subdir read (Q-CONDA-8170). A channel's host may
 answer `401` or `403`, not `404`, for a file it does not have, and it answers a credential it refuses in the same way. The answer does not
@@ -3664,16 +3664,29 @@ other index has is `503 shadow_check_unavailable` for a member without **manage*
 request for it has marked it deleted. A configuration change that is the first to find the loss does not ask the upstream for that index;
 the next one does.
 
-### H-5208 · A channel whose host answers `401` or `403` for a subdir it lacks leaves every first publish of a name undetermined
+### H-5208 · A channel that refuses every subdir the check asks for leaves every first publish of a name undetermined
 
-Component: the shadowing check (R-CONDA-016, Q-CONDA-8240). Subject: a first publish of a name, or a copy or a restore from the trash can of
-its first version, by a caller with `deploy` and without `manage` into a local member that stands beside a remote member whose upstream answers `401`
-or `403`, not `404`, for the indexes of one of `noarch`, the six platforms of the catalogue or the upload's own subdir. Live with CONDA-10,
-which lets a virtual repository list Conda members. The subdir stays undetermined: the publish of a name that no stored index lists and that
-the remote's delivery rules deliver is `503 shadow_check_unavailable` at every try; a copy is refused with the same code, and a restore is
-skipped with it and stays in the trash can. The package is not stored, and no name the remote delivers passes uncompared. A holder of `manage` uploads the name, or
-claims it, and later versions of a name the repository holds ask nothing. What makes it real: a channel whose host answers a missing file
-with `403` and that does not build for all six platforms. What would end it: a remote that names the subdirs of its channel.
+Component: the shadowing check (R-CONDA-016, [Q-REPO-153590](../repositories-and-proxy.md#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream)).
+Subject: a first publish of a name, or a copy or a restore from the trash can of its first version, by a caller with `deploy` and without
+`manage` into a local member that stands beside a remote member of which the upstream answers `403` for all indexes of `noarch`, of the six
+platforms of the catalogue and of the upload's own subdir, and of which the remote stores no index; or whose upstream answers `401` for one
+of them. Live with CONDA-10. What happens: nothing proves that the remote reads the upstream, so the publish of a name that no stored index
+lists is `503 shadow_check_unavailable` at every try, and the package is not stored; a copy is refused with the same code, and a restore is
+skipped with it and stays in the trash can. What remains possible: a holder of `manage` uploads the name or claims it; once a client read an
+index of the channel through the remote, the check has its proof. What makes it real: a channel that builds for none of these subdirs, or a
+credential the upstream refuses.
+
+### H-5277 · An index the upstream refuses for a time is read as a directory it lacks
+
+Component: the shadowing check (R-REPO-048, [Q-REPO-153590](../repositories-and-proxy.md#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream)).
+Subject: a first publish of a name, or a copy or a restore from the trash can of its first version, by a caller with `deploy` and without
+`manage` into a local member beside a remote member of a format whose indexes stand beside its packages, of which the remote stores no
+index that lists the name. Live with CONDA-10 and for apk. What happens: an upstream that answers `403` without `Retry-After` for an index
+it has, before and after it answers another index `2xx`, is taken to lack the directory. The name is not compared with that directory's
+index, and the replica keeps the directory as missing for the remote's `notFoundTtlSeconds`. What bounds it: a `429` and every answer with
+`Retry-After` leave the directory undetermined; an index the remote stores is compared whatever the upstream answers; the note ends with
+`notFoundTtlSeconds` and with a change of the remote's configuration, not with another value in the file behind a `secretRef`. What makes it
+real: an upstream that answers a request it throttles or filters with `403` and no `Retry-After`.
 
 ### H-4166 · A caller with `read` of some names and `deploy` of others fills a frozen Conda remote's indexes
 

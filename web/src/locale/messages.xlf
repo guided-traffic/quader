@@ -51299,7 +51299,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1937</note>
         <note category="location">src/app/features/repositories/repository-list.ts:561</note>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:133,135</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:147,149</note>
       </notes>
       <segment>
         <source>Delete repository</source>
@@ -55550,7 +55550,7 @@
     </unit>
     <unit id="shadowing.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:75,77</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:83,85</note>
       </notes>
       <segment>
         <source>Let other members answer for these names?</source>
@@ -55558,7 +55558,7 @@
     </unit>
     <unit id="shadowing.title">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:77,79</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:85,87</note>
       </notes>
       <segment>
         <source>Let local packages answer first for these names?</source>
@@ -55566,7 +55566,7 @@
     </unit>
     <unit id="shadowing.changed">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:81,83</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:89,91</note>
       </notes>
       <segment>
         <source>The names, or the repositories that answer for them, changed since you were asked. Check them again.</source>
@@ -55574,7 +55574,7 @@
     </unit>
     <unit id="shadowing.delete.what">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:86,88</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:94,96</note>
       </notes>
       <segment>
         <source>After the delete, the other members of the virtual repositories answer for these names, which this repository&apos;s claims kept to it until now.</source>
@@ -55582,7 +55582,7 @@
     </unit>
     <unit id="shadowing.claims.what">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:88,90</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:96,98</note>
       </notes>
       <segment>
         <source>After saving, the other members of the virtual repositories answer for these names, which this repository&apos;s claims kept to it until now.</source>
@@ -55590,7 +55590,7 @@
     </unit>
     <unit id="shadowing.what">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:90,92</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:98,100</note>
       </notes>
       <segment>
         <source>After saving, a local package answers first for these names in the virtual repository, before a package of the same name from another repository.</source>
@@ -55598,7 +55598,7 @@
     </unit>
     <unit id="shadowing.switch-on.unchecked">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:105,107</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:113,115</note>
       </notes>
       <segment>
         <source>Quader could not find out whether a registry serves these; it may serve them as well.</source>
@@ -55606,7 +55606,7 @@
     </unit>
     <unit id="shadowing.unchecked">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:107,109</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:115,117</note>
       </notes>
       <segment>
         <source>Quader could not find out whether another repository serves these.</source>
@@ -55614,15 +55614,31 @@
     </unit>
     <unit id="shadowing.unchecked-late">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:110,112</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:118,120</note>
       </notes>
       <segment>
         <source>A remote repository did not answer in time. Cancel and try again in a moment: these names may be checked then.</source>
       </segment>
     </unit>
+    <unit id="shadowing.unchecked-failed">
+      <notes>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:121,123</note>
+      </notes>
+      <segment>
+        <source>A remote repository refused the request, or its answer could not be used. Trying again does not help: test the connection of the remote repositories first.</source>
+      </segment>
+    </unit>
+    <unit id="shadowing.unchecked-unsettled">
+      <notes>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:124,126</note>
+      </notes>
+      <segment>
+        <source>A remote repository gave no usable answer in time.</source>
+      </segment>
+    </unit>
     <unit id="shadowing.unchecked-address">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:113,115</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:127,129</note>
       </notes>
       <segment>
         <source>This save changes the registry&apos;s address, and an upstream is asked only at an address that is stored. To have these names asked about first: cancel, switch the registry off, save the address, then switch it on.</source>
@@ -55630,7 +55646,7 @@
     </unit>
     <unit id="shadowing.unchecked-unsaved">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:115,117</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:129,131</note>
       </notes>
       <segment>
         <source>This save changes the repository&apos;s upstream settings, and an upstream is asked only with settings that are stored. To have these names asked about first: cancel, disable the repository, save, then enable it.</source>
@@ -55638,7 +55654,7 @@
     </unit>
     <unit id="shadowing.hint">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:125,127</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:139,141</note>
       </notes>
       <segment>
         <source>The audit log records each name.</source>
@@ -55646,7 +55662,7 @@
     </unit>
     <unit id="confirm.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:128,129</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:142,143</note>
         <note category="location">src/app/features/repositories/terms-dialog.ts:53,54</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:63,64</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:119,120</note>
@@ -55659,7 +55675,7 @@
     </unit>
     <unit id="shadowing.confirm-switch-on">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:131,132</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:145,146</note>
       </notes>
       <segment>
         <source>Switch on</source>
@@ -55667,7 +55683,7 @@
     </unit>
     <unit id="shadowing.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:135,137</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:149,151</note>
       </notes>
       <segment>
         <source>Save</source>
@@ -55675,7 +55691,7 @@
     </unit>
     <unit id="shadowing.switch-on.title-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:196</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:221</note>
       </notes>
       <segment>
         <source>Switch on <ph id="0" equiv="name" disp="name"/> beside local packages?</source>
@@ -55683,7 +55699,7 @@
     </unit>
     <unit id="shadowing.switch-on.title-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:197</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:222</note>
       </notes>
       <segment>
         <source>Switch on the registries beside local packages?</source>
@@ -55691,7 +55707,7 @@
     </unit>
     <unit id="shadowing.switch-on.what-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:203</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:228</note>
       </notes>
       <segment>
         <source>After switching on, <ph id="0" equiv="name" disp="name"/> answers for these names in every virtual repository that lists it, beside the local packages clients receive today.</source>
@@ -55699,7 +55715,7 @@
     </unit>
     <unit id="shadowing.switch-on.what-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:204</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:229</note>
       </notes>
       <segment>
         <source>After switching on, the registries answer for these names in every virtual repository that lists them, beside the local packages clients receive today.</source>
@@ -55707,7 +55723,7 @@
     </unit>
     <unit id="shadowing.switch-on.served-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:211</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:236</note>
       </notes>
       <segment>
         <source>1 name served from upstream as well</source>
@@ -55715,7 +55731,7 @@
     </unit>
     <unit id="shadowing.switch-on.served-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:212</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:237</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="groupedCount(n)"/> names served from upstream as well</source>
@@ -55723,7 +55739,7 @@
     </unit>
     <unit id="shadowing.shadowed-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:215</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:240</note>
       </notes>
       <segment>
         <source>1 name another repository has or claims</source>
@@ -55731,7 +55747,7 @@
     </unit>
     <unit id="shadowing.shadowed-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:216</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:241</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="groupedCount(n)"/> names another repository has or claims</source>
@@ -55739,7 +55755,7 @@
     </unit>
     <unit id="shadowing.unchecked-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:222</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:247</note>
       </notes>
       <segment>
         <source>1 name not checked</source>
@@ -55747,7 +55763,7 @@
     </unit>
     <unit id="shadowing.unchecked-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:223</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:248</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="groupedCount(n)"/> names not checked</source>

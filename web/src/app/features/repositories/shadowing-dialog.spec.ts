@@ -131,6 +131,26 @@ describe('Confirming a configuration change that shadows packages (R-REPO-048)',
     expect(sends).toEqual([null, 'd'.repeat(64), 'e'.repeat(64)]);
   });
 
+  it('R-REPO-048 names a remote repository refused, and names without a usable answer in time, have a sentence of their own', async () => {
+    const hint = (kind: string) => document.querySelector(`[data-testid="shadowing-${kind}"]`)?.textContent?.trim();
+    const failed = 'A remote repository refused the request, or its answer could not be used. Trying again does not help: test the connection of the remote repositories first.';
+    const unsettled = 'A remote repository gave no usable answer in time.';
+    const shown = async (counts: object) => {
+      const answer = new ApiError(409, { code: 'shadowing_unconfirmed', detail: 'The change gives…', shadowed: [], unchecked: ['billing-api', 'invoice-renderer', 'mail-relay'], ...counts, confirmation: '1'.repeat(64) }, null);
+      const result = TestBed.inject(ShadowingConfirm).run(write([], [answer]));
+      await until(() => items('shadowing-unchecked').length === 3);
+      const texts = [!!hint('late'), hint('failed'), hint('unsettled')];
+      button('Cancel').click();
+      expect(await result).toBeNull();
+      await until(() => !dialogEl());
+      return texts;
+    };
+    expect(await shown({ uncheckedFailed: 3 })).toEqual([false, failed, undefined]);
+    expect(await shown({ uncheckedUnsettled: 3 })).toEqual([false, undefined, unsettled]);
+    expect(await shown({ uncheckedLate: 1, uncheckedFailed: 1, uncheckedUnsettled: 1 })).toEqual([true, failed, unsettled]);
+    expect(await shown({})).toEqual([false, undefined, undefined]);
+  });
+
   it('R-REPO-048 names of an upstream that was not asked because its settings are not stored say how to have them asked about first', async () => {
     const unsaved = () => document.querySelector('[data-testid="shadowing-unsaved"]')?.textContent?.trim();
     const answer = (count: object, confirmation: string) =>

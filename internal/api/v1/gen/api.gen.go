@@ -37993,7 +37993,9 @@ type CreateProjectRepositoryParams struct {
 	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
-	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
+	// member did not answer in time, `uncheckedFailed`, how many belong to a remote member that refused the request or whose answer could
+	// not be used, `uncheckedUnsettled`, how many to one whose index a job had not read in time,
+	// `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
 	// its upstream settings or writes a credential value for it, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
 	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
 	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
@@ -38053,7 +38055,9 @@ type DeleteRepositoryParams struct {
 	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
-	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
+	// member did not answer in time, `uncheckedFailed`, how many belong to a remote member that refused the request or whose answer could
+	// not be used, `uncheckedUnsettled`, how many to one whose index a job had not read in time,
+	// `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
 	// its upstream settings or writes a credential value for it, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
 	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
 	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
@@ -38087,7 +38091,9 @@ type UpdateRepositoryParams struct {
 	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
-	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
+	// member did not answer in time, `uncheckedFailed`, how many belong to a remote member that refused the request or whose answer could
+	// not be used, `uncheckedUnsettled`, how many to one whose index a job had not read in time,
+	// `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
 	// its upstream settings or writes a credential value for it, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
 	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
 	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
@@ -38116,7 +38122,9 @@ type ReplaceRepositoryParams struct {
 	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
-	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
+	// member did not answer in time, `uncheckedFailed`, how many belong to a remote member that refused the request or whose answer could
+	// not be used, `uncheckedUnsettled`, how many to one whose index a job had not read in time,
+	// `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
 	// its upstream settings or writes a credential value for it, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
 	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
 	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
@@ -38279,7 +38287,9 @@ type PutRepositoryClaimsParams struct {
 	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
-	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
+	// member did not answer in time, `uncheckedFailed`, how many belong to a remote member that refused the request or whose answer could
+	// not be used, `uncheckedUnsettled`, how many to one whose index a job had not read in time,
+	// `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
 	// its upstream settings or writes a credential value for it, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
 	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
 	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
@@ -39871,7 +39881,9 @@ type SwitchOnAllUpstreamRepositoriesParams struct {
 	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
-	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
+	// member did not answer in time, `uncheckedFailed`, how many belong to a remote member that refused the request or whose answer could
+	// not be used, `uncheckedUnsettled`, how many to one whose index a job had not read in time,
+	// `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
 	// its upstream settings or writes a credential value for it, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
 	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
 	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
@@ -39905,7 +39917,9 @@ type ResetUpstreamRepositoryAddressParams struct {
 	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
-	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
+	// member did not answer in time, `uncheckedFailed`, how many belong to a remote member that refused the request or whose answer could
+	// not be used, `uncheckedUnsettled`, how many to one whose index a job had not read in time,
+	// `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
 	// its upstream settings or writes a credential value for it, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
 	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
 	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
@@ -39937,7 +39951,9 @@ type SetUpstreamRepositoryAddressParams struct {
 	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
-	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
+	// member did not answer in time, `uncheckedFailed`, how many belong to a remote member that refused the request or whose answer could
+	// not be used, `uncheckedUnsettled`, how many to one whose index a job had not read in time,
+	// `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
 	// its upstream settings or writes a credential value for it, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
 	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
 	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
@@ -39966,7 +39982,9 @@ type SetUpstreamRepositoryStateParams struct {
 	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
-	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
+	// member did not answer in time, `uncheckedFailed`, how many belong to a remote member that refused the request or whose answer could
+	// not be used, `uncheckedUnsettled`, how many to one whose index a job had not read in time,
+	// `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
 	// its upstream settings or writes a credential value for it, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
 	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
 	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited

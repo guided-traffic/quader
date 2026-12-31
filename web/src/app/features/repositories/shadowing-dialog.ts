@@ -8,14 +8,20 @@ import { groupedCount } from './upstream/upstream-package';
 /**
  * What a refusal `shadowing_unconfirmed` names (R-REPO-048, Q-REPO-502): every name for which other members of a virtual repository
  * answer first after the change, though another repository has or claims it, every name whose remote members could not be asked, how
- * many of those a remote member did not answer in time and how many belong to one that was not asked, and the confirmation that covers
- * these names and those confirmed before.
+ * many of those have a remote member that did not answer in time, that failed, that gave no usable answer in time or that was not
+ * asked, and the confirmation that covers these names and those confirmed before.
  */
 export interface ShadowingData {
   readonly shadowed: readonly string[];
   readonly unchecked: readonly string[];
   /** How many of the unchecked names a remote member did not answer in time: above 0 the dialog says that a later try may check them. */
   readonly uncheckedLate?: number;
+  /**
+   * How many of them a remote member refused, or answered with nothing Quader could use, and for how many it gave no usable answer in time
+   * (Q-REPO-153600): above 0 the dialog says so.
+   */
+  readonly uncheckedFailed?: number;
+  readonly uncheckedUnsettled?: number;
   /**
    * How many of the unchecked names belong to a remote member that was not asked, because the change changes its upstream settings
    * (Q-REPO-8370, Q-REPO-8380): above 0 the dialog says how to have them asked about first.
@@ -53,6 +59,8 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
     shadowed: names(p['shadowed']),
     unchecked: names(p['unchecked']),
     uncheckedLate: count(p['uncheckedLate']),
+    uncheckedFailed: count(p['uncheckedFailed']),
+    uncheckedUnsettled: count(p['uncheckedUnsettled']),
     uncheckedUnsaved: count(p['uncheckedUnsaved']),
     confirmation: p['confirmation'],
   };
@@ -109,6 +117,12 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
         @if ((data.uncheckedLate ?? 0) > 0) {
           <p class="hint" data-testid="shadowing-late" i18n="@@shadowing.unchecked-late">A remote repository did not answer in time. Cancel and try again in a moment: these names may be checked then.</p>
         }
+        @if ((data.uncheckedFailed ?? 0) > 0) {
+          <p class="hint" data-testid="shadowing-failed" i18n="@@shadowing.unchecked-failed">A remote repository refused the request, or its answer could not be used. Trying again does not help: test the connection of the remote repositories first.</p>
+        }
+        @if ((data.uncheckedUnsettled ?? 0) > 0) {
+          <p class="hint" data-testid="shadowing-unsettled" i18n="@@shadowing.unchecked-unsettled">A remote repository gave no usable answer in time.</p>
+        }
         @if (unsaved && data.registry) {
           <p class="hint" data-testid="shadowing-unsaved" i18n="@@shadowing.unchecked-address">This save changes the registry's address, and an upstream is asked only at an address that is stored. To have these names asked about first: cancel, switch the registry off, save the address, then switch it on.</p>
         } @else if (unsaved) {
@@ -138,20 +152,30 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
     </div>
   `,
   styles: `
+    /* A column, so that beside several sentences the lists share the height that is left and the dialog itself does not scroll (R-UI-215). */
+    .dialog-body {
+      display: flex;
+      flex-direction: column;
+    }
     .dialog-body p {
       margin-block: 0 var(--quader-space-2);
     }
     h3 {
-      margin-block: var(--quader-space-3) var(--quader-space-1);
+      margin-block: var(--quader-space-1);
       font-size: var(--quader-text-size);
       font-weight: var(--quader-heading-weight);
     }
     .names {
+      flex-shrink: 0;
       max-block-size: min(16rem, 40vh);
       overflow-y: auto;
       border: 1px solid var(--quader-border);
       border-radius: var(--quader-control-radius);
       overflow-wrap: anywhere;
+    }
+    .names:has(li + li + li) {
+      flex-shrink: 1;
+      min-block-size: 4.5rem;
     }
     .names.both {
       max-block-size: min(10rem, 16vh);
@@ -164,9 +188,10 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
     .names li {
       padding-block: 2px;
     }
-    .dialog-body .hint {
-      margin-block-start: var(--quader-space-2);
+    .dialog-body h3 + .hint {
+      margin-block-start: var(--quader-space-1);
     }
+    .names + h3,
     .dialog-body .names + .hint {
       margin-block-start: var(--quader-space-3);
     }

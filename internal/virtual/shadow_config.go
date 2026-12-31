@@ -62,9 +62,9 @@ type shadowTask struct {
 // ShadowAnswers implements [repository.ShadowGuard]: the shadowing check of a configuration change, which runs outside every transaction.
 // Each question is answered as a first publish answers it (R-REPO-048 "Whether R serves n"), with three bounds: the stored state of at
 // most ConfigShadowStoredReads questions is read, at most ConfigShadowProbes of what it leaves open is probed, configShadowParallel at
-// once, and the asking ends at end (Q-REPO-45760). A question beyond a count, an undetermined probe and a replica without the remote
-// engine answer ShadowUnchecked. One without an answer at end is ShadowLate where a remote member was waited for on its account,
-// ShadowUnread where nothing got to it; the end of ctx itself fails the check. A probe stores nothing; an index set that is found is
+// once, and the asking ends at end (Q-REPO-45760). A question beyond a count and a replica without the remote engine answer
+// ShadowUnchecked, an undetermined probe ShadowLate or ShadowFailed by its reason. One without an answer at end is ShadowLate where a
+// remote member was waited for on its account, ShadowUnsettled where the index a job reads was, ShadowUnread where nothing got to it; the end of ctx itself fails the check. A probe stores nothing; an index set that is found is
 // stored through the remote member, as at a publish.
 func (r *Resolver) ShadowAnswers(ctx context.Context, cands []repository.ShadowCandidate, end time.Time) (map[repository.ShadowKey]repository.ShadowAnswer, error) {
 	asking, stop := askUntil(ctx, end)
@@ -239,7 +239,7 @@ func (r *Resolver) hold(asking context.Context, t *shadowTask) error {
 }
 
 // askHeld asks the question of a pair of held names. A name several local members hold is served where one of its answers says so, and not
-// served where all do.
+// served where all do; failed outranks late.
 func (t *shadowTask) askHeld(ctx context.Context, end time.Time) {
 	for i, a := range t.held.Ask(ctx, t.probes, end) {
 		q := t.of[i]
@@ -249,7 +249,10 @@ func (t *shadowTask) askHeld(ctx context.Context, end time.Time) {
 		case q.answer == repository.ShadowServed:
 		case a.Outcome == NotServed:
 			q.answer = max(q.answer, repository.ShadowNotServed)
-		case a.Late:
+		case a.Why == WhyFailed:
+			q.answer = repository.ShadowFailed
+		case q.answer == repository.ShadowFailed:
+		case a.Why == WhyLate:
 			q.answer = repository.ShadowLate
 		case a.Unread && q.answer != repository.ShadowLate:
 			q.answer = repository.ShadowUnread
@@ -257,6 +260,17 @@ func (t *shadowTask) askHeld(ctx context.Context, end time.Time) {
 			q.answer = repository.ShadowUnchecked
 		}
 	}
+}
+
+// uncheckedBy is the answer for a name whose remote member's probe is undetermined.
+func uncheckedBy(w Why) repository.ShadowAnswer {
+	switch w {
+	case WhyLate:
+		return repository.ShadowLate
+	case WhyFailed:
+		return repository.ShadowFailed
+	}
+	return repository.ShadowUnchecked
 }
 
 // readNames asks the format's name server for the names of a pair without waiting. The first name alone shows whether the remote has
@@ -333,8 +347,8 @@ func (r *Resolver) shadowQuestions(cands []repository.ShadowCandidate) []*shadow
 }
 
 // probeAll answers what the stored state left open, configShadowParallel at once, until asking ends at end. A failure that is no answer
-// of the upstream is unchecked; a probe, or the wait for an index, that asking's end cut off is late, and what it left unasked stays
-// open. ctx is the request's own, which the question of a pair of held names takes: it ends its asking at end itself, and holds the sets
+// of the upstream is unchecked; a probe that asking's end cut off is late, a wait for an index a job reads that it cut off is unsettled,
+// whatever the job met, and what it left unasked stays open. ctx is the request's own, which the question of a pair of held names takes: it ends its asking at end itself, and holds the sets
 // without an answer then.
 func (r *Resolver) probeAll(ctx, asking context.Context, open []*shadowTask, end time.Time) error {
 	return inParallel(asking, r.o.Log, open, func(t *shadowTask) error {
@@ -351,7 +365,7 @@ func (r *Resolver) probeAll(ctx, asking context.Context, open []*shadowTask, end
 				if asking.Err() == nil && time.Now().Before(end) {
 					t.settle(repository.ShadowUnchecked) // no wait helps: the format has no name server
 				} else if i == 0 {
-					t.settle(repository.ShadowLate) // one wait for all names of the pair
+					t.settle(repository.ShadowUnsettled) // one wait for all names of the pair
 				}
 				break
 			}
@@ -369,7 +383,7 @@ func (r *Resolver) probeAll(ctx, asking context.Context, open []*shadowTask, end
 		case res.err != nil:
 			return res.err
 		default:
-			q.answer = repository.ShadowUnchecked
+			q.answer = uncheckedBy(res.why)
 		}
 		return nil //nolint:nilerr // a probe the end of asking cut off is late, no failure
 	})

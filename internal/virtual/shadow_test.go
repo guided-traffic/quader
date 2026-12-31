@@ -227,6 +227,34 @@ func TestR_REPO_048_Outcomes(t *testing.T) {
 		}
 	})
 
+	t.Run("R-REPO-048 the 503 says whether a remote member was late or failed, failed before late, and names none", func(t *testing.T) {
+		const intro = "Whether a remote repository already serves the package x could not be determined: "
+		late, failed := intro+"a remote repository did not answer in time; retry later.",
+			intro+"a remote repository refused the request, or its answer could not be used. Trying again does not help until that is mended: "+
+				"test the connection of the remote repositories. A holder of manage can publish the name, or claims it first."
+		neither := intro + "a remote repository gave no usable answer in time; retry later."
+		for _, c := range []struct {
+			whys [2]virtual.Why
+			want string
+		}{
+			{[2]virtual.Why{virtual.WhyLate, virtual.WhyUnknown}, late},
+			{[2]virtual.Why{virtual.WhyFailed, virtual.WhyLate}, failed},
+			{[2]virtual.Why{virtual.WhyLate, virtual.WhyFailed}, failed},
+			{[2]virtual.Why{}, neither},
+		} {
+			w := shadowWorld(t)
+			w.router.Exposure["npm-local"] = []repository.Exposure{{Virtual: w.v, Remote: remote}, {Virtual: w.v, Remote: remote2}}
+			for i, key := range []string{"npm-remote", "npm-remote2"} {
+				w.remote.SetProbe(key, virtual.ProbeResult{Outcome: virtual.Undetermined, Why: c.whys[i], RetryAfter: 20 * time.Second})
+			}
+			out, err := w.shadow(ciBot, "x")
+			e, _ := errs.As(out.Err("x"))
+			if err != nil || e == nil || e.Code != errs.CodeShadowCheckUnavailable || e.RetryAfter != 20*time.Second || e.Detail != c.want {
+				t.Errorf("%v: %v %v, want the 503 %q", c.whys, err, e, c.want)
+			}
+		}
+	})
+
 	t.Run("R-REPO-048 a name that one member serves and another cannot answer for is refused, not unavailable", func(t *testing.T) {
 		w := shadowWorld(t)
 		w.router.Exposure["npm-local"] = []repository.Exposure{{Virtual: w.v, Remote: remote}, {Virtual: w.v, Remote: remote2}}
@@ -418,9 +446,9 @@ func TestNameServersAnswerTheCheckOfAFormatWithoutADocument(t *testing.T) {
 	t.Run("an unsettled scope is undetermined and refuses a caller without manage", func(t *testing.T) {
 		w := shadowWorld(t)
 		out, err := check(t, w, &nameServers{answer: func(virtual.Exposure) virtual.ProbeResult {
-			return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: 5 * time.Second}
+			return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: 5 * time.Second, Why: virtual.WhyFailed}
 		}})
-		if err != nil || out.Proceed || out.Code != errs.CodeShadowCheckUnavailable || out.RetryAfter != 5*time.Second {
+		if err != nil || out.Proceed || out.Code != errs.CodeShadowCheckUnavailable || out.RetryAfter != 5*time.Second || out.Why != virtual.WhyFailed {
 			t.Fatalf("out %+v err %v", out, err)
 		}
 	})
@@ -487,9 +515,9 @@ func TestR_REPO_048_TheFurtherSpellingsOfADocumentAreReadAndProbed(t *testing.T)
 			t.Fatalf("out %+v err %v calls %v", out, err, w.remote.Calls())
 		}
 		w = shadowWorld(t)
-		w.remote.SetPathProbe("npm-remote", other, virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: 7 * time.Second})
+		w.remote.SetPathProbe("npm-remote", other, virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: 7 * time.Second, Why: virtual.WhyLate})
 		out, err := check(t, w)
-		if err != nil || out.Proceed || out.Code != errs.CodeShadowCheckUnavailable || out.RetryAfter != 7*time.Second {
+		if err != nil || out.Proceed || out.Code != errs.CodeShadowCheckUnavailable || out.RetryAfter != 7*time.Second || out.Why != virtual.WhyLate {
 			t.Fatalf("out %+v err %v", out, err)
 		}
 	})

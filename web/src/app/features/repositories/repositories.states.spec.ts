@@ -375,6 +375,32 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
     );
   });
 
+  it('A configuration change with one name whose remote repository refused the request (R-REPO-048)', async () => {
+    await expectState('shadowing-dialog-failed', () =>
+      openDialog(ShadowingDialog, {
+        width: '36rem',
+        data: { shadowed: [], unchecked: ['invoice-renderer'], uncheckedFailed: 1, confirmation: 'e'.repeat(64) },
+      }),
+    );
+  });
+
+  it('A configuration change with 60 names without an answer, for all three reasons, beside replaced ones (R-REPO-048)', async () => {
+    const long = (i: number) => `@platform-engineering/kubernetes-infrastructure-operators-${i}`;
+    await expectState('shadowing-dialog-reasons', () =>
+      openDialog(ShadowingDialog, {
+        width: '36rem',
+        data: {
+          shadowed: Array.from({ length: 12 }, (_, i) => long(i)),
+          unchecked: Array.from({ length: 60 }, (_, i) => long(100 + i)),
+          uncheckedLate: 20,
+          uncheckedFailed: 25,
+          uncheckedUnsettled: 15,
+          confirmation: 'f'.repeat(64),
+        },
+      }),
+    );
+  });
+
   const notAsked = (unchecked: string[]) =>
     openDialog(ShadowingDialog, {
       width: '36rem',
