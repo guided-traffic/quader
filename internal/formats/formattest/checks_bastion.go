@@ -5,7 +5,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 // CheckBastion is check 19 (bastion.md R-BAS-058, Q-BAS-179): a format keeps what a Bastion needs of it, so that every
@@ -64,6 +67,8 @@ func keptKind(k formats.RouteKind) bool {
 //     Bastion passes the answer on with those alone (R-BAS-099 row 5);
 //   - the format's WriteError answers a rate limit with catalog.Facts.Bastion.RateLimited(): a Bastion's own rate-limit refusals
 //     on the format's family take that status;
+//   - WriteError logs a failure at the level errs.FailureLevel gives it (R-ARCH-023): an error, or debug where the client has left and the
+//     cancelled context is the cause, on a Bastion's forward and on every other request alike;
 //   - the format declares catalog.Facts.Bastion.ErrorShape, and its WriteError renders the refusal of a write in that shape
 //     (R-BAS-095): a Bastion refuses a write itself in the declared shape, and the main installation's backstop refuses one that
 //     reaches it anyway through WriteError, so a client reads both alike;
@@ -86,6 +91,7 @@ func (r *run) bastion() {
 	}
 	r.rateLimitStatus()
 	r.forwardError()
+	r.failureLines()
 	r.downloadRefusals()
 	r.readWithBody(routes)
 	r.pairedDocuments(routes)
@@ -302,6 +308,42 @@ func (r *run) forwardError() {
 		r.failf("WriteError gives the answer to a forward of a Bastion the problem type %s…, a path of the management API: render the error through errs.ProblemFor, which gives it about:blank (R-BAS-099)", errs.ProblemTypePrefix)
 	}
 }
+
+// failureLines is the duty of WriteError towards the log (R-ARCH-023): one line with the cause for a failure, an error, and debug where the
+// client has left and the cancelled context is the cause; a failure of another cause stays an error when nobody waits for the answer.
+func (r *run) failureLines() {
+	gone, leave := context.WithCancel(context.Background())
+	leave()
+	cancelled := fmt.Errorf("the read of the kit: %w", context.Canceled)
+	for _, c := range []struct {
+		what  string
+		ctx   context.Context //nolint:containedctx // the request's
+		cause error
+		want  slog.Level
+	}{
+		{"a failure a client waits for", context.Background(), errors.New("the kit's database is gone"), slog.LevelError},
+		{"a failure that is the end of a request whose client left", gone, cancelled, slog.LevelDebug},
+		{"another failure of a request whose client left", gone, errors.New("the kit's database is gone"), slog.LevelError},
+	} {
+		var lines levels
+		req := httptest.NewRequestWithContext(observability.ContextWithLogger(c.ctx, slog.New(&lines)), http.MethodGet, DefaultBaseURL+"/", nil)
+		r.f.WriteError(httptest.NewRecorder(), req, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(c.cause)))
+		if len(lines) != 1 || lines[0] != c.want {
+			r.failf("WriteError logs %s at %v, want one line at %s: ask errs.FailureLevel for the level (R-ARCH-023)", c.what, lines, c.want)
+		}
+	}
+}
+
+// levels is a log handler that keeps the level of each line.
+type levels []slog.Level
+
+func (*levels) Enabled(context.Context, slog.Level) bool { return true }
+func (l *levels) Handle(_ context.Context, r slog.Record) error {
+	*l = append(*l, r.Level)
+	return nil
+}
+func (l *levels) WithAttrs([]slog.Attr) slog.Handler { return l }
+func (l *levels) WithGroup(string) slog.Handler      { return l }
 
 // PassedHeaders are the headers a Bastion passes on of every answer of the main installation besides the core's representation
 // headers and the format's declared ones (R-BAS-099 row 5), as passedHeaders of internal/bastion/engine lists them: the framing,

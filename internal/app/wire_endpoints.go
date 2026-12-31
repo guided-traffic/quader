@@ -214,7 +214,7 @@ func (a *App) startEndpoint(rt *endpointRuntime, router *httpserver.Router) erro
 	if err != nil {
 		return fmt.Errorf("endpoint %s: %w", rt.cfg.Name, err)
 	}
-	trace, reqLog := a.tele.clientStages(cfg, rt.cfg.Name)
+	trace, reqLog := a.tele.clientStages(cfg, rt.cfg.Name, a.health.Draining)
 	bastion, err := a.bastionStage(rt)
 	if err != nil {
 		return fmt.Errorf("endpoint %s: %w", rt.cfg.Name, err)

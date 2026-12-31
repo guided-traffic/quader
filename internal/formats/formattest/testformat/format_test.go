@@ -272,6 +272,12 @@ func TestR_BAS_058_KitCheck19(t *testing.T) {
 			t.Fatalf("check 19: %v", res)
 		}
 	})
+	t.Run("R-ARCH-023 a format that logs every failure as an error fails check 19", func(t *testing.T) {
+		res := check19(testformat.With(testformat.LogsEveryFailure), nil, nil)
+		if res.Passed() || !strings.Contains(strings.Join(res.Failures, "\n"), "the end of a request whose client left at [ERROR], want one line at DEBUG") {
+			t.Fatalf("check 19: %v", res)
+		}
+	})
 	t.Run("R-BAS-9350 a read route with a body of another method than POST fails check 19", func(t *testing.T) {
 		res := check19(testformat.With(testformat.PutReadsWithBody), nil, nil)
 		if res.Passed() || !strings.Contains(strings.Join(res.Failures, "\n"), "route tf.search.post (PUT /-/search) reads with a body by another method than POST") {

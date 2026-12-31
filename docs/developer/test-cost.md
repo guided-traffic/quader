@@ -11668,3 +11668,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/formattest` | Kit check 9 on a publish that carries the mark | below 0.01 s | none | none measurable |
 
 No integration and no end-to-end case. A further format is asked by the first test through its own route table.
+
+## 693. What the end of a request nobody waits for adds (SRF-GONELOG-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/observability` | `TestR_OPS_010_ARequestItsClientGaveUpOnIsRecordedAs499`: eight requests through the middleware | below 0.05 s | none | none measurable |
+| Unit, `internal/errs` | `TestR_ARCH_023_TheEndOfARequestItsClientLeftIsNoError`: a table of ten failures | below 0.01 s | none | none measurable |
+| Unit, `internal/meta/postgres` | `TestR_ARCH_023_AReadWhoseClientLeftKeepsTheCancellation`: one read against a backend in the process | about 0.01 s | none | none measurable |
+| Kit check 19 | two failures through the format's `WriteError` | below 0.01 s for each format | none | none measurable |
+
+No integration and no end-to-end case. A further format is asked by the kit.

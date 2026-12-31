@@ -3,6 +3,7 @@ package errs
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -260,8 +261,7 @@ func retryAfterSeconds(d time.Duration) string {
 }
 
 // Write renders err as problem+json ([ProblemFor]). It sets WWW-Authenticate, Allow and
-// Retry-After where the kind requires them, and logs a 5xx at error level with
-// the cause and a 4xx at debug level (R-ARCH-023). instance is the request path.
+// Retry-After where the kind requires them, and logs it with [LogAnswer]. instance is the request path.
 func Write(w http.ResponseWriter, r *http.Request, err error, requestID string, log *slog.Logger) {
 	p, e := PrepareAnswer(w, r, err, requestID)
 	w.Header().Set("Content-Type", ProblemContentType)
@@ -272,7 +272,7 @@ func Write(w http.ResponseWriter, r *http.Request, err error, requestID string, 
 	}
 	w.WriteHeader(p.Status)
 	_, _ = w.Write(body)
-	LogAnswer(log, requestID, p, e)
+	LogAnswer(log, r, requestID, p, e)
 }
 
 // PrepareAnswer is the part of [Write] that every answer to an error has, whatever its body: it converts err ([ProblemFor]) and
@@ -317,9 +317,24 @@ func PrepareAnswer(w http.ResponseWriter, r *http.Request, err error, requestID 
 	return p, e
 }
 
-// LogAnswer logs an answered error: a 5xx at error level with the cause, a 4xx at debug level (R-ARCH-023), each with the error's
-// Cache-Status where it carries one. A nil log logs nothing.
-func LogAnswer(log *slog.Logger, requestID string, p Problem, e *Error) {
+// FailureLevel is the level of the line that names the cause of an answered error, and false for an answer that is the client's and gets
+// no such line (R-ARCH-023): a status below 500 and an operation the protocol defines and the server does not implement. A failure is an
+// error; one that is only the end of a request whose client has left (the cancelled context is its cause) is debug, since nothing of
+// Quader's failed. A failure of another cause stays an error, whoever still waits for the answer. A format's WriteError and [LogAnswer]
+// ask it.
+func FailureLevel(r *http.Request, status int, e *Error) (slog.Level, bool) {
+	switch {
+	case status < http.StatusInternalServerError || e.Kind == NotImplemented:
+		return slog.LevelDebug, false
+	case r != nil && errors.Is(e.Err, context.Canceled) && ClientLeft(r.Context()):
+		return slog.LevelDebug, true
+	}
+	return slog.LevelError, true
+}
+
+// LogAnswer logs an answered error: a failure at the level of [FailureLevel] with the cause, a refusal at debug level (R-ARCH-023), each
+// with the error's Cache-Status where it carries one. A nil log logs nothing.
+func LogAnswer(log *slog.Logger, r *http.Request, requestID string, p Problem, e *Error) {
 	if log == nil {
 		return
 	}
@@ -340,9 +355,14 @@ func LogAnswer(log *slog.Logger, requestID string, p Problem, e *Error) {
 	if cs := e.Headers["Cache-Status"]; cs != "" {
 		attrs = append(attrs, "cache_status", cs)
 	}
-	if p.Status >= 500 {
-		log.Error("request failed", attrs...)
-	} else {
-		log.Debug("request rejected", attrs...)
+	level, failed := FailureLevel(r, p.Status, e)
+	msg := "request rejected"
+	if failed {
+		msg = "request failed"
 	}
+	ctx := context.Background()
+	if r != nil {
+		ctx = r.Context()
+	}
+	log.Log(ctx, level, msg, attrs...)
 }

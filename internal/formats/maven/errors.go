@@ -52,7 +52,7 @@ func writeText(w http.ResponseWriter, r *http.Request, err error) {
 	if r.Method != http.MethodHead {
 		_, _ = w.Write([]byte(body))
 	}
-	if p.Status >= 500 && e.Kind != errs.NotImplemented {
+	if level, failed := errs.FailureLevel(r, p.Status, e); failed {
 		attrs := []any{"request_id", w.Header().Get("X-Request-Id"), "status", p.Status, "code", p.Code, "kind", e.Kind.String()}
 		if e.Op != "" {
 			attrs = append(attrs, "op", e.Op)
@@ -60,7 +60,7 @@ func writeText(w http.ResponseWriter, r *http.Request, err error) {
 		if e.Err != nil {
 			attrs = append(attrs, "cause", e.Err.Error())
 		}
-		observability.LoggerFrom(r.Context()).Error("maven request failed", attrs...)
+		observability.LoggerFrom(r.Context()).Log(r.Context(), level, "maven request failed", attrs...)
 	}
 }
 

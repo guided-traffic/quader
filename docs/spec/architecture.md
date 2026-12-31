@@ -7597,7 +7597,10 @@ func (e *Error) Unwrap() error
   - `5xx` responses are logged at `error`, with cause and, for panics, the stack.
   - `4xx` responses are logged at `debug`. Authentication and authorization denials also reach the
     audit stream ([operations-and-observability.md](operations-and-observability.md)).
-  - A cancelled client context is not an error. It is logged with status `499`.
+  - A request whose client left before the answer began is not an error. It is recorded with the status `499`
+    ([R-OPS-010](operations-and-observability.md#r-ops-010--request-log)), and the failure the cancelled context caused is logged at
+    `debug`. A failure of another cause stays at `error`, and is recorded as `499` all the same. `errs.FailureLevel` decides the level
+    for the API and for every format, and kit check 19 holds a format's `WriteError` to it.
 
 Acceptance criteria:
 - `curl -s -D h.txt -H "Authorization: Bearer $T" https://quader.example.com/api/v1/projects/web/repositories/nope`

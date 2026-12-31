@@ -7,6 +7,7 @@
 package errs
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -46,6 +47,12 @@ const (
 // StatusClientClosed is the status logged for a request whose client went away.
 // It is never sent: a cancelled client context is not an error (R-ARCH-023).
 const StatusClientClosed = 499
+
+// ClientLeft reports whether the client of the request ctx belongs to has gone: the server ends the context of a connection that closed
+// without a cause. A deadline, and a stage that ended the context with a cause of its own, is not the client's leaving.
+func ClientLeft(ctx context.Context) bool {
+	return ctx.Err() != nil && errors.Is(context.Cause(ctx), context.Canceled)
+}
 
 // String returns the lower-case kind name used in logs.
 func (k Kind) String() string {

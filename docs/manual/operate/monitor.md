@@ -74,14 +74,14 @@ Gauges read from PostgreSQL, such as `quader_jobs_queued`, come from every repli
 
 ## Logs
 
-Quader writes one JSON object per line to standard output (`log.format: text` for a readable form). Every record has `time`, `level`,
+Quader writes one JSON object per line to standard output (readable: `log.format: text`). Every record has `time`, `level`,
 `msg`, `replica`, `role` and `log`, the stream:
 
 | `log` | Content |
 |---|---|
-| `app` | start-up, warnings, errors; `component` names the part of Quader |
-| `request` | one record per request (`log.request.enabled`): endpoint, host, method, path, status, duration, bytes, principal, token, repository, client address, `trace_id` |
-| `upstream` | one record per request Quader sends |
+| `app` | start-up, warnings, errors; `component` names the part |
+| `request` | each request (`log.request.enabled`): endpoint, host, method, path, status (`499`: the client ended the request before Quader answered), duration, bytes, principal, token, repository, client address, `trace_id` |
+| `upstream` | each request Quader sends |
 | `audit` | a copy of every audit event |
 
 Only `app` and `upstream` follow `log.level` and `log.levels`; `upstream` has no other switch:

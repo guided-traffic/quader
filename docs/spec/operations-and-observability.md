@@ -2086,8 +2086,15 @@ whatever `log.level`, `log.levels` or an override (R-OPS-012) says; `log.request
 The field set is fixed. A field that does not apply is `null`, and an unknown length is `-1`, so
 consumers can rely on every key being present. A request whose answer was cut, because its client left or its upstream broke
 after the status line, or whose handler panicked, gets the same record with the message `request aborted`, the status that was
-sent (`500` when none was) and the bytes that left, and is counted in `quader_http_requests_total` like any other (measured on
-2026-12-16: a download a client abandoned through a Bastion had left no record at the Bastion nor at the main installation).
+sent (`500` when none was and the client still waited) and the bytes that left, and is counted in `quader_http_requests_total` like any
+other (measured on 2026-12-16: a download a client abandoned through a Bastion had left no record at the Bastion nor at the main
+installation).
+
+A request whose client left before the answer began is recorded with the status `499`, which is never sent. It counts as no error: the
+metric's `code`, the replica's window (Q-OPS-175) and the span carry the same status. An answer below `500` keeps its status, a refusal
+among them, and so does every answer of a replica that drains (R-ARCH-023). The status follows the client alone: a failure of Quader's
+own whose client had left is recorded as `499` too, and keeps its line at `error`. A `499` does not say that nothing changed: a write that
+was committed before the client left stays, with its audit event.
 
 <details>
 <summary>Fields of the request log record (34)</summary>
@@ -2104,7 +2111,7 @@ sent (`500` when none was) and the bytes that left, and is counted in `quader_ht
 | `method` | HTTP method |
 | `path` | URL path, plus a query string in which every parameter of `log.request.redact_query_params` is redacted |
 | `handler` | Registered handler name (the same values as the metrics label) |
-| `status` | Response status |
+| `status` | Response status; `499` when the client left before the answer began |
 | `request_bytes` | Body bytes received, `-1` if unknown |
 | `response_bytes` | Body bytes sent, `-1` if unknown |
 | `duration_ms` | Processing time, with microsecond fraction |

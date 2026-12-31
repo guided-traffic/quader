@@ -109,8 +109,8 @@ func TestR_OPS_003_OnlyTheClientListenerCountsIntoTheWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	ok := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
-	_, client := tele.clientStages(cfg, config.DefaultEndpoint)
-	_, partners := tele.clientStages(cfg, "partners")
+	_, client := tele.clientStages(cfg, config.DefaultEndpoint, nil)
+	_, partners := tele.clientStages(cfg, "partners", nil)
 	for _, h := range []http.Handler{client(ok), partners(ok), tele.opsStages(cfg)(ok)} {
 		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
 	}

@@ -42,6 +42,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
@@ -216,6 +217,9 @@ const (
 	// a Bastion names the member repository of a remote's failure and has the management API's problem type (bastion.md
 	// R-BAS-099): check 19.
 	IgnoresTheForward Defect = "ignores-the-forward"
+	// LogsEveryFailure logs a failure at error whoever still waits for the answer, instead of at the level of errs.FailureLevel: the end of
+	// a request whose client left reads as an error, check 19 (architecture.md R-ARCH-023).
+	LogsEveryFailure Defect = "logs-every-failure"
 	// UndeclaredReadWithBody answers a search by POST, a read route that takes a body, without declaring it in
 	// catalog.Facts.Bastion.ReadWithBody, so a Bastion would refuse it as a write: check 19 (bastion.md R-BAS-095).
 	UndeclaredReadWithBody Defect = "undeclared-read-with-body"
@@ -555,6 +559,12 @@ func (f Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 			w.Header().Set(RequestedHeader, requestedPath(r.URL.EscapedPath()))
 		}
 	}
+	if f.has(string(LogsEveryFailure)) {
+		p, e := errs.PrepareAnswer(w, r, err, "")
+		w.WriteHeader(p.Status)
+		observability.LoggerFrom(r.Context()).Error("testfmt request failed", "cause", e.Err)
+		return
+	}
 	if !f.has(string(RendersBareErrors)) {
 		f.Base.WriteError(w, r, err)
 		return
@@ -565,6 +575,7 @@ func (f Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	http.Error(w, e.Detail, e.Status())
+	errs.LogAnswer(observability.LoggerFrom(r.Context()), r, "", errs.Problem{Status: e.Status(), Code: e.Code}, e)
 }
 
 // requestedPath is an escaped request path below /api/testfmt/<project>/<key>/; a path of another shape is returned as it is.

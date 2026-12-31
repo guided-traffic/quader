@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"net"
 	"path/filepath"
 	"strings"
@@ -123,6 +124,31 @@ func readOne(db *DB, ctx context.Context, sql string) error {
 		var n int
 		return d.QueryRow(ctx, sql).Scan(&n)
 	})
+}
+
+// TestR_ARCH_023_AReadWhoseClientLeftKeepsTheCancellation: a read that waits for the database when its request's context is cancelled ends
+// with an error whose cause is the cancelled context, so that its line in the log is no error (errs.FailureLevel). Unit tier, about 0.01 s,
+// a backend in the process.
+func TestR_ARCH_023_AReadWhoseClientLeftKeepsTheCancellation(t *testing.T) {
+	const sql = "SELECT 1 /* left */"
+	port, seen := queueBackend(t, func(s string) time.Duration {
+		if s == sql {
+			return time.Minute
+		}
+		return 0
+	}, sql)
+	db := queueDB(t, port, time.Second)
+	ctx, leave := context.WithCancel(context.Background())
+	defer leave()
+	go func() {
+		for seen.Load() == 0 {
+			time.Sleep(time.Millisecond)
+		}
+		leave()
+	}()
+	if err := readOne(db, ctx, sql); !errors.Is(err, context.Canceled) {
+		t.Fatalf("the read of a request whose client left: %v, want the cancelled context as its cause", err)
+	}
 }
 
 func TestReadPastTheBoundWithoutADatabase(t *testing.T) {

@@ -215,7 +215,7 @@ func (h *Handler) errorPage(w http.ResponseWriter, r *http.Request, err error) b
 		// #nosec G705 -- the binary's own document; the problem's title, sentence and request ID are escaped by the layout's template
 		_, _ = w.Write(body)
 	}
-	errs.LogAnswer(httpserver.Logger(r.Context()), rid, p, e)
+	errs.LogAnswer(httpserver.Logger(r.Context()), r, rid, p, e)
 	return true
 }
 

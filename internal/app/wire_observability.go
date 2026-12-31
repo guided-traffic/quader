@@ -76,11 +76,11 @@ func (t *telemetry) checkObserver(name string, passing bool) {
 // clientStages returns the injected stages of the client chain: trace context,
 // request log and metrics (R-ARCH-005 steps 2 and 3). Every endpoint's chain
 // counts into the one request window of the runtime snapshot; the ops listener
-// does not.
-func (t *telemetry) clientStages(cfg *config.Config, endpoint string) (trace, reqLog func(http.Handler) http.Handler) {
+// does not. draining says that the replica drains, when a failed answer is not taken for a client that left.
+func (t *telemetry) clientStages(cfg *config.Config, endpoint string, draining func() bool) (trace, reqLog func(http.Handler) http.Handler) {
 	reqLog = observability.RequestLog(t.log, t.metrics,
 		observability.WithListener("client"), observability.WithEndpoint(endpoint), observability.WithRequestRecords(cfg.Log.Request.Enabled),
-		observability.WithRequestWindow(t.window))
+		observability.WithRequestWindow(t.window), observability.WithDraining(draining))
 	return t.tracer.MiddlewareFor(endpoint), reqLog
 }
 

@@ -233,7 +233,14 @@ aggregate with `max`, not `sum`.
 request in the runtime snapshot's window, [below](#runtime-snapshot-of-the-replica-registry-q-ops-175)). Absent values are JSON `null`,
 an unknown request length is `-1`.
 A handler that panics (`http.ErrAbortHandler` included) is recorded and counted before the panic travels on to the
-chain's recover stage: `msg` "request aborted", the status sent, or `500` when nothing was.
+chain's recover stage: `msg` "request aborted", the status sent, or `500` when nothing was and the client still waited.
+
+A request whose client left before the answer began is recorded with `499` under the same `msg`: the recorder asks the request's context
+once, when a status of 500 or more is written or the handler aborts without one (`recorder.recorded`). The record, the metric's `code`, the
+window and the span all read that one status. An answer that began before keeps the status sent. The recorder does not know what failed: a
+status of 500 or more is `499` once the client has left, whatever the cause, and the line of `errs.FailureLevel` is where a failure of
+Quader's own still shows. `WithDraining(func() bool)` names the replica's drain, during which every status stays. The error line follows `errs.FailureLevel(r, status, e)`: `error`, or `debug` where the
+client has left and the cause is its cancelled context. `errs.LogAnswer` and every format's `WriteError` ask it.
 
 The fields that come from the client are bounded (R-OPS-010): `user_agent` at 512 bytes
 (`observability.MaxUserAgent`), `path` at 2 KiB (`MaxPath`), `method` at 32 bytes. A cut field ends in

@@ -259,7 +259,7 @@ func (t *Tracer) MiddlewareFor(endpoint string) func(http.Handler) http.Handler 
 			rec := recorderFor(w)
 			next.ServeHTTP(rec, r.WithContext(ctx))
 
-			status := rec.statusOrOK()
+			status := rec.recorded()
 			facts := ri.get()
 			route := facts.handler
 			if route == "" {

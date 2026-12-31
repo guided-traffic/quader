@@ -2,6 +2,7 @@ package observability
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // Field limits of the request record (R-OPS-010). The values come from the
@@ -68,6 +70,7 @@ type requestOptions struct {
 	scrub      *Scrubber
 	remoteAddr func(*http.Request) string
 	window     *RequestWindow
+	draining   func() bool
 }
 
 // WithListener sets the listener label and field: "client" (default) or "ops".
@@ -97,6 +100,10 @@ func WithRequestScrubber(s *Scrubber) RequestOption { return func(o *requestOpti
 func WithRequestWindow(w *RequestWindow) RequestOption {
 	return func(o *requestOptions) { o.window = w }
 }
+
+// WithDraining tells the middleware while the replica drains (R-ARCH-024): the replica itself then ends the contexts of the requests it
+// cuts, so a failed answer keeps its status and is not taken for a client that left.
+func WithDraining(f func() bool) RequestOption { return func(o *requestOptions) { o.draining = f } }
 
 // WithRemoteAddr sets the function that resolves the client address after the
 // trusted-proxy rule (R-OPS-005). A handler may also call RequestInfo.SetRemoteAddr.
@@ -132,6 +139,8 @@ func RequestLog(log *slog.Logger, m *Metrics, opts ...RequestOption) func(http.H
 				r.Body = body
 			}
 			rec := recorderFor(w)
+			reqCtx := r.Context() // the connection's: a stage behind this one may end a context of its own
+			rec.gone = func() bool { return errs.ClientLeft(reqCtx) && (o.draining == nil || !o.draining()) }
 			g := m.inFlight.WithLabelValues(o.listener, m.endpointLabel(o.endpoint))
 			g.Inc()
 			defer g.Dec()
@@ -140,7 +149,8 @@ func RequestLog(log *slog.Logger, m *Metrics, opts ...RequestOption) func(http.H
 
 			// A handler that panics, http.ErrAbortHandler among it (a client that left mid-body, an upstream that broke
 			// after the status line), still gets its record and its count before the panic travels on: the outer
-			// recover stage answers 500 when nothing was written, and otherwise the connection breaks.
+			// recover stage answers 500 when nothing was written, and otherwise the connection breaks. An abort with
+			// nothing written, of a request whose client has left, is no failure; any other panic is one.
 			completed := false
 			defer func() {
 				if completed {
@@ -150,22 +160,29 @@ func RequestLog(log *slog.Logger, m *Metrics, opts ...RequestOption) func(http.H
 				if p == nil {
 					return // runtime.Goexit: no answer leaves, so there is nothing to record
 				}
-				status := rec.status
-				if status == 0 {
-					status = http.StatusInternalServerError
+				status := http.StatusInternalServerError
+				if err, ok := p.(error); rec.status == 0 && ok && errors.Is(err, http.ErrAbortHandler) {
+					rec.unanswered = rec.clientGone()
+				}
+				if rec.status != 0 || rec.unanswered {
+					status = rec.recorded()
 				}
 				o.record(ctx, rlog, m, r, rec, body, ri, start, status, "request aborted")
 				panic(p)
 			}()
 			next.ServeHTTP(rec, r.WithContext(ctx))
 			completed = true
-			o.record(ctx, rlog, m, r, rec, body, ri, start, rec.statusOrOK(), "request completed")
+			msg := "request completed"
+			if rec.unanswered {
+				msg = "request aborted"
+			}
+			o.record(ctx, rlog, m, r, rec, body, ri, start, rec.recorded(), msg)
 		})
 	}
 }
 
 // record counts the request in m and writes its log=request record (R-OPS-010) under msg: "request completed" for a
-// handler that returned, "request aborted" for one that panicked.
+// handler that returned, "request aborted" for one that panicked or failed after its client had left.
 func (o requestOptions) record(
 	ctx context.Context, rlog *slog.Logger, m *Metrics, r *http.Request, rec *recorder,
 	body *countingBody, ri *RequestInfo, start time.Time, status int, msg string,

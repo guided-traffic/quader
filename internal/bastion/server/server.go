@@ -695,7 +695,7 @@ func (s *Server) clientHandler() (http.Handler, error) {
 func (s *Server) requestLog() func(http.Handler) http.Handler {
 	logger := slog.New(quietHandler{s.log.Handler()})
 	reqLog := observability.RequestLog(logger, s.metrics, observability.WithListener("client"),
-		observability.WithRequestRecords(s.cfg.Log.Request.Enabled))
+		observability.WithRequestRecords(s.cfg.Log.Request.Enabled), observability.WithDraining(s.health.Draining))
 	return func(next http.Handler) http.Handler {
 		inner := reqLog(next)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

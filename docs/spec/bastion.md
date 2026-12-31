@@ -4678,7 +4678,7 @@ The contract a format keeps so that every Bastion serves it without a decision o
 - **Kit check 19** (`checks_bastion.go` of the conformance kit): over every content case, the duties above marked "kit check 19"; a
   `testformat` defect each (`DownloadWithoutContentAddress`, `UndeclaredReplayHeader`, `VariesByUnforwarded`, `DocumentIgnoresConditional`,
   `RateLimitedStatusDiffers`, `CapsRetryAfterUndeclared`, `DeclaresRetryAfterCap`, `IgnoresTheForward`, `DeclaresAnotherErrorShape`,
-  `UndeclaredRefusalHeader`: a header of the refusal of a download's checks a Bastion would not pass on, `downloadRefusals`). A route whose answers cannot meet a duty by design is listed in the fixture with its reason, as for the
+  `LogsEveryFailure`, `UndeclaredRefusalHeader`: a header of the refusal of a download's checks a Bastion would not pass on, `downloadRefusals`). A route whose answers cannot meet a duty by design is listed in the fixture with its reason, as for the
   other checks. Runs in every format's `TestR_ARCH_010_Conformance`, without PostgreSQL.
 - **As built** ([Q-BAS-181](#q-bas-181--the-cores-representation-and-per-request-headers-are-two-lists-of-the-catalog-and-the-content-headers-of-r-arch-007-are-representation-headers)
   to [Q-BAS-184](#q-bas-184--kit-check-19-judges-what-a-bastion-keeps-and-a-route-is-exempt-from-two-duties-only-with-a-reason)): the core's

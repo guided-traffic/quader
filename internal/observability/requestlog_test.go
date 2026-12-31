@@ -3,13 +3,19 @@ package observability
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/guided-traffic/quader/internal/config"
 )
@@ -349,4 +355,85 @@ func TestRingBounds(t *testing.T) {
 			t.Error("kept a record")
 		}
 	})
+}
+
+// TestR_OPS_010_ARequestItsClientGaveUpOnIsRecordedAs499: a request whose client left before the answer began is recorded, counted and
+// traced as 499, under the message "request aborted", and is no error of the replica's window. An answer that began before keeps the status
+// sent, a refusal below 500 its own, and so does every answer of a client that waits, of a replica that drains and of a context a stage
+// ended with a cause of its own. Unit tier, milliseconds, no data.
+func TestR_OPS_010_ARequestItsClientGaveUpOnIsRecordedAs499(t *testing.T) {
+	fail := func(status int) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			<-r.Context().Done()
+			w.WriteHeader(status)
+		}
+	}
+	draining := WithDraining(func() bool { return true })
+	for _, tc := range []struct {
+		name    string
+		handler http.HandlerFunc
+		cause   error // what ended the request's context; nil is the client's leaving
+		opts    []RequestOption
+		status  int
+		msg     string
+		errors  int64
+	}{
+		{"a failure after the client left", fail(500), nil, nil, 499, "request aborted", 0},
+		{"a dependency's failure after the client left", fail(503), nil, nil, 499, "request aborted", 0},
+		{"an abort with nothing sent after the client left", func(_ http.ResponseWriter, r *http.Request) {
+			<-r.Context().Done()
+			panic(http.ErrAbortHandler)
+		}, nil, nil, 499, "request aborted", 0},
+		{"a refusal after the client left", fail(404), nil, nil, 404, "request completed", 0},
+		{"an answer begun before the client left", func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(200)
+			<-r.Context().Done()
+			panic(http.ErrAbortHandler)
+		}, nil, nil, 200, "request aborted", 0},
+		{"a panic after the client left", func(_ http.ResponseWriter, r *http.Request) {
+			<-r.Context().Done()
+			panic("boom")
+		}, nil, nil, 500, "request aborted", 1},
+		{"a failure of a replica that drains", fail(503), nil, []RequestOption{draining}, 503, "request completed", 1},
+		{"a failure of a context ended with a cause", fail(503), errors.New("the stage gave up"), nil, 503, "request completed", 1},
+	} {
+		t.Run("R-OPS-010 "+tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			m, win := NewMetrics("web"), NewRequestWindow()
+			exp := tracetest.NewInMemoryExporter()
+			tr, err := Tracing(config.Tracing{Enabled: true, SampleRatio: 1, QueueSize: 16}, WithSpanExporter(exp))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = tr.Shutdown(context.Background()) }()
+			h := tr.Middleware()(RequestLog(NewLogging(testLogCfg(), &buf, WithIdentity("pod-1", "web")).Logger(), m,
+				append(tc.opts, WithRequestWindow(win))...)(tc.handler))
+			ctx, cancel := context.WithCancelCause(context.Background())
+			cancel(tc.cause)
+			func() {
+				defer func() { _ = recover() }()
+				serve(t, h, httptest.NewRequestWithContext(ctx, http.MethodGet, "/x", nil))
+			}()
+			rec := decode(t, lines(&buf)[0])
+			if rec["status"] != float64(tc.status) || rec["msg"] != tc.msg {
+				t.Errorf("record: status %v, msg %v, want %d, %q", rec["status"], rec["msg"], tc.status, tc.msg)
+			}
+			if want := fmt.Sprintf(`quader_http_requests_total{code="%d",`, tc.status); !strings.Contains(scrapeBody(t, m, ""), want) {
+				t.Errorf("the request is not counted as %s", want)
+			}
+			if got := win.Drain(); got.Requests != 1 || got.Errors != tc.errors {
+				t.Errorf("the window holds %d requests and %d errors, want 1 and %d", got.Requests, got.Errors, tc.errors)
+			}
+			if tc.status != 499 || strings.Contains(tc.name, "nothing sent") {
+				return // the span of a handler that panics ends without a status
+			}
+			if err := tr.ForceFlush(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			s := exp.GetSpans()
+			if len(s) != 1 || s[0].Status.Code == codes.Error || !slices.Contains(s[0].Attributes, attribute.Int("http.response.status_code", 499)) {
+				t.Errorf("the span: %+v", s)
+			}
+		})
+	}
 }
