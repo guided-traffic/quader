@@ -11833,3 +11833,13 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Layout fixture, `presses.spec.ts` | a press below a held fold, and a toggle that its own region pushes down, stands still or follows its region | 2.2 to 2.8 s and 1.2 to 1.9 s a browser engine | four pages of a few elements | the layout fixtures, about 4 s an engine |
 
 The pass over every screen, English, light, 1,440 and 390 px, took 65 min in six parts, once [V]. It runs by hand, for a change of a fold or of many walks; no leg of CI sets `UI_RENDERS_HOLD_FOLDS`, so none gains anything from it.
+
+## 709. What the states of the form for a repository set add (SRF-SETCREATEERROR-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Component states, `repository-set-create.states.spec.ts` | two refusals of the server and the form's own check, at two widths, in two languages | 2.4 s a language, with pictures | none | the component states, below 5 s |
+
+One form serves every format, so a further format adds nothing.
