@@ -6,6 +6,22 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 An entry whose result reaches the spec moves there and is deleted here. What the [decision pipeline](decision-pipeline.md) decided
 without him stands here the same way until its package writes the decision block; those entries say so in their title.
 
+## 2026-12-31 · No performance tests until the fixes of the run have landed
+
+The owner: "Wir lassen die Performance Test weg bis die Fixes gelandet sind. Wir müssen hier voran kommen und können nicht ständig
+performance-tests machen. Es dauert zu lange."
+
+The workflow "HA and Performance (nightly)" (`performance.yml`) is switched off since that day. It carries more than measurements: the
+long high-availability sets, the upgrade, the Kubernetes versions and every format's client run on no night until it is back. The checks
+of a push are untouched. After the run the workflow is switched on again and runs once in full; the issues it would confirm, #65 to #82,
+wait for that run. The measurements that need a quiet host wait too, among them the first step of the watching of the Bastions.
+
+## 2026-12-31 · What the decision pipeline decided: one more row that needs no package
+
+- **The path a Debian index lists** is held to 1,024 characters with its directory, and so is a path of a Release file; a
+  package of an RPM index whose path is longer than Quader stores is left out since SRF-QUADERUPSTREAM-1, as one no client could
+  ask for (R-DEB-022, R-RPM-016; SRF-LISTEDPATH-1). He can reverse it.
+
 ## 2026-12-31 · What the decision pipeline decided: more rows that need no package
 
 Eight rows of [the queue](plans/security-fixes-plan.md#the-queue) were read against the code on 2026-12-31. Each holds already or
