@@ -2,6 +2,28 @@ apiVersion: v1
 entries:
   quader:
   - apiVersion: v2
+    appVersion: v0.432.0
+    created: "2026-12-31T10:02:31.185028357Z"
+    dependencies:
+    - alias: docsSearch
+      condition: docsSearch.enabled
+      name: quader-docs-search
+      repository: ""
+      version: '>=0.0.0-0'
+    description: Quader, a repository manager for packages, container images and files,
+      run as api, packages and worker Deployments with scanner pods for vulnerabilities
+      and malware.
+    digest: 15e75f7e0d1a6d60be90a5023e9ced2f19192d54aa8ca09e6809a1dbc63bdec3
+    home: https://github.com/guided-traffic/quader
+    kubeVersion: '>=1.31.0-0'
+    name: quader
+    sources:
+    - https://github.com/guided-traffic/quader
+    type: application
+    urls:
+    - https://guided-traffic.github.io/quader/quader-0.432.0.tgz
+    version: 0.432.0
+  - apiVersion: v2
     appVersion: v0.431.1
     created: "2026-12-31T04:09:53.809948829Z"
     dependencies:
@@ -9815,6 +9837,21 @@ entries:
     version: 0.56.0
   quader-bastion:
   - apiVersion: v2
+    appVersion: v0.432.0
+    created: "2026-12-31T10:02:31.187196998Z"
+    description: The quader Bastion, a read-only, internet-facing cache instance in
+      front of a main quader installation (the image quader-bastion).
+    digest: 4c7f7dd0c7f72c0cb7af9d7a63ba57bd9f7360da2f01625329b33f3b17f80154
+    home: https://github.com/guided-traffic/quader
+    kubeVersion: '>=1.31.0-0'
+    name: quader-bastion
+    sources:
+    - https://github.com/guided-traffic/quader
+    type: application
+    urls:
+    - https://guided-traffic.github.io/quader/quader-bastion-0.432.0.tgz
+    version: 0.432.0
+  - apiVersion: v2
     appVersion: v0.431.1
     created: "2026-12-31T04:09:53.812082154Z"
     description: The quader Bastion, a read-only, internet-facing cache instance in
@@ -18261,6 +18298,21 @@ entries:
     version: 0.56.0
   quader-docs:
   - apiVersion: v2
+    appVersion: v0.432.0
+    created: "2026-12-31T10:02:31.188255579Z"
+    description: The public documentation site of a quader release, served on its
+      own host apart from any installation (quader-docs, R-ARCH-039).
+    digest: 68bd2a24cf7b7ffb9bad27d31dafc6cb592d84d439af1200030d128206d2c0c0
+    home: https://github.com/guided-traffic/quader
+    kubeVersion: '>=1.31.0-0'
+    name: quader-docs
+    sources:
+    - https://github.com/guided-traffic/quader
+    type: application
+    urls:
+    - https://guided-traffic.github.io/quader/quader-docs-0.432.0.tgz
+    version: 0.432.0
+  - apiVersion: v2
     appVersion: v0.431.1
     created: "2026-12-31T04:09:53.813084558Z"
     description: The public documentation site of a quader release, served on its
@@ -24187,6 +24239,21 @@ entries:
     version: 0.175.0
   quader-docs-search:
   - apiVersion: v2
+    appVersion: v0.432.0
+    created: "2026-12-31T10:02:31.18917566Z"
+    description: The search over the manual of a quader release, its embedding model
+      and its read-only index in one pod (quader-docs-search, R-AGENT-019).
+    digest: 90df6d865e0f58f71a46e7055a18b5235ccec92111c45d83077823ff50baa9d8
+    home: https://github.com/guided-traffic/quader
+    kubeVersion: '>=1.31.0-0'
+    name: quader-docs-search
+    sources:
+    - https://github.com/guided-traffic/quader
+    type: application
+    urls:
+    - https://guided-traffic.github.io/quader/quader-docs-search-0.432.0.tgz
+    version: 0.432.0
+  - apiVersion: v2
     appVersion: v0.431.1
     created: "2026-12-31T04:09:53.814008746Z"
     description: The search over the manual of a quader release, its embedding model
@@ -26646,4 +26713,4 @@ entries:
     urls:
     - https://guided-traffic.github.io/quader/quader-docs-search-0.325.0.tgz
     version: 0.325.0
-generated: "2026-12-31T04:09:53.799438957Z"
+generated: "2026-12-31T10:02:31.174614646Z"
