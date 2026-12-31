@@ -13,8 +13,8 @@ import (
 // The platform's delete of an archive, of a version or of a package's folder removes the archive and its version's row together
 // (R-PUB-013): the row leaves the listing in the same transaction and stays as the version's tombstone, which keeps the archive's SHA-256
 // for 90 days (R-PUB-010), or goes to the trash with the archive; the trash's restore brings both back unchanged. pub's protocol has no
-// delete. A version has one file, so nothing cascades. A remote's archive lies at the same path and takes its row the same way; the next
-// fill of the version makes it live again (fill.go). The package's row stays with its discontinuation (discontinue.go).
+// delete. A version has one file, so nothing cascades. A remote's archive lies at the same path and takes its version and its row the same
+// way; the next fill of the version makes it live again (fill.go). The package's row stays with its discontinuation (discontinue.go).
 
 var (
 	_ formats.ItemsRestorer = (*Format)(nil)
@@ -106,7 +106,8 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			if err != nil {
 				return err
 			}
-			if found && r.versionID != 0 {
+			// A remote's version has no row where Quader did not read its archive and no listing named it (Q-PUB-29510).
+			if r.versionID != 0 && (found || e.Repo.Class == formats.Remote) {
 				if err := e.Packages.TrashOrDeleteVersion(ctx, r.versionID, permanent); err != nil {
 					return err
 				}

@@ -552,7 +552,7 @@ expiry of a discontinuation in [discontinue.go](../../../internal/formats/pub/di
 - A version's delete removes its archive and its row; the listing leaves it out; the tombstone of R-PUB-010 is written. Its 90 days
   start when the version goes for good: at the delete, or at the purge of the trash that held it. A package without versions leaves its
   discontinuation behind for 90 days, so that a new version keeps the mark until someone clears it; the first version after them starts
-  without it. A remote's archive takes its row the same way, and its next fill makes the row live again.
+  without it. A remote's archive takes its version and its row the same way, and its next fill makes them live again.
 - The trash can restores the archive and its row (R-STOR-022, `ItemsRestorer`); a copy or a move to another local pub repository
   (`ItemsCopier`) carries the row with the source's spelling of the version (H-5018), its pubspec, texts, retraction and publish time, the
   search's attributes and the dependencies (R-PUB-021), not the package's discontinuation, and runs the publish's checks in the target:
@@ -655,7 +655,9 @@ Status: **Built** (PUB-6: `BeforeArtifact` of [remote.go](../../../internal/form
 pubspec Quader does not read, `pub.unread` (Q-PUB-44), unit `TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing`; the refusal
 of an archive not read to its end (Q-PUB-62, Q-PUB-63), unit `TestR_PUB_016_AnArchiveIsStoredOnlyWhenItWasReadToItsEnd`; the version by
 pub's equality, recorded as its listing spells it (Q-PUB-60), unit `TestR_PUB_016_AnArchiveIsItsPathsVersionByPubsEquality`,
-`TestR_PUB_016_AVersionIsRecordedAsItsListingSpellsIt`).
+`TestR_PUB_016_AVersionIsRecordedAsItsListingSpellsIt`; the version without a row (Q-PUB-29510), unit
+`TestR_PUB_016_AnUnreadArchiveNoListingNamesIsTheVersionOfItsPath`; another spelling of the name, unit
+`TestR_PUB_016_AnArchiveOfAnotherSpellingIsRefused`).
 
 The remote announces the listing's `archive_sha256` in `BeforeArtifact` and the engine checks every archive it fills against it,
 `ChecksumAlwaysVerified` (Q-PUB-19): a mismatch answers `502 upstream_integrity_mismatch` and stores nothing, as the client itself would
@@ -680,6 +682,7 @@ what it stored.
   |---|---|
   | It reads, and its pubspec names the path | stored with its facts |
   | It reads, and its pubspec names another package or version | `502 upstream_package_mismatch` |
+  | The remote holds the name in another spelling of case, whatever the pubspec | `502 upstream_package_mismatch` |
   | Every entry is within the rules; the pubspec alone is not one Quader takes: past 256 KiB, YAML the reader refuses, a name or a version pub's grammar refuses (`v0.0.1`) | stored, `pub.unread` |
   | A rule of R-PUB-004 is broken, an entry a client would write through a link of the archive included, or the archive is cut off | `502 content_refused` |
   | A bound is crossed: 100 MiB as sent, 256 MiB unpacked, 65,536 entries, 100:1 over the whole archive (Q-PUB-64), the bytes of the names and of the link targets | `502 upstream_item_too_large` |
@@ -691,10 +694,11 @@ what it stored.
   its path, the listing's pubspec, which nothing checked against the archive's, its retraction and publish time, the stored SHA-256, no
   README, CHANGELOG, license or SDK constraint, and the property `pub.unread` with the code of the pubspec's refusal (`pub_invalid_archive`,
   `pub_invalid_name`, `pub_invalid_version`). The search's attributes, the dependencies and the screens read the listing's pubspec as they
-  read an archive's (R-PUB-021). The row holds it when the upstream drops the version (R-PUB-015); an archive whose version the stored
-  listing no longer names when it is committed records no row, so it is not held when the upstream drops it. While the upstream lists the
-  version it is served as every other, and it is not copied into a local repository (R-PUB-013). A later release reads the stored archive
-  again and replaces the row by the archive's own when it takes the pubspec
+  read an archive's (R-PUB-021). The row holds it when the upstream drops the version (R-PUB-015). Where the stored listing does not name
+  the version, the archive is the version its path names, with the mark and without a row: its page has no facts, no listing names it, and
+  what blocks that version blocks the stored file ([Q-PUB-29510](#q-pub-29510--an-unread-archive-no-listing-names-is-the-version-of-its-path)).
+  While the upstream lists the version it is served as every other, and it is not copied into a local repository (R-PUB-013). A later
+  release reads the stored archive again and replaces the row by the archive's own when it takes the pubspec
   ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)).
 
 Acceptance criteria:
@@ -704,7 +708,7 @@ Acceptance criteria:
   behind a pubspec Quader does not read.
 - Integration (`pubremote`): the stub serves an archive that differs from its listing: `502`, nothing stored; a matching one stored once;
   an archive whose pubspec Quader does not read is served, carries `pub.unread` and its row, and stays listed when the upstream drops its
-  version.
+  version; one whose listing drops the version during the fetch is a version without a row, which goes with its archive.
 
 ### R-PUB-017 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-PUB-017
@@ -1138,7 +1142,8 @@ api-and-ui.md (PUB-8, made); R-API-030's token variable, R-API-085's words and t
   upstream's own URL (R-PUB-002). An archive whose listing names no SHA-256 is stored as its upstream served it and carries
   `pub.unchecked`; it is fetched only from the address the listing names, on the upstream's origin or an `extraHosts` entry, and the
   connection test names a host outside them before a fill meets it (R-PUB-017). An archive whose pubspec Quader does not read carries
-  `pub.unread`, and its row holds only what the listing says of it (Q-PUB-44, R-PUB-016).
+  `pub.unread`, and its row holds only what the listing says of it; without a row it is still the version its path names, so what blocks
+  that version blocks the file (Q-PUB-44, Q-PUB-29510, R-PUB-016).
 - **A version never changes** once published (R-PUB-010): every `pubspec.lock` `sha256` stays true, and a deleted version cannot come back
   with other bytes for 90 days.
 - **Credentials.** `401` is answered only to a missing or refused credential, since the client deletes a token on `401` (R-PUB-005). The
@@ -1798,7 +1803,9 @@ stored listing carries each version's pubspec, within the same bound (`maxPubspe
 | (c) Q-PUB-41 as it stands, no row | Nothing new | The version is lost to the remote when the upstream drops it |
 
 **Choice:** (a). **Applied in the spec:** R-PUB-016. Narrowed by Q-PUB-62: only an archive read to its end whose pubspec alone Quader does
-not take is stored so; the mark never holds the code of a bound. Since 2026-12-25 the mark also keeps the archive out of a local
+not take is stored so; the mark never holds the code of a bound. Narrowed by
+[Q-PUB-29510](#q-pub-29510--an-unread-archive-no-listing-names-is-the-version-of-its-path): an archive the listing does not name gets the
+version and the mark. Since 2026-12-25 the mark also keeps the archive out of a local
 repository (R-PUB-013, [Q-STOR-2210](../storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
 
 ### Q-PUB-45 · The stage Format reads the listing of `meta` as far as the probe's 64 KiB reach
@@ -2339,6 +2346,26 @@ Context: an archive was held to the 10,000 entries of R-ARCH-028. pub.dev admits
 
 **Choice:** (a). The read keeps the entries' names alone, and those, the links and the work of following them have bounds of their own
 whatever the count. **Applied in the spec:** R-PUB-004, R-PUB-016.
+
+### Q-PUB-29510 · An unread archive no listing names is the version of its path
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-PUBUNREAD-1) — selected from the options below; it stands until the
+owner objects. Built: `InspectFill`, `commitFill` and `putFilled` of [fill.go](../../../internal/formats/pub/fill.go), `OnItemsRemoved` of
+[delete.go](../../../internal/formats/pub/delete.go).
+
+Context: a stored archive whose pubspec Quader does not read has the row of its listing's entry (Q-PUB-44). The listing may name the
+version no longer when the archive is committed, or none may be stored. A stored download, the findings, the report and the cleanup rules go
+by the version a file belongs to.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The version of the path with the mark, and no row (chosen) | One rule for every stored archive, as for a `.gem` ([Q-GEMS-2010](rubygems.md#q-gems-2010--a-gem-a-remote-does-not-read-is-the-version-its-path-names)); no migration; a listing reads the rows and so leaves it out by itself | A version whose page has no facts; a removal goes by the version, not by the row |
+| (b) A row with an empty pubspec | A removal goes by the row | A listing would state a pubspec nobody read, or every statement leaves the row out by a new column |
+| (c) Neither a version nor a mark | Nothing new | No rule that goes by a version reaches the file, and no later release reads it again |
+
+**Choice:** (a). A later fill that finds the listing's entry, or a release that takes the pubspec, writes the row. An archive of another
+spelling of the name than the remote holds is `502 upstream_package_mismatch` and is not stored; one whose
+commit finds the other spelling held only since its inspection stays without a version. **Applied in the spec:** R-PUB-013, R-PUB-016.
 
 ## What this does not cover
 

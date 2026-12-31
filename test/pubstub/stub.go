@@ -68,8 +68,8 @@ type Version struct {
 	// Pubspec is the pubspec as JSON; empty is one of the package's name, the version and a Dart SDK constraint.
 	Pubspec json.RawMessage
 	// Retracted marks the version retracted; NoSHA leaves archive_sha256 out; Tampered serves bytes that differ from Body in their last
-	// byte.
-	Retracted, NoSHA, Tampered bool
+	// byte; Dropped leaves the version out of the listing and serves its archive still.
+	Retracted, NoSHA, Tampered, Dropped bool
 	// Host, when set, is the host of the version's archive_url in place of the archives' host.
 	Host string
 }
@@ -102,6 +102,7 @@ type Server struct {
 	archives  string
 	counts    stubkit.Counter
 	accepts   []string
+	before    map[string]func()
 }
 
 // New creates a stub of the default hosts without registries.
@@ -147,6 +148,28 @@ func (s *Server) DropPackage(reg, name string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.regs[reg], name)
+}
+
+// BeforeArchive runs f once, when the next request for the version's archive has arrived and before it is answered: what a test changes
+// while a remote fetches the archive.
+func (s *Server) BeforeArchive(reg, name, version string, f func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.before == nil {
+		s.before = map[string]func(){}
+	}
+	s.before[ArchivePath(reg, name, version)] = f
+}
+
+// arrived runs what BeforeArchive set for the path, without the stub's lock.
+func (s *Server) arrived(path string) {
+	s.mu.Lock()
+	f := s.before[path]
+	delete(s.before, path)
+	s.mu.Unlock()
+	if f != nil {
+		f()
+	}
 }
 
 // Counts is a snapshot of the counted requests.
@@ -230,6 +253,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w, done := s.counts.Record(w, r, kind)
 	defer done()
+	s.arrived(r.URL.Path)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	pkgs, ok := s.regs[reg]
@@ -259,6 +283,9 @@ func (s *Server) listing(w http.ResponseWriter, r *http.Request, reg string, pkg
 	var versions []map[string]any
 	var latest map[string]any
 	for _, v := range p.Versions {
+		if v.Dropped {
+			continue
+		}
 		e := s.entry(reg, p.Name, v)
 		versions = append(versions, e)
 		if !v.Retracted {

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/pub/pubtest"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/mirror"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/pubstub"
 	"github.com/guided-traffic/quader/test/stubkit"
@@ -25,8 +27,8 @@ import (
 // The cases of R-PUB-017 that only the stack shows, run in the installation of TestR_PUB_014_… (remote_test.go): the search through the
 // upstream's api/search, asked through the management API; a mirror pass of the package its include names; the shadowing check of a
 // local's first publish of a package a remote serves; the connection test of the stub's registry, of one whose archives are on a host the
-// remote may not reach and of one without the package meta; and the minimal row of an archive whose pubspec Quader does not read, held
-// when the upstream drops its version. The repositories are written before the replica starts (catalogueRepos); the cases run after the
+// remote may not reach and of one without the package meta; the minimal row of an archive whose pubspec Quader does not read, held when the
+// upstream drops its version; and the version without a row of one whose listing drops it during the fetch. The repositories are written before the replica starts (catalogueRepos); the cases run after the
 // remote's own (catalogueCases), in the stub's registry catalogue. Archives of a few hundred bytes, a search page of two names.
 
 const (
@@ -270,6 +272,60 @@ func catalogueCases(t *testing.T, e *tenv, pusher string) {
 		if n := e.st.Number(`SELECT count(*) FROM version_upstream_gone g JOIN packages p ON p.id = g.package_id
 			WHERE p.repo_id = $1 AND p.name = 'acme_odd'`, e.repoID("pub-odd")); n != 1 {
 			t.Errorf("%d versions of acme_odd marked as gone from the upstream, want the stored 1.0.0", n)
+		}
+	})
+
+	t.Run("R-PUB-016 an archive whose pubspec Quader does not read is the version of its path when the listing drops it during the fetch", func(t *testing.T) {
+		e := e.at(t)
+		late := pubtest.Spec{Name: "acme_late", Version: "1.0.0", Pubspec: []string{deep}}
+		l100, l110 := pubstub.Version{Version: "1.0.0", Body: pubtest.Archive(late), Pubspec: json.RawMessage(pubtest.JSON(late))}, version("acme_late", "1.1.0")
+		e.stub.SetPackage(catalogue, pubstub.Package{Name: "acme_late", Versions: []pubstub.Version{l100, l110}})
+		arrived, answer := make(chan struct{}), make(chan struct{})
+		// The archive is answered whatever becomes of the case; the listing of the moment before names it still.
+		release := sync.OnceFunc(func() { close(answer) })
+		defer release()
+		e.stub.BeforeArchive(catalogue, "acme_late", "1.0.0", func() { close(arrived); <-answer })
+		p, got := archive("acme_late", "1.0.0"), make(chan testenv.Answer, 1)
+		go func() { got <- e.get("pub-odd", p) }()
+		select {
+		case <-arrived:
+		case a := <-got:
+			t.Fatalf("the archive was answered before its upstream was asked: %d %.200s", a.Status, a.Body)
+		}
+		// The upstream keeps the archive and drops the version, and another request reads the listing again.
+		l100.Dropped = true
+		e.stub.SetPackage(catalogue, pubstub.Package{Name: "acme_late", Versions: []pubstub.Version{l100, l110}})
+		e.expire("pub-odd")
+		if _, ok := read(t, e.get("pub-odd", "api/packages/acme_late"), "acme_late").version("1.0.0"); ok {
+			t.Fatal("the listing read again names 1.0.0")
+		}
+		release()
+		if a := <-got; a.Status != http.StatusOK || !bytes.Equal(a.Body, l100.Body) {
+			t.Fatalf("the archive: %d %.200s", a.Status, a.Body)
+		}
+		state := func() string {
+			return e.st.Text(`SELECT
+				(SELECT count(*) FROM package_versions v JOIN packages p ON p.id = v.package_id JOIN items i ON i.id = v.lead_item_id AND i.version_id = v.id
+				  WHERE p.repo_id = $1 AND p.name = 'acme_late' AND v.version = '1.0.0' AND v.trashed_at IS NULL) || ' version, ' ||
+				(SELECT count(*) FROM pub_versions WHERE repo_id = $1 AND name_fold = 'acme_late') || ' rows, ' ||
+				(SELECT count(*) FROM item_properties ip JOIN items i ON i.id = ip.item_id WHERE i.repo_id = $1 AND i.path = $2 AND ip.key = 'pub.unread') || ' marks'`,
+				e.repoID("pub-odd"), p)
+		}
+		if s := state(); s != "1 version, 0 rows, 1 marks" {
+			t.Errorf("after the fetch: %s", s)
+		}
+		if _, ok := read(t, e.get("pub-odd", "api/packages/acme_late"), "acme_late").version("1.0.0"); ok {
+			t.Error("a listing states a pubspec nobody read")
+		}
+		page := "/api/v1/packages/" + view.ID("pub", "acme_late") + "/versions/1.0.0"
+		if a := e.st.Do(e.r, http.MethodGet, page, e.admin, nil); a.Status != http.StatusOK || strings.Contains(string(a.Body), `"pub-package"`) {
+			t.Errorf("the version's page: %d %.500s, want it without a fact of a pubspec", a.Status, a.Body)
+		}
+		if a := e.st.Do(e.r, http.MethodDelete, reposPath+"/pub-odd/items?path="+url.QueryEscape(p), e.admin, nil); a.Status != http.StatusNoContent {
+			t.Fatalf("the delete: %d %.300s", a.Status, a.Body)
+		}
+		if s := state(); s != "0 version, 0 rows, 0 marks" {
+			t.Errorf("after the delete: %s", s)
 		}
 	})
 }

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -18,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/pub/names"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubspec"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubtest"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubver"
@@ -359,7 +361,7 @@ func TestR_PUB_016_AnArchiveIsItsPathsVersionByPubsEquality(t *testing.T) {
 	} {
 		p := formats.Path{Path: archivePath(kitPackage, c.path)}
 		archive := pubtest.Archive(pubtest.Spec{Name: c.name, Version: c.version})
-		ins, err := a.InspectFill(context.Background(), formats.RemoteContext{}, p, formattest.Spool(archive))
+		ins, err := a.InspectFill(context.Background(), remoteHost(kitRemote(kitKept)).FillContext(), p, formattest.Spool(archive))
 		if c.taken {
 			if err != nil || ins == nil || ins.Package != kitPackage || ins.Version != c.path || ins.Properties["pub.version"] != c.path {
 				t.Errorf("%s: %+v %v, want the archive of %s", c.what, ins, err, c.path)
@@ -489,7 +491,7 @@ func TestR_PUB_016_AnArchiveIsStoredOnlyWhenItWasReadToItsEnd(t *testing.T) {
 		if len(c.archive) > 12<<10 {
 			t.Errorf("%s: an archive of %d bytes", c.what, len(c.archive))
 		}
-		ins, err := remoteAdapter{f: New()}.InspectFill(context.Background(), formats.RemoteContext{}, p, formattest.Spool(c.archive))
+		ins, err := remoteAdapter{f: New()}.InspectFill(context.Background(), remoteHost(kitRemote(kitKept)).FillContext(), p, formattest.Spool(c.archive))
 		if c.says == "" {
 			if err != nil || ins == nil || ins.Package != kitPackage || ins.Version != kitRefused || ins.Payload.(*filledArchive).unread != c.code {
 				t.Errorf("%s: %+v %v, want it stored unread with %s", c.what, ins, err, c.code)
@@ -513,8 +515,8 @@ func TestR_PUB_016_AnArchiveIsStoredOnlyWhenItWasReadToItsEnd(t *testing.T) {
 
 // TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing: an archive whose pubspec.yaml alone Quader does not read (it nests too deep) is
 // stored with the minimal row of its listing's facts, the listing's pubspec, the stored SHA-256, the publish time and the retraction, no
-// text, and the property pub.unread with the reader's code, so that the remote holds it when the upstream drops it; one whose version the
-// stored listing does not name records nothing (Q-PUB-44). In-memory host, archives of a few hundred bytes.
+// text, and the property pub.unread with the reader's code, so that the remote holds it when the upstream drops it (Q-PUB-44). In-memory
+// host, one archive of a few hundred bytes.
 func TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing(t *testing.T) {
 	ctx := context.Background()
 	deep := []string{"deep: " + strings.Repeat("[", pubspec.MaxDepth) + strings.Repeat("]", pubspec.MaxDepth)}
@@ -563,19 +565,124 @@ func TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing(t *testing.T
 	if d := got[gv.ID]; err != nil || d.Description != "The package "+kitPackage+" of the tests." || d.Yanked == nil {
 		t.Errorf("the summary %+v %v, want the listing's description and the retraction", d, err)
 	}
-	// A version the stored listing does not name has no pubspec to record.
-	odd9 := pubtest.Archive(pubtest.Spec{Name: kitPackage, Version: "9.9.9", Pubspec: deep})
-	p9 := formats.Path{Path: archivePath(kitPackage, "9.9.9")}
-	ins, err = a.InspectFill(ctx, h.FillContext(), p9, formattest.Spool(odd9))
-	if err != nil || ins == nil {
-		t.Fatalf("inspect 9.9.9: %+v %v", ins, err)
+}
+
+// TestR_PUB_016_AnUnreadArchiveNoListingNamesIsTheVersionOfItsPath: an archive whose pubspec Quader does not read and whose version the
+// stored listing does not name, or of which no listing is stored, is the version of its path with the archive as its lead and the mark, and
+// has no row, so no listing names it; a second read that refuses it still changes nothing. A fill that finds the listing's entry writes the
+// row, and the removal of the archive takes the version, with a row or without. In-memory host, archives of a few hundred bytes.
+func TestR_PUB_016_AnUnreadArchiveNoListingNamesIsTheVersionOfItsPath(t *testing.T) {
+	const v = "9.9.9"
+	ctx, p := context.Background(), archivePath(kitPackage, "9.9.9")
+	spec := pubtest.Spec{
+		Name: kitPackage, Version: v, Pubspec: []string{"deep: " + strings.Repeat("[", pubspec.MaxDepth) + strings.Repeat("]", pubspec.MaxDepth)},
 	}
-	if _, err := h.FillHeld(ctx, p9, mediaArchive, odd9, ins, formats.Digests{}); err != nil {
-		t.Fatalf("commit 9.9.9: %v", err)
+	odd := pubtest.Archive(spec)
+	for _, listed := range []bool{true, false} {
+		up := kitRemote(kitKept)
+		h := remoteHost(up)
+		if listed {
+			if err := storedKitListing(up)(h); err != nil {
+				t.Fatal(err)
+			}
+		}
+		tw := h.FormatData(ID).(*twin)
+		fill := func() formats.ItemRef {
+			t.Helper()
+			ins, err := remoteAdapter{f: New()}.InspectFill(ctx, h.FillContext(), formats.Path{Path: p}, formattest.Spool(odd))
+			if err != nil || ins == nil {
+				t.Fatalf("inspect: %+v %v", ins, err)
+			}
+			res, err := h.FillHeld(ctx, formats.Path{Path: p}, mediaArchive, odd, ins, formats.Digests{})
+			if err != nil {
+				t.Fatalf("commit: %v", err)
+			}
+			return res.Item
+		}
+		// state is the version of the archive, by its lead, and the row.
+		state := func(when string, item formats.ItemRef, version, row bool) {
+			t.Helper()
+			_, got, ok := h.VersionRows(kitPackage, v)
+			if ok != version || ok && (got.LeadItem != item.ID || got.Attributes != nil) {
+				t.Errorf("a listing stored %t, %s: the version %+v %t, want it %t with the archive as its lead and no fact", listed, when, got, ok, version)
+			}
+			rs, _ := tw.Versions(ctx, nil, h.Ref().ID, kitPackage)
+			live := slices.ContainsFunc(rs, func(r rows.Version) bool { return r.Version == v && r.State == rows.StateLive })
+			if live != row {
+				t.Errorf("a listing stored %t, %s: the rows %+v, want one of %s %t", listed, when, rs, v, row)
+			}
+		}
+		marked := map[string]string{propUnread: "pub_invalid_archive", propUnchecked: "true", "pub.name": kitPackage, "pub.version": v}
+
+		item := fill()
+		state("after the fill", item, true, false)
+		if got := h.ItemProperties(item.ID); !maps.Equal(got, marked) {
+			t.Errorf("the properties %v, want %v", got, marked)
+		}
+		if r, err := send(h, http.MethodGet, listingPath(kitPackage), nil); err != nil || strings.Contains(r.Body.String(), v) {
+			t.Errorf("the listing names a version whose pubspec nobody read: %v %v", r, err)
+		}
+		if taken, err := h.Reread(ctx, p, "the next release"); taken || !errors.Is(err, formats.ErrStillUnread) {
+			t.Errorf("the second read took the archive: %t %v", taken, err)
+		}
+		state("after the second read", item, true, false)
+
+		if err := h.Remove(ctx, nil, "delete", p); err != nil {
+			t.Fatal(err)
+		}
+		state("after the removal", item, false, false)
+
+		tw.storeListing(h.Ref().ID, listingPath(kitPackage), kitListing(kitKept, v))
+		item = fill()
+		if rs, _ := tw.Versions(ctx, nil, h.Ref().ID, kitPackage); len(rs) != 1 || string(rs[0].Pubspec) != pubtest.JSON(kitSpec(v)) {
+			t.Errorf("a listing that names the version: the rows %+v, want its entry's pubspec", rs)
+		}
+		if _, got, ok := h.VersionRows(kitPackage, v); !ok || got.LeadItem != item.ID || got.Attributes == nil {
+			t.Errorf("a listing that names the version: %+v %t, want it with the attributes of the listing's pubspec", got, ok)
+		}
+		if err := h.Remove(ctx, nil, "delete", p); err != nil {
+			t.Fatal(err)
+		}
+		state("after the removal of the listed one", item, false, false)
 	}
-	rs, _ = tw.Versions(ctx, nil, h.Ref().ID, kitPackage)
-	if slices.ContainsFunc(rs, func(r rows.Version) bool { return r.Version == "9.9.9" }) {
-		t.Error("an unread archive the listing does not name got a row")
+}
+
+// TestR_PUB_016_AnArchiveOfAnotherSpellingIsRefused: a remote holds one spelling of a name, and the archive of another is not stored,
+// whether its pubspec reads or not. An archive inspected before the name was held is no version. In-memory host, archives of a few hundred
+// bytes.
+func TestR_PUB_016_AnArchiveOfAnotherSpellingIsRefused(t *testing.T) {
+	ctx, other := context.Background(), strings.ToUpper(kitPackage)
+	p := formats.Path{Path: archivePath(other, kitKept)}
+	for name, spec := range map[string]pubtest.Spec{
+		"a pubspec that reads": {Name: other, Version: kitKept},
+		"a pubspec of no name": {Name: "Kit-Core", Version: kitKept},
+	} {
+		h, body := remoteHost(kitRemote(kitKept)), pubtest.Archive(spec)
+		tw := h.FormatData(ID).(*twin)
+		inspect := func() (*formats.Inspection, error) {
+			return remoteAdapter{f: New()}.InspectFill(ctx, h.FillContext(), p, formattest.Spool(body))
+		}
+		early, err := inspect()
+		if err != nil || early == nil {
+			t.Fatalf("%s, no spelling held: %+v %v", name, early, err)
+		}
+		if _, err := tw.LockPackage(ctx, nil, h.Ref().ID, names.Fold(kitPackage), kitPackage); err != nil {
+			t.Fatal(err)
+		}
+		ins, err := inspect()
+		if e, ok := errs.As(err); !ok || e.Kind != errs.UpstreamFailed || e.Code != errs.CodeUpstreamPackageMismatch || ins != nil {
+			t.Errorf("%s: %+v %v, want upstream_package_mismatch", name, ins, err)
+		}
+		res, err := h.FillHeld(ctx, p, mediaArchive, body, early, formats.Digests{})
+		if err != nil {
+			t.Fatalf("%s, committed after the name was held: %v", name, err)
+		}
+		if _, marked := h.ItemProperties(res.Item.ID)[propUnread]; marked != (spec.Name != other) {
+			t.Errorf("%s, committed after the name was held: the mark %t", name, marked)
+		}
+		if _, _, ok := h.VersionRows(other, kitKept); ok || len(tw.versions) != 0 {
+			t.Errorf("%s: a version %t and the rows %+v, want none of the other spelling", name, ok, tw.versions)
+		}
 	}
 }
 

@@ -13090,3 +13090,14 @@ Measured on the second development machine (`darwin/arm64`), beside other runs [
 | Integration, `vulnapi` | no new test: another day in one literal | the area 62 s | none | none |
 
 With 25 formats the same: the days are those of the end-of-life data.
+
+## 825. What the version of an unread pub archive adds (SRF-PUBUNREAD-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pub` | `TestR_PUB_016_AnUnreadArchiveNoListingNamesIsTheVersionOfItsPath`, `TestR_PUB_016_AnArchiveOfAnotherSpellingIsRefused` | under 0.1 s | three archives of a few hundred bytes | none measurable |
+| Integration, `pubremote` | one subtest in the installation of `TestR_PUB_014_*`: a listing that drops a version during the fetch, its page and its delete | 0.2 s | two archives of a kilobyte, five requests | 0.2 s in the area's shard |
+
+With 25 formats the same: the case is pub's.

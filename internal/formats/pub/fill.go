@@ -24,13 +24,16 @@ import (
 // held to a SHA-256, as its listing named none, carries the property pub.unchecked. An archive read to its end whose pubspec.yaml alone
 // Quader does not take gets the minimal row of its listing's facts (Q-PUB-44): its name and version from the path, the listing's pubspec
 // (which the attributes and the dependencies are read from), the SHA-256 and the publish time, no texts and no fact the archive alone
-// gives, and the property pub.unread with the reader's code. Any other archive the reader refuses is not stored (Q-PUB-62). No event is
-// recorded and nothing is claimed: no one in Quader published anything.
+// gives, and the property pub.unread with the reader's code. Where the stored listing names no such version, it is the version of its path
+// without a row (Q-PUB-29510): what blocks that version blocks the archive, and no listing Quader writes states a pubspec nobody read. Any
+// other archive the reader refuses is not stored (Q-PUB-62). No event is recorded and nothing is claimed: no one in Quader published
+// anything.
 //
 //	archive fill ─▶ InspectFill: the stored listing's facts, which OnCommit takes while the listing is the same one (R-ARCH-019)
 //	                 archive.Read, the pubspec names the path's package and version ─▶ OnCommit: the package, the version,
 //	                                                                    the properties, the row, the stored listing's facts mirrored
 //	                 the pubspec alone is not one Quader takes ─▶ OnCommit: the same, the row of the stored listing's entry, pub.unread
+//	                                                                    (no entry: the version and pub.unread, no row)
 //	                 another package or version, a broken rule, a crossed bound ─▶ 502, nothing stored
 
 // propUnchecked marks a remote's archive that nothing held to a checksum before it was stored (R-PUB-016); propUnread one whose pubspec
@@ -80,7 +83,8 @@ func (remoteAdapter) InspectsFill(p formats.Path) bool {
 
 // InspectFill implements [formats.FillInspector] (R-PUB-004, Q-PUB-33): the archive read within the format's bounds after the engine held
 // it to its listing's archive_sha256. An archive whose pubspec names another package than its path, or a version that is not equal to the
-// path's under pub's equality (pubver.Equal, Q-PUB-60), is 502 upstream_package_mismatch and is not stored. The version is recorded as
+// path's under pub's equality (pubver.Equal, Q-PUB-60), is 502 upstream_package_mismatch and is not stored, and so is one of another
+// spelling of a name than the remote holds, whether its pubspec reads or not (Q-PUB-29510). The version is recorded as
 // the path spells it, which is the listing's spelling: the pubspec of 0.0.1 may say 0.0.01, and the listing's facts and the served
 // listing find a version by the listing's text. An archive that breaks a rule or crosses a bound is refused (refusedArchive): the reader
 // stops there, so what follows is not known (Q-PUB-62). One read to its end whose pubspec.yaml alone Quader does not take, past its
@@ -102,6 +106,16 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	ar, err := archive.Read(ctx, body, a.f.limits())
 	if err != nil && !errors.Is(err, archive.ErrPubspec) {
 		return nil, refusedArchive(p.Path, err)
+	}
+	st, portErr := portOf(rc.Data)
+	if portErr != nil {
+		return nil, portErr
+	}
+	if held, found, err := st.Package(ctx, nil, rc.Repo.NumericID(), names.Fold(name)); err != nil {
+		return nil, err
+	} else if found && held.Name != name {
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch,
+			"The upstream's archive at "+p.Path+" is an archive of "+name+", and the repository holds "+held.Name+"; it is not stored.")
 	}
 	var v pubver.Version
 	if err == nil {
@@ -151,10 +165,10 @@ func crossedBound(err error) bool {
 	return false
 }
 
-// commitFill records an archive a remote stored. An archive of a name the remote holds in another spelling records nothing: an upstream
-// serves one spelling per name, so it is an archive of a name the upstream renamed. An archive whose pubspec Quader does not read and whose
-// version the stored listing no longer names records nothing either: without the listing's pubspec it has no row to write (a listing
-// refreshed between the gate and the commit).
+// commitFill records an archive a remote stored. One of a name the remote holds in another spelling since its inspection, which refuses it,
+// records nothing, or that its pubspec was not read (pub.unread). An archive whose pubspec Quader does not read and whose version the
+// stored listing does not name (it was refreshed between the gate and the commit, or none is stored) is a version without a row
+// (Q-PUB-29510).
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if c.Inspection == nil {
 		return nil
@@ -170,7 +184,7 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	name, version := c.Inspection.Package, c.Inspection.Version
 	// The listing's row before the package's, as the listing's own fill takes them: that fill waits for this one and then finds the version.
 	up, err := fa.listing.Of(st.ListingDigest(ctx, tx, c.Repo.ID, listingPath(name)))
-	if err != nil || fa.unread != "" && !up.in {
+	if err != nil {
 		return err
 	}
 	// The package row lock, then the fold's row, in the order of a publish.
@@ -178,20 +192,23 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	if held, err := st.LockPackage(ctx, tx, c.Repo.ID, names.Fold(name), name); err != nil || held != name {
+	held, err := st.LockPackage(ctx, tx, c.Repo.ID, names.Fold(name), name)
+	if err != nil {
 		return err
 	}
-	listed := up.entry
+	if held == name || fa.unread != "" {
+		if err := c.Packages.SetProperties(ctx, c.Item, fa.properties(c)); err != nil {
+			return err
+		}
+	}
+	if held != name {
+		return nil
+	}
 	live, err := c.Packages.Versions(ctx, pkg)
 	if err != nil {
 		return err
 	}
-	// The pubspec the row keeps: the archive's, or for one Quader does not read the listing's (Q-PUB-44), which the search's attributes and
-	// the dependencies are read from too.
-	spec := fa.a.Pubspec.JSON
-	if fa.unread != "" {
-		spec = listed.pubspec
-	}
+	spec := fa.pubspec(up)
 	id, err := joinFilled(ctx, c, pkg, live, version, spec)
 	if err != nil {
 		return err
@@ -203,41 +220,73 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	row := rows.Version{
-		RepoID: c.Repo.ID, Fold: names.Fold(name), Name: name, Version: version, Canonical: fa.v.Canonical(), SortKey: pubver.Key(version),
-		Size: c.Size, Pubspec: spec, State: rows.StateLive, PublishedAt: at,
-	}
-	props := map[string]string{"pub.name": name, "pub.version": version}
-	if fa.unread != "" {
-		// The listing's facts alone (Q-PUB-44): the pubspec dart pub reads, no text and no constraint of the archive.
-		props[propUnread] = fa.unread
-	} else {
-		row.SDK, row.Flutter = fa.a.Pubspec.SDK, fa.a.Pubspec.Flutter
-		row.Readme, row.Changelog, row.License = text(fa.a.Readme), text(fa.a.Changelog), text(fa.a.License)
-		props = properties(fa.a.Pubspec)
-	}
-	if !heldToListing(c) {
-		props[propUnchecked] = "true"
-	}
-	if err := c.Packages.SetProperties(ctx, c.Item, props); err != nil {
-		return err
-	}
-	copy(row.SHA256[:], c.Digests.SHA256)
-	switch {
-	case up.in && !listed.published.IsZero():
-		row.PublishedAt = listed.published
-	case c.Reread:
-		if row.PublishedAt, err = storedSince(ctx, st, tx, row, at); err != nil {
-			return err
-		}
-	}
-	if err := st.PutVersion(ctx, tx, row); err != nil {
+	if err := putFilled(ctx, tx, st, c, fa, up, at); err != nil {
 		return err
 	}
 	if up.marks == nil {
 		return nil
 	}
 	return st.MirrorListing(ctx, tx, c.Repo.ID, names.Fold(name), name, *up.marks)
+}
+
+// noPubspec stands for the pubspec of an archive Quader does not read and the stored listing does not name: it states nothing.
+const noPubspec = "{}"
+
+// pubspec is the pubspec the version is described by, in its row, the search's attributes and the dependencies: the archive's, for one
+// Quader does not read its listing's (Q-PUB-44), and noPubspec where the listing does not name the version either.
+func (fa *filledArchive) pubspec(up listingFacts) []byte {
+	switch {
+	case fa.unread == "":
+		return fa.a.Pubspec.JSON
+	case up.in:
+		return up.entry.pubspec
+	}
+	return []byte(noPubspec)
+}
+
+// properties are the archive's: its pubspec's, for one Quader does not read the name and the version of its path with the reader's code, and
+// pub.unchecked where nothing held the fill.
+func (fa *filledArchive) properties(c formats.CommitEvent) map[string]string {
+	props := map[string]string{"pub.name": c.Inspection.Package, "pub.version": c.Inspection.Version, propUnread: fa.unread}
+	if fa.unread == "" {
+		props = properties(fa.a.Pubspec)
+	}
+	if !heldToListing(c) {
+		props[propUnchecked] = "true"
+	}
+	return props
+}
+
+// putFilled writes the version's row, at the time at. An archive Quader does not read and the stored listing does not name gets none, and
+// the row of other bytes it replaced goes.
+func putFilled(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, fa *filledArchive, up listingFacts, at time.Time) error {
+	name, version := c.Inspection.Package, c.Inspection.Version
+	if fa.unread != "" && !up.in {
+		if !c.Replaced {
+			return nil
+		}
+		_, err := st.RemoveVersion(ctx, tx, c.Repo.ID, names.Fold(name), fa.v.Canonical(), version, rows.StateDeleted)
+		return err
+	}
+	row := rows.Version{
+		RepoID: c.Repo.ID, Fold: names.Fold(name), Name: name, Version: version, Canonical: fa.v.Canonical(), SortKey: pubver.Key(version),
+		Size: c.Size, Pubspec: fa.pubspec(up), State: rows.StateLive, PublishedAt: at,
+	}
+	if fa.unread == "" { // else the listing's facts alone (Q-PUB-44): no text and no constraint of the archive
+		row.SDK, row.Flutter = fa.a.Pubspec.SDK, fa.a.Pubspec.Flutter
+		row.Readme, row.Changelog, row.License = text(fa.a.Readme), text(fa.a.Changelog), text(fa.a.License)
+	}
+	copy(row.SHA256[:], c.Digests.SHA256)
+	switch {
+	case up.in && !up.entry.published.IsZero():
+		row.PublishedAt = up.entry.published
+	case c.Reread:
+		var err error
+		if row.PublishedAt, err = storedSince(ctx, st, tx, row, at); err != nil {
+			return err
+		}
+	}
+	return st.PutVersion(ctx, tx, row)
 }
 
 // storedSince is when the live version of row was recorded, which a second read of its archive does not change (CommitEvent.Reread); at for
