@@ -10088,7 +10088,8 @@ The owner chose the design on 2026-11-20 (W-27, [Q-UI-800](#q-ui-800--set-up-cli
   `fi`, the Terraform provider's publish). The window is light in the light scheme
   and dark in the dark one, with syntax colours keyed by the snippet's `language`, never by its format, so a new format adds no
   highlighter; a Python script (`python`, the `datasets` client's `load_data.py`) colours its keywords as a command, a called name as
-  a flag, its strings, numbers, comments and keyword arguments. The parts the server names as the reader's (`marks`, R-API-030) are marked: where the token goes as a chip, what
+  a flag, its strings, numbers, comments and keyword arguments; what follows a value of a YAML file as a comment has a comment's
+  colour, and a `#` in the value the value's. The parts the server names as the reader's (`marks`, R-API-030) are marked: where the token goes as a chip, what
   the reader replaces tinted, dashed underneath and in italics, each with a title. A long line wraps with an indent of two
   characters under itself (Q-UI-486) and never inside a flag, a mark or a token's reference (up to 32 characters each); an address
   breaks after its slashes, in an XML element's text too, and an XML line may break after an opening tag before the element's text,

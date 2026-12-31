@@ -32,6 +32,27 @@ describe('code syntax (R-UI-121)', () => {
     expect(kinds('set X=%QUADER_TOKEN%\n', 'cmd')).toEqual([['command:set', 'variable:X', 'punct:=', 'variable:%QUADER_TOKEN%']]);
   });
 
+  it('R-UI-121 what follows a YAML value as a comment is coloured as one, and a # inside a value is the value\'s', () => {
+    const lines: [string, string[]][] = [
+      ['if: "a # b"   # why', ['key:if', 'punct::', 'string:"a # b"', 'comment:# why']],
+      ['if: "say \\"a\\" # b" # why', ['key:if', 'punct::', 'string:"say \\"a\\" # b"', 'comment:# why']],
+      ["  - 'it''s # b' # why", ['punct:- ', "string:'it''s # b'", 'comment:# why']],
+      ['image: x   # example', ['key:image', 'punct::', 'plain:x', 'comment:# example']],
+      ['url: http://h/#a', ['key:url', 'punct::', 'url:http://h/#a']],
+      ['url: http://h/#a # why', ['key:url', 'punct::', 'url:http://h/#a', 'comment:# why']],
+      ['stages: # why', ['key:stages', 'punct::', 'comment:# why']],
+      // An open quote, and a quoted text that goes on after its end, are one string to the end of the line.
+      ['if: "a # b', ['key:if', 'punct::', 'string:"a # b']],
+      ['"a" b # c', ['string:"a" b # c']],
+    ];
+    for (const [line, want] of lines) {
+      expect(kinds(line, 'yaml'), line).toEqual([want]);
+      expect(highlight(line, 'yaml', [])[0]?.segments.map((s) => s.text).join(''), line).toBe(line);
+    }
+    // In an INI file a # after a value is part of the value.
+    expect(kinds('registry=x # y', 'ini')[0]?.some((s) => s.startsWith('comment:'))).toBe(false);
+  });
+
   it('R-UI-121 a Python script colours its keywords, strings, comments, the name of a call and a keyword argument', () => {
     const marks = [{ text: 'acme/my-dataset', kind: 'value' as const }];
     const script = 'from datasets import load_dataset\ndataset = load_dataset("csv", data_files="t.csv", revision=None)\ndataset.push_to_hub("acme/my-dataset")\n';

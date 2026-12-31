@@ -12485,3 +12485,7 @@ measurable time.
 
 Web unit, `problem-messages.spec.ts`: the four sentences, and every code of the manual's 503 list against the web's sentences, milliseconds
 [V]; it reads the generated page, 0.14 MB. No leg of CI gains a measurable time.
+
+## 767. What the comment after a YAML value adds (SRF-CODECOMMENT-1, 2026-12-31)
+
+Web unit, `code-syntax.spec.ts`: nine lines of YAML and one of an INI file, milliseconds [V], no data. No leg of CI gains a measurable time.

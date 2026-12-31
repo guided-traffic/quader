@@ -338,10 +338,25 @@ function yamlLine(line: string): Segment[] {
   return out;
 }
 
+/**
+ * A YAML value and the comment after it. A quoted one ends at its closing quote (a `"` may be escaped, a `'` doubled) and is one string
+ * with all that follows where that is no comment, or where the quote stays open; in an unquoted one a `#` starts a comment only after
+ * white space, so an address keeps its fragment.
+ */
 function yamlValue(value: string): Segment[] {
   if (value === '') return [];
+  const quoted = /^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')(\s+)(#.*)?$/.exec(value);
+  if (quoted) return withComment(seg(quoted[1] ?? '', 'string'), quoted[2] ?? '', quoted[3] ?? '');
   if (value.startsWith('"') || value.startsWith("'")) return [seg(value, 'string')];
-  return [seg(value, valueKind(value))];
+  if (value.startsWith('#')) return [seg(value, 'comment')];
+  const at = value.search(/\s#/);
+  if (at < 0) return [seg(value, valueKind(value))];
+  const text = value.slice(0, at).trimEnd();
+  return withComment(seg(text, valueKind(text)), value.slice(text.length, at + 1), value.slice(at + 1));
+}
+
+function withComment(value: Segment, space: string, comment: string): Segment[] {
+  return [value, seg(space, 'plain'), seg(comment, 'comment')].filter((s) => s.text !== '');
 }
 
 /**
