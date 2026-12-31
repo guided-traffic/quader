@@ -163,8 +163,9 @@ H-5269 to H-5271, which left 1,172; chain 78 removes H-4882 and H-4883, narrows 
 1,171; chain 79 removes H-5046 and H-5271, amends H-1215 and adds H-5273, which left 1,170; chain 80 removes H-4538 and H-5274,
 narrows H-5217, amends H-133 and H-5044 and adds H-5275, which left 1,169; chain 81 removes H-4810 and H-4992, narrows H-419
 and, each with a new title, H-5070 and H-5186, and adds none, which left 1,167; chain 82 removes H-4815, H-4836 and H-5207,
-amends H-10, H-49, H-1026, H-2927, H-4393, H-4673, H-4841 and H-5145, gives H-5099 a new title and adds H-5276, which leaves
-1,165.
+amends H-10, H-49, H-1026, H-2927, H-4393, H-4673, H-4841 and H-5145, gives H-5099 a new title and adds H-5276, which left
+1,165; chain 83 removes H-5142 and H-5221, amends H-10, H-1104, H-3062, H-3555, H-5150 and H-5210, gives H-5208 a new title and
+adds H-5277 and H-5278, which leaves 1,165.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest went into SRF-RANGESTAGED-1, which landed with chain 61, and SRF-RANGEOTHERREPLICA-1 with SRF-HOLDERPACE-1, which
@@ -218,7 +219,7 @@ otherwise stands in the section of each package. No package is left to decide. W
 row SRF-ZIPMEMBERKINDS-1 of [the fix run](security-fixes-plan.md#follow-ups-the-builders-reported). GAP-3 narrowed H-51 and did
 not close it, as the plan had said: a restore still loses the npm versions newer than the backup, with the tags that named them,
 and what had not reached the journal; both stay as accepted limits. The yanks and deprecations of eight more formats (H-5142)
-are the row SRF-MARKSJOURNAL-1 there. GAP-27 narrowed H-3062 and H-3145; the plan had expected to close both.
+are closed by SRF-MARKSJOURNAL-1 with chain 83. GAP-27 narrowed H-3062 and H-3145; the plan had expected to close both.
 [H-3062](../../security/malware-scanning.md#h-3062--forms-of-a-model-file-the-model-check-does-not-read-are-judged-by-clamav-alone)
 lists what is still judged by ClamAV alone: a Keras file in the older form `.h5`; in an archive, a file the check cannot read to
 its end; an archive in an archive in an archive, a 7z, a rar and an `ar`; what lies in archives past their bounds; a compressed
@@ -227,10 +228,10 @@ and PyTorch's oldest format, a tar.
 [H-3145](../../security/malware-scanning.md#h-3145--a-model-in-a-compressed-tar-above-clamavs-limits-stays-unscannable) keeps
 the model in a compressed tar above ClamAV's limits: the model check finds a malicious file in it and vouches for none. Both
 stay open with that rest; of three rows of the fix run that take single points, SRF-OLDJOBLIB-1 is on `main` with chain 70, and
-SRF-ARCHIVEBOUNDSAID-1 and SRF-ZSTDPICKLE-1 are open. GAP-29 narrowed H-575 and did not close it, as the plan had said.
-[H-575](../../security/vulnerability-scanning.md#h-575--a-record-that-is-rejected-is-not-applied) keeps three cases: a record
-that fails validation; one that a bound of its reading as a stream stops; and a version left out of a record that lists more
-than `max_record_size` holds, where no range of the record covers it. Each is counted, logged and alerted.
+SRF-ARCHIVEBOUNDSAID-1 is built with chain 83, and SRF-ZSTDPICKLE-1 is open. GAP-29 narrowed H-575 and did not close it, as the
+plan had said. [H-575](../../security/vulnerability-scanning.md#h-575--a-record-that-is-rejected-is-not-applied) keeps three
+cases: a record that fails validation; one that a bound of its reading as a stream stops; and a version left out of a record
+that lists more than `max_record_size` holds, where no range of the record covers it. Each is counted, logged and alerted.
 
 **Built otherwise than planned, with chain 48:** GAP-16 asks whether another scanner can scan, not whether it is ready, since a
 scanner that loads a signature set is not ready for that time;
@@ -394,7 +395,7 @@ part (Q-NUGET-42900). A name deleted at Hugging Face protects its commit no long
 upload's own directory is asked for at the upstream, and no other (Q-APK-53340, ADR-940). A registry's lookup of a crate is
 asked only for a name with two or more separators, since the two index files settle the others, and a registry without that
 lookup is left (Q-CARGO-28420). What the two left are rows of [the fix run](security-fixes-plan.md#the-queue): SRF-SETUPHOST-1
-and SRF-UPLOADBRIEFLY-1, built with chain 82, SRF-SHADOWFORBIDDEN-1 and SRF-SHADOWFILLSHARE-1.
+and SRF-UPLOADBRIEFLY-1, built with chain 82, SRF-SHADOWFORBIDDEN-1, built with chain 83, and SRF-SHADOWFILLSHARE-1.
 
 **Built otherwise than planned, with chain 60:** GAP-4b closes H-451. The plan had the whole verifying read at the first ranged
 read "per validation"; since every request for a part is a validation, that would have been a whole read for each part. The
@@ -438,12 +439,12 @@ with the upload's own folder and those the remote names (Q-APK-8190, Q-APK-8260)
 from the trash hands the check the path of its first file, so it is compared like an upload of that file (Q-STOR-8240). The
 format contract rises to version 40 (ADR-945, ADR-946), which the plan did not say. Three limits have a heading of their own: a
 stored index is not renewed for the check (`H-5204`), and a Conda channel or an Alpine folder that never settles keeps first
-uploads undetermined (`H-5208`, `H-5210`). After a restore an Alpine remote stays open where its list of folders is not the one
-a change since the backup set, and the replay reports the list; only a mirror that would keep a folder taken off since is
-disabled (Q-REPO-8300). What is left are rows of [the fix run](security-fixes-plan.md#the-queue). GAP-80 closes H-4143 and
-H-4144. Its render check measures the space under a box that draws its edge and not under every list (Q-UI-59600), and its lint
-reads every interpolation after a label as a count until the template says otherwise (Q-UI-59601). The places the two found are
-mended with it.
+uploads undetermined (`H-5208`, `H-5210`; narrower since SRF-SHADOWFORBIDDEN-1, chain 83). After a restore an Alpine remote
+stays open where its list of folders is not the one a change since the backup set, and the replay reports the list; only a
+mirror that would keep a folder taken off since is disabled (Q-REPO-8300). What is left are rows of
+[the fix run](security-fixes-plan.md#the-queue). GAP-80 closes H-4143 and H-4144. Its render check measures the space under a
+box that draws its edge and not under every list (Q-UI-59600), and its lint reads every interpolation after a label as a count
+until the template says otherwise (Q-UI-59601). The places the two found are mended with it.
 
 **Built otherwise than planned, with chain 64:** GAP-60a has a screen, where the plan named none: a Conda version's page has the
 menu with **Copy to…**, and the copy dialog says each refusal in a sentence (Q-CONDA-60770). It closes H-4102 and opens

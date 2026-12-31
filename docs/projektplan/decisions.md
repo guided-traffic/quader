@@ -303,7 +303,7 @@ What happens around a fetch and a changed address.
 The order of locks, and what a copy asks and records.
 
 - **A change of one well-known repository** holds the repository first and reads then (SRF-SINGLEPATHREADLOCK-1); the two orders
-  of its locks meet in no state a save allows, and a test keeps it so.
+  of its locks meet in no state a save allows.
 - **Five places that hold a repository's row in share:** all stay; a save may change something under each.
 - **Does a copy fetch a version it refuses?** No, it asks the target first (SRF-COPYFETCHORDER-1). A question that is asked for
   a screen is recorded as no refusal; the two records of a copy stay, since each decides by the rights of its time.
