@@ -10,13 +10,18 @@ import (
 	"os"
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/rowfilter"
 )
+
+// idRowsAccount is the service account of npm-a in compiledRowsFixture.
+const idRowsAccount = "sa-npm-a"
 
 // readScopeFixture has two npm repositories and a virtual one over the first:
 //
@@ -148,6 +153,7 @@ func TestR_API_029_ReadScopeAgreesWithTheDecisionPoint(t *testing.T) {
 				{Repositories: []string{"it/npm-int", "it/nu"}, Packages: scope.Patterns{Include: []string{"pl?in", "acme.*"}}, Actions: []string{"read"}},
 			}}),
 		}
+		maps.Copy(subjects, compiledCISubjects())
 		agree(t, e, cases, agreement{
 			keys:      []string{"npm-a", "npm-b", "npm-v", "npm-pub", "npm-int", "npm-unl", "nu", "hub", "ghcr", "apt", "defs"},
 			subjects:  subjects,
@@ -168,7 +174,7 @@ func TestR_API_029_ReadScopeAgreesWithTheDecisionPoint(t *testing.T) {
 				}
 				// A path pattern of a format that states no rule for its documents' paths, where no exposure rule hides the
 				// repository first.
-				return k == "defs" && (sub == "bob" || sub == "scoped meta") && ep != "customers"
+				return k == "defs" && (sub == "bob" || sub == "scoped meta" || sub == "ci by path") && ep != "customers"
 			},
 		})
 	})
@@ -204,14 +210,54 @@ func TestR_API_029_ReadScopeAgreesWithTheDecisionPoint(t *testing.T) {
 			keys: []string{"npm-x", "npm-y", "inner"},
 			subjects: map[string]Subject{
 				"bot": botSub, "alice": aliceSub, "bob": bobSub, "meta": userSub("user-meta", "meta", "group-auditors"), "ci": ci, "admin": adminSub,
-				"scoped bot": tokenScop(botSub, scope.Scope{Repositories: []scope.Grant{{Repositories: []string{"it/outer"}, Actions: []string{"read"}}}}),
+				"ci bound to alice": withPrincipals(frozenOf("101", boundTo("gitlab-internal/bound", idAlice, claims.Read)), active(idAlice, principal.KindUser)),
+				"scoped bot":        tokenScop(botSub, scope.Scope{Repositories: []scope.Grant{{Repositories: []string{"it/outer"}, Actions: []string{"read"}}}}),
 			},
 			endpoints: []string{"", "default", "partners"},
 			addressed: []string{"", "outer", "inner", "direct"},
 			pkgs:      []string{"@a/x", "plain"}, versions: []string{"", "1.0.0"},
-			goOnly: func(sub, _, _, _ string) bool { return sub == "ci" },
+			goOnly: func(string, string, string, string) bool { return false },
 		})
 	})
+}
+
+// compiledCISubjects are the CI subjects over compiledRowsFixture (R-AUTHZ-014, R-CI-024): a token by its mapping's policies, by inline
+// grants with a package and with a path pattern, by the tier of a project and of another one, by a service account and a claim group, bound
+// to a user who reads less (beside an unbound mapping too, and that under a scope), to one who is switched off and to an administrator, and
+// one whose mapping has ended.
+func compiledCISubjects() map[string]Subject {
+	byPath := inline([]string{"it/npm-a", "it/nu", "it/defs"}, nil, claims.OwnershipNone, claims.Read)
+	byPath.Paths = &claims.PatternSet{Include: []string{"@acme/**", "acme.*/**", "x"}, Exclude: []string{"@acme/secret*"}}
+	derived := systemTier("gitlab-internal/derived", nil)
+	derived.ServiceAccounts, derived.ClaimGroups, derived.DerivedReadOnly = []string{idRowsAccount}, []string{idWeb}, true
+	ended := systemTier("gitlab-internal/ended", nil, inline([]string{"*/*"}, nil, claims.OwnershipNone, claims.Read))
+	ended.ExpiresAt = ptr(time.Now().Add(-time.Minute))
+	switchedOff := active(idBob, principal.KindUser)
+	switchedOff.Active = false
+	halfBound := withPrincipals(frozenOf("101", boundTo("gitlab-internal/bound", idCarol, claims.Read), systemTier("gitlab-internal/acme", nil)),
+		active(idCarol, principal.KindUser))
+	scoped := halfBound
+	scoped.Scope = &scope.Scope{Repositories: []scope.Grant{
+		{Repositories: []string{"it/npm-v"}, Packages: scope.Patterns{Include: []string{"@acme/*"}}, Actions: []string{"read"}},
+		{Repositories: []string{"it/npm-b"}, Actions: []string{"read"}},
+	}}
+	return map[string]Subject{
+		"ci by policy":  ciSubject(frozenOf("101", systemTier("gitlab-internal/acme", nil))),
+		"ci by package": ciSubject(frozenOf("101", systemTier("gitlab-internal/pkgs", nil, inline([]string{"it/npm-*", "it/hub"}, []string{"@acme/*", "pl?in", "busybox"}, claims.OwnershipNone, claims.Read)))),
+		"ci by path":    ciSubject(frozenOf("101", systemTier("gitlab-internal/paths", nil, byPath))),
+		"ci of the project": ciSubject(frozenOf("101",
+			projectTier("gitlab-internal/acme", "it", "project-it", inline([]string{"it/npm-int"}, []string{"@b/*"}, claims.OwnershipNone, claims.Read)))),
+		"ci of another project": ciSubject(frozenOf("101",
+			projectTier("gitlab-internal/acme", "web", idProjWeb, inline([]string{"*/*"}, nil, claims.OwnershipNone, claims.Read)))),
+		"ci by its account": withPrincipals(frozenOf("101", derived), active(idRowsAccount, principal.KindServiceAccount)),
+		"ci bound to alice": withPrincipals(frozenOf("101", boundTo("gitlab-internal/bound", idAlice, claims.Read)), active(idAlice, principal.KindUser)),
+		"ci bound and not":  halfBound,
+		"ci bound to an administrator": withPrincipals(frozenOf("101", boundTo("gitlab-internal/bound", "user-root", claims.Read)),
+			active("user-root", principal.KindUser, idOps)),
+		"ci bound to nobody":         withPrincipals(frozenOf("101", boundTo("gitlab-internal/bound", idBob, claims.Read)), switchedOff),
+		"ci under a scope":           scoped,
+		"ci whose mapping has ended": ciSubject(frozenOf("101", ended)),
+	}
 }
 
 // nestedRowsFixture is a virtual repository that reaches a member through a nested one: outer over inner and npm-y, inner over npm-x;
@@ -243,6 +289,9 @@ func nestedRowsFixture() *fixture {
 //	hub      remote of an upstream whose names have two spellings; ghcr of one that has one
 //	apt      no package document: a path pattern meets no path; defs the same without the rules of the document's path
 //	hub, defs  formats without the versions dimension, each with a rule on partners that holds prereleases false
+//
+// The mapping gitlab-internal/acme reads by a policy of the instance (npm-b, nu, hub) and by one of the project (npm-a), and the account
+// idRowsAccount is npm-a's own.
 func compiledRowsFixture() *fixture {
 	f := newFixture().
 		repo("npm-a", "local", "npm", "").
@@ -267,6 +316,10 @@ func compiledRowsFixture() *fixture {
 	f.policy(policyDef{name: "carol-b", selectors: []string{"npm-b"}, pkgInc: []string{"a\\*b"}, entries: map[string][]string{idCarol: {"read"}}})
 	f.policy(policyDef{name: "carol-hub", selectors: []string{"hub"}, pkgInc: []string{"*", "*/*"}, pkgExc: []string{"library/alpine"}, entries: map[string][]string{idCarol: {"read"}}})
 	f.policy(policyDef{name: "carol-unl", selectors: []string{"npm-unl"}, pkgInc: []string{"plain"}, entries: map[string][]string{idCarol: {"read"}}})
+	f.policy(policyDef{name: "ci-names", selectors: []string{"npm-b", "nu", "hub"}, pkgInc: []string{"@a/*", "Acme.*", "library/*"}, pkgExc: []string{"acme.secret"}, entries: map[string][]string{idMapAcm: {"read"}}})
+	f.policy(policyDef{name: "ci-project", project: "project-it", selectors: []string{"npm-a"}, pkgInc: []string{"@acme/**"}, entries: map[string][]string{idMapAcm: {"read"}}})
+	f.policy(policyDef{name: "ci-claims", selectors: []string{"npm-b"}, pkgInc: []string{"plain"}, entries: map[string][]string{idWeb: {"read"}}})
+	f.accountGrant("npm-a", idRowsAccount, "it/npm-a/ci", "read")
 	f.bind(RoleAdmin, idOps).bind(RoleAuditor, "group-auditors")
 	f.exposure(ruleDef{endpoint: "customers", name: "acme", repo: "npm-a", dims: ruleDims{
 		Packages: PatternLists{Include: []string{"@acme/*"}}, Versions: VersionLists{Range: ptr(">=2.0.0")},
@@ -296,7 +349,8 @@ type agreement struct {
 	pkgs      []string
 	versions  []string
 	// goOnly names the subject, endpoint, addressed repository and key whose rows the decision point decides in Go: CompileRows
-	// must refuse them and compile every other one of a shape other than ReadNone. A virtual repository is always Go's.
+	// must refuse them, unless the subject reads no row whatever the exposure says, and compile every other one of a shape other than
+	// ReadNone. A virtual repository is always Go's.
 	goOnly func(sub, ep, via, key string) bool
 }
 
@@ -323,7 +377,8 @@ func agree(t *testing.T, e *Engine, cases *compiledCases, a agreement) {
 					filter, ok := rs.(RowCompiler).CompileRows(qr(k))
 					eval := filter.Evaluator()
 					wantGo := virtual || a.goOnly(name, ep, via, k)
-					if ok == wantGo && rs.Shape(qr(k)) != ReadNone {
+					noRow := ok && len(filter.Alts) == 0
+					if ok == wantGo && rs.Shape(qr(k)) != ReadNone && !noRow {
 						t.Errorf("%s on %q via %q: %s compiles %v", name, ep, via, k, ok)
 					}
 					readable := make([]byte, 0, len(a.pkgs)*len(a.versions))

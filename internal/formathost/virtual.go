@@ -6,6 +6,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"hash"
 	"net/http"
 	"net/url"
 	"slices"
@@ -73,7 +74,9 @@ func NewResolver(engine VirtualEngine, scoper authz.ReadScoper, find func(id str
 	}
 	r := &resolver{e: engine, scoper: scoper, find: find, caps: formats.RemoteCapabilities}
 	if readSets != nil {
-		_, r.readSetKey = readSets.Active()
+		if _, key := readSets.Active(); len(key) > 0 {
+			r.readSetMAC = func() hash.Hash { return hmac.New(sha256.New, key) }
+		}
 	}
 	return r, nil
 }
@@ -84,8 +87,9 @@ type resolver struct {
 	find   func(id string) (formats.Format, bool)
 	// caps are the remote capabilities a format registered (formats.RemoteCapabilities).
 	caps func(formats.ID) formats.RemoteCaps
-	// readSetKey makes the read sets' fingerprints and seals; empty hands out no read set and seals nothing.
-	readSetKey []byte
+	// readSetMAC begins an HMAC of a read set's fingerprint or a seal under the key it closes over; nil hands out no read set and seals
+	// nothing.
+	readSetMAC func() hash.Hash
 }
 
 var _ formats.Resolver = (*resolver)(nil)
@@ -276,7 +280,7 @@ func (r *resolver) ReadScope(ctx context.Context, rq *formats.Request, repos []q
 	if err != nil {
 		return nil, err
 	}
-	return readScope{rs: rs, ctx: ctx, notes: bastionmain.NotesPackages(ctx), key: r.readSetKey, names: func(repo qname.Repo) (string, catalog.Names, bool) {
+	return readScope{rs: rs, ctx: ctx, notes: bastionmain.NotesPackages(ctx), mac: r.readSetMAC, names: func(repo qname.Repo) (string, catalog.Names, bool) {
 		return r.namesOf(rq, repo)
 	}}, nil
 }
@@ -303,8 +307,9 @@ type readScope struct {
 	rs    authz.ReadScope
 	ctx   context.Context
 	notes bool
-	// key makes the read sets' fingerprints and seals (resolver.readSetKey); names finds a repository's format and its name rule (resolver.namesOf).
-	key   []byte
+	// mac makes the read sets' fingerprints and seals (resolver.readSetMAC); a format holds the read set, so nothing in it is the key's bytes,
+	// which a print of the value would show. names finds a repository's format and its name rule (resolver.namesOf).
+	mac   func() hash.Hash
 	names func(repo qname.Repo) (string, catalog.Names, bool)
 }
 
@@ -344,7 +349,7 @@ func (s readScope) note(pkg string, ok bool) bool {
 // ReadSet implements [formats.ReadScope]: the compiled row decision as a value (Q-ARCH-80570). It is the one place that makes a fingerprint,
 // and makes none without a key.
 func (s readScope) ReadSet(repo qname.Repo) (formats.ReadSet, bool) {
-	if len(s.key) == 0 {
+	if s.mac == nil {
 		return nil, false
 	}
 	filter, ok := s.CompileRows(repo)
@@ -361,10 +366,10 @@ func (s readScope) ReadSet(repo qname.Repo) (formats.ReadSet, bool) {
 // Seal implements [formats.ReadScope]: an HMAC over the text under the key of the read sets' fingerprints, whose input begins with a prefix of
 // its own, so neither is ever the other (Q-ARCH-88660).
 func (s readScope) Seal(text string) (string, bool) {
-	if len(s.key) == 0 {
+	if s.mac == nil {
 		return "", false
 	}
-	m := hmac.New(sha256.New, s.key)
+	m := s.mac()
 	m.Write([]byte("read marks 1\x00" + text))
 	return hex.EncodeToString(m.Sum(nil)), true
 }
@@ -386,7 +391,7 @@ func (r readSet) Fingerprint() string {
 	if r.scope.notes {
 		bastionmain.NotePackage(r.scope.ctx, "") // a document kept under the fingerprint draws on every name (R-BAS-081)
 	}
-	m := hmac.New(sha256.New, r.scope.key)
+	m := r.scope.mac()
 	for _, s := range []string{"read set 1", r.repo.String(), r.format} {
 		m.Write([]byte(s))
 		m.Write([]byte{0})

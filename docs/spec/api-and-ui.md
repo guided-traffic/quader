@@ -2013,7 +2013,7 @@ remain as their owners define them.)
   ([Q-AUTHZ-25210](authorization.md#q-authz-25210--a-read-scope-states-the-gate-of-every-nested-virtual-repository)); the package list
   decides each member on its own. Where the
   decision point decides versions one by one in Go instead (an exposure rule with a version range or without pre-releases on a
-  format with the versions dimension, R-EP-012 Q-EP-117, a CI token), a request that would need more than 200 000 of them answers `422` and asks for a narrower filter; it never
+  format with the versions dimension, R-EP-012 Q-EP-117), a request that would need more than 200 000 of them answers `422` and asks for a narrower filter; it never
   answers a partial set. On an
   endpoint with exposure rules (R-EP-014) the same rule applies to the exposed packages and versions, and a
   dist-tag in the `metadata` names a version only when the caller may read it. A version of a name that the
@@ -36365,7 +36365,8 @@ large remote got `400`, and the time of a list grew with the versions it could n
 | A repository's include/exclude patterns whose subject is the path | Go, with the bound |
 | Levels, `content:bypass`, `content:metadata-read`, a role, a repository's account, the distribution of a Bastion | Decided per repository, compiled as alternatives without patterns |
 | The gate of every nested virtual repository between the addressed one and the repository | Decided per repository; a shut gate is "no row" ([Q-AUTHZ-25210](authorization.md#q-authz-25210--a-read-scope-states-the-gate-of-every-nested-virtual-repository)) |
-| A CI token, the system, certificate and link subjects | Go, with the bound |
+| A CI token | SQL: the grants of each contribution, met with its triggering user's own rows where it is bound to one |
+| The system, certificate and link subjects | Go, with the bound |
 
 `TestR_API_029_ReadScopeAgreesWithTheDecisionPoint` checks the compiled form against `DecideOn` over every form above and writes the filters
 and answers to `internal/authz/testdata/compiled_rows.json`; `TestR_API_029_CompiledRowsAgreeInTheDatabase` holds both functions to the

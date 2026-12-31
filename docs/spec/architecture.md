@@ -23522,7 +23522,7 @@ decision point already states a caller's read of a repository as data, the compi
 | The fingerprint comes from the subject's decision on the request's own index, never from the request | `ReadScope.ReadSet` is the one place that makes one |
 | The fingerprint is made with a key of the installation's key ring and names the repository: a validator made from it stands for one read set of one repository, and every replica makes the same one ([Q-ARCH-88660](#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)) | `readSet.Fingerprint`; `TestR_ARCH_012_AReadSetsFingerprintIsKeyed` |
 | The marks a format makes of its own for a document of several repositories are sealed by the host with the same key, and stand in a key in no other form | `readScope.Seal`; `TestR_ARCH_012_AFormatsMarksAreSealedWithTheKeyOfTheReadSets` |
-| Where the rows are not compiled (a CI identity, an exposure rule with a version range) there is no fingerprint, and nothing is kept | `TestR_ARCH_012_TheReadSetOfACallerIsAValue` |
+| Where the rows are not compiled (an exposure rule with a version range, a subject a fixed rule decides) there is no fingerprint, and nothing is kept | `TestR_ARCH_012_TheReadSetOfACallerIsAValue` |
 | What a document needs of the upstream is fetched for each caller before the render the callers share | the format; `TestR_CONDA_015_AFetchIsItsCallersOwn` |
 | An error of a read of the storage in that render that is the rendering request's own answers only that request | the join (Q-ARCH-1360); `TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn` |
 | A filtered document is never put under a key without a read set | the format, as [developer/formats.md](../developer/formats.md#keeping-a-document-filtered-for-its-caller) says |
@@ -23556,7 +23556,8 @@ Context: the validator of a filtered document is a hash of its key, and the key 
 hex( HMAC-SHA-256( key, "read set 1" 0 <project>/<repository> 0 <format> 0 rowfilter.Repo.Fingerprint() ) )
 ```
 
-The key is the derivation of the ring's active key for `quader read set v1` (R-ARCH-021). The repository and the format stand in it because
+The key is the derivation of the ring's active key for `quader read set v1` (R-ARCH-021). A read set holds the function that begins the
+HMAC and never the key's bytes, so no print of one shows them (`TestR_ARCH_012_AReadSetNeverPrintsItsKey`). The repository and the format stand in it because
 `Reads` folds a name by the format's rule: one fingerprint is one answer for every name, whatever else a format puts into its key. A host
 without the key hands out no read set, and nothing is kept.
 

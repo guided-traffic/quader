@@ -1489,7 +1489,7 @@ type PackageViewListRow struct {
 //	             filters without a version expression once per statement, row_readable the versions of a filter with one (v);
 //	rows         one entry "<repository id>\x1f<package name>\x1f<version>" per
 //	             version the caller may read in the repositories whose rows the decision point decides one by one in Go (an
-//	             exposure rule with a version range, a CI subject; view.Service.Scope);
+//	             exposure rule with a version range, a system, certificate or link subject; view.Service.Scope);
 //	withheld     ids of stored versions the format does not serve.
 //
 // A statement of one package of one repository (holder_repo, holder_name) takes whole and allowed, the readable versions decided in

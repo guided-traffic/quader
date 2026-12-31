@@ -15,10 +15,11 @@ import (
 // stored name and version, as evaluateWith decides a package-level read: the distribution of a Bastion, the gate of every nested
 // virtual repository between the addressed one and the repository (a shut gate is "no row", Q-AUTHZ-25210), the endpoint's exposure, the
 // level, content:bypass, content:metadata-read, the grants, the role, the repository's account and the token scope, each pattern by
-// repository.Regexp. What it cannot state exactly it leaves to MayRead (ok false): a fixed subject (system, certificate, link), a CI
-// subject, an exposure rule with a version range or without pre-releases on a format with the versions dimension (the format's version
-// order decides those; a rule of a format without it holds prereleases true, endpoints.md Q-EP-117), a path pattern
-// of a format that states no rule for its documents' paths, and a spelling of a format that states no rule for it.
+// repository.Regexp. A CI token's grants are those of each of its contributions, met with the rows of the contribution's triggering user
+// where it is bound to one (R-AUTHZ-014, R-CI-024). What CompileRows cannot state exactly it leaves to MayRead (ok false): a fixed subject
+// (system, certificate, link), an exposure rule with a version range or without pre-releases on a format with the versions dimension (the
+// format's version order decides those; a rule of a format without it holds prereleases true, endpoints.md Q-EP-117), a path pattern of a
+// format that states no rule for its documents' paths, and a spelling of a format that states no rule for it.
 
 // RowCompiler is the optional property of a [ReadScope] that compiles MayRead for the rows of one repository.
 type RowCompiler interface {
@@ -57,33 +58,46 @@ func alternative(fs ...factor) ([][]rowfilter.Set, bool) {
 
 // CompileRows implements [RowCompiler].
 func (s *readScope) CompileRows(key qname.Repo) (rowfilter.Repo, bool) {
-	sub := s.sub
-	r := s.idx.repo(key)
-	switch {
-	case !s.idx.addressedReaches(s.addressed, key) || r == nil:
-		return rowfilter.None(), true
-	case r.Class == repository.Virtual:
-		// A virtual repository holds no rows; MayRead decides a question about one.
+	allowed, ok := s.allowedRows(key)
+	if !ok {
 		return rowfilter.Repo{}, false
-	case sub.Bastion != "" && (!s.idx.distributes(sub.Bastion, key) || (!s.addressed.IsZero() && !s.idx.distributes(sub.Bastion, s.addressed))):
-		return rowfilter.None(), true
-	case fixedSubject(sub) || s.st.isCI:
-		return rowfilter.Repo{}, false
-	case s.nestedGateShut(key):
-		return rowfilter.None(), true
 	}
-	c := rowCompiler{s: s, r: r}
+	out := rowfilter.None()
+	if len(allowed) == 0 {
+		return out, true
+	}
+	c := rowCompiler{s: s, r: s.idx.repo(key)}
 	ceiling, ok := c.ceiling()
 	if !ok {
 		return rowfilter.Repo{}, false
 	}
-	out := rowfilter.Repo{Alts: [][][]rowfilter.Set{}}
-	for _, a := range c.allowed() {
+	for _, a := range allowed {
 		if alt, ok := alternative(append(a, ceiling)...); ok {
 			out.Alts = append(out.Alts, alt)
 		}
 	}
 	return c.finish(out)
+}
+
+// allowedRows is the decision of a read of a package of the repository before the endpoint's exposure, as alternatives of factors; none for
+// a repository the subject reads no row of. ok is false where they cannot state it.
+func (s *readScope) allowedRows(key qname.Repo) (alts [][]factor, ok bool) {
+	sub := s.sub
+	r := s.idx.repo(key)
+	switch {
+	case !s.idx.addressedReaches(s.addressed, key) || r == nil:
+		return nil, true
+	case r.Class == repository.Virtual:
+		// A virtual repository holds no rows; MayRead decides a question about one.
+		return nil, false
+	case sub.Bastion != "" && (!s.idx.distributes(sub.Bastion, key) || (!s.addressed.IsZero() && !s.idx.distributes(sub.Bastion, s.addressed))):
+		return nil, true
+	case fixedSubject(sub):
+		return nil, false
+	case s.nestedGateShut(key):
+		return nil, true
+	}
+	return rowCompiler{s: s, r: r}.allowed()
 }
 
 type rowCompiler struct {
@@ -137,23 +151,29 @@ func (c rowCompiler) ceiling() (factor, bool) {
 	return factor{}, false
 }
 
-// allowed is allowedAction for a read of a package of the repository, as alternatives of factors.
-func (c rowCompiler) allowed() [][]factor {
+// allowed is allowedAction for a read of a package of the repository, as alternatives of factors; ok is false where the rows of a CI
+// token's triggering user are not ones they can state.
+func (c rowCompiler) allowed() ([][]factor, bool) {
 	st, r := c.s.st, c.r
 	if st.bypass {
-		return [][]factor{{}}
+		return [][]factor{{}}, true
 	}
 	sc := c.scope()
 	var alts [][]factor
 	if lv, ok := leveledBy(st, Read, r, Coordinate{Part: PartArtifacts}); ok && !r.unlisted {
 		// An unlisted repository's level reads no package row (unlistedReads, R-GENERIC-018).
 		if lv == LevelPublic {
-			return [][]factor{{}}
+			return [][]factor{{}}, true
 		}
 		alts = append(alts, []factor{sc})
 	}
 	if st.metadata {
 		alts = append(alts, []factor{sc})
+	}
+	if st.isCI {
+		// A CI token's grants are its contributions' alone (R-AUTHZ-014): no role, no account of its own.
+		granted, ok := c.contributed(sc)
+		return append(alts, granted...), ok
 	}
 	if g, ok := st.idx.accountGrantOf(st.sub, r.ID); ok && g.actions.Has(Read) {
 		alts = append(alts, []factor{sc})
@@ -172,7 +192,61 @@ func (c rowCompiler) allowed() [][]factor {
 	if len(grants.sets) > 0 {
 		alts = append(alts, []factor{grants, sc})
 	}
-	return alts
+	return alts, true
+}
+
+// contributed is ciGrantedBy for a read of a package of the repository under the token's scope: the grants of each contribution of the CI
+// token as one factor, met with each alternative of its triggering user's own rows where it is bound to one (userAllows). The user is asked on
+// the token's endpoint and through its Bastion, whose exposure CompileRows adds to every alternative. ok is false where that user's rows
+// cannot be stated.
+func (c rowCompiler) contributed(sc factor) (alts [][]factor, ok bool) {
+	st := c.s.st
+	for i := range st.ci.contributions {
+		cb := &st.ci.contributions[i]
+		granted := c.contribution(cb)
+		switch {
+		case !granted.always && len(granted.sets) == 0, cb.bound && cb.user == nil:
+			// It gives no read here, or its user allows nothing.
+		case !cb.bound:
+			alts = append(alts, []factor{granted, sc})
+		default:
+			user := &readScope{e: c.s.e, idx: st.idx, sub: *cb.user, addressed: c.s.addressed, st: c.s.e.newEvalState(st.idx, *cb.user), read: c.s.read}
+			own, ok := user.allowedRows(c.r.Name)
+			if !ok {
+				return nil, false
+			}
+			for _, a := range own {
+				alts = append(alts, append(a, granted, sc))
+			}
+		}
+	}
+	return alts, true
+}
+
+// contribution is what one contribution of a CI token gives of a read of a package of the repository, before its bound: the policy grants of
+// its principals (principalGrants), an account's grant on its repository (accountGrant), and its inline grants (inlineAllows).
+func (c rowCompiler) contribution(cb *ciContribution) factor {
+	idx, r := c.s.idx, c.r
+	if !cb.admits(Read) {
+		return factor{}
+	}
+	if _, ok := cb.accountGrant(idx, r, Read); ok {
+		return factorAlways
+	}
+	var f factor
+	for _, id := range cb.principalsFor(Read) {
+		for _, g := range idx.grantsFor(r.ID, id) {
+			if cb.countsPolicy(g) && g.actions.Has(Read) {
+				f.sets = append(f.sets, setOf(g.res, r))
+			}
+		}
+	}
+	for _, ig := range cb.inlineFor(r) {
+		if res, ok := c.s.e.inlineSet(qname.Context{}, ig, Read, r); ok {
+			f.sets = append(f.sets, setOf(res, r))
+		}
+	}
+	return f
 }
 
 // scope is the token scope (scopeAdmits, scopeAdmitsThrough) for a read of a package of the repository.

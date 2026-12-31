@@ -2731,12 +2731,11 @@ five fields, the version's page shows the field as its text, and the packages it
 
 ### H-4537 · A caller without a read set renders each list
 
-Component: the caller's view (R-CRAN-008, Q-CRAN-21610). Subject: a caller whose read depends on the name and is decided row by row: a CI
-identity whose grant names packages, a caller on an endpoint whose exposure rule has a version range or leaves pre-releases out. **Live**,
-narrowed on 2026-12-29 to these callers (the client certificate's subject and a download link's have no read set either, and read no list
+Component: the caller's view (R-CRAN-008, Q-CRAN-21610). Subject: a caller on an endpoint whose exposure rule has a version range or
+leaves pre-releases out. **Live**, narrowed on 2026-12-31 to these callers (the client certificate's subject and a download link's have no read set either, and read no list
 of this format: the one reads ClamAV's repository alone, the other one file): every read of an index or of `archive.rds` by one renders it, also of a virtual where the read of
-one member is such a read, and a `304` saves only the transfer. What would close it: the decision point stating their reads as it states
-the others' ([api-and-ui.md](../api-and-ui.md) Q-API-489).
+one member is such a read, and a `304` saves only the transfer. What would close it: the decision point stating such a rule as it states
+the others ([api-and-ui.md](../api-and-ui.md) Q-API-489).
 
 ### H-4411 · A remote of a service that chooses its bytes by the client's agent stores what Quader is sent
 

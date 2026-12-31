@@ -381,10 +381,7 @@ func (c *ciContribution) principalGrants(idx *Index, a Action, r *repoInfo, repo
 	var out []string
 	for _, id := range c.principalsFor(a) {
 		for _, gr := range idx.grantsFor(r.ID, id) {
-			if c.project != "" && gr.project != c.project {
-				continue // a project tier is granted by its project's policies only (Q-CI-26)
-			}
-			if gr.actions.Has(a) && gr.res.matchesIn(r, repoLevel, pkg, path) {
+			if c.countsPolicy(gr) && gr.actions.Has(a) && gr.res.matchesIn(r, repoLevel, pkg, path) {
 				out = append(out, gr.policy)
 				if claimer != nil {
 					claimer(id, gr.policy)
@@ -394,6 +391,10 @@ func (c *ciContribution) principalGrants(idx *Index, a Action, r *repoInfo, repo
 	}
 	return out
 }
+
+// countsPolicy reports whether a policy's grant to one of the contribution's principals counts for it: a project tier is granted by its
+// project's policies only (Q-CI-26).
+func (c *ciContribution) countsPolicy(g grant) bool { return c.project == "" || g.project == c.project }
 
 // inlineFor returns the inline grants of the contribution that may cover the repository: all of them for the
 // system tier, none for a repository outside the project of a project tier (R-AUTHZ-026). The index is the
@@ -410,14 +411,20 @@ func (c *ciContribution) inlineFor(r *repoInfo) []claims.InlineGrant {
 // pattern that does not compile matches nothing. On a virtual repository only read has an effect, as for
 // policy grants.
 func (e *Engine) inlineAllows(in qname.Context, g claims.InlineGrant, a Action, r *repoInfo, repoLevel bool, pkg, path string) bool {
+	res, ok := e.inlineSet(in, g, a, r)
+	return ok && res.matchesIn(r, repoLevel, pkg, path)
+}
+
+// inlineSet is the packages and paths of the repository on which an inline grant gives the action; ok is false where it gives it on none.
+func (e *Engine) inlineSet(in qname.Context, g claims.InlineGrant, a Action, r *repoInfo) (resourceSet, bool) {
 	if !slices.Contains(g.Actions, claims.Action(a)) {
-		return false
+		return resourceSet{}, false
 	}
 	if r.Class == repository.Virtual && a != Read {
-		return false
+		return resourceSet{}, false
 	}
 	if !e.compile.selectorsMatch(g.Repositories, in, r.repoView) {
-		return false
+		return resourceSet{}, false
 	}
 	var pInc, pExc, fInc, fExc []string
 	if g.Packages != nil {
@@ -428,13 +435,13 @@ func (e *Engine) inlineAllows(in qname.Context, g claims.InlineGrant, a Action, 
 	}
 	pkgs, err := e.compile.set(dimPackage, pInc, pExc, r.Format, e.namesOf(r.Format))
 	if err != nil {
-		return false
+		return resourceSet{}, false
 	}
 	paths, err := e.compile.set(dimPath, fInc, fExc, r.Format, pathFoldIn(e.o.Formats, r.Format))
 	if err != nil {
-		return false
+		return resourceSet{}, false
 	}
-	return resourceSet{packages: pkgs, paths: paths}.matchesIn(r, repoLevel, pkg, path)
+	return resourceSet{packages: pkgs, paths: paths}, true
 }
 
 // inlineNarrowed reports whether an inline grant holds a package or a path pattern.
@@ -452,7 +459,7 @@ func (e *Engine) ciReadShape(g CIGrantSet, idx *Index, r *repoInfo) (anyRead, un
 		every := false
 		for _, id := range c.principalsFor(Read) {
 			for _, gr := range idx.grantsFor(r.ID, id) {
-				if gr.actions.Has(Read) && (c.project == "" || gr.project == c.project) {
+				if gr.actions.Has(Read) && c.countsPolicy(gr) {
 					anyRead = true
 					every = every || gr.res.unrestrictedPackages()
 				}
@@ -486,7 +493,7 @@ func (e *Engine) ciActsEverywhere(g CIGrantSet, idx *Index, r *repoInfo, a Actio
 		}
 		for _, id := range c.principalsFor(a) {
 			for _, gr := range idx.grantsFor(r.ID, id) {
-				if gr.actions.Has(a) && (c.project == "" || gr.project == c.project) && gr.res.unrestrictedPackages() {
+				if gr.actions.Has(a) && c.countsPolicy(gr) && gr.res.unrestrictedPackages() {
 					return true
 				}
 			}
@@ -514,7 +521,7 @@ func (e *Engine) ciReadsByPath(g CIGrantSet, idx *Index, r *repoInfo) bool {
 		reads, every, paths := false, false, false
 		for _, id := range c.principalsFor(Read) {
 			for _, gr := range idx.grantsFor(r.ID, id) {
-				if !gr.actions.Has(Read) || (c.project != "" && gr.project != c.project) {
+				if !gr.actions.Has(Read) || !c.countsPolicy(gr) {
 					continue
 				}
 				reads, every, paths = true, every || gr.res.unrestrictedPackages(), paths || gr.res.narrowsPaths()

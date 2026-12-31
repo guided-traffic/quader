@@ -208,7 +208,7 @@ To keep a bad version from callers, an operator uses what decides a version: a t
   name is taken from; the stored build is served only to a caller who reads every member whole
   ([Q-CONDA-8280](../spec/formats/conda.md#q-conda-8280--a-caller-whose-read-depends-on-the-name-gets-a-virtuals-classic-index-merged-never-the-build-filtered)).
   A merge for callers who read their members whole is shared by those callers. A rotation of the ring's active key changes every such `ETag` once: each client downloads
-  the document once more ([Q-ARCH-88660](../spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)). A caller whose decision is not compiled, a CI identity among them, gets a document of its own, of which
+  the document once more ([Q-ARCH-88660](../spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)). A caller whose decision is not compiled, one on an endpoint whose exposure rule judges a version among them, gets a document of its own, of which
   nothing is kept (of a virtual repository: where the caller reads a remote member by name) ([Q-ARCH-80570](../spec/architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry),
   `TestR_CONDA_015_AFilteredIndexIsKeptPerReadSet`, `TestR_ARCH_012_TheReadSetOfACallerIsAValue`,
   `TestR_ARCH_012_AReadSetsFingerprintIsKeyed`, `TestR_ARCH_012_AFormatsMarksAreSealedWithTheKeyOfTheReadSets`,
@@ -720,10 +720,10 @@ Narrowed on 2026-12-03 (api-and-ui.md Q-API-489). A caller whose read of a repos
 into the statements of R-API-029 (`CompileRows`; `readable_packages` and `row_readable` of 00193): no bound refuses it. What remains:
 
 - **Go-decided forms.** Where the decision point cannot state the decision exactly (an exposure rule with a version range or without
-  pre-releases, a CI token, a system, certificate or link subject, a repository's include or exclude patterns over the path, a path pattern of
+  pre-releases, a system, certificate or link subject, a repository's include or exclude patterns over the path, a path pattern of
   a format without rules for its documents' paths), the service lists the versions of those repositories (at most 200 000) and asks
   `MayRead` about each: the time grows with the versions, hidden ones included, and the answer is `422` above the bound. Live for an endpoint
-  with such exposure rules and for CI tokens.
+  with such exposure rules.
 - **A filter with version globs.** An exposure rule's version include or exclude globs make the filter decide each version with
   `row_readable`, about 15 µs a version: the time of a list grows with the repository's versions at that rate. Live for an endpoint whose
   rules name versions by glob.

@@ -2945,12 +2945,12 @@ reindex of the repository (R-REPO-016) writes `versions` without the name at onc
 
 ### H-4238 · A filtered `versions` is fetched whole after a new build, and on every run without a read set
 
-Component: the filtered `versions` and `names` (R-GEMS-015, R-GEMS-020, Q-GEMS-28260). Live, narrowed on 2026-12-29:
+Component: the filtered `versions` and `names` (R-GEMS-015, R-GEMS-020, Q-GEMS-28260). Live, narrowed on 2026-12-31:
 
 | Subject | What is left |
 |---|---|
 | A caller from whom a virtual, or a remote with delivery rules, hides names; a client of an endpoint that exposes a part of one | `304` while the build is the same; after each new build the file is fetched whole, since its `state` is in the names' order |
-| A caller without a read set: a CI identity whose grant names packages, a caller on an endpoint whose exposure rule has a version range or leaves pre-releases out | The file is filtered while it is sent, without `ETag`, `Repr-Digest` or `Range`, and fetched whole on every run |
+| A caller without a read set: one on an endpoint whose exposure rule has a version range or leaves pre-releases out | The file is filtered while it is sent, without `ETag`, `Repr-Digest` or `Range`, and fetched whole on every run |
 | A filtered file of more than 32 MiB | Kept by no replica: `304` while it is unchanged, else streamed whole, without a length and a `Repr-Digest` |
 | A smaller file above an eighth of `cache.rendition_bytes`: where that is set below 256 MiB, or to 0 | Rendered at every download; `ETag`, `304`, the length and the digest stay |
 | The callers of one read set, after the memory guard had no room for one rendering of their file | For at most an hour, a cache entry's life, streamed as a file of more than 32 MiB is, on that replica |
@@ -2959,7 +2959,7 @@ The client certificate's subject and a download link's have no read set either, 
 repository alone, the other one file.
 
 What makes it real: hidden existence on a repository that includes rubygems.org's names (25 MB of `versions`). What would close the second:
-the decision point stating those reads as it states the others' ([api-and-ui.md](../api-and-ui.md) Q-API-489).
+the decision point stating such a rule as it states the others ([api-and-ui.md](../api-and-ui.md) Q-API-489).
 
 ### H-4239 · A `.gem` of a gem server without a compact index is stored unchecked
 

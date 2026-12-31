@@ -9671,7 +9671,7 @@ names no package, version or path, so for one subject, one addressed repository 
 **Choice:** (a). The gate is asked with the kind of a metadata read, as `MayRead` asks it. The member's first place in the resolution
 order decides: one that is listed again after the nested repository is left out as well, as a single read through the addressed
 repository refuses it. A subject that a fixed rule decides (system,
-certificate, link) meets no gate, so its shape is its rule's; the rows of a CI token stay uncompiled, and its shape states the gate.
+certificate, link) meets no gate, so its shape is its rule's; the rows of a CI token are stated too (Q-API-489).
 
 **Rationale:** the decision point is the one place that knows the gate, and what it hands to a listing must not depend on the form the
 listing asks for. The database learns nothing new: "no row" is a filter its functions evaluate.

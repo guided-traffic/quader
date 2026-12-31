@@ -12854,3 +12854,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Web unit, `npm-api.spec.ts` | one test | under 0.01 s | 3 KiB | none measurable |
 
 With 25 formats the same: npm's archives alone come without their compression.
+
+## 803. What a CI token's compiled rows add (SRF-CIREADSET-1, SRF-READSETKEY-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/authz` | twelve CI subjects in `TestR_API_029_ReadScopeAgreesWithTheDecisionPoint`, one in its run over nested virtual repositories | 0.4 s | the fixture's rows; the file of cases grows by 19 KB | none measurable |
+| Unit, `internal/formathost` | two CI identities in `TestR_ARCH_012_TheReadSetOfACallerIsAValue`; `TestR_ARCH_012_AReadSetNeverPrintsItsKey` | under 0.1 s | two repositories | none measurable |
+| Integration, `postgres` | the filters of those subjects in `TestR_API_029_CompiledRowsAgreeInTheDatabase` | 0.6 s with every filter | names and versions of the file | none measurable |
+
+With 25 formats the same: the decision point compiles rows for every format alike.

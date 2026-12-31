@@ -220,7 +220,7 @@ type ReadScope interface {
 	MayRead(repo qname.Repo, pkg, version string) bool
 	// CompileRows states MayRead for the rows of one repository as the filter a statement of the format's data port applies
 	// (internal/rowfilter, api-and-ui.md Q-API-489), so the database returns only the versions the caller may read; ok is false
-	// where the decision point decides the rows in Go (an exposure rule with a version range, a CI subject).
+	// where the decision point decides the rows in Go (an exposure rule with a version range, a subject a fixed rule decides).
 	CompileRows(repo qname.Repo) (rowfilter.Repo, bool)
 	// ReadSet is what the caller reads of the packages of one repository as a value, for a document filtered by the package that is kept
 	// for every caller who reads the same ([RenditionKey].ReadSet, architecture.md Q-ARCH-80570); ok is false where CompileRows is, and

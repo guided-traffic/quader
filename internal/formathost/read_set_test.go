@@ -5,6 +5,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastionmain"
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -123,7 +126,8 @@ func devUser(id string) authz.Subject {
 }
 
 // TestR_ARCH_012_TheReadSetOfACallerIsAValue: two callers of the same grants have one fingerprint, a token scope that narrows the read
-// has another, and the set reads what the decision point decides; a CI identity, whose rows are not compiled, has none.
+// has another, and the set reads what the decision point decides. A CI identity whose mapping grants the same packages has the users'
+// fingerprint, one that grants others another. The product's own subject, whose rows are not compiled, has none.
 func TestR_ARCH_012_TheReadSetOfACallerIsAValue(t *testing.T) {
 	ask := readSetHost(t)
 	set := func(sub authz.Subject) formats.ReadSet {
@@ -152,8 +156,48 @@ func TestR_ARCH_012_TheReadSetOfACallerIsAValue(t *testing.T) {
 			t.Errorf("%q: the user and the token read %v, want %v", name, got, want)
 		}
 	}
-	if _, ok := ask(t.Context(), authz.Subject{Kind: principal.KindCI, ID: "ci", Mappings: []string{"ci:gitlab/acme"}}); ok {
-		t.Error("a CI identity has a read set")
+	job := func(pkgs claims.PatternSet) formats.ReadSet {
+		return set(authz.Subject{Kind: principal.KindCI, ID: "ci", CI: &claims.Frozen{AuthzEpoch: 1, Contributions: []claims.FrozenMapping{{
+			Ref:    "ci:gitlab/acme",
+			Inline: []claims.InlineGrant{{Repositories: []string{"it/key"}, Packages: &pkgs, Actions: []claims.Action{claims.Read}}},
+		}}}})
+	}
+	if same := job(claims.PatternSet{Include: []string{"lib*"}, Exclude: []string{"*-dev"}}); same.Fingerprint() != mia.Fingerprint() || !same.Reads("libssl") {
+		t.Error("a CI identity of the same packages has another read set than the users of the group")
+	}
+	if ssl := job(claims.PatternSet{Include: []string{"libssl"}}); ssl.Fingerprint() == mia.Fingerprint() || ssl.Reads("libxml2") || !ssl.Reads("libssl") {
+		t.Error("a CI identity of one package does not read that one alone")
+	}
+	if _, ok := ask(t.Context(), authz.Subject{Kind: principal.KindSystem}); ok {
+		t.Error("a subject whose rows are not compiled has a read set")
+	}
+}
+
+// writtenKey is the key of a test that looks for it.
+type writtenKey []byte
+
+func (k writtenKey) Active() (string, []byte) { return "test", k }
+
+// TestR_ARCH_012_AReadSetNeverPrintsItsKey: no print of a read set, whose fingerprint is made with the installation's key, holds the key,
+// as text, as numbers or in hexadecimal. Unit tier, one repository, milliseconds.
+func TestR_ARCH_012_AReadSetNeverPrintsItsKey(t *testing.T) {
+	key := writtenKey("the key of a read set, in letters")[:ReadSetKeySize]
+	set, ok := readSetsUnder(t, key)(t.Context(), devUser("mia"), "key")
+	if !ok {
+		t.Fatal("no read set")
+	}
+	part := []byte(key[:4])
+	forms := map[string]string{
+		"text": string(part), "numbers": strings.Trim(fmt.Sprintf("%d", part), "[]"), "hexadecimal": hex.EncodeToString(part),
+		"Go's hexadecimal": strings.TrimSuffix(strings.TrimPrefix(fmt.Sprintf("%#v", part), "[]byte{"), "}"),
+	}
+	for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%x"} {
+		text := fmt.Sprintf(verb, set)
+		for name, form := range forms {
+			if strings.Contains(text, form) {
+				t.Errorf("%s prints the key as %s", verb, name)
+			}
+		}
 	}
 }
 
