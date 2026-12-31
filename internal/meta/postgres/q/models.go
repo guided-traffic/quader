@@ -1811,41 +1811,42 @@ type MalwareRelease struct {
 }
 
 type MalwareScan struct {
-	Sha256          []byte
-	State           string
-	Reason          pgtype.Text
-	Signature       pgtype.Text
-	Part            pgtype.Text
-	DbVersion       pgtype.Text
-	DbBuiltAt       pgtype.Timestamptz
-	Limits          pgtype.Text
-	HolderRepoID    int64
-	Size            int64
-	Due             bool
-	Priority        int16
-	Attempts        int32
-	NotBefore       pgtype.Timestamptz
-	AskedAt         pgtype.Timestamptz
-	FirstFoundAt    pgtype.Timestamptz
-	ScannedAt       pgtype.Timestamptz
-	CreatedAt       pgtype.Timestamptz
-	ExceededLimit   pgtype.Text
-	Scanner         pgtype.Text
-	EngineVersion   pgtype.Text
-	ScannerInstance pgtype.Text
-	RankBase        pgtype.Timestamptz
-	DownloadsSince  int64
-	Requested       pgtype.Text
-	Rank            float64
-	EngineBehind    bool
-	ModelCheck      pgtype.Text
-	ModelFormat     pgtype.Text
-	ModelFinding    pgtype.Text
-	ModelImports    []string
-	RecheckAt       pgtype.Timestamptz
-	RecheckReason   pgtype.Text
-	RecheckLimit    pgtype.Text
-	RecheckLimits   pgtype.Text
+	Sha256           []byte
+	State            string
+	Reason           pgtype.Text
+	Signature        pgtype.Text
+	Part             pgtype.Text
+	DbVersion        pgtype.Text
+	DbBuiltAt        pgtype.Timestamptz
+	Limits           pgtype.Text
+	HolderRepoID     int64
+	Size             int64
+	Due              bool
+	Priority         int16
+	Attempts         int32
+	NotBefore        pgtype.Timestamptz
+	AskedAt          pgtype.Timestamptz
+	FirstFoundAt     pgtype.Timestamptz
+	ScannedAt        pgtype.Timestamptz
+	CreatedAt        pgtype.Timestamptz
+	ExceededLimit    pgtype.Text
+	Scanner          pgtype.Text
+	EngineVersion    pgtype.Text
+	ScannerInstance  pgtype.Text
+	RankBase         pgtype.Timestamptz
+	DownloadsSince   int64
+	Requested        pgtype.Text
+	Rank             float64
+	EngineBehind     bool
+	ModelCheck       pgtype.Text
+	ModelFormat      pgtype.Text
+	ModelFinding     pgtype.Text
+	ModelImports     []string
+	RecheckAt        pgtype.Timestamptz
+	RecheckReason    pgtype.Text
+	RecheckLimit     pgtype.Text
+	ModelArchivesCut bool
+	RecheckLimits    pgtype.Text
 }
 
 type MalwareSetting struct {

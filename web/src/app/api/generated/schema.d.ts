@@ -26236,6 +26236,11 @@ export interface components {
             /** @description The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict recorded before it ended. */
             modelCheck: components["schemas"]["MalwareModelCheck"] | null;
             /**
+             * @description The model check did not read every file in the blob's archives, because a bound of the check was reached: ClamAV alone checked
+             *     the rest (R-MAL-044, Q-MAL-88250). It changes no verdict.
+             */
+            modelArchivesCut: boolean;
+            /**
              * @description The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
              *     Beside `clean` its reason is always the code of a failed scan.
              */
@@ -26772,6 +26777,11 @@ export interface components {
             /** @description The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict recorded before it ended. */
             modelCheck: components["schemas"]["MalwareModelCheck"] | null;
             /**
+             * @description The model check did not read every file in the blob's archives, because a bound of the check was reached: ClamAV alone checked
+             *     the rest (R-MAL-044, Q-MAL-88250). It changes no verdict.
+             */
+            modelArchivesCut: boolean;
+            /**
              * @description The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
              *     Beside `clean` its reason is always the code of a failed scan.
              */
@@ -26850,6 +26860,11 @@ export interface components {
             scanner: string | null;
             /** @description As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict recorded before it ended. */
             modelCheck: components["schemas"]["MalwareModelCheck"] | null;
+            /**
+             * @description The model check did not read every file in the blob's archives, because a bound of the check was reached: ClamAV alone checked
+             *     the rest (R-MAL-044, Q-MAL-88250). It changes no verdict.
+             */
+            modelArchivesCut: boolean;
             /**
              * @description The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
              *     Beside `clean` its reason is always the code of a failed scan.

@@ -12151,3 +12151,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `postgres` | `TestR_MAL_008_TheRequestOfAChangeOfTheLimitsReadsNoOtherVerdict` | 0.3 s | 5,000 rows of some 100 bytes, one statement | 0.3 s in the leg of `postgres` |
 
 No end-to-end case. With 25 formats the same.
+
+## 736. What a verdict that says what the model check did not read adds (SRF-ARCHIVEBOUNDSAID-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/modelcheck` | eleven rows more in `TestR_MAL_047_ArchivesHaveBoundsOfTheirOwn`, `TestR_MAL_047_AnArchiveOfArraysIsReadToItsEndOrNotClean` | 0.1 s together | archives of 1 to 20 KiB | 0.1 s in the unit leg |
+| Unit, `internal/malware`, `internal/api/edge` | the member in two tests that are there | below 0.01 s | none | none measurable |
+| Integration, `malware` | the column in the tests of a kept find and of the lists | below 0.1 s | one row | none measurable |
+| Vitest | one case of the details | 0.05 s | none | none measurable |
+
+No end-to-end case. With 25 formats the same.

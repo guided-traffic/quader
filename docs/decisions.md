@@ -22392,10 +22392,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-180 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+181 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 180 questions</summary>
+<summary>Q-MAL: 181 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22579,6 +22579,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-77100](spec/malware-scanning.md#q-mal-77100--a-scanner-names-a-signature-set-only-while-clamd-confirmed-it) | A scanner names a signature set only while `clamd` confirmed it | Decided by the development agent on 2026-12-30 in deciding package SRF-LOADERBACKFAIL-1 | (a) No set is loaded: the scanner is not ready and takes no call, and its loader works on until `clamd` holds the last confirmed set | — |
 | [Q-MAL-88230](spec/malware-scanning.md#q-mal-88230--the-time-of-a-scan-is-a-limit-with-a-value) | The time of a scan is a limit with a value | Decided by the development agent on 2026-12-31 in building package SRF-SCANTIMEVALUE-1 | (a) `scan_timeout` is in the fingerprint, in whole seconds | — |
 | [Q-MAL-88240](spec/malware-scanning.md#q-mal-88240--a-change-of-the-limits-checks-a-kept-find-again) | A change of the limits checks a kept find again | Decided by the development agent on 2026-12-31 in building package SRF-KEPTFINDLIMITS-1 | (a) The row keeps the fingerprint of that later check, `recheck_limits`, and the same request compares it | — |
+| [Q-MAL-88250](spec/malware-scanning.md#q-mal-88250--a-verdict-says-that-the-model-check-did-not-read-all-of-an-archive) | A verdict says that the model check did not read all of an archive | Decided by the development agent on 2026-12-31 in building package SRF-ARCHIVEBOUNDSAID-1 | (a) A detail of the verdict: `modelArchivesCut`, one sentence under **Model check** | — |
 
 </details>
 

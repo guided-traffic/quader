@@ -23855,6 +23855,10 @@ type MalwareBlob struct {
 	// LimitValue As the member `malware`'s (MalwareStatus), seconds for `max_scan_time`.
 	LimitValue *int64 `json:"limitValue"`
 
+	// ModelArchivesCut The model check did not read every file in the blob's archives, because a bound of the check was reached: ClamAV alone checked
+	// the rest (R-MAL-044, Q-MAL-88250). It changes no verdict.
+	ModelArchivesCut bool `json:"modelArchivesCut"`
+
 	// ModelCheck As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict recorded before it ended.
 	ModelCheck *MalwareModelCheck `json:"modelCheck"`
 	Part       *string            `json:"part"`
@@ -24414,6 +24418,10 @@ type MalwareStatus struct {
 	// `max_entries`, seconds for `max_scan_time`; null for a bound the fingerprint does not hold.
 	LimitValue *int64 `json:"limitValue"`
 
+	// ModelArchivesCut The model check did not read every file in the blob's archives, because a bound of the check was reached: ClamAV alone checked
+	// the rest (R-MAL-044, Q-MAL-88250). It changes no verdict.
+	ModelArchivesCut bool `json:"modelArchivesCut"`
+
 	// ModelCheck The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict recorded before it ended.
 	ModelCheck *MalwareModelCheck `json:"modelCheck"`
 
@@ -24506,6 +24514,10 @@ type MalwareSummary struct {
 	Files      int64         `json:"files"`
 	Limit      *MalwareLimit `json:"limit"`
 	LimitValue *int64        `json:"limitValue"`
+
+	// ModelArchivesCut The model check did not read every file in the blob's archives, because a bound of the check was reached: ClamAV alone checked
+	// the rest (R-MAL-044, Q-MAL-88250). It changes no verdict.
+	ModelArchivesCut bool `json:"modelArchivesCut"`
 
 	// ModelCheck The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict recorded before it ended.
 	ModelCheck *MalwareModelCheck `json:"modelCheck"`

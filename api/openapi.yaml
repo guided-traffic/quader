@@ -53426,7 +53426,7 @@ components:
       type: object
       additionalProperties: false
       required: [state, scannedAt, database, databaseBuiltAt, signature, part, reason, limit, limitValue, released, releasedBy, releasedAt,
-        refused, waiting, queuedSince, scanner, engine, scannerInstance, modelCheck, recheck, age, pressure, due, nextCheckInDays, downloadsSince,
+        refused, waiting, queuedSince, scanner, engine, scannerInstance, modelCheck, modelArchivesCut, recheck, age, pressure, due, nextCheckInDays, downloadsSince,
         files, currentFiles, partsNotStored, decidedBy]
       description: |
         The member `malware` of an answer that lists or shows an artifact as one unit (R-MAL-039): a package (its newest visible version),
@@ -53496,6 +53496,11 @@ components:
           oneOf:
             - $ref: "#/components/schemas/MalwareModelCheck"
             - type: "null"
+        modelArchivesCut:
+          type: boolean
+          description: |
+            The model check did not read every file in the blob's archives, because a bound of the check was reached: ClamAV alone checked
+            the rest (R-MAL-044, Q-MAL-88250). It changes no verdict.
         recheck:
           description: |
             The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
@@ -54168,7 +54173,7 @@ components:
       type: object
       additionalProperties: false
       required: [state, scannedAt, database, databaseBuiltAt, signature, part, reason, limit, limitValue, released, releasedBy, releasedAt, refused, waiting, queuedSince,
-        scanner, engine, scannerInstance, modelCheck, recheck, age, pressure, due, nextCheckInDays, downloadsSince]
+        scanner, engine, scannerInstance, modelCheck, modelArchivesCut, recheck, age, pressure, due, nextCheckInDays, downloadsSince]
       description: |
         The member `malware` of a stored file (R-MAL-022, R-MAL-024): the verdict of its blob, the release that passes it and
         whether the gate refuses it in the file's repository now. Absent for a generated item and while the scanning is off.
@@ -54249,6 +54254,11 @@ components:
           oneOf:
             - $ref: "#/components/schemas/MalwareModelCheck"
             - type: "null"
+        modelArchivesCut:
+          type: boolean
+          description: |
+            The model check did not read every file in the blob's archives, because a bound of the check was reached: ClamAV alone checked
+            the rest (R-MAL-044, Q-MAL-88250). It changes no verdict.
         recheck:
           description: |
             The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
@@ -54327,7 +54337,7 @@ components:
     MalwareBlob:
       type: object
       additionalProperties: false
-      required: [sha256, state, reason, signature, part, limit, limitValue, database, databaseBuiltAt, scannedAt, firstFoundAt, checking, release, scanner, modelCheck, recheck]
+      required: [sha256, state, reason, signature, part, limit, limitValue, database, databaseBuiltAt, scannedAt, firstFoundAt, checking, release, scanner, modelCheck, modelArchivesCut, recheck]
       properties:
         sha256:
           type: string
@@ -54377,6 +54387,11 @@ components:
           oneOf:
             - $ref: "#/components/schemas/MalwareModelCheck"
             - type: "null"
+        modelArchivesCut:
+          type: boolean
+          description: |
+            The model check did not read every file in the blob's archives, because a bound of the check was reached: ClamAV alone checked
+            the rest (R-MAL-044, Q-MAL-88250). It changes no verdict.
         recheck:
           description: |
             The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
