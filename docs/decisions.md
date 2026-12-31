@@ -22392,10 +22392,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-178 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+179 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 178 questions</summary>
+<summary>Q-MAL: 179 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22577,6 +22577,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-68190](spec/malware-scanning.md#q-mal-68190--a-clean-verdict-outlives-one-check-without-a-result) | A clean verdict outlives one check without a result | Decided by the development agent on 2026-12-30 in deciding package SRF-CLEANFAILED-1 | (d) As (b), once: the file is checked again a day later, and a second check without a result replaces the verdict | — |
 | [Q-MAL-77090](spec/malware-scanning.md#q-mal-77090--a-first-read-that-is-cut-goes-on-from-the-byte-it-reached) | A first read that is cut goes on from the byte it reached | Decided by the development agent on 2026-12-30 in deciding package SRF-SPLITATTEMPT-1 | (a) The first read goes on from the byte it reached, as every further one | — |
 | [Q-MAL-77100](spec/malware-scanning.md#q-mal-77100--a-scanner-names-a-signature-set-only-while-clamd-confirmed-it) | A scanner names a signature set only while `clamd` confirmed it | Decided by the development agent on 2026-12-30 in deciding package SRF-LOADERBACKFAIL-1 | (a) No set is loaded: the scanner is not ready and takes no call, and its loader works on until `clamd` holds the last confirmed set | — |
+| [Q-MAL-88230](spec/malware-scanning.md#q-mal-88230--the-time-of-a-scan-is-a-limit-with-a-value) | The time of a scan is a limit with a value | Decided by the development agent on 2026-12-31 in building package SRF-SCANTIMEVALUE-1 | (a) `scan_timeout` is in the fingerprint, in whole seconds | — |
 
 </details>
 

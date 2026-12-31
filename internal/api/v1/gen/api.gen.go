@@ -23850,8 +23850,10 @@ type MalwareBlob struct {
 	FirstFoundAt    *time.Time `json:"firstFoundAt"`
 
 	// Limit As the member `malware`'s (MalwareStatus).
-	Limit      *MalwareLimit `json:"limit"`
-	LimitValue *int64        `json:"limitValue"`
+	Limit *MalwareLimit `json:"limit"`
+
+	// LimitValue As the member `malware`'s (MalwareStatus), seconds for `max_scan_time`.
+	LimitValue *int64 `json:"limitValue"`
 
 	// ModelCheck As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict recorded before it ended.
 	ModelCheck *MalwareModelCheck `json:"modelCheck"`
@@ -24044,8 +24046,10 @@ type MalwareFind struct {
 	ItemsTruncated bool `json:"itemsTruncated"`
 
 	// Limit As the member `malware`'s (MalwareStatus).
-	Limit      *MalwareLimit `json:"limit"`
-	LimitValue *int64        `json:"limitValue"`
+	Limit *MalwareLimit `json:"limit"`
+
+	// LimitValue As the member `malware`'s (MalwareStatus), seconds for `max_scan_time`.
+	LimitValue *int64 `json:"limitValue"`
 
 	// ModelCheck As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict recorded before it ended.
 	ModelCheck *MalwareModelCheck `json:"modelCheck"`
@@ -24407,7 +24411,7 @@ type MalwareStatus struct {
 
 	// LimitValue The configured value of `limit` the verdict was made under, from the fingerprint of its limits (R-MAL-008): bytes for
 	// `max_scan_size`, `max_file_size`, `max_stream_length` and `max_uncompressed_size`, a count for `max_files` and
-	// `max_entries`; null for a bound the fingerprint does not hold.
+	// `max_entries`, seconds for `max_scan_time`; null for a bound the fingerprint does not hold.
 	LimitValue *int64 `json:"limitValue"`
 
 	// ModelCheck The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict recorded before it ended.

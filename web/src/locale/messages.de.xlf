@@ -104599,7 +104599,7 @@
     </unit>
     <unit id="malware.promise">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:13</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:14</note>
       </notes>
       <segment>
         <source>The malware scan finds only malware that a ClamAV signature already describes, not one published today, and model files that can run code.</source>
@@ -104608,7 +104608,7 @@
     </unit>
     <unit id="malware.state.clean">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:23</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:24</note>
       </notes>
       <segment>
         <source>No malware found</source>
@@ -104617,8 +104617,8 @@
     </unit>
     <unit id="malware.state.infected">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:25</note>
-        <note category="location">src/app/shared/malware/malware-words.ts:53</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:26</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:54</note>
       </notes>
       <segment>
         <source>Malware found</source>
@@ -104627,7 +104627,7 @@
     </unit>
     <unit id="malware.state.not-checked">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:28</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:29</note>
       </notes>
       <segment>
         <source>Could not be checked</source>
@@ -104636,7 +104636,7 @@
     </unit>
     <unit id="malware.state.pending">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:30</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:31</note>
       </notes>
       <segment>
         <source>Not checked yet</source>
@@ -104645,7 +104645,7 @@
     </unit>
     <unit id="malware.waiting.no-scanner">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:38</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:39</note>
       </notes>
       <segment>
         <source>No malware scanner is connected, so it cannot be checked now. It is checked once one is.</source>
@@ -104654,7 +104654,7 @@
     </unit>
     <unit id="malware.waiting.no-database">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:40</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:41</note>
       </notes>
       <segment>
         <source>No ClamAV signature database has been imported yet, so it cannot be checked now. It is checked once one is there.</source>
@@ -104663,7 +104663,7 @@
     </unit>
     <unit id="malware.waiting.queued">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:42</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:43</note>
       </notes>
       <segment>
         <source>Waits for its malware scan, which runs in turn.</source>
@@ -104672,7 +104672,7 @@
     </unit>
     <unit id="malware.waiting.queued-since">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:44</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:45</note>
       </notes>
       <segment>
         <source>Waits for its malware scan since <ph id="0" equiv="time" disp="at"/>, which runs in turn.</source>
@@ -104681,7 +104681,7 @@
     </unit>
     <unit id="malware.find.unscannable">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:55</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:56</note>
       </notes>
       <segment>
         <source>Not checkable</source>
@@ -104690,7 +104690,7 @@
     </unit>
     <unit id="malware.find.failed">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:57</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:58</note>
       </notes>
       <segment>
         <source>Scan failed</source>
@@ -104699,7 +104699,7 @@
     </unit>
     <unit id="malware.limit.max-scan-size">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:69</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:70</note>
       </notes>
       <segment>
         <source>the data it reads from one file</source>
@@ -104708,7 +104708,7 @@
     </unit>
     <unit id="malware.limit.max-file-size">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:71</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:72</note>
       </notes>
       <segment>
         <source>the size of a file inside an archive</source>
@@ -104717,7 +104717,7 @@
     </unit>
     <unit id="malware.limit.max-stream-length">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:73</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:74</note>
       </notes>
       <segment>
         <source>the size of one file handed to it</source>
@@ -104726,7 +104726,7 @@
     </unit>
     <unit id="malware.limit.max-recursion">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:75</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:76</note>
       </notes>
       <segment>
         <source>how deeply archives nest inside each other</source>
@@ -104735,7 +104735,7 @@
     </unit>
     <unit id="malware.limit.max-files">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:77</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:78</note>
       </notes>
       <segment>
         <source>the number of files in one archive</source>
@@ -104744,7 +104744,7 @@
     </unit>
     <unit id="malware.limit.max-scan-time">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:79</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:80</note>
       </notes>
       <segment>
         <source>the time it spends on one file</source>
@@ -104753,7 +104753,7 @@
     </unit>
     <unit id="malware.limit.mail-structure">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:81</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:82</note>
       </notes>
       <segment>
         <source>the structure of a mail message</source>
@@ -104762,7 +104762,7 @@
     </unit>
     <unit id="malware.limit.max-uncompressed-size">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:83</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:84</note>
       </notes>
       <segment>
         <source>the data it unpacks itself</source>
@@ -104771,7 +104771,7 @@
     </unit>
     <unit id="malware.limit.max-entries">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:85</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:86</note>
       </notes>
       <segment>
         <source>the number of files it unpacks itself</source>
@@ -104780,7 +104780,7 @@
     </unit>
     <unit id="malware.limit.unpack-depth">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:87</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:88</note>
       </notes>
       <segment>
         <source>the layers it unpacks itself</source>
@@ -104789,7 +104789,7 @@
     </unit>
     <unit id="malware.limit.unreadable">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:107</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:109</note>
       </notes>
       <segment>
         <source>a compressed stream or an archive inside it cannot be read</source>
@@ -104798,7 +104798,7 @@
     </unit>
     <unit id="malware.limit.other">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:109</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:111</note>
       </notes>
       <segment>
         <source>one of the scanner&apos;s limits was passed</source>
@@ -104807,7 +104807,7 @@
     </unit>
     <unit id="malware.limit.passed">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:112</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:114</note>
       </notes>
       <segment>
         <source>the scanner&apos;s limit for <ph id="0" equiv="limit" disp="subject"/> was passed</source>
@@ -104816,7 +104816,7 @@
     </unit>
     <unit id="malware.limit.passed-value">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:113</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:115</note>
       </notes>
       <segment>
         <source>the scanner&apos;s limit for <ph id="0" equiv="limit" disp="subject"/> (<ph id="1" equiv="value" disp="v"/>) was passed</source>
@@ -104825,7 +104825,7 @@
     </unit>
     <unit id="malware.limit.go-false-alarm">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:122</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:124</note>
       </notes>
       <segment>
         <source>A program written in Go can pass this limit without holding an archive: a known false alarm of the scanner.</source>
@@ -104834,7 +104834,7 @@
     </unit>
     <unit id="malware.reason.too-large">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:132</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:134</note>
       </notes>
       <segment>
         <source>too large to scan</source>
@@ -104843,7 +104843,7 @@
     </unit>
     <unit id="malware.reason.limits">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:135</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:137</note>
       </notes>
       <segment>
         <source>a scan limit was reached inside it</source>
@@ -104852,7 +104852,7 @@
     </unit>
     <unit id="malware.reason.encrypted">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:137</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:139</note>
       </notes>
       <segment>
         <source>an encrypted archive or document</source>
@@ -104861,7 +104861,7 @@
     </unit>
     <unit id="malware.reason.model-unreadable">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:139</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:141</note>
       </notes>
       <segment>
         <source>a model file the model check could not read to its end</source>
@@ -104870,7 +104870,7 @@
     </unit>
     <unit id="malware.reason.failed-code">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:143</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:145</note>
       </notes>
       <segment>
         <source>every scan failed (<ph id="0" equiv="code" disp="reason"/>)</source>
@@ -104879,7 +104879,7 @@
     </unit>
     <unit id="malware.reason.failed">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:144</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:146</note>
       </notes>
       <segment>
         <source>every scan failed</source>
@@ -104888,7 +104888,7 @@
     </unit>
     <unit id="malware.model.unreadable">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:183</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:185</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="format"/> file that could not be read to its end (<ph id="1" equiv="finding" disp="finding"/>)</source>
@@ -104897,7 +104897,7 @@
     </unit>
     <unit id="malware.model.malicious-template">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:192</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:194</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="format"/> file whose chat template uses <ph id="1" equiv="name" disp="finding"/>, which can run code when the template is used</source>
@@ -104906,7 +104906,7 @@
     </unit>
     <unit id="malware.model.malicious-layer">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:194</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:196</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="format"/> file with a layer that carries code (<ph id="1" equiv="layer" disp="finding"/>), which can run when the file is loaded</source>
@@ -104915,7 +104915,7 @@
     </unit>
     <unit id="malware.model.malicious">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:196</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:198</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="format"/> file that imports <ph id="1" equiv="import" disp="finding"/>, which can run code or reach the system when the file is loaded</source>
@@ -104924,7 +104924,7 @@
     </unit>
     <unit id="malware.model.clean-template">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:203</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:205</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="format"/> file with no malicious chat template; its header was read whole</source>
@@ -104933,7 +104933,7 @@
     </unit>
     <unit id="malware.model.clean-layers">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:205</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:207</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="format"/> file with no layer that carries code</source>
@@ -104942,7 +104942,7 @@
     </unit>
     <unit id="malware.model.clean-header">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:207</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:209</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="format"/> file, whose form holds no code; its header was read whole</source>
@@ -104951,7 +104951,7 @@
     </unit>
     <unit id="malware.model.clean-pickle">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:209</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:211</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="format"/> file with no malicious import</source>
@@ -104960,7 +104960,7 @@
     </unit>
     <unit id="malware.promise.help">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:215</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:217</note>
       </notes>
       <segment>
         <source>It compares every artifact with ClamAV&apos;s signatures of known malware, and Quader&apos;s model check reads what code a model file can run. For npm and NuGet, the vulnerability scanning also blocks known malicious packages by name.</source>
@@ -104969,7 +104969,7 @@
     </unit>
     <unit id="malware.promise.subject">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:220</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:222</note>
       </notes>
       <segment>
         <source>the malware scan</source>

@@ -54208,7 +54208,7 @@ components:
           description: |
             The configured value of `limit` the verdict was made under, from the fingerprint of its limits (R-MAL-008): bytes for
             `max_scan_size`, `max_file_size`, `max_stream_length` and `max_uncompressed_size`, a count for `max_files` and
-            `max_entries`; null for a bound the fingerprint does not hold.
+            `max_entries`, seconds for `max_scan_time`; null for a bound the fingerprint does not hold.
         released:
           type: boolean
         releasedBy:
@@ -54348,6 +54348,7 @@ components:
         limitValue:
           type: [integer, "null"]
           format: int64
+          description: As the member `malware`'s (MalwareStatus), seconds for `max_scan_time`.
         database:
           type: [string, "null"]
         databaseBuiltAt:
@@ -54423,6 +54424,7 @@ components:
         limitValue:
           type: [integer, "null"]
           format: int64
+          description: As the member `malware`'s (MalwareStatus), seconds for `max_scan_time`.
         database:
           type: [string, "null"]
         databaseBuiltAt:

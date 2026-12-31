@@ -12129,3 +12129,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `postgres` | the step of the triggers and the marks of each statement in `TestR_RPM_012_TheSumsOfARoot` | 0.75 s the whole test | a dozen rows | none measurable |
 
 With 25 formats nothing grows: the count is a field of the shared raiser, tested once.
+
+## 734. What the time of a scan as a limit with a value adds (SRF-SCANTIMEVALUE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware`, `internal/malware/job` | the time as one key more in the two tests of the fingerprint | below 0.01 s | none | none measurable |
+| Vitest | two lines more in the sentences of the limits | below 0.01 s | none | none measurable |
+
+No integration and no end-to-end case. With 25 formats the same.

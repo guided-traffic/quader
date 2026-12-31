@@ -26737,7 +26737,7 @@ export interface components {
              * Format: int64
              * @description The configured value of `limit` the verdict was made under, from the fingerprint of its limits (R-MAL-008): bytes for
              *     `max_scan_size`, `max_file_size`, `max_stream_length` and `max_uncompressed_size`, a count for `max_files` and
-             *     `max_entries`; null for a bound the fingerprint does not hold.
+             *     `max_entries`, seconds for `max_scan_time`; null for a bound the fingerprint does not hold.
              */
             limitValue: number | null;
             released: boolean;
@@ -26828,7 +26828,10 @@ export interface components {
             part: string | null;
             /** @description As the member `malware`'s (MalwareStatus). */
             limit: components["schemas"]["MalwareLimit"] | null;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description As the member `malware`'s (MalwareStatus), seconds for `max_scan_time`.
+             */
             limitValue: number | null;
             database: string | null;
             /** Format: date-time */
@@ -26869,7 +26872,10 @@ export interface components {
             part: string | null;
             /** @description As the member `malware`'s (MalwareStatus). */
             limit: components["schemas"]["MalwareLimit"] | null;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description As the member `malware`'s (MalwareStatus), seconds for `max_scan_time`.
+             */
             limitValue: number | null;
             database: string | null;
             /** Format: date-time */
