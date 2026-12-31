@@ -232,7 +232,7 @@ func NewRateLimit(o RateLimitOptions) (func(http.Handler) http.Handler, error) {
 			name, bucket := classify(r)
 			c := classes[name]
 			v := c.l.TakeAt(r.Context(), bucket, httpserver.InfoFrom(r.Context()).Received)
-			setRateLimitFields(w, c, name, v)
+			setRateLimitFields(w, c, name, v, toldWait(r))
 			if v.Allowed {
 				next.ServeHTTP(w, r)
 				return
@@ -309,6 +309,7 @@ func (s protocolStage) serve(w http.ResponseWriter, r *http.Request, next http.H
 	if r.URL.Path == httplimit.TokenPath {
 		charge.DeferRequestFigures() // the token service charges its subject after it authenticated (R-LIM-003)
 	}
+	told := toldWait(r)
 	var check limits.ClassCheck
 	if name != "" {
 		c := s.classes[name]
@@ -316,7 +317,7 @@ func (s protocolStage) serve(w http.ResponseWriter, r *http.Request, next http.H
 			decide := c.l.BatchTake(take, subject.String(), received)
 			return func(res kv.LimitResult, err error) error {
 				v := decide(res, err)
-				setRateLimitFields(w, c, name, v)
+				setRateLimitFields(w, c, name, v, told)
 				if v.Allowed {
 					if err != nil && !res.Admitted {
 						c.l.GiveBack(ctx, v) // on the replica's share the request windows or the block refused it after the class
@@ -329,7 +330,6 @@ func (s protocolStage) serve(w http.ResponseWriter, r *http.Request, next http.H
 		}
 	}
 	st := s.o.Limits.Check(ctx, charge, received, check)
-	told := toldWait(r)
 	httplimit.SetPolicies(w.Header(), st.Policies, told)
 	if st.Err != nil {
 		httplimit.GiveBackEndpointClass(ctx)
@@ -419,18 +419,17 @@ func imageRead(r *http.Request) bool {
 
 // setRateLimitFields sets RateLimit-Policy and RateLimit of
 // draft-ietf-httpapi-ratelimit-headers (R-API-016). During the fallback q and
-// r describe the replica's share.
-func setRateLimitFields(w http.ResponseWriter, c classLimiter, name string, v kv.Verdict) {
+// r describe the replica's share. told caps the wait of a class with nothing left; the management API tells the true one.
+func setRateLimitFields(w http.ResponseWriter, c classLimiter, name string, v kv.Verdict, told httplimit.ToldWait) {
 	class := classOf(name)
 	policy := c.policy
 	if v.Mode != kv.ModeCluster {
 		policy = `"` + class + `";q=` + strconv.Itoa(v.Limit) + ";w=" + strconv.FormatInt(int64(v.Window/1e9), 10)
 	}
-	t := int64((v.Reset + 999_999_999) / 1e9)
 	// Added, not set: the endpoint's class (R-EP-015) runs before this stage and
 	// its policy is a member of the same structured list.
 	w.Header().Add("RateLimit-Policy", policy)
-	w.Header().Add("RateLimit", `"`+class+`";r=`+strconv.Itoa(v.Remaining)+";t="+strconv.FormatInt(t, 10))
+	w.Header().Add("RateLimit", `"`+class+`";r=`+strconv.Itoa(v.Remaining)+";t="+told.Seconds(v.Reset, int64(v.Remaining)))
 }
 
 // HeaderBuild names the build of the web interface the replica serves (R-API-017, R-UI-213): the window that runs another build

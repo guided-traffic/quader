@@ -1063,8 +1063,9 @@ overflow rows (R-LIM-028).
 ### R-LIM-020 · The answer at a limit
 Priority: **MVP** · Covers: BEYOND-030
 
-Every refusal of this page is an error of the kind `errs.RateLimited` ([internal/errs](../../internal/errs)) with status 429, `Retry-After`, and one of these
-codes:
+Every refusal of this page is an error of the kind `errs.RateLimited` ([internal/errs](../../internal/errs)) with status 429 (503 on
+the paths of Ansible Galaxy and ClamAV, whose clients read a limit so: `catalog.BastionFacts.RateLimited`), `Retry-After`, and one of
+these codes:
 
 | Code | Figure | `Retry-After` |
 |---|---|---|
@@ -1106,7 +1107,9 @@ codes:
   `parallelTransfers` (`"cached-hour"`, `"uncached-hour"`, `"upstream-hour"`, `"day"`, `"parallel"`, `"refused-hour"`). The `t` of a
   member with nothing left is at most the longest wait of the path's format (`catalog.BastionFacts.CapRetryAfter`,
   [bastion.md](bastion.md) R-BAS-091), as `Retry-After` is; a member with something left names the end of its window. The endpoint's
-  class and, in `audit`, the R-API-016 class add their own members as today.
+  class (R-EP-015) and the R-API-016 class in force add their own members, whose `t` keeps the same longest wait. A refusal carries the
+  member of what refused it with the status 429 and with 503
+  ([Q-LIM-45400](#q-lim-45400--every-ratelimit-member-keeps-the-longest-wait-of-the-paths-format-with-either-status-of-a-refusal)).
 - **Request log**: the fields of R-LIM-030; the `429` names the figure in `limiter` (`limits.<figure>`) and the counter's mode in
   `limit_mode` (`cluster`, or `fallback` while the replica counts its share alone, as R-OPS-010 defines the field;
   [Q-LIM-51](#q-lim-51--the-request-logs-limit_mode-of-a-refusal-is-the-counters-mode-as-for-every-limiter)).
@@ -1118,7 +1121,8 @@ Acceptance criteria:
   "cachedBytesPerHour"` (the cases of R-LIM-039; what each client prints is the manual's table).
 - In `audit` no answer carries a `RateLimit` member named after a figure of this page.
 - A caller blocked for 15 minutes reads `Retry-After: 30` and `t=30` on a NuGet and an Ansible Galaxy path, `t=900` on npm's and on
-  `/files/` (`TestR_LIM_020_TheRateLimitFieldKeepsTheLongestWaitOfThePathsFormat`, `internal/api/v1`, milliseconds).
+  `/files/`; the same holds for an upload the class `package_write` refuses and for a request an endpoint's class refuses
+  (`TestR_LIM_020_TheRateLimitFieldKeepsTheLongestWaitOfThePathsFormat`, `internal/api/v1`, milliseconds).
 
 ### R-LIM-021 · The check before a download starts
 Priority: **MVP** · Covers: BEYOND-030
@@ -4631,6 +4635,27 @@ changing no package row. The caller's request figures count every step.
 
 **Applied in the spec:** R-LIM-005; [architecture.md](architecture.md) R-ARCH-008; [api-and-ui.md](api-and-ui.md) R-API-016. Security:
 [security/usage-and-limits.md](../security/usage-and-limits.md#h-5099--the-steps-of-an-upload-have-no-figure-of-their-own) H-5099.
+
+### Q-LIM-45400 · Every RateLimit member keeps the longest wait of the path's format, with either status of a refusal
+
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until the owner objects.
+**Built:** `ToldWait.Seconds` and `Writer.WriteHeader` of [httplimit.go](../../internal/limits/httplimit/httplimit.go), `setRateLimitFields` of
+[ratelimit.go](../../internal/api/v1/ratelimit.go), `endpointTake` of [endpoint_ratelimit.go](../../internal/api/v1/endpoint_ratelimit.go).
+Tests (unit): `TestR_LIM_020_TheRateLimitFieldKeepsTheLongestWaitOfThePathsFormat`,
+`TestR_LIM_020_TheRateLimitPolicyOfEveryFigureThatRefusesBesideTheRequestFigures`.
+
+Context: three writers fill the RateLimit fields of a protocol path: the download limits, the class `package_write` and the class of an
+endpoint. A format says the longest wait its clients are told, and whether they read a limit as 429 or as 503.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One function writes the `t` of all three and caps it where nothing is left; the figure's member stands on a 429 and on a 503 (chosen) | `Retry-After` and `t` of one refusal say the same, whatever refused and whatever the status; a format to come is right by its two facts | A capped `t` ends before the window does; the detail names the true wait |
+| (b) The members of the classes name the end of their window | The window's true end | One answer names two waits |
+
+**Choice:** (a). A 503 that no figure refused, an outage's, carries no figure's member. The management API, `/files/` and the registry's paths declare
+no longest wait and name the true one.
+
+**Applied in the spec:** R-LIM-020; [bastion.md](bastion.md) Q-BAS-310.
 
 ## What this does not cover
 

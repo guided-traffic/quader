@@ -3,6 +3,7 @@ package httplimit_test
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"reflect"
 	"strings"
@@ -21,7 +22,8 @@ import (
 
 // R-LIM-020, Q-LIM-26: the 429 of a figure that refuses beside the request figures carries that figure's member of RateLimit-Policy
 // and RateLimit, with the quota unit of a figure that does not count requests. Each of the six is refused by the engine on in-memory
-// counters and its fields are read from the header SetRefusalPolicy writes; milliseconds.
+// counters and its fields are read from the header SetRefusalPolicy writes, and from the answer of a handler with each status the formats
+// answer a limit with; an answer of the same status that no figure refused has none. Milliseconds.
 func TestR_LIM_020_TheRateLimitPolicyOfEveryFigureThatRefusesBesideTheRequestFigures(t *testing.T) {
 	ctx := context.Background()
 	at := time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)
@@ -100,6 +102,18 @@ func TestR_LIM_020_TheRateLimitPolicyOfEveryFigureThatRefusesBesideTheRequestFig
 			}
 			if got := h.Values("RateLimit"); len(got) != 1 || !strings.HasPrefix(got[0], name+";r=0;t=") || strings.HasSuffix(got[0], "t=0") {
 				t.Fatalf("RateLimit %q, want %s with r=0 and the time of the Retry-After", got, name)
+			}
+			for _, status := range []int{http.StatusTooManyRequests, http.StatusServiceUnavailable} {
+				rec := httptest.NewRecorder()
+				httplimit.Wrap(ctx, rec, e, c, nil).WriteHeader(status)
+				if got := rec.Header().Values("RateLimit-Policy"); rec.Code != status || len(got) != 1 || got[0] != tc.policy {
+					t.Errorf("an answer %d: RateLimit-Policy %q, want %q", rec.Code, got, tc.policy)
+				}
+				rec = httptest.NewRecorder()
+				httplimit.Wrap(ctx, rec, e, e.Begin(caller, qname.Repo{}), nil).WriteHeader(status)
+				if got := rec.Header().Values("RateLimit-Policy"); len(got) != 0 {
+					t.Errorf("an answer %d no figure refused: RateLimit-Policy %q", status, got)
+				}
 			}
 		})
 	}

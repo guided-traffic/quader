@@ -54,7 +54,7 @@ func NewEndpointRateLimit(o EndpointRateLimitOptions) func(http.Handler) http.Ha
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 			ctx := r.Context()
-			t := &endpointTake{o: o}
+			t := &endpointTake{o: o, told: toldWait(r)}
 			if err := t.take(ctx, rw.Header(), endpointBucket(ctx, httpcaller.PrincipalFrom(ctx), o.Limit.Key)); err != nil {
 				httpserver.Problem(rw, r, err)
 				return
@@ -68,6 +68,7 @@ func NewEndpointRateLimit(o EndpointRateLimitOptions) func(http.Handler) http.Ha
 // registry's token service moves it to the caller it authenticated.
 type endpointTake struct {
 	o      EndpointRateLimitOptions
+	told   httplimit.ToldWait // the wait the clients of the request's path are told
 	bucket string
 	v      kv.Verdict
 }
@@ -78,7 +79,7 @@ func (t *endpointTake) take(ctx context.Context, h http.Header, bucket string) e
 	t.bucket, t.v = bucket, v
 	class := `"endpoint:` + t.o.Class + `"`
 	setMember(h, "RateLimit-Policy", class, ";q="+strconv.Itoa(v.Limit)+";w="+strconv.FormatInt(int64(v.Window/1e9), 10))
-	setMember(h, "RateLimit", class, ";r="+strconv.Itoa(v.Remaining)+";t="+strconv.FormatInt(int64((v.Reset+999_999_999)/1e9), 10))
+	setMember(h, "RateLimit", class, ";r="+strconv.Itoa(v.Remaining)+";t="+t.told.Seconds(v.Reset, int64(v.Remaining)))
 	if v.Allowed {
 		return nil
 	}

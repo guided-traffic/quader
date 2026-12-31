@@ -3068,8 +3068,7 @@ failed-authentication timeout) are rendered without the format's code and told t
   and its detail names the true wait, rounded once as the main installation's refusals are.
 
 **Consequences.** Main installation and Bastions are upgraded together, as for every raise of the interface. A format to come answers the
-question by what its `WriteError` tells. The `t` of the main installation's download limits is
-capped too since 2026-12-28; that of its write and endpoint classes is not (H-2275).
+question by what its `WriteError` tells. The `t` of every RateLimit member the main installation writes on a format's path is capped too.
 
 ### ADR-300 · A Bastion is a place of the download limits, configured from the main installation, and names nothing of it
 
@@ -22309,10 +22308,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-LIM
 
-101 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
+102 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
 
 <details>
-<summary>Q-LIM: 101 questions</summary>
+<summary>Q-LIM: 102 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22417,6 +22416,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-LIM-17251](spec/usage-and-limits.md#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling) | A Docker Hub remote without an account starts with an anonymous ceiling | Decided by the owner (2026-12-27): (a) | (a), `dockerHubAnonymousPerHour` of [format.go](../internal/formats/oci/format.go). | [ADR-934](#adr-934--a-formats-preset-may-carry-the-ceiling-a-remote-without-an-account-starts-with) |
 | [Q-LIM-24840](spec/usage-and-limits.md#q-lim-24840--the-loops-of-the-download-limits-run-until-they-are-stopped) | The loops of the download limits run until they are stopped | Decided by the development agent on 2026-12-28 | (a) The component hands its loop a context without the cancellation; the loop ends at the component's stop | — |
 | [Q-LIM-34980](spec/usage-and-limits.md#q-lim-34980--the-route-says-that-it-is-a-step-of-an-upload-not-the-path) | The route says that it is a step of an upload, not the path | Decided by the development agent on 2026-12-31 | (a) The route table says it: a route's mark, read through the dispatcher's own match | — |
+| [Q-LIM-45400](spec/usage-and-limits.md#q-lim-45400--every-ratelimit-member-keeps-the-longest-wait-of-the-paths-format-with-either-status-of-a-refusal) | Every RateLimit member keeps the longest wait of the path's format, with either status of a refusal | Decided by the development agent on 2026-12-31 | (a) One function writes the `t` of all three and caps it where nothing is left; the figure's member stands on a 429 and on a 503 | — |
 
 </details>
 

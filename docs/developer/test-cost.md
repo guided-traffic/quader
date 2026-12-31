@@ -12948,3 +12948,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | the state `failed` of `new-npm-assistant`, in German too | about 2 s each [I] | none, answered in the browser | the leg of `ui-layout` that holds the screen about 4 s |
 
 With 25 formats the same: the assistant knows no format.
+
+## 812. What the bound of every RateLimit member adds (SRF-RATELIMITCLASSES-1, SRF-RATELIMIT503-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_LIM_020_TheRateLimitFieldKeepsTheLongestWaitOfThePathsFormat`: an upload and a class of an endpoint, the counters in memory at a fixed clock | under 0.1 s | bytes | none measurable |
+| Unit, `internal/limits/httplimit` | `TestR_LIM_020_TheRateLimitPolicyOfEveryFigureThatRefusesBesideTheRequestFigures`: an answer of 429 and one of 503 | under 0.1 s | none | none measurable |
+
+With 25 formats the same: one format's longest wait stands for all.

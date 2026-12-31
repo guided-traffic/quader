@@ -463,14 +463,18 @@ func TestR_LIM_005_AContentRouteDownloadIsChargedAsAFilesDownload(t *testing.T) 
 
 // R-LIM-020: a RateLimit member of the download limits with nothing left tells the wait of the answer's Retry-After, so its t keeps the
 // longest wait the path's format declares (R-NUGET-002, R-ANS-007, R-CONAN-010): 30 s for NuGet, Ansible Galaxy and Conan, the true wait for a format
-// that declares none and for /files/. It holds for the figure stage 7 refuses with, for a figure the handler's download meets and for
-// the request figures; a member with requests left keeps the end of its window. In-memory counters, a fixed clock, no body.
+// that declares none and for /files/. It holds for the figure stage 7 refuses with, for a figure the handler's download meets, for
+// the request figures, for the class of an upload and for an endpoint's class; a member with requests left keeps the end of its window.
+// In-memory counters, a fixed clock, no body.
 func TestR_LIM_020_TheRateLimitFieldKeepsTheLongestWaitOfThePathsFormat(t *testing.T) {
 	at := time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)
 	alice := httpcaller.Principal{
 		ID: "u-alice", Name: "alice", Kind: httpcaller.KindUser,
 		Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: "t-1"},
 	}
+	// A class of three requests in a window of 120 s, longer than the 30 s; the clock stands at the window's begin.
+	const rate, burst = 0.025, 3
+	clock := func() time.Time { return at }
 	stage := func(t *testing.T, fig limits.Figure, limit int64) (*limits.Engine, http.Handler) {
 		t.Helper()
 		var f limits.Figures
@@ -484,14 +488,16 @@ func TestR_LIM_020_TheRateLimitFieldKeepsTheLongestWaitOfThePathsFormat(t *testi
 		})
 		e := limits.NewEngine(limits.Options{
 			Store: kv.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", LeaseTTL: time.Minute,
-			Share: func() int { return 1 }, Now: func() time.Time { return at },
+			Share: func() int { return 1 }, Now: clock,
 		})
 		reg := prometheus.NewRegistry()
-		ls, err := kv.NewLimiterSet(kv.LimiterOptions{Registry: reg})
+		ls, err := kv.NewLimiterSet(kv.LimiterOptions{Registry: reg, Now: clock})
 		if err != nil {
 			t.Fatal(err)
 		}
-		s, err := NewRateLimit(RateLimitOptions{Config: tightLimits(), Limiters: ls, Registry: reg, Limits: e})
+		cfg := tightLimits()
+		cfg.PackageWrite = config.APIRateLimitPackageWrite{RequestsPerSecond: rate, Burst: burst}
+		s, err := NewRateLimit(RateLimitOptions{Config: cfg, Limiters: ls, Registry: reg, Limits: e})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -509,13 +515,17 @@ func TestR_LIM_020_TheRateLimitFieldKeepsTheLongestWaitOfThePathsFormat(t *testi
 		e.Finish(c)
 		e.Flush(t.Context())
 	}
-	// member is the RateLimit member of the figure in the last of n answers on the path.
+	// member is the RateLimit member of the figure in the last of n answers on the path, which is a GET unless a method stands before it.
 	member := func(t *testing.T, h http.Handler, path, figure string, n int) string {
 		t.Helper()
 		var rec *httptest.ResponseRecorder
+		method, path := http.MethodGet, path
+		if m, p, ok := strings.Cut(path, " "); ok {
+			method, path = m, p
+		}
 		for range n {
 			rec = httptest.NewRecorder()
-			h.ServeHTTP(rec, asPrincipal(httptest.NewRequest(http.MethodGet, path, nil), alice))
+			h.ServeHTTP(rec, asPrincipal(httptest.NewRequest(method, path, nil), alice))
 		}
 		for _, v := range rec.Header().Values("RateLimit") {
 			if strings.HasPrefix(v, `"`+figure+`"`) {
@@ -560,6 +570,24 @@ func TestR_LIM_020_TheRateLimitFieldKeepsTheLongestWaitOfThePathsFormat(t *testi
 			}
 			if got, want := member(t, h, p.path, "requests-hour", 2), `"requests-hour";r=0;t=`+wait("3600"); got != want {
 				t.Errorf("no request left: %q, want %q", got, want)
+			}
+			_, h = stage(t, limits.RequestsPerHour, 1000)
+			if got, want := member(t, h, "PUT "+p.path, "package_write", burst-1), `"package_write";r=1;t=120`; got != want {
+				t.Errorf("an upload with one left: %q, want %q", got, want)
+			}
+			if got, want := member(t, h, "PUT "+p.path, "package_write", 2), `"package_write";r=0;t=`+wait("120"); got != want {
+				t.Errorf("an upload refused: %q, want %q", got, want)
+			}
+			ls, err := kv.NewLimiterSet(kv.LimiterOptions{Now: clock})
+			if err != nil {
+				t.Fatal(err)
+			}
+			h = NewEndpointRateLimit(EndpointRateLimitOptions{
+				Endpoint: "customers", Class: "external", Limit: config.EndpointRateLimit{RequestsPerSecond: rate, Burst: burst, Key: "principal"},
+				Limiter: ls.NewLimiter(EndpointLimiterName("external"), kv.ScopeCluster, rate, burst),
+			})(http.NotFoundHandler())
+			if got, want := member(t, h, p.path, "endpoint:external", burst+1), `"endpoint:external";r=0;t=`+wait("120"); got != want {
+				t.Errorf("a request an endpoint's class refused: %q, want %q", got, want)
 			}
 		})
 	}

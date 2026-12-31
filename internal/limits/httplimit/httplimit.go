@@ -192,9 +192,9 @@ type Writer struct {
 // ToldWait is the wait a client of the path's format is told for a wait (catalog.BastionFacts.CapRetryAfter); nil tells the true wait.
 type ToldWait func(time.Duration) time.Duration
 
-// seconds is the t of a RateLimit member: d in whole seconds, rounded up. A member with nothing left tells the wait of the answer's
+// Seconds is the t of a RateLimit member: d in whole seconds, rounded up. A member with nothing left tells the wait of the answer's
 // Retry-After, so it keeps the format's longest wait as that header does; one with something left names the end of its window.
-func (told ToldWait) seconds(d time.Duration, remaining int64) string {
+func (told ToldWait) Seconds(d time.Duration, remaining int64) string {
 	if told != nil && remaining <= 0 {
 		d = told(d)
 	}
@@ -206,12 +206,12 @@ func Wrap(ctx context.Context, w http.ResponseWriter, e *limits.Engine, c *limit
 	return &Writer{ResponseWriter: w, ctx: ctx, e: e, c: c, told: told}
 }
 
-// WriteHeader records the status for the request log; a 429 of the download limits gets the policy of the figure that refused
-// it (R-LIM-020).
+// WriteHeader records the status for the request log; a refusal of the download limits gets the policy of the figure that refused it
+// (R-LIM-020). A format answers a limit 429 or 503 (catalog.BastionFacts.RateLimited), and SetRefusalPolicy writes only where a figure refused.
 func (w *Writer) WriteHeader(code int) {
 	if w.status == 0 {
 		w.status = code
-		if code == http.StatusTooManyRequests {
+		if code == http.StatusTooManyRequests || code == http.StatusServiceUnavailable {
 			SetRefusalPolicy(w.Header(), w.c, w.told)
 		}
 	}
@@ -231,7 +231,7 @@ func SetRefusalPolicy(h http.Header, c *limits.Charge, told ToldWait) {
 		policy += `;qu="` + p.Unit + `"`
 	}
 	h.Add("RateLimit-Policy", policy)
-	h.Add("RateLimit", `"`+p.Name+`";r=0;t=`+told.seconds(p.Reset, 0))
+	h.Add("RateLimit", `"`+p.Name+`";r=0;t=`+told.Seconds(p.Reset, 0))
 }
 
 // Write counts and paces.
@@ -315,6 +315,6 @@ func SetPolicies(h http.Header, ps []limits.Policy, told ToldWait) {
 	for _, p := range ps {
 		w := int64(p.Window / time.Second)
 		h.Add("RateLimit-Policy", `"`+p.Name+`";q=`+strconv.FormatInt(p.Quota, 10)+";w="+strconv.FormatInt(w, 10))
-		h.Add("RateLimit", `"`+p.Name+`";r=`+strconv.FormatInt(p.Remaining, 10)+";t="+told.seconds(p.Reset, p.Remaining))
+		h.Add("RateLimit", `"`+p.Name+`";r=`+strconv.FormatInt(p.Remaining, 10)+";t="+told.Seconds(p.Reset, p.Remaining))
 	}
 }

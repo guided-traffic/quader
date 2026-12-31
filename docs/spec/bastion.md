@@ -15036,8 +15036,8 @@ paths). The question is where the cap lives so that both sides apply the same on
 **Choice:** (a). The cap is `catalog.Facts.Bastion.RetryAfterMax` and `HandshakeFormat.RetryAfterMaxSeconds`; NuGet and Ansible Galaxy declare
 their `maxRetryAfter`, and Conan since 2026-12-31 (Q-CONAN-20230); every other format declares nothing. The Bastion caps every `Retry-After` of its own and the `t` of its guard's
 RateLimit field; the detail keeps the true wait (R-BAS-029, R-BAS-091). The main installation's caps and the Bastion's come from one
-place, the format's constant. The `t` of the main installation's download limits is capped by it too (R-LIM-020, since 2026-12-28); that of
-its write and endpoint classes is not ([H-2275](#h-2275--the-ratelimit-field-of-the-write-and-endpoint-classes-names-more-than-a-nuget-or-galaxy-clients-longest-wait)).
+place, the format's constant. The `t` of every RateLimit member the main installation writes on a format's path is capped by it too
+([usage-and-limits.md](usage-and-limits.md) R-LIM-020).
 
 **Rationale:** the format knows what its clients do with a wait, the Bastion does not; a declaration checked against the format's own
 writer is the one form that cannot drift. The development agent would revisit it when a format's clients need a floor as well as a cap.
@@ -22146,19 +22146,6 @@ than a sweep frees room (a flood of distinct artifacts, H-2290), or the backend 
 of objects of 100 KiB that is about 540 requests of `ListObjectsV2` a second per replica, and fills are served and not kept between two
 sweeps. `quader_bastion_cache_sweeps_total{trigger="size"}` shows it. What makes it real: a sustained churn of distinct artifacts above the
 rate one sweep evicts.
-
-### H-2275 · The RateLimit field of the write and endpoint classes names more than a NuGet or Galaxy client's longest wait
-
-Stage: the class `package_write` of R-API-016 and the class of a further endpoint, on a NuGet, Ansible Galaxy or Conan path of the main
-installation. Subject: the `t` of their RateLimit members, not `Retry-After`.
-
-Live for an upload and on an endpoint with a rate class. Both classes write their member themselves (`setRateLimitFields` of
-[ratelimit.go](../../internal/api/v1/ratelimit.go), `endpointTake.take` of
-[endpoint_ratelimit.go](../../internal/api/v1/endpoint_ratelimit.go)). Their `t` is the rest of the class's window, uncapped: at the defaults
-of `package_write` (10 a second, burst 1,600) up to 160 [derived], while the same refusal's `Retry-After` is at most 30 s. What makes it real: a client that waits for `t`. What would close it: both writers capping the `t` of a
-member with nothing left by `toldWait`, as the download limits do.
-
-*Narrowed on 2026-12-28:* the RateLimit members of the download limits, a block's included, keep the format's longest wait (R-LIM-020).
 
 ### H-2276 · A `dotnet restore` of more than 1,000 packages from one address meets the edge's defaults
 
