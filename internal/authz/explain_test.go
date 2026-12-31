@@ -2,6 +2,7 @@ package authz
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math/rand/v2"
 	"reflect"
@@ -14,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
 // explainFixture is the publishing side of the team example without ownership (TestR_AUTHZ_024_ExplainOwnership has its own, whose
@@ -511,6 +513,64 @@ func TestR_AUTHZ_024_ExplainSources(t *testing.T) {
 			t.Fatalf("populate %+v (%+v)", s, x.Steps)
 		}
 	})
+}
+
+// TestR_AUTHZ_024_ACIMappingIsExplainedWithTheGrantsAnExchangeFreezes: a CI mapping explained without a token holds what a job's token
+// would. A project's mapping writes bare keys, read in its project; an instance's writes the project too. The source of an allowed
+// deploy is the grant by its ordinal in the mapping, also behind a grant that renders from a job's claims. Unit tier, the fixture and
+// a mapping's row, < 50 ms.
+func TestR_AUTHZ_024_ACIMappingIsExplainedWithTheGrantsAnExchangeFreezes(t *testing.T) {
+	o, idx := explained(t)
+	grants := func(selectors ...string) claims.Spec {
+		return claims.Spec{Inline: []claims.InlineGrant{{Repositories: selectors, Actions: []claims.Action{claims.Deploy}}}}
+	}
+	templated := grants("npm-loose")
+	templated.Inline = append([]claims.InlineGrant{{
+		Repositories: []string{"npm-loose"}, Packages: &claims.PatternSet{Include: []string{"@acme/{{ project_path | segment -1 }}"}},
+		Actions: []claims.Action{claims.Deploy},
+	}}, templated.Inline...)
+	for _, tc := range []struct {
+		name, project string
+		spec          claims.Spec
+		ordinal       int // of the one definite source; -1: the grants do not reach the repository
+	}{
+		{"a bare key in the project", "it", grants("npm-loose"), 0},
+		{"@any in the project", "it", grants("@any"), 0},
+		{"a key pattern in the project", "it", grants("npm-l*"), 0},
+		{"behind a grant that renders from a job's claims", "it", templated, 1},
+		{"a mapping of another project", "web", grants("npm-loose", "@any"), -1},
+		{"an instance mapping that names the project", "", grants("it/npm-loose"), 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stored, err := json.Marshal(tc.spec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			row := q.AuthzExplainCIMappingRow{ID: "m-1", Tier: "system", Enabled: true, Grants: stored}
+			if tc.project != "" {
+				row.Tier, row.ProjectID, row.ProjectKey = "project:"+tc.project, "project-"+tc.project, tc.project
+			}
+			in := asked{full: true, who: &Who{Kind: principal.KindCI, ID: idMapAcm, Name: "gitlab-internal/acme", Active: true}}
+			sub := in.who.subject("")
+			frozenByMapping(&sub, &in, row)
+			ats := o.e.traceActions(idx, sub, Coordinate{Repository: qr("npm-loose"), Package: "@acme/tools"}, []Action{Deploy})
+			o.e.explainExtras(idx, sub, in, idx.repo(qr("npm-loose")), ats)
+			var x Explanation
+			o.e.finish(idx, &x, sub, in, ats)
+			if (x.Decision.Outcome == Allow) != (tc.ordinal >= 0) {
+				t.Fatalf("decision %+v, steps %+v", x.Decision, x.Steps)
+			}
+			var definite []int
+			for _, s := range stepOf(x, CheckGrant, Deploy).Sources {
+				if s.Kind == SourceKindCIInline && !s.Conditional {
+					definite = append(definite, *s.Ordinal)
+				}
+			}
+			if tc.ordinal < 0 && len(definite) != 0 || tc.ordinal >= 0 && !slices.Equal(definite, []int{tc.ordinal}) {
+				t.Fatalf("the definite sources are the grants %v, want %d", definite, tc.ordinal)
+			}
+		})
+	}
 }
 
 // TestR_AUTHZ_024_AGroupThatMarksItsMembersExternalIsExplainedForAnExternalMember: the explanation of `group:<name>` answers for a

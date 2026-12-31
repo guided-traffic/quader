@@ -272,7 +272,7 @@ func (s Subject) explained(endpoint string) Subject {
 
 // mappingOf adds a CI mapping's stored grants to its subject: a bundle of one contribution as an exchange would freeze it, with the
 // inline grants whose selectors or patterns render from a job's claims left out (they give nothing until a job renders them, and
-// the explanation lists them as conditional); a mapping that is disabled holds nothing.
+// the explanation lists them as conditional).
 func (o *Ownership) mappingOf(ctx context.Context, sub *Subject, in *asked) error {
 	if o.db == nil {
 		return errors.New("authz: the explanation of a CI mapping needs a transaction runner")
@@ -294,32 +294,40 @@ func (o *Ownership) mappingOf(ctx context.Context, sub *Subject, in *asked) erro
 	if err != nil {
 		return err
 	}
-	var spec claims.Spec
-	parsed := found && json.Unmarshal(row.Grants, &spec) == nil
-	if !parsed || !row.Enabled {
-		in.who.Active = false // no mapping row, a disabled mapping, a stored grant that does not parse: no grant (fail closed)
+	if !found {
+		in.who.Active = false // no mapping row: no grant (fail closed)
 		return nil
 	}
+	frozenByMapping(sub, in, row)
+	return nil
+}
+
+// frozenByMapping gives sub the bundle of the row's mapping, whose contribution claims.Freeze builds as it does for an exchange, and in
+// the grants as stored. A mapping that is disabled and a stored grant that does not parse hold nothing (fail closed).
+func frozenByMapping(sub *Subject, in *asked, row q.AuthzExplainCIMappingRow) {
+	var spec claims.Spec
+	if json.Unmarshal(row.Grants, &spec) != nil || !row.Enabled {
+		in.who.Active = false
+		return
+	}
 	in.mapping, in.project = &spec, row.ProjectKey
-	m := claims.FrozenMapping{Ref: "ci:" + sub.Name, ID: row.ID, Tier: row.Tier}
+	m := claims.FrozenMapping{Ref: "ci:" + sub.Name, ID: row.ID, Tier: row.Tier, Groups: spec.Groups}
 	if row.ProjectID != "" {
 		m.Project = &claims.FrozenProject{Key: row.ProjectKey, ID: row.ProjectID}
-	} else {
-		m.Groups = spec.Groups
 	}
+	var definite claims.Rendered
 	for _, g := range spec.Inline {
 		if hasTemplate(g) {
 			g = claims.InlineGrant{} // an inert grant keeps the ordinals of the others
 		}
-		m.Inline = append(m.Inline, g)
+		definite.Inline = append(definite.Inline, g)
 	}
 	// AuthzEpoch above every index's: the contribution counts whatever the index (ciContributes); the mapping is enabled.
 	// The issuer's public_issuer as an exchange would freeze it now (Q-CI-112): a public issuer's token is not internal.
 	sub.CI = &claims.Frozen{
 		Version: claims.FrozenVersion, PublicIssuer: row.PublicIssuer, Mappings: []string{m.Ref}, MappingIDs: []string{row.ID},
-		Contributions: []claims.FrozenMapping{m}, AuthzEpoch: math.MaxInt64,
+		Contributions: []claims.FrozenMapping{claims.Freeze(m, definite)}, AuthzEpoch: math.MaxInt64,
 	}
-	return nil
 }
 
 // explainStanding answers a principal or a token that holds no working credential: a disabled principal, a revoked or expired

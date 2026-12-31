@@ -11578,3 +11578,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Vitest | one sentence of a failed stage | below 0.01 s | none | none measurable |
 
 No integration and no end-to-end case, and nothing for another format.
+
+## 685. What the explanation of a project's CI mapping adds (SRF-EXPLAIN-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/authz` | `TestR_AUTHZ_024_ACIMappingIsExplainedWithTheGrantsAnExchangeFreezes`: six mappings | under 0.01 s | literals | none measurable |
+
+With 25 formats the same: a grant's selector is read before the format is asked.

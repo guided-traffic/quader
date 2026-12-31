@@ -612,7 +612,8 @@ evaluator that enforces decisions, run in trace mode (R-API-034): nothing of the
   validates the actions and the endpoint, and gates (`full`: `policies:read` and `identities:read`). The subject is the caller's own
   (`Subject.explained`: the question's endpoint, nothing renewed), another principal (`WhoResolver.Principal`, then `Who.subject`: a
   group as a user without an ID whose one group it is; a CI mapping gets a bundle of one contribution from its row,
-  `AuthzExplainCIMapping`, with templated inline grants made inert so the ordinals stay), or a token (`WhoResolver.Token`: its owner
+  `AuthzExplainCIMapping`, built by `claims.Freeze` as an exchange builds it, with templated inline grants made inert so the
+  ordinals stay), or a token (`WhoResolver.Token`: its owner
   now, its scope, a CI token's bundle). `explainStanding` stops at a principal that is not active or a token that is revoked or
   expired (401). `explainWrites` adds for an allowed `deploy` on a local repository the ownership step: `keyFor`, then in one
   read-only transaction `readCheckState` without a lock, `OwnershipHasVersions`, `factsOf` and `ciResolveClaimers`, and `decide`, never
