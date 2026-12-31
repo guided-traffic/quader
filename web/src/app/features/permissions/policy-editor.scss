@@ -181,11 +181,8 @@
   // The body is always visible in the wide layout, whatever the toggle says.
   .preview .collapse-region {
     grid-template-rows: 1fr;
+    overflow: visible;
     visibility: visible;
-
-    > * {
-      overflow: visible;
-    }
   }
 
   .save-bar {

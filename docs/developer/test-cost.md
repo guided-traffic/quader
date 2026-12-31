@@ -12502,3 +12502,9 @@ Measured on the second development machine (`darwin/arm64`) [V]. No test asserts
 ## 769. What the typed address and account of a registry's page add (SRF-ADDRESSFORMKEPT-1, 2026-12-31)
 
 Web unit, `upstream-registry.spec.ts`: four cases with the fakes, 0.2 s together [V], no data. No leg of CI gains a measurable time.
+
+## 770. What the fixtures of a region in the middle of its motion add (SRF-FOLDSTRIP-1, 2026-12-31)
+
+`make ui-layout-test`, `folds.spec.ts` on the second development machine (`darwin/arm64`) [V]: four regions stopped at a quarter of their motion and one
+open, in Chromium, Firefox and WebKit. 15 cases, 1.1 s of test time together, a page of 16 paragraphs at most. The leg `ui-layout-fixtures`
+gains about 1 s; no other leg gains any.

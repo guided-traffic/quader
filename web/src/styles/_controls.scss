@@ -761,7 +761,10 @@ input[type='checkbox'][aria-disabled='true'] {
 // element that a screen adds and removes with @if takes animate.enter="collapse-in" animate.leave="collapse-out" and the
 // class collapse-animated, and a native <details> animates by itself. --quader-motion-duration is 0 for prefers-reduced-motion.
 //
-// The folding box clips with `overflow: clip`, never `hidden`: a hidden box is a scroll container, so a focus or a scroll into view
+// The region itself clips, at its own growing edge, so the content is seen down to it. Its content does not clip: while the row grows it is
+// the row's share of the region, which has that share of the content's height already.
+//
+// The region clips with `overflow: clip`, never `hidden`: a hidden box is a scroll container, so a focus or a scroll into view
 // of a control in an opening region scrolled it, and the growing region scrolled it back, moving the control under a click
 // (journey 19, 2026-12-03). A clipping box is never scrolled.
 
@@ -774,6 +777,7 @@ input[type='checkbox'][aria-disabled='true'] {
   // One column as wide as the region, never as wide as its widest field: a field width shrinks to the line (Q-UI-334).
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 0fr;
+  overflow: clip;
   visibility: hidden;
   transition:
     grid-template-rows var(--quader-motion-duration) var(--quader-motion-easing),
@@ -781,7 +785,6 @@ input[type='checkbox'][aria-disabled='true'] {
 
   > * {
     min-block-size: 0;
-    overflow: clip;
   }
 
   // A closed region also contains its paint: in Chromium a textarea taller than the page (a keyring that grows with its text,
@@ -796,18 +799,15 @@ input[type='checkbox'][aria-disabled='true'] {
     transition:
       grid-template-rows var(--quader-motion-duration) var(--quader-motion-easing),
       visibility 0s;
-
     // Once it is open nothing clips the content, a focus ring included.
-    > * {
-      animation: quader-collapse-settle 0s linear var(--quader-motion-duration) forwards;
-    }
+    animation: quader-collapse-settle 0s linear var(--quader-motion-duration) forwards;
   }
 }
 
 .collapse-region.still {
   transition: none;
 
-  &.open > * {
+  &.open {
     overflow: visible;
     animation: none;
   }
@@ -833,10 +833,10 @@ input[type='checkbox'][aria-disabled='true'] {
 
 .collapse-animated {
   display: grid;
+  overflow: clip;
 
   > * {
     min-block-size: 0;
-    overflow: clip;
   }
 }
 

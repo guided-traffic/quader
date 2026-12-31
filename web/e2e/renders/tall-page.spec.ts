@@ -54,7 +54,7 @@ test.describe('R-UI-215 tall-page: the page scrolls no further than its visible 
     // the three engines, with a text area sized by style or grown to 1,170 lines of text, closed from the start or closed after it was
     // open (measured 2026-12-13): what the renders saw in Chromium on the Debian remote's page is not reproduced by the stylesheet
     // alone. The case holds the check to what it is for, a page longer than what a person sees, in every engine.
-    const found = await findings(page, closedFold, '.collapse-region:not(.open) > * { contain: none; overflow: visible; }');
+    const found = await findings(page, closedFold, '.collapse-region:not(.open) { overflow: visible; } .collapse-region:not(.open) > * { contain: none; }');
     expect(found).toHaveLength(1);
     expect(found[0]).toMatch(
       /^tall-page main\.content: the page scrolls [\d,]+ px further than its visible content needs; the lowest visible box is .* > button\.inline-toggle at /,
@@ -63,7 +63,7 @@ test.describe('R-UI-215 tall-page: the page scrolls no further than its visible 
 
   test("R-UI-215 an open fold whose text area is seen is the page's content, and a long page of visible sections is no finding", async ({ page }) => {
     const open = closedFold.replace('class="collapse-region"', 'class="collapse-region open"');
-    expect(await findings(page, open, '.collapse-region.open > * { animation: none; overflow: visible; }')).toEqual([]);
+    expect(await findings(page, open, '.collapse-region.open { animation: none; overflow: visible; }')).toEqual([]);
     const long = Array.from({ length: 60 }, (_, i) => `<section><h2>Section ${i + 1}</h2><p>Visible text.</p></section>`).join('');
     expect(await findings(page, long)).toEqual([]);
   });

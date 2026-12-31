@@ -35,15 +35,15 @@ describe('a fold while it opens (R-UI-067)', () => {
     host.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
     await stable(fixture);
     const box = host.querySelector<HTMLInputElement>('input[type=checkbox]')!;
-    // The region is still at the start of its animation: bringing the box into view must not scroll the region's clipping box,
-    // which the animation then scrolls back while the region grows, moving the box under the pointer of a click.
+    // The region is still at the start of its animation: bringing the box into view must not scroll the region,
+    // which the animation then scrolls back while it grows, moving the box under the pointer of a click.
     box.scrollIntoView({ block: 'nearest' });
-    const clip = host.querySelector<HTMLElement>('.collapse-region > *')!;
-    expect(clip.scrollTop, 'the clipping box of the opening region scrolled').toBe(0);
+    const clip = host.querySelector<HTMLElement>('.collapse-region')!;
+    expect(clip.scrollTop, 'the opening region scrolled').toBe(0);
     // Measured from the region's top, so that a shift of the page above it (a font that arrives) does not count.
     const offset = () => box.getBoundingClientRect().top - clip.getBoundingClientRect().top;
     const before = offset();
-    // The region has opened: its transition and the settle of its content have ended, and frames are painted.
+    // The region has opened: its transition and its settle have ended, and frames are painted.
     await quiet();
     expect(offset(), 'the box moved in its region while the region opened').toBeCloseTo(before, 0);
   });
@@ -52,14 +52,14 @@ describe('a fold while it opens (R-UI-067)', () => {
     const fixture = await openInPage(DisclosureOpening);
     const host = fixture.nativeElement as HTMLElement;
     const region = host.querySelector<HTMLElement>('.collapse-region')!;
-    // What runs on the region, its content's settle and the chevron.
+    // What runs on the region, its content and the chevron.
     const running = () => [region, region.firstElementChild!, host.querySelector('.chevron')!].flatMap((e) => e.getAnimations()).map((a) => (a as CSSTransition).transitionProperty);
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
     expect(running(), 'a motion the viewer did not ask for').toEqual([]);
     const whole = region.offsetHeight;
     expect(whole).toBeGreaterThan(50);
-    expect(getComputedStyle(region.firstElementChild!).overflow).toBe('visible');
+    expect(getComputedStyle(region).overflow).toBe('visible');
     const toggle = host.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
     toggle.click();
     fixture.detectChanges();
