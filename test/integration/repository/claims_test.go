@@ -5,8 +5,10 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -223,6 +225,32 @@ func TestClaims(t *testing.T) {
 		set, err = put(a, "sandbox", repository.MatchVersion(1), repository.ClaimInput{Claims: []repository.ClaimEntry{claim("left-pad", "")}}, allowGlobal)
 		if err != nil || len(set.Warnings) != 0 {
 			t.Fatalf("claims = %+v, %v", set, err)
+		}
+	})
+
+	t.Run("R-REPO-023 claim_overlaps marks the update that switches a repository with an overlapping claim on again", func(t *testing.T) {
+		disabled := func(key string, v bool) []repository.Warning {
+			t.Helper()
+			st, err := a.svc.Patch(ctx, caller, qr(key), repository.MatchAny(), mergePatch(fmt.Sprintf(`{"disabled":%t}`, v)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return st.Warnings
+		}
+		// team-b holds "@acme/billing-*" beside the global "@acme/*" of team-a, and "unrelated".
+		if w := disabled("team-b", true); len(w) != 0 {
+			t.Errorf("switching off: warnings = %+v", w)
+		}
+		w := disabled("team-b", false)
+		if len(w) != 1 || w[0].Code != "claim_overlaps" || w[0].Pointer != "/disabled" || !strings.HasPrefix(w[0].Detail, "1 of the manual claims") || strings.Contains(w[0].Detail, "team-a") {
+			t.Errorf("switching on: warnings = %+v", w)
+		}
+		if w := disabled("team-b", false); len(w) != 0 {
+			t.Errorf("a patch that changes nothing: warnings = %+v", w)
+		}
+		disabled("sandbox", true)
+		if w := disabled("sandbox", false); len(w) != 0 {
+			t.Errorf("a repository without an overlap: warnings = %+v", w)
 		}
 	})
 

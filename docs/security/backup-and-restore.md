@@ -334,7 +334,8 @@ one that is signed and does not say what the source did: only a holder of the ke
     pin rule. A part that could widen disables the repository (`disabled: true`, outcome `suspended`, the entry printed): an include
     list that shares no pattern with the restored one (Q-REPO-247), a removal of a local member with a `members` claim while any
     other member stays (Q-REPO-248), a pin rule that a claim in effect or another rule overlaps (Q-REPO-249), a manual claim, created or
-    widened, that overlaps one in effect together with it (Q-REPO-250). The follow-up scan of a stronger `vulnerabilities` member is a
+    widened, that overlaps one in effect together with it (Q-REPO-250; the update that enables the repository again answers the warning
+    `claim_overlaps` while it does). The follow-up scan of a stronger `vulnerabilities` member is a
     job row the handler writes in its own transaction (`jobs.EnqueueTx`, Q-HA-180).
   - *How a repository reaches its upstream and what it takes* ([Q-REPO-61150](../spec/repositories-and-proxy.md#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it)).
     The restored sealed credential, the address it goes to and the rules of what is accepted are those of the backup. Where an

@@ -900,6 +900,40 @@ func (s *Service) claimOverlaps(ctx context.Context, qs *q.Queries, row q.Reposi
 	return out, nil
 }
 
+// warnClaimsOverlap adds the warning claim_overlaps to an update that switches a local repository on again whose manual claims overlap
+// a claim of another repository in effect together with them (R-REPO-023): the condition of claimOverlaps, on the stored claims, whose
+// number the detail names, and once, because the update's body holds no claim a pointer could name.
+func warnClaimsOverlap(ctx context.Context, qs *q.Queries, v *validation, id int64, cur, nd *Document) error {
+	if nd.Class != Local || !cur.Disabled || nd.Disabled {
+		return nil
+	}
+	stored, err := qs.ListRepositoryClaims(ctx, q.ListRepositoryClaimsParams{RepoID: id, IncludeAuto: false})
+	if err != nil || len(stored) == 0 {
+		return err
+	}
+	have := wantClaims{scope: make(map[string]string, len(stored))}
+	for _, c := range stored {
+		have.order, have.scope[c.Pattern] = append(have.order, c.Pattern), c.Scope
+	}
+	others, err := qs.ListOtherClaims(ctx, q.ListOtherClaimsParams{RepoID: id, Format: nd.Format})
+	if err != nil {
+		return err
+	}
+	n := 0
+	for _, over := range overlapping(have, others) {
+		if over {
+			n++
+		}
+	}
+	if n > 0 {
+		v.warnings = append(v.warnings, Warning{
+			Code: codeClaimOverlaps, Pointer: "/disabled",
+			Detail: strconv.Itoa(n) + " of the manual claims of the repository overlap a claim of another repository; the more specific claim decides where a name resolves from",
+		})
+	}
+	return nil
+}
+
 // overlapping reports, for each wanted claim in their order, whether a claim of another repository in effect together with it covers
 // a name it covers. An exact claim, as every automatic one is, is looked up among the wanted ones: the write holds the configuration
 // lock of the claims, and each sibling may hold MaxAutoClaims of them.

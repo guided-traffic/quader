@@ -12281,3 +12281,13 @@ Measured on the second development machine (`darwin/arm64`), beside other runs [
 | Integration, `test/integration/backup` | `TestR_REPO_061_AReservationHeldByOthersLosesThem`: two replays of three entries; one database, no replica | 0.3 s | one repository, three claims, three users, no file | the backup leg about 0.3 s |
 
 It does not grow with the number of formats: a reservation is decided without a format.
+
+## 747. What the overlap warning of a repository switched on again adds (SRF-ENABLEOVERLAP-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`), beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `test/integration/repository` | one subtest of `TestClaims`: five updates of repositories the test holds already | about 0.05 s | no row of its own | none measurable |
+
+It does not grow with the number of formats: the check reads the claims, not a format.

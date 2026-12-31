@@ -1872,8 +1872,10 @@ patterns.
 - Overlapping claims of different repositories are allowed and reported as the warning
   `claim_overlaps` for a manual claim whose pattern covers a name that a claim of another repository of the
   format covers too, when either claim is `global` or the two repositories are members of one virtual
-  repository (the text does not name the other repository, which the caller need not be able to read); under most-specific matching, a team that claims `@acme/billing-*` takes those
-  names from a broader `@acme/*` claim. Who may publish a name is decided by package ownership
+  repository (the text does not name the other repository, which the caller need not be able to read). An update that switches a
+  local repository on again answers it once for the stored manual claims that overlap so, with their number, at `/disabled`: a claim
+  brought back by a restore, whose repository the replay disabled (R-REPO-061), is looked at there. Under
+  most-specific matching, a team that claims `@acme/billing-*` takes those names from a broader `@acme/*` claim. Who may publish a name is decided by package ownership
   ([R-AUTHZ-018](authorization.md)), a new name under a reservation by the reservation; claims decide
   where a name resolves from; whether a first publish may shadow a package that a remote member
   serves is decided by R-REPO-048.

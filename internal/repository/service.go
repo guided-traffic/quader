@@ -838,6 +838,9 @@ func (s *Service) updatedDocument(ctx context.Context, tx meta.Tx, qs *q.Queries
 	if err := warnReservationsInert(ctx, qs, v, id, cur, &nd); err != nil {
 		return Document{}, nil, nil, err
 	}
+	if err := warnClaimsOverlap(ctx, qs, v, id, cur, &nd); err != nil {
+		return Document{}, nil, nil, err
+	}
 	if err := v.err(); err != nil {
 		return Document{}, nil, nil, err
 	}

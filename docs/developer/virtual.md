@@ -293,6 +293,8 @@ narrows or removes a global claim, write (one statement over arrays for each kin
 `Server.globalClaimGuard`, which asks the request's access holder for `repositories:write-config` (Q-REPO-105). A write that
 changes nothing keeps the revision and records nothing. The response carries the warning `claim_overlaps` for a manual claim that
 overlaps a claim of another repository which is in effect together with it; its text does not name the other repository.
+An update that clears `disabled` of a local repository asks the same of its stored manual claims (`warnClaimsOverlap`, called by
+`updatedDocument`) and answers the warning once, at `/disabled`.
 
 ## Across a restore
 
