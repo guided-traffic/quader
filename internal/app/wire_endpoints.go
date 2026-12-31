@@ -68,7 +68,8 @@ func (a *App) planEndpoints() error {
 	if !a.sub.ClientListener {
 		return nil
 	}
-	all := a.cfg.Server.ResolveEndpoints()
+	all := a.cfg.Server.ResolveEndpoints() // the default endpoint first
+	servesUI := all[0].Serves(config.SurfaceUI)
 	for _, r := range all {
 		if !servesEndpoint(a.id.Role, a.id.Pool, r, all) {
 			continue
@@ -78,7 +79,7 @@ func (a *App) planEndpoints() error {
 			return err
 		}
 		a.eps = append(a.eps, &endpointRuntime{cfg: r, ep: ep})
-		a.warnEndpoint(r, ep)
+		a.warnEndpoint(r, ep, servesUI)
 	}
 	if len(a.eps) == 0 {
 		return fmt.Errorf("role %s, pool %q serves no endpoint: no server.endpoints entry names the pool with a route family of the role (%s), and the endpoints without a pool belong to the main Deployment of the role",
@@ -134,8 +135,9 @@ func (a *App) everyEndpoint() ([]*httpserver.Endpoint, error) {
 }
 
 // warnEndpoint logs what the configuration validation allows but an operator
-// should know.
-func (a *App) warnEndpoint(r config.ResolvedEndpoint, ep *httpserver.Endpoint) {
+// should know. servesUI tells whether the default endpoint, the only one that can, serves the web interface: by the configuration, not
+// by the role of this process.
+func (a *App) warnEndpoint(r config.ResolvedEndpoint, ep *httpserver.Endpoint, servesUI bool) {
 	if r.Default {
 		return
 	}
@@ -146,6 +148,10 @@ func (a *App) warnEndpoint(r config.ResolvedEndpoint, ep *httpserver.Endpoint) {
 	if r.Exposure == config.ExposureRules && (ep.Serves(config.SurfaceAPI) || ep.Serves(config.SurfaceCIExchange)) {
 		a.log.Warn("endpoint serves api or ci_exchange with exposure: rules; the management API's content operations are subject to the exposure rules",
 			"endpoint", r.Name, "surface", r.Surface)
+	}
+	if r.PageLinks && !servesUI {
+		a.log.Warn("the links of this endpoint name a page of the web interface, and the default endpoint does not serve it: set ui_base_url to \"\", or add ui to the surface of the default endpoint",
+			"endpoint", r.Name, "ui_base_url", r.UIBaseURL)
 	}
 }
 

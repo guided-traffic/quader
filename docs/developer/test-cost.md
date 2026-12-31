@@ -12897,3 +12897,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/config` | `TestR_CI_001_TheAddressesOfADeclaredIssuerCarryNoCredential`: three keys, five addresses each | under 0.1 s | literals | none measurable |
 
 With 25 formats the same: an issuer knows no format.
+
+## 807. What the warning about links that open nothing adds (SRF-ENDPOINTPAGEADDR-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/app` | `TestR_EP_005_AnEndpointWhoseLinksOpenNothingWarnsAtTheStart`: eight configurations, no listener | under 0.1 s | none | none measurable |
+
+With 25 formats the same: an endpoint knows no format here.

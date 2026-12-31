@@ -2,7 +2,10 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -52,6 +55,55 @@ func TestStandingWarnings(t *testing.T) {
 			t.Fatalf("a worker has no client listener:\n%s", h.logs.String())
 		}
 	})
+}
+
+// TestR_EP_005_AnEndpointWhoseLinksOpenNothingWarnsAtTheStart: only the default endpoint serves the web interface, so without ui there no
+// link of a further endpoint opens, and the start says so for each one that names a page.
+func TestR_EP_005_AnEndpointWhoseLinksOpenNothingWarnsAtTheStart(t *testing.T) {
+	const withoutUI = `"default":{"surface":["packages","api"]}`
+	further := func(name, more string) string {
+		return fmt.Sprintf(`%q:{"listen":%q,"base_url":"https://%s.example.com"%s}`, name, anyPort, name, more)
+	}
+	for _, c := range []struct {
+		name, role string
+		endpoints  []string
+		want       []string
+	}{
+		{"ui_base_url unset", "web", []string{withoutUI, further("customers", "")}, []string{"customers"}},
+		{"an address of its own", "web", []string{withoutUI, further("customers", `,"ui_base_url":"https://web.example.com"`)}, []string{"customers"}},
+		{"a process of the role packages", "packages", []string{withoutUI, further("customers", "")}, []string{"customers"}},
+		{"one of two names no page", "web", []string{withoutUI, further("customers", ""), further("partners", `,"ui_base_url":""`)}, []string{"customers"}},
+		{"no link", "web", []string{withoutUI, further("customers", `,"ui_base_url":""`)}, nil},
+		{"ui on the default endpoint", "web", []string{further("customers", "")}, nil},
+		{"ui on the default endpoint, the role packages", "packages", []string{further("customers", "")}, nil},
+		{"no further endpoint", "web", []string{withoutUI}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			env := baseEnv(t, map[string]string{"QUADER_SERVER_ENDPOINTS": "{" + strings.Join(c.endpoints, ",") + "}"})
+			logs := &syncBuffer{}
+			a, err := New(Options{Loaded: loadCfg(t, c.role, env), Role: c.role, Environ: env, LogWriter: logs, SkipInfrastructure: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := a.planEndpoints(); err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for line := range strings.Lines(logs.String()) {
+				if !strings.Contains(line, "the links of this endpoint name a page of the web interface") {
+					continue
+				}
+				var entry struct{ Level, Endpoint string }
+				if err := json.Unmarshal([]byte(line), &entry); err != nil || entry.Level != "WARN" {
+					t.Errorf("the line %s: %v", line, err)
+				}
+				got = append(got, entry.Endpoint)
+			}
+			if !slices.Equal(got, c.want) {
+				t.Errorf("warned about %v, want %v", got, c.want)
+			}
+		})
+	}
 }
 
 func TestValkeyReasonCodes(t *testing.T) {

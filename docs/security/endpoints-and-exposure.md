@@ -190,7 +190,7 @@ every such link names another host, and a customer who reads it learns that host
 
 | `ui_base_url` | The links name | The browser logins, on an endpoint that takes an unbound personal token |
 |---|---|---|
-| unset (default) | `server.base_url` | npm's web login, the device grant and Terraform's login open their page there |
+| unset (default) | `server.base_url` (needs `ui` on the default endpoint) | npm's web login, the device grant and Terraform's login open their page there |
 | an origin | that origin, e.g. an address of the web interface the endpoint's readers reach | the same, on that origin |
 | `""` | no host: each link is left out, the sentence stays | not offered: npm falls back to its legacy login (a token as password), the device grant answers `400 unauthorized_client`, Terraform's discovery lists no `login.v1` |
 

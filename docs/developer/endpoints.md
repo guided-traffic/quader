@@ -160,7 +160,7 @@ address (formats/oci.md Q-OCI-13060), `App.endpointOrigins` asks every endpoint 
 **Web interface origin** (`RequestInfo.UIBaseURL`, `RequestInfo.Page`): the request's base URL on the default endpoint; on a further
 endpoint `ui_base_url` through `WithUIBaseURL`, or `NoPageLinks` through `WithoutPageLinks` where it is `""` (`startEndpoint` in
 [wire_endpoints.go](../../internal/app/wire_endpoints.go)). `Page` then answers `""`: each caller leaves its link out (spec Q-EP-112,
-Q-EP-113).
+Q-EP-113). Where the default endpoint has no `ui`, `warnEndpoint` logs a warning at the start for each endpoint that names a page.
 
 **Browser logins** (spec Q-AUTH-3980): `Endpoint.BrowserLoginRefusal` ([endpoint.go](../../internal/httpserver/endpoint.go)) is the one
 place that says whether the endpoint offers npm's web login and the device grant, and why not: it names no page, takes no `pat` or only bound

@@ -455,7 +455,8 @@ An endpoint serves only the route families of its `surface`:
 - **`api` on a further endpoint** serves the management API to token callers. Its content
   operations are subject to the endpoint's exposure (R-EP-014); its capability operations need the
   capability as everywhere. Startup logs a warning that names the endpoint when `api` or
-  `ci_exchange` is enabled on an endpoint with `exposure: rules`.
+  `ci_exchange` is enabled on an endpoint with `exposure: rules`. It also logs one when a further endpoint's links name a page and
+  the default endpoint's `surface` has no `ui`: no such link opens.
 - **`scim` on a further endpoint** serves the identity provider's user sync, with `surface: [scim]` and nothing else of Quader
   ([Q-EP-18010](#q-ep-18010--scim-is-a-route-family-of-its-own)). The SCIM connector's token is a service-account token bound to no
   endpoint, so startup and the chart refuse a further endpoint that lists `scim` and accepts no `sat`, or bound tokens only: they name
