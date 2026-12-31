@@ -2419,6 +2419,10 @@ an encoded `/` in that segment.
   [formats/clamav.md](formats/clamav.md#q-clamav-19--a-system-only-format-has-no-package-ownership) Q-CLAMAV-19) a caller holding `manage` gets 404. Reading the owners
   is a read: 404 for a caller without `read`, byte-identical to a missing name; an unclaimed name
   reads back `"state": "unclaimed"` with no owners.
+- An owner change holds the repository's row to its commit, so the removal of the repository waits for it and clears what it stored
+  ([Q-AUTHZ-33690](#q-authz-33690--the-removal-of-a-repository-clears-its-ownership-rows-after-the-row-has-gone)). In a repository that
+  has gone meanwhile it answers as where ownership does not exist. A caller who may change the owners and whose wait for the row runs out
+  gets 503 `repository_busy` with `Retry-After`; one who may not is refused before anything is waited for.
 - CI tokens never change owners. Adding, removing and releasing answer 403 `ci_token_restricted`
   for a CI token, also when its project identity is an owner. A pipeline runs the install scripts
   of its dependencies, so a CI token must not be able to hand a package to another project; a
@@ -9678,9 +9682,10 @@ Status: **Decided by the development agent** on 2026-12-29 (package SRF-DELETELA
 until the owner objects. **Built:** `RemovedHooks` of [service.go](../../internal/repository/service.go), called by `finishDelete` and
 `deleteNow` of [delete.go](../../internal/repository/delete.go); `OwnershipHook.OnRemoved` of
 [ownership.go](../../internal/authz/ownership.go); `HoldForWrite` of [busy.go](../../internal/repository/busy.go), called by
-`debCoordinates.Replace` of [wire_deb_api.go](../../internal/app/wire_deb_api.go). Tests:
-`TestR_AUTHZ_018_TheRemovedHookRunsForTheHooksThatHaveOne` (unit), a subtest of `TestDelete` (integration, area `repository`), a subtest
-of `TestR_AUTHZ_018_OwnershipHoldsForUploadAndCoordinates` (integration, area `deblocal`).
+`debCoordinates.Replace` of [wire_deb_api.go](../../internal/app/wire_deb_api.go) and by `AddOwnerTx` and `RemoveOwnerTx`
+(`holdTarget`). Tests: `TestR_AUTHZ_018_TheRemovedHookRunsForTheHooksThatHaveOne` (unit), a subtest of `TestDelete` (integration, area
+`repository`), of `TestR_AUTHZ_018_OwnershipHoldsForUploadAndCoordinates` (area `deblocal`) and of `TestR_AUTHZ_019_OwnerOperations`
+(area `authz`).
 
 Context: the delete hooks run before the repository's row goes ([Q-AUTHZ-156](#q-authz-156--the-ownership-rows-of-a-deleted-repository-go-in-the-transaction-that-deletes-its-row)),
 and the removal of the row waits for the open writes that name it by a foreign key. A claim such a write
@@ -9695,10 +9700,8 @@ records is committed after the hooks ran.
 
 **Choice:** (a). `OnDelete` of the ownership hook does nothing. A write locks a name's row after it holds the repository's row or
 the package's; a change of a Debian file's coordinates, which stores neither first, asks for the repository's row
-(`repository.HoldForWrite`). An owner added through the API (R-AUTHZ-019) names the repository by its domain alone and holds no lock
-on its row, so the removal does not wait for it and does not clear a row it stores afterwards. No decision reads such a row: a
-decision takes the domain from a repository that exists. The list of what an identity owns (`GET /api/v1/package-owners`) returns it
-without a repository, to a caller that holds `policies:read`. **Applied in the spec:** R-AUTHZ-018 (rule 8).
+(`repository.HoldForWrite`). An owner change through the API holds the repository's row `FOR KEY SHARE` (R-AUTHZ-019), so the removal
+waits for it too. **Applied in the spec:** R-AUTHZ-018 (rule 8).
 
 ### Q-AUTHZ-42960 · A download is counted for a caller who may download the item
 

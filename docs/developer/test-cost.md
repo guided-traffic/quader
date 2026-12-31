@@ -12214,3 +12214,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `upstream` | a subtest of the same test: Switch all on and the level of all beside an open transaction that changes a registry each of them chose | 0.9 s | rows of two registries | the integration leg 0.9 s |
 
 With 25 formats the same.
+
+## 741. What an owner change under its repository's lock adds (SRF-OWNERADDLATE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `authz` | a subtest of `TestR_AUTHZ_019_OwnerOperations`: two owner changes and two refused ones beside a transaction that removes the repository | 0.1 s | one claimed name with two owners, no content | the integration leg 0.1 s |
+
+With 25 formats the same.

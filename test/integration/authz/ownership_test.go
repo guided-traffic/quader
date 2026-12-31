@@ -8,10 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
@@ -730,6 +732,87 @@ func TestR_AUTHZ_019_OwnerOperations(t *testing.T) {
 			t.Fatalf("policies:read: %+v, %v", page, err)
 		}
 	})
+	t.Run("R-AUTHZ-019 an owner change waits for the repository's row before the name's, and answers a repository that has gone as none", func(t *testing.T) {
+		w := w.at(t)
+		w.ownersOfAGoneRepository(t)
+	})
+}
+
+// ownersOfAGoneRepository changes owners on an index taken before the repository's row is removed: each change waits for the row, holds
+// no row of the name while it does, and then answers as where ownership does not exist, 404 to a holder of manage and the refusal of the
+// change to every other caller. It stores nothing. The world's npm-secret goes with it.
+func (w *ownWorld) ownersOfAGoneRepository(t *testing.T) {
+	const name = "@web/a"
+	id := w.e.number("SELECT id FROM repositories WHERE key = 'npm-secret'")
+	domain := "repo:" + strconv.FormatInt(id, 10)
+	w.e.exec("INSERT INTO package_ownership (domain, format, package_name, state) VALUES ($1, 'npm', $2, 'claimed')", domain, name)
+	w.e.exec(`INSERT INTO package_owner (id, domain, format, package_name, owner_kind, principal_id, display, reason)
+		SELECT gen_random_uuid(), $1, 'npm', $2, 'principal', unnest($3::uuid[]), 'team', 'added'`, domain, name, []string{w.web.ID, w.mobile.ID})
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, testenv.PgDSN(t, w.e.cfg.Name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	removal, err := conn.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := removal.Exec(ctx, `SELECT 1 FROM quader.repositories WHERE id = $1 FOR UPDATE`, id); err != nil {
+		t.Fatal(err)
+	}
+
+	type answer struct {
+		what string
+		err  error
+	}
+	answers := make(chan answer, 2)
+	change := func(what string, s authz.Subject, do func(idx *authz.Index) error) {
+		idx := w.begin(t, w.a, s, "npm-secret")
+		go func() { answers <- answer{what, do(idx)} }()
+	}
+	change("a holder of manage adds an owner", w.root, func(idx *authz.Index) error {
+		_, err := w.oa.AddOwner(ctx, idx, w.root, qr("npm-secret"), name, "user:lead")
+		return err
+	})
+	change("a holder of manage removes an owner", w.root, func(idx *authz.Index) error {
+		return w.oa.RemoveOwner(ctx, idx, w.root, qr("npm-secret"), name, "group:team-web", false)
+	})
+	waitFor(t, "the owner changes waiting for the repository's row", 10*time.Second, func() bool {
+		return len(answers) > 0 || w.e.number(`SELECT count(DISTINCT a.pid) FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+			WHERE NOT l.granted AND $1::int = ANY(pg_blocking_pids(l.pid)) AND a.query ~ 'RepositoryKeyShare'`, conn.PgConn().PID()) == 2
+	})
+	if len(answers) > 0 {
+		a := <-answers
+		t.Fatalf("%s: did not wait for the repository's row: %v", a.what, a.err)
+	}
+	// A caller that may not change the owners is refused at once: it learns nothing from the wait.
+	atOnce, stop := context.WithTimeout(ctx, 5*time.Second)
+	defer stop()
+	if _, err := w.oa.AddOwner(atOnce, w.begin(t, w.a, w.carol, "npm-secret"), w.carol, qr("npm-secret"), name, "user:lead"); statusOf(err) != 403 {
+		t.Errorf("a caller without manage adds an owner: %v, want 403", err)
+	}
+	if err := w.oa.RemoveOwner(ctx, w.begin(t, w.a, w.carol, "npm-secret"), w.carol, qr("npm-secret"), name, "group:team-web", false); statusOf(err) != 403 {
+		t.Errorf("a caller without manage removes an owner: %v, want 403", err)
+	}
+	if _, err := removal.Exec(ctx, `SELECT 1 FROM quader.package_ownership WHERE domain = $1 FOR UPDATE NOWAIT`, domain); err != nil {
+		t.Fatalf("the name's row while the owner changes wait: %v", err)
+	}
+	if _, err := removal.Exec(ctx, `DELETE FROM quader.repositories WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := removal.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for range cap(answers) {
+		if a := <-answers; statusOf(a.err) != 404 {
+			t.Errorf("%s of a repository that has gone: %v, want 404", a.what, a.err)
+		}
+	}
+	if n := w.e.number("SELECT count(*) FROM package_owner WHERE domain = $1 AND package_name = $2", domain, name); n != 2 {
+		t.Errorf("%d owner rows, want the two of before", n)
+	}
 }
 
 // deletionWorker runs the repository deletion job of R-REPO-013 on a worker of its

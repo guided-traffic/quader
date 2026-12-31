@@ -524,7 +524,9 @@ transaction; `AddOwnerTx` and `RemoveOwnerTx` run in the caller's (the managemen
 an `Idempotency-Key`). Adding and removing answer 401 for an anonymous caller and 403 `ci_token_restricted` for a CI token before any
 lookup; the permission (an owner, `manage`, `content:bypass`; `manage` or `content:bypass` when no owner is left or for
 `release`) is decided on the owners read under the row lock, before the owner reference is resolved, and a refusal is 403
-naming `manage` whether or not the repository or name exists. `AddOwner` on an unclaimed or released name creates the claim
+naming `manage` whether or not the repository or name exists. Both changes take the repository's row `FOR KEY SHARE` before the name's
+(`holdTarget`), and a repository that has gone answers as `noOwnership`; the permission is asked once before that wait (`mayChange`, in
+both changes). `AddOwner` on an unclaimed or released name creates the claim
 (`pre-assigned` without versions, `added` with); 409 `already_exists` for an existing owner; 422 with the reason `unknown` for an
 unknown reference, `anonymous`, `authenticated` and, until M4, a CI project. `RemoveOwner` of the last owner is 409
 `last_owner` unless `release`, which sets the state `released`. `OwnedBy` lists the entries naming one principal by key

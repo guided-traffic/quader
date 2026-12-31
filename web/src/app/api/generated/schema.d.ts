@@ -8973,6 +8973,8 @@ export interface paths {
          *     `outside_repository`; one that owns the name
          *     already answers `409 already_exists`. `Location` is the owners of the name. The change and
          *     its audit event `authz.ownership.added` commit together.
+         *     A repository that is removed meanwhile answers as one that does not exist. A change that waits too long for the repository
+         *     is `503 repository_busy` with `Retry-After`, and nothing is stored.
          */
         post: operations["addPackageOwner"];
         delete?: never;
@@ -9011,6 +9013,8 @@ export interface paths {
          *     the repository, the name or the owner exists; a CI token always gets `403 ci_token_restricted`.
          *     An owner the name does not have answers `404`. The removal and its audit event
          *     (`authz.ownership.removed`, or `.released` for the last owner, both journaled) commit together.
+         *     A repository that is removed meanwhile answers as one that does not exist. A change that waits too long for the repository
+         *     is `503 repository_busy` with `Retry-After`, and nothing is stored.
          */
         delete: operations["removePackageOwner"];
         options?: never;

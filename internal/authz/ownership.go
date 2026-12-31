@@ -761,9 +761,7 @@ func (o *Ownership) refuseChange(ctx context.Context, idx *Index, sub Subject, r
 
 // changeTarget is the start of an owner change (POST and DELETE …/owners): an
 // anonymous caller is 401, a CI token 403 ci_token_restricted, both before
-// anything is looked up. Where ownership does not exist the answer is 404 for a
-// caller that may manage the repository and the refusal of the change for every
-// other caller, so the status of a write never depends on existence.
+// anything is looked up. Where ownership does not exist the answer is noOwnership's.
 func (o *Ownership) changeTarget(ctx context.Context, idx *Index, sub Subject, repoKey qname.Repo, name string) (ownKey, error) {
 	switch {
 	case sub.Anonymous:
@@ -775,10 +773,37 @@ func (o *Ownership) changeTarget(ctx context.Context, idx *Index, sub Subject, r
 	if ok {
 		return k, nil
 	}
-	if o.manages(idx, sub, repoKey, norm) {
-		return ownKey{}, NotFound()
+	return ownKey{}, o.noOwnership(ctx, idx, sub, repoKey, norm)
+}
+
+// noOwnership is the answer to an owner change where ownership does not exist: 404 for a caller that may manage the repository and
+// the refusal of the change for every other one, so that the status never depends on existence (R-AUTHZ-016).
+func (o *Ownership) noOwnership(ctx context.Context, idx *Index, sub Subject, repoKey qname.Repo, name string) error {
+	if o.manages(idx, sub, repoKey, name) {
+		return NotFound()
 	}
-	return ownKey{}, o.refuseChange(ctx, idx, sub, repoKey, norm)
+	return o.refuseChange(ctx, idx, sub, repoKey, name)
+}
+
+// holdTarget takes the repository's row for an owner change, before the name's row: the removal of the repository takes the two in this
+// order and clears the domain's rows last, so it waits for the change and clears what the change stored. A repository that has gone
+// answers as one where ownership does not exist.
+func (o *Ownership) holdTarget(ctx context.Context, tx meta.Tx, idx *Index, sub Subject, k ownKey) error {
+	err := repository.HoldForWrite(ctx, tx, k.repo.ID, k.repo.Name)
+	if e, ok := errs.As(err); ok && e.Code == errs.CodeRepositoryNotFound {
+		return o.noOwnership(ctx, idx, sub, k.repo.Name, k.name)
+	}
+	return err
+}
+
+// mayChange decides the permission of an owner change on the owners that are stored, without a lock; release is the removal that may
+// release the name. The change decides again under its locks, and that decision counts.
+func (o *Ownership) mayChange(ctx context.Context, qs *q.Queries, idx *Index, sub Subject, k ownKey, release bool) error {
+	_, owners, err := readOwnership(ctx, qs, k, false)
+	if err != nil {
+		return err
+	}
+	return o.changeAllowed(ctx, idx, sub, k, owners, release || len(owners) == 0)
 }
 
 func (o *Ownership) packageOwners(k ownKey, state string, owners []Owner) PackageOwners {
@@ -974,17 +999,13 @@ func (o *Ownership) MayAddOwner(ctx context.Context, idx *Index, sub Subject, re
 	if err != nil {
 		return err
 	}
-	var owners []Owner
-	if err := o.db.InTx(ctx, func(tx meta.Tx) error {
+	return o.db.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queriesOf(tx)
-		if err == nil {
-			_, owners, err = readOwnership(ctx, qs, k, false)
+		if err != nil {
+			return err
 		}
-		return err
-	}); err != nil {
-		return err
-	}
-	return o.changeAllowed(ctx, idx, sub, k, owners, len(owners) == 0)
+		return o.mayChange(ctx, qs, idx, sub, k, false)
+	})
 }
 
 // AddOwnerTx is AddOwner in a transaction the caller owns: the management API
@@ -994,7 +1015,9 @@ func (o *Ownership) MayAddOwner(ctx context.Context, idx *Index, sub Subject, re
 // for the given owner before anything is published. The permission is decided
 // before the owner reference is looked up, so a refused caller learns nothing
 // about principals; an unknown owner is 422 with the reason unknown, and a principal
-// that owns the name already is 409 already_exists.
+// that owns the name already is 409 already_exists. The permission is decided
+// once before the repository's row is asked for, so that a caller without it is
+// refused and not kept waiting for a repository (R-AUTHZ-016).
 func (o *Ownership) AddOwnerTx(ctx context.Context, tx meta.Tx, idx *Index, sub Subject, repoKey qname.Repo, name, ref string) (Owner, error) {
 	k, err := o.changeTarget(ctx, idx, sub, repoKey, name)
 	if err != nil {
@@ -1002,6 +1025,12 @@ func (o *Ownership) AddOwnerTx(ctx context.Context, tx meta.Tx, idx *Index, sub 
 	}
 	qs, err := queriesOf(tx)
 	if err != nil {
+		return Owner{}, err
+	}
+	if err := o.mayChange(ctx, qs, idx, sub, k, false); err != nil {
+		return Owner{}, err
+	}
+	if err := o.holdTarget(ctx, tx, idx, sub, k); err != nil {
 		return Owner{}, err
 	}
 	state, owners, err := readOwnership(ctx, qs, k, true)
@@ -1101,7 +1130,9 @@ func (o *Ownership) RemoveOwner(ctx context.Context, idx *Index, sub Subject, re
 // it becomes unclaimed again (R-AUTHZ-018 rule 1, rule 3). release needs manage
 // or content:bypass. Both events take access away and carry the journal entry
 // of R-AUTHZ-031. The owners are read under the claim row's lock, so two removals
-// of the last two owners run one after the other and the second is 409.
+// of the last two owners run one after the other and the second is 409. The
+// permission is decided once before the repository's row is asked for, so that a
+// caller without it is refused and not kept waiting for a repository (R-AUTHZ-016).
 func (o *Ownership) RemoveOwnerTx(ctx context.Context, tx meta.Tx, idx *Index, sub Subject, repoKey qname.Repo, name, ref string, release bool) error {
 	k, err := o.changeTarget(ctx, idx, sub, repoKey, name)
 	if err != nil {
@@ -1109,6 +1140,12 @@ func (o *Ownership) RemoveOwnerTx(ctx context.Context, tx meta.Tx, idx *Index, s
 	}
 	qs, err := queriesOf(tx)
 	if err != nil {
+		return err
+	}
+	if err := o.mayChange(ctx, qs, idx, sub, k, release); err != nil {
+		return err
+	}
+	if err := o.holdTarget(ctx, tx, idx, sub, k); err != nil {
 		return err
 	}
 	_, owners, err := readOwnership(ctx, qs, k, true)

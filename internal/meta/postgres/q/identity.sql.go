@@ -3512,9 +3512,9 @@ type IdentityRepositoryShareRow struct {
 	ProjectID string
 }
 
-// The active repository a service account is created for, locked FOR SHARE: its deletion (which marks it deleting under
-// FOR UPDATE) and its move wait for this transaction, so the account is created in the project the repository is in and is
-// moved with it, or it finds the repository gone (R-AUTH-046).
+// The active repository a service account is created for, locked FOR SHARE: its deletion (which marks it deleting under the lock of its
+// settings and FOR NO KEY UPDATE, which this share holds back) and its move wait for this transaction, so the account is created in the
+// project the repository is in and is moved with it, or it finds the repository gone (R-AUTH-046).
 func (q *Queries) IdentityRepositoryShare(ctx context.Context, arg IdentityRepositoryShareParams) ([]IdentityRepositoryShareRow, error) {
 	rows, err := q.db.Query(ctx, identityRepositoryShare, arg.Project, arg.Key)
 	if err != nil {

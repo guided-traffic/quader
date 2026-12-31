@@ -662,7 +662,7 @@ The locks of the row of `repositories`:
 |---|---|---|
 | `FOR KEY SHARE`, by the foreign key | every transaction that stores a row naming the repository: a publish, a fill, an index build, a job | the holders of the last line only |
 | `FOR KEY SHARE`, after `(9, id)` shared | a first publish's pre-commit step (`HoldRepositoryForPublish`, `HoldExposureRowsForPublish`), a fill or a renewal of a format with checked settings or with a `NameServer` (`ProxyRepositoryKeyShare`), RPM's snapshot of a root and its record of a root the upstream lacks (`PutRemoteRoot`, `RpmRemoteAbsent`) | the holders of the last line only |
-| `FOR KEY SHARE`, alone | an addressed upload (`UploadLockAddressed`), the usage fold (`FoldUpsertRepositoryUsage`), a change of a Debian file's coordinates (`RepositoryKeyShare`) | the holders of the last line only |
+| `FOR KEY SHARE`, alone | an addressed upload (`UploadLockAddressed`), the usage fold (`FoldUpsertRepositoryUsage`), a change of a Debian file's coordinates and an owner change through the API (`RepositoryKeyShare`) | the holders of the last line only |
 | `FOR SHARE` | a binding (`AuthzBindRepository`), an identity's repository (`IdentityRepositoryShare`), the members of a virtual save (`LockRepositoriesByKeys`), the asked deletion of a disabled remote's cache (`RemoteCacheDeletable`, job `remote-cache-delete`), Debian's upstream keys (`DebRemoteUpstreamShared`), and the triggers `policy_selector_project_guard`, `virtual_same_project_guard` and `repository_bastion_allowed` | every update of the row |
 | `FOR NO KEY UPDATE`, after `(9, id)` exclusive | the update, the delete that marks the repository, the writes of the well-known repositories, a batch for its entries (`LockRepositoryForSave`, `LockRepositoriesForWrite`) | every update and share, no key share |
 | `FOR NO KEY UPDATE`, alone | claims, their replay, a remote download, the repository's keys, an upload, the cascade of a lowered project | every update and share, no key share |
@@ -700,12 +700,10 @@ The run `remote-cache-cleanup` is not among them: it shares `(9, id)` (Q-ARCH-11
 - **The repository before its names.** The removal of a repository takes its row, then by the cascade the rows that name it, its
   packages among them, then the ownership rows of its domain (`OwnershipHook.OnRemoved`,
   [Q-AUTHZ-33690](../spec/authorization.md#q-authz-33690--the-removal-of-a-repository-clears-its-ownership-rows-after-the-row-has-gone)).
-  A writer locks a name's ownership row after it holds the repository's row (by a row it stored, or by `repository.HoldForWrite`) or
-  the package's row. An owner change holds neither: it locks the name's row and then the owner's row or, for a new owner, the row of
-  the owner's principal. Two orders run the other way round from the removal: a write that locks a package's row first and stores a
-  row naming the repository afterwards, and an owner change whose owner is a service account of the repository, since the cascade
-  takes that account's principal and its owner rows before `OnRemoved` asks for the names. In both PostgreSQL ends one of the two
-  after `deadlock_timeout` and the runner runs it again
+  A writer locks a name's ownership row after it holds the repository's row (by a row it stored, or by `repository.HoldForWrite`: a
+  change of a Debian file's coordinates, an owner change) or the package's row. A write that locks a package's row first and stores a
+  row naming the repository afterwards takes those two the other way round from the removal: PostgreSQL ends one of the two after
+  `deadlock_timeout` and the runner runs it again
   ([R-ARCH-019](../spec/architecture.md#r-arch-019--database-access-connection-naming-and-budget)).
 - **Two calls of a step.** The step of a first publish takes the settings' locks in two calls, its own repository's and then those of the
   remote members and the claims' repositories; the order of the queue is promised for each call. Where two steps each wait in the second

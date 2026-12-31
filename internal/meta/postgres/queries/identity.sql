@@ -632,9 +632,9 @@ VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(actions)::text[])
 ON CONFLICT (service_account_id) DO UPDATE SET actions = EXCLUDED.actions;
 
 -- name: IdentityRepositoryShare :many
--- The active repository a service account is created for, locked FOR SHARE: its deletion (which marks it deleting under
--- FOR UPDATE) and its move wait for this transaction, so the account is created in the project the repository is in and is
--- moved with it, or it finds the repository gone (R-AUTH-046).
+-- The active repository a service account is created for, locked FOR SHARE: its deletion (which marks it deleting under the lock of its
+-- settings and FOR NO KEY UPDATE, which this share holds back) and its move wait for this transaction, so the account is created in the
+-- project the repository is in and is moved with it, or it finds the repository gone (R-AUTH-046).
 SELECT r.id, r.project_id::text AS project_id
   FROM repositories r JOIN project p ON p.id = r.project_id
  WHERE p.key = sqlc.arg(project)::text AND r.key = sqlc.arg(key)::text AND r.lifecycle = 'active'
