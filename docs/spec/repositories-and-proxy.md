@@ -1070,6 +1070,11 @@ format without claims is `subject unknown`), for each added claim:
   effect together with it (either claim is `global`, or the two repositories are members of one virtual repository: the condition of
   `claim_overlaps`), the claiming repository is disabled, because the claim could take names from the other repository (Q-REPO-250).
 
+The reservations of the entry follow. A manual claim that is no reservation becomes one again, with the owners of the entry whose
+principal or CI issuer the restored database holds. One that is a reservation loses the owners the entry does not name and gets none; an
+owner added after the act stays, and an entry whose act the restored database holds takes nobody. An owner the entry names as removed is
+removed wherever it is ([authorization.md](authorization.md) R-AUTHZ-031).
+
 The limits of the claims do not stop a replayed claim: a claim only narrows, and a dropped one leaves a name unclaimed. An entry that
 created a claim and leaves its repository above the limit of its manual or of its automatic claims is printed with a warning; one that
 created none has none.
@@ -1077,7 +1082,7 @@ created none has none.
 An entry without its `added` member is skipped as malformed. A created claim has no creator, `claims_version` rises,
 and the change area `claims` is told. A claim created or widened here asks for a full evaluation of the format's ecosystem (R-VULN-011);
 one that is only made manual does not. The outcome is `suspended` when the repository was disabled, `applied` when a claim was
-created, widened or made manual, and `already in effect` otherwise. The entries of one change are applied one by one, in any order:
+created, widened or made manual or a reservation or its owners changed, and `already in effect` otherwise. The entries of one change are applied one by one, in any order:
 each only narrows.
 
 Acceptance criteria (project `web`: `npm-internal` local with `local.autoClaim: true`, `npmjs` remote of the public registry,

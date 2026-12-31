@@ -12271,3 +12271,13 @@ Measured on the second development machine (`darwin/arm64`), beside other runs [
 | Integration, `test/integration/backup` | `TestR_REPO_061_AClaimThatEndsToReachARepositoryAsksForTheEvaluation`: three replays of one entry each; one database, no replica | 2.5 to 6.0 s | three repositories, one claim, no file | the backup leg 2 to 6 s |
 
 Neither grows with the number of formats: both run for npm alone.
+
+## 746. What the owners a replayed reservation takes add (SRF-RESERVEDREPLAYOWNER-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`), beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `test/integration/backup` | `TestR_REPO_061_AReservationHeldByOthersLosesThem`: two replays of three entries; one database, no replica | 0.3 s | one repository, three claims, three users, no file | the backup leg about 0.3 s |
+
+It does not grow with the number of formats: a reservation is decided without a format.

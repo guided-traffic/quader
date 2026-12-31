@@ -1082,11 +1082,11 @@ func (q *Queries) ReplayDeleteClaimOwner(ctx context.Context, arg ReplayDeleteCl
 }
 
 const replayInsertClaimOwner = `-- name: ReplayInsertClaimOwner :execrows
-INSERT INTO namespace_claim_owners (id, repo_id, pattern, owner_kind, principal_id, ci_issuer_id, ci_repository_id, display)
+INSERT INTO namespace_claim_owners (id, repo_id, pattern, owner_kind, principal_id, ci_issuer_id, ci_repository_id, display, added_at)
 SELECT $1::text::uuid, $2::bigint, $3::text,
        CASE WHEN $4::text = '' THEN 'ci_repository' ELSE 'principal' END,
        NULLIF($4::text, '')::uuid, NULLIF($5::text, '')::uuid,
-       NULLIF($6::text, ''), $7::text
+       NULLIF($6::text, ''), $7::text, $8::text::timestamptz
  WHERE ($4::text <> '' AND EXISTS (SELECT 1 FROM principal WHERE id::text = $4::text))
     OR ($4::text = '' AND $6::text <> ''
         AND EXISTS (SELECT 1 FROM ci_issuers WHERE id::text = $5::text))
@@ -1101,10 +1101,11 @@ type ReplayInsertClaimOwnerParams struct {
 	CiIssuerID     string
 	CiRepositoryID string
 	Display        string
+	AddedAt        string
 }
 
 // An owner of a reservation the revocation journal brings back (R-REPO-061, R-AUTHZ-031): only when the restored database holds
-// its principal or its CI issuer, so a replay never fails on an identity deleted after the backup.
+// its principal or its CI issuer, so a replay never fails on an identity deleted after the backup. It is an owner since the act.
 func (q *Queries) ReplayInsertClaimOwner(ctx context.Context, arg ReplayInsertClaimOwnerParams) (int64, error) {
 	result, err := q.db.Exec(ctx, replayInsertClaimOwner,
 		arg.ID,
@@ -1114,6 +1115,35 @@ func (q *Queries) ReplayInsertClaimOwner(ctx context.Context, arg ReplayInsertCl
 		arg.CiIssuerID,
 		arg.CiRepositoryID,
 		arg.Display,
+		arg.AddedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const replayRetainClaimOwners = `-- name: ReplayRetainClaimOwners :execrows
+DELETE FROM namespace_claim_owners
+ WHERE repo_id = $1::bigint AND pattern = $2::text AND added_at <= $3::text::timestamptz
+   AND NOT coalesce(principal_id::text, ci_issuer_id::text || ':' || ci_repository_id) = ANY($4::text[])
+`
+
+type ReplayRetainClaimOwnersParams struct {
+	RepoID  int64
+	Pattern string
+	At      string
+	Owners  []string
+}
+
+// The owners of a reservation that a replayed entry does not name go; one added after the act stays (R-REPO-061, R-AUTHZ-031). An owner is
+// the identity namespace_claim_owners_unique keys it with.
+func (q *Queries) ReplayRetainClaimOwners(ctx context.Context, arg ReplayRetainClaimOwnersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, replayRetainClaimOwners,
+		arg.RepoID,
+		arg.Pattern,
+		arg.At,
+		arg.Owners,
 	)
 	if err != nil {
 		return 0, err

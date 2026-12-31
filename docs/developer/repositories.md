@@ -158,7 +158,8 @@ The replay ([journal_replay.go](../../internal/repository/journal_replay.go)) lo
 reads its stored document as a map and as `Settings`, applies the parts in the order of R-REPO-061, writes the document with
 `JournalRepositorySetConfig` (which raises `config_version` and `serving_version`) and tells `repo_config` and `authz`, and `claims` when pin rules
 or claims changed. The entry of a claims change also carries the reservations it created and the owners it removed from
-reservations (`claimsEntry.Reserved`, `OwnersRemoved`), which `claimReplay.reservations` re-applies. A part that fails closed calls `replayer.suspend`: it sets `disabled`, and a repository that is disabled
+reservations (`claimsEntry.Reserved`, `OwnersRemoved`), which `claimReplay.reservations` re-applies; `claimReplay.retain` takes from a reservation that is held already the owners the entry
+does not name, where `held.Event` does not find the act. A part that fails closed calls `replayer.suspend`: it sets `disabled`, and a repository that is disabled
 already stays as it is and reports nothing, which is what makes a second replay `already in effect`. The statements are in
 [journal_repository.sql](../../internal/meta/postgres/queries/journal_repository.sql). The restore commands build no job registry,
 so the rescan of a strengthened `vulnerabilities` member is written by `jobs.EnqueueTx` with the declared kind `vuln.RescanKind`,

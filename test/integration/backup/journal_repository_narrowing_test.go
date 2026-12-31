@@ -845,6 +845,56 @@ func TestR_REPO_061_AManualClaimThatReplacedAnAutomaticOneIsManualAgain(t *testi
 	secondPass(t, rst, store, w.tw.copied, 2)
 }
 
+// TestR_REPO_061_AReservationHeldByOthersLosesThem: an entry that made a pattern a reservation takes from the reservation the restored
+// database holds the owners the entry does not name; an owner added since stays, and an entry whose act the backup holds takes nobody.
+func TestR_REPO_061_AReservationHeldByOthersLosesThem(t *testing.T) {
+	w := newNarrowWorld(t)
+	w.create("local", "internal", "npm", `"local":{"autoClaim":false}`)
+	before, after, since := seedUser(w.src, "before"), seedUser(w.src, "after"), seedUser(w.src, "since")
+	reserve := func(pattern, owner string) {
+		w.src.exec("INSERT INTO namespace_claims (repo_id, pattern, source, scope, reserved) SELECT id, $1, 'manual', 'members', true FROM repositories WHERE key = 'internal'", pattern)
+		w.src.exec(`INSERT INTO namespace_claim_owners (id, repo_id, pattern, owner_kind, principal_id, display)
+			SELECT gen_random_uuid(), id, $1, 'principal', $2::uuid, 'before' FROM repositories WHERE key = 'internal'`, pattern, owner)
+	}
+	reserve("acme-*", before)
+	reserve("held-*", before)
+	reserve("same-*", before)
+	w.snapshot()
+	store := newMemStore()
+	entry := func(pattern, owner string) string {
+		return forged(t, store, "repository.claims_changed", map[string]any{
+			"repositoryId": fmt.Sprint(w.src.repoID("internal")), "key": "web/internal", "source": "manual", "added": []map[string]string{},
+			"reserved": []map[string]any{{"pattern": pattern, "owners": []map[string]string{{"principalId": strings.ToUpper(owner), "display": "owner"}}}},
+		})
+	}
+	changed, held, same := entry("acme-*", after), entry("held-*", after), entry("same-*", before)
+	w.src.close()
+
+	rst := w.tw.open(w.tw.restored)
+	rst.exec(`INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type)
+		VALUES ($1::uuid, now(), 'repository.claims_changed', 'administration', 'success', 'user')`, held)
+	rst.exec(`INSERT INTO namespace_claim_owners (id, repo_id, pattern, owner_kind, principal_id, display, added_at)
+		SELECT gen_random_uuid(), id, 'acme-*', 'principal', $1::uuid, 'since', now() + interval '1 minute' FROM repositories WHERE key = 'internal'`, since)
+	version := rst.number("SELECT claims_version FROM repositories WHERE key = 'internal'")
+	sum, _ := rst.replay(store, w.tw.copied, rst.changes)
+	for name, c := range map[string]struct {
+		id   string
+		want journal.Outcome
+	}{"other owners": {changed, journal.Applied}, "an act the backup holds": {held, journal.AlreadyInEffect}, "the same owner": {same, journal.AlreadyInEffect}} {
+		if got := outcomeOf(t, sum, c.id); got != c.want {
+			t.Errorf("%s: %s, want %s", name, got, c.want)
+		}
+	}
+	if got, want := rst.text(`SELECT string_agg(o.pattern || ':' || p.name, ',' ORDER BY o.pattern, p.name) FROM namespace_claim_owners o
+		JOIN principal p ON p.id = o.principal_id`), "acme-*:since,held-*:before,same-*:before"; got != want {
+		t.Errorf("owners = %s, want %s", got, want)
+	}
+	if rst.number("SELECT claims_version FROM repositories WHERE key = 'internal'") != version+1 {
+		t.Error("claims_version did not rise once")
+	}
+	secondPass(t, rst, store, w.tw.copied, 3)
+}
+
 // TestR_REPO_061_AnOverlappingManualClaimDisablesItsRepository: a manual claim created or widened after t is created or widened in the
 // restored database; when it overlaps a claim of another repository that is in effect together with it, its repository is disabled
 // (Q-REPO-250).

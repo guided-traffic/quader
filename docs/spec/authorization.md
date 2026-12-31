@@ -8454,7 +8454,7 @@ For generic repositories the owner chose (a) of #32-D2: they stay out (H-21).
 | Last owner deleted | `reserved` is a column, so the reservation stays closed; it may be written back with `[]` |
 | `packageOwnership: off` | A new reservation is refused there (422 `not_applicable`); switching ownership off warns `reservations_inert`, the reservations stay and may be written with the other claims |
 | The owners | Those of R-AUTHZ-018's table, resolved as R-AUTHZ-019 resolves an owner (`unknown`, `principal_not_allowed`, `outside_project`, `outside_repository`); at most 100 per reservation, a team being a group |
-| A restore | A reservation created and an owner removed are journaled with `repository.claims_changed` and re-applied (R-AUTHZ-031); a replay adds owners only to a claim that is no reservation in the restored database, and only owners whose principal or CI issuer it holds |
+| A restore | A reservation created and an owner removed are journaled with `repository.claims_changed` and re-applied (R-AUTHZ-031); a replay adds owners only to a claim that is no reservation in the restored database, and only owners whose principal or CI issuer it holds. A reservation the restored database holds loses the owners the entry of its creation does not name, unless they were added after that act or the database holds the act |
 | NuGet | A search result's `verified` is `true` for an ID claimed under a reservation that still covers it, the protocol's meaning ([formats/nuget.md](formats/nuget.md) R-NUGET-010) |
 | `GET …/owners` | Names the reservation that covers the name now |
 

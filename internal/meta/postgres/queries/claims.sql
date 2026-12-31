@@ -382,16 +382,23 @@ SELECT count(*)::bigint FROM namespace_claims WHERE repo_id = sqlc.arg(repo_id):
 
 -- name: ReplayInsertClaimOwner :execrows
 -- An owner of a reservation the revocation journal brings back (R-REPO-061, R-AUTHZ-031): only when the restored database holds
--- its principal or its CI issuer, so a replay never fails on an identity deleted after the backup.
-INSERT INTO namespace_claim_owners (id, repo_id, pattern, owner_kind, principal_id, ci_issuer_id, ci_repository_id, display)
+-- its principal or its CI issuer, so a replay never fails on an identity deleted after the backup. It is an owner since the act.
+INSERT INTO namespace_claim_owners (id, repo_id, pattern, owner_kind, principal_id, ci_issuer_id, ci_repository_id, display, added_at)
 SELECT sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(pattern)::text,
        CASE WHEN sqlc.arg(principal_id)::text = '' THEN 'ci_repository' ELSE 'principal' END,
        NULLIF(sqlc.arg(principal_id)::text, '')::uuid, NULLIF(sqlc.arg(ci_issuer_id)::text, '')::uuid,
-       NULLIF(sqlc.arg(ci_repository_id)::text, ''), sqlc.arg(display)::text
+       NULLIF(sqlc.arg(ci_repository_id)::text, ''), sqlc.arg(display)::text, sqlc.arg(added_at)::text::timestamptz
  WHERE (sqlc.arg(principal_id)::text <> '' AND EXISTS (SELECT 1 FROM principal WHERE id::text = sqlc.arg(principal_id)::text))
     OR (sqlc.arg(principal_id)::text = '' AND sqlc.arg(ci_repository_id)::text <> ''
         AND EXISTS (SELECT 1 FROM ci_issuers WHERE id::text = sqlc.arg(ci_issuer_id)::text))
 ON CONFLICT DO NOTHING;
+
+-- name: ReplayRetainClaimOwners :execrows
+-- The owners of a reservation that a replayed entry does not name go; one added after the act stays (R-REPO-061, R-AUTHZ-031). An owner is
+-- the identity namespace_claim_owners_unique keys it with.
+DELETE FROM namespace_claim_owners
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND pattern = sqlc.arg(pattern)::text AND added_at <= sqlc.arg(at)::text::timestamptz
+   AND NOT coalesce(principal_id::text, ci_issuer_id::text || ':' || ci_repository_id) = ANY(sqlc.arg(owners)::text[]);
 
 -- name: ReplayDeleteClaimOwner :execrows
 -- An owner the revocation journal took from a reservation, by its identity (R-REPO-061, R-AUTHZ-031).
