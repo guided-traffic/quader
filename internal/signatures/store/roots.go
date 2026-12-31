@@ -89,7 +89,7 @@ func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, 
 				Narrowed: narrowedTargets(root, npm),
 			}),
 		}
-		if entry := entryOf(r, root, npm, snapshotLetGo, letGo); entry != nil {
+		if entry := entryOf(r, kept.Root.Version, root, npm, snapshotLetGo, letGo); entry != nil {
 			ev.Journal = details(entry)
 		}
 		if err := s.o.Audit.RecordTx(ctx, tx, ev); err != nil {

@@ -24236,10 +24236,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-318 questions on [spec/signatures.md](spec/signatures.md).
+319 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 318 questions</summary>
+<summary>Q-SIG: 319 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24561,6 +24561,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-28270](spec/signatures.md#q-sig-28270--a-local-npm-documents-validator-names-the-identities-its-statement-read) | A local npm document's validator names the identities its statement read | Decided by the development agent | (a) The statement returns the listed identities with the rows, and the validator and the rendition's key hold them | — |
 | [Q-SIG-36110](spec/signatures.md#q-sig-36110--a-check-that-failed-is-a-state-of-its-own-without-a-badge) | A check that failed is a state of its own, without a badge | Decided by the development agent on 2026-12-28 (package GAP-70) | (a) The state `check_failed`, in words, without a badge | — |
 | [Q-SIG-45710](spec/signatures.md#q-sig-45710--a-refresh-ends-a-restores-hold-only-where-it-reaches-the-held-version) | A refresh ends a restore's hold only where it reaches the held version | Decided by the development agent | — | — |
+| [Q-SIG-45720](spec/signatures.md#q-sig-45720--a-replay-knows-by-the-roots-number-whether-a-change-of-keys-is-behind-it) | A replay knows by the root's number whether a change of keys is behind it | Decided by the development agent | (a) The snapshot in use verifies under a root at least as new as the entry's | — |
 
 </details>
 

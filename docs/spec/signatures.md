@@ -2168,8 +2168,9 @@ other content, a restriction set, tightened or changed, an earlier expiry, anoth
 either side.
 
 **A refresh of the public root is journaled** when the stored root or npm's keys lost or changed an entry (R-SIG-066), or when it let a kept
-version go (R-SIG-017). The entry holds the TUF version, `letGo` (the kept snapshot verified no more under the root the refresh verified,
-whatever its number), and for each of the two documents its SHA-256 and whether it was narrowed; no document and no key.
+version go (R-SIG-017). The entry holds the TUF version, the version of the newest TUF root the refresh verified or knew kept, `letGo` (the kept
+snapshot verified no more under that root, whatever its number), and for each of the two documents its SHA-256 and whether it was narrowed;
+no document and no key.
 
 The actor of the job's and the task's events is `system:signatures`; of the Helm anchors `system:configuration`; of the two Ansible events
 the caller of the operation; of `signature.attestation_refused` the uploader (PY-P5). The two Ansible events are the format's (`internal/audit/events_ansible.go`) and built with stage 1's package 3
@@ -2298,8 +2299,10 @@ Priority: **P1** · Covers: quader-only
   | holds the document already | `already in effect`; the hold takes a later entry's version |
   | any, and the refresh let a kept version go without narrowing a document | `already in effect`, with a note that says so |
 
-  After a refresh that let the kept snapshot go the numbers before and after it do not order (Q-SIG-4040): then only the same document or a
-  release built later counts as reached (`roots_let_go_at`).
+  After a refresh that let the kept snapshot go the numbers before and after it do not order (Q-SIG-4040). An entry with `letGo` is compared
+  by its number where the snapshot in use verifies under a root at least as new as the entry's
+  ([Q-SIG-45720](#q-sig-45720--a-replay-knows-by-the-roots-number-whether-a-change-of-keys-is-behind-it)); else it holds until a refresh lets the restored version go itself (`roots_let_go_at`), and
+  only the same document or a release built later counts as reached.
 
   **What ends a hold** ([Q-SIG-45710](#q-sig-45710--a-refresh-ends-a-restores-hold-only-where-it-reaches-the-held-version)):
 
@@ -2309,9 +2312,8 @@ Priority: **P1** · Covers: quader-only
   | `quader migrate` of a release | the version in use reaches the one held for, each document by itself; with `roots_let_go_at` the release was also built after that refresh. One built before that lets the restored snapshot go clears `roots_let_go_at` and leaves the versions, which order from then on |
 
   Any other refresh fails like a step back: it stores nothing, the hold stays, and **Last failure** names both versions, or that the
-  repository still serves metadata of before the change of its keys. Where the replay ran after a release that already knew newer keys of the
-  update repository, no refresh ends the hold: a release built after the refresh that the replay's line names does. What a number does not
-  say is [H-5219](../security/artifact-signatures.md#h-5219--after-two-changes-of-the-snapshots-keys-a-refreshs-number-does-not-say-that-it-reached-a-restores-hold).
+  repository still serves metadata of before the change of its keys. What a number does not say is
+  [H-5219](../security/artifact-signatures.md#h-5219--after-two-changes-of-the-snapshots-keys-a-refreshs-number-does-not-say-that-it-reached-a-restores-hold).
 
   A release's migration records no entry: what a release took away is held by no replay
   ([H-1170](../security/artifact-signatures.md#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot)).
@@ -2338,11 +2340,12 @@ installation, keeps the three and recomputes the trust rows; a block recorded af
 writer and the replay agree (`TestR_SIG_041_TheWriterAndTheReplayAgree`); the cut knows every member of the material
 (`TestR_SIG_041_TheCutKnowsEveryMemberOfTheMaterial`). Integration (area `backup`, `TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore`,
 under a second): the replay's writes into a restored database with their epochs. The held root: unit
-(`TestR_SIG_041_WhatTheReplayHoldsOfAJournaledRefresh`, `TestR_SIG_041_WhichRefreshEndsAHold`, `TestR_SIG_039_WhatARefreshJournals`,
-`TestR_SIG_017_WhatAReleaseEndsOfAHold`, `TestR_SIG_041_ARefusalSaysThatThePublicRootIsOutOfUse`,
-milliseconds); integration (area `signatures`, `TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed`, about 1 s): what a refresh journals, the
+(`TestR_SIG_041_WhatTheReplayHoldsOfAJournaledRefresh`, `TestR_SIG_041_AHoldTakesTheNumbersOfAfterAChangeOfKeys`,
+`TestR_SIG_041_WhichRefreshEndsAHold`, `TestR_SIG_039_WhatARefreshJournals`, `TestR_SIG_017_WhatAReleaseEndsOfAHold`,
+`TestR_SIG_041_ARefusalSaysThatThePublicRootIsOutOfUse`, milliseconds); integration (area `signatures`, `TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed`, about 1 s): what a refresh journals, the
 hold over the backup's documents, and its end by a refresh and by a release; `TestR_SIG_041_AHoldAfterAChangeOfTheSnapshotsKeys`: its end
-where the numbers do not order.
+where the numbers do not order; `TestR_SIG_041_AReplayAfterRefreshesThatPassedAChangeOfKeys`: a replay over a database that has passed the
+entry's change of keys.
 
 ### R-SIG-042 · The tests and what they cost
 Priority: **P1** · Covers: quader-only
@@ -9469,7 +9472,8 @@ kept document's expiry does not; a document that does not read keeps its version
 the protocol wants it. The release's own versions follow the same rule, and so does the choice between its documents and the stored ones
 (`Snapshot.Compare`), judged under the newest root known, the kept one included: judged under the release's root alone, an upgrade could
 turn back what a newer root had signed. A release whose targets metadata or npm role is older than a kept one that verifies replaces
-nothing. The version let go stands in the audit event. An installation without a kept snapshot is held to the release's version until its
+nothing. The version let go stands in the audit event; how a restore's replay reads it is
+[Q-SIG-45720](#q-sig-45720--a-replay-knows-by-the-roots-number-whether-a-change-of-keys-is-behind-it). An installation without a kept snapshot is held to the release's version until its
 next refresh. Gap:
 [H-5089](../security/artifact-signatures.md#h-5089--after-a-partial-change-of-a-roles-keys-its-version-is-held-by-the-snapshots-signature-alone-until-the-next-refresh).
 **Applied in the spec:** R-SIG-017, R-SIG-039. Code: `Floors` and `Compare` of [rollback.go](../../internal/signatures/shipped/rollback.go),
@@ -9999,6 +10003,27 @@ lags does not bring the root back into use after a restore; **Last failure** say
 
 **Applied in the spec:** R-SIG-017, R-SIG-039, R-SIG-041. Code: [roots_hold.go](../../internal/signatures/store/roots_hold.go) `reachedBy`,
 `afterRelease`, `entryOf`; [roots.go](../../internal/signatures/store/roots.go), [rollback.go](../../internal/signatures/shipped/rollback.go).
+
+### Q-SIG-45720 · A replay knows by the root's number whether a change of keys is behind it
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: the snapshot's numbers do not order across a change of its keys (Q-SIG-4040). A database can have passed the change an entry
+journaled: by a release that knew the newer keys, or by refreshes of its own where the replay runs later. The TUF root names the snapshot's
+keys, and the number of a root always rises.
+
+| How the replay knows that a database has passed the change | For | Against |
+|---|---|---|
+| (a) The snapshot in use verifies under a root at least as new as the entry's (chosen) | Asks what the hold is about: that snapshot is signed by keys of after the change | One member more in the entry |
+| (b) The root's number alone | Shorter | A newer root can be known while an older snapshot is in use |
+| (c) Only a release built later ends such a hold | Nothing to build | No act of an operator ends it |
+
+**Choice:** (a). Then the entry's number decides: reached is `already in effect`, else the document is held for the version, without
+`roots_let_go_at`. A hold an earlier entry set takes the number of the entry of the change, because the numbers start again there. An entry
+of a change of keys the database has not passed is remembered also where it changed neither document, so that no later entry is compared by
+its number. The hold gets no column. **Applied in the spec:** R-SIG-039, R-SIG-041. Code:
+[roots_hold.go](../../internal/signatures/store/roots_hold.go) `decideRoots`, `passed`;
+[rollback.go](../../internal/signatures/shipped/rollback.go) `SnapshotRoot`.
 
 ### Q-SIG-8750 · A Sigstore signature is verified with the hash its signer used
 

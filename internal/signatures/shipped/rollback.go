@@ -247,6 +247,15 @@ func NewestRoot(kept []byte) []byte {
 	return newest
 }
 
+// SnapshotRoot answers the version of the newest root known beside the kept one ([NewestRoot]), and whether snapshot carries the signatures
+// that root asks for. Unlike a floor, a document that does not read verifies nothing.
+func SnapshotRoot(kept, snapshot []byte) (version int64, verified bool) {
+	root := NewestRoot(kept)
+	by := rootDelegator(root)
+	m, err := metadata.Snapshot().FromBytes(snapshot)
+	return versionOf(root), err == nil && by != nil && by.VerifyDelegate(metadata.SNAPSHOT, m) == nil
+}
+
 // shippedMetadata is the newest metadata of a role in data/tuf, whose files are named <version>.<role>.json.
 func shippedMetadata(role string) Metadata {
 	entries, err := fs.ReadDir(data, dataTUF)

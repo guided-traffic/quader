@@ -10950,3 +10950,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `signatures` | `TestR_SIG_041_AHoldAfterAChangeOfTheSnapshotsKeys`, in process without a replica; two refused refreshes in the test beside it | 0.5 s with its database | an update repository in memory, about 30 KB | the shard of `signatures`: about 0.5 s |
 
 No client and no end-to-end case. With 25 formats the same.
+
+## 633. What the TUF root's number in a refresh's journal entry adds (SRF-TRUSTROOTNUMBER-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/store` | seven cases more of `TestR_SIG_041_WhatTheReplayHoldsOfAJournaledRefresh`, `TestR_SIG_041_AHoldTakesTheNumbersOfAfterAChangeOfKeys` | under 0.01 s | literals | none measurable |
+| Integration, `signatures` | `TestR_SIG_041_AReplayAfterRefreshesThatPassedAChangeOfKeys`, in process without a replica | 0.5 s with its database | an update repository in memory, about 40 KB | the shard of `signatures`: about 0.5 s |
+
+No client and no end-to-end case. With 25 formats the same.

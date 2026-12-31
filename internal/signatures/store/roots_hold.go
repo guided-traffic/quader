@@ -30,9 +30,12 @@ var TrustRootKind = jobs.DeclareKind(KindTrustRoot, jobs.KindSpec{Queue: QueueSi
 
 // TrustRootEntry is the journal entry of signature.trust_root.updated: the TUF version a refresh stored, the digests of the two documents
 // and which of them know less than the ones before, and whether the refresh let the kept snapshot go, whatever its number: the numbers of
-// before and after a change of the snapshot's keys do not order (Q-SIG-4040, Q-SIG-45710).
+// before and after a change of the snapshot's keys do not order (Q-SIG-4040, Q-SIG-45710). RootVersion is the version of the newest TUF root
+// the refresh verified or knew kept: the root names the snapshot's keys, so a snapshot that verifies under one as new is of after the
+// change (Q-SIG-45720).
 type TrustRootEntry struct {
 	TUFVersion  int64         `json:"tufVersion"`
+	RootVersion int64         `json:"rootVersion"`
 	TrustedRoot TrustRootFile `json:"trustedRoot"`
 	NPMKeys     TrustRootFile `json:"npmKeys"`
 	LetGo       bool          `json:"letGo"`
@@ -45,13 +48,14 @@ type TrustRootFile struct {
 }
 
 // entryOf is the journal entry of a stored refresh that narrowed the root or npm's keys, let the kept snapshot go or, as its event lists,
-// a version of any role; nil for one that took nothing away.
-func entryOf(r shipped.Refreshed, root, npm, snapshotLetGo bool, letGo []shipped.LetGo) *TrustRootEntry {
+// a version of any role; nil for one that took nothing away. keptRoot is the version of the TUF root kept before it.
+func entryOf(r shipped.Refreshed, keptRoot int64, root, npm, snapshotLetGo bool, letGo []shipped.LetGo) *TrustRootEntry {
 	if !root && !npm && !snapshotLetGo && len(letGo) == 0 {
 		return nil
 	}
 	return &TrustRootEntry{
-		TUFVersion: r.TUFVersion, TrustedRoot: trustRootFile(r.TrustedRoot, root), NPMKeys: trustRootFile(r.NPMKeys, npm), LetGo: snapshotLetGo,
+		TUFVersion: r.TUFVersion, RootVersion: max(r.Root.Version, keptRoot), LetGo: snapshotLetGo,
+		TrustedRoot: trustRootFile(r.TrustedRoot, root), NPMKeys: trustRootFile(r.NPMKeys, npm),
 	}
 }
 
@@ -80,26 +84,38 @@ func (h rootsHold) reachedBy(version int64, letGo bool) bool {
 }
 
 // rootsInUse are the documents a database uses: their digests, their TUF version, and when the release was built whose documents they are,
-// zero for a refresh's.
+// zero for a refresh's; and the version of the newest TUF root the database knows, with whether the snapshot of those documents verifies
+// under it.
 type rootsInUse struct {
-	root, npm string
-	version   int64
-	built     time.Time
+	root, npm   string
+	version     int64
+	built       time.Time
+	rootVersion int64
+	verified    bool
+}
+
+// passed reports whether the documents in use are of after every change of the snapshot's keys an entry knew. An entry without a root's
+// version says nothing of it.
+func (u rootsInUse) passed(e TrustRootEntry) bool {
+	return u.verified && e.RootVersion > 0 && u.rootVersion >= e.RootVersion
 }
 
 // usedRoots answers what the stored rows and a release make of the documents in use (storedInUse).
 func usedRoots(have map[string]StoredRoot, rel shipped.Snapshot) rootsInUse {
-	if !storedInUse(have, rel) {
-		return rootsInUse{
-			root: trustRootFile(rel.TrustedRoot, false).SHA256, npm: trustRootFile(rel.NPMKeys, false).SHA256,
-			version: rel.TUFVersion, built: rel.BuiltAt,
-		}
-	}
-	return rootsInUse{
+	kept := rolesKept(have)
+	out, snapshot := rootsInUse{
 		root:    trustRootFile(have[shipped.TargetTrustedRoot].Document, false).SHA256,
 		npm:     trustRootFile(have[shipped.TargetNPMKeys].Document, false).SHA256,
 		version: targetsVersion(have),
+	}, kept.Snapshot.Document
+	if !storedInUse(have, rel) {
+		out, snapshot = rootsInUse{
+			root: trustRootFile(rel.TrustedRoot, false).SHA256, npm: trustRootFile(rel.NPMKeys, false).SHA256,
+			version: rel.TUFVersion, built: rel.BuiltAt,
+		}, rel.Metadata.Snapshot.Document
 	}
+	out.rootVersion, out.verified = shipped.SnapshotRoot(kept.Root.Document, snapshot)
+	return out
 }
 
 // rootsReplay is what the replay makes of an entry: the hold afterwards, whether it differs, and the outcome of each document, "" for one
@@ -112,16 +128,19 @@ type rootsReplay struct {
 
 // decideRoots replays the entry of a refresh, which ran at the time at, over the documents in use and the hold before it. A document the
 // refresh narrowed is held unless the state in use is the entry's or a later one: the same bytes, a release built after the refresh, or a
-// version that reaches the entry's, which a number says only while no refresh between the two let the kept snapshot go. A hold that is there
-// is raised to a later entry's version and never ended. A refresh that let the snapshot go is remembered also when it narrowed nothing.
+// version that reaches the entry's, which a number says only while no refresh between the two let the kept snapshot go, or where the
+// documents in use have passed that change of keys (Q-SIG-45720). A hold that is there is raised to a later entry's version, takes the
+// version of one whose numbers start again, and is never ended. A refresh that let the snapshot go is remembered, also when it narrowed
+// nothing, unless the documents in use have passed it.
 func decideRoots(e TrustRootEntry, at time.Time, use rootsInUse, held rootsHold) rootsReplay {
 	at = at.UTC().Truncate(time.Microsecond) // as the database keeps it, so that a second pass finds its own hold
 	hold := held
 	later := at.After(held.letGo) // of an entry the hold does not know yet
-	newer := use.built.After(at)
-	same := e.TrustedRoot.SHA256 == use.root && e.NPMKeys.SHA256 == use.npm
-	if e.LetGo && later && !newer && !same {
-		hold.letGo = at
+	newer, passed := use.built.After(at), use.passed(e)
+	if e.LetGo && later && !newer {
+		if !passed {
+			hold.letGo = at
+		}
 		if hold.root > 0 {
 			hold.root = e.TUFVersion
 		}
@@ -129,7 +148,7 @@ func decideRoots(e TrustRootEntry, at time.Time, use rootsInUse, held rootsHold)
 			hold.npm = e.TUFVersion
 		}
 	}
-	ordered := !e.LetGo && (held.letGo.IsZero() || !later)
+	ordered := e.LetGo && passed || !e.LetGo && (held.letGo.IsZero() || !later)
 	reached := newer || ordered && use.version >= e.TUFVersion
 	one := func(f TrustRootFile, inUse string, version *int64) journal.Outcome {
 		switch {

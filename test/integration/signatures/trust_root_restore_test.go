@@ -251,9 +251,9 @@ func TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed(t *testing.T) {
 
 // TestR_SIG_041_AHoldAfterAChangeOfTheSnapshotsKeys: a hold for a refresh that let the kept snapshot go ends with a refresh that lets the
 // restored one go too and reaches the version, not with one that still serves the metadata of before, whatever its number. A release
-// that lets the restored snapshot go leaves the held version and clears the let-go, so that a refresh that reaches the version ends the hold;
-// where the replay runs after such a release, only a release built later does (R-SIG-041, Q-SIG-45710). Integration in process, about a
-// second, an update repository in memory with documents of a few KB.
+// that lets the restored snapshot go leaves the held version and clears the let-go, so that a refresh that reaches the version ends the
+// hold; so it is where the replay runs after such a release, whose root is as new as the entry's (R-SIG-041, Q-SIG-45710, Q-SIG-45720).
+// Integration in process, about a second, an update repository in memory with documents of a few KB.
 func TestR_SIG_041_AHoldAfterAChangeOfTheSnapshotsKeys(t *testing.T) {
 	e, rel, floor := newRootsEnv(t), shipped.Release(), shipped.ReleaseVersions()
 	noLog := dropFirst(t, rel.TrustedRoot, "tlogs")
@@ -293,10 +293,21 @@ func TestR_SIG_041_AHoldAfterAChangeOfTheSnapshotsKeys(t *testing.T) {
 	if len(journaled) != 1 {
 		t.Fatalf("%d refreshes journaled, want one", len(journaled))
 	}
+	// The entry of a refresh under a root newer than every one the restored installation and its release know.
+	var entry sigstore.TrustRootEntry
+	if err := json.Unmarshal(journaled[0].Entry, &entry); err != nil || entry.RootVersion != after.Root.Version {
+		t.Fatalf("the entry names the root %d, want %d, %v", entry.RootVersion, after.Root.Version, err)
+	}
+	entry.RootVersion = rel.Metadata.Root.Version + 1
+	unknown := journaled[0]
+	var err error
+	if unknown.Entry, err = json.Marshal(entry); err != nil {
+		t.Fatal(err)
+	}
 	restored := func() {
 		t.Helper()
 		e.restore()
-		if got, want := e.replay(journaled[0]), "public Sigstore root: suspended\n"; got != want {
+		if got, want := e.replay(unknown), "public Sigstore root: suspended\n"; got != want {
 			t.Fatalf("the replay: %q, want %q", got, want)
 		}
 		wantHold("the replay", held)
@@ -319,11 +330,65 @@ func TestR_SIG_041_AHoldAfterAChangeOfTheSnapshotsKeys(t *testing.T) {
 	e.restore()
 	e.migrate(rel)
 	e.replay(journaled[0])
-	wantHold("the replay over the release's documents", held)
-	e.refused(refreshOf(noLog, rel.NPMKeys, version), version)
-	later := rel
-	later.TrustedRoot, later.TUFVersion, later.BuiltAt = noLog, version, time.Now().Add(time.Hour)
-	e.migrate(later)
-	wantHold("a release built later", free)
+	wantHold("the replay over the release's documents", fmt.Sprintf("%d 0 false", version))
+	e.refused(refreshOf(rel.TrustedRoot, rel.NPMKeys, version-1), version)
+	e.refresh(refreshOf(noLog, rel.NPMKeys, version), true)
+	wantHold("the refresh that reached the version", free)
+	e.inUse(noLog, true)
+}
+
+// TestR_SIG_041_AReplayAfterRefreshesThatPassedAChangeOfKeys: a refresh that let the kept snapshot go is replayed over a database whose own
+// refreshes have passed the same change of keys: one that reached the entry's version is left as it is, one below it is held for the
+// version, and the next refresh that reaches it ends the hold (R-SIG-041, Q-SIG-45720). Integration in process, about a second, an update
+// repository in memory with documents of a few KB, whose root is newer than the release's.
+func TestR_SIG_041_AReplayAfterRefreshesThatPassedAChangeOfKeys(t *testing.T) {
+	e, rel, floor := newRootsEnv(t), shipped.Release(), shipped.ReleaseVersions()
+	noLog, added := dropFirst(t, rel.TrustedRoot, "tlogs"), tuftest.TrustedRoot(t, "added later")
+	targets := func(root []byte) map[string][]byte {
+		return map[string][]byte{shipped.TargetTrustedRoot: root, shipped.TargetNPMKeys: rel.NPMKeys}
+	}
+	repo := tuftest.New(t, targets(rel.TrustedRoot))
+	repo.Delegate()
+	start := repo.Root()
+	for range rel.Metadata.Root.Version {
+		start = repo.RotateOnlineKey()
+	}
+	fetch := func(root []byte, snapshot int64) shipped.Refreshed {
+		t.Helper()
+		repo.PublishAt(targets(root), tuftest.Versions{Snapshot: snapshot, Targets: 1, NPMRole: 1})
+		r, err := shipped.Refresh(context.Background(), shipped.RefreshOptions{URL: repo.URL, Client: repo.Client(), Root: start})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	e.migrate(rel)
+	e.refresh(fetch(rel.TrustedRoot, floor.Snapshot+900), true)
+	e.backup()
+	repo.RotateOnlineKey()
+	e.refresh(fetch(noLog, 5), true)
+	journaled := e.entries()
+	if len(journaled) != 2 {
+		t.Fatalf("%d refreshes journaled, want the first, which let the release's snapshot go, and the second", len(journaled))
+	}
+	entry := journaled[1]
+
+	e.restore()
+	e.refresh(fetch(added, 6), true)
+	before := e.state()
+	if got, want := e.replay(entry), "public Sigstore root: already in effect\n"; got != want || e.hold() != "0 0 false" || e.state() != before {
+		t.Fatalf("the replay over a later state: %q, the hold %s, %s, was %s", got, e.hold(), e.state(), before)
+	}
+	e.inUse(added, true)
+
+	e.restore()
+	e.refresh(fetch(rel.TrustedRoot, 4), true)
+	if got, want := e.replay(entry), "public Sigstore root: suspended\n"; got != want || e.hold() != "5 0 false" {
+		t.Fatalf("the replay over a state between the change of keys and the entry: %q, the hold %s", got, e.hold())
+	}
+	e.refresh(fetch(noLog, 5), true)
+	if e.hold() != "0 0 false" {
+		t.Fatalf("the refresh that reached the version left the hold %s", e.hold())
+	}
 	e.inUse(noLog, true)
 }
