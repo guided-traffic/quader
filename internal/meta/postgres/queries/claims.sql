@@ -282,7 +282,8 @@ SELECT repo_id, pattern, source, scope, reserved
 -- of a wildcard claim. The evaluation applies the claim rule itself, so a name the prefix takes and a "*" stops short of costs an
 -- evaluation and changes nothing. One already queued takes a new enqueue time, as VulnPendingAdd does. Every name and every prefix is
 -- one range of the index vuln_affected_name: the database orders text by its bytes (Q-HA-510), so the names with a prefix lie between
--- it and it followed by the last character there is. The OFFSET 0 keeps the planner from comparing every pattern with every name.
+-- it and it followed by the last character there is. The OFFSET 0 keeps the planner from comparing every pattern with every name. The
+-- rows are taken in the order of the identifiers, so that two changes of claims that queue the same advisories take them in one order.
 INSERT INTO vuln_pending_evaluation (ecosystem, advisory_id, enqueued_at)
 SELECT sqlc.arg(ecosystem)::text, d.advisory_id, clock_timestamp()
   FROM (SELECT h.advisory_id
@@ -295,7 +296,17 @@ SELECT sqlc.arg(ecosystem)::text, d.advisory_id, clock_timestamp()
          CROSS JOIN LATERAL (SELECT a.advisory_id FROM vuln_affected a
                               WHERE a.ecosystem = sqlc.arg(ecosystem)::text
                                 AND a.name >= p.prefix AND a.name < p.prefix || chr(1114111) OFFSET 0) h) d
+ ORDER BY d.advisory_id
 ON CONFLICT (ecosystem, advisory_id) DO UPDATE SET enqueued_at = clock_timestamp();
+
+-- name: OtherLocalStoresName :one
+-- Whether another local repository of the format stores a package of the name: one probe of the index packages_name, in the pre-commit
+-- step that writes an automatic claim of the name (R-VULN-010, Q-VULN-401).
+SELECT EXISTS (
+    SELECT 1 FROM packages p
+      JOIN repositories r ON r.id = p.repo_id
+     WHERE p.name = sqlc.arg(name)::text AND p.repo_id <> sqlc.arg(repo_id)::bigint
+       AND r.format = sqlc.arg(format)::text AND r.class = 'local' AND r.lifecycle = 'active')::boolean;
 
 -- name: ClaimPatternsOf :many
 -- The distinct patterns of the repositories' claims of the scopes: the names a change of where the claims are in effect queues for the

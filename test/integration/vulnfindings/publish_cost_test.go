@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -52,13 +53,18 @@ func evaluationTrips(c testenv.RequestCost) [][]string {
 // the two shapes the performance run measures as V-4 (Q-VULN-382): the first publish of a name the advisory data holds, which the
 // publish's own claim makes internal and whose advisory is recorded as a claimed-name match, and the next version of a stored
 // package. It is counted in the replica for the publish request itself. A second round trip is what a loaded host multiplies; the time
-// is the nightly's (perf/vuln), read from the duration histogram, which observes each evaluation once. Data: two advisories, three
-// versions; about 3 s with its two replicas.
+// is the nightly's (perf/vuln), read from the duration histogram, which observes each evaluation once. The claim of a first publish into a
+// member of a virtual repository costs one read more, whether another local repository stores the name, and no job where none does
+// (Q-VULN-401). Data: three advisories, four versions; about 3 s with its two replicas.
 func TestR_VULN_028_TheEvaluationCostsAPublishOneRoundTrip(t *testing.T) {
-	const first, stored = "quader-test-cost-first", "quader-test-cost-stored"
-	e := newEnv(t)
+	const first, stored, member = "quader-test-cost-first", "quader-test-cost-stored", "quader-test-cost-member"
+	e := newEnvSeeded(t, func(st *testenv.Stack) {
+		st.Repository("npm-member", "local", "npm", `{}`)
+		st.Repository("npm-all", "virtual", "npm", `{}`)
+		st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id) SELECT v.id, 0, m.id FROM repositories v, repositories m WHERE v.key = 'npm-all' AND m.key = 'npm-member'`)
+	}, "all")
 	e.setComplete("npm", true)
-	for id, name := range map[string]string{"GHSA-cost-first": first, "GHSA-cost-stored": stored} {
+	for id, name := range map[string]string{"GHSA-cost-first": first, "GHSA-cost-stored": stored, "GHSA-cost-member": member} {
 		e.addAdvisory("npm", id, "", "vulnerability", "high")
 		e.addAffected("npm", id, 0, name, "[]", []string{"1.0.0"}, false, nil)
 	}
@@ -69,20 +75,26 @@ func TestR_VULN_028_TheEvaluationCostsAPublishOneRoundTrip(t *testing.T) {
 	defer rt.Count(false)
 
 	for _, tc := range []struct {
-		why, name string
-		matches   int64
+		why, repo, name string
+		matches         int64
+		reach           int
 	}{
-		{"the first publish of a name the data holds", first, 1},
-		{"the next version of a stored package", stored, 0},
+		{"the first publish of a name the data holds", "npm-local", first, 1, 0},
+		{"the next version of a stored package", "npm-local", stored, 0, 0},
+		{"the first publish into a member of a virtual repository", "npm-member", member, 1, 1},
 	} {
-		a := e.st.Do(web, "PUT", pubPath("npm-local", tc.name), e.adm, body(t, pkg{Name: tc.name, Version: "1.20.0"}))
+		a := e.st.Do(web, "PUT", pubPath(tc.repo, tc.name), e.adm, body(t, pkg{Name: tc.name, Version: "1.20.0"}))
 		if a.Status != 201 {
 			t.Fatalf("%s: %d %s", tc.why, a.Status, a.Body)
 		}
 		if got := e.st.Number(`SELECT count(*) FROM vuln_claimed_match WHERE name = $1`, tc.name); got != tc.matches {
 			t.Errorf("%s: %d claimed-name matches, want %d", tc.why, got, tc.matches)
 		}
-		trips := evaluationTrips(rt.Of(a.Header.Get("X-Request-Id")))
+		cost := rt.Of(a.Header.Get("X-Request-Id"))
+		if got := cost.Statements()["OtherLocalStoresName"]; got != tc.reach {
+			t.Errorf("%s: %d reads of who else stores the name, want %d", tc.why, got, tc.reach)
+		}
+		trips := evaluationTrips(cost)
 		if len(trips) != 1 {
 			t.Errorf("%s: the evaluation took %d round trips, want 1: %q", tc.why, len(trips), trips)
 			continue
@@ -94,7 +106,10 @@ func TestR_VULN_028_TheEvaluationCostsAPublishOneRoundTrip(t *testing.T) {
 		}
 	}
 	const observed = `quader_vuln_evaluation_duration_seconds_count{trigger="publish"}`
-	if got := testenv.MetricValue(web.Metrics(t), observed); got != 2 {
-		t.Errorf("%s is %.0f after two publishes, want 2", observed, got)
+	if got := testenv.MetricValue(web.Metrics(t), observed); got != 3 {
+		t.Errorf("%s is %.0f after three publishes, want 3", observed, got)
+	}
+	if got := e.st.Number(`SELECT count(*) FROM job WHERE kind = $1`, vuln.KindClaimedNames); got != 0 {
+		t.Errorf("%d jobs queue the name of a claim that covers no stored package elsewhere, want none", got)
 	}
 }

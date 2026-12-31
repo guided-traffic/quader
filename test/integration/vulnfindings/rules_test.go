@@ -187,6 +187,45 @@ func TestR_VULN_010_AClaimInASharedVirtualRepositoryHidesTheFindingUntilItIsLeft
 	status("once npm-pair is deleted", "1.0.0", "needs_triage")
 }
 
+// R-VULN-010, R-REPO-023: the claim that a first publish sets evaluates its name again in the local repositories it now covers, as a claim
+// set by hand does: the finding of the repository that shares a virtual repository with the claiming one resolves, that of a repository
+// that shares none stays. Data: one advisory row, two version rows and one publish of bytes; about 1 s, two evaluations.
+func TestR_VULN_010_AFirstPublishsClaimEvaluatesTheNameInTheOtherMembers(t *testing.T) {
+	e := newEnvSeeded(t, func(st *testenv.Stack) {
+		st.Repository("npm-alone", "local", "npm", `{"local":{"autoClaim":false}}`)
+	}, "all")
+	e.setComplete("npm", true)
+	e.addVersion("npm-noclaim", "acme-lib", "1.0.0")
+	e.addVersion("npm-alone", "acme-lib", "1.0.0")
+	e.addAdvisory("npm", "MAL-2026-1253", "", "malicious", "critical")
+	e.addAffected("npm", "MAL-2026-1253", 0, "acme-lib", everyVersionRange, nil, true, nil)
+	virtual := map[string]any{"key": "npm-all", "class": "virtual", "format": "npm", "virtual": map[string]any{"members": []string{"npm-local", "npm-noclaim"}}}
+	if a := e.st.Do(e.rep, "POST", "/api/v1/projects/it/repositories", e.adm, virtual); a.Status != 201 {
+		t.Fatalf("create npm-all: %d %s", a.Status, a.Body)
+	}
+	e.queue("npm", "MAL-2026-1253")
+	e.evaluate()
+	for _, repo := range []string{"npm-noclaim", "npm-alone"} {
+		if got := e.status(repo, "acme-lib", "1.0.0"); got != "needs_triage" {
+			t.Fatalf("before the first publish the finding in %s is %q, want needs_triage", repo, got)
+		}
+	}
+
+	e.publish("npm-local", "acme-lib", "2.0.0")
+	testenv.WaitFor(t, "the first publish's claim to queue the advisory of its name", 10*time.Second, func() bool {
+		return e.pending("MAL-2026-1253") == 1
+	})
+	e.evaluateQueued("MAL-2026-1253")
+	for repo, want := range map[string]string{"npm-noclaim": "resolved", "npm-alone": "needs_triage"} {
+		if got := e.status(repo, "acme-lib", "1.0.0"); got != want {
+			t.Errorf("after the first publish the finding in %s is %q, want %q", repo, got, want)
+		}
+	}
+	if got := e.st.Text(`SELECT f.resolved_reason FROM vuln_finding f JOIN repositories r ON r.id = f.repo_id WHERE r.key = 'npm-noclaim'`); got != "no_longer_affected" {
+		t.Errorf("the finding resolved as %q, want no_longer_affected", got)
+	}
+}
+
 // R-VULN-010, R-REPO-023: what else ends or begins the reach of a claim evaluates its names again: its scope, from members to global,
 // which is in effect in every local repository of the format; the holder's matchPublicAdvisories, whose claims make no name internal
 // with always; and the deletion of the holder. Data: one advisory row, one version row; about 4 s, one evaluation per change.

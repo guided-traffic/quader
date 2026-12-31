@@ -24,6 +24,9 @@ const (
 	// KindEvaluate works off the changed advisories and the requested full evaluations (work package B): queue
 	// default, dedup key DedupEvaluate, coalesce (work is read from tables, Q-VULN-18).
 	KindEvaluate = "vuln-evaluate"
+	// KindClaimedNames queues for the evaluation the advisories of the names whose automatic claims a first publish set, once the publish
+	// committed (Q-VULN-401): queue default, dedup key ClaimedNamesKey, exclusive. The repository service handles it.
+	KindClaimedNames = "vuln-claimed-names"
 	// KindRescan evaluates one repository (work package B): queue default, dedup key RescanKey(id), coalesce (a change that arrives
 	// during a run waits as the one job behind it, Q-VULN-18).
 	KindRescan = "vuln-rescan"
@@ -61,6 +64,12 @@ const (
 
 // RescanKey is the dedup key of the rescan of one repository, "vuln-rescan:<repository id>" (R-VULN-011).
 func RescanKey(repoID int64) string { return KindRescan + ":" + strconv.FormatInt(repoID, 10) }
+
+// ClaimedNamesKey is the dedup key of the job of one first publish, "vuln-claimed-names:<repository id>:<claims version>": the version its
+// claims raised the repository's claims to, which no other transaction raises them to.
+func ClaimedNamesKey(repoID, claimsVersion int64) string {
+	return KindClaimedNames + ":" + strconv.FormatInt(repoID, 10) + ":" + strconv.FormatInt(claimsVersion, 10)
+}
 
 // RescanKind is the kind KindRescan: queue default, coalesce, the default ten attempts. The application registers it with the handler
 // (internal/app/wire_vuln_eval.go), and a replay handler or a parse that starts a rescan in its own transaction writes it with

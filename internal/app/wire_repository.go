@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/evaluate"
 )
 
@@ -84,4 +85,11 @@ func (a *App) registerRepositoryJobs(r *jobs.Registry) {
 		a.repoSvc.handler("repository service", func(ctx context.Context, svc *repository.Service, run *jobs.Run) error {
 			return svc.RunUpstreamPurgeJob(ctx, run)
 		}))
+	// The names whose automatic claims a first publish set, enqueued by its pre-commit step (Q-VULN-401).
+	r.RegisterKind(vuln.KindClaimedNames, jobs.KindSpec{
+		Queue: vuln.QueueDefault, DedupMode: jobs.Exclusive,
+		Handler: a.repoSvc.handler("repository service", func(ctx context.Context, svc *repository.Service, run *jobs.Run) error {
+			return svc.RunClaimedNamesJob(ctx, run)
+		}),
+	})
 }

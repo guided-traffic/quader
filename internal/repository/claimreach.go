@@ -2,6 +2,8 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"slices"
 	"time"
 
@@ -45,7 +47,7 @@ func (s *Service) reevaluateClaimed(ctx context.Context, tx meta.Tx, qs *q.Queri
 // and wakes the evaluation (R-VULN-010, R-VULN-011), without waiting for the next change of an advisory. A format whose local
 // repositories are matched in no ecosystem queues nothing.
 func (s *Service) queueClaimedNames(ctx context.Context, tx meta.Tx, qs *q.Queries, format string, patterns []string) error {
-	eco := s.claimEcosystem(format)
+	eco := claimEcosystem(s.cat, format)
 	if eco == "" || len(patterns) == 0 {
 		return nil
 	}
@@ -78,9 +80,52 @@ func (s *Service) queueClaimedNames(ctx context.Context, tx meta.Tx, qs *q.Queri
 	return err
 }
 
+// claimedNamesArgs are the arguments of a job [vuln.KindClaimedNames]: the patterns of the automatic claims.
+type claimedNamesArgs struct {
+	Format   string   `json:"format"`
+	Patterns []string `json:"patterns"`
+}
+
+// RunClaimedNamesJob is the handler of [vuln.KindClaimedNames]: it queues the names as a change of a manual claim does. A first publish
+// writes no row of vuln_pending_evaluation in its own transaction.
+func (s *Service) RunClaimedNamesJob(ctx context.Context, run *jobs.Run) error {
+	var a claimedNamesArgs
+	if err := json.Unmarshal(run.Args, &a); err != nil {
+		return jobs.Permanent(fmt.Errorf("%s: arguments: %w", vuln.KindClaimedNames, err))
+	}
+	return s.run.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		return s.queueClaimedNames(ctx, tx, qs, a.Format, a.Patterns)
+	})
+}
+
+// reachesStoredName reports, in the step that writes an automatic claim of a member of a virtual repository, whether another local
+// repository of the format stores a package of the claimed name, which the claim may make internal there (R-VULN-010).
+func (rt *Routing) reachesStoredName(ctx context.Context, qs *q.Queries, local Repository, norm string) (bool, error) {
+	if rt.jobs == nil || claimEcosystem(rt.cat, local.Format) == "" {
+		return false, nil
+	}
+	return qs.OtherLocalStoresName(ctx, q.OtherLocalStoresNameParams{Name: norm, RepoID: local.rid, Format: local.Format})
+}
+
+// queueAutoClaimed enqueues, in the transaction of a first publish that raised the repository's claims to version, the job that queues the
+// names of its automatic claims after the commit.
+func (rt *Routing) queueAutoClaimed(ctx context.Context, tx meta.Tx, local Repository, version int64, patterns []string) error {
+	if len(patterns) == 0 {
+		return nil
+	}
+	_, err := rt.jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
+		Kind: vuln.KindClaimedNames, DedupKey: vuln.ClaimedNamesKey(local.rid, version), Args: claimedNamesArgs{Format: local.Format, Patterns: patterns},
+	})
+	return err
+}
+
 // claimEcosystem is the ecosystem the local repositories of the format are matched in, "" for none: only they hold claims.
-func (s *Service) claimEcosystem(format string) string {
-	e, ok := s.cat.Lookup(format)
+func claimEcosystem(cat *catalog.Registry, format string) string {
+	e, ok := cat.Lookup(format)
 	if !ok {
 		return ""
 	}
@@ -99,7 +144,7 @@ type claimReach struct {
 // repository id, directly or through nested ones, and in id itself when it is one. Nil when no claim of the format hides a finding.
 // The rows are those of the transaction, under the lock of virtual membership, not the replica's snapshot, which may lag.
 func (s *Service) claimReachBefore(ctx context.Context, qs *q.Queries, format string, id int64) (*claimReach, error) {
-	if s.claimEcosystem(format) == "" {
+	if claimEcosystem(s.cat, format) == "" {
 		return nil, nil
 	}
 	above, err := qs.VirtualsAbove(ctx, []int64{id})

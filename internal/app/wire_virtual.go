@@ -25,7 +25,7 @@ func (a *App) wireVirtual(_ context.Context, in infra, repo repositoryArea) (vir
 		return virtualArea{}, err
 	}
 	rt, err := repository.NewRouting(repository.RoutingOptions{
-		Runner: in.db, Reader: repo.snapshot, Catalog: catalog.Default(), Caches: in.caches, Notifier: in.changes, Recorder: in.rec,
+		Runner: in.db, Reader: repo.snapshot, Catalog: catalog.Default(), Caches: in.caches, Notifier: in.changes, Recorder: in.rec, Jobs: in.queue,
 		RemoteRefusal: func() bool { return a.cfg.Proxy.Claims.RemoteRefusal },
 		SafetyTTL:     a.cfg.Cache.SnapshotSafetyTTL,
 		Log:           a.log.With("component", "routing"),

@@ -11415,3 +11415,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 The statement that reads the claimed names was measured once and is no test: beside 200,000 findings of 40,000 packages it takes 5 ms for
 1,000 exact and 1,000 prefix claims that no finding meets, and 89 ms where one claim covers 11,111 of the packages. A further format adds
 nothing.
+
+## 672. What the evaluation of an automatic claim's name adds (SRF-AUTOCLAIMEVAL-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `vulnfindings` | `TestR_VULN_010_AFirstPublishsClaimEvaluatesTheNameInTheOtherMembers`: three local repositories, one shared virtual one, two evaluations | 1.5 s with its replica | 1 advisory, 2 version rows, 1 publish of bytes | `vulnfindings` 1.5 s |
+| Integration, `vulnfindings` | `TestR_VULN_028_TheEvaluationCostsAPublishOneRoundTrip`: one publish into a member of a virtual repository more | 4.0 s for the whole case | 1 publish of bytes | one publish, not measured apart |
+
+A first publish outside every virtual repository sends no statement more, one into a member sends one read. A further format adds nothing.

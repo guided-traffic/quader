@@ -969,6 +969,29 @@ func (q *Queries) MembershipsOfMember(ctx context.Context, repoID int64) ([]Memb
 	return items, nil
 }
 
+const otherLocalStoresName = `-- name: OtherLocalStoresName :one
+SELECT EXISTS (
+    SELECT 1 FROM packages p
+      JOIN repositories r ON r.id = p.repo_id
+     WHERE p.name = $1::text AND p.repo_id <> $2::bigint
+       AND r.format = $3::text AND r.class = 'local' AND r.lifecycle = 'active')::boolean
+`
+
+type OtherLocalStoresNameParams struct {
+	Name   string
+	RepoID int64
+	Format string
+}
+
+// Whether another local repository of the format stores a package of the name: one probe of the index packages_name, in the pre-commit
+// step that writes an automatic claim of the name (R-VULN-010, Q-VULN-401).
+func (q *Queries) OtherLocalStoresName(ctx context.Context, arg OtherLocalStoresNameParams) (bool, error) {
+	row := q.db.QueryRow(ctx, otherLocalStoresName, arg.Name, arg.RepoID, arg.Format)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const queueAdvisoriesOfClaimedNames = `-- name: QueueAdvisoriesOfClaimedNames :execrows
 INSERT INTO vuln_pending_evaluation (ecosystem, advisory_id, enqueued_at)
 SELECT $1::text, d.advisory_id, clock_timestamp()
@@ -982,6 +1005,7 @@ SELECT $1::text, d.advisory_id, clock_timestamp()
          CROSS JOIN LATERAL (SELECT a.advisory_id FROM vuln_affected a
                               WHERE a.ecosystem = $1::text
                                 AND a.name >= p.prefix AND a.name < p.prefix || chr(1114111) OFFSET 0) h) d
+ ORDER BY d.advisory_id
 ON CONFLICT (ecosystem, advisory_id) DO UPDATE SET enqueued_at = clock_timestamp()
 `
 
@@ -996,7 +1020,8 @@ type QueueAdvisoriesOfClaimedNamesParams struct {
 // of a wildcard claim. The evaluation applies the claim rule itself, so a name the prefix takes and a "*" stops short of costs an
 // evaluation and changes nothing. One already queued takes a new enqueue time, as VulnPendingAdd does. Every name and every prefix is
 // one range of the index vuln_affected_name: the database orders text by its bytes (Q-HA-510), so the names with a prefix lie between
-// it and it followed by the last character there is. The OFFSET 0 keeps the planner from comparing every pattern with every name.
+// it and it followed by the last character there is. The OFFSET 0 keeps the planner from comparing every pattern with every name. The
+// rows are taken in the order of the identifiers, so that two changes of claims that queue the same advisories take them in one order.
 func (q *Queries) QueueAdvisoriesOfClaimedNames(ctx context.Context, arg QueueAdvisoriesOfClaimedNamesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, queueAdvisoriesOfClaimedNames, arg.Ecosystem, arg.Names, arg.Prefixes)
 	if err != nil {

@@ -5755,7 +5755,7 @@ kind belongs to one queue, and
 
 | Queue | Kinds (table below) | Slots per replica (default, proposed) |
 |---|---|---|
-| `default` | API operations and work a request starts: retention runs, `vuln-evaluate`, `vuln-rescan` | 4 |
+| `default` | API operations and work a request starts: retention runs, `vuln-evaluate`, `vuln-claimed-names`, `vuln-rescan` | 4 |
 | `maintenance` | the scheduled housekeeping: `gc`, `gc-full`, sweeps, cleanups, prunes, `data_migration_*`, `secrets-reencrypt`, `vuln-findings-retention`, `vuln-dismissal-expiry`; `release-check` | 1 |
 | `index` | `nuget-symbol-index` and later index builds | 2 |
 | `delivery` | webhook deliveries (P1) | 8 |
@@ -5996,6 +5996,7 @@ Normative rules:
 | `vuln-sync-eol` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-056 | Queue `vuln` (Q-ARCH-296). `exclusive` under its name; `MaxAttempts: 1`, as every sync run of R-VULN-004. Compares the lines that have ended with the day on every run, the mode `off` included |
 | `vuln-sync-epss` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-030 | Queue `vuln` (Q-ARCH-296). `exclusive` under its name; `MaxAttempts: 1`, as every sync run of R-VULN-004 |
 | `vuln-evaluate` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011 (from M4b) | Queue `default`. Dedup key `vuln-evaluate`, `coalesce`. Its work is read from tables, never from `args`: the advisories queued in `vuln_pending_evaluation` and the full evaluations requested in `vuln_source_state`, so an enqueue that a waiting job absorbs loses nothing (Q-VULN-18). Checkpoints after each batch. |
+| `vuln-claimed-names` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-010, Q-VULN-401 | Queue `default`, dedup key `vuln-claimed-names:<repository id>:<claims version>`, `exclusive`: one job per first publish whose automatic claims cover a name another local repository of the format stores, enqueued in the publish's transaction. It queues the advisories of the names in `vuln_pending_evaluation` and enqueues `vuln-evaluate`; a second run queues the same rows. |
 | `vuln-rescan` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011 (from M4b) | Dedup key `vuln-rescan:<repository id>`, `coalesce`; its manual trigger answers `409` with the waiting job. A run that finds other scanning inputs of its repository at its end than at its start runs again before it ends; a change after that waits as the job behind it (Q-VULN-18). |
 | `vuln-findings-retention` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-014 (from M4b) | `exclusive` under its name; deletes in batches |
 | `vuln-dismissal-expiry` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-031 | `exclusive` under its name; returns ended dismissals in batches of 500 |

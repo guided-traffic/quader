@@ -496,7 +496,9 @@ Files: [internal/vuln/match/affects.go](../../internal/vuln/match/affects.go) (t
   and enqueues `vuln-evaluate` with a delay of 5 s, so the worker's claim index and snapshot have the change when the run decides the scope. Its callers:
   `reevaluateClaimed` (a manual claim, its scope), `reevaluateHolder` (`matchPublicAdvisories` to or from `always`), `finishDelete` (global claims), and
   `claimReachBefore` with `reevaluateReach` around every write of a member list (`saveVirtual`, `detachReferences`, `deleteNow`). A new path that writes
-  `virtual_members` needs that pair.
+  `virtual_members` needs that pair. A first publish does not queue in its transaction: `writeAutoClaim` asks `OtherLocalStoresName` for a member of a
+  virtual repository, `raiseAtCommit` enqueues the job `vuln-claimed-names` with the patterns that need it, and `RunClaimedNamesJob` calls
+  `queueClaimedNames`.
   Where the ecosystem has `Keys`, the port `repository.ClaimKeys` ([claimkeys.go](../../internal/vuln/evaluate/claimkeys.go), wired in
   [wire_repository.go](../../internal/app/wire_repository.go)) replaces the claimed names by the key names of their stored versions, so an
   ecosystem that gets `Keys` needs nothing here (Q-VULN-32400).

@@ -54,6 +54,8 @@ type RoutingOptions struct {
 	// Notifier and Recorder are used by the auto claim; Recorder may be nil.
 	Notifier Notifier
 	Recorder audit.Recorder
+	// Jobs takes the job that evaluates the name of an auto claim again (Q-VULN-401); nil enqueues none.
+	Jobs JobEnqueuer
 	// RemoteRefusal reads proxy.claims.remote_refusal (R-REPO-023); nil means on.
 	RemoteRefusal func() bool
 	// SafetyTTL bounds the age of the claim index (cache.snapshot_safety_ttl).
@@ -74,6 +76,7 @@ type Routing struct {
 	cat      *catalog.Registry
 	notif    Notifier
 	rec      audit.Recorder
+	jobs     JobEnqueuer
 	refusal  func() bool
 	claims   *cache.Cache[struct{}, *claimIndex]
 	log      *slog.Logger
@@ -103,7 +106,7 @@ func NewRouting(o RoutingOptions) (*Routing, error) {
 		o.RemoteRefusal = func() bool { return true }
 	}
 	rt := &Routing{
-		run: o.Runner, src: o.Reader, cat: catalog.Or(o.Catalog), notif: o.Notifier, rec: o.Recorder,
+		run: o.Runner, src: o.Reader, cat: catalog.Or(o.Catalog), notif: o.Notifier, rec: o.Recorder, jobs: o.Jobs,
 		refusal: o.RemoteRefusal, log: o.Log,
 	}
 	rt.claims = cache.Register(o.Caches, CacheClaims, cache.Options[struct{}, *claimIndex]{
@@ -1240,7 +1243,8 @@ func holdSettings(ctx context.Context, tx meta.Tx, qs *q.Queries, rid int64) (q.
 // repository is a member of a virtual repository, and, when the claims version is no longer the one the decision read, the
 // repository's own claims. A decision that no longer holds is meta.ErrConcurrentChange, and the runner runs the publish again. A
 // repository that became a member of a virtual repository without a remote member after a decision made as a non-member runs the
-// publish again, which takes the exclusive lock as a member. The claim is inserted here.
+// publish again, which takes the exclusive lock as a member. The claim is inserted here; in a member of a virtual repository one read
+// then asks whether another local repository stores the name (reachesStoredName).
 //
 // The claims version is raised by a hook of the stage of the repository's rows (raiseAutoClaims), which writes the audit event with
 // the raised version and registers the note of the claim. The row that raise takes FOR NO KEY UPDATE, the one row every first
@@ -1291,7 +1295,17 @@ func (rt *Routing) writeAutoClaim(ctx context.Context, tx meta.Tx, local Reposit
 	if n == 0 { // a claim of the pattern that no read above saw, or one an open first publish of the name inserted and committed
 		return errClaimsChanged()
 	}
-	rt.raiseAutoClaims(tx, local, by).add(pattern, held.ClaimsVersion, held.AutoClaims+1)
+	reaches := false
+	if len(memberships) > 0 {
+		if reaches, err = rt.reachesStoredName(ctx, qs, local, norm); err != nil {
+			return err
+		}
+	}
+	r := rt.raiseAutoClaims(tx, local, by)
+	r.add(pattern, held.ClaimsVersion, held.AutoClaims+1)
+	if reaches {
+		r.queue = append(r.queue, pattern)
+	}
 	return nil
 }
 
@@ -1306,6 +1320,8 @@ type autoClaimRaises struct {
 	version  int64
 	claims   int64
 	patterns []string
+	// queue are the patterns whose names another local repository stores, for the evaluation (queueAutoClaimed).
+	queue []string
 }
 
 // add records an inserted auto claim with the claims version and the number of automatic claims its step read.
@@ -1331,8 +1347,8 @@ func (rt *Routing) raiseAutoClaims(tx meta.Tx, local Repository, by Caller) *aut
 	return r
 }
 
-// raiseAtCommit raises the claims version of the repository once per auto claim the transaction inserted, in one statement, and
-// writes each claim's audit event with its version and its note (R-REPO-023, Q-REPO-624). The steps that inserted the claims shared
+// raiseAtCommit raises the claims version of the repository once per auto claim the transaction inserted, in one statement, enqueues
+// the evaluation of the claimed names other local repositories store (queueAutoClaimed), and writes each claim's audit event with its version and its note (R-REPO-023, Q-REPO-624). The steps that inserted the claims shared
 // the configuration lock of the claims until the commit, so no write of manual claims committed since; a raise between the first
 // step's read and this one is another first publish's, which added one claim each. When the claims they and this transaction added
 // may pass MaxAutoClaims, the automatic claims are counted: a count above it runs the publish again (meta.ErrConcurrentChange), and the next
@@ -1359,6 +1375,9 @@ func (rt *Routing) raiseAtCommit(ctx context.Context, tx meta.Tx, local Reposito
 		if n > MaxAutoClaims {
 			return errClaimsChanged()
 		}
+	}
+	if err := rt.queueAutoClaimed(ctx, tx, local, version, r.queue); err != nil {
+		return err
 	}
 	for i, pattern := range r.patterns {
 		auto := []claimChange{{Pattern: pattern, Scope: ScopeMembers}}
