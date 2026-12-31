@@ -540,7 +540,7 @@ func TestR_EP_016_EndpointAndExposureAPI(t *testing.T) {
 			p := a.JSON(t)
 			detail, _ := p["detail"].(string)
 			if a.Status != 503 || p["code"] != errs.CodeChangeInProgress || p["waitedFor"] != "endpoint_rules" || a.Header.Get("Retry-After") != "1" ||
-				!strings.HasPrefix(detail, "The rules of the endpoint customers are being changed by another request, so the change could not be made within ") {
+				!strings.HasPrefix(detail, "The rules of the endpoint customers are being changed by another request, and that did not end within ") {
 				t.Fatalf("%s: %d Retry-After %q %s: want 503 change_in_progress for the endpoint's rules", w[0], a.Status, a.Header.Get("Retry-After"), a.Body)
 			}
 		}

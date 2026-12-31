@@ -6621,11 +6621,11 @@ Priority: **MVP** · Covers: HA-062
     not answer is an outage (a pooler's queue during a switchover), and the read runs again within `database.retry.max_elapsed`
     ([Q-ARCH-1082](#q-arch-1082--a-read-past-its-statement-bound-asks-the-database-whether-it-answers-before-it-ends)). A transaction that sets its own `SET LOCAL statement_timeout` afterwards (the
     grant-index build) has that one. A request whose requirement names a longer bound sets it on its own context; none does today.
-    A statement of a request that only takes a lock of Quader's own order (a row by its key, an advisory lock) and that the database ends
+    A statement that only takes a lock of Quader's own order (a row by its key, an advisory lock) and that the database ends
     answers that wait and not `database_timeout`: `503` with `Retry-After`, nothing stored, and the code `repository_busy` for a
     repository ([Q-ARCH-41250](#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out)),
     `change_in_progress` for any other change ([Q-ARCH-48850](#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)), which names
-    the locks this holds for.
+    the locks this holds for. A job's wait is named the same way; it ends at `database.session.lock_timeout`.
     Jobs and the replica's own loops carry no bound and run under `database.session.statement_timeout` (30 s by default).
 - **Connection count** (INV-12). A `web` replica opens `main` only. A `worker` replica opens `main`
   and `lease`. There is no listener session and no lock pool (Q-ARCH-14, Q-ARCH-6).
@@ -17450,10 +17450,10 @@ something else than what happened.
 **Rationale:** what happened is Quader's own order between two changes, and the code that takes the lock is the only place that knows it
 for certain.
 
-**Built:** `postgres.LockWait` ([lockwait.go](../../internal/meta/postgres/lockwait.go)) tells a wait that ran out on a request and words
-it: "`<clause>`, so the change could not be made within 5.0 s. Nothing was stored; try again in a moment." A job, which carries no bound,
-keeps the database's error, and so does a statement that also works. A row lock that is not in the table has no words yet and answers
-`database_timeout`: among them the member rows a virtual repository's save shares, a repository's row in an upload or a remote's download, and
+**Built:** `postgres.LockWait` ([lockwait.go](../../internal/meta/postgres/lockwait.go)) tells a wait that ran out and words it:
+"`<clause>`, and that did not end within 5.0 s. Nothing was stored; try again in a moment." A job's wait, which ends at the session's
+`lock_timeout`, is worded alike (2026-12-31); a statement that also works keeps the database's error. A row lock that is
+not in the table has no words yet and answers `database_timeout`: among them the member rows a virtual repository's save shares, a repository's row in an upload or a remote's download, and
 the project's or the account's row in a change of it.
 
 | Code | `waitedFor` | What was waited for |
@@ -17537,9 +17537,8 @@ The delete of a local RPM or Debian repository marks it as every other does: the
   it was when the statement began.
 - The sharers keep their key share, so a move, a replay, a change of RPM's depth and the removal of a row stay ordered with them.
 - A sharer that comes while a save waits or runs, waits for it: for the moment a save takes. One whose wait runs out answers
-  `repository_busy`; a remote's download names it as Quader's own and tries again (R-CUR-011). A download the queue's job runs carries no
-  request's bound: its wait ends at `database.session.lock_timeout` and is recorded as `database_timeout`, Quader's own and tried again
-  alike.
+  `repository_busy`; a remote's download names it as Quader's own and tries again (R-CUR-011). So does a download the
+  queue's job runs, whose wait ends at `database.session.lock_timeout`.
 - An update finds the repository's id by its name before it can lock it. A row that carries another id then (deleted and created again in
   between) runs the transaction again.
 

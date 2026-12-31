@@ -7,12 +7,11 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/meta"
 )
 
 // LockWait names what a statement that only takes a lock of Quader's own order waits for: a row by its key, or an advisory lock. A wait
-// that runs out on a request is answered in these words and is no fault of the database (architecture.md R-ARCH-019, Q-ARCH-48850). A
-// statement that also works keeps database_timeout, which then says that it was slow.
+// that runs out, on a request or in a job, is answered in these words and is no fault of the database (architecture.md R-ARCH-019,
+// Q-ARCH-48850). A statement that also works keeps database_timeout, which then says that it was slow.
 type LockWait struct {
 	code, clause, waitedFor string
 }
@@ -41,7 +40,7 @@ func ProjectWait(key string) LockWait {
 	return ChangeWait(WaitedForProject, "The project "+key+" is being changed or deleted")
 }
 
-// Take runs lock, which takes the locks w names and does nothing else, and answers a wait that ran out on a request with w's words.
+// Take runs lock, which takes the locks w names and does nothing else, and answers a wait that ran out with w's words.
 // Every other error is returned as it is. A wait is worded once: an answer of a Take inside lock is returned unchanged.
 func (w LockWait) Take(ctx context.Context, lock func() error) error {
 	start := time.Now()
@@ -61,13 +60,11 @@ func TakeRows[T any](ctx context.Context, w LockWait, lock func() ([]T, error)) 
 	return rows, err
 }
 
-// lockWaitRanOut reports that the database ended a statement of a request that waited for a lock. PostgreSQL waits for the holders of a
-// row one after the other, each a wait of its own for lock_timeout, so the wait ends at the session's lock_timeout (55P03) or, over them
-// all, at the request's statement bound (57014); both are the wait. A request that ended itself waited for nothing any more, and a job,
-// which carries no bound, keeps the database's error.
+// lockWaitRanOut reports that the database ended a statement that waited for a lock. PostgreSQL waits for the holders of a row one after
+// the other, each a wait of its own for lock_timeout, so the wait ends at the session's lock_timeout (55P03) or, over them all, at the
+// statement's bound, a request's or the session's (57014); both are the wait. One that ended itself waited for nothing any more.
 func lockWaitRanOut(ctx context.Context, err error) bool {
-	_, request := meta.StatementTimeout(ctx)
-	return request && ctx.Err() == nil && IsStatementTimeout(err)
+	return ctx.Err() == nil && IsStatementTimeout(err)
 }
 
 // busy is the answer to a wait that ran out after waited. Its cause keeps the database's words for the log without its error, so that
@@ -77,6 +74,6 @@ func (w LockWait) busy(err error, waited time.Duration) error {
 	if w.waitedFor != "" {
 		opts = append(opts, errs.WithExtension("waitedFor", w.waitedFor))
 	}
-	return errs.E(errs.Unavailable, w.code, w.clause+", so the change could not be made within "+
+	return errs.E(errs.Unavailable, w.code, w.clause+", and that did not end within "+
 		strconv.FormatFloat(waited.Seconds(), 'f', 1, 64)+" s. Nothing was stored; try again in a moment.", opts...)
 }

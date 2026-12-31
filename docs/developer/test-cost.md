@@ -11681,3 +11681,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Kit check 19 | two failures through the format's `WriteError` | below 0.01 s for each format | none | none measurable |
 
 No integration and no end-to-end case. A further format is asked by the kit.
+
+## 694. What a job's wait in the words of its lock adds (SRF-QUEUEBUSYWORDS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/meta/postgres` | Five rows of `TestR_ARCH_019_OnlyALockWaitThatRanOutIsBusy`: a job's waits and its deadlock | below 0.01 s | none | none measurable |
+
+No new test, no integration and no end-to-end case, and nothing for another format.

@@ -86,7 +86,7 @@ const (
 	ConfigAutoClaims int32 = 5
 )
 
-// Every function below that takes an advisory lock words its own wait (postgres.LockWait): on a request, a wait that runs out is 503
+// Every function below that takes an advisory lock words its own wait (postgres.LockWait): a wait that runs out is 503
 // repository_busy for the repository locks and 503 change_in_progress for every other lock, never the database's timeout (Q-ARCH-48850).
 
 // LockConfigObject takes the transaction-scoped configuration lock of an

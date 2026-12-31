@@ -3199,8 +3199,8 @@
         <note category="location">src/app/core/http/problem-messages.ts:128</note>
       </notes>
       <segment>
-        <source>The repository is being written to, so the change could not be made in time. Nothing was changed. Try again in a moment.</source>
-        <target>In das Repository wird gerade geschrieben, daher war die Änderung nicht rechtzeitig möglich. Es wurde nichts geändert. Versuchen Sie es gleich noch einmal.</target>
+        <source>The repository is busy with another change or upload, which did not end in time. Nothing was stored. Try again in a moment.</source>
+        <target>Im Repository lief noch eine andere Änderung oder ein anderer Upload und wurde nicht rechtzeitig fertig. Es wurde nichts gespeichert. Versuchen Sie es gleich noch einmal.</target>
       </segment>
     </unit>
     <unit id="problem.change_in_progress">
@@ -3208,8 +3208,8 @@
         <note category="location">src/app/core/http/problem-messages.ts:131</note>
       </notes>
       <segment>
-        <source>Another change that this one has to wait for was still being saved, so this one could not be made in time. Nothing was changed. Try again in a moment.</source>
-        <target>Eine andere Änderung, auf die diese warten muss, wurde noch gespeichert, daher war diese nicht rechtzeitig möglich. Es wurde nichts geändert. Versuchen Sie es gleich noch einmal.</target>
+        <source>Another change was still being saved and did not end in time. Nothing was stored. Try again in a moment.</source>
+        <target>Eine andere Änderung wurde noch gespeichert und war nicht rechtzeitig fertig. Es wurde nichts gespeichert. Versuchen Sie es gleich noch einmal.</target>
       </segment>
     </unit>
     <unit id="problem.repository_referenced">

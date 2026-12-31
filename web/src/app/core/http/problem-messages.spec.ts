@@ -81,16 +81,16 @@ describe('describeProblem', () => {
     });
   });
 
-  it('R-REPO-011 a save or a delete that could not take its repository in time says whose wait it was, that nothing was changed and what helps', () => {
+  it('R-REPO-011 a save, a delete or an upload that could not take its repository in time says what it waited for, that nothing was stored and what helps', () => {
     expect(describeProblem(new ApiError(503, { code: 'repository_busy', detail: 'The repository web/npm-local is being written to' }, 'rid-1', 1))).toEqual({
-      text: 'The repository is being written to, so the change could not be made in time. Nothing was changed. Try again in a moment.',
+      text: 'The repository is busy with another change or upload, which did not end in time. Nothing was stored. Try again in a moment.',
       known: true,
     });
   });
 
   it('R-UI-042 a wait for another change and each state of the installation say what happened and what helps, never that the server may be starting', () => {
     const sentences: Record<string, string> = {
-      change_in_progress: 'Another change that this one has to wait for was still being saved, so this one could not be made in time. Nothing was changed. Try again in a moment.',
+      change_in_progress: 'Another change was still being saved and did not end in time. Nothing was stored. Try again in a moment.',
       database_timeout:
         "This request did not finish in time: the database was slow, or another change was in its way. Try again in a moment. If it keeps happening, an administrator should look at the database's load.",
       handler_timeout:

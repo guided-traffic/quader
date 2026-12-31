@@ -124,11 +124,11 @@ export function describeProblem(error: ApiError): ProblemText {
     case 'repository_enabled':
       return known($localize`:@@problem.repository_enabled:This repository serves again, so its cache is kept: a client would fetch the files anew.`);
     case 'repository_busy':
-      // Quader's own order of a save and the writes in the repository, not the database's failure (Q-ARCH-41250).
-      return known($localize`:@@problem.repository_busy:The repository is being written to, so the change could not be made in time. Nothing was changed. Try again in a moment.`);
+      // Quader's own order of a save and the writes in the repository, met by a save and by an upload, not the database's failure (Q-ARCH-41250).
+      return known($localize`:@@problem.repository_busy:The repository is busy with another change or upload, which did not end in time. Nothing was stored. Try again in a moment.`);
     case 'change_in_progress':
       // The order of two changes; what was being changed stands in the server's sentence, under the technical details (Q-ARCH-48850).
-      return known($localize`:@@problem.change_in_progress:Another change that this one has to wait for was still being saved, so this one could not be made in time. Nothing was changed. Try again in a moment.`);
+      return known($localize`:@@problem.change_in_progress:Another change was still being saved and did not end in time. Nothing was stored. Try again in a moment.`);
     case 'repository_referenced':
       return known($localize`:@@problem.repository_referenced:Other repositories still include this one.`);
     case 'invalid_certificate':

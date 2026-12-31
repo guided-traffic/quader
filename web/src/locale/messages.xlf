@@ -2851,7 +2851,7 @@
         <note category="location">src/app/core/http/problem-messages.ts:128</note>
       </notes>
       <segment>
-        <source>The repository is being written to, so the change could not be made in time. Nothing was changed. Try again in a moment.</source>
+        <source>The repository is busy with another change or upload, which did not end in time. Nothing was stored. Try again in a moment.</source>
       </segment>
     </unit>
     <unit id="problem.change_in_progress">
@@ -2859,7 +2859,7 @@
         <note category="location">src/app/core/http/problem-messages.ts:131</note>
       </notes>
       <segment>
-        <source>Another change that this one has to wait for was still being saved, so this one could not be made in time. Nothing was changed. Try again in a moment.</source>
+        <source>Another change was still being saved and did not end in time. Nothing was stored. Try again in a moment.</source>
       </segment>
     </unit>
     <unit id="problem.repository_referenced">

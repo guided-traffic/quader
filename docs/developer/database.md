@@ -707,9 +707,8 @@ The locks of the row of `repositories`:
   One that has to hold a setting to its commit without that lock sets `WritesHoldSettings` in its format's facts (RPM, Debian): an update
   of a local repository of the format then takes the row `FOR UPDATE` and waits for every open write in it.
 - On a request a wait ends at `database.request_statement_timeout` (5 s by default), or earlier when the wait for one holder reaches
-  `database.session.lock_timeout`, and answers `503 repository_busy`, also to a writer that waited for a save. A job keeps the session's
-  bounds and the database's error: a download the queue's job runs records `database_timeout` where a request's download records
-  `repository_busy`.
+  `database.session.lock_timeout`, and answers `503 repository_busy`, also to a writer that waited for a save. A job's wait ends at
+  the session's `lock_timeout` and has the same code.
 - **The rule for every lock of an order** ([Q-ARCH-48850](../spec/architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)):
   a statement that only takes a lock runs through `LockWait.Take` or `postgres.TakeRows`
   ([lockwait.go](../../internal/meta/postgres/lockwait.go)), with `RepositoryWait`, `ProjectWait` or `ChangeWait` and a clause that says

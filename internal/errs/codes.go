@@ -666,10 +666,10 @@ const (
 	// CodeVirtualCycle and CodeVirtualTooDeep refuse a member list of nested virtual repositories (R-REPO-018).
 	CodeVirtualCycle   = "virtual_cycle"
 	CodeVirtualTooDeep = "virtual_too_deep"
-	// CodeRepositoryBusy: a change could not take the repository's row, or the locks of what is served together with it, within the
-	// request's bound (Q-ARCH-41250, Q-ARCH-48850).
+	// CodeRepositoryBusy: a change could not take the repository's row, or the locks of what is served together with it, in
+	// time (Q-ARCH-41250, Q-ARCH-48850).
 	CodeRepositoryBusy = "repository_busy"
-	// CodeChangeInProgress: a change could not take any other lock of Quader's own order within the request's bound; the member
+	// CodeChangeInProgress: a change could not take any other lock of Quader's own order in time; the member
 	// waitedFor names it (Q-ARCH-48850).
 	CodeChangeInProgress = "change_in_progress"
 	// The signing keys of a repository whose format signs its index (R-REPO-080, R-API-089).
