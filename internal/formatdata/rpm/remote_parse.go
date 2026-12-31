@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"hash"
+	"io"
 	"log/slog"
 	"path"
 	"slices"
@@ -196,18 +197,8 @@ func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read Roo
 	if err != nil {
 		return 0, 0, err
 	}
-	var batch []rows.RemotePackage
-	var unread repodata.Unread
-	if _, err := repodata.ReadPrimary(plain, repodata.DefaultLimits(), unread.Add, func(pr repodata.PackageRow) error {
-		row, ok := remoteRow(r.Root, pr)
-		switch {
-		case ok:
-			batch = append(batch, row)
-		case !rows.PathFits(row.Path):
-			unread.Add(fmt.Errorf("the path of %s in %s is longer than %d bytes or lies in more than %d directories", pr.Name, rootName(r.Root), rows.MaxPathBytes, rows.MaxDirs))
-		}
-		return nil
-	}); err != nil {
+	batch, unread, err := primaryRows(plain, r.Root)
+	if err != nil {
 		return 0, 0, err
 	}
 	if err := s.putRemotePackages(ctx, repoID, r.Root, r.RepomdSha256, batch); err != nil {
@@ -218,6 +209,22 @@ func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read Roo
 			"repo_id", repoID, "root", r.Root, "packages", unread.Count, "first", unread.First.Error())
 	}
 	return len(batch), int64(len(body)), nil
+}
+
+// primaryRows are the rows of the packages a root's decompressed primary lists, and those that have none counted: a package that does
+// not read, and one [remoteRow] refuses.
+func primaryRows(plain io.Reader, root string) ([]rows.RemotePackage, repodata.Unread, error) {
+	var batch []rows.RemotePackage
+	var unread repodata.Unread
+	_, err := repodata.ReadPrimary(plain, repodata.DefaultLimits(), unread.Add, func(pr repodata.PackageRow) error {
+		if row, err := remoteRow(root, pr); err == nil {
+			batch = append(batch, row)
+		} else {
+			unread.Add(fmt.Errorf("%s in %s: %w", pr.Name, rootName(root), err))
+		}
+		return nil
+	})
+	return batch, unread, err
 }
 
 // readPrimary reads the primary a root's repomd.xml names, compressed: the first of its forms the remote has, so that an offline remote
@@ -295,26 +302,30 @@ func (s *Store) ReadRemoteRoot(ctx context.Context, up discover.Upstream, repoID
 	return true, size, nil
 }
 
-// remoteRow is the row of a package of a root's primary; ok is false for one the remote cannot hold to its checksum, one of another type
-// than SHA-1, SHA-256 and SHA-512, and for one whose path below the repository passes the bounds of a path, which no request can name.
-func remoteRow(root string, pr repodata.PackageRow) (rows.RemotePackage, bool) {
+// remoteRow is the row of a package of a root's primary. The error says why a package has none: the remote cannot hold it to its checksum,
+// one of another type than SHA-1, SHA-256 and SHA-512, or its path below the repository passes the bounds of a path, so that no request
+// can name it.
+func remoteRow(root string, pr repodata.PackageRow) (rows.RemotePackage, error) {
 	typ := pr.ChecksumType
 	if typ == "sha" {
 		typ = "sha1"
 	}
 	sum, err := hex.DecodeString(pr.Checksum)
 	if err != nil {
-		return rows.RemotePackage{}, false
+		return rows.RemotePackage{}, errors.New("its checksum is no hexadecimal number")
 	}
 	switch {
 	case typ == "sha1" && len(sum) == sha1.Size, typ == "sha256" && len(sum) == sha256.Size, typ == "sha512" && len(sum) == sha512.Size:
 	default:
-		return rows.RemotePackage{}, false
+		return rows.RemotePackage{}, fmt.Errorf("its checksum is of the type %s, which a remote cannot hold a file to", pr.ChecksumType)
 	}
 	p := under(root, path.Clean(pr.Location))
+	if !rows.PathFits(p) {
+		return rows.RemotePackage{}, fmt.Errorf("its path is longer than %d bytes or lies in more than %d directories", rows.MaxPathBytes, rows.MaxDirs)
+	}
 	return rows.RemotePackage{
 		Root: root, Path: p, Name: pr.Name, EVR: pr.EVR.String(), Arch: pr.Arch, Size: pr.Size, ChecksumType: typ, Checksum: sum,
-	}, rows.PathFits(p)
+	}, nil
 }
 
 // putRemotePackages replaces the rows of a root and records them as of the snapshot with the SHA-256 repomd, in one transaction; errStale

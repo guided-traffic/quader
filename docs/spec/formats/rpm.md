@@ -4273,6 +4273,8 @@ flowchart TD
   reason still fails the root.
 - **Quader's own lists** are held to all of it: an unreadable entry of a local repository's generation refuses the read. The advisories and
   groups of a local member were written by a person, so there one that does not read is left out as an upstream's is.
+- **A package whose checksum is SHA-224 or SHA-384** is left out and counted like one that does not read, since a fill is held to SHA-1,
+  SHA-256 or SHA-512. So is one whose path passes the bounds of a path.
 - **A package left out** has no row: a remote that is asked for its file passes it on without a checksum to hold it to (H-4120), and the
   shadowing check (R-RPM-018) does not know its name.
 - **The modules file** is still refused whole (Q-RPM-210).

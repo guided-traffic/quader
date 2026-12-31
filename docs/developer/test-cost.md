@@ -11646,3 +11646,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `packages` | `TestR_RPM_016_AVersionStaysWhileALiveFileIsLinkedToIt`: `KeepVersion` on PostgreSQL, without a replica | about 0.1 s beside its stack | one version, four file rows | about 1 s with its database |
 
 No end-to-end case, and nothing for another format.
+
+## 691. What a package without a row in the log adds (SRF-RPMSHA224ROW-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/rpm` | `TestR_RPM_016_APackageWithoutARowIsCounted`: a table over two checksum types and a deep path | below 0.01 s | three documents of 1 KB | none measurable |
+
+No integration and no end-to-end case, and nothing for another format.

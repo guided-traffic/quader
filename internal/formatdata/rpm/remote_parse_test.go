@@ -75,8 +75,33 @@ func TestR_RPM_016_APackagePastTheBoundsOfAPathHasNoRow(t *testing.T) {
 		{"in 16 directories", "el10/x86_64", strings.Repeat("d/", 14) + "a.rpm", true},
 		{"in 17 directories", "el10/x86_64", strings.Repeat("d/", 15) + "a.rpm", false},
 	} {
-		if row, ok := remoteRow(c.root, repodata.PackageRow{Name: "a", Location: c.location, ChecksumType: "sha256", Checksum: strings.Repeat("ab", 32)}); ok != c.ok {
-			t.Errorf("a path %s: row %t (%d bytes), want %t", c.name, ok, len(row.Path), c.ok)
+		if row, err := remoteRow(c.root, repodata.PackageRow{Name: "a", Location: c.location, ChecksumType: "sha256", Checksum: strings.Repeat("ab", 32)}); (err == nil) != c.ok {
+			t.Errorf("a path %s: %d bytes, %v; want a row %t", c.name, len(row.Path), err, c.ok)
+		}
+	}
+}
+
+// TestR_RPM_016_APackageWithoutARowIsCounted: a package whose checksum is of a type a remote holds no file to, and one whose path no request
+// can name, are left out alone and counted, and the first one's fault names it. Unit, microseconds, a primary of 2 KB.
+func TestR_RPM_016_APackageWithoutARowIsCounted(t *testing.T) {
+	entry := func(name, typ, sum, href string) string {
+		return `<package type="rpm"><name>` + name + `</name><arch>noarch</arch><version epoch="0" ver="1.0" rel="1"/><checksum type="` + typ + `" pkgid="YES">` +
+			sum + `</checksum><summary>s</summary><size package="1" installed="1" archive="1"/><location href="` + href + `"/><format/></package>`
+	}
+	hexOf := func(n int) string { return strings.Repeat("ab", n) }
+	good := entry("kept", "sha256", hexOf(32), "kept.rpm")
+	for _, c := range []struct{ name, other, fault string }{
+		{"SHA-384", entry("other", "sha384", hexOf(48), "other.rpm"), "other in os: its checksum is of the type sha384, which a remote cannot hold a file to"},
+		{"SHA-224", entry("other", "sha224", hexOf(28), "other.rpm"), "other in os: its checksum is of the type sha224, which a remote cannot hold a file to"},
+		{"a deep path", entry("other", "sha256", hexOf(32), strings.Repeat("d/", 16)+"other.rpm"), "other in os: its path is longer than 1024 bytes or lies in more than 16 directories"},
+	} {
+		doc := `<?xml version="1.0"?><metadata xmlns="http://linux.duke.edu/metadata/common" xmlns:rpm="http://linux.duke.edu/metadata/rpm" packages="2">` + c.other + good + `</metadata>`
+		got, unread, err := primaryRows(strings.NewReader(doc), "os")
+		if err != nil || len(got) != 1 || got[0].Name != "kept" {
+			t.Fatalf("%s: rows %+v, %v; want the row of the other package alone", c.name, got, err)
+		}
+		if unread.Count != 1 || unread.First.Error() != c.fault {
+			t.Errorf("%s: %d left out, the first for %v; want one: %s", c.name, unread.Count, unread.First, c.fault)
 		}
 	}
 }
