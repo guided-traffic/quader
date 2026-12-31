@@ -78,6 +78,11 @@ func (claimsDecider) Begin(context.Context, authz.Subject, ...qname.Repo) (*auth
 	return nil, nil
 }
 
+// Know leaves the request on its index, as the engine does with one that holds the key.
+func (claimsDecider) Know(_ context.Context, idx *authz.Index, _ authz.Subject, _ qname.Repo) (*authz.Index, error) {
+	return idx, nil
+}
+
 func (claimsDecider) CheckOn(_ *authz.Index, sub authz.Subject, items []authz.CheckItem) ([]bool, error) {
 	out := make([]bool, len(items))
 	for i, it := range items {
@@ -171,6 +176,16 @@ func (a answer) json(t *testing.T) map[string]any {
 	return m
 }
 
+// claims are the claims of a 200; any other answer, and one without the member, ends the subtest with what was answered.
+func (a answer) claims(t *testing.T) []any {
+	t.Helper()
+	claims, ok := a.json(t)["claims"].([]any)
+	if a.status != 200 || !ok {
+		t.Fatalf("%d %.300s, want 200 with the claims", a.status, a.body)
+	}
+	return claims
+}
+
 func (s *claimsServer) do(user, method, path, body string, hdr ...string) answer {
 	s.t.Helper()
 	var rd io.Reader
@@ -212,7 +227,7 @@ func TestClaimsAPI(t *testing.T) {
 		if a.status != 200 || a.header.Get("ETag") != `"1"` {
 			t.Fatalf("%d %q %s", a.status, a.header.Get("ETag"), a.body)
 		}
-		if claims, _ := a.json(t)["claims"].([]any); len(claims) != 0 {
+		if claims := a.claims(t); len(claims) != 0 {
 			t.Fatalf("claims = %v", claims)
 		}
 		if a := srv.do("lead", "GET", path, "", "If-None-Match", `"1"`); a.status != 304 {
@@ -245,10 +260,12 @@ func TestClaimsAPI(t *testing.T) {
 		if a.status != 200 || a.header.Get("ETag") != `"2"` {
 			t.Fatalf("%d %q %s", a.status, a.header.Get("ETag"), a.body)
 		}
-		m := a.json(t)
-		claims := m["claims"].([]any)
-		first := claims[0].(map[string]any)
-		if len(claims) != 1 || first["pattern"] != "@acme/*" || first["scope"] != "members" || first["source"] != "manual" {
+		m, claims := a.json(t), a.claims(t)
+		if len(claims) != 1 {
+			t.Fatalf("claims = %v, want one", claims)
+		}
+		first, _ := claims[0].(map[string]any)
+		if first["pattern"] != "@acme/*" || first["scope"] != "members" || first["source"] != "manual" {
 			t.Fatalf("claims = %v", claims)
 		}
 		if w, ok := m["warnings"].([]any); !ok || len(w) != 0 {
@@ -392,7 +409,11 @@ func TestClaimsAPI(t *testing.T) {
 		}
 		readerTag := strings.TrimSuffix(tag, `"`) + `-reader"`
 		a := srv.do("reader", "GET", path, "")
-		claim := a.json(t)["claims"].([]any)[0].(map[string]any)
+		claims := a.claims(t)
+		if len(claims) != 1 {
+			t.Fatalf("reader: %s, want one claim", a.body)
+		}
+		claim, _ := claims[0].(map[string]any)
 		res, _ := claim["reservation"].(map[string]any)
 		if owners, has := res["owners"]; !has || owners != nil || claim["pattern"] != "@acme/*" || strings.Contains(string(a.body), "team-web") ||
 			strings.Contains(string(a.body), "user:admin") {
@@ -453,7 +474,7 @@ func TestClaimsAPI(t *testing.T) {
 		if a.status != 200 {
 			t.Fatalf("PUT: %d %.300s", a.status, a.body)
 		}
-		if got := srv.do("lead", "GET", many, "").json(t)["claims"].([]any); len(got) != len(claims) {
+		if got := srv.do("lead", "GET", many, "").claims(t); len(got) != len(claims) {
 			t.Errorf("the read lists %d claims, want %d", len(got), len(claims))
 		}
 		const events = `FROM audit_event WHERE action = 'repository.claims_changed' AND repository = 'it/npm-many'`
