@@ -489,7 +489,7 @@ tests that cut a parse.
 (one ranged request of the blob each), inflated by gzip, `untrusted.NewXZBlocksReader` (Quader's own xz container parse, which bounds the dictionary
 before the module allocates it) or `untrusted.NewZstdReaderWindow`, and a walk of `archive/tar` that reads only the changelog and the copyright and keeps
 the file list; the bounds are the constants of that file (a test lowers them through `bounds`). A `*debfile.Refusal` is a row with its reason; an error of
-the blob store is returned and the job tries again. The job is `deb-contents` (`ContentsHandler` and `ReadContents` in
+the blob store is returned and the job tries again, but "no such object" is the refusal `no_content` (Q-DEB-73930). The job is `deb-contents` (`ContentsHandler` and `ReadContents` in
 [contents.go](../../internal/formatdata/deb/contents.go), queue `contents`): `RecordUpload` queues it for a new local file and `DescribeCached` after it
 wrote a cached file's rows. The task `describe` has a third entry, `ContentsPort`, that queues it for every package with a live file whose row an
 older reader wrote or that has none (`DebUnreadPackages`). The scripts of the control archive
@@ -505,13 +505,13 @@ group; it chooses the repository as the documentation operations do (`docsCandid
 
 **A cached file's control paragraph** (R-DEB-037, Q-DEB-135): `commitFill` ([hooks.go](../../internal/formats/deb/hooks.go)) queues `deb-remote-describe`
 for the package (`RemoteStore.QueueDescribe`, coalesced per repository and package); its handler (`DescribeCached` in
-[describe.go](../../internal/formatdata/deb/describe.go)) reads every live file of the package without a row of `deb_binaries` with `debfile.Read` over ranged
+[describe.go](../../internal/formatdata/deb/describe.go)) reads every live file of the package without a row of `deb_binaries` with `debfile.Read` under an upload's bounds, over ranged
 reads of the stored blob (`Options.Blobs`, the composition root's `blobRanges`), and writes the row (`DebForgetCachedRow`, `DebPutCachedRow`). No
 `deb_coordinates` row is written: `Describe` in [view_store.go](../../internal/formatdata/deb/view_store.go) reads a cached file's coordinates from the parsed
 entries that list its path (`DebViewRemoteCoordinates`). `removeCached` deletes the rows of the removed files (`RemoteStore.ForgetCached`) and
 the versions without a file left (`PackageWriter.KeepVersion`, [Q-RPM-70720](../spec/formats/rpm.md#q-rpm-70720--a-cached-version-stays-while-one-of-its-files-is-stored)), and writes the relations of the others again; their packages it reads from the versions, not from the file names (`RemoteStore.PackagesOfVersions`, Q-DEB-17230). The handler is
 built by `startRemoteDescribe` ([wire_remote_describe.go](../../internal/app/wire_remote_describe.go)) on a replica that claims jobs. A file
-the reader refuses gets the paragraph of its parsed index row (`cachedParagraph`). The task `describe`
+the reader refuses, or whose stored object is lost, gets the paragraph of its parsed index row (`cachedParagraph`, Q-DEB-73930). The task `describe`
 ([internal/packages/remotedescribe](../../internal/packages/remotedescribe/remotedescribe.go)) queues the job for the packages with a file
 without its row (`QueueUndescribed`, `DebUndescribedPackages`), as for npm ([npm.md](npm.md)).
 

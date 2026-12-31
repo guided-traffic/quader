@@ -1,15 +1,20 @@
 package deb
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 	"github.com/guided-traffic/quader/internal/formats/deb/debfile"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -93,5 +98,80 @@ func TestR_DEB_037_ARefusedCopyQueuesTheDescriptionInATransactionOfItsOwn(t *tes
 	}
 	if len(tx.specs) != 0 {
 		t.Errorf("a queue without a transaction of its own queued %+v", tx.specs)
+	}
+}
+
+// storedFile is a blob store that holds one file, or answers every read with err.
+type storedFile struct {
+	data []byte
+	err  error
+}
+
+func (s storedFile) ReaderAt(context.Context, []byte, int64) io.ReaderAt { return s }
+
+func (s storedFile) ReadAt(p []byte, off int64) (int, error) {
+	if s.err != nil {
+		return 0, s.err
+	}
+	return bytes.NewReader(s.data).ReadAt(p, off)
+}
+
+// controlEntries is a package file whose control archive holds the control file and n-1 other entries.
+func controlEntries(t *testing.T, n int) []byte {
+	t.Helper()
+	const text = "Package: hello\nVersion: 2.10-3\nArchitecture: amd64\nMaintainer: A <a@example.invalid>\nDescription: prints\n"
+	names := []string{"control"}
+	for i := 1; i < n; i++ {
+		names = append(names, fmt.Sprintf("f%04d", i))
+	}
+	return arOf(arFile{"debian-binary", []byte("2.0\n")}, arFile{"control.tar", tarOf(t, text, names...)}, arFile{"data.tar", tarOf(t, "")})
+}
+
+// TestR_DEB_037_ACachedFileIsReadUnderTheUploadsBounds: a control archive with as many entries as an upload may have is read, one with an
+// entry more is described by the index row, as the upload refuses it. Unit, milliseconds, about 1 MB built in memory.
+func TestR_DEB_037_ACachedFileIsReadUnderTheUploadsBounds(t *testing.T) {
+	bound := debfile.ControlLimits().Entries
+	for _, c := range []struct {
+		entries int
+		read    bool
+	}{{bound, true}, {bound + 1, false}} {
+		deb := controlEntries(t, c.entries)
+		row, err := describeFile(t.Context(), storedFile{data: deb}, q.DebDescribeFilesRow{
+			Path: "pool/h/hello.deb", Package: "hello", Version: "2.10-3", Architecture: "amd64", Sha256: make([]byte, 32), Size: int64(len(deb)),
+		})
+		if err != nil || strings.Contains(row.Control, "Maintainer") != c.read {
+			t.Errorf("%d entries: %q, %v, want its own paragraph: %v", c.entries, row.Control, err, c.read)
+		}
+	}
+}
+
+// TestR_DEB_037_R_DEB_039_ALostObjectIsReadOnceAndAStoreThatFailsAgain: a file whose stored object is gone is described by its index row,
+// and its contents are refused with no_content; the job is done with it. Any other failure of the store is the job's error, also one the
+// store words as one of Quader's own. Unit, microseconds.
+func TestR_DEB_037_R_DEB_039_ALostObjectIsReadOnceAndAStoreThatFailsAgain(t *testing.T) {
+	lost := fmt.Errorf("%w: no connection of this replica holds a present copy", object.ErrNotFound)
+	busy := errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "the object store is unavailable; retry")
+	for _, c := range []struct {
+		name string
+		err  error
+		gone bool
+	}{{"lost", lost, true}, {"a broken connection", errors.New("connection reset"), false}, {"a store that is unavailable", busy, false}} {
+		blobs := storedFile{err: c.err}
+		row, err := describeFile(t.Context(), blobs, q.DebDescribeFilesRow{
+			Path: "pool/h/hello.deb", Package: "hello", Version: "2.10-3", Architecture: "amd64", Description: "prints", Sha256: make([]byte, 32), Size: 4096,
+		})
+		if want := "Package: hello\nVersion: 2.10-3\nArchitecture: amd64\nDescription: prints\n"; c.gone && (err != nil || row.Control != want) {
+			t.Errorf("%s: described by %q, %v", c.name, row.Control, err)
+		}
+		if !c.gone && !errors.Is(err, c.err) {
+			t.Errorf("%s: described with %v, want the store's error", c.name, err)
+		}
+		contents, scriptsRead, _, err := readFile(t.Context(), blobs, q.DebContentsFilesRow{Package: "hello", Sha256: make([]byte, 32), Size: 4096})
+		if c.gone && (err != nil || contents.State != rows.ContentsRefused || contents.Reason != debfile.ReasonNoContent || contents.Detail == "" || scriptsRead) {
+			t.Errorf("%s: contents %+v, scripts read %v, %v", c.name, contents, scriptsRead, err)
+		}
+		if !c.gone && !errors.Is(err, c.err) {
+			t.Errorf("%s: contents with %v, want the store's error", c.name, err)
+		}
 	}
 }

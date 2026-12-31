@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/debfile"
@@ -164,12 +165,7 @@ func (s *Store) DescribeCached(ctx context.Context, repoID int64, pkg string) er
 		return err
 	}
 	for _, f := range files {
-		var p *debfile.Package
-		readErr := errNoBlob
-		if len(f.Sha256) == 32 {
-			p, readErr = debfile.Read(ctx, s.o.Blobs.ReaderAt(ctx, f.Sha256, f.Size), f.Size, untrusted.Limits{})
-		}
-		row, err := cachedParagraph(f, p, readErr)
+		row, err := describeFile(ctx, s.o.Blobs, f)
 		if err != nil {
 			return err
 		}
@@ -199,13 +195,27 @@ func (s *Store) DescribeCached(ctx context.Context, repoID int64, pkg string) er
 	})
 }
 
+// describeFile reads the control archive of a cached file, under the bounds of an upload, into its row. A stored object that is gone is read
+// as a file without content: no later run finds more.
+func describeFile(ctx context.Context, blobs BlobRanges, f q.DebDescribeFilesRow) (q.DebPutCachedRowParams, error) {
+	var p *debfile.Package
+	readErr := errNoBlob
+	if len(f.Sha256) == 32 {
+		p, readErr = debfile.Read(ctx, blobs.ReaderAt(ctx, f.Sha256, f.Size), f.Size, debfile.ControlLimits())
+	}
+	if errors.Is(readErr, object.ErrNotFound) {
+		readErr = errNoBlob
+	}
+	return cachedParagraph(f, p, readErr)
+}
+
 // errNoBlob is the read of a file whose item names no blob: a refusal, as for a file the reader refuses.
 var errNoBlob error = errs.E(errs.Unprocessable, errs.CodeDebInvalidArchive, "The cached file has no stored content.")
 
-// cachedParagraph is the row of a cached file: the paragraph of its control archive, or, when the reader refused the file (any *errs.Error:
+// cachedParagraph is the row of a cached file: the paragraph of its control archive, or, when the reader refused the file (untrusted.UnreadCode:
 // a package an upload would be refused for, a lost object), the paragraph its parsed index row gives: Package and Version of its version,
-// the architecture of the index (else of the file name) and the short description. An error the reader did not classify (a blob store
-// that fails) is returned, and the job tries again.
+// the architecture of the index (else of the file name) and the short description. Any other error (a blob store that fails, whatever its
+// code) is returned, and the job tries again.
 func cachedParagraph(f q.DebDescribeFilesRow, p *debfile.Package, readErr error) (q.DebPutCachedRowParams, error) {
 	if readErr == nil {
 		if control, err := p.Control.Bytes(); err == nil {
@@ -213,7 +223,7 @@ func cachedParagraph(f q.DebDescribeFilesRow, p *debfile.Package, readErr error)
 				Package: p.Name, Version: p.Version, Architecture: p.Architecture, Source: p.Source, Control: string(control),
 			}, nil
 		}
-	} else if _, refused := errs.As(readErr); !refused {
+	} else if _, refused := untrusted.UnreadCode(readErr); !refused {
 		return q.DebPutCachedRowParams{}, readErr
 	}
 	arch := f.Architecture

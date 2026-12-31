@@ -1886,7 +1886,10 @@ regularly carries is shown wherever it is present
   description), so no file is tried again for ever; its page shows no `Maintainer`, `Depends` or `Homepage`, which the row does
   not keep. The fill marked such a file with the property `deb.unread`, the code of the upload's refusal, listed or not, and no copy takes it into a local repository
   ([Q-DEB-1170](#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote)). When another release reads the stored file again and takes it ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)), the
-  row is written anew from its own control data. Only a blob store that fails makes the job try again. The row of another file of the
+  row is written anew from its own control data. The description reads the file under the bounds of an upload. A file whose stored object is
+  lost keeps the description of its index row, and its contents read `no_content`
+  ([Q-DEB-73930](#q-deb-73930--a-cached-file-is-described-under-the-uploads-bounds-and-once-where-its-stored-object-is-lost)). Only a blob
+  store that fails makes the job try again. The row of another file of the
   same package, version and architecture that the repository no longer holds (one fetched again is a new item) is replaced.
 - **When it runs.** The commit of a cached package file queues it in the fill's transaction (R-DEB-022); the row exists seconds later,
   longer while the queue `index` is busy. Until then the version is listed without its control fields, and a package page that is
@@ -1993,7 +1996,8 @@ they are shown wherever they are present. This revises R-DEB-007, which never re
 - **Where it runs.** The job `deb-contents` (queue `contents`, [Q-ARCH-1079](../architecture.md#q-arch-1079--the-reads-of-a-stored-packages-contents-have-a-queue-of-their-own), coalesce per repository and package, key
   `deb-contents:<repository id>:<package>`, 5 attempts, 30 minutes) reads, for every live package file of the package in the
   repository that has no row of `deb_contents` from the current reader, the stored file with ranged reads of 4 MiB and writes the row;
-  it holds no transaction while it reads. A blob store that fails is tried again; only the archive's own faults are refusals. The upload
+  it holds no transaction while it reads. A blob store that fails is tried again; only the archive's own faults and a stored object that is
+  lost (`no_content`) are refusals. The upload
   of a local file queues it in the upload's transaction; the job `deb-remote-describe` queues it once it wrote a cached file's row of
   `deb_binaries` (R-DEB-037). The row goes with the file's row of `deb_binaries` (removal, purge, the deletion of the repository).
 - **Files stored before.** The task `describe` (R-DEB-037) also queues `deb-contents` for every package of a local or remote
@@ -6389,6 +6393,26 @@ general code of a bound is worded for the body of a request, which a copy has no
 
 **Applied:** `controlTooLarge` of [debfile.go](../../../internal/formats/deb/debfile/debfile.go), `UploadWouldBeRefused` of
 [errors.go](../../../internal/formats/untrusted/errors.go).
+
+### Q-DEB-73930 · A cached file is described under the upload's bounds, and once where its stored object is lost
+
+Status: **Decided by the development agent** on 2026-12-31 (SRF-DEBDESCRIBEBOUND-1, SRF-DEBDESCRIBELOST-1) — selected from the options below; it
+stands until the owner objects. **Built.** R-DEB-037, R-DEB-039.
+
+Context: a cached package file is read three times: by the fill, which marks what an upload would refuse, by the job that describes it, and by
+the job that reads its contents. The three have to say the same of one file, and a job has to end where no later run finds more.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each reads under `debfile.ControlLimits()`; "no such object" is a refusal of the file, every other error of the store is the job's (chosen) | One answer per file; a store that is away for a moment costs no file its description | A file whose object is found again keeps the description of its index row until it is fetched again |
+| (b) The general bounds of an archive for the description | A file past the upload's bounds shows its own paragraph | The page shows control data the mark says Quader refuses |
+| (c) A lost object is tried again like any failure | The description comes by itself when the object does | The job fails five times, and the daily task queues it again |
+
+**Choice:** (a). The reader keeps the first error of the store and answers it as it is, so that a read cut short is not taken for a damaged
+package, in an upload and a fill as well.
+
+**Applied:** `timedAt` of [debfile.go](../../../internal/formats/deb/debfile/debfile.go), `describeFile` and `cachedParagraph` of
+[describe.go](../../../internal/formatdata/deb/describe.go), `readFile` of [contents.go](../../../internal/formatdata/deb/contents.go).
 
 ## What this does not cover
 

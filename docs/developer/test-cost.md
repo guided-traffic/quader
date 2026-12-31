@@ -12658,3 +12658,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Web unit | one case of `deb-upload-dialog.spec.ts` | 0.04 s | one answer | none measurable |
 
 With 25 formats the same: the sentence of the general code is one row for all.
+
+## 785. What the description of a cached Debian package under the upload's bounds adds (SRF-DEBDESCRIBEBOUND-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/deb` | `TestR_DEB_037_ACachedFileIsReadUnderTheUploadsBounds`: two packages | 0.01 s | about 1 MB, built in memory | none measurable |
+| Unit, `internal/formatdata/deb` | `TestR_DEB_037_R_DEB_039_ALostObjectIsReadOnceAndAStoreThatFailsAgain`: three answers of a store | under 0.01 s | none | none measurable |
+
+With 25 formats the same: both are Debian's.

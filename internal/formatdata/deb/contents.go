@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/formats/deb/debfile"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/formats/scripttext"
@@ -90,8 +91,8 @@ func (g *group) queueContents(ctx context.Context, tx meta.Tx, repoID int64, pkg
 }
 
 // ReadContents reads the scripts and the data archive of every live package file of the package in the repository that the current reader
-// has not read, and writes its row (R-DEB-039, R-DEB-3980). A file whose data archive the reader refuses gets a row with the reason; a blob store that fails is an error, and the job
-// tries again.
+// has not read, and writes its row (R-DEB-039, R-DEB-3980). A file whose data archive the reader refuses, or whose stored object is gone,
+// gets a row with the reason; a blob store that fails is an error, and the job tries again.
 func (s *Store) ReadContents(ctx context.Context, repoID int64, pkg string) error {
 	if s.o.Blobs == nil {
 		return jobs.Permanent(errors.New("deb-contents: this replica reads no blob"))
@@ -104,31 +105,43 @@ func (s *Store) ReadContents(ctx context.Context, repoID int64, pkg string) erro
 		return err
 	}
 	for _, f := range files {
-		row := q.DebPutContentsParams{ItemID: f.ItemID, Reader: ContentsReader, Licenses: []string{}, Files: json.RawMessage("[]")}
-		var list []scripttext.Script
-		scriptsRead := false
-		if len(f.Sha256) != 32 {
-			row.State, row.Reason, row.Detail = rows.ContentsRefused, debfile.ReasonNoContent, "The stored file has no content."
-		} else {
-			c, err := debfile.ReadContents(ctx, s.o.Blobs.ReaderAt(ctx, f.Sha256, f.Size), f.Size, f.Package)
-			var refusal *debfile.Refusal
-			switch {
-			case errors.As(err, &refusal):
-				row.State, row.Reason, row.Detail = rows.ContentsRefused, refusal.Reason, refusal.Detail
-			case err != nil:
-				return err
-			default:
-				if err := fill(&row, c); err != nil {
-					return err
-				}
-			}
-			scriptsRead, list = c.ScriptsRead, c.Scripts
+		row, scriptsRead, list, err := readFile(ctx, s.o.Blobs, f)
+		if err != nil {
+			return err
 		}
 		if err := s.o.DB.InTx(ctx, func(tx meta.Tx) error { return putContents(ctx, tx, row, f.Sha256, scriptsRead, list) }); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// readFile reads a stored package file into its row and its scripts; scriptsRead is false where nothing is known of them. A stored object
+// that is gone is a refusal, as an item without content is.
+func readFile(ctx context.Context, blobs BlobRanges, f q.DebContentsFilesRow) (row q.DebPutContentsParams, scriptsRead bool, list []scripttext.Script, err error) {
+	row = q.DebPutContentsParams{ItemID: f.ItemID, Reader: ContentsReader, Licenses: []string{}, Files: json.RawMessage("[]")}
+	noContent := func() (q.DebPutContentsParams, bool, []scripttext.Script, error) {
+		row.State, row.Reason, row.Detail = rows.ContentsRefused, debfile.ReasonNoContent, "The stored file has no content."
+		return row, false, nil, nil
+	}
+	if len(f.Sha256) != 32 {
+		return noContent()
+	}
+	c, err := debfile.ReadContents(ctx, blobs.ReaderAt(ctx, f.Sha256, f.Size), f.Size, f.Package)
+	var refusal *debfile.Refusal
+	switch {
+	case errors.Is(err, object.ErrNotFound):
+		return noContent()
+	case errors.As(err, &refusal):
+		row.State, row.Reason, row.Detail = rows.ContentsRefused, refusal.Reason, refusal.Detail
+	case err != nil:
+		return row, false, nil, err
+	default:
+		if err := fill(&row, c); err != nil {
+			return row, false, nil, err
+		}
+	}
+	return row, c.ScriptsRead, c.Scripts, nil
 }
 
 // putContents writes the row of a package file and its scripts, read from the content sha256, in tx: a page never sees the row of one

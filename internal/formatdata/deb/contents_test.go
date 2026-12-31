@@ -56,12 +56,20 @@ func packageOf(t *testing.T, n int) []byte {
 	if err := tw.Close(); err != nil {
 		t.Fatal(err)
 	}
+	return arOf(arFile{"debian-binary", []byte("2.0\n")}, arFile{"data.tar", data.Bytes()})
+}
+
+// arFile is a member of an ar archive.
+type arFile struct {
+	name string
+	data []byte
+}
+
+// arOf is the ar archive of the members.
+func arOf(members ...arFile) []byte {
 	var ar bytes.Buffer
 	ar.WriteString("!<arch>\n")
-	for _, m := range []struct {
-		name string
-		data []byte
-	}{{"debian-binary", []byte("2.0\n")}, {"data.tar", data.Bytes()}} {
+	for _, m := range members {
 		fmt.Fprintf(&ar, "%-16s%-12d%-6d%-6d%-8s%-10d`\n", m.name, 0, 0, 0, "100644", len(m.data))
 		ar.Write(m.data)
 		if len(m.data)%2 == 1 {
@@ -69,4 +77,26 @@ func packageOf(t *testing.T, n int) []byte {
 		}
 	}
 	return ar.Bytes()
+}
+
+// tarOf is an uncompressed tar archive of regular files, the first with the text and the others empty.
+func tarOf(t *testing.T, text string, names ...string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	tw := tar.NewWriter(&b)
+	for i, name := range names {
+		if i > 0 {
+			text = ""
+		}
+		if err := tw.WriteHeader(&tar.Header{Name: "./" + name, Typeflag: tar.TypeReg, Mode: 0o644, Size: int64(len(text))}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
 }

@@ -58,35 +58,39 @@ func invalid(detail string) error {
 // Read reads the package file ra of the given size. lim holds the bounds of the control archive: Entries, UncompressedBytes, Ratio and
 // ManifestEntryBytes (the control file), and the time of the read, Deadline. A violation is 422 deb_invalid_archive,
 // deb_unsupported_compression or deb_invalid_control, a crossed bound 413, deb_control_too_large where the control data cross it; the end
-// of ctx passes through.
+// of ctx and an error of ra pass through.
 func Read(ctx context.Context, ra io.ReaderAt, size int64, lim untrusted.Limits) (*Package, error) {
 	lim = untrusted.DefaultLimits().Tighten(lim)
 	ctx, cancel := lim.Context(ctx)
 	defer cancel()
 	src := &timedAt{ctx: ctx, ra: ra}
 	p, err := readMembers(src, size, lim)
-	if err != nil && src.ended != nil {
-		return nil, src.ended
+	if err != nil && src.err != nil {
+		return nil, src.err
 	}
 	return p, err
 }
 
-// timedAt ends a read when ctx ends, and keeps why: the readers above it say of a file cut short that it is damaged. The control archive
-// is decompressed as it is read and by a bounded ratio, so no work goes on for long without a read of the file.
+// timedAt ends a read when ctx ends or the file's store fails, and keeps why: the readers above it say of a file cut short that it is
+// damaged. The control archive is decompressed as it is read and by a bounded ratio, so no work goes on for long without a read of the file.
 type timedAt struct {
-	ctx   context.Context
-	ra    io.ReaderAt
-	ended error
+	ctx context.Context
+	ra  io.ReaderAt
+	err error
 }
 
 func (t *timedAt) ReadAt(p []byte, off int64) (int, error) {
-	if t.ended == nil {
-		t.ended = untrusted.Ended(t.ctx)
+	if t.err == nil {
+		t.err = untrusted.Ended(t.ctx)
 	}
-	if t.ended != nil {
-		return 0, t.ended
+	if t.err != nil {
+		return 0, t.err
 	}
-	return t.ra.ReadAt(p, off)
+	n, err := t.ra.ReadAt(p, off)
+	if err != nil && !errors.Is(err, io.EOF) {
+		t.err = err
+	}
+	return n, err
 }
 
 // readMembers is Read without the time.
