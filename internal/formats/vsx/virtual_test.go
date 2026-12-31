@@ -135,7 +135,7 @@ func (u *memberUpstreams) Metadata(ctx context.Context, rq *formats.Request, p f
 	}
 	doc, err := m.Metadata(ctx, rq, p, variant)
 	if e, offset, ok := parsePage(p.Path); ok && err == nil && m != u.MemRemote && !doc.Status.Negative {
-		prep, perr := preparePage(e, offset, p.Path, m.Docs[p.Path])
+		prep, perr := preparePage(ctx, e, offset, p.Path, m.Docs[p.Path])
 		if perr != nil {
 			return nil, perr
 		}

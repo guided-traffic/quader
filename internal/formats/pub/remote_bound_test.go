@@ -188,7 +188,7 @@ func TestR_PUB_014_AListedVersionsPubspecStatesThatVersion(t *testing.T) {
 }
 
 // TestR_PUB_015_WhatIsKeptOfAListingIsChargedAndGivenBack: the fill, the served listing, the catalogue, the merge of a virtual repository
-// and an archive's commit charge the memory guard for the versions they keep and give all of it back; a charge the guard refuses ends each
+// and an archive's commit charge the memory guard for the versions they keep and give it back, the fill all but what its commit keeps; a charge the guard refuses ends each
 // with its 503: the merge leaves no member out for it, the commit records no archive without its facts. In-memory host, a listing of 70
 // versions, 25 KB.
 func TestR_PUB_015_WhatIsKeptOfAListingIsChargedAndGivenBack(t *testing.T) {
@@ -238,8 +238,8 @@ func TestR_PUB_015_WhatIsKeptOfAListingIsChargedAndGivenBack(t *testing.T) {
 		},
 	} {
 		l := &formattest.WorkLedger{}
-		if err := read(l.In(context.Background())); err != nil || l.Charged < listed*listedVersionCost || l.Held != 0 {
-			t.Errorf("%s: %v, charged %d and still held %d, want at least %d and 0", name, err, l.Charged, l.Held, listed*listedVersionCost)
+		if err := read(l.In(context.Background())); err != nil || l.Charged < listed*listedVersionCost || (l.Held > 0) != (name == "the fill") {
+			t.Errorf("%s: %v, charged %d and still held %d, want at least %d, and something held by the fill alone, until its commit", name, err, l.Charged, l.Held, listed*listedVersionCost)
 		}
 		l = &formattest.WorkLedger{Refuse: true}
 		if e, ok := errs.As(read(l.In(context.Background()))); !ok || e.Kind != errs.Unavailable || e.Code != errs.CodeServerBusy {

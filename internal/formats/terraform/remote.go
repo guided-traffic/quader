@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The remote class (R-TF-015 to R-TF-019): a remote repository serves what its upstream registry serves, under the upstream's
@@ -148,7 +149,7 @@ const maxSignatureBytes = 64 << 10
 // PrepareFill checks an upstream document before it is stored (R-TF-016): the discovery document, a version list and a download answer
 // must be what the protocol sends, SHA256SUMS a list of digests and its signature bounded. A download answer records the addresses of
 // its zip, SHA256SUMS and signature in the URL map (R-REPO-043), so that each is fetched from where the upstream said.
-func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
+func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	if size > maxUpstreamDocument {
 		return formats.Prepared{}, documentRefused("a document", "at most 16 MiB", documentTooLarge(size))
 	}
@@ -164,7 +165,7 @@ func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p 
 		return formats.Prepared{}, err
 	}
 	if isModuleDocument(p) {
-		return prepareModule(p, doc)
+		return prepareModule(ctx, p, doc)
 	}
 	s, ok := ParseMirrorPath(p.Path)
 	if !ok {
@@ -173,11 +174,14 @@ func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p 
 	switch {
 	case s.Document == fileVersions:
 		uv, err := parseUpstreamVersions(doc)
+		if err != nil {
+			return formats.Prepared{}, err
+		}
 		l := listedVersions{pkg: s.Package}
 		for _, v := range uv {
 			l.versions = append(l.versions, v.Version)
 		}
-		return formats.Prepared{Data: l}, err
+		return formats.Prepared{Data: l}, workmem.Hold(ctx, workmem.Texts(l.versions))
 	case s.Document == fileDownload:
 		return prepareDownload(rc, p, s, doc)
 	case s.Kind == providerFileSums:

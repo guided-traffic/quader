@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"sync/atomic"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // CacheQueryResults is the name of the registered cache of pass-through answers
@@ -86,6 +86,7 @@ type queryKey struct {
 type queryEntry struct {
 	resp    QueryResponse
 	expires time.Time
+	room    *workmem.Meter // what the answer is charged, of the request that reads it; nil in the cache
 }
 
 // queryCall is one contact of the upstream that identical requests of this replica wait for.
@@ -114,10 +115,8 @@ func (e *Engine) registerQueries() {
 		return
 	}
 	e.queries = cache.Register(e.o.Caches, CacheQueryResults, cache.Options[queryKey, *queryEntry]{
-		MaxBytes: int64(e.o.Config.QueryCacheBytes),
-		Weigh: func(k queryKey, v *queryEntry) int64 {
-			return int64(len(v.resp.Body)+len(k.url)+len(v.resp.ContentType)) + 128
-		},
+		MaxBytes:  int64(e.o.Config.QueryCacheBytes),
+		Weigh:     queryWeight,
 		SafetyTTL: maxQueryTTL, Areas: []string{cluster.AreaRepoConfig},
 		OnChange: func(c *cache.Cache[queryKey, *queryEntry], _ string, _ int, payload json.RawMessage) {
 			id, older, ok := repository.ChangeEviction(payload)
@@ -128,6 +127,11 @@ func (e *Engine) registerQueries() {
 			c.InvalidateFunc(func(k queryKey) bool { return k.repo == id && older(k.version) })
 		},
 	})
+}
+
+// queryWeight is what an answer weighs in the cache.
+func queryWeight(k queryKey, v *queryEntry) int64 {
+	return int64(len(v.resp.Body)+len(k.url)+len(v.resp.ContentType)) + 128
 }
 
 // Query sends a pass-through request to the upstream of a remote repository and returns its
@@ -202,7 +206,12 @@ func (e *Engine) Query(ctx context.Context, rq QueryRequest) (*QueryResponse, er
 			// fetched with. A change of another repository leaves it as it is; an entry of an older
 			// version is not reached once the change is applied here, because a query asks for the
 			// client first, which is built only for the stored version (Q-NUGET-94, Q-REPO-8400).
+			room := ent.room
+			ent.room = nil // it holds the request's context
 			e.queries.Set(key, ent)
+			if queryWeight(key, ent) <= int64(e.o.Config.QueryCacheBytes) {
+				room.Release() // the cache counts it; one it does not take stays the request's
+			}
 		}
 		return &ent.resp, nil
 	})
@@ -348,10 +357,17 @@ func (f *fetcher) queryBody(ctx context.Context, rq QueryRequest, resp *http.Res
 	if lim > 0 && resp.ContentLength > lim {
 		return nil, f.tooLarge(resp.ContentLength)
 	}
+	// What is held of the answer is charged to the request that leads the query: until the cache has taken it, else until the request ends.
+	room := workmem.NewMeter(ctx, 1)
 	counted := f.charge.Reader(ctx, &limitReader{r: resp.Body, max: lim})
-	body, err := io.ReadAll(counted)
+	body, err := room.ReadAll(counted, resp.ContentLength)
 	counted.Done()
+	if err != nil {
+		room.Release()
+	}
 	switch {
+	case isServerBusy(err):
+		return nil, err // the replica's memory: nothing about the upstream
 	case errors.Is(err, errTooLargeBody):
 		return nil, f.tooLarge(-1)
 	case err != nil:
@@ -364,6 +380,6 @@ func (f *fetcher) queryBody(ctx context.Context, rq QueryRequest, resp *http.Res
 	now := f.e.now()
 	return &queryEntry{
 		resp:    QueryResponse{ContentType: resp.Header.Get("Content-Type"), Body: body, FetchedAt: now},
-		expires: now.Add(ttl),
+		expires: now.Add(ttl), room: room,
 	}, nil
 }

@@ -24,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // Metadata is the request path of R-REPO-025 for a metadata document, steps 4 to 10.
@@ -485,23 +486,47 @@ func (e *Engine) storedDocument(rq Request, restoredAt time.Time, en entry, cs C
 
 // bytesOf reads a stored document: the replica's cache by digest first, then the
 // object store. The digest is the content address, so the cache can never make one
-// replica answer differently from another (R-REPO-025).
+// replica answer differently from another (R-REPO-025). A document the cache does not
+// keep is charged to the work of ctx until that ends (Q-ARCH-1566); one it keeps
+// counts as a part of the cache.
 func (e *Engine) bytesOf(ctx context.Context, d [32]byte, size int64) ([]byte, error) {
 	if e.mdBytes != nil {
 		if b, ok := e.mdBytes.Get(d); ok {
 			return b, nil
 		}
 	}
+	if e.keepsBytes(size) {
+		b, err := e.readStored(ctx, d, size)
+		if err == nil {
+			e.keepBytes(d, b)
+		}
+		return b, err
+	}
+	release, err := workmem.Charge(ctx, size)
+	if err != nil {
+		return nil, err
+	}
+	b, err := e.readStored(ctx, d, size)
+	if err != nil {
+		release()
+	}
+	return b, err
+}
+
+// readStored reads a stored document into a buffer of its size, and on to its end, where the store verifies it (R-STOR-013).
+func (e *Engine) readStored(ctx context.Context, d [32]byte, size int64) ([]byte, error) {
 	rc, err := e.o.Blobs.Open(ctx, blob.Digest(d), size, blob.OpenOptions{})
 	if err != nil {
 		return nil, storedObjectError(ctx, err)
 	}
 	defer func() { _ = rc.Close() }()
-	b, err := io.ReadAll(io.LimitReader(rc, size+1))
-	if err != nil {
+	b := make([]byte, size)
+	if _, err := io.ReadFull(rc, b); err != nil {
 		return nil, storedBytesError(ctx, err)
 	}
-	e.keepBytes(d, b)
+	if n, err := io.Copy(io.Discard, io.LimitReader(rc, 1)); err != nil || n > 0 {
+		return nil, storedBytesError(ctx, firstNonNil(err, blob.ErrCorrupt))
+	}
 	return b, nil
 }
 

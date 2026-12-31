@@ -98,7 +98,7 @@ func TestR_GEMS_015_AnInfoFileIsReadUpToItsBoundOfLines(t *testing.T) {
 }
 
 // TestR_GEMS_015_WhatIsKeptOfAnInfoFileIsChargedAndGivenBack: the fill, the served page and the catalogue charge the memory guard for the
-// lines they keep and give all of it back; a charge the guard refuses ends each with its 503. In-memory host, a file of 500 lines, 40 KB.
+// lines they keep and give it back, the fill all but what its commit keeps; a charge the guard refuses ends each with its 503. In-memory host, a file of 500 lines, 40 KB.
 func TestR_GEMS_015_WhatIsKeptOfAnInfoFileIsChargedAndGivenBack(t *testing.T) {
 	const lines = 500
 	doc := []byte("---\n")
@@ -130,8 +130,8 @@ func TestR_GEMS_015_WhatIsKeptOfAnInfoFileIsChargedAndGivenBack(t *testing.T) {
 		}},
 	} {
 		l := &formattest.WorkLedger{}
-		if err := c.read(l.In(context.Background())); err != nil || l.Charged < lines*c.perLine || l.Held != 0 {
-			t.Errorf("%s: %v, charged %d and still held %d, want at least %d and 0", name, err, l.Charged, l.Held, lines*c.perLine)
+		if err := c.read(l.In(context.Background())); err != nil || l.Charged < lines*c.perLine || (l.Held > 0) != (name == "the fill") {
+			t.Errorf("%s: %v, charged %d and still held %d, want at least %d, and something held by the fill alone, until its commit", name, err, l.Charged, l.Held, lines*c.perLine)
 		}
 		l = &formattest.WorkLedger{Refuse: true}
 		if err := c.read(l.In(context.Background())); err == nil || !isBusy(err) {

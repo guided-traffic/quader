@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -205,4 +206,26 @@ func TestR_ARCH_028_AStepTellsItsOwnWaits(t *testing.T) {
 			t.Errorf("after the charge the step, the one beside it and the job waited %v", got)
 		}
 	})
+}
+
+// R-ARCH-005: an answer read whole is charged by the length its sender states, nothing for a stated 0, and what comes beyond it, or all of
+// one that states none, before it is held. Unit tier, bytes.
+func TestR_ARCH_005_AnAnswerIsChargedByItsStatedLength(t *testing.T) {
+	for _, tc := range []struct {
+		announced int64
+		body      string
+		want      []int64
+	}{
+		{announced: 5, body: "12345", want: []int64{5}},
+		{announced: 0},
+		{announced: 0, body: "1", want: []int64{readStep}},
+		{announced: 5, body: "123456", want: []int64{5, 5}},
+		{announced: -1, body: "1", want: []int64{readStep}},
+	} {
+		l := &ledger{limit: 1 << 20}
+		b, err := NewMeter(With(t.Context(), l), 1).ReadAll(strings.NewReader(tc.body), tc.announced)
+		if err != nil || string(b) != tc.body || !slices.Equal(l.charges, tc.want) {
+			t.Errorf("%d announced, %q arrives: read %q, %v, charged %v; want %v", tc.announced, tc.body, b, err, l.charges, tc.want)
+		}
+	}
 }

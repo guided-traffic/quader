@@ -23,6 +23,19 @@ type pageFill struct {
 	files   []index.File
 }
 
+// fileCost is what a page's file costs beside its texts.
+const fileCost = 256
+
+// cost is what a page's files weigh, which its fill holds until its commit (Q-ARCH-1566).
+func (f pageFill) cost() int64 {
+	n := fileCost * len(f.files)
+	for i := range f.files {
+		e := &f.files[i]
+		n += len(e.Filename) + len(e.URL) + len(e.SHA256) + len(e.RequiresPython) + len(e.YankReason) + len(e.CoreMetadata) + len(e.Provenance)
+	}
+	return int64(n)
+}
+
 // heldYanks is the yank a page's files give each version of the held files, which held maps from file name to version: the reason of
 // each yanked version, "" for none; a version that is not yanked is absent.
 func heldYanks(files []index.File, held map[string]string) map[string]string {

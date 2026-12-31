@@ -12550,3 +12550,15 @@ No integration and no end-to-end case, and nothing for another format.
 | Web unit | one case of `remote-downloads.spec.ts`, two of `remote-upstream.spec.ts`, one of `upstream-downloads-panel.spec.ts` | below 0.3 s each | the fake API, a few rows | none measurable |
 
 No end-to-end case, and nothing for another format: a format whose versions name themselves is asked nothing.
+
+## 775. What the charge of a fetch's commit, a stored document and a query's answer adds (SRF-FILLCHARGE-1, 2026-12-31)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_ARCH_005_AStoredDocumentTheCacheDoesNotKeepIsCharged`, `TestR_ARCH_005_AQuerysAnswerIsChargedWhileItIsRead`, `TestR_ARCH_005_AQuerysAnswerIsGivenBackWhereTheCacheTookIt`, `TestR_ARCH_005_WhatAFetchKeepsForItsCommitIsHeldUntilItEnds` | 0.1 s together | documents of 512 bytes and 4 KiB, an answer of 200 KiB and two of 4 KiB, a document of two bytes | none measurable |
+| Unit, `internal/formathost` | `TestR_ARCH_005_TheAddressesOfAFillAreHeldUntilItEnds` | microseconds | two addresses | none |
+| Unit, `internal/workmem` | `TestR_ARCH_005_AnAnswerIsChargedByItsStatedLength` | microseconds | bytes | none |
+| Unit, the kit's check 24 | one comparison per document that lists versions; no further fill | none measurable | the format's own fixture | none measurable |
+| Unit, the charge tests of Cargo, Composer, CRAN, Hex, pub and RubyGems | what the fill keeps, in the cases that ran already | none | as before | none |
+
+A new format adds nothing, or one line in its fixture.

@@ -221,7 +221,23 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 			formats.URLMapping{Path: formats.Path{Path: archive}, Upstream: up.Entries[i].URL},
 			formats.URLMapping{Path: formats.Path{Path: archive + suffixProvenance}, Upstream: up.Entries[i].URL + suffixProvenance})
 	}
+	if err := workmem.Hold(ctx, fill.cost()); err != nil {
+		return formats.Prepared{}, err
+	}
 	return formats.Prepared{Mappings: maps, Data: fill}, nil
+}
+
+// entryCost is what the row of an index's entry costs beside its texts.
+const entryCost = 256
+
+// cost is what the rows of an index weigh, which its fill holds until its commit (Q-ARCH-1566).
+func (f *indexFill) cost() int64 {
+	n := entryCost * len(f.entries)
+	for i := range f.entries {
+		e := &f.entries[i]
+		n += len(e.Name) + len(e.Version) + len(e.Display) + len(e.Chart)
+	}
+	return int64(n)
 }
 
 // indexRefusal are the options of the error of an index index.Read refused: its cause, and the bound of Quader's it crossed, if it did

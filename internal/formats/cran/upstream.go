@@ -479,14 +479,9 @@ func (*Format) upstreamIndexOf(ctx context.Context, rq *formats.Request, dir con
 	return x, doc, nil
 }
 
-// readStored reads a stored document whole, charged beside what read makes of it.
+// readStored reads a stored document whole, which the engine counts against the replica's memory (Q-ARCH-1566).
 func readStored[V any](ctx context.Context, doc *formats.RemoteDocument, read func(io.Reader) (V, error)) (V, error) {
 	var none V
-	release, err := workmem.Charge(ctx, doc.Size)
-	if err != nil {
-		return none, err
-	}
-	defer release()
 	b, err := doc.Bytes(ctx)
 	if err != nil {
 		return none, err

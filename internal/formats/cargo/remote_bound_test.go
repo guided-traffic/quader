@@ -107,7 +107,7 @@ func TestR_CARGO_016_AnIndexFileIsReadUpToItsBoundOfLines(t *testing.T) {
 }
 
 // TestR_CARGO_016_WhatIsKeptOfAnIndexFileIsChargedAndGivenBack: the fill, the served file, the catalogue and the merge of a virtual
-// repository charge the memory guard for the lines they keep and give all of it back; a charge the guard refuses ends each with its 503,
+// repository charge the memory guard for the lines they keep and give it back, the fill all but what its commit keeps; a charge the guard refuses ends each with its 503,
 // the merge too, which leaves no member out for it. In-memory host, a file of 500 lines, 90 KB.
 func TestR_CARGO_016_WhatIsKeptOfAnIndexFileIsChargedAndGivenBack(t *testing.T) {
 	const lines = 500
@@ -146,8 +146,8 @@ func TestR_CARGO_016_WhatIsKeptOfAnIndexFileIsChargedAndGivenBack(t *testing.T) 
 		},
 	} {
 		l := &formattest.WorkLedger{}
-		if err := read(l.In(context.Background())); err != nil || l.Charged < lines*indexLineCost || l.Held != 0 {
-			t.Errorf("%s: %v, charged %d and still held %d, want at least %d and 0", name, err, l.Charged, l.Held, lines*indexLineCost)
+		if err := read(l.In(context.Background())); err != nil || l.Charged < lines*indexLineCost || (l.Held > 0) != (name == "the fill") {
+			t.Errorf("%s: %v, charged %d and still held %d, want at least %d, and something held by the fill alone, until its commit", name, err, l.Charged, l.Held, lines*indexLineCost)
 		}
 		l = &formattest.WorkLedger{Refuse: true}
 		if e, ok := errs.As(read(l.In(context.Background()))); !ok || e.Kind != errs.Unavailable || e.Code != errs.CodeServerBusy {

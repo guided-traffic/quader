@@ -48,6 +48,7 @@ func conformance() formattest.Fixture {
 	const zipReadme = "the README inside the module zip is the artifact's"
 	versions := []string{"v0.9.0", "v1.0.0-rc.1", "v1.0.0", pseudo, "v1.1.0"}
 	fx := formattest.Fixture{
+		SmallData:   "the data is the names of a list of at most 1 MiB",
 		Host:        hostOptions,
 		OptionNames: optionNames(),
 		// The README kept from a module's zip is wiki content (R-GO-005, R-AUTHZ-034): the version's README and hasReadme, never an

@@ -71,6 +71,22 @@ type Doc struct {
 	Search rows.SearchSource
 }
 
+// versionCost is what a version's facts and its place in Tarballs cost beside their texts.
+const versionCost = 384
+
+// Cost is what the document's facts weigh, which its fill holds until its commit (architecture.md Q-ARCH-1566).
+func (d *Doc) Cost() int64 {
+	n := versionCost * len(d.Versions)
+	for i := range d.Versions {
+		v := &d.Versions[i]
+		n += len(v.Version) + len(v.Integrity) + len(v.Shasum) + len(v.Repository)
+	}
+	for _, u := range d.Tarballs {
+		n += len(u)
+	}
+	return int64(n)
+}
+
 // versionEntry is the part of a version entry the checks read; every other member is
 // passed without being kept.
 type versionEntry struct {

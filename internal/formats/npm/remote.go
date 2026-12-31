@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The remote class (R-NPM-023 to R-NPM-027). The remote engine owns the request path,
@@ -102,7 +103,7 @@ func (a remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 // npm_invalid_upstream_document with the previous entry kept. It returns the facts
 // OnFill records and the URL-map rows of the tarball URLs that are not the default
 // (R-REPO-043).
-func (a remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p formats.Path, variant string, body io.ReaderAt, size int64) (formats.Prepared, error) {
+func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, variant string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	if _, _, keys, ok := signaturePath(p.Path); ok {
 		// The keys and a version's attestations (R-SIG-028): checked before they are stored, recorded in no row of the format.
 		doc, err := untrusted.ReadAll(io.NewSectionReader(body, 0, size), MaxDocumentBytes)
@@ -129,6 +130,9 @@ func (a remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, 
 		if got := doc.Tarballs[v.Version]; got != def.String() {
 			maps = append(maps, formats.URLMapping{Path: formats.Path{Path: file}, Upstream: got})
 		}
+	}
+	if err := workmem.Hold(ctx, doc.Cost()); err != nil {
+		return formats.Prepared{}, err
 	}
 	return formats.Prepared{Mappings: maps, Data: doc}, nil
 }

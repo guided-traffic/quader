@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The remote class (R-DEB-019 to R-DEB-023). The remote engine owns the request path, the freshness, the collapsing of concurrent
@@ -236,6 +237,9 @@ type releaseFill struct {
 	body   []byte
 }
 
+// releaseFileCost is what a file a release lists costs beside the document's text.
+const releaseFileCost = 256
+
 // upstreamProject is the key of the project of the repositories the product declares (wellknown.ProjectKey, which a format does not import).
 const upstreamProject = "upstream"
 
@@ -307,7 +311,7 @@ func upstreamURL(rq *formats.Request) string {
 // parses as one paragraph with a Date and a checksum section whose lines parse. With deb.upstreamKeys a signature verifies (R-DEB-020),
 // and Suite or Codename equals the requested suite and Valid-Until has not passed, unless deb.acceptExpiredReleases is on. A failure stores
 // nothing and answers 502; the stored copy stays. A Release.gpg is checked together with its Release when it is served (handlers_remote.go).
-func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
+func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	rp := analyzeRemote(p.Path)
 	if rp.kind != rkRelease || rp.doc == FileReleaseGPG {
 		return formats.Prepared{}, nil
@@ -325,6 +329,10 @@ func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p 
 	}
 	rf, err := checkRelease(rp, doc, checksOf(SettingsOf(rc.Settings), project))
 	if err != nil {
+		return formats.Prepared{}, err
+	}
+	// The document's bytes and, of each file it lists, a row and a digest live on with the fill (Q-ARCH-1566).
+	if err := workmem.Hold(ctx, size+releaseFileCost*int64(len(rf.rel.Files)+len(rf.rel.SHA512))); err != nil {
 		return formats.Prepared{}, err
 	}
 	return formats.Prepared{Data: rf}, nil

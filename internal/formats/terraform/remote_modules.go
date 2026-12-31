@@ -222,12 +222,15 @@ func parseModuleVersions(doc []byte) ([]string, error) {
 // one location, a refs document the refs of a Git repository. A download answer whose location Quader fetches records the address of
 // the version's archive in the URL map (R-REPO-043), and of its refs for a Git location; the requests are built from the stored
 // location (moduleSourceRequest), so the map records where each came from.
-func prepareModule(p formats.Path, doc []byte) (formats.Prepared, error) {
+func prepareModule(ctx context.Context, p formats.Path, doc []byte) (formats.Prepared, error) {
 	s, _ := ParsePath(p.Path)
 	switch s.Document {
 	case fileVersions:
 		vs, err := parseModuleVersions(doc)
-		return formats.Prepared{Data: listedVersions{pkg: s.Package, versions: vs}}, err
+		if err != nil {
+			return formats.Prepared{}, err
+		}
+		return formats.Prepared{Data: listedVersions{pkg: s.Package, versions: vs}}, workmem.Hold(ctx, workmem.Texts(vs))
 	case fileRefs:
 		_, err := parseRefsDocument(doc)
 		return formats.Prepared{}, err

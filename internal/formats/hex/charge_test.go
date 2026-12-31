@@ -26,7 +26,7 @@ func (r *room) ChargeWork(_ context.Context, n int64) (func(), error) {
 }
 
 // TestR_HEX_016_AReadChargesWhatItHolds (R-ARCH-005, Q-HEX-170): every reader of an upstream's registry file charges the guard by what
-// the file unpacks to, before any signature is checked, gives all of it back, and hands on the guard's refusal as it is, never as the
+// the file unpacks to, before any signature is checked, gives all of it back but the rows a fill keeps for its commit, and hands on the guard's refusal as it is, never as the
 // upstream's failure. Unit, a package of a few KB and a file of 2 KiB that unpacks to 1 MiB, milliseconds.
 func TestR_HEX_016_AReadChargesWhatItHolds(t *testing.T) {
 	h := remoteHost(t, kitRemote(kitKept, kitRefused))
@@ -47,7 +47,8 @@ func TestR_HEX_016_AReadChargesWhatItHolds(t *testing.T) {
 	}
 	for path, file := range files {
 		var good, zeros formattest.WorkLedger
-		if err := fill(good.In(t.Context()), path, file); err != nil || good.Charged < int64(len(file)) || good.Charged >= 1<<20 || good.Held != 0 {
+		if err := fill(good.In(t.Context()), path, file); err != nil || good.Charged < int64(len(file)) || good.Charged >= 1<<20 ||
+			(good.Held > 0) != (path == PackagePath(kitPackage)) { // the rows of a package, until the commit
 			t.Errorf("%s: %v, charged %d and held %d after a file of %d bytes", path, err, good.Charged, good.Held, len(file))
 		}
 		if err := fill(zeros.In(t.Context()), path, bomb); err == nil || zeros.Charged < 1<<20 || zeros.Held != 0 {

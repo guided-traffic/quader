@@ -244,10 +244,14 @@ func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p
 		if err != nil {
 			return formats.Prepared{}, err
 		}
-		return formats.Prepared{Data: &docFill{ext: e, row: o.extensionRow(e)}}, nil
+		fill := &docFill{ext: e, row: o.extensionRow(e)}
+		if err := workmem.Hold(ctx, extensionCost(fill.row)); err != nil {
+			return formats.Prepared{}, err
+		}
+		return formats.Prepared{Data: fill}, nil
 	}
 	if e, offset, ok := parsePage(p.Path); ok {
-		return preparePage(e, offset, p.Path, doc)
+		return preparePage(ctx, e, offset, p.Path, doc)
 	}
 	if l, ok := parseStored(p.Path); ok && l.kind == fileSHA256 {
 		if _, ok := readSHA256(doc); !ok {
@@ -258,7 +262,7 @@ func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p
 }
 
 // preparePage reads a page of versions into its rows and the URL map's rows of its files.
-func preparePage(e extension, offset int, path string, doc []byte) (formats.Prepared, error) {
+func preparePage(ctx context.Context, e extension, offset int, path string, doc []byte) (formats.Prepared, error) {
 	pg, err := readPage(e, offset, doc)
 	if err != nil {
 		return formats.Prepared{}, err
@@ -281,7 +285,27 @@ func preparePage(e extension, offset int, path string, doc []byte) (formats.Prep
 		}
 	}
 	slices.SortFunc(maps, func(a, b formats.URLMapping) int { return strings.Compare(a.Path.Path, b.Path.Path) })
+	if err := workmem.Hold(ctx, fill.cost()); err != nil {
+		return formats.Prepared{}, err
+	}
 	return formats.Prepared{Mappings: maps, Data: fill}, nil
+}
+
+// rowCost is what the row of an extension or of a version costs beside its texts.
+const rowCost = 384
+
+func extensionCost(x rows.Extension) int64 {
+	return rowCost + int64(len(x.Folded)+len(x.Namespace)+len(x.Name)+len(x.DisplayName)+len(x.Facts))
+}
+
+// cost is what a page's rows weigh, which its fill holds until its commit (Q-ARCH-1566).
+func (f *pageFill) cost() int64 {
+	n := extensionCost(f.row) + rowCost*int64(len(f.versions))
+	for i := range f.versions {
+		v := &f.versions[i]
+		n += int64(len(v.Version)+len(v.Platform)+len(v.SortKey)+len(v.Engine)+len(v.KeyID)) + workmem.Texts(v.Dependencies) + workmem.Texts(v.Pack)
+	}
+	return n
 }
 
 // OnFill writes what a document says into the rows (R-VSX-013): an extension's document its row, a page the rows of the versions it names,

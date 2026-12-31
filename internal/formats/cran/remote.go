@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/cran/version"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The remote class (formats/cran.md R-CRAN-015 to R-CRAN-018). The remote engine owns the request path, the freshness, the collapsing
@@ -201,7 +202,11 @@ func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p
 		if err != nil {
 			return formats.Prepared{}, err
 		}
-		return formats.Prepared{Data: listingOf(x)}, nil
+		l := listingOf(x)
+		if err := workmem.Hold(ctx, l.cost()); err != nil {
+			return formats.Prepared{}, err
+		}
+		return formats.Prepared{Data: l}, nil
 	}
 	return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "cran: a remote stores the indexes and archive.rds as documents only")
 }
@@ -297,6 +302,21 @@ func (remoteAdapter) ProbeContent(_ context.Context, _ discover.Upstream, p form
 type sourceListing struct {
 	names map[string][]string
 	low   map[string]version.Version
+}
+
+// listedCost is what a package of the listing costs beside its versions' texts: its places in both maps and its lowest version.
+const listedCost = 384
+
+// cost is what the listing weighs, which its fill holds until its commit (Q-ARCH-1566).
+func (l *sourceListing) cost() int64 {
+	if l == nil {
+		return 0
+	}
+	n := int64(0)
+	for name, versions := range l.names {
+		n += listedCost + int64(len(name)) + workmem.Texts(versions)
+	}
+	return n
 }
 
 // listingOf is the listing of a parsed source index; nil for another directory's, which lists what was built for it.

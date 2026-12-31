@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/composer/semver"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The remote class (formats/composer.md R-COMPOSER-014 to R-COMPOSER-017, R-COMPOSER-022): a remote reads a Composer 2 repository, the
@@ -237,7 +238,8 @@ func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext
 	for i, r := range up.entries {
 		fill.versions = append(fill.versions, r.version)
 		if i == 0 && !dev {
-			fill.abandoned, _ = r.entry.Get("abandoned")
+			mark, _ := r.entry.Get("abandoned")
+			fill.abandoned = bytes.Clone(mark) // not the document it is a part of
 		}
 		path := r.path()
 		if seen[path] {
@@ -245,6 +247,9 @@ func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext
 		}
 		seen[path] = true
 		maps = append(maps, formats.URLMapping{Path: formats.Path{Path: path}, Upstream: r.url})
+	}
+	if err := workmem.Hold(ctx, workmem.Texts(fill.versions)+int64(len(fill.abandoned))); err != nil {
+		return formats.Prepared{}, err
 	}
 	return formats.Prepared{Mappings: maps, Data: fill}, nil
 }

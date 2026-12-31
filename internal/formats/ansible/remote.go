@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The remote class (R-ANS-016 to R-ANS-018, R-ANS-020). The remote engine owns the request path, the freshness, the collapsing of
@@ -226,8 +227,15 @@ func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext
 	default:
 		err = errs.E(errs.Internal, errs.CodeInternal, "The Ansible remote fills metadata documents only.")
 	}
+	if err != nil {
+		return formats.Prepared{}, err
+	}
+	// The texts the data keeps are parts of the document: its size stands for them (Q-ARCH-1566).
+	if err := workmem.Hold(ctx, size+workmem.Texts(data.listed)); err != nil {
+		return formats.Prepared{}, err
+	}
 	out.Data = data
-	return out, err
+	return out, nil
 }
 
 func (remoteAdapter) checkCollection(doc []byte, t target) (deprecated bool, err error) {

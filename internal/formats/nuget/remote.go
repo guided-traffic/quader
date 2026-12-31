@@ -438,7 +438,32 @@ func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext
 	default:
 		err = errs.E(errs.Internal, errs.CodeInternal, "NuGet fills metadata documents only.")
 	}
-	return formats.Prepared{Data: data, Mappings: maps}, err
+	if err != nil {
+		return formats.Prepared{}, err
+	}
+	if err := workmem.Hold(ctx, data.cost()); err != nil {
+		return formats.Prepared{}, err
+	}
+	return formats.Prepared{Data: data, Mappings: maps}, nil
+}
+
+// depCost is what the deprecation of a version costs beside its texts: its place in the map and the values it points to.
+const depCost = 256
+
+// cost is what the fill's data weighs, which it holds until its commit (Q-ARCH-1566).
+func (d fillData) cost() int64 {
+	n := workmem.Texts(d.versions)
+	for v, dep := range d.deps {
+		n += depCost + int64(len(v))
+		if dep == nil {
+			continue
+		}
+		n += workmem.Texts(dep.Reasons) + int64(len(dep.Message))
+		if a := dep.AlternatePackage; a != nil {
+			n += int64(len(a.ID) + len(a.Range))
+		}
+	}
+	return n
 }
 
 // indexMappings reads a fetched registration index: the URL-map rows of the pages it does not inline and of the packages its leaves

@@ -21,7 +21,7 @@ func busy(err error) bool {
 }
 
 // TestR_CRAN_015_EveryReadOfAnUpstreamsListIsCharged: whoever has an upstream's index or archive.rds read (a fill, a client's list, the
-// catalogue, the mirror) charges the memory guard for it and gives all of it back, and a guard without room is the guard's 503, never a
+// catalogue, the mirror) charges the memory guard for it and gives it back, a fill of the index all but what its commit keeps, and a guard without room is the guard's 503, never a
 // refusal of the upstream's document, which would drop the member of a virtual repository (Q-CRAN-122). Milliseconds; lists of under 1 KB.
 func TestR_CRAN_015_EveryReadOfAnUpstreamsListIsCharged(t *testing.T) {
 	up := kitRemote(kitKept)
@@ -64,7 +64,7 @@ func TestR_CRAN_015_EveryReadOfAnUpstreamsListIsCharged(t *testing.T) {
 		},
 	} {
 		var room formattest.WorkLedger
-		if err := read(room.In(t.Context())); err != nil || room.Charged == 0 || room.Held != 0 {
+		if err := read(room.In(t.Context())); err != nil || room.Charged == 0 || (room.Held > 0) != (name == "a fill of the index") {
 			t.Errorf("%s: %v, %d bytes charged and %d not given back", name, err, room.Charged, room.Held)
 		}
 		full := formattest.WorkLedger{Refuse: true}

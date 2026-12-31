@@ -3,6 +3,7 @@ package formathost
 import (
 	"context"
 	"errors"
+	"io"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -13,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/proxy"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -54,6 +56,25 @@ func TestR_ARCH_005_APlanOfManyDocumentsHoldsOnesCharge(t *testing.T) {
 	}
 	if job.Charged != 70 || job.Most != 20 || job.Held != 10 {
 		t.Errorf("three documents and three items charged %d, at most %d at once, and left %d; want 70, 20 and the job's own 10", job.Charged, job.Most, job.Held)
+	}
+}
+
+// addressed is a format whose fetched document names two addresses.
+type addressed struct{ formats.RemoteAdapter }
+
+func (addressed) PrepareFill(context.Context, formats.RemoteContext, formats.Path, string, io.ReaderAt, int64) (formats.Prepared, error) {
+	m := formats.URLMapping{Path: formats.Path{Path: "a"}, Upstream: "https://upstream.example/a"}
+	return formats.Prepared{Mappings: []formats.URLMapping{m, m}}, nil
+}
+
+// TestR_ARCH_005_TheAddressesOfAFillAreHeldUntilItEnds (step 4, Q-ARCH-192340): what a fill records in the URL map is charged by the host,
+// whichever format names it, and stays charged when the document was read. Unit tier, microseconds.
+func TestR_ARCH_005_TheAddressesOfAFillAreHeldUntilItEnds(t *testing.T) {
+	var l formattest.WorkLedger
+	a := &adapter{ra: addressed{}, repo: &repository.Repository{}}
+	p, err := a.PrepareFill(l.In(t.Context()), "doc", "", nil, 0)
+	if err != nil || len(p.Mappings) != 2 || l.Held < 2*mappingCost {
+		t.Errorf("%d addresses and %d bytes held, %v", len(p.Mappings), l.Held, err)
 	}
 }
 

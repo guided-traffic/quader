@@ -2106,7 +2106,8 @@ type RemoteAdapter interface {
 	// (an upstream error, 502), which the engine returns as it is (Q-OCI-126).
 	AcceptResponse(p Path, resp *http.Response) error
 	// PrepareFill validates a fetched metadata document before anything is stored, outside every
-	// transaction (R-ARCH-019); an error keeps the previous entry and answers 502 in the format's shape.
+	// transaction (R-ARCH-019); an error keeps the previous entry and answers 502 in the format's shape. What Data holds beyond a
+	// few names is charged with workmem.Hold: the fetch ends the charge.
 	PrepareFill(ctx context.Context, rc RemoteContext, p Path, variant string, body io.ReaderAt, size int64) (Prepared, error)
 	// OnFill runs inside a remote metadata cache-fill transaction, while the core holds the cache
 	// entry's row lock and before it writes the entry. f.Replaces says whether the core's upsert
@@ -5062,7 +5063,8 @@ pages. Two more are specified on 2026-11-23
     ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-079), the documents the format reads to answer those lists and its
     files, filled as the engine fills them, name `Refused` and `Kept` of the package; over the `Held` upstream a whole list of the package
     leaves `Refused` out (or a list of every package leaves the package out); and `DeletedVersions` of each names only the package
-    (`checks_versions.go`). A format without the class remote skips it with the reason.
+    (`checks_versions.go`). The versions a fill hands its commit are still charged when `PrepareFill` returns, or the fixture's `SmallData`
+    says why they are small (Q-ARCH-192340). A format without the class remote skips it with the reason.
 
 Check 26 is specified with the checksum files ([storage.md](storage.md) R-STOR-010, built in `checks_sidecars.go`):
 
@@ -21410,6 +21412,41 @@ A 1 GiB replica with the default cache budgets full stays closed after the Helm 
 are above the gate's low-water mark, which is why the chart refuses these values (Q-HA-508).
 
 **Applied in the spec:** R-ARCH-005 step 4, Q-ARCH-1080, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-052.
+
+### Q-ARCH-192340 · What a fetch keeps until its commit is charged until then, and a stored document the cache does not keep is charged by the engine
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-FILLCHARGE-1) — selected from the options below; it stands until
+the owner objects. Built: `Hold` and `Texts` of [workmem.go](../../internal/workmem/workmem.go), `Engine.bytesOf` of
+[metadata.go](../../internal/proxy/metadata.go), `Meter.ReadAll` of [workmem](../../internal/workmem/workmem.go), `queryBody` of
+[query.go](../../internal/proxy/query.go), `mappingsCost` of [remote.go](../../internal/formathost/remote.go), `keptIsCharged` of
+[checks_versions.go](../../internal/formats/formattest/checks_versions.go).
+
+Context: a format's `PrepareFill` hands the fetch the rows, names and addresses it read (`Prepared`), which live until the object is
+stored and the fill's transaction ended. A stored document read whole, and an upstream's answer to a pass-through query, live as long
+as the request or the step that read them.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `workmem.Hold`: the format charges what its `Data` weighs before it returns, and the end of the fetch's ticket gives it back (chosen)** | Nothing to release, so nothing to forget; the parse's own charge ends with the parse | The format states a weight, an estimate of its entries' sizes and texts |
+| (b) A release function in `formats.Prepared` | The exact end | Every path of the engine has to call it |
+| (c) The parse's charge stays until the fetch ends | No weight to state | A fetch holds a multiple of what it keeps while the object store takes the document |
+
+**Choice:** (a). While both stand, a fetch is charged for the parse and for what it keeps.
+
+| What | Charged by | Until |
+|---|---|---|
+| `Data` of Ansible, Cargo, Composer, Conan, CRAN, Debian, Helm, Hex (a package), npm, NuGet, pub, PyPI, RubyGems, Terraform, VS Code | the format, with `Hold` | the fetch ends |
+| `Data` of apk | its reader's meter, which it leaves charged (Q-APK-83) | the fetch ends |
+| `Data` of Generic, Go, Hugging Face, Maven, OCI, Ollama, Hex's key lists | nobody: names, or one small structure within the format's bound | |
+| the addresses a fill records in the URL map | the format host | the fetch ends |
+| a stored document read whole | the bytes cache where it keeps it (at most an eighth of `proxy.metadata_cache_bytes`), else the engine, before the store is asked | the request or the step ends |
+| an answer to a pass-through query | the engine, by its announced length or in steps of 64 KiB | the query cache has taken it; an answer the cache does not take, one above `proxy.query_cache_bytes` or of a query without a period, until the request ends |
+
+A charge without room is Quader's own refusal (Q-ARCH-1566): `503 server_busy`, no member left out of a merge, no failure of the
+upstream. A document that is served while the object store takes nothing is not charged: the requests of one fetch share it. A document the bytes
+cache drops while a request still reads it is counted by neither.
+
+**Applied in the spec:** R-ARCH-005 step 4, R-ARCH-008 (`PrepareFill`), R-ARCH-010 check 24.
 
 ### Q-ARCH-179560 · Every process that runs jobs has a memory guard
 

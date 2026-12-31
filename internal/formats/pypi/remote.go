@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The remote class (formats/pypi.md R-PYPI-013 to R-PYPI-015). The remote engine owns the request path, the freshness, the collapsing of
@@ -174,7 +175,7 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 // project's name), as pip skips it. A file's provenance is recorded at `<file>.provenance` where the entry names one (R-PYPI-029). A
 // fetched provenance is held to its bound and its form before it is stored (prepareProvenance). The files with their yanks go to OnFill
 // (pageFill, Q-PYPI-63).
-func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
+func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	if _, ok := provenanceOf(p.Path); ok {
 		return formats.Prepared{}, prepareProvenance(p.Path, body, size)
 	}
@@ -224,6 +225,9 @@ func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p 
 		if pu, ok := provenanceURL(base, e.Provenance); ok {
 			maps = append(maps, formats.URLMapping{Path: formats.Path{Path: ProvenancePath(project, e.Filename)}, Upstream: pu})
 		}
+	}
+	if err := workmem.Hold(ctx, fill.cost()); err != nil {
+		return formats.Prepared{}, err
 	}
 	return formats.Prepared{Mappings: maps, Data: fill}, nil
 }

@@ -149,7 +149,7 @@ func heldRefused(h *formattest.Host) error {
 	}
 	e := extension{ns: kitNamespace, name: kitName}
 	for _, m := range []*formattest.MemRemote{kitRemote(kitKept, kitRefused), kitRemote(kitKept)} {
-		prep, err := preparePage(e, 0, e.page(0), m.Docs[e.page(0)])
+		prep, err := preparePage(context.Background(), e, 0, e.page(0), m.Docs[e.page(0)])
 		if err != nil {
 			return err
 		}

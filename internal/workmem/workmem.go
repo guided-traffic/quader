@@ -5,6 +5,8 @@ package workmem
 
 import (
 	"context"
+	"errors"
+	"io"
 	"sync"
 	"time"
 )
@@ -148,6 +150,28 @@ func Charge(ctx context.Context, n int64) (release func(), err error) {
 	return func() {}, nil
 }
 
+// Hold charges n bytes that stay charged until the work of ctx ends, or its step ([Scope]): for what a step builds and leaves behind,
+// such as what a format hands from the read of a fetched document to the fetch's commit (Q-ARCH-1566).
+func Hold(ctx context.Context, n int64) error {
+	if n <= 0 {
+		return nil
+	}
+	_, err := Charge(ctx, n)
+	return err
+}
+
+// textCost is what a text of a list costs beside its bytes: its string header and its place in a slice or a map that grows by copying.
+const textCost = 64
+
+// Texts is what a list of texts is charged with [Hold].
+func Texts(list []string) int64 {
+	n := textCost * int64(len(list))
+	for _, s := range list {
+		n += int64(len(s))
+	}
+	return n
+}
+
 // ChargeNow is Charge for work that must not wait, a transaction's: it takes n bytes when there is room now, and ok is false when there
 // is none. A charger tries before it looks at its context, so the charge is asked with one that has ended already.
 func ChargeNow(ctx context.Context, n int64) (release func(), ok bool) {
@@ -220,4 +244,54 @@ func (m *Meter) Release() {
 		release()
 	}
 	m.releases, m.room = nil, 0
+}
+
+// readStep is the step an answer without an announced length is charged in while it is read ([Meter.ReadAll]).
+const readStep = 64 << 10
+
+// ReadAll reads r to its end and charges what it holds of it before it holds it (Q-ARCH-1566): the announced length at once, within which
+// r is read into a buffer of that size, and what goes beyond, or all of a reader that announces none (announced below 0), as the buffer
+// grows. An announced 0 charges nothing. The guard's refusal is returned as it is. What was read stays charged until the meter is released.
+func (m *Meter) ReadAll(r io.Reader, announced int64) ([]byte, error) {
+	size := announced
+	if size < 0 {
+		size = readStep
+	}
+	if err := m.Add(size); err != nil {
+		return nil, err
+	}
+	buf := make([]byte, 0, size)
+	for {
+		if len(buf) == cap(buf) {
+			var next [1]byte // an answer of the announced length ends here, without a larger buffer
+			n, err := r.Read(next[:])
+			if n > 0 {
+				more := cap(buf)
+				if more == 0 {
+					more = readStep
+				}
+				if grown := m.Add(int64(more)); grown != nil {
+					return nil, grown
+				}
+				buf = append(append(make([]byte, 0, cap(buf)+more), buf...), next[0])
+			}
+			if done, err := ended(err); done {
+				return buf, err
+			}
+			continue
+		}
+		n, err := r.Read(buf[len(buf):cap(buf)])
+		buf = buf[:len(buf)+n]
+		if done, err := ended(err); done {
+			return buf, err
+		}
+	}
+}
+
+// ended says whether a read's error ends the reading, and with which error.
+func ended(err error) (bool, error) {
+	if errors.Is(err, io.EOF) {
+		return true, nil
+	}
+	return err != nil, err
 }

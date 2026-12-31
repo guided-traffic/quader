@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The remote class (formats/cargo.md R-CARGO-015 to R-CARGO-018): a remote reads a sparse index, the upstream URL is the index's
@@ -204,6 +205,10 @@ func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p
 	}
 	lines, err := readIndex(m, doc, lname)
 	if err != nil {
+		return formats.Prepared{}, err
+	}
+	// The lines are parts of the document's text, which lives on with them.
+	if err := workmem.Hold(ctx, size+indexLineCost*int64(len(lines))); err != nil {
 		return formats.Prepared{}, err
 	}
 	return formats.Prepared{Data: indexFill{canonical: names.Canonical(lname), lname: lname, lines: lines}}, nil

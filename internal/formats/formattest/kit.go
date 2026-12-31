@@ -169,6 +169,10 @@ type Fixture struct {
 	// Held is the reason what a read charges to the memory guard stays charged when it returns, for a format whose read hands out what it
 	// charged for: the request's end gives it back. Checks 6 and 39 hold every other format to a read that gives back what it charged.
 	Held string
+	// SmallData is the reason what PrepareFill hands the fetch's commit (formats.Prepared.Data) is not charged when it returns, for a
+	// format whose versions there are names alone or another small structure. Check 24 holds every other format to workmem.Hold for the
+	// documents of the Delivery fixture that list versions, and refuses a reason where something is charged.
+	SmallData string
 	// Discovery are the discovery documents of check 6 for a format whose remote adapter
 	// follows one (formats.Discoverer): at least one the format reads, and the crafted ones of
 	// its own shape that it must refuse. The kit adds crafted documents of no shape at all.

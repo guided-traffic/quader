@@ -379,7 +379,7 @@ func TestR_TF_017_TheUpstreamsDownloadAnswer(t *testing.T) {
 		t.Errorf("an upstream without modules.v1: %v, want 404", err)
 	}
 
-	p, err := prepareModule(formats.Path{Path: LocationPath(moduleUpstreamPkg, moduleGitHub)}, locationDoc(moduleGitHubLoc))
+	p, err := prepareModule(t.Context(), formats.Path{Path: LocationPath(moduleUpstreamPkg, moduleGitHub)}, locationDoc(moduleGitHubLoc))
 	wantMap := []formats.URLMapping{{
 		Path:     formats.Path{Path: ArchivePath(moduleUpstreamPkg, moduleGitHub, ArchiveTarGz)},
 		Upstream: "https://codeload.github.com/acme/terraform-aws-network/tar.gz/" + moduleCommit,
@@ -387,10 +387,10 @@ func TestR_TF_017_TheUpstreamsDownloadAnswer(t *testing.T) {
 	if err != nil || !slices.Equal(p.Mappings, wantMap) {
 		t.Errorf("a GitHub location maps %+v (%v), want %+v", p.Mappings, err, wantMap)
 	}
-	if p, err := prepareModule(formats.Path{Path: LocationPath(moduleUpstreamPkg, moduleRefused)}, locationDoc(moduleRefusedLoc)); err != nil || len(p.Mappings) != 0 {
+	if p, err := prepareModule(t.Context(), formats.Path{Path: LocationPath(moduleUpstreamPkg, moduleRefused)}, locationDoc(moduleRefusedLoc)); err != nil || len(p.Mappings) != 0 {
 		t.Errorf("a refused location maps %+v (%v)", p.Mappings, err)
 	}
-	if _, err := prepareModule(formats.Path{Path: VersionsDocumentPath(moduleUpstreamPkg)}, []byte(`{"versions":[]}`)); errs.KindOf(err) != errs.UpstreamFailed {
+	if _, err := prepareModule(t.Context(), formats.Path{Path: VersionsDocumentPath(moduleUpstreamPkg)}, []byte(`{"versions":[]}`)); errs.KindOf(err) != errs.UpstreamFailed {
 		t.Errorf("a version list of another shape: %v, want 502", err)
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The remote class (formats/pub.md R-PUB-014 to R-PUB-016): a remote reads a hosted pub repository below its upstream URL. The remote
@@ -196,7 +197,11 @@ func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p
 	for _, e := range up.entries {
 		maps = append(maps, formats.URLMapping{Path: formats.Path{Path: archivePath(name, e.version)}, Upstream: e.url})
 	}
-	return formats.Prepared{Mappings: maps, Data: &listingFill{name: name, listed: up.listed()}}, nil
+	fill := &listingFill{name: name, listed: up.listed()}
+	if err := workmem.Hold(ctx, workmem.Texts(fill.listed.Versions)+workmem.Texts(fill.listed.Retracted)); err != nil {
+		return formats.Prepared{}, err
+	}
+	return formats.Prepared{Mappings: maps, Data: fill}, nil
 }
 
 // OnFill mirrors what a listing says of the versions the remote holds (R-PUB-015): the upstream's retraction of each version it names and

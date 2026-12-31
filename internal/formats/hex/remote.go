@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/hex/rows"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The class remote (formats/hex.md R-HEX-016, R-HEX-017): a remote reads a Hex repository below its upstream URL. The remote engine owns
@@ -266,6 +267,9 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 	}
 	up, err := readUpstreamPackage(ctx, st, repoID, settings, name, doc, lim)
 	if err != nil {
+		return formats.Prepared{}, err
+	}
+	if err := workmem.Hold(ctx, upstreamCost(up)); err != nil {
 		return formats.Prepared{}, err
 	}
 	return formats.Prepared{Data: &packageFill{up: up, keys: settings}}, nil

@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The remote class (formats/rubygems.md R-GEMS-015 to R-GEMS-017): a remote reads a gem source, rubygems.org by default, its compact
@@ -288,6 +289,9 @@ func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p
 		return nil
 	})
 	if err != nil {
+		return formats.Prepared{}, err
+	}
+	if err := workmem.Hold(ctx, workmem.Texts(fill.versions)); err != nil {
 		return formats.Prepared{}, err
 	}
 	return formats.Prepared{Data: fill}, nil

@@ -46,6 +46,7 @@ func conformance(t testing.TB) formattest.Fixture {
 	versions := []string{"0.9", "1.0-beta-2", "1.0-rc1", "1.0", "1.0.1", "4.3-SNAPSHOT"}
 	return formattest.Fixture{
 		Reread:      rereadFixture(), // check 39
+		SmallData:   "the data is the names of one artifact's versions",
 		Host:        hostOptions,
 		OptionNames: optionNames(),
 		// A deploy matches every clean path and answers one outside the layout with 400 invalid_path (Q-MVN-3); what no method matches

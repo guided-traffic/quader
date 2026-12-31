@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -81,10 +82,15 @@ func (w *queryWorld) probe(ctx context.Context, t *testing.T) {
 // ask sends a query under ctx.
 func (w *queryWorld) ask(ctx context.Context, t *testing.T) error {
 	t.Helper()
-	_, err := w.e.Query(ctx, QueryRequest{Remote: w.rem, Path: "search", Populate: systemPopulate{}, Build: func(ctx context.Context, b UpstreamBase) (*http.Request, error) {
-		return http.NewRequestWithContext(ctx, http.MethodGet, b.URL.String()+"search?q=x", nil)
-	}})
+	_, err := w.e.Query(ctx, w.search(0))
 	return err
+}
+
+// search is the query ask sends, its answer kept for ttl.
+func (w *queryWorld) search(ttl time.Duration) QueryRequest {
+	return QueryRequest{Remote: w.rem, Path: "search", TTL: ttl, Populate: systemPopulate{}, Build: func(ctx context.Context, b UpstreamBase) (*http.Request, error) {
+		return http.NewRequestWithContext(ctx, http.MethodGet, b.URL.String()+"search?q=x", nil)
+	}}
 }
 
 // R-REPO-029 (Q-REPO-53350): a request its caller ended counts toward no circuit, however the caller ended it, and is not called the

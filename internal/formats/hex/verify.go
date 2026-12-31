@@ -328,6 +328,28 @@ func upstreamRows(pkg *registry.Package) (*rows.Upstream, error) {
 	return up, nil
 }
 
+// releaseCost is what the row of a release costs beside its texts, and requirementCost one of its requirements.
+const (
+	releaseCost     = 384
+	requirementCost = 128
+)
+
+// upstreamCost is what the rows of a package weigh, which a fill holds until its commit (Q-ARCH-1566).
+func upstreamCost(up *rows.Upstream) int64 {
+	n := len(up.Unknown) + releaseCost*len(up.Releases)
+	for i := range up.Releases {
+		r := &up.Releases[i]
+		n += len(r.Version) + len(r.Precedence) + len(r.Unknown) + requirementCost*len(r.Requirements)
+		if r.Retired != nil {
+			n += len(r.Retired.Message)
+		}
+		for _, q := range r.Requirements {
+			n += len(q.Name) + len(q.Requirement) + len(q.App) + len(q.Unknown)
+		}
+	}
+	return int64(n)
+}
+
 // upstreamRelease is the row of one release; ok is false for one Quader cannot list.
 func upstreamRelease(r *registry.Release) (rows.UpstreamRelease, bool) {
 	v, err := hexver.Parse(r.Version)

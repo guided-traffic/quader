@@ -105,7 +105,7 @@ func mergeOf(ctx context.Context, t *testing.T, doc []byte) (formats.MergeResult
 }
 
 // TestR_COMPOSER_015_WhatADocumentUnfoldsToIsChargedWhereverItIsRead: every reader of an upstream's document charges the replica's memory
-// guard the entries it expands and gives the charge back; a virtual repository's merge charges the text it writes of them as well. A guard
+// guard the entries it expands and gives the charge back, the fill all but what its commit keeps; a virtual repository's merge charges the text it writes of them as well. A guard
 // without room is the reader's answer, 503 server_busy: no archive that is not there, no member left out (Q-COMPOSER-56). Unit, about
 // 40 ms; one document of 6 KB, 200 versions of some 200 members each.
 func TestR_COMPOSER_015_WhatADocumentUnfoldsToIsChargedWhereverItIsRead(t *testing.T) {
@@ -169,8 +169,8 @@ func TestR_COMPOSER_015_WhatADocumentUnfoldsToIsChargedWhereverItIsRead(t *testi
 		if err := c.read(w.In(t.Context())); err != nil {
 			t.Errorf("%s: %v", c.name, err)
 		}
-		if w.Charged < c.least || w.Held != 0 {
-			t.Errorf("%s of %d bytes charged %d bytes and gave back all but %d, want at least %d and all back", c.name, len(doc), w.Charged, w.Held, c.least)
+		if w.Charged < c.least || (w.Held > 0) != (c.name == "the fill") {
+			t.Errorf("%s of %d bytes charged %d bytes and gave back all but %d, want at least %d, and something kept by the fill alone, until its commit", c.name, len(doc), w.Charged, w.Held, c.least)
 		}
 		err := c.read((&formattest.WorkLedger{Refuse: true}).In(t.Context()))
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeServerBusy {

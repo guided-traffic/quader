@@ -208,6 +208,9 @@ func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p
 	if err != nil {
 		return formats.Prepared{}, err
 	}
+	if err := workmem.Hold(ctx, a.cost()); err != nil {
+		return formats.Prepared{}, err
+	}
 	return formats.Prepared{Data: &docFill{d: d, a: a}}, nil
 }
 

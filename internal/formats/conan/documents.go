@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conan/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The documents of a remote (R-CONAN-017, Q-CONAN-20): every JSON answer of the upstream is stored at its own path, read within bounds and
@@ -96,6 +97,21 @@ type docAnswer struct {
 	revisions []rows.Dated
 	files     []string
 	binaries  []rows.Binary
+}
+
+// entryCost is what a revision or a binary costs beside its texts.
+const entryCost = 128
+
+// cost is what the answer weighs, which its fill holds until its commit (Q-ARCH-1566).
+func (a docAnswer) cost() int64 {
+	n := entryCost * (len(a.revisions) + len(a.binaries))
+	for _, r := range a.revisions {
+		n += len(r.Revision)
+	}
+	for _, b := range a.binaries {
+		n += len(b.PackageID) + len(b.Conaninfo)
+	}
+	return int64(n) + workmem.Texts(a.files)
 }
 
 // badAnswer is the 502 of an upstream's document that is none of its path's: nothing is stored, and the document stored before stays.

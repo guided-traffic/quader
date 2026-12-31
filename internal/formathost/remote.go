@@ -25,6 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // RemoteEngine is the remote engine as the host uses it; *proxy.Engine implements it.
@@ -603,6 +604,10 @@ func (a *adapter) PrepareFill(ctx context.Context, path, variant string, body io
 	if err != nil {
 		return proxy.Prepared{}, err
 	}
+	// A format holds what its Data weighs (formats.RemoteAdapter); the addresses, which it hands out beside, are held here.
+	if err := workmem.Hold(ctx, mappingsCost(p.Mappings)); err != nil {
+		return proxy.Prepared{}, err
+	}
 	out := proxy.Prepared{Data: p}
 	for _, m := range p.Mappings {
 		out.Mappings = append(out.Mappings, proxy.URLMapping{Path: m.Path.Path, Upstream: m.Upstream})
@@ -611,6 +616,17 @@ func (a *adapter) PrepareFill(ctx context.Context, path, variant string, body io
 		out.Aliases = append(out.Aliases, al.Path)
 	}
 	return out, nil
+}
+
+// mappingCost is what an address of the URL map costs beside its texts, in the format's list and in the engine's.
+const mappingCost = 256
+
+func mappingsCost(list []formats.URLMapping) int64 {
+	n := mappingCost * len(list)
+	for i := range list {
+		n += len(list[i].Path.Path) + len(list[i].Upstream)
+	}
+	return int64(n)
 }
 
 func (a *adapter) OnFill(ctx context.Context, tx meta.Tx, f proxy.FillEvent) (proxy.FillDecision, error) {

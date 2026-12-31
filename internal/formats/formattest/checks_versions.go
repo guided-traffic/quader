@@ -205,13 +205,29 @@ func (r *run) listedOver(fx *DeliveryFixture, up *MemRemote, paths []string) ([]
 		if !ok {
 			continue
 		}
-		prep, err := ra.PrepareFill(context.Background(), rc, formats.Path{Path: d.path}, d.variant, bytes.NewReader(b), int64(len(b)))
+		var room WorkLedger
+		prep, err := ra.PrepareFill(room.In(context.Background()), rc, formats.Path{Path: d.path}, d.variant, bytes.NewReader(b), int64(len(b)))
 		if err != nil {
 			continue // a document the fill refuses is not stored, and says nothing
 		}
 		if l, ok := vl.ListedVersions(formats.Path{Path: d.path}, d.variant, prep.Data); ok {
 			out = append(out, listing{l})
+			r.keptIsCharged(d.path, listing{l}, room.Held)
 		}
 	}
 	return out, true
+}
+
+// keptIsCharged judges what PrepareFill left charged of the document at path, whose Data lists versions: the list lives until the fetch's
+// commit ended, so the format holds it with workmem.Hold (architecture.md R-ARCH-005 step 4), or the fixture says why it is small.
+func (r *run) keptIsCharged(path string, l listing, held int64) {
+	if !slices.ContainsFunc(l.Packages, func(p formats.ListedPackage) bool { return len(p.Versions) > 0 }) {
+		return
+	}
+	switch {
+	case held == 0 && r.fx.SmallData == "":
+		r.failf("PrepareFill of %s hands the fetch's commit the versions the document lists and charges nothing for them when it returns: hold what they weigh with workmem.Hold, or say in the fixture's SmallData why they are small", path)
+	case held > 0 && r.fx.SmallData != "":
+		r.failf("PrepareFill of %s leaves %d bytes charged, and the fixture's SmallData says that its Data is small: remove the reason", path, held)
+	}
 }

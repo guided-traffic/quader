@@ -327,7 +327,7 @@ func TestR_TF_017_TheRequestsOfAModulesSource(t *testing.T) {
 			{Path: formats.Path{Path: RefsPath(moduleUpstreamPkg, "1.0.0")}, Upstream: pack},
 		},
 	} {
-		p, err := prepareModule(formats.Path{Path: LocationPath(moduleUpstreamPkg, "1.0.0")}, locationDoc(loc))
+		p, err := prepareModule(t.Context(), formats.Path{Path: LocationPath(moduleUpstreamPkg, "1.0.0")}, locationDoc(loc))
 		if err != nil || !slices.Equal(p.Mappings, want) {
 			t.Errorf("%s maps %+v (%v), want %+v", loc, p.Mappings, err, want)
 		}

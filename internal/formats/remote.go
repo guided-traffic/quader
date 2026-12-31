@@ -50,7 +50,8 @@ type Prepared struct {
 	// own bytes; a path that holds an entry already keeps it. The storage hook runs for each alias item with [OriginFill].
 	Aliases []Path
 	// Data is format data handed to OnFill: npm's document time, version list and
-	// removal marks.
+	// removal marks. It lives until the fill's commit ended, so what it holds
+	// beyond a few names is charged with workmem.Hold (Q-ARCH-192340).
 	Data any
 }
 
@@ -151,7 +152,8 @@ type RemoteAdapter interface {
 	AcceptResponse(p Path, resp *http.Response) error
 	// PrepareFill validates a fetched metadata document before anything is stored
 	// and outside every transaction (R-ARCH-019); an error keeps the previous entry
-	// and answers 502 in the format's shape (R-NPM-024).
+	// and answers 502 in the format's shape (R-NPM-024). What Data holds beyond a
+	// few names is charged with workmem.Hold: the fetch ends the charge.
 	PrepareFill(ctx context.Context, rc RemoteContext, p Path, variant string, body io.ReaderAt, size int64) (Prepared, error)
 	// OnFill runs inside the metadata fill transaction, under the entry's row lock
 	// (R-ARCH-008 "Remote fill"). The decision says whether the stored document
