@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 
 /** The repository root: web/e2e/renders/../../.. */
@@ -82,3 +83,24 @@ export function startPass(): void {
  * WebKit measured alike on both without a flag.
  */
 export const CHROMIUM_TEXT = ['--font-render-hinting=none'] as const;
+
+/**
+ * The launch options with which Chromium shows scrollbars that take their 15 px, on every machine. Playwright hides them, and once its
+ * flag is gone Chromium on macOS follows the system's setting: beside a trackpad they lie over the content and take none, so tables are
+ * 15 px wider, rows no longer stack or fold, and docs shots read as stale.
+ * Chromium's feature OverlayScrollbar decides it, but of two `--disable-features` it takes the last alone, so the feature joins the list
+ * Playwright starts its browser with, which is read from such a start: once a pass, on macOS, kept for the workers in the environment.
+ */
+export function shownScrollbars(): { ignoreDefaultArgs: string[]; args: string[] } {
+  if (process.platform !== 'darwin') return { ignoreDefaultArgs: ['--hide-scrollbars'], args: [] };
+  const own = (process.env['UI_RENDERS_CHROMIUM_FEATURES'] ??= execFileSync(
+    process.execPath,
+    ['-e', `require('@playwright/test').chromium.launchServer().then(async (s) => {
+      process.stdout.write(s.process().spawnargs.find((a) => a.startsWith('--disable-features=')));
+      await s.close();
+    })`],
+    { cwd: __dirname, encoding: 'utf8' },
+  ));
+  if (!/^--disable-features=\w/.test(own)) throw new Error(`Playwright's Chromium starts without --disable-features: '${own}'`);
+  return { ignoreDefaultArgs: ['--hide-scrollbars', own], args: [`${own},OverlayScrollbar`] };
+}

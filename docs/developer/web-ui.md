@@ -682,9 +682,10 @@ server it finds running keeps its own watch). Then Playwright with
    with a filter drawer is taken as it opens and with the drawer open (`<screen>-filters-…`, the walk `filtersOpen`), and the
    repositories, the packages, the findings and the users once more with filters set through the drawer (`<screen>-chips-…`:
    the chips beside **Filters**, at 390 px more than fit); a list whose only filter is the name is taken with a text in its search
-   (`<screen>-search-…`, the walk `searched`). The scrollbars are shown, as on a desktop with a mouse (below 600 px they take no
-   room, as on a phone, on every load of the page, a walk's own too), and before the window grows each picture's regions are measured once more, sideways (a boxed list taller
-   than its box has its scrollbar beside its rows then, which takes their width) and for `inner-scroll`. The page's panel keeps its
+   (`<screen>-search-…`, the walk `searched`). The scrollbars are shown, as on a desktop with a mouse, also on a Mac whose
+   setting lays them over the content (`shownScrollbars` of [paths.ts](../../web/e2e/renders/paths.ts); below 600 px they take no room, as
+   on a phone, on every load of the page, a walk's own too), and before the window grows each picture's regions are measured once more,
+   sideways (a boxed list taller than its box has its scrollbar beside its rows then, which takes their width) and for `inner-scroll`. The page's panel keeps its
    scrollbar's room whether it scrolls or not (R-UI-215), so the grown window of a picture has the width a person's window has.
 4. **A failure is loud.** A screen fails when it shows an error notice, when a call of the app's own API (`/api/`, `/auth/`)
    answers 4xx or 5xx, when the console reports an error or a warning of Angular's or `@angular/aria`'s own development checks (an

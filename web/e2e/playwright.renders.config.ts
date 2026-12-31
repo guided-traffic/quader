@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { CHROMIUM_TEXT, authFile, edge, engine, locale, shard } from './renders/paths';
+import { CHROMIUM_TEXT, authFile, edge, engine, locale, shard, shownScrollbars } from './renders/paths';
 
 /**
  * `make ui-renders` (docs/developer/web-ui.md#renders-of-every-screen): every screen of the UI as pictures to judge, against
@@ -23,6 +23,7 @@ const device = { chromium: 'Desktop Chrome', firefox: 'Desktop Firefox', webkit:
 const docsShots = process.env['UI_DOCS_SHOTS'] === '1';
 // UI_DOCS_SHOTS=check (renders.sh, for a grep chosen by hand) runs their comparison beside the renders: the shots the change reaches.
 const shotsCheck = process.env['UI_DOCS_SHOTS'] === 'check';
+const bars = engine === 'chromium' ? shownScrollbars() : { args: [] };
 export default defineConfig({
   testDir: './renders',
   // The harness's own fixtures run in `make ui-layout-test` (playwright.layout.config.ts), without the stack and the seed.
@@ -53,9 +54,10 @@ export default defineConfig({
     trace: 'off',
     screenshot: 'off',
     // The scrollbars are shown, as on a desktop with a mouse: one beside a table's rows takes the table's width (15 px in Chromium on
-    // macOS and Linux alike once the flag is gone). Text is set without hinting (CHROMIUM_TEXT, Q-UI-1045), so the walk measures the
-    // same widths on the development machine and on the runner. Firefox and WebKit take neither flag and show their own scrollbars.
-    ...(engine === 'chromium' ? { launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'], args: [...CHROMIUM_TEXT] } } : {}),
+    // macOS and Linux alike, whatever the Mac's own setting: shownScrollbars). Text is set without hinting (CHROMIUM_TEXT, Q-UI-1045), so
+    // the walk measures the same widths on the development machine and on the runner. Firefox and WebKit take neither flag and show their
+    // own scrollbars.
+    ...(engine === 'chromium' ? { launchOptions: { ...bars, args: [...bars.args, ...CHROMIUM_TEXT] } } : {}),
   },
   projects: (['anonymous', 'plain', 'power', 'admin', 'auditor'] as const).map((kind) => ({
     name: kind,
