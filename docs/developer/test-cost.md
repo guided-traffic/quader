@@ -12812,3 +12812,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | a state more of `repository-conda-upload`, in German too; another answer in `repository-apk-upload` | about 2 s each [I] | none, answered in the browser | none on another push |
 
 With 25 formats: a case of the same test for a format with a bound of its own.
+
+## 799. What the distances of a filter drawer add (SRF-PERSONFIELDROOM-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Component states, `filter-panel.states.spec.ts` | one state, both windows, in English and in German | 0.7 s a language | none | `ui-states` 1.4 s |
+
+With 25 formats the same: one drawer stands for every list.

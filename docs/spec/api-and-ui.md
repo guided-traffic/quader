@@ -50648,3 +50648,20 @@ in bytes or in values; which of the two stands in its English text.
 [problem-messages-apk.ts](../../web/src/app/core/http/problem-messages-apk.ts), `describeCondaProblem` of
 [problem-messages-conda.ts](../../web/src/app/core/http/problem-messages-conda.ts). Tests: `R-APK-009 R-CONDA-008 a full Alpine directory …` of
 [problem-messages.spec.ts](../../web/src/app/core/http/problem-messages.spec.ts).
+
+### Q-UI-125480 · The filters of a drawer stand one gap apart, whatever draws them
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-PERSONFIELDROOM-1) — selected from the options below; it stands until
+the owner objects. R-UI-085, Q-UI-423.
+
+Context: a drawer lays its filters out with a gap of 20 px. A field component keeps 12 px below itself, the room of a form.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One rule of the drawer takes the margin of every field component away: the text field, the select and the person field (chosen)** | One distance between fields, groups and check boxes in every drawer | The rule names the components |
+| (b) An input of each component says that it stands in a drawer | No rule over a component's own style | Every drawer has to say it, and the next one forgets it |
+
+**Choice:** (a). A field with an error keeps its 4 px to the message. An error notice in a virtual repository's section **Members** stands 12 px
+from what is above and below it, as in a dialog. Code: `.filter-body` of [_list-screens.scss](../../web/src/styles/_list-screens.scss),
+[virtual-members.scss](../../web/src/app/features/repositories/virtual-members.scss). Tests: `R-UI-085 the fields of the filter drawer …` of
+[filter-panel.states.spec.ts](../../web/src/app/shared/ui/filter-panel.states.spec.ts).

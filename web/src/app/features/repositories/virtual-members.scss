@@ -2,6 +2,12 @@
   margin-block-start: 0;
 }
 
+/* An error notice stands apart from what is above and below it, as in a dialog's body. A hidden one keeps no room (Q-UI-1185). */
+quader-error-notice:not([hidden]) {
+  display: block;
+  margin-block: var(--quader-space-3);
+}
+
 .sub {
   margin-block: var(--quader-space-5) var(--quader-space-1);
   font: var(--quader-type-title-small);
