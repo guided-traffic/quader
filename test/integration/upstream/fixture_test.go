@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -118,6 +119,12 @@ func reconcile(t *testing.T, e *stack.Env, cat *catalog.Registry) error {
 // migrateWith is reconcile with repositories.upstream_accounts declared (R-REPO-077).
 func migrateWith(t *testing.T, e *stack.Env, cat *catalog.Registry, accounts map[string]config.UpstreamAccount) error {
 	t.Helper()
+	return migrateLogged(t, e, cat, accounts, testenv.Quiet())
+}
+
+// migrateLogged is migrateWith whose reconcile logs what it wrote to log.
+func migrateLogged(t *testing.T, e *stack.Env, cat *catalog.Registry, accounts map[string]config.UpstreamAccount, log *slog.Logger) error {
+	t.Helper()
 	cfg := &config.Config{Database: e.Cfg}
 	cfg.Repositories.UpstreamAccounts = accounts
 	cfg.Cluster = config.Cluster{EpochPollInterval: time.Second, EpochMaxStaleness: 20 * time.Second, ChangeRetention: time.Hour}
@@ -131,7 +138,7 @@ func migrateWith(t *testing.T, e *stack.Env, cat *catalog.Registry, accounts map
 	_, err := postgres.Migrate(ctx, e.Cfg, postgres.MigrateOptions{
 		Instance: "it-migrate", Version: "0.1.0", Log: testenv.Quiet(), AuditRetentionDays: &cfg.Audit.RetentionDays,
 		Migrate:  config.Migrate{AdvisoryLockWait: 20 * time.Second, DDLLockTimeout: 2 * time.Second, DDLLockRetries: 3},
-		Declared: app.UpstreamStep(cfg, cat, "it-migrate", testenv.Quiet()),
+		Declared: app.UpstreamStep(cfg, cat, "it-migrate", log),
 	})
 	return err
 }

@@ -280,11 +280,12 @@ func AddressEqual(declared, stored Address) bool {
 	return true
 }
 
-// FixedEqual reports whether the fixed members of a system repository are the declared ones. The level is compared only where the
-// declaration fixes it at private: the level of clamav is the administrator's while its clients are on (Q-REPO-414).
+// FixedEqual reports whether the fixed members of a system repository are the declared ones. The level and the scanning are compared only
+// where the declaration fixes them, at private and at off: the level of clamav is the administrator's while its clients are on (Q-REPO-414),
+// and a write changes neither where the declaration leaves it.
 func FixedEqual(declared, stored Fixed) bool {
 	return slices.Equal(nonNil(declared.Allow), nonNil(stored.Allow)) && (!declared.Private || stored.Private) &&
-		declared.ScanningOff == stored.ScanningOff && declared.UnusedRetentionHours == stored.UnusedRetentionHours
+		(!declared.ScanningOff || stored.ScanningOff) && declared.UnusedRetentionHours == stored.UnusedRetentionHours
 }
 
 // CredentialHosts are the hosts that receive a repository's credential (R-REPO-033): the origin of the url and the patterns of the

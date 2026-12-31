@@ -11962,3 +11962,14 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `ocilocal` | in `TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest`: the case of the saved retention begins without a stored value, one dry run more and one save that waits 0.2 s | below 0.4 s | none more | below 0.4 s, in the leg of `ocilocal` |
 
 No client and no end-to-end case. With 25 formats the same.
+
+## 720. What a system repository that reads back as declared adds (SRF-SCANNERFIXEDSTORED-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_067_WhatTheProductFixesReadsBackAsDeclared`: the three system repositories, written and read back without a database | milliseconds | none | none measurable |
+| Integration, `upstream` | one more assertion in the second run of `TestR_REPO_067_Reconcile`: no step | none | none | none |
+
+No client and no end-to-end case. A new format adds nothing, a new system repository one row.

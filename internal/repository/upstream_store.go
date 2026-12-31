@@ -85,10 +85,7 @@ func (u *upstreamStore) Stored(ctx context.Context) ([]wellknown.Stored, error) 
 		st := wellknown.Stored{
 			Key: row.Key, Format: catalog.ID(row.Format), Class: Class(row.Class), Kind: wellknown.Kind(f.Kind),
 			Retired: f.RetiredAt.Valid, Overridden: f.AddressOverridden, Deleting: Lifecycle(row.Lifecycle) == Deleting,
-			Fixed: wellknown.Fixed{
-				Private:     d.Visibility.Artifacts == LevelPrivate && d.Visibility.Wiki == LevelPrivate,
-				ScanningOff: d.Vulnerabilities != nil && !d.Vulnerabilities.Enabled,
-			},
+			Fixed: u.s.fixedOf(d),
 		}
 		if st.Fixed.Allow, err = productAllows(ctx, qs, row.ID, d); err != nil {
 			return nil, err
@@ -97,11 +94,30 @@ func (u *upstreamStore) Stored(ctx context.Context) ([]wellknown.Stored, error) 
 		if rs, err := parseStoredRemote(d.Remote); d.Class == Remote && err == nil {
 			st.HasAccount = rs.AuthMode != AuthNone || rs.Password != nil
 			st.Address = storedAddress(rs, d)
-			st.Fixed.UnusedRetentionHours = rs.Cache.UnusedRetentionHours
 		}
 		out = append(out, st)
 	}
 	return out, nil
+}
+
+// scans reports whether the format has a vulnerability scanning to switch off, of its packages or of its images; one without has no member
+// for it.
+func (s *Service) scans(format string) bool {
+	info, ok := s.cat.Lookup(format)
+	return ok && (info.Ecosystem != "" || info.ImageEcosystem != "")
+}
+
+// fixedOf reads back what setFixed writes on a document; the scanning is off too where the format has none. The product's delivery rules are
+// rows (productAllows).
+func (s *Service) fixedOf(d Document) wellknown.Fixed {
+	f := wellknown.Fixed{
+		Private:     d.Visibility.Artifacts == LevelPrivate && d.Visibility.Wiki == LevelPrivate,
+		ScanningOff: !s.scans(d.Format) || (d.Vulnerabilities != nil && !d.Vulnerabilities.Enabled),
+	}
+	if rs, err := parseStoredRemote(d.Remote); d.Class == Remote && err == nil {
+		f.UnusedRetentionHours = rs.Cache.UnusedRetentionHours
+	}
+	return f
 }
 
 // storedAddress is the address part of a stored remote repository (R-REPO-069).
@@ -419,7 +435,7 @@ func (s *Service) setFixed(d *Document, f wellknown.Fixed) error {
 	if f.Private {
 		d.Visibility = Visibility{Artifacts: LevelPrivate, Wiki: LevelPrivate}
 	}
-	if info, ok := s.cat.Lookup(d.Format); ok && f.ScanningOff && (info.Ecosystem != "" || info.ImageEcosystem != "") {
+	if f.ScanningOff && s.scans(d.Format) {
 		off := vuln.DefaultSettings()
 		off.Enabled = false
 		d.Vulnerabilities = &off

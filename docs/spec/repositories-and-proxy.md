@@ -2567,8 +2567,8 @@ management API above). It decides from what is stored when it holds the rows it 
    exits 1 naming the key; a catalog in which that can happen does not pass its tests (R-REPO-062, Q-REPO-387).
 
 The reconcile changes nothing else: not the state (`disabled`, `first_switched_on_at`), not the levels, not an account (but step 2),
-not the settings an administrator sets (R-REPO-069), not `adminNotes`. A second run against the same catalog writes nothing and
-records nothing. It never contacts an upstream.
+not the settings an administrator sets (R-REPO-069), not `adminNotes`. A repository that already is as declared gets no step and no lock,
+so a second run against the same catalog writes nothing and records nothing. It never contacts an upstream.
 
 Acceptance criteria (`TestR_REPO_067_Reconcile`, integration area `upstream`, against the migration session of a test database, about
 3 s, no upstream):

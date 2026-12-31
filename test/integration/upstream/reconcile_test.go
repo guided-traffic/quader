@@ -3,8 +3,10 @@
 package upstream
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -112,8 +114,12 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		f := f.at(t)
 		before := f.e.Number("SELECT count(*) FROM audit_event WHERE repository LIKE 'upstream/%'")
 		versions := f.e.Number("SELECT sum(config_version) FROM repositories r JOIN upstream_repository u ON u.repository_id = r.id")
-		if err := reconcile(t, f.e, nil); err != nil {
+		var log bytes.Buffer
+		if err := migrateLogged(t, f.e, nil, nil, slog.New(slog.NewTextHandler(&log, nil))); err != nil {
 			t.Fatal(err)
+		}
+		if !strings.Contains(log.String(), " created=[] written=[] retired=[] removed=[] ") {
+			t.Errorf("the second run has a step for a repository that is as declared:\n%s", log.String())
 		}
 		if after := f.e.Number("SELECT count(*) FROM audit_event WHERE repository LIKE 'upstream/%'"); after != before {
 			t.Fatalf("events %d, then %d", before, after)
