@@ -108,38 +108,51 @@ const internalAddress = "[internal address]"
 // words of the text's author.
 const maskedMember = "masked"
 
-// mask replaces every origin of the main installation in a quoted text by internalAddress, the longest first, and answers how many it
-// replaced. The Bastion's own base URL is public and stays. Nothing else of the text changes.
-func (rw Rewrite) mask(s string) (string, int) {
-	origins := make([]string, 0, len(rw.Main)+1)
+// mask replaces every origin of the main installation in a quoted text by internalAddress and answers how many it replaced. Nothing
+// else of the text changes.
+func (rw Rewrite) mask(s string) (string, int) { return rw.replaceMain(s, internalAddress) }
+
+// replaceMain replaces every origin of the main installation in s by to and answers how many it replaced. It goes through s once from
+// the left and takes the longest origin that stands at a place, so that none is replaced inside a longer one; the Bastion's own base URL
+// is one of them, is public and stays.
+func (rw Rewrite) replaceMain(s, to string) (string, int) {
+	type origin struct {
+		url string
+		at  int // where it stands next, len(s) for nowhere
+	}
+	origins := make([]origin, 0, len(rw.Main)+1)
 	for _, o := range append([]string{rw.Base}, rw.Main...) {
-		if o != "" && strings.Contains(s, o) {
-			origins = append(origins, o)
+		if at := strings.Index(s, o); o != "" && at >= 0 {
+			origins = append(origins, origin{url: o, at: at})
 		}
 	}
-	if len(origins) == 0 {
-		return s, 0
-	}
-	sort.SliceStable(origins, func(i, j int) bool { return len(origins[i]) > len(origins[j]) })
+	sort.SliceStable(origins, func(i, j int) bool { return len(origins[i].url) > len(origins[j].url) })
 	var out strings.Builder
-	n := 0
-	for s != "" {
-		at, found := len(s), ""
-		for _, o := range origins {
-			if i := strings.Index(s, o); i >= 0 && i < at {
-				at, found = i, o
+	from, n := 0, 0
+	for from < len(s) {
+		next := origin{at: len(s)}
+		for i, o := range origins {
+			if o.at < from {
+				if o.at = strings.Index(s[from:], o.url); o.at < 0 {
+					o.at = len(s)
+				} else {
+					o.at += from
+				}
+				origins[i] = o
+			}
+			if o.at < next.at {
+				next = o
 			}
 		}
-		out.WriteString(s[:at])
-		switch found {
-		case "":
-		case rw.Base:
-			out.WriteString(found)
+		out.WriteString(s[from:next.at])
+		switch next.url {
+		case "", rw.Base:
+			out.WriteString(next.url)
 		default:
-			out.WriteString(internalAddress)
+			out.WriteString(to)
 			n++
 		}
-		s = s[at+len(found):]
+		from = next.at + len(next.url)
 	}
 	return out.String(), n
 }
@@ -390,11 +403,7 @@ const dataPath = "/ui/data/v1/"
 // text rewrites the links of one text: every main installation's origin becomes the Bastion's base URL, and the management API's
 // path below the base URL, or at the start of a value, becomes the Bastion's data path.
 func (rw Rewrite) text(s string) string {
-	for _, m := range rw.Main {
-		if m != "" && m != rw.Base && strings.Contains(s, m) {
-			s = strings.ReplaceAll(s, m, rw.Base)
-		}
-	}
+	s, _ = rw.replaceMain(s, rw.Base)
 	if !strings.Contains(s, "/api/v1/") {
 		return s
 	}

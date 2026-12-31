@@ -12585,3 +12585,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/bastion/gui` | a case of the badge's refusals | under 0.1 s | one name | none measurable |
 
 With 25 formats the same: the search knows no format.
+
+## 778. What a new address of the main installation adds (SRF-CATALOGSALT-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain/catalogue` | `TestR_BAS_105_ANewAddressOfTheMainInstallationRendersTheCatalogueWhole`: five runs of the builder | under 0.1 s | one package with a README of 70 bytes | none measurable |
+
+With 25 formats the same: the builder knows no format here.

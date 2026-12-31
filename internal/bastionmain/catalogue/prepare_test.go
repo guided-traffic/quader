@@ -22,7 +22,7 @@ func TestR_BAS_107_LinksAreTheBastionsAndItsDataPath(t *testing.T) {
 	in := `{"a":"https://quader.example.com/ui/en/projects/acme","b":"/api/v1/signatures/objects/ab12",
 		"c":"https://packages.example.com/api/v1/signing/chain.pem","d":"/api/v1/projects/acme/repositories/r/content/x.tgz",
 		"e":"https://mirror.example.com/api/v1/packages","f":"https://github.com/acme/sdk",
-		"g":"<a href=\"/api/v1/packages\">all</a> see https://quader.example.com/x","upstreamUrl":"https://registry.npmjs.org/x",
+		"g":"<a href=\"/api/v1/packages\">all</a> see https://quader.example.com/x or https://quader.example.com.","upstreamUrl":"https://registry.npmjs.org/x",
 		"items":[{"upstreamUrl":"https://npm.corp.example/x"}],
 		"files":[{"path":"x/-/x-1.tgz","downloadUrl":"https://packages.example.com/api/npm/acme/r/x/-/x-1.tgz",
 			"contentUrl":"/api/v1/projects/acme/repositories/r/content/x/-/x-1.tgz"},
@@ -34,7 +34,7 @@ func TestR_BAS_107_LinksAreTheBastionsAndItsDataPath(t *testing.T) {
 	for _, want := range []string{
 		`"a":"https://packages.example.com/ui/en/projects/acme"`, `"b":"/ui/data/v1/signatures/objects/ab12"`,
 		`"c":"https://packages.example.com/ui/data/v1/signing/chain.pem"`, `"d":null`, `"e":null`, `"f":"https://github.com/acme/sdk"`,
-		`/ui/data/v1/packages`, `see https://packages.example.com/x`, `"upstreamUrl":"https://registry.npmjs.org/x"`,
+		`/ui/data/v1/packages`, `see https://packages.example.com/x or https://packages.example.com."`, `"upstreamUrl":"https://registry.npmjs.org/x"`,
 		`"items":[{"upstreamUrl":null}]`,
 		`"contentUrl":"/api/npm/acme/r/x/-/x-1.tgz"`, `"contentUrl":null,"downloadUrl":"https://elsewhere.example.org/files/acme/r/y"`,
 	} {

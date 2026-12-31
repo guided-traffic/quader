@@ -7747,7 +7747,8 @@ Priority: **P1** · Covers: quader-only
   day, with no other write, and every Debian package, whose versions name the releases of their suites), and a Hugging Face model's stored documents that name its commits and declare their sizes
   ([Q-BAS-566](#q-bas-566--a-hugging-face-models-stored-documents-that-name-its-commits-are-part-of-its-fingerprint)), never a time of a check; a generic repository's: its files with their blobs, verdicts and releases and the
   signatures of each with their trust (H-2328); with the package's index entry and a salt of what changes every document at once (the
-  public set, `docs`, the base URL, the README renderer's policy, the builder's revision). Apart from it the same statement reads the
+  public set, `docs`, the base URL, the main installation's own addresses (`server.base_url`, `server.additional_base_urls`, the further
+  endpoints'), in whatever order they are configured, the README renderer's policy, the builder's revision). Apart from it the same statement reads the
   unit's malware checks (each file's `scanned_at`, set and set's date). A change of them alone, a rescan, renders what carries them and
   keeps the rest of the unit: a package's versions, an image's list by content and every version's state, whose times of the version's
   own document are read again; a generic repository's folders and the description of each file whose row's check moved against the kept
@@ -8612,7 +8613,7 @@ The priority is the one of R-BAS-101 to R-BAS-120.
   renders every document again (W-35's D1). A package's fingerprint reads the documentation built for each version (its generator, its
   entries and its bytes), so a rebuild that changes the search words renders the package again; a Terraform version's documentation
   unit reads its provider's set (source, pages, listed and ignored pages, licence and build) and its module's views (Q-BAS-586). The
-  builder's revision is `catalogue/11`; it rises with what the builder makes of an answer, which no stored fact shows, such as a quoted
+  builder's revision is `catalogue/12`; it rises with what the builder makes of an answer, which no stored fact shows, such as a quoted
   text's marks (R-BAS-107).
 
 *Built on 2026-11-26 (W-35's P11):* `publicWiki`, `withoutWiki`, `TreeWithSearchWords` and `SearchWords` of
@@ -21569,6 +21570,24 @@ its page has room. The words of the documentation count against `bastion.gui.doc
 name alone. **Applied in the spec:** R-BAS-113, R-BAS-125; [formats/ansible.md](formats/ansible.md) R-ANS-058. Code:
 [vocabulary.go](../../internal/textfold/vocabulary.go), `rung` of [index.go](../../internal/bastion/catalogue/index.go), `SearchDocs` of
 [docs.go](../../internal/bastion/catalogue/docs.go).
+
+### Q-BAS-137440 · An address of the main installation is part of what every document is rendered from
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-CATALOGSALT-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-BAS-105, R-BAS-107. No document names an address of the main installation: the builder writes the Bastion's in its place. Which
+addresses those are is read from the configuration at a start.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The addresses are part of the salt, sorted, each once (chosen) | A new address is taken out of every document at the next run; no other state is kept | A change of the addresses renders each catalogue whole once |
+| (b) A replica that starts looks through the stored documents for the addresses | Only the documents that name one are written | A scan of the whole store at every start |
+
+**Choice:** (a). The addresses change with a restart and seldom. Their order in the configuration decides nothing and renders nothing. An
+address is replaced only where it stands whole: where a longer address begins with it, the Bastion's own included, the longer one stands.
+**Applied in the spec:** R-BAS-105. Test:
+`TestR_BAS_105_ANewAddressOfTheMainInstallationRendersTheCatalogueWhole` (unit, milliseconds).
 
 ## What this does not cover
 

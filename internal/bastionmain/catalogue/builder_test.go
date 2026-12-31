@@ -267,8 +267,13 @@ func (f *fakeAPI) set(fn func(*fakeAPI)) {
 }
 
 func builder(store catalogue.Store, api catalogue.Renderer) *catalogue.Builder {
+	return builderOf(store, api, mainOrigin, otherBase, bastionURL)
+}
+
+// builderOf is a builder of a main installation with these origins.
+func builderOf(store catalogue.Store, api catalogue.Renderer, origins ...string) *catalogue.Builder {
 	return catalogue.New(catalogue.Options{
-		Store: store, Renderer: api, Main: []string{mainOrigin, otherBase, bastionURL}, PolicyHash: "policy-1", Workers: 2,
+		Store: store, Renderer: api, Main: origins, PolicyHash: "policy-1", Workers: 2,
 		Ecosystems: map[string][]string{"npm": {"npm"}},
 		Now:        func() time.Time { return time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC) },
 	})
@@ -605,6 +610,39 @@ func TestR_BAS_105_TheReconciliationRendersOnlyWhatChanged(t *testing.T) {
 	ch, err := store.Changes(context.Background(), regID, seq, 1000)
 	if err != nil || ch.Validate(seq) != nil {
 		t.Fatalf("the change list after the deletion: %+v %v", ch, err)
+	}
+}
+
+// TestR_BAS_105_ANewAddressOfTheMainInstallationRendersTheCatalogueWhole: the run after an address of the main installation was added writes
+// the Bastion's in its place in the documents of every package, changed or not; the same addresses in another order, or one of them twice,
+// render nothing; and an address another one begins with is not replaced inside it. One package with a README of 70 bytes; milliseconds.
+func TestR_BAS_105_ANewAddressOfTheMainInstallationRendersTheCatalogueWhole(t *testing.T) {
+	store, api := cataloguetest.New(), newFake()
+	store.Packages[catalogue.PackageKey{Format: "npm", Name: "left-pad"}] = catalogue.Facts{Content: "f1", Checks: "c1"}
+	store.Repositories["acme/files"] = catalogue.Facts{Content: "r1", Checks: "c1"}
+	run(t, builderOf(store, api, mainOrigin, bastionURL), reg(true, true))
+	readme := func() string { return string(store.Raw(regID)["packages/"+pkgID+"/versions/1.0.0/readme"]) }
+	if !strings.Contains(readme(), "See") {
+		t.Fatalf("no README: %q", readme())
+	}
+	if rep := run(t, builderOf(store, api, mainOrigin, bastionURL, otherBase), reg(true, true)); rep.Rendered != 2 {
+		t.Errorf("the run after an address was added: %+v, want both units rendered", rep)
+	}
+	if b := readme(); strings.Contains(b, otherBase) || !strings.Contains(b, bastionURL+"/ui/data/v1/packages") {
+		t.Errorf("the README after an address was added: %s", b)
+	}
+	if rep := run(t, builderOf(store, api, otherBase, bastionURL, mainOrigin, otherBase), reg(true, true)); rep.Rendered != 0 || rep.Documents != 0 {
+		t.Errorf("the same addresses in another order: %+v", rep)
+	}
+	// An address another one begins with, the Bastion's own included, is not replaced inside it, whichever is named first.
+	for _, short := range []string{strings.TrimSuffix(otherBase, "m"), strings.TrimSuffix(bastionURL, "m")} {
+		run(t, builderOf(store, api, short, mainOrigin, otherBase, bastionURL), reg(true, true))
+		if b := readme(); !strings.Contains(b, bastionURL+"/ui/data/v1/packages") {
+			t.Errorf("the README beside the address %s: %s", short, b)
+		}
+		if b := string(store.Raw(regID)["packages/"+pkgID+"/versions/1.0.0"]); !strings.Contains(b, `"`+bastionURL+"/api/npm/acme/npm-local/left-pad/") {
+			t.Errorf("the version's file beside the address %s: %s", short, b)
+		}
 	}
 }
 

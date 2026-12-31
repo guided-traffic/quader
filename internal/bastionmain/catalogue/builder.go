@@ -36,7 +36,7 @@ const CodeAnonymousRefused = "anonymous_requests_refused"
 
 // revision is the builder's own part of every fingerprint: a change of what the builder makes of an answer (the strip, the paths)
 // raises it, and every registration's catalogue is rendered again at its next run.
-const revision = "catalogue/11"
+const revision = "catalogue/12"
 
 // indexPage is the number of packages of one page of the index (index/<n>).
 const indexPage = 100
@@ -101,7 +101,7 @@ func StableBaseURL(reported, additional []string) string {
 type Options struct {
 	Store    Store
 	Renderer Renderer
-	// Main are the main installation's own origins (Rewrite.Main).
+	// Main are the main installation's own origins (Rewrite.Main), in any order.
 	Main []string
 	// PolicyHash is the README renderer's policy (readme.PolicyHash): a tightened sanitizer renders every document again.
 	PolicyHash string
@@ -140,7 +140,13 @@ func New(o Options) *Builder {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
+	o.Main = distinctOrigins(o.Main)
 	return &Builder{o: o}
+}
+
+// distinctOrigins are the origins each once in an order of their own, so that their order in the configuration renders nothing again.
+func distinctOrigins(origins []string) []string {
+	return slices.Compact(slices.Sorted(slices.Values(origins)))
 }
 
 // Report is what one run did.
@@ -382,7 +388,7 @@ func (b *Builder) build(ctx context.Context, reg Registration, rep *Report) (sta
 		return statesLeft{}, err
 	}
 	r.salt = digest(revision, string(pub), boolText(reg.Docs), boolText(reg.HideRepositories), reg.BaseURL, b.o.PolicyHash, b.o.DocsPolicy,
-		string(formatFacts))
+		string(formatFacts), strings.Join(b.o.Main, "\n"))
 	if !bytes.Equal(st.Salt, r.salt) {
 		b.o.Log.Info("the public catalogue of a Bastion is rendered whole", "bastion", reg.Name)
 	}
