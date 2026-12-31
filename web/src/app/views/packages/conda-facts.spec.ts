@@ -44,6 +44,12 @@ const lines = (groups: ReturnType<typeof condaDependencies>) =>
 describe('The facts of a conda version (R-CONDA-022)', () => {
   it('R-CONDA-022 names its subdirs, links about.json, and groups depends and constrains by the files that name the same list', () => {
     expect(condaFacts(metadata)).toEqual([['Subdirs', 'linux-64, osx-arm64']]);
+    // That there is no link script is said only once the list of every file is read (R-CONDA-11570).
+    expect(condaFacts(metadata, [])).toEqual([
+      ['Subdirs', 'linux-64, osx-arm64'],
+      ['Link scripts', "none in the package's list of files"],
+    ]);
+    expect(condaFacts(metadata, [{ kind: 'link-scripts', names: ['bin/.a-post-link.sh'] }])).toEqual([['Subdirs', 'linux-64, osx-arm64']]);
     expect(condaLinks(metadata).map((l) => [l.label, l.href])).toEqual([
       ['Homepage', 'https://acme.example/lib'],
       ['Source repository', 'https://git.acme.example/lib'],

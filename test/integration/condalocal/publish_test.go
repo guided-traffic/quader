@@ -284,6 +284,10 @@ func TestR_CONDA_002_R_CONDA_008_To_R_CONDA_011_AChannelOfOneRepository(t *testi
 		e := e.at(t)
 		copyAndMove(t, e)
 	})
+	t.Run("R_CONDA_11570 the page of a package names its link scripts and shows their text", func(t *testing.T) {
+		e := e.at(t)
+		linkScripts(t, e)
+	})
 	t.Run("R_CONDA_010 a copy takes the package rows of its names first and the revision row last", func(t *testing.T) {
 		e := e.at(t)
 		copyTakesTheRevisionLast(t, e)

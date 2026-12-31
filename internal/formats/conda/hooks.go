@@ -24,7 +24,8 @@ func (f *Format) shardsSince() time.Time { return f.now().Add(-shardKeep) }
 // OnCommit runs in the transaction that wrote a package file (R-CONDA-008). It takes the package row lock of the name, then the
 // repository's index revision (R-CONDA-010), so that the checks after them run alone among the commits that could break them: the path
 // once (Q-CONDA-6) and the name's first version (another publish may have taken it meanwhile). It creates the version, or joins it when
-// the version holds a file of another subdir or build (Q-CONDA-33), sets the file's properties, records the file's record, writes the
+// the version holds a file of another subdir or build (Q-CONDA-33), sets the file's properties, records the file's record and its link
+// scripts (R-CONDA-11570), writes the
 // name's shard again, removes the repository's shards replaced more than seven days ago (Q-CONDA-36) and records package.published.
 // A remote's fill is commitFill's (remote_fill.go), a copy OnItemsCopied's (copy.go), which is no commit. Anything else is refused: a file
 // enters a local Conda repository through its upload, the deploy through /files/ included, or a copy; a file that reached it any other way
@@ -94,6 +95,9 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 		return err
 	}
 	if err := st.PutRecord(ctx, tx, recordRow(c, p.cp, p.record, p.about)); err != nil {
+		return err
+	}
+	if err := p.scripts.set(ctx, tx, st, c.Packages, c.Item, c.Repo.ID, name); err != nil {
 		return err
 	}
 	if err := declareVersion(ctx, tx, st, c.Packages, vid, c.Repo.ID, name, v); err != nil {

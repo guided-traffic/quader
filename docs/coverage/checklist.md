@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,076 specified, 1,132 open. 2,113 spec
-requirements: 1,258 cover catalog features, 855 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,076 specified, 1,132 open. 2,114 spec
+requirements: 1,258 cover catalog features, 856 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>855 requirements</summary>
+<summary>856 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3367,6 +3367,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-CONAN-028 | Endpoint exposure | P2 | [formats/conan.md](../spec/formats/conan.md) |
 | R-CONAN-029 | Signatures and the Bastion | P2 | [formats/conan.md](../spec/formats/conan.md) |
 | R-CONAN-030 | Test suites and their cost | P2 | [formats/conan.md](../spec/formats/conan.md) |
+| R-CONDA-11570 | The link scripts a package runs are named on its version's page and shown as text | P1 | [formats/conda.md](../spec/formats/conda.md) |
 | R-CONDA-023 | Advisories, the runtime, dependencies, cleanup, quotas and malware | P2 | [formats/conda.md](../spec/formats/conda.md) |
 | R-CONDA-024 | Signatures and the Bastion | P2 | [formats/conda.md](../spec/formats/conda.md) |
 | R-CONDA-025 | Test suites and their cost | P2 | [formats/conda.md](../spec/formats/conda.md) |

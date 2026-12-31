@@ -955,7 +955,7 @@ func TestR_BAS_106_ThePackageFilesScriptsTravelInItsContents(t *testing.T) {
 // has a document of them where its package runs something, or may, and none where it runs nothing. Unit, milliseconds, bytes.
 func TestR_BAS_106_APackagesScriptsAloneAreItsContents(t *testing.T) {
 	const scripts = `{"scripts":{"file":"pool/l/left-pad.deb","items":[{"kind":"text","name":"postinst","text":"echo x"}],"state":"read"}}`
-	for _, format := range []string{"rpm", "apk"} {
+	for _, format := range []string{"rpm", "apk", "conda"} {
 		for runs, want := range map[string]string{`[{"kind":"scriptlets","names":["%post"]}]`: scripts, `null`: scripts, `[]`: ""} {
 			store, api := cataloguetest.New(), newFake()
 			api.scripted, api.runs = format, runs

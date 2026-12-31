@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -49,6 +50,10 @@ type twin struct {
 	// a test sets: the attributes themselves live in the host's package store.
 	versions map[int64]twinVersion
 	attrs    map[int64][]byte
+	// hosts are the hosts whose versions and scripts ScriptNames and LinkScripts are answered from; scriptJobs are the packages the
+	// reading of link scripts was queued for, as "<repository id>:<name>", in order.
+	hosts      []*formattest.Host
+	scriptJobs []string
 }
 
 // twinVersion is a package version of a repository.
@@ -408,6 +413,35 @@ func (t *twin) ViewFiles(_ context.Context, versionIDs []int64) ([]rows.ViewFile
 		out = append(out, fs...)
 	}
 	return out, nil
+}
+
+func (t *twin) ScriptNames(_ context.Context, versionIDs []int64) (map[int64][]string, error) {
+	out := map[int64][]string{}
+	for _, h := range t.hosts {
+		for _, id := range versionIDs {
+			if names, known := h.VersionScriptNames(formats.VersionID(id), nil); known {
+				out[id] = names
+			}
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) LinkScripts(_ context.Context, _ formats.Tx, itemID int64) (string, []scripttext.Script, error) {
+	for _, h := range t.hosts {
+		if state, list := h.ItemScripts(itemID); state != scripttext.Pending {
+			return state, list, nil
+		}
+	}
+	return scripttext.Pending, nil, nil
+}
+
+// QueueLinkScripts keeps the package; what a refused commit queued stays, which no test asks for.
+func (t *twin) QueueLinkScripts(_ context.Context, _ formats.Tx, repoID int64, name string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.scriptJobs = append(t.scriptJobs, strconv.FormatInt(repoID, 10)+":"+name)
+	return nil
 }
 
 // ViewFind finds nothing: the summary lives in the attributes, which the PostgreSQL port searches.

@@ -105,6 +105,12 @@ func TestR_CONDA_004_AConda(t *testing.T) {
 		{"about.json in another letter case", func() source {
 			return condaOf(t, stem, append(info, entry{name: "info/About.json", body: "{}"}))
 		}, `"info/About.json" is another spelling of info/about.json`},
+		{"the older list of files in another letter case", func() source {
+			return condaOf(t, stem, append(info, entry{name: "info/files", body: "share/x\n"}, entry{name: "info/FILES", body: "bin/.acme-hello-post-link.sh\n"}))
+		}, `"info/FILES" is another spelling of info/files`},
+		{"paths.json in another letter case", func() source {
+			return condaOf(t, stem, append(info, entry{name: "info/Paths.json", body: `{"paths":[]}`}))
+		}, `"info/Paths.json" is another spelling of info/paths.json`},
 		{"no index.json", func() source { return condaOf(t, stem, info[1:]) }, "info/index.json is not a JSON object"},
 		{"an entry outside info/", func() source {
 			return condaOf(t, stem, append(info, entry{name: "share/acme/hello.txt", body: "hello\n"}))

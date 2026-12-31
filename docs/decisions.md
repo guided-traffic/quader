@@ -20662,10 +20662,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-107 questions on [spec/formats/conda.md](spec/formats/conda.md).
+111 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 107 questions</summary>
+<summary>Q-CONDA: 111 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20776,6 +20776,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-69390](spec/formats/conda.md#q-conda-69390--a-refused-form-of-a-subdirs-index-is-passed-over-and-is-missing-only-with-a-proof) | A refused form of a subdir's index is passed over, and is missing only with a proof | Decided by the development agent on 2026-12-29 (package SRF-INDEXFORMREFUSED-1), selected from the options below | (a) Go on to the subdir's next form after a refusal; a client's request for the refused form is `404` only with the proof that another form of the subdir is read | [ADR-951](#adr-951--the-forms-of-an-index-an-upstream-refuses-are-noted-in-one-type-of-the-contract) |
 | [Q-CONDA-78090](spec/formats/conda.md#q-conda-78090--a-replica-makes-at-most-three-filtered-classic-indexes-at-a-time) | A replica makes at most three filtered classic indexes at a time | Decided by the development agent on 2026-12-30 | (a). | — |
 | [Q-CONDA-87330](spec/formats/conda.md#q-conda-87330--a-copy-a-move-a-deletion-and-a-restore-write-each-shard-once-before-the-commit) | A copy, a move, a deletion and a restore write each shard once, before the commit | Decided by the development agent on 2026-12-29 | (b). | — |
+| [Q-CONDA-98880](spec/formats/conda.md#q-conda-98880--the-names-of-a-packages-link-scripts-come-from-its-list-of-files-their-texts-from-a-job) | The names of a package's link scripts come from its list of files, their texts from a job | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-CONDA-98890](spec/formats/conda.md#q-conda-98890--a-link-script-whose-text-is-not-there-is-named-with-the-reason) | A link script whose text is not there is named with the reason | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-CONDA-98900](spec/formats/conda.md#q-conda-98900--a-file-whose-link-scripts-nothing-read-is-pending-one-without-a-list-of-its-files-is-unread) | A file whose link scripts nothing read is pending, one without a list of its files is unread | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-CONDA-98910](spec/formats/conda.md#q-conda-98910--the-link-scripts-named-are-those-a-client-runs-for-the-package-itself-and-for-another) | The link scripts named are those a client runs, for the package itself and for another | Decided by the development agent on 2026-12-31 | (c). | — |
 
 </details>
 

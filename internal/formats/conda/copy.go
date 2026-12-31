@@ -24,6 +24,7 @@ var _ formats.ItemsCopier = (*Format)(nil)
 //	the ownership and, for the name's first version, the auto claim, as the caller of the copy (storage.md Q-STOR-762)
 //	each file's record as the source's live row describes it, facts included; a file without one refuses the unit, and so does one whose
 //	record an upload is refused for (checkCopied), which a remote stores
+//	each file's link scripts as the source knows them (copyScripts, R-CONDA-11570)
 //	what the version declares, from the target's own rows (declareVersion), so that it tells nothing of a file that was not copied
 //	each touched subdir's shard of the name held to the bound of one (fitsShard, Q-CONDA-1591), which refuses this version alone, and noted
 //	to be written once, charged to the replica's memory (Q-CONDA-87330)
@@ -54,6 +55,9 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 		return err
 	}
 	if err := copyRecords(ctx, tx, st, e, files); err != nil {
+		return err
+	}
+	if err := copyScripts(ctx, tx, st, e, files); err != nil {
 		return err
 	}
 	if err := declareVersion(ctx, tx, st, e.Packages, vid, e.Target.ID, name, e.TargetVersion); err != nil {

@@ -6,7 +6,6 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -176,10 +175,8 @@ func TestR_STOR_038_EveryCleanupProtectorHasItsUnitTest(t *testing.T) {
 }
 
 // TestR_UI_221_TheFormatsWhosePackagesCodeIsNotReadYet: a format's fixture says what its packages run on the machine that installs them, or
-// why they run nothing (kit check 11). The formats whose packages run code Quader does not read yet say so there, and are exactly these: one
-// that reads it leaves the list, and no other joins it.
+// why they run nothing (kit check 11). No format says there that its packages run code Quader does not read yet.
 func TestR_UI_221_TheFormatsWhosePackagesCodeIsNotReadYet(t *testing.T) {
-	want := []string{"conda"}
 	var got []string
 	for _, f := range formats.List() {
 		id := string(f.Descriptor().ID)
@@ -198,8 +195,7 @@ func TestR_UI_221_TheFormatsWhosePackagesCodeIsNotReadYet(t *testing.T) {
 			})
 		}
 	}
-	slices.Sort(got)
-	if !slices.Equal(got, want) {
-		t.Errorf("the fixtures of %v say that what their packages run is not read yet, want %v", got, want)
+	if len(got) > 0 {
+		t.Errorf("the fixtures of %v say that what their packages run is not read yet", got)
 	}
 }

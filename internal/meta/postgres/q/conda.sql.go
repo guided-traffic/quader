@@ -332,6 +332,58 @@ func (q *Queries) CondaIndexedNames(ctx context.Context, repoID int64) ([]CondaI
 	return items, nil
 }
 
+const condaLinkScriptFiles = `-- name: CondaLinkScriptFiles :many
+SELECT c.item_id, c.file, i.blob_sha256::bytea AS sha256, i.size::bigint AS size,
+       ARRAY(SELECT s.name FROM item_scripts s WHERE s.item_id = c.item_id ORDER BY s.position)::text[] AS scripts
+  FROM conda_records c
+  JOIN items i ON i.id = c.item_id AND i.blob_sha256 IS NOT NULL
+ WHERE c.repo_id = $1::bigint AND c.name = $2::text
+   AND EXISTS (SELECT 1 FROM item_scripts s WHERE s.item_id = c.item_id AND s.kind = 'pending')
+ ORDER BY c.item_id
+`
+
+type CondaLinkScriptFilesParams struct {
+	RepoID int64
+	Name   string
+}
+
+type CondaLinkScriptFilesRow struct {
+	ItemID  int64
+	File    string
+	Sha256  []byte
+	Size    int64
+	Scripts []string
+}
+
+// The package files of a name in a repository with a link script whose text waits to be read (formats/conda.md R-CONDA-11570), with the
+// paths of all their link scripts and the blob: what the job conda-link-scripts reads.
+// trash: a file in the trash can is read too, so that a restore shows its scripts.
+func (q *Queries) CondaLinkScriptFiles(ctx context.Context, arg CondaLinkScriptFilesParams) ([]CondaLinkScriptFilesRow, error) {
+	rows, err := q.db.Query(ctx, condaLinkScriptFiles, arg.RepoID, arg.Name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CondaLinkScriptFilesRow{}
+	for rows.Next() {
+		var i CondaLinkScriptFilesRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.File,
+			&i.Sha256,
+			&i.Size,
+			&i.Scripts,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const condaListing = `-- name: CondaListing :many
 SELECT r.name, r.file, s.written_at
 FROM conda_records r
@@ -456,6 +508,49 @@ func (q *Queries) CondaNameSize(ctx context.Context, arg CondaNameSizeParams) (C
 	var i CondaNameSizeRow
 	err := row.Scan(&i.Files, &i.Bytes)
 	return i, err
+}
+
+const condaPendingLinkScripts = `-- name: CondaPendingLinkScripts :many
+SELECT DISTINCT p.id, p.repo_id, p.name
+  FROM item_scripts s
+  JOIN conda_records c ON c.item_id = s.item_id
+  JOIN packages p ON p.repo_id = c.repo_id AND p.name = c.name
+ WHERE s.kind = 'pending' AND p.id > $1::bigint
+ ORDER BY p.id
+ LIMIT $2::int
+`
+
+type CondaPendingLinkScriptsParams struct {
+	After    int64
+	RowLimit int32
+}
+
+type CondaPendingLinkScriptsRow struct {
+	ID     int64
+	RepoID int64
+	Name   string
+}
+
+// The packages of Conda repositories after the cursor (by package id) that hold a file with a link script whose text waits to be read
+// (R-CONDA-11570): what the task describe queues the job conda-link-scripts for, at most row_limit of them.
+func (q *Queries) CondaPendingLinkScripts(ctx context.Context, arg CondaPendingLinkScriptsParams) ([]CondaPendingLinkScriptsRow, error) {
+	rows, err := q.db.Query(ctx, condaPendingLinkScripts, arg.After, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CondaPendingLinkScriptsRow{}
+	for rows.Next() {
+		var i CondaPendingLinkScriptsRow
+		if err := rows.Scan(&i.ID, &i.RepoID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const condaPruneShards = `-- name: CondaPruneShards :execrows

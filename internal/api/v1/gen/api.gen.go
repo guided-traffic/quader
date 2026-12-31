@@ -6942,6 +6942,7 @@ const (
 	PackageRunKindExtensionsFallback PackageRunKind = "extensions-fallback"
 	PackageRunKindInstallScript      PackageRunKind = "install-script"
 	PackageRunKindInstallScripts     PackageRunKind = "install-scripts"
+	PackageRunKindLinkScripts        PackageRunKind = "link-scripts"
 	PackageRunKindMaintainerScripts  PackageRunKind = "maintainer-scripts"
 	PackageRunKindPlugin             PackageRunKind = "plugin"
 	PackageRunKindPowershellScripts  PackageRunKind = "powershell-scripts"
@@ -6974,6 +6975,8 @@ func (e PackageRunKind) Valid() bool {
 		return true
 	case PackageRunKindInstallScripts:
 		return true
+	case PackageRunKindLinkScripts:
+		return true
 	case PackageRunKindMaintainerScripts:
 		return true
 	case PackageRunKindPlugin:
@@ -7000,9 +7003,12 @@ func (e PackageRunKind) Valid() bool {
 // Defines values for PackageScriptKind.
 const (
 	PackageScriptKindBinary   PackageScriptKind = "binary"
+	PackageScriptKindMissing  PackageScriptKind = "missing"
 	PackageScriptKindNotFile  PackageScriptKind = "not_file"
+	PackageScriptKindPending  PackageScriptKind = "pending"
 	PackageScriptKindText     PackageScriptKind = "text"
 	PackageScriptKindTooLarge PackageScriptKind = "too_large"
+	PackageScriptKindUnread   PackageScriptKind = "unread"
 )
 
 // Valid indicates whether the value is a known member of the PackageScriptKind enum.
@@ -7010,11 +7016,17 @@ func (e PackageScriptKind) Valid() bool {
 	switch e {
 	case PackageScriptKindBinary:
 		return true
+	case PackageScriptKindMissing:
+		return true
 	case PackageScriptKindNotFile:
+		return true
+	case PackageScriptKindPending:
 		return true
 	case PackageScriptKindText:
 		return true
 	case PackageScriptKindTooLarge:
+		return true
+	case PackageScriptKindUnread:
 		return true
 	default:
 		return false
@@ -26201,7 +26213,8 @@ type PackageRun struct {
 	// `powershell-scripts`, which Visual Studio runs for a packages.config project; `chocolatey-scripts`, which the Chocolatey CLI runs.
 	// Debian: `maintainer-scripts`, run as root at the installation, an upgrade or the removal. RPM: `scriptlets`, the package's
 	// scriptlets and triggers, run as root. Alpine: `install-scripts`, run as root at the installation, an upgrade or the removal, and
-	// the trigger. PyPI: `source-only`, a release without a wheel, whose source distribution every install
+	// the trigger. Conda: `link-scripts`, run when the package is installed into an environment or removed from one; one named for another
+	// package when that one is, where the environment holds this package. PyPI: `source-only`, a release without a wheel, whose source distribution every install
 	// builds; `source-fallback`, one with a source distribution, built where no wheel fits (also of a remote repository that holds the
 	// source distribution alone, whose upstream may have a wheel). CRAN: `source-install`, a source package's R code. Composer: `plugin`,
 	// code that runs inside Composer in every project that allows it. Hex: `build-file`, the package's build file, where it is compiled.
@@ -26213,7 +26226,7 @@ type PackageRun struct {
 
 	// Names The files, scripts or tools the kind is about, as the package writes them, which is text of a publisher: a NuGet package's
 	// files (at most 20 a kind), a Debian package's maintainer scripts, an RPM package's scriptlets and triggers (a trigger's with
-	// what it watches), an Alpine package's install scripts, a Hex package's build tools, the files that build a gem's extensions, a crate's build script; for
+	// what it watches), an Alpine package's install scripts, the paths of a Conda package's link scripts, a Hex package's build tools, the files that build a gem's extensions, a crate's build script; for
 	// `source-install`, `compiled code` where the install compiles the package's sources. Empty for a kind that names none.
 	Names []string `json:"names"`
 }
@@ -26223,7 +26236,8 @@ type PackageRun struct {
 // `powershell-scripts`, which Visual Studio runs for a packages.config project; `chocolatey-scripts`, which the Chocolatey CLI runs.
 // Debian: `maintainer-scripts`, run as root at the installation, an upgrade or the removal. RPM: `scriptlets`, the package's
 // scriptlets and triggers, run as root. Alpine: `install-scripts`, run as root at the installation, an upgrade or the removal, and
-// the trigger. PyPI: `source-only`, a release without a wheel, whose source distribution every install
+// the trigger. Conda: `link-scripts`, run when the package is installed into an environment or removed from one; one named for another
+// package when that one is, where the environment holds this package. PyPI: `source-only`, a release without a wheel, whose source distribution every install
 // builds; `source-fallback`, one with a source distribution, built where no wheel fits (also of a remote repository that holds the
 // source distribution alone, whose upstream may have a wheel). CRAN: `source-install`, a source package's R code. Composer: `plugin`,
 // code that runs inside Composer in every project that allows it. Hex: `build-file`, the package's build file, where it is compiled.
@@ -26246,7 +26260,9 @@ type PackageScript struct {
 	Interpreter string `json:"interpreter"`
 
 	// Kind `text`: the script is in `text`. The others are named without it: `too_large` is longer than the 128 KiB Quader keeps, `binary`
-	// holds a NUL byte, `not_file` is no regular file.
+	// holds a NUL byte, `not_file` is no regular file. Of a format whose package names its scripts apart from their texts (Conda):
+	// `pending` is one whose text is being read, `unread` one Quader could not read, `missing` one the package's list of files names
+	// and the package does not hold.
 	Kind PackageScriptKind `json:"kind"`
 
 	// Lines The number of lines of `text`; set with it.
@@ -26259,7 +26275,8 @@ type PackageScript struct {
 	// Name The format's name of the script. Debian: `config`, `preinst`, `postinst`, `prerm` or `postrm` (formats/debian.md R-DEB-3980).
 	// RPM: the name of the spec file such as `%post`, a trigger's with what it watches (`%triggerin -- glibc < 2.40`; formats/rpm.md
 	// R-RPM-8530). Alpine: `pre-install`, `post-install`, `pre-upgrade`, `post-upgrade`, `pre-deinstall`, `post-deinstall`, and the
-	// trigger with the folders it watches (`trigger -- /usr/share/fonts/*`; formats/alpine.md R-APK-11560). Without the characters `bidi` and `controls` count, as the interpreter is.
+	// trigger with the folders it watches (`trigger -- /usr/share/fonts/*`; formats/alpine.md R-APK-11560). Conda: the
+	// path of the link script in the package (`bin/.foo-post-link.sh`; formats/conda.md R-CONDA-11570). Without the characters `bidi` and `controls` count, as the interpreter is.
 	Name string `json:"name"`
 
 	// Size The size in bytes the package file declares.
@@ -26272,12 +26289,15 @@ type PackageScript struct {
 }
 
 // PackageScriptKind `text`: the script is in `text`. The others are named without it: `too_large` is longer than the 128 KiB Quader keeps, `binary`
-// holds a NUL byte, `not_file` is no regular file.
+// holds a NUL byte, `not_file` is no regular file. Of a format whose package names its scripts apart from their texts (Conda):
+// `pending` is one whose text is being read, `unread` one Quader could not read, `missing` one the package's list of files names
+// and the package does not hold.
 type PackageScriptKind string
 
 // PackageScriptFile defines model for PackageScriptFile.
 type PackageScriptFile struct {
-	// Label What tells the file from the version's others (the architecture of a Debian, an RPM or an Alpine package).
+	// Label What tells the file from the version's others (the architecture of a Debian, an RPM or an Alpine package; the subdir of a Conda
+	// package, with the build where the subdir has more than one).
 	Label string `json:"label"`
 
 	// Path The path of the package file in the repository.

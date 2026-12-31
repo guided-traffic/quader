@@ -1121,8 +1121,8 @@ text in Details, the same for both generations, for a local package, a cached on
 - **What is read**: the seven names of the table. Another entry of a control member (a build tool's `.melange.yaml`) is no
   script and is not named (Q-APK-82820). The trigger is named with the folders it watches (`triggers` of the package),
   `trigger -- /bin, /usr/bin`; a list too long for a script's name ends in "…".
-- **The state** of a file's scripts is `read`, `unread` (a script stands twice or is no value of the document, or the scripts pass the
-  host's bounds) or `pending` (not read yet). No script refuses a package: one above 128 KiB is `too_large`, one with a NUL byte `binary`,
+- **The state** of a file's scripts is `read`, `unread` (a script stands twice or is no value of the document, a v3 package holds one Quader
+  has no name for, or the scripts pass the host's bounds) or `pending` (not read yet). No script refuses a package: one above 128 KiB is `too_large`, one with a NUL byte `binary`,
   an entry that is no regular file `not_file` (Q-APK-82800).
 - **Where**: the readers of R-APK-003 and R-APK-004 keep them in their one pass, and the commit of an upload and of a remote's fill store
   them with the package's row (Q-APK-82790). A package marked `apk.unread` (R-APK-015) has its scripts all the same.
@@ -1136,8 +1136,9 @@ text in Details, the same for both generations, for a local package, a cached on
 Acceptance criteria (unit unless another tier is named):
 
 - A v3 package `apk mkpkg` made with every script and a trigger, and a v2 package with the same, answer the same scripts
-  (`TestR_APK_11560_BothGenerationsYieldTheSameScripts`); a script past the bound, a program, a link, none, one that stands twice
-  (`TestR_APK_11560_NoScriptRefusesAPackage`); a marked package (`TestR_APK_11560_AMarkedPackageKeepsItsScripts`); the labels
+  (`TestR_APK_11560_BothGenerationsYieldTheSameScripts`); a script past the bound, a program, a link, a file of tar type `7`, none, one
+  that stands twice (`TestR_APK_11560_NoScriptRefusesAPackage`); a v3 script without a name
+  (`TestR_APK_11560_AScriptWithoutANameLeavesThemUnread`); a marked package (`TestR_APK_11560_AMarkedPackageKeepsItsScripts`); the labels
   (`TestR_APK_11560_AFileIsNamedByItsDirectorysArchitecture`); kit checks 11 and 40.
 - An uploaded version of two architectures, one with scripts, and one without any
   (`TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage`, integration, area `apklocal`); a cached one

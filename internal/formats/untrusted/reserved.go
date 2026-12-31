@@ -39,9 +39,13 @@ func Reserve(names ...string) Reserved {
 	return r
 }
 
-// ReserveName builds the guard of one name that is no pattern: one an archive or a request spells, whose folder may be named a[b].
-func ReserveName(name string) Reserved {
-	return Reserved{patterns: [][]reservedSegment{segmentsOf(name, true)}}
+// ReserveName builds the guard of names that are no patterns: those an archive or a request spells, whose folder may be named a[b].
+func ReserveName(names ...string) Reserved {
+	var r Reserved
+	for _, name := range names {
+		r.patterns = append(r.patterns, segmentsOf(name, true))
+	}
+	return r
 }
 
 func segmentsOf(name string, literal bool) []reservedSegment {

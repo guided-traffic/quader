@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/config"
+	condadata "github.com/guided-traffic/quader/internal/formatdata/conda"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 )
 
@@ -30,7 +31,7 @@ func TestR_ARCH_016_TheContentsReadsHaveAQueueOfTheirOwn(t *testing.T) {
 		}
 	}
 	slices.Sort(inContents)
-	if want := []string{debdata.ContentsJobKind}; !slices.Equal(inContents, want) {
+	if want := []string{condadata.LinkScriptsJobKind, debdata.ContentsJobKind}; !slices.Equal(inContents, want) {
 		t.Errorf("the queue contents holds %v, want %v", inContents, want)
 	}
 	for _, k := range []string{KindBastionCatalogue, KindStatusBadges} {

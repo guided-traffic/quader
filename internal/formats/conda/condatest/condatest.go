@@ -11,6 +11,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/klauspost/compress/zstd"
@@ -28,9 +30,11 @@ type Spec struct {
 	Depends []string
 	// About is info/about.json; "" stands for a summary naming the package.
 	About string
-	// Data is the content of the one file of the package, share/<name>/data.txt; "" stands for a line naming the package.
+	// Data is the content of the package's file share/<name>/data.txt; "" stands for a line naming the package.
 	Data string
-	// Paths writes info/paths.json, which lists that file as conda-build does: rattler (pixi) links no package without it, conda links
+	// Files are further files of the package, its link scripts, each content by its path.
+	Files map[string]string
+	// Paths writes info/paths.json, which lists the package's files as conda-build does: rattler (pixi) links no package without it, conda links
 	// none of its files [V-run, formats/conda.md R-CONDA-025].
 	Paths bool
 }
@@ -66,17 +70,20 @@ func Build(s Spec) []byte {
 	}
 	index, _ := json.Marshal(ix)
 	stem := s.Name + "-" + s.Version + "-" + s.Build
-	data := file{"share/" + s.Name + "/data.txt", []byte(s.Data)}
+	payload := []file{{"share/" + s.Name + "/data.txt", []byte(s.Data)}}
+	for _, p := range slices.Sorted(maps.Keys(s.Files)) {
+		payload = append(payload, file{p, []byte(s.Files[p])})
+	}
 	infos := []file{
 		{"info/index.json", index},
 		{"info/run_exports.json", []byte(`{"weak":["` + s.Name + ` >=` + s.Version + `"]}`)},
 		{"info/about.json", []byte(s.About)},
 	}
 	if s.Paths {
-		infos = append(infos, file{"info/paths.json", pathsJSON(data)})
+		infos = append(infos, file{"info/paths.json", pathsJSON(payload)})
 	}
 	info := tarZst(infos...)
-	pkg := tarZst(data)
+	pkg := tarZst(payload...)
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	for _, m := range []file{
@@ -96,15 +103,16 @@ func Build(s Spec) []byte {
 	return buf.Bytes()
 }
 
-// pathsJSON is info/paths.json of a package of the one file f, in conda-build's form (paths_version 1).
-func pathsJSON(f file) []byte {
-	sum := sha256.Sum256(f.body)
-	doc, _ := json.Marshal(map[string]any{
-		"paths": []map[string]any{{
+// pathsJSON is info/paths.json of a package of the files, in conda-build's form (paths_version 1).
+func pathsJSON(files []file) []byte {
+	var paths []map[string]any
+	for _, f := range files {
+		sum := sha256.Sum256(f.body)
+		paths = append(paths, map[string]any{
 			"_path": f.name, "path_type": "hardlink", "sha256": hex.EncodeToString(sum[:]), "size_in_bytes": len(f.body),
-		}},
-		"paths_version": 1,
-	})
+		})
+	}
+	doc, _ := json.Marshal(map[string]any{"paths": paths, "paths_version": 1})
 	return doc
 }
 

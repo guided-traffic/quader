@@ -382,8 +382,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 2111 since an RPM version names and shows the scripts it runs as root (R-RPM-8530, P1).
 		// 2112 since the main installation notices what no Bastion does (R-BAS-9350, P1).
 		// 2113 since an apk version names and shows the scripts it runs as root (R-APK-11560, P1).
-		if len(m.Reqs) != 2113 || count[prioMVP] != 755 || count[prioP1] != 862 || count[prioP2] != 495 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2113 (755, 862, 495)",
+		// 2114 since a Conda version names and shows the link scripts it runs (R-CONDA-11570, P1).
+		if len(m.Reqs) != 2114 || count[prioMVP] != 755 || count[prioP1] != 863 || count[prioP2] != 495 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2114 (755, 863, 495)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

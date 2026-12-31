@@ -9,7 +9,8 @@ import (
 
 // ScriptCarrier is the optional interface of a Format whose package files carry scripts that run on the machine that installs the package
 // or builds with it (api-and-ui.md R-UI-221): a Debian package's maintainer scripts (formats/debian.md R-DEB-3980), an RPM
-// package's scriptlets (formats/rpm.md R-RPM-8530), an apk package's install scripts (formats/alpine.md R-APK-11560). The format reads
+// package's scriptlets (formats/rpm.md R-RPM-8530), an apk package's install scripts (formats/alpine.md R-APK-11560), a Conda
+// package's link scripts (formats/conda.md R-CONDA-11570). The format reads
 // them of its package file, each through internal/formats/scripttext, and hands them to [PackageWriter.SetScripts], or its job writes
 // them the same way (internal/packages/scripts); the host keeps them, answers them (`GET …/versions/{version}/scripts`) and shows them.
 // Its view says what the version runs with [ScriptRuns]. Kit check 40 judges both. [CapabilitiesOf] finds it.

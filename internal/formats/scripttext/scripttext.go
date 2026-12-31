@@ -42,6 +42,12 @@ const (
 	TooLarge = "too_large"
 	Binary   = "binary"
 	NotFile  = "not_file"
+	// Awaited, NotRead and Missing are of a format whose package names its scripts apart from where their texts are: one named whose text no
+	// job has read yet, one a job could not read within its bounds, and one the package names and does not hold. Each has no text, and its
+	// name is known all the same.
+	Awaited = "pending"
+	NotRead = "unread"
+	Missing = "missing"
 )
 
 // The states of the reading of a package file's scripts.

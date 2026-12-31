@@ -67,8 +67,9 @@ type BuildBlobs interface {
 	Commit(ctx context.Context, sp *blob.Spooled, link blob.LinkFunc) (blob.CommitResult, error)
 }
 
-// Builds is what the data port needs for the built classic index: the queue the requests enqueue the builds in, the blob store the
-// builds go to, and conda.virtual_index_interval. A process without them (the restore's) enqueues and stores no build.
+// Builds is what the data port needs for the built classic index: the queue the requests enqueue the builds in, which takes the job
+// conda-link-scripts too (scripts.go), the blob store the builds go to, and conda.virtual_index_interval. A process without them (the
+// restore's) enqueues no job and stores no build.
 type Builds struct {
 	Jobs     Jobs
 	Blobs    BuildBlobs

@@ -101,8 +101,12 @@ func (d *doc) scripts(v uint32) (set apkfile.ScriptSet, err error) {
 		return set, err
 	}
 	for i, s := range slots {
-		if s == 0 || i >= len(scriptNames) {
+		if s == 0 {
 			continue
+		}
+		if i >= len(scriptNames) { // a script of a later apk, which a page could not name
+			set.Unread()
+			return set, nil
 		}
 		text, err := d.blob(s)
 		if err != nil {

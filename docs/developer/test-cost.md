@@ -12307,3 +12307,22 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | `package-version-apk-details` with its scripts opened, `package-version-apk-no-scripts` | 9.4 s and 4.6 s | four scripts below 150 bytes | one leg of `ui-layout` about 5 s |
 
 With 25 formats the same: a format with scripts adds its names, its words and one fixture.
+
+## 749. What naming the link scripts of a Conda package adds (SRF-INSTALLSCRIPTS-5, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda/condapkg` | five `TestR_CONDA_11570` tests: both forms alike, which files are link scripts, the pass over a payload, its time, the bound of the texts; two rows of `TestR_CONDA_004_AConda` for the lists' spelling | 0.05 s to 0.21 s each | three files of 1,406, 941 and 349 bytes from testdata, packages below 2 KiB; one with texts of 512 KiB together, where the bound is what is tested | about 0.6 s of the unit job |
+| Unit, `internal/formats/conda` | three `TestR_CONDA_11570` tests: the commit, a copy, the labels | 0.24 s, 0.17 s, under 0.01 s | packages below 2 KiB built in the test | about 0.4 s of the unit job |
+| Unit, `internal/formatdata/conda` | one `TestR_CONDA_11570` test: a file the job finds no room in memory for | under 0.01 s | one package below 1 KiB built in the test | none measurable |
+| Unit, `internal/formats/apk` | a v3 script without a name, a file of the old tar type | under 0.01 s | packages below 2 KiB | none measurable |
+| Unit, the format contract's kit | checks 11 and 40 run for Conda's fixture | under 0.01 s | one package of the kit | none measurable |
+| Unit, `internal/bastionmain/catalogue` | one more format in `TestR_BAS_106_APackagesScriptsAloneAreItsContents` | under 0.01 s | literals | none measurable |
+| Web unit | five cases: the words, those of a script for another package, a script without its text, the text that shows by itself, the fact "none" | under 0.2 s together | literals | none measurable |
+| Integration, `condalocal` | one subtest: the names at once, the texts by the job, a copy, a lost job, the catalogue's fingerprint, a file that fails beside one that is read | 0.66 s of 12.1 s | two files of 941 and 1,406 bytes | about 1 s |
+| Integration, `condaremote` | one subtest over a file the test caches anyway | 0.06 s of 9.6 s | one script of 12 bytes | none measurable |
+| Renders | `package-version-conda-details` with its scripts opened and without their texts, `package-version-conda-no-scripts` | 14.4 s and 4.4 s | three scripts below 170 bytes | one leg of `ui-layout` about 11 s |
+
+With 25 formats the same: the job runs for Conda alone, and a format with scripts adds its names, its words and one fixture.

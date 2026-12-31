@@ -7506,8 +7506,9 @@ export interface paths {
          * Read the scripts a version's package file carries
          * @description The scripts one package file of a visible version carries, which run on the machine that installs the package or builds with it
          *     (R-UI-221), with their text, for a format whose package files carry any (Debian, formats/debian.md R-DEB-3980; RPM,
-         *     formats/rpm.md R-RPM-8530; Alpine, formats/alpine.md R-APK-11560). They are a fact of the artifact and no wiki content: whoever
-         *     reads the version reads them. Until the file is read the state is `pending`, and a page reads the operation again (R-UI-213). `repository` selects the repository (`<projectKey>/<repoKey>`); without it the first
+         *     formats/rpm.md R-RPM-8530; Alpine, formats/alpine.md R-APK-11560; Conda, formats/conda.md R-CONDA-11570). They are a fact of
+         *     the artifact and no wiki content: whoever reads the version reads them. Until the file is read the state is `pending`, and until
+         *     the text of a script it names is read the script's kind is; a page reads the operation again meanwhile (R-UI-213). `repository` selects the repository (`<projectKey>/<repoKey>`); without it the first
          *     repository the caller may read that holds the version is used, local before remote; a virtual repository is resolved to its first
          *     member that holds it. `file` selects the package file by its path, one of `files`; without it the first of them. A version of a
          *     format whose package files carry no script, a version that is not visible and a path that is none of its package files are `404`.
@@ -22952,7 +22953,7 @@ export interface components {
             /**
              * @description The files, scripts or tools the kind is about, as the package writes them, which is text of a publisher: a NuGet package's
              *     files (at most 20 a kind), a Debian package's maintainer scripts, an RPM package's scriptlets and triggers (a trigger's with
-             *     what it watches), an Alpine package's install scripts, a Hex package's build tools, the files that build a gem's extensions, a crate's build script; for
+             *     what it watches), an Alpine package's install scripts, the paths of a Conda package's link scripts, a Hex package's build tools, the files that build a gem's extensions, a crate's build script; for
              *     `source-install`, `compiled code` where the install compiles the package's sources. Empty for a kind that names none.
              */
             names: string[];
@@ -22963,7 +22964,8 @@ export interface components {
          *     `powershell-scripts`, which Visual Studio runs for a packages.config project; `chocolatey-scripts`, which the Chocolatey CLI runs.
          *     Debian: `maintainer-scripts`, run as root at the installation, an upgrade or the removal. RPM: `scriptlets`, the package's
          *     scriptlets and triggers, run as root. Alpine: `install-scripts`, run as root at the installation, an upgrade or the removal, and
-         *     the trigger. PyPI: `source-only`, a release without a wheel, whose source distribution every install
+         *     the trigger. Conda: `link-scripts`, run when the package is installed into an environment or removed from one; one named for another
+         *     package when that one is, where the environment holds this package. PyPI: `source-only`, a release without a wheel, whose source distribution every install
          *     builds; `source-fallback`, one with a source distribution, built where no wheel fits (also of a remote repository that holds the
          *     source distribution alone, whose upstream may have a wheel). CRAN: `source-install`, a source package's R code. Composer: `plugin`,
          *     code that runs inside Composer in every project that allows it. Hex: `build-file`, the package's build file, where it is compiled.
@@ -22973,7 +22975,7 @@ export interface components {
          *     a crate that runs in the compiler of such a project.
          * @enum {string}
          */
-        PackageRunKind: "install-script" | "build-logic" | "analyzers" | "powershell-scripts" | "chocolatey-scripts" | "maintainer-scripts" | "scriptlets" | "install-scripts" | "source-only" | "source-fallback" | "source-install" | "plugin" | "build-file" | "recipe" | "extensions" | "extensions-fallback" | "build-script" | "proc-macro";
+        PackageRunKind: "install-script" | "build-logic" | "analyzers" | "powershell-scripts" | "chocolatey-scripts" | "maintainer-scripts" | "scriptlets" | "install-scripts" | "link-scripts" | "source-only" | "source-fallback" | "source-install" | "plugin" | "build-file" | "recipe" | "extensions" | "extensions-fallback" | "build-script" | "proc-macro";
         PackageReadme: {
             /**
              * @description The type of the source: `text/markdown` is rendered, `text/html` is an upstream's HTML (an Ansible role's README, R-ANS-039,
@@ -23085,7 +23087,10 @@ export interface components {
         PackageScriptFile: {
             /** @description The path of the package file in the repository. */
             path: string;
-            /** @description What tells the file from the version's others (the architecture of a Debian, an RPM or an Alpine package). */
+            /**
+             * @description What tells the file from the version's others (the architecture of a Debian, an RPM or an Alpine package; the subdir of a Conda
+             *     package, with the build where the subdir has more than one).
+             */
             label: string;
         };
         PackageScript: {
@@ -23093,7 +23098,8 @@ export interface components {
              * @description The format's name of the script. Debian: `config`, `preinst`, `postinst`, `prerm` or `postrm` (formats/debian.md R-DEB-3980).
              *     RPM: the name of the spec file such as `%post`, a trigger's with what it watches (`%triggerin -- glibc < 2.40`; formats/rpm.md
              *     R-RPM-8530). Alpine: `pre-install`, `post-install`, `pre-upgrade`, `post-upgrade`, `pre-deinstall`, `post-deinstall`, and the
-             *     trigger with the folders it watches (`trigger -- /usr/share/fonts/*`; formats/alpine.md R-APK-11560). Without the characters `bidi` and `controls` count, as the interpreter is.
+             *     trigger with the folders it watches (`trigger -- /usr/share/fonts/*`; formats/alpine.md R-APK-11560). Conda: the
+             *     path of the link script in the package (`bin/.foo-post-link.sh`; formats/conda.md R-CONDA-11570). Without the characters `bidi` and `controls` count, as the interpreter is.
              */
             name: string;
             /**
@@ -23103,10 +23109,12 @@ export interface components {
             interpreter: string;
             /**
              * @description `text`: the script is in `text`. The others are named without it: `too_large` is longer than the 128 KiB Quader keeps, `binary`
-             *     holds a NUL byte, `not_file` is no regular file.
+             *     holds a NUL byte, `not_file` is no regular file. Of a format whose package names its scripts apart from their texts (Conda):
+             *     `pending` is one whose text is being read, `unread` one Quader could not read, `missing` one the package's list of files names
+             *     and the package does not hold.
              * @enum {string}
              */
-            kind: "text" | "too_large" | "binary" | "not_file";
+            kind: "text" | "too_large" | "binary" | "not_file" | "pending" | "unread" | "missing";
             /**
              * Format: int64
              * @description The size in bytes the package file declares.

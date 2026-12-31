@@ -46,6 +46,8 @@ type Options struct {
 	Actor  func(ctx context.Context) audit.Actor
 	// Blobs reads a remote's stored indexes for the shadowing check (formats/conda.md R-CONDA-016); nil reads none.
 	Blobs BlobReader
+	// Ranges reads the link scripts of a stored .conda (R-CONDA-11570); nil reads none.
+	Ranges BlobRanges
 	// PageRows and PageBytes bound one page of a classic index's records (ClassicPage); 0 is the default of each.
 	PageRows, PageBytes int64
 }
@@ -53,6 +55,11 @@ type Options struct {
 // BlobReader opens a stored blob whole, verified against its digest as it is read.
 type BlobReader interface {
 	Open(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, error)
+}
+
+// BlobRanges reads a stored blob by ranges.
+type BlobRanges interface {
+	ReaderAt(ctx context.Context, sha256 []byte, size int64) io.ReaderAt
 }
 
 // Store implements the data port of the format.

@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/condastub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/stubkit"
@@ -36,7 +37,10 @@ var (
 	other   = condatest.Spec{Name: "acme-other", Version: "9.0", Build: "py_0", Noarch: "python"}
 	tamper  = condatest.Spec{Name: "acme-tamper", Version: "1.0", Build: "py_0", Noarch: "python"}
 	written = condatest.Spec{Name: "acme-written", Version: "1.0", Build: "py_0", Noarch: "Python"} // an upload of it is refused
-	loose   = condatest.Spec{Name: "acme-unlisted", Version: "1.0", Build: "py_0", Noarch: "python"}
+	loose   = condatest.Spec{
+		Name: "acme-unlisted", Version: "1.0", Build: "py_0", Noarch: "python", Paths: true,
+		Files: map[string]string{"bin/.acme-unlisted-post-link.sh": "echo linked\n"},
+	}
 )
 
 // file is the path of a spec's package file.
@@ -119,7 +123,7 @@ func plainDoc(t *testing.T, name string, body []byte) []byte {
 // another channel) and a local channel for a copy, thirteen packages of 600 to 900 bytes (R-CONDA-012 to R-CONDA-015). The stub's counts show each document and shard asked
 // once, a revalidation with the stored ETag, and nothing asked for a refused file; the items show what a refusal leaves unstored. A caller
 // who may read one name gets that name's indexes and shards only (R-CONDA-015), and the shadowing check reads the stored indexes without
-// asking the upstream (R-CONDA-016).
+// asking the upstream (R-CONDA-016). The link scripts of a cached package are named at once and read by a job (R-CONDA-11570).
 func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 	e := newEnv(t)
 	e.stub.SetChannel("main", condastub.Options{
@@ -240,6 +244,19 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 			WHERE i.repo_id = $1 AND i.path = $2 AND p.key = 'conda.unverified'`, e.repoID("conda-remote"), file(loose)); v != "true" {
 			t.Errorf("the unlisted file's mark is %q, want true", v)
 		}
+	})
+
+	t.Run("R-CONDA-11570 the page of a cached package names its link scripts and shows their text", func(t *testing.T) {
+		e := e.at(t)
+		page := "/api/v1/packages/" + view.ID("conda", loose.Name) + "/versions/" + loose.Version
+		runs, err := json.Marshal(e.st.Do(e.r, http.MethodGet, page, e.admin, nil).JSON(t)["runs"])
+		if err != nil || string(runs) != `[{"kind":"link-scripts","names":["bin/.acme-unlisted-post-link.sh"]}]` {
+			t.Errorf("the version runs %s, %v", runs, err)
+		}
+		testenv.WaitFor(t, "the text of the link script", 20*time.Second, func() bool {
+			a := e.st.Do(e.r, http.MethodGet, page+"/scripts", e.admin, nil)
+			return a.Status == http.StatusOK && strings.Contains(string(a.Body), `"text":"echo linked\n"`)
+		})
 	})
 
 	t.Run("R_CONDA_001 a copy into a local channel keeps the mark and claims no name", func(t *testing.T) {

@@ -1,4 +1,4 @@
-import { PackageFile } from '../../api/packages-api';
+import { PackageFile, PackageVersion } from '../../api/packages-api';
 import { safeHttpUrl } from '../../features/packages/package-links';
 import { HashFact } from '../../shared/ui/hash-details';
 import { DependencyEntry, DependencyGroup, MetadataLink } from './version-metadata';
@@ -10,6 +10,20 @@ import { DependencyEntry, DependencyGroup, MetadataLink } from './version-metada
  * file no upstream record named, R-CONDA-014), and the blocks **depends** and **constrains** of its files. A file's MD5 and SHA-256 are
  * details (R-UI-283): they stand behind the file's checksums button with a copy action, never as a title or a column.
  */
+
+/** What the path of a link script says (R-CONDA-11570): `<folder>/.<package>-<action>.sh`, `.bat` on Windows. */
+export interface LinkScript {
+  /** The package it is named for: it runs when a client links or removes that one. */
+  readonly package: string;
+  readonly action: string;
+  readonly windows: boolean;
+}
+
+/** The link script at a path, null for a path of another form. */
+export function linkScript(path: string): LinkScript | null {
+  const m = /\/\.(.+)-(pre-link|post-link|pre-unlink|post-unlink)\.(sh|bat)$/iu.exec(path);
+  return m && { package: m[1]!, action: m[2]!.toLowerCase(), windows: m[3]!.toLowerCase() === 'bat' };
+}
 
 /** One file of a conda version as the metadata's member `files` describes it. */
 export interface CondaFile {
@@ -88,14 +102,16 @@ export function condaFileRows(m: Record<string, unknown>, files: readonly Packag
   return condaFiles(m).map((view) => ({ view, file: byPath.get(view.path) ?? null }));
 }
 
-/** The facts of **Package details**: the subdirs that hold the version and its noarch kind; an absent one is left out. */
-export function condaFacts(m: Record<string, unknown>): [string, string][] {
+/** The facts of **Package details**: the subdirs that hold the version, its noarch kind, and that no file has a link script; an absent one is left out. */
+export function condaFacts(m: Record<string, unknown>, runs?: PackageVersion['runs']): [string, string][] {
   const files = condaFiles(m);
   const subdirs = [...new Set(files.map((f) => f.subdir).filter((s) => s !== ''))];
   const noarch = [...new Set(files.map((f) => f.noarch).filter((n) => n !== ''))];
   const entries: [string, string][] = [
     [$localize`:@@pkg.meta.conda-subdirs:Subdirs`, subdirs.join(', ')],
     [$localize`:@@pkg.meta.conda-noarch:Noarch`, noarch.join(', ')],
+    // Said only once the list of every file is read (R-CONDA-11570); the scripts a version has stand below the facts.
+    [$localize`:@@pkg.meta.conda-scripts:Link scripts`, runs?.length === 0 ? $localize`:@@pkg.meta.conda-scripts-none:none in the package's list of files` : ''],
   ];
   return entries.filter((e) => e[1] !== '');
 }

@@ -5,6 +5,8 @@
 // A further Debian entry queues deb-contents, the reading of a package file's data archive (R-DEB-039, Q-DEB-144), for every package of
 // a local or a remote Debian repository with a file the current reader has not read: the task walks stored files, whatever class holds
 // them.
+// A Conda entry queues conda-link-scripts (R-CONDA-11570) for every package with a stored file that has a link script whose text is not
+// read: the job reads the stored file.
 // An OCI entry queues oci-describe (R-OCI-040, Q-OCI-271) for every manifest of a local or a remote OCI repository whose stored
 // configuration, or whose Helm chart's stored content layer (R-OCI-042, Q-OCI-349), is not read: it reads the stored blob, never an
 // upstream.

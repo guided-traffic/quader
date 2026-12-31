@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/object"
+	condadata "github.com/guided-traffic/quader/internal/formatdata/conda"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	terraformdata "github.com/guided-traffic/quader/internal/formatdata/terraform"
 )
@@ -24,6 +25,14 @@ func nugetBlobs(s *blob.Store) nugetdata.BlobReader {
 // terraformRanges gives the Terraform reindex its ranged reads over a stored module archive, whose README it reads (formats/terraform.md
 // R-TF-022). A nil store gives none, and the reindex of the modules then answers not_implemented.
 func terraformRanges(s *blob.Store) terraformdata.BlobRanges {
+	if s == nil {
+		return nil
+	}
+	return blobRanges{s}
+}
+
+// condaRanges gives the reading of a stored .conda's link scripts its ranged reads (formats/conda.md R-CONDA-11570). A nil store gives none.
+func condaRanges(s *blob.Store) condadata.BlobRanges {
 	if s == nil {
 		return nil
 	}

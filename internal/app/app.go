@@ -283,6 +283,9 @@ type App struct {
 	rpmDescribe late[jobs.Handler]
 	// debContents is the handler of the job deb-contents, which reads a package file's data archive (wire_remote_describe.go).
 	debContents late[jobs.Handler]
+	// condaScripts is the handler of the job conda-link-scripts, which reads the link scripts of a stored package file
+	// (wire_remote_describe.go).
+	condaScripts late[jobs.Handler]
 	// nugetDescribe is the handler of the job nuget-remote-describe, which writes a cached version's deprecation from the registration
 	// (wire_remote_describe.go).
 	nugetDescribe late[jobs.Handler]

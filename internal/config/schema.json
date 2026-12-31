@@ -3055,7 +3055,7 @@
           "properties": {
             "contents": {
               "default": 4,
-              "description": "The reads of a stored package's contents, the job deb-contents (formats/debian.md R-DEB-039; architecture.md Q-ARCH-1079): a queue of its own, so that many large uploads delay only other contents reads, never the default queue's work.",
+              "description": "The reads of a stored package's contents, the jobs deb-contents (formats/debian.md R-DEB-039) and conda-link-scripts (formats/conda.md R-CONDA-11570; architecture.md Q-ARCH-1079): a queue of its own, so that many large uploads delay only other contents reads, never the default queue's work.",
               "minimum": 0,
               "type": "integer",
               "x-quader-env": "QUADER_JOBS_WORKERS_CONTENTS"

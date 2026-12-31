@@ -117,8 +117,8 @@ export class PackageScripts {
   protected readonly size = formatSize;
 
   constructor() {
-    // A file that is not read yet is read again until it is (R-UI-213).
-    const pending = computed(() => this.scripts()?.state === 'pending');
+    // A file or a text that is not read yet is read again until it is (R-UI-213).
+    const pending = computed(() => this.scripts()?.state === 'pending' || !!this.scripts()?.items.some((s) => s.kind === 'pending'));
     live({
       reload: async () => {
         const w = this.wanted();

@@ -706,7 +706,7 @@ export class PackageVersionView {
   protected readonly debContentsValue = computed(() => valueOf(this.debContents) ?? null);
   protected readonly debContentsFailure = failureOf(this.debContents);
   /** What the format says of the scripts of its package files (R-UI-221), null for one whose scripts Quader does not keep. */
-  protected readonly scriptWords = computed(() => scriptWords(this.format()));
+  protected readonly scriptWords = computed(() => scriptWords(this.format(), this.detail()?.name ?? this.name()));
   /** The names of the version's scripts, null while they are not known. */
   protected readonly scriptNames = computed(() => {
     const runs = this.detail()?.runs;
@@ -938,7 +938,7 @@ export class PackageVersionView {
       case 'pub':
         return pubFacts(d.metadata);
       case 'conda':
-        return condaFacts(d.metadata);
+        return condaFacts(d.metadata, d.runs);
       case 'apk':
         return apkFacts(d.metadata, d.runs);
       case 'rpm':
@@ -1260,7 +1260,7 @@ export class PackageVersionView {
   /** The release notes of a NuGet version (R-NUGET-038): a section of their own, their line breaks kept, as text. */
   protected readonly releaseNotes = computed(() => (this.format() === 'nuget' ? releaseNotes(this.metadata()) : ''));
   /** What the version runs where it is installed or built, said under the links where a person decides to install it (R-UI-221). */
-  protected readonly runs = computed(() => runNotes(this.detail()?.runs));
+  protected readonly runs = computed(() => runNotes(this.detail()?.runs, this.detail()?.name ?? this.name()));
   /**
    * The word of the date the version arrived, by how it came to the repository that holds it longest (Q-UI-1314, Q-UI-2140): an image's
    * Pushed, Copied or Fetched; every other format's Published.

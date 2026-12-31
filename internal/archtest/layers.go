@@ -232,8 +232,8 @@ func layerTable() []layerRule {
 		{"internal/formats/pypi/pep440", layerLeaf},
 		{"internal/formats/pypi/names", layerLeaf},
 		{"internal/formats/pypi/dist", layerLeaf},
-		// The Conda rule libraries import only internal/formats/untrusted, internal/formats/versionkey, errs, workmem (condapkg, for the
-		// charge of its decoder), the standard library and each other: conda's VersionOrder and its sort key (version) and CEP-26's names,
+		// The Conda rule libraries import only internal/formats/untrusted, internal/formats/versionkey, internal/formats/scripttext, errs,
+		// workmem (condapkg, for the charge of its decoder), the standard library and each other: conda's VersionOrder and its sort key (version) and CEP-26's names,
 		// the package file readers and the record (condapkg). Leaves so that the format (edge) and its data port read a file and order a
 		// version one way (formats/conda.md R-CONDA-003 to R-CONDA-005, Q-CONDA-23).
 		{"internal/formats/conda/version", layerLeaf},

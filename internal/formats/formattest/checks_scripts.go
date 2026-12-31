@@ -15,7 +15,7 @@ import (
 // CheckScripts is check 40 (api-and-ui.md R-UI-221), for a format whose package files carry scripts (formats.ScriptCarrier): a stored
 // package file yields exactly the scripts the fixture names, as the host keeps them, each text one that internal/formats/scripttext
 // makes, and the file is the one the API answers for its version, under its label. A format that reads its package files in a job hands
-// the job's reader; until it ran the file is pending. A format without the interface is skipped. In process, one package file of a few
+// the job's reader; until it ran the file is pending, or read with the names of its scripts alone. A format without the interface is skipped. In process, one package file of a few
 // kilobytes, milliseconds.
 const CheckScripts Check = 40
 
@@ -169,13 +169,13 @@ func (r *run) scriptsKept(fx *ScriptsFixture) error {
 	if err := fx.Seed(h); err != nil {
 		return fmt.Errorf("the seed: %w", err)
 	}
-	file, _, ok, err := h.VersionScripts(ctx, fx.Package, fx.Version, "")
+	file, before, ok, err := h.VersionScripts(ctx, fx.Package, fx.Version, "")
 	if err != nil || !ok || file.Label != fx.Label {
 		return fmt.Errorf("the package file of %s %s is answered as %+v (%t, %w), want the label %q", fx.Package, fx.Version, file, ok, err, fx.Label)
 	}
 	if fx.Read != nil {
-		if file.State != scripttext.Pending {
-			return fmt.Errorf("the scripts are %s before the job read the file, want them pending", file.State)
+		if !waits(file.State, before) {
+			return fmt.Errorf("the scripts are %s as %+v before the job read the file, want them pending", file.State, before)
 		}
 		if err := h.readScripts(ctx, fx, file); err != nil {
 			return err
@@ -198,6 +198,12 @@ func (r *run) scriptsKept(fx *ScriptsFixture) error {
 		}
 	}
 	return nil
+}
+
+// waits reports whether a job has yet to read the file: nothing is known of its scripts, or the name of each and no text.
+func waits(state string, scripts []scripttext.Script) bool {
+	named := len(scripts) > 0 && !slices.ContainsFunc(scripts, func(s scripttext.Script) bool { return s.Kind != scripttext.Awaited })
+	return state == scripttext.Pending || state == scripttext.Read && named
 }
 
 // readScripts stores what the fixture's reader reads of the file, as the format's job does.

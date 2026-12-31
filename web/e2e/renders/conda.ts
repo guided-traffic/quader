@@ -1,20 +1,23 @@
+import { createHash } from 'node:crypto';
 import { zstdCompressSync } from 'node:zlib';
 import { APIRequestContext, Page, expect } from '@playwright/test';
 import { zipArchive } from './advisories';
-import { amend } from './answer';
+import { amend, Schema } from './answer';
+import { openScripts } from './debdocs';
 import { expectStatus, patient, tarEntry } from './seed';
 
 /*
  * The conda packages of the renders (formats/conda.md R-CONDA-008, R-CONDA-022). The seed uploads each file with one PUT to its subdir, as
  * the setup's curl does. A .conda is a zip of metadata.json, pkg-<stem>.tar.zst and info-<stem>.tar.zst, as conda-package-handling writes
- * one; info/ holds index.json and about.json. Each file is a few kilobytes at most, and its bytes are the same on every run. A file stored
+ * one; info/ holds index.json, about.json and paths.json, the list of the package's files. Each file is a few kilobytes at most, and its bytes are the same on every run. A file stored
  * already answers 200 to the same bytes, which is kept.
  *
  *   acme-geo 2.4.1   three files of two subdirs (linux-64 for Python 3.11 and 3.12, osx-arm64 for 3.12), each with twelve depends (one
  *                    of this repository, so its name links; a virtual package, which never links), two constrains, a long summary, the
- *                    home, documentation and source of about.json and a description, which is the README
+ *                    home, documentation and source of about.json and a description, which is the README, and the scripts conda runs
+ *                    when it links or removes the package (R-CONDA-11570)
  *   acme-geo 2.3.0   one noarch file: an older version
- *   acme-proj 9.5.0  the dependency acme-geo names in this repository
+ *   acme-proj 9.5.0  the dependency acme-geo names in this repository, without a link script
  */
 
 /**
@@ -47,6 +50,8 @@ interface CondaSpec {
   readonly depends: readonly string[];
   readonly constrains?: readonly string[];
   readonly about: Readonly<Record<string, string>>;
+  /** The link scripts, by their path in the package. */
+  readonly scripts?: readonly (readonly [string, string])[];
 }
 
 const SUMMARY =
@@ -85,6 +90,16 @@ function geoDepends(minor: number, subdir: string): string[] {
   ];
 }
 
+const GEO_SCRIPTS: readonly (readonly [string, string])[] = [
+  [
+    'bin/.acme-geo-post-link.sh',
+    '#!/bin/bash\n\nif [ -z "${ACME_GEO_GRIDS:-}" ]; then\n  "${PREFIX}/bin/acme-geo" grids --index "${PREFIX}/share/acme-geo/grids" >> "${PREFIX}/.messages.txt" 2>&1\nfi\n',
+  ],
+  ['bin/.acme-geo-pre-unlink.sh', '#!/bin/bash\n\nrm -f "${PREFIX}/share/acme-geo/grids/index.bin"\n'],
+  // One a client runs when acme-proj leaves an environment that holds this package.
+  ['bin/.acme-proj-pre-unlink.sh', '#!/bin/bash\n\nrm -rf "${PREFIX}/share/acme-geo/grids/proj"\n'],
+];
+
 const SPECS: readonly CondaSpec[] = [
   {
     name: 'acme-proj',
@@ -114,6 +129,7 @@ const SPECS: readonly CondaSpec[] = [
     depends: geoDepends(minor, 'linux-64'),
     constrains: ['gdal >=3.10', 'acme-geo-data >=2024.1'],
     about: ABOUT,
+    scripts: GEO_SCRIPTS,
   })),
   {
     name: condaPackage.name,
@@ -123,6 +139,7 @@ const SPECS: readonly CondaSpec[] = [
     depends: geoDepends(12, 'osx-arm64'),
     constrains: ['gdal >=3.10', 'acme-geo-data >=2024.1'],
     about: ABOUT,
+    scripts: GEO_SCRIPTS,
   },
 ];
 
@@ -153,13 +170,17 @@ function condaFile(s: CondaSpec): Buffer {
     timestamp: 1765900800000,
     ...(s.noarch ? { noarch: s.noarch } : {}),
   };
+  const files: readonly (readonly [string, Buffer])[] = [
+    [`share/${s.name}/README.txt`, Buffer.from(`${s.name} ${s.version} ${s.build}\n`)],
+    ...(s.scripts ?? []).map(([path, body]) => [path, Buffer.from(body)] as const),
+  ];
+  const paths = files.map(([path, data]) => ({ _path: path, path_type: 'hardlink', sha256: createHash('sha256').update(data).digest('hex'), size_in_bytes: data.length }));
   const info = tarZst([
     ['info/index.json', Buffer.from(JSON.stringify(index))],
     ['info/about.json', Buffer.from(JSON.stringify(s.about))],
+    ['info/paths.json', Buffer.from(JSON.stringify({ paths, paths_version: 1 }))],
   ]);
-  const pkg = tarZst([
-    [`share/${s.name}/README.txt`, Buffer.from(`${s.name} ${s.version} ${s.build}\n`)],
-  ]);
+  const pkg = tarZst(files);
   return zipArchive(
     [
       { name: 'metadata.json', data: Buffer.from('{"conda_pkg_format_version": 2}') },
@@ -219,4 +240,31 @@ export async function* condaUnverified(page: Page): AsyncGenerator<string> {
   await page.reload();
   await expect(page.locator('[data-testid="conda-unverified"]')).toBeVisible();
   yield '';
+}
+
+/**
+ * Details with its link scripts closed, then every one open (R-CONDA-11570), then the scripts no seeded file keeps, answered in the browser:
+ * one whose text waits for the job, one whose text could not be read, and one the package names and does not hold.
+ */
+export async function* condaScripts(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main quader-package-scripts quader-disclosure').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  yield '';
+  await openScripts(page);
+  await expect(page.locator('main quader-package-scripts pre').first()).toBeVisible();
+  yield 'scripts';
+  const none = (name: string, kind: Schema<'PackageScript'>['kind']): Schema<'PackageScript'> => ({ name, interpreter: '', kind, size: 0, bidi: 0, controls: 0 });
+  const texts = (url: URL): boolean => /^\/api\/v1\/packages\/[^/]+\/versions\/[^/]+\/scripts$/.test(url.pathname);
+  await page.route(texts, (route) =>
+    amend<'PackageVersionScripts'>(route, {
+      items: [none('bin/.acme-geo-pre-link.sh', 'unread'), none('bin/.acme-geo-post-link.sh', 'pending'), none('bin/.acme-geo-pre-unlink.sh', 'missing')],
+    }),
+  );
+  await page.reload();
+  await expect(page.locator('main quader-package-scripts quader-disclosure')).toHaveCount(3);
+  await openScripts(page);
+  await expect(page.locator('main quader-package-scripts quader-disclosure quader-loading')).toBeVisible();
+  yield 'without-text';
+  // The next width begins with the scripts the seed stored.
+  await page.unroute(texts);
 }

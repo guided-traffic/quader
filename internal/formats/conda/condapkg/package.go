@@ -30,7 +30,7 @@ const (
 // infoEntries is the bound of entries a walk applies; a test lowers it to cross it with a few.
 var infoEntries = MaxInfoEntries
 
-// The info files Quader reads.
+// The info files Quader reads whole; of the lists of files (scripts.go) it reads the paths of the link scripts.
 const (
 	indexJSON      = "info/index.json"
 	runExportsJSON = "info/run_exports.json"
@@ -38,8 +38,8 @@ const (
 	infoDir        = "info/"
 )
 
-// reserved are the info files; each has one spelling in the package (Q-ARCH-1586).
-var reserved = untrusted.Reserve(indexJSON, runExportsJSON, aboutJSON)
+// reserved are the info files Quader reads, the lists of files among them; each has one spelling in the package (Q-ARCH-1586).
+var reserved = untrusted.Reserve(indexJSON, runExportsJSON, aboutJSON, pathsJSON, filesList)
 
 // Source is a stored package file as the reader takes it; formats.Spooled is one.
 type Source interface {
@@ -48,7 +48,7 @@ type Source interface {
 	ReaderAt() (io.ReaderAt, error)
 }
 
-// Package is what Quader reads of a package file: its name and its info files. The rest of the file stays in the file.
+// Package is what Quader reads of a package file with info/: its name and its info files. The payload stays in the file.
 type Package struct {
 	File  FileName
 	Index Index
@@ -56,6 +56,10 @@ type Package struct {
 	RunExports json.RawMessage
 	// About is info/about.json as the file holds it, nil when the file has none: the view's facts (R-CONDA-022).
 	About json.RawMessage
+	// LinkScripts are the paths of the package's link scripts by its list of files, in the order they run (R-CONDA-11570); LinkScriptsRead
+	// is false where the file has no list Quader reads: nothing is known of them then.
+	LinkScripts     []string
+	LinkScriptsRead bool
 }
 
 // Read reads the package file f names from src within l (R-ARCH-028) and checks it against its path's subdir (R-CONDA-004): a .conda's
@@ -70,12 +74,12 @@ func Read(ctx context.Context, src Source, f FileName, subdir string, l untruste
 	defer work.Release()
 	timed, cancel := l.Context(ctx)
 	defer cancel()
-	var files infoFiles
+	files := infoFiles{linked: map[string]string{}, lists: newLinkList(f.Name, l, work)}
 	var err error
 	if f.Type == TarBz2 {
-		files, err = readTarBz2(timed, src, l)
+		err = readTarBz2(timed, src, l, &files)
 	} else {
-		files, err = readConda(timed, src, f, l, work)
+		err = readConda(timed, src, f, l, work, &files)
 	}
 	if err != nil {
 		return Package{}, refusal(timed, err)
@@ -87,6 +91,7 @@ func Read(ctx context.Context, src Source, f FileName, subdir string, l untruste
 	if err := p.Index.Check(f, subdir); err != nil {
 		return Package{}, err
 	}
+	p.LinkScripts, p.LinkScriptsRead = files.lists.scripts()
 	return p, nil
 }
 
@@ -118,6 +123,7 @@ func refusal(ctx context.Context, err error) error {
 type infoFiles struct {
 	index, runExports, about []byte
 	linked                   map[string]string // an info file that is a hard link, the earlier file of the archive it is a name of
+	lists                    *linkList         // the lists of the package's files
 }
 
 // keep takes the content of an info file the reader found, checked as a JSON object within l; run_exports.json, which goes into the
@@ -146,24 +152,51 @@ func wanted(name string) bool {
 	return name == indexJSON || name == runExportsJSON || name == aboutJSON
 }
 
-// readConda reads a .conda (CEP-35): a zip of exactly the members metadata.json, info-<stem>.tar.zst and pkg-<stem>.tar.zst, each
-// stored; metadata.json names the format version 2 or is empty; the info member is a Zstandard-compressed tar of info/ alone, walked to its
-// end. The pkg member is never opened.
-func readConda(ctx context.Context, src Source, f FileName, l untrusted.Limits, work *workmem.Meter) (infoFiles, error) {
+// readConda reads a .conda: its metadata.json names the format version 2 or is empty; the info member is a Zstandard-compressed tar of info/
+// alone, walked to its end. The pkg member is not opened.
+func readConda(ctx context.Context, src Source, f FileName, l untrusted.Limits, work *workmem.Meter, fs *infoFiles) error {
+	maxInfo := l.Tighten(untrusted.DefaultLimits()).StreamBytes
+	z, members, err := openConda(ctx, src, f, maxInfo)
+	if err != nil {
+		return err
+	}
+	defer z.Close()
+	if err := checkMetadata(z, *members["metadata.json"]); err != nil {
+		return err
+	}
+	return readInfo(l, fs, func(lim untrusted.Limits) (*infoTar, error) {
+		rc, err := z.OpenEntry(*members["info-"+f.Stem()+".tar.zst"], maxInfo)
+		if err != nil {
+			return nil, err
+		}
+		return infoMember(ctx, rc, lim, work), nil
+	})
+}
+
+// openConda opens a .conda (CEP-35): a zip of exactly the members metadata.json, info-<stem>.tar.zst and pkg-<stem>.tar.zst, each stored.
+func openConda(ctx context.Context, src Source, f FileName, maxInfo int64) (*untrusted.ZipReader, map[string]*untrusted.ZipEntry, error) {
 	ra, err := src.ReaderAt()
 	if err != nil {
-		return infoFiles{}, err
+		return nil, nil, err
 	}
-	maxInfo := l.Tighten(untrusted.DefaultLimits()).StreamBytes
 	z, err := untrusted.NewZipDeclared(ctx, ra, src.Size(), untrusted.Limits{
 		Entries: 3, UncompressedBytes: maxMetadataBytes, Ratio: untrusted.DefaultLimits().Ratio, ManifestEntryBytes: maxMetadataBytes,
-		// Only a member no larger than an info member may be counts towards the declared total; the pkg member is never read.
+		// Only a member no larger than an info member may be counts towards the declared total: the pkg member is not read with info/.
 		StreamBytes: 3 * maxInfo, DeclaredEntryCap: maxInfo,
 	})
 	if err != nil {
-		return infoFiles{}, err
+		return nil, nil, err
 	}
-	defer z.Close()
+	members, err := condaMembers(z, f)
+	if err != nil {
+		z.Close()
+		return nil, nil, err
+	}
+	return z, members, nil
+}
+
+// condaMembers are the three members of the .conda z named f, by name.
+func condaMembers(z *untrusted.ZipReader, f FileName) (map[string]*untrusted.ZipEntry, error) {
 	members := map[string]*untrusted.ZipEntry{"metadata.json": nil, "info-" + f.Stem() + ".tar.zst": nil, "pkg-" + f.Stem() + ".tar.zst": nil}
 	entries := z.Entries()
 	for i := range entries {
@@ -171,30 +204,21 @@ func readConda(ctx context.Context, src Source, f FileName, l untrusted.Limits, 
 		if _, ok := members[e.Name]; !ok || e.Dir {
 			const why = "the member %s is not one of a .conda named %s"
 			if memberOfAnother(e.Name) {
-				return infoFiles{}, elsewhere(why, quote(e.Name), f.String())
+				return nil, elsewhere(why, quote(e.Name), f.String())
 			}
-			return infoFiles{}, invalid(why, quote(e.Name), f.String())
+			return nil, invalid(why, quote(e.Name), f.String())
 		}
 		if e.Size != e.CompressedSize {
-			return infoFiles{}, invalid("the member %s is compressed; a .conda's members are stored", quote(e.Name))
+			return nil, invalid("the member %s is compressed; a .conda's members are stored", quote(e.Name))
 		}
 		members[e.Name] = e
 	}
 	for name, e := range members {
 		if e == nil {
-			return infoFiles{}, invalid("the member %s is missing", quote(name))
+			return nil, invalid("the member %s is missing", quote(name))
 		}
 	}
-	if err := checkMetadata(z, *members["metadata.json"]); err != nil {
-		return infoFiles{}, err
-	}
-	return readInfo(l, func(lim untrusted.Limits) (*infoTar, error) {
-		rc, err := z.OpenEntry(*members["info-"+f.Stem()+".tar.zst"], maxInfo)
-		if err != nil {
-			return nil, err
-		}
-		return infoMember(ctx, rc, lim, work), nil
-	})
+	return members, nil
 }
 
 // memberOfAnother reports whether name is one a .conda of another file name holds: its info or pkg member.
@@ -269,8 +293,8 @@ func infoMember(ctx context.Context, rc io.ReadCloser, lim untrusted.Limits, wor
 // walk stops before the first entry outside info/ after one inside it, and decompresses the whole file only when info/ lies at its end
 // (H-4050). Its bounds are infoMember's (Q-CONDA-86). Every entry the walk passes is held to the tar reader's rules; the entry it stops
 // before and every one after it are not seen (H-4051).
-func readTarBz2(ctx context.Context, src Source, l untrusted.Limits) (infoFiles, error) {
-	return readInfo(l, func(lim untrusted.Limits) (*infoTar, error) {
+func readTarBz2(ctx context.Context, src Source, l untrusted.Limits, fs *infoFiles) error {
+	return readInfo(l, fs, func(lim untrusted.Limits) (*infoTar, error) {
 		rc, err := src.Open()
 		if err != nil {
 			return nil, err
@@ -288,20 +312,21 @@ func readTarBz2(ctx context.Context, src Source, l untrusted.Limits) (infoFiles,
 
 // readInfo walks the tar open hands out to its end and reads the info files Quader reads. One that is a hard link has its content in an
 // earlier file, which has passed when the link is met: a second walk reads it there and ends at the last such file (Q-ARCH-10800).
-func readInfo(l untrusted.Limits, open func(untrusted.Limits) (*infoTar, error)) (infoFiles, error) {
+func readInfo(l untrusted.Limits, fs *infoFiles, open func(untrusted.Limits) (*infoTar, error)) error {
 	lim := l.Tighten(untrusted.Limits{ManifestEntryBytes: MaxInfoFileBytes})
-	fs := infoFiles{linked: map[string]string{}}
 	err := walkInfo(lim, open, func(tr *untrusted.TarReader, e untrusted.Entry, name string) (bool, error) {
-		return false, readWanted(tr, e, name, lim, &fs)
+		if isList(name) {
+			return false, fs.lists.read(tr, e, name)
+		}
+		return false, readWanted(tr, e, name, lim, fs)
 	})
 	if err != nil || len(fs.linked) == 0 {
-		return fs, err
+		return err
 	}
-	err = walkInfo(lim, open, func(tr *untrusted.TarReader, _ untrusted.Entry, name string) (bool, error) {
+	return walkInfo(lim, open, func(tr *untrusted.TarReader, _ untrusted.Entry, name string) (bool, error) {
 		err := fs.readLinked(tr, name, lim)
 		return len(fs.linked) == 0, err
 	})
-	return fs, err
 }
 
 // infoVisitor is shown an entry with its cleaned name; done ends the walk.

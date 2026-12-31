@@ -25,6 +25,8 @@ func blobReaders() map[string]string {
 		"conan.Store.StoredDocument":     "the fill and the copy: the remote's stored answers",
 		"conan.Store.StoredFile":         "conan.recipe.file and conan.package.file (Download) of a virtual repository, for a file below metadata/; the fill and the copy, for a manifest or a recipe",
 		"conda.Store.OpenDocument":       "conda.repodata.get and conda.shards.get: the repository's built or stored index, a document",
+		"conda.storedPackage.Open":       "the job that reads the link scripts",
+		"conda.storedPackage.ReaderAt":   "the job that reads the link scripts",
 		"cran.Store.OpenDocument":        "the shadowing check and the package screens: the remote's stored source index",
 		"deb.Indexer.openMemberIndex":    "the job that builds a virtual repository's indexes",
 		"deb.Store.DescribeCached":       "the job that describes a cached package",

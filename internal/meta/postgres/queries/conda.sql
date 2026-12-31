@@ -267,3 +267,26 @@ SELECT pv.id
    AND COALESCE(pv.attributes ->> 'summary', '') ~ sqlc.arg(text)::text
  ORDER BY pv.id
  LIMIT sqlc.arg(max_rows)::int;
+
+-- name: CondaLinkScriptFiles :many
+-- The package files of a name in a repository with a link script whose text waits to be read (formats/conda.md R-CONDA-11570), with the
+-- paths of all their link scripts and the blob: what the job conda-link-scripts reads.
+-- trash: a file in the trash can is read too, so that a restore shows its scripts.
+SELECT c.item_id, c.file, i.blob_sha256::bytea AS sha256, i.size::bigint AS size,
+       ARRAY(SELECT s.name FROM item_scripts s WHERE s.item_id = c.item_id ORDER BY s.position)::text[] AS scripts
+  FROM conda_records c
+  JOIN items i ON i.id = c.item_id AND i.blob_sha256 IS NOT NULL
+ WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.name = sqlc.arg(name)::text
+   AND EXISTS (SELECT 1 FROM item_scripts s WHERE s.item_id = c.item_id AND s.kind = 'pending')
+ ORDER BY c.item_id;
+
+-- name: CondaPendingLinkScripts :many
+-- The packages of Conda repositories after the cursor (by package id) that hold a file with a link script whose text waits to be read
+-- (R-CONDA-11570): what the task describe queues the job conda-link-scripts for, at most row_limit of them.
+SELECT DISTINCT p.id, p.repo_id, p.name
+  FROM item_scripts s
+  JOIN conda_records c ON c.item_id = s.item_id
+  JOIN packages p ON p.repo_id = c.repo_id AND p.name = c.name
+ WHERE s.kind = 'pending' AND p.id > sqlc.arg(after)::bigint
+ ORDER BY p.id
+ LIMIT sqlc.arg(row_limit)::int;

@@ -1770,7 +1770,7 @@ a restore the task `describe` reads the files again. Expand phase only: a file s
 [00370_deb_scripts](../../internal/meta/postgres/migrations/00370_deb_scripts.sql) adds the maintainer scripts of the control archive
 (R-DEB-3980): `deb_scripts`, a row per file and script with its kind, size and text, goes with the row of `deb_contents` and is `transient`
 too; `deb_contents.scripts_read` says whether the control archive could be read. It fills nothing: the reader's version went to 2, so the
-task reads every file again. Step [00400](#the-scripts-of-every-formats-package-files-00400) moved both to the tables of every format.
+task reads every file again. Step [00400](#the-scripts-of-every-formats-package-files-00400-00414-to-00416) moved both to the tables of every format.
 
 ## A range of versions in a package's allow (00131)
 
@@ -2577,7 +2577,7 @@ The primary key is the order and the cursor of `MirrorSkippedList`; `skipped_at`
 tells its own rows from older ones. The purge of a retired well-known remote removes the rows (`upstream_repository_purge`, replaced in the
 same file). Export class `transient` (R-BAK-004). Expand phase only, nothing is filled.
 
-## The scripts of every format's package files (00400)
+## The scripts of every format's package files (00400, 00414 to 00416)
 
 [00400_item_scripts](../../internal/meta/postgres/migrations/00400_item_scripts.sql) adds the scripts package files carry, one pair of tables
 for every format ([api-and-ui.md](../spec/api-and-ui.md) R-UI-221,
@@ -2587,6 +2587,13 @@ for every format ([api-and-ui.md](../spec/api-and-ui.md) R-UI-221,
 |---|---|
 | `item_script_reads` | a stored file whose scripts were read: `state` is `read`, or `unread` for a file that could not be read to the end of them; `sha256` is the content they were read from, and a row of other bytes than the file's counts as none. No row: not read yet |
 | `item_scripts` | a script by its `position` in the file (1 to 64, the format's order): name, `interpreter`, kind, size, the text of the kind `text`, its lines, and in `bidi` and `controls` the counts of what was left out of the text, the name and the interpreter |
+
+[00414_item_scripts_named](../../internal/meta/postgres/migrations/00414_item_scripts_named.sql) adds three kinds of a script a package file
+names apart from its text: `pending`, `unread` and `missing` ([Q-CONDA-98890](../spec/formats/conda.md#q-conda-98890--a-link-script-whose-text-is-not-there-is-named-with-the-reason)).
+The file's row says `read`, since its scripts are known. The check is added `NOT VALID` and validated by
+[00415](../../internal/meta/postgres/migrations/00415_item_scripts_named_validate.sql), so that no step reads the texts under a lock that
+holds back a writer. The partial index `item_scripts_pending`, built `CONCURRENTLY` by
+[00416](../../internal/meta/postgres/migrations/00416_item_scripts_pending.sql), serves the task `describe`, which looks for the few that wait.
 
 Both rows go with the item (`ON DELETE CASCADE`) and are export class `data`: a format that reads its files as they are stored keeps the
 scripts nowhere else ([Q-UI-68060](../spec/api-and-ui.md#q-ui-68060--a-backup-carries-the-scripts-of-the-package-files)). The statements are in

@@ -1,6 +1,7 @@
 import { PackageReads } from '../../api/package-reads';
 import { PackageScript, PackageVersionScripts } from '../../api/packages-api';
 import { FakePackagesApi } from '../../api/testing/fakes-packages';
+import { LIVE_FAST_MS, LIVE_IDLE_MS } from '../../core/live-refresh';
 import { button, expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { PackageScripts } from './package-scripts';
 import { ScriptWords, scriptWords } from './script-words';
@@ -23,9 +24,11 @@ const script = (name: string, body: string, more: Partial<PackageScript> = {}): 
   text: body,
   ...more,
 });
+/** A script the package names without a text. */
+const textless = (name: string, kind: PackageScript['kind']): PackageScript => ({ name, interpreter: '', kind, size: 0, bidi: 0, controls: 0 });
 const open = (a: PackageVersionScripts, inputs: { names?: string[]; words?: ScriptWords; active?: boolean } = {}, setup?: (fake: FakePackagesApi) => void) =>
   renderScreen(PackageScripts, {
-    inputs: { packageId: 'pkg_deb', version: '1.0-1', words: scriptWords('deb'), names: null, ...inputs },
+    inputs: { packageId: 'pkg_deb', version: '1.0-1', words: scriptWords('deb', 'my-tool'), names: null, ...inputs },
     setup: (get) => {
       const fake = get(PackageReads) as FakePackagesApi;
       fake.scriptFixtures.set('pkg_deb@1.0-1', a);
@@ -144,7 +147,7 @@ describe('The scripts of a package file', () => {
 
   it('R-APK-11560 an Alpine script says when it runs, the trigger with the folders it watches in its name', async () => {
     const names = ['pre-install', 'post-install', 'pre-upgrade', 'post-upgrade', 'pre-deinstall', 'post-deinstall', 'trigger -- /bin, /usr/bin', 'other'];
-    const r = await open(answer(names.map((name) => script(name, 'true\n'))), { words: scriptWords('apk')! });
+    const r = await open(answer(names.map((name) => script(name, 'true\n'))), { words: scriptWords('apk', 'my-tool')! });
     const rows = [...r.root.querySelectorAll('quader-disclosure')];
     expect(rows.map((d) => text(d.querySelector('button[aria-expanded]')!).replace('chevron_right', ''))).toEqual(names.map((n) => `Install script ${n}`));
     expect(rows.map((d) => text(d.querySelector('.hint') ?? document.createElement('i')))).toEqual([
@@ -160,6 +163,67 @@ describe('The scripts of a package file', () => {
     await expectAccessible(r.root);
   });
 
+  it('R-CONDA-11570 a link script says when it runs by its path, on Windows for a .bat', async () => {
+    const names = ['pre-link.sh', 'post-link.sh', 'pre-unlink.sh', 'pre-link.bat', 'post-link.bat', 'pre-unlink.BAT', 'x.sh'].map((n) => `bin/.my-tool-${n}`);
+    const r = await open(answer(names.map((name) => script(name, 'true\n'))), { words: scriptWords('conda', 'my-tool')! });
+    const rows = [...r.root.querySelectorAll('quader-disclosure')];
+    expect(rows.map((d) => text(d.querySelector('button[aria-expanded]')!).replace('chevron_right', ''))).toEqual(names.map((n) => `Link script ${n}`));
+    expect(rows.map((d) => text(d.querySelector('.hint') ?? document.createElement('i')))).toEqual([
+      "before the package's files are linked (an old form)",
+      "after the package's files are linked into the environment",
+      "before the package's files are removed from the environment",
+      "on Windows, before the package's files are linked (an old form)",
+      "on Windows, after the package's files are linked into the environment",
+      "on Windows, before the package's files are removed from the environment",
+      '',
+    ]);
+    await expectAccessible(r.root);
+  });
+
+  it('R-CONDA-11570 a link script named for another package says for which it runs', async () => {
+    const names = ['bin/.python-post-link.sh', 'bin/.python-pre-unlink.sh', 'bin/.a-post-link-post-unlink.sh', 'Scripts/.python-post-link.bat'];
+    const r = await open(answer([...names, 'Scripts/.python-pre-unlink.bat', 'Scripts/.python-post-unlink.bat'].map((n) => script(n, 'true\n'))), {
+      words: scriptWords('conda', 'my-tool')!,
+    });
+    expect([...r.root.querySelectorAll('quader-disclosure .hint')].map((h) => text(h))).toEqual([
+      'after the files of python are linked into an environment that holds this package',
+      'before the files of python are removed from an environment that holds this package',
+      'after the files of a-post-link are removed from an environment that holds this package',
+      'on Windows, after the files of python are linked into an environment that holds this package',
+      'on Windows, before the files of python are removed from an environment that holds this package',
+      'on Windows, after the files of python are removed from an environment that holds this package',
+    ]);
+  });
+
+  it('R-CONDA-11570 a script named without its text says why', async () => {
+    const r = await open(answer([textless('bin/.a-post-link.sh', 'pending'), textless('bin/.a-pre-link.sh', 'unread'), textless('bin/.a-pre-unlink.sh', 'missing')]), {
+      words: scriptWords('conda', 'my-tool')!,
+    });
+    expect([...r.root.querySelectorAll('quader-disclosure .body')].map((b) => text(b))).toEqual([
+      'The text of this script is being read.',
+      'The text of bin/.a-pre-link.sh could not be read.',
+      "The package's list of files names bin/.a-pre-unlink.sh but the package does not hold it.",
+    ]);
+    await expectAccessible(r.root);
+  });
+
+  it('R-CONDA-11570 R-UI-213 the text of a script that waited shows by itself, and nothing is read after it', async () => {
+    let fake!: FakePackagesApi;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const r = await open(answer([textless('bin/.a-post-link.sh', 'pending')]), { words: scriptWords('conda', 'my-tool')! }, (f) => (fake = f));
+      fake.scriptFixtures.set('pkg_deb@1.0-1', answer([script('bin/.a-post-link.sh', 'echo linked\n')]));
+      await vi.advanceTimersByTimeAsync(LIVE_FAST_MS);
+      await settle(r.fixture);
+      expect(shown(r.root, 'bin/.a-post-link.sh')).toBe('echo linked\n');
+      const calls = fake.scriptCalls.length;
+      await vi.advanceTimersByTimeAsync(LIVE_IDLE_MS);
+      expect(fake.scriptCalls.length).toBe(calls);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('R-RPM-8530 a scriptlet says when it runs by the first word of its name, and which program runs it unless it is the shell', async () => {
     const r = await open(
       answer([
@@ -170,7 +234,7 @@ describe('The scripts of a package file', () => {
         script('%transfiletriggerpostun -- /usr/share/icons', '', { interpreter: '/usr/bin/gtk-update-icon-cache /usr/share/icons' }),
         script('%verifyscript', '', { interpreter: '' }),
       ]),
-      { words: scriptWords('rpm')! },
+      { words: scriptWords('rpm', 'my-tool')! },
     );
     const rows = [...r.root.querySelectorAll('quader-disclosure')].map((d) => [
       text(d.querySelector('button[aria-expanded]')!).replace('chevron_right', ''),
@@ -193,7 +257,7 @@ describe('The scripts of a package file', () => {
   });
 
   it('R-RPM-8530 every name of a scriptlet or trigger says when it runs, and a name Quader does not know says nothing', () => {
-    const { when } = scriptWords('rpm')!;
+    const { when } = scriptWords('rpm', 'my-tool')!;
     const names = ['pretrans', 'pre', 'post', 'posttrans', 'preuntrans', 'preun', 'postun', 'postuntrans', 'verifyscript'];
     const triggers = ['prein', 'in', 'un', 'postun'].map((t) => `trigger${t}`);
     const files = ['in', 'un', 'postun'].flatMap((t) => [`filetrigger${t}`, `transfiletrigger${t}`]);
@@ -210,7 +274,7 @@ describe('The scripts of a package file', () => {
         { name: '%preun', interpreter: '/bin/sh', kind: 'binary', size: 2048, bidi: 0, controls: 2 },
         { name: '%postun', interpreter: '/bin/sh', kind: 'too_large', size: 1_468_006, bidi: 2, controls: 0 },
       ]),
-      { words: scriptWords('rpm')! },
+      { words: scriptWords('rpm', 'my-tool')! },
     );
     const bodies = [...r.root.querySelectorAll('quader-disclosure .body')].map((b) => text(b));
     expect(bodies[0]).toContain('1 character that changes the reading direction was left out.');

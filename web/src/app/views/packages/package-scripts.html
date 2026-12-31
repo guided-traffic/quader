@@ -65,6 +65,16 @@
             @case ('not_file') {
               <p class="note"><code translate="no">{{ r.script.name }}</code> {{ words().notFile }}</p>
             }
+            <!-- Of a format whose package names its scripts apart from their texts. -->
+            @case ('pending') {
+              <quader-loading class="note" i18n="@@pkg.scripts.text-pending">The text of this script is being read.</quader-loading>
+            }
+            @case ('unread') {
+              <p class="note warn" i18n="@@pkg.scripts.text-unread">The text of <code translate="no">{{ r.script.name }}</code> could not be read.</p>
+            }
+            @case ('missing') {
+              <p class="note warn" i18n="@@pkg.scripts.missing">The package's list of files names <code translate="no">{{ r.script.name }}</code> but the package does not hold it.</p>
+            }
           }
         </quader-disclosure>
       } @empty {

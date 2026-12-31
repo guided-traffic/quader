@@ -32,10 +32,11 @@ type Spec struct {
 	DataHash string
 }
 
-// Script is an entry of the control member beside .PKGINFO, Name as the tar spells it (".post-install"); Link makes it a symbolic link.
+// Script is an entry of the control member beside .PKGINFO, Name as the tar spells it (".post-install"); Link makes it a symbolic link and
+// Contiguous a file of the old tar type "7", which tar programs read as a regular one.
 type Script struct {
-	Name, Body string
-	Link       bool
+	Name, Body       string
+	Link, Contiguous bool
 }
 
 // Package is the v2 package of name, version and arch (550 to 600 bytes).
@@ -75,15 +76,15 @@ func Build(s Spec) []byte {
 	info += "datahash = " + hash + "\n"
 	control := []entry{{name: ".PKGINFO", body: info}}
 	for _, c := range s.Scripts {
-		control = append(control, entry{name: c.Name, body: c.Body, link: c.Link})
+		control = append(control, entry{name: c.Name, body: c.Body, link: c.Link, cont: c.Contiguous})
 	}
 	return append(member(control, false), data...)
 }
 
-// entry is a file of a tar, or a directory when dir is set, or a symbolic link to body when link is.
+// entry is a file of a tar, or a directory when dir is set, or a symbolic link to body when link is, or a file of type "7" when cont is.
 type entry struct {
-	name, body string
-	dir, link  bool
+	name, body      string
+	dir, link, cont bool
 }
 
 // member is one gzip member of tar entries; data marks the data member, which carries the files' checksums and the tar's end.
@@ -95,6 +96,9 @@ func member(entries []entry, data bool) []byte {
 		h := &tar.Header{Name: e.name, Mode: 0o644, Size: int64(len(e.body)), ModTime: time.Unix(0, 0), Typeflag: tar.TypeReg}
 		if e.link {
 			h.Typeflag, h.Linkname, h.Size, e.body = tar.TypeSymlink, e.body, 0, ""
+		}
+		if e.cont {
+			h.Typeflag = tar.TypeCont
 		}
 		if e.dir {
 			h.Mode, h.Typeflag = 0o755, tar.TypeDir

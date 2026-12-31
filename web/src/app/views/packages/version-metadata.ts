@@ -5,6 +5,7 @@ import { FormatName, perFormat } from '../../shared/per-format';
 import { formatCount } from '../../shared/format-count';
 import { formatTime } from '../../shared/time-format';
 import { VulnerabilityRuntime, runtimeVerdict } from '../../shared/vulnerability/runtime-words';
+import { linkScript } from './conda-facts';
 
 /** The words of a NuGet reason of a deprecation, as Visual Studio says them (R-API-085). */
 export function deprecationReasonText(reason: string): string {
@@ -606,8 +607,15 @@ function apkRunsText(scripts: readonly string[]): string {
     : $localize`:@@pkg.runs.apk:Runs scripts of the package as root when it is installed, upgraded or removed:`;
 }
 
-/** The sentence of every kind of `runs` (R-UI-221, Q-UI-8410), by the names it comes with. */
-const RUNS: Readonly<Record<PackageRun['kind'], (names: readonly string[]) => RunWords>> = {
+/** When a Conda version's link scripts run (R-CONDA-11570): one with those of other packages alone runs them for these. */
+function condaRunsText(scripts: readonly string[], own: string): string {
+  return scripts.every((s) => (linkScript(s)?.package ?? own).toLowerCase() !== own.toLowerCase())
+    ? $localize`:@@pkg.runs.conda-other:Runs scripts when other packages are installed into or removed from an environment that holds it:`
+    : $localize`:@@pkg.runs.conda:Runs scripts when it is installed into or removed from an environment:`;
+}
+
+/** The sentence of every kind of `runs` (R-UI-221, Q-UI-8410), by the names it comes with and the package's own. */
+const RUNS: Readonly<Record<PackageRun['kind'], (names: readonly string[], own: string) => RunWords>> = {
   'install-script': () => ({ icon: 'terminal', text: installScriptText() }),
   'build-logic': () => ({ icon: 'build', text: $localize`:@@pkg.runs.build:Adds build logic that runs in every build of a project that references it:` }),
   analyzers: () => ({ icon: 'code', text: $localize`:@@pkg.runs.analyzers:Adds analyzers or source generators that run in the compiler:` }),
@@ -624,6 +632,7 @@ const RUNS: Readonly<Record<PackageRun['kind'], (names: readonly string[]) => Ru
   'maintainer-scripts': (names) => ({ icon: 'terminal', text: debRunsText(names) }),
   scriptlets: (names) => ({ icon: 'terminal', text: rpmRunsText(names) }),
   'install-scripts': (names) => ({ icon: 'terminal', text: apkRunsText(names) }),
+  'link-scripts': (names, own) => ({ icon: 'terminal', text: condaRunsText(names, own) }),
   'source-only': () => ({
     icon: 'build',
     text: $localize`:@@pkg.runs.source-only:Has no wheel: installing it builds the source distribution, which runs the package's build code on the machine that installs it.`,
@@ -664,15 +673,15 @@ const RUNS: Readonly<Record<PackageRun['kind'], (names: readonly string[]) => Ru
 };
 
 /**
- * What a version runs on the machine that installs it or builds with it, as the notes under its links (R-UI-221): one per kind, in the
+ * What a version of the package `own` runs on the machine that installs it or builds with it, as the notes under its links (R-UI-221): one per kind, in the
  * server's order. None for a version that runs nothing and for one Quader does not know it of. A Bastion's page may read the document of a
  * newer main installation: a kind without a sentence here has no note.
  */
-export function runNotes(runs: PackageVersion['runs']): RunNote[] {
+export function runNotes(runs: PackageVersion['runs'], own: string): RunNote[] {
   return (runs ?? [])
     .filter((r) => Object.hasOwn(RUNS, r.kind))
     .map((r) => {
-      const { named, ...words } = RUNS[r.kind](r.names);
+      const { named, ...words } = RUNS[r.kind](r.names, own);
       return { kind: r.kind, ...words, files: named ? '' : r.names.join(', ') };
     });
 }

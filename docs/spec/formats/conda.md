@@ -278,7 +278,7 @@ Status: **Built** (CONDA-4: the readers, their bounds and checks and the refusal
 `422 content_refused` of a file that reaches the repository otherwise; CONDA-7: a remote fill's `502`, `inspectFile` of
 [remote_fill.go](../../../internal/formats/conda/remote_fill.go), unit `TestR_CONDA_014_*`; SRF-CONDAZSTD-1: the files of
 conda-package-handling before 2.0.2 and the charge; SRF-CONDAINFO-1: a large `info/`; SRF-CONDAWINDOW-1: one that
-repeats content from far back; SRF-READERDEADLINE-1: the refusal that names the time; SRF-CONDASIZE-1 and SRF-ZIPDESCRIPTOR-1: one size and one method for a member, unit `TestR_ARCH_028_AZipMemberHasOneSize`,
+repeats content from far back; SRF-READERDEADLINE-1: the refusal that names the time; SRF-INSTALLSCRIPTS-5: the lists of files; SRF-CONDASIZE-1 and SRF-ZIPDESCRIPTOR-1: one size and one method for a member, unit `TestR_ARCH_028_AZipMemberHasOneSize`,
 `TestR_ARCH_028_AZipMembersHeadersAgree`).
 
 Quader reads a package file it stores (an upload, a remote's fill) with the bounded readers of R-ARCH-028 (`internal/formats/untrusted`
@@ -287,17 +287,21 @@ what an upload's record is held to (R-CONDA-005) and reads no file:
 
 | File | What is read | Bounds |
 |---|---|---|
-| `.conda` (Q-CONDA-25, Q-CONDA-82) | a zip of exactly `metadata.json`, `info-<stem>.tar.zst` and `pkg-<stem>.tar.zst`, each stored (CEP-35), `<stem>` the file name without `.conda`; `metadata.json` names `conda_pkg_format_version` `2` or has no byte; a member's two headers state one size ([Q-ARCH-7331](../architecture.md#q-arch-7331--the-shared-zip-reader-refuses-a-member-with-two-sizes)); the info member, a Zstandard tar, walked to its end, every entry below `info/`. `pkg-<stem>.tar.zst` is never opened | `metadata.json` 64 KiB; the info member, compressed and decompressed, R-ARCH-028's `StreamBytes` (2 GiB), within its 30 s deadline; 50,000 entries (Q-CONDA-86); the window its content needs within 128 MiB ([Q-ARCH-7330](../architecture.md#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib)), whatever its header declares ([Q-ARCH-1598](../architecture.md#q-arch-1598--a-packages-zstandard-tar-is-held-to-the-window-its-content-needs)), charged to the replica's memory (Q-CONDA-81); the ratio of a file read 100:1 |
+| `.conda` (Q-CONDA-25, Q-CONDA-82) | a zip of exactly `metadata.json`, `info-<stem>.tar.zst` and `pkg-<stem>.tar.zst`, each stored (CEP-35), `<stem>` the file name without `.conda`; `metadata.json` names `conda_pkg_format_version` `2` or has no byte; a member's two headers state one size ([Q-ARCH-7331](../architecture.md#q-arch-7331--the-shared-zip-reader-refuses-a-member-with-two-sizes)); the info member, a Zstandard tar, walked to its end, every entry below `info/`. `pkg-<stem>.tar.zst` is not opened here | `metadata.json` 64 KiB; the info member, compressed and decompressed, R-ARCH-028's `StreamBytes` (2 GiB), within its 30 s deadline; 50,000 entries (Q-CONDA-86); the window its content needs within 128 MiB ([Q-ARCH-7330](../architecture.md#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib)), whatever its header declares ([Q-ARCH-1598](../architecture.md#q-arch-1598--a-packages-zstandard-tar-is-held-to-the-window-its-content-needs)), charged to the replica's memory (Q-CONDA-81); the ratio of a file read 100:1 |
 | `.tar.bz2` (Q-CONDA-26) | one bzip2 tar, read until its run of `info/` entries has ended: conda-package-handling writes `info/` first [V-run], so the walk stops before the first entry outside `info/` after one inside, whose header is not held to the tar reader's rules; when `info/` lies last, the whole stream (H-4050). That entry and every one after it are not seen ([H-4051](#h-4051--the-content-of-a-conda-package-beside-info-is-not-read)) | the same `StreamBytes`, deadline and 50,000 entries, those before an `info/` that lies last included; the ratio of a file read 100:1 |
 
 - **What it reads** of `info/`: `index.json` (required), `run_exports.json`, `about.json`, each a regular file of at most 1 MiB and a JSON
   object within R-ARCH-028's bounds. One that is a hard link to an earlier file reads as that file, whose content a second walk within the
   same deadline fetches ([Q-ARCH-10800](../architecture.md#q-arch-10800--a-hard-link-to-an-earlier-file-reads-as-that-file-for-a-format-that-asks)).
   Every entry the walk passes is held to the tar reader's rules: a name used twice (`./info/index.json`
-  beside `info/index.json` included), a second spelling of one of the three (`info/Index.json`, Q-ARCH-1586), a name outside the package,
+  beside `info/index.json` included), a second spelling of one of the three or of a list of files (`info/Index.json`, Q-ARCH-1586), a name
+  outside the package,
   a hard link to anything but an earlier file, a link out of the package, an entry a client would write through a link
   ([Q-ARCH-1597](../architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)) and one with two
   extension headers of a kind (Q-ARCH-1600) are refused.
+- **The list of the package's files**, `info/paths.json` and `info/files`, each of at most 24 MiB, is read for the names of its link scripts
+  alone, a `paths.json` charged to the replica's memory. A list that does not read refuses no package (R-CONDA-11570). The payload is read
+  later, by a job, and only of a package that names a link script.
 - **What it checks**: `index.json` names `name`, `version`, `build`, `build_number` (an integer from 0) and `subdir`, each valid by
   R-CONDA-003; `depends` and `constrains` are lists of strings and `license` a string where present; `noarch` is read as conda's
   `NoarchType` (`python`, `generic`, `true` as `generic`, `false` or null as none). The other members the clients' readers type are of
@@ -1193,6 +1197,7 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   |---|---|---|
   | Files | tab **Files** | one row per file: its name (the download), `.conda` or `.tar.bz2` and its size under it, **Subdir**, **Build**, **Published**, the malware and signature columns |
   | Checksums | behind a file's checksums button | its `md5`, `sha256` and SHA-1, each with a copy action, never a column or a title (R-UI-283) |
+  | Link scripts | under the links; tab **Details** | the scripts conda runs when the package is installed or removed, each with its text, or **Link scripts: none in the package's list of files** (R-CONDA-11570) |
   | Package details | tab **Details** | the subdirs that hold the version, its noarch kind |
   | depends, constrains | tab **Details**, the block of dependencies | each a name with its spec, linked where a repository of the version holds it; a virtual package (`__glibc`) as text; one plain list where every file names the same, else the entries every file shares under `depends · every file`, then per group of files whose other entries are the same only those, named by the files' subdir and build (Q-CONDA-66) |
   | Not checked | under a file's name | a remote's file no upstream record named (R-CONDA-014, Q-CONDA-65) |
@@ -1203,6 +1208,73 @@ Acceptance criteria:
 
 - Renders `conda-*` (both schemes, 390, 1,024 and 1,440 px): a version with three files of two subdirs, twelve dependencies and a long
   summary; an unverified remote file; the three creation flows; the connection test's hint; **Upload package** as it opens and stored.
+
+### R-CONDA-11570 · The link scripts a package runs are named on its version's page and shown as text
+Priority: **P1** · Covers: quader-only
+
+Built (2026-12-31, package SRF-INSTALLSCRIPTS-5): [condapkg/scripts.go](../../../internal/formats/conda/condapkg/scripts.go) (which files are
+link scripts, the lists of files, the pass over the payload), [scripts.go](../../../internal/formats/conda/scripts.go) (the commit, the copy,
+the files' labels), [formatdata/conda/scripts.go](../../../internal/formatdata/conda/scripts.go) (the job `conda-link-scripts`), Conda's words in
+[script-words.ts](../../../web/src/app/views/packages/script-words.ts). The text's rules, the rows, the operation and the page's rows are the
+host's ([api-and-ui.md](../api-and-ui.md) R-UI-221).
+
+A Conda package may carry link scripts, which conda and mamba run as the user who installs it. A version's page names them where a person
+decides to install and shows their text in Details, for a local package, a cached one and what a virtual repository shows of its members.
+
+| Script | When a client runs it [V-run, conda 26.9.4 and mamba 2.9.0] |
+|---|---|
+| `.<name>-pre-link` | before the package's files are linked (an old form) |
+| `.<name>-post-link` | after the package's files are linked into the environment |
+| `.<name>-pre-unlink` | before the package's files are removed from the environment |
+
+- **Which files.** The scripts the package's list of files names: `bin/.<name>-<action>.sh`, on Windows `Scripts/.<name>-<action>.bat`,
+  `<name>` the package's own; those in `python-scripts/` too, which a client links into `bin` or `Scripts` of a package it takes for one of
+  the kind `noarch: python` (Q-CONDA-98910). Of the package's own a `post-unlink` script is not one: it would run once the package's files
+  are gone. An activation script (`etc/conda/activate.d/`) is none either: it runs when the environment is activated.
+- **For another package.** A script of this form named for another package is named too, with that package: a client runs it when that
+  package is installed into or removed from an environment that holds this one. The actions are `post-link`, `pre-unlink` and `post-unlink`;
+  a `pre-link` script runs from the package that is being linked.
+- **The names** come from `info/paths.json`, from `info/files` where the package has none, in the pass over `info/` that reads the package
+  (R-CONDA-004). The commit of an upload and of a remote's fill writes them with the file, and queues the job `conda-link-scripts` for a
+  file that has one; the page names them from then on (Q-CONDA-98880). A list above 24 MiB, one that does not read and a package without
+  a list leave the file's scripts `unread`. None of it refuses a package; a list under a second spelling does (R-CONDA-004).
+- **What "none" says.** Quader names the link scripts a package's list of files names, and the fact reads "Link scripts: none in the
+  package's list of files". A file of the payload that the list does not name is not looked for, but for one: where the job reads the
+  payload, the package's own `pre-link` script becomes a row, since a client runs it from the unpacked package.
+- **The texts** are read by the job (queue `contents`, coalesced per repository and package, 5 attempts, 30 minutes): it opens the
+  stored file and passes over its whole payload within 2 GiB, 200,000 entries and 2 minutes, keeping nothing else. A payload it does
+  not pass to its end, and one that holds a named script twice or under a second spelling, leaves every script `unread`; so does one
+  whose folder of scripts is a link, and one that writes below `info/` again. No payload is opened for a package that names none. A
+  file the store does not hand out, or that finds no room in the memory of the process
+  ([Q-ARCH-179560](../architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)), holds back no other file of
+  the package. The task `describe` queues the job again for a file whose texts still wait.
+- **A script without a text** keeps its name (Q-CONDA-98890): `pending` until the job read it, `missing` when the package names it and does not hold
+  it, `unread` when the job could not say which text a client would run; past 128 KiB
+  `too_large`, with a NUL byte `binary`, no regular file `not_file`.
+- **A copy** has what is known of its source's scripts, texts included.
+- **The API** ([api-and-ui.md](../api-and-ui.md) R-API-029). `runs` has the kind `link-scripts` with the paths over the version's files in the
+  order they run; `[]` when the lists name none, absent until the names of every file are known. `…/scripts` answers those of one file; its label
+  is the subdir, with the build where a subdir has several files.
+- **The page.** The note under the links reads "Runs scripts when it is installed into or removed from an environment:", and of a version with
+  scripts for other packages alone "Runs scripts when other packages are installed into or removed from an environment that holds it:".
+  Details has a closed row per script with when it runs, the package it is named for where that is another one, "on Windows" for a `.bat`,
+  and its text, which the page shows by itself once the job read it; a version without one has the fact "Link scripts: none in the package's
+  list of files".
+- **A Bastion** shows the same ([bastion.md](../bastion.md) R-BAS-106), and gets the texts with the catalogue after the job.
+
+Acceptance criteria (unit unless another tier is named):
+
+- A `.conda` and a `.tar.bz2` that conda-package-handling 2.6.0 wrote answer the same scripts
+  (`TestR_CONDA_11570_TheLinkScriptsOfBothForms`); each form of the name, a script of another package, either list, none, a list past its
+  bound (`TestR_CONDA_11570_WhichFilesAreLinkScripts`); the pass over the whole payload, a script it lacks, a `pre-link` script the list does
+  not name, each payload that leaves every script `unread` (`TestR_CONDA_11570_ThePassOverAPayload`); its time
+  (`TestR_CONDA_11570_TheTimeOfThePass`); the texts of a file past the host's bound (`TestR_CONDA_11570_TheTextsOfAFileAreBounded`).
+- The commit names the scripts and queues the job for a file that has one alone (`TestR_CONDA_11570_TheCommitNamesTheLinkScripts`);
+  a copy (`TestR_CONDA_11570_ACopyKeepsTheLinkScripts`); the labels (`TestR_CONDA_11570_AFileIsNamedByItsSubdirAndBuild`); a file
+  the memory has no room for (`TestR_CONDA_11570_AFileWithoutRoomInMemoryIsReadByTheNextAttempt`); kit checks 11 and 40.
+- Integration: an uploaded file, the job, a copy, a job that was lost and a package of which one file fails (area `condalocal`); a cached file (area `condaremote`).
+- The page: `package-scripts.spec.ts`, `version-metadata.spec.ts` and `conda-facts.spec.ts` (web unit), the renders
+  `package-version-conda-details` and `package-version-conda-no-scripts`.
 
 ## Scanning, signatures and the Bastion
 
@@ -1338,8 +1410,11 @@ list of what a version declares and R-SIG-044's row (CONDA-11, made).
   name for good without checking it [V-doc], so a wrong shard would stay in every client's cache.
 - **A file never changes** once published (R-CONDA-009): every lock file that pinned its `sha256` stays true.
 - **A package file is read within bounds** (R-CONDA-004): `info/` within 2 GiB, 30 s and 50,000 entries in both forms, nothing of it kept
-  but the names and three files of at most 1 MiB and 100:1 each; a `.conda`'s decoder has a window of at most 128 MiB, charged to the
+  but the names, three files of at most 1 MiB and 100:1 each and the paths of the link scripts; a `.conda`'s decoder has a window of at most 128 MiB, charged to the
   replica's memory; a `.tar.bz2` is read only until its `info/` ends. The content of a package is never unpacked by the format.
+- **What a package runs at its installation stands on its page** (R-CONDA-11570): Quader never runs a link script. A job reads its text from
+  the stored file as a stream within 2 GiB, 200,000 entries and 2 minutes, and only for a package that names one. Where the payload could give
+  a client another text than the one read, the page shows none and says so.
 - **An index a local repository writes is not held in proportion to the repository** (R-CONDA-010, R-CONDA-018): whoever may `deploy` makes
   the repository large, and whoever may `read` then starts a render; what each holds is bounded and charged to the replica's memory.
 - **A name's shard is bounded where it is written** (R-CONDA-008): the shard is written again at every upload of the name, so whoever may
@@ -3543,6 +3618,72 @@ written and takes no turn either: after a first rendering has found it too large
 
 **Applied in the spec:** R-CONDA-015, R-CONDA-018; H-4044, H-4130.
 
+### Q-CONDA-98880 · The names of a package's link scripts come from its list of files, their texts from a job
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-INSTALLSCRIPTS-5) — selected from the options below; it stands
+until the owner objects. **Built:** `linkList` and `ReadLinkScripts` of
+[condapkg/scripts.go](../../../internal/formats/conda/condapkg/scripts.go), `LinkScriptsKind` of
+[formatdata/conda/scripts.go](../../../internal/formatdata/conda/scripts.go).
+
+Context: a link script is a file of the payload, which Quader does not read when it stores a package. `info/` lists every file of it. Of 40
+packages of conda-forge one has a link script, and the longest list has 2.5 MiB for 11,093 files [measured, 2026-12-31].
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The names from `info/` in the commit, the texts by a job that runs only for a package that names one (chosen)** | The page names the scripts as soon as the file is stored; a payload is decompressed for the few packages that have one | A job kind for one format; the text arrives after the name |
+| (b) The names alone | No job | Of one format the page would not show the text of a file Quader holds |
+| (c) The text when a reader opens the row | No rows | A request that decompresses a package of any size |
+| (d) The whole payload at every upload and fill | One pass | Every package is decompressed, inside the upload's request and a client's wait, for the few that have a script |
+
+**Choice:** (a). The upload and the fill still read a package as far as `info/` (Q-CONDA-12060). **Applied in the spec:** R-CONDA-11570, R-CONDA-004; H-4051.
+
+### Q-CONDA-98890 · A link script whose text is not there is named with the reason
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-INSTALLSCRIPTS-5) — selected from the options below; it stands
+until the owner objects. **Built:** `Awaited`, `NotRead` and `Missing` of
+[scripttext.go](../../../internal/formats/scripttext/scripttext.go), the migration
+[00414](../../../internal/meta/postgres/migrations/00414_item_scripts_named.sql) and the two after it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Three kinds of a script: `pending`, `unread`, `missing` (chosen)** | The note under the links and the rows name the same scripts at any time; each reason is said where the text would stand | Three words more in the host's list |
+| (b) The file's state `pending` or `unread` | No new kind | The state says that nothing is known of a file's scripts, so their names would vanish from the page |
+| (c) A name without a text is left out | No new kind | The page would say less than the package's own list |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-11570; [api-and-ui.md](../api-and-ui.md) R-API-029.
+
+### Q-CONDA-98900 · A file whose link scripts nothing read is pending, one without a list of its files is unread
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-INSTALLSCRIPTS-5) — selected from the options below; it stands
+until the owner objects. **Built:** `linkList.scripts` of [condapkg/scripts.go](../../../internal/formats/conda/condapkg/scripts.go), `Describe` of
+[view.go](../../../internal/formats/conda/view.go).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The page says nothing of the scripts until the names of every file are known (chosen)** | "None" is said only where a list was read; the rule of every format ([Q-UI-68050](../api-and-ui.md#q-ui-68050--the-scripts-a-package-file-carries-are-one-facility-of-the-host)) | A version with one file without a list has no note |
+| (b) A package without a list has none | A note's absence for fewer versions | A guess: such a package may hold any file |
+| (c) The job reads the payload of such a package | Every package answers | A whole payload is decompressed for a package that most likely has none |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-11570.
+
+### Q-CONDA-98910 · The link scripts named are those a client runs, for the package itself and for another
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-INSTALLSCRIPTS-5) — selected from the options below; it stands
+until the owner objects. **Built:** `runs` of [condapkg/scripts.go](../../../internal/formats/conda/condapkg/scripts.go).
+
+Context: a client looks for a script in the environment by the name of the package it installs or removes, whichever package brought the
+file: `post-link` once that package's files are linked, `pre-unlink` before and `post-unlink` after they are removed. `pre-link` it takes
+from the package itself. `python-scripts/` of a package of the kind `noarch: python` is linked into `bin` [V-run, conda 26.9.4 and mamba
+2.9.0].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every file whose name ends like a link script's | Nothing of that form is left out | The page would name files no client looks for |
+| (b) Those named for the package itself | One sentence per action | A script the package brings for another one runs unnamed |
+| **(c) Those of either kind that a client runs, in the folders it looks in, one for another package named with it (chosen)** | What the page names a client runs, and what the list names and a client runs is on the page | A script in `python-scripts/` of a package no client takes for `noarch: python` is named too; a form a later client adds needs a line in Quader |
+
+**Choice:** (c). **Applied in the spec:** R-CONDA-11570.
+
 ## What this does not cover
 
 ### H-4041 · A client without shards reads a large remote's classic index whole
@@ -3600,7 +3741,8 @@ packages of two public channels begin with `info/` [V-live, 2026-12-27].
 
 Component: the reader of a package file (R-CONDA-004, Q-CONDA-25, Q-CONDA-26). Subject: what a package holds beside the `info/` Quader
 reads: in a `.tar.bz2` every entry from the first one outside `info/` on, in a `.conda` the pkg member, which is never opened. A second
-`info/index.json` there, or an entry the tar reader would refuse, is not seen. Live on every upload and every fill; accepted as a limit
+`info/index.json` or a list of the package's files there, or an entry the tar reader would refuse, is not seen. The job that shows the text
+of a package's link scripts (R-CONDA-11570) passes over the payload of a package that names one, for their text alone, and refuses nothing. Live on every upload and every fill; accepted as a limit
 ([Q-CONDA-12060](#q-conda-12060--the-content-of-a-conda-package-beside-info-stays-unread)). Quader's record is the `index.json` it read, and
 the index it serves, what it shows of the package and every rule of its own go by that record. An extraction that writes a later
 `index.json` over it gives the client another one than the record Quader lists; what an extraction writes where is the client's check.

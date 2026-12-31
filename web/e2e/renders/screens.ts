@@ -149,7 +149,7 @@ import { conanCachedPackage, conanChannel, conanDeleteWalk, conanDeprecated, con
 import { hexCached, hexPackage, hexRepos, hexUpload, hexUploadBytes } from './hex';
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
 import { vsxDeprecated, vsxExtension, vsxFile, vsxOwn, vsxOwnFile, vsxRepos } from './vsx';
-import { condaPackage, condaRepos, condaUnverified, condaUpload, condaUploadBytes } from './conda';
+import { condaPackage, condaRepos, condaScripts, condaUnverified, condaUpload, condaUploadBytes } from './conda';
 import { cranAdvisoryPackage, cranCloudPackage, cranCurrentInPackage, cranLinuxBytes, cranMacBytes, cranRepos, cranSourceBytes, cranStatsPackage, cranUpload, cranVersionsPackage } from './cran';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos, apkScripts, apkUpload, apkUploadBytes } from './apk';
 import {
@@ -7953,7 +7953,9 @@ export const screens: readonly Screen[] = [
   // SHA-256 and SHA-1 behind the checksums button; the details with the subdirs, the links of about.json and twelve depends per build, one
   // held here and linked, a virtual package as text, and two constrains; a remote's file no upstream record named, marked; the versions.
   { id: 'package-version-conda', path: `${ver(O, condaPackage, condaPackage.version)}?tab=files`, kinds: ['plain'], de: true },
-  { id: 'package-version-conda-details', path: `${ver(O, condaPackage, condaPackage.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-conda-details', path: `${ver(O, condaPackage, condaPackage.version)}?tab=details`, kinds: ['plain'], walk: condaScripts, de: true },
+  // A package without a link script says so (R-CONDA-11570).
+  { id: 'package-version-conda-no-scripts', path: `${ver(O, { ...condaPackage, name: 'acme-proj' }, '9.5.0')}?tab=details`, kinds: ['plain'], only: [1440, 390], de: true },
   { id: 'package-version-conda-unverified', path: `${ver(O, condaPackage, condaPackage.version)}?tab=files`, kinds: ['plain'], walk: condaUnverified, de: true },
   { id: 'package-conda-versions', path: pkg(O, condaPackage), kinds: ['plain'], de: true, tables: versionList },
   // An R package (formats/cran.md R-CRAN-024, R-CRAN-025, cran.ts): a package of four versions, the newest Current and three Archived; a

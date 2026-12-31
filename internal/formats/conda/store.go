@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 )
 
 // Store is the format's data port (Q-ARCH-193): the tables conda_records, conda_shards, conda_index_revisions and conda_builds,
@@ -77,6 +78,13 @@ type Store interface {
 	// ViewFiles reads the live files of package versions for a version's page (R-CONDA-022): by version, subdir and file name, each
 	// with its stored record, when it was stored and whether it is unverified (Q-CONDA-41).
 	ViewFiles(ctx context.Context, versionIDs []int64) ([]rows.ViewFile, error)
+	// ScriptNames are the names of the link scripts over the files of each version, each once, for a version whose every live file is read;
+	// any other version is absent (R-CONDA-11570).
+	ScriptNames(ctx context.Context, versionIDs []int64) (map[int64][]string, error)
+	// LinkScripts reads in tx what is known of the link scripts of a live file: the state of their reading and the scripts.
+	LinkScripts(ctx context.Context, tx formats.Tx, itemID int64) (state string, list []scripttext.Script, err error)
+	// QueueLinkScripts queues in tx the job that reads the texts of the link scripts of the package's files in the repository.
+	QueueLinkScripts(ctx context.Context, tx formats.Tx, repoID int64, name string) error
 	// ViewFind returns at most limit versions of the repositories (qualified names) whose summary holds the text in any case (R-API-062).
 	ViewFind(ctx context.Context, repos []string, text string, limit int) ([]int64, error)
 	// RecordPublished records package.published of a publish in tx.

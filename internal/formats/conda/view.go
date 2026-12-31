@@ -23,6 +23,7 @@ import (
 //	facts    + files: every live file by subdir and file name (subdir, file, build, buildNumber, type, size, published, noarch, depends
 //	         and constrains, each a name and the spec after it, and md5 and sha256, details by R-UI-283); unverified on a remote's file
 //	         no record named (Q-CONDA-41); filesCut past maxViewFiles
+//	runs     with the details, the link scripts of every live file (R-CONDA-11570), once those of each are known
 //	readme   + the description, shown as text
 
 // View is the format's part of the package screens.
@@ -117,8 +118,8 @@ func attributesOf(rec condapkg.Record, about condapkg.About) json.RawMessage {
 // maxViewFiles bounds the files a version's page lists: conda-forge's numpy 2.3.5 has about a hundred.
 const maxViewFiles = 500
 
-// Describe reads what the screens show of versions (the table at the top of this file): their attributes in one statement, and with
-// ViewFacts their live files in another. Attributes that do not parse describe nothing but the files.
+// Describe reads what the screens show of versions (the table at the top of this file): their attributes in one statement, with
+// ViewDetails the names of their link scripts in another, and with ViewFacts their live files. Attributes that do not parse describe nothing but the files.
 func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	if len(vs) == 0 {
@@ -136,7 +137,12 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	if err != nil {
 		return nil, err
 	}
-	files := map[int64][]rows.ViewFile{}
+	files, scripts := map[int64][]rows.ViewFile{}, map[int64][]string{}
+	if want.Has(formats.ViewDetails) {
+		if scripts, err = st.ScriptNames(ctx, ids); err != nil {
+			return nil, err
+		}
+	}
 	if want.Has(formats.ViewDetails | formats.ViewFacts) {
 		fs, err := st.ViewFiles(ctx, ids)
 		if err != nil {
@@ -149,7 +155,12 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	for _, v := range vs {
 		var a attributes
 		_ = json.Unmarshal(attrs[int64(v.ID)], &a) // attributes that do not parse describe nothing
-		out[v.ID] = describe(a, files[int64(v.ID)], want)
+		d := describe(a, files[int64(v.ID)], want)
+		if names, known := scripts[int64(v.ID)]; known {
+			condapkg.SortLinkScripts(names)
+			d.Runs = formats.ScriptRuns(formats.RunLinkScripts, names, true)
+		}
+		out[v.ID] = d
 	}
 	return out, nil
 }

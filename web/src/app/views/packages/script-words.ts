@@ -1,4 +1,5 @@
 import { PackageVersion } from '../../api/packages-api';
+import { LinkScript, linkScript } from './conda-facts';
 
 /** What a format says of the scripts its package files carry (R-UI-221): everything on `<quader-package-scripts>` that is not the same for all. */
 export interface ScriptWords {
@@ -99,8 +100,51 @@ function apkWhen(name: string): string {
   return '';
 }
 
+/**
+ * By the path, `<folder>/.<package>-<action>.sh`, `.bat` on Windows (formats/conda.md R-CONDA-11570): a script named for another package runs
+ * for that one. `own` is the package the page is about.
+ */
+function condaWhen(path: string, own: string): string {
+  const s = linkScript(path);
+  if (!s) return '';
+  if (s.package.toLowerCase() !== own.toLowerCase()) return condaWhenOther(s);
+  switch (`${s.action}${s.windows ? '.bat' : ''}`) {
+    case 'pre-link':
+      return $localize`:@@conda.scripts.when.pre-link:before the package's files are linked (an old form)`;
+    case 'pre-link.bat':
+      return $localize`:@@conda.scripts.when.pre-link-windows:on Windows, before the package's files are linked (an old form)`;
+    case 'post-link':
+      return $localize`:@@conda.scripts.when.post-link:after the package's files are linked into the environment`;
+    case 'post-link.bat':
+      return $localize`:@@conda.scripts.when.post-link-windows:on Windows, after the package's files are linked into the environment`;
+    case 'pre-unlink':
+      return $localize`:@@conda.scripts.when.pre-unlink:before the package's files are removed from the environment`;
+    case 'pre-unlink.bat':
+      return $localize`:@@conda.scripts.when.pre-unlink-windows:on Windows, before the package's files are removed from the environment`;
+  }
+  return '';
+}
+
+function condaWhenOther(s: LinkScript): string {
+  switch (`${s.action}${s.windows ? '.bat' : ''}`) {
+    case 'post-link':
+      return $localize`:@@conda.scripts.when.other-post-link:after the files of ${s.package}:package: are linked into an environment that holds this package`;
+    case 'post-link.bat':
+      return $localize`:@@conda.scripts.when.other-post-link-windows:on Windows, after the files of ${s.package}:package: are linked into an environment that holds this package`;
+    case 'pre-unlink':
+      return $localize`:@@conda.scripts.when.other-pre-unlink:before the files of ${s.package}:package: are removed from an environment that holds this package`;
+    case 'pre-unlink.bat':
+      return $localize`:@@conda.scripts.when.other-pre-unlink-windows:on Windows, before the files of ${s.package}:package: are removed from an environment that holds this package`;
+    case 'post-unlink':
+      return $localize`:@@conda.scripts.when.other-post-unlink:after the files of ${s.package}:package: are removed from an environment that holds this package`;
+    case 'post-unlink.bat':
+      return $localize`:@@conda.scripts.when.other-post-unlink-windows:on Windows, after the files of ${s.package}:package: are removed from an environment that holds this package`;
+  }
+  return '';
+}
+
 /** The words of each format whose scripts Quader keeps. */
-const WORDS: Readonly<Record<string, () => ScriptWords>> = {
+const WORDS: Readonly<Record<string, (own: string) => ScriptWords>> = {
   // formats/debian.md R-DEB-3980
   deb: () => ({
     run: 'maintainer-scripts',
@@ -131,9 +175,19 @@ const WORDS: Readonly<Record<string, () => ScriptWords>> = {
     none: (label) => $localize`:@@apk.scripts.none:The file for ${label}:label: has no install script.`,
     loading: $localize`:@@apk.scripts.loading:Loading the install scripts.`,
   }),
+  // formats/conda.md R-CONDA-11570
+  conda: (own) => ({
+    run: 'link-scripts',
+    heading: $localize`:@@conda.scripts.heading:Link script`,
+    when: (path) => condaWhen(path, own),
+    files: $localize`:@@conda.scripts.files:Link scripts for the build`,
+    notFile: $localize`:@@conda.scripts.not-file:is not a regular file in the package.`,
+    none: (label) => $localize`:@@conda.scripts.none:No link script is in the list of files of ${label}:label:.`,
+    loading: $localize`:@@conda.scripts.loading:Loading the link scripts.`,
+  }),
 };
 
-/** The words of a format, null for one whose package files carry no scripts Quader keeps. */
-export function scriptWords(format: string): ScriptWords | null {
-  return Object.hasOwn(WORDS, format) ? WORDS[format]!() : null;
+/** The words of a format for the scripts of the package `own`, null for one whose package files carry no scripts Quader keeps. */
+export function scriptWords(format: string, own: string): ScriptWords | null {
+  return Object.hasOwn(WORDS, format) ? WORDS[format]!(own) : null;
 }

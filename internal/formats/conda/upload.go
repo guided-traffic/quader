@@ -19,9 +19,8 @@ const MediaType = "application/octet-stream"
 
 // upload travels from the publish through the item store to OnCommit as the payload of the commit.
 type upload struct {
-	cp            condaPath
-	record        condapkg.Record
-	about         condapkg.About
+	cp condaPath
+	reading
 	repoKey       string
 	shadowing     shadowing
 	shadowSkipped bool
@@ -89,10 +88,11 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 	if err != nil {
 		return outcome{}, ioError(err)
 	}
-	rec, about, err := f.readUpload(ctx, sp, cp)
+	up, err := f.readUpload(ctx, sp, cp)
 	if err != nil {
 		return outcome{}, err
 	}
+	rec := up.record
 	// The file is the one its path names (condapkg's Check), so deploy on its name was decided above.
 	o := outcome{cp: cp}
 	repo := rq.RepoRef()
@@ -110,7 +110,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 	if err != nil {
 		return outcome{}, err
 	}
-	up := &upload{cp: cp, record: rec, about: about, repoKey: rq.Repo.Name.String(), shadowing: shadow, shadowSkipped: skipped}
+	up.repoKey, up.shadowing, up.shadowSkipped = rq.Repo.Name.String(), shadow, skipped
 	c := formats.Commit{
 		Path: formats.Path{Path: cp.path()}, MediaType: MediaType, CreateOnly: true, Payload: up,
 		Inspection: &formats.Inspection{Package: name, Version: v, Properties: rec.Properties()},
@@ -150,29 +150,39 @@ func chargeShard(ctx context.Context, st Store, repoID int64, cp condaPath, rec 
 
 // readUpload is read for an upload, whose record joins the channel's indexes as the file holds it: the members' contents are checked too
 // (R-CONDA-005, Q-CONDA-60790).
-func (f *Format) readUpload(ctx context.Context, sp formats.Spooled, cp condaPath) (condapkg.Record, condapkg.About, error) {
-	rec, about, err := f.read(ctx, sp, cp)
+func (f *Format) readUpload(ctx context.Context, sp formats.Spooled, cp condaPath) (*upload, error) {
+	rd, err := f.read(ctx, sp, cp)
 	if err == nil {
-		err = rec.Index.CheckContents()
+		err = rd.record.Index.CheckContents()
 	}
-	return rec, about, err
+	if err != nil {
+		return nil, err
+	}
+	return &upload{cp: cp, reading: rd}, nil
+}
+
+// reading is what a commit stores of a package file it read.
+type reading struct {
+	record  condapkg.Record
+	about   condapkg.About
+	scripts linkScripts
 }
 
 // read reads the spooled file within the format's bounds and makes its record from the digests of the stored bytes (R-CONDA-004,
-// R-CONDA-005), and the facts of its about.json the screens show (R-CONDA-022). A file Quader does not read, or whose index.json
+// R-CONDA-005), the facts of its about.json the screens show (R-CONDA-022) and the names of its link scripts (R-CONDA-11570). A file Quader does not read, or whose index.json
 // contradicts the path, is 400 conda_invalid_package.
-func (f *Format) read(ctx context.Context, sp formats.Spooled, cp condaPath) (condapkg.Record, condapkg.About, error) {
+func (f *Format) read(ctx context.Context, sp formats.Spooled, cp condaPath) (reading, error) {
 	lim := untrusted.DefaultLimits().Tighten(f.Descriptor().Limits)
 	p, err := condapkg.Read(ctx, sp, cp.file, cp.subdir, lim)
 	if err != nil {
-		return condapkg.Record{}, condapkg.About{}, err
+		return reading{}, err
 	}
 	d := condapkg.Digests{Size: sp.Size()}
 	ds := sp.Digests()
 	copy(d.MD5[:], ds.MD5)
 	copy(d.SHA256[:], ds.SHA256)
 	rec, err := p.NewRecord(d)
-	return rec, condapkg.ParseAbout(p.About), err
+	return reading{record: rec, about: condapkg.ParseAbout(p.About), scripts: linkScripts{paths: p.LinkScripts, read: p.LinkScriptsRead}}, err
 }
 
 // admit applies Q-CONDA-6 to a path: a path the repository holds no record of passes; the same bytes live again are a repeat; other

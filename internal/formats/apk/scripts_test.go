@@ -103,8 +103,8 @@ func TestR_APK_11560_BothGenerationsYieldTheSameScripts(t *testing.T) {
 }
 
 // TestR_APK_11560_NoScriptRefusesAPackage: a script past the bound of a text, one that is a program and one that is a link are named with
-// what they are and the package is stored; a package without a script has none, one that holds a script twice is stored with its scripts
-// unread. In process, five packages, one of 128 KiB before compression, milliseconds.
+// what they are and the package is stored; a file of the old tar type "7" is a regular one; a package without a script has none, one that
+// holds a script twice is stored with its scripts unread. In process, six packages, one of 128 KiB before compression, milliseconds.
 func TestR_APK_11560_NoScriptRefusesAPackage(t *testing.T) {
 	text := scripttext.Script{Name: "post-install", Kind: scripttext.Text, Size: 5, Lines: 1, Text: "true\n"}
 	for i, c := range []struct {
@@ -122,6 +122,7 @@ func TestR_APK_11560_NoScriptRefusesAPackage(t *testing.T) {
 				{Name: "pre-install", Kind: scripttext.TooLarge, Size: scripttext.Max + 1}, {Name: "post-install", Kind: scripttext.Binary, Size: 5}, {Name: "pre-deinstall", Kind: scripttext.NotFile},
 			},
 		},
+		{"a file of type 7", []apktest.Script{{Name: ".post-install", Body: "true\n", Contiguous: true}}, scripttext.Read, []scripttext.Script{text}},
 		{"twice", []apktest.Script{{Name: ".post-install", Body: "true\n"}, {Name: ".post-install", Body: "false\n"}}, scripttext.Unread, nil},
 	} {
 		h := newHost(t)

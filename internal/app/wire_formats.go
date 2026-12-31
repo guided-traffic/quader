@@ -381,6 +381,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	helmdata.RegisterIndexFillJob(r, a.helmIndexFill.handler("Helm remote index fill", runLate))
 	crandata.RegisterIndexFillJob(r, a.cranIndexFill.handler("CRAN remote index fill", runLate))
 	r.Register(condadata.IndexKind, a.condaIndex.handler("Conda index build", runLate))
+	r.Register(condadata.LinkScriptsKind, a.condaScripts.handler("the reading of a Conda package's link scripts", runLate))
 	r.Register(rubygemsdata.IndexKind, a.rubygemsIndex.handler("RubyGems index build", runLate))
 	r.Register(reread.Kind, a.remoteReread.handler("the second read of a remote's stored file", runLate))
 	a.registerRemoteDescribeTask(r)
@@ -693,7 +694,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	// An uploaded package file is recorded as package.published in its transaction (formats/conda.md R-CONDA-008); the shadowing check
 	// reads a remote's stored indexes (R-CONDA-016).
 	conda, err := condadata.New(condadata.Options{
-		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: condaBlobs(blobs),
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: condaBlobs(blobs), Ranges: condaRanges(blobs),
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	if err != nil {

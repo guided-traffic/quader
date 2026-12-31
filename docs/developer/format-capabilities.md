@@ -153,7 +153,7 @@ Names for a mirror: `discover.Lister.MirrorReach`, what the lines of its scope r
 | `clamav` | – | – | – | – | – | – | – | – | – | – |
 | `composer` | yes | package | yes | – | yes | – | yes | – | – | – |
 | `conan` | yes | – | yes | – | yes | – | yes | – | – | – |
-| `conda` | yes | – | – | – | yes | – | yes | – | – | – |
+| `conda` | yes | – | – | – | yes | – | yes | yes | – | – |
 | `cran` | yes | – | – | – | yes | – | yes | – | – | – |
 | `pub` | yes | package | yes | yes | yes | – | yes | – | – | – |
 | `deb` | yes | – | – | – | – | yes | yes | yes | yes | – |

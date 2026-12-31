@@ -101,15 +101,14 @@ the chart refuses one too small for the caches and names the least that passes.
 | Tab | What it shows |
 |---|---|
 | **README** | the package's description, as plain text |
-| **Files** | each file with its subdir, build, size and when it was published; MD5 and SHA-256 in its details, with a copy button |
-| **Details** | **Package** with the subdirs and the noarch kind, the homepage, documentation and source links; **depends** and **constrains**: what every file needs once, then what only some builds need, under their subdir and build; a virtual package such as `__glibc` is not linked |
+| **Files** | each file with its subdir, build, size and time; MD5 and SHA-256 in its details |
+| **Details** | The link scripts conda runs, also named under the links: when each runs and, soon after the upload, its text, or **Link scripts: none in the package's list of files**; **Package** with the subdirs, the noarch kind and its links; **depends** and **constrains**: what every file needs, then what only some builds need, under subdir and build; virtual packages such as `__glibc` unlinked |
 
-A client without shards reads a channel's whole list. Of a very large local channel, whoever may read only some of its packages downloads
-that list again each time; whoever may read all of them only after a change.
+A client without shards reads a channel's whole list. Of a very large local channel, whoever may read only some packages downloads
+that list each time; whoever may read all only after a change.
 
 A remote's file that its upstream's index does not list, such as one moved to a label, or whose entry there Quader cannot read, is stored
-without a record to check it against. It
-carries **Not checked**; a client that pinned its checksum checks it.
+and carries **Not checked**; a client that pinned its checksum checks it.
 
 Quader answers a refusal with a problem document; the clients print the status and a line of their own. The guide's **Troubleshooting**
 lists every code.

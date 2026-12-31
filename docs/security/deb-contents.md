@@ -52,6 +52,7 @@ A package runs up to five members of its control archive as root where it is ins
 |---|---|---|
 | RPM ([R-RPM-8530](../spec/formats/rpm.md#r-rpm-8530--the-scripts-a-package-runs-as-root-are-named-on-its-versions-page-and-shown-as-text)) | the package's header | [R-RPM-003](../spec/formats/rpm.md#r-rpm-003--an-rpm-file-and-what-quader-reads-of-it) |
 | Alpine, OpenWrt ([R-APK-11560](../spec/formats/alpine.md#r-apk-11560--the-scripts-a-package-runs-as-root-are-named-on-its-versions-page-and-shown-as-text)) | the control member of a v2 package, the ADB block of a v3 package | [R-APK-003](../spec/formats/alpine.md#r-apk-003--what-is-read-of-a-v2-package), [R-APK-004](../spec/formats/alpine.md#r-apk-004--what-is-read-of-a-v3-package) |
+| Conda ([R-CONDA-11570](../spec/formats/conda.md#r-conda-11570--the-link-scripts-a-package-runs-are-named-on-its-versions-page-and-shown-as-text)) | their names in the package's list of files, read when it is stored; their texts in its payload, read by the job `conda-link-scripts` | the list 24 MiB; the payload 2 GiB, 200,000 entries and 2 minutes, read as a stream to its end and never extracted; one that ends no other way, or holds a script or the list a second time, leaves every script `unread` |
 
 | Step | What is decided | Bound | On crossing it |
 |---|---|---|---|

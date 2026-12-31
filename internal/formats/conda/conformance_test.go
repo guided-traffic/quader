@@ -143,7 +143,7 @@ func conformance() formattest.Fixture {
 				{Range: ">0.9*", Version: "1.0", Want: formats.RangeUnknown},
 				{Range: "", Version: "0.9", Want: formats.RangeHolds},
 			},
-			RunsNothing: "not read yet (SRF-INSTALLSCRIPTS-5)",
+			Runs: runCases(),
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := uploaded(condatest.Spec{Name: "acme-hello", Version: v, Build: "py_0", Noarch: "python"})(h); err != nil {
@@ -153,6 +153,7 @@ func conformance() formattest.Fixture {
 				return nil
 			},
 		},
+		Scripts: scriptsFixture(), // check 40
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "the core merges no path: the handlers choose each name's member and serve its shards and files from it (R-CONDA-017, Q-CONDA-14)",
 			formattest.CheckWiki:  "no wiki content: a package's about.json is shown as the version's facts (R-CONDA-022)",

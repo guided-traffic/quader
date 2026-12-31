@@ -3194,6 +3194,7 @@ const (
 	RunMaintainerScripts  RunKind = "maintainer-scripts"  // Debian
 	RunScriptlets         RunKind = "scriptlets"          // RPM
 	RunInstallScripts     RunKind = "install-scripts"     // Alpine and OpenWrt
+	RunLinkScripts        RunKind = "link-scripts"        // Conda
 	RunSourceOnly         RunKind = "source-only"         // PyPI
 	RunSourceFallback     RunKind = "source-fallback"     // PyPI
 	RunSourceInstall      RunKind = "source-install"      // CRAN
@@ -4217,7 +4218,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ViewLatestNamer` | `ViewLatest` | a package's latest version where the order of the versions does not name it (a model's default branch) | R-HF-014, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version) |
 | `ViewHolderMarker` | `ViewHolderMarks` | the marks of each repository's copy of a version on its entry of the details (a module fetched over HTTP without TLS) | Q-TF-109, [Q-UI-2184](api-and-ui.md#q-ui-2184--a-module-fetched-without-encryption-is-marked-under-its-facts-with-a-warning-pill-and-its-sentence) |
 | `FileNamer` | `FileNames` | the words that name a file its upstream names by a content address, the member `label` of the answers that list files (a gem built for one Ruby) | R-GEMS-024, [Q-UI-2625](api-and-ui.md#q-ui-2625--a-file-its-upstream-names-by-a-content-address-is-named-by-what-it-is-built-for) |
-| `ScriptCarrier` | `Scripts` | the package files of a version whose scripts the host keeps, each with its label (a Debian package's maintainer scripts, an RPM package's scriptlets and triggers, an apk package's install scripts) | R-UI-221, [ADR-949](../decisions.md#adr-949--the-format-contract-gains-the-scripts-of-a-package-file) |
+| `ScriptCarrier` | `Scripts` | the package files of a version whose scripts the host keeps, each with its label (a Debian package's maintainer scripts, an RPM package's scriptlets and triggers, an apk package's install scripts, a Conda package's link scripts) | R-UI-221, [ADR-949](../decisions.md#adr-949--the-format-contract-gains-the-scripts-of-a-package-file) |
 | `ViewCurrenter` | `ViewCurrent` | the version of a package each remote's stored index lists as current, for the mark on the version list (an R package) | R-CRAN-024, [Q-CRAN-120](formats/cran.md#q-cran-120--a-version-is-current-by-its-copies-a-remotes-by-the-index-the-remote-stores) |
 | `SignatureCoverage` | `SignatureCoverage` | the signed documents (an index) that name a stored file | R-SIG-030 |
 | `SignaturePublishers` | `SignaturePublishers` | the publisher statement of a detector's candidates, read from the format's rows in the record's transaction | R-SIG-084, [ADR-445](../decisions.md#adr-445--a-format-reads-a-candidates-publisher-statement-from-its-own-rows) |
@@ -5780,7 +5781,7 @@ kind belongs to one queue, and
 | `signatures` | `signature-verify`, `signature-trust`, `signature-trust-root` ([signatures.md](signatures.md) R-SIG-011, R-SIG-012, R-SIG-017) | 1 |
 | `signing` | `signing` ([signatures.md](signatures.md) R-SIG-049) | 1 |
 | `downloads` | `remote-download` ([remote-curation.md](remote-curation.md) R-CUR-011) | 4 |
-| `contents` | the reads of a stored package's contents: `deb-contents`, `nuget-contents` ([Q-ARCH-1079](#q-arch-1079--the-reads-of-a-stored-packages-contents-have-a-queue-of-their-own)) | 4 |
+| `contents` | the reads of a stored package's contents: `deb-contents`, `nuget-contents`, `conda-link-scripts` ([Q-ARCH-1079](#q-arch-1079--the-reads-of-a-stored-packages-contents-have-a-queue-of-their-own)) | 4 |
 | `dispatch` | the tasks that queue other queues' work every minute: `mirror-dispatch`, `remote-downloads-dispatch`, `cleanup-dispatch`, `deb-index-refresh`, `rpm-index-refresh` ([Q-ARCH-1106](#q-arch-1106--the-tasks-that-queue-other-queues-work-have-a-queue-of-their-own)) | 1 |
 | `journal` | `revocation-journal-ship`, the shipper of the revocation journal ([ha-and-helm.md](ha-and-helm.md) R-HA-054, [Q-HA-544](ha-and-helm.md#q-ha-544--the-revocation-journals-shipper-has-a-queue-of-its-own)) | 1 |
 

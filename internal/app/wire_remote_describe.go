@@ -60,8 +60,9 @@ import (
 // replica that claims jobs.
 
 // startRemoteDescribe builds the handlers of npm-remote-describe, nuget-remote-describe, deb-remote-describe, rpm-remote-describe,
-// deb-contents and oci-describe over the data ports, and the task describe, which it queues when a remote holds a cached version or file without its
-// row (R-NPM-050, R-DEB-037, R-RPM-026), a Debian repository a package file whose data archive the current reader has not read (R-DEB-039), an OCI
+// deb-contents, conda-link-scripts and oci-describe over the data ports, and the task describe, which it queues when a remote holds a cached
+// version or file without its row (R-NPM-050, R-DEB-037, R-RPM-026), a Debian repository a package file whose data archive the current reader
+// has not read (R-DEB-039), a Conda repository a package file with a link script whose text is not read (R-CONDA-11570), an OCI
 // repository a stored manifest with a stored configuration or chart content layer not read (R-OCI-040, R-OCI-042), or an Ansible Galaxy
 // repository a version whose
 // documentation or changelog an older generator made or never read (R-ANS-044, R-ANS-053; the job is ansible-reindex), or a NuGet
@@ -97,6 +98,10 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 	if !ok {
 		return fmt.Errorf("formats: the Terraform data port is not the PostgreSQL store")
 	}
+	conda, ok := ports[condaformat.ID].(*condadata.Store)
+	if !ok {
+		return fmt.Errorf("formats: the Conda data port is not the PostgreSQL store")
+	}
 	a.nugetDescribe.set(nugetdata.DescribeHandler(nugetBackground{a}, func(ctx context.Context, up discover.Upstream, repoID int64, id string) error {
 		return nugetformat.DescribeCached(ctx, up, nuget, repoID, id)
 	}))
@@ -109,6 +114,7 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 	a.debDescribe.set(debdata.DescribeHandler(deb))
 	a.rpmDescribe.set(rpmdata.DescribeHandler(rpm))
 	a.debContents.set(debdata.ContentsHandler(deb))
+	a.condaScripts.set(condadata.LinkScriptsHandler(conda))
 	a.ociDescribe.set(ocidata.DescribeHandler(oci))
 	registry, err := a.ociRegistry()
 	if err != nil {
@@ -121,6 +127,9 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 		// The data archives of Debian package files a local or a remote repository holds without a row of the current reader: a job
 		// that ended after its attempts, or a raised ContentsReader (R-DEB-039, Q-DEB-144).
 		{Kind: debdata.ContentsJobKind, Port: debdata.ContentsPort{S: deb}},
+		// The link scripts of Conda package files whose texts are not read: a job that ended after its attempts, or a restore
+		// (R-CONDA-11570).
+		{Kind: condadata.LinkScriptsJobKind, Port: condadata.LinkScriptsPort{S: conda}},
 		// The manifests of local and remote OCI repositories whose stored configuration is not read: a job that ended after its
 		// attempts (R-OCI-040, Q-OCI-271).
 		{Kind: ocidata.DescribeJobKind, Port: oci},

@@ -219,7 +219,7 @@ func readControl(tr *untrusted.GuardedTar, h *tar.Header, b *bounded, lim untrus
 				return nil, err
 			}
 		case strings.HasPrefix(name, "."):
-			if err := scripts.Add(name[1:], h.Typeflag == tar.TypeReg, h.Size, tr); err != nil {
+			if err := scripts.Add(name[1:], h.Typeflag == tar.TypeReg || h.Typeflag == tar.TypeCont, h.Size, tr); err != nil {
 				return nil, tarError(err, "the control member cannot be read")
 			}
 		}

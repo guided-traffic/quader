@@ -23,7 +23,12 @@ func effective(l Limits) Limits { return DefaultLimits().Tighten(l) }
 // with that time ([workmem.WaitUntil]), and a read whose time passed because it
 // waited is no refusal either (Q-ARCH-169330). The caller cancels it.
 func (l Limits) Context(ctx context.Context) (context.Context, context.CancelFunc) {
-	d := effective(l).Deadline
+	return PassContext(ctx, effective(l).Deadline)
+}
+
+// PassContext is [Limits.Context] for a pass that keeps nothing, with its format's own time, which may lie past the default as the bounds
+// of [PassBounds] may.
+func PassContext(ctx context.Context, d time.Duration) (context.Context, context.CancelFunc) {
 	timed, cancel := context.WithTimeoutCause(ctx, d, timeUp(d))
 	return workmem.WaitUntil(timed, ctx), cancel
 }

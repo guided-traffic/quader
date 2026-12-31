@@ -1924,14 +1924,15 @@ remain as their owners define them.)
   `[]` for none. An empty `runs` says that nothing runs; the member is absent while Quader does not know it yet and for a format that says
   nothing of it.
 - `GET /api/v1/packages/{packageId}/versions/{version}/scripts` answers the scripts one package file of the version carries, for every format
-  whose scripts Quader keeps (Debian, RPM and Alpine): `{"repository", "file", "files", "state", "items"}`.
+  whose scripts Quader keeps (Debian, RPM, Alpine and Conda): `{"repository", "file", "files", "state", "items"}`.
   - `files` are the version's package files in the repository, each `{"path", "label"}`; `label` tells one from the others (the
-    architecture of a Debian, an RPM or an Alpine package). `file` is the one answered: the first by its label, a source package (`src`) after the others, or the one the parameter `file` names by its path. The
+    architecture of a Debian, an RPM or an Alpine package, the subdir of a Conda package). `file` is the one answered: the first by its label, a source package (`src`) after the others, or the one the parameter `file` names by its path. The
     repository is chosen as the documentation's (`repository=`, else local before remote).
   - `state` is `pending` (not read yet), `read` or `unread` (the package file could not be read to the end of its scripts). Only `read`
     with no item says that there is none.
   - An item is `{"name", "interpreter", "kind", "size", "lines", "bidi", "controls", "text"}`: `interpreter` the program the package names
-    beside the script, `""` for none; `kind` one of `text`, `too_large` (over 128 KiB), `binary`, `not_file`; `bidi` and
+    beside the script, `""` for none; `kind` one of `text`, `too_large` (over 128 KiB), `binary`, `not_file`, and of a script the package names
+    apart from its text `pending` (not read yet), `unread` (its text could not be read) and `missing` (the package does not hold it); `bidi` and
     `controls` the counts of the characters left out of the name, the interpreter and the text; `text`, with `lines`, for the kind `text` alone.
   - Who reads the version reads its scripts: they are a fact of the artifact, not wiki content. A version without a package file here, and
     every other format, answers `404` ([Q-API-60450](#q-api-60450--the-scripts-of-a-package-file-have-an-operation-of-their-own)).
@@ -10924,7 +10925,7 @@ is one too: on one line, cut with an ellipsis at its edge only where its line is
 [Q-UI-1902](#q-ui-1902--a-tokens-hint-stays-on-one-line-cut-with-an-ellipsis-where-its-line-is-narrower)); as a value of running text it
 stood as "qdr_sat_" / "BfSE" beside the token's actions at 390 px until 2026-12-10. The toggle of an inline fold is a button, so its label stays on one line
 too; only the toggle that is a section's heading wraps as the heading does (Q-UI-810), and so does the toggle of a script's row, whose name is the
-package's own (a trigger's, with the packages or folders it watches, R-RPM-8530, R-APK-11560). A control's words (a chip's, a button's, a
+package's own (a trigger's, with the packages or folders it watches, R-RPM-8530, R-APK-11560; a link script's path, R-CONDA-11570). A control's words (a chip's, a button's, a
 link's, an option's) are cut by an ellipsis only where they are a name or a value longer than the control's room, whose whole text the
 control offers as its title or its tooltip (the project switcher's long name, a search suggestion's long key,
 [Q-UI-2416](#q-ui-2416--the-checks-clipped-and-label-cut-measure-the-whole-page-and-a-cut-link-or-option-offers-its-whole-text)); a filter chip's name is never cut, only its value (the audit log's chip "Outcome: maybe" stood as "Outco…" at 1,440 px,
@@ -13098,7 +13099,8 @@ section **Package details**.
   ([Q-UI-76560](#q-ui-76560--a-scripts-name-and-program-follow-the-rule-of-its-text-and-the-texts-of-a-file-have-one-bound)).
   At a Bastion an address of the main installation is replaced in it by a mark, and the page says how many ([bastion.md](bastion.md)
   R-BAS-107). A script that is a program
-  alone says so in the place of its text. The names in `runs` are those over all the version's files, and `runs` is absent until every file is
+  alone says so in the place of its text, and so does one whose text is not there, with the reason; while a text is still to be read the page reads again
+  (R-UI-213). The names in `runs` are those over all the version's files, and `runs` is absent until every file is
   read.
 - Every value of a package's metadata is text; an address becomes a link only when it is http or https (R-UI-007).
 
@@ -13112,6 +13114,7 @@ a format with "nothing" have no member `runs`:
 | Debian | `maintainer-scripts` | the control archive holds scripts (R-DEB-3980) |
 | RPM | `scriptlets` | the header holds scriptlets or triggers (R-RPM-8530) |
 | Alpine | `install-scripts` | the package holds scripts apk runs, its trigger among them (R-APK-11560) |
+| Conda | `link-scripts` | the package's list of files names link scripts (R-CONDA-11570) |
 | PyPI | `source-only`, `source-fallback` | the version has a source distribution, without a wheel or beside one (R-PYPI-021) |
 | CRAN | `source-install` | the version has a source package; the name `compiled code` where its sources are compiled (R-CRAN-025) |
 | Composer | `plugin` | the package's type is a plugin's (R-COMPOSER-025) |
@@ -13119,7 +13122,6 @@ a format with "nothing" have no member `runs`:
 | Conan | `recipe` | always: a version is a recipe (R-CONAN-027) |
 | Cargo | `build-script`, `proc-macro` | the crate has a build script; its library is a procedural macro (R-CARGO-007) |
 | RubyGems | `extensions`, `extensions-fallback` | the specification lists native extensions to build: in every gem of the version, or not in every one (R-GEMS-024) |
-| Conda | not read yet | the version has no `runs` |
 | Go | nothing | a module is source code without a script for its installation |
 | Maven | nothing | a dependency is put on the class path; a build plugin runs because a project names it |
 | OCI | nothing | an image runs when a container is started from it, not when it is pulled |
@@ -13135,7 +13137,7 @@ a format with "nothing" have no member `runs`:
 Acceptance criteria:
 
 - Unit (Go): the kit's check 11 over every format's fixture (`TestR_UI_221_Check11Runs` for its defects), the API's kinds against the
-  contract's (`TestR_UI_221_TheAPIKnowsEveryKindOfWhatAPackageRuns`), the formats not read yet
+  contract's (`TestR_UI_221_TheAPIKnowsEveryKindOfWhatAPackageRuns`), no format whose packages run code Quader does not read
   (`TestR_UI_221_TheFormatsWhosePackagesCodeIsNotReadYet`); web ([version-metadata.spec.ts](../../web/src/app/views/packages/version-metadata.spec.ts)):
   a sentence for every kind, and none for a version without `runs`.
 - The scripts of a package file: what is kept of a text (`TestR_DEB_3980_WhatIsKeptOfAScript`, unit), the choice of the file

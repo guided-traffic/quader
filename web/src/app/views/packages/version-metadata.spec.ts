@@ -94,7 +94,7 @@ describe('The facts of a version, per format (R-UI-221)', () => {
   });
 
   it('R-DEB-3980 a Debian version says when its scripts run as root by which it has, and "none" only once they are read', () => {
-    const says = (...names: string[]) => runNotes([{ kind: 'maintainer-scripts', names }]).map((n) => `${n.text} ${n.files}`);
+    const says = (...names: string[]) => runNotes([{ kind: 'maintainer-scripts', names }], 'own').map((n) => `${n.text} ${n.files}`);
     expect(says('config', 'postinst')).toEqual(['Runs scripts of the package as root when it is installed or upgraded: config, postinst']);
     expect(says('postrm')).toEqual(['Runs scripts of the package as root when it is removed or upgraded: postrm']);
     expect(says('postinst', 'prerm')).toEqual(['Runs scripts of the package as root when it is installed, upgraded or removed: postinst, prerm']);
@@ -104,7 +104,7 @@ describe('The facts of a version, per format (R-UI-221)', () => {
 
   it('R-UI-221 every kind of what a version runs has its sentence, with the files after it only where the kind names some', () => {
     const says = (kind: Kind, ...names: string[]) =>
-      runNotes([{ kind, names }]).map((n) => [n.text, n.files, n.after].filter((x) => x).join(' | '));
+      runNotes([{ kind, names }], 'own').map((n) => [n.text, n.files, n.after].filter((x) => x).join(' | '));
     const sentences: Record<Kind, [names: string[], sentence: string][]> = {
       'install-script': [[[], 'Runs a script of the package when it is installed']],
       'build-logic': [[['build/A.targets', 'build/B.props'], 'Adds build logic that runs in every build of a project that references it: | build/A.targets, build/B.props']],
@@ -121,6 +121,15 @@ describe('The facts of a version, per format (R-UI-221)', () => {
       'install-scripts': [
         [['post-install', 'trigger'], 'Runs scripts of the package as root when it is installed, upgraded or removed: | post-install, trigger'],
         [['trigger'], 'Runs a script of the package as root when a package changes a folder it watches: | trigger'],
+      ],
+      'link-scripts': [
+        [['bin/.own-post-link.sh'], 'Runs scripts when it is installed into or removed from an environment: | bin/.own-post-link.sh'],
+        [
+          ['bin/.a-post-link.sh', 'bin/.own-post-link.sh'],
+          'Runs scripts when it is installed into or removed from an environment: | bin/.a-post-link.sh, bin/.own-post-link.sh',
+        ],
+        // R-CONDA-11570: those of other packages alone.
+        [['bin/.a-post-link.sh'], 'Runs scripts when other packages are installed into or removed from an environment that holds it: | bin/.a-post-link.sh'],
       ],
       scriptlets: [
         [['%post'], 'Runs scripts of the package as root when it is installed, upgraded or removed: | %post'],
@@ -152,9 +161,9 @@ describe('The facts of a version, per format (R-UI-221)', () => {
   });
 
   it('R-UI-221 a version that runs nothing, one Quader does not know it of and a kind of a newer server have no note', () => {
-    expect(runNotes([])).toEqual([]);
-    expect(runNotes(undefined)).toEqual([]);
-    expect(runNotes([{ kind: 'toString' as Kind, names: [] }, { kind: 'recipe', names: [] }]).map((n) => n.kind)).toEqual(['recipe']);
+    expect(runNotes([], 'own')).toEqual([]);
+    expect(runNotes(undefined, 'own')).toEqual([]);
+    expect(runNotes([{ kind: 'toString' as Kind, names: [] }, { kind: 'recipe', names: [] }], 'own').map((n) => n.kind)).toEqual(['recipe']);
   });
 
   it('R-TF-013 Terraform: a provider names its protocols and the key ID of its signature, and its platforms with both hashes; a module none', () => {
