@@ -875,6 +875,7 @@ formats.Route: field PackageParam string
 formats.Route: field RegistryTokenGrant bool
 formats.Route: field Template string
 formats.Route: field UploadGrant bool
+formats.Route: field UploadStep bool
 formats.Route: field Wiki bool
 formats.Route: field XetToken bool
 formats.Route: method ServesClass(Class) bool

@@ -190,7 +190,7 @@
               "properties": {
                 "burst": {
                   "default": 1600,
-                  "description": "Most writes one window admits. It counts what publishes: a registry push is one per manifest, the uploads of its blobs are not counted.",
+                  "description": "Most writes one window admits. It counts what publishes: a registry push is one per manifest, a model its commit and the few requests that prepare it; the uploads of layers and files are not counted.",
                   "minimum": 1,
                   "type": "integer",
                   "x-quader-env": "QUADER_API_RATE_LIMITS_PACKAGE_WRITE_BURST"

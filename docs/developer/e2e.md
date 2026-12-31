@@ -5259,7 +5259,7 @@ flowchart LR
 ```
 
 What Quader served is read from `quader_http_requests_total` of every serving replica, by the format's route (`maven.file.get`,
-`maven.metadata.get`, `maven.put`), method and status; what the stub received, from its control API; what the deploy target holds, from the
+`maven.metadata.get`, `maven.put`, `maven.step.put`), method and status; what the stub received, from its control API; what the deploy target holds, from the
 items API (the SHA-256 and the service account as its creator); what a client wrote, from the files in its home. Each case runs in a home of
 its own with Maven's `settings.xml` in the form of the setup ([R-MVN-020](../spec/formats/maven.md#r-mvn-020--clients-setup-and-guide)): a
 server and a mirror `central` of `*` on the virtual repository, the token from `${env.QUADER_TOKEN}`, and a profile that names `central`

@@ -293,13 +293,19 @@ func (f *Format) buildRoutes() []formats.Route {
 		route(routeManifestPut, http.MethodPut, "/v2/{namespace}/{model}/manifests/{reference}", formats.Upload, deploy,
 			matchLast(wordManifests, paramReference), []string{"v2/team/model/manifests/1b", "v2/team/model/manifests/" + dgst}, f.handleManifestPut),
 		blobGet,
-		route(routeUploadStart, http.MethodPost, "/v2/{namespace}/{model}/blobs/uploads/", formats.Upload, deploy,
-			matchUploadStart, []string{"v2/team/model/blobs/uploads/"}, f.handleUploadStart),
-		route(routeUploadPatch, http.MethodPatch, "/v2/{namespace}/{model}/blobs/uploads/{session}", formats.Upload, deploy,
-			matchUploadSession, []string{"v2/team/model/blobs/uploads/" + session}, f.handleUploadPatch),
-		route(routeUploadPut, http.MethodPut, "/v2/{namespace}/{model}/blobs/uploads/{session}", formats.Upload, deploy,
-			matchUploadSession, []string{"v2/team/model/blobs/uploads/" + session}, f.handleUploadPut),
+		uploadStep(route(routeUploadStart, http.MethodPost, "/v2/{namespace}/{model}/blobs/uploads/", formats.Upload, deploy,
+			matchUploadStart, []string{"v2/team/model/blobs/uploads/"}, f.handleUploadStart)),
+		uploadStep(route(routeUploadPatch, http.MethodPatch, "/v2/{namespace}/{model}/blobs/uploads/{session}", formats.Upload, deploy,
+			matchUploadSession, []string{"v2/team/model/blobs/uploads/" + session}, f.handleUploadPatch)),
+		uploadStep(route(routeUploadPut, http.MethodPut, "/v2/{namespace}/{model}/blobs/uploads/{session}", formats.Upload, deploy,
+			matchUploadSession, []string{"v2/team/model/blobs/uploads/" + session}, f.handleUploadPut)),
 	}
+}
+
+// uploadStep marks a route whose request publishes nothing by itself ([formats.Route.UploadStep], usage-and-limits.md R-LIM-005).
+func uploadStep(r formats.Route) formats.Route {
+	r.UploadStep = true
+	return r
 }
 
 // named folds the name of the path before the handler runs (R-OLL-002, Q-OLL-3): the handlers decide and store on the name in lower

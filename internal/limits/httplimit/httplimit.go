@@ -56,18 +56,6 @@ func contentDownload(r *http.Request) bool {
 // TokenPath is the registry's token service, which authenticates its own credential (R-LIM-003).
 const TokenPath = "/v2/_token" //nolint:gosec // G101: a path, not a credential
 
-// UploadStep reports whether a path is a step of a blob's upload on a registry path (R-LIM-005): below /v2/, the start
-// …/blobs/uploads/ or a session …/blobs/uploads/<session>. A blob is published by the manifest that names it, so its steps are no
-// publish; the manifest's PUT is. p is the escaped path, as the registry's routes read it: an escape in the last segments makes it
-// no step.
-func UploadStep(p string) bool {
-	if !strings.HasPrefix(p, "/v2/") {
-		return false
-	}
-	i := strings.LastIndexByte(p, '/')
-	return strings.HasSuffix(p[:i+1], "/blobs/uploads/")
-}
-
 // EndpointClass is what the class of an endpoint (endpoints.md R-EP-015) took for a request it admitted. The stage of the class
 // keeps it in the request's context for what comes after it: stage 7 gives the take back when it refuses the request, and the
 // registry's token service, which authenticates its caller itself, moves it to that caller.

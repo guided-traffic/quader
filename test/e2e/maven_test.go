@@ -545,7 +545,7 @@ func TestR_MVN_026_MavenAndGradle(t *testing.T) {
 		d := mid.since(t, before)
 		t.Logf("Quader answered %v to the deploy", d)
 		// The JAR and the POM, each with its .sha1 and .md5, and the artifact's document with its checksum files.
-		if d.of("maven.put", "PUT", "2") < 6 || d.of("maven.put", "PUT", "4") != 0 {
+		if d.of("maven.put", "PUT", "2") < 2 || d.of("maven.step.put", "PUT", "2") < 4 || d.of("", "PUT", "4") != 0 {
 			t.Errorf("Quader answered %v to the deploy, want every PUT answered 2xx", d)
 		}
 		e.holds(t, "org/e2e/app/1.0/app-1.0.jar", jar)
@@ -686,7 +686,7 @@ tasks.register('resolved') {
 		mid := mvServedNow(t)
 		d := mid.since(t, before)
 		t.Logf("Quader answered %v to gradle publish", d)
-		if d.of("maven.put", "PUT", "2") < 3 || d.of("maven.put", "PUT", "4") != 0 {
+		if d.of("maven.put", "PUT", "2") < 3 || d.of("", "PUT", "4") != 0 {
 			t.Errorf("Quader answered %v to gradle publish, want every PUT answered 2xx:\n%s", d, tailLines(out, 20))
 		}
 		// What Gradle built is what the deploy target holds: the module file, the POM and the JAR.

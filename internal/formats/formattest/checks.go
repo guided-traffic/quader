@@ -1339,6 +1339,9 @@ func (r *run) revision() {
 				}
 				continue
 			}
+			if rt.UploadStep {
+				r.failf("route %q is marked as a step of an upload and is not listed in NoRevision: a step changes no package row (Q-LIM-34980)", rt.Name)
+			}
 			if !covered[rt.Name] {
 				r.failf("route %q (%s) has no change case and is not listed in NoRevision", rt.Name, rt.Kind)
 			}

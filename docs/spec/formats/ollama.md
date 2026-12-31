@@ -2109,5 +2109,5 @@ second whatever `Retry-After` says [V-code `transfer/transfer.go`, 2026-12-20], 
 with what is stored. What makes it real: more than about 2,000 layers that arrive faster than a hundred a second for 20 s, a pull without a
 credential faster than 25 layers a second, or a pull right after a push by the same caller, since both count in one window of 20 s.
 Measured on 2026-12-26 with tiny layers under Standard: a push of 1,531, its second run and a pull of them by another person finish; the
-pull right after the push by the same person got a `429` after 2,929 requests. `package_write` counts no blob upload
-([Q-LIM-4170](../usage-and-limits.md#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload)).
+pull right after the push by the same person got a `429` after 2,929 requests. `package_write` counts no blob upload,
+on a bound host and below `/api/ollama/` alike ([Q-LIM-34980](../usage-and-limits.md#q-lim-34980--the-route-says-that-it-is-a-step-of-an-upload-not-the-path)).

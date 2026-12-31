@@ -67,6 +67,9 @@ type RateLimitOptions struct {
 	// its route, at no more cost than a decision in memory: [ChallengedByLevels]. The download limits do not charge such a
 	// request (Q-API-290). Nil charges every package request without a credential.
 	Challenged func(r *http.Request) bool
+	// UploadStep reports whether the request reaches a route that is a step of an upload ([dispatch.Dispatcher.UploadStepRoute]):
+	// package_write does not count it (R-LIM-005). Nil counts every unsafe request but the registry's token request.
+	UploadStep func(r *http.Request) bool
 	// Limits is the engine of the download limits, which every role wires; nil (a test of the management API's classes alone)
 	// limits nothing on the protocol paths.
 	Limits *limits.Engine
@@ -284,7 +287,7 @@ func (s protocolStage) serve(w http.ResponseWriter, r *http.Request, next http.H
 	admin := s.o.IsAdministrator != nil && s.o.IsAdministrator(r)
 	caller := httplimit.CallerOf(r, p, admin)
 	subject, _ := limits.SubjectOf(caller)
-	name := packageClass(r, s.o.Limits.Mode())
+	name := packageClass(r, s.o.Limits.Mode(), s.o.UploadStep)
 	if s.classesOff {
 		name = ""
 	}
@@ -347,11 +350,12 @@ func (s protocolStage) serve(w http.ResponseWriter, r *http.Request, next http.H
 
 // packageClass is the class of R-API-016 in force for a protocol request: package_write for an unsafe method in enforce until
 // the upload figures exist (Q-LIM-27); none in audit, which refuses and slows nothing on a protocol path (Q-LIM-4), and none
-// for a safe method, which the figures count. The class counts what publishes, so a step of a blob's upload on a registry path and
-// the registry's token request are in none either: the manifest's PUT is the publish, and the figures count every one of them.
-func packageClass(r *http.Request, mode limits.Mode) string {
+// for a safe method, which the figures count. The class counts what publishes, so a request whose route is a step of an upload and
+// the registry's token request are in none either (Q-LIM-34980): the figures count every one of them. step says which request is one;
+// nil says none.
+func packageClass(r *http.Request, mode limits.Mode, step func(*http.Request) bool) string {
 	safe := r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions
-	if mode != limits.ModeEnforce || safe || r.URL.Path == httplimit.TokenPath || httplimit.UploadStep(r.URL.EscapedPath()) {
+	if mode != limits.ModeEnforce || safe || r.URL.Path == httplimit.TokenPath || (step != nil && step(r)) {
 		return ""
 	}
 	return LimiterPackageWrite

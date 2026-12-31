@@ -86,6 +86,8 @@ type Dispatcher struct {
 	xetted map[string]bool
 	// uploadGranted holds the IDs of the formats with a route that declares the upload grant ([Dispatcher.UploadGrantRoute]).
 	uploadGranted map[string]bool
+	// stepped holds the IDs of the formats with a route that is a step of an upload ([Dispatcher.UploadStepRoute]).
+	stepped map[string]bool
 	// constant holds the IDs of the formats with a route that declares a constant answer ([Dispatcher.ConstantRoute]).
 	constant map[string]bool
 	// queryCredential maps the ID of each format that declares the query parameter of a credential to it
@@ -125,7 +127,7 @@ func New(o Options) (*Dispatcher, error) {
 		o: o, formats: map[string]formats.Format{}, keyed: map[string]bool{}, schemed: map[string]bool{}, hubbed: map[string]bool{},
 		bound: map[string]formats.Format{}, granted: map[string]bool{}, xetted: map[string]bool{}, uploadGranted: map[string]bool{},
 		registries: map[string]formats.Format{}, files: map[string]formats.Format{}, matrixed: map[string]bool{}, constant: map[string]bool{},
-		queryCredential: map[string]string{},
+		queryCredential: map[string]string{}, stepped: map[string]bool{},
 	}
 	for _, f := range o.Formats() {
 		for _, p := range f.Descriptor().BoundPaths {
@@ -155,6 +157,7 @@ func New(o Options) (*Dispatcher, error) {
 		d.granted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.DownloadGrant })
 		d.xetted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.XetToken })
 		d.uploadGranted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.UploadGrant })
+		d.stepped[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.UploadStep })
 		d.constant[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.Constant != nil })
 		d.matrixed[id] = f.Descriptor().MatrixParameters
 		if p := f.Descriptor().QueryCredential; p != "" {
@@ -261,6 +264,22 @@ func (d *Dispatcher) UploadGrantRoute(r *http.Request) bool {
 	}
 	route := d.matchedRoute(r, d.uploadGranted)
 	return route != nil && route.UploadGrant
+}
+
+// UploadStepRoute reports whether the request reaches a route that declares [formats.Route.UploadStep] (usage-and-limits.md R-LIM-005):
+// a step of an upload, which publishes nothing by itself. The class of publishes, which runs before the dispatcher, asks it with the same
+// match as [Dispatcher.APIKeyRoute], and below /v2/ with the registry root's (registryMatch), so that a step is one on whatever address
+// the format serves it. A request that reaches no route is no step. A format without such a route costs a map lookup.
+func (d *Dispatcher) UploadStepRoute(r *http.Request) bool {
+	if strings.HasPrefix(r.URL.EscapedPath(), "/v2/") {
+		if !servedHere(r) {
+			return false
+		}
+		m, err := d.registryMatch(r)
+		return err == nil && m.route != nil && m.route.UploadStep
+	}
+	route := d.matchedRoute(r, d.stepped)
+	return route != nil && route.UploadStep
 }
 
 // ConstantRoute reports whether the request reaches a route that declares a constant answer ([formats.Route.Constant], Q-ARCH-1500,

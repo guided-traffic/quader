@@ -11656,3 +11656,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formatdata/rpm` | `TestR_RPM_016_APackageWithoutARowIsCounted`: a table over two checksum types and a deep path | below 0.01 s | three documents of 1 KB | none measurable |
 
 No integration and no end-to-end case, and nothing for another format.
+
+## 692. What the mark of an upload's step adds (SRF-WRITECLASSFORMATS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_LIM_005_TheClassOfWritesCountsPublishes`: the class of every route's examples, through the dispatcher | about 0.1 s | none | none measurable |
+| Unit, `internal/formats` | `TestR_LIM_005_RegisterTakesTheMarkOfAnUploadStepOnAWriteAlone`: a table of seven routes | below 0.01 s | none | none measurable |
+| Unit, `internal/formats/formattest` | Kit check 9 on a publish that carries the mark | below 0.01 s | none | none measurable |
+
+No integration and no end-to-end case. A further format is asked by the first test through its own route table.

@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -77,6 +78,19 @@ func (f patternsAsWritten) Descriptor() formats.Descriptor {
 	d := f.Format.Descriptor()
 	d.Names = namesOnly{d.Names}
 	return d
+}
+
+// marksAPublish is the test format whose publish says that it is a step of an upload.
+type marksAPublish struct{ testformat.Format }
+
+func (f marksAPublish) Routes() []formats.Route {
+	routes := slices.Clone(f.Format.Routes())
+	for i := range routes {
+		if routes[i].Name == "tf.tarball.put" {
+			routes[i].UploadStep = true
+		}
+	}
+	return routes
 }
 
 type namesOnly struct{ catalog.Names }
@@ -563,6 +577,12 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 		fx2.NoRevision = map[string]string{"tf.tag.put": "the tag is a row of the format's own table"}
 		if got := checkMessages(testformat.New(), fx2, formattest.CheckRevision); got != "" {
 			t.Fatalf("got %q", got)
+		}
+	})
+	t.Run("R-LIM-005 check 9: a route that changes package rows and is marked as a step of an upload fails", func(t *testing.T) {
+		got := checkMessages(marksAPublish{testformat.New()}, fx, formattest.CheckRevision)
+		if want := `route "tf.tarball.put" is marked as a step of an upload and is not listed in NoRevision`; !strings.Contains(got, want) {
+			t.Fatalf("got %q, want %q", got, want)
 		}
 	})
 	t.Run("R-ARCH-010 check 10: a name the format rejects and a spelling that normalizes differently fail", func(t *testing.T) {

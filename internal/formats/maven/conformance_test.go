@@ -94,6 +94,9 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Name: "the archetype catalogue of a repository without an archetype", Path: "archetype-catalog.xml", Seed: held, Status: http.StatusNotFound},
 			{Name: "the document of an artifact the repository does not hold", Path: "org/acme/none/maven-metadata.xml", Seed: held, Status: http.StatusNotFound},
 		},
+		NoRevision: map[string]string{
+			routeStepPut: "a checksum file is declared on its file and a client's maven-metadata.xml is discarded: neither changes what a document lists",
+		},
 		Changes: []formattest.ChangeCase{
 			{Name: "a first version's JAR (OnCommit)", Package: lib, Do: do(deployed(jar, jarOf("1.0")))},
 			{Name: "a version's POM after its JAR (OnCommit)", Package: lib, Seed: deployed(jar, jarOf("1.0")), Do: do(deployed(pom, pomOf("org.acme", "lib", "1.0")))},

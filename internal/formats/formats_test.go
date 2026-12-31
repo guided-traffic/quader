@@ -754,6 +754,38 @@ func TestR_HF_028_RegisterTakesTheUploadGrantOnlyOnAWrite(t *testing.T) {
 	})
 }
 
+// TestR_LIM_005_RegisterTakesTheMarkOfAnUploadStepOnAWriteAlone: a route is marked as a step of an upload only as a PUT, POST, PATCH or
+// DELETE of the kind Upload with the action deploy, so that no publish, delete or change of rows leaves the class of publishes by its declaration.
+// Unit tier, microseconds, no data.
+func TestR_LIM_005_RegisterTakesTheMarkOfAnUploadStepOnAWriteAlone(t *testing.T) {
+	for name, c := range map[string]struct {
+		method string
+		kind   RouteKind
+		action Action
+		ok     bool
+	}{
+		"a PUT that deploys":          {http.MethodPut, Upload, ActionDeploy, true},
+		"a DELETE of an open session": {http.MethodDelete, Upload, ActionDeploy, true},
+		"a POST that checks":          {http.MethodPost, Upload, ActionRead, false},
+		"a GET":                       {http.MethodGet, Upload, ActionDeploy, false},
+		"a HEAD":                      {http.MethodHead, Upload, ActionDeploy, false},
+		"a DELETE of what is stored":  {http.MethodDelete, Delete, ActionDelete, false},
+		"a POST of the kind Admin":    {http.MethodPost, Admin, ActionDeploy, false},
+	} {
+		t.Run("R-LIM-005 "+name, func(t *testing.T) {
+			d := valid("probe-step")
+			d.ProtocolBasePath = "/api/probe-step/{project}/{key}/"
+			r := route("object.step", c.method, "/{name}", "a")
+			r.Kind, r.Action, r.UploadStep = c.kind, c.action, true
+			// The check itself as well: Validate refuses a HEAD route whatever it is marked with.
+			err, valid := checkUploadStep(d, &r), Validate(fake{d: d, routes: []Route{r}})
+			if c.ok != (err == nil) || c.ok != (valid == nil) || (!c.ok && !strings.Contains(err.Error(), "step of an upload")) {
+				t.Fatalf("the check says %v, Validate %v", err, valid)
+			}
+		})
+	}
+}
+
 // TestR_HF_029_RegisterTakesTheXetTokenOnAGetOrPostAlone: a route declares the Xet token only as a GET or POST - the CAS routes read and
 // send - and not in the format of the registry root, whose routes below /v2/ refuse a Xet token (ADR-486). Unit tier, microseconds, no
 // data.

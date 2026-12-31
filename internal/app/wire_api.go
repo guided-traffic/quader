@@ -89,7 +89,7 @@ func (a *App) wireLimits(ctx context.Context, in infra, dla downloadLimitsArea) 
 
 // wireAPI is the api area: the CORS and header stage, the request limits, the bound of a synchronous handler and the compression of
 // its answer, which form the chain's stage 7 (R-API-016, R-API-017, R-API-018).
-func (a *App) wireAPI(_ context.Context, lim limitsArea, az authzArea, dl downloadLimitsArea) (apiArea, error) {
+func (a *App) wireAPI(_ context.Context, lim limitsArea, az authzArea, dl downloadLimitsArea, fh formatHostArea) (apiArea, error) {
 	if err := requireInputs(AreaAPI, given("limiter set", lim.set), given("authorizer", az.engine)); err != nil {
 		return apiArea{}, err
 	}
@@ -111,10 +111,15 @@ func (a *App) wireAPI(_ context.Context, lim limitsArea, az authzArea, dl downlo
 		}
 		return idx
 	}
+	// The dispatcher says which route is a step of an upload (R-LIM-005); a role without it serves no package protocol.
+	var uploadStep func(*http.Request) bool
+	if fh.disp != nil {
+		uploadStep = fh.disp.UploadStepRoute
+	}
 	limit, err := v1.NewRateLimit(v1.RateLimitOptions{
 		Config: cfg.RateLimits, Limiters: lim.set, IsAdmin: isAdmin, Registry: a.tele.metrics.Registry(),
 		Challenged: v1.ChallengedByLevels(levels, v1.MatrixFormat), Limits: dl.engine, IsAdministrator: a.isAdministrator(az),
-		Repo: a.limitsRepo,
+		Repo: a.limitsRepo, UploadStep: uploadStep,
 	})
 	if err != nil {
 		return apiArea{}, err

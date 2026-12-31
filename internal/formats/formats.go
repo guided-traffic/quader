@@ -115,7 +115,8 @@ import (
 // Version 41 is the kind of a read decision (architecture.md Q-ARCH-140600): [Host.Authorize] asks a read as an artifact when its target is
 // a path the format's Classify gives as Content, whatever the kind of the route, unless the route declares [Route.ContentAsDocument].
 // Version 42 is what a removal asks of the package writer (formats/rpm.md Q-RPM-70720): [PackageWriter.KeepVersion] says whether a version
-// one of whose files was removed still holds a file, and gives it a lead where it lost its own.
+// one of whose files was removed still holds a file, and gives it a lead where it lost its own. The same version marks the steps of an
+// upload (usage-and-limits.md Q-LIM-34980): [Route.UploadStep] says that a route's request publishes nothing by itself.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
 const ContractVersion = 42
 
@@ -1332,7 +1333,7 @@ func checkAdapter(id ID, class string, listed, present bool) error {
 // checkRoutes is the ambiguity check of R-ARCH-010 (kit check 1) and the rules
 // that make a route table servable.
 // routeChecks are the checks of one route that checkRoutes runs in order, each on its own declaration.
-var routeChecks = []func(Descriptor, *Route) error{checkDownloadGrant, checkUploadGrant, checkFilesRoute, checkConstant, checkCoarseCheckExceptions, checkContentAsDocument}
+var routeChecks = []func(Descriptor, *Route) error{checkDownloadGrant, checkUploadGrant, checkUploadStep, checkFilesRoute, checkConstant, checkCoarseCheckExceptions, checkContentAsDocument}
 
 func checkRoutes(f Format, d Descriptor) error {
 	routes := f.Routes()
@@ -1457,7 +1458,7 @@ func checkConstant(d Descriptor, r *Route) error {
 	case r.Handler != nil:
 		return fail("has a handler: the core writes the answer")
 	case r.APIKey || r.AuthScheme != AuthSchemeNone || r.HubTokenSpelling || r.DownloadGrant || r.RegistryTokenGrant ||
-		r.DownloadGrantTTL != 0 || r.XetToken || r.UploadGrant:
+		r.DownloadGrantTTL != 0 || r.XetToken || r.UploadGrant || r.UploadStep:
 		return fail("declares a credential or a grant, which the authentication stage never reads on it")
 	case r.Identity || r.AnswersAnonymous || r.Wiki || r.ClientDigest.Checks || r.ContentAsDocument.Declared():
 		return fail("declares a decision of its own, which it never reaches")
@@ -1606,6 +1607,18 @@ func checkUploadGrant(d Descriptor, r *Route) error {
 		return fmt.Errorf("%q: route %q declares the upload grant in a format of the registry root (ADR-486)", d.ID, r.Name)
 	}
 	return nil
+}
+
+// checkUploadStep holds the mark of an upload's step (Route.UploadStep, usage-and-limits.md Q-LIM-34980) to a route that can be one: a
+// PUT, POST, PATCH or DELETE of the kind Upload with the action deploy. A delete or a change of rows is an act of its own, and a safe method
+// is in no class. Kit check 9 refuses the mark on a route that changes package rows.
+func checkUploadStep(d Descriptor, r *Route) error {
+	writes := slices.Contains([]string{http.MethodPut, http.MethodPost, http.MethodPatch, http.MethodDelete}, r.Method)
+	if !r.UploadStep || (writes && r.Kind == Upload && r.Action == ActionDeploy) {
+		return nil
+	}
+	return fmt.Errorf("%q: route %q (%s %s, action %s) is marked as a step of an upload, which only a PUT, POST, PATCH or DELETE of the kind upload with the action deploy can be (Q-LIM-34980)",
+		d.ID, r.Name, r.Method, r.Kind, r.Action)
 }
 
 func classesOverlap(a, b *Route) bool {

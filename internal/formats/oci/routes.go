@@ -196,16 +196,16 @@ func (f *Format) buildRoutes() []formats.Route {
 		route(routeBlobDelete, http.MethodDelete, "/{name...}/blobs/{digest}", formats.Delete, del,
 			matchBlob, []string{"app/blobs/" + dgst}, f.handleDeleteBlob),
 
-		route(routeUploadStart, http.MethodPost, "/{name...}/blobs/uploads/", formats.Upload, deploy,
-			matchUploadStart, []string{"app/blobs/uploads/", "team/app/blobs/uploads/"}, f.handleUploadStart),
+		uploadStep(route(routeUploadStart, http.MethodPost, "/{name...}/blobs/uploads/", formats.Upload, deploy,
+			matchUploadStart, []string{"app/blobs/uploads/", "team/app/blobs/uploads/"}, f.handleUploadStart)),
 		route(routeUploadStatus, http.MethodGet, "/{name...}/blobs/uploads/{session}", formats.Upload, deploy,
 			matchUploadSession, []string{"app/blobs/uploads/0e4b8d38-39a4-4d3e-9c1e-5a0d0f6c2a11"}, f.handleUploadStatus),
-		route(routeUploadPatch, http.MethodPatch, "/{name...}/blobs/uploads/{session}", formats.Upload, deploy,
-			matchUploadSession, []string{"app/blobs/uploads/0e4b8d38-39a4-4d3e-9c1e-5a0d0f6c2a11"}, f.handleUploadPatch),
-		route(routeUploadPut, http.MethodPut, "/{name...}/blobs/uploads/{session}", formats.Upload, deploy,
-			matchUploadSession, []string{"app/blobs/uploads/0e4b8d38-39a4-4d3e-9c1e-5a0d0f6c2a11"}, f.handleUploadPut),
-		route(routeUploadCancel, http.MethodDelete, "/{name...}/blobs/uploads/{session}", formats.Upload, deploy,
-			matchUploadSession, []string{"app/blobs/uploads/0e4b8d38-39a4-4d3e-9c1e-5a0d0f6c2a11"}, f.handleUploadCancel),
+		uploadStep(route(routeUploadPatch, http.MethodPatch, "/{name...}/blobs/uploads/{session}", formats.Upload, deploy,
+			matchUploadSession, []string{"app/blobs/uploads/0e4b8d38-39a4-4d3e-9c1e-5a0d0f6c2a11"}, f.handleUploadPatch)),
+		uploadStep(route(routeUploadPut, http.MethodPut, "/{name...}/blobs/uploads/{session}", formats.Upload, deploy,
+			matchUploadSession, []string{"app/blobs/uploads/0e4b8d38-39a4-4d3e-9c1e-5a0d0f6c2a11"}, f.handleUploadPut)),
+		uploadStep(route(routeUploadCancel, http.MethodDelete, "/{name...}/blobs/uploads/{session}", formats.Upload, deploy,
+			matchUploadSession, []string{"app/blobs/uploads/0e4b8d38-39a4-4d3e-9c1e-5a0d0f6c2a11"}, f.handleUploadCancel)),
 
 		route(routeTagsList, http.MethodGet, "/{name...}/tags/list", formats.Metadata, read,
 			matchTagsList, []string{"app/tags/list", "team/app/tags/list"}, f.handleTagsList),
@@ -217,6 +217,12 @@ func (f *Format) buildRoutes() []formats.Route {
 // readsAsDocument declares that the route reads content as a document, with the decision that allows it (Q-ARCH-140600).
 func readsAsDocument(r formats.Route, what, decided string) formats.Route {
 	r.ContentAsDocument = formats.ContentAsDocument{What: what, Decided: decided}
+	return r
+}
+
+// uploadStep marks a route whose request publishes nothing by itself ([formats.Route.UploadStep], usage-and-limits.md R-LIM-005).
+func uploadStep(r formats.Route) formats.Route {
+	r.UploadStep = true
 	return r
 }
 

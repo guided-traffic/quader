@@ -1,21 +1,24 @@
 package v1
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/api/dispatch"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/oci"
-	"github.com/guided-traffic/quader/internal/formats/ollama"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/limits/httplimit"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // R-API-016, R-EP-015, R-LIM-001: the class and the bucket every credential kind lands in, per route family: the management API's
@@ -133,48 +136,110 @@ func TestR_API_016_EveryCredentialKindLandsInItsClass(t *testing.T) {
 	}
 }
 
-// R-LIM-005, R-API-016: package_write counts what publishes. On the registry paths neither the token request nor a step of a blob's
-// upload is in it, whatever its method, on the default host and on a bound one; every other unsafe route of the two formats served
-// there is, and so is another format's publish. The routes are the formats' own tables, so a new step of an upload is asked here.
-// Unit tier, microseconds, no data.
+// boundRepos holds one repository of each format whose routes a bound host serves below /v2/.
+type boundRepos struct{ repository.Reader }
+
+func (boundRepos) ByName(_ context.Context, name qname.Repo) (repository.Repository, error) {
+	return repository.Repository{ID: "1", Name: name, Class: repository.Local, Format: strings.TrimSuffix(name.Key, "-local")}, nil
+}
+
+type (
+	noHost    struct{ formats.Host }
+	noDecider struct{ authz.Decider }
+)
+
+// R-LIM-005, R-API-016: package_write counts what publishes. The dispatcher tells the class which route a request reaches, and a route
+// that is a step of an upload is in no class, on whatever address it is served; neither is the registry's token request. The manifest,
+// the commit and a file are publishes, what a client asks for many files at once is counted with them, and so is every unsafe request that
+// reaches no such route. Unit tier, milliseconds, no data.
 func TestR_LIM_005_TheClassOfWritesCountsPublishes(t *testing.T) {
-	class := func(method, path string) string {
-		return packageClass(httptest.NewRequest(method, path, nil), limits.ModeEnforce)
+	disp, err := dispatch.New(dispatch.Options{Host: noHost{}, Decider: noDecider{}, Repos: boundRepos{}})
+	if err != nil {
+		t.Fatal(err)
 	}
-	steps, publishes := 0, 0
-	for _, f := range []struct {
-		format formats.Format
-		base   string
-	}{{oci.New(), "/v2/web/docker-local/"}, {oci.New(), "/v2/"}, {ollama.New(), "/"}} {
-		for _, rt := range f.format.Routes() {
-			for _, ex := range rt.Examples {
-				want := LimiterPackageWrite
-				switch {
-				case rt.Method == http.MethodGet || rt.Method == http.MethodHead:
-					want = ""
-				case strings.Contains(rt.Template, "/blobs/uploads/"):
-					want = ""
-					steps++
-				default:
-					publishes++
-				}
-				if got := class(rt.Method, f.base+ex); got != want {
-					t.Errorf("%s %s%s (%s) is in the class %q, want %q", rt.Method, f.base, ex, rt.Name, got, want)
-				}
-			}
+	class := func(method, path, bound string) string {
+		r := httptest.NewRequest(method, path, nil)
+		if bound != "" {
+			r = r.WithContext(httpserver.WithResolved(r.Context(), httpserver.RequestInfo{RootRepository: qname.Repo{Project: "web", Key: bound}}))
+		}
+		return packageClass(r, limits.ModeEnforce, disp.UploadStepRoute)
+	}
+	const (
+		session = "0e4b8d38-39a4-4d3e-9c1e-5a0d0f6c2a11"
+		write   = LimiterPackageWrite
+		jar     = "/api/maven/web/maven-local/org/acme/lib/1.0/lib-1.0.jar"
+		hub     = "/api/huggingface/web/hf-local/"
+		ollama  = "/api/ollama/web/ollama-local/v2/team/model/"
+	)
+	object := "acme/tiny.git/info/lfs/objects/" + strings.Repeat("ab", 32)
+	for _, tc := range []struct{ name, method, path, bound, want string }{
+		{"an image's upload starts", "POST", "/v2/web/oci-local/app/blobs/uploads/", "", ""},
+		{"an image's part", "PATCH", "/v2/web/oci-local/app/blobs/uploads/" + session, "", ""},
+		{"an image's upload ends", "PUT", "/v2/web/oci-local/app/blobs/uploads/" + session, "", ""},
+		{"an image's upload is cancelled", "DELETE", "/v2/web/oci-local/app/blobs/uploads/" + session, "", ""},
+		{"an image's upload on a bound host", "POST", "/v2/app/blobs/uploads/", "oci-local", ""},
+		{"an image's manifest", "PUT", "/v2/web/oci-local/app/manifests/1", "", write},
+		{"an image's manifest on a bound host", "PUT", "/v2/app/manifests/1", "oci-local", write},
+		{"a reference that spells an upload", "PUT", "/v2/web/oci-local/app/manifests/a%2Fblobs%2Fuploads%2Fb", "", write},
+		{"the token request", "POST", "/v2/_token", "", ""},
+
+		{"an Ollama upload starts", "POST", ollama + "blobs/uploads/", "", ""},
+		{"an Ollama part", "PATCH", ollama + "blobs/uploads/" + session, "", ""},
+		{"an Ollama upload ends", "PUT", ollama + "blobs/uploads/" + session, "", ""},
+		{"an Ollama manifest", "PUT", ollama + "manifests/1b", "", write},
+		{"an Ollama upload on a bound host", "POST", "/v2/team/model/blobs/uploads/", "ollama-local", ""},
+		{"an Ollama manifest on a bound host", "PUT", "/v2/team/model/manifests/1b", "ollama-local", write},
+
+		{"a model's preupload", "POST", hub + "api/models/acme/tiny/preupload/main", "", write},
+		{"a model's LFS batch", "POST", hub + "acme/tiny.git/info/lfs/objects/batch", "", write},
+		{"a model's file", "PUT", hub + object + "/64", "", ""},
+		{"a model's file is complete", "POST", hub + object + "/10485760", "", ""},
+		{"a model's file is verified", "POST", hub + object + "/64/verify", "", ""},
+		{"a model's xorb", "POST", hub + "api/xet/write/acme/tiny/" + strings.Repeat("ab", 32) + "/v1/xorbs/default/" + strings.Repeat("ab", 32), "", ""},
+		{"a model's card is checked", "POST", hub + "api/validate-yaml", "", write},
+		{"a dataset's file", "PUT", hub + "datasets/" + object + "/64", "", ""},
+		{"a dataset's preupload", "POST", hub + "api/datasets/acme/tiny/preupload/main", "", write},
+		{"a model's commit", "POST", hub + "api/models/acme/tiny/commit/main", "", write},
+		{"a dataset's commit", "POST", hub + "api/datasets/acme/tiny/commit/main", "", write},
+		{"a model repository", "POST", hub + "api/repos/create", "", write},
+		{"a branch", "POST", hub + "api/models/acme/tiny/branch/dev", "", write},
+		{"a tag", "POST", hub + "api/models/acme/tiny/tag/main", "", write},
+
+		{"a Maven file", "PUT", jar, "", write},
+		{"a Maven signature", "PUT", jar + ".asc", "", write},
+		{"a Maven checksum", "PUT", jar + ".sha1", "", ""},
+		{"a Maven signature's checksum", "PUT", jar + ".asc.md5", "", ""},
+		{"a snapshot's checksum", "PUT", "/api/maven/web/maven-local/org/acme/lib/4.3-SNAPSHOT/lib-4.3-SNAPSHOT.jar.sha1", "", ""},
+		{"a Maven document", "PUT", "/api/maven/web/maven-local/org/acme/lib/maven-metadata.xml", "", ""},
+		{"a Maven document's checksum", "PUT", "/api/maven/web/maven-local/org/acme/lib/maven-metadata.xml.sha1", "", ""},
+		{"a checksum of no file of the layout", "PUT", "/api/maven/web/maven-local/readme.txt.sha1", "", write},
+
+		{"an npm publish", "PUT", "/api/npm/web/npm-local/left-pad", "", write},
+		{"a raw file", "PUT", "/files/web/generic-local/blobs/uploads/a.bin", "", write},
+		{"a path of no route", "PUT", "/api/ollama/web/ollama-local/nothing", "", write},
+		{"a read", "GET", "/v2/web/oci-local/app/blobs/uploads/" + session, "", ""},
+	} {
+		if got := class(tc.method, tc.path, tc.bound); got != tc.want {
+			t.Errorf("%s: %s %s is in the class %q, want %q", tc.name, tc.method, tc.path, got, tc.want)
 		}
 	}
-	if steps == 0 || publishes == 0 {
-		t.Fatalf("the route tables gave %d steps of an upload and %d other writes", steps, publishes)
-	}
-	for _, tc := range []struct{ method, path, want string }{
-		{"POST", "/v2/_token", ""},
-		{"PUT", "/api/npm/web/npm-local/left-pad", LimiterPackageWrite},
-		{"PUT", "/files/web/generic-local/blobs/uploads/a.bin", LimiterPackageWrite},
-		{"PUT", "/v2/web/docker-local/app/manifests/a%2Fblobs%2Fuploads%2Fb", LimiterPackageWrite},
-	} {
-		if got := class(tc.method, tc.path); got != tc.want {
-			t.Errorf("%s %s is in the class %q, want %q", tc.method, tc.path, got, tc.want)
+	// Every route of every format, so that a further format's mark is asked here without a row of its own.
+	for _, f := range formats.List() {
+		id := string(f.Descriptor().ID)
+		base := "/api/" + id + "/web/" + id + "-local/"
+		if f.Descriptor().RegistryRoot {
+			base = "/v2/web/" + id + "-local/"
+		}
+		for _, rt := range f.Routes() {
+			for _, ex := range rt.Examples {
+				want := LimiterPackageWrite
+				if rt.Method == http.MethodGet || rt.UploadStep {
+					want = ""
+				}
+				if got := class(rt.Method, base+ex, ""); got != want {
+					t.Errorf("%s %s%s (%s) is in the class %q, want %q", rt.Method, base, ex, rt.Name, got, want)
+				}
+			}
 		}
 	}
 }

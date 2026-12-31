@@ -111,7 +111,7 @@ func TestR_MVN_031_Sbt(t *testing.T) {
 				t.Errorf("publish %d did not run sbt %s:\n%s", i+1, sbtPin, tailLines(out, 30))
 			}
 			// The POM, the JAR, the sources and the javadoc JAR, each with its .sha1 and .md5; Ivy's first PUT carries no credential.
-			if d.of("maven.put", "PUT", "2") != 12 || d.of("maven.put", "PUT", "401") != 1 || d.of("", "PUT", "4") != 1 {
+			if d.of("maven.put", "PUT", "2") != 4 || d.of("maven.step.put", "PUT", "2") != 8 || d.of("", "PUT", "401") != 1 || d.of("", "PUT", "4") != 1 {
 				t.Errorf("Quader answered %v to publish %d, want twelve PUTs answered 2xx after one 401", d, i+1)
 			}
 			builds[i].stamp, builds[i].number = e.newestBuild(t, sbtDir)

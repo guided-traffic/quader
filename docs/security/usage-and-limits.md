@@ -246,14 +246,19 @@ key blocked in `enforce` shortly before an administrator switched to `audit`. Do
 `would_limit` and refuses nothing (R-LIM-026), and the overview shows the block as active until its end. What makes it real: a switch
 back to `enforce` within the block time refuses the key again for the rest of it, without a new refused request.
 
-### H-5099 · A registry's blob uploads have no figure of their own
+### H-5099 · The steps of an upload have no figure of their own
 
-Component: the class `package_write`, which counts a push by its manifest
-([Q-LIM-4170](../spec/usage-and-limits.md#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload)),
-and the upload figures, which are Later. Subject: a caller with `deploy` on an OCI or Ollama repository. Live. The steps of a blob's upload
-are bounded by the caller's request figures, by its share of a replica's spool (`storage.spool.max_principal_percent`), by the bytes its
-open sessions stage (`storage.uploads.max_staged_bytes`), and by a project's storage quota where one is set. What makes it real: an
-installation that wants a caller's uploads held tighter than its downloads; a rule with smaller request figures holds both.
+Component: the class `package_write`, which counts a push by its manifest, a model by its commit, its preuploads, its LFS batches and its
+card's check, and a Maven file without its checksums
+([Q-LIM-34980](../spec/usage-and-limits.md#q-lim-34980--the-route-says-that-it-is-a-step-of-an-upload-not-the-path)),
+and the upload figures, which are Later. Subject: a caller with `deploy` on an OCI, Ollama, Hugging Face or Maven repository. Live. The steps
+of an upload are bounded by the caller's request figures, by its share of a replica's spool (`storage.spool.max_principal_percent`), by
+the bytes its open sessions stage (`storage.uploads.max_staged_bytes`), and by a project's storage quota where one is set. A step that
+carries no bytes of a file is bounded in the request alone: a Maven document is read to 4 MiB and not kept, and a caller's checksum files
+that wait for their file are at most 10,000 in a repository. How often such a request comes is held by the request figures, and by nothing for
+an administrator, whose figures are unlimited. A blob that an OCI or Ollama upload ends, mounts or links is stored and readable by its
+digest before a manifest names it. What makes it real: an installation that wants a caller's uploads held tighter than its downloads; a
+rule with smaller request figures holds both.
 
 ### H-2286 · Without Valkey a Bastion's budgets hold per replica, and a restart forgets them
 

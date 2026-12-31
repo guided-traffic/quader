@@ -146,17 +146,20 @@ func (f Format) l3Routes() []formats.Route {
 			Examples: []string{"acme/tiny.git/info/lfs/objects/" + exampleSHA256 + "/2048", "acme/tiny.git/info/lfs/objects/" + exampleSHA256 + "/10485760/2"},
 			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.lfsObject, Match: matchLFS(""),
 			UploadGrant: true,
+			UploadStep:  true,
 		},
 		{
 			Name: RouteLFSComplete, Method: http.MethodPost, Template: "/{org}/{name}.git/info/lfs/objects/{oid}/{size}",
 			Examples: []string{"acme/tiny.git/info/lfs/objects/" + exampleSHA256 + "/10485760"},
 			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.lfsComplete, Match: matchLFS(""),
 			UploadGrant: true,
+			UploadStep:  true,
 		},
 		{
 			Name: RouteLFSVerify, Method: http.MethodPost, Template: "/{org}/{name}.git/info/lfs/objects/{oid}/{size}/verify",
 			Examples: []string{"acme/tiny.git/info/lfs/objects/" + exampleSHA256 + "/2048/verify"},
 			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.lfsVerify, Match: matchLFS(lfsVerify),
+			UploadStep: true,
 		},
 		{
 			Name: RouteXetWriteToken, Method: http.MethodGet, Template: "/api/models/{model...}/xet-write-token/{rev}",
@@ -173,7 +176,8 @@ func (f Format) l3Routes() []formats.Route {
 			Name: RouteXetWritePost, Method: http.MethodPost, Template: "/api/xet/write/{org}/{name}/{session}/{rest...}",
 			Examples: []string{"api/xet/write/acme/tiny/" + exampleSession + "/v1/xorbs/default/" + exampleSHA256},
 			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.xetWritePost, Match: matchXetWrite,
-			XetToken: true,
+			XetToken:   true,
+			UploadStep: true,
 		},
 		{
 			Name: RouteXetReadToken, Method: http.MethodGet, Template: "/api/models/{model...}/xet-read-token/{rev}",

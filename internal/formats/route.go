@@ -190,6 +190,11 @@ type Route struct {
 	// request as the token's own. Register refuses it on a route that is no PUT or POST of the kind Upload, beside DownloadGrant and in a
 	// format of the registry root.
 	UploadGrant bool
+	// UploadStep marks a route whose request is a step of an upload and publishes nothing by itself: the class of publishes does not
+	// count it (usage-and-limits.md R-LIM-005), the caller's request figures do. A blob's upload before the manifest that names it, the
+	// files of a model before its commit, a Maven file's checksums. The class learns the route from the dispatcher's own match like
+	// APIKey. Register takes it on a PUT, POST, PATCH or DELETE of the kind Upload with the action deploy alone.
+	UploadStep bool
 	// Wiki marks a route that serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part
 	// wiki, so a caller who may read nothing of the wiki is refused as for a missing resource. That check names no package and, on a
 	// virtual repository, decides the artifacts gate alone, so the handler asks [Host.WikiReadable] for the package it serves, on a

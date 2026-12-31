@@ -17,6 +17,7 @@ const (
 	routeDocumentGet = "maven.metadata.get"
 	routeArchetypes  = "maven.archetypes.get"
 	routePut         = "maven.put"
+	routeStepPut     = "maven.step.put"
 
 	paramPath    = "path"
 	paramPackage = "package"
@@ -97,10 +98,18 @@ func matchArchetypes(escaped string) (formats.Params, bool) {
 	return formats.Params{paramPath: p}, ok
 }
 
-// matchAny matches every clean path: a deploy answers a path outside the layout itself, with 400 invalid_path (Q-MVN-3, Q-MVN-5720).
-func matchAny(escaped string) (formats.Params, bool) {
+// matchPut matches every clean path a deploy sends but the steps of [matchStep]: a path outside the layout is answered by the deploy
+// itself, with 400 invalid_path (Q-MVN-3, Q-MVN-5720).
+func matchPut(escaped string) (formats.Params, bool) { return matchDeploy(escaped, false) }
+
+// matchStep matches what a deploy sends beside its files (usage-and-limits.md R-LIM-005): a checksum file, which is declared on its file
+// (R-MVN-012), and a maven-metadata.xml with its checksum files, which is discarded (Q-MVN-9). Neither publishes anything.
+func matchStep(escaped string) (formats.Params, bool) { return matchDeploy(escaped, true) }
+
+// matchDeploy matches a clean path on the one of the two PUT routes it belongs to.
+func matchDeploy(escaped string, step bool) (formats.Params, bool) {
 	p, ok := decoded(escaped)
-	if !ok {
+	if !ok || isStep(p) != step {
 		return nil, false
 	}
 	ps := formats.Params{paramPath: p}
@@ -108,6 +117,12 @@ func matchAny(escaped string) (formats.Params, bool) {
 		ps[paramPackage] = pkg
 	}
 	return ps, true
+}
+
+// isStep reports whether a path of the layout names a checksum file or a maven-metadata.xml.
+func isStep(p string) bool {
+	lp, err := layout.Parse(p)
+	return err == nil && (lp.Kind == layout.KindDocument || lp.Checksum != "")
 }
 
 // packageOf is the package a path of the layout acts on, "" for none.
@@ -135,8 +150,14 @@ func documentPackage(d layout.Document) string {
 }
 
 func (f *Format) buildRoutes() []formats.Route {
-	puts := append([]string{"org/acme/lib/4.3-SNAPSHOT/maven-metadata.xml.sha1", "archetype-catalog.xml"}, documentExamples()...)
-	puts = append(puts, fileExamples()...)
+	files, steps := []string{archetypes.Name}, []string{"org/acme/lib/4.3-SNAPSHOT/maven-metadata.xml.sha1"}
+	for _, p := range append(documentExamples(), fileExamples()...) {
+		if isStep(p) {
+			steps = append(steps, p)
+		} else {
+			files = append(files, p)
+		}
+	}
 	return []formats.Route{
 		{
 			Name: routeFileGet, Method: http.MethodGet, Template: "/{path...}", Examples: fileExamples(), Action: formats.ActionRead,
@@ -151,8 +172,13 @@ func (f *Format) buildRoutes() []formats.Route {
 			Action: formats.ActionRead, Kind: formats.Metadata, Match: matchArchetypes, Handler: f.handleArchetypes,
 		},
 		{
-			Name: routePut, Method: http.MethodPut, Template: "/{path...}", Examples: puts, Action: formats.ActionDeploy,
-			Kind: formats.Upload, Classes: []formats.Class{formats.Local}, Match: matchAny, PackageParam: paramPackage, Handler: f.handlePut,
+			Name: routePut, Method: http.MethodPut, Template: "/{path...}", Examples: files, Action: formats.ActionDeploy,
+			Kind: formats.Upload, Classes: []formats.Class{formats.Local}, Match: matchPut, PackageParam: paramPackage, Handler: f.handlePut,
+		},
+		{
+			Name: routeStepPut, Method: http.MethodPut, Template: "/{path...}", Examples: steps, Action: formats.ActionDeploy,
+			Kind: formats.Upload, Classes: []formats.Class{formats.Local}, Match: matchStep, PackageParam: paramPackage, Handler: f.handlePut,
+			UploadStep: true,
 		},
 	}
 }

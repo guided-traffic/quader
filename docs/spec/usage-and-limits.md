@@ -311,9 +311,11 @@ Priority: **MVP** · Covers: BEYOND-030
 - **The package classes of R-API-016** change ([Q-LIM-3](#q-lim-3--protocol-paths-are-counted-by-the-figures-the-management-api-keeps-its-classes),
   [Q-LIM-4](#q-lim-4--in-audit-nothing-on-a-protocol-path-is-refused-or-slowed-the-package-classes-of-r-api-016-included)): the request figures of the profiles count every protocol path (`/v2/` and `/files/`
   included), and the classes `package_read` and `package_anonymous` are gone. `package_write` counts what publishes: the unsafe methods
-  on every protocol path, but for the token request and the steps of a blob's upload on a registry path (below `/v2/`, a path that ends
-  in `/blobs/uploads/` or `/blobs/uploads/<session>`), whose manifest is the publish
-  ([Q-LIM-4170](#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload)). It is keyed
+  on every protocol path, but for the token request and the requests of a route that is a step of an upload: a blob's upload, the files
+  of a model before its commit, a Maven file's checksums and metadata
+  ([Q-LIM-4170](#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload),
+  [Q-LIM-34980](#q-lim-34980--the-route-says-that-it-is-a-step-of-an-upload-not-the-path)). A step is one
+  below `/v2/` and below `/api/<format>/` alike; a deploy through `/files/` counts every request. The class is keyed
   by the subject of R-LIM-001 and holds in `enforce` only, until the upload figures (Later) replace it
   ([Q-LIM-27](#q-lim-27--uploads-stay-under-package_write-in-enforce-until-the-upload-figures-exist)). The request figures count every
   one of these requests. In `audit` nothing on a protocol path is refused or slowed by a request limit.
@@ -334,6 +336,9 @@ Acceptance criteria:
 - In `enforce` with `package_write` at a burst of 3, a push of an image of five blobs passes and the fourth manifest within the window
   answers 429 (`TestR_LIM_005_APushSpendsAUnitPerManifestAndATokenRequestMeetsItsCallersFigure`,
   `TestR_LIM_005_TheClassOfWritesCountsPublishes`).
+- On the routes of every format, a request of a marked route is in no class and every other unsafe request is in `package_write`
+  (`TestR_LIM_005_TheClassOfWritesCountsPublishes`); `Register` refuses the mark on a route that could be a publish of its own
+  (`TestR_LIM_005_RegisterTakesTheMarkOfAnUploadStepOnAWriteAlone`), and kit check 9 on one that changes package rows.
 - A `GET` of the content route with Alice's session reaches the files handler with her charge (subject `user`, credential `session`,
   the content route's repository) and its body's bytes are counted as cached bytes, whether the classes of R-API-016 are on or off
   (`TestR_LIM_005_AContentRouteDownloadIsChargedAsAFilesDownload`).
@@ -4461,7 +4466,7 @@ about 1,574 requests, and its second run at the first.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The steps of a blob's upload and the token request are in no class; the manifest is the publish (chosen)** | One unit per push, whatever its layers, and a second run finishes; no number changes, so no other format gets a larger burst | A rule for the registry's routes in the request path; the steps are bounded by the request figures instead (H-5099 of [security/usage-and-limits.md](../security/usage-and-limits.md#h-5099--a-registrys-blob-uploads-have-no-figure-of-their-own)) |
+| **(a) The steps of a blob's upload and the token request are in no class; the manifest is the publish (chosen)** | One unit per push, whatever its layers, and a second run finishes; no number changes, so no other format gets a larger burst | A rule for the registry's routes in the request path; the steps are bounded by the request figures instead (H-5099 of [security/usage-and-limits.md](../security/usage-and-limits.md#h-5099--the-steps-of-an-upload-have-no-figure-of-their-own)) |
 | (b) A burst of 8,000 | One number, as twice before | 8,000 writes at once on every format; the next larger model fails again |
 | (c) One unit per blob, its `POST` | Counts a push as layers | A model of more than 1,600 layers fails; a second run spends a unit per held layer |
 | (d) No `package_write` | One system | A publish loop of every format gets the request figures; the upload figures are Later |
@@ -4470,8 +4475,8 @@ about 1,574 requests, and its second run at the first.
 Whether the burst goes back towards 400 is open: another format's publish of many files was not measured.
 
 **Applied in the spec:** R-LIM-005, Q-LIM-27, Q-LIM-56, Q-LIM-292; [api-and-ui.md](api-and-ui.md) R-API-016;
-[formats/ollama.md](formats/ollama.md) H-4393. Code: `packageClass` of [ratelimit.go](../../internal/api/v1/ratelimit.go), `UploadStep` of
-[httplimit.go](../../internal/limits/httplimit/httplimit.go).
+[formats/ollama.md](formats/ollama.md) H-4393. Code: `packageClass` of [ratelimit.go](../../internal/api/v1/ratelimit.go). Which request is a
+step is said by its route since [Q-LIM-34980](#q-lim-34980--the-route-says-that-it-is-a-step-of-an-upload-not-the-path).
 
 ### Q-LIM-4171 · A token request is taken for the caller the token service authenticated, and can be refused there
 
@@ -4598,6 +4603,34 @@ replica still had requests to count.
 **Choice:** (a). While it drains, a replica sends its charges, ends and renews its leases and sets the due blocks every
 `limits.flush_interval`, and writes the usage every `limits.usage.flush_interval`. **Applied in the spec:** R-LIM-017, R-LIM-028;
 [architecture.md](architecture.md) R-ARCH-024.
+
+### Q-LIM-34980 · The route says that it is a step of an upload, not the path
+
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
+the owner objects. It revises [Q-LIM-4170](#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload) in how a
+step is recognised. **Built:** `Route.UploadStep` of [route.go](../../internal/formats/route.go), `UploadStepRoute` of
+[dispatcher.go](../../internal/api/dispatch/dispatcher.go), `packageClass` of [ratelimit.go](../../internal/api/v1/ratelimit.go). Test (unit):
+`TestR_LIM_005_TheClassOfWritesCountsPublishes`, `TestR_LIM_005_RegisterTakesTheMarkOfAnUploadStepOnAWriteAlone`.
+
+Context: `package_write` counts what publishes. Many formats publish one thing with many requests: an image or an Ollama model with its blobs
+before the manifest, a Hugging Face model or dataset with its files before the commit, a Maven file with its checksums and its metadata. The
+class runs before the format does, so something must tell it which request is which.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The route table says it: a route's mark, read through the dispatcher's own match (chosen) | One field a route; true on whatever address the format is served; the stage and the dispatcher read the same route | A match before the dispatcher's own, in memory |
+| (b) The class reads the path | No contract | It knows one format's paths, and one address of them; each further format is a rule in the request path |
+| (c) A larger burst | One number | It grows for every format with the largest model of one |
+
+**Choice:** (a). Marked are, of OCI and Ollama, the start, the parts, the end and (OCI) the cancellation of a blob's upload; of Hugging Face,
+for models and datasets, an LFS object with its parts, completion and verification, and the xorbs and shards of a Xet upload; of Maven, a checksum file and a `maven-metadata.xml`, which have a `PUT` route of their own, `maven.step.put`. The manifest, the
+commit, a new model repository, a branch, a tag and a Maven file stay publishes. Hugging Face's preupload, LFS batch and card's check stay in the class: a client asks them once
+for many files, so they cost a model few units, and what a batch answers is far larger than what it asks. `Register` takes the mark only on a
+`PUT`, `POST`, `PATCH` or `DELETE` of the kind `Upload` with the action `deploy`, and kit check 9 only on a route the fixture lists as
+changing no package row. The caller's request figures count every step.
+
+**Applied in the spec:** R-LIM-005; [architecture.md](architecture.md) R-ARCH-008; [api-and-ui.md](api-and-ui.md) R-API-016. Security:
+[security/usage-and-limits.md](../security/usage-and-limits.md#h-5099--the-steps-of-an-upload-have-no-figure-of-their-own) H-5099.
 
 ## What this does not cover
 

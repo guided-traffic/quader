@@ -25,7 +25,7 @@ a body, the usage store behind the overview, the API and the screens. The techni
 - **Enforce is the default; Audit counts everything and applies nothing.** A new instance starts in `enforce` (`DefaultSettings`,
   the migration's default). In `audit` nothing on a protocol path is refused or slowed, no package class of R-API-016 either
   (`packageClass` in [ratelimit.go](../../internal/api/v1/ratelimit.go) answers `package_write` in `enforce` for an unsafe
-  method that is neither the token request nor a step of a registry's blob upload, and nothing else; Q-LIM-4, the owner's decision of 2026-11-19)
+  method that is neither the token request nor a request of a route marked `UploadStep`, and nothing else; Q-LIM-4, the owner's decision of 2026-11-19)
   ([R-LIM-026](../spec/usage-and-limits.md#r-lim-026--audit-and-enforce)). The render seed switches its shared database to `audit`
   (`seedAuditMode`), so the seed's own requests are never refused and the pictures show what Audit records; an integration test
   of another mechanism that sends more than a profile admits (hundreds of parallel transfers of one user) asks for `audit` with
@@ -190,7 +190,10 @@ Q-LIM-56 pushes one platform of 40 layers), and whether a client other than dock
 
 Since 2026-12-26 the class counts a push by its manifests ([Q-LIM-4170](../spec/usage-and-limits.md#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload)):
 each push of the table spends one unit per platform and one for the index, so a run of the measurement now meets no 429. The numbers above
-are what a push sends.
+are what a push sends. Which requests are steps is said by the formats' routes
+([Q-LIM-34980](../spec/usage-and-limits.md#q-lim-34980--the-route-says-that-it-is-a-step-of-an-upload-not-the-path)), so an Ollama push below
+`/api/ollama/`, the files of a Hugging Face model and Maven's checksums spend nothing of the class either. Not measured: a model of many small
+files and a Maven deploy of many files against the request figures.
 
 ## Tests
 
@@ -216,7 +219,7 @@ are what a push sends.
 | `TestR_LIM_027_TheVirtualRepositoryAWellKnownMemberServedThroughNamesTheRowWhileItServes` ([charge_via_test.go](../../internal/limits/charge_via_test.go)), `TestR_LIM_027_AWellKnownMemberThroughTwoVirtualRepositoriesIsTwoRows` ([buffer_test.go](../../internal/limits/usage/buffer_test.go)) | `ServedThrough` and `viaOf`; the buffer keys a row by the virtual repository (Q-LIM-63); milliseconds |
 | `TestR_LIM_003_ATokenRequestIsDecidedForTheSubjectItsHandlerAuthenticated` ([engine_test.go](../../internal/limits/engine_test.go)), `TestR_EP_015_ATokenRequestIsChargedToTheCallerItAuthenticated` ([token_limits_test.go](../../internal/api/registry/token_limits_test.go)) | A token request past its subject's burst or hour, or of a blocked one, refused in Enforce and recorded once in Audit; the chain with the endpoint's class, stage 7 and the token service: a bucket per token, no refused request in a window, the class's unit given back, nothing issued; milliseconds |
 | `TestR_LIM_025_TheBlock`, `TestR_LIM_025_ABlockValkeyDidNotTakeIsSetWithTheNextFlushThatReachesIt` ([engine_test.go](../../internal/limits/engine_test.go)) | The block begins with the second flush after the refusal, a request before it is served; a marker Valkey did not take, took without answering, or that ended first, on two replicas; a block of the share is not carried over; milliseconds |
-| `TestR_LIM_005_TheClassOfWritesCountsPublishes` ([ratelimit_kinds_test.go](../../internal/api/v1/ratelimit_kinds_test.go)) | `packageClass` over the route tables of OCI and Ollama: no class for a step of a blob's upload and the token request, `package_write` for every other unsafe route and another format's publish; milliseconds |
+| `TestR_LIM_005_TheClassOfWritesCountsPublishes` ([ratelimit_kinds_test.go](../../internal/api/v1/ratelimit_kinds_test.go)) | `packageClass` with the dispatcher over every format's routes: no class for a route marked `UploadStep` and the token request, below `/v2/`, on a bound host and below `/api/<format>/`; `package_write` for a manifest, a commit, a Maven file and every other unsafe request; milliseconds |
 | `TestR_LIM_027_ARequestIsRecordedInTheRowOfTheRepositoryThatServedIt` ([charge_via_test.go](../../internal/limits/charge_via_test.go)), `TestR_LIM_003_ATokenRequestIsRecordedOnceUnderTheSubjectItsHandlerAuthenticated` ([engine_test.go](../../internal/limits/engine_test.go)) | A flush of the charge buffer between the steps of one request (after the dispatcher's `Served` and before the member's `ServedThrough`; after stage 7 and before the token handler's `Retarget`, with a valid and with a failed credential): the request and the limit it met are recorded once, in the row of the repository that served it and under the subject the handler authenticated, never under the addressed repository or the address, and no charge stays in the buffer; milliseconds |
 | `TestR_LIM_027_AWellKnownMemberServedThroughATeamsVirtualRepositoryRecordsTheVirtualRepository` ([via_test.go](../../test/integration/limits/via_test.go)) | A tarball of the test upstream fetched through `npm-all` at `upstream/npmjs`: the row with `via_repository_id`, none without it, and the overview narrowed to `npm-all` listing the reader (R-LIM-029); prints the reader's rows when it fails; about 3 s, one tarball of about 1 KiB |
 | `TestR_LIM_017_R_LIM_028_ADrainingReplicaKeepsFlushingItsLimits` ([wire_limits_test.go](../../internal/app/wire_limits_test.go)), `TestR_LIM_028_AStopWaitsForTheBatchTheLoopWrites` ([buffer_test.go](../../internal/limits/usage/buffer_test.go)) | Both loops flush between the end of the start-up context and the stop; the stop writes the batch a slow, failed write gave back, and ends at its deadline |

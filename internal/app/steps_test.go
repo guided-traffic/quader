@@ -269,7 +269,7 @@ func TestR_ARCH_024_AStepRefusesANilInput(t *testing.T) {
 			"login":              {second(a.wireLogin(ctx, infra{}, identityArea{}, sessionsArea{}, limitsArea{})), "login: no provisioner, no session store, no flow-start limiter, no callback limiter"},
 			"auth":               {second(a.wireAuth(ctx, identityArea{}, limitsArea{}, sessionsArea{})), "auth: no token service, no failure limiter"},
 			"endpoints":          {second(a.wireEndpoints(ctx, exposureArea{}, limitsArea{})), "endpoints: no exposure rule service, no limiter set"},
-			"api":                {second(a.wireAPI(ctx, limitsArea{}, authzArea{}, downloadLimitsArea{})), "api: no limiter set, no authorizer"},
+			"api":                {second(a.wireAPI(ctx, limitsArea{}, authzArea{}, downloadLimitsArea{}, formatHostArea{})), "api: no limiter set, no authorizer"},
 			"repository":         {second(a.wireRepository(ctx, infra{}, exposureArea{})), "repository: no exposure rule service"},
 			"ownership":          {second(a.wireOwnership(ctx, infra{}, authzArea{})), "ownership: no decision point"},
 			"ci":                 {second(a.wireCI(ctx, infra{})), "ci: no database, no change log, no cache registry, no outbound factory, no audit recorder"},
