@@ -549,6 +549,22 @@ func (s *Set) BlockedNames() (packages, sections []string) {
 	return packages, slices.Compact(sections)
 }
 
+// AllowedSections lists the patterns of the set's sections that allow, sorted and in the set's canonical forms; none for a nil set. It is
+// what a remote's client setup reads of the folders the remote delivers ([formats.SetupRepo], formats/generic.md Q-GENERIC-41860).
+func (s *Set) AllowedSections() []string {
+	if s == nil {
+		return nil
+	}
+	var out []string
+	for _, sec := range s.sections {
+		if sec.effect == rc.Allow {
+			out = append(out, sec.pattern)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
 // HasBlock reports whether a package or section rule of the set blocks: whether the set can protect a name from the upstream at all
 // (remote-curation.md Q-CUR-279); a version rule protects no name. False for a nil set.
 func (s *Set) HasBlock() bool { return s != nil && s.nameBlocks > 0 }

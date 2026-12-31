@@ -13182,3 +13182,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | one version more in the two states of `copy-go-unverified` | none measurable | answered in the browser | none measurable |
 
 With 25 formats the same: line and note are the Go format's.
+
+## 833. What the guide and the setup of a generic repository add (SRF-GENERICGUIDEKEEP-1, 2026-12-31)
+
+Measured on the development machine and, for the integration, on the second one (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/generic` | `TestR_GENERIC_031_ARemotesGuideSaysWhetherAStoredFileFollowsItsUpstream`; four cases more of `TestR_GENERIC_031_TheFlutterLine` | under 0.01 s | strings | none measurable |
+| Unit, `internal/api/v1`, `internal/remotecuration/rules` | `TestR_GENERIC_031_ASetupReadsTheReadableMembersOfItsFormatOnly`; one expectation more of the rule set | under 0.01 s | none | none measurable |
+| Integration, `genericremote` | two repositories and seven requests more in `TestR_GENERIC_026_TheFlutterPreset` | 0.4 s | none | the shard of `genericremote` 0.4 s |
+
+With 25 formats the same: the members a setup reads are those of its own format.

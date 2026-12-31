@@ -156,3 +156,35 @@ func TestR_APK_021_ASetupNamesTheDirectoriesOfReadableMembersOnly(t *testing.T) 
 		}
 	}
 }
+
+// TestR_GENERIC_031_ASetupReadsTheReadableMembersOfItsFormatOnly: of a virtual repository's members a setup reads those of its own format
+// that the caller may read, in their order, and none where the caller reads none or nothing answers; a repository of another class has none
+// (Q-GENERIC-41860). Unit, milliseconds, no data.
+func TestR_GENERIC_031_ASetupReadsTheReadableMembersOfItsFormatOnly(t *testing.T) {
+	repo := func(key, format string, class repository.Class) repository.Repository {
+		return repository.Repository{Name: qname.Repo{Project: "web", Key: key}, Class: class, Format: format, Config: []byte(`{"key":"` + key + `"}`)}
+	}
+	members := []repository.Repository{
+		repo("files", "generic", repository.Local), repo("sdk", "generic", repository.Remote), repo("npm", "npm", repository.Remote), repo("hidden", "generic", repository.Remote),
+	}
+	all := repository.Assemble(repo("all", "generic", repository.Virtual), members, nil, 0)
+	for _, c := range []struct {
+		name string
+		acc  *edge.Access
+		of   repository.Repository
+		want string
+	}{
+		{"a member the caller may not read, and one of another format", &edge.Access{D: readsSome{keys: []string{"sdk", "npm", "files"}}}, all, `{"key":"files"}{"key":"sdk"}`},
+		{"no readable member", &edge.Access{D: readsSome{}}, all, ""},
+		{"no answer", &edge.Access{D: readsSome{keys: []string{"sdk"}, err: errors.New("no index")}}, all, ""},
+		{"a remote repository", &edge.Access{D: readsSome{keys: []string{"sdk"}}}, members[1], ""},
+	} {
+		got := ""
+		for _, m := range setupMembers(t.Context(), c.acc, c.of) {
+			got += string(m.Config)
+		}
+		if got != c.want {
+			t.Errorf("%s: the setup reads %s, want %s", c.name, got, c.want)
+		}
+	}
+}

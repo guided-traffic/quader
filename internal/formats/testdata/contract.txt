@@ -932,8 +932,10 @@ formats.SetupFacter: method SetupRoot(string) bool
 formats.SetupFacts: field Facts map[string]string
 formats.SetupFacts: field Root string
 formats.SetupFacts: field Roots []string
+formats.SetupRepo: field Allowed []string
 formats.SetupRepo: field Class Class
 formats.SetupRepo: field Config json.RawMessage
+formats.SetupRepo: field Members []SetupRepo
 formats.SetupRepo: field Root string
 formats.SetupRepo: field URL string
 formats.SetupRepo: field Unchecked []string

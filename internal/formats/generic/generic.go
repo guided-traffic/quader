@@ -34,12 +34,13 @@ const PresetGitHub = "github"
 const (
 	PresetFlutterSDK  = "flutter-sdk"
 	FlutterStorageURL = "https://storage.googleapis.com/"
-	flutterProbePath  = "flutter_infra_release/releases/releases_linux.json"
+	flutterFolder     = "flutter_infra_release/"
+	flutterProbePath  = flutterFolder + "releases/releases_linux.json"
 )
 
 // flutterFolders are what the preset flutter-sdk delivers: the folders the SDK reads below FLUTTER_STORAGE_BASE_URL, read in its source at
 // 3.38.5 and 3.50.4. A folder a later SDK reads is a rule an administrator adds (R-GENERIC-026).
-func flutterFolders() []string { return []string{"flutter_infra_release/**", "download.flutter.io/**"} }
+func flutterFolders() []string { return []string{flutterFolder + "**", "download.flutter.io/**"} }
 
 // Format implements formats.Format for the generic format. The zero value serves every class; only New's remembers which stored files of
 // a remote are not due to be compared with their upstream's.

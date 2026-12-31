@@ -18,7 +18,8 @@ import (
 // capability, whose snippets name no folder; a root it names is refused. The units of the repository's index are read through the
 // format's index state (R-API-090): of a virtual repository without an index of its own from its local members (setupUnits), of a remote
 // with those whose stored signature no key checks (setupUpstream, Q-RPM-27620); a failed read offers none and renders the snippets without
-// them.
+// them. A remote's upstream and allowed sections and a virtual repository's readable members come from the snapshot (setupRemote,
+// setupMembers).
 func (s *Server) setupFacts(ctx context.Context, acc *edge.Access, f formats.Format, repo repository.Repository, root *string) (facts formats.SetupFacts, ok bool, err error) {
 	sf := formats.CapabilitiesOf(f).SetupFacter
 	if sf == nil {
@@ -34,15 +35,39 @@ func (s *Server) setupFacts(ctx context.Context, acc *edge.Access, f formats.For
 		}
 		in.Root = strings.Trim(*root, "/")
 	}
-	if rs, isRemote := repo.Remote(); isRemote {
-		in.URL = rs.URL
-	}
+	setupRemote(repo, &in)
+	in.Members = setupMembers(ctx, acc, repo)
 	if repo.Class == repository.Remote {
 		s.setupUpstream(ctx, repo, &in)
 	} else {
 		in.Units = s.setupUnits(ctx, acc, repo)
 	}
 	return sf.SetupFacts(in), true, nil
+}
+
+// setupRemote fills what a remote repository's snapshot says of its upstream: the address and the sections its delivery rules allow.
+func setupRemote(repo repository.Repository, in *formats.SetupRepo) {
+	if rs, isRemote := repo.Remote(); isRemote {
+		in.URL, in.Allowed = rs.URL, repo.Delivery().AllowedSections()
+	}
+}
+
+// setupMembers are the effective members of a virtual repository that a setup may read ([formats.SetupRepo]): those of its format that the
+// caller may read, none for another class. A setup says nothing of any other member (R-AUTHZ-009).
+func setupMembers(ctx context.Context, acc *edge.Access, repo repository.Repository) []formats.SetupRepo {
+	var of []repository.Repository
+	for _, m := range repo.Members() {
+		if m.Format == repo.Format {
+			of = append(of, m)
+		}
+	}
+	var out []formats.SetupRepo
+	for _, m := range readableOf(ctx, acc, of) {
+		in := formats.SetupRepo{Class: m.Class, Config: json.RawMessage(m.Config)}
+		setupRemote(m, &in)
+		out = append(out, in)
+	}
+	return out
 }
 
 // setupUnits are the units of the index a repository's setup may name (R-API-090), each once. A virtual repository that keeps no index of

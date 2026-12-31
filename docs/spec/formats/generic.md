@@ -1143,14 +1143,18 @@ By the owner's "simple by default, details on demand" (api-and-ui.md R-UI-067):
 - Titles name the thing: "New generic repository", "Generic remote repository". A digest stands in a file's details with a copy action,
   never in a column or a title (R-UI-283). A view that the server changes reads it again by itself (R-UI-213); one scrollbar per page
   (R-UI-215); every load shows the spinner (R-UI-217).
-- **Setup and guide.** The snippets of R-GENERIC-016 and R-GENERIC-017 serve every class. A remote whose upstream is the preset
-  `flutter-sdk` has one more under Configure, `FLUTTER_STORAGE_BASE_URL` with the repository's address without its last slash, in the
+- **Setup and guide.** The snippets of R-GENERIC-016 and R-GENERIC-017 serve every class. A repository that serves the Flutter SDK's
+  downloads ([Q-GENERIC-41860](#q-generic-41860--a-delivery-rule-or-a-readable-member-says-that-a-repository-serves-the-flutter-sdk)): a
+  remote whose upstream is the preset `flutter-sdk` or whose delivery rules allow `flutter_infra_release/`, and a virtual repository with
+  such a member that the reader may read, has one more under Configure, `FLUTTER_STORAGE_BASE_URL` with the repository's address without its last slash, in the
   shell of each client; only while anonymous callers read the repository, since the SDK sends no token. The guide names the variable
   either way and says what is missing (Q-GENERIC-11750; built in GAP-73b, `SetupFacts` of
   [setup.go](../../../internal/formats/generic/setup.go), `TestR_GENERIC_031_TheFlutterLine`). Per class:
   - remote: Install with curl, wget and PowerShell; no Publish (a remote takes no write); the guide's sections say that the first fetch
-    reaches the upstream, that a changed upstream file is fetched again after its cached copy is deleted, and the codes `403
-    not_allowed_in_repository`, `502 upstream_content_type_blocked`, `502 upstream_item_too_large`, `503 upstream_assumed_offline`;
+    reaches the upstream, whether a stored file follows its upstream (`generic.followChanges`), and the codes
+    `403 not_allowed_in_repository`, `502 upstream_content_type_blocked`, `502 upstream_item_too_large`, `503 upstream_assumed_offline`. The
+    guide says whether a stored file follows to every reader of the repository, also to one who does not read its configuration
+    (R-REPO-010): it says what that reader's own download does;
   - virtual: Install, and Publish only with a deploy target and for a caller with `deploy` on it; the guide says which member answered
     (`Quader-Resolved-From`) and that a member of another format gives its stored files only, and its troubleshooting has `405
     no_deploy_target`.
@@ -1164,6 +1168,11 @@ Acceptance criteria:
   `section` alone; its tab Downloads names its rows under **File** and reads no bulk and no sync.
 - Go unit: the descriptor's `packageNames` is the catalog's, `false` for generic
   (`TestR_GENERIC_001_TheDescriptorSaysWhetherTheFormatHasPackageNames`).
+- Go unit: the guide of a remote with `followChanges` on, off and unset (`TestR_GENERIC_031_ARemotesGuideSaysWhetherAStoredFileFollowsItsUpstream`);
+  the Flutter line per kind of repository (`TestR_GENERIC_031_TheFlutterLine`); the members a setup reads
+  (`TestR_GENERIC_031_ASetupReadsTheReadableMembersOfItsFormatOnly`). Integration (`genericremote`, in the preset's case): the
+  guide of a virtual repository over a private remote with the rule names the SDK to who may read that remote and to nobody else, and its
+  setup has the line once the remote is public.
 - `GET …/client-setup?client=curl` of a remote has no publish snippet; of a virtual without a target none either
   (`TestR_GENERIC_031_TheClientSetupPerClass`).
 
@@ -2251,6 +2260,9 @@ no source for them.
 | (b) In the pub repository's setup for `flutter` | The page that developer opens | A pub repository knows no address of a generic one; the line of `upstream/flutter-sdk` fails while that is switched off, as conda's did ([conda.md](conda.md) Q-CONDA-73) |
 | (c) A client `flutter` of the generic format | A tab of its own | Offered at every generic repository, whose files have nothing to do with Flutter |
 
+It also stands for a remote with a delivery rule for `flutter_infra_release/`, and for a virtual repository with a member of either kind
+that the reader may read ([Q-GENERIC-41860](#q-generic-41860--a-delivery-rule-or-a-readable-member-says-that-a-repository-serves-the-flutter-sdk)).
+
 **Choice:** (a) in both. A repository that asks for a token gets no line: the SDK sends none. **Applied in the spec:** R-GENERIC-001,
 R-GENERIC-026, R-GENERIC-031, H-5186; [pub.md](pub.md) R-PUB-025; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062's
 row.
@@ -2367,6 +2379,27 @@ each exchange before them succeeded.
 **Choice:** (a). `serveFile` calls it at one place, with the path the client asked for. An addition, so `ContractVersion` stays 43
 (R-ARCH-025). **Applied in the spec:** R-GENERIC-021; [api-and-ui.md](../api-and-ui.md) R-UI-299; [architecture.md](../architecture.md)
 R-ARCH-008.
+
+### Q-GENERIC-41860 · A delivery rule or a readable member says that a repository serves the Flutter SDK
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-GENERICGUIDEKEEP-1) — selected from the options below; it stands
+until the owner objects. **Built:** `servesFlutter` of [setup.go](../../../internal/formats/generic/setup.go), `setupMembers` of
+[setup_facts.go](../../../internal/api/v1/setup_facts.go).
+
+Context: a remote of another server with the SDK's files and a virtual repository over one serve the same downloads as a remote of the preset
+(Q-GENERIC-11750).
+
+| What says so | For | Against |
+|---|---|---|
+| (a) A delivery rule that allows a section of `flutter_infra_release/`; for a virtual repository a member of either kind that the reader may read (chosen) | Whoever manages the remote says it, before the first download, and no request is sent | A remote without rules shows no line |
+| (b) A list of known addresses | No rule needed | Has to be kept, and names hosts |
+| (c) A stored file below that folder | Nothing to set | The line is needed before the first download |
+
+**Choice:** (a). `formats.SetupRepo` has the allowed sections and the readable members of the repository's format (`Allowed`, `Members`), both
+from the replica's snapshot; an addition, so `ContractVersion` stays 42 (R-ARCH-025). A setup says nothing of a member the reader may not
+read (R-AUTHZ-009). The line stands only where the addressed repository asks for no token: a virtual repository while it and every member are public
+(R-AUTHZ-009 rule 6).
+**Applied in the spec:** R-GENERIC-031.
 
 ## What this does not cover
 

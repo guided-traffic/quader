@@ -294,6 +294,12 @@ type SetupRepo struct {
 	Unchecked []string
 	// Root is the folder the request names, which SetupRoot accepted; "" when it names none.
 	Root string
+	// Allowed are the patterns of a remote repository's delivery rules that allow a section, sorted (remote-curation.md R-CUR-001). None
+	// for another class.
+	Allowed []string
+	// Members are the local and remote members of a virtual repository that have its format and that the reader may read, in their order,
+	// one below a virtual member too, each once: Class, URL, Config and Allowed of each. None for another class.
+	Members []SetupRepo
 }
 
 // SetupFacts is what a [SetupFacter] answers.

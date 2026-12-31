@@ -227,7 +227,8 @@ func TestR_CUR_002_TheSearchGuard(t *testing.T) {
 }
 
 // TestR_CUR_001_TheSetListsTheRulesThatBlockANameWhole holds the listing of a set's block rules a client's list of blocked names reads
-// (formats/vsx.md R-VSX-023, Q-ARCH-1464): the package rules and the sections that block, sorted, as the store holds them; no allow, no version rule.
+// (formats/vsx.md R-VSX-023, Q-ARCH-1464): the package rules and the sections that block, sorted, as the store holds them; no allow, no version rule. The
+// sections that allow are listed beside it, for a remote's client setup (formats/generic.md Q-GENERIC-41860).
 // Unit, microseconds.
 func TestR_CUR_001_TheSetListsTheRulesThatBlockANameWhole(t *testing.T) {
 	s := compile(t, rc.AllExceptBlocked, nugetCanon, pkg("zeta.tool", rc.Block), sec("contoso.*", rc.Block), pkg("alpha.lib", rc.Block),
@@ -239,6 +240,9 @@ func TestR_CUR_001_TheSetListsTheRulesThatBlockANameWhole(t *testing.T) {
 	var none *Set
 	if p, q := none.BlockedNames(); p != nil || q != nil {
 		t.Errorf("a nil set lists %v, %v", p, q)
+	}
+	if got := s.AllowedSections(); strings.Join(got, ",") != "fabrikam.*" || none.AllowedSections() != nil {
+		t.Errorf("AllowedSections = %v, of a nil set %v", got, none.AllowedSections())
 	}
 }
 

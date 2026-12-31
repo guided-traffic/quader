@@ -1,6 +1,7 @@
 package generic
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -44,8 +45,13 @@ const psDownloadRenamed = `Invoke-WebRequest -Uri ` + address + ` -OutFile ` + P
 	`if ($?) { Remove-Item -LiteralPath ` + formats.SetupFileNameRef + ` -ErrorAction Ignore; Rename-Item -LiteralPath ` + PowerShellDownload +
 	` -NewName ` + formats.SetupFileNameRef + ` }` + "\n"
 
-// flutterSDK is the fact of a remote whose upstream is the preset [PresetFlutterSDK] (SetupFacts, Q-GENERIC-11750).
-const flutterSDK = "flutterSDK"
+// The facts of a repository's setup and guide (SetupFacts). flutterSDK stands for one that serves the Flutter SDK's downloads
+// (Q-GENERIC-11750, Q-GENERIC-41860). followChanges says of a remote whether a stored file follows its upstream, "yes" or "no"
+// (generic.followChanges, Q-GENERIC-3800); a guide of no repository has none.
+const (
+	flutterSDK    = "flutterSDK"
+	followChanges = "followChanges"
+)
 
 // The line that points the Flutter SDK at the repository, in a POSIX shell and in PowerShell (R-GENERIC-031, Q-GENERIC-11750): the
 // variable the SDK reads the address of its downloads from, with the repository's address without its last slash, as the SDK appends a
@@ -61,14 +67,30 @@ var _ formats.SetupFacter = Format{}
 // SetupRoot implements [formats.SetupFacter]: a file is read at its path below the repository's address, so a request names no folder.
 func (Format) SetupRoot(root string) bool { return strings.Trim(root, "/") == "" }
 
-// SetupFacts implements [formats.SetupFacter] (Q-GENERIC-11750): whether the repository is a remote of the Flutter SDK's downloads, whose
-// setup has the SDK's line. No folders: Roots is nil.
+// SetupFacts implements [formats.SetupFacter]: whether the repository serves the Flutter SDK's downloads, whose setup has the SDK's line,
+// and whether a remote's stored files follow their upstream. No folders: Roots is nil.
 func (Format) SetupFacts(repo formats.SetupRepo) formats.SetupFacts {
 	facts := map[string]string{}
-	if repo.Class == formats.Remote && repo.URL == FlutterStorageURL {
+	if servesFlutter(repo) {
 		facts[flutterSDK] = "yes"
 	}
+	if repo.Class == formats.Remote {
+		facts[followChanges] = "no"
+		if followsChanges(repo.Config) {
+			facts[followChanges] = "yes"
+		}
+	}
 	return formats.SetupFacts{Facts: facts}
+}
+
+// servesFlutter reports whether a repository serves what the Flutter SDK downloads (Q-GENERIC-41860): a remote at the preset's address or
+// with a delivery rule that allows a section of the SDK's folder, and a virtual repository with such a member that the reader may read.
+func servesFlutter(repo formats.SetupRepo) bool {
+	if repo.Class == formats.Virtual {
+		return slices.ContainsFunc(repo.Members, func(m formats.SetupRepo) bool { return m.Class == formats.Remote && servesFlutter(m) })
+	}
+	return repo.Class == formats.Remote && (repo.URL == FlutterStorageURL ||
+		slices.ContainsFunc(repo.Allowed, func(pattern string) bool { return strings.HasPrefix(pattern, flutterFolder) }))
 }
 
 // SetupTemplates are the client setup snippets of R-GENERIC-016 and R-GENERIC-017 for curl and wget in a POSIX shell and for
@@ -80,7 +102,7 @@ func (Format) SetupFacts(repo formats.SetupRepo) formats.SetupFacts {
 // argument, visible in the process list or in a shell trace. The header is the one line that holds the token's reference, so
 // credentials=none drops it and leaves a configuration that sends no credential; wget's function takes another shape then
 // (SetupData.Anonymous). Install has two snippets per client: the download of a file under its name, and the line that checks it
-// against its SHA-256. A remote of the Flutter SDK's downloads has a second configure snippet per client, the SDK's own line
+// against its SHA-256. A repository that serves the Flutter SDK's downloads has a second configure snippet per client, the SDK's own line
 // (flutterPOSIX, flutterPowerShell). Deleting has no tab of its own (Q-API-160); the guide names it. The snippets serve every class (R-GENERIC-031):
 // the API leaves the publish snippets out where no upload is taken, for a remote repository and for a virtual one without a deploy
 // target the caller may deploy to, and a virtual repository's upload goes to that target.

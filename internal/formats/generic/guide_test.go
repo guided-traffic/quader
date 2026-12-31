@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"net/http"
@@ -218,6 +219,35 @@ func TestR_GENERIC_016_TheTroubleshootingCodesAreQuaders(t *testing.T) {
 	}
 }
 
+// TestR_GENERIC_031_ARemotesGuideSaysWhetherAStoredFileFollowsItsUpstream: the guide of a remote says what its generic.followChanges makes
+// of a stored file the upstream changes, on where the document does not say, and the format's guide, which knows no repository, says that
+// a setting switches it off (Q-GENERIC-3800). Strings, milliseconds.
+func TestR_GENERIC_031_ARemotesGuideSaysWhetherAStoredFileFollowsItsUpstream(t *testing.T) {
+	const follows, unless = "A stored file follows its upstream", "unless the repository's settings switch that off"
+	const kept = "A stored file never changes. When the upstream changes a file at the same path, delete the stored file and the next download fetches it again."
+	what := func(facts map[string]string) string {
+		d := classData(formats.Remote, "generic-remote", false, false, "")
+		d.Facts = facts
+		return renderGuide(t, d)["generic.remote.what"]
+	}
+	const compared = "fetches the file again where the answer names another one by its digest, length, time of last change or entity tag."
+	for _, c := range []struct{ name, config, want, not string }{
+		{"what is compared", `{"generic":{"followChanges":true}}`, compared, kept},
+		{"no document", "", follows + ": after the repository's metadata period", unless},
+		{"a document that does not say", `{"generic":{}}`, follows + ": after", unless},
+		{"on", `{"generic":{"followChanges":true}}`, follows + ": after", unless},
+		{"off", `{"generic":{"followChanges":false}}`, kept, follows},
+	} {
+		facts := Format{}.SetupFacts(formats.SetupRepo{Class: formats.Remote, Config: json.RawMessage(c.config)})
+		if text := what(facts.Facts); !strings.Contains(text, c.want) || strings.Contains(text, c.not) || strings.Contains(text, "without asking the upstream again") {
+			t.Errorf("%s: the guide says\n%s", c.name, text)
+		}
+	}
+	if text := what(nil); !strings.Contains(text, follows+", "+unless+": after") {
+		t.Errorf("the format's guide says\n%s", text)
+	}
+}
+
 // TestR_GENERIC_031_TheGuidePerClass: a remote's troubleshooting names the codes of its upstream and no upload section, a virtual
 // repository's names the refusal of an upload without a deploy target and the target it uploads to, and a local repository's names
 // neither.
@@ -256,7 +286,7 @@ func TestR_GENERIC_031_TheGuidePerClass(t *testing.T) {
 	if _, ok := local["generic.virtual.publish"]; ok {
 		t.Error("a local repository's guide has the virtual repository's upload")
 	}
-	for _, want := range []string{"first time someone asks for it", "delete the stored file and the next download fetches it again"} {
+	for _, want := range []string{"first time someone asks for it", "serves the stored file from then on"} {
 		if !strings.Contains(remote["generic.remote.what"], want) {
 			t.Errorf("the remote's section misses %q", want)
 		}

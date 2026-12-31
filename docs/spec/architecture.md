@@ -2987,7 +2987,9 @@ type SetupFacter interface {
 
 // SetupRepo: the class, a remote's upstream URL, the stored repository document without secrets, the units of its index state
 // (R-API-090; of a virtual repository without an index of its own those of its local members the caller may read), for a remote the units
-// it holds of its upstream and those whose stored signature no key checks (Q-RPM-27620), and the folder the request names. SetupFacts: the folders a reader picks from (nil when clients read the repository at
+// it holds of its upstream and those whose stored signature no key checks (Q-RPM-27620), and the folder the request names. Allowed are the
+// patterns of a remote's delivery rules that allow a section, Members the local and remote members of a virtual repository that have its
+// format and that the caller may read (formats/generic.md Q-GENERIC-41860). SetupFacts: the folders a reader picks from (nil when clients read the repository at
 // its address alone), the folder the snippets name and the facts.
 type SetupRepo struct {
 	Class     Class
@@ -2996,6 +2998,8 @@ type SetupRepo struct {
 	Units     []string
 	Unchecked []string
 	Root      string
+	Allowed   []string
+	Members   []SetupRepo
 }
 
 type SetupFacts struct {

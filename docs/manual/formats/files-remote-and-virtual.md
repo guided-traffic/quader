@@ -70,6 +70,9 @@ export FLUTTER_STORAGE_BASE_URL=https://quader.example.com/files/platform/flutte
 
 Packages come from a [pub repository](pub.md) through `PUB_HOSTED_URL`; set both.
 
+A remote of another server with a delivery rule for `flutter_infra_release/**`, and a virtual repository over either remote, have the line
+too. The virtual repository and every member must be **Public**.
+
 The repository delivers two folders, `flutter_infra_release/` and `download.flutter.io/`: what the SDK reads (checked with 3.38.5 and
 3.50.4). They stand under **Advanced settings** › **Delivery** when you create it, and on the tab **Upstream** afterwards.
 

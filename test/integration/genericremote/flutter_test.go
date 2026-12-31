@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/formats/generic"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -18,7 +19,8 @@ const storageHost = "storage.googleapis.com"
 
 // Integration, area genericremote: the preset flutter-sdk against the stub at the preset's own address (R-GENERIC-026, R-GENERIC-031,
 // Q-GENERIC-11750). The connection test asks the preset's probe, a file of the storage is fetched once for two downloads, one of them
-// anonymous, and the client setup names the repository's address once anonymous callers read it. The remote delivers the SDK's folders and
+// anonymous, and the client setup names the repository's address once anonymous callers read it; that of a virtual repository over a remote
+// with a rule for the SDK's folder names its own (Q-GENERIC-41860). The remote delivers the SDK's folders and
 // nothing else of the storage (Q-GENERIC-31150). One replica, five files of at most 64 bytes.
 func TestR_GENERIC_026_TheFlutterPreset(t *testing.T) {
 	e := newEnv(t)
@@ -69,24 +71,50 @@ func TestR_GENERIC_026_TheFlutterPreset(t *testing.T) {
 	if n := e.stub.counts.Snapshot().Requests(http.MethodGet, "/"+engine); n != 1 {
 		t.Errorf("the stub was asked for the file %d times, want once", n)
 	}
-	for _, credentials := range []string{"env", "none"} {
-		a := api(http.StatusOK, http.MethodGet, setup+credentials, nil)
+	lineOf := func(a testenv.Answer) string {
+		t.Helper()
 		var got struct {
 			Snippets []struct{ ID, Content string }
 		}
-		if err := json.Unmarshal(a.Body, &got); err != nil {
-			t.Fatal(err)
+		if err := json.Unmarshal(a.Body, &got); err != nil || a.Status != http.StatusOK {
+			t.Fatalf("the client setup: %d %v %.500s", a.Status, err, a.Body)
 		}
-		found := ""
 		for _, s := range got.Snippets {
 			if s.ID == "curl.configure.flutter" {
-				found = s.Content
+				return s.Content
 			}
 		}
-		if found != line {
+		return ""
+	}
+	for _, credentials := range []string{"env", "none"} {
+		if found := lineOf(api(http.StatusOK, http.MethodGet, setup+credentials, nil)); found != line {
 			t.Errorf("credentials=%s: the line is %q, want %q", credentials, found, line)
 		}
 	}
+
+	// A public virtual repository over a private remote of another address, whose rules allow the SDK's folder: the guide names the SDK to
+	// who may read that remote and to nobody else; the setup has the line once the remote is public too (Q-GENERIC-41860, R-AUTHZ-009).
+	api(http.StatusCreated, http.MethodPost, repos, map[string]any{
+		"key": "folders", "class": "remote", "format": "generic", "visibility": map[string]any{"artifacts": "private"},
+		"remote": map[string]any{"url": e.stub.url(filesHost, "/"), "delivery": map[string]any{"mode": "onlyAllowed", "allowSections": []string{"flutter_infra_release/**"}}},
+	})
+	api(http.StatusCreated, http.MethodPost, repos, map[string]any{
+		"key": "sdk", "class": "virtual", "format": "generic", "virtual": map[string]any{"members": []string{"folders"}}, "visibility": map[string]any{"artifacts": "public"},
+	})
+	guideNames := func(token string) (ok, sdk bool) {
+		a := e.st.Do(e.r, http.MethodGet, repos+"/sdk/guide?client=curl", token, nil)
+		return a.Status == http.StatusOK, strings.Contains(string(a.Body), "FLUTTER_STORAGE_BASE_URL")
+	}
+	reader := e.st.Token(e.st.User("reader"), scope.Scope{Inherit: true})
+	testenv.WaitFor(t, "the guide to name the SDK to who may read the member", 10*time.Second, func() bool { _, sdk := guideNames(e.admin); return sdk })
+	if ok, sdk := guideNames(reader); !ok || sdk {
+		t.Errorf("the guide for a caller who may not read the member: answered %t, names the SDK %t, want it without", ok, sdk)
+	}
+	api(http.StatusOK, http.MethodPatch, repos+"/folders", map[string]any{"visibility": map[string]any{"artifacts": "public"}},
+		"Content-Type", "application/merge-patch+json", "If-Match", "*")
+	testenv.WaitFor(t, "the virtual repository's setup to have the line", 10*time.Second, func() bool {
+		return lineOf(api(http.StatusOK, http.MethodGet, repos+"/sdk/client-setup?client=curl&credentials=none", nil)) == strings.ReplaceAll(line, "/flutter\n", "/sdk\n")
+	})
 }
 
 // deliversTheSDKsFolders holds the remote flutter, created from the preset's address alone, to the folders the preset names: a file below
