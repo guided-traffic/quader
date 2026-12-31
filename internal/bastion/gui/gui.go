@@ -310,19 +310,15 @@ func (h *Handler) admit(w http.ResponseWriter, r *http.Request) bool {
 	if code == "" {
 		code = guard.CodeRateLimited
 	}
+	limiter := limiterOf(code, page)
+	observability.RequestInfoFrom(r.Context()).SetLimit(limiter, "bastion")
 	wait := oneWait(v.RetryAfter)
 	var fields [][2]string
 	if h.o.Flood != nil {
-		// The names of the policies are the engine's: "requests" for the request classes, "pages" for the class gui (Q-BAS-394).
-		f := h.o.Flood(r.Context())
-		name, rate := "requests", f.Anonymous.Rate
-		if page {
-			name, rate = "pages", f.GUI
-		}
-		window := max(1, (rate.Burst+rate.RequestsPerSecond-1)/max(1, rate.RequestsPerSecond))
+		quota, window := policyFigures(h.o.Flood(r.Context()), limiter)
 		fields = [][2]string{
-			{"RateLimit-Policy", `"` + name + `";q=` + strconv.Itoa(rate.Burst) + ";w=" + strconv.Itoa(window)},
-			{"RateLimit", `"` + name + `";r=0;t=` + strconv.FormatInt(int64(wait/time.Second), 10)},
+			{"RateLimit-Policy", `"` + limiter + `";q=` + strconv.Itoa(quota) + ";w=" + strconv.Itoa(window)},
+			{"RateLimit", `"` + limiter + `";r=0;t=` + strconv.FormatInt(int64(wait/time.Second), 10)},
 		}
 	}
 	if locale, ok := h.pageLocale(r); ok && page {
@@ -341,6 +337,37 @@ func (h *Handler) admit(w http.ResponseWriter, r *http.Request) bool {
 	}
 	h.problem(w, r, errs.E(errs.RateLimited, code, detail, opts...))
 	return false
+}
+
+// The limits a refusal of the web interface names, in the RateLimit fields and in the request record (R-BAS-042). The names are the
+// engine's, and "pages" for the class gui (Q-BAS-394).
+const (
+	limiterRequests = "requests"
+	limiterPages    = "pages"
+	limiterBlocking = "blocking"
+)
+
+// limiterOf names the limit behind a refusal of the guard.
+func limiterOf(code string, page bool) string {
+	switch {
+	case code == guard.CodeAddressBlocked:
+		return limiterBlocking
+	case page:
+		return limiterPages
+	}
+	return limiterRequests
+}
+
+// policyFigures are the quota and the window in seconds of a limit.
+func policyFigures(f settings.Flood, limiter string) (quota, window int) {
+	rate := f.Anonymous.Rate
+	switch limiter {
+	case limiterBlocking:
+		return f.Blocking.Threshold, int(f.Blocking.Window / time.Second)
+	case limiterPages:
+		rate = f.GUI
+	}
+	return rate.Burst, max(1, (rate.Burst+rate.RequestsPerSecond-1)/max(1, rate.RequestsPerSecond))
 }
 
 // oneWait rounds a wait up to whole seconds, at least one, as the engine's refusals do.

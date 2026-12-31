@@ -3328,7 +3328,8 @@ Priority: **MVP** · Covers: quader-only
 
 - The request log of R-OPS-010 at the Bastion carries the client address, the class and result of R-BAS-040, the token hint
   (never the token), the main installation's `X-Request-Id` when one was involved, and the refusal reason. Blocked addresses are
-  summarized (R-BAS-037).
+  summarized (R-BAS-037). The refusal of a limit names its limiter: `requests`, `misses`, `pages` for the web interface, `failed-auth` or
+  `blocking`, and `limits.<figure>` for a limit of R-BAS-096.
 - The Bastion starts a span per request and propagates W3C trace context to the main installation, so a forwarded request is one
   trace (R-OPS-018). The Bastion itself never accepts incoming trace context from callers (`tracing.incoming_context: none` is
   fixed for the role); the main installation accepts the Bastion's context when the Bastion's addresses are among its
@@ -8244,7 +8245,8 @@ Priority: **P1** · Covers: quader-only
   a file of the bundle and the data alike, asks the guard's block list (R-BAS-037) and then the class `gui` (20 requests a second, a burst
   of 100, per address by default), never the anonymous class's budget and never a miss. A refusal is `429` (`rate_limited`,
   `address_blocked`) with `Retry-After` rounded up to whole seconds and the RateLimit fields under the policy name `pages`
-  ([Q-BAS-394](#q-bas-394--a-refusal-of-the-class-gui-names-the-policy-pages)); a refusal of a blocked address is not logged one by one.
+  ([Q-BAS-394](#q-bas-394--a-refusal-of-the-class-gui-names-the-policy-pages)), or `blocking` with the figures of the block for a blocked
+  address, as the engine's; a refusal of a blocked address is not logged one by one.
   *Revised by W-35's P10:* a page's address answers the refusal as a page of its own (R-BAS-123); the data, the bundle's files, `robots.txt`
   and the sitemap keep the problem. *Revised on 2026-11-27 (H-2448, [Q-BAS-525](#q-bas-525--every-request-past-the-host-and-the-block-list-takes-one-token-of-its-addresss-request-limit)):*
   the guard is asked first, before the method and the disable, so every answer is counted; `robots.txt`, the sitemap and a method other

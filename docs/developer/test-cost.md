@@ -11738,3 +11738,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `rpmremote` | one assertion on the parse's upstream | below 0.01 s | none | none measurable |
 
 With 25 formats the same. A further format whose name server queues a job adds one row to the table of `internal/app`.
+
+## 699. What the limiter's name in a Bastion's records adds (SRF-GUILIMITER-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/gui` | `TestR_BAS_042_ARefusalOfTheWebInterfaceNamesItsLimiter`: a table over the limits | below 0.01 s | bytes | none measurable |
+
+No integration and no end-to-end case. With 25 formats the same.

@@ -2127,7 +2127,7 @@ was committed before the client left stays, with its audit event.
 | `cache` | `hit`, `miss`, `stale`, `negative_hit` or `null` (remote and virtual reads) |
 | `deny_reason` | Short code for `401`/`403` responses (`no_credentials`, `invalid_token`, `not_permitted`, …), else `null` |
 | `limiter` | For a `429`: the name of the rate limiter that refused the request ([architecture.md](architecture.md) R-ARCH-034); else `null` |
-| `limit_mode` | For a `429`: `cluster` (the cluster-wide counter in Valkey), `fallback` (the per-replica share while Valkey is unavailable) or `replica` (a limit that protects this replica); else `null` |
+| `limit_mode` | For a `429`: `cluster` (the cluster-wide counter in Valkey), `fallback` (the per-replica share while Valkey is unavailable), `replica` (a limit that protects this replica) or `bastion` (a limit of a Bastion, [bastion.md](bastion.md) R-BAS-035 to R-BAS-037 and R-BAS-096); else `null` |
 | `limits_subject` | The subject a request on a protocol path is charged to ([usage-and-limits.md](usage-and-limits.md) R-LIM-001): `user:<id>`, `technical_token:<id>`, `ci:<issuer>:<project ID>`, `certificate:<subject>`, `anonymous:<prefix>`, `system`; else `null` |
 | `limits_place` | The place whose rule applied: `instance`, `project:<key>`, `repository:<projectKey>/<repoKey>`; else `null` |
 | `limits_rule` | The ID of the rule that applied, or `builtin:<kind>`; else `null` |

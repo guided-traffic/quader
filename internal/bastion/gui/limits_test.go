@@ -1,7 +1,10 @@
 package gui
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"log/slog"
 	"net/http"
 	"testing"
 	"time"
@@ -11,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
 	"github.com/guided-traffic/quader/internal/bastion/settings"
 	"github.com/guided-traffic/quader/internal/bastion/shared"
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 // firstLoad is what a browser's cold load of a package's page asked of the profile's bundle on 2026-11-27 (Q-BAS-526, measured with
@@ -85,5 +89,68 @@ func TestR_BAS_035_APageFloodTakesThePageLimitAndABrowsersFirstLoadStaysInsideIt
 	}
 	if rec := do(h, http.MethodGet, "/robots.txt"); rec.Code != http.StatusTooManyRequests || rec.Header().Get("RateLimit-Policy") != `"requests";q=40;w=4` {
 		t.Fatalf("robots.txt as the 41st anonymous request = %d %v", rec.Code, rec.Header())
+	}
+}
+
+// TestR_BAS_042_ARefusalOfTheWebInterfaceNamesItsLimiter: the request record of a refusal names the limit that refused, in the
+// mode "bastion": pages for a page and for the data, requests for every other address, blocking for a blocked address, whose
+// RateLimit fields are the block's; an admitted request has neither field. The client listener writes no record of a quiet refusal;
+// the test reads it without that rule. Unit, milliseconds, bytes.
+func TestR_BAS_042_ARefusalOfTheWebInterfaceNamesItsLimiter(t *testing.T) {
+	at := time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
+	now := func() time.Time { return at }
+	c := settings.Builtin()
+	c.Limits.Flood.Anonymous = iface.FloodClass{RequestsPerSecond: 1, Burst: 1, MissesPerMinute: 1}
+	c.Limits.Flood.GUI = iface.FloodRate{RequestsPerSecond: 1, Burst: 1}
+	a, err := settings.FromConfiguration(c, settings.SourceMain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := metrics.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := guard.New(guard.Options{Figures: func(context.Context) *settings.Applied { return a }, State: shared.NewLocal(1, now), Metrics: m, Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = g.Close() })
+	flood := func(context.Context) settings.Flood { return a.Flood }
+
+	var log bytes.Buffer
+	logged := func(o func(*Options)) http.Handler {
+		return observability.RequestLog(slog.New(slog.NewJSONHandler(&log, nil)), observability.NewMetrics("bastion"))(newGUI(t, newReader(), o))
+	}
+	guarded := logged(func(o *Options) { o.Guard, o.Flood = g, flood })
+	blocked := logged(func(o *Options) { o.Guard, o.Flood = &fakeGuard{blocked: true}, flood })
+	noFigures := logged(func(o *Options) { o.Guard = &fakeGuard{limited: true} })
+	for _, tc := range []struct {
+		name, path    string
+		h             http.Handler
+		status        int
+		limiter, mode any
+		policy        string
+	}{
+		{"an admitted page", "/ui/en/", guarded, 200, nil, nil, ""},
+		{"a page", "/ui/en/", guarded, 429, "pages", "bastion", `"pages";q=1;w=1`},
+		{"the data", "/ui/data/v1/state", guarded, 429, "pages", "bastion", `"pages";q=1;w=1`},
+		{"an admitted robots.txt", "/robots.txt", guarded, 200, nil, nil, ""},
+		{"robots.txt", "/robots.txt", guarded, 429, "requests", "bastion", `"requests";q=1;w=1`},
+		{"a page of a blocked address", "/ui/en/", blocked, 429, "blocking", "bastion", `"blocking";q=3000;w=60`},
+		{"robots.txt of a blocked address", "/robots.txt", blocked, 429, "blocking", "bastion", `"blocking";q=3000;w=60`},
+		{"the data without the figures", "/ui/data/v1/state", noFigures, 429, "pages", "bastion", ""},
+	} {
+		log.Reset()
+		rec := do(tc.h, http.MethodGet, tc.path)
+		var got map[string]any
+		if err := json.Unmarshal(log.Bytes(), &got); err != nil {
+			t.Fatalf("%s: the record: %v: %s", tc.name, err, log.String())
+		}
+		if rec.Code != tc.status || got["limiter"] != tc.limiter || got["limit_mode"] != tc.mode {
+			t.Errorf("%s: %d, limiter %v, limit_mode %v; want %d, %v, %v", tc.name, rec.Code, got["limiter"], got["limit_mode"], tc.status, tc.limiter, tc.mode)
+		}
+		if p := rec.Header().Get("RateLimit-Policy"); p != tc.policy {
+			t.Errorf("%s: RateLimit-Policy %q, want %q", tc.name, p, tc.policy)
+		}
 	}
 }
