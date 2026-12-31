@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -121,7 +122,7 @@ func debOf(t testing.TB, ext string, ctl []tarEntry) []byte {
 
 func read(t testing.TB, data []byte) (*Package, error) {
 	t.Helper()
-	return Read(bytes.NewReader(data), int64(len(data)), lim)
+	return Read(context.Background(), bytes.NewReader(data), int64(len(data)), lim)
 }
 
 func wantCode(t *testing.T, err error, code string) {
@@ -382,7 +383,7 @@ func FuzzRead(f *testing.F) {
 	f.Add(d.Bytes)
 	f.Add([]byte("!<arch>\n"))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		p, err := Read(bytes.NewReader(data), int64(len(data)), lim)
+		p, err := Read(context.Background(), bytes.NewReader(data), int64(len(data)), lim)
 		if err != nil {
 			return
 		}

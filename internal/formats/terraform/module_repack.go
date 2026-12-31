@@ -86,20 +86,21 @@ func stripTopDirectory(log *slog.Logger, body io.ReadCloser, l untrusted.Limits,
 // entry passes the rules of an uploaded archive (R-TF-004) and the bounds of l; an entry beside the top directory, or a file at the root,
 // refuses the archive: it is not one of GitHub's or Mercurial's. So does a PAX global header other than the first one of `git archive`
 // (Q-ARCH-1599). An archive with a link is refused past l.UncompressedBytes of compressed bytes, the bound of what a reader holds in memory.
+// The reader's time runs over the second pass alone: the first waits for the bytes of r, whose time is the transfer's (R-ARCH-028).
 func repackModule(ctx context.Context, r io.Reader, w io.Writer, l untrusted.Limits, skip func(name string) bool) (leftOut, error) {
 	l = untrusted.DefaultLimits().Tighten(l)
-	actx, cancel := l.Context(ctx)
-	defer cancel()
 	zw := gzip.NewWriter(w)
 	tw := tar.NewWriter(zw)
 	kept := &keptBody{max: l.UncompressedBytes}
 	tree := newLinkTree(l.Entries, l.StreamBytes)
-	if err := repackEntries(newTopTar(actx, io.TeeReader(r, kept), l, skip), tw, tree, kept); err != nil {
+	if err := repackEntries(newTopTar(ctx, io.TeeReader(r, kept), l, skip), tw, tree, kept); err != nil {
 		return leftOut{}, err
 	}
 	var left leftOut
 	written := len(tree.nodes)
 	if len(tree.links) > 0 {
+		actx, cancel := l.Context(ctx)
+		defer cancel()
 		copies, lost, err := tree.resolve(actx)
 		if err != nil {
 			return leftOut{}, err

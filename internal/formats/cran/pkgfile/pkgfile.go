@@ -219,8 +219,8 @@ func ReadZip(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits
 	}
 	c := newCollector(Zip)
 	for _, e := range z.Entries() {
-		if err := ctx.Err(); err != nil {
-			return nil, err
+		if err := untrusted.Ended(ctx); err != nil {
+			return nil, refusal(ctx, "", err)
 		}
 		if err := c.zipEntry(z, e); err != nil {
 			return nil, refusal(ctx, e.Name, err)
@@ -483,7 +483,7 @@ func (e *Error) Unwrap() error { return e.Err }
 // refusal names the member of a refusal of this package or of the untrusted readers; the end of ctx and a failure of the source pass
 // through.
 func refusal(ctx context.Context, member string, err error) error {
-	if cerr := ctx.Err(); cerr != nil {
+	if cerr := untrusted.Interrupted(ctx); cerr != nil {
 		return cerr
 	}
 	var pe *Error

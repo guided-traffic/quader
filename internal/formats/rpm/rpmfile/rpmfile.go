@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/scripttext"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -300,7 +301,7 @@ type ctxReader struct {
 }
 
 func (c ctxReader) Read(p []byte) (int, error) {
-	if err := c.ctx.Err(); err != nil {
+	if err := untrusted.Ended(c.ctx); err != nil {
 		return 0, err
 	}
 	return c.r.Read(p)

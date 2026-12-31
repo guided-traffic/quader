@@ -19,7 +19,7 @@ func (f Failure) Sentence(where, engine string) string {
 	}
 	switch f.Recourse(false) {
 	case RetryMayPass:
-		if f.Class != ClassUpstreamRateLimited && f.Class != ClassCircuitOpen && f.Class != ClassStorage {
+		if f.Class != ClassUpstreamRateLimited && f.Class != ClassCircuitOpen && f.Class != ClassStorage && !f.Bound.ofTime() {
 			s += " A later attempt may succeed."
 		}
 	case RetryRepeats:
@@ -83,7 +83,11 @@ func (f Failure) classSentence(where string) string {
 		if f.Code == errs.CodeUpstreamPaced {
 			return "Quader holds this download until the remote's requests a minute (limits.maxUpstreamRequestsPerMinute) leave a turn for it."
 		}
-		if b := f.Bound; b != nil {
+		switch b := f.Bound; {
+		case b.ofTime():
+			return "Quader did not finish reading the file within " + thousands(b.Limit) + " s, so nothing was stored. No setting raises this limit; " +
+				"another attempt reads it again."
+		case b != nil:
 			return "Quader does not take this: " + b.crossed() + "." + b.raises()
 		}
 		return "Quader stopped the download at a bound of its own."

@@ -110,6 +110,8 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 	if c.kind == kindMod {
 		return &formats.Inspection{Package: c.module, Version: c.version}, nil
 	}
+	ctx, cancel := in.Limits.Context(ctx)
+	defer cancel()
 	m, err := readZip(ctx, in.Body, c.module, c.version, in.Limits)
 	if err != nil {
 		if e, ok := errs.As(err); ok && e.Kind == errs.Invalid {

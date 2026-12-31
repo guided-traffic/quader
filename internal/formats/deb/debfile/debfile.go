@@ -7,6 +7,7 @@ package debfile
 import (
 	"archive/tar"
 	"compress/gzip"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -55,10 +56,40 @@ func invalid(detail string) error {
 }
 
 // Read reads the package file ra of the given size. lim holds the bounds of the control archive: Entries, UncompressedBytes, Ratio and
-// ManifestEntryBytes (the control file). A violation is 422 deb_invalid_archive, deb_unsupported_compression or deb_invalid_control, a
-// crossed bound 413.
-func Read(ra io.ReaderAt, size int64, lim untrusted.Limits) (*Package, error) {
+// ManifestEntryBytes (the control file), and the time of the read, Deadline. A violation is 422 deb_invalid_archive,
+// deb_unsupported_compression or deb_invalid_control, a crossed bound 413; the end of ctx passes through.
+func Read(ctx context.Context, ra io.ReaderAt, size int64, lim untrusted.Limits) (*Package, error) {
 	lim = untrusted.DefaultLimits().Tighten(lim)
+	ctx, cancel := lim.Context(ctx)
+	defer cancel()
+	src := &timedAt{ctx: ctx, ra: ra}
+	p, err := readMembers(src, size, lim)
+	if err != nil && src.ended != nil {
+		return nil, src.ended
+	}
+	return p, err
+}
+
+// timedAt ends a read when ctx ends, and keeps why: the readers above it say of a file cut short that it is damaged. The control archive
+// is decompressed as it is read and by a bounded ratio, so no work goes on for long without a read of the file.
+type timedAt struct {
+	ctx   context.Context
+	ra    io.ReaderAt
+	ended error
+}
+
+func (t *timedAt) ReadAt(p []byte, off int64) (int, error) {
+	if t.ended == nil {
+		t.ended = untrusted.Ended(t.ctx)
+	}
+	if t.ended != nil {
+		return 0, t.ended
+	}
+	return t.ra.ReadAt(p, off)
+}
+
+// readMembers is Read without the time.
+func readMembers(ra io.ReaderAt, size int64, lim untrusted.Limits) (*Package, error) {
 	ar, err := untrusted.NewAr(ra, size, lim)
 	if err != nil {
 		return nil, err

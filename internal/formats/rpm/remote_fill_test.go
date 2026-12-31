@@ -41,7 +41,7 @@ func TestR_RPM_016_ACachedPackageIsTheVersionItsRowNames(t *testing.T) {
 // fetched stores body at p of a remote as the engine does: the format's hook reads it, then the commit.
 func fetched(t *testing.T, h *formattest.Host, p string, body []byte) {
 	t.Helper()
-	ctx, at, a := context.Background(), formats.Path{Path: p}, remoteAdapter{}
+	ctx, at, a := context.Background(), formats.Path{Path: p}, remoteAdapter{f: New()}
 	var ins *formats.Inspection
 	if a.InspectsFill(at) {
 		var err error

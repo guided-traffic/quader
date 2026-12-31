@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rubygems/index"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
@@ -83,7 +84,8 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 				return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch,
 					"The upstream's "+gemFile(p.Path)+" is not the file its content address names; it is not stored.")
 			}
-			return &formats.Inspection{Payload: &filledGem{unread: e.Code, full: full, line: upstreamLine(ctx, rc, full, sum)}}, nil
+			code, _ := untrusted.UnreadCode(err)
+			return &formats.Inspection{Payload: &filledGem{unread: code, full: full, line: upstreamLine(ctx, rc, full, sum)}}, nil
 		}
 		return nil, err
 	}

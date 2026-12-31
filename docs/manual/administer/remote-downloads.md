@@ -50,7 +50,7 @@ A repository keeps at most 100 syncs ([`proxy.downloads`](../reference/configura
 
 ## Downloads a client only asked about
 
-A client that asks about one version without downloading it likely pulls it next, so the remote downloads it ahead:
+A client that asks about one version likely pulls it next, so the remote downloads it ahead:
 
 | Format | The request | What is downloaded |
 |---|---|---|
@@ -66,10 +66,10 @@ A client that asks about one version without downloading it likely pulls it next
 | Every other format | A `HEAD` of a package file (`.deb`, `.rpm`, `.apk`, chart, `.crate`, archive, `.gem`, conda file, provider zip, generic file) | That file |
 
 A request for a whole package or an index (`npm install`, `apt-get update`) starts nothing. The download starts only within the
-client's download limits, queued with the origin **Probe**. Quader bears it, not the client. It counts in the remote's ceiling of the client's kind, anonymous or signed in, so a ceiling at an upstream's allowance holds these too.
+client's download limits, queued with the origin **Probe**. Quader bears it, not the client. It counts in the remote's ceiling of the client's kind, anonymous or signed in, so a ceiling at an upstream's allowance holds these.
 Untick **Start the download when a version is asked for** for an upstream that counts requests: Docker Hub counts each
 manifest as a pull. A pull [refused until its image is scanned](../security/vulnerabilities.md#a-versions-tab-vulnerabilities)
-downloads the image anyway. Through a virtual repository, the serving member downloads it, under its own settings.
+downloads the image. Through a virtual repository, the serving member downloads it, under its own settings.
 
 ## The tab Downloads
 
@@ -85,8 +85,8 @@ downloads the image anyway. Through a virtual repository, the serving member dow
 
 The tab shows only packages you may read.
 
-Point at or tap a figure for its meaning. Quader retries only where that can help: not after its refusal or a wrong digest. The trace ID
-finds the attempt in the log. The upstream's answer and headers go to Maintainers, Owners and the
+Point at or tap a figure for its meaning. Quader retries where that can help: after a file not read in time, not after another refusal or
+wrong digest. The trace ID finds the attempt in the log. The upstream's answer and headers go to Maintainers, Owners and the
 row's starter, its address also to readers of the settings; others read its name, also on the tab **Upstream**.
 
 **Retry** and **Cancel** act on your own rows, on the rows of probes and clients for a version you could fetch, and on every row for

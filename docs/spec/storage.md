@@ -16616,8 +16616,8 @@ decides a copy as a publish.
 
 **Choice:** (a). The value of the mark is the code of the upload's refusal, and the answer is `422 upload_would_be_refused` with "An upload
 of `<file>` would be refused: `<reason>`", the first sentence the list of codes says of it. Only a refusal of the content marks a file: a
-store that fails marks nothing and fails the fill or the job. A read that did not end within the reader's deadline marks the file, since
-its upload does not pass either. A whole version is refused for one marked file. A file cached before the marks existed carries none
+store that fails marks nothing and fails the fill or the job. A file the reader did not get through in time is marked `read_timed_out`,
+since its upload does not pass either ([Q-ARCH-159670](architecture.md#q-arch-159670--the-time-of-a-reader-is-a-bound-and-travels-as-its-refusal)). A whole version is refused for one marked file. A file cached before the marks existed carries none
 until it is fetched again. When the mark ends is [Q-STOR-8750](#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed).
 
 **Applied in the spec:** R-STOR-019, Q-STOR-741, R-ARCH-008, R-NPM-050, R-PYPI-012, R-PYPI-013, R-MVN-014, R-MVN-025, R-CONAN-015.

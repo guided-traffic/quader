@@ -807,6 +807,10 @@ const (
 // or forbidden (R-ARCH-028). A crossed bound answers too_large instead.
 const CodeContentRefused = "content_refused"
 
+// CodeReadTimedOut marks a stored file a reader did not get through within its time (architecture.md R-ARCH-028, storage.md Q-STOR-2210):
+// the mark of a remote repository's file and the reason a copy of it is refused, never an answer's own code.
+const CodeReadTimedOut = "read_timed_out"
+
 // <<< M2 untrusted
 
 // >>> M2 ownership
@@ -1902,6 +1906,7 @@ var registry = []CodeInfo{
 	// <<< M2 proxy
 	// >>> M2 untrusted
 	{CodeContentRefused, Unprocessable, "Content refused", "The package content has a structure Quader does not read: duplicate names, link entries, a document type declaration, names two readers would resolve differently, an archive entry that is encrypted or that the archive describes in two ways, or a document that is not well-formed. A pub remote answers it with 502 for an upstream's archive Quader refuses by a rule: the detail names the entry and the rule, and nothing is stored. A failed download has this code whenever a reader or a rule of Quader's refuses what the upstream sent, also where the client was answered with a code of the format."},
+	{CodeReadTimedOut, Unprocessable, "Not read in time", "Quader's reader did not get through the file within its time. A file a remote repository stores carries this code as its mark: it is served as the upstream sent it, its details are missing, and Quader reads it once more within a day and then with each release. A copy of its version into a local repository is refused with upload_would_be_refused. No answer has the code of its own: an upload that is not read in time is refused with the code of its format, and so is a remote's file that is not stored; another attempt reads it again."},
 	// <<< M2 untrusted
 	// >>> M2 ownership
 	{CodePackageOwnedByOtherOwner, Forbidden, "Package owned by another owner", "The action is granted, but the package name is owned and the caller is none of its owners and holds no manage on it; an owner or a holder of manage adds the caller as an owner."},

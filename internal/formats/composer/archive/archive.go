@@ -138,7 +138,7 @@ func dirname(p string) string {
 // refusal turns what the untrusted reader refuses, a bound included, into 422 composer_invalid_archive; the end of ctx and a failure of
 // the source pass through.
 func refusal(ctx context.Context, err error) error {
-	if cerr := ctx.Err(); cerr != nil {
+	if cerr := untrusted.Interrupted(ctx); cerr != nil {
 		return cerr
 	}
 	if untrusted.IsTooLarge(err) || untrusted.IsRefused(err) {
@@ -210,11 +210,14 @@ func ReadReadme(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Lim
 	return r, true, nil
 }
 
-// passThrough is nil for what the untrusted reader refuses, a bound included: such an archive or file has no README to show. The end of
-// ctx and a failure of the source pass through.
+// passThrough is nil for what the untrusted reader refuses, a bound included: such an archive or file has no README to show. A read whose
+// time is up refuses the archive, since it says nothing of the README. The end of ctx and a failure of the source pass through.
 func passThrough(ctx context.Context, err error) error {
-	if cerr := ctx.Err(); cerr != nil {
+	if cerr := untrusted.Interrupted(ctx); cerr != nil {
 		return cerr
+	}
+	if untrusted.IsTimeUp(err) {
+		return refusal(ctx, err)
 	}
 	if untrusted.IsTooLarge(err) || untrusted.IsRefused(err) {
 		return nil

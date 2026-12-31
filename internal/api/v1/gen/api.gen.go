@@ -7732,6 +7732,7 @@ const (
 	RdsInflatedBytes          RemoteDownloadBoundKey = "rds_inflated_bytes"
 	RdsItems                  RemoteDownloadBoundKey = "rds_items"
 	RdsLevels                 RemoteDownloadBoundKey = "rds_levels"
+	ReadSeconds               RemoteDownloadBoundKey = "read_seconds"
 	ReleaseDocumentBytes      RemoteDownloadBoundKey = "release_document_bytes"
 	RepositoryArtifactBytes   RemoteDownloadBoundKey = "repository_artifact_bytes"
 	RepositoryDocumentBytes   RemoteDownloadBoundKey = "repository_document_bytes"
@@ -7869,6 +7870,8 @@ func (e RemoteDownloadBoundKey) Valid() bool {
 	case RdsItems:
 		return true
 	case RdsLevels:
+		return true
+	case ReadSeconds:
 		return true
 	case ReleaseDocumentBytes:
 		return true

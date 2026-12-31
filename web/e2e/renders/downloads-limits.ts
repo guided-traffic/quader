@@ -6,8 +6,8 @@ import { settleAct } from './settle';
 /**
  * The tab Downloads of a NuGet remote whose files crossed limits of Quader's own (R-CUR-034, R-UI-299): an archive past the ratio, which
  * no setting raises; one past the entries, which an operator raises; a file above the repository's limit, above the installation's and
- * above the spool; a refusal that names no limit; and an archive whose content Quader refuses. The rows are answered in the browser as
- * the API answers them to the session's reader. Nothing is changed on the server.
+ * above the spool; a refusal that names no limit; an archive whose content Quader refuses; and a file that is not read
+ * in time. The rows are answered in the browser as the API answers them to the session's reader. Nothing is changed on the server.
  */
 
 type Row = Schema<'RemoteDownload'>;
@@ -76,6 +76,13 @@ function limitRows(): Row[] {
       code: 'content_refused',
       detail: 'Quader does not accept what api.nuget.org sent for this file. The reason: its .nuspec is no valid XML document. Another attempt ends the same.',
     }),
+    { ...refused(8, 'Contoso.Diagnostics.Symbols', '7.0.3', 96_468_992, {
+      code: 'upstream_package_mismatch',
+      bound: { key: 'read_seconds', limit: 30, value: 30, raisedBy: 'nobody', setting: null },
+      attempt: 5,
+      retry: { decision: 'none', reason: 'attempts_spent', at: null },
+      detail: 'Quader did not finish reading the file within 30 s, so nothing was stored. No setting raises this limit; another attempt reads it again.',
+    }), attempts: 5 },
   ];
 }
 
@@ -109,7 +116,7 @@ export async function* downloadsLimitsWalk(p: Page): AsyncGenerator<string> {
     await p.locator(opener(n)).click();
     await settleAct(p);
   };
-  for (const [name, a, b] of [['archive', 1, 2], ['size', 3, 5], ['unnamed', 6, 7]] as const) {
+  for (const [name, a, b] of [['archive', 1, 2], ['size', 3, 5], ['unnamed', 6, 7], ['time', 1, 8]] as const) {
     await toggle(a);
     await toggle(b);
     await expect(p.locator('main quader-remote-downloads .collapse-region.open [data-testid="download-stages"]')).toHaveCount(2);

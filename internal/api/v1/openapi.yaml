@@ -61405,6 +61405,7 @@ components:
           - archive_name_bytes
           - archive_link_bytes
           - archive_ratio
+          - read_seconds
           - path_name_bytes
           - path_redirects
           - role_document_bytes

@@ -78,7 +78,7 @@ func Read(ctx context.Context, src Source, f FileName, subdir string, l untruste
 		files, err = readConda(timed, src, f, l, work)
 	}
 	if err != nil {
-		return Package{}, refusal(ctx, timed, l, err)
+		return Package{}, refusal(timed, err)
 	}
 	p := Package{File: f, RunExports: files.runExports, About: files.about}
 	if p.Index, err = ParseIndex(files.index, l); err != nil {
@@ -90,14 +90,14 @@ func Read(ctx context.Context, src Source, f FileName, subdir string, l untruste
 	return p, nil
 }
 
-// refusal turns a bound or a structure the readers refuse, and the end of timed, which is ctx with the deadline of l, into 400
-// conda_invalid_package; the memory guard's refusal, the end of ctx and the source's failure pass through.
-func refusal(ctx, timed context.Context, l untrusted.Limits, err error) error {
+// refusal turns a bound, the time of the read among them, or a structure the readers refuse into 400 conda_invalid_package; the memory
+// guard's refusal, the end of the request and the source's failure pass through.
+func refusal(ctx context.Context, err error) error {
 	var e *errs.Error
 	if errors.As(err, &e) && e.Kind == errs.Unavailable {
-		return err // before the deadline, which may have passed while the guard was asked
+		return err // before the request, which may have ended while the guard was asked
 	}
-	if cerr := ctx.Err(); cerr != nil {
+	if cerr := untrusted.Interrupted(ctx); cerr != nil {
 		return cerr
 	}
 	if e != nil && e.Code == errs.CodeCondaInvalidPackage {
@@ -110,10 +110,6 @@ func refusal(ctx, timed context.Context, l untrusted.Limits, err error) error {
 		}
 		return errs.E(errs.Invalid, errs.CodeCondaInvalidPackage,
 			"The file is not a conda package Quader reads: "+strings.TrimSuffix(detail, ".")+".", errs.WithCause(err))
-	}
-	if cerr := timed.Err(); cerr != nil && errors.Is(err, cerr) {
-		// Without its cause, which a caller would take for the end of the request.
-		return invalid("reading it did not end within %g s", untrusted.DefaultLimits().Tighten(l).Deadline.Seconds())
 	}
 	return err
 }

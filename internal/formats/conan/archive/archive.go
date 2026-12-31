@@ -183,7 +183,7 @@ func walk(ctx context.Context, tr *untrusted.TarReader, f File) (*Members, error
 		if err != nil {
 			return nil, err
 		}
-		if err := ctx.Err(); err != nil {
+		if err := untrusted.Ended(ctx); err != nil {
 			return nil, err
 		}
 		m := Member{Name: e.Name, Folder: e.Dir, Link: e.Link}
@@ -239,7 +239,7 @@ func (ms *Members) linked(ctx context.Context, links map[string]string) error {
 		if !m.Link {
 			continue
 		}
-		if err := ctx.Err(); err != nil {
+		if err := untrusted.Ended(ctx); err != nil {
 			return err
 		}
 		if member, ok := under(m.Name); ok {
@@ -463,7 +463,7 @@ func (k Kind) Default() string { return k.base() + ".tgz" }
 // refusal turns a bound or a structure the tar reader refuses into 400 conan_invalid_archive; the format's own refusals, the end of the
 // context and a failure of the source pass through.
 func refusal(ctx context.Context, f File, err error) error {
-	if cerr := ctx.Err(); cerr != nil {
+	if cerr := untrusted.Interrupted(ctx); cerr != nil {
 		return cerr
 	}
 	var e *errs.Error

@@ -90,7 +90,7 @@ func refusal(err error) error {
 	case errors.Is(err, version.ErrInvalid):
 		return errs.E(errs.Invalid, errs.CodeInvalidVersion, "The version folder is no Maven version: "+after(err, version.ErrInvalid)+".")
 	case errors.Is(err, pom.ErrInvalid), untrusted.IsTooLarge(err), untrusted.IsRefused(err):
-		return errs.E(errs.Invalid, errs.CodeInvalidPOM, "The POM is refused: "+after(err, pom.ErrInvalid)+".")
+		return errs.E(errs.Invalid, errs.CodeInvalidPOM, "The POM is refused: "+after(err, pom.ErrInvalid)+".", errs.WithCause(err))
 	}
 	return err
 }

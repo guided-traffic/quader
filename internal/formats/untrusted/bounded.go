@@ -2,8 +2,13 @@ package untrusted
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"math"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // effective is l with every unset field at its default: a reader never runs
@@ -11,9 +16,59 @@ import (
 func effective(l Limits) Limits { return DefaultLimits().Tighten(l) }
 
 // Context returns ctx with the deadline of l (R-ARCH-028: a 30 s context
-// deadline covers the whole inspection). The caller cancels it.
+// deadline covers the whole inspection). The end of that time is a bound of the
+// reader: [Ended] answers it as a refusal, apart from the end of the request
+// (Q-ARCH-159670). The caller cancels it.
 func (l Limits) Context(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(ctx, effective(l).Deadline)
+	d := effective(l).Deadline
+	return context.WithTimeoutCause(ctx, d, timeUp(d))
+}
+
+// timeUp is the refusal of a read that took longer than d. It does not wrap context.DeadlineExceeded, which a format takes for the end of
+// the request.
+func timeUp(d time.Duration) error {
+	secs := max(int64(math.Ceil(d.Seconds())), 1)
+	return TooLarge(fmt.Sprintf("reading it did not end within %g s", d.Seconds()), errs.WithBound(errs.BoundReadSeconds, secs, secs))
+}
+
+// Ended is why a reader stops: nil while ctx lives, the refusal of a file that was not read within its time when the time
+// [Limits.Context] gave has passed, and ctx.Err() for every other end, a shorter time of the caller's included. A reader returns it in
+// place of ctx.Err().
+func Ended(ctx context.Context) error {
+	err := ctx.Err()
+	if err == nil {
+		return nil
+	}
+	if cause := context.Cause(ctx); IsTimeUp(cause) {
+		return cause
+	}
+	return err
+}
+
+// IsTimeUp reports whether err is, or wraps, the refusal of a file that was not read within its time ([Limits.Context]).
+func IsTimeUp(err error) bool {
+	b, ok := errs.BoundOf(err)
+	return ok && b.Key == errs.BoundReadSeconds
+}
+
+// Interrupted is ctx.Err() when the request ended, or whatever else called the reader, and nil while ctx lives or when only the reader's
+// own time is up. A format asks it before it maps a reader's error to a refusal of the file: what an interrupted reader says of the file
+// is not to be believed.
+func Interrupted(ctx context.Context) error {
+	if err := Ended(ctx); !IsTimeUp(err) {
+		return err
+	}
+	return nil
+}
+
+// EndedBy is the end of ctx as the error of a read that failed with err, and nil where the read failed for another reason: a refusal
+// given before the reader's time was up is not replaced by the time.
+func EndedBy(ctx context.Context, err error) error {
+	end := Ended(ctx)
+	if IsTimeUp(end) && !IsTimeUp(err) && !errors.Is(err, context.DeadlineExceeded) {
+		return nil
+	}
+	return end
 }
 
 // Limit wraps r so that reading more than max bytes fails with TooLarge instead
@@ -52,7 +107,7 @@ func contentTooLarge(max int64) error {
 // bytes. It never holds more than max plus one read.
 func ReadAll(r io.Reader, max int64) ([]byte, error) { return io.ReadAll(Limit(r, max)) }
 
-// WithContext wraps r so that a read after ctx ended fails with its error: a
+// WithContext wraps r so that a read after ctx ended fails with [Ended]: a
 // reader of a spool or of a generator has no connection that would notice.
 func WithContext(ctx context.Context, r io.Reader) io.Reader { return &ctxReader{ctx: ctx, r: r} }
 
@@ -62,7 +117,7 @@ type ctxReader struct {
 }
 
 func (c *ctxReader) Read(p []byte) (int, error) {
-	if err := c.ctx.Err(); err != nil {
+	if err := Ended(c.ctx); err != nil {
 		return 0, err
 	}
 	return c.r.Read(p)

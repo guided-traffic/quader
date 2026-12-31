@@ -11024,3 +11024,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `proxy`, `ollamaremote`, `postgres` | a wrapped refusal and a manifest asked twice, the upstream asked once; an error of the driver with its cause | 0.7 s in all | below 1 KB each | `integration` 0.7 s |
 
 No client and no end-to-end case. A further format adds one assertion.
+
+## 639. What a reader that says its time is up adds (SRF-DEADLINEANSWER-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, the format kit | the last part of check 6: one crafted input with a deadline of a nanosecond, and with a request that ended; for a format that marks files a fill past the reader's time, in a bubble | below 1 ms a format | none of its own | none measurable |
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_AReaderWhoseTimeIsUpSaysSo`: tar and zip, at the opening, in the directory, in an entry | milliseconds, the clock is the test's | 1 KB | none measurable |
+| Unit, `internal/proxy`, `internal/remotecuration`, `web` | the class of the bound, its sentence, in English and German | milliseconds | none | none measurable |
+| Unit, `internal/formats/terraform`, `internal/formats/go` | `TestR_ARCH_028_ASlowTransferDoesNotSpendTheReadersTime`, `TestR_TF_022_AZipsReadmeThatIsNotReadIsLogged`, `TestR_ARCH_028_AZipThatIsNotReadInTimeIsRefusedAtTheBound`, each in a bubble | milliseconds | archives below 1 KB | none measurable |
+| Renders, `remote-downloads-limits`, `upstream-downloads-panel-failed` | one row in each, and one picture of it opened | not measured apart from the screen | none | the render legs, where this screen is chosen |
+
+No integration and no end-to-end case. A further format has the check by the kit.

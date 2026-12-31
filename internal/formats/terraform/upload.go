@@ -151,7 +151,9 @@ func writeUploadAnswer(w http.ResponseWriter, status int, m Module, ver string, 
 // and its crafted inputs drive (R-TF-004): the archive rules of readArchive. The upload route reads the archive itself before the
 // commit and hands the inspection over.
 func (Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats.Inspection, error) {
-	if _, _, err := readArchive(ctx, in.Body, in.Limits); err != nil {
+	actx, cancel := in.Limits.Context(ctx)
+	defer cancel()
+	if _, _, err := readArchive(actx, in.Body, in.Limits); err != nil {
 		return nil, err
 	}
 	s, ok := ParsePath(in.Path.Path)

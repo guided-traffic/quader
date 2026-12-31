@@ -194,7 +194,7 @@ func walk(ctx context.Context, tr *untrusted.TarReader) (parts, error) {
 		if err != nil {
 			return parts{}, err
 		}
-		if err := ctx.Err(); err != nil {
+		if err := untrusted.Ended(ctx); err != nil {
 			return parts{}, err
 		}
 		if err := p.take(tr, e); err != nil {
@@ -371,7 +371,7 @@ func (d *digests) hex() map[string]string {
 // refusal turns a bound or a structure the tar reader refuses into 422 rubygems_invalid_gem; the format's own refusals, the end of the
 // context and a failure of the source pass through.
 func refusal(ctx context.Context, err error) error {
-	if cerr := ctx.Err(); cerr != nil {
+	if cerr := untrusted.Interrupted(ctx); cerr != nil {
 		return cerr
 	}
 	var e *errs.Error

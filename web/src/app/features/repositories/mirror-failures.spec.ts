@@ -62,10 +62,14 @@ describe("A mirror's failed packages", () => {
       failed('left-pad'),
       failed('is-odd', { permanent: true, attempts: 1 }, { class: 'bound', step: 'parse', side: 'quader', code: 'payload_too_large', status: 200, retry: { decision: 'none', reason: 'repeats', at: null }, bound: { key: 'json_document_bytes', limit: 10_485_760, value: 31_457_280 } }),
       failed('react', { attempts: 0 }),
+      failed('three', { attempts: 1 }, { class: 'bound', step: 'parse', side: 'quader', code: 'upstream_failed', status: 200, retry: { decision: 'retry', reason: 'may_pass', at: null }, bound: { key: 'read_seconds', limit: 30, value: 30, raisedBy: 'nobody' } }),
     ]);
     expect(fake.mirrorFailureCalls).toEqual([{ key: REF, cursor: null, limit: MIRROR_FAILURES_PAGE }]);
     expect(text(r.root.querySelector('h3')!)).toBe('Failed packages');
-    const [pad, odd, react] = rows(r.root);
+    const [pad, odd, react, three] = rows(r.root);
+    expect(text(three!.querySelector('.why')!)).toBe(
+      'Quader did not finish reading the file the upstream sent within 30 seconds, so nothing was stored. No setting raises this limit.',
+    );
     expect(text(pad!.querySelector('.name')!)).toBe('left-pad');
     expect(text(pad!.querySelector('.why')!)).toBe('registry.npmjs.org answered 503 Service Unavailable, an error of its own. A later attempt may succeed.');
     expect(text(pad!.querySelector('[data-testid="mirror-failure-follow"]')!)).toBe(

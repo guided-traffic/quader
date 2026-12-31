@@ -61,7 +61,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "go: a remote inspects a version's .zip and .mod only")
 	}
 	lim := a.f.limits()
-	ctx, cancel := lim.Context(ctx)
+	rctx, cancel := lim.Context(ctx) // of the reader alone, so that its time is told from the end of the request
 	defer cancel()
 	if c.kind == kindMod {
 		return inspectMod(ctx, rc, c, sp)
@@ -70,7 +70,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	if err != nil {
 		return nil, err
 	}
-	m, err := modzip.ReadServed(ctx, ra, sp.Size(), c.module, c.version, lim)
+	m, err := modzip.ReadServed(rctx, ra, sp.Size(), c.module, c.version, lim)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

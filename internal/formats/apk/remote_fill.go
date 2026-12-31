@@ -61,7 +61,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 			work.Release()
 		}
 	}()
-	in, err := readPackage(readerCtx{ctx: ctx, r: rd}, a.f.Descriptor().Limits, work.Add)
+	in, err := readTimed(ctx, rd, a.f.Descriptor().Limits, work.Add)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

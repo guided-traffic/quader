@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -53,7 +52,7 @@ func (remoteAdapter) StreamsFill(formats.Path) bool { return true }
 // InspectFill reads the spooled .crate within the bounds of a publish (R-CARGO-007). The path names the crate and the version, and the
 // line's cksum bound the bytes already. A .crate a publish would refuse is stored as the upstream sent it: it shows what its line tells and
 // carries the property cargo.unread, for which a copy out of the remote is refused (storage.md Q-STOR-2210); so does one the reader did not
-// get through within its deadline. A failure of the spool fails the fill.
+// get through within its time. A failure of the spool fails the fill.
 func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	name, v, ok := names.ParseCratePath(p.Path)
 	if !ok || p.Folder {
@@ -65,11 +64,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 			return nil, ctx.Err()
 		}
 		code, refused := untrusted.UnreadCode(err)
-		switch {
-		case refused:
-		case errors.Is(err, context.DeadlineExceeded):
-			code = errs.CodeCargoInvalidCrate
-		default:
+		if !refused {
 			return nil, err
 		}
 		fc = &filledCrate{unread: code}

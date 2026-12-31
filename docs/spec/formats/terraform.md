@@ -1440,7 +1440,7 @@ flowchart LR
   `tf_module_views`; a cut rune is dropped, an invalid sequence becomes U+FFFD, a NUL ends the text, and text of white space alone is
   none ([Q-TF-70](#q-tf-70--a-modules-readme-is-read-once-when-the-version-is-stored),
   [Q-TF-71](#q-tf-71--a-readme-is-cut-at-64-kib-and-never-refuses-a-version)). A README that cannot be read stores the version without
-  it: it never fails a publish or a fill. A provider has none: its zips hold the executable only.
+  it: it never fails a publish or a fill; for a remote's zip archive one line of the log says so, with the repository, the path and the reason. A provider has none: its zips hold the executable only.
 - **A linked file:** in an archive Quader wrote it is a file with its target's content and is documented as one
   ([Q-TF-121](#q-tf-121--a-link-of-a-modules-repository-is-stored-as-a-copy-of-what-it-names)); in an archive
   stored as served a link has no content and documents nothing

@@ -65,8 +65,9 @@ func conformance() formattest.Fixture {
 		Copy:         &formattest.CopyFixture{Package: name, Version: "latest", Seed: pushList(name, "latest", "child")},
 		OtherPackage: &formattest.OtherPackage{Name: "team/other", Seed: pushModel("team/other", "1b", "other")},
 		// Check 36: the tag latest of a model, pushed again as another model (Q-OLL-81).
-		Again:   &formattest.AgainFixture{First: pushModel(name, "latest", "one"), Second: pushModel(name, "latest", "two")},
-		Inspect: formattest.InspectJSON(ManifestPath(name, digestZero)),
+		Again:    &formattest.AgainFixture{First: pushModel(name, "latest", "one"), Second: pushModel(name, "latest", "two")},
+		Timeless: "a manifest is a document of at most 4 MiB that is held in memory, read within bounds of its values",
+		Inspect:  formattest.InspectJSON(ManifestPath(name, digestZero)),
 		Content: []formattest.ContentCase{
 			{Name: "manifest by tag", Path: "v2/team/llama/manifests/latest", Seed: seed("latest")},
 			{Name: "manifest by tag, HEAD", Method: http.MethodHead, Path: "v2/team/llama/manifests/latest", Seed: seed("latest")},

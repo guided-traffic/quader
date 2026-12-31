@@ -365,12 +365,13 @@ func (s sleeper) Read([]byte) (int, error) {
 }
 
 // The publish reads a package's header within the deadline of the limits (R-RPM-003, R-ARCH-028): a file that does not come in time
-// ends the read with a failure to retry. The clock is the test's.
+// ends the read with a refusal that names the time. The clock is the test's.
 func TestR_RPM_003_ThePublishReadsWithinTheDeadline(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, err := New().read(t.Context(), slowSpool{data: rpmtest.Build(rpmtest.Spec{}), wait: time.Minute}, rpmPath{}, "", "x.rpm", 0)
-		if e, ok := errs.As(err); !ok || e.Code != errs.CodeUnavailable {
-			t.Errorf("err = %v, want %s", err, errs.CodeUnavailable)
+		b, _ := errs.BoundOf(err)
+		if e, ok := errs.As(err); !ok || e.Code != errs.CodeRPMMalformed || b.Key != errs.BoundReadSeconds {
+			t.Errorf("err = %v, want %s at %s", err, errs.CodeRPMMalformed, errs.BoundReadSeconds)
 		}
 	})
 }

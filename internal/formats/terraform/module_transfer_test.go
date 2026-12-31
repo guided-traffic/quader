@@ -1,14 +1,24 @@
 package terraform
 
 import (
+	"archive/zip"
 	"bytes"
+	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 // arrivingBody is an upstream's body in parts: before runs ahead of every part but the first, and end is what follows the last, io.EOF
@@ -91,4 +101,88 @@ func TestR_CUR_034_ATransferThatBreaksOffIsNoRefusalOfTheArchive(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestR_ARCH_028_ASlowTransferDoesNotSpendTheReadersTime: the reader's time runs over what Quader reads of its own accord, not over a body
+// that is still arriving: a module archive that needs longer than that time on its way is rewritten and stored. The time passes in a
+// bubble; milliseconds, an archive under 1 KiB.
+func TestR_ARCH_028_ASlowTransferDoesNotSpendTheReadersTime(t *testing.T) {
+	l := Format{}.Descriptor().Limits
+	synctest.Test(t, func(t *testing.T) {
+		wait := func() { time.Sleep(untrusted.DefaultLimits().Tighten(l).Deadline + time.Second) }
+		archive := packTree(topDir, treeEntry{name: "main.tf", body: "m"}, treeEntry{name: "net.tf", link: "main.tf"})
+		got, err := io.ReadAll(stripTopDirectory(nil, &arrivingBody{parts: halves(archive), before: wait}, l, transferPath, nil))
+		if err != nil {
+			t.Fatalf("a whole archive that arrived slowly: %v", err)
+		}
+		if got, want := stored(t, got), []string{"main.tf 644 m", "net.tf 644 m"}; !slices.Equal(got, want) {
+			t.Errorf("stored %q, want %q", got, want)
+		}
+	})
+}
+
+// readmeSpool is a spooled zip whose reads from the offset at on run ahead first.
+type readmeSpool struct {
+	formats.Spooled
+	at    int64
+	ahead func()
+}
+
+func (s readmeSpool) ReaderAt() (io.ReaderAt, error) {
+	ra, err := s.Spooled.ReaderAt()
+	return readmeReader{ra, s}, err
+}
+
+type readmeReader struct {
+	io.ReaderAt
+	s readmeSpool
+}
+
+func (r readmeReader) ReadAt(p []byte, off int64) (int, error) {
+	if off == r.s.at {
+		r.s.ahead()
+	}
+	return r.ReaderAt.ReadAt(p, off)
+}
+
+// TestR_TF_022_AZipsReadmeThatIsNotReadIsLogged: a remote's zip module whose README is not read to its end is stored without one, and one
+// line of the log names the repository, the path and the reason; a request that ended meanwhile stores nothing. Milliseconds; the testdata
+// module, under 1 KiB.
+func TestR_TF_022_AZipsReadmeThatIsNotReadIsLogged(t *testing.T) {
+	data := fixture("module.zip")
+	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var at int64
+	for _, f := range z.File {
+		if f.Name == "README.md" {
+			if at, err = f.DataOffset(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	path := formats.Path{Path: ArchivePath(moduleUpstreamPkg, "1.0.0", ArchiveZip)}
+	fill := func(ctx context.Context, ahead func()) (*formats.Inspection, error) {
+		o := hostOptions()
+		o.Class, o.RemoteURL = formats.Remote, upstreamOrigin+"/"
+		o.Data.(*memStore).documents = map[string][]byte{LocationPath(moduleUpstreamPkg, "1.0.0"): locationDoc("https://cdn.example.com/net.zip")}
+		return remoteAdapter{}.InspectFill(ctx, fillContext(formattest.NewHost(Format{}, o)), path, readmeSpool{formattest.Spool(data), at, ahead})
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	if ins, err := fill(ctx, cancel); !errors.Is(err, context.Canceled) {
+		t.Errorf("a cancelled fill: %+v, %v", ins, err)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		var log bytes.Buffer
+		ctx := observability.ContextWithLogger(t.Context(), slog.New(slog.NewTextHandler(&log, nil)))
+		ins, err := fill(ctx, func() { time.Sleep(untrusted.DefaultLimits().Deadline + time.Second) })
+		if err != nil || ins.Payload.(*remoteModuleArchive).doc.Readme.Text != "" {
+			t.Fatalf("%+v, %v, want the module without a README", ins, err)
+		}
+		if got := log.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, "level=WARN") || !strings.Contains(got, path.Path) ||
+			!strings.Contains(got, "repo=") || !strings.Contains(got, "did not end within") {
+			t.Errorf("the log holds %q", got)
+		}
+	})
 }

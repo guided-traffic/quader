@@ -72,7 +72,7 @@ func storable(i *apkfile.Info) error {
 
 func readGeneration(r io.Reader, lim untrusted.Limits, charge func(int64) error) (*incoming, error) {
 	br := bufio.NewReader(r)
-	head, _ := br.Peek(3)
+	head, _ := br.Peek(3) // a file that ends sooner, and a read that failed, are refused below ([readTimed] tells the failure)
 	switch {
 	case bytes.HasPrefix(head, []byte{0x1f, 0x8b}):
 		p, err := apkfile.Read(br, lim)
@@ -321,26 +321,40 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 
 // read reads the spooled package within the format's bounds, charging what it holds with charge.
 func (f *Format) read(ctx context.Context, sp formats.Spooled, charge func(int64) error) (*incoming, error) {
-	lim := untrusted.DefaultLimits().Tighten(f.Descriptor().Limits)
-	ctx, cancel := lim.Context(ctx)
-	defer cancel()
 	rc, err := sp.Open()
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rc.Close() }()
-	return readPackage(readerCtx{ctx: ctx, r: rc}, lim, charge)
+	return readTimed(ctx, rc, untrusted.DefaultLimits().Tighten(f.Descriptor().Limits), charge)
 }
 
-// readerCtx ends a read when the context of the bounds ends.
+// readTimed is readPackage within the time of lim (R-ARCH-028). What ended the read, the time or the request, is its error, not what the
+// readers of the format made of a file cut short.
+func readTimed(ctx context.Context, r io.Reader, lim untrusted.Limits, charge func(int64) error) (*incoming, error) {
+	ctx, cancel := lim.Context(ctx)
+	defer cancel()
+	rd := &readerCtx{ctx: ctx, r: r}
+	in, err := readPackage(rd, lim, charge)
+	if err != nil && rd.ended != nil {
+		return nil, rd.ended
+	}
+	return in, err
+}
+
+// readerCtx ends a read when the context of the bounds ends, and keeps why.
 type readerCtx struct {
-	ctx context.Context
-	r   io.Reader
+	ctx   context.Context
+	r     io.Reader
+	ended error
 }
 
-func (r readerCtx) Read(b []byte) (int, error) {
-	if err := r.ctx.Err(); err != nil {
-		return 0, err
+func (r *readerCtx) Read(b []byte) (int, error) {
+	if r.ended == nil {
+		r.ended = untrusted.Ended(r.ctx)
+	}
+	if r.ended != nil {
+		return 0, r.ended
 	}
 	return r.r.Read(b)
 }

@@ -3,6 +3,7 @@ package gomod
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"golang.org/x/mod/sumdb/dirhash"
@@ -20,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/go/gomodfile"
 	"github.com/guided-traffic/quader/internal/formats/go/modzip"
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // remoteHost is a host of a remote repository over the fake upstream.
@@ -43,6 +46,43 @@ type sizedSpool struct {
 }
 
 func (s sizedSpool) Size() int64 { return s.size }
+
+// slowSpool is a spool whose every read takes longer than a reader has for the whole file.
+type slowSpool struct{ formats.Spooled }
+
+func (s slowSpool) ReaderAt() (io.ReaderAt, error) {
+	ra, err := s.Spooled.ReaderAt()
+	return slowReader{ra}, err
+}
+
+type slowReader struct{ io.ReaderAt }
+
+func (r slowReader) ReadAt(p []byte, off int64) (int, error) {
+	time.Sleep(untrusted.DefaultLimits().Deadline + time.Second)
+	return r.ReaderAt.ReadAt(p, off)
+}
+
+// TestR_ARCH_028_AZipThatIsNotReadInTimeIsRefusedAtTheBound: a remote's module zip that the reader does not get through in its time is a 502
+// that names the reader's bound; a request that ended is its own end. The time passes in a bubble; a zip of a few hundred bytes.
+func TestR_ARCH_028_AZipThatIsNotReadInTimeIsRefusedAtTheBound(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := remoteHost(kitRemote(kitKept, kitRefused))
+		base, _ := url.Parse(kitUpstream)
+		rc := formats.RemoteContext{Repo: h.Repo(), Upstream: base, Data: h.FormatData(ID)}
+		p := formats.Path{Path: kitModule + "/@v/v1.0.0.zip"}
+		sp := slowSpool{formattest.Spool(moduleZip(kitModule, "v1.0.0", "a", nil))}
+		fill := h.Format().Remote().(formats.FillInspector)
+		_, err := fill.InspectFill(t.Context(), rc, p, sp)
+		if b, _ := errs.BoundOf(err); errs.KindOf(err) != errs.UpstreamFailed || b.Key != errs.BoundReadSeconds {
+			t.Errorf("%v, want a 502 with the bound %s", err, errs.BoundReadSeconds)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		if _, err := fill.InspectFill(ctx, rc, p, sp); err != context.DeadlineExceeded { //nolint:errorlint // the request's own end, unwrapped
+			t.Errorf("%v, want the end of the request", err)
+		}
+	})
+}
 
 // TestR_REPO_065_WhatAProbeOfGoIs: a HEAD of a module zip tells the host of a probe of its version with the version's .mod and zip; a GET
 // of the zip, a HEAD of its .mod, the list and a HEAD of a zip the upstream does not have do not (R-GO-013). Milliseconds; zips of a few

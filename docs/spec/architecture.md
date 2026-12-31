@@ -8282,7 +8282,10 @@ Priority: **MVP** · Covers: quader-only
     its links ([formats/conan.md](formats/conan.md) Q-CONAN-80); for a zip 16 MiB for the names and as much for the extra fields and the
     comments of its central directory ([formats/pypi.md](formats/pypi.md) Q-PYPI-380; Go's module zips declare 32 MiB of names, below);
   - a 30 s context deadline, looked at whenever decompressed bytes of a tar are read, whatever its compression
-    ([Q-ARCH-41240](#q-arch-41240--the-shared-tar-reader-asks-its-context-before-every-read-of-decompressed-bytes)).
+    ([Q-ARCH-41240](#q-arch-41240--the-shared-tar-reader-asks-its-context-before-every-read-of-decompressed-bytes)). A read that its own
+    time ends is refused like any other bound, with the format's code and the seconds; the end of the request is `503` as before; a body
+    that is still arriving does not spend that time
+    ([Q-ARCH-159670](#q-arch-159670--the-time-of-a-reader-is-a-bound-and-travels-as-its-refusal)).
 - The bounds the list leaves open have defaults of their own, which a format can only tighten
   (Q-ARCH-217): JSON nesting of 64 levels and 2,000,000 values per document, XML nesting of 64
   elements, and 2 GiB of inflated bytes for a pass that keeps nothing.
@@ -22788,8 +22791,35 @@ the compressed side, where each decoder takes its input in a way of its own.
 | (d) At every entry | Some formats' walks do it | One entry may be the whole archive |
 
 **Choice:** (a), for every compression in one place. A package that is read in time notices nothing. The read of one that is not ends when
-its time is up, with the answer its format gives there; Conda's names the time ([formats/conda.md](formats/conda.md) R-CONDA-004).
+its time is up, with its format's code and a sentence that names the time
+([Q-ARCH-159670](#q-arch-159670--the-time-of-a-reader-is-a-bound-and-travels-as-its-refusal)).
 **Applied in the spec:** R-ARCH-028.
+
+### Q-ARCH-159670 · The time of a reader is a bound and travels as its refusal
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-DEADLINEANSWER-1) — selected from the options below; it stands
+until the owner objects. Built: `Limits.Context`, `Ended`, `Interrupted` and `EndedBy` of
+[bounded.go](../../internal/formats/untrusted/bounded.go), the bound `read_seconds` of [bounds.go](../../internal/errs/bounds.go), the
+code `read_timed_out` of [codes.go](../../internal/errs/codes.go). Test: kit check 6 and the kit's fill past the reader's time, for every
+format; unit `TestR_ARCH_028_AReaderWhoseTimeIsUpSaysSo`, `TestR_ARCH_028_ASlowTransferDoesNotSpendTheReadersTime` and
+`TestR_CUR_034_AFileThatIsNotReadInTimeIsQuadersRefusal`.
+
+Context: a reader works under two times, its own 30 s and what is left of the request. Both ended as the same error of the context, and
+only the first says something of the file.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The time is a bound of the reader and travels as its refusal: the context carries it as its cause, and `Ended` tells the two apart (chosen)** | One place, for every format and every later one; the bound is named like the others, in the answer, in a remote's failed download and in the mark | A reader has to ask `Ended` in place of the context |
+| (b) Each format compares its own context with the request's | Nothing shared | About thirty places, each to be remembered |
+| (c) `503` with a retry | One answer for both | Says that the request ended, which it did not, and repeats the work |
+
+**Choice:** (a). A shorter time of the caller's stays the caller's. A refusal a reader gave before its time was up is never replaced by the
+time. A remote that keeps what its reader refuses marks the file `read_timed_out`
+([Q-STOR-2210](storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)); one that does not fails the
+download at the bound, and another attempt may pass, since a less busy replica reads the file sooner
+([R-CUR-034](remote-curation.md#r-cur-034--a-failure-says-whose-it-is-and-whether-another-attempt-can-change-it)). The time runs over
+what Quader has: a reader of a body that is still arriving has none of its own, since the transfer has the engine's times.
+**Applied in the spec:** R-ARCH-028, Q-ARCH-41240, Q-STOR-2210.
 
 ### Q-ARCH-48830 · A flush of any write-only buffer waits for the one that is writing
 

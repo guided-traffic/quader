@@ -104,11 +104,14 @@ type Info struct {
 	Documents map[string]string
 }
 
-// Read opens the .vsix in ra, size bytes long, within l and reads its two members, package.json up to MaxPackage and the manifest up to
-// MaxMember. An archive the zip reader refuses, a member that crosses a bound and a member that is no JSON or XML of the expected shape
-// are untrusted's TooLarge (413) or Refused (422); a missing member is Refused with ErrMissingMember under it. What package.json costs is
-// charged to the work memory of ctx until Read ends; the memory guard's refusal, the end of ctx and a failure of the source pass through.
+// Read opens the .vsix in ra, size bytes long, within l, its time included, and reads its two members, package.json up to MaxPackage and
+// the manifest up to MaxMember. An archive the zip reader refuses, a member that crosses a bound and a member that is no JSON or XML of the
+// expected shape are untrusted's TooLarge (413) or Refused (422); a missing member is Refused with ErrMissingMember under it. What
+// package.json costs is charged to the work memory of ctx until Read ends; the memory guard's refusal, the end of ctx and a failure of the
+// source pass through.
 func Read(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) (Info, error) {
+	ctx, cancel := l.Context(ctx)
+	defer cancel()
 	z, err := open(ctx, ra, size, l)
 	if err != nil {
 		return Info{}, err

@@ -191,7 +191,9 @@ func (s *sourceReader) Read(p []byte) (int, error) {
 	if s.st.err != nil {
 		return 0, s.st.err
 	}
-	if err := s.st.ctx.Err(); err != nil {
+	if err := untrusted.Ended(s.st.ctx); untrusted.IsTimeUp(err) {
+		return 0, s.st.fail(err)
+	} else if err != nil {
 		return 0, s.st.fail(fmt.Errorf("read tarball: %w", err))
 	}
 	if left := s.max - s.n; left < int64(len(p)) {

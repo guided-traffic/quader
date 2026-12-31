@@ -101,6 +101,8 @@ var (
 	BoundArchiveNameBytes     = BoundKey{"archive_name_bytes", "bytes of the entry names of an archive", nobody()}
 	BoundArchiveLinkBytes     = BoundKey{"archive_link_bytes", "bytes of the names an archive's links lead through", nobody()}
 	BoundArchiveRatio         = BoundKey{"archive_ratio", "times its packed size that an archive, or one file in it, unpacks to", nobody()}
+	// The time a reader has for one file of any format (architecture.md R-ARCH-028): the seconds of untrusted.Limits.Deadline.
+	BoundReadSeconds = BoundKey{"read_seconds", "seconds reading a file may take", nobody()}
 	// Generic.
 	BoundPathNameBytes = BoundKey{"path_name_bytes", "bytes of the upstream's name of a path", Raised{}}
 	BoundPathRedirects = BoundKey{"path_redirects", "paths of the upstream one path is redirected through", Raised{}}
@@ -174,6 +176,7 @@ func BoundKeys() []BoundKey {
 		BoundRepositoryArtifactBytes, BoundInstallationArtifactBytes, BoundSpoolBytes, BoundStagedFillBytes, BoundStagedFillPartsBytes,
 		BoundArchiveEntries, BoundArchiveUnpackedBytes, BoundArchiveReadBytes, BoundArchiveEntryBytes, BoundArchiveNameBytes,
 		BoundArchiveLinkBytes, BoundArchiveRatio,
+		BoundReadSeconds,
 		BoundPathNameBytes, BoundPathRedirects,
 		BoundRoleDocumentBytes, BoundRoleArchiveBytes,
 		BoundSumsLines, BoundSumsSignatureBytes,

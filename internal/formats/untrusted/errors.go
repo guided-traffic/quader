@@ -74,12 +74,16 @@ const PropertyUnread = "unread"
 const PropertyUnreadBy = "unreadBy"
 
 // UnreadCode is the value of [PropertyUnread] for what an upload's reader or check returned: the code of a refusal of the file's content,
-// which a second read repeats. ok is false for nil and any other failure (a store that is unavailable, the end of the context, a
-// defect), which marks nothing.
+// which a second read repeats, and errs.CodeReadTimedOut for a file the reader did not get through in its time, whatever code the format
+// answers that with. ok is false for nil and any other failure (a store that is unavailable, the end of the context, a defect), which
+// marks nothing.
 func UnreadCode(err error) (code string, ok bool) {
 	e, is := errs.As(err)
 	if !is {
 		return "", false
+	}
+	if IsTimeUp(err) {
+		return errs.CodeReadTimedOut, true
 	}
 	switch e.Kind {
 	case errs.Invalid, errs.Unprocessable, errs.TooLarge, errs.Conflict:

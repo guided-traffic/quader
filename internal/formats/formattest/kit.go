@@ -163,6 +163,9 @@ type Fixture struct {
 	// [InspectJSON] and [InspectXML] build the standard cases of the four archive
 	// and document types.
 	Inspect []InspectCase
+	// Timeless is the reason no read of Inspect can outlast its time, for a format whose uploads are a bounded document held in memory:
+	// check 6 then does not hold Inspect to the refusal of a read whose time is up, and refuses the reason where Inspect gives it.
+	Timeless string
 	// Discovery are the discovery documents of check 6 for a format whose remote adapter
 	// follows one (formats.Discoverer): at least one the format reads, and the crafted ones of
 	// its own shape that it must refuse. The kit adds crafted documents of no shape at all.
@@ -636,6 +639,9 @@ func Run(t *testing.T, f formats.Format, fx Fixture) {
 				t.Skip(res.Skipped)
 			}
 		})
+	}
+	if f.Descriptor().MarksUnread && fx.Reread != nil && fx.Timeless == "" {
+		t.Run("fill past the reader's time", func(t *testing.T) { fillPastTime(t, f, fx) })
 	}
 }
 

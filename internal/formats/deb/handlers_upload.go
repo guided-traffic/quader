@@ -128,9 +128,9 @@ func (f *Format) handleUpload(ctx context.Context, rq *formats.Request, w http.R
 	if err != nil {
 		return err
 	}
-	in, err := readPackage(ra, sp.Size(), f.Descriptor().Limits)
+	in, err := readPackage(ctx, ra, sp.Size(), f.Descriptor().Limits)
 	if err != nil {
-		return err
+		return ioError(err)
 	}
 	target := formats.Target{Package: in.name(), Version: in.version(), Path: in.path, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {

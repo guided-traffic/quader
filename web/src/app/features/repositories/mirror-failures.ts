@@ -9,7 +9,7 @@ import { Loading } from '../../shared/ui/loading';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { ValueTextView } from '../../shared/value-list';
 import { DownloadFailure } from './downloads/download-failure';
-import { failureSentence, mirrorFollow } from './downloads/download-words';
+import { failureSentence, mirrorFollow, readTimeSentence } from './downloads/download-words';
 
 /** The failed packages read at first and by **Load more**; a read again reads as many as are shown, at most the API's largest page. */
 export const MIRROR_FAILURES_PAGE = 20;
@@ -249,7 +249,7 @@ export class MirrorFailures {
   }
 
   protected sentence(m: MirrorFailure) {
-    return failureSentence(m.failure);
+    return readTimeSentence(m.failure) ?? failureSentence(m.failure);
   }
 
   protected followOf(m: MirrorFailure) {

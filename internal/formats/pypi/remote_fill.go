@@ -2,9 +2,7 @@ package pypi
 
 import (
 	"context"
-	"errors"
 
-	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/pypi/dist"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -44,7 +42,7 @@ func (remoteAdapter) StreamsFill(formats.Path) bool { return true }
 // reader refuses, or whose metadata names another project or version than its file name, is stored as the upstream sent it: the
 // page's SHA-256 already bound it, and a remote serves what its upstream serves. Such a file gives its version no facts and carries the
 // property pypi.unread, for which a copy out of the remote is refused (storage.md Q-STOR-2210); so does one the reader did not get through
-// within its deadline. A failure of the spool fails the fill.
+// within its time. A failure of the spool fails the fill.
 func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	file, ok := fileOf(p.Path)
 	if !ok {
@@ -55,12 +53,8 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		code, ok := untrusted.UnreadCode(err)
-		switch {
-		case ok:
-		case errors.Is(err, context.DeadlineExceeded):
-			code = errs.CodeInvalidDistribution
-		default:
+		code, refused := untrusted.UnreadCode(err)
+		if !refused {
 			return nil, err
 		}
 		return &formats.Inspection{Package: file.Project, Version: file.Version.Canonical(), Payload: &filledFile{

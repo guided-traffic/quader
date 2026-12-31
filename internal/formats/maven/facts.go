@@ -202,7 +202,7 @@ type readerCtx struct {
 }
 
 func (r readerCtx) Read(b []byte) (int, error) {
-	if err := r.ctx.Err(); err != nil {
+	if err := untrusted.Ended(r.ctx); err != nil {
 		return 0, err
 	}
 	return r.r.Read(b)

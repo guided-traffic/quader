@@ -592,6 +592,8 @@ type remoteModuleArchive struct {
 	// archive is the stored archive's type, ArchiveTarGz or ArchiveZip.
 	archive string
 	doc     moduledoc.Module
+	// unread is why doc is empty although the archive is a module's: the README and the sources of a zip were not read.
+	unread error
 }
 
 // inspectRemoteModule checks a stored archive of a remote's module as an uploaded one is checked (R-TF-004: every entry a regular file
@@ -613,6 +615,10 @@ func inspectRemoteModule(ctx context.Context, rc formats.RemoteContext, sp forma
 	a := &remoteModuleArchive{module: m, version: s.Version, archive: s.Archive}
 	if err := readRemoteArchive(actx, sp, l, s.Archive, root, known, a); err != nil {
 		return nil, refusedArchive(p, err)
+	}
+	if a.unread != nil {
+		observability.LoggerFrom(ctx).Warn("terraform: a module is stored without what its archive documents, which was not read",
+			"repo", rc.Repo.Name.String(), "path", p.Path, "error", observability.Scrub(a.unread.Error()))
 	}
 	props := properties(m, s.Archive)
 	if known {
@@ -649,8 +655,8 @@ func readRemoteArchive(ctx context.Context, sp formats.Spooled, l formats.Limits
 			return err
 		}
 		if known {
-			if doc, err := moduledoc.FromZipReader(z, root); err == nil {
-				a.doc = doc
+			if a.doc, a.unread = moduledoc.FromZipReader(z, root); a.unread != nil {
+				return untrusted.Interrupted(ctx)
 			}
 		}
 		return nil

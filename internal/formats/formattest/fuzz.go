@@ -130,7 +130,7 @@ func FuzzInspect(f *testing.F, format formats.Format, path string, seeds ...[]by
 		if err != nil {
 			e, ok := errs.As(err)
 			switch {
-			case errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled):
+			case untrusted.IsTimeUp(err) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled):
 				t.Fatalf("Inspect ran into its deadline on %d bytes: %v", len(body), err)
 			case !ok:
 				t.Fatalf("Inspect failed with an unclassified error: %v", err)

@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -41,7 +40,7 @@ func (remoteAdapter) StreamsFill(formats.Path) bool { return true }
 
 // InspectFill implements [formats.FillInspector]: the spooled archive read as an upload of it is, within the upload's limits and with
 // its checks, the name and the version of the path among them. What an upload refuses is stored as it came: a remote serves what its
-// upstream serves. A walk that did not end within the reader's deadline is such an archive too. A failure of the spool or of the fetch's
+// upstream serves. A walk that did not end within the reader's time is such an archive too. A failure of the spool or of the fetch's
 // context fails the fetch.
 func (r remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	a, prov, ok := remoteFile(p.Path)
@@ -50,16 +49,12 @@ func (r remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 	}
 	fc := &filledChart{}
 	files, err := walkChart(ctx, sp, untrusted.DefaultLimits().Tighten(r.f.Descriptor().Limits))
-	switch {
-	case err == nil:
-		fc.docs = chartarchive.DocsOf(files)
-		if fc.meta, err = chartIn(files, a.file); err != nil || fc.meta.Name != a.name {
-			fc.meta, fc.docs.Unreadable = nil, cmp.Or(fc.docs.Unreadable, chartarchive.UnreadableInvalid)
-		}
-	case errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil:
-		fc.docs.Unreadable = chartarchive.UnreadableTooLarge
-	default:
+	if err != nil {
 		return nil, err
+	}
+	fc.docs = chartarchive.DocsOf(files)
+	if fc.meta, err = chartIn(files, a.file); err != nil || fc.meta.Name != a.name {
+		fc.meta, fc.docs.Unreadable = nil, cmp.Or(fc.docs.Unreadable, chartarchive.UnreadableInvalid)
 	}
 	return &formats.Inspection{Package: a.name, Version: canonical(a.version), Payload: fc}, nil
 }

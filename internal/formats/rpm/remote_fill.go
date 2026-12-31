@@ -45,11 +45,11 @@ func isPackagePath(p formats.Path) bool {
 func (remoteAdapter) StreamsFill(formats.Path) bool { return true }
 
 // InspectFill implements [formats.FillInspector]: the scan of a metadata file, the identity of a package no row names.
-func (remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
+func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	rp, ok := parsePath(p.Path)
 	switch {
 	case ok && rp.kind == kindPackage:
-		return inspectPackage(ctx, rc, p, sp)
+		return a.f.inspectPackage(ctx, rc, p, sp)
 	case ok && isMetadataFile(rp):
 		return nil, inspectMetadata(ctx, rc, rp, sp)
 	}
@@ -63,9 +63,9 @@ const propUnread = "rpm." + formats.PropertyUnread
 // unreadPackage is the payload of the fill of such a package.
 type unreadPackage struct{ code string }
 
-// inspectPackage reads the name and the <EVR> a package's header states, nothing where a row names the path. A header the reader refuses
-// refuses no fill: the checksum of the metadata is the rule for a package (R-RPM-016).
-func inspectPackage(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
+// inspectPackage reads the name and the <EVR> a package's header states, within the time of the limits, nothing where a row names the path.
+// A header the reader refuses refuses no fill: the checksum of the metadata is the rule for a package (R-RPM-016).
+func (f *Format) inspectPackage(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	if st, ok := rc.Data.(RemoteStore); ok && st != nil && rc.Repo != nil {
 		if _, found, err := remotePackageRow(ctx, st, nil, rc.Repo.NumericID(), p.Path); err != nil || found {
 			return nil, err
@@ -76,7 +76,9 @@ func inspectPackage(ctx context.Context, rc formats.RemoteContext, p formats.Pat
 		return nil, err
 	}
 	defer func() { _ = body.Close() }()
-	pkg, err := rpmfile.Read(ctx, body)
+	rctx, cancel := untrusted.DefaultLimits().Tighten(f.Descriptor().Limits).Context(ctx)
+	defer cancel()
+	pkg, err := rpmfile.Read(rctx, body)
 	if err == nil {
 		err = checkIdentity(pkg)
 	}

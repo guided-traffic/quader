@@ -696,6 +696,7 @@ func (r *run) inspect() {
 	if r.d.MaxDocumentBytes > 0 {
 		lim = lim.Tighten(untrusted.Limits{DocumentBytes: r.d.MaxDocumentBytes})
 	}
+	returned := true
 	for _, c := range r.fx.Inspect {
 		clean, err := repository.CleanPath(c.Path)
 		if err != nil {
@@ -707,6 +708,7 @@ func (r *run) inspect() {
 			_, e := r.f.Inspect(ctx, in)
 			return e
 		}, lim)
+		returned = returned && m.elapsed <= TimeBound()
 		switch e, ok := errs.As(m.err); {
 		case m.elapsed > TimeBound():
 			r.failf("inspect case %q: Inspect took %v, the bound is %v", c.Name, m.elapsed.Round(time.Millisecond), TimeBound())
@@ -722,8 +724,49 @@ func (r *run) inspect() {
 			r.inspectFill(fill, c.Name, in, lim)
 		}
 	}
+	if returned {
+		r.inspectTime(lim)
+	}
 	if disc != nil {
 		r.discovery(disc, lim)
+	}
+}
+
+// inspectTime is the last part of check 6: a read whose own time is up is a refusal of the file that names the time, and a read whose
+// request ended is not (R-ARCH-028). It reads the first crafted input within a nanosecond, so a file is refused before a byte of it is
+// decompressed and the part costs a format microseconds.
+func (r *run) inspectTime(lim untrusted.Limits) {
+	if len(r.fx.Inspect) == 0 {
+		return
+	}
+	c := r.fx.Inspect[0]
+	clean, err := repository.CleanPath(c.Path)
+	if err != nil {
+		return // the case above reports it
+	}
+	lim.Deadline = time.Nanosecond
+	in := formats.InspectInput{Path: clean, MediaType: c.MediaType, Body: inputSpool{c.Input}, Limits: lim}
+	_, err = r.f.Inspect(context.Background(), in)
+	b, _ := errs.BoundOf(err)
+	e, ok := errs.As(err)
+	refused := ok && (e.Kind == errs.Invalid || e.Kind == errs.Unprocessable || e.Kind == errs.TooLarge)
+	named := refused && b.Key == errs.BoundReadSeconds && strings.Contains(e.Detail, "did not end within")
+	switch {
+	case r.fx.Timeless != "" && named:
+		r.failf("inspect case %q: Inspect reads within its time and the fixture's Timeless says %q", c.Name, r.fx.Timeless)
+	case r.fx.Timeless == "" && !named:
+		r.failf("inspect case %q: Inspect whose time was up failed with %v, want a refusal that names the time", c.Name, err)
+	}
+	if r.fx.Timeless != "" {
+		return
+	}
+	in.Limits.Deadline = untrusted.DefaultLimits().Deadline
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err = r.f.Inspect(ctx, in); err == nil {
+		r.failf("inspect case %q: Inspect accepted the input of a request that ended", c.Name)
+	} else if _, unread := untrusted.UnreadCode(err); unread {
+		r.failf("inspect case %q: Inspect refused the file of a request that ended with %v", c.Name, err)
 	}
 }
 

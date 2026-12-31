@@ -153,6 +153,7 @@ func limits(lim untrusted.Limits) tarball.Limits {
 	if lim.Ratio > 0 && lim.Ratio < l.Ratio {
 		l.Ratio = lim.Ratio
 	}
+	l.Deadline = untrusted.DefaultLimits().Tighten(lim).Deadline
 	return l
 }
 

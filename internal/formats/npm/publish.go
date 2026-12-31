@@ -302,11 +302,8 @@ func validateTarball(ctx context.Context, sp formats.Spooled, lim tarball.Limits
 // content_refused; a bound that is crossed is 413.
 func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats.Inspection, error) {
 	lim := in.Limits
-	if lim.Deadline > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, lim.Deadline)
-		defer cancel()
-	}
+	ctx, cancel := lim.Context(ctx)
+	defer cancel()
 	res, err := validateTarball(ctx, in.Body, tarball.Limits{
 		MaxEntries: lim.Entries, MaxManifestBytes: lim.ManifestEntryBytes, MaxManifestDepth: lim.JSONDepth, MaxRatio: lim.Ratio,
 	})

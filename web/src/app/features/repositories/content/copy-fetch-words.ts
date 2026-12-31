@@ -1,7 +1,7 @@
 import { CopyFetchFailure } from '../../../api/copy-api';
 import { formatCount } from '../../../shared/format-count';
 import { plainText } from '../../../shared/value-list';
-import { failureSentence, statusSentence } from '../downloads/download-words';
+import { failureSentence, readTimeSentence, statusSentence } from '../downloads/download-words';
 
 /*
  * Why a copy could not fetch a file through its source remote, in the reader's language (storage.md R-STOR-019, Q-STOR-21860; R-UI-299):
@@ -16,6 +16,8 @@ import { failureSentence, statusSentence } from '../downloads/download-words';
  * names the upstream as the one that failed.
  */
 function ownSentence(f: CopyFetchFailure): string | null {
+  const unread = readTimeSentence(f);
+  if (unread !== null) return plainText(unread);
   switch (f.code) {
     case 'populate_not_permitted':
       return $localize`:@@copy.fetch.populate:You may read the source, but not bring new files into its cache.`;

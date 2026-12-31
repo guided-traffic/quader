@@ -167,7 +167,7 @@ func (s *Store) DescribeCached(ctx context.Context, repoID int64, pkg string) er
 		var p *debfile.Package
 		readErr := errNoBlob
 		if len(f.Sha256) == 32 {
-			p, readErr = debfile.Read(s.o.Blobs.ReaderAt(ctx, f.Sha256, f.Size), f.Size, untrusted.Limits{})
+			p, readErr = debfile.Read(ctx, s.o.Blobs.ReaderAt(ctx, f.Sha256, f.Size), f.Size, untrusted.Limits{})
 		}
 		row, err := cachedParagraph(f, p, readErr)
 		if err != nil {

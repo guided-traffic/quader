@@ -32,8 +32,8 @@ func invalidField(field, reason string) error {
 
 // readPackage reads a package file from the spool within the bounds of R-DEB-034 and applies the grammars of R-DEB-002 to what it
 // declares: a package quader cannot index is refused, never stored unindexed (Q-DEB-4).
-func readPackage(ra io.ReaderAt, size int64, lim untrusted.Limits) (*incoming, error) {
-	p, err := debfile.Read(ra, size, lim)
+func readPackage(ctx context.Context, ra io.ReaderAt, size int64, lim untrusted.Limits) (*incoming, error) {
+	p, err := debfile.Read(ctx, ra, size, lim)
 	if err != nil {
 		return nil, err
 	}
@@ -54,12 +54,12 @@ func readPackage(ra io.ReaderAt, size int64, lim untrusted.Limits) (*incoming, e
 // R-DEB-034 before anything uses it. It returns the declared package and version, which authorization checks (R-ARCH-014 step 5), and
 // the read-only properties of the file (FMT-008). The upload route reads the package itself before the commit; Inspect is the same
 // reader for an upload that reaches the pipeline another way and the one the conformance kit and the fuzz target drive.
-func (f *Format) Inspect(_ context.Context, in formats.InspectInput) (*formats.Inspection, error) {
+func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats.Inspection, error) {
 	ra, err := in.Body.ReaderAt()
 	if err != nil {
 		return nil, err
 	}
-	pk, err := readPackage(ra, in.Body.Size(), in.Limits.Tighten(f.Descriptor().Limits))
+	pk, err := readPackage(ctx, ra, in.Body.Size(), in.Limits.Tighten(f.Descriptor().Limits))
 	if err != nil {
 		return nil, err
 	}

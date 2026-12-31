@@ -145,10 +145,11 @@ func newZip(ctx context.Context, ra io.ReaderAt, size int64, l Limits) (*ZipRead
 	src := &sourceAt{ra: ra, size: size}
 	z, err := openZip(ctx, src, size, l)
 	if err != nil {
-		if cerr := ctx.Err(); cerr != nil {
+		err = src.failure(err)
+		if cerr := EndedBy(ctx, err); cerr != nil {
 			return nil, cerr
 		}
-		return nil, src.failure(err)
+		return nil, err
 	}
 	return z, nil
 }
@@ -308,7 +309,7 @@ func (z *ZipReader) ReadEntry(e ZipEntry, max int64) ([]byte, error) {
 	if err := z.checkRatio(e); err != nil {
 		return nil, err
 	}
-	if err := z.ctx.Err(); err != nil {
+	if err := Ended(z.ctx); err != nil {
 		return nil, err
 	}
 	rc, err := z.open(e)
@@ -318,7 +319,7 @@ func (z *ZipReader) ReadEntry(e ZipEntry, max int64) ([]byte, error) {
 	defer rc.Close()
 	data, err := io.ReadAll(io.LimitReader(WithContext(z.ctx, rc), e.Size+1))
 	if err != nil {
-		if cerr := z.ctx.Err(); cerr != nil {
+		if cerr := EndedBy(z.ctx, err); cerr != nil {
 			return nil, cerr
 		}
 		return nil, z.src.failure(Refused(fmt.Sprintf("entry %q is damaged", shorten(e.Name)), errs.WithCause(err)))
@@ -349,7 +350,7 @@ func (z *ZipReader) StreamEntry(e ZipEntry, max int64, dst io.Writer) (int64, er
 	if err := z.checkRatio(e); err != nil {
 		return 0, err
 	}
-	if err := z.ctx.Err(); err != nil {
+	if err := Ended(z.ctx); err != nil {
 		return 0, err
 	}
 	rc, err := z.open(e)
@@ -363,7 +364,7 @@ func (z *ZipReader) StreamEntry(e ZipEntry, max int64, dst io.Writer) (int64, er
 		return n, w.err
 	}
 	if err != nil {
-		if cerr := z.ctx.Err(); cerr != nil {
+		if cerr := EndedBy(z.ctx, err); cerr != nil {
 			return n, cerr
 		}
 		return n, z.src.failure(Refused(fmt.Sprintf("entry %q is damaged", shorten(e.Name)), errs.WithCause(err)))
@@ -393,7 +394,7 @@ func (z *ZipReader) OpenEntry(e ZipEntry, max int64) (io.ReadCloser, error) {
 	if err := z.checkRatio(e); err != nil {
 		return nil, err
 	}
-	if err := z.ctx.Err(); err != nil {
+	if err := Ended(z.ctx); err != nil {
 		return nil, err
 	}
 	rc, err := z.open(e)
@@ -427,7 +428,7 @@ func (s *entryStream) Read(p []byte) (int, error) {
 		}
 		return n, io.EOF
 	}
-	if cerr := s.z.ctx.Err(); cerr != nil {
+	if cerr := EndedBy(s.z.ctx, err); cerr != nil {
 		return n, cerr
 	}
 	return n, s.z.src.failure(Refused(fmt.Sprintf("entry %q is damaged", shorten(s.e.Name)), errs.WithCause(err)))
@@ -496,7 +497,7 @@ func scanCentral(ctx context.Context, ra io.ReaderAt, size int64, l Limits, name
 	cr := &centralReader{br: br, size: size, names: make(map[string]struct{}, end.total), budget: names}
 	recs := make([]cdRecord, 0, end.total)
 	for range end.total {
-		if err := ctx.Err(); err != nil {
+		if err := Ended(ctx); err != nil {
 			return nil, err
 		}
 		rec, err := cr.next()
@@ -767,7 +768,7 @@ func checkLocal(ctx context.Context, ra io.ReaderAt, size int64, recs []cdRecord
 	var h [localLen]byte
 	for i := range recs {
 		r := &recs[i]
-		if err := ctx.Err(); err != nil {
+		if err := Ended(ctx); err != nil {
 			return err
 		}
 		if r.local+localLen > size {

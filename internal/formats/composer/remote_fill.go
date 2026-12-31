@@ -61,7 +61,7 @@ func (remoteAdapter) StreamsFill(formats.Path) bool { return true }
 
 // InspectFill reads the archive's entry and the spooled zip, the zip within the bounds of an upload (R-COMPOSER-010). One Quader's reader
 // refuses is stored as the upstream sent it and carries the property composer.unread, for which a copy out of the remote is refused
-// (storage.md Q-STOR-2210); so does one the reader did not get through within its deadline. An archive without a composer.json where
+// (storage.md Q-STOR-2210); so does one the reader did not get through within its time. An archive without a composer.json where
 // Composer looks is read and has no README: an upstream writes its entries itself. A failure of the spool fails the fill.
 func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	addr, ok := parseDistPath(p.Path)
@@ -78,11 +78,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 			return nil, ctx.Err()
 		}
 		code, refused := untrusted.UnreadCode(err)
-		switch {
-		case refused:
-		case errors.Is(err, context.DeadlineExceeded):
-			code = errs.CodeComposerInvalidArchive
-		default:
+		if !refused {
 			return nil, err
 		}
 		fa.unread = code

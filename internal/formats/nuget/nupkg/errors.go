@@ -1,6 +1,7 @@
 package nupkg
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -50,6 +51,21 @@ func (a *Archive) pastRatio(e Entry) *errs.Error {
 	}
 	return invalid(ErrLimit, fmt.Sprintf("entry %q compresses by more than %d:1", name, a.lim.MaxRatio),
 		untrusted.PastRatio(a.lim.MaxRatio, e.Size, e.CompressedSize, opts...))
+}
+
+// ended is the end of ctx as this package answers it: the reader's own time is a bound crossed like every other, any other end is
+// ctx.Err().
+func ended(ctx context.Context) error { return asLimit(untrusted.Ended(ctx)) }
+
+// endedBy is [untrusted.EndedBy] likewise.
+func endedBy(ctx context.Context, err error) error { return asLimit(untrusted.EndedBy(ctx, err)) }
+
+func asLimit(err error) error {
+	b, bounded := errs.BoundOf(err)
+	if e, ok := errs.As(err); ok && bounded {
+		return invalid(ErrLimit, e.Detail, errs.WithBound(b.Key, b.Limit, b.Value))
+	}
+	return err
 }
 
 func invalidName(detail string) *errs.Error { return invalid(ErrName, detail) }

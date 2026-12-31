@@ -3,10 +3,8 @@ package maven
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"slices"
 
-	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/maven/pom"
 	"github.com/guided-traffic/quader/internal/formats/maven/rows"
@@ -104,8 +102,6 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 	switch {
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
-	case errors.Is(err, context.DeadlineExceeded):
-		unread = errs.CodeInvalidPOM
 	case err != nil:
 		var ok bool
 		if unread, ok = untrusted.UnreadCode(refusal(err)); !ok {

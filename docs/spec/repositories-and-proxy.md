@@ -5303,9 +5303,9 @@ Priority: **MVP** · Covers: quader-only
 
   | Refusal | Remembered |
   |---|---|
-  | `502` of the class `content_refused` or `bound` (R-CUR-034) after bytes of the body were read: a reader, a rule or a bound of Quader's own, whatever code the format answers | at the first |
+  | `502` of the class `content_refused` or `bound` (R-CUR-034) after bytes of the body were read: a reader, a rule or a bound of Quader's own, whatever code the format answers; also the time of a reader, though another attempt may pass, since each request would cost the transfer and that time again | at the first |
   | `502` of the class `integrity`, `upstream_invalid` or `upstream_unexpected` whose body was read whole | when the same bytes (their SHA-256) are refused a second time |
-  | every other: no `502`; a failure that may pass; a secret, a quota or a gate; a cut or cancelled fetch | never |
+  | every other: no `502`; any other failure that may pass; a secret, a quota or a gate; a cut or cancelled fetch | never |
   | before a byte of the body was read: an announced length, a media type, the format's check of the head where it reads no body | never: it costs one request |
 
   - It ends early with a change of the repository's settings, with other digests announced for the file, with an invalidation of scope

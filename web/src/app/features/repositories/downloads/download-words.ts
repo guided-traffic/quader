@@ -13,7 +13,7 @@ import {
   RemoteDownloadState,
   RemoteDownloadSync,
 } from '../../../api/remote-downloads-api';
-import { FAILURE_WORDS, timeText } from '../../../shared/failure-report';
+import { FAILURE_WORDS, secondsText, timeText } from '../../../shared/failure-report';
 import { formatCount } from '../../../shared/format-count';
 import {
   CONNECTION_TEST_WORDS,
@@ -322,6 +322,7 @@ const boundWordsTable = (): Readonly<Record<RemoteDownloadBoundKey, string>> => 
   archive_name_bytes: $localize`:@@downloads.bound.archive-name-bytes:length of the entry names of an archive`,
   archive_link_bytes: $localize`:@@downloads.bound.archive-link-bytes:length of the names an archive's links lead through`,
   archive_ratio: $localize`:@@downloads.bound.archive-ratio:how many times its packed size an archive, or one file in it, unpacks to`,
+  read_seconds: $localize`:@@downloads.bound.read-seconds:seconds reading a file may take`,
   path_name_bytes: $localize`:@@downloads.bound.path-name-bytes:bytes of the upstream's name of a path`,
   path_redirects: $localize`:@@downloads.bound.path-redirects:paths of the upstream one path is redirected through`,
   role_document_bytes: $localize`:@@downloads.bound.role-document-bytes:bytes of a role document held for the rewrite`,
@@ -382,8 +383,9 @@ export const BOUND_KEYS = Object.keys(boundWordsTable()) as readonly RemoteDownl
 /** Whether a bound counts bytes, which read as a size and never as a count (R-UI-300). */
 const countsBytes = (key: string): boolean => key.endsWith('_bytes');
 
-/** A bound's limit as a person reads it: bytes as a size, else the count. */
+/** A bound's limit as a person reads it: bytes as a size, the time of a read in seconds, else the count. */
 function limitText(b: Pick<RemoteDownloadBound, 'key' | 'limit'>): string {
+  if (b.key === 'read_seconds') return secondsText(b.limit);
   return countsBytes(b.key) ? formatSize(b.limit) : formatCount(b.limit);
 }
 
@@ -423,7 +425,7 @@ function archiveSentence(key: RemoteDownloadBoundKey, limit: string): string | n
   }
 }
 
-/** The refusal of a file at a limit on its size that only an operator raises; null for any other bound. */
+/** The refusal of a file at a limit on its size; null for any other bound. */
 function fileSentence(key: RemoteDownloadBoundKey, limit: string): string | null {
   switch (key) {
     case 'spool_bytes':
@@ -440,7 +442,7 @@ function fileSentence(key: RemoteDownloadBoundKey, limit: string): string | null
 
 /**
  * The bounds whose sentence says itself who raises them: a document's (R-REPO-040, Q-REPO-742), whose repository limit has no field on
- * the settings page, and a file's.
+ * the settings page, a file's, and the time of a read, which the action **Retry** starts again.
  */
 function raisableSentence(b: RemoteDownloadBound): string | null {
   const value = formatCount(b.value);
@@ -450,6 +452,8 @@ function raisableSentence(b: RemoteDownloadBound): string | null {
       return $localize`:@@downloads.why.bound-repository-document:Quader refused a document of the upstream: its size in bytes is ${value}:value:, more than the ${limit}:limit: the repository allows. A Maintainer or Owner can raise it through the API, as limits.maxMetadataBytes of the repository.`;
     case 'installation_document_bytes':
       return $localize`:@@downloads.why.bound-installation-document:Quader refused a document of the upstream: its size in bytes is ${value}:value:, more than the ${limit}:limit: this installation allows. An operator can raise it as proxy.max_metadata_bytes; the repository's own limit cannot go above it.`;
+    case 'read_seconds':
+      return $localize`:@@downloads.why.read-time:Quader did not finish reading the file the upstream sent within ${limitText(b)}:limit:, so nothing was stored. No setting raises this limit; Retry reads it again.`;
     case 'repository_artifact_bytes':
       return $localize`:@@downloads.why.repository-size:The file is larger than the ${limitText(b)}:limit: the repository allows, so it was not stored. A Maintainer or Owner can raise the limit in the repository's settings.`;
     case 'installation_artifact_bytes':
@@ -488,6 +492,15 @@ export function boundSentence(b: RemoteDownloadBound): ValueText {
   const refused = archiveSentence(b.key, limitText(b)) ?? fileSentence(b.key, limitText(b)) ?? countedSentence(b);
   const raiser = raiserSentence(b);
   return raiser === null ? plain(refused) : joinValueTexts([plain(refused), raiser], ' ');
+}
+
+/** The sentence of a read that did not end in its time where no action **Retry** stands beside it: a copy, a mirror's pass. Null for any other failure. */
+export function readTimeSentence(f: Pick<FailureFacts, 'bound'>): ValueText | null {
+  return f.bound?.key === 'read_seconds'
+    ? plain(
+        $localize`:@@downloads.why.read-time-alone:Quader did not finish reading the file the upstream sent within ${limitText(f.bound)}:limit:, so nothing was stored. No setting raises this limit.`,
+      )
+    : null;
 }
 
 /** The refusal in the numbers of the bound, with its name where the screen knows the key. */
@@ -1246,10 +1259,9 @@ function stageFacts(
   const value = n('value');
   if (bound !== undefined && limit !== null && value !== null) {
     const b = { key: bound as RemoteDownloadBoundKey, limit, value };
-    out.push(
-      { label: w.limit, text: limitText(b), kind: 'word' },
-      { label: w.value, text: reachedText(b), kind: 'word' },
-    );
+    out.push({ label: w.limit, text: limitText(b), kind: 'word' });
+    // The time a read took is nothing the upstream sent, and it ended at the limit.
+    if (b.key !== 'read_seconds') out.push({ label: w.value, text: reachedText(b), kind: 'word' });
   }
   return out;
 }

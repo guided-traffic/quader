@@ -69,8 +69,9 @@ type Readme struct {
 }
 
 // ReadReadme reads the README of the .crate in r, which [Read] took for want: the first of the paths at (About.Readme) that the package
-// holds, at most limit bytes of it, cut on a character's boundary. The walk ends as soon as nothing better can follow. found is false for
-// a package without one and for a file the untrusted reader refuses; the end of ctx and a failure of r pass through.
+// holds, at most limit bytes of it, cut on a character's boundary. The walk ends as soon as nothing better can follow. found is false for a
+// package without one and for a file the untrusted reader refuses; a read that did not end in time is a refusal of the .crate, and the end
+// of ctx and a failure of r pass through.
 func ReadReadme(ctx context.Context, r io.Reader, l untrusted.Limits, want Want, at []string, limit int) (best Readme, found bool, err error) {
 	if len(at) == 0 {
 		return Readme{}, false, nil
@@ -104,10 +105,14 @@ func ReadReadme(ctx context.Context, r io.Reader, l untrusted.Limits, want Want,
 	return best, best.Text != "", nil
 }
 
-// notRead is nil for what the untrusted reader refuses: such a file is no README to show.
+// notRead is nil for what the untrusted reader refuses: such a file is no README to show. A read whose time is up refuses the .crate, since
+// it says nothing of the README.
 func notRead(ctx context.Context, err error) error {
-	if cerr := ctx.Err(); cerr != nil {
+	if cerr := untrusted.Interrupted(ctx); cerr != nil {
 		return cerr
+	}
+	if untrusted.IsTimeUp(err) {
+		return refusal(ctx, err)
 	}
 	if untrusted.IsTooLarge(err) || untrusted.IsRefused(err) {
 		return nil

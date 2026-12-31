@@ -2866,7 +2866,7 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
 
 - **The retry decision** (`retry`, [Q-CUR-312](#q-cur-312--an-attempt-is-retried-only-where-another-can-end-otherwise)):
   `{"decision", "reason", "at"}`. `retry` with reason `may_pass` (`upstream_error`, `network`, `circuit_open`, `storage` but
-  `quota_exceeded`, `internal`) or `progress` (`download_timeout` after an attempt that stored a file or staged bytes of one) and `at` the next attempt's
+  `quota_exceeded`, `internal`, and of `bound` the key `read_seconds`, a file not read in time) or `progress` (`download_timeout` after an attempt that stored a file or staged bytes of one) and `at` the next attempt's
   time; `none` with `repeats` (every other class: the same request meets the same answer, decision or bound) or `attempts_spent`; `held`
   with `limit_holds` (the upstream's rate limit, which holds the queue and counts no attempt). R-CUR-011's retries follow it. A person's
   **Retry** starts the row again whatever the decision.
@@ -6881,7 +6881,8 @@ stored.
 | (c) Retry everything up to `max_attempts` | One rule | The owner's case: five attempts of a certain failure, and an upstream asked for nothing |
 
 **Choice:** (a). A person's **Retry** starts a row again whatever the decision: the cause may have been fixed (a CA added, an account
-entered). **Applied in the spec:** R-CUR-034, R-CUR-011 (Retries).
+entered). Two bounds may pass, since they do not rest on the file: the remote's pace, and the time Quader reads a file in, which costs at
+most the row's attempts times those seconds. **Applied in the spec:** R-CUR-034, R-CUR-011 (Retries).
 
 ### Q-CUR-313 · What an attempt saw is kept in the row's failure, bounded, and goes with the row
 

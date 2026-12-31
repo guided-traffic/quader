@@ -440,7 +440,7 @@ func (m *Module) hash(ctx context.Context) error {
 	lines := sha256.New()
 	prefix := m.prefix()
 	for _, f := range m.Files {
-		if err := ctx.Err(); err != nil {
+		if err := untrusted.Ended(ctx); err != nil {
 			return err
 		}
 		sum := sha256.New()
@@ -638,7 +638,7 @@ func (c *capped) Write(p []byte) (int, error) {
 // refusal maps what the bounded reader refuses (a bound crossed, a structure it does not take) to an Error of the zip as a whole, and
 // passes a cancelled context and a failure of the source through.
 func refusal(ctx context.Context, err error) error {
-	if cerr := ctx.Err(); cerr != nil {
+	if cerr := untrusted.Interrupted(ctx); cerr != nil {
 		return cerr
 	}
 	var e *Error

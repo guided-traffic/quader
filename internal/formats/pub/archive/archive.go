@@ -120,6 +120,9 @@ func Read(ctx context.Context, r io.Reader, l untrusted.Limits) (Archive, error)
 		return Archive{}, invalid("it holds no %s at its root", PubspecFile)
 	}
 	if a.Pubspec, err = pubspec.Parse(ctx, doc.text); err != nil {
+		if cerr := untrusted.EndedBy(ctx, err); cerr != nil {
+			return Archive{}, refusal(ctx, cerr)
+		}
 		return Archive{}, unreadPubspec(err)
 	}
 	copy(a.SHA256[:], h.Sum(nil))
@@ -146,7 +149,7 @@ func walk(ctx context.Context, tr *untrusted.TarReader) (Archive, document, erro
 		if err != nil {
 			return Archive{}, document{}, err
 		}
-		if err := ctx.Err(); err != nil {
+		if err := untrusted.Ended(ctx); err != nil {
 			return Archive{}, document{}, err
 		}
 		name, err := entryPath(e)
@@ -236,7 +239,7 @@ func refusal(ctx context.Context, err error) error {
 	if errors.Is(err, ErrTooLarge) {
 		return tooLarge()
 	}
-	if cerr := ctx.Err(); cerr != nil {
+	if cerr := untrusted.Interrupted(ctx); cerr != nil {
 		return cerr
 	}
 	var e *errs.Error

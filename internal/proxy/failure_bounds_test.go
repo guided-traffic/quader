@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -93,5 +94,26 @@ func TestR_REPO_040_ARememberedRefusalKeepsItsBound(t *testing.T) {
 	want := remotecuration.FailureBound{Key: "archive_ratio", Limit: 100, Value: 1000, RaisedBy: errs.RaisedByNobody}
 	if f.Class != remotecuration.ClassBound || f.Step != remotecuration.StepParse || f.Bound == nil || *f.Bound != want {
 		t.Errorf("%+v, bound %+v", f, f.Bound)
+	}
+}
+
+// TestR_CUR_034_AFileThatIsNotReadInTimeIsQuadersRefusal: a read that its own time ended (R-ARCH-028) is a bound of Quader's, whatever
+// code the format's answer has, and another attempt may pass. Unit, about a millisecond.
+func TestR_CUR_034_AFileThatIsNotReadInTimeIsQuadersRefusal(t *testing.T) {
+	srv := serve(t, http.StatusOK, "application/octet-stream", "a package")
+	ctx := WithAttemptLog(context.Background())
+	if err := fetchRecorded(ctx, t, srv.URL+"/a.tar.gz"); err != nil {
+		t.Fatal(err)
+	}
+	read, cancel := untrusted.Limits{Deadline: time.Nanosecond}.Context(ctx)
+	defer cancel()
+	<-read.Done()
+	got := Describe(ctx, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "The package is not read.", errs.WithCause(untrusted.Ended(read))))
+	if got.Class != remotecuration.ClassBound || got.Side != remotecuration.SideQuader || got.Step != remotecuration.StepParse ||
+		got.Recourse(false) != remotecuration.RetryMayPass {
+		t.Errorf("class %s side %s step %s recourse %s, want bound, quader, parse, may_pass", got.Class, got.Side, got.Step, got.Recourse(false))
+	}
+	if b := got.Bound; b == nil || b.Key != "read_seconds" || b.RaisedBy != errs.RaisedByNobody {
+		t.Errorf("bound %+v, want read_seconds that nobody raises", b)
 	}
 }

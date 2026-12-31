@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/hex/erlterm"
@@ -76,6 +77,8 @@ type Limits struct {
 	MetadataKept int
 	// ReadmeBytes is the most of the README kept; a longer one is cut (Q-HEX-55).
 	ReadmeBytes int
+	// Deadline is the time of one read: untrusted's default, 30 s (R-ARCH-028).
+	Deadline time.Duration
 }
 
 // DefaultLimits are the bounds of R-HEX-005.
@@ -83,6 +86,7 @@ func DefaultLimits() Limits {
 	return Limits{
 		Bytes: 16 << 20, ContentsBytes: 128 << 20, ContentsEntries: 10_000, Ratio: untrusted.DefaultLimits().Ratio,
 		Metadata: erlterm.DefaultLimits(), MetadataKept: 128 << 10, ReadmeBytes: 64 << 10,
+		Deadline: untrusted.DefaultLimits().Deadline,
 	}
 }
 
@@ -126,7 +130,7 @@ type reader struct {
 	held  *bytes.Buffer // contents.tar.gz when it came before VERSION or metadata.config
 }
 
-// Read reads a Hex package tarball from r within lim (R-HEX-005). ctx carries the deadline (untrusted.Limits.Context).
+// Read reads a Hex package tarball from r within lim, its time included (R-HEX-005).
 func Read(ctx context.Context, r io.Reader, lim Limits) (*Tarball, error) {
 	return readTarball(ctx, r, lim, false)
 }
@@ -139,6 +143,8 @@ func ReadPublished(ctx context.Context, r io.Reader, lim Limits) (*Tarball, erro
 }
 
 func readTarball(ctx context.Context, r io.Reader, lim Limits, loose bool) (*Tarball, error) {
+	ctx, cancel := untrusted.Limits{Deadline: lim.Deadline}.Context(ctx)
+	defer cancel()
 	src := &source{r: r, max: lim.Bytes, sum: sha256.New(), over: func(limit, n int64) error {
 		return bound(fmt.Sprintf("The tarball is larger than %d bytes.", limit), errs.BoundHexTarballBytes, limit, n, nil)
 	}}
@@ -239,11 +245,14 @@ func (rd *reader) finish() (*Tarball, error) {
 	return &rd.tb, nil
 }
 
-// outerErr is the error of the outer tar: the source's bound, the deadline or a failure of the source as they are, a bound of the tar
-// reader marked, any other refusal with ErrTarball as its cause.
+// outerErr is the error of the outer tar: the source's bound, the end of the request or a failure of the source as they are, the time of
+// the read and a bound of the tar reader marked, any other refusal with ErrTarball as its cause.
 func (rd *reader) outerErr(err error) error {
 	if rd.src.err != nil {
 		return rd.src.err
+	}
+	if untrusted.IsTimeUp(err) {
+		return timeUp("The tarball", err)
 	}
 	if e, ok := errs.As(err); ok {
 		switch e.Kind {
@@ -296,6 +305,13 @@ func bound(detail string, key errs.BoundKey, limit, count int64, cause error) er
 		opts = append(opts, errs.WithCause(cause))
 	}
 	return errs.E(errs.TooLarge, errs.CodeTooLarge, detail, opts...)
+}
+
+// timeUp is the refusal of what, whose reading took longer than Limits.Deadline: 413 with untrusted's words and its mark.
+func timeUp(what string, err error) error {
+	e, _ := errs.As(err)
+	b, _ := errs.BoundOf(err)
+	return bound(what+" is not read to its end: "+e.Detail+".", b.Key, b.Limit, b.Value, err)
 }
 
 // short cuts a text of the tarball to a length an error can repeat.

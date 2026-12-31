@@ -36,4 +36,11 @@ func TestR_CUR_034_QuadersSentenceNamesTheBoundByItsKey(t *testing.T) {
 			t.Errorf("R-CUR-034 the sentence of %s is %q, want %q", key, got, want)
 		}
 	}
+	// A read may end in time at the next attempt, so its sentence never says that the attempts end alike.
+	r := errs.BoundReadSeconds.Raised()
+	f.Bound = &FailureBound{Key: errs.BoundReadSeconds.String(), Limit: 30, Value: 30, RaisedBy: r.By, Setting: r.Setting}
+	if got, want := f.Sentence("", ""), "Quader did not finish reading the file within 30 s, so nothing was stored. No setting raises this limit; "+
+		"another attempt reads it again."; got != want || f.Recourse(false) != RetryMayPass {
+		t.Errorf("R-CUR-034 the sentence of a read out of time is %q (%s), want %q (%s)", got, f.Recourse(false), want, RetryMayPass)
+	}
 }

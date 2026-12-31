@@ -27,7 +27,7 @@ func (a *Archive) Head(ctx context.Context, e Entry, n int64) ([]byte, error) {
 	if e.Size > int64(a.lim.MaxRatio)*e.CompressedSize+ratioSlack {
 		return nil, a.pastRatio(e)
 	}
-	if err := ctx.Err(); err != nil {
+	if err := ended(ctx); err != nil {
 		return nil, err
 	}
 	rc, err := a.zr.File[e.index].Open()
@@ -40,7 +40,7 @@ func (a *Archive) Head(ctx context.Context, e Entry, n int64) ([]byte, error) {
 	}
 	buf := make([]byte, n)
 	if _, err := io.ReadFull(&ctxReader{ctx: ctx, r: rc}, buf); err != nil {
-		if cerr := ctx.Err(); cerr != nil {
+		if cerr := endedBy(ctx, err); cerr != nil {
 			return nil, cerr
 		}
 		return nil, invalid(ErrEntry, fmt.Sprintf("entry %q is damaged: %s", shorten(e.Name), shorten(err.Error())))
@@ -65,7 +65,7 @@ func (a *Archive) Stream(ctx context.Context, e Entry) (io.ReadCloser, error) {
 	if e.Size > int64(a.lim.MaxRatio)*e.CompressedSize+ratioSlack {
 		return nil, a.pastRatio(e)
 	}
-	if err := ctx.Err(); err != nil {
+	if err := ended(ctx); err != nil {
 		return nil, err
 	}
 	rc, err := a.zr.File[e.index].Open()

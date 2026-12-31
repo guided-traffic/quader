@@ -269,7 +269,7 @@ func noMetadata(kind Kind) error {
 // refusal turns what the archive readers returned into the error of the upload: a bound or a rule of the archive is invalid_distribution
 // (R-PYPI-005); a cancelled context and a failure of the source pass through.
 func refusal(ctx context.Context, err error) error {
-	if cerr := ctx.Err(); cerr != nil {
+	if cerr := untrusted.Interrupted(ctx); cerr != nil {
 		return cerr
 	}
 	if untrusted.IsTooLarge(err) || untrusted.IsRefused(err) {

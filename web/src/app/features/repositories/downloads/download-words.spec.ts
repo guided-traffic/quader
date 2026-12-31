@@ -805,12 +805,15 @@ describe('The sentence of a download failure', () => {
       'The file is larger than all the space this installation has for one download in progress (20.0\u00a0GiB), so it is never stored. An operator can raise the limit as storage.spool.max_bytes.',
     );
     expect(spool.parts.filter((p) => p.value !== undefined).map((p) => p.value)).toEqual(['storage.spool.max_bytes']);
+    expect(refusal({ key: 'read_seconds', limit: 30, value: 30, ...none })).toBe(
+      'Quader did not finish reading the file the upstream sent within 30\u00a0seconds, so nothing was stored. No setting raises this limit; Retry reads it again.',
+    );
     // A key without a sentence of its own gets the ending after the numbers; one that says nothing of a raiser names none.
     expect(refusal({ key: 'upstream_document_bytes', limit: 100, ...none })).toBe(
       "Quader refused what the upstream sent: 101 bytes of a document of the upstream, more than Quader's limit of 100. No setting raises this limit.",
     );
     for (const key of BOUND_KEYS) {
-      const own = /^(repository|installation)_/.test(key);
+      const own = /^(repository|installation|read)_/.test(key);
       expect(/raise|higher limit/.test(refusal({ key, limit: 100 })), key).toBe(own);
     }
     // Without its bound a refusal says whose it was and names no remedy, whatever the code.
@@ -830,6 +833,7 @@ describe('The sentence of a download failure', () => {
       'The most Quader takes: 20.0\u00a0GiB', 'What the upstream sent: 30.0\u00a0GiB',
     ]);
     expect(figures({ key: 'repository_artifact_bytes', limit: 10 * GIB, value: 10 * GIB + 1 })[1]).toBe('What the upstream sent: more than 10.0\u00a0GiB');
+    expect(figures({ key: 'read_seconds', limit: 30, value: 30 }).slice(-1)).toEqual(['The most Quader takes: 30\u00a0seconds']);
     expect(figures({ key: 'model_layers', limit: 10_000, value: 12_000 })).toEqual(['The most Quader takes: 10,000', 'What the upstream sent: 12,000']);
   });
 
@@ -841,12 +845,12 @@ describe('The sentence of a download failure', () => {
         .replace(/&quot;/g, '"')
         .replace(/&apos;/g, "'")
         .replace(/&amp;/g, '&');
-    const unit = /<unit id="(downloads\.(?:why|bound)\.[^"]+)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
+    const unit = /<unit id="(downloads\.(?:why|bound)\.[^"]+|failure\.seconds)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
     const ph = (s: string): string => s.replace(/<ph id="\d+" equiv="([^"]+)"[^>]*\/>/g, '{$$$1}');
     const translations = Object.fromEntries(
       [...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]),
     );
-    expect(Object.keys(translations)).toHaveLength(96 + BOUND_KEYS.length);
+    expect(Object.keys(translations)).toHaveLength(99 + BOUND_KEYS.length);
     const english = BOUND_KEYS.map((k) => boundWords(k));
     loadTranslations(translations);
     try {
@@ -898,7 +902,10 @@ describe('The sentence of a download failure', () => {
       expect(refusal({ key: 'spool_bytes', limit: 20 * GIB, ...operator })).toBe(
         'Die Datei ist größer als der gesamte Platz, den diese Installation für einen laufenden Download hat (20.0\u00a0GiB); sie wird nie gespeichert. Ein Betreiber kann die Grenze als storage.spool.max_bytes anheben.',
       );
-      for (const key of BOUND_KEYS.filter((k) => !/^(repository|installation)_/.test(k))) {
+      expect(refusal({ key: 'read_seconds', limit: 30, raisedBy: 'nobody' })).toBe(
+        'Quader hat die Datei des Upstreams nicht innerhalb von 30\u00a0Sekunden zu Ende gelesen; es wurde nichts gespeichert. Keine Einstellung hebt diese Grenze an; mit „Wiederholen“ liest Quader die Datei noch einmal.',
+      );
+      for (const key of BOUND_KEYS.filter((k) => !/^(repository|installation|read)_/.test(k))) {
         const alone = refusal({ key, limit: 100 });
         expect(alone, key).not.toMatch(/Betreiber|Maintainer|Einstellung|Quader refused/);
         expect(refusal({ key, limit: 100, raisedBy: 'nobody' })).toBe(`${alone} Keine Einstellung hebt diese Grenze an.`);

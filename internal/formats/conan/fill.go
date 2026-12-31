@@ -169,7 +169,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	case err == nil:
 		out.Payload = fetchedRevisionOf(ctx, rc, l, own)
 		return out, nil
-	case l.kind() == fileArchive && pastBounds(ctx, err):
+	case l.kind() == fileArchive && pastBounds(err):
 		out.Properties = map[string]string{rows.PropUnchecked: "true"}
 		out.Payload = fetchedRevisionOf(ctx, rc, l, nil)
 		return out, nil
@@ -182,9 +182,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 
 // pastBounds tells an archive the check gave up on, for its size or for the time it took, from one it refused: the archive check names
 // the bound it crossed as the cause of its refusal.
-func pastBounds(ctx context.Context, err error) bool {
-	return untrusted.IsTooLarge(errors.Unwrap(err)) || errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil
-}
+func pastBounds(err error) bool { return untrusted.IsTooLarge(errors.Unwrap(err)) }
 
 // namedFacts is what the check of a named file read for the commit, which keeps it in the revision's row: a conaninfo.txt's text, or the
 // facts of a conanfile.py (Q-CONAN-63).

@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/nuget/nuspec"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // Entry is an entry of the archive as its central directory declares it, with
@@ -48,7 +49,7 @@ type Archive struct {
 // entry is inflated. Open is bounded by lim.Deadline as well as by ctx.
 func Open(ctx context.Context, ra io.ReaderAt, size int64, lim Limits) (*Archive, error) {
 	lim = lim.WithDefaults()
-	ctx, cancel := context.WithTimeout(ctx, lim.Deadline)
+	ctx, cancel := untrusted.Limits{Deadline: lim.Deadline}.Context(ctx)
 	defer cancel()
 
 	dir, err := scan(ctx, ra, size, lim)
@@ -160,7 +161,7 @@ func (a *Archive) Read(ctx context.Context, e Entry, max int64) ([]byte, error) 
 	case e.Size > int64(a.lim.MaxRatio)*e.CompressedSize+ratioSlack:
 		return nil, a.pastRatio(e)
 	}
-	if err := ctx.Err(); err != nil {
+	if err := ended(ctx); err != nil {
 		return nil, err
 	}
 	rc, err := a.zr.File[e.index].Open()
@@ -170,7 +171,7 @@ func (a *Archive) Read(ctx context.Context, e Entry, max int64) ([]byte, error) 
 	defer rc.Close()
 	data, err := io.ReadAll(io.LimitReader(&ctxReader{ctx: ctx, r: rc}, e.Size+1))
 	if err != nil {
-		if cerr := ctx.Err(); cerr != nil {
+		if cerr := endedBy(ctx, err); cerr != nil {
 			return nil, cerr
 		}
 		return nil, invalid(ErrEntry, fmt.Sprintf("entry %q is damaged: %s", shorten(e.Name), shorten(err.Error())))
@@ -189,7 +190,7 @@ type ctxReader struct {
 }
 
 func (c *ctxReader) Read(p []byte) (int, error) {
-	if err := c.ctx.Err(); err != nil {
+	if err := ended(c.ctx); err != nil {
 		return 0, err
 	}
 	return c.r.Read(p)
@@ -216,7 +217,7 @@ type Result struct {
 // lim.Deadline as well as by ctx.
 func Inspect(ctx context.Context, ra io.ReaderAt, size int64, lim Limits) (*Result, error) {
 	lim = lim.WithDefaults()
-	ctx, cancel := context.WithTimeout(ctx, lim.Deadline)
+	ctx, cancel := untrusted.Limits{Deadline: lim.Deadline}.Context(ctx)
 	defer cancel()
 	a, err := Open(ctx, ra, size, lim)
 	if err != nil {

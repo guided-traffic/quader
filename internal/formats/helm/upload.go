@@ -265,14 +265,11 @@ func readChart(ctx context.Context, src opener, filename string, lim untrusted.L
 	return m, chartarchive.DocsOf(files), nil
 }
 
-// walkChart is readChart's one walk of the archive. An error is the spool's or the context's, the reader's deadline included; what the
-// archive's content decides is Files.Err.
+// walkChart is readChart's one walk of the archive. An error is the spool's or the request's; what the archive's content
+// decides, and a walk that did not end in time, is Files.Err.
 func walkChart(ctx context.Context, src opener, lim untrusted.Limits) (chartarchive.Files, error) {
-	if lim.Deadline > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, lim.Deadline)
-		defer cancel()
-	}
+	ctx, cancel := lim.Context(ctx)
+	defer cancel()
 	r, err := src.Open()
 	if err != nil {
 		return chartarchive.Files{}, err
@@ -284,7 +281,8 @@ func walkChart(ctx context.Context, src opener, lim untrusted.Limits) (chartarch
 // chartIn validates what the walk read as Helm does: the chart of the archive, or the refusal 400 invalid_chart.
 func chartIn(files chartarchive.Files, filename string) (*chart.Metadata, error) {
 	if files.Err != nil {
-		return nil, invalidChart("The archive is no chart archive Quader reads: " + refusalWords(files.Err))
+		return nil, errs.E(errs.Invalid, errs.CodeInvalidChart, "The archive is no chart archive Quader reads: "+refusalWords(files.Err),
+			errs.WithCause(files.Err))
 	}
 	if files.ChartYAML == nil {
 		return nil, invalidChart("The archive holds no Chart.yaml in its chart's directory; helm package writes one.")

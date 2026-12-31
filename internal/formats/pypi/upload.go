@@ -413,13 +413,10 @@ func (f *Format) read(ctx context.Context, sp formats.Spooled, file dist.File, f
 	return &incoming{file: file, meta: m, sp: sp, filename: filename}, nil
 }
 
-// readDistribution reads a distribution's metadata under the deadline of the limits.
+// readDistribution reads a distribution's metadata within the time of the limits.
 func readDistribution(ctx context.Context, sp dist.Source, file dist.File, lim untrusted.Limits) (dist.Metadata, error) {
-	if lim.Deadline > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, lim.Deadline)
-		defer cancel()
-	}
+	ctx, cancel := lim.Context(ctx)
+	defer cancel()
 	return dist.Read(ctx, sp, file, lim)
 }
 

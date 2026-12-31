@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -80,13 +81,16 @@ func oneLine(s string) string {
 	}, s)
 }
 
-// refusal maps what reading an upload refuses (R-RPM-003): a file the reader or the renderer refuses is 422 rpm_malformed naming the
-// rule; a request that ended before its body was read is a failure to retry; anything else passes through.
+// refusal maps what reading an upload refuses (R-RPM-003): a file the reader or the renderer refuses, or that is not read in time, is 422
+// rpm_malformed naming the rule; a request that ended before its body was read is a failure to retry; anything else passes through.
 func refusal(err error) error {
 	switch {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return errs.E(errs.Unavailable, errs.CodeUnavailable, "The request ended before the upload was complete.",
 			errs.WithCause(err), errs.WithRetryAfter(time.Second))
+	case untrusted.IsTimeUp(err):
+		e, _ := errs.As(err)
+		return errs.E(errs.Unprocessable, errs.CodeRPMMalformed, "The file is not an RPM package Quader reads: "+e.Detail+".", errs.WithCause(err))
 	case errors.Is(err, rpmfile.ErrMalformed):
 		return errs.E(errs.Unprocessable, errs.CodeRPMMalformed, "The file is not an RPM package Quader reads: "+err.Error()+".")
 	}

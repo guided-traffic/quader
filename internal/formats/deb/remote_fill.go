@@ -44,7 +44,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 	if err != nil {
 		return nil, err
 	}
-	in, err := readPackage(ra, sp.Size(), a.f.Descriptor().Limits)
+	in, err := readPackage(ctx, ra, sp.Size(), a.f.Descriptor().Limits)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

@@ -133,11 +133,6 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 	if !ok {
 		return nil, errs.E(errs.Unprocessable, errs.CodeContentRefused, "The path "+in.Path.Path+" is no distribution file of the layout packages/<project>/<file>.")
 	}
-	if in.Limits.Deadline > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, in.Limits.Deadline)
-		defer cancel()
-	}
 	m, err := readDistribution(ctx, in.Body, file, in.Limits)
 	if err != nil {
 		if e, ok := errs.As(err); ok && e.Kind == errs.Invalid {

@@ -79,6 +79,10 @@ describe('Why a copy could not fetch a file, in the dialog (R-UI-299)', () => {
     expect(fetchFailureText(failure({ ...tooLarge, bound: { ...ratio, raisedBy: 'nobody' } }))).toBe(
       'Quader refused the archive the upstream sent: it, or one file in it, unpacks to more than 100\u00a0times its packed size. No setting raises this limit. Copying it again ends the same.',
     );
+    // A read that did not end in time may end at the next copy.
+    expect(fetchFailureText(failure({ ...tooLarge, bound: { key: 'read_seconds', limit: 30, value: 30, raisedBy: 'nobody' } }, 'may_pass'))).toBe(
+      'Quader did not finish reading the file the upstream sent within 30\u00a0seconds, so nothing was stored. No setting raises this limit. Copy it again later.',
+    );
     expect(fetchFailureText(failure(tooLarge))).toBe("A limit of Quader's own refused what the upstream sent. Copying it again ends the same until that is changed.");
     // Without a failed fetch the remote holds no whole revision: the sentence says what helps then.
     expect(refusalOf('conan_not_cached', undefined)).toBe('The remote lacks a file of a revision and could not fetch it; copy the folder of a revision it holds whole.');

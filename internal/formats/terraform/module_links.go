@@ -125,7 +125,7 @@ func (t *linkTree) resolve(ctx context.Context) (map[string][]linkCopy, leftOut,
 		}
 	}
 	for _, k := range links {
-		if err := ctx.Err(); err != nil {
+		if err := untrusted.Ended(ctx); err != nil {
 			return nil, left, err
 		}
 		if i, j := below(t.names, k.name); i < j {

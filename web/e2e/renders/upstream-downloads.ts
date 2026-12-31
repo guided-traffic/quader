@@ -533,12 +533,13 @@ export const downloadsExpected = [
  * The last finished downloads, each failure of another kind as the panel's row carries it (the queue's list form, Q-CUR-331): the
  * owner's model above Quader's layer bound, a 503 of npm's registry, a certificate the installation does not trust, a file whose digest
  * did not match, a connection reset, a tag the upstream does not have, an archive past Quader's ratio, a layer above the repository's
- * limit, a package Quader's reader refuses and a path the upstream moved; one download that completed beside them. The rows of the queue
+ * limit, a package Quader's reader refuses, a path the upstream moved and a package that was not read in time; one download that completed beside them. The rows of the queue
  * lead to their row on the tab Downloads (`?row=`).
  */
 function failedFinished(): Finished[] {
   const iconsPackage = 'v3-flatcontainer/contoso.assets.icons/3.2.0/contoso.assets.icons.3.2.0.nupkg';
   const toolsPackage = 'v3-flatcontainer/contoso.tools.installer/0.9.0/contoso.tools.installer.0.9.0.nupkg';
+  const symbolsPackage = 'v3-flatcontainer/contoso.diagnostics.symbols/7.0.3/contoso.diagnostics.symbols.7.0.3.nupkg';
   const modelLayer = `${OWNERS_IMAGE}/_blobs/${DIGEST.replace('7a1b', '8c9d')}`;
   const failed = (n: number | string, over: Partial<Finished>): Finished =>
     finished({ id: `0193d1b0-0000-7000-8000-0000000000f${n}`, outcome: 'failed', durationSeconds: 1.2, finishedAt: ago(30 + parseInt(`${n}`, 16) * 40), ...over });
@@ -637,6 +638,16 @@ function failedFinished(): Finished[] {
       by: { id: '0193a1b2-0000-7000-8000-0000000000aa', name: 'Priya Raman' },
       failure: listFailure('upstream_unexpected', 'upstream_moved', 'releases/latest/agent-linux-amd64.tar.gz'),
     }),
+    failed('c', {
+      repository: { project: 'dotnet', key: 'nuget-org', format: 'nuget' },
+      name: 'Contoso.Diagnostics.Symbols',
+      version: '7.0.3',
+      path: symbolsPackage,
+      bytes: 96_468_992,
+      total: 96_468_992,
+      durationSeconds: 41,
+      failure: listFailure('bound', 'upstream_package_mismatch', symbolsPackage, { key: 'read_seconds', limit: 30, value: 30, raisedBy: 'nobody', setting: null }),
+    }),
     finished({
       id: '0193d1b0-0000-7000-8000-0000000000f7',
       name: 'lodash',
@@ -651,14 +662,14 @@ function failedFinished(): Finished[] {
   ];
 }
 
-/** The panel with nothing running and the last finished downloads, ten of them failed, each saying why in a sentence (R-UI-299). */
+/** The panel with nothing running and the last finished downloads, eleven of them failed, each saying why in a sentence (R-UI-299). */
 export async function* downloadsPanelFailedWalk(page: Page): AsyncGenerator<string> {
   await expect(button(page)).toBeVisible();
   await page.evaluate((key) => localStorage.removeItem(key), HIDDEN_KEY);
   await answer(page, { running: [], runningCount: 0, finished: failedFinished(), listStatus: 200 });
   await reload(page);
   await openPanel(page);
-  await expect(drawer(page).locator('[data-testid="upstream-downloads-why"]')).toHaveCount(10);
+  await expect(drawer(page).locator('[data-testid="upstream-downloads-why"]')).toHaveCount(11);
   yield '';
   const first = page.viewportSize();
   await wholeDrawer(page);

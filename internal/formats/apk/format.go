@@ -113,8 +113,6 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 		return nil, errs.E(errs.Unprocessable, errs.CodeContentRefused,
 			"The path "+in.Path.Path+" is no package file of the layout <path>/<arch>/<name>-<version>.apk.")
 	}
-	ctx, cancel := in.Limits.Context(ctx)
-	defer cancel()
 	rc, err := in.Body.Open()
 	if err != nil {
 		return nil, err
@@ -122,7 +120,7 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 	defer func() { _ = rc.Close() }()
 	work := workmem.NewMeter(ctx, workStep)
 	defer work.Release()
-	p, err := readPackage(readerCtx{ctx: ctx, r: rc}, in.Limits, work.Add)
+	p, err := readTimed(ctx, rc, in.Limits, work.Add)
 	if err == nil {
 		err = p.check(ap, in.Body.Size())
 	}

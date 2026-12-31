@@ -158,6 +158,7 @@ func conformance() formattest.Fixture {
 		Signatures: signatureCases(),
 		GateCases:  gateCases(),
 		Protocol:   protocol,
+		Timeless:   "a manifest is a document of at most 4 MiB that is held in memory, read within bounds of its values",
 		Inspect:    formattest.InspectJSON("team/app/_manifests/" + digestZero),
 		Names:      []formattest.NameCase{{Spellings: []string{"library/nginx"}}, {Spellings: []string{"a__b/c-d"}}},
 		// The image beside every content case's own, for check 21 (R-BAS-086): the same blobs and manifest under another name, which

@@ -83,7 +83,7 @@ func scan(ctx context.Context, ra io.ReaderAt, size int64, lim Limits) (*directo
 	recs := make([]record, 0, end.total)
 	var declared int64
 	for range end.total {
-		if err := ctx.Err(); err != nil {
+		if err := ended(ctx); err != nil {
 			return nil, err
 		}
 		r, err := cr.next()
@@ -305,7 +305,7 @@ func checkLocal(ctx context.Context, ra io.ReaderAt, size, cdAt int64, recs []re
 	spans := make([]span, 0, len(recs))
 	var h [localLen]byte
 	for i, r := range recs {
-		if err := ctx.Err(); err != nil {
+		if err := ended(ctx); err != nil {
 			return err
 		}
 		if r.local+localLen > size {

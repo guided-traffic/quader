@@ -9,10 +9,13 @@ import (
 	"io"
 	"net/url"
 	"strings"
+	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // CheckReread is check 39 (storage.md Q-STOR-8750): a file a remote stored and marked unread is read again by the job remote-reread. One the
@@ -136,6 +139,61 @@ func (r *run) rereadRefused(fx *RereadFixture) error {
 		h.stamp(fx.Path, stamp, rereadStamp)
 	}
 	return nil
+}
+
+// fillPastTime is a fill of check 39's file whose reading does not end within the reader's own time (R-ARCH-028, Q-STOR-2210): the file is
+// stored with the mark that says so, or refused at the bound read_seconds where the format's remote refuses what its reader does. It is
+// neither a file the reader took nor a damaged one. The time passes in a bubble, so the check costs milliseconds.
+func fillPastTime(t *testing.T, f formats.Format, fx Fixture) {
+	t.Helper()
+	synctest.Test(t, func(t *testing.T) {
+		var res Result
+		r := &run{f: f, fx: fx, d: f.Descriptor(), res: &res}
+		h := r.hostWith(formats.Remote, nil)
+		if fx.Reread.Seed != nil {
+			if err := fx.Reread.Seed(h); err != nil {
+				t.Fatalf("the seed: %v", err)
+			}
+		}
+		ctx, p := t.Context(), formats.Path{Path: fx.Reread.Path}
+		ins, err := formats.CapabilitiesOf(f).Remote.Fill.InspectFill(ctx, h.FillContext(), p, slowSpool{storedSpool{fx.Reread.Taken}})
+		if err != nil {
+			if b, _ := errs.BoundOf(err); b.Key != errs.BoundReadSeconds {
+				t.Errorf("the fill failed with %v, want the bound %s", err, errs.BoundReadSeconds)
+			}
+			return
+		}
+		if _, err := h.Fill(ctx, p, "application/octet-stream", fx.Reread.Taken, ins); err != nil {
+			t.Fatalf("the commit: %v", err)
+		}
+		if got := h.unread(fx.Reread.Path); got != errs.CodeReadTimedOut {
+			t.Errorf("the stored file is marked %q, want %q", got, errs.CodeReadTimedOut)
+		}
+	})
+}
+
+// slowSpool is a spool each of whose reads takes longer than a reader has for the whole file.
+type slowSpool struct{ storedSpool }
+
+func (s slowSpool) Open() (io.ReadCloser, error) {
+	return struct {
+		slowReader
+		io.Closer
+	}{slowReader{bytes.NewReader(s.data)}, io.NopCloser(nil)}, nil
+}
+
+func (s slowSpool) ReaderAt() (io.ReaderAt, error) { return slowReader{bytes.NewReader(s.data)}, nil }
+
+type slowReader struct{ r *bytes.Reader }
+
+func (s slowReader) Read(p []byte) (int, error) {
+	time.Sleep(untrusted.DefaultLimits().Deadline + time.Second)
+	return s.r.Read(p)
+}
+
+func (s slowReader) ReadAt(p []byte, off int64) (int, error) {
+	time.Sleep(untrusted.DefaultLimits().Deadline + time.Second)
+	return s.r.ReadAt(p, off)
 }
 
 // rereadEnd is where a Host stands: the generic rows, the facts of the package page and the format's rows.

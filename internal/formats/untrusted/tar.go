@@ -683,12 +683,16 @@ type state struct {
 	err error
 }
 
-// ended fails with the context's error once the context has ended.
+// ended fails with [Ended] once the context has ended.
 func (s *state) ended() error {
-	if err := s.ctx.Err(); err != nil {
-		return s.fail(fmt.Errorf("read archive: %w", err))
+	err := Ended(s.ctx)
+	switch {
+	case err == nil:
+		return nil
+	case IsTimeUp(err):
+		return s.fail(err)
 	}
-	return nil
+	return s.fail(fmt.Errorf("read archive: %w", err))
 }
 
 func (s *state) fail(err error) error {

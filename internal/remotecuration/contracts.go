@@ -262,7 +262,8 @@ const CodeDownloadTimeout = "download_timeout"
 
 // Recourse is whether another attempt can end otherwise than f (R-CUR-034, Q-CUR-312): RetryMayPass where the upstream failed or no
 // answer came (upstream_error, network, circuit_open, storage but quota_exceeded, internal, a rate limit that is not the
-// upstream's limit of the queue: a pre-empted attempt, and a turn of the remote's pace that did not come), RetryProgress for a download_timeout of an attempt that stored something
+// upstream's limit of the queue: a pre-empted attempt, a turn of the remote's pace that did not come, and a file the reader did not get through in its time, which a less
+// busy replica may), RetryProgress for a download_timeout of an attempt that stored something
 // (progress), and RetryRepeats for every other failure. The caller decides from it with the row's attempts and the queue's limit.
 func (f Failure) Recourse(progress bool) RetryReason {
 	switch f.Class {
@@ -274,7 +275,7 @@ func (f Failure) Recourse(progress bool) RetryReason {
 		}
 		return RetryMayPass
 	case ClassBound:
-		if f.Code == errs.CodeUpstreamPaced { // the turns come back by themselves
+		if f.Code == errs.CodeUpstreamPaced || f.Bound.ofTime() { // the turns come back by themselves, and the next read may be quicker
 			return RetryMayPass
 		}
 		if f.Code == CodeDownloadTimeout && progress {
@@ -293,6 +294,9 @@ type FailureBound struct {
 	RaisedBy errs.Raiser `json:"raisedBy,omitempty"`
 	Setting  string      `json:"setting,omitempty"`
 }
+
+// ofTime says that the reader's time refused the file, not what the file holds.
+func (b *FailureBound) ofTime() bool { return b != nil && b.Key == errs.BoundReadSeconds.String() }
 
 // FailureStep is the closed list of the member step of a row's failure: where the attempt failed (R-CUR-011).
 type FailureStep string

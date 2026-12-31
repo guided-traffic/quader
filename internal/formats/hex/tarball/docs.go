@@ -21,6 +21,8 @@ const docsName = "The documentation"
 // lim.Bytes whose entries stay within lim's bounds of an unpacked archive and in the directory `mix hex.docs fetch` unpacks them into
 // (hex_tarball:unpack_docs/2 extracts with the rules of a package's contents). Nothing of it is kept or written anywhere.
 func CheckDocs(ctx context.Context, r io.Reader, lim Limits) (files int, err error) {
+	ctx, cancel := untrusted.Limits{Deadline: lim.Deadline}.Context(ctx)
+	defer cancel()
 	src := &source{r: r, max: lim.Bytes, sum: sha256.New(), over: func(limit, n int64) error {
 		return bound(fmt.Sprintf("The documentation is larger than %d bytes.", limit), errs.BoundHexDocsBytes, limit, n, nil)
 	}}

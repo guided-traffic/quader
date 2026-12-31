@@ -93,7 +93,7 @@ func walk(ctx context.Context, tr *untrusted.TarReader, want Want) (c Crate, man
 		if err != nil {
 			return Crate{}, nil, false, err
 		}
-		if err := ctx.Err(); err != nil {
+		if err := untrusted.Ended(ctx); err != nil {
 			return Crate{}, nil, false, err
 		}
 		name := strings.TrimSuffix(e.Name, "/")
@@ -117,7 +117,7 @@ func manifestPath(want Want) string { return folder(want) + "/Cargo.toml" }
 // refusal turns a bound or a structure the tar reader refuses into 400 cargo_invalid_crate; the format's own refusals, the end of the
 // context and a failure of the source pass through.
 func refusal(ctx context.Context, err error) error {
-	if cerr := ctx.Err(); cerr != nil {
+	if cerr := untrusted.Interrupted(ctx); cerr != nil {
 		return cerr
 	}
 	var e *errs.Error

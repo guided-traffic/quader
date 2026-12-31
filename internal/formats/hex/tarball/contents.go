@@ -134,9 +134,12 @@ func (a archive) entry(e untrusted.Entry) error {
 	return nil
 }
 
-// refusal is the error of the archive's walk: a bound marked (the entries, the unpacked bytes, the names when names is true, else the
-// ratio), any other refusal with the archive's cause.
+// refusal is the error of the archive's walk: a bound marked (the time, the entries, the unpacked bytes, the names when names is true, else
+// the ratio), any other refusal with the archive's cause.
 func (a archive) refusal(in *untrusted.TarReader, err error, names bool) error {
+	if untrusted.IsTimeUp(err) {
+		return timeUp(a.name, err)
+	}
 	e, ok := errs.As(err)
 	if !ok {
 		return err
