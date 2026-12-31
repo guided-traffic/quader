@@ -130,15 +130,18 @@ const nextPublicKey = readFileSync(join(__dirname, '../../../internal/openpgp/op
 
 /**
  * Answers the keys' reads with a next key beside the seeded primary one, with `unsigned` versions left: an imported RSA key made 30 days
- * before the primary one, so that each row is named by a date of its own (R-UI-283).
+ * before the primary one, so that each row is named by a date of its own (R-UI-283). The primary key is shown as a P-256 key of ten days
+ * ago, whenever the instance was seeded.
  */
 async function withNextKey(page: Page, unsigned: number): Promise<void> {
   await page.unroute(signingKeysRead);
   await page.route(signingKeysRead, (route) =>
     route.request().method() === 'GET'
       ? amend<'TerraformSigningKeyList'>(route, (body) => {
-          const primary = body.keys.find((k) => k.state === 'primary');
-          if (!primary) return body;
+          const seeded = body.keys.find((k) => k.state === 'primary');
+          if (!seeded) return body;
+          const made = Date.now() - 10 * 86_400_000;
+          const primary: Schema<'TerraformSigningKey'> = { ...seeded, algorithm: 'ecdsa', bits: 256, keyCreatedAt: new Date(made).toISOString() };
           const next: Schema<'TerraformSigningKey'> = {
             ...primary,
             fingerprint: nextFingerprint,
@@ -146,14 +149,14 @@ async function withNextKey(page: Page, unsigned: number): Promise<void> {
             publicKey: nextPublicKey,
             state: 'next',
             origin: 'imported',
-            keyCreatedAt: new Date(Date.parse(primary.keyCreatedAt) - 30 * 86_400_000).toISOString(),
+            keyCreatedAt: new Date(made - 30 * 86_400_000).toISOString(),
             algorithm: 'rsa',
             bits: 3072,
             promotedAt: null,
             retiredAt: null,
             unsignedVersions: unsigned,
           };
-          return { ...body, keys: [...body.keys, next] };
+          return { ...body, keys: [...body.keys.map((k) => (k === seeded ? primary : k)), next] };
         })
       : route.fallback(),
   );

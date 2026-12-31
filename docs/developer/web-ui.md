@@ -568,7 +568,8 @@ server it finds running keeps its own watch). Then Playwright with
 [web/e2e/playwright.renders.config.ts](../../web/e2e/playwright.renders.config.ts):
 
 1. **The seed** ([renders/seed.ts](../../web/e2e/renders/seed.ts), [setup.ts](../../web/e2e/renders/setup.ts)), idempotent, through
-   the public API. As the local administrator: the projects `web-frontend`, `platform`, the empty `sandbox` and `customer-portal-release-delivery` (a long key and a long name); repositories of every
+   the public API; one that fails on an instance an earlier pass seeded ends with the command that ends that instance's data
+   ([older-seed.ts](../../web/e2e/renders/older-seed.ts)). As the local administrator: the projects `web-frontend`, `platform`, the empty `sandbox` and `customer-portal-release-delivery` (a long key and a long name); repositories of every
    format and class with short and long keys, some with a description, an empty one (`scratch`); the address of
    `platform/collections`, `https://localhost:4200/api/ansible/platform/collections/` (56 characters), is as long as an
    installation's with a real host name (`https://quader.k8s-main.wds18.net/api/ansible/test/galaxy/`, 57), and the long keys give

@@ -13059,3 +13059,15 @@ Measured on the second development machine (`darwin/arm64`), beside other runs [
 | Integration, `backup` | no new test: the run is held until eight more publishes and two more collections | the area 404 s | none: the files of the loop it had | none measurable |
 
 With 25 formats the same: no wait runs per format.
+
+## 822. What renders on an instance an older seed filled add (SRF-SHOTKEYAGE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Layout fixtures, Chromium | `older-seed.spec.ts`: a seed that is refused with and without an earlier pass's mark | under 1 s | two files of a few bytes | `ui-layout-fixtures` under 1 s |
+| Unit, `internal/tools/ciworkflows` | `TestTheGateEndsAnOlderSeedsDataAndRendersOnceMore`: the lander's gate with stand-ins for its commands | 1.4 s | none | `test` 1.4 s |
+| Renders | no new screen: the shot `terraform-key-rotation` shows a primary key the walk names | the same | none | none |
+
+With 25 formats the same: the seed is one, and the gate renders once more only when it was refused.

@@ -58,11 +58,13 @@ import { seedOwners } from './owners';
 import { seedExplain } from './explain';
 import { seedDelegations } from './ci-delegations';
 import { seedVsxOwn } from './vsx';
+import { seedInstance } from './older-seed';
 
 /**
  * The global setup of `make ui-renders`: waits for the edge (the dev server of the UI development profile), seeds the data
  * through the API as the break-glass account, signs the kinds of user in through the profile's sign-in provider and
- * keeps their sessions for the renders, and publishes the packages and files as the power user.
+ * keeps their sessions for the renders, and publishes the packages and files as the power user. A seed that is refused on an instance
+ * an earlier pass seeded says how to end that instance's data (older-seed.ts).
  */
 export default async function setup(): Promise<void> {
   // A run of every screen starts from an empty folder; a run of some (--grep, a part) replaces their pictures and keeps the rest, which
@@ -71,7 +73,11 @@ export default async function setup(): Promise<void> {
   if (process.env['UI_RENDERS_CLEAN'] === '1') rmSync(outDir, { recursive: true, force: true });
   mkdirSync(join(outDir, '.auth'), { recursive: true });
   await waitForEdge();
+  await seedInstance(stateDir, seed);
+}
 
+/** The data and the sessions of a pass. */
+async function seed(): Promise<void> {
   const password = readFileSync(join(stateDir, 'secrets', 'break-glass-password'), 'utf8').trim();
   const ctx = await request.newContext({ baseURL: edge, ignoreHTTPSErrors: true, extraHTTPHeaders: { Origin: edge } });
   await expectStatus(await ctx.post('/auth/local/login', { data: { username: 'admin', password } }), [204], 'break-glass sign-in');

@@ -51,13 +51,29 @@ check() {
   shift
   if [ "$failed" -ne 0 ] && [ "$STOP" = 1 ]; then
     echo "$name skipped 0s" | tee -a "$summary"
-    return
+    return 0
   fi
   start=$(date +%s)
   "$@" >"$out/$name.log" 2>&1
   rc=$?
   if [ "$rc" -eq 0 ]; then result=ok; else result="FAILED($rc)"; failed=1; fi
   echo "$name $result $(($(date +%s) - start))s" | tee -a "$summary"
+  return "$rc"
+}
+
+# renders is check for a pass of the renders. A seed that is refused because the instance holds an older seed's data leaves a file in the
+# instance's state folder (web/e2e/renders/older-seed.ts): the instance's data ends and the pass runs once more, each with its line in
+# the summary; the first pass's log is <name>-older-seed.log. Instance 1, the main checkout's, keeps its data, and its failure stays.
+renders() {
+  local name="$1" before="$failed" state
+  check "$@" && return
+  # shellcheck source=deploy/ui-dev/instance.sh
+  state="$(. deploy/ui-dev/instance.sh && ui_instance "$PWD" >&2 && [ "$UI_INSTANCE" != 1 ] && echo "$UI_STATE")" || return
+  [ -e "$state/renders-older-seed" ] || return
+  mv "$out/$name.log" "$out/$name-older-seed.log"
+  failed="$before"
+  check "$name-purge" make ui-dev-down PURGE=1 || return
+  check "$@"
 }
 
 skip() {
@@ -88,12 +104,13 @@ if [ -n "$IT" ]; then
 else
   skip integration "no IT"
 fi
-# The renders run on the checkout's instance as it stands, without a fresh seed: the seed seeds a cleanup rule again when a reused
-# instance's schedule ran it (web/e2e/renders/cleanup.ts), and cleanup-tab and upstream-registries rendered and compared clean on a reused
-# instance and on one whose runs were moved to the day before (2026-12-16). A fresh seed cost about four minutes of a render pass.
+# The renders run on the checkout's instance as it stands, without a fresh seed unless an older seed's data refuses this one (renders,
+# above): the seed seeds a cleanup rule again when a reused instance's schedule ran it (web/e2e/renders/cleanup.ts), and cleanup-tab and
+# upstream-registries rendered and compared clean on a reused instance and on one whose runs were moved to the day before (2026-12-16).
+# A fresh seed cost about four minutes of a render pass.
 if [ -n "$GREP" ]; then
-  check renders-en make ui-renders GREP="$GREP"
-  check renders-de env UI_RENDERS_LOCALE=de make ui-renders GREP="$GREP"
+  renders renders-en make ui-renders GREP="$GREP"
+  renders renders-de env UI_RENDERS_LOCALE=de make ui-renders GREP="$GREP"
 else
   # The screens and docs shots the change from origin/main shows, with one line per reason why, in .out/lander/selection.
   selection="$out/selection"
@@ -107,9 +124,9 @@ else
     elif [ -z "$grep_lang" ]; then
       skip "renders-$lang" "the change shows no screen in this language"
     elif [ "$lang" = de ]; then
-      check renders-de env UI_RENDERS_LOCALE=de make ui-renders GREP="$grep_lang"
+      renders renders-de env UI_RENDERS_LOCALE=de make ui-renders GREP="$grep_lang"
     else
-      check renders-en env UI_RENDERS_SHOTS=0 make ui-renders GREP="$grep_lang"
+      renders renders-en env UI_RENDERS_SHOTS=0 make ui-renders GREP="$grep_lang"
     fi
   done
 fi
