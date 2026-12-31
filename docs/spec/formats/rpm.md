@@ -3498,7 +3498,7 @@ name of 64 KiB and a million names made some 64 GiB of paths out of a header of 
 |---|---|---|
 | (a) 32 MiB, the header's own bound | No new number | A header at its bound holds some 290,000 files (about 110 bytes each of names, digests, modes and times); at 110 bytes a path that is 32 MiB, too close for a debug package |
 | (b) 64 MiB (chosen) | Twice the largest package the header's bound lets in at usual path lengths | One constant more |
-| (c) No bound, the charge of Q-RPM-207 alone | No number | The signature check runs in a job without a request, where nothing is charged |
+| (c) No bound, the charge of Q-RPM-207 alone | No number | The charge orders who reads and refuses no package: a read alone always gets its charge |
 
 **Choice:** (b), refused with `422` `rpm_malformed`. **Applied in the spec:** R-RPM-003. The metadata's rendering holds
 none of it a second time ([Q-RPM-1750](#q-rpm-1750--a-packages-entries-are-written-straight-into-their-frames)). An upload is also held to
@@ -3528,7 +3528,8 @@ two columns are computed:
 
 **Choice:** (b). Nothing is given back before the request ends: the package holds copies of what the header held until its answer is
 written. The table of the index is not charged; a real header has about a hundred entries, a million take some 60 MiB while the header is
-read. A signature check has no request, so the bounds alone hold there. **Applied in the spec:** R-RPM-003.
+read. A job gives it back package by package: the description of a remote's files and the check of a header's signature each hold a part of
+the run's ticket ([Q-ARCH-179560](../architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)). **Applied in the spec:** R-RPM-003.
 
 ### Q-RPM-208 · An uploaded package's architecture is of letters, digits and underscores
 
@@ -4749,7 +4750,7 @@ flowchart LR
 
 - **The job** (queue `index`, coalesce per repository and package, key `rpm-describe:<repository id>:<package>`, 5 attempts, 10 minutes)
   reads the header of each live file that has no row for its bytes and this reader (`DescribeReader`). It renders the entries as an upload's
-  are, without `filelists`. A replica reads one header at a time: a dense one takes hundreds of megabytes, and a job has no memory guard.
+  are, without `filelists`. A replica reads one header at a time: a dense one takes hundreds of megabytes.
 - **A header Quader refuses** gets a row without entries, so it is read once: again when the file is stored or read again
   ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)) or `DescribeReader`
   rises. A stored file that cannot be read fails the job, which tries again.

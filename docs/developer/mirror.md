@@ -161,7 +161,7 @@ PostgreSQL through `mirror.Store`.
 | [discovery.go](../../internal/mirror/discovery.go) | the discovery step: the method, the held and exact names of a full pass, a page of names and its cursor, the codes of a failed attempt |
 | [indexes.go](../../internal/mirror/indexes.go) | the index step of a format whose lister is a `discover.IndexLister`, and the early fill beside it ([below](#the-index-step)) |
 | [fill.go](../../internal/mirror/fill.go) | the fill step: the feeder, the package workers, the plan and the artifacts of a package in one record of exchanges (`Describer.Attempt`), what an error of a request means; a failure described when it happens, with its retry decision (`retryOf`, R-REPO-086) |
-| [request.go](../../internal/mirror/request.go) | `call`: one request through the window, with the waits of a rate limit and of a `*WaitError`; the event of a rate limit; the long wait; `finished`: the wait once an answer leaves no more than a tenth of the upstream's limit (Q-REPO-38640) |
+| [request.go](../../internal/mirror/request.go) | `call`: one request through the window, with the waits of a rate limit and of a `*WaitError` or the memory guard's refusal (`waitOf`), and in a `workmem.Scope` of its own (`scoped`); the event of a rate limit; the long wait; `finished`: the wait once an answer leaves no more than a tenth of the upstream's limit (Q-REPO-38640) |
 | [throttle.go](../../internal/mirror/throttle.go) | the window: slow start, additive increase, one halving per wait, the ceiling, the wait itself (`rateLimited`, `lowQuota`) |
 | [bounds.go](../../internal/mirror/bounds.go) | the bounds before each artifact: `maxBytes` against the counter and the unfolded deltas in one read (`MirrorUsage`, through the index `storage_usage_deltas_repo` of 00203), then `StorageBounds` (the project's quota, the capacity guard's warning level, storage.md R-STOR-029); the first that holds is the pass's bound |
 | [end.go](../../internal/mirror/end.go) | the ends of an attempt: complete, partial, bound reached, offline, stopped, deferred, fence lost, failed; the summary; `sanitize` |
@@ -539,6 +539,7 @@ behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are
 | a pre-emption | wraps `mirror.ErrPreempted` | fetches the item later |
 | `upstream.ErrVersionNotStored`: another version of the repository is stored than the one the request holds | wraps `mirror.ErrRepositoryChanged` | reads the repository again and repeats the request; no failure ([below](#a-repository-that-changes-during-a-run)) |
 | an open circuit, a refused spool admission | `*mirror.WaitError` | waits `After`, repeats |
+| no room in the replica's memory (`503 server_busy` of a charge) | a `*mirror.WaitError`, or the refusal as it is | waits 5 s, repeats |
 | a rate-limit answer (`RateLimitError`, with `HTTPStatus()`) | the error as it is | waits, halves the window |
 | any code whose cause is `errs.ErrUpstreamMoved` (the upstream has it under another name now, R-REPO-039) | `*mirror.PermanentError` | a failure of the item; the package fails |
 | `upstream_integrity_mismatch`, `upstream_digest_missing` (the fetched bytes do not match what the document announced, or it announces nothing to compare with) | `*mirror.PermanentError` | a failure of the item; the package fails at once with the reason, no retry in the pass (R-REPO-041) |
@@ -587,7 +588,7 @@ remote repository and is no pass: the Debian remote's housekeeping, the virtual 
   current only if it was validated after the upstream was created, as in a pass (`since`), so a run revalidates a stored document once.
 - **The window.** Every call goes through a `mirror.Window` of the run ([window.go](../../internal/mirror/window.go), Q-REPO-305, Q-ARCH-430): the pass's throttle
   (R-REPO-054) without the pass. It starts at 1, grows up to the ceiling, halves on a rate-limit answer and waits the time the upstream named inside the call; a pre-emption is
-  repeated after `PreemptRetry` and a `*mirror.WaitError` after its `After`. A wait over `LongWait` ends the run: the call, and every later call, returns a
+  repeated after `PreemptRetry` and a `*mirror.WaitError` after its `After` (`waitOf`, which also knows the memory guard's refusal). A wait over `LongWait` ends the run: the call, and every later call, returns a
   `*mirror.DeferredError{Until}` (`discover.AsRateLimited` still finds the answer under it); the job fails and its queue retries it. The wait is not stored, and
   `quader_mirror_rate_limited_total` counts passes only.
 - **Errors** are those of the table above; the gate's refusal of an artifact (`gate_refused`) is returned as `*mirror.RefusedError`, not as found=false (only an upstream 404 is).

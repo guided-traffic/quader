@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // MirrorEngine is the remote engine as the mirror's host uses it: the engine of the client path and the two background entry
@@ -245,7 +246,8 @@ type filled struct {
 }
 
 // fillPath stores the artifact at a path of the repository through the format's gate and the remote engine as a background request of
-// the pass. An error is as mirror.Host documents it: mapFill's and mapGate's.
+// the pass. An error is as mirror.Host documents it: mapFill's and mapGate's. What the gate and the fill charge to the replica's memory
+// ends with the item (Q-ARCH-179560).
 func (m *MirrorHost) fillPath(ctx context.Context, repo repository.Repository, pass mirror.Pass, p formats.Path) (filled, error) {
 	// The path comes from the upstream's index, not from a client: it is held to the rules of a client's path (R-ARCH-005), so no
 	// traversal and no name that displays in another order than its characters have is stored.
@@ -274,6 +276,8 @@ func (m *MirrorHost) fillPath(ctx context.Context, repo repository.Repository, p
 		return filled{}, mapBackground(err)
 	}
 	out := filled{ctx: ctx, rq: rq, preq: preq}
+	ctx, end := workmem.Scope(ctx)
+	defer end()
 	// A stored artifact costs no upstream request, and no gate: the gate may revalidate the format's document.
 	if _, cached, err := m.e.Cached(ctx, preq); err != nil && !proxy.IsLost(err) { // a lost item is filled again (Q-REPO-202)
 		return filled{}, mapBackground(err)
@@ -629,9 +633,11 @@ func (u *passUpstream) DatedDocument(ctx context.Context, path, variant string) 
 	return b, found, found && d.Current(), err
 }
 
-// document is Document with the facts of the stored document: its digest, its media type and whether this call stored it.
+// document is Document with the facts of the stored document: its digest, its media type and whether this call stored it. What its
+// reading charges to the replica's memory ends with it, so a plan of many documents holds one's at a time (Q-ARCH-179560).
 func (u *passUpstream) document(ctx context.Context, path, variant string) (*formats.RemoteDocument, []byte, bool, error) {
-	ctx = withBackground(ctx, u.facts())
+	ctx, end := workmem.Scope(withBackground(ctx, u.facts()))
+	defer end()
 	p := formats.Path{Path: path}
 	rq := u.m.request(ctx, u.repo, p)
 	doc, err := (&remote{h: u.m.h, e: u.m.e}).MetadataSince(ctx, rq, p, variant, u.since)
@@ -656,8 +662,10 @@ type storedDocument struct {
 	validators discover.Validators
 }
 
-// storedDocument is stored with the facts of the stored document.
+// storedDocument is stored with the facts of the stored document; what it charges ends with it, as document's.
 func (u *passUpstream) storedDocument(ctx context.Context, path, variant string) (storedDocument, error) {
+	ctx, end := workmem.Scope(ctx)
+	defer end()
 	p := formats.Path{Path: path}
 	rq := u.m.request(ctx, u.repo, p)
 	rq.CacheView = true

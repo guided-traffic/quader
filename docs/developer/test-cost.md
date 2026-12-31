@@ -11843,3 +11843,17 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Component states, `repository-set-create.states.spec.ts` | two refusals of the server and the form's own check, at two widths, in two languages | 2.4 s a language, with pictures | none | the component states, below 5 s |
 
 One form serves every format, so a further format adds nothing.
+
+## 710. What the charges of a job's reading add (SRF-MEM-2, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/app` | `TestR_ARCH_005_AJobsRunChargesItsReading`: which processes have a guard, and a run that gives back what it charged | below 0.01 s | none | none measurable |
+| Unit, `internal/httpserver`, `internal/workmem` | `TestR_ARCH_005_TheStepsOfAJobGiveBackWhatTheyCharge`, `TestR_ARCH_005_AStepChargesAPartOfItsWork`: numbers only | 0.02 s | none | none measurable |
+| Unit, `internal/mirror`, `internal/formathost` | a pass's request without room is repeated; the documents of a plan hold one's memory at a time | below 0.01 s | bytes | none measurable |
+| Unit, `internal/formatdata/ansible`, `terraform`, `internal/formats/helm` | a reindex without room passes no archive over; the kept index is charged | below 0.01 s | archives below 1 KB | none measurable |
+| Unit, `internal/signatures/job`, `scheme/all`, `internal/workmem` | a run of checks holds one check's memory; a check without room spends no attempt; a wait for room is not the check's time | below 0.01 s | two RPM packages below 1 KB | none measurable |
+
+No integration and no end-to-end case. A further format takes its job's ticket from the shared code and adds nothing.

@@ -34,12 +34,12 @@ func (u *lent) Document(_ context.Context, path, _ string) ([]byte, bool, error)
 	return b, ok, nil
 }
 
-func (u *lent) Kept(_ context.Context, path, _ string, parse discover.KeepParse) (any, bool, error) {
+func (u *lent) Kept(ctx context.Context, path, _ string, parse discover.KeepParse) (any, bool, error) {
 	b, ok := u.kept[path]
 	if !ok {
 		return nil, false, nil
 	}
-	v, _, err := parse(b)
+	v, _, err := parse(ctx, b)
 	return v, err == nil, err
 }
 

@@ -308,7 +308,7 @@ func (c *catalogueUpstream) Kept(ctx context.Context, path, variant string, pars
 		if err != nil || !a.Found {
 			return nil, false, err
 		}
-		v, _, err := parse(a.Doc)
+		v, _, err := parse(ctx, a.Doc)
 		return v, err == nil, err
 	}
 	key := strconv.FormatInt(c.pu.RepositoryID(), 10) + "\x00" + c.pu.Base().String() + "\x00" + path + "\x00" + variant + c.evidence()

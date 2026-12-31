@@ -20,7 +20,9 @@ their own sections below: [Conformance kit](#conformance-kit) and [Untrusted con
 **Memory of a read.** A format that builds more than a small, bounded structure from bytes it did not write charges it before it
 builds it (R-ARCH-005): `workmem.Charge(ctx, n)` where the size is known, a `workmem.NewMeter(ctx, step)` with `Add` per entry where it
 shows only while reading. It gives the charge back when the structure is garbage and returns the refusal as it is (`503 server_busy`).
-Both count in a request and in the hooks of a remote's fetch (`PrepareFill`), and count nothing in a job. `ProbeVerify` of the connection
+Both count in a request, in the hooks of a remote's fetch (`PrepareFill`) and in a job ([Q-ARCH-179560](../spec/architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)).
+A job that reads one archive or document after the other opens a scope for each, `ctx, end := workmem.Scope(ctx)` with `defer end()`, so its
+charges do not add up over the run, and passes the refusal on: it is no refusal of the file (`untrusted.NoRoom`). `ProbeVerify` of the connection
 test has no context: it charges with its answer's `Charge` and stops at the error; the test gives the charge back and words the refusal
 ([ADR-939](../decisions.md#adr-939--a-connection-tests-verifier-charges-what-it-builds)).
 

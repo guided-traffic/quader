@@ -18571,10 +18571,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-545 questions on [spec/architecture.md](spec/architecture.md).
+546 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 545 questions</summary>
+<summary>Q-ARCH: 546 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19123,6 +19123,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-159670](spec/architecture.md#q-arch-159670--the-time-of-a-reader-is-a-bound-and-travels-as-its-refusal) | The time of a reader is a bound and travels as its refusal | Decided by the development agent on 2026-12-30 | (a). | — |
 | [Q-ARCH-169330](spec/architecture.md#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads) | What an archive reader keeps of the entries is charged while it reads | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-ARCH-169340](spec/architecture.md#q-arch-169340--the-parse-of-a-manifest-is-charged-by-its-number-of-values) | The parse of a manifest is charged by its number of values | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-ARCH-179560](spec/architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard) | Every process that runs jobs has a memory guard | Decided by the development agent on 2026-12-31 | (a), no new setting. | — |
 
 </details>
 

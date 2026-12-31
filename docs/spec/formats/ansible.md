@@ -5265,8 +5265,8 @@ do not ask it. What it holds is charged by `room` of [room.go](../../../internal
 are read, the tree of a YAML text by its indicators (`yamlscan.TreeCost`) before it is built, a fragment of another collection by its values
 (`workmem.JSONCost`) before it is decoded. A tree is given back when it is shaped; that of a fragment kept for the next entry stays charged
 until the pass ends, since it is above what the shape holds. What a pass returns, the documentation of an archive, is charged by its size and
-stays charged until the request that stores it ends. A job outside a request charges nothing
-([H-4836](../../security/ansible-documentation.md#h-4836--a-reindex-builds-documentation-without-a-charge)). Not chosen: fragments kept as JSON and decoded at each merge, since thousands of
+stays charged until the request that stores it ends, in a reindex until the archive is done
+([Q-ARCH-179560](../architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)). Not chosen: fragments kept as JSON and decoded at each merge, since thousands of
 entries may name one, and lower bounds, which would cost real collections their fragments.
 
 ### Q-ANS-176 · The compression ratio of a collection or role archive is the archive's, not a member's

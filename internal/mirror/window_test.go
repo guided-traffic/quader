@@ -2,12 +2,16 @@ package mirror
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // limited is a rate-limit answer for the tests.
@@ -250,4 +254,58 @@ func TestR_CUR_011_ARunOfTheQueueWaitsOutOnlyAShortRateLimit(t *testing.T) {
 	} else if _, hinted := rl.RetryAfter(); hinted {
 		t.Fatal("the deferred error names a time the upstream did not")
 	}
+}
+
+// R-ARCH-005 step 4 (Q-ARCH-179560): a request whose reading finds no room in the replica's memory is repeated after a wait and is no
+// failure, in a pass and in any other run, and what a request charged and left open ends with it, so a pass over many packages holds one
+// package's at a time. Unit tier, milliseconds; a charge is a number.
+func TestR_ARCH_005_ARequestOfAPassWaitsForMemoryAndGivesItBack(t *testing.T) {
+	busy := errs.E(errs.Unavailable, errs.CodeServerBusy, "The replica is at the limit of what its memory holds; retry.")
+	t.Run("a window", func(t *testing.T) {
+		c, calls := newClock(), 0
+		job := &formattest.JobLedger{}
+		err := newTestWindow(c, 1).Do(job.In(t.Context()), func(ctx context.Context) error {
+			if _, err := workmem.Charge(ctx, 10); err != nil {
+				return err
+			}
+			if calls++; calls == 1 {
+				return busy
+			}
+			return nil
+		})
+		if err != nil || calls != 2 || sleptTotal(c) != memoryWait || job.Most != 10 || job.Held != 0 {
+			t.Fatalf("%v after %d calls and %v, at most %d and now %d held", err, calls, sleptTotal(c), job.Most, job.Held)
+		}
+	})
+	t.Run("a pass of three packages", func(t *testing.T) {
+		g := newRig(t, nil, "")
+		names := []string{"a", "b", "c"}
+		g.names(names...)
+		for _, n := range names {
+			g.plan(n, "1.0.0")
+		}
+		job := &formattest.JobLedger{}
+		g.lister.planHook = func(ctx context.Context, _ string) {
+			if _, err := workmem.Charge(ctx, 10); err != nil { // never given back by its reader
+				t.Error(err)
+			}
+		}
+		g.lister.planErr = func(name string, call int) error {
+			if name == "b" && call == 1 {
+				return busy
+			}
+			return nil
+		}
+		args, _ := json.Marshal(PassArgs{Repository: qr("npm-mirror"), RepositoryID: rigRepoID})
+		if err := g.eng.RunPass(job.In(t.Context()), "00000000-0000-0000-0000-000000000001", args, &result{}); err != nil {
+			t.Fatal(err)
+		}
+		mustContain(t, "stored", g.host.stored(), "a/-/1.0.0.tgz", "b/-/1.0.0.tgz", "c/-/1.0.0.tgz")
+		if job.Charged != 40 || job.Most != 10 || job.Held != 0 {
+			t.Errorf("four plans charged %d, at most %d at once, and left %d", job.Charged, job.Most, job.Held)
+		}
+		if n := g.item(ResultFailed); n != 0 {
+			t.Errorf("%v items failed for want of room", n)
+		}
+	})
 }

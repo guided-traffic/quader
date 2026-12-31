@@ -44,8 +44,9 @@ const WorkWait = 2 * time.Second
 const WorkShare = 4
 
 // FlightWait is how long a charge of a remote's fetch waits for room before the
-// fetch ends with the same refusal (Flight, Q-ARCH-1566): below the wait of
-// other replicas for its flight (proxy.fetch_wait_timeout_seconds, 120 s).
+// fetch, or the attempt of a job, ends with the same refusal (Flight,
+// Q-ARCH-1566): below the wait of other replicas for a fetch's flight
+// (proxy.fetch_wait_timeout_seconds, 120 s).
 const FlightWait = 30 * time.Second
 
 // HeapGateStuck is how long the heap gate may stay closed on retained memory before the replica reports itself not live
@@ -82,7 +83,9 @@ const memoryRecheck = time.Second
 //     a ticket of its own (Flight, Q-ARCH-1566), which charges its work alone.
 //     It waits up to FlightWait, and one flight at a time may pass the free
 //     share, so that a document larger than what is free is still read; the
-//     door refuses new requests while it does.
+//     door refuses new requests while it does. A job's run holds such a ticket
+//     too, on a worker without a door as well (Q-ARCH-179560), and each of its
+//     steps a part of it (Ticket.ChargeScope).
 //   - Heap: while the live heap and the goroutine stacks are at the high-water
 //     mark, no request is admitted, until they fall below the low-water mark. It
 //     bounds what the charges do not see, such as a cache that grew after its
@@ -315,7 +318,9 @@ func (g *MemoryGuard) unhold(holder string, n int64) {
 }
 
 // chargeFlight adds n to what is held for the work of the flight t: where it
-// fits, else past the free share if no other flight does so (Q-ARCH-1566).
+// fits, else past the free share if no other flight does so (Q-ARCH-1566). A
+// flight that does so waits for the ones started under it, which therefore may
+// too.
 func (g *MemoryGuard) chargeFlight(t *Ticket, n int64) bool {
 	for {
 		u := g.used.Load()
@@ -326,8 +331,10 @@ func (g *MemoryGuard) chargeFlight(t *Ticket, n int64) bool {
 			return true
 		}
 	}
-	if !g.pass.CompareAndSwap(nil, t) && g.pass.Load() != t {
-		return false
+	if !g.pass.CompareAndSwap(nil, t) {
+		if holder := g.pass.Load(); holder == nil || !t.under(holder) {
+			return false
+		}
 	}
 	g.used.Add(n)
 	return true
@@ -380,8 +387,8 @@ func (g *MemoryGuard) wakeWriters() {
 	}
 }
 
-// Ticket is what one admitted request, or the flight of a remote's fetch, holds
-// of the guard.
+// Ticket is what one admitted request, the flight of a remote's fetch or the
+// run of a job holds of the guard.
 type Ticket struct {
 	g        *MemoryGuard
 	flight   bool                // a flight's: no admission charge, chargeFlight for its work
@@ -395,6 +402,8 @@ type Ticket struct {
 	readers  int
 	settled  bool
 	released bool
+	within   *Ticket              // the flight this one is a part of, or was started under
+	parts    map[*Ticket]struct{} // the parts that have not ended (ChargeScope)
 }
 
 // resize moves the charge to what the request holds now: the admission charge
@@ -451,10 +460,18 @@ func (t *Ticket) Settle(n int64) (undo func()) {
 }
 
 // release gives back everything the request holds, and later Settles charge
-// nothing.
+// nothing. The parts of a flight's ticket that have not ended end with it.
 func (t *Ticket) release() {
+	for part := range t.end() {
+		part.release()
+	}
+}
+
+// end is release for the ticket alone and returns the parts it leaves to end.
+func (t *Ticket) end() (parts map[*Ticket]struct{}) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	parts, t.parts = t.parts, nil
 	t.g.used.Add(-t.held - t.work)
 	kern := t.kern
 	t.g.kernUsed.Add(-kern)
@@ -467,6 +484,45 @@ func (t *Ticket) release() {
 	if kern > 0 {
 		t.g.wakeWriters()
 	}
+	return parts
+}
+
+// ChargeScope implements workmem.ScopeCharger: a flight's ticket hands out a
+// ticket of its own for one step of its work, which ends with the step or with
+// the flight (Q-ARCH-179560). A part may pass the free share on its own, so steps
+// that run side by side do not do so together, and it gives the pass back when
+// it holds nothing. A request's ticket is its own scope: a request is one step.
+func (t *Ticket) ChargeScope() (_ workmem.Charger, end func()) {
+	if t == nil || !t.flight {
+		return t, func() {}
+	}
+	part := &Ticket{g: t.g, flight: true, within: t}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.released {
+		part.released = true
+		return part, func() {}
+	}
+	if t.parts == nil {
+		t.parts = map[*Ticket]struct{}{}
+	}
+	t.parts[part] = struct{}{}
+	return part, func() {
+		t.mu.Lock()
+		delete(t.parts, part)
+		t.mu.Unlock()
+		part.release()
+	}
+}
+
+// under reports whether t is o, a part of it or a fetch started under it.
+func (t *Ticket) under(o *Ticket) bool {
+	for ; t != nil; t = t.within {
+		if t == o {
+			return true
+		}
+	}
+	return false
 }
 
 // ChargeWork charges n bytes that the request's own work holds beside its
@@ -625,7 +681,10 @@ func (t *Ticket) waitKernel(ctx context.Context) error {
 
 // The ticket rides in the request's context as its workmem.Charger, so that the
 // formats and the avatar processor charge their work through that leaf.
-var _ workmem.HolderCharger = (*Ticket)(nil)
+var (
+	_ workmem.HolderCharger = (*Ticket)(nil)
+	_ workmem.ScopeCharger  = (*Ticket)(nil)
+)
 
 // SettleMemory is Ticket.Settle for the request of ctx; it does nothing for a
 // context outside a request, one without a ticket, a flight's (Flight) or on a
@@ -637,15 +696,19 @@ func SettleMemory(ctx context.Context, n int64) (undo func()) {
 
 // Flight returns ctx with a ticket of its own in place of the request's, for a
 // remote's fetch, which outlives the request that started it and is read by
-// others (Q-ARCH-1566). The ticket holds no admission charge and settles
-// nothing; it charges the fetch's work (Ticket.ChargeWork). end gives back what
-// the work did not, may be called more than once, and later charges count
-// nothing. A nil guard gives a ticket that charges nothing.
+// others (Q-ARCH-1566), and for the run of a job (Q-ARCH-179560). The ticket holds
+// no admission charge and settles nothing; it charges the work of the fetch or
+// the run (Ticket.ChargeWork). end gives back what the work did not, may be
+// called more than once, and later charges count nothing. A nil guard gives a
+// ticket that charges nothing.
 func (g *MemoryGuard) Flight(ctx context.Context) (_ context.Context, end func()) {
 	if g == nil {
 		return workmem.With(ctx, (*Ticket)(nil)), func() {}
 	}
 	t := &Ticket{g: g, flight: true}
+	if from, _ := workmem.From(ctx).(*Ticket); from != nil && from.flight {
+		t.within = from
+	}
 	return workmem.With(ctx, t), t.release
 }
 

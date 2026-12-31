@@ -2,6 +2,7 @@ package formattest
 
 import (
 	"context"
+	"sync"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/workmem"
@@ -32,4 +33,57 @@ func (l *WorkLedger) ChargeWork(_ context.Context, n int64) (func(), error) {
 	l.Charged += n
 	l.Held += n
 	return func() { l.Held -= n }, nil
+}
+
+// JobLedger stands in for the ticket of a job's run (httpserver.MemoryGuard.Flight): it hands out a part for each step of the run
+// ([workmem.Scope]) and records the most that was held at once. It is for one goroutine.
+type JobLedger struct {
+	WorkLedger
+	// Most is the most that was held at once, Steps how many parts were handed out.
+	Most  int64
+	Steps int
+}
+
+var _ workmem.ScopeCharger = (*JobLedger)(nil)
+
+// In returns ctx with the ledger as its ticket.
+func (l *JobLedger) In(ctx context.Context) context.Context { return workmem.With(ctx, l) }
+
+// ChargeWork implements [workmem.Charger].
+func (l *JobLedger) ChargeWork(ctx context.Context, n int64) (func(), error) {
+	release, err := l.WorkLedger.ChargeWork(ctx, n)
+	l.Most = max(l.Most, l.Held)
+	return release, err
+}
+
+// ChargeScope implements [workmem.ScopeCharger].
+func (l *JobLedger) ChargeScope() (workmem.Charger, func()) {
+	l.Steps++
+	p := &jobStep{job: l}
+	return p, p.end
+}
+
+// jobStep is one step of a job: its end gives back what is still charged to it, once.
+type jobStep struct {
+	job  *JobLedger
+	open []func()
+}
+
+func (p *jobStep) ChargeWork(ctx context.Context, n int64) (func(), error) {
+	release, err := p.job.ChargeWork(ctx, n)
+	if err != nil {
+		return nil, err
+	}
+	once := sync.OnceFunc(release)
+	p.open = append(p.open, once)
+	return once, nil
+}
+
+func (p *jobStep) ChargeScope() (workmem.Charger, func()) { return p.job.ChargeScope() }
+
+func (p *jobStep) end() {
+	for _, release := range p.open {
+		release()
+	}
+	p.open = nil
 }

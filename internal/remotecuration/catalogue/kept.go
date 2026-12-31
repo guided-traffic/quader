@@ -152,7 +152,7 @@ func (k *keptDocuments) read(
 		k.put(prev, st)
 		return prev.v, true, nil
 	}
-	parsed, size, err := parse(a.Doc)
+	parsed, size, err := parse(ctx, a.Doc)
 	if err != nil {
 		k.drop(key)
 		return nil, false, err

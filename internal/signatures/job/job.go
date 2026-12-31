@@ -20,6 +20,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/panics"
@@ -29,6 +30,7 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
 	"github.com/guided-traffic/quader/internal/signatures/store"
 	"github.com/guided-traffic/quader/internal/signatures/trust"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The working bounds of the jobs.
@@ -504,7 +506,9 @@ func (w *work) one(ctx context.Context, c store.Check) error {
 		return w.transient(ctx, c, err)
 	}
 	started := j.o.Now()
-	out, err := j.check(ctx, in, j.o.CheckTimeout)
+	step, end := workmem.Scope(ctx) // what the check's reader charges and keeps ends with the check, not with the run (Q-ARCH-179560)
+	defer end()
+	out, err := j.check(step, in, j.o.CheckTimeout)
 	if err != nil {
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
@@ -556,12 +560,18 @@ func (w *work) input(ctx context.Context, c store.Check) (scheme.Input, error) {
 }
 
 // transient spends an attempt of a check that could not run: due again after the back-off, failed after the last (R-SIG-011). A blob
-// the row waits for that committed since the read left it due at once, and nothing is spent (Q-SIG-494).
+// the row waits for that committed since the read left it due at once, and nothing is spent (Q-SIG-494). A check without room in the
+// replica's memory says nothing of the signature and spends no attempt either: it is due again after the back-off.
 func (w *work) transient(ctx context.Context, c store.Check, cause error) error {
 	j := w.j
 	attempts := c.Signature.Attempts + 1
+	roomless := untrusted.NoRoom(cause)
 	d := store.Deferral{ID: c.Signature.ID, Arrivals: c.Arrivals, Spend: 1, NotBefore: j.o.Now().Add(Backoff(attempts)), Due: true, State: signatures.StatePending}
-	if attempts >= j.o.MaxAttempts {
+	failed := attempts >= j.o.MaxAttempts && !roomless
+	switch {
+	case roomless:
+		d.Spend, attempts = 0, c.Signature.Attempts
+	case failed:
 		d.NotBefore, d.Due, d.State = time.Time{}, false, signatures.StateFailed
 	}
 	var written bool
@@ -580,7 +590,7 @@ func (w *work) transient(ctx context.Context, c store.Check, cause error) error 
 	}
 	j.o.Log.WarnContext(ctx, "a signature check could not run", "signature", c.Signature.ID, "scheme", c.Object.Scheme,
 		"attempt", attempts, "error", cause)
-	if attempts >= j.o.MaxAttempts {
+	if failed {
 		j.signal(c.Signature.Subject) // failed: a gate refuses it as not_checked now
 	}
 	return nil

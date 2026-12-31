@@ -17,8 +17,8 @@ const (
 	itemBytes = 256
 )
 
-// room charges what a pass over the texts of an archive or of an entry holds to the work memory of the request it runs for (Q-ARCH-1080,
-// Q-ANS-175): the texts it keeps, and the tree of each text before it is built. Outside a request it charges nothing. The guard's refusal
+// room charges what a pass over the texts of an archive or of an entry holds to the work memory of the request or the job it runs for
+// (Q-ARCH-1080, Q-ANS-175): the texts it keeps, and the tree of each text before it is built. The guard's refusal
 // is kept: every later charge gets it at once, and the pass ends with it. What the pass returns stays charged (result). A room is for one
 // goroutine.
 type room struct {

@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The reindex of an npm repository (formats/npm.md R-NPM-035, R-REPO-016; internal/meta/postgres/queries/npm_reindex.sql). On a local
@@ -380,11 +381,13 @@ func factsOf(res *tarball.Result) versionFacts {
 // rereadVersion reads the stored tarball of a version once, its SHA-512 over every byte of the blob beside the reader's pass. A read that
 // cannot finish now (the blob store is unavailable, the context ended) is an error, and the step is tried again; a blob with no readable
 // copy or bytes without the version's integrity is damaged; bytes with it that the reader refuses, or that name another package or
-// version, are refused.
+// version, are refused. What the read charges to the replica's memory ends with it (Q-ARCH-179560).
 func (s *Store) rereadVersion(ctx context.Context, name string, v q.NPMReindexVersionsRow, read TarballReader) (versionFacts, versionOutcome, error) {
 	if len(v.Sha256) != sha256.Size {
 		return versionFacts{}, versionDamaged, nil
 	}
+	ctx, end := workmem.Scope(ctx)
+	defer end()
 	var sum [sha256.Size]byte
 	copy(sum[:], v.Sha256)
 	body, err := s.o.Blobs.Open(ctx, sum, v.Size)

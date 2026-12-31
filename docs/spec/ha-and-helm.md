@@ -6248,8 +6248,8 @@ Acceptance criteria:
 ### R-HA-036 · Resources and Go runtime limits
 Priority: **MVP** · Covers: HA-052
 
-- Defaults: requests 1 CPU and 1 GiB memory, memory limit 2 GiB, no CPU limit (`web`). `worker`
-  and backup pods: 500m and 512 MiB, memory limit 1 GiB. `vuln-scanner-trivy` pods: 500m and 1 GiB, memory limit 2 GiB, for one
+- Defaults: requests 1 CPU and 1 GiB memory, memory limit 2 GiB, no CPU limit (`web`). `worker` pods: 500m and 512 MiB,
+  memory limit 1536 MiB; backup pods: 500m and 512 MiB, memory limit 1 GiB. `vuln-scanner-trivy` pods: 500m and 1 GiB, memory limit 2 GiB, for one
   analyser per slot (R-HA-065, Q-HA-316); `malware-scanner-clamav` pods: R-HA-068's. Requests are set, never left empty, so the
   scheduler and the autoscaler have a basis.
 - **CPU.** Since Go 1.25 the runtime sets `GOMAXPROCS` from the cgroup CPU *limit* and ignores
@@ -6263,6 +6263,8 @@ Priority: **MVP** · Covers: HA-052
   `runtime.memory_limit_ratio` × that value ([SetMemoryLimit](https://pkg.go.dev/runtime/debug#SetMemoryLimit)).
   The garbage collector then works harder near the limit instead of the container being OOM-killed.
   The rest is headroom for non-heap memory. `GOMEMLIMIT=off` is an explicit setting too: no limit.
+- **A worker's jobs follow it too.** On a `worker` the limit also sizes the guard of its jobs ([Q-ARCH-179560](architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)): what
+  they read at the same time is charged, and a job without room waits and is tried again.
 - **Admission follows the memory.** The same limit sizes what a `web` replica admits: memory slots
   and a heap gate in step 4 of the chain ([architecture.md](architecture.md) R-ARCH-005,
   Q-ARCH-240, Q-ARCH-328). A replica that the CPU cannot keep up with answers the excess `503 server_busy`

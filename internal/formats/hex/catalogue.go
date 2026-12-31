@@ -113,7 +113,7 @@ func (l *nameList) add(p *registry.NamesPackage) {
 // The copy a mirror stored is not asked: nothing renews it once the remote is no mirror. An upstream without names has no search.
 func catalogueNames(ctx context.Context, u discover.Upstream) (*nameList, error) {
 	s := SettingsOf(u.Settings())
-	kept, found, err := discover.Kept(ctx, u, pathNames, "", func(doc []byte) (any, int64, error) {
+	kept, found, err := discover.Kept(ctx, u, pathNames, "", func(ctx context.Context, doc []byte) (any, int64, error) {
 		var l *nameList
 		_, file := splitFreshness(doc)
 		err := withKeyLists(ctx, u, s, func(lists registry.KeyListFiles) error {
@@ -256,7 +256,7 @@ func isUnverified(err error) bool {
 
 // upstreamNow is the upstream's file at path as it serves it now, never the stored copy, kept for the catalogue's period; nil for none.
 func upstreamNow(ctx context.Context, u discover.Upstream, path string) ([]byte, error) {
-	v, _, err := discover.Kept(ctx, u, path, "", func(b []byte) (any, int64, error) { return b, int64(len(b)), nil })
+	v, _, err := discover.Kept(ctx, u, path, "", func(_ context.Context, b []byte) (any, int64, error) { return b, int64(len(b)), nil })
 	b, _ := v.([]byte)
 	return b, err
 }

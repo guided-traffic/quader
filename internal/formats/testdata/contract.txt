@@ -1878,7 +1878,7 @@ discover.KeepAnswer: field Doc []byte
 discover.KeepAnswer: field Found bool
 discover.KeepAnswer: field Unchanged bool
 discover.KeepAnswer: field Validators Validators
-discover.KeepParse: type func([]byte) (any, int64, error)
+discover.KeepParse: type func(context.Context, []byte) (any, int64, error)
 discover.KeepRead: type func(context.Context, Validators) (KeepAnswer, error)
 discover.Keeper: method Gather(context.Context, string, GatherStep) (Gathered, error)
 discover.Keeper: method Keep(context.Context, string, KeepRead, KeepParse) (any, bool, error)

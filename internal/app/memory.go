@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/malware/unpack"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/observability/health"
 )
 
@@ -182,13 +183,56 @@ func watchHeapGate(h *health.Health, g *httpserver.MemoryGuard) {
 	h.AddLiveness(loopHeapGate, g.HeapGateProgress, httpserver.HeapGateStuck)
 }
 
+// startJobGuard starts the guard of a process that runs jobs and serves no client (Q-ARCH-179560): the charges and the heap gate of the same
+// Go limit, without what belongs to a door, the connection budget, the kernel gate and the metrics of the slots, and without the liveness
+// watch, since a job may hold much for longer than HeapGateStuck. nil where no limit is known: the jobs charge nothing.
+func (a *App) startJobGuard(ctx context.Context, limit int64, source string) *httpserver.MemoryGuard {
+	g := httpserver.NewMemoryGuard(httpserver.MemoryGuardConfig{
+		Limit: limit, RequestBytes: requestMemory(a.cfg), Overhead: requestOverhead, Held: a.cacheBytes,
+		OnChange: func(gate string, closed bool, n uint64) {
+			if closed {
+				a.log.Warn("the live heap reached the high-water mark: jobs wait for memory until it falls below the low-water mark, and one that waited 30 seconds is tried again later",
+					"gate", gate, "bytes", n, "budget_bytes", limit)
+				return
+			}
+			a.log.Info("the live heap fell below the low-water mark: jobs go on", "gate", gate, "bytes", n, "budget_bytes", limit)
+		},
+	})
+	if g == nil {
+		a.log.Warn("no memory limit is known (runtime.memory_limit_bytes, GOMEMLIMIT): what the jobs of this process read is not bounded by its memory")
+		return nil
+	}
+	budgets := cacheBudgets(a.cfg)
+	if retained, low, over := retainedAtLowWater(budgets, limit); over {
+		a.log.Error("the caches' byte budgets and the process's own memory reach the heap gate's low-water mark: once the caches are full and the gate closes, every job that reads fails until the process is restarted; lower cache.rendition_bytes, cache.reading_bytes, proxy.metadata_cache_bytes, proxy.merged_metadata_cache_bytes and proxy.query_cache_bytes or raise the memory limit",
+			"cache_budget_bytes", budgets, "replica_own_bytes", replicaOwnBytes, "retained_bytes", retained, "low_water_bytes", low, "go_memory_limit_bytes", limit)
+	}
+	a.log.Info("memory limit", "go_memory_limit_bytes", limit, "source", source, "cache_budget_bytes", budgets)
+	a.runMemoryGuard(ctx, g)
+	return g
+}
+
+// runMemoryGuard samples the guard until ctx ends.
+func (a *App) runMemoryGuard(ctx context.Context, g *httpserver.MemoryGuard) {
+	a.bg.Add(1)
+	go func() {
+		defer a.bg.Done()
+		g.Run(ctx, httpserver.MemorySampleInterval)
+	}()
+}
+
 // startMemoryGuard sets the Go memory limit and, on a process with client
 // listeners, sizes their connection budget and starts the guard of R-ARCH-005
-// step 4 that every endpoint's chain shares. Without a known limit the budget
-// and the guard are nil: they bound nothing and admit everything.
+// step 4 that every endpoint's chain and every job shares. Without a known limit
+// the budget and the guard are nil: they bound nothing and admit everything. A
+// worker has the guard for its jobs alone (startJobGuard), a scanner none.
 func (a *App) startMemoryGuard(ctx context.Context) *httpserver.MemoryGuard {
 	limit, source := applyMemoryLimit(a.cfg.Runtime, a.o.Environ)
-	if len(a.eps) == 0 {
+	switch {
+	case len(a.eps) > 0:
+	case meta.RunsWorkers(a.id.Role):
+		return a.startJobGuard(ctx, limit, source)
+	default:
 		if limit > 0 {
 			a.log.Info("memory limit", "go_memory_limit_bytes", limit, "source", source)
 		}
@@ -239,10 +283,6 @@ func (a *App) startMemoryGuard(ctx context.Context) *httpserver.MemoryGuard {
 	if kernelOff != "" {
 		a.log.Info("no kernel gate: the socket buffers of the replica's connections are not bounded by the memory guard", "reason", kernelOff)
 	}
-	a.bg.Add(1)
-	go func() {
-		defer a.bg.Done()
-		g.Run(ctx, httpserver.MemorySampleInterval)
-	}()
+	a.runMemoryGuard(ctx, g)
 	return g
 }

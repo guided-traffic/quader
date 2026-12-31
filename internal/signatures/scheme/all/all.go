@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/scheme/openvsx"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/sigstore"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // verifier is the check of one family of schemes.
@@ -82,16 +83,22 @@ func CheckUpload(ctx context.Context, in scheme.Input, timeout time.Duration) (s
 	return run(ctx, in, timeout, sigstore.CheckUpload)
 }
 
-// run runs a verifier within the bounds of R-SIG-013, the time bound and the recovery of a panic.
+// waitStep is the least time after which a check that waited for room is looked at again.
+const waitStep = 10 * time.Millisecond
+
+// run runs a verifier within the bounds of R-SIG-013, the time bound and the recovery of a panic. The time a verifier waits for room in the
+// replica's memory is not the check's: the guard bounds it and answers with its own refusal.
 func run(ctx context.Context, in scheme.Input, timeout time.Duration, verify verifier) (out scheme.Output, err error) {
 	if in.ObjectSize > in.Limits.MaxObjectSize || int64(len(in.Raw)) > in.Limits.MaxObjectSize {
 		return final(in, signatures.StateMalformed, signatures.ReasonLimitsExceeded), nil
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var up <-chan time.Time // never without a timeout
 	if timeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, timeout)
-		defer cancel()
+		up = time.After(timeout)
 	}
+	start, waited := time.Now(), workmem.Waited(ctx)
 	type answer struct {
 		out scheme.Output
 		err error
@@ -108,17 +115,25 @@ func run(ctx context.Context, in scheme.Input, timeout time.Duration, verify ver
 		}
 		done <- a
 	})
-	select {
-	case a := <-done:
-		if a.err != nil && !errors.Is(a.err, scheme.ErrTransient) {
-			a.err = fmt.Errorf("%w: %w", scheme.ErrTransient, a.err)
+	for {
+		select {
+		case a := <-done:
+			if a.err != nil && !errors.Is(a.err, scheme.ErrTransient) {
+				a.err = fmt.Errorf("%w: %w", scheme.ErrTransient, a.err)
+			}
+			if a.err == nil {
+				a.out = settle(in, a.out)
+			}
+			return a.out, a.err
+		case <-up:
+			own := time.Since(start) - (workmem.Waited(ctx) - waited)
+			if own >= timeout {
+				return scheme.Output{}, fmt.Errorf("%w: %w", scheme.ErrTransient, context.DeadlineExceeded)
+			}
+			up = time.After(max(timeout-own, waitStep))
+		case <-ctx.Done():
+			return scheme.Output{}, fmt.Errorf("%w: %w", scheme.ErrTransient, context.Cause(ctx))
 		}
-		if a.err == nil {
-			a.out = settle(in, a.out)
-		}
-		return a.out, a.err
-	case <-ctx.Done():
-		return scheme.Output{}, fmt.Errorf("%w: %w", scheme.ErrTransient, context.Cause(ctx))
 	}
 }
 

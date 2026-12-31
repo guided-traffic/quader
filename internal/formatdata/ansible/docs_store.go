@@ -10,11 +10,13 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/ansible/docgen"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/textfold"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // docsStore is the documentation group of the data port (R-ANS-033 to R-ANS-036, the interface ansible.DocsStore): the statements on
@@ -403,9 +405,15 @@ func (s docsStore) RebuildDocs(ctx context.Context, repoID int64, reader rows.Ar
 	return next, len(list) < docsReindexBatch, nil
 }
 
-// rebuildVersionDocs generates the documentation and the changelog of one version from its archive, in a transaction of its own.
+// rebuildVersionDocs generates the documentation and the changelog of one version from its archive, in a transaction of its own. What it
+// charges to the replica's memory ends with the version (Q-ARCH-179560); without room the step ends, and the job's next attempt reads it.
 func (s docsStore) rebuildVersionDocs(ctx context.Context, repoID int64, dr rows.DocsReader, v q.AnsibleDocsStaleVersionsRow) error {
+	ctx, end := workmem.Scope(ctx)
+	defer end()
 	set, err := dr.ReadDocs(ctx, rows.ArchiveRef{ItemID: v.ItemID, Path: v.Path, SHA256: digestOf(v.Sha256), Size: v.Size})
+	if untrusted.NoRoom(err) {
+		return err
+	}
 	if err != nil {
 		return nil //nolint:nilerr // an archive the reader refuses or cannot read is left as it is: the reindex of the rows reports it
 	}

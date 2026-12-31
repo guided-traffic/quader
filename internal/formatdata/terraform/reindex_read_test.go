@@ -1,13 +1,17 @@
 package terraform
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"errors"
 	"io"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -84,4 +88,30 @@ func TestR_ARCH_019_AReindexStepReadsItsFilesBeforeItsTransaction(t *testing.T) 
 			}
 		}
 	})
+}
+
+// TestR_ARCH_019_ADocumentationArchiveWithoutRoomIsNotRefused (R-ARCH-005 step 4): an archive the reader refuses is a version without
+// documentation; one the replica's memory has no room for now is the job's error, so its next attempt reads it. Unit tier, bytes.
+func TestR_ARCH_019_ADocumentationArchiveWithoutRoomIsNotRefused(t *testing.T) {
+	var archive bytes.Buffer
+	gz := gzip.NewWriter(&archive)
+	tw := tar.NewWriter(gz)
+	err := tw.WriteHeader(&tar.Header{Name: "docs/index.md", Mode: 0o644, Size: 1})
+	if err == nil {
+		_, err = tw.Write([]byte("x"))
+	}
+	if err = errors.Join(err, tw.Close(), gz.Close()); err != nil {
+		t.Fatal(err)
+	}
+	s := &Store{o: Options{Blobs: smallFiles{1: archive.String(), 2: "no archive"}}}
+	room, full := formattest.WorkLedger{}, formattest.WorkLedger{Refuse: true}
+	if set, err := s.readDocs(room.In(t.Context()), fileOf(1)); err != nil || set == nil || len(set.Pages) != 1 {
+		t.Errorf("with room: %+v, %v", set, err)
+	}
+	if set, err := s.readDocs(full.In(t.Context()), fileOf(1)); !untrusted.NoRoom(err) || set != nil {
+		t.Errorf("without room: %+v, %v, want server_busy", set, err)
+	}
+	if set, err := s.readDocs(room.In(t.Context()), fileOf(2)); err != nil || set != nil {
+		t.Errorf("a file that is no archive: %+v, %v, want no documentation", set, err)
+	}
 }

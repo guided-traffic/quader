@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // DeferredError is returned by a [Window] once an upstream asked for a wait longer than [LongWait] (R-REPO-054), or than the window's
@@ -66,7 +67,7 @@ func (w *Window) EndAfter(d time.Duration) *Window {
 func (w *Window) Size() int { return w.th.Window() }
 
 // Do sends one request through the window, as a pass does (pass.call): it waits while a wait is in force and while the window is
-// full, sends the request again after a rate-limit answer (with the window halved), after a *WaitError and, after PreemptRetry,
+// full, sends the request again after a rate-limit answer (with the window halved), after a wait (waitOf) and, after PreemptRetry,
 // when a client pre-empted it, and returns every other error as it is; one of [ErrRepositoryChanged] was not sent and counts as no
 // failure. A wait longer than LongWait ends the run: Do returns a
 // *DeferredError, and every later call returns it too.
@@ -83,7 +84,7 @@ func (w *Window) Do(ctx context.Context, fn func(context.Context) error) error {
 			}
 			return err
 		}
-		err = fn(ctx)
+		err = scoped(ctx, fn)
 		if err == nil {
 			w.th.success(tk)
 			return nil
@@ -92,17 +93,13 @@ func (w *Window) Do(ctx context.Context, fn func(context.Context) error) error {
 			w.th.abandoned(tk)
 			return err
 		}
-		var wait *WaitError
-		switch {
-		case errors.Is(err, ErrPreempted):
+		after, waits := waitOf(err)
+		if errors.Is(err, ErrPreempted) {
+			after, waits = PreemptRetry, true
+		}
+		if waits {
 			w.th.abandoned(tk)
-			if serr := w.clock.Sleep(ctx, PreemptRetry); serr != nil {
-				return serr
-			}
-			continue
-		case errors.As(err, &wait):
-			w.th.abandoned(tk)
-			if serr := w.clock.Sleep(ctx, wait.After); serr != nil {
+			if serr := w.clock.Sleep(ctx, after); serr != nil {
 				return serr
 			}
 			continue
@@ -122,6 +119,13 @@ func (w *Window) Do(ctx context.Context, fn func(context.Context) error) error {
 		w.th.failed(tk)
 		return err
 	}
+}
+
+// scoped runs fn as one step of the job's reading: what it charges to the replica's memory ends with it (Q-ARCH-179560).
+func scoped(ctx context.Context, fn func(context.Context) error) error {
+	ctx, end := workmem.Scope(ctx)
+	defer end()
+	return fn(ctx)
 }
 
 // endsRun reports whether a wait ends the window's run.

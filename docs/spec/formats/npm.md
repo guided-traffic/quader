@@ -6902,7 +6902,7 @@ the shared readers keep.
 
 **Choice:** (a), in steps of 64 KiB, each entry before it is kept. What the pass compares by, the paths, the sums and the links, is given
 back when it ends. The list of the files is held until the request ends, since the publish compares the manifest with it; a refused tarball
-gives it back at once. The jobs that read a stored tarball have no request and charge nothing (Q-ARCH-1080).
+gives it back at once. A job that reads stored tarballs gives it back tarball by tarball ([Q-ARCH-179560](../architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)).
 **Applied in the spec:** R-NPM-007, Q-ARCH-1080, Q-ARCH-169330.
 
 ## What this does not cover

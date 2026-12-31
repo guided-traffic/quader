@@ -158,7 +158,7 @@ type App struct {
 	// opsTLS and clientTLS are the listeners' TLS (nil: plain HTTP).
 	opsTLS    *httpserver.ListenerTLS
 	clientTLS *httpserver.ListenerTLS
-	// memGuard is the memory guard every endpoint's chain shares (memory.go).
+	// memGuard is the memory guard every endpoint's chain, every remote's fetch and every job shares (memory.go).
 	memGuard *httpserver.MemoryGuard
 	// conns is what the client listeners hold open together (Q-ARCH-40690); nil without a known memory limit.
 	conns *httpserver.ConnectionBudget

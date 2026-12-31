@@ -241,7 +241,7 @@ TLS client listener, which is refused. `database.ssl_cert_file` and `database.ss
 ## Memory and load protection keys
 
 No key of its own: the memory guard of step 4 (R-ARCH-005, [architecture.md](architecture.md#stage-4-and-the-memory-guard)) is
-sized from keys that exist for other reasons. With the chart, `runtime.memory_limit_bytes` comes from `limits.memory`.
+sized from keys that exist for other reasons, on a worker too, where it holds the jobs. With the chart, `runtime.memory_limit_bytes` comes from `limits.memory`.
 
 ```yaml
 runtime:

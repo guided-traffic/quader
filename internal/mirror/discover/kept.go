@@ -33,8 +33,9 @@ type KeepAnswer struct {
 // KeepRead reads the document from the upstream, sent with the validators of the form kept of it (the zero Validators for none).
 type KeepRead func(ctx context.Context, v Validators) (KeepAnswer, error)
 
-// KeepParse turns a document into the form a format keeps of it, and that form's size in bytes, which the keeper's bound counts.
-type KeepParse func(doc []byte) (v any, size int64, err error)
+// KeepParse turns a document into the form a format keeps of it, and that form's size in bytes, which the keeper's bound counts. The parse
+// is charged to the replica's memory guard through ctx (workmem.Charge); a refusal of the guard is returned as it is.
+type KeepParse func(ctx context.Context, doc []byte) (v any, size int64, err error)
 
 // Keeper is the catalogue's per-replica store of kept documents, lent with the upstream of a call (Q-CUR-296).
 type Keeper interface {
@@ -64,7 +65,7 @@ func Kept(ctx context.Context, u Upstream, path, variant string, parse KeepParse
 	if err != nil || !found {
 		return nil, false, err
 	}
-	v, _, err := parse(doc)
+	v, _, err := parse(ctx, doc)
 	if err != nil {
 		return nil, false, err
 	}

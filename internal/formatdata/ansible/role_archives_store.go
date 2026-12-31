@@ -8,10 +8,12 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/formats/ansible/docgen"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/textfold"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // What the archives of the roles a remote cached say of them (R-ANS-056, Q-ANS-19880): the table ansible_role_archives, a row per archive
@@ -107,7 +109,7 @@ func (d roleDoc) tree() rows.DocTree {
 
 // RebuildRoleArchives is the step of the reindex of a remote for its roles (R-ANS-044): it reads every cached role archive after the
 // checkpoint (an item's id) that was not read by this generator, one transaction per archive. An archive the reader cannot read is left as
-// it is.
+// it is; one the replica's memory has no room for now ends the step, and the job's next attempt reads it.
 func (s roleStore) RebuildRoleArchives(ctx context.Context, repoID int64, reader rows.RoleArchiveReader, checkpoint int64) (next int64, done bool, err error) {
 	var list []q.AnsibleRoleArchivesStaleRow
 	if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
@@ -121,15 +123,25 @@ func (s roleStore) RebuildRoleArchives(ctx context.Context, repoID int64, reader
 	next = checkpoint
 	for _, v := range list {
 		next = v.ItemID
-		a, err := reader.ReadRoleArchive(ctx, rows.ArchiveRef{ItemID: v.ItemID, Path: v.Path, SHA256: digestOf(v.Sha256), Size: v.Size})
-		if err != nil {
-			continue // it keeps no row and is read again by the next reindex
-		}
-		if err := s.o.DB.InTx(ctx, func(tx meta.Tx) error { return s.rebuildRoleArchive(ctx, tx, repoID, v, a) }); err != nil {
+		if err := s.rereadRoleArchive(ctx, repoID, reader, v); err != nil {
 			return next, false, err
 		}
 	}
 	return next, len(list) < docsReindexBatch, nil
+}
+
+// rereadRoleArchive reads one archive and writes its facts; what it charges to the replica's memory ends with it (Q-ARCH-179560).
+func (s roleStore) rereadRoleArchive(ctx context.Context, repoID int64, reader rows.RoleArchiveReader, v q.AnsibleRoleArchivesStaleRow) error {
+	ctx, end := workmem.Scope(ctx)
+	defer end()
+	a, err := reader.ReadRoleArchive(ctx, rows.ArchiveRef{ItemID: v.ItemID, Path: v.Path, SHA256: digestOf(v.Sha256), Size: v.Size})
+	if untrusted.NoRoom(err) {
+		return err
+	}
+	if err != nil {
+		return nil //nolint:nilerr // it keeps no row and is read again by the next reindex
+	}
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error { return s.rebuildRoleArchive(ctx, tx, repoID, v, a) })
 }
 
 // rebuildRoleArchive writes the facts of one archive and raises the revision of its package, whose pages show them.

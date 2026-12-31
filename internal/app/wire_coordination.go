@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/buildinfo"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -258,7 +259,7 @@ func (a *App) startWorker(ctx context.Context, db *postgres.DB, registry *jobs.R
 		Role: a.id.Role, Instance: a.id.Instance, UID: a.id.UID, Main: db.Main(), Control: db.ControlPool(),
 		Registry: registry, Config: a.cfg.Jobs, Maintenance: a.cfg.Maintenance, Signals: signals, Leases: leases,
 		Ready: a.health.Ready, ReadOnly: a.readOnlyMode, Watchdog: a.health, WatchdogTimeout: wd, Log: a.log, Metrics: a.tele.metrics.Registry(),
-		Wrap: jobRunWrap(a.tele.tracer),
+		Wrap: jobRunWrap(a.tele.tracer, a.memGuard),
 	})
 	if err != nil {
 		return nil, nil, err
@@ -277,9 +278,12 @@ func (a *App) leasesOrNil() *cluster.Leases { a.mu.Lock(); defer a.mu.Unlock(); 
 
 // jobRunWrap is the worker's Wrap (R-OPS-018, Q-OPS-500): a job's run is a span of its own in the trace its enqueue stored, a new trace
 // where the job holds none, and every log line of the run carries that trace_id, so that a failure of the download queue names the
-// trace of its attempt (remote-curation.md R-CUR-035).
-func jobRunWrap(t *observability.Tracer) func(context.Context, jobs.Job, func(context.Context) error) error {
+// trace of its attempt (remote-curation.md R-CUR-035). The run has a ticket of the replica's memory guard, which ends with it: what the job
+// reads is charged as a request's is (R-ARCH-005 step 4, Q-ARCH-179560).
+func jobRunWrap(t *observability.Tracer, guard *httpserver.MemoryGuard) func(context.Context, jobs.Job, func(context.Context) error) error {
 	return func(ctx context.Context, j jobs.Job, run func(context.Context) error) error {
+		ctx, end := guard.Flight(ctx)
+		defer end()
 		return t.RunJob(ctx, j.Kind, j.ID, j.Traceparent, run)
 	}
 }

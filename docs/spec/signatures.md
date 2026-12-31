@@ -720,6 +720,9 @@ process, no tool binary and no new Deployment. The shape is the malware scanning
   of the object store that breaks off inside a package or an archive (NuGet's signature entry and unsigned bytes, an Ansible collection)
   is such a check: the bounded readers tell a store that failed or ended before the blob's recorded size from a damaged archive, which alone
   is `malformed`.
+- **Memory.** Each check is a step of the run ([Q-ARCH-179560](architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)):
+  what its reader charged is given back with it. A check that found no room in the replica's memory spends no attempt: it stays pending and
+  is due again after the back-off.
 - **One row never ends a run** ([Q-SIG-541](#q-sig-541--a-verdict-the-database-refuses-is-a-check-that-could-not-run)). A verdict the
   database refuses for its data (SQLSTATE classes 22, 23 and 54) is a check that could not run, with its attempts and back-off, and the log
   names the signature and the SQLSTATE. Discovery logs a file whose record is so refused and passes it, so its cursor moves on. Any other
@@ -757,6 +760,8 @@ Acceptance criteria:
   leaves the attestation an attachment `unsupported`, and the read of its manifest makes it `valid` provenance. Unit
   (`TestR_SIG_011_TheDecisionsOfOneRow` of `internal/signatures/job`, milliseconds): a check whose object was renamed since its read hands
   the store the scheme it read, and nothing is written beside the verdict the store refuses.
+- Unit (`TestR_SIG_011_ACheckWithoutRoomSpendsNoAttempt` of `internal/signatures/job`, milliseconds, RPM packages of a few hundred bytes):
+  checks the memory guard refuses keep their attempts, the last one included, and are deferred `pending`.
 - Unit (`TestR_SIG_011_ARowTheDatabaseRefusesNeverEndsTheRun` of `internal/signatures/job`,
   `TestR_SIG_011_DiscoveryPassesAnItemTheDatabaseRefuses` of `internal/formathost`, milliseconds): a refused verdict defers its row, a
   refused record is passed, and what stands behind it is worked; a lost connection ends the run. Integration in process (area
@@ -839,7 +844,7 @@ bounds sit outside the libraries ([Q-SIG-45](#q-sig-45--the-bounds-and-their-def
 | ASN.1 and CBOR (CMS, COSE, timestamps) | the object's size; no nesting deeper than 32 levels, of definite or indefinite length; an ASN.1 length of at most four octets, a tag number in its shortest form of at most four octets (X.690, 8.1.2; since Q-SIG-216) | `malformed` |
 | OpenPGP packets in one object, NuGet countersignatures, timestamps per signer | 32, 16, 4 | `malformed`, `limits_exceeded` |
 | RSA keys | 2048 to 8192 bits | `unsupported` (`weak_algorithm`) or `malformed` |
-| `signatures.check_timeout`: one check | 5 s | `failed` after the attempts |
+| `signatures.check_timeout`: one check, its waits for room in the replica's memory not counted | 5 s | `failed` after the attempts |
 | `signatures.max_content_size`: content a keyless scheme, NuGet or an RPM package's signature reads | 8 GiB | `unsupported`, `limits_exceeded` |
 | Text the row holds: the predicate type, one key identifier, the signer's JSON | 512 characters, 2 KiB, 48 KiB | `malformed`, `limits_exceeded` (every scheme but the Sigstore ones first drops the signer's lists, `signer.cut`) |
 | Characters the row or a later read of it is refused for: U+0000 in the predicate type, a key identifier, the signer or the evidence; in the last two also half a surrogate pair and a number outside PostgreSQL's `numeric`; a stated time outside the years 1 to 9999 | — | `malformed`, `content_unreadable` |
@@ -875,6 +880,8 @@ Acceptance criteria:
 - Unit (`TestR_SIG_013_AResultTheRowCannotHoldIsMalformed`, `TestR_SIG_013_AHostileBundleIsMalformedBeforeItsRow` of
   `internal/signatures/scheme/all`, milliseconds): one result per rule of the last two rows, at the bound and above it, and Sigstore bundles
   of a few hundred bytes that carry them. The area `signatures` holds the same bounds to the real columns (R-SIG-011).
+- Unit (`TestR_SIG_013_AWaitForRoomIsNotTheChecksTime` of `internal/signatures/scheme/all`, a clock of the test's own): a check that waits
+  20 s for room still has its 5 s, and one that takes longer than these ends.
 
 ### R-SIG-014 · Libraries in process, one version each
 Priority: **P1** · Covers: quader-only

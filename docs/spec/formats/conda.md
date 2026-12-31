@@ -1344,7 +1344,7 @@ list of what a version declares and R-SIG-044's row (CONDA-11, made).
   the repository large, and whoever may `read` then starts a render; what each holds is bounded and charged to the replica's memory.
 - **A name's shard is bounded where it is written** (R-CONDA-008): the shard is written again at every upload of the name, so whoever may
   `deploy` decides how much. What Quader could not read back is refused; a deletion of builds ends it. An upload charges what its commit
-  holds to the replica's memory, and so does a copy a request runs; a deletion, a restore (H-5188) and a copy's job (H-5207) do not.
+  holds to the replica's memory, and so does a copy, in a request and as a job; a deletion and a restore (H-5188) do not.
 - **Credentials stay out of URLs**: the setup writes `.netrc` and pixi's credential store; conda's `/t/<token>/` path is no route, so a
   token never lands in an access log or a shell history through it (Q-CONDA-16).
 - **One document to every reader.** What an upload or an upstream writes into an index Quader builds is refused where two parsers would
@@ -2581,7 +2581,7 @@ longer than the look, or a crafted one of 3 kB, costs 65 MiB (129 since Q-ARCH-7
 | (c) Every reader of the shared decoders charges | Closes the same for CRAN, Conan, `.deb` members and the indexes | A change of every format's read path; a package of its own |
 
 **Choice:** (a). The wait ends with the request, not with the read's own 30 s, so a read that finds no room is the guard's `503` and not a
-refusal of the file. A job has no ticket and is not charged. **Applied in the spec:** R-CONDA-004.
+refusal of the file. A job is charged under a fetch's rule ([Q-ARCH-179560](../architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)). **Applied in the spec:** R-CONDA-004.
 
 ### Q-CONDA-82 · A `metadata.json` without a byte is read as format version 2
 
@@ -2898,8 +2898,8 @@ shard's form and compresses the shard, all inside its transaction.
 
 Each charge lies above what a run on a development machine held.
 
-A name of ordinary size costs 2 MiB while its commit runs. An index sent as `.zst` holds its 19 MiB until the client has read it. A job has no
-ticket and is charged nothing. **Choice:** (a). **Applied in the spec:** R-CONDA-008, R-CONDA-010; H-5188.
+A name of ordinary size costs 2 MiB while its commit runs. An index sent as `.zst` holds its 19 MiB until the client has read it. A job
+is charged alike. **Choice:** (a). **Applied in the spec:** R-CONDA-008, R-CONDA-010; H-5188.
 
 ### Q-CONDA-20060 · The connection test reads the shard index and holds the places it names to the remote's hosts
 
@@ -3351,10 +3351,10 @@ transaction (Q-CONDA-20050), and a copier runs only inside one.
 - **An overwrite changes no file.** A copy that asks to replace what the target holds is refused as an upload of other bytes is (Q-CONDA-6).
 - **A refusal says why in the reader's words.** `conda_file_exists` and `conda_name_full` are codes of the API's list of a copy's refusals
   (`CopyCode`), each with a sentence of the copy dialog; `server_busy` ends the whole copy and refuses no single version.
-- **A job charges nothing** (H-5207): it has no request.
+- **A job charges its shards too** ([Q-ARCH-179560](../architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)); without room it ends and runs again.
 
 **Applied in the spec:** R-CONDA-001, R-CONDA-004, R-CONDA-005, R-CONDA-008, R-CONDA-010, Q-CONDA-38, H-4100; closes the gap of the refused
-copy; H-5207.
+copy.
 
 ### Q-CONDA-87330 · A copy, a move, a deletion and a restore write each shard once, before the commit
 
@@ -3391,14 +3391,13 @@ flowchart LR
   what the records can make at most; only where that passes the bound it makes the shard, charged to the replica's memory, and discards it.
   A dry run asks the same and so reports a full name as the copy would. A restore a backup's replay repeats is not asked.
 - **The step charges a copy's shards** one at a time, without waiting, as the version's part did; a replica without room answers
-  `503 server_busy`, and the whole copy is rolled back. What a deletion and a restore write there is not charged (H-5188), nor is a job's
-  (H-5207).
+  `503 server_busy`, and the whole copy is rolled back. What a deletion and a restore write there is not charged (H-5188).
 - **The revision's time is the clock's under the row's lock**, not the transaction's begin: a long copy raises the row at its end, and
   the time of a commit before it stays the earlier one.
 - **A plan runs the versions by package name**, so that a job's batch holds a name's versions together and every copy takes the package
   rows in one order.
 
-**Applied in the spec:** R-CONDA-001, R-CONDA-008, R-CONDA-010, H-4100, H-5188, H-5207.
+**Applied in the spec:** R-CONDA-001, R-CONDA-008, R-CONDA-010, H-4100, H-5188.
 
 ### Q-CONDA-60790 · Four members of a record are checked by their content at the upload, and a form Quader does not read whole passes
 
@@ -3770,11 +3769,3 @@ repository; each touched name's shard is written again in its transaction's last
 name hold. Only the shard a restore makes to see whether a name near the bound still fits is charged (Q-CONDA-87330). **Dormant**: the heap gate sees the memory one garbage collection late, and the names of public channels are small. What makes it real:
 whoever may delete files of several names near the bound does so at once. The hook runs inside the item store's
 transaction, where a wait for memory would hold a connection.
-
-### H-5207 · A copy that runs as a job writes its shards outside the memory guard
-
-Component: `chargeNow` of [pending.go](../../../internal/formats/conda/pending.go) (R-CONDA-001, Q-CONDA-60770). Subject: a copy or a move of more
-files than `storage.delete.max_sync_items`, such as one of a whole subdir by its path, which runs as the job `items-copy` or `items-move`.
-Live: such a job has no request whose memory the guard counts, so its shards are written uncharged. The harm is **dormant**: a job makes
-its shards one after the other, each at most what R-CONDA-008 lets a name hold, so it holds one at a time. What makes it real: several such jobs at once of names near the bound on
-one worker.

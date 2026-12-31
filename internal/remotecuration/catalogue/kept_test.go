@@ -37,7 +37,7 @@ func TestR_CUR_008_AKeptDocumentIsReadOnceAndRevalidated(t *testing.T) {
 		return u.keeper.Keep(ctx, "7\x00https://charts.example/\x00index.yaml\x00", func(_ context.Context, v discover.Validators) (discover.KeepAnswer, error) {
 			u.sent = append(u.sent, v)
 			return u.answer, nil
-		}, func(doc []byte) (any, int64, error) {
+		}, func(_ context.Context, doc []byte) (any, int64, error) {
 			u.parses++
 			return string(doc), int64(len(doc)), nil
 		})
@@ -106,7 +106,7 @@ func TestR_CUR_008_AKeptDocumentIsReadOnceAndRevalidated(t *testing.T) {
 			<-release
 			return discover.KeepAnswer{Doc: []byte("one"), Found: true}, nil
 		}
-		parse := func(doc []byte) (any, int64, error) { return string(doc), 3, nil }
+		parse := func(_ context.Context, doc []byte) (any, int64, error) { return string(doc), 3, nil }
 		var wg sync.WaitGroup
 		got := make([]any, 5)
 		for i := range got {
@@ -241,7 +241,7 @@ func TestR_CUR_008_AReadThatPanicsLeavesItsKeyFree(t *testing.T) {
 			_, _, err := k.Keep(ctx, "key", func(context.Context, discover.Validators) (discover.KeepAnswer, error) {
 				work()
 				return discover.KeepAnswer{Doc: []byte("one"), Found: true}, nil
-			}, func(doc []byte) (any, int64, error) { return string(doc), 3, nil })
+			}, func(_ context.Context, doc []byte) (any, int64, error) { return string(doc), 3, nil })
 			return err
 		},
 		"a list": func(k *keptDocuments, ctx context.Context, work func()) error {

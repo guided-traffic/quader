@@ -116,4 +116,119 @@ func TestR_ARCH_005_AFlightsWorkCountsAgainstTheReplicasMemory(t *testing.T) {
 			t.Fatalf("the flight after the gate opened: %v", err)
 		}
 	})
+
+	t.Run("a heap gate that stays closed ends the flight's wait with server_busy", func(t *testing.T) {
+		var heap atomic.Uint64
+		g := workGuard(&heap, 0)
+		g.flightWait = 20 * time.Millisecond
+		ctx, _ := flightOf(t, g, nil)
+		heap.Store(90 << 20)
+		g.Sample()
+		if _, err := workmem.Charge(ctx, 1<<10); !isBusy(err) || g.used.Load() != 0 {
+			t.Fatalf("behind the closed gate: %v, %d bytes held", err, g.used.Load())
+		}
+	})
+}
+
+func isBusy(err error) bool {
+	e, ok := errs.As(err)
+	return ok && e.Code == CodeServerBusy
+}
+
+// R-ARCH-005 (Q-ARCH-179560): the steps of a job hold parts of its ticket, so its charges do not add up over a long run, nothing a step
+// leaves open outlives the job, and steps that run side by side do not pass the free share together. Unit tier, milliseconds; the
+// guard's budget is 80 MiB and a charge is a number.
+func TestR_ARCH_005_TheStepsOfAJobGiveBackWhatTheyCharge(t *testing.T) {
+	const mib = int64(1 << 20)
+	charge := func(t *testing.T, ctx context.Context, n int64) func() {
+		t.Helper()
+		release, err := workmem.Charge(ctx, n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return release
+	}
+
+	t.Run("a step's end gives back what its reader left, once, and a job of many steps holds one step's at a time", func(t *testing.T) {
+		var heap atomic.Uint64
+		g := workGuard(&heap, time.Hour)
+		job, _ := flightOf(t, g, nil)
+		charge(t, job, mib)
+		for i := range 100 {
+			step, end := workmem.Scope(job)
+			release := charge(t, step, 10*mib)
+			charge(t, step, 20*mib)
+			if g.used.Load() != 31*mib {
+				t.Fatalf("step %d: %d bytes held, want the job's 1 MiB and the step's 30", i, g.used.Load())
+			}
+			end()
+			release()
+			end()
+			if charge(t, step, mib); g.used.Load() != mib {
+				t.Fatalf("after step %d: %d bytes held, want the job's alone", i, g.used.Load())
+			}
+		}
+		if from, _ := workmem.From(job).(*Ticket); len(from.parts) != 0 {
+			t.Errorf("the job keeps %d ended steps", len(from.parts))
+		}
+	})
+
+	t.Run("the end of the job ends the steps that are open, a step inside a step too, and a later step charges nothing", func(t *testing.T) {
+		var heap atomic.Uint64
+		g := workGuard(&heap, time.Hour)
+		job, endJob := flightOf(t, g, nil)
+		outer, endOuter := workmem.Scope(job)
+		inner, endInner := workmem.Scope(outer)
+		charge(t, outer, 100*mib) // past the free share
+		charge(t, inner, mib)
+		endJob()
+		if g.used.Load() != 0 || g.pass.Load() != nil {
+			t.Fatalf("%d bytes held after the job, the pass is %v", g.used.Load(), g.pass.Load())
+		}
+		endInner()
+		endOuter()
+		late, end := workmem.Scope(job)
+		defer end()
+		if charge(t, late, mib); g.used.Load() != 0 {
+			t.Fatalf("%d bytes held by a step after the job", g.used.Load())
+		}
+	})
+
+	t.Run("steps side by side pass the free share one at a time, and a fetch or a step under the one that does passes it with it", func(t *testing.T) {
+		var heap atomic.Uint64
+		g := workGuard(&heap, 0)
+		g.flightWait = 20 * time.Millisecond
+		job, _ := flightOf(t, g, nil)
+		first, endFirst := workmem.Scope(job)
+		second, endSecond := workmem.Scope(job)
+		defer endSecond()
+		charge(t, first, 100*mib)
+		if _, err := workmem.Charge(second, mib); !isBusy(err) {
+			t.Fatalf("the step beside the one above the limit: %v, want server_busy", err)
+		}
+		inner, endInner := workmem.Scope(first)
+		charge(t, inner, mib)
+		endInner()
+		fetch, endFetch := g.Flight(first) // the step waits for this fetch: refused, both would
+		charge(t, fetch, mib)
+		endFetch()
+		endFirst()
+		charge(t, second, 100*mib)
+	})
+
+	t.Run("a request is one step: its scope is its own ticket", func(t *testing.T) {
+		var heap atomic.Uint64
+		g := workGuard(&heap, time.Hour)
+		a, releaseA, _ := g.Admit()
+		defer releaseA()
+		ctx := workmem.With(t.Context(), a)
+		if got, _ := workmem.Scope(ctx); got != ctx {
+			t.Error("a request's scope is another context")
+		}
+		var none *MemoryGuard
+		job, _ := none.Flight(t.Context())
+		if got, _ := workmem.Scope(job); got != job {
+			t.Error("the scope of a job without a guard is another context")
+		}
+	})
 }

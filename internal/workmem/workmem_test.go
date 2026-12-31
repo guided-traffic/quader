@@ -5,6 +5,8 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"testing/synctest"
+	"time"
 )
 
 // ledger is a Charger that notes each charge and refuses what passes its limit.
@@ -115,4 +117,92 @@ func TestR_ARCH_005_AChargeMayNameItsHolder(t *testing.T) {
 	if want := []string{"a", "a"}; !slices.Equal(knows.holders, want) {
 		t.Errorf("the names %v, want %v", knows.holders, want)
 	}
+}
+
+// parts is a ledger that hands out parts of itself.
+type parts struct {
+	ledger
+	ended int
+}
+
+func (p *parts) ChargeScope() (Charger, func()) {
+	part := &parts{ledger: ledger{limit: p.limit}}
+	return part, func() { p.ended++ }
+}
+
+// R-ARCH-005 (Q-ARCH-179560): a step of a long work charges the part its charger hands out, a step inside it a part of that part, and
+// its waits for room end as they did; a request, whose charger hands out no part, and work without a charger go on as they are. Unit
+// tier, numbers only.
+func TestR_ARCH_005_AStepChargesAPartOfItsWork(t *testing.T) {
+	job := &parts{ledger: ledger{limit: 10}}
+	request, cancel := context.WithCancel(With(t.Context(), job))
+	timed, stop := context.WithCancel(request)
+	step, end := Scope(WaitUntil(timed, request))
+	if _, err := Charge(step, 7); err != nil {
+		t.Fatal(err)
+	}
+	part, ok := From(step).(*parts)
+	if !ok || part == job || part.held != 7 || job.held != 0 {
+		t.Fatalf("the step charged %+v and the job %+v, want the part alone", part, job)
+	}
+	inner, endInner := Scope(step)
+	if p := From(inner); p == Charger(part) || p == Charger(job) {
+		t.Errorf("a step inside a step charges %v, want a part of its own", p)
+	}
+	endInner()
+	end()
+	if part.ended != 1 || job.ended != 1 {
+		t.Errorf("%d inner and %d outer steps ended, want one of each", part.ended, job.ended)
+	}
+	stop()
+	if of(step).until.Err() != nil {
+		t.Error("the step's own time ends its waits for room")
+	}
+	cancel()
+	if of(step).until.Err() == nil {
+		t.Error("the end of the request does not end the step's waits for room")
+	}
+	for name, ctx := range map[string]context.Context{"a request": With(t.Context(), &ledger{limit: 10}), "no charger": t.Context()} {
+		if got, end := Scope(ctx); got != ctx {
+			t.Errorf("%s: a context of its own", name)
+		} else {
+			end()
+		}
+	}
+	ctx, leave := context.WithCancel(With(t.Context(), job))
+	step, end = Scope(ctx)
+	defer end()
+	leave()
+	if of(step).until.Err() == nil {
+		t.Error("the step of a work without a time of its own waits on after the work has ended")
+	}
+}
+
+// slow is a charger that hands out parts and answers each charge after a second.
+type slow struct{ step bool }
+
+func (slow) ChargeWork(context.Context, int64) (func(), error) {
+	time.Sleep(time.Second)
+	return func() {}, nil
+}
+
+func (slow) ChargeScope() (Charger, func()) { return slow{step: true}, func() {} }
+
+// R-ARCH-028: how long the charges of a work took counts a charge that still waits; a step tells its own from those of the steps beside
+// it, and the work it is a part of counts them all. Unit tier, a clock of the test's own.
+func TestR_ARCH_028_AStepTellsItsOwnWaits(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		job := With(t.Context(), slow{})
+		one, _ := Scope(job)
+		other, _ := Scope(job)
+		go func() { _, _ = Charge(one, 1) }()
+		time.Sleep(500 * time.Millisecond)
+		if got := []time.Duration{Waited(one), Waited(other), Waited(job)}; !slices.Equal(got, []time.Duration{500 * time.Millisecond, 0, 500 * time.Millisecond}) {
+			t.Errorf("while the charge waits the step, the one beside it and the job waited %v", got)
+		}
+		time.Sleep(time.Minute)
+		if got := []time.Duration{Waited(one), Waited(other), Waited(job)}; !slices.Equal(got, []time.Duration{time.Second, 0, time.Second}) {
+			t.Errorf("after the charge the step, the one beside it and the job waited %v", got)
+		}
+	})
 }

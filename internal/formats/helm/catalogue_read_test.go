@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/helm/index"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
@@ -45,13 +47,13 @@ func (u *keepingUpstream) Artifact(context.Context, string, int64) ([]byte, bool
 	return nil, false, errors.New("the catalogue stores nothing")
 }
 
-func (u *keepingUpstream) Kept(_ context.Context, path, _ string, parse discover.KeepParse) (any, bool, error) {
+func (u *keepingUpstream) Kept(ctx context.Context, path, _ string, parse discover.KeepParse) (any, bool, error) {
 	if path != fileIndex {
 		return nil, false, nil
 	}
 	if u.kept == nil {
 		u.reads++
-		v, _, err := parse(u.doc)
+		v, _, err := parse(ctx, u.doc)
 		if err != nil {
 			return nil, false, err
 		}
@@ -177,6 +179,28 @@ func TestR_CUR_029_AHelmLookupReadsHelmInstallAndTheChartsPage(t *testing.T) {
 	for _, in := range []string{"helm install", "kube prometheus"} {
 		if _, err := (remoteAdapter{}).ReadLookup(nil, in); err == nil {
 			t.Errorf("ReadLookup(%q) read a chart; want the shape error", in)
+		}
+	}
+}
+
+// TestR_CUR_008_TheIndexTheCatalogueKeepsIsChargedWhileItIsRead (R-ARCH-005): the read of the upstream's index charges the replica's memory
+// as a fill of it does, gives all of it back, and ends with the guard's own refusal where there is no room, never as the upstream's
+// failure. Unit tier, milliseconds, the kit's index.
+func TestR_CUR_008_TheIndexTheCatalogueKeepsIsChargedWhileItIsRead(t *testing.T) {
+	doc := upstreamIndex(kitEntries()...)
+	base, err := url.Parse(kitUpstream)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parse := keepIndex(base)
+	var room formattest.WorkLedger
+	if _, _, err := parse(room.In(t.Context()), doc); err != nil || room.Charged <= index.HoldCost(int64(len(doc))) || room.Held != 0 {
+		t.Errorf("with room: %v, charged %d and held %d", err, room.Charged, room.Held)
+	}
+	for grants := range room.Asked {
+		full := formattest.WorkLedger{Refuse: true, Grants: grants}
+		if _, _, err := parse(full.In(t.Context()), doc); !untrusted.NoRoom(err) || full.Held != 0 {
+			t.Errorf("without room after %d charges: %v, %d held, want server_busy", grants, err, full.Held)
 		}
 	}
 }

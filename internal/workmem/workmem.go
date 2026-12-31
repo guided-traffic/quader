@@ -1,11 +1,11 @@
-// Package workmem charges the memory a request's own work holds, a parse or a decode, to the replica's memory guard
-// (architecture.md R-ARCH-005 step 4, Q-ARCH-1080). The guard's ticket of the request rides in its context; the formats and
-// the avatar processor, which may not import the edge, charge it through this leaf. The standard library only.
+// Package workmem charges the memory a request's or a job's own work holds, a parse or a decode, to the replica's memory guard
+// (architecture.md R-ARCH-005 step 4, Q-ARCH-1080). The guard's ticket of the request, or of the job's run, rides in its context; the
+// formats and the avatar processor, which may not import the edge, charge it through this leaf. The standard library only.
 package workmem
 
 import (
 	"context"
-	"sync/atomic"
+	"sync"
 	"time"
 )
 
@@ -25,21 +25,60 @@ type HolderCharger interface {
 	ChargeWorkFor(ctx context.Context, holder string, n int64) (release func(), err error)
 }
 
+// ScopeCharger is a Charger of work that is long and made of steps, a job's run or a remote's fetch, which hands out parts of itself
+// (httpserver.Ticket, [Scope]).
+type ScopeCharger interface {
+	Charger
+	// ChargeScope returns the charger of one step. end gives back what is still charged to it, may be called more than once, and later
+	// charges count nothing; the end of the charger it is a part of ends it too. A charger whose work is one step answers itself.
+	ChargeScope() (part Charger, end func())
+}
+
 type key struct{}
 
 // carried is what a context carries of a request: its Charger, and with until the context a wait for room ends with in place of the one
-// a charge is made under ([WaitUntil]). took is the nanoseconds all charges of the request took so far, before what they were when the
-// time of ctx began.
+// a charge is made under ([WaitUntil]). took is how long the charges of the request, or of the job's step, took so far, before what that
+// was when the time of ctx began.
 type carried struct {
 	charger Charger
 	until   context.Context //nolint:containedctx // the request's own, for the wait alone
-	took    *atomic.Int64
-	before  int64
+	took    *clock
+	before  time.Duration
 	timed   bool
 }
 
-// since adds the time from start to what the request's charges took.
-func (c carried) since(start time.Time) { c.took.Add(int64(time.Since(start))) }
+// clock adds up how long charges take, one that still waits included.
+type clock struct {
+	of   *clock // the clock of the work a step is a part of, which its charges run too
+	from time.Time
+
+	mu   sync.Mutex
+	open int64         // the charges that have not ended
+	sum  time.Duration // of the charges that ended; one that has not counts here with its start, below zero
+}
+
+func newClock(of *clock) *clock { return &clock{of: of, from: time.Now()} }
+
+// start counts a charge from now until stop is called.
+func (c *clock) start() (stop func()) {
+	c.add(1)
+	return func() { c.add(-1) }
+}
+
+func (c *clock) add(open int64) {
+	for ; c != nil; c = c.of {
+		c.mu.Lock()
+		c.open += open
+		c.sum -= time.Duration(open) * time.Since(c.from)
+		c.mu.Unlock()
+	}
+}
+
+func (c *clock) read() time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.sum + time.Duration(c.open)*time.Since(c.from)
+}
 
 func of(ctx context.Context) carried {
 	c, _ := ctx.Value(key{}).(carried)
@@ -51,7 +90,7 @@ func of(ctx context.Context) carried {
 
 // With returns ctx carrying c.
 func With(ctx context.Context, c Charger) context.Context {
-	return context.WithValue(ctx, key{}, carried{charger: c, took: new(atomic.Int64)})
+	return context.WithValue(ctx, key{}, carried{charger: c, took: newClock(nil)})
 }
 
 // WaitUntil returns ctx, made of request with a time of its own, with the charger of request, whose waits for room end with request and
@@ -60,29 +99,50 @@ func With(ctx context.Context, c Charger) context.Context {
 func WaitUntil(ctx, request context.Context) context.Context {
 	c := of(request)
 	if c.took != nil && !c.timed {
-		c.before, c.timed = c.took.Load(), true
+		c.before, c.timed = c.took.read(), true
 	}
 	return context.WithValue(ctx, key{}, c)
 }
 
-// Waited is how long the charges of the request took since the time of ctx began ([WaitUntil], the outermost): next to nothing unless one
-// waited for room. Zero for a request without a charger.
+// Waited is how long the charges of the request, or of the job's step ([Scope]), took since the time of ctx began ([WaitUntil], the
+// outermost), one that still waits included: next to nothing unless one waited for room. Zero for a request without a charger.
 func Waited(ctx context.Context) time.Duration {
 	c := of(ctx)
 	if c.took == nil {
 		return 0
 	}
-	return time.Duration(c.took.Load() - c.before)
+	return c.took.read() - c.before
 }
 
 // From returns the Charger of ctx, nil when it carries none.
 func From(ctx context.Context) Charger { return of(ctx).charger }
 
-// Charge charges n bytes of work memory to the request of ctx (Charger.ChargeWork). Work outside a request, or on a
-// replica without a guard, charges nothing.
+// Scope returns ctx for one step of a long work, a package of a mirror's pass or an archive of a reindex: end gives back what was charged
+// under it and not released, so that the charges of a job do not add up over its steps. The waits for room end as they do under ctx. What
+// the step returns is not charged any more; a step inside a step is a part of it. A context without a charger, or with a request's, comes
+// back as it is: what a request charges ends with it.
+func Scope(ctx context.Context) (_ context.Context, end func()) {
+	c, _ := ctx.Value(key{}).(carried) // as it is stored, so that a wait under the step ends with the step's own context
+	s, ok := c.charger.(ScopeCharger)
+	if !ok {
+		return ctx, func() {}
+	}
+	part, end := s.ChargeScope()
+	if part == c.charger {
+		return ctx, end
+	}
+	c.charger = part
+	if !c.timed {
+		c.took = newClock(c.took) // a step that runs beside others tells its own waits from theirs
+	}
+	return context.WithValue(ctx, key{}, c), end
+}
+
+// Charge charges n bytes of work memory to the request or the job of ctx (Charger.ChargeWork). Work outside both, or on a replica
+// without a guard, charges nothing.
 func Charge(ctx context.Context, n int64) (release func(), err error) {
 	if c := of(ctx); c.charger != nil {
-		defer c.since(time.Now())
+		defer c.took.start()()
 		return c.charger.ChargeWork(c.until, n)
 	}
 	return func() {}, nil
@@ -106,7 +166,7 @@ func ChargeNow(ctx context.Context, n int64) (release func(), ok bool) {
 func ChargeFor(ctx context.Context, holder string, n int64) (release func(), err error) {
 	c := of(ctx)
 	if h, ok := c.charger.(HolderCharger); ok {
-		defer c.since(time.Now())
+		defer c.took.start()()
 		return h.ChargeWorkFor(c.until, holder, n)
 	}
 	return Charge(ctx, n)

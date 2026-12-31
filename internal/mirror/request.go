@@ -13,7 +13,7 @@ import (
 )
 
 // call sends one request of the pass through the window (R-REPO-054): it waits while a wait is in force and while the window
-// is full, repeats the request after a rate-limit answer (with the window halved) and after a *WaitError (without counting
+// is full, repeats the request after a rate-limit answer (with the window halved) and after a wait (waitOf, without counting
 // anything), and returns every other error. An answer that leaves no more of the upstream's limit than the clients' share makes the
 // next request wait (finished). A pre-emption comes back as ErrPreempted for the caller to defer the item.
 // A request that was not sent because another version of the repository is stored (ErrRepositoryChanged, Q-REPO-8400) makes the pass read
@@ -29,8 +29,9 @@ func (p *pass) call(ctx context.Context, fn func(context.Context) error) error {
 		held, _ := p.current()
 		var quotas quota.Notes
 		// A panic of the request, the format's code under the engine included, is a failure of the request like any other: the
-		// ticket goes back and the item fails (R-ARCH-028).
-		if perr := panics.Contain(p.log, "a request of a mirror pass", func() { err = fn(quota.With(ctx, &quotas)) }); perr != nil {
+		// ticket goes back and the item fails (R-ARCH-028). What the request's reading charges to the replica's memory ends with it, so a
+		// pass over many packages holds what the requests that run now hold (Q-ARCH-179560).
+		if perr := panics.Contain(p.log, "a request of a mirror pass", func() { err = scoped(quota.With(ctx, &quotas), fn) }); perr != nil {
 			err = perr
 		}
 		if err == nil {
@@ -68,14 +69,13 @@ func (p *pass) call(ctx context.Context, fn func(context.Context) error) error {
 			}
 			continue
 		}
-		var wait *WaitError
-		switch {
-		case errors.Is(err, ErrPreempted):
+		if errors.Is(err, ErrPreempted) {
 			p.th.abandoned(tk)
 			return err
-		case errors.As(err, &wait):
+		}
+		if after, ok := waitOf(err); ok {
 			p.th.abandoned(tk)
-			if serr := p.e.o.Clock.Sleep(ctx, wait.After); serr != nil {
+			if serr := p.e.o.Clock.Sleep(ctx, after); serr != nil {
 				return serr
 			}
 			continue

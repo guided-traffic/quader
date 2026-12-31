@@ -9090,7 +9090,7 @@ the shared readers keep.
 **Choice:** (a), in steps of 64 KiB: the entries by the number the end record names, then the names as they are read. What only the
 opening needs, the records with their extra fields and comments, is given back when the archive is open, and nothing of the two is kept.
 What the archive keeps is held until the request ends, since the push and the fill hand it on to their commit; a refused package gives
-it back at once. A job has no request and charges nothing (Q-ARCH-1080). The guard's refusal passes every road as it is: no 400, no
+it back at once. A job gives it back package by package ([Q-ARCH-179560](../architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)). The guard's refusal passes every road as it is: no 400, no
 judgement of an upstream's package.
 **Applied in the spec:** R-NUGET-005, Q-ARCH-1080, Q-ARCH-169330.
 

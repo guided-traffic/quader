@@ -7,6 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/terraform/moduledoc"
 	"github.com/guided-traffic/quader/internal/formats/terraform/providerdocs"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -135,7 +136,8 @@ func (f providerFiles) has(n providerNeeds) bool {
 	return ok
 }
 
-// readDocs reads the documentation archive a publish stored with the publish's reader: nil for one the reader refuses.
+// readDocs reads the documentation archive a publish stored with the publish's reader: nil for one the reader refuses. One the replica's
+// memory has no room for now is an error, and the job's next attempt reads it.
 func (s *Store) readDocs(ctx context.Context, it *providerItem) (*rows.DocSet, error) {
 	r, err := s.o.Blobs.Open(ctx, [32]byte(it.Sha256), it.Size)
 	if err != nil {
@@ -143,6 +145,9 @@ func (s *Store) readDocs(ctx context.Context, it *providerItem) (*rows.DocSet, e
 	}
 	defer func() { _ = r.Close() }()
 	set, err := providerdocs.Read(ctx, r)
+	if untrusted.NoRoom(err) {
+		return nil, err
+	}
 	if err != nil {
 		return nil, nil //nolint:nilerr // an archive the reader refuses is a version without documentation, not a failure of the job
 	}

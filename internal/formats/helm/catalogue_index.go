@@ -3,6 +3,7 @@ package helm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"slices"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/textfold"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // Where the catalogue reads a remote's charts (remote-curation.md R-CUR-007, R-CUR-008, Q-CUR-296): the rows the fill of the stored index
@@ -89,17 +91,26 @@ type keptChart struct {
 const entryOverhead = 256
 
 // keepIndex parses an upstream's index into the keptIndex the catalogue keeps (discover.KeepParse); an index Helm does not read is the
-// upstream's failure.
+// upstream's failure. The read is charged to the replica's memory guard as a fill's is (PrepareFill), and the guard's refusal is returned
+// as it is: it says nothing of the index.
 func keepIndex(remoteURL *url.URL) discover.KeepParse {
-	return func(doc []byte) (any, int64, error) {
+	return func(ctx context.Context, doc []byte) (any, int64, error) {
 		base, err := upstreamurl.Join(remoteURL)
 		if err != nil {
 			return nil, 0, err
 		}
-		up, err := index.Read(doc, base, nil)
+		release, err := workmem.Charge(ctx, index.HoldCost(int64(len(doc))))
 		if err != nil {
+			return nil, 0, err
+		}
+		defer release()
+		up, err := index.Read(doc, base, func(n int64) (func(), error) { return workmem.Charge(ctx, n) })
+		switch {
+		case errors.Is(err, index.ErrUpstream):
 			return nil, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's index.yaml is no chart repository index Helm reads.",
 				indexRefusal(err)...)
+		case err != nil:
+			return nil, 0, err
 		}
 		ki := &keptIndex{charts: map[string]keptChart{}}
 		var size int64

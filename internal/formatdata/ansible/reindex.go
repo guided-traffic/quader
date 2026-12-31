@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The reindex of a local repository (R-ANS-012, Q-ANS-26, Q-ANS-32): the job ansible-reindex reads the manifest of every stored archive
@@ -123,6 +124,8 @@ func (s localStore) RebuildStep(ctx context.Context, repoID int64, reader rows.A
 // rebuildArchive reads one archive and writes its row, counting the outcome in res. An archive the reader refuses, a version that does
 // not parse and a path that is not the canonical path of the archive's identity are skipped.
 func (s localStore) rebuildArchive(ctx context.Context, repoID int64, reader rows.ArchiveReader, a q.AnsibleArchivesAfterRow, res *RebuildResult) error {
+	ctx, end := workmem.Scope(ctx) // what the read charges to the replica's memory ends with the archive (Q-ARCH-179560)
+	defer end()
 	facts, err := reader.ReadArchive(ctx, rows.ArchiveRef{ItemID: a.ItemID, Path: a.Path, SHA256: digestOf(a.Sha256), Size: a.Size})
 	if err != nil {
 		var ce *collection.Error

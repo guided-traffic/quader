@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
 	"github.com/guided-traffic/quader/internal/packages/runtimes"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The re-parse of the reindex of a local repository (formats/nuget.md R-NUGET-025, Q-NUGET-182): the job nuget-reindex reads every
@@ -132,8 +133,11 @@ func (s *Store) Reparse(ctx context.Context, repoID, after int64, limit int, rea
 	return out, err
 }
 
-// reparseOne reads the stored package of a row and compares it with the row.
+// reparseOne reads the stored package of a row and compares it with the row. What the read charges to the replica's memory ends with it
+// (Q-ARCH-179560).
 func reparseOne(ctx context.Context, reader rows.PackageReader, blobs BlobReader, r q.NuGetReparseBatchRow) (rows.Rewrite, bool, error) {
+	ctx, end := workmem.Scope(ctx)
+	defer end()
 	facts, err := reader.ReadPackage(ctx, blobs.ReaderAt(ctx, r.BlobSha256, r.Size), r.Size)
 	if err != nil {
 		return rows.Rewrite{}, false, err

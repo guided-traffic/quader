@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -24,7 +25,8 @@ import (
 //   - an error wrapping ErrPreempted: a client took the slot (R-REPO-055), the item is fetched again later and is neither a
 //     failure nor a rate limit;
 //   - a *WaitError: the request was not sent (the circuit is open, the spool refused admission); the engine waits After
-//     and repeats it without counting a failure;
+//     and repeats it without counting a failure; so it does, after memoryWait, with the refusal of the replica's memory guard, 503
+//     server_busy, of a charge the format's reading made (Q-ARCH-179560);
 //   - a *RefusedError: the artifact cannot be stored by a background fill until something outside the pass changes (the
 //     upstream does not have it, the vulnerability scanning blocks the version, the format's gate or the populate check
 //     refuses it); the engine counts it and goes on with the next item, and the package is not a failure;
@@ -125,6 +127,23 @@ type WaitError struct {
 }
 
 func (e *WaitError) Error() string { return "mirror: background request deferred: " + e.Reason }
+
+// memoryWait is how long the engine waits before it repeats a request whose reading found no room in the replica's memory, beside the time
+// the charge waited itself.
+const memoryWait = 5 * time.Second
+
+// waitOf is how long the engine waits before it repeats the request that ended with err, for an error that is a wait: a *WaitError, or the
+// memory guard's refusal of a charge (Host).
+func waitOf(err error) (after time.Duration, ok bool) {
+	var w *WaitError
+	if errors.As(err, &w) {
+		return w.After, true
+	}
+	if e, is := errs.As(err); is && e.Kind == errs.Unavailable && e.Code == errs.CodeServerBusy {
+		return memoryWait, true
+	}
+	return 0, false
+}
 
 // The reasons of a WaitError.
 const (

@@ -5,9 +5,11 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/ansible/docgen"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // What is read of an archive in both classes: the changelog of a collection version (R-ANS-053, the table ansible_changelogs) and its
@@ -70,7 +72,7 @@ func (s docsStore) DocChangelog(ctx context.Context, repoID int64, name, version
 
 // RebuildArchiveTexts is the step of the reindex of a remote (R-ANS-053, R-ANS-063): it reads the changelog and the fragments of every
 // cached archive after the checkpoint that was not read by this generator, one transaction per version. An archive the reader cannot read
-// is left as it is.
+// is left as it is; one the replica's memory has no room for now ends the step, and the job's next attempt reads it.
 func (s docsStore) RebuildArchiveTexts(ctx context.Context, repoID int64, reader rows.ArchiveTextsReader, checkpoint string) (string, bool, error) {
 	var list []q.AnsibleChangelogStaleVersionsRow
 	if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
@@ -84,13 +86,23 @@ func (s docsStore) RebuildArchiveTexts(ctx context.Context, repoID int64, reader
 	next := checkpoint
 	for _, v := range list {
 		next = v.Name + "/" + v.Version
-		t, err := reader.ReadArchiveTexts(ctx, rows.ArchiveRef{ItemID: v.ItemID, Path: v.Path, SHA256: digestOf(v.Sha256), Size: v.Size})
-		if err != nil {
-			continue // an archive the reader refuses or cannot read keeps no row and is read again by the next reindex
-		}
-		if err := s.o.DB.InTx(ctx, func(tx meta.Tx) error { return s.PutArchiveTexts(ctx, tx, repoID, v.Name, v.Version, t) }); err != nil {
+		if err := s.rebuildArchiveTexts(ctx, repoID, reader, v); err != nil {
 			return next, false, err
 		}
 	}
 	return next, len(list) < docsReindexBatch, nil
+}
+
+// rebuildArchiveTexts reads and writes the texts of one archive; what it charges to the replica's memory ends with it (Q-ARCH-179560).
+func (s docsStore) rebuildArchiveTexts(ctx context.Context, repoID int64, reader rows.ArchiveTextsReader, v q.AnsibleChangelogStaleVersionsRow) error {
+	ctx, end := workmem.Scope(ctx)
+	defer end()
+	t, err := reader.ReadArchiveTexts(ctx, rows.ArchiveRef{ItemID: v.ItemID, Path: v.Path, SHA256: digestOf(v.Sha256), Size: v.Size})
+	if untrusted.NoRoom(err) {
+		return err
+	}
+	if err != nil {
+		return nil //nolint:nilerr // an archive the reader refuses or cannot read keeps no row and is read again by the next reindex
+	}
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error { return s.PutArchiveTexts(ctx, tx, repoID, v.Name, v.Version, t) })
 }

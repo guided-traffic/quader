@@ -914,7 +914,7 @@ quader/
 │   ├── panics/                  # Go, Try and Contain: every goroutine of the request path and of a job, a panic logged and contained (leaf layer, R-ARCH-028)
 │   ├── syncwrite/               # the copy of a large local write, flushed every 32 MiB (leaf layer, vulnerability-scanning.md Q-VULN-225)
 │   ├── flushslot/               # the turn of a write-only buffer's flushes: one writes at a time, another waits (leaf layer, R-ARCH-032, Q-ARCH-48830)
-│   ├── workmem/                 # Charge, Meter: the work memory of a request or a remote's fetch charged to its ticket of the memory guard (leaf layer, R-ARCH-005, Q-ARCH-1080, Q-ARCH-1566)
+│   ├── workmem/                 # Charge, Meter, Scope: the work memory of a request, a remote's fetch or a job charged to its ticket of the memory guard (leaf layer, R-ARCH-005, Q-ARCH-1080, Q-ARCH-1566, Q-ARCH-179560)
 │   ├── errs/
 │   ├── observability/
 │   ├── webui/                   # the handler of an embedded build; webui/dist (package dist) embeds the main build
@@ -1251,6 +1251,9 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
     at a time may take more than is free, so that a large index is still read; the replica refuses
     new requests while it does. A fetch without room is `503 server_busy`, or the stored copy where
     a stale one may answer, and never a failure of the upstream.
+  - **A job has a ticket under the same rule** ([Q-ARCH-179560](#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)).
+    A process that runs jobs and serves no client has the guard without the door: its jobs' reading is
+    charged, and a job without room within 30 s is tried again.
   The charges bound a burst that arrives faster than a GC cycle can show it. An endpoint admits
   the smaller of its `max_in_flight` and what the replica has left.
 - **Heap gate.** Every 50 ms the guard reads the live heap of the last GC cycle plus the goroutine
@@ -4590,7 +4593,7 @@ type UploadSession struct {
 // the repository's extraHosts, so a catalogue lists only the versions whose archive a client may fetch (ExtraHostsOf reads it; none for
 // an Upstream without it; ADR-319). discover.Keeping, Kept(ctx, path, variant string, parse KeepParse) (v any, found bool, err error), is
 // implemented by the catalogue's Upstream: an upstream's document the repository does not store, in the form parse makes of it, kept per
-// replica by the engine and revalidated with its validators (discover.Kept reads it; Document parsed at every call for an Upstream without
+// replica by the engine and revalidated with its validators; parse has the read's context and charges what it builds, Q-ARCH-179560 (discover.Kept reads it; Document parsed at every call for an Upstream without
 // it; remote-curation.md Q-CUR-296). discover.Opening, Open(ctx, path) (StoredArtifact, found bool, err error), gives an artifact as
 // a stream of its stored bytes (OpenArtifact reads it; Artifact's body for an Upstream without it; Q-ARCH-1483, ADR-893). discover.Dated,
 // DatedDocument(ctx, path, variant string) (doc []byte, found, current bool, err error), is Document with whether the document is the
@@ -16519,9 +16522,10 @@ as an avatar waits for a decoding slot) the request is answered `503 server_busy
 counted in `quader_http_requests_shed_total` as `memory_slots` (or `heap` while the gate is closed). A request alone is always charged,
 as at the door. A request's end gives back what its work did not. The ticket rides in the request's context as the `Charger` of the
 leaf `internal/workmem`, which the formats and the avatar processor import: a format may not import the edge (R-ARCH-008), and a
-method of `Host` would change the frozen contract (R-ARCH-025) for a value the context already carries. Work outside a request
-(a job) carries no ticket and charges nothing; the heap gate bounds it. A remote's fetch has had a ticket of its own since
-[Q-ARCH-1566](#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory).
+method of `Host` would change the frozen contract (R-ARCH-025) for a value the context already carries. A remote's fetch
+([Q-ARCH-1566](#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory)) and a job
+([Q-ARCH-179560](#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)) have tickets of their own; where the table says "until
+the request ends", a job's step or its run ends it.
 
 | Caller | Charge | Held |
 |---|---|---|
@@ -21365,6 +21369,52 @@ are above the gate's low-water mark, which is why the chart refuses these values
 
 **Applied in the spec:** R-ARCH-005 step 4, Q-ARCH-1080, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-052.
 
+### Q-ARCH-179560 · Every process that runs jobs has a memory guard
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-MEM-2) — selected from the options below; it stands until the
+owner objects. Built: `startJobGuard` of [memory.go](../../internal/app/memory.go), `jobRunWrap` of
+[wire_coordination.go](../../internal/app/wire_coordination.go), `Ticket.ChargeScope` of [memory.go](../../internal/httpserver/memory.go),
+`Scope` of [workmem.go](../../internal/workmem/workmem.go).
+
+Context: a job reads the same indexes and archives as a request and a fetch: a mirror's pass, a background download, a reindex, an index
+build. What it reads belongs in the same account, on a process that serves no client too.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The same guard without the door, and a ticket for every run of a job (chosen)** | One account per process; every charge the readers make counts in a job as it is | A job may wait for memory and run again later |
+| (b) A budget of its own for jobs | Jobs and requests never wait for each other | Two accounts of one memory; on a process that runs both, neither sees the other |
+| (c) Fewer slots per worker | Nothing to build | Says nothing of what one job reads, and slows every other job |
+
+**Choice:** (a), no new setting.
+
+| Process | Guard | Its jobs |
+|---|---|---|
+| serves clients, with or without jobs | the one of its endpoints | charge to it beside the requests |
+| runs jobs only (`worker`) | the charges and the heap gate of the same Go limit | charge to it |
+| a scanner, a command | none | none |
+
+The guard without a door has no connection budget, no kernel gate and no metrics of slots. Its closed heap gate is no liveness failure:
+nothing there waits for a client, and a job may hold much for minutes.
+
+- **A run's ticket is a fetch's** (Q-ARCH-1566): no admission charge, a wait of up to 30 s, one at a time past the free share. It ends with
+  the run, on success, failure and panic alike.
+- **A step gives back its own charges.** A pass or a reindex reads thousands of documents in one run, and what a reader hands out stays
+  charged until its ticket ends. So each request of a mirror's window, each archive of a reindex and each check of a signature holds a
+  part of the run's ticket (`workmem.Scope`), which ends with the step or, at the latest, with the run. A part is a ticket of its own and
+  not a list of charges in the run's: the parallel steps of one run then go past the free share one after the other, and the pass is free
+  again between them for another job.
+- **A fetch a job starts** may go past the free share while that job does, since the job waits for it.
+- **A run that charges without steps** (an index build that holds its state until it ends) keeps the pass for as long as it holds
+  anything; another flight that needs the pass waits for that run.
+- **A fetch a job joins**, started by another request or job, does not go past the free share with it: it waits up to 30 s, and the
+  job then starts the fetch itself.
+- **Without a known memory limit** a worker has no guard, says so in its log, and its jobs charge nothing.
+- **Without room** the charge is `503 server_busy`. A mirror's request waits 5 s and is sent again, as for a full spool; another job ends and its
+  queue runs it again. It is never a refusal of the file or a fault of the upstream. A signature's check without room spends no attempt
+  ([signatures.md](signatures.md) R-SIG-011).
+
+**Applied in the spec:** R-ARCH-005 step 4, Q-ARCH-1080, [ha-and-helm.md](ha-and-helm.md) R-HA-036.
+
 ### Q-ARCH-1570 · npm's exchange is recognised at its two places, and the router runs no handler for an unserved family
 
 Status: **Decided by the development agent on 2026-12-23** (package SRF-EDGE-1) — selected from the options below; it stands until the
@@ -22886,8 +22936,7 @@ tried again. The reader's own time runs on during a wait. A read that waited and
 since nobody knows how long the file itself takes (`Waited` of [workmem.go](../../internal/workmem/workmem.go), `Ended` of
 [bounded.go](../../internal/formats/untrusted/bounded.go)); a read that did not wait stays refused at the bound of its time.
 
-Not charged: the constant part of a reader, below 100 KiB, and the work of a job, which has no request (Q-ARCH-1080). npm and NuGet read a
-package with a reader of their own, which charges in the same way
+Not charged: the constant part of a reader, below 100 KiB. npm and NuGet read a package with a reader of their own, which charges in the same way
 ([Q-NPM-33570](formats/npm.md#q-npm-33570--npms-pass-over-a-tarball-charges-what-it-keeps-of-the-entries-itself),
 [Q-NUGET-52770](formats/nuget.md#q-nuget-52770--nugets-reader-charges-what-it-keeps-of-a-packages-entries-itself)).
 **Applied in the spec:** R-ARCH-028, Q-ARCH-1080, [formats/conda.md](formats/conda.md) Q-CONDA-86, [formats/go.md](formats/go.md)
@@ -22914,7 +22963,7 @@ alone.
 `503 server_busy`: the fetch is tried again, and it is no fault of the upstream's. A screen without room says so and does not show the
 model as one without a manifest.
 
-Not charged: the manifest of a signature Quader wrote itself, and the work of a job, which has no request (Q-ARCH-1080).
+Not charged: the manifest of a signature Quader wrote itself.
 **Applied in the spec:** R-ARCH-005, Q-ARCH-1080, [formats/oci.md](formats/oci.md) R-OCI-020, [formats/ollama.md](formats/ollama.md)
 R-OLL-009.
 

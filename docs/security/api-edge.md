@@ -170,13 +170,13 @@ upstream ends within moments; one that computes without looking at its context k
 Dormant: no handler of `/api/v1/` is known to compute for 30 s without a context check. What makes it real: such a handler, called
 repeatedly.
 
-### H-4815 · A process without client endpoints has no memory guard
+### H-5276 · A worker's closed heap gate is no liveness failure
 
-Component: `startMemoryGuard` ([memory.go](../../internal/app/memory.go)), which builds the guard for a process with client endpoints
-only. Live on a worker process that has none: in its mirror passes, background downloads and other jobs a format's charge counts
-nothing, and only each reader's own bounds hold (R-ARCH-028). Several large indexes of upstreams read at once can take such a worker to
-its memory limit; it restarts and its jobs run again, and no client request is served there. What makes it real: remotes whose
-upstreams, by size or on purpose, send indexes near their format's bound, mirrored at the same time.
+Component: `startJobGuard` ([memory.go](../../internal/app/memory.go)). On a process that serves clients a heap gate held closed by
+memory no request accounts for ends the replica after five minutes; a worker has no such watch, because a job may hold much for
+longer. Dormant: a worker whose caches or a leak keep the live heap above the low-water mark refuses every charge of its jobs after
+30 s, and its jobs fail and are tried again until the pod is restarted. What makes it real: cache budgets of a worker near 0.7 of
+its Go limit, which the chart checks for serving pods only and the process reports at its start.
 
 ### H-3624 · A secret under a neutral name is compressed with its answer
 

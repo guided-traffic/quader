@@ -24,7 +24,7 @@ func TestR_OPS_018_AJobsRunContinuesTheTraceOfItsEnqueue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wrap := jobRunWrap(tracer)
+	wrap := jobRunWrap(tracer, nil)
 	hex32 := regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 	// run runs a job through the Wrap and returns the trace_id of each line the handler wrote and the trace its context carried.

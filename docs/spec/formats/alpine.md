@@ -2979,7 +2979,7 @@ written.
 
 **Choice:** (a). What a file is built from is given back when the file is written; the files and the winners when the request is answered. A
 merge the rendition cache keeps is a copy the cache counts within its own bound. The cut of an endpoint (R-APK-025) uses the same merge and
-is charged the same way. The job that builds a local directory's indexes runs outside a request and charges nothing.
+is charged the same way. The job that builds a local directory's indexes is charged to its run ([Q-ARCH-179560](../architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)).
 
 **Applied in the spec:** R-APK-018.
 

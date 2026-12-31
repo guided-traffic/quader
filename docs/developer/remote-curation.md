@@ -308,7 +308,7 @@ flowchart LR
 | [helm/catalogue_index.go](../../internal/formats/helm/catalogue_index.go) | `source` (stored rows or the kept index), `keptIndex` (each chart's entries with the fields the catalogue answers, the folded texts `HelmRemoteSearch` matches) |
 
 **How another format uses it:** where its catalogue reads one whole document for every call, parse it once with a `KeepParse` that
-returns the form and its size, and read it with `discover.Kept`; answer from the remote's own rows wherever the remote stores the document.
+charges the parse through its context (`workmem.Charge`) and returns the form and its size, and read it with `discover.Kept`; answer from the remote's own rows wherever the remote stores the document.
 
 | Test | Tier | Run time | Data |
 |---|---|---|---|

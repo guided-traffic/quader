@@ -27,7 +27,7 @@ The default pods, with no CPU limit:
 |---|---|---|---|
 | `api` | 2 | 0.5, 512 MiB | 1,280 MiB |
 | `packages` | 3 | 1, 1 GiB | 2 GiB |
-| `worker` | 2 | 0.5, 512 MiB | 1 GiB |
+| `worker` | 2 | 0.5, 512 MiB | 1,536 MiB |
 | `vuln-scanner-grype`, the image scanning | 2 | 0.6, 2 GiB | 3,584 MiB |
 | `malware-scanner-clamav`, the malware scanning | 2 | 0.75, 1,536 MiB | 3 GiB |
 | `malware-updater-freshclam`, ClamAV's signatures | 1 | 0.1, 192 MiB | 768 MiB |

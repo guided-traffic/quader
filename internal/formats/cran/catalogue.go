@@ -191,7 +191,7 @@ func catalogueRead(ctx context.Context, u discover.Upstream, path, kind string, 
 		})
 		return l, err == nil, err
 	}
-	kept, found, err := discover.Kept(ctx, u, path, "", func(b []byte) (any, int64, error) {
+	kept, found, err := discover.Kept(ctx, u, path, "", func(ctx context.Context, b []byte) (any, int64, error) {
 		return sized(parse(ctx, b))
 	})
 	if err != nil || !found {

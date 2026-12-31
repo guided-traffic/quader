@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/packages/scripts"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The description of the package files a remote repository cached (R-RPM-026, Q-RPM-43190): the job rpm-remote-describe reads the header of
@@ -130,7 +131,8 @@ func (s *Store) DescribeCached(ctx context.Context, repoID int64, pkg string) er
 }
 
 // describeFile reads the header of a stored package file into its row. A replica reads one header at a time: a dense one of 32 MiB takes
-// hundreds of megabytes while it is read, and a job has no memory guard to ask (Q-RPM-207).
+// hundreds of megabytes while it is read, so two jobs would wait for each other's room (Q-RPM-207). What the read charges to the replica's
+// memory ends with the file (Q-ARCH-179560).
 func (s *Store) describeFile(ctx context.Context, f q.RpmDescribeFilesRow) (q.RpmPutDescriptionParams, scriptsFound, error) {
 	select {
 	case s.reading <- struct{}{}:
@@ -138,6 +140,8 @@ func (s *Store) describeFile(ctx context.Context, f q.RpmDescribeFilesRow) (q.Rp
 	case <-ctx.Done():
 		return q.RpmPutDescriptionParams{}, scriptsFound{}, ctx.Err()
 	}
+	ctx, end := workmem.Scope(ctx)
+	defer end()
 	body := io.NewSectionReader(s.o.Blobs.ReaderAt(ctx, f.Sha256, f.Size), 0, f.Size)
 	return describedRow(ctx, f, bufio.NewReaderSize(body, headerRead))
 }

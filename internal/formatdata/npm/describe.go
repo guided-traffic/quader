@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/packages/dependents"
 	"github.com/guided-traffic/quader/internal/packages/reread"
 	"github.com/guided-traffic/quader/internal/packages/runtimes"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The description of the versions a remote repository cached (R-NPM-050): the job npm-remote-describe writes the row of npm_versions of
@@ -185,12 +186,15 @@ func (s *Store) DescribeCached(ctx context.Context, read TarballReader, repoID i
 	return nil
 }
 
-// describeVersion reads the tarball of one cached version where its row or its mark asks for it, and writes what it found.
+// describeVersion reads the tarball of one cached version where its row or its mark asks for it, and writes what it found. What the read
+// charges to the replica's memory ends with the version (Q-ARCH-179560).
 func (s *Store) describeVersion(ctx context.Context, read TarballReader, name string, v q.NPMDescribeVersionsRow, entry json.RawMessage, published string) error {
 	again := v.UnreadCode != "" && s.o.Unread.Due(v.UnreadBy)
 	if v.Described && entry == nil && !again {
 		return nil
 	}
+	ctx, end := workmem.Scope(ctx)
+	defer end()
 	var res *tarball.Result
 	var refused error
 	if (!v.Described || again) && len(v.Sha256) == 32 {

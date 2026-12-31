@@ -2153,7 +2153,7 @@ carries the 32 zeros of Q-GEMS-25, and the last the gem's MD5 only when nothing 
 Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner objects.
 Built: SRF-GEMSIDX-1.
 
-Context: a job charges no work memory, and an entry of `versions` can be two bytes long. rubygems.org's file held 25,382,210 bytes,
+Context: an entry of `versions` can be two bytes long, and a build reads the whole file of a member. rubygems.org's file held 25,382,210 bytes,
 200,486 gems and 1,892,904 entries on 2026-12-23, 13.4 bytes an entry.
 
 | Option | For | Against |
