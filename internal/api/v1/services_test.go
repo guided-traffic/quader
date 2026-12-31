@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"bytes"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -43,6 +44,12 @@ func TestIdempotencyKeyAndBodyHash(t *testing.T) {
 		c := canonicalBody([]byte(`{"name":"b"}`))
 		if string(a) != string(b) || string(a) == string(c) {
 			t.Fatalf("canonical body: %s, %s", a, b)
+		}
+		// A document the strict decoder refuses stays as it is and is not decoded: only its walk bounds what it may hold (R-API-017).
+		refused := []byte(`{"a":0,"a":0,"b":` + zeros(1<<18) + `}`)
+		var kept []byte
+		if n := allocated(func() { kept = canonicalBody(refused) }); !bytes.Equal(kept, refused) || n > uint64(2*len(refused)) {
+			t.Errorf("a refused body of %d bytes came back with %d bytes and allocated %d", len(refused), len(kept), n)
 		}
 		if len(canonicalBody(nil)) != 0 {
 			t.Fatal("empty body")

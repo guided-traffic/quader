@@ -38,6 +38,11 @@ func downloadsBodyLimit(maxBatch int) int64 {
 		downloadsRestBytes
 }
 
+// bastionBatchValues bounds the values of a batch (R-API-017): the largest bastions.downloads.max_batch of events with their eleven
+// members, the usage rows with their twelve members, the rules a row names and two counts per figure, the rows of served downloads with
+// their four, and the rest.
+const bastionBatchValues = 10_000*(1+11) + iface.MaxUsageRows*(1+12+iface.MaxSubjectRules+2*11) + iface.MaxServedRows*(1+4) + 10_000
+
 // BastionDownloads implements POST /api/v1/bastion/downloads (R-BAS-016): the downloads the Bastion served from
 // its cache become asynchronous artifact.downloaded events. With audit.record_downloads off the answer is 204 and
 // nothing is recorded.

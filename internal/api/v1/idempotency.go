@@ -128,12 +128,16 @@ func idemKey(r *http.Request) (key string, ok bool, err error) {
 
 // canonicalBody is the request body in a canonical form: JSON documents are
 // re-encoded with sorted members and without white space, so the same content in
-// another layout is the same request; anything else stays as it is.
+// another layout is the same request; anything else, a document the strict
+// decoder refuses among it, stays as it is and is not decoded.
 func canonicalBody(body []byte) []byte {
+	if checkSyntax(body) != nil {
+		return body
+	}
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
 	var v any
-	if err := dec.Decode(&v); err == nil && !dec.More() {
+	if err := dec.Decode(&v); err == nil {
 		if canon, err := json.Marshal(v); err == nil {
 			return canon
 		}

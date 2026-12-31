@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"mime"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The bounds of the request strings (R-API-017): every string member of a request body carries a bound in the document. A handler's
@@ -350,6 +352,26 @@ func mergeBounds(a, b *stringBounds, all bool) *stringBounds {
 // maxBoundErrors caps the members one refusal names: the answer stays small whatever the body holds.
 const maxBoundErrors = 20
 
+// under returns the bounds of the member key of an object, nil without any.
+func (n *stringBounds) under(key string) *stringBounds {
+	if n == nil {
+		return nil
+	}
+	if child, named := n.props[key]; named {
+		return child
+	}
+	return n.extra
+}
+
+// text appends a field error for a string at path that is longer than the place's bound.
+func (n *stringBounds) text(val string, path jsonPath, out *[]errs.FieldError) {
+	if n == nil || len(*out) >= maxBoundErrors || !n.str || n.max == 0 || utf8.RuneCountInString(val) <= backstop(n.max) {
+		return
+	}
+	detail := "at most " + strconv.Itoa(n.max) + " characters"
+	*out = append(*out, errs.AtMost(path.pointer(), int64(n.max), errs.UnitCharacters).Saying(detail))
+}
+
 // check appends a field error for every string below v that is longer than its place's bound.
 func (n *stringBounds) check(v any, path *jsonPath, out *[]errs.FieldError) {
 	if n == nil || len(*out) >= maxBoundErrors {
@@ -357,10 +379,7 @@ func (n *stringBounds) check(v any, path *jsonPath, out *[]errs.FieldError) {
 	}
 	switch val := v.(type) {
 	case string:
-		if n.str && n.max > 0 && utf8.RuneCountInString(val) > backstop(n.max) {
-			detail := "at most " + strconv.Itoa(n.max) + " characters"
-			*out = append(*out, errs.AtMost(path.pointer(), int64(n.max), errs.UnitCharacters).Saying(detail))
-		}
+		n.text(val, *path, out)
 	case map[string]any:
 		keys := make([]string, 0, len(val))
 		for k := range val {
@@ -368,12 +387,8 @@ func (n *stringBounds) check(v any, path *jsonPath, out *[]errs.FieldError) {
 		}
 		sort.Strings(keys)
 		for _, k := range keys {
-			child, named := n.props[k]
-			if !named {
-				child = n.extra
-			}
 			*path = append(*path, pathToken{key: k})
-			child.check(val[k], path, out)
+			n.under(k).check(val[k], path, out)
 			*path = (*path)[:len(*path)-1]
 		}
 	case []any:
@@ -394,47 +409,130 @@ func tooLong(fields []errs.FieldError) error {
 
 type bodyBoundsKey struct{}
 
+// operationBody is what the body reader holds the body of one operation to.
+type operationBody struct {
+	bounds map[string]*stringBounds // the texts' bounds per media type
+	values int                      // the values a JSON body holds at most
+}
+
 // withBodyBounds returns the request carrying the bounds of its operation's body, which the body reader enforces.
-func withBodyBounds(r *http.Request, bodies map[string]*stringBounds) *http.Request {
-	if bodies == nil {
+func withBodyBounds(r *http.Request, op Operation) *http.Request {
+	if op.bodies == nil {
 		return r
 	}
-	return r.WithContext(context.WithValue(r.Context(), bodyBoundsKey{}, bodies))
+	return r.WithContext(context.WithValue(r.Context(), bodyBoundsKey{}, operationBody{op.bodies, bodyValues(op.Pattern)}))
 }
 
 // bodyBoundsFor returns the bounds of the request's body in the media type it declares, nil when its operation has none for it.
 func bodyBoundsFor(r *http.Request) *stringBounds {
-	bodies, _ := r.Context().Value(bodyBoundsKey{}).(map[string]*stringBounds)
-	if bodies == nil {
+	b, _ := r.Context().Value(bodyBoundsKey{}).(operationBody)
+	if b.bounds == nil {
 		return nil
 	}
 	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil {
 		return nil
 	}
-	return bodies[strings.ToLower(mt)]
+	return b.bounds[strings.ToLower(mt)]
 }
 
-// checkBodyBounds refuses a JSON body of r that holds a string longer than its member's bound. A body that does not parse passes: the
-// decoder answers it with its 400.
-func checkBodyBounds(r *http.Request, body []byte) error {
-	n := bodyBoundsFor(r)
-	if n == nil {
+// maxBodyValues bounds the values of a JSON body, the members of its objects and the elements of its arrays together (R-API-017). A body
+// is held to it before anything of it is decoded.
+const maxBodyValues = 100_000
+
+// repositoryBatchValues bounds the values of a batch of repositories: as many entries as repositories.batch_limit has by default, each the
+// largest repository document.
+const repositoryBatchValues = repository.DefaultBatchLimit * 15_000
+
+// bodyValues is the bound of the operation of pattern. These documents may hold more than maxBodyValues: a property set of 200 properties
+// with 1,000 choices each, a repository's 1,000 claims with 100 owners each, a batch of repositories, and a Bastion's batch, whose rows
+// the interface bounds.
+func bodyValues(pattern string) int {
+	switch pattern {
+	case "POST /api/v1/property-sets", "PUT /api/v1/property-sets/{name}",
+		"PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims":
+		return 250_000
+	case "POST /api/v1/projects/{projectKey}/repositories/batch-create", "POST /api/v1/projects/{projectKey}/repositories/batch-update":
+		return repositoryBatchValues
+	case "POST /api/v1/bastion/downloads":
+		return bastionBatchValues
+	}
+	return maxBodyValues
+}
+
+// checkBody walks a JSON body of r once and refuses one that holds more values than its operation takes, 413, as soon as the walk meets
+// the first too many, and one with a string longer than its member's bound, 422. A body the strict decoder's own walk refuses passes:
+// the decoder answers it with its 400.
+func checkBody(r *http.Request, body []byte) error {
+	w := bodyWalk{most: maxBodyValues, bounds: bodyBoundsFor(r)}
+	if b, ok := r.Context().Value(bodyBoundsKey{}).(operationBody); ok {
+		w.most = b.values
+	}
+	err := scanBody(body, &w)
+	if tooMany := w.refusal(); tooMany != nil {
+		return tooMany
+	}
+	if err == nil && len(w.long) > 0 {
+		return tooLong(w.long)
+	}
+	return nil
+}
+
+// checkBodyValues refuses a JSON body with more than most values, for a reader with an error shape of its own.
+func checkBodyValues(body []byte, most int) *errs.Error {
+	w := bodyWalk{most: most}
+	_ = scanBody(body, &w) // what else is wrong with the body, its decoder says
+	return w.refusal()
+}
+
+// errBodyValues ends the walk of a body with too many values.
+var errBodyValues = errors.New("the body holds too many values")
+
+// bodyWalk counts the values of a body and collects its texts longer than their places' bounds, while the scan passes them.
+type bodyWalk struct {
+	most   int           // the values the body may hold
+	bounds *stringBounds // the bounds of the document's own place
+	values int
+	long   []errs.FieldError
+}
+
+// refusal is the 413 of a body that holds more values than it may, nil for any other.
+func (w *bodyWalk) refusal() *errs.Error {
+	if w.values <= w.most {
 		return nil
 	}
-	var doc any
-	if err := json.Unmarshal(body, &doc); err == nil {
-		return checkValue(n, doc)
-	}
-	return nil
+	return errs.E(errs.TooLarge, errs.CodeTooLarge, "The request body holds more than "+grouped(w.most)+" values.")
 }
 
-// checkValue refuses a decoded request value that holds a string longer than its member's bound.
-func checkValue(n *stringBounds, doc any) error {
-	if fields := violations(n, doc); len(fields) > 0 {
-		return tooLong(fields)
+// value takes the value tok begins, at path below frames, and returns the bounds of its place.
+func (w *bodyWalk) value(tok json.Token, frames []scanFrame, path jsonPath) (*stringBounds, error) {
+	if w == nil {
+		return nil, nil
 	}
-	return nil
+	place := w.bounds
+	if n := len(frames); n > 0 {
+		if w.values++; w.values > w.most {
+			return nil, errBodyValues
+		}
+		if f := frames[n-1]; f.seen != nil {
+			place = f.member
+		} else if place = f.bounds; place != nil {
+			place = place.items
+		}
+	}
+	if text, ok := tok.(string); ok {
+		place.text(text, path, &w.long)
+	}
+	return place, nil
+}
+
+// grouped writes n with a comma between each group of three digits: 100,000.
+func grouped(n int) string {
+	s := strconv.Itoa(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
 }
 
 // violations are the members of a decoded request value whose strings are longer than their bounds, at most maxBoundErrors.

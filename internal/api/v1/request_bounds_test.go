@@ -40,7 +40,7 @@ func TestR_API_017_a_string_over_its_bound_answers_422_at_its_pointer(t *testing
 		}
 		r := httptest.NewRequest("POST", "/", strings.NewReader(body))
 		r.Header.Set("Content-Type", media+"; charset=utf-8")
-		_, err := readOptionalBody(httptest.NewRecorder(), withBodyBounds(r, op.bodies), 1<<20)
+		_, err := readOptionalBody(httptest.NewRecorder(), withBodyBounds(r, op), 1<<20)
 		return err
 	}
 	long := func(n int) string { return strings.Repeat("ä", n) } // characters, not bytes, are counted
@@ -111,7 +111,7 @@ func TestR_API_017_the_token_exchange_answers_a_long_parameter_in_its_own_shape(
 	} {
 		r := httptest.NewRequest("POST", ExchangePath, strings.NewReader(c.body))
 		r.Header.Set("Content-Type", c.media)
-		_, ee := decodeExchange(httptest.NewRecorder(), withBodyBounds(r, op.bodies), 1<<16)
+		_, ee := decodeExchange(httptest.NewRecorder(), withBodyBounds(r, op), 1<<16)
 		if ee == nil || ee.Reason != reason.MalformedRequest || !strings.Contains(ee.Description, `"ci_issuer"`) ||
 			strings.Contains(ee.Description, "xxx") {
 			t.Fatalf("%s: %+v", c.media, ee)

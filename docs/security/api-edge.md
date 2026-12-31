@@ -110,6 +110,12 @@ it reports, and so does the unknown-member walk. Without the bound, one anonymou
 held a frame and a pointer string per level, memory in proportion to the square of the body's length (Q-API-75;
 `TestR_API_017_BodyNesting` refuses that body with less than 1 MiB allocated).
 
+A JSON body holds at most 100,000 values, members and elements together; more is `413 payload_too_large`, decided before the body is
+decoded (R-API-017). The walk that counts them keeps only the member names of the objects it is in
+([request_bounds.go](../../internal/api/v1/request_bounds.go), `checkBody`). A property set, a repository's claims, a batch of
+repositories and a Bastion's batch have larger bounds, the size of their largest documents (`bodyValues`); the CI token exchange counts
+the same way. A body the walk refuses is never decoded, for the comparison of a repeated `Idempotency-Key` neither (`canonicalBody`).
+
 Every string member of a request body has a bound in the document, and a test fails on one without
 ([request_bounds.go](../../internal/api/v1/request_bounds.go), R-API-017). The body reader refuses, for every operation before the
 handler decodes, a string of more than twice its bound: whatever a handler forgets to check, no free text, pattern or key reaches it

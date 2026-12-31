@@ -441,7 +441,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `npm_too_large` | **npm request too large.** A limit of the publish is exceeded (the body, the tarball, the unpacked size, the entry count, the package.json or the compression ratio), one of an unpublish (the document, the number of its versions), or one of an audit body (npm.audit.maxBodySize as sent, ten times that decompressed, the number of names and versions). |
 | `oci_size_invalid` | **OCI content too large.** The manifest exceeds a size limit of the registry. |
 | `ollama_size_invalid` | **Ollama content too large.** The manifest is larger than 4 MiB, the manifests of the models a list names are together larger than 64 MiB, or the blob or the repository's quota exceeds a size limit. |
-| `payload_too_large` | **Payload too large.** The request body exceeds the permitted size. |
+| `payload_too_large` | **Payload too large.** The request body exceeds the permitted size, or it is JSON with more values than the operation reads: 100,000 for most. |
 | `upload_too_large` | **Upload too large.** The upload session would receive more than its bound or than the length its start declared; the message names the bound and the setting that raises it. The session is aborted. |
 | `vsx_query_too_large` | **Extension query too large.** The body of extensionquery is past one of its bounds: 64 KiB, 10 filters, 1,024 criteria in a filter, a page size of 1,024, a value of 511 characters. The detail names the bound. |
 

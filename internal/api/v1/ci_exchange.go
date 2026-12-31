@@ -166,6 +166,9 @@ func decodeExchange(w http.ResponseWriter, r *http.Request, maxBytes int) (ci.Ex
 	}
 	values := map[string]string{}
 	if media == "application/json" {
+		if err := checkBodyValues(body, maxBodyValues); err != nil {
+			return ci.ExchangeRequest{}, exRefuse(reason.MalformedRequest, err.Detail)
+		}
 		obj, err := jws.DecodeObject(body)
 		if err != nil {
 			return ci.ExchangeRequest{}, exRefuse(reason.MalformedRequest, "the body is not a JSON object with unique member names")

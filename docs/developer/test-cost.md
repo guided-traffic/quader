@@ -13304,3 +13304,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `ansibleremote` | a case in `TestR_BAK_008_TheAnsiblePurgerEmptiesARemoteCacheAndForgetsItsRecordedDigests`, on its installation: what a purge removed is fetched again | 0.3 s | one archive of some KB | the shard of `ansibleremote`, the same |
 
 With 25 formats the same: the purge knows no format.
+
+## 843. What the bound on the values of a JSON body adds (SRF-APIBODYVALUES-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_API_017_ABodyOfManySmallValuesIsReadInTheMemoryOfItsBytes` | 0.1 s | one body of 1 MiB made in the test, the size being what is tested | none measurable |
+| Unit, `internal/api/v1` | `TestR_API_017_ABodyHoldsAtMostAHundredThousandValues`: both sides of the bound, an operation with its own, the token exchange | under 0.1 s | bodies of up to 500 KB made in the test | none measurable |
+| Unit, `internal/api/v1` | `TestR_API_017_NoOperationTakesALargerDocumentThanItsBound`, `TestR_API_017_ABastionsFullBatchFitsItsBound`, `TestR_API_017_AFullBatchOfRepositoriesFitsItsBound` | 0.3 s | the embedded document, a batch of 400 KB made in the test | none measurable |
+| Unit, `internal/api/v1` | an assertion in `TestIdempotencyKeyAndBodyHash`: a refused body is not decoded | under 0.1 s | a body of 500 KB made in the test | none measurable |
+
+With 25 formats the same: a format adds no body of its own.

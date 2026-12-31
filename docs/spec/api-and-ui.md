@@ -1101,6 +1101,12 @@ Priority: **MVP** · Covers: quader-only
 - A JSON body nests objects and arrays at most 64 levels deep; a deeper one answers 400
   `malformed_request` with `errors[0].code` `depth` and the pointer of the container that went one
   level too deep (Q-API-75).
+- A JSON body holds at most 100,000 values, the members of its objects and the elements of its arrays together; more is
+  `413 payload_too_large`, decided before the body is decoded. The operations whose lists may hold more have a bound of their own:
+  250,000 for a property set and for a repository's claims, 1,500,000 for a batch of repositories (100 entries, the default of
+  `repositories.batch_limit`, each of the largest document), and for a Bastion's batch what its events and rows hold at their most.
+  `TestR_API_017_NoOperationTakesALargerDocumentThanItsBound` counts the largest document of every operation by the `maxItems` of its
+  lists; a list that only its handler bounds counts as one element, and the batches have a test each.
 - Every string member of a request body carries a bound in the document: `maxLength`, an `enum` or `const`, a `pattern` anchored at
   both ends without an unbounded repetition, or a format of fixed length (`date-time`, `date`, `time`, `uuid`, `ipv4`, `ipv6`).
   Lengths are characters. Two places apply it:

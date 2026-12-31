@@ -322,7 +322,7 @@ func (s *Server) authorize(pattern string, next http.Handler) http.Handler {
 				return
 			}
 		}
-		next.ServeHTTP(w, withBodyBounds(markingWriter(w, r, op), op.bodies))
+		next.ServeHTTP(w, withBodyBounds(markingWriter(w, r, op), op))
 	})
 }
 

@@ -1549,7 +1549,7 @@ var registry = []CodeInfo{
 	{CodeMethodNotAllowed, MethodNotAllowed, "Method not allowed", "The resource does not support the method; see the Allow header."},
 	{CodeConflict, Conflict, "Conflict", "The request conflicts with the current state of the resource."},
 	{CodePreconditionFailed, PreconditionFailed, "Precondition failed", "A conditional request header did not match."},
-	{CodeTooLarge, TooLarge, "Payload too large", "The request body exceeds the permitted size."},
+	{CodeTooLarge, TooLarge, "Payload too large", "The request body exceeds the permitted size, or it is JSON with more values than the operation reads: 100,000 for most."},
 	{CodeUnsupported, Unsupported, "Unsupported media type", "The request body has a content type the endpoint does not accept."},
 	{CodeRateLimited, RateLimited, "Too many requests", "Retry after the period in the Retry-After header."},
 	{CodeQuotaExceeded, InsufficientStorage, "Quota exceeded", "A storage limit prevents the write and nothing was stored: a quota, the installation's capacity limit, or an object store that is full. The problem's members name the limit (scope; for a full store the connection and the store's code). Retrying does not help until an administrator frees space or raises the limit."},

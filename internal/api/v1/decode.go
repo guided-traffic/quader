@@ -164,9 +164,12 @@ func (p jsonPath) pointer() string {
 // checkSyntax validates the JSON syntax, finds duplicate keys, refuses a
 // nesting deeper than maxBodyDepth and a string with U+0000, and rejects
 // trailing data.
-func checkSyntax(data []byte) error {
+func checkSyntax(data []byte) error { return scanBody(data, nil) }
+
+// scanBody is checkSyntax, with walk looking at every value on the way.
+func scanBody(data []byte, walk *bodyWalk) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
-	if err := scanDocument(dec); err != nil {
+	if err := scanDocument(dec, walk); err != nil {
 		return err
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
@@ -179,6 +182,8 @@ func checkSyntax(data []byte) error {
 type scanFrame struct {
 	seen    map[string]bool // member names of an object; nil for an array
 	inValue bool            // an object member's name was read, its value is next
+	bounds  *stringBounds   // the bounds of the container's place; nil without any
+	member  *stringBounds   // the bounds of the member whose value is next
 }
 
 // noNUL refuses a string of a body, a value or a member's name, that holds
@@ -195,8 +200,9 @@ func noNUL(s string, at jsonPath, detail string) error {
 
 // scanDocument reads one JSON value token by token without recursion, so
 // neither the stack nor the heap holds more than maxBodyDepth levels
-// (json.Decoder.Token itself has no depth limit).
-func scanDocument(dec *json.Decoder) error {
+// (json.Decoder.Token itself has no depth limit). walk sees every value before
+// anything below it is read; nil looks at none.
+func scanDocument(dec *json.Decoder, walk *bodyWalk) error {
 	var frames []scanFrame
 	var path jsonPath
 	for {
@@ -223,10 +229,17 @@ func scanDocument(dec *json.Decoder) error {
 			}
 			frames[n-1].seen[key] = true
 			frames[n-1].inValue = true
+			frames[n-1].member = frames[n-1].bounds.under(key)
 			continue
 		}
 		if text, ok := tok.(string); ok {
 			if err := noNUL(text, path, "must hold no NUL character"); err != nil {
+				return err
+			}
+		}
+		var place *stringBounds
+		if tok != json.Delim(']') {
+			if place, err = walk.value(tok, frames, path); err != nil {
 				return err
 			}
 		}
@@ -237,9 +250,9 @@ func scanDocument(dec *json.Decoder) error {
 					"objects and arrays nest deeper than "+strconv.Itoa(maxBodyDepth)+" levels", nil)
 			}
 			if tok == json.Delim('{') {
-				frames = append(frames, scanFrame{seen: map[string]bool{}})
+				frames = append(frames, scanFrame{seen: map[string]bool{}, bounds: place})
 			} else {
-				frames = append(frames, scanFrame{})
+				frames = append(frames, scanFrame{bounds: place})
 				path = append(path, pathToken{array: true})
 			}
 			continue

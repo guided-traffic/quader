@@ -93,8 +93,8 @@ func (s *Server) recorder() audit.Recorder {
 	return s.o.API.Audit
 }
 
-// readOptionalBody reads a request body that is optional, bounded by limit. No
-// body, or only white space, returns nil.
+// readOptionalBody reads a request body that is optional, bounded by limit and by
+// checkBody. No body, or only white space, returns nil.
 func readOptionalBody(w http.ResponseWriter, r *http.Request, limit int64) ([]byte, error) {
 	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	if err != nil {
@@ -107,7 +107,7 @@ func readOptionalBody(w http.ResponseWriter, r *http.Request, limit int64) ([]by
 	if len(bytes.TrimSpace(b)) == 0 {
 		return nil, nil
 	}
-	if err := checkBodyBounds(r, b); err != nil {
+	if err := checkBody(r, b); err != nil {
 		return nil, err
 	}
 	return b, nil
