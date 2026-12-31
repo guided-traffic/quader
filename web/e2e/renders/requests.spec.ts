@@ -638,7 +638,12 @@ for (const [name, failures, delay] of [
     });
     expect(judged).toEqual(failures);
     expect(page.url()).toBe(failures.length > 0 ? `${base}/quiet` : 'about:blank');
-    if (failures.length === 0) expect(reached).toBe(0);
+    if (failures.length === 0) {
+      expect(reached).toBe(0);
+      // The page's next load and its calls reach the server again.
+      await page.goto(`${base}/quiet`);
+      expect(await page.evaluate(() => fetch('/api/fast').then((r) => r.ok))).toBe(true);
+    }
     server.off('request', count);
     await page.close();
   });

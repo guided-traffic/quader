@@ -882,7 +882,7 @@ and ends with `page.unroute`; in a render the page's `unroute` waits for the han
 and Playwright's own `unroute` let such a call go to the network and then failed the screen with "Route is already handled!" when
 the handler fulfilled it. The answer for something the walk made up and the view goes on reading (a running job, polled every 2 s) stays
 for the whole screen instead: the run judges the screen while its routes still answer and removes them only then, from a page it has
-left (`endScreen` of the same file,
+left and that asked nothing any more before it went (`endScreen` and `leaveRoutes` of the same file,
 [Q-UI-2176](../spec/api-and-ui.md#q-ui-2176--a-walk-replaces-its-answers-with-no-moment-without-them)).
 A walk that adds rows to a paged list's answer adds them to the first page only and keeps it a page long:
 a live list reads its pages again, and rows added to every page stood twice in it (NG0955, `failure-system-jobs`). A walk or a

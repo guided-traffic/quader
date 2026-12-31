@@ -138,8 +138,15 @@ export async function replaceRoutes(page: Page, register: () => Promise<void>): 
 /**
  * Ends a walk whose last state shows what an upstream answered: the page leaves the screen before its routes are removed, so no read of
  * the screen's own goes to the server, and through it to the upstream, between the walk's end and the next width's load.
+ *
+ * The page asks nothing any more before it leaves: Firefox offers a request that begins while its page goes to no route, neither the
+ * page's nor its context's, and it goes on to the server.
  */
 export async function leaveRoutes(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.fetch = () => new Promise<Response>(() => undefined);
+    XMLHttpRequest.prototype.send = () => undefined;
+  });
   await page.goto('about:blank');
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
