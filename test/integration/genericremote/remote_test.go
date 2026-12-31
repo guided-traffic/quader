@@ -4,6 +4,7 @@ package genericremote
 
 import (
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"net/http"
 	"strconv"
@@ -138,6 +139,47 @@ func TestR_GENERIC_021_ARedirectWithinTheOriginIsANameThatMoves(t *testing.T) {
 	}), snap.Requests(http.MethodHead, "/releases/latest/x")+1; n != asked || asked == 0 {
 		t.Errorf("the asset host received %d HEADs for %d questions, want one each", n, asked)
 	}
+
+	t.Run("an upstream that takes no HEAD is asked with a GET", func(t *testing.T) {
+		e := e.at(t)
+		noHead := func(tag string, body []byte) {
+			e.stub.set(filesHost, "/releases/stable/y", answer{status: http.StatusFound, head: http.StatusMethodNotAllowed, location: e.stub.url(filesHost, "/releases/"+tag+"/y")})
+			e.stub.set(filesHost, "/releases/"+tag+"/y", answer{status: http.StatusOK, head: http.StatusMethodNotAllowed, ctype: "application/octet-stream", body: body})
+		}
+		noHead("v1", a)
+		served(t, "the first GET of the name", e.get("gr", "stable/y"), a)
+		if v, name := e.stored("gr", "v1/y"), e.stored("gr", "stable/y"); v != 1 || name != 0 {
+			t.Errorf("the target is stored %d times and the name %d times, want the target alone", v, name)
+		}
+		before := e.stub.counts.Snapshot().Total()
+		served(t, "the second GET of the name", e.get("gr", "stable/y"), a)
+		if n := e.stub.counts.Snapshot().Total() - before; n != 0 {
+			t.Errorf("a GET within the period asked the upstream %d times, want never", n)
+		}
+		served(t, "the first GET of the name without a period", e.get("gr-now", "stable/y"), a)
+		noHead("v2", b)
+		if h, g := e.asked("stable/y", func() { served(t, "the GET after the name moved", e.get("gr-now", "stable/y"), b) }); h != 1 || g != 1 {
+			t.Errorf("the question after the period took %d HEADs and %d GETs, want one of each", h, g)
+		}
+		noHead("v2", a[:60])
+		served(t, "a file the upstream replaced", e.get("gr-now", "v2/y"), a[:60])
+
+		// The redirect that leaves the origin is followed with a HEAD here too: the digest the asset host states tells of a file of the
+		// same length that was replaced at its path.
+		delivered := func(body []byte) {
+			sum := sha256.Sum256(body)
+			e.stub.set(filesHost, "/releases/stable/z", answer{status: http.StatusFound, head: http.StatusMethodNotAllowed, location: e.stub.url(filesHost, "/releases/v1/z")})
+			e.stub.set(filesHost, "/releases/v1/z", answer{status: http.StatusFound, head: http.StatusMethodNotAllowed, location: e.stub.url(assetsHost, "/assets/z")})
+			e.stub.set(assetsHost, "/assets/z", answer{
+				status: http.StatusOK, ctype: "application/octet-stream", body: body,
+				header: http.Header{"Repr-Digest": {"sha-256=:" + base64.StdEncoding.EncodeToString(sum[:]) + ":"}},
+			})
+		}
+		delivered(a)
+		served(t, "a file another host delivers", e.get("gr-now", "stable/z"), a)
+		delivered(b)
+		served(t, "the file replaced at the other host", e.get("gr-now", "stable/z"), b)
+	})
 }
 
 // Integration, area genericremote: 20 clients of one file of 4 KiB that the stub holds 300 ms.

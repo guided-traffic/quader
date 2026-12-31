@@ -509,7 +509,7 @@ type Adapter interface {
 // path by a redirect within its origin (formats/generic.md R-GENERIC-021, Q-GENERIC-42). Its request follows redirects within the
 // upstream's origin alone; the redirect to another origin is followed once more without a credential ([fetcher.pastOrigin], Q-GENERIC-51),
 // and its 2xx, else the 3xx, reaches [Adapter.AcceptResponse] as a success of the document's fetch: the adapter turns it into the
-// document.
+// document. An upstream that takes no HEAD is asked with a GET, whose head reaches the adapter as the HEAD's would ([fetcher.ask]).
 type RedirectNamer interface {
 	NamesByRedirect(path, variant string) bool
 }

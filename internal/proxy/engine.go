@@ -242,6 +242,9 @@ type Engine struct {
 	umu        sync.Mutex
 	unrepaired map[string]time.Time
 
+	// noHeads are the upstreams that take no HEAD for the question of a name (question.go).
+	noHeads noHeads
+
 	// uses is the buffer of the metadata entries' use (uses.go, R-REPO-046).
 	uses *uses
 }

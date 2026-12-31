@@ -37,7 +37,8 @@ func (f Format) Remote() formats.RemoteAdapter { return remoteAdapter{notes: f.n
 
 // UpstreamRequest maps a path to its address below remote.url, segment by segment, each escaped again (R-GENERIC-009, Q-GENERIC-21):
 // no query is ever sent. The question of a name is a HEAD, which the engine sends following redirects within the upstream's origin
-// and then the one to another origin, for its digest alone (NamesByRedirect, Q-GENERIC-51).
+// and then the one to another origin, for its digest alone (NamesByRedirect, Q-GENERIC-51), and repeats as a GET where the upstream takes
+// no HEAD.
 func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, variant string) (*http.Request, error) {
 	if rc.Upstream == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "generic: the remote has no upstream URL")

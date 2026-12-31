@@ -342,7 +342,7 @@ func (f *fetcher) inSlot(ctx context.Context) flightResult {
 		f.admitted.NotSent(ctx)                              // every byte is staged: the commit asks the upstream nothing
 		return f.artifact(ctx, f.staged(), new(atomic.Bool)) //nolint:bodyclose // http.NoBody: nothing was opened
 	}
-	resp, rcancel, idle, err := f.send(ctx, req) //nolint:bodyclose // respond closes the body
+	resp, rcancel, idle, err := f.ask(ctx, req) //nolint:bodyclose // respond closes the body
 	if err != nil {
 		return f.transportFailure(ctx, err, false)
 	}

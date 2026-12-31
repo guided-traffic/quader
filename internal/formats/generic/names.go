@@ -27,8 +27,8 @@ import (
 //	GET latest/x, name fresh      the stored file of v1/x, no upstream request
 //	GET latest/x, name stale      HEAD latest/x as above: the same target renews the name, another one is fetched under its own path
 //
-// The first fetch of a name costs three upstream exchanges, every later one within the period none; a path that does not move costs one,
-// as on every remote (R-GENERIC-009).
+// The first fetch of a name costs three upstream exchanges, one more where the upstream takes no HEAD and the question is repeated as a
+// GET, every later one within the period none; a path that does not move costs one, as on every remote (R-GENERIC-009).
 
 // nameVariant is the variant of the metadata document that holds the name a redirect gave a path.
 const nameVariant = "name"

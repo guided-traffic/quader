@@ -13148,3 +13148,14 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Renders | a state more, `fetch-off`, of `repository-settings-signatures` and `repository-settings-signatures-docker-hub`, in German too | about 2 s each [I] | none, nothing is saved | the legs of `ui-layout` that hold the screens about 8 s |
 
 With 25 formats the same: a format is one entry of a set.
+
+## 830. What an upstream without `HEAD` adds (SRF-GENERICHEADREDIRECT-1, 2026-12-31)
+
+Measured on the development machine and, for the integration, on the second one (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_GENERIC_021_AnUpstreamThatTakesNoHeadIsAskedWithAGet`, `TestR_GENERIC_021_WhatIsRememberedOfAnUpstreamWithoutHeadsIsBounded` | 0.06 s | answers of a few bytes; 4,097 keys | none measurable |
+| Integration, `genericremote` | a subtest of `TestR_GENERIC_021_ARedirectWithinTheOriginIsANameThatMoves` on its replica | 0.2 s | two files below 1 KiB | the shard of `genericremote` 0.2 s |
+
+With 25 formats the same: the question is the engine's.

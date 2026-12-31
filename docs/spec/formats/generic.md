@@ -699,9 +699,13 @@ integration `TestR_GENERIC_021_AStoredFileIsKeptWithinThePeriodAndAMissingOneIsR
   target stays stored as the fixed file it is. A background download of such a path does not follow it and ends with
   `upstream_moved` ([remote-curation.md](../remote-curation.md) R-CUR-034). The last same-origin hop of a chain names the file; a redirect to another origin after it
   (an asset host, an object store's signed URL) delivers the bytes and is never kept; the `HEAD` follows it once, without a credential,
-  for the digest only (R-GENERIC-013). The first fetch of a name costs three upstream exchanges (the `GET` whose answer shows the move
-  and is not stored, the `HEAD`, the target's `GET`), a path that does not move one. An upstream that does not answer leaves the last target in use within
-  `cache.maxStaleSeconds` (R-REPO-027).
+  for the digest only (R-GENERIC-013). Where the upstream takes no `HEAD` (`405`, `501`), the question is a `GET` whose body is not read
+  ([Q-GENERIC-41830](#q-generic-41830--an-upstream-that-takes-no-head-is-asked-with-a-get-whose-body-is-not-read)); the redirect to
+  another origin is then followed once with a `HEAD`, without a credential, as after a `HEAD`
+  ([Q-GENERIC-51](#q-generic-51--the-question-of-a-name-follows-the-redirect-to-another-host-for-the-digest)). The first fetch of a name
+  costs three upstream exchanges (the `GET` whose answer shows the move and is not stored, the `HEAD`, the target's `GET`), one more where
+  the `HEAD` is repeated as a `GET`; a path that does not move costs one. An upstream that does not answer leaves the last target in use
+  within `cache.maxStaleSeconds` (R-REPO-027).
 - **The negative cache** (R-REPO-028): an upstream `404` or `410` is remembered for `cache.notFoundTtlSeconds` (1800 s); a request within
   it answers `404` without an upstream request.
 - **The type** ([Q-GENERIC-24](#q-generic-24--a-fetched-file-keeps-the-upstreams-type)): the item stores the `Content-Type` the upstream
@@ -726,7 +730,10 @@ Acceptance criteria:
 - Integration (`genericremote`): the stub answers `latest/x` with `302` to `v1/x` and that with `302` to a second stub host, which sends
   bytes A: a `GET` of `latest/x` answers A, and `v1/x` is stored; a second `GET` within the period sends no upstream request. With the
   period at `0` and the stub's `latest/x` now redirecting to `v2/x` (bytes B), the next `GET` answers B, and `v1/x` still answers A from
-  the store.
+  the store. The same with a stub that answers every `HEAD` `405`: a question after the period is one `HEAD` and one `GET`, and a file
+  another host delivers is fetched again once the digest that host states is another.
+- Unit (`internal/proxy`, `TestR_GENERIC_021_AnUpstreamThatTakesNoHeadIsAskedWithAGet`): a `HEAD` answered `403`, `404` or `500` is
+  followed by no `GET`; after a `405` or `501` the replica starts with the `GET` until the period ends.
 
 ### R-GENERIC-022 · Remote: large files, `Range` and many clients
 Priority: **P1** · Covers: PKG-GENERIC-006
@@ -2308,6 +2315,32 @@ bytes (Q-GENERIC-53).
 number, the format and the length, not with the target. A signature's name that no repository could store (longer than a path, or with a
 segment longer than a segment may be) is not asked for; where that leaves no name, the run ends as one that found nothing. **Applied in the
 spec:** R-GENERIC-023, H-3233; [signatures.md](../signatures.md) R-SIG-067.
+
+### Q-GENERIC-41830 · An upstream that takes no `HEAD` is asked with a `GET` whose body is not read
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-GENERICHEADREDIRECT-1) — selected from the options below; it stands
+until the owner objects. **Built:** `fetcher.ask` of [question.go](../../../internal/proxy/question.go).
+
+Context: the question of a name is a `HEAD` (Q-GENERIC-42), and an upstream may take none.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A `405` or `501` to the `HEAD` repeats the question once as a `GET` of the same fetch, whose body is closed unread (chosen) | The name comes from the same place; the egress rules, the credential, the pace and the caller's budget are those of every exchange | One request more, and an answer the upstream starts to send in vain |
+| (b) The name is read from the answer of the file's first `GET` | No request more | An artifact's fetch would store a document: a second way to write a name |
+| (c) Any other status is repeated as well | More upstreams | A `403` or `404` says something of the file |
+
+```mermaid
+flowchart LR
+  H["HEAD x"] -- "2xx, 3xx" --> N["the name"]
+  H -- "405, 501" --> G["GET x, the body closed unread"]
+  G -- "2xx, 3xx" --> N
+  G -- "2xx, 3xx" --> M["the replica starts with the GET<br/>for cache.metadataTtlSeconds"]
+```
+
+**Choice:** (a). The replica remembers it per repository and address of its upstream, in memory, so a change of the URL asks with a `HEAD`
+again; a path that answers neither method says nothing of the others. A `GET`'s redirect to another origin is then followed once with a
+`HEAD`, without a credential, as after a `HEAD` (Q-GENERIC-51). A stored file is compared with its upstream by the same question
+(Q-GENERIC-3800). **Applied in the spec:** R-GENERIC-021, [architecture.md](../architecture.md) R-ARCH-008 (`RedirectNamer`).
 
 ## What this does not cover
 

@@ -21492,10 +21492,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GENERIC
 
-52 questions on [spec/formats/generic.md](spec/formats/generic.md).
+53 questions on [spec/formats/generic.md](spec/formats/generic.md).
 
 <details>
-<summary>Q-GENERIC: 52 questions</summary>
+<summary>Q-GENERIC: 53 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21550,6 +21550,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-11750](spec/formats/generic.md#q-generic-11750--the-flutter-sdks-downloads-are-a-preset-of-the-generic-remote-whose-own-setup-has-the-line) | The Flutter SDK's downloads are a preset of the generic remote, whose own setup has the line | Decided by the development agent on 2026-12-28 | (a) in both. | — |
 | [Q-GENERIC-21220](spec/formats/generic.md#q-generic-21220--the-ending-of-a-checksum-file-is-not-counted-into-the-bounds-of-a-path) | The ending of a checksum file is not counted into the bounds of a path | Decided by the development agent on 2026-12-30 (package SRF-CHECKSUMNAME-1) | (a) A request's path is measured without the ending; the path of a stored file with it | — |
 | [Q-GENERIC-31150](spec/formats/generic.md#q-generic-31150--the-preset-of-the-flutter-sdks-downloads-allows-the-sdks-folders-alone) | The preset of the Flutter SDK's downloads allows the SDK's folders alone | Decided by the development agent on 2026-12-29 (package SRF-FLUTTERRULES-1) | (a) The preset brings the mode **Only what is allowed** and a rule per folder, as values in the form and at the well-known repository | — |
+| [Q-GENERIC-41830](spec/formats/generic.md#q-generic-41830--an-upstream-that-takes-no-head-is-asked-with-a-get-whose-body-is-not-read) | An upstream that takes no `HEAD` is asked with a `GET` whose body is not read | Decided by the development agent on 2026-12-31 (package SRF-GENERICHEADREDIRECT-1) | (a) A `405` or `501` to the `HEAD` repeats the question once as a `GET` of the same fetch, whose body is closed unread | — |
 | [Q-GENERIC-42390](spec/formats/generic.md#q-generic-42390--a-gate-asks-for-the-signatures-of-a-file-at-any-path) | A gate asks for the signatures of a file at any path | Decided by the development agent on 2026-12-31 (package SRF-SIGFETCHLONGPATH-1) | (a) A target has at most 2,120 bytes: a path, `@sha256:` and 64 hex digits | — |
 
 </details>

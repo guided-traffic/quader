@@ -471,7 +471,8 @@ type AppendOnlyDocuments interface {
 // redirects to the file of one release. The engine sends its request following redirects within the upstream's origin alone; a redirect
 // to another origin it follows once more, without a credential, under the rules of a redirect (Q-GENERIC-51). That answer's 2xx reaches
 // AcceptResponse, else the 3xx, which the format turns into the document; the chain of its request (resp.Request) leads back through the
-// last hop within the origin. The document ages and is refreshed as any (R-REPO-027).
+// last hop within the origin. Where the upstream takes no HEAD, the engine asks with a GET, closes its body unread and hands its head on
+// as the HEAD's; the redirect to another origin it follows with a HEAD all the same. The document ages and is refreshed as any (R-REPO-027).
 // Register reads it off the adapter into RemoteCaps.Redirects.
 type RedirectNamer interface {
 	NamesByRedirect(p Path, variant string) bool

@@ -2334,7 +2334,8 @@ type AppendOnlyDocuments interface {
 
 // RedirectNamer: the document of a variant is the name a redirect gives a path (Q-ARCH-1176; the generic remote's name that moves,
 // formats/generic.md Q-GENERIC-42). The engine sends its request following redirects within the upstream's origin alone; a redirect that
-// leaves the origin it follows once more, without a credential, and that 2xx is the answer, else the redirect (Q-GENERIC-51).
+// leaves the origin it follows once more, without a credential, and that 2xx is the answer, else the redirect (Q-GENERIC-51). An upstream
+// that takes no HEAD is asked with a GET whose body is closed unread (Q-GENERIC-41830).
 // AcceptResponse reads the chain from resp.Request and writes the document.
 type RedirectNamer interface {
 	NamesByRedirect(p Path, variant string) bool
