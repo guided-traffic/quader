@@ -55,6 +55,17 @@ func present(t *testing.T, s *siteHarness, seq ...presentation) {
 	}
 }
 
+// passwordsAsked counts the requests at the main installation that carried a token as a password: in a Basic header or in the token form.
+func passwordsAsked(s *siteHarness) int {
+	n := 0
+	for _, r := range s.main.requests() {
+		if strings.HasPrefix(r.Header.Get("Authorization"), "Basic ") || r.Method == http.MethodPost {
+			n++
+		}
+	}
+	return n
+}
+
 // TestR_BAS_019_APasswordThatIsRefusedLeavesTheTokenUsableAsBearer: where the main installation refuses passwords, a token refused once as
 // a password is served as Bearer, and a token the Bastion knows as Bearer is refused as a password, for a document it holds too. The two
 // forms of one sign-in are one request and one failed authentication, and neither refuses the registry token of another sign-in.
@@ -109,6 +120,10 @@ func TestR_BAS_019_APasswordTheMainInstallationTakesNoneOfIsRefusedByItsForm(t *
 		presentation{"Bearer", file, bearer(s.full), 200, 1, 0},
 		presentation{"the token form", tokenForm, "form " + s.full, 200, 1, 0},
 	)
+	passwords := passwordsAsked(s)
+	if passwords != 2 {
+		t.Fatalf("%d requests carried a password, want one in a header and one in the token form", passwords)
+	}
 	refusePasswords(s)
 	takesPasswords(t, s, false)
 	// In the last fifth of the period a served password would be checked again, and its answer renewed.
@@ -138,7 +153,15 @@ func TestR_BAS_019_APasswordTheMainInstallationTakesNoneOfIsRefusedByItsForm(t *
 	if w := s.get(npmDoc, "Authorization", basicOf(s.full)); problemCode(w) != errs.CodeInvalidToken || w.Header().Get("Www-Authenticate") != `Basic realm="quader"` {
 		t.Errorf("a refused password: %s %v", w.Body, w.Header())
 	}
-	present(t, s, presentation{"Bearer", file, bearer(s.full), 200, 0, 0})
+	// Bearer is served from what the Bastion holds and renews its answer in the background, a request that carries no password.
+	failed := s.guard.failedCount()
+	if w := s.get(file, "Authorization", bearer(s.full)); w.Code != http.StatusOK || s.guard.failedCount() != failed {
+		t.Errorf("Bearer: %d %s, %d failed authentications", w.Code, w.Body, s.guard.failedCount()-failed)
+	}
+	s.e.wg.Wait()
+	if n := passwordsAsked(s) - passwords; n != 0 {
+		t.Errorf("%d requests carried a password the main installation takes none of", n)
+	}
 	// The double still refuses every password it is asked, so what is served is what the Bastion kept.
 	takesPasswords(t, s, true)
 	if w := s.get(file, "Authorization", basicOf(s.full)); w.Code != http.StatusOK {
