@@ -11544,3 +11544,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, area `ociremote` | three requests and one wait more in `TestR_OCI_036_ARemoteListsTheImagesAndTagsItHasCachedAndOnlyToWhoMayReadThem` | about 1 s | none | the leg of the area, about 1 s |
 
 No end-to-end case, and nothing for another format.
+
+## 682. What the charge of a download an administrator starts adds (SRF-CHARGEADMIN-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_LIM_037_AnAdministratorsDownloadIsChargedAsOneWhateverTheToken`: four callers through the handler, on the real decision point and counters in memory | 0.01 s | a few rows in memory | none measurable |
+
+No integration and no end-to-end case, and nothing for another format.

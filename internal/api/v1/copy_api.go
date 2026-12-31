@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -127,9 +128,15 @@ func (s *Server) copyUpstream(r *http.Request, c files.Caller) func(ctx context.
 		return nil
 	}
 	return func(ctx context.Context, repo repository.Repository) (context.Context, func()) {
-		who := httplimit.CallerOf(r, httpcaller.PrincipalFrom(ctx), c.Access.Index().HoldsAdmin(c.Subject))
+		who := httplimit.CallerOf(r, httpcaller.PrincipalFrom(ctx), administratorOf(c.Access, c.Subject))
 		return httplimit.BeginRead(ctx, eng, who, repo.Name, repo.NumericID())
 	}
+}
+
+// administratorOf reports whether the download limits charge the subject as an administrator: the role is held now, whatever the token's
+// scope (Q-LIM-18). A question on the request's index; every charge of the management API asks it here.
+func administratorOf(on interface{ Index() *authz.Index }, sub authz.Subject) bool {
+	return on.Index().HoldsAdmin(sub)
 }
 
 // optCopyCode is a version's refusal code, absent for a version that was not refused.

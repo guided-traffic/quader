@@ -689,7 +689,7 @@ func (s *Server) StartRemoteDownload(w http.ResponseWriter, r *http.Request, pro
 	}
 	var ticket []byte
 	if err == nil && charged {
-		ticket, err = s.downloadCharge(r, ctx, t)
+		ticket, err = s.downloadCharge(r, ctx, acc, t)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.startRemoteDownload"))
@@ -705,13 +705,13 @@ func (s *Server) StartRemoteDownload(w http.ResponseWriter, r *http.Request, pro
 
 // downloadCharge takes step 9a for the caller's budget key at the remote (R-CUR-010, R-LIM-037): a refusal answers 429 and queues
 // nothing; the ticket travels with the row to the worker.
-func (s *Server) downloadCharge(r *http.Request, ctx context.Context, t downloadTarget) ([]byte, error) { //nolint:revive // the request carries the caller
+func (s *Server) downloadCharge(r *http.Request, ctx context.Context, acc *edge.Access, t downloadTarget) ([]byte, error) { //nolint:revive // the request carries the caller
 	eng := s.o.RemoteDownloads.Limits
 	if eng == nil {
 		return nil, nil
 	}
-	admin, _ := s.holds(ctx, string(authz.ContentBypass))
-	tk, ok, err := eng.StartDownload(ctx, httplimit.CallerOf(r, httpcaller.PrincipalFrom(ctx), admin), t.Key, t.ID)
+	who := httplimit.CallerOf(r, httpcaller.PrincipalFrom(ctx), administratorOf(acc, acc.Subject))
+	tk, ok, err := eng.StartDownload(ctx, who, t.Key, t.ID)
 	if err != nil || !ok || !tk.Charged() {
 		return nil, err
 	}
@@ -1325,11 +1325,11 @@ func (s *Server) rowAct(w http.ResponseWriter, r *http.Request, key qname.Repo, 
 // RetryRemoteDownload implements POST …/downloads/{downloadId}/retry (R-CUR-012).
 func (s *Server) RetryRemoteDownload(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey, downloadID string, _ gen.RetryRemoteDownloadParams) {
 	s.rowAct(w, r, qname.Repo{Project: projectKey, Key: repoKey}, downloadID, "api.retryRemoteDownload", true,
-		func(ctx context.Context, tx meta.Tx, svc *queue.Service, _ *edge.Access, t downloadTarget, row queue.Row) (queue.Row, string, error) {
+		func(ctx context.Context, tx meta.Tx, svc *queue.Service, acc *edge.Access, t downloadTarget, row queue.Row) (queue.Row, string, error) {
 			var ticket []byte
 			if row.Origin == remotecuration.OriginClient {
 				var err error
-				if ticket, err = s.downloadCharge(r, ctx, t); err != nil {
+				if ticket, err = s.downloadCharge(r, ctx, acc, t); err != nil {
 					return queue.Row{}, "", err
 				}
 			}

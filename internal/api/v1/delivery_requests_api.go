@@ -233,7 +233,7 @@ func (s *Server) AskDeliveryRequest(w http.ResponseWriter, r *http.Request, proj
 		httpserver.Problem(w, r, errs.Wrap(err, "api.askDeliveryRequest"))
 		return
 	}
-	charge := func(context.Context) ([]byte, error) { return s.downloadCharge(r, ctx, dt) }
+	charge := func(context.Context) ([]byte, error) { return s.downloadCharge(r, ctx, acc, dt) }
 	err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
 		asked, err := s.o.DeliveryRequests.Requests.AskTx(ctx, tx, t, c, sub, strOf(in.Note), charge)
 		if err != nil {

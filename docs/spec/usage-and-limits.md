@@ -2354,7 +2354,8 @@ caller pays for what it asked (the rule of #95: Quader's own overhead must not d
   with `Engine.Resume`: the counted request is the download's first exchange, every further one and the uncached bytes are counted at
   the flushes after they were read, also when the person left long before
   ([Q-LIM-54](#q-lim-54--a-background-download-carries-the-probes-charge-to-the-worker-as-a-ticket)). It counts one in
-  `background_fetches` of the person.
+  `background_fetches` of the person. As for every other request, an administrator is one whatever the token's scope
+  ([Q-LIM-18](#q-lim-18--an-administrator-is-a-principal-that-holds-the-role-admin-and-is-decided-at-the-instance-only)).
 - Neither is paced by a caller's `uncachedBytesPerSecond` or takes a parallel lease: each runs as a background request with the
   bounds of its queue.
 - *Revised on 2026-12-04 (#102b, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)):* a probe's download was charged to its caller, so an OCI first pull of a two-platform image cost the
