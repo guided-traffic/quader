@@ -68028,7 +68028,7 @@
     </unit>
     <unit id="upstream.size.not-told">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:411</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:417</note>
       </notes>
       <segment>
         <source>The upstream does not tell the size.</source>
@@ -68037,7 +68037,7 @@
     </unit>
     <unit id="upstream.versions.showing">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:598</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:604</note>
       </notes>
       <segment>
         <source>Showing <ph id="0" equiv="shown" disp="groupedCount(n)"/> of <ph id="1" equiv="total" disp="groupedCount(p.total)"/></source>
@@ -68046,7 +68046,7 @@
     </unit>
     <unit id="upstream.versions.reading-on">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:607</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:613</note>
       </notes>
       <segment>
         <source>Showing <ph id="0" equiv="shown" disp="shown"/> of <ph id="1" equiv="read" disp="read"/> read so far; the upstream lists more versions, which are read on.</source>
@@ -68055,7 +68055,7 @@
     </unit>
     <unit id="upstream.act.download">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:652</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:658</note>
       </notes>
       <segment>
         <source>Download into the cache</source>
@@ -68064,7 +68064,7 @@
     </unit>
     <unit id="upstream.act.examine">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:654</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:660</note>
       </notes>
       <segment>
         <source>Download for examination</source>
@@ -68073,7 +68073,7 @@
     </unit>
     <unit id="upstream.act.discard">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:656</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:662</note>
       </notes>
       <segment>
         <source>Discard</source>
@@ -68082,7 +68082,7 @@
     </unit>
     <unit id="upstream.rule.this-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:711</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:717</note>
       </notes>
       <segment>
         <source>Rule: this package</source>
@@ -68091,7 +68091,7 @@
     </unit>
     <unit id="upstream.preview.title-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:723</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:729</note>
       </notes>
       <segment>
         <source>Every version of <ph id="0" equiv="name" disp="name"/></source>
@@ -68100,7 +68100,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.done-many">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:799</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:805</note>
       </notes>
       <segment>
         <source>Quader has read the package indexes of <ph id="0" equiv="levels" disp="names"/> for this lookup.</source>
@@ -68109,7 +68109,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.done-top">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:803</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:809</note>
       </notes>
       <segment>
         <source>Quader has read the upstream&apos;s package index for this lookup.</source>
@@ -68118,7 +68118,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.done">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:804</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:810</note>
       </notes>
       <segment>
         <source>Quader has read the package index of <ph id="0" equiv="level" disp="name"/> for this lookup.</source>
@@ -68127,7 +68127,7 @@
     </unit>
     <unit id="upstream.package.note.guarded">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:816</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:822</note>
       </notes>
       <segment>
         <source>This name was not looked up at the upstream, because this repository keeps it away from its upstream. The versions are those the repository holds.</source>
@@ -68136,7 +68136,7 @@
     </unit>
     <unit id="upstream.package.note.guarded-part">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:818</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:824</note>
       </notes>
       <segment>
         <source>This name was not looked up at the upstream, because this repository keeps it away from its upstream. The repository holds only part of the version list; the versions are those of that part.</source>
@@ -68145,7 +68145,7 @@
     </unit>
     <unit id="upstream.package.note.not-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:820</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:826</note>
       </notes>
       <segment>
         <source>This package is not allowed in this repository. Its versions at the upstream are shown to those who decide what it delivers; you can request it.</source>
@@ -68154,7 +68154,7 @@
     </unit>
     <unit id="upstream.lookup.not-indexed.how-deb">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:830</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:836</note>
       </notes>
       <segment>
         <source>An index is read when a client installs through this repository, or with Read the index beside a suite once this package is closed.</source>
@@ -68163,7 +68163,7 @@
     </unit>
     <unit id="upstream.lookup.not-indexed.how-rpm">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:832</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:838</note>
       </notes>
       <segment>
         <source>An index is read when a client installs through this repository, or with Read the index beside a root once this package is closed; Read another root there takes one the tab does not list.</source>
@@ -68172,7 +68172,7 @@
     </unit>
     <unit id="upstream.lookup.not-indexed.how-apk">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:834</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:840</note>
       </notes>
       <segment>
         <source>An index is read when a client installs through this repository, or with Read the index beside a directory once this package is closed; Read another directory there takes one the tab does not list.</source>
@@ -68181,7 +68181,7 @@
     </unit>
     <unit id="upstream.lookup.not-indexed.how">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:836</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:842</note>
       </notes>
       <segment>
         <source>An index is read when a client installs through this repository.</source>

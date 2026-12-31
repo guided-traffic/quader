@@ -368,7 +368,7 @@
         }
       </td>
     }
-    @if (mayDownload()) {
+    @if (downloadColumn()) {
       <!-- The download into the cache at the row's end (Q-CUR-305), where there is something to download and nothing waits or runs. -->
       <td class="actions">
         @if (downloadAct(v); as act) {

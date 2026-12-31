@@ -33783,6 +33783,11 @@ type UpstreamPackage struct {
 	// Level The package level's decision, which the package's switch shows (R-CUR-024); only to whoever may set rules.
 	Level *DeliveryDecision `json:"level,omitempty"`
 
+	// MayDownload Whether the caller may read the package's files in this repository, once its rules deliver them: without it the caller neither
+	// asks for an allow (`askDeliveryRequest`) nor starts a download into the cache, and the screen offers neither (Q-CUR-46530).
+	// The caller's own, decided by the package's name; the server decides each act again.
+	MayDownload bool `json:"mayDownload"`
+
 	// Name The package's name as the repository stores it, the one its rules, requests and downloads take: the name the lookup's text
 	// holds, a copied install command or a page's address read as the name in it (R-CUR-029, Q-CUR-286).
 	Name       string  `json:"name"`

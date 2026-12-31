@@ -20862,10 +20862,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-206 questions on [spec/remote-curation.md](spec/remote-curation.md).
+207 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 206 questions</summary>
+<summary>Q-CUR: 207 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21075,6 +21075,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-27530](spec/remote-curation.md#q-cur-27530--a-failed-download-names-a-remedy-only-where-its-bound-says-who-raises-it) | A failed download names a remedy only where its bound says who raises it | Decided by the development agent on 2026-12-30 (package SRF-BOUNDSENTENCE-1), selected from the options below | (a) in each. | — |
 | [Q-CUR-27540](spec/remote-curation.md#q-cur-27540--a-call-of-the-catalogue-names-the-bound-that-was-crossed) | A call of the catalogue names the bound that was crossed | Decided by the development agent on 2026-12-30 (package SRF-CATWORDING-1), selected from the options below | (a). | — |
 | [Q-CUR-36950](spec/remote-curation.md#q-cur-36950--an-ask-needs-read-of-the-artifact-it-asks-for) | An ask needs read of the artifact it asks for | Decided by the development agent on 2026-12-30 (package SRF-REQUESTFETCH-1), selected from the options below | (a). | — |
+| [Q-CUR-46530](spec/remote-curation.md#q-cur-46530--a-lookup-says-whether-the-caller-may-download-the-package) | A lookup says whether the caller may download the package | Decided by the development agent on 2026-12-31 | (a). | — |
 
 </details>
 

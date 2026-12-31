@@ -124,6 +124,13 @@ func (a *Access) Sees(ctx context.Context, key qname.Repo) bool {
 	return d.Outcome == authz.Allow || d.Outcome == authz.DenyVisible
 }
 
+// MayRead reports whether the subject may read what the coordinate names, as Decide of the same coordinate would: for an answer that
+// says which acts the caller has. A question: nothing is audited or counted.
+func (a *Access) MayRead(ctx context.Context, c authz.Coordinate) bool {
+	read, _ := a.D.MemberUsableOn(ctx, a.Index(), a.Subject, c.Repository, c)
+	return read
+}
+
 // MayPopulateAct asks the populate check of an explicit act of the management API (remote-curation.md R-CUR-010, Q-CUR-27): a POST that
 // needs the session's CSRF token is an act the person meant, not a navigation or an image, so the session cookie's refusal of
 // R-AUTHZ-008 does not apply; read, the action of cacheFillAction and the endpoint's cache_fill decide as for a client. Nothing is

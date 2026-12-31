@@ -600,6 +600,11 @@ func switchFacts(c catalogueCall, row map[string]any, name string) {
 	row["versionRules"] = map[string]int{"allow": allow, "block": block}
 }
 
+// mayDownload reports whether the caller may read the files of the package, the read an ask for it is decided on (readsSubject, Q-CUR-46530).
+func mayDownload(c catalogueCall, name string) bool {
+	return c.acc != nil && c.acc.MayRead(c.ctx, versionRead(c.key, name, ""))
+}
+
 // hiddenPackage is the answer of a package the caller is not shown (Q-CUR-280): its name, the repository's own state of it (the
 // decision, what is stored, the open request entry) and no word of the upstream's, so the person can still ask for it (R-CUR-015).
 func (s *Server) hiddenPackage(c catalogueCall, name string, d rc.Decision) (map[string]any, error) {
@@ -620,6 +625,7 @@ func (s *Server) hiddenPackage(c catalogueCall, name string, d rc.Decision) (map
 		"name": name, "description": "", "tags": map[string]string{}, "delivery": toDeliveryDecision(d, c.repo.Delivery().Mode()),
 		"displayName": nil, "stored": st, "request": requestRow(opened[name]), "versions": []map[string]any{}, "total": nil, "nextCursor": nil, "done": true, "partial": false,
 		"commitTags": 0, "about": nil, "readme": false, "note": noteNotAllowed, "askedVersion": nil,
+		"mayDownload": mayDownload(c, name),
 	}, nil
 }
 
@@ -715,6 +721,7 @@ func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[st
 		"readme":       info.Found && s.o.UpstreamCatalogue.Engine.ServesReadme(c.repo.Format) && mayReadUpstreamWiki(c, name),
 		"note":         packageNote(page),
 		"askedVersion": nullString(page.Asked),
+		"mayDownload":  mayDownload(c, name),
 	}
 	popularity(out, info.Popularity)
 	switchFacts(c, out, name)

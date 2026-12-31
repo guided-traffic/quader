@@ -105,8 +105,8 @@ tags** finds a version by it. An image's tags are its versions.
 
 ## Ask for a package
 
-1. On the tab **Upstream**, look the package up by its exact name.
-2. Select **Request** for a version, or **Request every version**, and say why you need it.
+1. On the tab **Upstream**, look up the package's exact name.
+2. Where you may download it, select **Request** for a version, or **Request every version**, and say why.
 3. Follow the request under **Your requests**: **Waiting for a decision**, **Allowed** or **Declined** with the reason. **Withdraw** takes back an open one.
 
 Quader usually fetches and scans it at once, on your download budget; you see it once allowed.

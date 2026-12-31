@@ -105,7 +105,7 @@ export async function* upstreamVersionFailedWalk(p: Page): AsyncGenerator<string
   await p.route(packageUrl, (r) => {
     const versions = failedTags();
     return answer<'UpstreamPackage'>(r, {
-      askedVersion: null, partial: false, commitTags: 0, displayName: null, name: 'library/muse-glimmer-1.5', description: '', tags: {},
+      mayDownload: true, askedVersion: null, partial: false, commitTags: 0, displayName: null, name: 'library/muse-glimmer-1.5', description: '', tags: {},
       delivery: allExceptBlocked, stored: 'partial', request: null, versions, total: versions.length, nextCursor: null, done: true, note: null,
     });
   });

@@ -10926,3 +10926,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | `assistant-long`, one kind of user, two states | 4.4 s | none, answered in the browser | one leg of `ui-layout` 4.4 s |
 
 With 25 formats the same: the assistant's panel knows no format.
+
+## 631. What the lookup's word on a download adds (SRF-REQUESTBUTTON-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_CUR_009_ThePackageSaysWhetherItsFilesMayBeDownloaded`: four callers in two modes | 0.01 s | literals | none measurable |
+| Web unit, `remote-upstream.spec.ts` | one test, the package of a reader who may download it and of one who may not | 0.1 s | literals | none measurable |
+| Renders | `repository-npm-upstream-auditor`, one kind of user, one state | 4.4 s | none, answered in the browser | one leg of `ui-layout` 4.4 s |
+
+With 25 formats the same: the member is decided on the name, whatever the format.

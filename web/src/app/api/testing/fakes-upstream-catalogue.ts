@@ -102,6 +102,7 @@ export function upstreamPackage(over: Partial<UpstreamPackage> = {}): UpstreamPa
     commitTags: 0,
     note: null,
     askedVersion: null,
+    mayDownload: true,
     ...over,
   };
 }

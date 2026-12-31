@@ -326,6 +326,7 @@ import {
   upstreamPubWalk,
   upstreamNotIndexedWalk,
   upstreamApkDirectoriesWalk,
+  upstreamAuditorWalk,
   upstreamRpmRootsWalk,
   upstreamOwnWalk,
   upstreamRefusedWalk,
@@ -7262,6 +7263,8 @@ export const screens: readonly Screen[] = [
   // The requests as each caller sees their examination (request-waiting.ts, R-CUR-015, Q-CUR-283): the deciders' with an examination
   // stored, running and failed, the asker's with "Waiting for a decision" and nothing of it.
   { id: 'repository-npm-upstream-requests', path: `${P}/repositories/npmjs/upstream`, kinds: ['plain', 'power'], walk: requestWaitingWalk, expected: upstreamExpected, de: true },
+  // The same remote for the auditor, who reads the metadata and may download nothing: no act beside a version (Q-CUR-46530).
+  { id: 'repository-npm-upstream-auditor', path: `${P}/repositories/npmjs/upstream`, kinds: ['auditor'], walk: upstreamAuditorWalk, expected: upstreamExpected, de: true, tables: upstreamVersions },
   // A refused examination says why by a code the screen words (examination-codes.ts, Q-CUR-284); what an examination found is the
   // deciders' in the findings list and on a version's tab Vulnerabilities too (Q-CUR-283), answered as each caller reads it.
   { id: 'repository-npm-upstream-refusals', path: `${P}/repositories/npmjs/upstream`, kinds: ['power'], walk: refusalCodesWalk, expected: upstreamExpected, de: true },

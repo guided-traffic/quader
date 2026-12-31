@@ -885,6 +885,22 @@ describe('The tab Upstream of a remote repository', () => {
     await expectAccessible(root);
   });
 
+  it('R-CUR-009 R-CUR-015 who may not download the package is offered no Request and no Download into the cache, and nothing stands in their place', async () => {
+    const at = async (mayDownload: boolean) => {
+      const { root } = await open({
+        manage: false,
+        url: '/projects/web/repositories/npmjs/upstream?name=lodash',
+        fake: (c) => {
+          c.capsAnswer = catalogueCaps({ mode: 'onlyAllowed', maySetRules: false, openRequests: null });
+          c.packages['lodash'] = upstreamPackage({ delivery: NOT_ALLOWED, mayDownload, versions: [upstreamVersion(), upstreamVersion({ version: '4.17.20', delivery: NOT_ALLOWED })] });
+        },
+      });
+      return [...root.querySelectorAll('quader-upstream-package button')].map((b) => b.getAttribute('aria-label') ?? text(b)).filter((l) => /^(Request|Download)/.test(l));
+    };
+    expect(await at(true)).toEqual(['Request every version', 'Download into the cache lodash 4.17.21', 'Request lodash 4.17.20']);
+    expect(await at(false)).toEqual([]);
+  });
+
   it('R-CUR-009 a search cut by the window of an upstream that counts no hits says how far it reaches, and a whole one says nothing', async () => {
     const at = (cut: boolean) => (c: FakeUpstreamCatalogueApi) => {
       c.hits = [upstreamHit({ name: 'http' })];

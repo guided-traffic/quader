@@ -968,6 +968,10 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   `role/<id>`, the only name the rules know it by, therefore answers `notAllowed` when typed as `owner.name` and is found as `role/<id>`.
   Those who may set rules see every hit and every package's versions. In mode `allExceptBlocked` every reader sees every hit, a blocked one
   marked (Q-CUR-14).
+- **Whether the caller may download the package.** A lookup's answer carries `mayDownload`: whether the caller has `read` of the package's
+  artifact, which an ask is decided on (R-CUR-005). The tab offers a reader **Request**, **Request every version** and **Download into the
+  cache** only with it, and shows nothing in their place
+  ([Q-CUR-46530](#q-cur-46530--a-lookup-says-whether-the-caller-may-download-the-package)).
 - **A page's `note` is a code** (`guarded`, `guardedPart` of a lookup, `notAllowed`, `null`); the screen writes its sentence in the reader's language (R-CUR-018,
   [Q-CUR-281](#q-cur-281--the-explicit-act-passes-the-guard-and-the-notes-are-codes)).
 - A name in the answers is the format's normalized name; a version the canonical one (R-CUR-006); every text from the upstream is plain
@@ -993,6 +997,8 @@ Acceptance criteria:
   the versions.
 - Unit (`internal/api/v1`, `TestR_CUR_009_TheCatalogueTellsOnlyTheNamesTheCallerReads`, milliseconds, the same fake): the search, a level,
   the lookup, the README and the verdicts to who reads one of the hits' names, and to a manager who does.
+- Unit (`internal/api/v1`, `TestR_CUR_009_ThePackageSaysWhetherItsFilesMayBeDownloaded`, milliseconds, the same fake): `mayDownload` is false
+  for who reads the metadata alone, true for a reader, true for the names alone that a policy opens, and writes no audit event.
 
 ### R-CUR-010 · Downloads ahead of a client: levels, preview, bounds, who and whose budget
 Priority: **P1** · Covers: RMT-027
@@ -7650,6 +7656,30 @@ is decided on the package, without a path, as a download ahead decides it: a rea
 nothing, and a pattern of names decides as it does for a download. The lists, an entry's view and the withdrawal keep the read of
 the repository. **Applied in the spec:** R-CUR-005, R-CUR-015. Tested by `TestR_CUR_015_AnAskNeedsReadOfWhatItAsksFor` and
 `TestR_CUR_005_AnAskNeedsReadOfTheArtifactAskedFor` (unit).
+
+### Q-CUR-46530 · A lookup says whether the caller may download the package
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-REQUESTBUTTON-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: an ask and a download into the cache need `read` of the artifact (R-CUR-005), and the read of the repository, which opens the tab,
+is a read of metadata. The screen offers an act only to who has it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One member of the package's answer, `mayDownload`, decided on the package's name as an ask for it is (chosen)** | The screen and the ask are decided on the same read, per caller and per name; one member | One question more to the decision point per lookup, in process |
+| (b) The button stands disabled, with the reason | The act is known to exist | A control nobody there can use, and it says who may what |
+| (c) A member of the capabilities (`GET …/upstream`) | One place for the caller's rights | Wrong for a grant or a token narrowed to some names |
+
+**Choice:** (a). The answer's facts of the upstream are cached for all callers, its decisions never: they are made for each answer. It is a
+question, which writes no audit event; the act asks the server again and is audited there. A caller who holds `manage` acts by that right,
+as before.
+
+**Applied in the spec:** R-CUR-009. Code: `mayDownload` of
+[upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go), `MayRead` of [access.go](../../internal/api/edge/access.go),
+`mayTake` of [upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts). Tests:
+`TestR_CUR_009_ThePackageSaysWhetherItsFilesMayBeDownloaded`, and "who may not download the package is offered no Request" of
+[remote-upstream.spec.ts](../../web/src/app/features/repositories/upstream/remote-upstream.spec.ts).
 
 ## What this does not cover
 

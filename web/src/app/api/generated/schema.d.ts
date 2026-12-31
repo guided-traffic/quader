@@ -32568,6 +32568,12 @@ export interface components {
              * @enum {string|null}
              */
             note: "guarded" | "guardedPart" | "notAllowed" | null;
+            /**
+             * @description Whether the caller may read the package's files in this repository, once its rules deliver them: without it the caller neither
+             *     asks for an allow (`askDeliveryRequest`) nor starts a download into the cache, and the screen offers neither (Q-CUR-46530).
+             *     The caller's own, decided by the package's name; the server decides each act again.
+             */
+            mayDownload: boolean;
         };
         /**
          * @description What the answers the lookup read tell of the package's newest version besides its versions (R-CUR-028): npm's latest dist-tag,
@@ -60769,6 +60775,7 @@ export interface operations {
                      *       "done": true,
                      *       "partial": false,
                      *       "commitTags": 0,
+                     *       "mayDownload": true,
                      *       "about": {
                      *         "version": "1.3.0",
                      *         "license": "WTFPL",

@@ -401,11 +401,17 @@ export class UpstreamPackageView {
     { id: 'delivery', label: $localize`:@@upstream.col.delivery:Delivery` },
     { id: 'cache', label: $localize`:@@upstream.col.cache:Cache` },
     ...(this.malware() ? [malwareColumn('version')] : []),
-    ...(this.mayDownload() ? [{ id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true, end: true }] : []),
+    ...(this.downloadColumn() ? [{ id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true, end: true }] : []),
   ]);
+  /**
+   * A reader asks for the package, and fills the repository with it, only where they may read its files, which the answer says for them
+   * (Q-CUR-46530): without it no act stands on the screen. Whoever decides acts by `manage`.
+   */
+  private readonly mayTake = computed(() => this.pkg()?.mayDownload ?? false);
+  private readonly mayFill = computed(() => this.mayTake() && this.actions.mayFill());
   /** The column of the download button: for whoever decides, and for a reader who may fill the repository where it delivers a version listed. */
-  protected readonly mayDownload = computed(
-    () => this.actions.known() && (this.actions.manager() || (this.actions.mayFill() && this.versions().some((v) => v.delivery.delivered))),
+  protected readonly downloadColumn = computed(
+    () => this.actions.known() && (this.actions.manager() || (this.mayFill() && this.versions().some((v) => v.delivery.delivered))),
   );
   protected readonly sizeCell = sizeCell;
   protected readonly sizeNotTold = $localize`:@@upstream.size.not-told:The upstream does not tell the size.`;
@@ -622,7 +628,7 @@ export class UpstreamPackageView {
 
   /**
    * The cache's one act of a version (R-CUR-024, Q-CUR-305), by the state it changes: the download into the cache where it is not stored and delivered
-   * (a holder of `manage`, or a reader who may fill the repository), **Download for examination** where it is not stored and not
+   * (a holder of `manage`, or a reader who may fill the repository with it), **Download for examination** where it is not stored and not
    * delivered, **Discard** where it is stored for examination (both `manage`); none while a download waits or runs. The server decides
    * each call again.
    */
@@ -634,7 +640,7 @@ export class UpstreamPackageView {
       // delivery or for examination (formats/ollama.md Q-OLL-68). A client's pull through the remote still fetches its stub.
       if (v.flags.includes('cloud')) return null;
       if (v.refused) return null;
-      if (v.delivery.delivered) return manager || this.actions.mayFill() ? 'download' : null;
+      if (v.delivery.delivered) return manager || this.mayFill() ? 'download' : null;
       return manager ? 'examine' : null;
     }
     return manager && !v.delivery.delivered ? 'discard' : null;
@@ -663,9 +669,9 @@ export class UpstreamPackageView {
     else void this.actions.downloadVersion(s, act === 'download');
   }
 
-  /** A reader may ask for a version that is not delivered, that no block holds and whose request is not open (R-CUR-015). */
+  /** A reader may ask for a version of a package they may download, that is not delivered, that no block holds and whose request is not open (R-CUR-015). */
   mayRequest(v: UpstreamVersion): boolean {
-    return this.actions.known() && !this.actions.manager() && !v.delivery.delivered && !v.request && v.delivery.reason !== 'blocked';
+    return this.actions.known() && !this.actions.manager() && this.mayTake() && !v.delivery.delivered && !v.request && v.delivery.reason !== 'blocked';
   }
 
   protected request(v: UpstreamVersion): void {
@@ -782,10 +788,10 @@ export class UpstreamPackageView {
     void this.actions.ask({ name: this.name() });
   }
 
-  /** A reader may ask for the package while it is not delivered, no block holds it and nobody's request for it is open. */
+  /** A reader who may download the package may ask for it while it is not delivered, no block holds it and nobody's request for it is open. */
   protected readonly mayRequestPackage = computed(() => {
     const p = this.pkg();
-    return !!p && this.actions.known() && !this.actions.manager() && !p.delivery.delivered && !p.request && p.delivery.reason !== 'blocked';
+    return !!p && this.actions.known() && !this.actions.manager() && this.mayTake() && !p.delivery.delivered && !p.request && p.delivery.reason !== 'blocked';
   });
 
   /** The npm tags of the package by the version they name, `latest` first (Q-UI-1190); empty for every other format. */
