@@ -40,10 +40,13 @@ func TestR_API_023_QuickSetupOnTheWire(t *testing.T) {
 		"format": "generic", "remote": map[string]any{"remote": map[string]any{"url": "https://files.example.test/"}},
 		"virtual": map[string]any{"key": "qs-files"},
 	}, "Idempotency-Key", "qs-create")
-	body := created.JSON(t)
-	virtual, _ := body["virtual"].(map[string]any)
-	members, _ := virtual["virtual"].(map[string]any)["members"].([]any)
-	if created.Status != http.StatusCreated || virtual["key"] != "qs-files" || len(members) != 2 || members[0] != "generic-local" {
+	if created.Status != http.StatusCreated {
 		t.Fatalf("quick setup: %d %s", created.Status, created.Body)
+	}
+	virtual, _ := created.JSON(t)["virtual"].(map[string]any)
+	section, _ := virtual["virtual"].(map[string]any)
+	members, _ := section["members"].([]any)
+	if virtual["key"] != "qs-files" || len(members) != 2 || members[0] != "generic-local" {
+		t.Fatalf("the set of a quick setup: %s", created.Body)
 	}
 }
