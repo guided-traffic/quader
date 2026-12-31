@@ -855,7 +855,8 @@ repository, integration `condavirtual` (CONDA-10)).
   refusal is the answer; where the others are stored copies past their period, one request asks whether the upstream still serves one (Q-CONDA-69390). The search finds the names that hold the text; its hint is `condaIndex`.
 - **The shadowing check** (R-REPO-048, Q-CONDA-49) of a local publish asks a remote member whether it holds a version of the name or one of
   its stored indexes names it: of each subdir the shard index, or the classic index where the remote stores no shard index of it, there
-  by a file name, whether its record reads or not. At a name's first publish the remote has to have read `noarch`, the six platforms of the catalogue (`linux-64`, `linux-aarch64`,
+  by a file name, whether its record reads or not. The names of a classic index are read once per document and replica and kept in the
+  reading cache, as those of a shard index are (Q-CONDA-28080). At a name's first publish the remote has to have read `noarch`, the six platforms of the catalogue (`linux-64`, `linux-aarch64`,
   `linux-ppc64le`, `osx-64`, `osx-arm64`, `win-64`) and the upload's own subdir, whichever subdir the upload goes to. A configuration
   change has the same subdirs read for each name the local member holds, from its first file
   ([Q-REPO-8360](../repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)). For each of them of
@@ -2932,6 +2933,7 @@ replica's reading cache weighs bytes, so each reading has to say what it holds.
 |---|---|---|---|
 | `shard-index` | a remote's stored shard index | the subdir | 128 bytes a name, and the name |
 | `classic-files` | a remote's stored classic index | the subdir, the form (`.json`, `.zst`) and the part (Q-CONDA-28100) | 64 bytes a file |
+| `classic-names` | a remote's stored classic index | the subdir and the form (`.json`, `.zst`) | 16 bytes a name, and the name |
 | `choice` | the members of a virtual repository | the digest is of the members' states and the subdir (Q-CONDA-51) | 240 bytes a name, the name, 48 bytes an answer of the claims, and the rendered index |
 
 Every reading weighs 256 bytes for itself besides.
@@ -2943,9 +2945,14 @@ Every reading weighs 256 bytes for itself besides.
 | (c) The charge of the read | One number for both | The read holds more than what stays of it |
 
 **Choice:** (a). The repository is not part of a key, so the remotes of one channel share a reading. The read of a shard index is charged
-to the replica's memory guard before it is decoded, as the read of a classic index was already.
+to the replica's memory guard before it is decoded, those of a classic index as they grow.
 
-**Applied in the spec:** R-CONDA-014, R-CONDA-017. Tests: `TestR_CONDA_012_AKeptShardIndexWeighsItsBytes`.
+`classic-names` (2026-12-31, package SRF-SHADOWCONFIGBATCH-1) serves the shadowing check, which asks name by name. One question for many
+names would change the contract and every format with a name server for what one index of one format needs. The reading holds at most as
+many names as a virtual repository's merge takes, 500,000; an index of more is scanned up to the name at every question.
+
+**Applied in the spec:** R-CONDA-014, R-CONDA-016, R-CONDA-017. Tests: `TestR_CONDA_012_AKeptShardIndexWeighsItsBytes`,
+`TestR_CONDA_016_TheNamesOfAClassicIndexWeighTheirBytes`.
 
 ### Q-CONDA-28090 · A virtual's choice is bounded in names, charged while it is made and kept within the readings' budget
 
@@ -3184,7 +3191,7 @@ and a `deploy` holder's first upload of a public name passed. Alpine asks the up
 index of any age counts as read. A change of the configuration asks as a publish of the first file the local member holds of each name
 ([Q-REPO-8360](../repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings); until 2026-12-29 it read stored indexes alone).
 The names of a shard index come from the reading a client's request keeps (`shard-index`, Q-CONDA-28080): while the replica keeps that reading a further check
-decodes nothing; a classic index is scanned at every check. An error of opening or reading a stored shard index in the check is that check's
+decodes nothing; so do the names of a classic index (`classic-names`). An error of opening or reading a stored index in the check is that check's
 own: a request that waited for the same reading reads for itself
 ([Q-ARCH-1360](../architecture.md#q-arch-1360--the-rendition-cache-renders-a-key-once-while-in-flight-and-keeps-its-bound-of-an-eighth)).
 A channel whose index the remote refuses (H-4103) leaves the name open: a holder of `manage` uploads it, or claims it.

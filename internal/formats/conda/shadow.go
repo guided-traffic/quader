@@ -3,17 +3,13 @@ package conda
 import (
 	"cmp"
 	"context"
-	"errors"
-	"io"
 	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 var (
@@ -47,7 +43,7 @@ func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.N
 	var failed []rows.StoredDocument
 	var first error
 	for _, d := range indexesToRead(docs) {
-		found, err := documentNames(ctx, h.Readings(), st, d, q.Name)
+		found, err := documentNames(ctx, h.Readings(), st, d, q.Name, repodata.MaxMergedNames)
 		switch {
 		case found:
 			return true, true, nil
@@ -172,50 +168,34 @@ func indexesToRead(docs []rows.StoredDocument) []rows.StoredDocument {
 	return out
 }
 
-// documentNames reports whether a stored index lists name: a shard index by its names, read once per replica and kept for the remote's
-// requests as well (keptIndex), whose waiters an error of opening or reading the stored bytes here does not answer (errs.Own); a classic
-// index by a streaming scan of its file names, one whose record does not read among them, which stops at the first of the name.
-func documentNames(ctx context.Context, c formats.ReadingCache, st Store, d rows.StoredDocument, name string) (bool, error) {
-	if subdir, ok := strings.CutSuffix(d.Path, "/"+FileShardIndex); ok {
-		ix, err := keptIndex(ctx, c, subdir, d.SHA256, d.Size, func(ctx context.Context) ([]byte, error) {
-			rc, err := st.OpenDocument(ctx, d)
-			if err != nil {
-				return nil, errs.Own(err)
-			}
-			defer rc.Close()
-			b, err := readBounded(rc, MaxDocumentBytes, "shard index")
-			return b, errs.Own(err)
-		})
-		if err != nil {
+// documentNames reports whether a stored index lists name. The names of an index are read once per replica: a shard index's with the reading
+// the remote's requests use as well (keptIndex), whose waiters an error of opening or reading the stored bytes here does not answer
+// (errs.Own); a classic index's by its file names, one whose record does not read among them (keptNames), and by a scan up to the name where
+// it lists more than maxNames.
+func documentNames(ctx context.Context, c formats.ReadingCache, st Store, d rows.StoredDocument, name string, maxNames int) (bool, error) {
+	subdir, ok := strings.CutSuffix(d.Path, "/"+FileShardIndex)
+	if !ok {
+		names, err := keptNames(ctx, c, st, d, maxNames)
+		switch {
+		case err != nil:
 			return false, err
+		case names.over:
+			return scanNames(ctx, st, d, name)
 		}
-		_, ok := ix.shards[name]
-		return ok, nil
+		return names.has(name)
 	}
-	rc, err := st.OpenDocument(ctx, d)
+	ix, err := keptIndex(ctx, c, subdir, d.SHA256, d.Size, func(ctx context.Context) ([]byte, error) {
+		rc, err := st.OpenDocument(ctx, d)
+		if err != nil {
+			return nil, errs.Own(err)
+		}
+		defer rc.Close()
+		b, err := readBounded(rc, MaxDocumentBytes, "shard index")
+		return b, errs.Own(err)
+	})
 	if err != nil {
 		return false, err
 	}
-	defer rc.Close()
-	r, done, err := classicReader(rc, strings.HasSuffix(d.Path, ".zst"))
-	if err != nil {
-		return false, invalidUpstream("classic index", err)
-	}
-	defer done()
-	cr := repodata.NewReader(r, untrusted.DefaultLimits())
-	for {
-		if err := ctx.Err(); err != nil {
-			return false, err
-		}
-		e, err := cr.NextAny()
-		if errors.Is(err, io.EOF) {
-			return false, nil
-		}
-		if err != nil {
-			return false, invalidUpstream("classic index", err)
-		}
-		if fn, err := condapkg.ParseFileName(e.File); err == nil && fn.Name == name {
-			return true, nil
-		}
-	}
+	_, ok = ix.shards[name]
+	return ok, nil
 }

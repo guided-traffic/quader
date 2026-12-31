@@ -15,10 +15,12 @@ import (
 //
 //	shard-index   *remoteIndex   a remote's stored shard index, by the subdir                                        (remote.go)
 //	classic-files *listedFiles   the files of a remote's stored classic index, whole or a part, by subdir and form   (classic_files.go)
+//	classic-names *listedNames   the package names of a remote's stored classic index, by its path                    (classic_names.go)
 //	choice        *vchoice       a virtual repository's names of a subdir, by the digest of all it was made from     (virtual.go)
 const (
 	readingShardIndex   = "shard-index"
 	readingClassicFiles = "classic-files"
+	readingClassicNames = "classic-names"
 	readingChoice       = "choice"
 )
 
@@ -31,6 +33,8 @@ func readingKey(kind, variant string, digest [32]byte) formats.ReadingKey {
 const (
 	readingBytes      = 256 // a reading's own fields
 	indexNameBytes    = 128 // a name of a shard index: its place in the map with the hash
+	listedNameBytes   = 16  // a name of a classic index: its place in the list
+	classicNameCharge = 96  // a name of a classic index while it is read: the old and the new table of the growing set, and its place in the list
 	choiceNameBytes   = 240 // a name of a choice: its places in the picks, by its shard's hash and in the sorted names
 	decisionBytes     = 48  // an answer of the claims
 	choosingPartBytes = 128 // a name of a member while a choice is made
@@ -48,6 +52,15 @@ func (ix *remoteIndex) bytes() int64 {
 
 // bytes is what the kept files of a classic index hold: a file is all in its place of the list.
 func (l *listedFiles) bytes() int64 { return readingBytes + listedFileBytes*int64(len(l.files)) }
+
+// bytes is what the kept names of a classic index hold.
+func (l *listedNames) bytes() int64 {
+	n := readingBytes + listedNameBytes*int64(len(l.names))
+	for _, name := range l.names {
+		n += int64(len(name))
+	}
+	return n
+}
 
 // bytes is what a kept choice holds.
 func (c *vchoice) bytes() int64 {

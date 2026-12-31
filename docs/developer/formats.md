@@ -839,7 +839,7 @@ ix, err := formats.LoadReading(ctx, rq.Host.Readings(),
 | Format | Kinds | Page |
 |---|---|---|
 | CRAN | `index`, `archive`, `catalogue-index`, `catalogue-archive` | [cran.md](cran.md#the-remote) |
-| Conda | `shard-index`, `classic-files`, `choice` | [conda.md](conda.md) |
+| Conda | `shard-index`, `classic-files`, `classic-names`, `choice` | [conda.md](conda.md) |
 
 ## Keeping a document filtered for its caller
 

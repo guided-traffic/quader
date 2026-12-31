@@ -11714,3 +11714,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `virtual` | a subtest of `TestR_REPO_048_ConfigurationChangesThatShadowAskFirst`: the value of one change sent with the listing of a second remote member | 0.4 s | four repositories, one name without content | the integration leg 0.4 s |
 
 With 25 formats the same: the value knows no format.
+
+## 697. What the kept names of a Conda classic index add (SRF-SHADOWCONFIGBATCH-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | three tests of the names of a stored classic index and seven rows of `TestR_CONDA_016_AFailedReadOfAStoredIndexIsTheChecksOwn` | below 0.01 s | documents of under a kilobyte | none |
+
+No integration case: the check over stored indexes in `condaremote` shows the wiring. With 25 formats the same.

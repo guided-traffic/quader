@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"slices"
+	"strings"
 	"testing"
 	"testing/iotest"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -341,27 +343,38 @@ func TestR_CONDA_016_AnIndexStoredWhileALostOneIsReadSettlesNothing(t *testing.T
 	}
 }
 
-// TestR_CONDA_016_AFailedReadOfAStoredIndexIsTheChecksOwn: an error of opening or reading a stored shard index in the shadowing check is
-// marked as that check's own, so a client's request that waited for the same reading reads for itself; an index that does not parse is the
-// bytes' and answers everyone. Each leaves the name open (R-CONDA-016, Q-ARCH-1360). Milliseconds, one index of under a kilobyte.
+// TestR_CONDA_016_AFailedReadOfAStoredIndexIsTheChecksOwn: an error of opening or reading a stored index in the shadowing check is marked as
+// that check's own, so a request that waited for the same reading reads for itself; an index that does not parse is the bytes' and answers
+// everyone. Each leaves the name open (R-CONDA-016, Q-ARCH-1360). Milliseconds, indexes of under a kilobyte.
 func TestR_CONDA_016_AFailedReadOfAStoredIndexIsTheChecksOwn(t *testing.T) {
 	const repo = int64(7)
-	storing := func(doc []byte) *twin {
+	storing := func(file string, doc []byte) *twin {
 		tw := newTwin()
-		tw.storeDocument(repo, "noarch/"+FileShardIndex, doc)
+		tw.storeDocument(repo, "noarch/"+file, doc)
 		return tw
 	}
-	doc, failed := shardIndexOf(t, noarch, "acme-lib"), errors.New("the object does not read")
+	shards := storing(FileShardIndex, shardIndexOf(t, noarch, "acme-lib"))
+	plain, packed := storing(FileRepodata, classicIndexOf(`"acme-lib-1.0-0.conda":{}`)), storing(FileRepodataZst, nil)
+	failed := errors.New("the object does not read")
+	fails := iotest.ErrReader(failed)
 	for what, c := range map[string]struct {
 		st    failingStore
 		cause error
 		own   bool
 	}{
-		"the open":  {failingStore{twin: storing(doc), open: failed}, failed, true},
-		"the read":  {failingStore{twin: storing(doc), body: iotest.ErrReader(failed)}, failed, true},
-		"the parse": {failingStore{twin: storing([]byte("no index"))}, nil, false},
+		"the open of a shard index":           {failingStore{twin: shards, open: failed}, failed, true},
+		"the read of a shard index":           {failingStore{twin: shards, body: fails}, failed, true},
+		"the parse of a shard index":          {failingStore{twin: storing(FileShardIndex, []byte("no index"))}, nil, false},
+		"the open of a classic index":         {failingStore{twin: plain, open: failed}, failed, true},
+		"the read of a classic index":         {failingStore{twin: plain, body: fails}, failed, true},
+		"a read that breaks inside a record":  {failingStore{twin: plain, body: io.MultiReader(strings.NewReader(`{"packages":{"a`), fails)}, failed, true},
+		"a refusal of the store's own":        {failingStore{twin: plain, body: iotest.ErrReader(untrusted.Refused("not the document's"))}, nil, true},
+		"the read of a packed classic index":  {failingStore{twin: packed, body: fails}, failed, true},
+		"the parse of a classic index":        {failingStore{twin: storing(FileRepodata, []byte("no index"))}, nil, false},
+		"the parse of a packed classic index": {failingStore{twin: storing(FileRepodataZst, []byte("no index"))}, nil, false},
 	} {
-		served, known, err := remoteAdapter{}.ServesName(t.Context(), &portHost{st: c.st}, formats.NameQuery{
+		h := &portHost{st: c.st}
+		served, known, err := remoteAdapter{}.ServesName(t.Context(), h, formats.NameQuery{
 			Remote: formats.RepoRef{ID: repo}, Name: "acme-lib",
 		})
 		if err == nil || served || known || (c.cause != nil && !errors.Is(err, c.cause)) {
@@ -369,6 +382,9 @@ func TestR_CONDA_016_AFailedReadOfAStoredIndexIsTheChecksOwn(t *testing.T) {
 		}
 		if errs.IsOwn(err) != c.own {
 			t.Errorf("%s: %v is the check's own: %v, want %v", what, err, !c.own, c.own)
+		}
+		if n, _ := h.readings.Held(readingClassicNames); c.own && n != 0 {
+			t.Errorf("%s: a reading is kept of a document that was not read", what)
 		}
 	}
 }
