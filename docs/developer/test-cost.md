@@ -12176,3 +12176,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Vitest | one limit more in two cases | below 0.01 s | none | none measurable |
 
 No integration and no end-to-end case. With 25 formats the same.
+
+## 738. What the check of a file that gets a pickle's name adds (SRF-PICKLENAMEDUE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/modelcheck` | one test: 23 names over a bare and a compressed pickle | below 0.01 s | fixtures of under 200 bytes | none measurable |
+| Unit, `internal/malware/job` | one test: a commit, a copy and a restore against a store that records its calls | below 0.01 s | none | none measurable |
+| Integration, area `malware` | one test: a second upload, a copy, a restore, a name while a check runs, a name of other letters | 4 s | twelve files of under 40 bytes | the `integration` leg 4 s |
+
+No end-to-end case: no client does anything different. With 25 formats the same, for every format's files come through the same hooks.

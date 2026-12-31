@@ -1846,6 +1846,7 @@ type MalwareScan struct {
 	RecheckReason    pgtype.Text
 	RecheckLimit     pgtype.Text
 	ModelArchivesCut bool
+	ModelUnnamed     bool
 	RecheckLimits    pgtype.Text
 }
 
