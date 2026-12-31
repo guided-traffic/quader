@@ -441,6 +441,12 @@ An endpoint serves only the route families of its `surface`:
   that serves no `packages` (or `files`, by the format's publish route), or that is read only (`exposure: rules`), offers no upload of any
   format. One sentence stands in its place and names the hosts that take the publish, for a signed-in reader only
   ([Q-EP-25990](#q-ep-25990--an-upload-is-offered-only-on-a-host-that-takes-it-and-the-page-names-the-host-that-does)).
+- **A client's address names a host that serves it.** On an endpoint that does not serve `packages`, the client setup, the guides and
+  Cargo's publish line name the host of the installation that does, and the page says so; for a format whose address is `/files/…` the
+  family is `files`. A visitor who is not signed in is told no other host, and neither is a caller on an endpoint with exposure rules.
+  Where the host named accepts no personal access token bound to no endpoint (`token_types` without `pat`, or `bound_tokens_only`), the
+  page offers no token there and says that an administrator issues one for that host (`host.personalTokens`)
+  ([Q-EP-64020](#q-ep-64020--where-the-pages-host-serves-no-packages-the-client-setup-names-the-first-endpoint-that-does)).
 - **`api` on a further endpoint** serves the management API to token callers. Its content
   operations are subject to the endpoint's exposure (R-EP-014); its capability operations need the
   capability as everywhere. Startup logs a warning that names the endpoint when `api` or
@@ -2287,7 +2293,8 @@ endpoint stay in the configuration, the one source, and the decision point resol
 `endpoint` of a decision event is the subject's; the exposure-rule service records the endpoint of the acting subject, because the
 audit recorder fills the column from nothing but the event (`audit.Source` has no endpoint). The architecture test
 (`CheckSubjectConstruction`, R-EP-013) refuses a composite literal, `new`, a variable without a value and an assignment to a field
-of `authz.Subject` outside `internal/authz` and `internal/api/edge`, through import aliases and type aliases alike.
+of `authz.Subject` outside `internal/authz` and `internal/api/edge`, through import aliases and type aliases alike, and
+an exported function of `internal/api/edge` that takes an endpoint and returns a subject.
 
 **Rationale:** the endpoint is a property of the listener and has to travel with the decision, not with the call stack, once a
 decision can run on a context the request does not own. What (b) risked, a subject made up by a caller, is what the typed rule
@@ -3670,7 +3677,8 @@ Status: **Decided by the development agent** on 2026-12-28 (GAP-71b); it stands 
 [screen_upload.go](../../internal/api/v1/screen_upload.go), `uploadElsewhere` of
 [upload-elsewhere.ts](../../web/src/app/features/repositories/content/upload-elsewhere.ts). Tests:
 `TestR_EP_005_TheFormatListSaysWhereAScreenUploadIsServed` (unit), cases of `repository-content.spec.ts` and `namespace-page.spec.ts`; the
-renders `repository-rubygems-upload-elsewhere` and `namespace-ansible-upload-elsewhere`.
+renders `repository-rubygems-upload-elsewhere` and `namespace-ansible-upload-elsewhere`. The addresses of a client setup, a guide and Cargo's
+publish line follow the same surfaces ([Q-EP-64020](#q-ep-64020--where-the-pages-host-serves-no-packages-the-client-setup-names-the-first-endpoint-that-does)).
 
 Context: the screen publishes with a short-lived token to the client's own route on the origin of the page (Q-ANS-140). An installation may
 serve its pages on a host with `surface: [ui, api]` and its clients on another one. The upload button stood there all the same, and the
@@ -3827,6 +3835,47 @@ referrer or an attestation of a publisher is never held back by it. What the cho
 [H-5273](../security/endpoints-and-exposure.md#h-5273--a-receipt-read-through-a-virtual-repository-tells-which-shown-member-holds-the-file).
 
 **Applied in the spec:** R-EP-018, Q-EP-44200; [signatures.md](signatures.md) R-SIG-034, R-SIG-054; [formats/oci.md](formats/oci.md) R-OCI-057.
+
+### Q-EP-64020 · Where the page's host serves no packages, the client setup names the first endpoint that does
+
+Status: **Decided by the development agent** on 2026-12-31 (SRF-SETUPHOST-1); it stands until the owner objects. **Built:** `clientsHost` of
+[clients_host.go](../../internal/api/v1/clients_host.go), the member `host` of the client setup and the guide, the sentences of
+[clients-elsewhere.ts](../../web/src/app/views/setup/clients-elsewhere.ts). Tests: `TestR_EP_005_TheClientSetupNamesAHostThatServesPackages`
+(unit), the endpoint `pages` of `TestR_TF_013_TheReadOfARepositoryNamesTheHostItsEndpointBinds` (integration), cases of `client-setup.spec.ts` and
+`repository-content.spec.ts`; the renders `client-setup-elsewhere`, `guide-elsewhere`, `guide-elsewhere-visitor` and `repository-cargo-elsewhere`.
+
+Context: an installation may give its web interface a host of its own (`surface: [ui, api]`) and its clients one or several others. The setup
+has one address per snippet, so with several endpoints one of them is named.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The first endpoint in the configuration that serves packages, one that shows every repository before one with rules (chosen) | No setting; every snippet can be pasted; the endpoint for the company's own clients comes before one for outsiders | With several alike, the operator's order of names decides |
+| (b) A setting that names the clients' endpoint | Explicit | One more setting for what the endpoints say already |
+| (c) Every host, as a choice on the page | Complete | A question a plain reader cannot answer, and it shows hosts for other audiences |
+| (d) Always the page's host | Nothing to build | Its addresses answer `404` |
+
+**Choice:** (a).
+
+| Case | The setup names |
+|---|---|
+| The page's endpoint serves the format's family (`packages`; `files` for a format whose address is `/files/…`) | its own host, and `host` is `null` |
+| Another endpoint with `exposure: all` serves it | that one: the default endpoint first, then by name |
+| Only endpoints with rules serve it | the first whose rules show the caller this repository; no publish snippet, and the step **Publish** says that no host takes one |
+| None serves it, the caller is not signed in, or the endpoint asked has exposure rules | none: no snippet, and the page sends the reader to an administrator, a visitor to the sign-in first |
+
+The guide of a class names no repository, so it names no endpoint with rules. A certificate subject and a caller through a Bastion are
+told of no other endpoint either.
+
+**Rationale:** the rule of Q-EP-25990 holds here too: an endpoint does not reveal to a stranger what another one serves, and one with
+rules serves an audience of its own, which it does not send to another door. A token bound to
+endpoints opens no other one (R-EP-011), so its holder is told of those alone; the hosts of the upload follow the same rule. Whether a
+repository can be read without a credential, and the host a repository is bound to (R-EP-006), are those of the endpoint named, so the
+snippets are the ones that work there. A token the page creates is bound to no endpoint, so the page offers one only where the host
+named takes it (`host.personalTokens`); a token for another host is an administrator's to issue. The setup for a Bastion's address does
+not change.
+
+**Applied in the spec:** R-EP-005; [api-and-ui.md](api-and-ui.md) R-API-030, R-UI-121;
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-010, Q-REPO-533.
 
 ## What this does not cover
 

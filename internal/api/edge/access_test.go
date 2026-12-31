@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -128,6 +129,36 @@ func TestR_AUTHZ_015_TheHolderAsksEveryQuestionOnOneIndex(t *testing.T) {
 	}
 	if a.Epoch() != 1 || a.Index() != idx {
 		t.Fatalf("epoch %d", a.Epoch())
+	}
+}
+
+// TestR_EP_013_AQuestionAboutAnotherEndpointIsAskedUnderItsCeiling: what a caller reads on an endpoint an answer names is decided with
+// that endpoint's name, exposure and cache-fill policy, and without a credential nothing is read where the endpoint admits none.
+func TestR_EP_013_AQuestionAboutAnotherEndpointIsAskedUnderItsCeiling(t *testing.T) {
+	d := &fakeDecider{nextIdx: newIndex(1)}
+	a, err := Begin(t.Context(), d, authz.Subject{Name: "alice", Endpoint: "default", CacheFill: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := []qname.Repo{qr("generic-local")}
+	partners := config.ResolvedEndpoint{Name: "partners", Exposure: config.ExposureRules}
+	if got, err := a.ReadableThrough(t.Context(), partners, keys); err != nil || len(got) != 1 {
+		t.Fatalf("%v %v", got, err)
+	}
+	if got, err := a.ReadableAnonymouslyThrough(t.Context(), partners, keys); err != nil || len(got) != 0 || len(d.subs) != 1 {
+		t.Fatalf("an endpoint that admits no anonymous request: %v %v, %d questions", got, err, len(d.subs))
+	}
+	partners.Anonymous = true
+	if got, err := a.ReadableAnonymouslyThrough(t.Context(), partners, keys); err != nil || len(got) != 1 {
+		t.Fatalf("%v %v", got, err)
+	}
+	for i, sub := range d.subs {
+		if sub.Endpoint != "partners" || !sub.ExposureRules || sub.CacheFill || sub.Anonymous != (i == 1) {
+			t.Errorf("question %d is asked for %+v", i, sub)
+		}
+	}
+	if a.Subject.Endpoint != "default" || a.Subject.ExposureRules {
+		t.Errorf("the request's own subject changed: %+v", a.Subject)
 	}
 }
 

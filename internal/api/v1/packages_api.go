@@ -1241,6 +1241,33 @@ func setupKind(templates []formats.SetupTemplate, kind string) string {
 	return ""
 }
 
+// setupPackage checks the package of a client setup and writes into values what its snippets name: the package as spelled gives it, and
+// the display name where the client's install template asks for it. Nothing without a package.
+func (s *Server) setupPackage(r *http.Request, ps PackageServices, f formats.Format, format string, templates []formats.SetupTemplate, client string,
+	values map[string]string,
+) error {
+	pkg := values["package"]
+	if pkg == "" {
+		return nil
+	}
+	// The package is normalized by the format's one name rule (R-AUTHZ-005). It refuses what is no name of the format, but lets any
+	// text with a pattern character through as a pattern; that such a text does no harm in a snippet is substitutePackage's to ensure.
+	norm, ok := "", false
+	if names := f.Descriptor().Names; names != nil {
+		norm, ok = names.Normalize(pkg)
+	}
+	if !ok {
+		return refusedParam(errs.InvalidValue("package", errs.ReasonPackageName, "is not a package name of the format "+format))
+	}
+	values["package"] = spelled(pkg, norm)
+	if claimingPrefix(templates, client, norm) != "" {
+		// A package an install template of its own claims is written by its display name, the name its client knows (an
+		// Ansible role's "<owner>.<name>" for its package "role/<id>", R-ANS-056), when the caller may read the package.
+		values["displayName"] = s.setupDisplayName(r, ps, format, norm)
+	}
+	return nil
+}
+
 func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.Repo, p gen.GetClientSetupParams) (gen.ClientSetup, error) {
 	ctx := r.Context()
 	creds := credPlaceholder
@@ -1280,30 +1307,10 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 		// that instead of receiving the unscoped snippets (Q-API-235).
 		return gen.ClientSetup{}, refusedParam(errs.InvalidValue("scope", errs.ReasonNotForKind, "is not offered for the client "+p.Client+" of the format "+repo.Format))
 	}
-	if pkg := values["package"]; pkg != "" {
-		// The package is normalized by the format's one name rule (R-AUTHZ-005). It refuses what is no name of the format, but lets any
-		// text with a pattern character through as a pattern; that such a text does no harm in a snippet is substitutePackage's to ensure.
-		norm, ok := "", false
-		if names := f.Descriptor().Names; names != nil {
-			norm, ok = names.Normalize(pkg)
-		}
-		if !ok {
-			return gen.ClientSetup{}, refusedParam(errs.InvalidValue("package", errs.ReasonPackageName, "is not a package name of the format "+repo.Format))
-		}
-		values["package"] = spelled(pkg, norm)
-		if claimingPrefix(templates, p.Client, norm) != "" {
-			// A package an install template of its own claims is written by its display name, the name its client knows (an
-			// Ansible role's "<owner>.<name>" for its package "role/<id>", R-ANS-056), when the caller may read the package.
-			values["displayName"] = s.setupDisplayName(r, ps, repo.Format, norm)
-		}
-	}
-	file, err := setupFile(p, f, values["package"])
-	if err != nil {
+	if err := s.setupPackage(r, ps, f, repo.Format, templates, p.Client, values); err != nil {
 		return gen.ClientSetup{}, err
 	}
-
-	bastion := p.Bastion != nil
-	registry, registryKey, err := setupRegistry(ctx, ps, p, f, repoKey, repo.NumericID())
+	file, err := setupFile(p, f, values["package"])
 	if err != nil {
 		return gen.ClientSetup{}, err
 	}
@@ -1312,6 +1319,29 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 	if err != nil {
 		return gen.ClientSetup{}, err
 	}
+	bastion := p.Bastion != nil
+	// A Bastion's setup is on the Bastion's address, whatever this endpoint serves.
+	var host clientsHost
+	if !bastion {
+		host = s.clientsHost(ctx, f, repoKey)
+	}
+	out := gen.ClientSetup{
+		Repository: repoKey.String(), Format: repo.Format, Client: p.Client, Credentials: gen.ClientSetupCredentials(creds),
+		TokenTtlSeconds: int64(ps.TokenTTL / time.Second), Snippets: []gen.ClientSnippet{},
+	}
+	if !acc.Subject.Anonymous {
+		name := acc.Subject.Name
+		out.Username = &name
+	}
+	if host.none {
+		out.Host = host.rep(false)
+		return out, nil
+	}
+	registry, registryKey, err := setupRegistry(ctx, ps, p, f, repoKey, repo.NumericID(), host)
+	if err != nil {
+		return gen.ClientSetup{}, err
+	}
+
 	facts, rooted, err := s.setupFacts(ctx, acc, f, repo, p.Root)
 	if err != nil {
 		return gen.ClientSetup{}, err
@@ -1321,26 +1351,29 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 		// A Bastion is read-only (R-BAS-007): no publish snippet and no publish target.
 		target, mayPublish = nil, false
 	}
+	// The target stays where the host takes no publish: it is what the caller may publish to, once a host takes it.
+	mayPublish, publishLeftOut := host.publish(mayPublish, publishes(templates, p.Client))
 	requiresAuth := true
-	if keys, err := acc.ReadableAnonymously(ctx, []qname.Repo{repoKey}); err == nil {
+	if keys, err := host.readableAnonymously(ctx, acc, []qname.Repo{repoKey}); err == nil {
 		requiresAuth = len(keys) == 0
 	}
-	// The host the endpoint of the page binds to the repository (formats/terraform.md R-TF-012); a Bastion's setup is on the Bastion's
+	// The host the clients' endpoint binds to the repository (formats/terraform.md R-TF-012); a Bastion's setup is on the Bastion's
 	// address, which binds none.
 	boundHost := ""
 	if !bastion {
-		boundHost = httpserver.BoundHost(ctx, repoKey)
+		boundHost = s.boundHost(ctx, host, repoKey)
 	}
 
+	endpoint, _ := host.endpoint(ctx)
 	snippets, err := renderSnippets(setupInput{
 		Templates: templates, Client: p.Client, Credentials: creds, TokenEnvVar: ps.TokenEnvVar,
 		Data: formats.SetupData{
-			RegistryURL: registry, ImagePrefix: imagePrefix(f, registry), Repository: repoKey.String(), Project: repoKey.Project, Key: repoKey.Key, Endpoint: acc.Subject.Endpoint,
+			RegistryURL: registry, ImagePrefix: imagePrefix(f, registry), Repository: repoKey.String(), Project: repoKey.Project, Key: repoKey.Key, Endpoint: endpoint,
 			RequiresAuth: requiresAuth, AsksCredential: requiresAuth, Bastion: bastion, BoundHost: boundHost, CIAudience: ciAudience(ps, bastion),
 			BoundHostPrivate: readsPrivacy(templates, nil) && boundHostPrivate(ctx, resolveBoundHost, boundHost),
 			LocalPrefixes:    s.setupLocalPrefixes(r, ps, f, repo, templates), Facts: facts.Facts,
 			PublicKey:  s.setupPublicKey(ctx, templates, nil, repo.NumericID()),
-			UpstreamOn: setupUpstreamOn(ctx, ps.Reader, acc, repo.Format, bastion, requiresAuth, creds == credNone, templates, nil),
+			UpstreamOn: setupUpstreamOn(ctx, ps.Reader, acc, host, repo.Format, bastion, requiresAuth, creds == credNone, templates, nil),
 		},
 		Package: values["package"], Version: values["version"], DisplayName: values["displayName"], Kind: setupKind(templates, values["kind"]),
 		Scope: scopeName, MayPublish: mayPublish, File: file,
@@ -1359,17 +1392,9 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 			Data: formats.SetupData{ImagePrefix: imagePrefix(f, registry), Project: repoKey.Project, Key: repoKey.Key},
 		})...)
 	}
-	out := gen.ClientSetup{
-		Repository: repoKey.String(), Format: repo.Format, Client: p.Client, Credentials: gen.ClientSetupCredentials(creds),
-		RegistryUrl: registry, EndpointPath: registryKey, PublishTarget: target,
-		TokenTtlSeconds: int64(ps.TokenTTL / time.Second), Snippets: make([]gen.ClientSnippet, 0, len(snippets)),
-	}
+	out.RegistryUrl, out.EndpointPath, out.PublishTarget, out.Host = registry, registryKey, target, host.rep(publishLeftOut)
 	if rooted {
 		out.Root, out.Roots = setupRoots(facts)
-	}
-	if !acc.Subject.Anonymous {
-		name := acc.Subject.Name
-		out.Username = &name
 	}
 	for _, sn := range snippets {
 		if holdsTokenShape(sn.Content) {
@@ -1400,18 +1425,21 @@ func clientSnippet(sn snippet) gen.ClientSnippet {
 }
 
 // setupAddress is the registry URL of a repository key and its scheme-less form,
-// the key npm binds a credential to. The addresses come from the configured base
-// URL of the endpoint, never from the Host the request carried: the snippets and
-// the guide end up in files users copy. what names the operation in the 503.
-func setupAddress(ctx context.Context, f formats.Format, key qname.Repo, what string) (registry, registryKey string, err error) {
-	base, err := setupBase(ctx, what)
+// the key npm binds a credential to; both "" where no host of the clients can be named. The addresses
+// come from the configured base URL of the clients' endpoint, never from the Host the request carried:
+// the snippets and the guide end up in files users copy. what names the operation in the 503.
+func setupAddress(ctx context.Context, h clientsHost, f formats.Format, key qname.Repo, what string) (registry, registryKey string, err error) {
+	if h.none {
+		return "", "", nil
+	}
+	base, err := h.base(ctx, what)
 	if err != nil {
 		return "", "", err
 	}
 	return registryAt(base, f, key)
 }
 
-// setupBase is the configured base URL the addresses of a setup are built on.
+// setupBase is the configured base URL of the request's own endpoint.
 func setupBase(ctx context.Context, what string) (string, error) {
 	info := httpserver.InfoFrom(ctx)
 	if info.BaseURLSource != "config" || info.BaseURL == "" {
@@ -1422,9 +1450,12 @@ func setupBase(ctx context.Context, what string) (string, error) {
 }
 
 // placeholderAddress is the address of a format with <project> and <repository> in place of the names, for the
-// guide of a format that names no repository.
-func placeholderAddress(ctx context.Context, f formats.Format, what string) (registry, registryKey string, err error) {
-	base, err := setupBase(ctx, what)
+// guide of a format that names no repository; "" as setupAddress.
+func placeholderAddress(ctx context.Context, h clientsHost, f formats.Format, what string) (registry, registryKey string, err error) {
+	if h.none {
+		return "", "", nil
+	}
+	base, err := h.base(ctx, what)
 	if err != nil {
 		return "", "", err
 	}
@@ -1463,15 +1494,15 @@ func registryAt(base string, f formats.Format, key qname.Repo) (registry, regist
 var bastionName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,19}$`)
 
 // setupRegistry is the registry address of a client setup and its endpoint path: on a Bastion's address with bastion (R-BAS-007,
-// R-BAS-135), on the installation's own otherwise; address without bastion is refused.
+// R-BAS-135), on the installation's host for clients otherwise; address without bastion is refused.
 func setupRegistry(ctx context.Context, ps PackageServices, p gen.GetClientSetupParams, f formats.Format, repoKey qname.Repo,
-	repositoryID int64,
+	repositoryID int64, h clientsHost,
 ) (registry, registryKey string, err error) {
 	if p.Bastion == nil {
 		if p.Address != nil {
 			return "", "", refusedParam(errs.InvalidValue("address", errs.ReasonNeedsOther, "is an address of a Bastion and needs the parameter bastion"))
 		}
-		return setupAddress(ctx, f, repoKey, "The client setup")
+		return setupAddress(ctx, h, f, repoKey, "The client setup")
 	}
 	base, err := bastionBase(ctx, ps, *p.Bastion, p.Address, repositoryID)
 	if err != nil {

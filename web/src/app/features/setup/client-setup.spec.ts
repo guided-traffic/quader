@@ -810,4 +810,64 @@ describe('Set up client of a system repository (R-UI-190)', () => {
     expect(r.root.querySelector('[data-testid="setup-system"]')).toBeNull();
     expect(r.setup.calls.map((c) => c.repository)).toContain('upstream/clamav');
   });
+
+  describe('on a host that does not serve the clients', () => {
+    const elsewhere = (name: string | null, publishLeftOut = false, personalTokens = true) => ({
+      setup: (get: Opened['get']) => {
+        const host = { name, publishLeftOut, personalTokens };
+        (get(ClientSetupReads) as FakeClientSetupReads).host = host;
+        (get(GuidesApi) as FakeGuidesApi).host = host;
+      },
+    });
+    const sentence = (r: Opened) => r.root.querySelector('[data-testid="setup-host"]');
+    const creates = (r: Opened) => [...r.root.querySelectorAll('button')].some((b) => text(b) === 'Create a token');
+    const address = (r: Opened) => r.root.querySelector<HTMLInputElement>('quader-page-header quader-address-field input')?.value ?? null;
+
+    it('R-EP-005 one sentence names the host of the clients above the snippets, of a repository and of a class, and none stands on their own host', async () => {
+      const r = await open(undefined, elsewhere('clients.example.com:8443'));
+      expect(text(sentence(r)!)).toBe('Clients use clients.example.com:8443: this host serves no packages.');
+      expect(sentence(r)!.querySelector('[translate="no"]')?.textContent).toBe('clients.example.com:8443');
+      expect(address(r)).toBe('https://clients.example.com:8443/api/npm/web/npm-all/');
+      expect(snippets(r, 'configure').join()).toContain('clients.example.com:8443');
+      expect(stepHeadings(r)).toHaveLength(3);
+      await expectAccessible(r.root);
+      const guide = await open({ format: 'npm', class: 'local' }, elsewhere('clients.example.com'));
+      expect(text(sentence(guide)!)).toBe('Clients use clients.example.com: this host serves no packages.');
+      expect(sentence(await open())).toBeNull();
+    });
+
+    it('R-EP-005 without a host to name the page says whom to ask, and shows no address, no snippet and no token', async () => {
+      const r = await open(undefined, elsewhere(null));
+      expect(text(sentence(r)!)).toBe('This host serves no packages. Ask an administrator which host does.');
+      expect(address(r)).toBeNull();
+      expect(r.root.querySelector('quader-setup-steps, .credential, quader-guide-view, quader-loading')).toBeNull();
+      await expectAccessible(r.root);
+      // A visitor may sign in and read it: the page is the same, the sentence says that first.
+      const visitor = await open(undefined, { ...elsewhere(null), anonymous: true });
+      expect(text(sentence(visitor)!)).toBe('This host serves no packages. Sign in, or ask an administrator, to learn which host does.');
+    });
+
+    it('R-EP-005 where the clients\' host takes no token a reader creates, the page offers none, says who issues one and keeps More options', async () => {
+      const r = await open(undefined, elsewhere('clients.example.com:8443', false, false));
+      const said = r.root.querySelector('[data-testid="setup-no-token"]')!;
+      expect(text(said)).toBe('A token created here is not accepted by clients.example.com:8443. Ask an administrator for a token for that host.');
+      expect(said.querySelector('[translate="no"]')?.textContent).toBe('clients.example.com:8443');
+      expect(creates(r)).toBe(false);
+      expect(text(r.root)).not.toContain('It may also publish');
+      expect(r.root.querySelector('quader-disclosure.more-options')).not.toBeNull();
+      expect(snippets(r, 'publish')).not.toEqual([]);
+      await expectAccessible(r.root);
+      const takes = await open(undefined, elsewhere('clients.example.com:8443'));
+      expect(creates(takes)).toBe(true);
+      expect(takes.root.querySelector('[data-testid="setup-no-token"]')).toBeNull();
+    });
+
+    it('R-EP-005 where no host takes a publish the step Publish says so, and no token for one is offered', async () => {
+      const r = await open(undefined, elsewhere('read.example.com', true));
+      expect(snippets(r, 'publish')).toEqual([]);
+      expect(text(r.root.querySelector('[data-testid="setup-no-publish"]')!)).toBe('No host of this installation takes a publish. Ask an administrator.');
+      expect(text(r.root)).not.toContain('no deployment target');
+      expect(text(r.root)).not.toContain('It may also publish');
+    });
+  });
 });

@@ -11880,3 +11880,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/maven` | `TestR_MVN_015_AVersionWhosePOMHadToWaitIsPlannedAgain`: twelve answers of a POM's fill | below 0.01 s | one POM of 300 bytes | none measurable |
 
 No integration and no end-to-end case, and nothing for another format.
+
+## 713. What a client setup on a host without packages adds (SRF-SETUPHOST-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_EP_005_TheClientSetupNamesAHostThatServesPackages`: fourteen installations, the setup and the guide of one repository each; one row more in `TestR_EP_005_TheFormatListSaysWhereAScreenUploadIsServed` | under 0.1 s | none | none measurable |
+| Integration, `endpoints` | one endpoint more in `TestR_TF_013_TheReadOfARepositoryNamesTheHostItsEndpointBinds`, two reads | 0.1 s [I] | none | none measurable |
+| Web unit, `client-setup.spec.ts`, `repository-content.spec.ts` | five tests of the sentences | 0.6 s | literals | `web` 0.6 s of one worker |
+| Renders | `client-setup-elsewhere` (four states), `guide-elsewhere`, `guide-elsewhere-visitor`, `repository-cargo-elsewhere` (the last on a push that changes Cargo, and in the nightly) | about 5 s each [I] | none, answered in the browser | the legs of `ui-layout` that hold the screens about 10 s |
+
+With 25 formats the same: every format's address is built in one place.

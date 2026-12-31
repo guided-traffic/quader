@@ -30,6 +30,8 @@ func TestR_EP_005_TheFormatListSaysWhereAScreenUploadIsServed(t *testing.T) {
 			Surface: surface, Anonymous: true, Exposure: config.ExposureAll,
 		}
 	}
+	shared := page("ui", "api")
+	shared.Exposure = config.ExposureRules
 	type upload struct {
 		Served bool     `json:"served"`
 		Hosts  []string `json:"hosts"`
@@ -66,6 +68,13 @@ func TestR_EP_005_TheFormatListSaysWhereAScreenUploadIsServed(t *testing.T) {
 		{
 			"no other host takes one", page("ui", "api"),
 			[]config.ResolvedEndpoint{reading},
+			false,
+			upload{false, []string{}},
+			upload{false, []string{}},
+		},
+		{
+			"an endpoint with exposure rules names no other host", shared,
+			[]config.ResolvedEndpoint{clients},
 			false,
 			upload{false, []string{}},
 			upload{false, []string{}},

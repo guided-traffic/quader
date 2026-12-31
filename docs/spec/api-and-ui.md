@@ -2268,6 +2268,11 @@ on:
   a caller without `deploy` on the target gets no publish snippets either.
   A publish snippet names the registry URL of the repository the caller chose (Q-API-180); `publishTarget`
   names the repository that receives the publish.
+- `host` is `null` where the addresses are those of the endpoint asked. Where that one does not serve the format's clients, they lie on the
+  endpoint of the installation that does, and `host` holds its `name`, with `publishLeftOut: true` where the caller may publish and it
+  takes none, and `personalTokens` says whether it accepts a personal access token bound to no endpoint; a `name` of `null` means that
+  none can be named, and the answer has no snippets
+  ([endpoints.md](endpoints.md) R-EP-005, [Q-EP-64020](endpoints.md#q-ep-64020--where-the-pages-host-serves-no-packages-the-client-setup-names-the-first-endpoint-that-does)).
 - A value MUST reach a snippet as something that stands for itself, by where the template writes it:
 
   | Where | How the value is written |
@@ -2491,7 +2496,7 @@ R-ARCH-008, Q-ARCH-235); this page owns the operations (Q-API-175).
 | GET | `/api/v1/formats/{format}/guide?class=&client=` | The guide of a class of a format, without a repository | as `GET /api/v1/formats`: authenticated; anonymous while `publicContent` is true (R-AUTH-037) |
 
 - The answer holds `format`, `class`, `client`, `repository` (`null` for the guide of a format), `registryUrl`,
-  `publishTarget`, `credentials`, `exposureRules`, `snippets` (R-API-070) and `sections` of `{id, topic, title, html}`. The
+  `publishTarget`, `credentials`, `exposureRules`, `host` (as in R-API-030, with no sections where it names no host), `snippets` (R-API-070) and `sections` of `{id, topic, title, html}`. The
   sections are those of the format's guide that are written for the class and the client, in the topic order `what`,
   `configure`, `authenticate`, `install`, `publish`, `maintain`, `audit`, `lockfiles`, `endpoint`, `troubleshooting`; a section
   that renders to nothing is left out, and so are the sections R-API-070 leaves out for a reader who may not publish.
@@ -10088,6 +10093,9 @@ The owner chose the design on 2026-11-20 (W-27, [Q-UI-800](#q-ui-800--set-up-cli
   `placeholder` while a token is to be written into them, R-UI-122); the explanation is the repository's guide (R-API-053) for the
   same client. With a Bastion chosen the snippets are the Bastion's and the page shows no explanation: the guide describes this
   installation, and a sentence says how to read it.
+- Where the clients use another host than the page's ([endpoints.md](endpoints.md) R-EP-005), one sentence above the credential says so:
+  "Clients use packages.example.com: this host serves no packages." Where none can be named the page has that sentence alone, "This host
+  serves no packages. Ask an administrator which host does.", and where no host takes the reader's publish, the step **Publish** says it.
 
 Acceptance criteria:
 

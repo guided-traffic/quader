@@ -24,7 +24,11 @@ const subjectRule = "R-EP-013"
 // literal, new(authz.Subject), a variable declared without a value (the zero
 // subject has no endpoint and so no ceiling) and an assignment to a field of a
 // subject. Passing a subject on, as a parameter, a field, a result or the value
-// of edge.SubjectFrom, is what every package does and is not flagged. Test files
+// of edge.SubjectFrom, is what every package does and is not flagged. Of
+// internal/api/edge itself an exported function that takes an endpoint and
+// returns a subject is flagged: with it any package could decide a request on
+// an endpoint it did not come on. Edge answers such a question itself
+// (Access.ReadableThrough). Test files
 // are not loaded, and neither is the conformance kit (internal/formats/formattest), which is test support.
 func CheckSubjectConstruction(module string, pkgs []*packages.Package) []Violation {
 	var out []Violation
@@ -33,6 +37,9 @@ func CheckSubjectConstruction(module string, pkgs []*packages.Package) []Violati
 		// The conformance kit is test support that happens to live in non-test files so that every format's own
 		// tests can import it: its in-memory Host acts as a caller it is told to be, and check 12 sends one request as
 		// several callers to compare what the format renders for them (R-BAS-013, Q-BAS-72). It serves no request.
+		if p.TypesInfo != nil && r == "internal/api/edge" {
+			out = append(out, subjectsHandedOut(r, p)...)
+		}
 		if p.TypesInfo == nil || under(r, "internal/authz") || under(r, "internal/api/edge") || under(r, "internal/formats/formattest") {
 			continue
 		}
@@ -87,14 +94,55 @@ func CheckSubjectConstruction(module string, pkgs []*packages.Package) []Violati
 	return out
 }
 
+// subjectsHandedOut names the exported functions and methods of internal/api/edge that take an endpoint and return a subject.
+func subjectsHandedOut(r string, p *packages.Package) []Violation {
+	var out []Violation
+	for _, f := range p.Syntax {
+		for _, d := range f.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || !fn.Name.IsExported() {
+				continue
+			}
+			sig, ok := p.TypesInfo.TypeOf(fn.Name).(*types.Signature)
+			if !ok || !holds(sig.Params(), isEndpoint) || !holds(sig.Results(), isSubject) {
+				continue
+			}
+			name := fn.Name.Name
+			if recv := sig.Recv(); recv != nil {
+				name = types.TypeString(recv.Type(), func(*types.Package) string { return "" }) + "." + name
+			}
+			out = append(out, Violation{
+				Rule: subjectRule, From: r + "/" + fileBase(p, f), To: strings.TrimPrefix(name, "*") + " returns an authz.Subject for an endpoint it is given",
+				Detail: "a caller could decide a request on an endpoint it did not come on; answer the question inside internal/api/edge",
+			})
+		}
+	}
+	return out
+}
+
+// holds reports whether one of the variables is of a type is accepts.
+func holds(vars *types.Tuple, is func(types.Type) bool) bool {
+	for v := range vars.Variables() {
+		if is(v.Type()) {
+			return true
+		}
+	}
+	return false
+}
+
+// isEndpoint reports whether t is an endpoint, or a pointer to one: the resolved one of internal/config or the one of internal/httpserver.
+func isEndpoint(t types.Type) bool {
+	return isNamed(t, "/internal/config", "ResolvedEndpoint") || isNamed(t, "/internal/httpserver", "Endpoint")
+}
+
 // isSubject reports whether t is the authz.Subject type itself or a pointer to it.
-func isSubject(t types.Type) bool {
+func isSubject(t types.Type) bool { return isNamed(t, "/internal/authz", "Subject") }
+
+// isNamed reports whether t is the named type of the package whose path ends with pkg, or a pointer to it.
+func isNamed(t types.Type, pkg, name string) bool {
 	if ptr, ok := types.Unalias(t).(*types.Pointer); ok {
 		t = ptr.Elem()
 	}
 	n, ok := types.Unalias(t).(*types.Named)
-	if !ok || n.Obj().Pkg() == nil {
-		return false
-	}
-	return n.Obj().Name() == "Subject" && strings.HasSuffix(n.Obj().Pkg().Path(), "/internal/authz")
+	return ok && n.Obj().Pkg() != nil && n.Obj().Name() == name && strings.HasSuffix(n.Obj().Pkg().Path(), pkg)
 }

@@ -2,7 +2,6 @@ package v1
 
 import (
 	"context"
-	"net/url"
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
@@ -24,8 +23,8 @@ func screenPublishBase(f formats.Format, caps formats.Capabilities, repo qname.R
 
 // screenUpload says whether the endpoint of the request takes a format's upload from the screen, and where it does not, which hosts of
 // this installation do (endpoints.md R-EP-005, Q-EP-25990); nil for a format without one. The endpoint's configuration decides, not
-// what the process's role leaves of it: the pods of role api answer this for a page whose publish another pod serves. A visitor who is
-// not signed in reads no host: one endpoint tells nobody unknown what another serves.
+// what the process's role leaves of it: the pods of role api answer this for a page whose publish another pod serves. Which hosts a
+// caller is told of is toldEndpoints'.
 func (s *Server) screenUpload(ctx context.Context, f formats.Format, caps formats.Capabilities) *gen.FormatScreenUpload {
 	if caps.ScreenPublisher == nil {
 		return nil
@@ -37,15 +36,9 @@ func (s *Server) screenUpload(ctx context.Context, f formats.Format, caps format
 		return out
 	}
 	out.Served = false
-	if SubjectFrom(ctx).Anonymous {
-		return out
-	}
-	for _, e := range s.o.Endpoints.Endpoints {
-		if e.Name == ep.Name() || !takesPublish(e.Surface, e.Exposure, family) {
-			continue
-		}
-		if u, err := url.Parse(e.BaseURL); err == nil && u.Host != "" && !slices.Contains(out.Hosts, u.Host) {
-			out.Hosts = append(out.Hosts, u.Host)
+	for _, e := range s.toldEndpoints(ctx) {
+		if host := endpointHost(e); takesPublish(e.Surface, e.Exposure, family) && !slices.Contains(out.Hosts, host) {
+			out.Hosts = append(out.Hosts, host)
 		}
 	}
 	return out

@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/meta"
 )
@@ -238,6 +239,27 @@ func ClosedToAnonymous(ctx context.Context) bool {
 // auth-required): the endpoint's exposure and the Bastion's distribution apply as for any anonymous request.
 func AnonymousOf(sub authz.Subject) authz.Subject {
 	return authz.Subject{Anonymous: true, Endpoint: sub.Endpoint, CacheFill: sub.CacheFill, ExposureRules: sub.ExposureRules, Bastion: sub.Bastion}
+}
+
+// ReadableThrough filters repository keys to those the subject may read on another endpoint of the installation, whose address an answer
+// names (endpoints.md Q-EP-64020), on the request's index: that endpoint's exposure and its cache-fill policy apply, as SubjectFrom sets
+// them of the request's own. The answer is the keys alone: no caller holds a subject of an endpoint its request did not come on.
+func (a *Access) ReadableThrough(ctx context.Context, e config.ResolvedEndpoint, keys []qname.Repo) ([]qname.Repo, error) {
+	return a.D.ReadableOn(ctx, a.Index(), onEndpoint(a.Subject, e), keys)
+}
+
+// ReadableAnonymouslyThrough is [Access.ReadableThrough] for a caller without a credential: none where that endpoint admits no request
+// without one (R-EP-010).
+func (a *Access) ReadableAnonymouslyThrough(ctx context.Context, e config.ResolvedEndpoint, keys []qname.Repo) ([]qname.Repo, error) {
+	if !e.Anonymous {
+		return nil, nil
+	}
+	return a.D.ReadableOn(ctx, a.Index(), onEndpoint(AnonymousOf(a.Subject), e), keys)
+}
+
+func onEndpoint(sub authz.Subject, e config.ResolvedEndpoint) authz.Subject {
+	sub.Endpoint, sub.CacheFill, sub.ExposureRules = e.Name, e.CacheFill, e.Exposure == config.ExposureRules
+	return sub
 }
 
 // ReadableByCertificate filters repository keys to those a certificate subject on the named endpoint may read, on the request's index:

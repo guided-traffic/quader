@@ -175,11 +175,11 @@ sits next to `FormatDescriptor`. Decisions Q-API-175 to Q-API-179 and Q-API-310.
 |---|---|---|
 | Services | `packageServices()` and `PackageServices.Guides`, else 503 | `PackageServices.Guides`, else 503; the anonymous gate first |
 | Format and client | `guideFormat` and `guideClient`: the repository's format must have a guide and the client must be one of its clients, else `422` | an unknown format is `404`; then as the repository guide, and the class must be one of the format's, else `422` |
-| Addresses | `setupAddress` (shared with the client setup): the endpoint's configured base URL plus the protocol path with the key, else `503` | the same with `formats.GuideRepositoryPlaceholder` for the key |
+| Addresses | `clientsHost`, then `setupAddress` (both shared with the client setup): the configured base URL of the endpoint that serves the format (Q-EP-64020) plus the protocol path with the key, else `503` | the same with `formats.GuideRepositoryPlaceholder` for the key |
 | Caller | `requestHolder`, `publishTarget` (the target and the publish snippets only with `deploy`), `ReadableAnonymously` for `RequiresAuth` | `SubjectFrom(ctx)`: anonymous or not, its endpoint; the publish snippets for a signed-in caller of a class other than remote |
 | Rendering | `renderGuide`: credentials `env`, or `none` for an anonymous caller; the setup snippets of the client through `renderSnippets` into `snippets`; each applicable section in topic order through `formats.ExecuteGuide`, `applyCredentials`, the renderer; a section that says nothing is dropped, and `keepsSection` drops `publish` and `maintain` for a reader who may not publish to the repository; every text and snippet is checked for the shape of a token | the same, without `keepsSection` |
 
-`exposureRules` reads the endpoint the request arrived on (`httpserver.EndpointFrom`, its exposure mode), so the `endpoint` section appears only on an
+`exposureRules` reads the endpoint the addresses name (`clientsHost.endpoint`), so the `endpoint` section appears only on an
 endpoint with rules. The guide renderer is a second `readme.Renderer` with a fixed 256 KiB source bound and no image origins
 ([wire_packages.go](../../internal/app/wire_packages.go), Q-API-178): a guide is the format's own text, which `ui.readme.max_source_bytes` must not cut.
 

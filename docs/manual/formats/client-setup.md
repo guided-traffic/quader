@@ -68,6 +68,8 @@ In CI, store it as a masked variable named `QUADER_TOKEN`; a job whose CI system
 
 **More options** writes a pasted token into the snippets instead. The browser checks its prefix, length and checksum and never sends it to the server.
 
+If the setup says that a token created here is not accepted, ask an administrator for a token for the host it names and paste it under **More options**.
+
 Through a virtual repository a token reads what you may read of its members, and nothing more.
 
 ## Install through a Bastion

@@ -13,22 +13,22 @@ endpoint is another listener of the same processes, or of its own pool. A reques
 | UI base URL | The UI its answers link to | `config.server.base_url` |
 | Hosts | The exact hosts it answers, or one wildcard such as `*.packages.example.com`; any other answers `421 misdirected_request` | The base URL's host |
 | Certificates | Its own pairs, chosen by SNI | The pair of the pods that serve it |
-| Surface | The route families: `ui`, `api`, `ci_exchange`, `scim`, `packages`, `files`; a path of another family answers `404` | `packages` (`ui` is refused) |
+| Surface | The route families: `ui`, `api`, `ci_exchange`, `scim`, `packages`, `files`; any other answers `404` | `packages` (`ui` is refused) |
 | Accepted credentials | Token types, tokens bound to it, anonymous reads | Service-account tokens bound to it |
 | Exposure | `rules`: only what its rules expose; `all`: no ceiling | `rules` |
 | Cache fill | Whether a request may make a remote repository contact its upstream | Off |
 | Rate limit, replica header, concurrency | A class of `server.endpoint_rate_limits`, `X-Quader-Replica`, requests in flight | `external` (200 a second per token, burst 4,000), `never`, 1,024 |
 
 The default endpoint serves every family, accepts every token type unbound and anonymous reads, exposes `all` and fills caches;
-`endpoints.default` tunes it. Without `packages` and `files`, its pages offer no uploads and name the endpoint that does. With a further
-endpoint it answers only the hosts of `config.server.base_url` and `additional_base_urls`; add others, the in-cluster
-Service say, to `endpoints.default.hosts`.
+`endpoints.default` tunes it. Without `packages` and `files`, its pages offer no uploads and name the endpoint clients use; give that
+one `boundTokensOnly: false` and `pat` in `tokenTypes`, or it refuses personal tokens. With a further endpoint it answers only the
+hosts of `config.server.base_url` and `additional_base_urls`; add others (the in-cluster Service) to `endpoints.default.hosts`.
 
 `uiBaseUrl` is the UI's address in a further endpoint's answers; `""` means no page links or browser login.
 
 ## Configure endpoints with the Helm chart
 
-Endpoints are configuration, never created on a screen: up to 16, named `^[a-z][a-z0-9-]{0,19}$`.
+Endpoints are never created on a screen: up to 16, named `^[a-z][a-z0-9-]{0,19}$`.
 
 ```yaml
 endpoints:
@@ -66,7 +66,7 @@ repository that host's `/v2/` is a Docker Engine mirror
 
 ## Client certificates for ClamAV installations
 
-Your company's ClamAV installations can fetch signatures with a client certificate instead of a token while
+ClamAV installations can fetch signatures with a client certificate instead of a token while
 **ClamAV definition updates** is on at Internal or Public ([Upstream registries](../administer/upstream-registries.md#clamavs-definitions)).
 Quader checks the certificate itself, so TLS must end at Quader: an Ingress with passthrough, or a Service of its own.
 
@@ -119,7 +119,7 @@ useless elsewhere.
 In mode `rules` they cap every read; they grant none.
 
 - **Everyone is bound**, administrators included.
-- **Hidden is missing:** unexposed content answers `404`, also at `/files/` and in the API, audited as `deny.exposure`.
+- **Hidden is missing:** unexposed content answers `404`, also at `/files/` and the API, audited as `deny.exposure`.
   [Explain access](../administer/permissions.md#explain-access) calls it missing too; ask on an endpoint without rules.
 - **Read-only:** every write answers `403 endpoint_read_only`.
 - **A virtual repository's members stay unnamed**, except in the configuration and the log (`info`). Quader's
@@ -148,13 +148,13 @@ Changes need a recent sign-in.
 
 ![An endpoint's page: its read-only Helm configuration and its exposure rules](../shots/endpoint-detail.light.webp)
 
-A rule's copy button copies the repository's client address on this endpoint. A name no longer configured but holding rules is
+A rule's copy button copies the repository's address on this endpoint. A name no longer configured but with rules is
 marked **Not configured**.
 
 1. Select **New rule**, or a rule's **Edit**.
 2. Choose the **Repository**, enter a **Name**, and fill in the patterns its format offers.
-3. Watch the **Preview**: it judges a package and its stored versions, or the paths you enter, against the form and the endpoint's other
-   rules, and names the deciding rule.
+3. Watch the **Preview**: it judges a package and its stored versions, or paths, against the form and the other rules, and names the
+   deciding one.
 4. Select **Create rule**, or **Review and save**, which first shows the difference.
 
 On a virtual repository, `nginx` or `library/nginx` covers both only on its Docker Hub member; the preview says where members differ.
@@ -168,14 +168,14 @@ their canonical form, a crate's as published (`0.1.0+zstd.1.5.6`); a range takes
 - A package document lists only exposed versions; a tag on a hidden version disappears, and `latest` moves to the highest exposed release.
 - Every URL uses the endpoint's host.
 - Publishing answers `403 endpoint_read_only`, `npm audit` `501`.
-- Without cache fill a remote serves only what its cache holds, otherwise `403 populate_not_permitted`: fill it through the default endpoint.
+- Without cache fill a remote serves only its cache, otherwise `403 populate_not_permitted`: fill it through the default endpoint.
 - Package times stay real.
 
 ## NuGet through a customer endpoint
 
 - Version lists, registrations and search list only exposed versions; counts and pages follow the filtered list.
-- A hidden version answers `404`, which the client reports as `NU1102`. Dependencies are not filtered: check a dependency's ID in the
-  **Preview** first.
+- A hidden version answers `404`, which the client reports as `NU1102`. Dependencies are not filtered: check their IDs in the **Preview**
+  first.
 - The service index lists no publish resource; a direct push answers `403 endpoint_read_only`.
 - Pre-releases stay hidden unless a rule exposes them, whatever the client asks.
 

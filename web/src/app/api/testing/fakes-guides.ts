@@ -2,7 +2,7 @@ import { Injectable, Provider } from '@angular/core';
 import { Guide, GuideSection, GuidesApi } from '../guides-api';
 import { ApiError } from '../problem';
 import { refOf } from '../repositories-api';
-import { ANSIBLE_REPOSITORIES, FakeClientSetupReads, GENERIC_REPOSITORY, NPM_REPOSITORIES, NUGET_REPOSITORIES, OCI_REPOSITORIES } from './fakes-packages';
+import { ANSIBLE_REPOSITORIES, FakeClientSetupReads, GENERIC_REPOSITORY, NPM_REPOSITORIES, NUGET_REPOSITORIES, OCI_REPOSITORIES, onHost } from './fakes-packages';
 
 /*
  * The in-memory fake of the guide operations (R-UI-047 component tier). Its sections have the ids,
@@ -31,7 +31,18 @@ export class FakeGuidesApi extends GuidesApi {
   exposureRules = false;
   private readonly setup = new FakeClientSetupReads();
 
+  /** The host the answers name in place of the page's own (R-EP-005); without one the guide has no sections. */
+  host: Guide['host'] = null;
+
   override async repository(key: string, client: string): Promise<Guide> {
+    return this.there(await this.ofRepository(key, client));
+  }
+
+  private there(guide: Guide): Guide {
+    return this.host?.name === null ? { ...onHost(guide, this.host), sections: [] } : onHost(guide, this.host);
+  }
+
+  private async ofRepository(key: string, client: string): Promise<Guide> {
     this.calls.push({ repository: key, client });
     this.fail();
     if (key === refOf(GENERIC_REPOSITORY)) return this.buildGeneric(key, client);
@@ -55,6 +66,7 @@ export class FakeGuidesApi extends GuidesApi {
       publishTarget: this.anonymous ? null : setup.publishTarget,
       credentials,
       exposureRules: this.exposureRules,
+      host: null,
       snippets: setup.snippets,
       sections: [
         section(`${format}.${cls}.what`, 'what', `What a ${cls} repository is`, `<p>A ${cls} repository.</p>`),
@@ -67,9 +79,9 @@ export class FakeGuidesApi extends GuidesApi {
   override async format(format: string, cls: string, client: string): Promise<Guide> {
     this.calls.push({ format, cls, client });
     this.fail();
-    if (format === 'generic' && cls === 'local') return this.buildGeneric(null, client);
+    if (format === 'generic' && cls === 'local') return this.there(await this.buildGeneric(null, client));
     if (format !== 'npm') throw new ApiError(404, { code: 'not_found', detail: 'no such format' }, null);
-    return this.build(null, cls as Guide['class'], client);
+    return this.there(await this.build(null, cls as Guide['class'], client));
   }
 
   private fail(): void {
@@ -120,6 +132,7 @@ export class FakeGuidesApi extends GuidesApi {
       publishTarget: key && setup.publishTarget && !this.anonymous ? setup.publishTarget : null,
       credentials,
       exposureRules: this.exposureRules,
+      host: null,
       snippets,
       sections,
     };
@@ -160,6 +173,7 @@ export class FakeGuidesApi extends GuidesApi {
       publishTarget: key && setup.publishTarget && !this.anonymous ? setup.publishTarget : null,
       credentials,
       exposureRules: this.exposureRules,
+      host: null,
       snippets,
       sections,
     };

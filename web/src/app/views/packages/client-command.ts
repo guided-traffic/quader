@@ -8,6 +8,8 @@ import type { ClientSetupQuery, ClientSnippet } from '../../api/packages-api';
 import { CommandReads } from './command-reads';
 import { installFormLabel } from '../../features/setup/clients';
 import { Destination } from './destinations';
+import { Sentence } from '../../shared/sentence';
+import { clientsElsewhere, publishNowhere } from '../setup/clients-elsewhere';
 
 /** What one command of a panel asks `client-setup` (R-API-030): the panel's command and its button's read ahead ask the same. */
 export interface CommandRead {
@@ -87,7 +89,7 @@ export const COLLAPSE_AFTER_LINES = 3;
  */
 @Component({
   selector: 'quader-client-command',
-  imports: [AddressField, CodeWindow, ErrorNotice, Skeleton],
+  imports: [AddressField, CodeWindow, ErrorNotice, Sentence, Skeleton],
   template: `
     @if (failure(); as f) {
       <quader-error-notice [error]="f" (retry)="failure.retry()" />
@@ -147,9 +149,12 @@ export const COLLAPSE_AFTER_LINES = 3;
         </button>
       }
     }
+    @if (hostSentence(); as sentence) {
+      <p class="command-host" data-testid="command-host"><quader-sentence [text]="sentence" /></p>
+    }
   `,
   styleUrl: './client-command.scss',
-  host: { class: 'client-command' },
+  host: { class: 'client-command', '[class.with-sentence]': 'hostSentence() !== null' },
 })
 export class ClientCommand {
   private readonly commands = inject(CommandReads);
@@ -191,6 +196,8 @@ export class ClientCommand {
    * `address` of `client-setup`); null: this installation.
    */
   readonly destination = input<Destination | null>(null);
+  /** The command holds no address (Cargo's `cargo publish --registry <name>`): the host the clients use is said under it. */
+  readonly namesHost = input(false);
   /** What the command is asked by is still read (a list's row's version, R-UI-269): the bar stands where the command will. */
   readonly pending = input(false);
   /** The accessible name of the one-line field; the menu names the client in it. */
@@ -265,6 +272,17 @@ export class ClientCommand {
    * inside the window (R-UI-215). The height follows it with the animation of the style guide.
    */
   protected readonly shownLines = computed(() => (this.collapsible() && !this.expanded() ? COLLAPSE_AFTER_LINES : null));
+  /**
+   * What stands in the place of a command no host takes or none can be named for (R-EP-005, Q-EP-64020); and under a command that names
+   * no address itself (`namesHost`), the host its client uses where that is not the page's.
+   */
+  protected readonly hostSentence = computed(() => {
+    if (this.waiting() || this.failure()) return null;
+    const setup = this.shown();
+    const host = setup?.host;
+    if (this.tab() === 'publish' && host?.publishLeftOut) return publishNowhere(host);
+    return host?.name === null || this.namesHost() ? clientsElsewhere(host, setup?.username === null) : null;
+  });
   /** The command's failure, kept while its notice reads it again (R-UI-216). */
   protected readonly failure = failureOf(this.answer);
   /** A command of one line is shown as one copyable field (Q-UI-320); a longer one is the snippet's window (Q-UI-801). */

@@ -119,6 +119,33 @@ func setupServerAs(t *testing.T, baseURL string, deploy bool, authn func(*http.R
 // setupServerWith is setupServerAs with a change to the services before the server is built.
 func setupServerWith(t *testing.T, baseURL string, deploy bool, authn func(*http.Request) (httpcaller.Principal, error), change func(*PackageServices)) http.Handler {
 	t.Helper()
+	router := setupRouter(t, deploy, func(o *Options) {
+		if change != nil {
+			change(&o.Packages)
+		}
+	})
+	res, err := httpserver.NewResolver(nil, baseURL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain := httpserver.Chain{Router: router, Resolver: res, Authenticate: httpcaller.Stage(authn), Replica: "r", ReplicaHeader: httpserver.ReplicaAuthenticated}
+	return chain.Handler()
+}
+
+// setupServerOn is the same server behind the chain of an endpoint, for a caller who may deploy.
+func setupServerOn(t *testing.T, ep *httpserver.Endpoint, authn func(*http.Request) (httpcaller.Principal, error), change func(*Options)) http.Handler {
+	t.Helper()
+	res, err := httpserver.NewResolver(nil, ep.BaseURL(), nil, httpserver.ForEndpoint(ep))
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain := httpserver.Chain{Router: setupRouter(t, true, change), Endpoint: ep, Resolver: res, Authenticate: httpcaller.Stage(authn)}
+	return chain.Handler()
+}
+
+// setupRouter registers the API over the repositories the client setup is asked for.
+func setupRouter(t *testing.T, deploy bool, change func(*Options)) *httpserver.Router {
+	t.Helper()
 	guides, err := readme.New(readme.Options{MaxSourceBytes: 256 << 10})
 	if err != nil {
 		t.Fatal(err)
@@ -141,21 +168,15 @@ func setupServerWith(t *testing.T, baseURL string, deploy bool, authn func(*http
 		View: &view.Service{}, Decider: packagesDecider{deploy: deploy}, Scoper: packagesScoper{}, Reader: repos, Guides: guides,
 		TokenEnvVar: "MY_TOKEN", TokenTTL: 36 * 3600 * 1e9,
 	}
-	if change != nil {
-		change(&services)
-	}
-	router := httpserver.NewClientRouter()
-	New(Options{
+	o := Options{
 		Document: doc, Identity: Identity{Replica: "r", Role: "web"}, Ready: func() bool { return true },
 		Access: allowAll{}, Replicas: fakeReplicas{}, Facts: fakeFacts{},
 		Packages: services,
-	}).Register(router)
-	res, err := httpserver.NewResolver(nil, baseURL, nil)
-	if err != nil {
-		t.Fatal(err)
 	}
-	chain := httpserver.Chain{Router: router, Resolver: res, Authenticate: httpcaller.Stage(authn), Replica: "r", ReplicaHeader: httpserver.ReplicaAuthenticated}
-	return chain.Handler()
+	change(&o)
+	router := httpserver.NewClientRouter()
+	New(o).Register(router)
+	return router
 }
 
 func get(h http.Handler, path string) *httptest.ResponseRecorder {

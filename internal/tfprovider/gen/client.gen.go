@@ -3721,9 +3721,10 @@ type Repository struct {
 	// project off the Bastion's list, delete the choices.
 	Bastions *RepositoryBastions `json:"bastions,omitempty"`
 
-	// BoundHost The host the endpoint of the request binds to the repository (`endpoints.<name>.hostRoots`), with the port of the
-	// endpoint's base URL when it has one: where a client that reads a registry at the root of a host (Terraform, OpenTofu)
-	// finds it. Only the read of one repository carries it, and only when a host is bound (formats/terraform.md R-TF-013).
+	// BoundHost The host the clients' endpoint binds to the repository (`endpoints.<name>.hostRoots`), with the port of the endpoint's
+	// base URL when it has one: where a client that reads a registry at the root of a host (Terraform, OpenTofu) finds it. The
+	// clients' endpoint is the one of the request, or the one the client setup names in its place (endpoints.md R-EP-005). Only
+	// the read of one repository carries it, and only when a host is bound (formats/terraform.md R-TF-013).
 	BoundHost *string `json:"boundHost,omitempty"`
 
 	// Class Fixed at creation.
@@ -3971,7 +3972,7 @@ type RepositoryConsumerView struct {
 	// project off the Bastion's list, delete the choices.
 	Bastions RepositoryBastions `json:"bastions"`
 
-	// BoundHost The host the endpoint of the request binds to the repository, as in Repository; absent when none is bound.
+	// BoundHost The host the clients' endpoint binds to the repository, as in Repository; absent when none is bound.
 	BoundHost   *string                     `json:"boundHost,omitempty"`
 	Class       RepositoryConsumerViewClass `json:"class"`
 	Description string                      `json:"description"`

@@ -1782,17 +1782,36 @@ export function marksOf(id: string, content: string): ClientSnippet['marks'] {
     .sort((a, b) => content.indexOf(a.text) - content.indexOf(b.text));
 }
 
-/** Every snippet of a fake answer gets the language and the marks the server sends. */
-export function finishSetup(answer: RawSetup): ClientSetup {
+/** Every snippet of a fake answer gets the language and the marks the server sends, and the answer its caller's name. */
+export function finishSetup(answer: RawSetup, visitor = false): ClientSetup {
   return {
     ...answer,
+    username: visitor ? null : 'alice',
+    host: null,
     snippets: answer.snippets.map((sn) => ({ ...sn, language: SNIPPET_LANGUAGES[sn.id] ?? sn.language, marks: marksOf(sn.id, sn.content) })),
   };
 }
 
 /** A snippet and an answer as the builders below write them; `finishSetup` adds what the server derives. */
 type RawSnippet = Omit<ClientSnippet, 'marks'>;
-type RawSetup = Omit<ClientSetup, 'snippets'> & { snippets: RawSnippet[] };
+type RawSetup = Omit<ClientSetup, 'snippets' | 'host' | 'username'> & { snippets: RawSnippet[] };
+
+/**
+ * A setup or a guide as a page's endpoint without the clients' surface answers it (R-EP-005): the addresses on the host named, or no
+ * address, no target and no snippet where none is; without the publish snippets where no host takes a publish.
+ */
+export function onHost<T extends Pick<ClientSetup, 'host' | 'registryUrl' | 'publishTarget' | 'snippets'>>(answer: T, host: ClientSetup['host']): T {
+  if (host === null) return answer;
+  const name = host.name;
+  if (name === null) return { ...answer, host, registryUrl: '', publishTarget: null, snippets: [] };
+  const there = (text: string): string => text.replaceAll(new URL(BASE).host, name);
+  return {
+    ...answer,
+    host,
+    registryUrl: there(answer.registryUrl),
+    snippets: answer.snippets.filter((s) => !host.publishLeftOut || s.tab !== 'publish').map((s) => ({ ...s, content: there(s.content) })),
+  };
+}
 
 /** Single-quotes a value for a shell unless it is plain (R-API-030). */
 export function shellQuote(value: string): string {
@@ -1818,6 +1837,10 @@ export class FakeClientSetupReads extends ClientSetupReads {
    * command of signatures.md R-SIG-052 (R-SIG-055, Q-SIG-71). `null`: no identity is current, and the tab is not answered.
    */
   signingIdentity: string | null = null;
+  /** The host the answers name in place of the page's own, but a Bastion's (R-EP-005). */
+  host: ClientSetup['host'] = null;
+  /** The caller is not signed in, whatever credentials the snippets hold. */
+  visitor = false;
 
   override async get(repository: string, query: ClientSetupQuery): Promise<ClientSetup> {
     this.calls.push({ repository, query });
@@ -1832,7 +1855,7 @@ export class FakeClientSetupReads extends ClientSetupReads {
       if (query.client === 'npm') raw.snippets.push({ id: 'npm.verify.signatures', tab: 'verify', fileName: null, language: 'shell', content: 'npm audit signatures\n' });
       raw.snippets.push(verifySnippet(repository, query, this.signingIdentity));
     }
-    return finishSetup(raw);
+    return onHost(finishSetup(raw, this.visitor), query.bastion ? null : this.host);
   }
 
   /**
@@ -1955,7 +1978,6 @@ export class FakeClientSetupReads extends ClientSetupReads {
       credentials,
       registryUrl,
       endpointPath,
-      username: credentials === 'none' ? null : 'alice',
       publishTarget: target,
       tokenTtlSeconds: this.ttl,
       snippets,
@@ -1977,7 +1999,6 @@ function cargoSetup(repository: string, query: ClientSetupQuery, ttl: number, ba
     credentials: query.credentials ?? 'placeholder',
     registryUrl,
     endpointPath: registryUrl.replace(/^https?:/, ''),
-    username: null,
     publishTarget: repository,
     tokenTtlSeconds: ttl,
     snippets: [{ id: 'cargo.publish', tab: 'publish', fileName: null, language: 'shell', content: `cargo publish --registry ${name}\n` }],
@@ -1997,7 +2018,6 @@ function dartSetup(repository: string, query: ClientSetupQuery, ttl: number, bas
     credentials: query.credentials ?? 'placeholder',
     registryUrl,
     endpointPath: registryUrl.replace(/^https?:/, ''),
-    username: null,
     publishTarget: repository,
     tokenTtlSeconds: ttl,
     snippets: [
@@ -2023,7 +2043,6 @@ function gemSetup(repository: string, query: ClientSetupQuery, ttl: number, base
     credentials,
     registryUrl,
     endpointPath: registryUrl.replace(/^https?:/, ''),
-    username: null,
     publishTarget: repository,
     tokenTtlSeconds: ttl,
     snippets: [
@@ -2048,7 +2067,6 @@ function mixSetup(repository: string, query: ClientSetupQuery, ttl: number, base
     credentials,
     registryUrl,
     endpointPath: registryUrl.replace(/^https?:/, ''),
-    username: null,
     publishTarget: repository,
     tokenTtlSeconds: ttl,
     snippets: [{ id: 'mix.publish', tab: 'publish', fileName: null, language: 'shell', content: `${key}HEX_API_URL=${registryUrl}api mix hex.publish\n` }],
@@ -2072,7 +2090,6 @@ function vsxSetup(repository: string, query: ClientSetupQuery, ttl: number, base
     credentials,
     registryUrl,
     endpointPath: registryUrl.replace(/^https?:/, ''),
-    username: null,
     publishTarget: noTarget ? null : repository.replace(/-all$/, '-own'),
     tokenTtlSeconds: ttl,
     snippets:
@@ -2186,7 +2203,6 @@ function nugetSetup(repo: Repository, query: ClientSetupQuery, mayPublish: boole
       credentials,
       registryUrl,
       endpointPath: `${registryUrl}v2`.replace(/^https?:/, ''),
-      username: credentials === 'none' ? null : 'alice',
       publishTarget: target,
       tokenTtlSeconds: ttl,
       snippets,
@@ -2290,7 +2306,6 @@ function nugetSetup(repo: Repository, query: ClientSetupQuery, mayPublish: boole
     credentials,
     registryUrl,
     endpointPath: source.replace(/^https?:/, ''),
-    username: credentials === 'none' ? null : 'alice',
     publishTarget: target,
     tokenTtlSeconds: ttl,
     snippets,
@@ -2385,7 +2400,6 @@ function ansibleSetup(repo: Repository, query: ClientSetupQuery, mayPublish: boo
     credentials,
     registryUrl,
     endpointPath: registryUrl.replace(/^https?:/, ''),
-    username: credentials === 'none' ? null : 'alice',
     publishTarget: target,
     tokenTtlSeconds: ttl,
     snippets,
@@ -2446,7 +2460,6 @@ function ociSetup(repo: Repository, query: ClientSetupQuery, mayPublish: boolean
     credentials,
     registryUrl,
     endpointPath: registryUrl.replace(/^https?:/, ''),
-    username: credentials === 'none' ? null : 'alice',
     publishTarget: target,
     tokenTtlSeconds: ttl,
     snippets,
@@ -2559,7 +2572,6 @@ function curlSetup(repository: string, query: ClientSetupQuery, mayPublish: bool
     credentials,
     registryUrl,
     endpointPath: registryUrl.replace(/^https?:/, ''),
-    username: credentials === 'none' ? null : 'alice',
     publishTarget: mayPublish ? repository : null,
     tokenTtlSeconds: ttl,
     snippets,

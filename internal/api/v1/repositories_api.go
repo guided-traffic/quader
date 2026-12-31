@@ -147,8 +147,8 @@ type repositoryRep struct {
 	// TermsConfirmation is who confirmed the terms of the provider of a remote's upstream (R-REPO-062, Q-REPO-121420); the read of one
 	// repository and the answer of its save carry it (termsConfirmation).
 	TermsConfirmation *gen.RepositoryTermsConfirmation `json:"termsConfirmation,omitempty"`
-	// BoundHost is the host the endpoint of the request binds to the repository (endpoints.<name>.hostRoots), with the port of the
-	// endpoint's base URL when it has one; only the read of one repository carries it, and only when a host is bound
+	// BoundHost is the host the clients' endpoint (clientsHost) binds to the repository (endpoints.<name>.hostRoots), with the port of
+	// the endpoint's base URL when it has one; only the read of one repository carries it, and only when a host is bound
 	// (formats/terraform.md R-TF-013, Q-REPO-533).
 	BoundHost string `json:"boundHost,omitempty"`
 }
@@ -313,7 +313,7 @@ func consumerRep(base string, st repository.Stored) repository.ConsumerView {
 }
 
 // consumerViewRep is the read of one repository by a caller who may not read its configuration: the view, the path of its icon and the
-// host the endpoint of the request binds to it (repositoryRep.BoundHost).
+// host the clients' endpoint binds to it (repositoryRep.BoundHost).
 type consumerViewRep struct {
 	repository.ConsumerView
 	AvatarURL *string `json:"avatarUrl"`
@@ -1262,8 +1262,11 @@ func (s *Server) GetRepository(w http.ResponseWriter, r *http.Request, projectKe
 	if cfg {
 		check = s.credentialCheck(st)
 	}
-	// The host is the endpoint's, not the repository's: the same repository may be bound on one endpoint and not on another.
-	bound := httpserver.BoundHost(ctx, key)
+	// The host is the clients' endpoint's, not the repository's: the same repository may be bound on one endpoint and not on another.
+	bound := ""
+	if f, ok := formats.Lookup(st.Repository.Format); ok {
+		bound = s.boundHost(ctx, s.clientsHost(ctx, f, key), key)
+	}
 	terms := termsConfirmation(st, cfg, internalCaller(ctx))
 	tag := withConfirmer(repositoryETag(st, view, check, bound, icon), terms)
 	if NotModified(w, r, tag) {

@@ -20072,14 +20072,15 @@ type ClientSetup struct {
 	Client      string                 `json:"client"`
 	Credentials ClientSetupCredentials `json:"credentials"`
 
-	// EndpointPath `registryUrl` without its scheme (`//host/path/`), the key npm matches credentials by.
-	EndpointPath string `json:"endpointPath"`
-	Format       string `json:"format"`
+	// EndpointPath `registryUrl` without its scheme (`//host/path/`), the key npm matches credentials by; `""` with it.
+	EndpointPath string       `json:"endpointPath"`
+	Format       string       `json:"format"`
+	Host         *ClientsHost `json:"host"`
 
-	// PublishTarget The qualified name `<project>/<key>` of the repository a publish goes to; null when the caller may not publish or a virtual repository has no deployment target.
+	// PublishTarget The qualified name `<project>/<key>` of the repository a publish goes to; null when the caller may not publish or a virtual repository has no deployment target. `host` says whether a host takes it.
 	PublishTarget *string `json:"publishTarget"`
 
-	// RegistryUrl The package-manager endpoint URL of INV-6, absolute, with its trailing slash.
+	// RegistryUrl The package-manager endpoint URL of INV-6, absolute, with its trailing slash; `""` where `host` names no host.
 	RegistryUrl string `json:"registryUrl"`
 	Repository  string `json:"repository"`
 
@@ -20132,6 +20133,22 @@ type ClientSnippetLanguage string
 
 // ClientSnippetTab defines model for ClientSnippet.Tab.
 type ClientSnippetTab string
+
+// ClientsHost The host the addresses of a client setup or a guide name in place of the endpoint of the request, which does not serve the
+// format's clients (endpoints.md R-EP-005, Q-EP-64020). Null where the addresses are that endpoint's own, and for a Bastion.
+type ClientsHost struct {
+	// Name The host, with its port where its base URL names one. Null where the installation has none that serves this repository, and
+	// for a caller who may not be told of it: one who is not signed in, who asks on an endpoint with exposure rules or with a
+	// client certificate alone, or whose token is bound to other endpoints. The answer then holds no snippets.
+	Name *string `json:"name"`
+
+	// PersonalTokens The host named accepts a personal access token bound to no endpoint, as a reader creates one for himself. False: an
+	// administrator issues a token for that host. True where no host is named.
+	PersonalTokens bool `json:"personalTokens"`
+
+	// PublishLeftOut The caller may publish with this client, but no host of the installation takes a publish, so the answer holds no publish snippets.
+	PublishLeftOut bool `json:"publishLeftOut"`
+}
 
 // CodeTokenRequest The access token request of RFC 6749 section 4.1.3 with the `code_verifier` of RFC 7636 (R-AUTH-036).
 type CodeTokenRequest struct {
@@ -22720,14 +22737,15 @@ type Guide struct {
 	// Credentials How the snippets reference the credential; `none` for an anonymous caller.
 	Credentials GuideCredentials `json:"credentials"`
 
-	// ExposureRules The endpoint of the request serves under exposure rules (endpoints.md R-EP-012).
-	ExposureRules bool   `json:"exposureRules"`
-	Format        string `json:"format"`
+	// ExposureRules The endpoint the addresses name serves under exposure rules (endpoints.md R-EP-012).
+	ExposureRules bool         `json:"exposureRules"`
+	Format        string       `json:"format"`
+	Host          *ClientsHost `json:"host"`
 
-	// PublishTarget The qualified name `<project>/<key>` of the repository a publish through this one reaches, when the caller may deploy there; null otherwise.
+	// PublishTarget The qualified name `<project>/<key>` of the repository a publish through this one reaches, when the caller may deploy there and a host takes it; null otherwise.
 	PublishTarget *string `json:"publishTarget"`
 
-	// RegistryUrl The address the snippets use, with its trailing slash; `<repository>` stands for the key in the guide of a format.
+	// RegistryUrl The address the snippets use, with its trailing slash; `<repository>` stands for the key in the guide of a format; `""` where `host` names no host.
 	RegistryUrl string `json:"registryUrl"`
 
 	// Repository The repository the guide is for; null for the guide of a format.
@@ -28817,9 +28835,10 @@ type Repository struct {
 	// project off the Bastion's list, delete the choices.
 	Bastions *RepositoryBastions `json:"bastions,omitempty"`
 
-	// BoundHost The host the endpoint of the request binds to the repository (`endpoints.<name>.hostRoots`), with the port of the
-	// endpoint's base URL when it has one: where a client that reads a registry at the root of a host (Terraform, OpenTofu)
-	// finds it. Only the read of one repository carries it, and only when a host is bound (formats/terraform.md R-TF-013).
+	// BoundHost The host the clients' endpoint binds to the repository (`endpoints.<name>.hostRoots`), with the port of the endpoint's
+	// base URL when it has one: where a client that reads a registry at the root of a host (Terraform, OpenTofu) finds it. The
+	// clients' endpoint is the one of the request, or the one the client setup names in its place (endpoints.md R-EP-005). Only
+	// the read of one repository carries it, and only when a host is bound (formats/terraform.md R-TF-013).
 	BoundHost *string `json:"boundHost,omitempty"`
 
 	// Class Fixed at creation.
@@ -29217,7 +29236,7 @@ type RepositoryConsumerView struct {
 	// project off the Bastion's list, delete the choices.
 	Bastions RepositoryBastions `json:"bastions"`
 
-	// BoundHost The host the endpoint of the request binds to the repository, as in Repository; absent when none is bound.
+	// BoundHost The host the clients' endpoint binds to the repository, as in Repository; absent when none is bound.
 	BoundHost   *string                     `json:"boundHost,omitempty"`
 	Class       RepositoryConsumerViewClass `json:"class"`
 	Description string                      `json:"description"`

@@ -205,6 +205,7 @@ import { runningJob } from './job-units';
 import { disclosureCountTip, figureTip, headerCountTip, tabCountTip } from './number-tips';
 import { debUpload } from './deb-upload';
 import { uploadElsewhere } from './upload-hosts';
+import { clientsElsewhere } from './clients-elsewhere';
 import { brokenDeb, debRefused, debRelationLookups, debScripts, debScriptStates, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
 import { managePanels } from './manage-panels';
 import { nugetReindex } from './nuget-reindex';
@@ -7494,6 +7495,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-settings-hex', path: `${O}/repositories/${hexRepos.local}/settings`, kinds: ['admin'], walk: hexSigningKey, de: true },
   { id: 'repository-pub-virtual', path: `${O}/repositories/${pubRepos.virtual}`, kinds: ['power'], de: true },
   { id: 'repository-pub-upload', path: `${O}/repositories/${pubRepos.local}`, kinds: ['power'], walk: pubUploadWalk, de: true },
+  // The publish line on a host that serves no packages: the host cargo uses, and that no host takes a publish (endpoints.md Q-EP-64020).
+  { id: 'repository-cargo-elsewhere', path: `${O}/repositories/${cargoRepos.local}`, kinds: ['power'], walk: clientsElsewhere('command-host', ['host', 'read-only']), de: true },
   // The virtual repository's, whose publish goes to its deploy target.
   { id: 'repository-cargo-virtual', path: `${O}/repositories/${cargoRepos.virtual}`, kinds: ['power'], de: true },
   // Composer's Upload package (formats/composer.md R-COMPOSER-009, R-COMPOSER-025): the package read from the archive's composer.json, the
@@ -8515,6 +8518,9 @@ export const screens: readonly Screen[] = [
   { id: 'security-signature-refusals', path: '/ui/security/signatures', kinds: auditors, walk: refusalsWalk, de: true },
   // Set up client of a repository (R-UI-120): every format and class of the seed, the long keys, and a public repository signed out.
   { id: 'setup-npm-local', path: `${P}/repositories/npm-internal/setup`, kinds: all, walk: setupVerify },
+  // Opened on a host that serves no packages (endpoints.md Q-EP-64020): the clients' host, a read-only one, one that
+  // takes no token a reader creates, none that can be named.
+  { id: 'client-setup-elsewhere', path: `${P}/repositories/npm-internal/setup`, kinds: ['power'], walk: clientsElsewhere('setup-host', ['host', 'read-only', 'no-token', 'nowhere']), de: true },
   { id: 'setup-npm-remote', path: `${P}/repositories/npmjs/setup`, kinds: all },
   { id: 'setup-npm-virtual', path: `${P}/repositories/npm/setup`, kinds: all, walk: setupWalk, de: true },
   // The snippets of a Bastion (R-BAS-007, R-UI-121, R-UI-123): no Publish step, the banner, no explanation. The seed's registration is
@@ -8673,6 +8679,9 @@ export const screens: readonly Screen[] = [
   { id: 'guides-format-vsx', path: '/ui/guides/vsx', kinds: ['plain'], de: true },
   { id: 'guides-format-anonymous', path: '/ui/guides/ansible', kinds: ['anonymous'], expected: noSession },
   { id: 'guides-class', path: '/ui/guides/npm/local', kinds: ['plain', 'power'], walk: explained },
+  // The same on a host that serves no packages (endpoints.md Q-EP-64020).
+  { id: 'guide-elsewhere', path: '/ui/guides/npm/local', kinds: ['plain'], walk: clientsElsewhere('setup-host', ['host', 'nowhere']), de: true },
+  { id: 'guide-elsewhere-visitor', path: '/ui/guides/npm/local', kinds: ['anonymous'], walk: clientsElsewhere('setup-host', ['nowhere']), expected: noSession, de: true },
   // The guide of a class whose members are of every format: a generic virtual repository (R-GENERIC-010).
   { id: 'guides-class-generic-virtual', path: '/ui/guides/generic/virtual', kinds: ['plain'], walk: explained },
   // The guide of a class whose snippets are XML files: the address reads <project>/<repository> as written, one mark (Q-UI-2182).

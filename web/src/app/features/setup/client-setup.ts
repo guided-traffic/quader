@@ -34,6 +34,8 @@ import { Destination, bastionDestinations, destinationLabel, mainDestinationLabe
 import { SnippetText, clientLabel, snippetText } from './clients';
 import { SetupFlowArt } from './setup-flow-art';
 import { SetupSteps } from '../../views/setup/setup-steps';
+import { clientsElsewhere, noTokenHere, publishNowhere } from '../../views/setup/clients-elsewhere';
+import { Sentence } from '../../shared/sentence';
 import { checkTokenShape, TokenShape } from './token-shape';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
@@ -123,6 +125,7 @@ const HOST_ROOT_FORMATS: ReadonlySet<string> = new Set(['terraform', 'ollama']);
     SetupSteps,
     SetupFlowArt,
     GuideView,
+    Sentence,
     Help,
     Tooltip,
   ],
@@ -385,6 +388,16 @@ export class ClientSetupPage {
       params.ref !== null ? this.guidesApi.repository(params.ref, params.client) : this.guidesApi.format(params.format, params.cls, params.client),
   });
   protected readonly guide = computed(() => valueOf(this.guideAnswer));
+  /** The host the addresses name in place of the page's own, which does not serve the clients (R-EP-005, Q-EP-64020); null: the page's. */
+  private readonly clientsHost = computed(() => (this.ref() ? this.setup()?.host : this.guide()?.host) ?? null);
+  /** The sentence above the snippets where the clients use another host than the page's, or none the reader may be told of. */
+  protected readonly hostSentence = computed(() => clientsElsewhere(this.clientsHost(), this.anonymous()));
+  /** No host can be named: the page has no address, no snippet and nothing a token would open. */
+  protected readonly hostUnknown = computed(() => this.clientsHost()?.name === null);
+  /** The sentence in the place of the button that creates a token, where the clients' host takes none a reader creates. */
+  protected readonly tokenSentence = computed(() => noTokenHere(this.clientsHost()));
+  /** The sentence of the step Publish where no host takes the publish the reader may make. */
+  protected readonly publishSentence = computed(() => publishNowhere(this.clientsHost()));
   /**
    * The failure of the page's reads, kept while its notice reads them again (R-UI-216): the repository, the snippets, the guide, the
    * formats. Its Retry reads each that failed, and the anchors' titles and the server's address with them, so the page that comes back
@@ -455,7 +468,8 @@ export class ClientSetupPage {
     };
   });
   protected readonly needsToken = computed(() => !this.anonymous() && this.mode() === 'paste' && this.pastedToken() === null);
-  protected readonly publishTarget = computed(() => this.setup()?.publishTarget ?? null);
+  /** Where a publish goes; none where no host takes it. */
+  protected readonly publishTarget = computed(() => (this.publishSentence() === null ? (this.setup()?.publishTarget ?? null) : null));
   protected readonly canReadConfig = computed(() => this.session.has('repositories:read-config'));
   /**
    * Publish is a step for who may publish (R-UI-123): the answer holds publish snippets only then (R-API-030). A virtual
@@ -465,7 +479,8 @@ export class ClientSetupPage {
   protected readonly offerPublish = computed(
     () =>
       this.byStep().publish.length > 0 ||
-      (this.ref() !== null && this.activeClass() === 'virtual' && !(this.vsx() && this.activeClient() !== 'ovsx') && this.canReadConfig() && this.activeBastion() === null && this.setup() !== undefined),
+      this.publishSentence() !== null ||
+      (this.setup()?.publishTarget === null && this.ref() !== null && this.activeClass() === 'virtual' && !(this.vsx() && this.activeClient() !== 'ovsx') && this.canReadConfig() && this.activeBastion() === null),
   );
   protected readonly settingsLink = computed(() => {
     const link = this.repositoryLink();

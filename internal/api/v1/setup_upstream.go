@@ -42,12 +42,12 @@ func presetOn(r repository.Repository) bool {
 
 // setupUpstreamOn reads the preset repositories of the format that are on and that the snippets' client may read: the reader when the
 // snippets send the reader's credential (the repository requires one and the snippets are not without one), an anonymous caller of the
-// same endpoint otherwise. Nil for a format whose text names none, for a Bastion, without a decision point, and when a read fails: the
+// clients' endpoint otherwise. Nil for a format whose text names none, for a Bastion, without a decision point, and when a read fails: the
 // snippets then point no client at a preset.
-func setupUpstreamOn(ctx context.Context, reader repository.Reader, acc *edge.Access, format string,
+func setupUpstreamOn(ctx context.Context, reader repository.Reader, acc *edge.Access, host clientsHost, format string,
 	bastion, requiresAuth, withoutCredential bool, templates []formats.SetupTemplate, guide []formats.GuideSection,
 ) map[string]bool {
-	if bastion || reader == nil || acc == nil || !readsUpstreamOn(templates, guide) {
+	if bastion || host.none || reader == nil || acc == nil || !readsUpstreamOn(templates, guide) {
 		return nil
 	}
 	all, err := reader.ListProject(ctx, wellknown.ProjectKey)
@@ -63,11 +63,11 @@ func setupUpstreamOn(ctx context.Context, reader repository.Reader, acc *edge.Ac
 	if len(on) == 0 {
 		return nil
 	}
-	readable := acc.ReadableAnonymously
+	readable := host.readableAnonymously
 	if requiresAuth && !withoutCredential {
-		readable = acc.Readable
+		readable = host.readable
 	}
-	keys, err := readable(ctx, on)
+	keys, err := readable(ctx, acc, on)
 	if err != nil || len(keys) == 0 {
 		return nil
 	}

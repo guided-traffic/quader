@@ -314,6 +314,16 @@ func BoundHost(ctx context.Context, repo qname.Repo) string {
 	return EndpointFrom(ctx).BoundHost(repo)
 }
 
+// BoundHostOf is [Endpoint.BoundHost] of an endpoint of the installation as the configuration resolves it, for an answer that names
+// another endpoint than the request's own (endpoints.md Q-EP-64020). additional are the default endpoint's further base URLs.
+func BoundHostOf(cfg config.ResolvedEndpoint, additional []string, repo qname.Repo) string {
+	e, err := NewEndpoint(cfg, additional)
+	if err != nil {
+		return "" // not reachable: the process started with this configuration
+	}
+	return e.BoundHost(repo)
+}
+
 type ctxEndpoint struct{}
 
 // withEndpoint places the endpoint in ctx. It is unexported: only the chain of the endpoint's

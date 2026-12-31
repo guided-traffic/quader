@@ -143,7 +143,7 @@ func TestR_API_053_TheGuideOnAnEndpointWithRules(t *testing.T) {
 	e.st.Exec(`INSERT INTO endpoint_exposure_rule (id, endpoint, name, repo_id, packages, versions)
 		SELECT gen_random_uuid(), 'partners', 'ui', id, '{"include":["@team-a/*"],"exclude":[]}', '{"include":[],"exclude":[],"range":">=1.4.0"}'
 		  FROM repositories WHERE key = 'npm-local'`)
-	endpoints := `{"partners":{"listen":"127.0.0.1:0","base_url":"https://partners.example.test","surface":["api"]}}`
+	endpoints := `{"partners":{"listen":"127.0.0.1:0","base_url":"https://partners.example.test","surface":["api","packages"]}}`
 	r := e.st.Start(t, testenv.ReplicaOptions{Name: "web2", Endpoints: endpoints})
 	a := e.st.DoAt(r.Addr("partners"), "partners.example.test", "GET", "/api/v1/projects/it/repositories/npm-local/guide?client=npm", e.tokBot, nil)
 	g := guideSections(t, a)

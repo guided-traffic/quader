@@ -33,7 +33,7 @@ The endpoint a request belongs to is the listener's (R-EP-002); the one conversi
 `Subject.Endpoint`, and the decision point reads the ceiling from the subject, so neither a client nor a content route can
 choose another endpoint's ceiling and a decision on a detached context keeps it (Q-EP-20). The architecture test
 (`CheckSubjectConstruction`, [subject.go](../../internal/archtest/subject.go)) names a `Subject` built or edited outside
-`internal/authz` and `internal/api/edge`. A token bound to `customers` is refused on every other endpoint and an unbound token or a PAT is refused on
+`internal/authz` and `internal/api/edge`, and an exported function of `internal/api/edge` that hands out one for an endpoint it is given. A token bound to `customers` is refused on every other endpoint and an unbound token or a PAT is refused on
 `customers` by default, so a leaked customer token works only on its endpoint and an employee token not on the customer's.
 
 ## What a refusal reveals
@@ -48,6 +48,10 @@ choose another endpoint's ceiling and a decision on a detached context keeps it 
 - The list of formats names other endpoints of the installation to a signed-in caller only, and only where the endpoint asked takes no
   publish of a format: the hosts that take one, never an endpoint with exposure rules (Q-EP-25990;
   `TestR_EP_005_TheFormatListSaysWhereAScreenUploadIsServed`). An anonymous caller reads that the upload is not served here, and no host.
+- A client setup, a guide and a repository's `boundHost` name another endpoint only where the one asked does not serve the format, only to a
+  signed-in caller, and never on an endpoint with exposure rules, to the certificate subject or through a Bastion. An endpoint with
+  exposure rules is named only where its rules show the caller the repository, so never by the guide of a class. A token bound to endpoints
+  is told of those alone, here and in the list of formats (Q-EP-64020; `TestR_EP_005_TheClientSetupNamesAHostThatServesPackages`).
 - A write on an endpoint with exposure rules answers `403 endpoint_read_only` whether or not its target exists, so the
   refusal reveals nothing either.
 - A raw path of an npm repository under `/files/`, and an item of the items API, passes the ceiling with the package and the
@@ -253,6 +257,10 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-61](../spec/endpoints.md#h-61--exposure-follows-the-members-of-an-addressed-virtual-repository): exposure follows the members of an addressed virtual repository.
 - [H-4192](../spec/formats/alpine.md#h-4192--a-client-cannot-tell-an-endpoints-cut-from-the-whole-directory-by-its-signature): a client
   cannot tell an apk endpoint's cut from the whole directory by its signature.
+
+Where several endpoints with exposure rules show a repository, the client setup names the first by name to every signed-in reader of it,
+whichever audience the reader belongs to: an installation whose default endpoint serves no packages and that has no endpoint with
+`exposure: all` tells a reader of one audience the host of another's.
 
 ### H-166 · A job that acts on behalf of a request decides without the request's endpoint
 

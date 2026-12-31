@@ -22,6 +22,13 @@
   max-inline-size: 100%;
 }
 
+// The sentence of the host the clients use (endpoints.md Q-EP-64020), a line of its own under the command, or in its place.
+.command-host {
+  margin-block: var(--quader-space-1) 0;
+  color: var(--quader-text-muted);
+  font-size: 0.875rem;
+}
+
 // The command while it loads (R-UI-217's exception): the bar of its one-line field, the place's width.
 .command-waiting {
   display: block;

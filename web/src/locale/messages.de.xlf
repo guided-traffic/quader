@@ -47326,7 +47326,7 @@
     </unit>
     <unit id="files.virtual-note">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:307,309</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:308,310</note>
       </notes>
       <segment>
         <source>A virtual repository stores only what it generates itself, such as an index; the files of its members are on their pages.</source>
@@ -47335,7 +47335,7 @@
     </unit>
     <unit id="files.raw-note">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:309,312</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:310,313</note>
       </notes>
       <segment>
         <source>The raw files of the repository, as Quader stores them.</source>
@@ -47344,7 +47344,7 @@
     </unit>
     <unit id="files.delete">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:332,333</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:333,334</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -47353,7 +47353,7 @@
     </unit>
     <unit id="files.copy-to">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:343,344</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:344,345</note>
         <note category="location">src/app/features/repositories/content/repository-files.ts:91,93</note>
       </notes>
       <segment>
@@ -47363,7 +47363,7 @@
     </unit>
     <unit id="files.move-to">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:345,347</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:346,348</note>
         <note category="location">src/app/features/repositories/content/repository-files.ts:95,97</note>
       </notes>
       <segment>
@@ -47373,7 +47373,7 @@
     </unit>
     <unit id="repo.deleting">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:358,359</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:359,360</note>
         <note category="location">src/app/features/repositories/repository-detail.html:874,875</note>
         <note category="location">src/app/features/repositories/repository-list.html:187,188</note>
       </notes>
@@ -47384,7 +47384,7 @@
     </unit>
     <unit id="repo.item.loading">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:396,398</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:397,399</note>
       </notes>
       <segment>
         <source>Loading the item.</source>
@@ -47393,7 +47393,7 @@
     </unit>
     <unit id="repo.loading.repository">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:403,405</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:404,406</note>
         <note category="location">src/app/features/repositories/repository-detail.html:136,137</note>
       </notes>
       <segment>
@@ -84359,7 +84359,7 @@
     </unit>
     <unit id="setup.step.credentials">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:122,123</note>
+        <note category="location">src/app/features/setup/client-setup.html:127,128</note>
       </notes>
       <segment>
         <source>Token in the snippets</source>
@@ -84368,7 +84368,7 @@
     </unit>
     <unit id="setup.cred.env">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:127,128</note>
+        <note category="location">src/app/features/setup/client-setup.html:132,133</note>
       </notes>
       <segment>
         <source>Read it from the variable QUADER_TOKEN</source>
@@ -84377,7 +84377,7 @@
     </unit>
     <unit id="setup.cred.env-hint">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:128,130</note>
+        <note category="location">src/app/features/setup/client-setup.html:133,135</note>
       </notes>
       <segment>
         <source>No secret appears on this page or in the files you save.</source>
@@ -84386,7 +84386,7 @@
     </unit>
     <unit id="setup.cred.paste">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:134,135</note>
+        <note category="location">src/app/features/setup/client-setup.html:139,140</note>
       </notes>
       <segment>
         <source>Write a token into the snippets</source>
@@ -84395,7 +84395,7 @@
     </unit>
     <unit id="setup.cred.paste-hint">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:136,137</note>
+        <note category="location">src/app/features/setup/client-setup.html:141,142</note>
       </notes>
       <segment>
         <source> For a file outside version control. The token stays in this browser: it is checked here and never sent to the server. </source>
@@ -84404,7 +84404,7 @@
     </unit>
     <unit id="setup.paste.label">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:144,145</note>
+        <note category="location">src/app/features/setup/client-setup.html:149,150</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -84413,7 +84413,7 @@
     </unit>
     <unit id="setup.paste.hide">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:159,160</note>
+        <note category="location">src/app/features/setup/client-setup.html:164,165</note>
       </notes>
       <segment>
         <source>Hide</source>
@@ -84422,7 +84422,7 @@
     </unit>
     <unit id="setup.paste.show">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:161,162</note>
+        <note category="location">src/app/features/setup/client-setup.html:166,167</note>
       </notes>
       <segment>
         <source>Show</source>
@@ -84431,7 +84431,7 @@
     </unit>
     <unit id="setup.paste.ok">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:168,170</note>
+        <note category="location">src/app/features/setup/client-setup.html:173,175</note>
       </notes>
       <segment>
         <source>The value looks like a Quader token. It is written into the snippets.</source>
@@ -84440,7 +84440,7 @@
     </unit>
     <unit id="setup.paste.prefix">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:171,173</note>
+        <note category="location">src/app/features/setup/client-setup.html:176,178</note>
       </notes>
       <segment>
         <source>A Quader token starts with qdr_pat_, qdr_sat_ or qdr_cit_.</source>
@@ -84449,7 +84449,7 @@
     </unit>
     <unit id="setup.paste.length">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:174,176</note>
+        <note category="location">src/app/features/setup/client-setup.html:179,181</note>
       </notes>
       <segment>
         <source>A Quader token has 57 characters. The value is shorter or longer, maybe cut off.</source>
@@ -84458,7 +84458,7 @@
     </unit>
     <unit id="setup.paste.alphabet">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:177,179</note>
+        <note category="location">src/app/features/setup/client-setup.html:182,184</note>
       </notes>
       <segment>
         <source>A Quader token holds only letters and digits after its prefix.</source>
@@ -84467,7 +84467,7 @@
     </unit>
     <unit id="setup.paste.checksum">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:180,182</note>
+        <note category="location">src/app/features/setup/client-setup.html:185,187</note>
       </notes>
       <segment>
         <source>The checksum does not match. A character is probably wrong or missing.</source>
@@ -84476,7 +84476,7 @@
     </unit>
     <unit id="setup.vsx.level-ovsx-virtual">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:202,204</note>
+        <note category="location">src/app/features/setup/client-setup.html:207,209</note>
       </notes>
       <segment>
         <source>ovsx downloads without a credential: this repository and every member must be Public.</source>
@@ -84485,7 +84485,7 @@
     </unit>
     <unit id="setup.vsx.level-ovsx">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:204,206</note>
+        <note category="location">src/app/features/setup/client-setup.html:209,211</note>
       </notes>
       <segment>
         <source>ovsx downloads without a credential: the repository&apos;s level must be Public.</source>
@@ -84494,7 +84494,7 @@
     </unit>
     <unit id="setup.vsx.level-virtual">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:207,209</note>
+        <note category="location">src/app/features/setup/client-setup.html:212,214</note>
       </notes>
       <segment>
         <source>This editor sends no credential: this repository and every member must be Public.</source>
@@ -84503,7 +84503,7 @@
     </unit>
     <unit id="setup.vsx.level">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:209,211</note>
+        <note category="location">src/app/features/setup/client-setup.html:214,216</note>
       </notes>
       <segment>
         <source>This editor sends no credential: the repository&apos;s level must be Public.</source>
@@ -84512,7 +84512,7 @@
     </unit>
     <unit id="setup.vsx.exposure">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:212,215</note>
+        <note category="location">src/app/features/setup/client-setup.html:217,220</note>
       </notes>
       <segment>
         <source>Keep it within your organization&apos;s network</source>
@@ -84521,7 +84521,7 @@
     </unit>
     <unit id="setup.anonymous">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:220,221</note>
+        <note category="location">src/app/features/setup/client-setup.html:227,228</note>
       </notes>
       <segment>
         <source>You are not signed in: the snippets hold no credentials.</source>
@@ -84530,7 +84530,7 @@
     </unit>
     <unit id="setup.cred.ollama-key">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:224,225</note>
+        <note category="location">src/app/features/setup/client-setup.html:231,232</note>
       </notes>
       <segment>
         <source>Ollama sends no token: it signs with the Ollama server&apos;s key, which you register once under <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/user-settings/ollama-keys&quot;&gt;" dispEnd="&lt;/a&gt;">User settings, Ollama keys</pc>.</source>
@@ -84539,7 +84539,7 @@
     </unit>
     <unit id="setup.cred.line-class">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:230,231</note>
+        <note category="location">src/app/features/setup/client-setup.html:237,238</note>
       </notes>
       <segment>
         <source>The snippets read your token from the variable QUADER_TOKEN.</source>
@@ -84548,7 +84548,7 @@
     </unit>
     <unit id="setup.class.placeholders">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:231,233</note>
+        <note category="location">src/app/features/setup/client-setup.html:238,240</note>
       </notes>
       <segment>
         <source>The addresses show &lt;project&gt; and &lt;repository&gt; where the project and the key of your repository go.</source>
@@ -84557,7 +84557,7 @@
     </unit>
     <unit id="setup.cred.token">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:238,239</note>
+        <note category="location">src/app/features/setup/client-setup.html:245,246</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -84566,7 +84566,7 @@
     </unit>
     <unit id="setup.cred.line-paste">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:240,242</note>
+        <note category="location">src/app/features/setup/client-setup.html:247,249</note>
       </notes>
       <segment>
         <source>The snippets hold the token you paste under More options.</source>
@@ -84575,7 +84575,7 @@
     </unit>
     <unit id="setup.cred.line-env">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:242,243</note>
+        <note category="location">src/app/features/setup/client-setup.html:249,250</note>
       </notes>
       <segment>
         <source>The snippets read it from <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">QUADER_TOKEN</pc>.</pc></source>
@@ -84584,7 +84584,7 @@
     </unit>
     <unit id="setup.token.create">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:248,249</note>
+        <note category="location">src/app/features/setup/client-setup.html:259,260</note>
       </notes>
       <segment>
         <source> Create a token </source>
@@ -84593,7 +84593,7 @@
     </unit>
     <unit id="setup.token.with-publish">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:253,255</note>
+        <note category="location">src/app/features/setup/client-setup.html:264,266</note>
       </notes>
       <segment>
         <source>It may also publish</source>
@@ -84602,7 +84602,7 @@
     </unit>
     <unit id="setup.token.once">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:265,266</note>
+        <note category="location">src/app/features/setup/client-setup.html:276,277</note>
       </notes>
       <segment>
         <source>This token is shown once.</source>
@@ -84611,7 +84611,7 @@
     </unit>
     <unit id="setup.token.scope-publish">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:267,268</note>
+        <note category="location">src/app/features/setup/client-setup.html:278,279</note>
       </notes>
       <segment>
         <source>It may read this repository and publish to <ph id="0" equiv="INTERPOLATION" disp="{{ publishTarget() }}"/>.</source>
@@ -84620,7 +84620,7 @@
     </unit>
     <unit id="setup.token.scope-read">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:269,272</note>
+        <note category="location">src/app/features/setup/client-setup.html:280,283</note>
       </notes>
       <segment>
         <source>It may read this repository.</source>
@@ -84629,7 +84629,7 @@
     </unit>
     <unit id="setup.token.read-how">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:273,274</note>
+        <note category="location">src/app/features/setup/client-setup.html:284,285</note>
       </notes>
       <segment>
         <source>Run this, paste the token, press Enter. The shell keeps it out of its history.</source>
@@ -84638,7 +84638,7 @@
     </unit>
     <unit id="setup.token.read-ci">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:275,276</note>
+        <note category="location">src/app/features/setup/client-setup.html:286,287</note>
       </notes>
       <segment>
         <source>In CI: a masked variable named <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">QUADER_TOKEN</pc>.</pc></source>
@@ -84647,7 +84647,7 @@
     </unit>
     <unit id="setup.pending-token">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:288</note>
+        <note category="location">src/app/features/setup/client-setup.html:299</note>
       </notes>
       <segment>
         <source>Until a token is pasted, the snippets show this placeholder where it will go:</source>
@@ -84656,8 +84656,8 @@
     </unit>
     <unit id="setup.gate">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:299,302</note>
-        <note category="location">src/app/features/setup/client-setup.html:306,307</note>
+        <note category="location">src/app/features/setup/client-setup.html:310,313</note>
+        <note category="location">src/app/features/setup/client-setup.html:317,318</note>
       </notes>
       <segment>
         <source>This repository serves only artifacts with a verified signature.</source>
@@ -84666,7 +84666,7 @@
     </unit>
     <unit id="setup.gate.any">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:308,309</note>
+        <note category="location">src/app/features/setup/client-setup.html:319,320</note>
       </notes>
       <segment>
         <source>Any trust anchor of the repository counts.</source>
@@ -84675,7 +84675,7 @@
     </unit>
     <unit id="setup.gate.anchors">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:310</note>
+        <note category="location">src/app/features/setup/client-setup.html:321</note>
       </notes>
       <segment>
         <source>Accepted trust anchors:</source>
@@ -84684,7 +84684,7 @@
     </unit>
     <unit id="setup.vsx.vscode">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:319,324</note>
+        <note category="location">src/app/features/setup/client-setup.html:330,335</note>
       </notes>
       <segment>
         <source> VS Code itself is not offered: it reads extensions only from Microsoft&apos;s Marketplace or, for organizations with the GitHub or Microsoft Entra accounts it asks for, from a private marketplace. </source>
@@ -84693,7 +84693,7 @@
     </unit>
     <unit id="setup.vsx.address">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:326,330</note>
+        <note category="location">src/app/features/setup/client-setup.html:337,341</note>
       </notes>
       <segment>
         <source> Give your editors this repository&apos;s address: one gallery with the extensions of all its members. </source>
@@ -84702,7 +84702,7 @@
     </unit>
     <unit id="setup.publish.no-target">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:335,338</note>
+        <note category="location">src/app/features/setup/client-setup.html:349,351</note>
       </notes>
       <segment>
         <source> This virtual repository has no deployment target, so there is nothing to publish to through it. Publish to one of its local repositories instead. </source>
@@ -84711,7 +84711,7 @@
     </unit>
     <unit id="setup.publish.members">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:339,342</note>
+        <note category="location">src/app/features/setup/client-setup.html:353,356</note>
       </notes>
       <segment>
         <source>Open the repository&apos;s settings to see its members</source>
@@ -84720,7 +84720,7 @@
     </unit>
     <unit id="setup.vsx.claim">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:346</note>
+        <note category="location">src/app/features/setup/client-setup.html:361</note>
       </notes>
       <segment>
         <source>To keep your publisher name from public extensions, claim <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">&lt;publisher&gt;.*</pc> in the settings of</source>
@@ -84729,7 +84729,7 @@
     </unit>
     <unit id="setup.loading.client">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:357,360</note>
+        <note category="location">src/app/features/setup/client-setup.html:372,375</note>
       </notes>
       <segment>
         <source>Loading the client setup.</source>
@@ -84738,7 +84738,7 @@
     </unit>
     <unit id="setup.bastion.no-guide">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:363,365</note>
+        <note category="location">src/app/features/setup/client-setup.html:378,380</note>
       </notes>
       <segment>
         <source>The explanation describes this installation. Choose This installation under Install from to read it.</source>
@@ -84747,7 +84747,7 @@
     </unit>
     <unit id="setup.guide.heading">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.html:366,367</note>
+        <note category="location">src/app/features/setup/client-setup.html:382,383</note>
       </notes>
       <segment>
         <source>Guide</source>
@@ -84756,7 +84756,7 @@
     </unit>
     <unit id="setup.heading">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:157</note>
+        <note category="location">src/app/features/setup/client-setup.ts:160</note>
       </notes>
       <segment>
         <source>Set up client</source>
@@ -84765,7 +84765,7 @@
     </unit>
     <unit id="setup.more">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:158</note>
+        <note category="location">src/app/features/setup/client-setup.ts:161</note>
       </notes>
       <segment>
         <source>More options</source>
@@ -84774,7 +84774,7 @@
     </unit>
     <unit id="setup.copy-token">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:161</note>
+        <note category="location">src/app/features/setup/client-setup.ts:164</note>
       </notes>
       <segment>
         <source>Copy token</source>
@@ -84783,7 +84783,7 @@
     </unit>
     <unit id="setup.copy-command">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:162</note>
+        <note category="location">src/app/features/setup/client-setup.ts:165</note>
       </notes>
       <segment>
         <source>Copy command</source>
@@ -84792,7 +84792,7 @@
     </unit>
     <unit id="setup.token.label">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:163</note>
+        <note category="location">src/app/features/setup/client-setup.ts:166</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -84801,7 +84801,7 @@
     </unit>
     <unit id="setup.vsx.claim-heading">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:224</note>
+        <note category="location">src/app/features/setup/client-setup.ts:227</note>
       </notes>
       <segment>
         <source>Protect your publisher name</source>
@@ -84810,7 +84810,7 @@
     </unit>
     <unit id="setup.step.target">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:328</note>
+        <note category="location">src/app/features/setup/client-setup.ts:331</note>
       </notes>
       <segment>
         <source>Install from</source>
@@ -84819,7 +84819,7 @@
     </unit>
     <unit id="setup.target.help">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:329</note>
+        <note category="location">src/app/features/setup/client-setup.ts:332</note>
       </notes>
       <segment>
         <source>A Bastion serves this repository outside your network, read only: it has no publish snippets, and the same token signs in.</source>
@@ -84828,7 +84828,7 @@
     </unit>
     <unit id="setup.folder">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:371</note>
+        <note category="location">src/app/features/setup/client-setup.ts:374</note>
       </notes>
       <segment>
         <source>Folder</source>
@@ -84837,7 +84837,7 @@
     </unit>
     <unit id="setup.folder.help">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:372</note>
+        <note category="location">src/app/features/setup/client-setup.ts:375</note>
       </notes>
       <segment>
         <source>The folder below the repository the client reads, as the repository&apos;s folders are named; dnf and zypper fill in variables such as $releasever and $basearch.</source>
@@ -84846,7 +84846,7 @@
     </unit>
     <unit id="setup.bastion.replace-host">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:518</note>
+        <note category="location">src/app/features/setup/client-setup.ts:533</note>
       </notes>
       <segment>
         <source>`replace-registry-host=always` makes npm fetch every package from this address, also when a lockfile written against another host names that host.</source>
@@ -84855,7 +84855,7 @@
     </unit>
     <unit id="setup.token.description">
       <notes>
-        <note category="location">src/app/features/setup/client-setup.ts:538</note>
+        <note category="location">src/app/features/setup/client-setup.ts:553</note>
       </notes>
       <segment>
         <source>Client setup: <ph id="0" equiv="client" disp="setup.client"/>, <ph id="1" equiv="repository" disp="repository"/>, <ph id="2" equiv="date" disp="new Date().toISOString().slice(0, 10)"/></source>
@@ -114546,7 +114546,7 @@
     </unit>
     <unit id="pkg.install.loading">
       <notes>
-        <note category="location">src/app/views/packages/client-command.ts:98,100</note>
+        <note category="location">src/app/views/packages/client-command.ts:100,102</note>
       </notes>
       <segment>
         <source>Loading the command.</source>
@@ -114555,7 +114555,7 @@
     </unit>
     <unit id="pkg.install.form">
       <notes>
-        <note category="location">src/app/views/packages/client-command.ts:104,105</note>
+        <note category="location">src/app/views/packages/client-command.ts:106,107</note>
       </notes>
       <segment>
         <source>Form</source>
@@ -114564,7 +114564,7 @@
     </unit>
     <unit id="pkg.install.collapse">
       <notes>
-        <note category="location">src/app/views/packages/client-command.ts:143,144</note>
+        <note category="location">src/app/views/packages/client-command.ts:145,146</note>
       </notes>
       <segment>
         <source>Show less</source>
@@ -114573,7 +114573,7 @@
     </unit>
     <unit id="pkg.install.expand">
       <notes>
-        <note category="location">src/app/views/packages/client-command.ts:145,147</note>
+        <note category="location">src/app/views/packages/client-command.ts:147,149</note>
       </notes>
       <segment>
         <source>Show the whole command</source>
@@ -114582,7 +114582,7 @@
     </unit>
     <unit id="pkg.install.command">
       <notes>
-        <note category="location">src/app/views/packages/client-command.ts:197</note>
+        <note category="location">src/app/views/packages/client-command.ts:204</note>
       </notes>
       <segment>
         <source>Install command</source>
@@ -114591,7 +114591,7 @@
     </unit>
     <unit id="pkg.install.copy">
       <notes>
-        <note category="location">src/app/views/packages/client-command.ts:199</note>
+        <note category="location">src/app/views/packages/client-command.ts:206</note>
       </notes>
       <segment>
         <source>Copy install command</source>
@@ -124012,6 +124012,51 @@
       <segment>
         <source>Show the versions of <ph id="0" equiv="name" disp="p.name"/></source>
         <target>Versionen von <ph id="0" equiv="name" disp="p.name"/> anzeigen</target>
+      </segment>
+    </unit>
+    <unit id="setup.host.visitor">
+      <notes>
+        <note category="location">src/app/views/setup/clients-elsewhere.ts:13</note>
+      </notes>
+      <segment>
+        <source>This host serves no packages. Sign in, or ask an administrator, to learn which host does.</source>
+        <target>Dieser Host liefert keine Pakete aus. Melden Sie sich an oder fragen Sie einen Administrator, welcher Host Pakete ausliefert.</target>
+      </segment>
+    </unit>
+    <unit id="setup.host.nowhere">
+      <notes>
+        <note category="location">src/app/views/setup/clients-elsewhere.ts:14</note>
+      </notes>
+      <segment>
+        <source>This host serves no packages. Ask an administrator which host does.</source>
+        <target>Dieser Host liefert keine Pakete aus. Fragen Sie einen Administrator, welcher Host Pakete ausliefert.</target>
+      </segment>
+    </unit>
+    <unit id="setup.host.elsewhere">
+      <notes>
+        <note category="location">src/app/views/setup/clients-elsewhere.ts:16</note>
+      </notes>
+      <segment>
+        <source>Clients use <ph id="0" equiv="host" disp="typedName(host.name)"/>: this host serves no packages.</source>
+        <target>Clients verwenden <ph id="0" equiv="host" disp="typedName(host.name)"/>: Dieser Host liefert keine Pakete aus.</target>
+      </segment>
+    </unit>
+    <unit id="setup.host.no-token">
+      <notes>
+        <note category="location">src/app/views/setup/clients-elsewhere.ts:22</note>
+      </notes>
+      <segment>
+        <source>A token created here is not accepted by <ph id="0" equiv="host" disp="typedName(host.name)"/>. Ask an administrator for a token for that host.</source>
+        <target>Ein hier erstelltes Token nimmt <ph id="0" equiv="host" disp="typedName(host.name)"/> nicht an. Fragen Sie einen Administrator nach einem Token für diesen Host.</target>
+      </segment>
+    </unit>
+    <unit id="setup.host.no-publish">
+      <notes>
+        <note category="location">src/app/views/setup/clients-elsewhere.ts:29</note>
+      </notes>
+      <segment>
+        <source>No host of this installation takes a publish. Ask an administrator.</source>
+        <target>Kein Host dieser Installation nimmt eine Veröffentlichung an. Fragen Sie einen Administrator.</target>
       </segment>
     </unit>
     <unit id="setup.tab.configure">

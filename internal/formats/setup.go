@@ -229,7 +229,7 @@ type SetupData struct {
 	// cache in front of the installation, which a lockfile written against another host
 	// must resolve through. A configure template may add what the client needs for that.
 	Bastion bool
-	// BoundHost is the host the endpoint of the request binds to the repository (endpoints.md R-EP-006, host_roots), as a client's
+	// BoundHost is the host the clients' endpoint binds to the repository (endpoints.md R-EP-005, R-EP-006, host_roots), as a client's
 	// address names it: "tf.example.com", or "tf.example.com:8443" when that host's base URL has a port other than its scheme's
 	// default. "" when no host of the endpoint is bound to the repository, in a guide that names no repository and for a Bastion. A
 	// client that finds its registry at the root of a host reads it there (formats/terraform.md R-TF-012).

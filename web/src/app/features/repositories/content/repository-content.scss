@@ -74,6 +74,16 @@
   inline-size: min(26rem, 100cqi);
 }
 
+// With the sentence of the host the clients use (endpoints.md Q-EP-64020) the line and the sentence stand under the filter, in the page's
+// width, as the sentence in the upload's place does.
+.cargo-publish:has(.with-sentence) {
+  inline-size: 100%;
+}
+.cargo-publish quader-client-command.with-sentence {
+  display: block;
+  inline-size: 100%;
+}
+
 // The sentence in the upload's place on a host that takes none (endpoints.md Q-EP-25990): a line of the toolbar of its own under the
 // filter, so that a sentence with several hosts wraps in the page's width and not beside the filter.
 .upload-elsewhere {

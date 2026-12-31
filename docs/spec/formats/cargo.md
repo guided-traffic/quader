@@ -959,7 +959,8 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 - Package lists, the search and the suggestions find crates by name, by canonical name and by description (R-API-062), a remote's among
   them.
 - **A repository's page** shows, where an upload would stand, `cargo publish --registry <name>` with its copy action to a caller who holds
-  `deploy` on a local or virtual repository (Q-UI-2351).
+  `deploy` on a local or virtual repository (Q-UI-2351). The command names no address, so a sentence under it names the host where that
+  is not the page's ([endpoints.md](../endpoints.md) Q-EP-64020).
 - Every view reads again by itself (R-UI-213), every load shows the spinner (R-UI-217), and the page has one scrollbar (R-UI-215).
 
 Acceptance criteria:

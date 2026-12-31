@@ -53,26 +53,28 @@ func (s *Server) repositoryGuide(ctx context.Context, ps PackageServices, repoKe
 	if err != nil {
 		return gen.Guide{}, err
 	}
-	registry, _, err := setupAddress(ctx, f, repoKey, "The guide")
-	if err != nil {
-		return gen.Guide{}, err
-	}
 	virtuals := projectVirtuals(ctx, ps.Reader, repo)
 	ctx, acc, err := requestHolder(ctx, ps.Decider, append([]qname.Repo{repoKey}, virtuals...)...)
 	if err != nil {
 		return gen.Guide{}, err
 	}
+	host := s.clientsHost(ctx, f, repoKey)
+	registry, _, err := setupAddress(ctx, host, f, repoKey, "The guide")
+	if err != nil {
+		return gen.Guide{}, err
+	}
 	target, mayPublish := s.publishTarget(acc, repo)
 	requiresAuth := true
-	if keys, err := acc.ReadableAnonymously(ctx, []qname.Repo{repoKey}); err == nil {
+	if keys, err := host.readableAnonymously(ctx, acc, []qname.Repo{repoKey}); err == nil {
 		requiresAuth = len(keys) == 0
 	}
+	endpoint, rules := host.endpoint(ctx)
 	in := guideInput{
-		Format: f, Class: repo.Class, Client: client, Anonymous: acc.Subject.Anonymous, ExposureRules: acc.Subject.ExposureRules,
-		TokenEnvVar: ps.TokenEnvVar, MayPublish: mayPublish,
+		Format: f, Class: repo.Class, Client: client, Anonymous: acc.Subject.Anonymous, ExposureRules: rules,
+		TokenEnvVar: ps.TokenEnvVar, MayPublish: mayPublish, Host: host,
 		Data: formats.SetupData{
-			RegistryURL: registry, ImagePrefix: imagePrefix(f, registry), Repository: repoKey.String(), Project: repoKey.Project, Key: repoKey.Key, Endpoint: acc.Subject.Endpoint,
-			RequiresAuth: requiresAuth, AsksCredential: requiresAuth, BoundHost: httpserver.BoundHost(ctx, repoKey),
+			RegistryURL: registry, ImagePrefix: imagePrefix(f, registry), Repository: repoKey.String(), Project: repoKey.Project, Key: repoKey.Key, Endpoint: endpoint,
+			RequiresAuth: requiresAuth, AsksCredential: requiresAuth, BoundHost: s.boundHost(ctx, host, repoKey),
 		},
 	}
 	// The folder and the keys the repository's snippets name, the format's choice (formats/rpm.md R-RPM-025).
@@ -83,7 +85,7 @@ func (s *Server) repositoryGuide(ctx context.Context, ps PackageServices, repoKe
 		in.Data.BoundHostPrivate = boundHostPrivate(ctx, resolveBoundHost, in.Data.BoundHost)
 	}
 	in.Data.PublicKey = s.setupPublicKey(ctx, nil, f.Guide(), repo.NumericID())
-	in.Data.UpstreamOn = setupUpstreamOn(ctx, ps.Reader, acc, repo.Format, false, requiresAuth, acc.Subject.Anonymous,
+	in.Data.UpstreamOn = setupUpstreamOn(ctx, ps.Reader, acc, host, repo.Format, false, requiresAuth, acc.Subject.Anonymous,
 		formats.SetupTemplatesOf(f, repo.Class), f.Guide())
 	if target != nil {
 		in.PublishTarget = *target
@@ -169,7 +171,7 @@ func (s *Server) GetFormatGuide(w http.ResponseWriter, r *http.Request, format s
 		httpserver.Problem(w, r, unavailable("The guide renderer"))
 		return
 	}
-	out, err := formatGuide(ctx, ps, format, formats.Class(params.Class), params.Client)
+	out, err := s.formatGuide(ctx, ps, format, formats.Class(params.Class), params.Client)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -177,7 +179,7 @@ func (s *Server) GetFormatGuide(w http.ResponseWriter, r *http.Request, format s
 	writeJSON(w, r, http.StatusOK, out)
 }
 
-func formatGuide(ctx context.Context, ps PackageServices, format string, class formats.Class, client string) (gen.Guide, error) {
+func (s *Server) formatGuide(ctx context.Context, ps PackageServices, format string, class formats.Class, client string) (gen.Guide, error) {
 	if _, ok := formats.Lookup(format); !ok {
 		return gen.Guide{}, errs.E(errs.NotFound, errs.CodeNotFound, "No format has this name; GET /api/v1/formats lists the formats.")
 	}
@@ -188,19 +190,21 @@ func formatGuide(ctx context.Context, ps PackageServices, format string, class f
 	if !f.Descriptor().Supports(class) {
 		return gen.Guide{}, refusedParam(errs.InvalidValue("class", errs.ReasonUnsupportedClass, "is not a class of the format "+format))
 	}
-	registry, _, err := placeholderAddress(ctx, f, "The guide")
+	host := s.clientsHost(ctx, f, qname.Repo{})
+	registry, _, err := placeholderAddress(ctx, host, f, "The guide")
 	if err != nil {
 		return gen.Guide{}, err
 	}
-	sub := SubjectFrom(ctx)
+	anonymous := SubjectFrom(ctx).Anonymous
+	endpoint, rules := host.endpoint(ctx)
 	// The guide of a class teaches publishing to a signed-in reader of a class that
 	// takes it, with the placeholders of the address (R-API-070); it names no target.
 	return renderGuide(ps.Guides, guideInput{
-		Format: f, Class: class, Client: client, Anonymous: sub.Anonymous, ExposureRules: sub.ExposureRules, TokenEnvVar: ps.TokenEnvVar,
-		MayPublish: !sub.Anonymous && class != formats.Remote,
+		Format: f, Class: class, Client: client, Anonymous: anonymous, ExposureRules: rules, TokenEnvVar: ps.TokenEnvVar,
+		MayPublish: !anonymous && class != formats.Remote, Host: host,
 		// A class's guide names a credential for a signed-in reader, as for a repository that asks for one (ADR-749).
 		Data: formats.SetupData{
-			RegistryURL: registry, ImagePrefix: imagePrefix(f, registry), Endpoint: sub.Endpoint, RequiresAuth: true, AsksCredential: !sub.Anonymous,
+			RegistryURL: registry, ImagePrefix: imagePrefix(f, registry), Endpoint: endpoint, RequiresAuth: true, AsksCredential: !anonymous,
 		},
 	})
 }
@@ -254,6 +258,8 @@ type guideInput struct {
 	CertificateURLs []string
 	// ProjectVirtual is the virtual repository of the project a local repository's guide names (GuideData.ProjectVirtual).
 	ProjectVirtual string
+	// Host is the endpoint the addresses of Data name; one that takes no publish leaves publishing out, whatever MayPublish says.
+	Host clientsHost
 }
 
 // renderGuide renders the setup snippets of the client and runs the sections that
@@ -266,8 +272,11 @@ func renderGuide(rd *readme.Renderer, in guideInput) (gen.Guide, error) {
 		in.Data.RequiresAuth = false
 		in.Data.Anonymous = true
 	}
+	templates := formats.SetupTemplatesOf(in.Format, in.Class)
+	var publishLeftOut bool
+	in.MayPublish, publishLeftOut = in.Host.publish(in.MayPublish, publishes(templates, in.Client))
 	setup := setupInput{
-		Templates: formats.SetupTemplatesOf(in.Format, in.Class), Client: in.Client, Credentials: creds, TokenEnvVar: in.TokenEnvVar,
+		Templates: templates, Client: in.Client, Credentials: creds, TokenEnvVar: in.TokenEnvVar,
 		Data: in.Data, MayPublish: in.MayPublish,
 	}
 	snippets, err := renderSnippets(setup)
@@ -285,7 +294,10 @@ func renderGuide(rd *readme.Renderer, in guideInput) (gen.Guide, error) {
 	out := gen.Guide{
 		Format: string(in.Format.Descriptor().ID), Class: gen.GuideClass(in.Class), Client: in.Client,
 		RegistryUrl: in.Data.RegistryURL, Credentials: gen.GuideCredentials(creds), ExposureRules: in.ExposureRules,
-		Snippets: make([]gen.ClientSnippet, 0, len(snippets)), Sections: []gen.GuideSection{},
+		Snippets: make([]gen.ClientSnippet, 0, len(snippets)), Sections: []gen.GuideSection{}, Host: in.Host.rep(publishLeftOut),
+	}
+	if in.Host.none {
+		return out, nil
 	}
 	for _, sn := range snippets {
 		if holdsTokenShape(sn.Content) {

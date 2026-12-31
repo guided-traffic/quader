@@ -21283,10 +21283,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-81 questions on [spec/endpoints.md](spec/endpoints.md).
+82 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 81 questions</summary>
+<summary>Q-EP: 82 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21371,6 +21371,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-44200](spec/endpoints.md#q-ep-44200--the-management-api-names-the-addressed-repository-by-the-subject-and-one-test-holds-every-operation-to-it) | The management API names the addressed repository by the subject, and one test holds every operation to it | Decided by the development agent on 2026-12-30 | (e). | — |
 | [Q-EP-44290](spec/endpoints.md#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id) | An answer names a member of a virtual repository by a tag of its row ID | Decided by the development agent on 2026-12-30 (package SRF-RPMMEMBERPATH-1) | (a), `formats.MemberTag(repoID)`: the first 16 hex digits of the SHA-256 of `quader-member:<row ID>`. | — |
 | [Q-EP-53990](spec/endpoints.md#q-ep-53990--quaders-receipt-of-a-members-file-is-served-through-a-virtual-repository-where-a-rule-is-on-the-member) | Quader's receipt of a member's file is served through a virtual repository where a rule is on the member | Decided by the development agent on 2026-12-31 (package SRF-OCIREFMEMBER-1) | (b). | — |
+| [Q-EP-64020](spec/endpoints.md#q-ep-64020--where-the-pages-host-serves-no-packages-the-client-setup-names-the-first-endpoint-that-does) | Where the page's host serves no packages, the client setup names the first endpoint that does | Decided by the development agent on 2026-12-31 (SRF-SETUPHOST-1) | (a) The first endpoint in the configuration that serves packages, one that shows every repository before one with rules | — |
 
 </details>
 

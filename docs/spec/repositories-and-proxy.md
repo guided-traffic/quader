@@ -642,7 +642,8 @@ Priority: **MVP** · Covers: REPO-055, REPO-056, API-057, API-058
   too.
 - Both the document and the consumer view hold `boundHost` where the endpoint the read arrives on binds a host to the repository
   ([endpoints.md](endpoints.md) R-EP-006, `endpoints.<name>.hostRoots`): its first host, with the port of the endpoint's base URL where
-  that is not the scheme's (`tf.example.com`, `tf.example.com:8443`). It is computed for each request and never stored, so a read through
+  that is not the scheme's (`tf.example.com`, `tf.example.com:8443`). Where that endpoint does not serve the format's clients, it is the
+  host of the endpoint the client setup names ([endpoints.md](endpoints.md) Q-EP-64020). It is computed for each request and never stored, so a read through
   an endpoint that binds nothing has none, and the tag of a read with a host carries a hash of it: a change of `hostRoots` changes the
   tag a reader revalidates
   ([Q-REPO-533](#q-repo-533--the-read-of-a-repository-names-the-host-its-endpoint-binds-to-it-computed-per-request)).
@@ -14069,7 +14070,8 @@ member of the repository, and two endpoints may bind different hosts to one repo
 | (c) Every host every endpoint binds to the repository | A list of endpoints and hosts | Complete | Names hosts of endpoints the reader may not reach, which are the operator's information |
 
 **Choice:** (a). The member is in the consumer view too: a reader needs the host to configure a client, and it names only what the
-endpoint the reader is already on answers to.
+endpoint the reader is already on answers to; where that one serves no packages, what the endpoint its client setup names answers to
+([Q-EP-64020](endpoints.md#q-ep-64020--where-the-pages-host-serves-no-packages-the-client-setup-names-the-first-endpoint-that-does)).
 
 **Applied in the spec:** R-REPO-010; [formats/terraform.md](formats/terraform.md) R-TF-013. Code: `repositoryRep.BoundHost`,
 `consumerViewRep` and `repositoryETag` of [repositories_api.go](../../internal/api/v1/repositories_api.go), `Repository.boundHost` and

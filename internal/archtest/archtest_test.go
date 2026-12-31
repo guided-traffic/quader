@@ -608,7 +608,7 @@ func TestRegistryUncleaned(t *testing.T) {
 }
 
 func TestSubjectConstruction(t *testing.T) {
-	t.Run("R-EP-013 a subject built or edited outside internal/authz and internal/api/edge is found through literals, new, aliases, zero values and field assignments", func(t *testing.T) {
+	t.Run("R-EP-013 a subject built or edited outside internal/authz and internal/api/edge is found through literals, new, aliases, zero values and field assignments, and so is one that edge hands out for an endpoint it is given", func(t *testing.T) {
 		dir := fixtureDir(t, "subject")
 		pkgs, err := LoadTyped(dir)
 		if err != nil {
@@ -627,9 +627,18 @@ func TestSubjectConstruction(t *testing.T) {
 				t.Errorf("%s not named:\n%s", want, strings.Join(Strings(vs), "\n"))
 			}
 		}
-		for from := range got {
-			if !strings.HasPrefix(from, "internal/webish/") || strings.HasSuffix(from, "clean.go") {
-				t.Errorf("%s must not be named (authz and edge build subjects; passing one on, reading one and an audit.Subject are fine)", from)
+		// The subject of a request on an endpoint it did not come on stays inside edge: what hands one out is named, by its name.
+		for _, want := range []string{"OnEndpoint", "Access.On"} {
+			if !hasViolation(vs, "R-EP-013", "internal/api/edge/onendpoint.go", want+" returns") {
+				t.Errorf("%s not named:\n%s", want, strings.Join(Strings(vs), "\n"))
+			}
+		}
+		for _, v := range vs {
+			if strings.HasPrefix(v.From, "internal/webish/") && !strings.HasSuffix(v.From, "clean.go") {
+				continue
+			}
+			if v.From != "internal/api/edge/onendpoint.go" || !strings.HasPrefix(v.To, "OnEndpoint returns") && !strings.HasPrefix(v.To, "Access.On returns") {
+				t.Errorf("%s must not be named (authz and edge build subjects; passing one on, reading one and an audit.Subject are fine)", v)
 			}
 		}
 		// Both lines of assign.go that edit a field are named, the edit of the subject edge returned too.
@@ -716,7 +725,7 @@ func TestRealTree(t *testing.T) {
 		module, pkgs := realTyped(t)
 		wantClean(t, CheckRegistryUncleaned(module, pkgs))
 	})
-	t.Run("R-EP-013 only internal/authz and internal/api/edge build an authz.Subject", func(t *testing.T) {
+	t.Run("R-EP-013 only internal/authz and internal/api/edge build an authz.Subject, and edge hands out none for an endpoint it is given", func(t *testing.T) {
 		module, pkgs := realTyped(t)
 		wantClean(t, CheckSubjectConstruction(module, pkgs))
 	})

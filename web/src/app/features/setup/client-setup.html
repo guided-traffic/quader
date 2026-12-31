@@ -26,7 +26,7 @@
       }
     </div>
     <!-- The picture of the flow (Q-UI-800): the machine, the token, the repository; from about 1,200 px. -->
-    @if (!systemRepository()) {
+    @if (!systemRepository() && !hostUnknown()) {
       <quader-setup-flow-art art [format]="formatName()" [publish]="offerPublish()" [token]="!anonymous()" />
     }
   </quader-page-header>
@@ -114,6 +114,11 @@
     </div>
   }
 
+  <!-- The host the clients use where it is not this page's, or that none can be named (R-EP-005, Q-EP-64020). -->
+  @if (hostSentence(); as sentence) {
+    <p class="credential-line" data-testid="setup-host"><quader-sentence [text]="sentence" /></p>
+  }
+
   <!-- More options, in the credential's row: the way to write a token into the snippets. -->
   <ng-template #more>
     <quader-disclosure class="more-options" [inline]="true" [heading]="moreHeading" [(expanded)]="moreOpen">
@@ -191,7 +196,7 @@
 
   <!-- An editor of VS Code extensions that sends no token, and ovsx's download, read only a public repository (formats/vsx.md R-VSX-024,
        R-VSX-006), a virtual one only where its members are public too (R-VSX-033). -->
-  @if (vsxSendsNoCredential() && !anonymous()) {
+  @if (vsxSendsNoCredential() && !anonymous() && !hostUnknown()) {
     <p [class]="vsxNotPublic() ? 'banner-warning credential-line' : 'credential-line'" data-testid="setup-vsx-level">
       @if (vsxNotPublic()) {
         <span class="material-icons inline warn" aria-hidden="true">public</span>
@@ -216,7 +221,9 @@
   }
 
   <!-- The credential in one framed row, a token created in place without leaving the page (R-UI-122). -->
-  @if (anonymous()) {
+  @if (hostUnknown()) {
+    <!-- No address, so nothing to sign in to. -->
+  } @else if (anonymous()) {
     <p class="credential-line" i18n="@@setup.anonymous">You are not signed in: the snippets hold no credentials.</p>
   } @else if (signsWithKey()) {
     <!-- Ollama sends no token: it signs with its server's key, which the user registers once (formats/ollama.md R-OLL-019, R-UI-284). -->
@@ -242,7 +249,11 @@
             <span i18n="@@setup.cred.line-env">The snippets read it from <span class="with-stop"><code translate="no">QUADER_TOKEN</code>.</span></span>
           }
         </p>
-        @if (mode() === 'env' && !createdToken()) {
+        @if (mode() !== 'env' || createdToken()) {
+          <!-- A token stands in the snippets, or below. -->
+        } @else if (tokenSentence(); as sentence) {
+          <p class="credential-line" data-testid="setup-no-token"><quader-sentence [text]="sentence" /></p>
+        } @else {
           <span class="create-row">
             <button class="btn btn-confirm on-line" type="button" [disabled]="creating() || !setup()" [quaderBusy]="creating()" (click)="createToken()" i18n="@@setup.token.create">
               Create a token
@@ -331,12 +342,16 @@
   @if (snippets().length > 0) {
     <quader-setup-steps [snippets]="snippets()" [anonymous]="anonymous()" [publish]="offerPublish()" [note]="bastionNote">
       <div publishWhy>
-        <p class="why" i18n="@@setup.publish.no-target">
-          This virtual repository has no deployment target, so there is nothing to publish to through it. Publish to
-          one of its local repositories instead.
-        </p>
-        @if (settingsLink(); as link) {
-          <p><a [routerLink]="link" i18n="@@setup.publish.members">Open the repository's settings to see its members</a></p>
+        @if (publishSentence(); as sentence) {
+          <p class="why" data-testid="setup-no-publish">{{ sentence }}</p>
+        } @else {
+          <p class="why" i18n="@@setup.publish.no-target">
+            This virtual repository has no deployment target, so there is nothing to publish to through it. Publish to
+            one of its local repositories instead.
+          </p>
+          @if (settingsLink(); as link) {
+            <p><a [routerLink]="link" i18n="@@setup.publish.members">Open the repository's settings to see its members</a></p>
+          }
         }
       </div>
       @if (vsxPublishes()) {
@@ -362,10 +377,12 @@
   @if (activeBastion()) {
     <p class="hint" i18n="@@setup.bastion.no-guide">The explanation describes this installation. Choose This installation under Install from to read it.</p>
   } @else if (guide(); as g) {
+    @if (g.sections.length > 0) {
     <section class="explanation" aria-labelledby="guide-heading">
       <h2 id="guide-heading" i18n="@@setup.guide.heading">Guide</h2>
       <quader-guide-view [sections]="g.sections" />
     </section>
+    }
   }
   }
 }

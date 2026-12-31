@@ -45,6 +45,7 @@ async function open(repo: RepoDoc, setup?: (fakes: {
   packages: FakePackagesApi;
   vulnerabilities: FakeVulnerabilitiesApi;
   session: FakeSessionApi;
+  setups: FakeClientSetupReads;
 }) => void, capabilities?: readonly string[], inputs: Record<string, unknown> = {}) {
   const r = await renderScreen(RepositoryContent, {
     inputs: { project: repo.project, key: repo.key, ...inputs },
@@ -53,7 +54,7 @@ async function open(repo: RepoDoc, setup?: (fakes: {
       const catalog = get(RepositoriesApi) as FakeRepositoriesApi;
       catalog.repositories = [...catalog.repositories, repo as never];
       catalog.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, OCI_FORMAT];
-      setup?.({ catalog, packages: get(PackagesApi) as FakePackagesApi, vulnerabilities: get(VulnerabilitiesApi) as FakeVulnerabilitiesApi, session: get(SessionApi) as FakeSessionApi });
+      setup?.({ catalog, packages: get(PackagesApi) as FakePackagesApi, vulnerabilities: get(VulnerabilitiesApi) as FakeVulnerabilitiesApi, session: get(SessionApi) as FakeSessionApi, setups: get(ClientSetupReads) as FakeClientSetupReads });
     },
   });
   await settle(r.fixture);
@@ -712,6 +713,26 @@ describe('Repository content page', () => {
     await waitUntil(v.fixture, () => line(v.root).length === 1, 'the publish line of the virtual repository');
     expect((await cargo('local', false)).root.querySelector('[data-testid="cargo-publish"]')).toBeNull();
     expect((await cargo('remote')).root.querySelector('[data-testid="cargo-publish"]')).toBeNull();
+  });
+
+  it('R-EP-005 under Cargo\'s publish line, which names no address, stands the host its client uses where that is not the page\'s', async () => {
+    const said = async (host: FakeClientSetupReads['host'], visitor = false) => {
+      const r = await open({ key: 'crates-local', project: 'web', class: 'local', format: 'cargo' }, ({ catalog, setups }) => {
+        catalog.formatsResult = [GENERIC_FORMAT, { ...PACKAGE_FORMAT, name: 'cargo', displayName: 'Cargo' }];
+        setups.host = host;
+        setups.visitor = visitor;
+      });
+      const at = r.root.querySelector('[data-testid="cargo-publish"]')!;
+      await waitUntil(r.fixture, () => at.querySelector('quader-address-field, [data-testid="command-host"]') !== null, 'the publish line');
+      const sentence = at.querySelector('[data-testid="command-host"]');
+      return { line: at.querySelector<HTMLInputElement>('input')?.value ?? null, sentence: sentence && text(sentence) };
+    };
+    const line = 'cargo publish --registry crates-local';
+    expect(await said(null)).toEqual({ line, sentence: null });
+    expect(await said({ name: 'clients.example.com', publishLeftOut: false, personalTokens: true })).toEqual({ line, sentence: 'Clients use clients.example.com: this host serves no packages.' });
+    expect(await said({ name: null, publishLeftOut: false, personalTokens: true })).toEqual({ line: null, sentence: 'This host serves no packages. Ask an administrator which host does.' });
+    expect((await said({ name: null, publishLeftOut: false, personalTokens: true }, true)).sentence).toBe('This host serves no packages. Sign in, or ask an administrator, to learn which host does.');
+    expect(await said({ name: 'read.example.com', publishLeftOut: true, personalTokens: true })).toEqual({ line: null, sentence: 'No host of this installation takes a publish. Ask an administrator.' });
   });
 
   it('R-HEX-023 a Hex repository offers Upload package and its mix hex.publish to who may deploy, and a remote and a reader neither', async () => {

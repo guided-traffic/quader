@@ -36,7 +36,9 @@ The security view is [security/endpoints-and-exposure.md](../security/endpoints-
   ceiling, and a content route cannot forget it or pick another endpoint's. A subject without an endpoint (a job, a command)
   has no ceiling. Only `internal/authz` and `internal/api/edge` may build or edit a `Subject`; the architecture test
   `CheckSubjectConstruction` ([subject.go](../../internal/archtest/subject.go), fixture
-  [testdata/subject](../../internal/archtest/testdata/subject)) names any other (Q-EP-20, H-166).
+  [testdata/subject](../../internal/archtest/testdata/subject)) names any other, and an exported
+  function of `edge` that hands out a subject for an endpoint it is given: a question about another endpoint is answered inside `edge`
+  (`Access.ReadableThrough`, `Access.ReadableAnonymouslyThrough`) (Q-EP-20, H-166).
 - **Exposure is part of the grant index.** The rules are read in the index build's snapshot and compiled with it; a
   rule change notifies the change area `authz` and follows the bound, the stale wait and `Quader-Authz-Min-Epoch` of a
   policy change. No rule is read from Valkey, and a management `GET` reads the rules from PostgreSQL.

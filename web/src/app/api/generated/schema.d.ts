@@ -7762,7 +7762,9 @@ export interface paths {
          * @description The snippets that configure a package-manager client for a repository, install a package and
          *     publish to it (R-API-030). The server fills the public base URL, the repository key, the
          *     package-manager endpoint URL (`registryUrl`, with its trailing slash), its scheme-less form
-         *     (`endpointPath`, npm's per-registry credential key) and the caller's name. It never fills a
+         *     (`endpointPath`, npm's per-registry credential key) and the caller's name. Where the endpoint of
+         *     the request does not serve the format's clients, the addresses lie on the installation's host
+         *     that does, and `host` names it (endpoints.md R-EP-005). It never fills a
          *     token: with `credentials=placeholder` a snippet holds the literal `{{token}}`, which the
          *     browser replaces; with `credentials=env` it holds the environment-variable reference of the
          *     client's syntax (`${QUADER_TOKEN}` for npm and Yarn, `%QUADER_TOKEN%` for `nuget.config`;
@@ -21225,9 +21227,10 @@ export interface components {
             managedBy?: components["schemas"]["ManagedBy"];
             termsConfirmation?: components["schemas"]["RepositoryTermsConfirmation"];
             /**
-             * @description The host the endpoint of the request binds to the repository (`endpoints.<name>.hostRoots`), with the port of the
-             *     endpoint's base URL when it has one: where a client that reads a registry at the root of a host (Terraform, OpenTofu)
-             *     finds it. Only the read of one repository carries it, and only when a host is bound (formats/terraform.md R-TF-013).
+             * @description The host the clients' endpoint binds to the repository (`endpoints.<name>.hostRoots`), with the port of the endpoint's
+             *     base URL when it has one: where a client that reads a registry at the root of a host (Terraform, OpenTofu) finds it. The
+             *     clients' endpoint is the one of the request, or the one the client setup names in its place (endpoints.md R-EP-005). Only
+             *     the read of one repository carries it, and only when a host is bound (formats/terraform.md R-TF-013).
              * @example tf.example.com
              */
             readonly boundHost?: string;
@@ -21456,7 +21459,7 @@ export interface components {
              */
             packageOwnership?: "enforce" | "off";
             /**
-             * @description The host the endpoint of the request binds to the repository, as in Repository; absent when none is bound.
+             * @description The host the clients' endpoint binds to the repository, as in Repository; absent when none is bound.
              * @example tf.example.com
              */
             boundHost?: string;
@@ -23628,19 +23631,20 @@ export interface components {
             client: string;
             /** @enum {string} */
             credentials: "placeholder" | "env" | "none";
-            /** @description The package-manager endpoint URL of INV-6, absolute, with its trailing slash. */
+            /** @description The package-manager endpoint URL of INV-6, absolute, with its trailing slash; `""` where `host` names no host. */
             registryUrl: string;
-            /** @description `registryUrl` without its scheme (`//host/path/`), the key npm matches credentials by. */
+            /** @description `registryUrl` without its scheme (`//host/path/`), the key npm matches credentials by; `""` with it. */
             endpointPath: string;
             /** @description The caller's name; null for an anonymous caller. */
             username: string | null;
-            /** @description The qualified name `<project>/<key>` of the repository a publish goes to; null when the caller may not publish or a virtual repository has no deployment target. */
+            /** @description The qualified name `<project>/<key>` of the repository a publish goes to; null when the caller may not publish or a virtual repository has no deployment target. `host` says whether a host takes it. */
             publishTarget: string | null;
             /**
              * Format: int64
              * @description The lifetime the setup dialog asks for when it creates a token (`ui.client_setup.token_ttl`, bounded by the maximum of R-AUTH-040).
              */
             tokenTtlSeconds: number;
+            host: components["schemas"]["ClientsHost"] | null;
             /**
              * @description For a format whose snippets name a folder of the repository as the client's address (an RPM repository's metadata root,
              *     formats/rpm.md R-RPM-025): the folder they name, without slashes around it, `""` for the repository itself. Absent for
@@ -23655,6 +23659,25 @@ export interface components {
             roots?: string[];
             snippets: components["schemas"]["ClientSnippet"][];
         };
+        /**
+         * @description The host the addresses of a client setup or a guide name in place of the endpoint of the request, which does not serve the
+         *     format's clients (endpoints.md R-EP-005, Q-EP-64020). Null where the addresses are that endpoint's own, and for a Bastion.
+         */
+        ClientsHost: {
+            /**
+             * @description The host, with its port where its base URL names one. Null where the installation has none that serves this repository, and
+             *     for a caller who may not be told of it: one who is not signed in, who asks on an endpoint with exposure rules or with a
+             *     client certificate alone, or whose token is bound to other endpoints. The answer then holds no snippets.
+             */
+            name: string | null;
+            /** @description The caller may publish with this client, but no host of the installation takes a publish, so the answer holds no publish snippets. */
+            publishLeftOut: boolean;
+            /**
+             * @description The host named accepts a personal access token bound to no endpoint, as a reader creates one for himself. False: an
+             *     administrator issues a token for that host. True where no host is named.
+             */
+            personalTokens: boolean;
+        };
         Guide: {
             format: string;
             /** @enum {string} */
@@ -23662,17 +23685,18 @@ export interface components {
             client: string;
             /** @description The repository the guide is for; null for the guide of a format. */
             repository: string | null;
-            /** @description The address the snippets use, with its trailing slash; `<repository>` stands for the key in the guide of a format. */
+            /** @description The address the snippets use, with its trailing slash; `<repository>` stands for the key in the guide of a format; `""` where `host` names no host. */
             registryUrl: string;
-            /** @description The qualified name `<project>/<key>` of the repository a publish through this one reaches, when the caller may deploy there; null otherwise. */
+            /** @description The qualified name `<project>/<key>` of the repository a publish through this one reaches, when the caller may deploy there and a host takes it; null otherwise. */
             publishTarget: string | null;
             /**
              * @description How the snippets reference the credential; `none` for an anonymous caller.
              * @enum {string}
              */
             credentials: "env" | "none";
-            /** @description The endpoint of the request serves under exposure rules (endpoints.md R-EP-012). */
+            /** @description The endpoint the addresses name serves under exposure rules (endpoints.md R-EP-012). */
             exposureRules: boolean;
+            host: components["schemas"]["ClientsHost"] | null;
             /**
              * @description The snippets of the client setup (R-API-030) for the guide's address and client, in the order of the format's
              *     templates, with the credential mode of `credentials`; the reader copies them before reading the sections (R-UI-121).
@@ -49978,6 +50002,7 @@ export interface operations {
                      *       "username": "alice",
                      *       "publishTarget": "web/npm-local",
                      *       "tokenTtlSeconds": 2592000,
+                     *       "host": null,
                      *       "snippets": [
                      *         {
                      *           "id": "npm.configure.npmrc",
@@ -50050,6 +50075,7 @@ export interface operations {
                      *       "publishTarget": "web/npm-local",
                      *       "credentials": "env",
                      *       "exposureRules": false,
+                     *       "host": null,
                      *       "snippets": [
                      *         {
                      *           "id": "npm.configure.npmrc",
