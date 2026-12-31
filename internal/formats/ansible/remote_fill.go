@@ -290,6 +290,7 @@ func checkRoleArchive(ctx context.Context, body io.Reader, lim untrusted.Limits,
 	ctx, cancel := lim.Context(ctx)
 	defer cancel()
 	tr := untrusted.NewTarGz(ctx, body, lim, untrusted.ContainedSymlinks(), untrusted.GlobalHeaders())
+	defer tr.Close()
 	facts := docgen.NewRoleArchiveReader()
 	refused := func(err error) (rows.RoleArchive, error) {
 		if e, ok := errs.As(err); ok && e.Kind == errs.TooLarge {

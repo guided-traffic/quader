@@ -130,6 +130,7 @@ func readZip(ctx context.Context, ra io.ReaderAt, size int64, f File, l untruste
 	if err != nil {
 		return nil, err
 	}
+	defer z.Close()
 	if err := z.CheckNames(reserved(f.Kind)); err != nil {
 		return nil, err
 	}
@@ -167,6 +168,7 @@ func readZip(ctx context.Context, ra io.ReaderAt, size int64, f File, l untruste
 func readTar(ctx context.Context, r io.Reader, l untrusted.Limits) ([]byte, error) {
 	t := untrusted.NewTarGz(ctx, r, l, untrusted.ContainedSymlinks(), untrusted.GlobalHeaders(),
 		untrusted.ReservedNames(reserved(Sdist)), untrusted.EqualCopiesAndModes(), untrusted.PassBounds(maxEntries, 0))
+	defer t.Close()
 	var raw []byte
 	var first string
 	for {

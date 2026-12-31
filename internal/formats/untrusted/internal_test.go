@@ -81,7 +81,7 @@ func TestR_ARCH_028_TheScanAndTheStandardLibraryListTheSameEntries(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	recs, err := scanCentral(t.Context(), bytes.NewReader(data), int64(len(data)), DefaultLimits(), &nameBudget{max: maxNameTotal})
+	recs, err := scanCentral(t.Context(), bytes.NewReader(data), int64(len(data)), DefaultLimits(), newNameBudget(t.Context(), maxNameTotal))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,9 @@ func TestR_ARCH_028_TheExtraFieldsAndCommentsOfAZipAreBounded(t *testing.T) {
 	}
 	const kept = int64(len("the first") + 6)
 	scan := func(left int64) error {
-		_, err := scanCentral(t.Context(), bytes.NewReader(b.Bytes()), int64(b.Len()), DefaultLimits(), &nameBudget{max: maxNameTotal, extras: maxExtraTotal - left})
+		names := newNameBudget(t.Context(), maxNameTotal)
+		names.extras = maxExtraTotal - left
+		_, err := scanCentral(t.Context(), bytes.NewReader(b.Bytes()), int64(b.Len()), DefaultLimits(), names)
 		return err
 	}
 	if err := scan(kept); err != nil {

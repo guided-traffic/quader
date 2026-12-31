@@ -5,7 +5,7 @@
 // counting pass. A format's Inspect, PrepareFill and Rewrite read untrusted
 // bytes through these helpers and add only what is specific to its protocol
 // (for npm, internal/formats/npm/tarball). It is a leaf:
-// besides the standard library it imports errs, internal/openpgp, the decoders
+// besides the standard library it imports errs, workmem, internal/openpgp, the decoders
 // of xz, Zstandard and LZ4 and golang.org/x/text, and format packages may import it.
 //
 // A bound that is crossed is errs.TooLarge (413); a structure that two readers

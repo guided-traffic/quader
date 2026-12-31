@@ -83,6 +83,9 @@ func refusal(err error) error {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return errs.E(errs.Unavailable, errs.CodeUnavailable, "The request ended before the deploy was complete.",
 			errs.WithCause(err), errs.WithRetryAfter(time.Second))
+	case untrusted.NoRoom(err):
+		e, _ := errs.As(err)
+		return e // below what the POM's reader says of any failure
 	case errors.Is(err, layout.ErrPackageTooLong):
 		return errs.E(errs.Invalid, errs.CodeInvalidPath, "The package name groupId:artifactId is longer than "+strconv.Itoa(layout.MaxPackageBytes)+" bytes.")
 	case errors.Is(err, layout.ErrInvalidPath):

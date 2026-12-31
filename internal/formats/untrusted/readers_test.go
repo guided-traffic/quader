@@ -271,8 +271,8 @@ func TestR_ARCH_028_TarGz(t *testing.T) {
 		if _, err = r.Next(); !errors.Is(err, io.EOF) {
 			t.Fatalf("end = %v", err)
 		}
-		if r.Entries() != 2 || r.Files() != 2 || r.Declared() != 1012 {
-			t.Fatalf("counts %d %d %d", r.Entries(), r.Files(), r.Declared())
+		if r.Entries() != 2 || r.Declared() != 1012 {
+			t.Fatalf("counts %d %d", r.Entries(), r.Declared())
 		}
 	})
 	t.Run("R-ARCH-028 a manifest of 2 GiB is TooLarge before one byte of it is inflated", func(t *testing.T) {
@@ -426,26 +426,6 @@ func TestR_ARCH_028_TarGz(t *testing.T) {
 		if _, err := r.Next(); !errors.Is(err, context.Canceled) {
 			t.Fatalf("err = %v", err)
 		}
-	})
-	t.Run("R-ARCH-028 the streaming pass counts files and sizes without keeping content, with finite limits of its own", func(t *testing.T) {
-		data := tarGz(t, func(tw *tar.Writer) {
-			_ = tw.WriteHeader(&tar.Header{Name: "package/", Typeflag: tar.TypeDir, Mode: 0o755})
-			file(t, tw, "package/a", strings.Repeat("a", 300))
-			file(t, tw, "package/b", strings.Repeat("b", 200))
-		})
-		n, total, err := untrusted.CountTarGz(ctx, bytes.NewReader(data), 100, 1<<20)
-		if err != nil || n != 2 || total != 500 {
-			t.Fatalf("%d %d %v", n, total, err)
-		}
-		_, _, err = untrusted.CountTarGz(ctx, bytes.NewReader(data), 2, 1<<20)
-		wantKind(t, err, errs.TooLarge)
-		_, _, err = untrusted.CountTarGz(ctx, bytes.NewReader(data), 100, 400)
-		wantKind(t, err, errs.TooLarge)
-		rc := &counting{ReadCloser: crafted.TarGzEntry("package/blob", 1<<30).Open()}
-		defer rc.Close()
-		_, _, err = untrusted.CountTarGz(ctx, rc, 100, 64<<20)
-		wantKind(t, err, errs.TooLarge)
-		wantReadLess(t, rc.n, 1<<20)
 	})
 }
 

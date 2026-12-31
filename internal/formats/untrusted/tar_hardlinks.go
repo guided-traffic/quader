@@ -17,13 +17,14 @@ import (
 // With [ReservedNames] a file that is one with a reserved member has one spelling under each of its names: a client that writes another
 // spelling to the same place writes the member too.
 func HardLinks() TarOption {
-	return func(t *TarReader) { t.hard = &hardLinks{files: map[string]string{}} }
+	return func(t *TarReader) { t.hard = &hardLinks{files: map[string]string{}, charge: t.work.Add} }
 }
 
 // hardLinks are the regular files of an archive with the hard links to them. A nil one is the reader without the option.
 type hardLinks struct {
 	files  map[string]string // the cleaned name of a file or of a hard link, the file's cleaned name
 	places *filePlaces       // from the first hard link on, with ReservedNames
+	charge func(int64) error // charges places to the reader's work memory; the reader charges files with the names
 }
 
 // target is the file h, a hard link, is another name of.
@@ -60,7 +61,7 @@ func (l *hardLinks) admit(key, file string, hard bool, r *reservedSeen) (kept in
 	case l.places != nil:
 		return l.places.add(key, file, r)
 	}
-	l.places = &filePlaces{at: map[string]string{}, reserved: map[string]string{}, twice: map[string]bool{}}
+	l.places = &filePlaces{at: map[string]string{}, reserved: map[string]string{}, twice: map[string]bool{}, charge: l.charge}
 	for key, file := range l.files {
 		more, ferr := l.places.add(key, file, r)
 		if kept += more; ferr != nil {
@@ -75,10 +76,14 @@ type filePlaces struct {
 	at       map[string]string // the folded name of a file or a hard link, the file
 	reserved map[string]string // a file, the reserved name it has
 	twice    map[string]bool   // a file one of whose names has another spelling in the archive
+	charge   func(int64) error
 }
 
 func (p *filePlaces) add(key, file string, r *reservedSeen) (kept int64, err error) {
 	place := foldName(strings.Split(strings.ReplaceAll(key, `\`, "/"), "/"))
+	if err := p.charge(tarPlaceBytes + int64(len(place))); err != nil {
+		return 0, err
+	}
 	other, taken := p.at[place]
 	if taken {
 		p.twice[other], p.twice[file] = true, true

@@ -38,16 +38,21 @@ const maxPrefixBytes = 128
 
 // readJAR reads a main JAR's plugin prefix, its Java line and an archetype's descriptor within lim (R-MVN-010, R-MVN-023, R-MVN-4900). A
 // JAR the zip reader refuses, one past its bounds (R-ARCH-028), and one with neither a descriptor naming a prefix of 1 to 128 letters, digits
-// and `._-` nor a class file nor an archetype's descriptor name nothing: the JAR is stored as it is, only its facts are not taken.
-func readJAR(ctx context.Context, sp formats.Spooled, build int, lim untrusted.Limits) *jarFacts {
+// and `._-` nor a class file nor an archetype's descriptor name nothing: the JAR is stored as it is, only its facts are not taken. The
+// error is the memory guard's alone, which says nothing of the JAR.
+func readJAR(ctx context.Context, sp formats.Spooled, build int, lim untrusted.Limits) (*jarFacts, error) {
 	ra, err := sp.ReaderAt()
 	if err != nil {
-		return nil
+		return nil, nil //nolint:nilerr // the commit reads the same spool and reports its failure
 	}
 	j, err := jar.Open(ctx, ra, sp.Size(), lim)
-	if err != nil {
-		return nil
+	if untrusted.NoRoom(err) {
+		return nil, err
 	}
+	if err != nil {
+		return nil, nil //nolint:nilerr // a JAR that does not read names nothing
+	}
+	defer j.Close()
 	out := jarFacts{build: build, archetype: j.Archetype()}
 	if p, ok, err := j.Plugin(); err == nil && ok && p.GoalPrefix != "" && len(p.GoalPrefix) <= maxPrefixBytes && prefixBytes(p.GoalPrefix) {
 		out.prefix = p.GoalPrefix
@@ -59,9 +64,9 @@ func readJAR(ctx context.Context, sp formats.Spooled, build int, lim untrusted.L
 		out.java = strconv.Itoa(cv.Line())
 	}
 	if out.prefix == "" && out.java == "" && !out.archetype {
-		return nil
+		return nil, nil
 	}
-	return &out
+	return &out, nil
 }
 
 // prefixBytes reports whether a goal prefix is letters, digits and `._-` only, so that it stands in a document as it is.

@@ -16,6 +16,8 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // CheckReread is check 39 (storage.md Q-STOR-8750): a file a remote stored and marked unread is read again by the job remote-reread. One the
@@ -67,6 +69,28 @@ func (r *run) reread() {
 	if err := r.rereadRefused(fx); err != nil {
 		r.failf("%s: a file the reader refuses still: %v", CheckReread, err)
 	}
+	r.fillCharges(fx)
+}
+
+// fillCharges reads the file an upload takes as a fill does: what the reading charges to the memory guard is given back with its end, and a
+// guard without room ends it, so that the file is fetched again instead of being stored with a mark (R-ARCH-028).
+func (r *run) fillCharges(fx *RereadFixture) {
+	h := r.hostWith(formats.Remote, nil)
+	if fx.Seed != nil {
+		if err := fx.Seed(h); err != nil {
+			r.failf("%s: the seed: %v", CheckReread, err)
+			return
+		}
+	}
+	read := func(ctx context.Context) error {
+		_, err := h.inspectFill(ctx, formats.Path{Path: fx.Path}, fx.Taken, false)
+		return err
+	}
+	var l WorkLedger
+	if err := read(l.In(context.Background())); err != nil || l.Held != 0 && r.fx.Held == "" {
+		r.failf("%s: a fill of Taken ended with %v and left %d bytes charged to the memory guard", CheckReread, err, l.Held)
+	}
+	r.withoutRoom(CheckReread.String()+": a fill of Taken", read)
 }
 
 // rereadHost is a remote with the fixture's file stored as fill says: the bytes, and the bytes whose inspection they are stored with.
@@ -170,6 +194,66 @@ func fillPastTime(t *testing.T, f formats.Format, fx Fixture) {
 			t.Errorf("the stored file is marked %q, want %q", got, errs.CodeReadTimedOut)
 		}
 	})
+}
+
+// lateRoom reads the first crafted input as an upload, and check 39's file as a fill, on a replica whose every charge waits past the reader's
+// own time (R-ARCH-028, Q-ARCH-169330): the read ends as it does with room, or with the memory guard's refusal, and never as a file that
+// was not read in time. The time passes in a bubble; a format that charges nothing passes.
+func lateRoom(t *testing.T, f formats.Format, fx Fixture) {
+	t.Helper()
+	judge := func(what string, err error) {
+		b, _ := errs.BoundOf(err)
+		if code, _ := untrusted.UnreadCode(err); b.Key == errs.BoundReadSeconds || code == errs.CodeReadTimedOut {
+			t.Errorf("%s whose room came late blames the file: %v", what, err)
+		}
+	}
+	if len(fx.Inspect) > 0 {
+		c := fx.Inspect[0]
+		synctest.Test(t, func(t *testing.T) {
+			clean, err := repository.CleanPath(c.Path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			in := formats.InspectInput{Path: clean, MediaType: c.MediaType, Body: inputSpool{c.Input}, Limits: untrusted.DefaultLimits().Tighten(f.Descriptor().Limits)}
+			_, err = f.Inspect(workmem.With(t.Context(), &lateLedger{}), in)
+			judge("Inspect", err)
+		})
+	}
+	if fx.Reread == nil || !f.Descriptor().MarksUnread {
+		return
+	}
+	synctest.Test(t, func(t *testing.T) {
+		var res Result
+		h := (&run{f: f, fx: fx, d: f.Descriptor(), res: &res}).hostWith(formats.Remote, nil)
+		if fx.Reread.Seed != nil {
+			if err := fx.Reread.Seed(h); err != nil {
+				t.Fatalf("the seed: %v", err)
+			}
+		}
+		ctx, p := workmem.With(t.Context(), &lateLedger{}), formats.Path{Path: fx.Reread.Path}
+		ins, err := h.inspectFill(ctx, p, fx.Reread.Taken, false)
+		if err != nil {
+			judge("a fill", err)
+			if !untrusted.NoRoom(err) {
+				t.Errorf("a fill whose room came late ended with %v, want the memory guard's refusal", err)
+			}
+			return
+		}
+		if _, err := h.Fill(t.Context(), p, "application/octet-stream", fx.Reread.Taken, ins); err != nil {
+			t.Fatalf("the commit: %v", err)
+		}
+		if got := h.unread(fx.Reread.Path); got != "" {
+			t.Errorf("the stored file is marked %q", got)
+		}
+	})
+}
+
+// lateLedger is a [WorkLedger] whose every charge gets its room after the time a reader has for a file.
+type lateLedger struct{ WorkLedger }
+
+func (l *lateLedger) ChargeWork(ctx context.Context, n int64) (func(), error) {
+	time.Sleep(untrusted.DefaultLimits().Deadline + time.Second)
+	return l.WorkLedger.ChargeWork(ctx, n)
 }
 
 // slowSpool is a spool each of whose reads takes longer than a reader has for the whole file.

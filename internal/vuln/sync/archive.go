@@ -401,6 +401,7 @@ func (s *Service) applyArchive(ctx context.Context, run Run, p Params, cp *check
 	if err != nil {
 		return Result{}, archiveError(err)
 	}
+	defer z.Close()
 	scan, err := s.scanArchive(ctx, z, in.eco, in.ad)
 	if err != nil {
 		return Result{}, err
@@ -438,6 +439,7 @@ func (s *Service) applyArchive(ctx context.Context, run Run, p Params, cp *check
 	if err != nil {
 		return res, archiveError(err)
 	}
+	defer z2.Close()
 	total := int64(len(scan.metas))
 	for b := start; b < len(ends); b++ {
 		if err := ctx.Err(); err != nil {

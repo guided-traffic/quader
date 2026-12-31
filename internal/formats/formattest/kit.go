@@ -166,6 +166,9 @@ type Fixture struct {
 	// Timeless is the reason no read of Inspect can outlast its time, for a format whose uploads are a bounded document held in memory:
 	// check 6 then does not hold Inspect to the refusal of a read whose time is up, and refuses the reason where Inspect gives it.
 	Timeless string
+	// Held is the reason what a read charges to the memory guard stays charged when it returns, for a format whose read hands out what it
+	// charged for: the request's end gives it back. Checks 6 and 39 hold every other format to a read that gives back what it charged.
+	Held string
 	// Discovery are the discovery documents of check 6 for a format whose remote adapter
 	// follows one (formats.Discoverer): at least one the format reads, and the crafted ones of
 	// its own shape that it must refuse. The kit adds crafted documents of no shape at all.
@@ -643,6 +646,7 @@ func Run(t *testing.T, f formats.Format, fx Fixture) {
 	if f.Descriptor().MarksUnread && fx.Reread != nil && fx.Timeless == "" {
 		t.Run("fill past the reader's time", func(t *testing.T) { fillPastTime(t, f, fx) })
 	}
+	t.Run("a read whose room comes late", func(t *testing.T) { lateRoom(t, f, fx) })
 }
 
 // checkRun is what a check runs; nil for a check this table does not name.

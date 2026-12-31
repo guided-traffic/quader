@@ -193,7 +193,9 @@ func (f *Format) commit(ctx context.Context, rq *formats.Request, in admitted, u
 		}
 	}
 	if isMainJAR(lp) {
-		up.jar = readJAR(ctx, in.sp, file.Build.Number, f.limits())
+		if up.jar, err = readJAR(ctx, in.sp, file.Build.Number, f.limits()); err != nil {
+			return false, err
+		}
 	}
 	sum := in.sp.Digests().SHA256
 	if same, err := held(ctx, rq, in.st, p, sum); err != nil || same {

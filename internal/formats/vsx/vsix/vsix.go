@@ -116,6 +116,7 @@ func Read(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) (
 	if err != nil {
 		return Info{}, err
 	}
+	defer z.Close()
 	pkg, release, err := packageJSON(ctx, z)
 	if err != nil {
 		return Info{}, err
@@ -146,7 +147,11 @@ func open(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) (
 	if err != nil {
 		return nil, err
 	}
-	return z, unpacksAlike(z)
+	if err := unpacksAlike(z); err != nil {
+		z.Close()
+		return nil, err
+	}
+	return z, nil
 }
 
 // unpacksAlike refuses an archive in which an entry could take the place of one of the two members when an editor unpacks it.

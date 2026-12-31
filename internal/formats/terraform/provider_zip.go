@@ -43,6 +43,7 @@ func inspectProviderZip(ctx context.Context, ra io.ReaderAt, size int64, typ str
 	if err != nil {
 		return providerZipFacts{}, err
 	}
+	defer z.Close()
 	var facts providerZipFacts
 	files := make([]h1File, 0, len(z.Entries()))
 	paths := make([]entryPath, 0, len(z.Entries()))

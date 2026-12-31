@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/go/modpath"
 	"github.com/guided-traffic/quader/internal/formats/go/modzip"
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // A remote's .zip and .mod are read before they are stored (R-GO-010): the zip by the rules the go command checks a zip it downloads with,
@@ -75,8 +76,12 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		if untrusted.NoRoom(err) {
+			return nil, err
+		}
 		return nil, upstreamRefused(c, "no module zip", refusal(err))
 	}
+	defer m.Close()
 	if err := checkRecorded(ctx, rc, c, m.ZipHash); err != nil {
 		return nil, err
 	}

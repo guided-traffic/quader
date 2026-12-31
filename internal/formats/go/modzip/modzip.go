@@ -194,9 +194,20 @@ func open(ctx context.Context, ra io.ReaderAt, size int64, modPath, v string, l 
 	}
 	m := &Module{Path: modPath, Version: v, z: z, served: served}
 	if err := m.read(ctx); err != nil {
+		z.Close()
 		return nil, refusal(ctx, err)
 	}
 	return m, nil
+}
+
+// Close lets go of the zip's entries and gives back what they are charged to the request's work memory (R-ARCH-028). WriteZip is not
+// called after it; everything else the module says stays.
+func (m *Module) Close() {
+	m.z.Close()
+	m.z = nil
+	for i := range m.Files {
+		m.Files[i].entry = nil
+	}
 }
 
 // prefix is the prefix of every name of the module's zip.

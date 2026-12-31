@@ -164,7 +164,9 @@ func Read(ctx context.Context, r io.Reader, f File, l untrusted.Limits) (*Member
 	case Zstd:
 		opts = append(opts, untrusted.ZstdCompressed())
 	}
-	ms, err := walk(ctx, untrusted.NewTarGz(ctx, r, l, opts...), f)
+	tr := untrusted.NewTarGz(ctx, r, l, opts...)
+	defer tr.Close()
+	ms, err := walk(ctx, tr, f)
 	if err != nil {
 		return nil, refusal(ctx, f, err)
 	}

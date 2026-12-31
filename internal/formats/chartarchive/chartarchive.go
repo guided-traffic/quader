@@ -95,6 +95,7 @@ func Read(ctx context.Context, r io.Reader, want Member) Files {
 		opts = append(opts, untrusted.ReservedNames(reserved))
 	}
 	tr := untrusted.NewTarGz(ctx, r, lim, opts...)
+	defer tr.Close()
 	for !w.done() {
 		e, err := tr.Next()
 		if errors.Is(err, io.EOF) {

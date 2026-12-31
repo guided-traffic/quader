@@ -103,6 +103,7 @@ func zipNames(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limit
 	if err != nil {
 		return nil, moduledoc.Module{}, err
 	}
+	defer z.Close()
 	l = untrusted.DefaultLimits().Tighten(l)
 	var total int64
 	out := make([]string, 0, len(z.Entries()))
@@ -151,6 +152,7 @@ func uploadedLink(err error) error {
 // without content: it is never followed, and nothing is read of a README or a configuration file that is one.
 func tarNames(ctx context.Context, r io.Reader, l untrusted.Limits, doc *moduledoc.Collector, opts ...untrusted.TarOption) ([]string, error) {
 	t := untrusted.NewTarGz(ctx, r, l, opts...)
+	defer t.Close()
 	var out []string
 	for {
 		e, err := t.Next()

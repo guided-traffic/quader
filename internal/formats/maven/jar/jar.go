@@ -50,6 +50,9 @@ func Open(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) (
 	return &JAR{z: z, l: l}, nil
 }
 
+// Close gives back what the JAR's entries are charged to the request's work memory.
+func (j *JAR) Close() { j.z.Close() }
+
 func invalid(err error) error { return fmt.Errorf("%w: %w", ErrInvalid, err) }
 
 // Archetype reports whether the JAR is an archetype's: it holds one of the three descriptors Maven's archetype plugin knows one by

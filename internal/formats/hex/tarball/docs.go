@@ -33,6 +33,7 @@ func CheckDocs(ctx context.Context, r io.Reader, lim Limits) (files int, err err
 	}
 	in := untrusted.NewTarGz(ctx, src, untrusted.Limits{Ratio: lim.Ratio}, untrusted.PassBounds(lim.ContentsEntries, lim.ContentsBytes),
 		untrusted.ContainedSymlinks())
+	defer in.Close()
 	refusal := func(err error, names bool) error {
 		if src.err != nil {
 			return src.err

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -59,5 +60,15 @@ func TestR_OCI_042_TheStoredDocumentSaysWhatTheArchiveDecided(t *testing.T) {
 	cancel()
 	if _, err := ReadDocs(cancelled, bytes.NewReader(raw)); err == nil {
 		t.Fatal("a cancelled read gave a document")
+	}
+}
+
+// TestR_ARCH_028_AReplicaWithoutRoomSaysNothingOfTheChart: the memory guard's refusal of the entries' names is the error of the read, as a
+// failure of the blob store is, and no document that calls the archive unreadable. Unit, microseconds; one archive of a README.
+func TestR_ARCH_028_AReplicaWithoutRoomSaysNothingOfTheChart(t *testing.T) {
+	full := formattest.WorkLedger{Refuse: true}
+	d, err := ReadDocs(full.In(t.Context()), archive(t, entry{name: "web/README.md", body: "# web\n"}))
+	if !untrusted.NoRoom(err) {
+		t.Fatalf("%+v, %v, want the guard's refusal", d, err)
 	}
 }

@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 const (
@@ -80,7 +81,24 @@ type ZipReader struct {
 	src     *sourceAt
 	entries []ZipEntry
 	read    int64
+	work    *workmem.Meter // charges the entries until Close; nil for a reader over a kept directory, whose keeper counts them
 }
+
+// Close gives back what the archive's entries are charged to the work memory of the context the reader was opened with. The source is the
+// caller's to close. An entry that is still held is read no more.
+func (z *ZipReader) Close() {
+	if z.work != nil {
+		z.work.Release()
+	}
+}
+
+// What the entry of a zip is charged beside its names, its extra fields and its comment: zipScanBytes while the archive opens, for its
+// place in the map of the names and its cdRecord, and zipEntryBytes until the reader is closed, for the standard library's entry and the
+// ZipEntry. Measured once as the heap in use after 58,000 to 115,000 names of six bytes: 148 and 272 bytes.
+const (
+	zipScanBytes  = 160
+	zipEntryBytes = 288
+)
 
 // errSourceBroke is a source that ended inside the size it was named, or broke off with an unexpected end: kept apart from io.EOF and
 // io.ErrUnexpectedEOF, which the readers fold into a refusal of the archive.
@@ -124,7 +142,9 @@ func (s *sourceAt) failure(err error) error {
 // NewZip opens the archive in ra, size bytes long. The central directory is read
 // and checked before the standard library parses it, and it is the one the standard
 // library then finds (Q-ARCH-1573), so an archive with millions of entries costs one
-// bounded scan, not their memory.
+// bounded scan, not their memory. What the reader keeps of the entries is charged to
+// the work memory of ctx before it is kept, until Close; a guard without room answers
+// its own refusal (errs.Unavailable), which says nothing of the archive.
 func NewZip(ctx context.Context, ra io.ReaderAt, size int64, l Limits) (*ZipReader, error) {
 	return newZip(ctx, ra, size, effective(l))
 }
@@ -143,8 +163,14 @@ func NewZipDeclared(ctx context.Context, ra io.ReaderAt, size int64, l Limits) (
 
 func newZip(ctx context.Context, ra io.ReaderAt, size int64, l Limits) (*ZipReader, error) {
 	src := &sourceAt{ra: ra, size: size}
-	z, err := openZip(ctx, src, size, l)
+	names := newNameBudget(ctx, cmp.Or(l.NameBytes, maxNameTotal))
+	defer names.scan.Release() // the records and the extra fields are garbage once the archive is open
+	z, err := openZip(ctx, src, size, l, names)
 	if err != nil {
+		names.kept.Release()
+		if merr := cmp.Or(names.scan.Err(), names.kept.Err()); merr != nil {
+			return nil, merr // the guard's refusal, or the end of the request that waited for it
+		}
 		err = src.failure(err)
 		if cerr := EndedBy(ctx, err); cerr != nil {
 			return nil, cerr
@@ -154,8 +180,7 @@ func newZip(ctx context.Context, ra io.ReaderAt, size int64, l Limits) (*ZipRead
 	return z, nil
 }
 
-func openZip(ctx context.Context, src *sourceAt, size int64, l Limits) (*ZipReader, error) {
-	names := &nameBudget{max: cmp.Or(l.NameBytes, maxNameTotal)}
+func openZip(ctx context.Context, src *sourceAt, size int64, l Limits, names *nameBudget) (*ZipReader, error) {
 	recs, err := scanCentral(ctx, src, size, l, names)
 	if err != nil {
 		return nil, err
@@ -173,7 +198,7 @@ func openZip(ctx context.Context, src *sourceAt, size int64, l Limits) (*ZipRead
 	if !sameDirectory(recs, zr.File) {
 		return nil, Refused("the central directory is read differently by two readers")
 	}
-	z := &ZipReader{ctx: ctx, l: l, zr: zr, src: src, entries: make([]ZipEntry, 0, len(zr.File))}
+	z := &ZipReader{ctx: ctx, l: l, zr: zr, src: src, work: names.kept, entries: make([]ZipEntry, 0, len(zr.File))}
 	var declared int64
 	for i, f := range zr.File {
 		f.Extra, f.Comment = nil, "" // Extra holds the bytes of the whole record behind its fixed part
@@ -493,6 +518,9 @@ func scanCentral(ctx context.Context, ra io.ReaderAt, size int64, l Limits, name
 	case end.off+end.size != end.at:
 		return nil, Refused("the central directory does not end where the end record of the archive begins")
 	}
+	if err := names.charge(zipScanBytes*end.total, zipEntryBytes*end.total); err != nil {
+		return nil, err
+	}
 	br := bufio.NewReaderSize(io.NewSectionReader(ra, end.off, end.size), 32<<10)
 	cr := &centralReader{br: br, size: size, names: make(map[string]struct{}, end.total), budget: names}
 	recs := make([]cdRecord, 0, end.total)
@@ -612,8 +640,20 @@ type centralReader struct {
 const maxExtraTotal = maxNameTotal
 
 // nameBudget bounds the bytes a reader keeps of one archive's headers: the names, and on their own the extra fields and the comments of
-// the central directory, which archive/zip keeps for every entry.
-type nameBudget struct{ max, total, extras int64 }
+// the central directory, which archive/zip keeps for every entry. It charges them to the meters: scan's part is garbage when the archive is
+// open, kept's when it is closed.
+type nameBudget struct {
+	max, total, extras int64
+	scan, kept         *workmem.Meter
+}
+
+func newNameBudget(ctx context.Context, max int64) *nameBudget {
+	return &nameBudget{max: max, scan: workmem.NewMeter(ctx, workStep), kept: workmem.NewMeter(ctx, workStep)}
+}
+
+func (b *nameBudget) charge(scan, kept int64) error {
+	return cmp.Or(b.scan.Add(scan), b.kept.Add(kept))
+}
 
 func (b *nameBudget) add(n int) error {
 	if b.total += int64(n); b.total > b.max {
@@ -640,6 +680,10 @@ func (c *centralReader) next() (cdRecord, error) {
 		return cdRecord{}, Refused("an entry name is empty or longer than " + fmt.Sprint(MaxNameBytes) + " bytes")
 	}
 	if err := c.budget.addExtras(extraLen + commentLen); err != nil {
+		return cdRecord{}, err
+	}
+	// The scan holds the name and gives it up before archive/zip reads the record whole beside a copy of its name and its comment.
+	if err := c.budget.charge(int64(nameLen+extraLen+2*commentLen), int64(nameLen)); err != nil {
 		return cdRecord{}, err
 	}
 	raw, extra := make([]byte, nameLen), make([]byte, extraLen)
@@ -693,6 +737,9 @@ func (r *cdRecord) addUnicode(extra []byte, budget *nameBudget) error {
 				continue
 			}
 			if err := budget.add(len(name)); err != nil {
+				return err
+			}
+			if err := budget.charge(0, int64(len(name))); err != nil {
 				return err
 			}
 			r.unicode = name

@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // TestR_CUR_034_ALimitOnTheSizeOfAFileSaysWhoRaisesIt: the engine's limits on the size of one file end at the body, after an answer too,
@@ -115,5 +116,42 @@ func TestR_CUR_034_AFileThatIsNotReadInTimeIsQuadersRefusal(t *testing.T) {
 	}
 	if b := got.Bound; b == nil || b.Key != "read_seconds" || b.RaisedBy != errs.RaisedByNobody {
 		t.Errorf("bound %+v, want read_seconds that nobody raises", b)
+	}
+}
+
+// lateRoom is a memory guard whose room comes after d.
+type lateRoom struct{ d time.Duration }
+
+func (l lateRoom) ChargeWork(context.Context, int64) (func(), error) {
+	time.Sleep(l.d)
+	return func() {}, nil
+}
+
+// R-REPO-040, R-ARCH-028: a fill whose room in the replica's memory came after the time of its read says nothing of the file: the client
+// reads the guard's refusal, no failed download blames the file, nothing is remembered, and the next request asks the upstream again.
+// Unit, about 50 ms.
+func TestR_REPO_040_AFillWhoseRoomCameLateIsNotRemembered(t *testing.T) {
+	w := newRefusedWorld(t)
+	rq := w.artifact("pkg/a.tgz")
+	rq.Adapter = refusingAdapter{hook: func() error {
+		ctx, cancel := untrusted.Limits{Deadline: time.Millisecond}.Context(workmem.With(context.Background(), lateRoom{25 * time.Millisecond}))
+		defer cancel()
+		if _, err := workmem.Charge(ctx, 1); err != nil {
+			return err
+		}
+		return untrusted.Ended(ctx)
+	}}
+	for range 2 {
+		got, _ := w.ask(t, http.MethodGet, rq)
+		if got == nil || got.Code != errs.CodeServerBusy {
+			t.Fatalf("the client reads %v, want %s", got, errs.CodeServerBusy)
+		}
+		if f := Describe(WithAttemptLog(context.Background()), got); f.Recourse(false) != remotecuration.RetryMayPass {
+			t.Errorf("another attempt: %s, want %s", f.Recourse(false), remotecuration.RetryMayPass)
+		}
+	}
+	w.wantGets(t, 2, "two requests")
+	if len(w.rec.got) != 0 {
+		t.Errorf("the failed downloads are %+v", w.rec.got)
 	}
 }

@@ -39,6 +39,7 @@ func ComposerJSON(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.L
 	if err != nil {
 		return nil, "", refusal(ctx, err)
 	}
+	defer z.Close()
 	e, err := locate(z.Entries())
 	if err != nil {
 		return nil, "", err
@@ -185,6 +186,7 @@ func ReadReadme(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Lim
 	if err != nil {
 		return Readme{}, false, passThrough(ctx, err)
 	}
+	defer z.Close()
 	cj, err := locate(z.Entries())
 	if err != nil {
 		return Readme{}, false, nil //nolint:nilerr // an archive without composer.json where Composer looks has no README either

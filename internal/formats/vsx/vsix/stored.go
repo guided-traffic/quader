@@ -17,7 +17,8 @@ type Directories interface {
 }
 
 // OpenStored opens the stored .vsix of that digest in ra, size bytes long, within l: from the directory kept of it, else by reading and
-// checking its directory (untrusted.NewZip), which is kept then. Its refusals are untrusted's.
+// checking its directory (untrusted.NewZip), which is kept then. Its refusals are untrusted's;
+// the caller closes the reader.
 func OpenStored(ctx context.Context, ra io.ReaderAt, size int64, sha256 []byte, l untrusted.Limits, kept Directories) (*untrusted.ZipReader, error) {
 	if d, ok := kept.Directory(sha256); ok {
 		return d.Open(ctx, ra), nil

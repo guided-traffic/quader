@@ -188,6 +188,7 @@ func ReadTar(ctx context.Context, r io.Reader, a Archive, l untrusted.Limits) (*
 	}
 	c := newCollector(a)
 	tr := untrusted.NewTarGz(ctx, r, l, opts...)
+	defer tr.Close()
 	for {
 		e, err := tr.Next()
 		if errors.Is(err, io.EOF) {
@@ -214,6 +215,7 @@ func ReadZip(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits
 	if err != nil {
 		return nil, refusal(ctx, "", err)
 	}
+	defer z.Close()
 	if err := z.CheckNames(reserved); err != nil {
 		return nil, refusal(ctx, "", err)
 	}

@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/panics"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // A GitHub archive is stored without its top directory (R-TF-017, Q-TF-61): codeload.github.com packs the tree of a ref below one
@@ -46,10 +47,11 @@ var repackedModTime = time.Unix(0, 0).UTC()
 // refusal of the archive is a 502 before a byte reaches the client.
 func acceptGitHubArchive(p formats.Path, resp *http.Response) {
 	var log *slog.Logger // without a request a panic of the rewrite is contained, not logged
+	var work workmem.Charger
 	if resp.Request != nil {
-		log = observability.LoggerFrom(resp.Request.Context())
+		log, work = observability.LoggerFrom(resp.Request.Context()), workmem.From(resp.Request.Context())
 	}
-	resp.Body = stripTopDirectory(log, resp.Body, Format{}.Descriptor().Limits, p, nil)
+	resp.Body = stripTopDirectory(log, work, resp.Body, Format{}.Descriptor().Limits, p, nil)
 	resp.ContentLength = -1
 	resp.Header.Del("Content-Length")
 	resp.Header.Del("Content-Encoding")
@@ -58,14 +60,15 @@ func acceptGitHubArchive(p formats.Path, resp *http.Response) {
 }
 
 // stripTopDirectory returns the rewritten archive of body as a reader; a refusal is the reader's error, and so is a panic of the
-// rewrite, which log records. Closing the reader stops the rewrite and closes body.
-func stripTopDirectory(log *slog.Logger, body io.ReadCloser, l untrusted.Limits, p formats.Path, skip func(name string) bool) io.ReadCloser {
+// rewrite, which log records. What the rewrite keeps of the entries is charged to work, nil for none. Closing the reader stops the
+// rewrite and closes body.
+func stripTopDirectory(log *slog.Logger, work workmem.Charger, body io.ReadCloser, l untrusted.Limits, p formats.Path, skip func(name string) bool) io.ReadCloser {
 	pr, pw := io.Pipe()
 	src := &arriving{ReadCloser: body}
 	var err error
 	panics.Go(log, "the rewrite of a module archive of a Terraform remote", func() {
 		var left leftOut
-		if left, err = repackModule(context.Background(), src, pw, l, skip); err == nil {
+		if left, err = repackModule(workmem.With(context.Background(), work), src, pw, l, skip); err == nil {
 			logLeftOut(log, p, left)
 		}
 	}, func(panicked error) {
@@ -93,7 +96,9 @@ func repackModule(ctx context.Context, r io.Reader, w io.Writer, l untrusted.Lim
 	tw := tar.NewWriter(zw)
 	kept := &keptBody{max: l.UncompressedBytes}
 	tree := newLinkTree(l.Entries, l.StreamBytes)
-	if err := repackEntries(newTopTar(ctx, io.TeeReader(r, kept), l, skip), tw, tree, kept); err != nil {
+	top := newTopTar(ctx, io.TeeReader(r, kept), l, skip)
+	defer top.t.Close()
+	if err := repackEntries(top, tw, tree, kept); err != nil {
 		return leftOut{}, err
 	}
 	var left leftOut
@@ -105,7 +110,9 @@ func repackModule(ctx context.Context, r io.Reader, w io.Writer, l untrusted.Lim
 		if err != nil {
 			return leftOut{}, err
 		}
-		if err := writeCopies(newTopTar(actx, kept.reader(), l, skip), tw, copies); err != nil {
+		again := newTopTar(actx, kept.reader(), l, skip)
+		defer again.t.Close()
+		if err := writeCopies(again, tw, copies); err != nil {
 			return leftOut{}, err
 		}
 		left, written = lost, written+len(copies)
@@ -320,10 +327,11 @@ func (k *keptBody) reader() io.Reader {
 }
 
 // refusedArchive is the error of an upstream archive Quader refuses: 502 naming the rule, as the format's archive checks name it. A
-// cancelled read stays what it is, and so does an error no reader typed: the transfer or the replica's copy failed, not the archive.
+// cancelled read and one the replica has no room for stay what they are, and so does an error no reader typed: the transfer or the
+// replica's copy failed, not the archive.
 func refusedArchive(p formats.Path, err error) error {
 	var typed *errs.Error
-	if errors.Is(err, context.Canceled) || errors.Is(err, io.ErrClosedPipe) || !asErr(err, &typed) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, io.ErrClosedPipe) || untrusted.NoRoom(err) || !asErr(err, &typed) {
 		return err
 	}
 	s, _ := ParsePath(p.Path)

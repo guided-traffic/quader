@@ -152,6 +152,7 @@ func readTarball(ctx context.Context, r io.Reader, lim Limits, loose bool) (*Tar
 	rd.tr = untrusted.NewTarGz(ctx, rd.src, untrusted.Limits{
 		Entries: 16, UncompressedBytes: lim.Bytes, StreamBytes: lim.Bytes, ManifestEntryBytes: int64(lim.Metadata.MaxBytes),
 	}, untrusted.Uncompressed())
+	defer rd.tr.Close()
 	for {
 		e, err := rd.tr.Next()
 		if errors.Is(err, io.EOF) {

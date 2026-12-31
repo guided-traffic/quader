@@ -330,3 +330,20 @@ func TestR_REPO_065_WhatAProbeOfMavenIs(t *testing.T) {
 		}
 	}
 }
+
+// TestR_ARCH_028_AReplicaWithoutRoomFetchesTheMainJARAgain: a plugin's JAR whose entries the memory guard has no room for fails the fill
+// with the guard's refusal; it is not stored as a JAR that names nothing. Unit, microseconds; a JAR of a few hundred bytes.
+func TestR_ARCH_028_AReplicaWithoutRoomFetchesTheMainJARAgain(t *testing.T) {
+	const p = "org/acme/acme-maven-plugin/1.0/acme-maven-plugin-1.0.jar"
+	h := remoteHost(&formattest.MemRemote{})
+	hook, sp := h.Format().Remote().(formats.FillInspector), formattest.Spool(pluginJARBytes("acme"))
+	full := formattest.WorkLedger{Refuse: true}
+	if ins, err := hook.InspectFill(full.In(t.Context()), h.FillContext(), formats.Path{Path: p}, sp); !untrusted.NoRoom(err) {
+		t.Errorf("%+v, %v, want the guard's refusal", ins, err)
+	}
+	var room formattest.WorkLedger
+	ins, err := hook.InspectFill(room.In(t.Context()), h.FillContext(), formats.Path{Path: p}, sp)
+	if err != nil || ins.Payload.(*fillJAR).jar.prefix != "acme" || room.Charged == 0 || room.Held != 0 {
+		t.Errorf("%+v, %v, %d bytes charged, %d held", ins, err, room.Charged, room.Held)
+	}
+}

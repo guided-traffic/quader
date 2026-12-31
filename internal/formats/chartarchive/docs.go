@@ -78,8 +78,8 @@ func ReadDocs(ctx context.Context, r io.Reader) (Docs, error) {
 	return DocsOf(f), nil
 }
 
-// ReadStored is [Read] of an archive in a spool or a blob store: err is a failure of r itself or of ctx, which says nothing of the
-// chart, and Files.Err what the archive's content decides, the reader's own time (untrusted.Limits.Context) among it.
+// ReadStored is [Read] of an archive in a spool or a blob store: err is a failure of r itself or of ctx, or the memory guard's refusal of
+// what the reader keeps, which say nothing of the chart, and Files.Err what the archive's content decides, the reader's own time (untrusted.Limits.Context) among it.
 func ReadStored(ctx context.Context, r io.Reader, want Member) (Files, error) {
 	src := &source{r: r}
 	f := Read(ctx, src, want)
@@ -88,6 +88,9 @@ func ReadStored(ctx context.Context, r io.Reader, want Member) (Files, error) {
 	}
 	if err := untrusted.Interrupted(ctx); err != nil {
 		return Files{}, err
+	}
+	if untrusted.NoRoom(f.Err) {
+		return Files{}, f.Err
 	}
 	return f, nil
 }

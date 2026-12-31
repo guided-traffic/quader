@@ -38,6 +38,9 @@ type archiveLinks struct {
 	now    string                   // the name of the one admitted now, as the archive spells it
 	kept   int64                    // the bytes kept of the links so far
 	room   int64                    // kept may grow to it: beyond, the names are too large and nothing is followed any further
+
+	charge  func(int64) error // charges what is kept to the reader's work memory
+	charged int64             // of kept, so far
 }
 
 type linkStep struct {
@@ -84,6 +87,9 @@ func (a *archiveLinks) admit(name, key, target string, room int64) (kept int64, 
 	if !ok {
 		return 0, throughLink(fmt.Sprintf("entry %q is a link in the place of the archive's root", shorten(name)))
 	}
+	if err := a.charge(tarLinkedBytes); err != nil {
+		return 0, err
+	}
 	a.round, a.now = a.round+1, name
 	for _, l := range judge {
 		if l.round == a.round {
@@ -94,7 +100,15 @@ func (a *archiveLinks) admit(name, key, target string, room int64) (kept int64, 
 			return 0, err
 		}
 	}
-	return a.kept - before, nil
+	return a.kept - before, a.pay()
+}
+
+// pay charges what was kept since the last call. It is asked at each step of a way, so what is kept before it is charged is a step of a
+// name, or one link with its target.
+func (a *archiveLinks) pay() error {
+	n := a.kept - a.charged
+	a.charged = a.kept
+	return a.charge(n)
 }
 
 func throughLink(detail string) error { return Refused(detail, errs.WithCause(ErrThroughLink)) }
@@ -231,6 +245,9 @@ func (a *archiveLinks) follow(l *archiveLink, w wayPlace) error {
 		}
 		if a.kept > a.room {
 			return nil
+		}
+		if err := a.pay(); err != nil {
+			return err
 		}
 		if step == ".." {
 			if w.at == 0 {

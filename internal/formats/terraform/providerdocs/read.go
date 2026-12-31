@@ -96,6 +96,7 @@ func Read(ctx context.Context, r io.Reader) (rows.DocSet, error) {
 	ctx, cancel := Limits.Context(ctx)
 	defer cancel()
 	t := untrusted.NewTarGz(ctx, r, Limits)
+	defer t.Close()
 	var modern, legacy []rows.DocPage
 	ignored, total := 0, int64(0)
 	seen := map[string]bool{}

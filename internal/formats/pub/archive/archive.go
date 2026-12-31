@@ -110,6 +110,7 @@ func Read(ctx context.Context, r io.Reader, l untrusted.Limits) (Archive, error)
 	h := sha256.New()
 	counted := &counter{r: io.TeeReader(&bounded{r: r, left: MaxArchiveBytes}, h)}
 	tr := untrusted.NewTarGz(ctx, counted, l, untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved))
+	defer tr.Close()
 	a, doc, err := walk(ctx, tr)
 	switch {
 	case err != nil:

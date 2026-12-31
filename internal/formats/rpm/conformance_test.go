@@ -174,6 +174,7 @@ func conformance() formattest.Fixture {
 		},
 		// Check 39 (storage.md Q-STOR-8750): a package no row names, whose header the reader refused. The version it was stored as, its file
 		// name's, is its header's; the format keeps no row of a cached file.
+		Held: "the package a read returns holds what was charged for it (Q-RPM-207)",
 		Reread: &formattest.RereadFixture{
 			Path: file("1.0", "x86_64"), Taken: pkg(lib, "1.0", "1.el10", "x86_64"), Unread: []byte("no package"),
 			Rows: func(h *formattest.Host) any { return len(twinOf(h).rows) },

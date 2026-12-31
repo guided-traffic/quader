@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // effective is l with every unset field at its default: a reader never runs
@@ -18,10 +19,13 @@ func effective(l Limits) Limits { return DefaultLimits().Tighten(l) }
 // Context returns ctx with the deadline of l (R-ARCH-028: a 30 s context
 // deadline covers the whole inspection). The end of that time is a bound of the
 // reader: [Ended] answers it as a refusal, apart from the end of the request
-// (Q-ARCH-159670). The caller cancels it.
+// (Q-ARCH-159670). A wait for room in the replica's memory ends with ctx, not
+// with that time ([workmem.WaitUntil]), and a read whose time passed because it
+// waited is no refusal either (Q-ARCH-169330). The caller cancels it.
 func (l Limits) Context(ctx context.Context) (context.Context, context.CancelFunc) {
 	d := effective(l).Deadline
-	return context.WithTimeoutCause(ctx, d, timeUp(d))
+	timed, cancel := context.WithTimeoutCause(ctx, d, timeUp(d))
+	return workmem.WaitUntil(timed, ctx), cancel
 }
 
 // timeUp is the refusal of a read that took longer than d. It does not wrap context.DeadlineExceeded, which a format takes for the end of
@@ -31,18 +35,28 @@ func timeUp(d time.Duration) error {
 	return TooLarge(fmt.Sprintf("reading it did not end within %g s", d.Seconds()), errs.WithBound(errs.BoundReadSeconds, secs, secs))
 }
 
+// waitCounts is how long the charges of a read take together before its time is not the file's alone. Charges that find room at once stay
+// far below it.
+const waitCounts = 10 * time.Millisecond
+
 // Ended is why a reader stops: nil while ctx lives, the refusal of a file that was not read within its time when the time
-// [Limits.Context] gave has passed, and ctx.Err() for every other end, a shorter time of the caller's included. A reader returns it in
-// place of ctx.Err().
+// [Limits.Context] gave has passed, and ctx.Err() for every other end, a shorter time of the caller's included. A read that waited for
+// room in the replica's memory while that time ran ends with the memory guard's refusal ([NoRoom]): how long the file takes is not known.
+// A reader returns it in place of ctx.Err().
 func Ended(ctx context.Context) error {
 	err := ctx.Err()
 	if err == nil {
 		return nil
 	}
-	if cause := context.Cause(ctx); IsTimeUp(cause) {
-		return cause
+	cause := context.Cause(ctx)
+	switch {
+	case !IsTimeUp(cause):
+		return err
+	case workmem.Waited(ctx) >= waitCounts:
+		return errs.E(errs.Unavailable, errs.CodeServerBusy, "The replica's memory had no room for the read in time; retry.",
+			errs.WithRetryAfter(time.Second))
 	}
-	return err
+	return cause
 }
 
 // IsTimeUp reports whether err is, or wraps, the refusal of a file that was not read within its time ([Limits.Context]).
@@ -51,9 +65,9 @@ func IsTimeUp(err error) bool {
 	return ok && b.Key == errs.BoundReadSeconds
 }
 
-// Interrupted is ctx.Err() when the request ended, or whatever else called the reader, and nil while ctx lives or when only the reader's
-// own time is up. A format asks it before it maps a reader's error to a refusal of the file: what an interrupted reader says of the file
-// is not to be believed.
+// Interrupted is ctx.Err() when the request ended, or whatever else called the reader, and the guard's refusal when the read waited for
+// room past its time ([Ended]); nil while ctx lives or when only the reader's own time is up. A format asks it before it maps a reader's
+// error to a refusal of the file: what an interrupted reader says of the file is not to be believed.
 func Interrupted(ctx context.Context) error {
 	if err := Ended(ctx); !IsTimeUp(err) {
 		return err
@@ -64,11 +78,13 @@ func Interrupted(ctx context.Context) error {
 // EndedBy is the end of ctx as the error of a read that failed with err, and nil where the read failed for another reason: a refusal
 // given before the reader's time was up is not replaced by the time.
 func EndedBy(ctx context.Context, err error) error {
-	end := Ended(ctx)
-	if IsTimeUp(end) && !IsTimeUp(err) && !errors.Is(err, context.DeadlineExceeded) {
+	if IsTimeUp(context.Cause(ctx)) && !IsTimeUp(err) && !errors.Is(err, context.DeadlineExceeded) {
+		if NoRoom(err) {
+			return err
+		}
 		return nil
 	}
-	return end
+	return Ended(ctx)
 }
 
 // Limit wraps r so that reading more than max bytes fails with TooLarge instead

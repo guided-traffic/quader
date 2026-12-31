@@ -30,7 +30,7 @@ func TestR_GO_006_AZipAtAnotherPathIsNamedItsOwn(t *testing.T) {
 		"git.example.com/acme/Lib@v1.0.0/go.mod": "git.example.com/acme/!lib/@v/v1.0.0.zip",
 		"git.example.com/acme/lib/go.mod":        "",
 	} {
-		module, v, ok := prefixOf(context.Background(), formattest.Spool(zipOf(zipEntry{name: first})), New().limits())
+		module, v, ok, _ := prefixOf(context.Background(), formattest.Spool(zipOf(zipEntry{name: first})), New().limits())
 		got := ""
 		if ok {
 			got, _ = ZipPath(module, v)
@@ -56,7 +56,7 @@ func TestR_GO_006_AZipOfManyFilesAtAnotherPathIsNamedItsOwn(t *testing.T) {
 	if err := zw.Close(); err != nil {
 		t.Fatal(err)
 	}
-	module, version, ok := prefixOf(context.Background(), formattest.Spool(b.Bytes()), New().limits())
+	module, version, ok, _ := prefixOf(context.Background(), formattest.Spool(b.Bytes()), New().limits())
 	if !ok || module != mod || version != v {
 		t.Errorf("the zip's prefix names %q %q, %v; want %s %s", module, version, ok, mod, v)
 	}
@@ -222,5 +222,15 @@ func TestR_GO_008_LatestIsTheHighestReleaseElsePreReleaseElsePseudoVersion(t *te
 		if got := latest(c.vs).Version; got != c.want {
 			t.Errorf("latest of %v = %s, want %s", c.vs, got, c.want)
 		}
+	}
+}
+
+// TestR_ARCH_028_AReplicaWithoutRoomDoesNotCallAZipNoModule: a zip at a path that is not its own is answered with the memory guard's
+// refusal when there is no room for its entries, not as a body that is no module zip. Unit, microseconds; a zip below 300 bytes.
+func TestR_ARCH_028_AReplicaWithoutRoomDoesNotCallAZipNoModule(t *testing.T) {
+	full := formattest.WorkLedger{Refuse: true}
+	sp := formattest.Spool(zipOf(zipEntry{name: "example.com@v1.0.0/go.mod"}))
+	if module, _, ok, err := prefixOf(full.In(t.Context()), sp, New().limits()); ok || !untrusted.NoRoom(err) {
+		t.Errorf("%q, %t, %v, want the guard's refusal", module, ok, err)
 	}
 }

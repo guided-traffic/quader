@@ -227,7 +227,7 @@ func TestR_ARCH_028_ADataDescriptorIsOneRead(t *testing.T) {
 		data := l.archive(body)
 		src := &countingAt{Reader: bytes.NewReader(data)}
 		recs := []cdRecord{{name: localMember, flags: l.flags, crc: crc32.ChecksumIEEE(body), usize: uint64(n), csize: uint64(n)}}
-		if err := checkLocal(context.Background(), src, int64(len(data)), recs, &nameBudget{max: maxNameTotal}); err != nil {
+		if err := checkLocal(context.Background(), src, int64(len(data)), recs, newNameBudget(context.Background(), maxNameTotal)); err != nil {
 			t.Fatal(err)
 		}
 		return src.calls

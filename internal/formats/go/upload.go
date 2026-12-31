@@ -122,7 +122,10 @@ func (f *Format) misplaced(ctx context.Context, rq *formats.Request, declared fo
 	if err != nil {
 		return refusal(err)
 	}
-	module, v, ok := prefixOf(ctx, sp, f.limits())
+	module, v, ok, err := prefixOf(ctx, sp, f.limits())
+	if err != nil {
+		return err
+	}
 	if !ok {
 		return invalidModule(form)
 	}
@@ -132,24 +135,32 @@ func (f *Format) misplaced(ctx context.Context, rq *formats.Request, declared fo
 }
 
 // prefixOf reads the module and the version a zip's first entry names, `<module>@<version>/…`; ok is false for a body that is no zip
-// or a prefix that names no module version. It reads within the bounds of a module zip, as the publish at the right path would.
-func prefixOf(ctx context.Context, sp formats.Spooled, lim untrusted.Limits) (module, v string, ok bool) {
+// or a prefix that names no module version. It reads within the bounds of a module zip, as the publish at the right path would. The error
+// is the memory guard's alone, which says nothing of the zip.
+func prefixOf(ctx context.Context, sp formats.Spooled, lim untrusted.Limits) (module, v string, ok bool, err error) {
 	ctx, cancel := lim.Context(ctx)
 	defer cancel()
 	ra, err := sp.ReaderAt()
 	if err != nil {
-		return "", "", false
+		return "", "", false, nil
 	}
 	z, err := untrusted.NewZipDeclared(ctx, ra, sp.Size(), modzip.Limits(lim))
-	if err != nil || len(z.Entries()) == 0 {
-		return "", "", false
+	if untrusted.NoRoom(err) {
+		return "", "", false, err
+	}
+	if err != nil {
+		return "", "", false, nil
+	}
+	defer z.Close()
+	if len(z.Entries()) == 0 {
+		return "", "", false, nil
 	}
 	module, v, ok = strings.Cut(z.Entries()[0].Name, "@")
 	v, _, _ = strings.Cut(v, "/")
 	if !ok || modpath.Check(module) != nil || version.Check(module, v) != nil {
-		return "", "", false
+		return "", "", false, nil
 	}
-	return module, v, true
+	return module, v, true, nil
 }
 
 func (f *Format) limits() untrusted.Limits {
@@ -245,6 +256,7 @@ func (f *Format) read(ctx context.Context, rq *formats.Request, sp formats.Spool
 	if err != nil {
 		return nil, err
 	}
+	defer m.Close()
 	in := &incoming{m: m, sp: sp}
 	if m.Rewritten() {
 		if in.sp, err = rewrite(ctx, rq, m); err != nil {

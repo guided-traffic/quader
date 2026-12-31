@@ -310,6 +310,7 @@ func Text(b []byte, cut bool) string {
 // served it: the PAX global header of `git archive` is passed over (Q-TF-65), and a link inside the archive is read as nothing (Q-TF-122).
 func FromTarGz(ctx context.Context, r io.Reader, l untrusted.Limits, root string) (Module, error) {
 	t := untrusted.NewTarGz(ctx, r, l, untrusted.GlobalHeaders(), untrusted.ContainedSymlinks())
+	defer t.Close()
 	c := NewCollector(root)
 	for {
 		e, err := t.Next()
@@ -334,6 +335,7 @@ func FromZip(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits
 	if err != nil {
 		return Module{}, err
 	}
+	defer z.Close()
 	return FromZipReader(z, root)
 }
 

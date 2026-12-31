@@ -274,6 +274,7 @@ func (f *Format) readMember(ctx context.Context, rq *formats.Request, it formats
 	if err != nil {
 		return nil, err
 	}
+	defer z.Close()
 	for _, e := range z.Entries() {
 		if e.Name == member && !e.Dir {
 			return z.ReadEntry(e, maxWebResourceBytes)

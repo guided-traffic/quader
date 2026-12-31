@@ -38,6 +38,7 @@ func (rd *reader) readContents() error {
 	in := untrusted.NewTarGz(rd.ctx, io.TeeReader(member, w), untrusted.Limits{
 		Ratio: rd.lim.Ratio, UncompressedBytes: readmeReads * int64(rd.lim.ReadmeBytes+1),
 	}, untrusted.PassBounds(rd.lim.ContentsEntries, rd.lim.ContentsBytes), untrusted.ContainedSymlinks())
+	defer in.Close()
 	best, names := readmeRanks, int64(0)
 	for {
 		e, err := in.Next()

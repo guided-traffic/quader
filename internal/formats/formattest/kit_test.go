@@ -16,6 +16,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // bare is a format with no routes, no clients and no package names: the shape of
@@ -796,6 +798,28 @@ func TestR_ARCH_010_TheFillHookMeetsTheBoundsOfCheck6(t *testing.T) {
 	t.Run("R-ARCH-028 a fill hook that answers in time passes, whatever it answers", func(t *testing.T) {
 		o := withFill(func(context.Context) (*formats.Inspection, error) { return nil, nil })
 		if got := checkMessages(o, fx, formattest.CheckInspect); got != "" {
+			t.Fatalf("got %q", got)
+		}
+	})
+	t.Run("R-ARCH-028 a fill hook that reads the memory guard's refusal as one of the file fails check 6", func(t *testing.T) {
+		o := withFill(func(ctx context.Context) (*formats.Inspection, error) {
+			release, err := workmem.Charge(ctx, 1)
+			if err != nil {
+				return nil, untrusted.Refused("an archive that does not read")
+			}
+			release()
+			return nil, nil
+		})
+		if got := checkMessages(o, fx, formattest.CheckInspect); !strings.Contains(got, "InspectFill on a replica without room ended with") {
+			t.Fatalf("got %q", got)
+		}
+	})
+	t.Run("R-ARCH-028 a fill hook that keeps what it charged fails check 6", func(t *testing.T) {
+		o := withFill(func(ctx context.Context) (*formats.Inspection, error) {
+			_, err := workmem.Charge(ctx, 7)
+			return nil, err
+		})
+		if got := checkMessages(o, fx, formattest.CheckInspect); !strings.Contains(got, "InspectFill left 7 bytes charged") {
 			t.Fatalf("got %q", got)
 		}
 	})

@@ -2142,7 +2142,7 @@ files of 32 projects read from pypi.org on 2026-12-25, each project's current re
 | Option | For | Against |
 |---|---|---|
 | (a) Keep 10,000 | Nothing to build | The 19 files stay refused at an upload and without facts in a remote |
-| (b) 150,000 for a wheel and a source distribution, a bound of the pass as conda's ([Q-CONDA-86](conda.md#q-conda-86--what-info-holds-is-bounded-as-a-pass-that-keeps-nothing-in-both-forms)) (chosen) | 2.4 times the most seen | What the readers keep of an entry is charged to no memory guard, as before: the figures below |
+| (b) 150,000 for a wheel and a source distribution, a bound of the pass as conda's ([Q-CONDA-86](conda.md#q-conda-86--what-info-holds-is-bounded-as-a-pass-that-keeps-nothing-in-both-forms)) (chosen) | 2.4 times the most seen | What the readers keep of an entry takes memory: the figures below. It is charged to the request since [Q-ARCH-169330](../architecture.md#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads) |
 | (c) No bound of entries | Never refuses a package for its files | An entry costs memory beside its name, which the bound of the names does not hold |
 
 **Choice:** (b). The bound protects the memory of the names, not the content: one file is read, of at most 4 MiB. The inflated total (2 GiB),

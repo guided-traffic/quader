@@ -141,6 +141,7 @@ func signatureBytes(ctx context.Context, in scheme.Input) ([]byte, error) {
 	if err != nil {
 		return nil, zipError(ctx, err)
 	}
+	defer z.Close()
 	for _, e := range z.Entries() {
 		if e.Name != signatureEntry {
 			continue

@@ -16,6 +16,7 @@ func ReadFile(ctx context.Context, r io.Reader, lim untrusted.Limits, name strin
 	ctx, cancel := lim.Context(ctx)
 	defer cancel()
 	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ContainedSymlinks())
+	defer tr.Close()
 	for {
 		e, err := tr.Next()
 		if err != nil {

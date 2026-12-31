@@ -163,6 +163,7 @@ func readConda(ctx context.Context, src Source, f FileName, l untrusted.Limits, 
 	if err != nil {
 		return infoFiles{}, err
 	}
+	defer z.Close()
 	members := map[string]*untrusted.ZipEntry{"metadata.json": nil, "info-" + f.Stem() + ".tar.zst": nil, "pkg-" + f.Stem() + ".tar.zst": nil}
 	entries := z.Entries()
 	for i := range entries {
@@ -223,9 +224,15 @@ func checkMetadata(z *untrusted.ZipReader, e untrusted.ZipEntry) error {
 // infoTar is the tar that holds info/, opened at its start.
 type infoTar struct {
 	*untrusted.TarReader
-	io.Closer
+	src io.Closer
 	// pass is shown the cleaned name of every entry before it is read, and refuses it.
 	pass func(name string, e untrusted.Entry) error
+}
+
+// Close closes the reader and the member it reads.
+func (t *infoTar) Close() error {
+	t.TarReader.Close()
+	return t.src.Close()
 }
 
 // next is the next entry with its cleaned name; io.EOF after the last.
@@ -250,7 +257,7 @@ func infoMember(ctx context.Context, rc io.ReadCloser, lim untrusted.Limits, wor
 	work.Release() // the decoder of the walk before
 	tr := untrusted.NewTarGz(ctx, rc, lim, untrusted.ZstdCharged(untrusted.MaxNeededWindow, work.Add), untrusted.PassBounds(infoEntries, 0),
 		untrusted.ContainedSymlinks(), untrusted.HardLinks(), untrusted.ReservedNames(reserved))
-	return &infoTar{TarReader: tr, Closer: rc, pass: func(name string, e untrusted.Entry) error {
+	return &infoTar{TarReader: tr, src: rc, pass: func(name string, e untrusted.Entry) error {
 		if !inInfo(name) && (name != "" || !e.Dir) { // the root ./ of a tar written from inside the package lies above info/
 			return invalid("the info member holds %s, which lies outside info/", quote(e.Name))
 		}
@@ -272,7 +279,7 @@ func readTarBz2(ctx context.Context, src Source, l untrusted.Limits) (infoFiles,
 		runEnds := func(name string) bool { return inRun && !inInfo(strings.TrimPrefix(name, "./")) }
 		tr := untrusted.NewTarGz(ctx, rc, lim, untrusted.Bzip2Compressed(), untrusted.PassBounds(infoEntries, 0), untrusted.ContainedSymlinks(),
 			untrusted.HardLinks(), untrusted.SourceSize(src.Size()), untrusted.StopBefore(runEnds), untrusted.ReservedNames(reserved))
-		return &infoTar{TarReader: tr, Closer: rc, pass: func(name string, _ untrusted.Entry) error {
+		return &infoTar{TarReader: tr, src: rc, pass: func(name string, _ untrusted.Entry) error {
 			inRun = inInfo(name)
 			return nil
 		}}, nil

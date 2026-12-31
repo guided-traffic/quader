@@ -2703,11 +2703,11 @@ biopython, torchaudio and pytorch 2.8 to 2.12 among them [V-live].
 
 | Option | For | Against |
 |---|---|---|
-| (a) 50,000 in both forms, a bound of the pass (`PassBounds`) (chosen) | 2.4 times the most seen, 20,928 | What the tar reader keeps of a name is charged nowhere: up to 39 MiB of heap at the bound, 16 MiB at 10,000 |
+| (a) 50,000 in both forms, a bound of the pass (`PassBounds`) (chosen) | 2.4 times the most seen, 20,928 | What the tar reader keeps of a name takes memory; it is charged to the request since [Q-ARCH-169330](../architecture.md#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads) |
 | (b) 10,000 | Nothing to build | pytorch 2.8 to 2.12 of Anaconda's `main` and every pytorch-tests stay refused |
 | (c) 20,000 | Less heap | Below the most seen |
-| (d) 100,000, as CRAN's and Conan's passes | One number for every pass | 62 to 74 MiB of heap no guard sees; no package needs it |
-| (e) Charge what is kept per entry | The number stops mattering | The names are the shared tar reader's, for every format: a package of its own |
+| (d) 100,000, as CRAN's and Conan's passes | One number for every pass | More memory at the bound; no package needs it |
+| (e) Charge what is kept per entry | The number stops mattering | The names are the shared tar reader's, for every format: decided there ([Q-ARCH-169330](../architecture.md#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads)) |
 
 *The window above 64 MiB*
 

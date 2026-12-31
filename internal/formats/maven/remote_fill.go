@@ -77,9 +77,12 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 	case !ok:
 		return nil, nil
 	case isMainJAR(lp):
-		j := readJAR(ctx, sp, lp.File.Build.Number, a.f.limits())
+		j, err := readJAR(ctx, sp, lp.File.Build.Number, a.f.limits())
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
+		}
+		if err != nil {
+			return nil, err
 		}
 		return &formats.Inspection{Package: lp.File.Package(), Version: lp.File.Version, Properties: properties(lp.File), Payload: &fillJAR{jar: j}}, nil
 	}

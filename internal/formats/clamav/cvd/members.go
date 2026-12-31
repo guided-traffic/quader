@@ -93,6 +93,7 @@ func ReadMembers(ctx context.Context, archive io.Reader, b Bounds) (Archive, err
 		opts = append(opts, untrusted.Uncompressed())
 	}
 	tr := untrusted.NewTarGz(ctx, br, l, opts...)
+	defer tr.Close()
 	var a Archive
 	seenIndex := false
 	for {

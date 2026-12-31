@@ -512,7 +512,7 @@ func TestR_VSX_014_AnExtensionWithManyCommandsIsRead(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a package.json of %d bytes: %v", len(pkg), err)
 	}
-	if guard.Charged != 20*int64(len(pkg)) || guard.Held != 0 {
+	if names := guard.Charged - 20*int64(len(pkg)); names <= 0 || names > 2*64<<10 || guard.Held != 0 { // the names of the entries besides
 		t.Errorf("charged %d and still held %d for %d bytes", guard.Charged, guard.Held, len(pkg))
 	}
 	if _, err := read(&formattest.WorkLedger{Refuse: true}); errs.KindOf(err) != errs.Unavailable {

@@ -11038,3 +11038,18 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders, `remote-downloads-limits`, `upstream-downloads-panel-failed` | one row in each, and one picture of it opened | not measured apart from the screen | none | the render legs, where this screen is chosen |
 
 No integration and no end-to-end case. A further format has the check by the kit.
+
+## 640. What the charge of an archive's entries adds (SRF-READCHARGE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_AReaderChargesWhatItKeepsOfTheEntries`: seven archives; `TestR_ARCH_028_AWaitForRoomOutlivesTheTimeOfTheRead` and `TestR_ARCH_028_ALateRoomIsNoRefusalOfTheFile`, the clock is the test's | below 0.1 s | 2,000 names of 100 bytes | none measurable |
+| Unit, the format kit | checks 6 and 39: each crafted input and the file of check 39 read once more on a replica without room; one crafted input and that file read where every charge waits past the reader's time, in a bubble | below 2 ms a format | none of its own | none measurable |
+| Unit, `internal/proxy` | a fill whose room came late is not remembered: two requests to a loopback upstream | 50 ms | 80 KiB a request | 0.05 s |
+| Unit, `internal/signatures/store` | an entry of an archive read without room | microseconds | below 1 KB | none measurable |
+| Unit, `chartarchive`, `maven`, `go`, `terraform` | a read that finds no room where the format goes on without a fact or names another error | microseconds each | below 1 KB each | none measurable |
+
+Gone: the test of `CountTarGz`. The memory of an entry was measured once, at 58,000 to 115,000 names, and is no test; its numbers stand
+beside the constants. No integration and no end-to-end case. A further format has the checks by the kit.

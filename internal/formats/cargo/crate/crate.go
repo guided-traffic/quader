@@ -63,7 +63,9 @@ func Read(ctx context.Context, r io.Reader, l untrusted.Limits, want Want) (Crat
 	h := sha256.New()
 	counted := &counter{r: io.TeeReader(r, h)}
 	reserved := untrusted.ReservedNames(untrusted.ReserveName(manifestPath(want)))
-	c, manifest, script, err := walk(ctx, untrusted.NewTarGz(ctx, counted, l, reserved), want)
+	tr := untrusted.NewTarGz(ctx, counted, l, reserved)
+	defer tr.Close()
+	c, manifest, script, err := walk(ctx, tr, want)
 	if err != nil {
 		return Crate{}, refusal(ctx, err)
 	}

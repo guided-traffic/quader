@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 const (
@@ -34,6 +35,18 @@ const (
 	maxNameTotal = 16 << 20
 	// maxTargetTotal bounds the targets of the links a reader hands out, which its caller may keep.
 	maxTargetTotal = maxNameTotal
+
+	// workStep is the step in which a reader charges what it keeps to the work memory of its context (Q-ARCH-1080).
+	workStep = 64 << 10
+	// What an entry of a tar is charged beside the bytes of its names: tarEntryBytes for its place in the map of the names and the Entry the
+	// caller may keep, and what each option notes of it besides. Measured once as the heap in use after 58,000 to 115,000 names of six
+	// bytes, where a map has just grown and where it is full: 138 bytes, then 162 more with EqualCopies, 74 with HardLinks, 76 for the places
+	// of its files, and for a symbolic link 190 above what archiveLinks counts of it.
+	tarEntryBytes  = 160
+	tarCopyBytes   = 176
+	tarHardBytes   = 80
+	tarPlaceBytes  = 80
+	tarLinkedBytes = 200
 )
 
 // Entry is an archive entry a reader hands out: a regular file, a directory, with [ContainedSymlinks] a symbolic link whose target stays
@@ -164,7 +177,6 @@ type TarReader struct {
 	tr  *GuardedTar
 
 	started  bool
-	done     bool
 	symlinks bool
 	globals  bool
 	noExt    bool // NoExtensionHeaders
@@ -173,7 +185,6 @@ type TarReader struct {
 	codec    *tarCodec
 	stop     func(name string) bool
 	entries  int
-	regular  int
 	names    map[string]struct{}
 	linked   archiveLinks  // ContainedSymlinks: the links so far; a test lowers its work
 	hard     *hardLinks    // HardLinks
@@ -184,6 +195,9 @@ type TarReader struct {
 
 	targetTot int64 // the targets of the links so far, each by the longer of its two forms
 	targetMax int64 // maxTargetTotal; a test lowers it
+
+	work  *workmem.Meter // charges what the reader keeps of the entries, until the walk ends
+	ended error          // what ended the walk before its end: every later Next answers it
 
 	declared int64 // sum of the declared sizes of regular files
 	read     int64 // bytes handed out by Read, all entries
@@ -196,27 +210,56 @@ type TarReader struct {
 // ctx carries the deadline (Limits.Context): once it has ended, the reader hands out
 // no further decompressed byte, whatever the archive is compressed with, and answers
 // its error.
+//
+// What the reader keeps of the entries, their names and what an option notes of them,
+// is charged to the work memory of ctx before it is kept, and given back at the walk's
+// end, at its first error, or by Close for a walk its caller leaves before. A guard
+// without room ends the walk with its own refusal (NoRoom), which says nothing of the
+// archive.
 func NewTarGz(ctx context.Context, r io.Reader, l Limits, opts ...TarOption) *TarReader {
-	t := newTarGz(ctx, r, effective(l))
+	t := &TarReader{
+		l: effective(l), src: &source{r: r, size: -1}, st: &state{ctx: ctx}, names: map[string]struct{}{}, nameMax: maxNameTotal, targetMax: maxTargetTotal,
+		work: workmem.NewMeter(ctx, workStep),
+	}
+	t.linked = archiveLinks{work: maxLinkWork, charge: t.work.Add}
 	for _, o := range opts {
 		o(t)
 	}
 	return t
 }
 
-func newTarGz(ctx context.Context, r io.Reader, l Limits) *TarReader {
-	return &TarReader{
-		l: l, src: &source{r: r, size: -1}, st: &state{ctx: ctx}, names: map[string]struct{}{}, nameMax: maxNameTotal, targetMax: maxTargetTotal,
-		linked: archiveLinks{work: maxLinkWork},
+// Next advances to the next entry. It returns io.EOF after the last one, once the
+// bytes after the archive's end have been checked. An error ends the walk: a later
+// Next returns it again.
+func (t *TarReader) Next() (Entry, error) {
+	if t.ended != nil {
+		return Entry{}, t.ended
+	}
+	e, err := t.advance()
+	if err != nil {
+		t.end(err)
+	}
+	return e, err
+}
+
+// end ends the walk with err: what the reader kept is garbage.
+func (t *TarReader) end(err error) {
+	t.ended = err
+	t.names, t.linked, t.hard, t.copies, t.reserved = nil, archiveLinks{}, nil, nil, nil
+	t.work.Release()
+}
+
+// Close ends the walk where it stands and gives back what it charged. The source is the caller's to close.
+func (t *TarReader) Close() {
+	if t.ended == nil {
+		t.end(errClosed)
 	}
 }
 
-// Next advances to the next entry. It returns io.EOF after the last one, once the
-// bytes after the archive's end have been checked.
-func (t *TarReader) Next() (Entry, error) {
-	if t.done {
-		return Entry{}, io.EOF
-	}
+// errClosed is a Next after Close.
+var errClosed = errors.New("untrusted: the reader is closed")
+
+func (t *TarReader) advance() (Entry, error) {
 	if !t.started {
 		if err := t.start(); err != nil {
 			return Entry{}, err
@@ -242,14 +285,12 @@ func (t *TarReader) next() (Entry, error) {
 		hdr, err = t.tr.Next()
 	}
 	if err == nil && t.stop != nil && t.stop(hdr.Name) {
-		t.done = true
 		return Entry{}, io.EOF
 	}
 	if errors.Is(err, io.EOF) {
 		if err := t.finish(); err != nil {
 			return Entry{}, t.classify(err)
 		}
-		t.done = true
 		return Entry{}, io.EOF
 	}
 	if err != nil {
@@ -330,8 +371,12 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 	}
 	key := path.Clean(strings.TrimSuffix(h.Name, "/"))
 	if _, dup := t.names[key]; !dup {
-		if t.nameTot += int64(len(key)) + t.copies.keeps(key, h.Name); t.nameTot > t.nameMax {
+		kept := int64(len(key)) + t.copies.keeps(key, h.Name)
+		if t.nameTot += kept; t.nameTot > t.nameMax {
 			return Entry{}, t.namesTooLarge()
+		}
+		if err := t.work.Add(kept + t.entryBytes() + int64(len(target))); err != nil {
+			return Entry{}, err
 		}
 		t.names[key] = struct{}{}
 	} else if !t.copies.holds(key, h) {
@@ -366,13 +411,24 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 		if err := t.admitFile(key, key, false); err != nil {
 			return Entry{}, err
 		}
-		t.regular++
 		if t.declared += h.Size; t.declared > t.l.StreamBytes || t.declared < 0 {
 			return Entry{}, unpackedCrossed("the archive unpacks to more than %d bytes", t.l.StreamBytes, t.declared)
 		}
 		t.copies.begin(key, h)
 	}
 	return Entry{Name: h.Name, Size: h.Size, Dir: dir, Mode: h.Mode}, nil
+}
+
+// entryBytes is what an entry with a name of its own is charged beside its names.
+func (t *TarReader) entryBytes() int64 {
+	n := int64(tarEntryBytes)
+	if t.copies != nil {
+		n += tarCopyBytes
+	}
+	if t.hard != nil {
+		n += tarHardBytes
+	}
+	return n
 }
 
 // admitFile records a regular file or a hard link to file for [HardLinks].
@@ -509,9 +565,6 @@ func (t *TarReader) ReadEntry(max int64) ([]byte, error) {
 // Entries is the number of entries seen so far.
 func (t *TarReader) Entries() int { return t.entries }
 
-// Files is the number of regular files seen so far.
-func (t *TarReader) Files() int { return t.regular }
-
 // Declared is the sum of the declared sizes of the regular files seen so far.
 func (t *TarReader) Declared() int64 { return t.declared }
 
@@ -592,8 +645,14 @@ func OnlyZeros(r io.Reader) (bool, error) {
 }
 
 // classify turns what the layers returned into the error of the reader: a bound or the deadline a layer met, else the source's own
-// failure, else a refusal of the content.
+// failure, else a refusal of the content. The stream has nothing more to read then, so the walk ends with it.
 func (t *TarReader) classify(err error) error {
+	err = t.failure(err)
+	t.end(err)
+	return err
+}
+
+func (t *TarReader) failure(err error) error {
 	if t.st.err != nil {
 		return t.st.err
 	}
@@ -649,24 +708,6 @@ func (s *source) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// CountTarGz is the streaming pass R-ARCH-028 allows a format: it counts the
-// regular files of a tar.gz archive and sums their sizes without keeping any
-// content, for example npm's dist.fileCount and dist.unpackedSize. The limits are
-// the caller's own and finite: more than entries entries, or more than maxBytes
-// bytes declared or inflated, fail with TooLarge. The pass shares the deadline of
-// ctx.
-func CountTarGz(ctx context.Context, r io.Reader, entries int, maxBytes int64) (files int, total int64, err error) {
-	t := newTarGz(ctx, r, Limits{Entries: entries, StreamBytes: maxBytes, UncompressedBytes: 1, Ratio: DefaultLimits().Ratio})
-	for {
-		if _, err := t.Next(); err != nil {
-			if errors.Is(err, io.EOF) {
-				return t.Files(), t.Declared(), nil
-			}
-			return 0, 0, err
-		}
-	}
-}
-
 // shorten keeps an attacker-chosen name from filling an error message.
 func shorten(s string) string {
 	const max = 80
@@ -689,7 +730,7 @@ func (s *state) ended() error {
 	switch {
 	case err == nil:
 		return nil
-	case IsTimeUp(err):
+	case IsTimeUp(err), NoRoom(err):
 		return s.fail(err)
 	}
 	return s.fail(fmt.Errorf("read archive: %w", err))

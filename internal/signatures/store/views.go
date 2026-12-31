@@ -275,9 +275,13 @@ func zipEntry(ctx context.Context, c scheme.Content, name string, max int64) ([]
 		return nil, fmt.Errorf("signatures: read the archive of a signature object: %w", err)
 	}
 	z, err := untrusted.NewZip(ctx, ra, c.Size(), untrusted.DefaultLimits())
+	if untrusted.NoRoom(err) {
+		return nil, err
+	}
 	if err != nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "The archive that holds the signature object does not read.", errs.WithCause(err))
 	}
+	defer z.Close()
 	for _, e := range z.Entries() {
 		if e.Name == name && !e.Dir {
 			b, err := z.ReadEntry(e, max)

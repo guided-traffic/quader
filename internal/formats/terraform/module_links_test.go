@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"math/rand/v2"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strconv"
 	"strings"
@@ -391,5 +393,27 @@ func TestR_TF_022_ALinkedFileIsDocumentedAsItsTarget(t *testing.T) {
 		if _, err := inspect(https, b); errs.KindOf(err) != errs.UpstreamFailed {
 			t.Errorf("%s in an HTTPS archive: %v, want 502", name, err)
 		}
+	}
+}
+
+// TestR_ARCH_028_AReplicaWithoutRoomDoesNotRefuseTheUpstreamsArchive: the rewrite of an archive runs beside its request and is charged to it;
+// a guard without room ends it with its own refusal and not with one of the archive. Unit, microseconds; an archive of one file.
+func TestR_ARCH_028_AReplicaWithoutRoomDoesNotRefuseTheUpstreamsArchive(t *testing.T) {
+	archive := packTree(topDir, treeEntry{name: "main.tf", body: "m"})
+	rewrite := func(l *formattest.WorkLedger) error {
+		rq := httptest.NewRequestWithContext(l.In(t.Context()), http.MethodGet, "https://"+codeloadHost+"/acme/net/legacy.tar.gz/v1.0.0", nil)
+		resp := &http.Response{Request: rq, Header: http.Header{}, Body: io.NopCloser(bytes.NewReader(archive))}
+		if err := acceptModuleArchive(formats.Path{Path: "acme/net/aws/1.0.0/archive"}, resp); err != nil {
+			t.Fatal(err)
+		}
+		_, err := io.Copy(io.Discard, resp.Body)
+		return err
+	}
+	if err := rewrite(&formattest.WorkLedger{Refuse: true}); !untrusted.NoRoom(err) {
+		t.Errorf("%v, want the guard's refusal", err)
+	}
+	var room formattest.WorkLedger
+	if err := rewrite(&room); err != nil || room.Charged == 0 {
+		t.Errorf("%v, %d bytes charged", err, room.Charged)
 	}
 }

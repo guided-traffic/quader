@@ -55,8 +55,8 @@ func TestR_ARCH_028_AnEqualCopyOfAFileCountsOnce(t *testing.T) {
 		if !slices.Equal(got, []string{"c/a", "c/b", "c/empty"}) {
 			t.Errorf("%s: handed out %q", how, got)
 		}
-		if r.Entries() != 6 || r.Files() != 6 || r.Declared() != 19 {
-			t.Errorf("%s: %d entries, %d files, %d bytes; a copy counts", how, r.Entries(), r.Files(), r.Declared())
+		if r.Entries() != 6 || r.Declared() != 19 {
+			t.Errorf("%s: %d entries, %d bytes; a copy counts", how, r.Entries(), r.Declared())
 		}
 	}
 	wantKind(t, walkWith(twins, untrusted.Limits{Entries: 5}, untrusted.EqualCopies()), errs.TooLarge)

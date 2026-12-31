@@ -80,6 +80,7 @@ func ReadReadme(ctx context.Context, r io.Reader, l untrusted.Limits, want Want,
 	rctx, cancel := l.Context(ctx)
 	defer cancel()
 	tr := untrusted.NewTarGz(rctx, r, l)
+	defer tr.Close()
 	rank := len(at)
 	for rank > 0 {
 		e, err := tr.Next()

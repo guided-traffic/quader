@@ -119,6 +119,7 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 		}
 		return nil, err
 	}
+	defer m.Close()
 	return &formats.Inspection{Package: c.module, Version: c.version, Properties: properties(m)}, nil
 }
 

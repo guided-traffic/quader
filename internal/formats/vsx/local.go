@@ -164,6 +164,7 @@ func (f *Format) readAsset(ctx context.Context, rq *formats.Request, it formats.
 	if err != nil {
 		return nil, err
 	}
+	defer z.Close()
 	as, err := vsix.ReadAssets(z, f.limits(), map[string]int64{asset: vsix.MaxMember})
 	if err != nil {
 		return nil, err
@@ -185,6 +186,7 @@ func (f *Format) readmeMember(ctx context.Context, rq *formats.Request, it forma
 	z, err := f.openHeld(ctx, rq, it)
 	var as map[string]vsix.Asset
 	if err == nil {
+		defer z.Close()
 		as, err = vsix.ReadAssets(z, f.limits(), map[string]int64{vsix.AssetDetails: 0})
 	}
 	switch {

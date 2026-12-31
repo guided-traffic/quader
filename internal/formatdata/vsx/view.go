@@ -68,6 +68,7 @@ func (s *Store) ViewAssets(ctx context.Context, f rows.ViewFile, lim untrusted.L
 	z, err := vsix.OpenStored(ctx, s.o.Ranges.ReaderAt(ctx, f.SHA256, f.Size), f.Size, f.SHA256, lim, s)
 	var as map[string]vsix.Asset
 	if err == nil {
+		defer z.Close()
 		as, err = vsix.ReadAssets(z, lim, want)
 	}
 	switch {

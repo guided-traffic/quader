@@ -93,6 +93,7 @@ func Read(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) (
 	if err != nil {
 		return nil, err
 	}
+	defer z.Close()
 	var sig *untrusted.ZipEntry
 	for _, e := range z.Entries() {
 		if e.Dir {

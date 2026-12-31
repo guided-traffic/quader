@@ -704,11 +704,15 @@ func (r *run) inspect() {
 			continue
 		}
 		in := formats.InspectInput{Path: clean, MediaType: c.MediaType, Body: inputSpool{c.Input}, Limits: lim}
-		m := measure(func(ctx context.Context) error {
+		read := func(ctx context.Context) error {
 			_, e := r.f.Inspect(ctx, in)
 			return e
-		}, lim)
+		}
+		m := measure(read, lim)
 		returned = returned && m.elapsed <= TimeBound()
+		if m.returned() {
+			r.withoutRoom(fmt.Sprintf("inspect case %q: Inspect", c.Name), read)
+		}
 		switch e, ok := errs.As(m.err); {
 		case m.elapsed > TimeBound():
 			r.failf("inspect case %q: Inspect took %v, the bound is %v", c.Name, m.elapsed.Round(time.Millisecond), TimeBound())
@@ -716,6 +720,9 @@ func (r *run) inspect() {
 			r.failf("inspect case %q: Inspect accepted the input", c.Name)
 		case !ok || (e.Kind != errs.TooLarge && e.Kind != errs.Unprocessable):
 			r.failf("inspect case %q: Inspect failed with %v, want 413 or 422", c.Name, m.err)
+		}
+		if m.held != 0 && r.fx.Held == "" {
+			r.failf("inspect case %q: Inspect left %d bytes charged to the memory guard", c.Name, m.held)
 		}
 		if m.peak > heapBudget {
 			r.failf("inspect case %q: the heap grew by %d MiB, the bound is %d MiB", c.Name, m.peak>>20, heapBudget>>20)
@@ -729,6 +736,20 @@ func (r *run) inspect() {
 	}
 	if disc != nil {
 		r.discovery(disc, lim)
+	}
+}
+
+// withoutRoom runs one reading on a replica whose memory guard refuses every charge: once the guard was asked, its refusal is what the
+// reading ends with, 503 server_busy, and never a refusal of the file, a file that is taken or a mark (R-ARCH-028). A reading that asks
+// for nothing is judged by nothing here. One that asks ends at its first charge, so the part costs a format microseconds.
+func (r *run) withoutRoom(what string, read func(ctx context.Context) error) {
+	l := &WorkLedger{Refuse: true}
+	err := read(l.In(context.Background()))
+	if l.Refused == 0 {
+		return
+	}
+	if e, ok := errs.As(err); !ok || e.Kind != errs.Unavailable || e.Code != errs.CodeServerBusy {
+		r.failf("%s on a replica without room ended with %v, want the memory guard's own refusal", what, err)
 	}
 }
 
@@ -780,10 +801,17 @@ func (r *run) inspectFill(fill formats.FillInspector, name string, in formats.In
 	// to the bounds on the road it takes in production.
 	h := r.host(formats.Remote)
 	rc := formats.RemoteContext{Repo: h.Repo(), Data: h.FormatData(r.d.ID)}
-	m := measure(func(ctx context.Context) error {
+	read := func(ctx context.Context) error {
 		_, e := fill.InspectFill(ctx, rc, in.Path, in.Body)
 		return e
-	}, lim)
+	}
+	m := measure(read, lim)
+	if m.returned() {
+		r.withoutRoom(fmt.Sprintf("inspect case %q: InspectFill", name), read)
+	}
+	if m.held != 0 && r.fx.Held == "" {
+		r.failf("inspect case %q: InspectFill left %d bytes charged to the memory guard", name, m.held)
+	}
 	switch {
 	case m.elapsed > TimeBound():
 		r.failf("inspect case %q: InspectFill took %v, the bound is %v", name, m.elapsed.Round(time.Millisecond), TimeBound())
@@ -801,6 +829,13 @@ type measurement struct {
 	elapsed time.Duration
 	// peak is how far the heap rose above its baseline.
 	peak uint64
+	// held is what the call charged to the memory guard and did not give back.
+	held int64
+}
+
+// returned reports whether the call came back by itself and in time, so that it can be made again.
+func (m measurement) returned() bool {
+	return m.elapsed <= TimeBound() && !errors.Is(m.err, errPanicked)
 }
 
 // errPanicked marks the error of a measured call that panicked.
@@ -812,7 +847,8 @@ var errPanicked = errors.New("panicked")
 func measure(call func(ctx context.Context) error, lim untrusted.Limits) measurement {
 	runtime.GC()
 	base := heapBytes()
-	ctx, cancel := lim.Context(context.Background())
+	var work WorkLedger
+	ctx, cancel := lim.Context(work.In(context.Background()))
 	defer cancel()
 	stop := make(chan struct{})
 	var top uint64
@@ -857,7 +893,9 @@ func measure(call func(ctx context.Context) error, lim untrusted.Limits) measure
 			m.err = context.Canceled
 		}
 	}
-	m.elapsed = time.Since(start)
+	if m.elapsed = time.Since(start); m.elapsed <= TimeBound() {
+		m.held = work.Held
+	}
 	close(stop)
 	wg.Wait()
 	if top > base {

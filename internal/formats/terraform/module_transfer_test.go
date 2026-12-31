@@ -73,7 +73,7 @@ func TestR_CUR_034_ATransferThatBreaksOffIsNoRefusalOfTheArchive(t *testing.T) {
 		rewrite func(io.ReadCloser) (io.ReadCloser, error)
 	}{
 		{"without its top directory", halves(githubArchive())[0], func(body io.ReadCloser) (io.ReadCloser, error) {
-			return stripTopDirectory(nil, body, Format{}.Descriptor().Limits, transferPath, nil), nil
+			return stripTopDirectory(nil, nil, body, Format{}.Descriptor().Limits, transferPath, nil), nil
 		}},
 		{"a tar.bz2", halves(fixture("module.tar.bz2"))[0], transcoded(packedBzip2)},
 		{"a tar.xz before its first block", []byte("\xfd7zXZ"), transcoded(packedXz)},
@@ -111,7 +111,7 @@ func TestR_ARCH_028_ASlowTransferDoesNotSpendTheReadersTime(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		wait := func() { time.Sleep(untrusted.DefaultLimits().Tighten(l).Deadline + time.Second) }
 		archive := packTree(topDir, treeEntry{name: "main.tf", body: "m"}, treeEntry{name: "net.tf", link: "main.tf"})
-		got, err := io.ReadAll(stripTopDirectory(nil, &arrivingBody{parts: halves(archive), before: wait}, l, transferPath, nil))
+		got, err := io.ReadAll(stripTopDirectory(nil, nil, &arrivingBody{parts: halves(archive), before: wait}, l, transferPath, nil))
 		if err != nil {
 			t.Fatalf("a whole archive that arrived slowly: %v", err)
 		}

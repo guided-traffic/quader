@@ -1093,6 +1093,7 @@ func (f Format) inspect(ctx context.Context, in formats.InspectInput) (*formats.
 		}
 		defer body.Close()
 		tr := untrusted.NewTarGz(ctx, body, in.Limits)
+		defer tr.Close()
 		found := false
 		for {
 			e, err := tr.Next()
@@ -1125,6 +1126,7 @@ func (f Format) inspect(ctx context.Context, in formats.InspectInput) (*formats.
 		if err != nil {
 			return nil, err
 		}
+		defer z.Close()
 		for _, e := range z.Entries() {
 			if e.Name != "package.json" {
 				continue

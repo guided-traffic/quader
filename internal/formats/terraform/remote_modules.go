@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The modules of a remote (R-TF-017, Q-TF-12, Q-TF-100): a remote answers the module registry protocol of R-TF-005 for its upstream's
@@ -555,8 +556,9 @@ func acceptModuleArchive(p formats.Path, resp *http.Response) error {
 		}
 	}
 	var log *slog.Logger
+	var work workmem.Charger
 	if resp.Request != nil {
-		log = observability.LoggerFrom(resp.Request.Context())
+		log, work = observability.LoggerFrom(resp.Request.Context()), workmem.From(resp.Request.Context())
 	}
 	switch {
 	case first != nil && first.Method == http.MethodPost:
@@ -564,7 +566,7 @@ func acceptModuleArchive(p formats.Path, resp *http.Response) error {
 	case first != nil && strings.EqualFold(first.URL.Hostname(), codeloadHost):
 		acceptGitHubArchive(p, resp)
 	case note.packed == packedHg:
-		resp.Body = stripTopDirectory(log, resp.Body, Format{}.Descriptor().Limits, p, func(name string) bool { return name == hgArchival })
+		resp.Body = stripTopDirectory(log, work, resp.Body, Format{}.Descriptor().Limits, p, func(name string) bool { return name == hgArchival })
 		dropLength(resp)
 	case note.packed == packedXz || note.packed == packedBzip2:
 		resp.Body = transcodeArchive(log, resp.Body, note, Format{}.Descriptor().Limits, p)
@@ -647,17 +649,15 @@ func readRemoteArchive(ctx context.Context, sp formats.Spooled, l formats.Limits
 		if err != nil {
 			return err
 		}
-		z, err := untrusted.NewZip(ctx, ra, sp.Size(), l)
-		if err != nil {
+		if _, _, err := zipNames(ctx, ra, sp.Size(), l); err != nil || !known {
 			return err
 		}
-		if _, _, err := zipNames(ctx, ra, sp.Size(), l); err != nil {
+		doc, err := moduledoc.FromZip(ctx, ra, sp.Size(), l, root)
+		if untrusted.NoRoom(err) {
 			return err
 		}
-		if known {
-			if a.doc, a.unread = moduledoc.FromZipReader(z, root); a.unread != nil {
-				return untrusted.Interrupted(ctx)
-			}
+		if a.doc, a.unread = doc, err; err != nil {
+			return untrusted.Interrupted(ctx)
 		}
 		return nil
 	case typ == ArchiveTarGz && bytes.HasPrefix(head, []byte(magicGzip)):

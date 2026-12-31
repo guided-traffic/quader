@@ -1818,7 +1818,8 @@ their size, 18 hold more [V-live]:
 **Choice:** (b). The sizes (500 MiB), the ratio, the 16 MiB of names and the 30 seconds stay. Of the modules above all but two are read
 within them, the longest in 2.6 s. resource-manager has 23 MB of names and is still refused, by the bound of the names.
 
-An entry costs about 400 bytes in memory, the name besides. The largest heap a read held, measured once on a development machine:
+An entry costs about 400 bytes in memory, the name besides. The names and the entries are charged to the request's work memory
+([Q-ARCH-169330](../architecture.md#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads)). The largest heap a read held, measured once on a development machine:
 
 | | doubleclick | 10,000 entries, short names | 10,000 entries, 16 MiB of names | 200,000 entries, short names | 200,000 entries, 16 MiB of names |
 |---|---|---|---|---|---|

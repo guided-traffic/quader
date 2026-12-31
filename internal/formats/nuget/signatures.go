@@ -100,6 +100,7 @@ func (signatureAdapter) Detect(ctx context.Context, ev formats.SignatureEvent) (
 	if err != nil {
 		return nil, err
 	}
+	defer z.Close()
 	var entry *untrusted.ZipEntry
 	for _, e := range z.Entries() {
 		if e.Name == signatureEntry {
