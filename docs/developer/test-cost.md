@@ -12759,3 +12759,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/signatures/anchors` | `TestR_SIG_015_NoNULInTheMaterial`: six materials | 0.01 s | literals | none measurable |
 
 With 25 formats the same: a trust anchor knows no format.
+
+## 794. What the texts of a declared trust anchor add (SRF-DECLAREDTEXT-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/store` | `TestR_SIG_018_NoNULInADeclaredTitleOrNote`: three declarations | 0.01 s | literals and one key the test makes | none measurable |
+
+With 25 formats the same: a trust anchor knows no format.

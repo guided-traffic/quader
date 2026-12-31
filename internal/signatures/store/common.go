@@ -116,7 +116,8 @@ const (
 	maxFilesPerFinding = 20
 )
 
-// checkAnchorTexts refuses a key, a title or a note out of its bounds.
+// checkAnchorTexts refuses a key, a title or a note out of its bounds, and a title or a note that holds U+0000, which a text of the
+// database does not take: the body of a request is refused for it before it comes here (Q-API-640), a declaration of the Helm values is not.
 func checkAnchorTexts(fe *fieldErrors, key, title, note *string) {
 	switch {
 	case key == nil:
@@ -131,10 +132,16 @@ func checkAnchorTexts(fe *fieldErrors, key, title, note *string) {
 	case title == nil:
 	case strings.TrimSpace(*title) == "":
 		fe.add(errs.Required("/title", "The title is 1 to 128 characters."))
+	case strings.ContainsRune(*title, 0):
+		fe.add(errs.InvalidValue("/title", errs.ReasonPlainText, "The title holds the character U+0000."))
 	case chars(*title) > maxTitle:
 		fe.add(errs.AtMost("/title", maxTitle, errs.UnitCharacters))
 	}
-	if note != nil && chars(*note) > maxNote {
+	switch {
+	case note == nil:
+	case strings.ContainsRune(*note, 0):
+		fe.add(errs.InvalidValue("/note", errs.ReasonPlainText, "The note holds the character U+0000."))
+	case chars(*note) > maxNote:
 		fe.add(errs.AtMost("/note", maxNote, errs.UnitCharacters))
 	}
 }

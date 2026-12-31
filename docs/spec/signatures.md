@@ -1158,7 +1158,8 @@ values beside them, read-only; the pattern of the system role bindings ([authori
   R-ARCH-020). `quader migrate` applies them, after the release's shipped anchors (R-SIG-017), in one transaction with the scope
   `configuration`: a declared anchor exists afterwards with its material,
   one no longer declared is removed, both recorded (`signature.anchor.created`, `signature.anchor.removed`, actor `system:configuration`);
-  an invalid declaration stops `quader migrate` with the anchor's key and the reason of R-SIG-015.
+  an invalid declaration stops `quader migrate` with the anchor's key and the reason of R-SIG-015, a title or a note with the character
+  U+0000 too, which the API refuses in every text of a body (Q-API-640).
 - The API lists them with `scope: "configuration"`; a write answers 409 `anchor_managed`; the admin page shows them with "From the Helm
   values" and no controls.
 
