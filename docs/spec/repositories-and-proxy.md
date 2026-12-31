@@ -2310,8 +2310,7 @@ sequenceDiagram
   them. A remote member the write creates is not asked either; its names are unchecked. One that is stored disabled is asked only by the
   write that enables it.
 - Another address counts the remote as new: every name a local member serves in front of it is asked about again, whatever decided it
-  before, and a value made for another change or another address does not cover it: the confirmation of such a change counts for that
-  repository at that address alone.
+  before, and no confirmation given before covers it, since the address is part of what a value counts for.
   In a batch an answer counts for the remote as it was asked; an entry that changes a remote an earlier entry was asked about asks
   for itself. A disabled remote takes no part, so its address is stored without a question; the change that enables it asks with the stored
   address.
@@ -2328,15 +2327,14 @@ sequenceDiagram
 
   | A name the resend's own check lists | Outcome |
   |---|---|
-  | Was listed before, in the same list or in the other one | Confirmed |
+  | Was listed before in front of the same members, in the same list or in the other one | Confirmed |
   | Was not listed before | 409 again, nothing stored; the new confirmation covers it and all confirmed before |
-  | Any, where the two lists differ from the answer's and a package came or went among the names the check looks at | 409 again with both lists; the new confirmation covers them |
+  | Any, where the two lists differ from the answer's and a package came or went among the names the check looks at, or a member came or went | 409 again with both lists; the new confirmation covers them |
 
-  A name that was listed and needs no confirmation any more asks nothing. A value covers names, whatever change lists them: sent again
-  with a later change it confirms the names it covers there too. Another upstream address is the exception
-  ([Q-REPO-8380](#q-repo-8380--another-upstream-address-of-a-remote-member-asks-first-and-the-new-upstream-is-not-asked-before-the-address-is-stored)):
-  its confirmation holds the repository and the address, so a value made for another change or another address does not cover it. The audit
-  records what the storing request's own check
+  A name that was listed and needs no confirmation any more asks nothing. A value counts for each name **in front of what it was shown in
+  front of**: the virtual repository, the local member, and the remote member with its address, or the repository whose claim decided the
+  name. Sent again with a later change it confirms there only what is shadowed in front of the same members; a name in front of another
+  member, another address or in another virtual repository is asked about, also where another name of the value was shown in front of it. The audit records what the storing request's own check
   found. The dialog of the screens lists every name of both lists, each in a bounded box that
   scrolls (R-UI-215), with the count in its heading; where names are late it adds "A remote repository did not answer in time. Cancel and
   try again in a moment: these names may be checked then." Where names are unchecked for unsaved upstream settings it adds "This save
@@ -13700,16 +13698,22 @@ confirmed was asked for again.
 - **A name shown as unchecked and found shadowed at the resend asks no second question:** confirming it was the choice not to wait for
   the answer.
 - **No signature:** who may confirm may make the change, and what is stored and audited is the server's own check of that moment.
-- **Another upstream address** (2026-12-29,
-  [Q-REPO-8380](#q-repo-8380--another-upstream-address-of-a-remote-member-asks-first-and-the-new-upstream-is-not-asked-before-the-address-is-stored)):
-  for a write that gives a remote member another address, both hashes begin with that repository's name and the address the write gives
-  it. A value made for another change or another address does not cover such a write.
+- **In front of what** (2026-12-29, SRF-SHADOWCONFIRMCHANGE-1): both hashes hold each name with the pairs it stands for: virtual
+  repository, local member, and the remote member with its address or the claiming repository. Nobody signs off a name unseen, and in front
+  of what belongs to it. The pairs come from stored rows and the change, so another answer of a remote member moves nothing.
+
+  | What a value counts for | For | Against |
+  |---|---|---|
+  | The names alone, and another address beside them | Short | A kept value covers the same names in front of a member nobody was shown |
+  | Each name and what it is shadowed in front of (chosen) | One rule; the same change sent again passes, also after it was undone | A change that brings a new pair asks once more |
+  | One configuration version | Simple | Every save beside the question voids it |
+  | Kept by the server, used once | A short value | A refused request that writes |
 
 **Applied in the spec:** R-REPO-048 "Configuration changes", R-TFP-007; the API's `confirmShadowing`. Code: `confirmShadowing` of
 [repository/shadow_confirmation.go](../../internal/repository/shadow_confirmation.go), the one place of every endpoint. Tests:
 `TestR_REPO_048_AConfirmationCoversTheNamesItsSenderWasShown`, `TestR_REPO_048_TheQuestionsOfAChangeEnd`,
 `TestR_REPO_048_AConfirmationOfOtherCandidatesCoversItsListsOnly`, `TestR_REPO_048_AValueThatIsNoConfirmationConfirmsNothing`,
-`TestR_REPO_048_TheLengthOfAConfirmationIsBounded`, `TestR_REPO_048_AConfirmationOfAnotherAddressCountsForThatAddressAlone` (unit),
+`TestR_REPO_048_TheLengthOfAConfirmationIsBounded`, `TestR_REPO_048_AConfirmationCountsInFrontOfWhatItsNamesWereShown` (unit),
 `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent` (integration
 `virtual`).
 
@@ -18367,7 +18371,7 @@ Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWAD
 until the owner objects. **Built:** `shadowBaseline` and `ShadowKey` of [shadowing.go](../../internal/repository/shadowing.go), the dialog
 of [shadowing-dialog.ts](../../web/src/app/features/repositories/shadowing-dialog.ts). Tests:
 `TestR_REPO_048_AnotherAddressOfARemoteMemberAsksForTheNamesInFrontOfIt`, `TestR_REPO_048_AnAnswerCountsForTheRemoteAsItWasAsked`,
-`TestR_REPO_048_AConfirmationOfAnotherAddressCountsForThatAddressAlone` (unit), the dialog's case, the subtest of another address in `virtual` (integration).
+`TestR_REPO_048_AConfirmationCountsInFrontOfWhatItsNamesWereShown` (unit), the dialog's case, the subtest of another address in `virtual` (integration).
 
 Context: a remote member with another `remote.url` serves another upstream's names behind the local members of its virtual repositories.
 What the old upstream said is no evidence about the new one (R-REPO-011), and the first publish of a name was compared with the old one. An
@@ -18390,16 +18394,16 @@ when the change is checked.
 
 | What the confirmation of such a change counts for | For | Against |
 |---|---|---|
-| That repository at that address (chosen) | An earlier confirmation was about the old upstream, like an earlier publish; a client that keeps a value is asked as the screens ask | The one change whose confirmation holds more than names |
+| That repository at that address | An earlier confirmation was about the old upstream, like an earlier publish; a client that keeps a value is asked as the screens ask | The one change whose confirmation holds more than names |
 | The names alone, as for every other change | One rule | A value kept from an earlier change stores every later address without the question |
-| For every change, the names in front of the members it was given for | One rule, and the stricter one | A change of Q-REPO-53370's value on every endpoint; not decided here |
+| For every change, the names in front of the members it was given for (chosen) | One rule, and the stricter one | An earlier value asks once more |
 
 **Choice:** (a), for `remote.url`. The names are those a local member serves in front of the remote after the change, also where a publish
 or an earlier change decided them: the routing before counts the remote as not taking part. In a batch an answer counts for the remote as
-it was asked: a later entry that changes the remote asks for itself. The confirmation of such a change counts for that repository at that
-address alone ([Q-REPO-53370](#q-repo-53370--a-confirmation-covers-the-names-its-sender-was-shown-in-whichever-list-and-answer)): a
-value given before, for another change or another address, covers none of its names. A remote that is disabled takes no part, so its address is stored
-without a question, and the change that enables it asks about the names in front of it with what is stored
+it was asked: a later entry that changes the remote asks for itself. The address is part of what a confirmation counts for
+([Q-REPO-53370](#q-repo-53370--a-confirmation-covers-the-names-its-sender-was-shown-in-whichever-list-and-answer)), so a value given
+before covers none of the names. A remote that is disabled takes no part, so its address is stored without a question, and the change that
+enables it asks about the names in front of it with what is stored
 ([Q-REPO-502](#q-repo-502--a-configuration-change-that-would-shadow-asks-first),
 [Q-REPO-8370](#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)).
 

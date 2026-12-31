@@ -346,6 +346,35 @@ func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
 		}
 	})
 
+	t.Run("R-REPO-048 a confirmation counts in front of the remote member its names were shown in front of", func(t *testing.T) {
+		a := a.at(t)
+		a.create("tools-local", "local", `"local":{"autoClaim":false}`)
+		a.publish("tools-local", "acme-kit", "1.0.0")
+		for _, key := range []string{"tools-one", "tools-two"} {
+			a.create(key, "remote", "")
+			remote.Register(a.repo(key))
+			remote.SetPathProbe(key, "acme-kit", virtual.ProbeResult{Outcome: virtual.Served})
+		}
+		a.create("tools", "virtual", `"virtual":{"members":["tools-local"]}`)
+		one, two := setMembers("tools-local", "tools-one"), setMembers("tools-local", "tools-one", "tools-two")
+		confirmed := errToken(t, a.patchDoc("tools", "", one))
+		if err := a.patchDoc("tools", confirmed, one); err != nil {
+			t.Fatal(err)
+		}
+		rec.take()
+		err := a.patchDoc("tools", confirmed, two)
+		if shadowed, _ := unconfirmed(t, err); !slices.Equal(shadowed, []string{"acme-kit"}) {
+			t.Fatalf("a second remote member with the confirmation of the first: shadowed %v", shadowed)
+		}
+		if m := membersOf(t, a, "tools"); !slices.Equal(m, []string{"tools-local", "tools-one"}) || len(rec.take()) != 0 {
+			t.Fatalf("the refused change stored members %v or audited", m)
+		}
+		if err := a.patchDoc("tools", errToken(t, err), two); err != nil {
+			t.Fatal(err)
+		}
+		rec.take()
+	})
+
 	t.Run("R-REPO-048 an upstream that cannot be asked leaves the name unchecked, which the change confirms too", func(t *testing.T) {
 		a := a.at(t)
 		a.create("third-local", "local", `"local":{"autoClaim":false}`)

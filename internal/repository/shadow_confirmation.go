@@ -12,6 +12,8 @@ import (
 	"io"
 	"slices"
 	"strings"
+
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // The confirmation of a configuration change that shadows (R-REPO-048 "Configuration changes", Q-REPO-53370): one opaque string,
@@ -23,9 +25,9 @@ import (
 // that is listed only next time has its position already. Nothing signs the value: who may confirm may make the change, and what is
 // stored and audited is the check of the storing request.
 //
-// A value covers names, whatever change lists them. Another upstream address of a remote member is the exception (Q-REPO-8380): both
-// hashes begin with that repository's name and the address the write gives it, so the confirmation of such a change counts for that
-// repository at that address alone, and a value made for another change or another address does not cover it.
+// A value counts for each name in front of what it was shown in front of: both hashes hold every name with the pairs it stands for
+// (shadowedPairs), so a name in front of another member, at another address of a remote member (Q-REPO-8380) or in another virtual
+// repository is asked about.
 
 const (
 	// maxShadowConfirmation bounds the encoded value, which travels in a URL and in a Terraform configuration. It holds the bits of
@@ -37,21 +39,21 @@ const (
 )
 
 // confirmShadowing reports whether the confirmation a request sent covers every name its own check lists, and where it does not, the
-// confirmation of the refusal. Over the candidates it was made for, a value covers the names of its bits; over others (a package came
-// or went beside the change), exactly the two lists of its answer. address is the repository and the address of a write that gives
-// a remote member another one (shadowBase.address), empty for every other change: a value counts for the address it was made for.
-func confirmShadowing(sent, address string, cands []ShadowCandidate, shadowed, unchecked []string) (bool, string) {
+// confirmation of the refusal. Over the candidates it was made for, a value covers the names of its bits; over other candidates (a package
+// came or went beside the change), exactly the two lists of its answer, each name in front of the same members.
+func confirmShadowing(sent string, cands []ShadowCandidate, shadowed, unchecked []string) (bool, string) {
 	if len(sent) > maxShadowConfirmation {
 		sent = ""
 	}
-	digest := shadowDigest(address, shadowed, unchecked)
+	pairs := shadowedPairs(cands)
+	digest := shadowDigest(pairs, shadowed, unchecked)
 	sentDigest, sentCover, _ := strings.Cut(sent, ".")
 	// Compared in constant time, as every presented value is (R-AUTH-023).
 	if subtle.ConstantTimeCompare([]byte(sentDigest), []byte(digest)) == 1 {
 		return true, ""
 	}
 	names := candidateNames(cands)
-	key := candidatesKey(address, names)
+	key := candidatesKey(pairs, names)
 	covered := decodeCover(sentCover, key, len(names))
 	all := true
 	for _, list := range [][]string{shadowed, unchecked} {
@@ -71,27 +73,56 @@ func confirmShadowing(sent, address string, cands []ShadowCandidate, shadowed, u
 	return false, digest
 }
 
-// addressedHash is a SHA-256 that begins with the address a value is made for, and with nothing where there is none. Two NUL bytes and
-// the length stand before it, which no sequence of name records begins with: one of the digest begins with its list's letter, one of the
-// key with a name, and a stored name holds no NUL.
-func addressedHash(address string) hash.Hash {
-	h := sha256.New()
-	if address != "" {
-		_, _ = fmt.Fprintf(h, "\x00\x00%d:%s", len(address), address)
+// shadowedPairs is, by name, the text of what a candidate's name is shadowed in front of: for every member it stands in front of, the
+// virtual repository, the local member, and the remote member (r) with its upstream address as the change leaves it or the repository
+// whose claim decided the name (c). The records are sorted and without repeats and each field has its length before it, so no two sets
+// have one text. They come from stored rows and the change, never from an answer of a remote member.
+func shadowedPairs(cands []ShadowCandidate) map[string]string {
+	records := make(map[string][]string, len(cands))
+	add := func(cd ShadowCandidate, kind string, other qname.Repo, address string) {
+		var b strings.Builder
+		for _, f := range []string{cd.Virtual.Name.String(), cd.Local.Name.String(), kind, other.String(), address} {
+			writeField(&b, f)
+		}
+		records[cd.Name] = append(records[cd.Name], b.String())
 	}
-	return h
+	for _, cd := range cands {
+		for _, r := range cd.Remotes {
+			remote, _ := r.Remote()
+			add(cd, "r", r.Name, remote.URL)
+		}
+		for _, o := range cd.ClaimedBy {
+			add(cd, "c", o, "")
+		}
+	}
+	pairs := make(map[string]string, len(records))
+	for name, rs := range records {
+		slices.Sort(rs)
+		pairs[name] = strings.Join(slices.Compact(rs), "")
+	}
+	return pairs
 }
 
-// shadowDigest is the SHA-256 of the names of the two lists, each list in order, in hex, behind the address.
-func shadowDigest(address string, shadowed, unchecked []string) string {
-	h := addressedHash(address)
+// writeField writes a field of a hashed text with its length before it.
+func writeField(w io.Writer, f string) { _, _ = fmt.Fprintf(w, "%d:%s", len(f), f) }
+
+// shadowDigest is the SHA-256 of the two lists, in hex: each list in order, each name with its pairs.
+func shadowDigest(pairs map[string]string, shadowed, unchecked []string) string {
+	h := sha256.New()
 	for _, n := range shadowed {
-		_, _ = h.Write([]byte("s\x00" + n + "\x00"))
+		writeName(h, "s", n, pairs)
 	}
 	for _, n := range unchecked {
-		_, _ = h.Write([]byte("u\x00" + n + "\x00"))
+		writeName(h, "u", n, pairs)
 	}
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+// writeName writes a name behind its mark and in front of its pairs.
+func writeName(h hash.Hash, mark, name string, pairs map[string]string) {
+	writeField(h, mark)
+	writeField(h, name)
+	writeField(h, pairs[name])
 }
 
 // candidateNames are the names of the candidates, listed or not, sorted and without repeats: the positions of the covered names.
@@ -104,12 +135,12 @@ func candidateNames(cands []ShadowCandidate) []string {
 	return slices.Compact(names)
 }
 
-// candidatesKey is the start of the SHA-256 of the candidates' names behind the address: a value's bits count only over the names, and at
-// the address, they were made for.
-func candidatesKey(address string, names []string) []byte {
-	h := addressedHash(address)
+// candidatesKey is the start of the SHA-256 of the candidates' names, each with its pairs: a value's bits count only over the names they
+// were made for, each in front of the members it was shown in front of.
+func candidatesKey(pairs map[string]string, names []string) []byte {
+	h := sha256.New()
 	for _, n := range names {
-		_, _ = h.Write([]byte(n + "\x00"))
+		writeName(h, "n", n, pairs)
 	}
 	return h.Sum(nil)[:shadowKeyBytes]
 }

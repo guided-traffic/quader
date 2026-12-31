@@ -11703,3 +11703,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `proxy` | `TestR_REPO_026_APartFarIntoAFileFollowsTheFetchOfAnotherReplica`: two replicas, a wait bound of 1 s that ends twice | 2.7 s | one file of 96 KiB, fetched once | `integration (proxy)` that much |
 
 No client and no end-to-end case. With 25 formats nothing grows: the engine is tested once.
+
+## 696. What a confirmation in front of the members it was shown for adds (SRF-SHADOWCONFIRMCHANGE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_048_AConfirmationCountsInFrontOfWhatItsNamesWereShown`, a table of twelve changes in place of the one of another address | below 0.01 s | two names in memory | none |
+| Integration, `virtual` | a subtest of `TestR_REPO_048_ConfigurationChangesThatShadowAskFirst`: the value of one change sent with the listing of a second remote member | 0.4 s | four repositories, one name without content | the integration leg 0.4 s |
+
+With 25 formats the same: the value knows no format.

@@ -22,7 +22,7 @@ export interface ShadowingData {
    */
   readonly uncheckedUnsaved?: number;
   readonly confirmation: string;
-  /** The names changed since the caller confirmed the ones shown before: the dialog says so. */
+  /** The names, or the members they stand in front of, changed since the caller confirmed the ones shown before: the dialog says so. */
   readonly changed?: boolean;
   /**
    * What the confirming button does: save the change (the repository screens), switch a registry on (Upstream registries), or delete
@@ -71,7 +71,7 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
     }
     <div class="dialog-body" data-testid="shadowing-dialog">
       @if (data.changed) {
-        <p class="changed" data-testid="shadowing-changed" i18n="@@shadowing.changed">The names changed since you were asked. Check them again.</p>
+        <p class="changed" data-testid="shadowing-changed" i18n="@@shadowing.changed">The names, or the repositories that answer for them, changed since you were asked. Check them again.</p>
       }
       @if (switchOn) {
         <p>{{ switchOnWhat() }}</p>

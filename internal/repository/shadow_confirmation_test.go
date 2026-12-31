@@ -11,31 +11,41 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
-// confirmedChange is a change whose candidates are the same in every send; each send says what its check found. address is what a write
-// that gives a remote member another upstream address is confirmed for, empty for every other change.
+// confirmedChange is a change whose candidates are the same in every send; each send says what its check found.
 type confirmedChange struct {
-	t       *testing.T
-	cands   []ShadowCandidate
-	address string
+	t     *testing.T
+	cands []ShadowCandidate
 }
 
+// changeOver is a change that puts the names of it/own in front of the remote member it/up in it/all.
 func changeOver(t *testing.T, names ...string) confirmedChange {
 	t.Helper()
 	c := confirmedChange{t: t}
 	for _, n := range names {
-		c.cands = append(c.cands, ShadowCandidate{Virtual: Repository{Name: qname.Repo{Project: "it", Key: "all"}}, Name: n, Remotes: []Repository{{ID: "1", rid: 1}}})
+		c.cands = append(c.cands, ShadowCandidate{
+			Virtual: Repository{Name: qname.Repo{Project: "it", Key: "all"}}, Local: Repository{Name: qname.Repo{Project: "it", Key: "own"}},
+			Name: n, Remotes: []Repository{remoteAt("up", "https://upstream.example.org/npm/")},
+		})
 	}
 	return c
 }
 
-// at is the same change seen from a subtest.
-func (c confirmedChange) at(t *testing.T) confirmedChange {
-	return confirmedChange{t: t, cands: c.cands, address: c.address}
+// remoteAt is the remote member it/<key> with an upstream address.
+func remoteAt(key, url string) Repository {
+	return Repository{ID: "1", rid: 1, Name: qname.Repo{Project: "it", Key: key}, remote: &RemoteSettings{URL: url}}
 }
 
-// to is the change over the same candidates that gives a remote member this address.
-func (c confirmedChange) to(address string) confirmedChange {
-	c.address = address
+// at is the same change seen from a subtest.
+func (c confirmedChange) at(t *testing.T) confirmedChange {
+	return confirmedChange{t: t, cands: c.cands}
+}
+
+// with is the change over the same names whose candidates are each changed by fn.
+func (c confirmedChange) with(fn func(cd *ShadowCandidate)) confirmedChange {
+	c.cands = slices.Clone(c.cands)
+	for i := range c.cands {
+		fn(&c.cands[i])
+	}
 	return c
 }
 
@@ -49,10 +59,12 @@ func (c confirmedChange) send(confirmation string, answers map[string]ShadowAnsw
 		if a == 0 {
 			a = ShadowNotServed
 		}
-		got[cd.Key(cd.Remotes[0])] = a
+		for _, r := range cd.Remotes {
+			got[cd.Key(r)] = a
+		}
 	}
 	shadowed, unchecked, _ := shadowLists(shadowFindings(c.cands, got))
-	return confirmShadowing(confirmation, c.address, c.cands, shadowed, unchecked)
+	return confirmShadowing(confirmation, c.cands, shadowed, unchecked)
 }
 
 // refused is a send that must be refused: the confirmation of its answer.
@@ -134,45 +146,63 @@ func TestR_REPO_048_AConfirmationOfOtherCandidatesCoversItsListsOnly(t *testing.
 	other.refused(next, answers{"aaa-new": ShadowLate})
 }
 
-// TestR_REPO_048_AConfirmationOfAnotherAddressCountsForThatAddressAlone: the confirmation of a write that gives a remote member another
-// upstream address confirms that repository at that address, sent again, and nothing else; no value of another change or another address
-// covers its names (Q-REPO-8380, Q-REPO-53370). Unit tier, microseconds, three names.
-func TestR_REPO_048_AConfirmationOfAnotherAddressCountsForThatAddressAlone(t *testing.T) {
-	names := changeOver(t, "acme-app", "acme-db", "acme-ui")
-	moved := names.to("it/up https://elsewhere.example.org/npm/")
-	shown := answers{"acme-app": ShadowUnchecked, "acme-db": ShadowUnchecked}
-	value := moved.refused("", shown)
-	if stored, _ := moved.send(value, shown); !stored {
-		t.Error("the same change sent again: refused, want stored")
-	}
-
-	others := map[string]confirmedChange{
-		"another address":                        names.to("it/up https://third.example.org/npm/"),
-		"another repository at the same address": names.to("it/other https://elsewhere.example.org/npm/"),
-		"a change without an address":            names,
-	}
-	// One name of the two, in the other list: only the bits of the value could cover it.
-	fewer := answers{"acme-app": ShadowServed}
-	if stored, _ := moved.send(value, fewer); !stored {
-		t.Error("one of the names shown, in the other list: refused, want stored")
-	}
-	for name, other := range others {
-		for lists, now := range map[string]answers{"the same lists": shown, "one of the names": fewer} {
-			if stored, _ := other.send(value, now); stored {
-				t.Errorf("%s, %s: stored with the confirmation of the address", name, lists)
-			}
-			if stored, _ := moved.send(other.refused("", shown), now); stored {
-				t.Errorf("the address, %s: stored with the confirmation of %s", lists, name)
+// TestR_REPO_048_AConfirmationCountsInFrontOfWhatItsNamesWereShown: a value confirms its names where the change shadows them in the same
+// virtual repository, from the same local member and in front of the same remote member at the same address or of the same claiming
+// repository, in whichever order and answer; in front of anything else they are asked about (Q-REPO-53370, Q-REPO-8380). Unit tier,
+// microseconds, two names.
+func TestR_REPO_048_AConfirmationCountsInFrontOfWhatItsNamesWereShown(t *testing.T) {
+	repo := func(project, key string) qname.Repo { return qname.Repo{Project: project, Key: key} }
+	behind := func(rs ...Repository) func(cd *ShadowCandidate) { return func(cd *ShadowCandidate) { cd.Remotes = rs } }
+	// split puts the name n in front of a and every other name in front of b, as pin rules do.
+	split := func(n string, a, b Repository) func(cd *ShadowCandidate) {
+		return func(cd *ShadowCandidate) {
+			if cd.Remotes = []Repository{b}; cd.Name == n {
+				cd.Remotes = []Repository{a}
 			}
 		}
 	}
-
-	more := answers{"acme-ui": ShadowUnchecked}
-	next := moved.refused(value, more)
-	for _, now := range []answers{more, shown, {"acme-app": ShadowUnchecked, "acme-db": ShadowUnchecked, "acme-ui": ShadowUnchecked}} {
-		if stored, _ := moved.send(next, now); !stored {
-			t.Errorf("%v at the same address: refused, although each name was shown", now)
-		}
+	up := remoteAt("up", "https://upstream.example.org/npm/")
+	second := remoteAt("second", "https://second.example.org/npm/")
+	second.ID, second.rid = "2", 2
+	c := changeOver(t, "acme-app", "acme-db")
+	shown := answers{"acme-app": ShadowServed, "acme-db": ShadowLate}
+	for _, k := range []struct {
+		name       string
+		first, now func(cd *ShadowCandidate)
+		store      bool
+	}{
+		{"the same members", behind(up), behind(up), true},
+		{"the same members in another order", behind(up, second), behind(second, up), true},
+		{"another remote member", behind(up), behind(second), false},
+		{"another remote member at the same address", behind(up), behind(remoteAt("second", "https://upstream.example.org/npm/")), false},
+		{"another address of the remote member", behind(up), behind(remoteAt("up", "https://elsewhere.example.org/npm/")), false},
+		{"a second remote member beside the first", behind(up), behind(up, second), false},
+		{"each name in front of the other's member", split("acme-app", up, second), split("acme-app", second, up), false},
+		{"another virtual repository", behind(up), func(cd *ShadowCandidate) { cd.Virtual.Name = repo("it", "other") }, false},
+		{"another local member", behind(up), func(cd *ShadowCandidate) { cd.Local.Name = repo("it", "other") }, false},
+		{"the same letters, divided otherwise", behind(up), func(cd *ShadowCandidate) { cd.Virtual.Name, cd.Local.Name = repo("it", "al"), repo("lit", "own") }, false},
+		{"a claiming repository in place of the remote member", behind(up), func(cd *ShadowCandidate) { cd.Remotes, cd.ClaimedBy = nil, []qname.Repo{up.Name} }, false},
+		{
+			"another claiming repository", func(cd *ShadowCandidate) { cd.Remotes, cd.ClaimedBy = nil, []qname.Repo{repo("it", "one")} },
+			func(cd *ShadowCandidate) { cd.Remotes, cd.ClaimedBy = nil, []qname.Repo{repo("it", "two")} }, false,
+		},
+	} {
+		t.Run("R-REPO-048 "+k.name, func(t *testing.T) {
+			first, now := c.at(t).with(k.first), c.at(t).with(k.now)
+			value := first.refused("", shown)
+			// The same lists are held by the digest, the names in the other list by the bits behind it.
+			for lists, found := range map[string]answers{"the same lists": shown, "each name in the other list": {"acme-app": ShadowLate, "acme-db": ShadowServed}} {
+				if stored, _ := now.send(value, found); stored != k.store {
+					t.Errorf("%s: stored %v, want %v", lists, stored, k.store)
+				}
+				if k.store {
+					continue
+				}
+				if again, _ := now.send(now.refused(value, shown), found); !again {
+					t.Errorf("%s: the confirmation of the second answer confirms nothing", lists)
+				}
+			}
+		})
 	}
 }
 

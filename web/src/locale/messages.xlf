@@ -55561,7 +55561,7 @@
         <note category="location">src/app/features/repositories/shadowing-dialog.ts:74,76</note>
       </notes>
       <segment>
-        <source>The names changed since you were asked. Check them again.</source>
+        <source>The names, or the repositories that answer for them, changed since you were asked. Check them again.</source>
       </segment>
     </unit>
     <unit id="shadowing.delete.what">

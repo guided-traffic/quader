@@ -62388,8 +62388,8 @@
         <note category="location">src/app/features/repositories/shadowing-dialog.ts:74,76</note>
       </notes>
       <segment>
-        <source>The names changed since you were asked. Check them again.</source>
-        <target>Die Namen haben sich geändert, seit Sie gefragt wurden. Prüfen Sie sie erneut.</target>
+        <source>The names, or the repositories that answer for them, changed since you were asked. Check them again.</source>
+        <target>Die Namen oder die Repositorys, die für sie antworten, haben sich geändert, seit Sie gefragt wurden. Prüfen Sie sie erneut.</target>
       </segment>
     </unit>
     <unit id="shadowing.delete.what">

@@ -9,6 +9,8 @@ const turn = () => new Promise((resolve) => setTimeout(resolve));
 const items = (testid: string) =>
   [...document.querySelectorAll(`[data-testid="${testid}"] li`)].map((li) => li.textContent?.trim());
 const heads = () => [...document.querySelectorAll('[data-testid="shadowing-dialog"] h3')].map((h) => h.textContent?.trim());
+const changed = () => document.querySelector('[data-testid="shadowing-changed"]')?.textContent?.trim();
+const changedText = 'The names, or the repositories that answer for them, changed since you were asked. Check them again.';
 const button = (label: string) =>
   [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((b) => b.textContent?.trim() === label)!;
 
@@ -68,6 +70,7 @@ describe('Confirming a configuration change that shadows packages (R-REPO-048)',
     expect(document.querySelector('[data-testid="shadowing-changed"]')).toBeNull();
     document.querySelector<HTMLButtonElement>('[data-testid="shadowing-confirm"]')!.click();
     await until(() => !!document.querySelector('[data-testid="shadowing-changed"]'));
+    expect(changed()).toBe(changedText);
     await until(() => items('shadowing-shadowed').length === 87);
     expect(heads()).toEqual(['87\u00a0names replaced']);
     document.querySelector<HTMLButtonElement>('[data-testid="shadowing-confirm"]')!.click();
@@ -98,6 +101,7 @@ describe('Confirming a configuration change that shadows packages (R-REPO-048)',
     expect(heads()).toEqual(['2\u00a0names not checked']);
     document.querySelector<HTMLButtonElement>('[data-testid="shadowing-confirm"]')!.click();
     await until(() => !!document.querySelector('[data-testid="shadowing-changed"]'));
+    expect(changed()).toBe(changedText); // the names are the same: what answers for them may have changed
     expect(late()).toBeUndefined();
     document.querySelector<HTMLButtonElement>('[data-testid="shadowing-confirm"]')!.click();
     expect(await result).toBe('saved');

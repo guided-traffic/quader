@@ -268,22 +268,10 @@ type shadowBase struct {
 	before *snapshot
 	claims *claimIndex
 	// apart is the remote member the write gives another upstream address, 0 for none: it counts as taking no part before the write, so
-	// every name a local member serves in front of it is asked about, whatever decided the name before, and the confirmation counts for
-	// that repository at that address alone (address, Q-REPO-8380).
+	// every name a local member serves in front of it is asked about, whatever decided the name before (Q-REPO-8380).
 	apart int64
 	// cause is the cause of an update's check.
 	cause shadowCause
-}
-
-// address is what the confirmation of the write counts for beside the names: the remote member it gives another upstream address, by its
-// qualified name, and that address, as the snapshot after the write holds them; empty for every other write.
-func (b *shadowBase) address(after *snapshot) string {
-	if b.apart == 0 {
-		return ""
-	}
-	r, _ := after.byID(b.apart)
-	remote, _ := r.Remote()
-	return r.Name.String() + " " + remote.URL
 }
 
 // shadowScope is what a write can move: the virtual repositories of the repositories it changed (each one that is virtual, and
@@ -401,7 +389,7 @@ func (s *Service) checkShadowing(ctx context.Context, tx meta.Tx, qs *q.Queries,
 		return nil
 	}
 	shadowed, unchecked, why := shadowLists(findings)
-	if ok, next := confirmShadowing(c.ConfirmShadowing, base.address(after), cands, shadowed, unchecked); !ok {
+	if ok, next := confirmShadowing(c.ConfirmShadowing, cands, shadowed, unchecked); !ok {
 		return shadowingUnconfirmed(sc, after, shadowed, unchecked, why, next)
 	}
 	return s.recordShadowed(ctx, tx, c, findings)
