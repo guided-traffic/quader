@@ -317,8 +317,26 @@ describe('Virtual repository member editor (R-UI-022)', () => {
       ['npm-local', 'Holds it and would serve it'],
       ['npm-remote', 'Not asked: another repository claims this name'],
     ]);
-    expect(text(x)).toContain('2 members are not shown');
+    expect(text(x)).toContain('2 members are not shown.');
     await expectAccessible(root);
+  });
+
+  it('R-UI-022 R-EP-018 members the explanation counts and does not name are said by their number alone', async () => {
+    const { fixture, root, api } = await render({ members: ['npm-local', 'npm-remote'] });
+    for (const [n, said] of [
+      [0, null],
+      [1, 'One member is not shown.'],
+      [2, '2 members are not shown.'],
+    ] as const) {
+      api.resolutionFor = (ref, path) => ({ repository: ref, descriptor: { path, kind: 'metadata', package: path }, members: [], unreadableMembers: n });
+      type(root.querySelector<HTMLInputElement>('input[name="samplePath"]')!, `lodash-${n}`);
+      await settle(fixture);
+      button(root, 'Explain').click();
+      await settle(fixture);
+      const unnamed = root.querySelector('[data-testid="vm-explanation"] [data-testid="vm-unnamed"]');
+      expect(unnamed && text(unnamed)).toBe(said);
+      expect(root.querySelector('[data-testid="vm-explanation"] table')).toBeNull();
+    }
   });
 
   it('R-UI-022 R-OCI-027 a member another claim or pin rule decides names it under its decision, whichever name of the image is explained', async () => {

@@ -6665,7 +6665,9 @@ Priority: **MVP** · Covers: UI-032
   name decides names it under its decision ([formats/oci.md](formats/oci.md#q-oci-37920--a-claim-or-a-pin-rule-on-either-name-of-an-official-image-decides-both-for-a-docker-hub-member) Q-OCI-37920). A path that names nothing a member stores
   (`422 not_applicable`) is said in a sentence of the screen's own, "This path names no file or document that a member stores: the
   virtual repository answers it without its members, …", without Retry
-  ([Q-UI-2409](#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry)).
+  ([Q-UI-2409](#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry)). The members the answer counts and does not name are
+  said by their number without a reason, "2 members are not shown.": the caller may not read them, or the endpoint has exposure rules
+  ([endpoints.md](endpoints.md) R-EP-018). An answer that names no member shows no table.
 - **Deployment target**, the word of the creation form ([Q-UI-2572](#q-ui-2572--the-setting-is-the-deployment-target-in-every-text-a-reader-meets)): picker over the selected local repositories, or none.
 - A live region announces each change ("npm-remote moved to position 2 of 3").
 - A cycle reported by the server (422 with pointer) is shown on the offending member.

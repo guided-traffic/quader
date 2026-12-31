@@ -11146,3 +11146,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/api/v1` | `TestR_EP_018_AVersionsScriptsNameTheAddressedRepository`: five answers, asked four ways | under 0.01 s | literals | none measurable |
 
 With 25 formats the same: a format whose versions carry documentation takes the name from the same function.
+
+## 649. What the sentence on members that are not named adds (SRF-OCIREFMEMBER-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `virtual-members.spec.ts` | one test: no member, one and two that the explanation counts without a name | 0.1 s | literals | none measurable |
+
+With 25 formats the same: the screen of the members is one for every format.

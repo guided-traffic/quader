@@ -51301,7 +51301,7 @@ components:
         unreadableMembers:
           type: integer
           minimum: 0
-          description: The number of members the caller cannot read, which are not named.
+          description: The number of members that are not named, those the caller cannot read and on an endpoint with exposure rules every one.
     # <<< M2 virtual
     #
     # >>> M2 npm

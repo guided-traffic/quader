@@ -69622,7 +69622,7 @@
     </unit>
     <unit id="virtual.explanation-caption">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:133,136</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:134,136</note>
       </notes>
       <segment>
         <source>How each member is asked for the path</source>
@@ -69631,7 +69631,7 @@
     </unit>
     <unit id="virtual.col-member">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:136,137</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:137,138</note>
       </notes>
       <segment>
         <source>Member</source>
@@ -69640,7 +69640,7 @@
     </unit>
     <unit id="virtual.col-decision">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:137,139</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:138,140</note>
       </notes>
       <segment>
         <source>Decision</source>
@@ -69649,7 +69649,7 @@
     </unit>
     <unit id="virtual.member-decided-pin">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:147,148</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:148,149</note>
       </notes>
       <segment>
         <source>Decided by the pin rule <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ pin }}"/></pc>:</pc> for this member <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="4" equiv="INTERPOLATION_1" disp="{{ imageNames().short }}"/></pc> and <pc id="5" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="6" equiv="INTERPOLATION_2" disp="{{ imageNames().long }}"/></pc> are one image.</source>
@@ -69658,7 +69658,7 @@
     </unit>
     <unit id="virtual.member-decided-claim">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:149,150</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:150,151</note>
       </notes>
       <segment>
         <source>Decided by the claim <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ claim }}"/></pc>:</pc> for this member <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="4" equiv="INTERPOLATION_1" disp="{{ imageNames().short }}"/></pc> and <pc id="5" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="6" equiv="INTERPOLATION_2" disp="{{ imageNames().long }}"/></pc> are one image.</source>
@@ -69667,20 +69667,20 @@
     </unit>
     <unit id="virtual.unreadable-one">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:159,161</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:161,163</note>
       </notes>
       <segment>
-        <source>One member is not shown because you may not read it.</source>
-        <target>Ein Mitglied wird nicht angezeigt, weil Sie es nicht lesen dürfen.</target>
+        <source>One member is not shown.</source>
+        <target>Ein Mitglied wird nicht angezeigt.</target>
       </segment>
     </unit>
     <unit id="virtual.unreadable-many">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:161</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:163</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="INTERPOLATION" disp="{{ x.unreadableMembers }}"/> members are not shown because you may not read them.</source>
-        <target><ph id="0" equiv="INTERPOLATION" disp="{{ x.unreadableMembers }}"/> Mitglieder werden nicht angezeigt, weil Sie sie nicht lesen dürfen.</target>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ x.unreadableMembers }}"/> members are not shown.</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ x.unreadableMembers }}"/> Mitglieder werden nicht angezeigt.</target>
       </segment>
     </unit>
     <unit id="virtual.explain-hint-plain">

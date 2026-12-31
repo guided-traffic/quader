@@ -29325,7 +29325,7 @@ type RepositoryResolution struct {
 	} `json:"members"`
 	Repository string `json:"repository"`
 
-	// UnreadableMembers The number of members the caller cannot read, which are not named.
+	// UnreadableMembers The number of members that are not named, those the caller cannot read and on an endpoint with exposure rules every one.
 	UnreadableMembers int `json:"unreadableMembers"`
 }
 

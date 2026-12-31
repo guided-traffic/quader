@@ -129,36 +129,38 @@
           }
         </p>
       }
-      <table class="decisions">
-        <caption class="visually-hidden" i18n="@@virtual.explanation-caption">How each member is asked for the path</caption>
-        <thead>
-          <tr>
-            <th scope="col" i18n="@@virtual.col-member">Member</th>
-            <th scope="col" i18n="@@virtual.col-decision">Decision</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (m of x.members; track m.key) {
+      @if (x.members.length > 0) {
+        <table class="decisions">
+          <caption class="visually-hidden" i18n="@@virtual.explanation-caption">How each member is asked for the path</caption>
+          <thead>
             <tr>
-              <th scope="row" translate="no">{{ m.key }}</th>
-              <td>
-                {{ decision(m) }}
-                @if (m.decidedBy?.pin; as pin) {
-                  <span class="own-rule" data-testid="vm-own-rule" i18n="@@virtual.member-decided-pin">Decided by the pin rule <span class="with-stop"><code translate="no">{{ pin }}</code>:</span> for this member <code translate="no">{{ imageNames().short }}</code> and <code translate="no">{{ imageNames().long }}</code> are one image.</span>
-                } @else if (m.decidedBy?.claim; as claim) {
-                  <span class="own-rule" data-testid="vm-own-rule" i18n="@@virtual.member-decided-claim">Decided by the claim <span class="with-stop"><code translate="no">{{ claim }}</code>:</span> for this member <code translate="no">{{ imageNames().short }}</code> and <code translate="no">{{ imageNames().long }}</code> are one image.</span>
-                }
-              </td>
+              <th scope="col" i18n="@@virtual.col-member">Member</th>
+              <th scope="col" i18n="@@virtual.col-decision">Decision</th>
             </tr>
-          }
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (m of x.members; track m.key) {
+              <tr>
+                <th scope="row" translate="no">{{ m.key }}</th>
+                <td>
+                  {{ decision(m) }}
+                  @if (m.decidedBy?.pin; as pin) {
+                    <span class="own-rule" data-testid="vm-own-rule" i18n="@@virtual.member-decided-pin">Decided by the pin rule <span class="with-stop"><code translate="no">{{ pin }}</code>:</span> for this member <code translate="no">{{ imageNames().short }}</code> and <code translate="no">{{ imageNames().long }}</code> are one image.</span>
+                  } @else if (m.decidedBy?.claim; as claim) {
+                    <span class="own-rule" data-testid="vm-own-rule" i18n="@@virtual.member-decided-claim">Decided by the claim <span class="with-stop"><code translate="no">{{ claim }}</code>:</span> for this member <code translate="no">{{ imageNames().short }}</code> and <code translate="no">{{ imageNames().long }}</code> are one image.</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
       @if (x.unreadableMembers > 0) {
-        <p class="hint">
+        <p class="hint" data-testid="vm-unnamed">
           @if (x.unreadableMembers === 1) {
-            <ng-container i18n="@@virtual.unreadable-one">One member is not shown because you may not read it.</ng-container>
+            <ng-container i18n="@@virtual.unreadable-one">One member is not shown.</ng-container>
           } @else {
-            <ng-container i18n="@@virtual.unreadable-many">{{ x.unreadableMembers }}&nbsp;members are not shown because you may not read them.</ng-container>
+            <ng-container i18n="@@virtual.unreadable-many">{{ x.unreadableMembers }}&nbsp;members are not shown.</ng-container>
           }
         </p>
       }

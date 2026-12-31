@@ -24545,7 +24545,7 @@ export interface components {
                  */
                 decidedBy?: components["schemas"]["ResolutionRule"];
             }[];
-            /** @description The number of members the caller cannot read, which are not named. */
+            /** @description The number of members that are not named, those the caller cannot read and on an endpoint with exposure rules every one. */
             unreadableMembers: number;
         };
         /** @description The ownership of one package name in one repository (R-AUTHZ-019). */
