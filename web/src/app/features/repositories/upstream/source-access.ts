@@ -343,11 +343,6 @@ export class SourceHosts {
     .sources > .field {
       margin-block-start: var(--quader-space-2);
     }
-    .key-input {
-      font-family: var(--quader-font-mono);
-      inline-size: 100%;
-      max-inline-size: 40rem;
-    }
     .list-input {
       max-inline-size: 28rem;
     }

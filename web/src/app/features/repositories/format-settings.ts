@@ -197,7 +197,7 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
                 } @else if (isMultiline(n)) {
                   <ng-template #block>
                     <textarea
-                      class="area-input field-w-full"
+                      class="area-input key-input"
                       quaderGrow
                       [id]="n.id"
                       [rows]="blockRows"

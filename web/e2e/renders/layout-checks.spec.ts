@@ -4023,6 +4023,39 @@ test.describe('contrast: a text and an icon keep their contrast on what they sta
   });
 });
 
+// ---- A field for a key: each line of an armored or PEM block is one line, in the monospace face --------------------------------------
+
+test('R-UI-176 a field for a key shows two lines of 64 characters as two lines in the monospace face, and wraps them on a narrow screen without scrolling', async ({
+  page,
+}) => {
+  // The widest capital in every place: in a proportional face its line is longer than the field, in the monospace face as long as any other.
+  const key = `${'W'.repeat(64)}\n${'i'.repeat(64)}`;
+  await check(page, `<textarea class="area-input key-input" rows="1">${key}</textarea>`, '', true);
+  const measured = (): Promise<{ lines: number; face: string; token: string; width: number; sideways: boolean }> =>
+    page.evaluate(() => {
+      const field = document.querySelector('textarea')!;
+      const style = getComputedStyle(field);
+      const pad = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      const code = document.body.appendChild(document.createElement('code'));
+      const token = getComputedStyle(code).fontFamily;
+      code.remove();
+      return {
+        lines: Math.round((field.scrollHeight - pad) / parseFloat(style.lineHeight)),
+        face: style.fontFamily,
+        token,
+        width: field.getBoundingClientRect().width,
+        sideways: field.scrollWidth > field.clientWidth || document.documentElement.scrollWidth > innerWidth,
+      };
+    });
+  const wide = await measured();
+  expect(wide.face).toBe(wide.token);
+  expect(wide).toMatchObject({ lines: 2, width: 640, sideways: false });
+  await page.setViewportSize({ width: 390, height: 800 });
+  const narrow = await measured();
+  expect(narrow.lines).toBeGreaterThan(2);
+  expect(narrow.sideways).toBe(false);
+});
+
 // ---- The owner's New user (2026-12-20): the select "Link to the identity provider" against the box "External user" ------------------
 
 test.describe('the controls of a form stand a field\'s room apart (field-apart)', () => {

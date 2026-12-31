@@ -173,7 +173,7 @@ function unsignedText(n: number): string {
                       <label class="field-label" for="terraform-import-key" i18n="@@terraform.keys.import.key">Armored secret key</label>
                       <textarea
                         id="terraform-import-key"
-                        class="area-input"
+                        class="area-input key-input"
                         rows="8"
                         spellcheck="false"
                         autocomplete="off"

@@ -94,7 +94,7 @@ export function keyOf(title: string): string {
 
         @switch (kind()) {
           @case ('ca') {
-            <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.certificates" label="Certificates (PEM)" name="certificates" [(value)]="certificates" [required]="true"
+            <quader-text-field width="full" type="textarea" [keyBlock]="true" i18n-label="@@sig.form.certificates" label="Certificates (PEM)" name="certificates" [(value)]="certificates" [required]="true"
               [refusal]="error()" pointer="/ca/certificates" i18n-hint="@@sig.form.certificates-hint" hint="1 to 16&nbsp;CA certificates, or the signer's own certificate to pin it." />
             @if (lost.includes('certificates') && certificates() === '') {
               <quader-not-kept data-field="certificates" />
@@ -117,7 +117,7 @@ export function keyOf(title: string): string {
             <quader-agent-mark [on]="marks.has('ca')" />
           }
           @case ('openpgp') {
-            <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.openpgp" label="Public keys (armored)" name="keys" [(value)]="openpgpKeys" [required]="true"
+            <quader-text-field width="full" type="textarea" [keyBlock]="true" i18n-label="@@sig.form.openpgp" label="Public keys (armored)" name="keys" [(value)]="openpgpKeys" [required]="true"
               [refusal]="error()" pointer="/openpgp/keys" i18n-hint="@@sig.form.openpgp-hint" hint="1 to 32&nbsp;public keys, as gpg --armor --export writes them." />
             @if (lost.includes('openpgpKeys') && openpgpKeys() === '') {
               <quader-not-kept data-field="openpgpKeys" />
@@ -125,7 +125,7 @@ export function keyOf(title: string): string {
             <quader-agent-mark [on]="marks.has('openpgp')" />
           }
           @case ('public-key') {
-            <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.pem" label="Public key (PEM)" name="pem" [(value)]="pem" [required]="true"
+            <quader-text-field width="full" type="textarea" [keyBlock]="true" i18n-label="@@sig.form.pem" label="Public key (PEM)" name="pem" [(value)]="pem" [required]="true"
               [refusal]="error()" pointer="/publicKey/keys/0/pem" />
             @if (lost.includes('pem') && pem() === '') {
               <quader-not-kept data-field="pem" />

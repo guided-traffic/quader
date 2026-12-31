@@ -304,7 +304,7 @@ export interface SigningCertificateDialogData {
         @if (otherError(); as e) {
           <quader-error-notice [error]="e" />
         }
-        <quader-text-field width="full" type="textarea" i18n-label="@@signing.cert.chain" label="Certificate and chain (PEM)" name="chain" [(value)]="chain" [required]="true" [refusal]="error()" pointer="/chain" />
+        <quader-text-field width="full" type="textarea" [keyBlock]="true" i18n-label="@@signing.cert.chain" label="Certificate and chain (PEM)" name="chain" [(value)]="chain" [required]="true" [refusal]="error()" pointer="/chain" />
         @if (lost.includes('chain') && chain() === '') {
           <quader-not-kept data-field="chain" />
         }
@@ -313,6 +313,7 @@ export interface SigningCertificateDialogData {
           <quader-text-field
             width="full"
             type="textarea"
+            [keyBlock]="true"
             i18n-label="@@signing.cert.ca"
             label="Root certificate (PEM)"
             name="ca"
@@ -406,7 +407,7 @@ export class SigningCertificateDialog {
           <label class="field-label" for="signing-import-key" i18n="@@signing.import.key">Private key (PEM)</label>
           <textarea
             id="signing-import-key"
-            class="area-input field-w-full"
+            class="area-input key-input"
             rows="5"
             spellcheck="false"
             autocomplete="off"
@@ -433,12 +434,13 @@ export class SigningCertificateDialog {
           i18n-hint="@@signing.import.passphrase-hint"
           hint="Only if the key is encrypted. It is used once and never stored."
         />
-        <quader-text-field width="full" type="textarea" i18n-label="@@signing.cert.chain" label="Certificate and chain (PEM)" name="chain" [(value)]="chain" [required]="true" [refusal]="error()" pointer="/chain" />
+        <quader-text-field width="full" type="textarea" [keyBlock]="true" i18n-label="@@signing.cert.chain" label="Certificate and chain (PEM)" name="chain" [(value)]="chain" [required]="true" [refusal]="error()" pointer="/chain" />
         <quader-agent-mark [on]="marks.has('chain')" />
         <quader-disclosure [inline]="true" i18n-heading="@@signing.key.more" heading="More options" [(expanded)]="moreOpen">
           <quader-text-field
             width="full"
             type="textarea"
+            [keyBlock]="true"
             i18n-label="@@signing.cert.ca"
             label="Root certificate (PEM)"
             name="ca"

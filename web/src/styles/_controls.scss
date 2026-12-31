@@ -622,6 +622,15 @@ span.bad:has(> .material-icons) {
   }
 }
 
+// A field for a key or a certificate, armored or PEM (with `area-input`): each line of the block is one line where the screen has the room,
+// 64 characters and more in the monospace face (Q-UI-125460); a narrower screen wraps it.
+.key-input {
+  inline-size: 100%;
+  max-inline-size: 40rem;
+  font-family: var(--quader-font-mono);
+  font-size: 0.8125rem;
+}
+
 // The style guide's six field widths (Forms; Q-UI-334): a field takes the one of its kind of input, so the fields of one column
 // line up whatever their content says. A width is fixed and never wider than its column; a narrower column shrinks it.
 .field-w-number,

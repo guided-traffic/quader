@@ -396,8 +396,10 @@ The button has `aria-expanded` and `aria-controls`. A closed region is `visibili
   | `field-w-bytes` | `--quader-field-width-bytes` | 13 rem | a byte count or an ID of up to nineteen digits, a date |
   | `field-w-version` | `--quader-field-width-version` | 16 rem | a version with the list of the versions it offers (a bound of a range: a canary version such as `2.10.0-canary.bfb9accdc` beside the list's arrow) |
   | `field-w-name` | `--quader-field-width-name` | 28 rem, half the column | a key, a name, a login, a host, a description (one sentence, also as a text area, [Q-UI-551](../spec/api-and-ui.md#q-ui-551--a-description-is-as-wide-as-a-name)), every select and every picker |
-  | `field-w-full` | — | the column | a URL, a note, a path, a pattern, a list, a key block; every other text area |
+  | `field-w-full` | — | the column | a URL, a note, a path, a pattern, a list; every other text area |
 
+  A field for a key or a certificate (armored or PEM) takes `area-input key-input`, on `<quader-text-field type="textarea">` with
+  `[keyBlock]="true"`: the monospace face, wide enough for a line of 64 characters ([Q-UI-125460](../spec/api-and-ui.md#q-ui-125460--a-field-for-a-key-shows-each-line-of-the-key-as-one-line)).
   A field is never wider than its column; a narrower column shrinks it. A filter drawer's fields and a search row's fields take
   the drawer's or the row's width; the search field of a list's head is as wide as a name. A number field never takes the column: `check-rules.mjs` fails the lint for a template's number
   field (`type="number"`, `inputmode="numeric"` or `"decimal"`, a pattern of digits) without the width number, duration or bytes.

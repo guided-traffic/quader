@@ -12769,3 +12769,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/signatures/store` | `TestR_SIG_018_NoNULInADeclaredTitleOrNote`: three declarations | 0.01 s | literals and one key the test makes | none measurable |
 
 With 25 formats the same: a trust anchor knows no format.
+
+## 795. What a field for a key adds (SRF-KEYFIELDMONO-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Layout fixture, `layout-checks.spec.ts` | one case in three engines: a field with two lines of 64 characters, wide and at 390 px | 0.2 to 0.4 s each | literals | `ui-layout-fixtures` under 1 s |
+
+With 25 formats the same: every key field takes one class.

@@ -60332,7 +60332,7 @@
     </unit>
     <unit id="upstream.sources.ssh-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:381</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:376</note>
       </notes>
       <segment>
         <source>Repositories the SSH key may read</source>
@@ -60340,7 +60340,7 @@
     </unit>
     <unit id="upstream.sources.ssh-allowed.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:382</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:377</note>
       </notes>
       <segment>
         <source>One per line: a host, a folder or a repository, such as git.example.com/platform, with everything below it. Any other repository is refused. Empty: every repository the key can read.</source>
@@ -60348,7 +60348,7 @@
     </unit>
     <unit id="upstream.sources.s3-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:387</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:382</note>
       </notes>
       <segment>
         <source>Buckets the S3 key may read</source>
@@ -60356,7 +60356,7 @@
     </unit>
     <unit id="upstream.sources.s3-allowed.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:388</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:383</note>
       </notes>
       <segment>
         <source>One per line: a bucket or a folder in it, such as acme-modules/network, with everything below it. Anything else is fetched without the key. Empty: every bucket the key can read.</source>
@@ -60364,7 +60364,7 @@
     </unit>
     <unit id="upstream.sources.gcs-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:393</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:388</note>
       </notes>
       <segment>
         <source>Buckets the service account may read</source>
@@ -60372,7 +60372,7 @@
     </unit>
     <unit id="upstream.sources.gcs-allowed.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:394</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:389</note>
       </notes>
       <segment>
         <source>One per line: a bucket or a folder in it, such as acme-modules/network, with everything below it. Anything else is fetched without the key. Empty: every bucket the account can read.</source>
@@ -60380,7 +60380,7 @@
     </unit>
     <unit id="upstream.sources.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:397</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:392</note>
       </notes>
       <segment>
         <source>Stored. Leave empty to keep it.</source>
@@ -60388,7 +60388,7 @@
     </unit>
     <unit id="upstream.sources.address-changed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:398</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:393</note>
       </notes>
       <segment>
         <source>The address differs from the stored one, so the stored key is not kept for it: type it again to save, or remove it.</source>
@@ -66046,7 +66046,7 @@
     </unit>
     <unit id="clientcert.file">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:124,126</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:125,127</note>
       </notes>
       <segment>
         <source>Read from a file</source>
@@ -66054,7 +66054,7 @@
     </unit>
     <unit id="clientcert.create">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:131,132</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:132,133</note>
       </notes>
       <segment>
         <source> Store client certificate </source>
@@ -66062,7 +66062,7 @@
     </unit>
     <unit id="clientcert.cancel">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:133,136</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:134,137</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -66070,7 +66070,7 @@
     </unit>
     <unit id="clientcert.fact.subject">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:144,145</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:145,146</note>
       </notes>
       <segment>
         <source>Subject</source>
@@ -66078,7 +66078,7 @@
     </unit>
     <unit id="clientcert.fact.issuer">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:146,147</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:147,148</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -66086,7 +66086,7 @@
     </unit>
     <unit id="clientcert.fact.hosts">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:148,149</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:149,150</note>
       </notes>
       <segment>
         <source>Presented to</source>
@@ -66094,7 +66094,7 @@
     </unit>
     <unit id="clientcert.fact.from">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:156,157</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:157,158</note>
       </notes>
       <segment>
         <source>Valid from</source>
@@ -66102,7 +66102,7 @@
     </unit>
     <unit id="clientcert.fact.until">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:158,159</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:159,160</note>
       </notes>
       <segment>
         <source>Valid until</source>
@@ -66110,7 +66110,7 @@
     </unit>
     <unit id="clientcerts.expired">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:164,165</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:165,166</note>
         <note category="location">src/app/features/settings/client-certificates-page.ts:60,61</note>
       </notes>
       <segment>
@@ -66119,7 +66119,7 @@
     </unit>
     <unit id="clientcerts.expires-in">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:170,171</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:171,172</note>
         <note category="location">src/app/features/settings/client-certificates-page.ts:66,67</note>
       </notes>
       <segment>
@@ -66128,7 +66128,7 @@
     </unit>
     <unit id="clientcert.used-by">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:177,178</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:178,179</note>
       </notes>
       <segment>
         <source>Used by</source>
@@ -66136,7 +66136,7 @@
     </unit>
     <unit id="clientcert.used-by.none">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:179,181</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:180,182</note>
       </notes>
       <segment>
         <source>No remote repository names this certificate.</source>
@@ -66144,7 +66144,7 @@
     </unit>
     <unit id="clientcert.loading">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:189,192</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:190,193</note>
       </notes>
       <segment>
         <source>Loading the client certificate.</source>
@@ -66152,7 +66152,7 @@
     </unit>
     <unit id="clientcert.new-title">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:269</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:270</note>
       </notes>
       <segment>
         <source>New client certificate</source>
@@ -66160,7 +66160,7 @@
     </unit>
     <unit id="clientcert.not-found">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:276</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:277</note>
       </notes>
       <segment>
         <source>The client certificate does not exist.</source>
@@ -66168,7 +66168,7 @@
     </unit>
     <unit id="clientcert.name">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:291</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:292</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -66176,7 +66176,7 @@
     </unit>
     <unit id="clientcert.name-hint">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:292</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:293</note>
       </notes>
       <segment>
         <source>Lower-case letters, digits, dots, hyphens and underscores, at most 64.</source>
@@ -66184,7 +66184,7 @@
     </unit>
     <unit id="clientcert.hosts">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:293</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:294</note>
       </notes>
       <segment>
         <source>Hosts</source>
@@ -66192,7 +66192,7 @@
     </unit>
     <unit id="clientcert.hosts-hint">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:294</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:295</note>
       </notes>
       <segment>
         <source>One host or pattern per line, such as registry.partner.example or *.partner.example.</source>
@@ -66200,7 +66200,7 @@
     </unit>
     <unit id="clientcert.hosts-help">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:295</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:296</note>
       </notes>
       <segment>
         <source>Quader presents the certificate only to these hosts. A remote repository whose upstream is another host cannot use it. To add a host later, store the certificate again under a new name.</source>
@@ -66208,7 +66208,7 @@
     </unit>
     <unit id="clientcert.pem">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:296</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:297</note>
       </notes>
       <segment>
         <source>Certificate and private key</source>
@@ -66216,7 +66216,7 @@
     </unit>
     <unit id="clientcert.pem-hint">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:297</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:298</note>
       </notes>
       <segment>
         <source>PEM text: the certificate first, then its intermediate certificates, and its private key without a password.</source>
@@ -66224,7 +66224,7 @@
     </unit>
     <unit id="clientcert.pem-help">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:298</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:299</note>
       </notes>
       <segment>
         <source>Quader encrypts the private key when it stores it and never shows it again. Remove a password from the key before, for example with openssl pkey.</source>
@@ -66232,7 +66232,7 @@
     </unit>
     <unit id="clientcert.problem.name">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:339</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:340</note>
       </notes>
       <segment>
         <source>Enter a name of lower-case letters, digits, dots, hyphens and underscores, at most 64.</source>
@@ -66240,7 +66240,7 @@
     </unit>
     <unit id="clientcert.problem.hosts">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:343</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:344</note>
       </notes>
       <segment>
         <source>Enter at least one host the certificate is for.</source>
@@ -66248,7 +66248,7 @@
     </unit>
     <unit id="clientcert.problem.host">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:344</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:345</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="host" disp="bad"/> is no host name: letters, digits, dots, hyphens, underscores and * or ? only, without port or path.</source>
@@ -66256,7 +66256,7 @@
     </unit>
     <unit id="clientcert.problem.hosts-many">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:345</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:346</note>
       </notes>
       <segment>
         <source>At most 20 hosts.</source>
@@ -66264,7 +66264,7 @@
     </unit>
     <unit id="clientcert.problem.pem">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:347</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:348</note>
       </notes>
       <segment>
         <source>Paste the certificate and its private key, or read them from a file.</source>
@@ -66272,7 +66272,7 @@
     </unit>
     <unit id="clientcert.problem.pem-size">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:348</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:349</note>
       </notes>
       <segment>
         <source>At most 64 KiB.</source>
@@ -66280,7 +66280,7 @@
     </unit>
     <unit id="clientcert.fact.fingerprint">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:386</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:387</note>
       </notes>
       <segment>
         <source>Fingerprint (SHA-256)</source>
@@ -66288,7 +66288,7 @@
     </unit>
     <unit id="clientcert.saved">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:426</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:427</note>
       </notes>
       <segment>
         <source>Client certificate <ph id="0" equiv="name" disp="saved.name"/> stored.</source>
@@ -66296,7 +66296,7 @@
     </unit>
     <unit id="clientcert.delete.title">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:440</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:441</note>
       </notes>
       <segment>
         <source>Delete the client certificate <ph id="0" equiv="name" disp="name"/>?</source>
@@ -66304,7 +66304,7 @@
     </unit>
     <unit id="clientcert.delete.text">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:441</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:442</note>
       </notes>
       <segment>
         <source>Its private key is removed for good. Store it again to use it once more.</source>
@@ -66312,7 +66312,7 @@
     </unit>
     <unit id="clientcert.delete.action">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:442</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:443</note>
       </notes>
       <segment>
         <source>Delete client certificate</source>
@@ -66320,7 +66320,7 @@
     </unit>
     <unit id="clientcert.deleted">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:449</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:450</note>
       </notes>
       <segment>
         <source>Client certificate <ph id="0" equiv="name" disp="name"/> deleted.</source>
@@ -69636,7 +69636,7 @@
       <notes>
         <note category="location">src/app/features/settings/signing-dialogs.ts:115,116</note>
         <note category="location">src/app/features/settings/signing-dialogs.ts:312,313</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:438,439</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:439,440</note>
         <note category="location">src/app/features/settings/signing-identity.html:215,216</note>
       </notes>
       <segment>
@@ -69694,8 +69694,8 @@
     <unit id="signing.dialog.cancel">
       <notes>
         <note category="location">src/app/features/settings/signing-dialogs.ts:149,150</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:331,332</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:454,455</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:332,333</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:456,457</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -69746,7 +69746,7 @@
     <unit id="signing.cert.chain">
       <notes>
         <note category="location">src/app/features/settings/signing-dialogs.ts:307</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:436</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:437</note>
       </notes>
       <segment>
         <source>Certificate and chain (PEM)</source>
@@ -69754,8 +69754,8 @@
     </unit>
     <unit id="signing.cert.ca">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:317,319</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:443,445</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:318,320</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:445,447</note>
       </notes>
       <segment>
         <source>Root certificate (PEM)</source>
@@ -69763,8 +69763,8 @@
     </unit>
     <unit id="signing.cert.ca-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:322,324</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:448,450</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:323,325</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:450,452</note>
       </notes>
       <segment>
         <source>Only if the chain does not end in the root.</source>
@@ -69772,7 +69772,7 @@
     </unit>
     <unit id="signing.cert.submit">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:332,334</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:333,335</note>
       </notes>
       <segment>
         <source>Upload certificate</source>
@@ -69780,7 +69780,7 @@
     </unit>
     <unit id="signing.import.heading">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:395,396</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:396,397</note>
         <note category="location">src/app/features/settings/signing-identity.html:219,221</note>
       </notes>
       <segment>
@@ -69789,7 +69789,7 @@
     </unit>
     <unit id="signing.import.lead">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:399,402</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:400,403</note>
       </notes>
       <segment>
         <source> For a CA that hands out the key and the certificate together, or a key moved from another installation. The key is sent once and sealed on the server; it is never shown again. </source>
@@ -69797,7 +69797,7 @@
     </unit>
     <unit id="signing.import.key">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:406,408</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:407,409</note>
       </notes>
       <segment>
         <source>Private key (PEM)</source>
@@ -69805,7 +69805,7 @@
     </unit>
     <unit id="signing.import.key-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:419,421</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:420,422</note>
       </notes>
       <segment>
         <source> An ECDSA P-256 or P-384 key as PKCS#8 or SEC 1, encrypted or not. PKCS#12 is not taken: convert it with <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">openssl pkcs12 -in &lt;file&gt; -nodes</pc>.</pc></source>
@@ -69813,7 +69813,7 @@
     </unit>
     <unit id="signing.import.passphrase">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:429,431</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:430,432</note>
       </notes>
       <segment>
         <source>Passphrase</source>
@@ -69821,7 +69821,7 @@
     </unit>
     <unit id="signing.import.passphrase-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:434,436</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:435,437</note>
       </notes>
       <segment>
         <source>Only if the key is encrypted. It is used once and never stored.</source>
@@ -69829,7 +69829,7 @@
     </unit>
     <unit id="signing.import.submit">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:455,458</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:457,460</note>
       </notes>
       <segment>
         <source>Import</source>

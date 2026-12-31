@@ -50592,3 +50592,20 @@ commit's hash (R-UI-283). The branches, the tags and the date that name it are i
 [download-subject.ts](../../web/src/app/shared/upstream-downloads/download-subject.ts). Tests: the cases `TestR_UI_283_…` of the format,
 `TestR_CUR_012_ARowNamesACommitByItsRefsAndItsDate`, `TestR_OPS_052_AListedDownloadNamesACommitAndTheSummaryAsksForNone`, and the cases
 R-UI-283 of `remote-downloads.spec.ts`, `remote-upstream.spec.ts` and `upstream-downloads-panel.spec.ts`.
+
+### Q-UI-125460 · A field for a key shows each line of the key as one line
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-KEYFIELDMONO-1) — selected from the options below; it stands until the
+owner objects. R-UI-175, Q-UI-1211.
+
+Context: a person compares a pasted key with the one its owner published line by line. An armored or PEM block has lines of 64 characters.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One class, `key-input`: the monospace token at 0.8125 rem, at most 40 rem wide, on every field for a key or a certificate and on every block of a format's settings (chosen)** | A line of the key is a line of the field wherever a key is typed; one rule | A setting's block that is no key (Go's private module paths) takes the face too, in which a list of paths reads as well |
+| (b) A mark in the settings' schema for a key | The face for keys alone | A second mark in every format's schema for a difference nobody needs |
+| (c) The lines never wrap, the field scrolls sideways | A line stays a line on a narrow screen | A scrollbar in a field, and the end of each line out of sight |
+
+**Choice:** (a). A screen without the room wraps the lines. Code: `.key-input` of [_controls.scss](../../web/src/styles/_controls.scss), `keyBlock` of
+`<quader-text-field>` ([fields.ts](../../web/src/app/shared/access/fields.ts)). Tests: `R-UI-176 a field for a key …` of
+[layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts).

@@ -51,7 +51,7 @@ export interface ArchiveKey {
         <div class="field">
           <label class="field-label" [for]="fieldId()" i18n="@@wellknown.keys.block">Armored public keys</label>
           <textarea
-            class="area-input field-w-full"
+            class="area-input key-input"
             quaderGrow
             [rows]="rows"
             [id]="fieldId()"

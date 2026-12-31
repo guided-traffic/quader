@@ -55,7 +55,7 @@ function revealRule(): { readonly touched: () => void; readonly reveal: Signal<b
       @if (type() === 'textarea') {
         <textarea
           class="area-input"
-          [class]="'field-w-' + width()"
+          [class]="keyBlock() ? 'key-input' : 'field-w-' + width()"
           [quaderGrow]="grow()"
           [rows]="rows()"
           [id]="id"
@@ -166,6 +166,8 @@ export class TextField {
    * entry per line, a reason. Otherwise it keeps three rows and scrolls a long text.
    */
   readonly grow = input(false);
+  /** A textarea for a key or a certificate, armored or PEM (`key-input` of `_controls.scss`): the monospace face, a line of the block on one line. */
+  readonly keyBlock = input(false);
   /** The rows a growing textarea shows at least: what it usually holds, 1 for a field of one short value such as a claim path. */
   readonly minRows = input(3);
   protected readonly rows = computed(() => (this.grow() ? this.minRows() : 3));

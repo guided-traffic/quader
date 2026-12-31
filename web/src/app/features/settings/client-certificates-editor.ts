@@ -110,6 +110,7 @@ export function hostsOf(text: string): string[] {
               [hint]="pemHint"
               [help]="pemHelp"
               type="textarea"
+              [keyBlock]="true"
               width="full"
               [grow]="true"
               [minRows]="8"

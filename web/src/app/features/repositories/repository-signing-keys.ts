@@ -285,7 +285,7 @@ export function keyErrorText(error: ApiError, kind: KeyKind = 'openpgp'): string
                   <label class="field-label" for="signing-import-key">{{ kind() === 'rsa' ? pemKeyLabel : armoredKeyLabel }}</label>
                   <textarea
                     id="signing-import-key"
-                    class="area-input"
+                    class="area-input key-input"
                     rows="8"
                     spellcheck="false"
                     autocomplete="off"
