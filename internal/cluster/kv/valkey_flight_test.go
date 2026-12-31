@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"sync"
@@ -451,6 +452,200 @@ func TestR_REPO_078_AReleaseThatCrossesTheMarkOfAShortenedLockLeavesNoLock(t *te
 	if token, found := fx.srv.value(lockKeyName(testFlight)); found {
 		t.Fatalf("the lock %q stayed after its release", token)
 	}
+}
+
+// followFixture is a client's hold that is shortened, with the reads of its marks.
+type followFixture struct {
+	*flightFixture
+	h *FlightHold
+}
+
+const followShort = 900 * time.Millisecond
+
+func newFollowFixture(t *testing.T) *followFixture {
+	t.Helper()
+	fx := &followFixture{flightFixture: newFlightFixture(t, 30*time.Second, fixturePoll)}
+	h, ok, err := fx.lock.Acquire(t.Context(), testFlight)
+	if err != nil || !ok {
+		t.Fatalf("Acquire = %v, %v", ok, err)
+	}
+	fx.h = h
+	return fx
+}
+
+// free reads the second mark, and checks that the first is there and that the holder reads as a client's.
+func (fx *followFixture) free(t *testing.T) bool {
+	t.Helper()
+	free, err := fx.lock.Free(t.Context(), testFlight)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if watched, err := fx.lock.Watched(t.Context(), testFlight); err != nil || !watched {
+		t.Fatalf("Watched beside the second mark %v = %v, %v, want true", free, watched, err)
+	}
+	if bg, err := fx.lock.HeldInBackground(t.Context(), testFlight); err != nil || bg {
+		t.Fatalf("HeldInBackground of a client's hold = %v, %v", bg, err)
+	}
+	return free
+}
+
+// written is the number of SETs of the lock that Valkey took.
+func (fx *flightFixture) written() (n int) {
+	for _, c := range fx.srv.commands("SET") {
+		if c[1] == lockKeyName(testFlight) {
+			n++
+		}
+	}
+	return n
+}
+
+// extended lets a third of the short expiry pass and waits for the extension it starts.
+func (fx *followFixture) extended(t *testing.T) {
+	t.Helper()
+	n := fx.written()
+	fx.clk.Advance(followShort / 3)
+	eventually(t, "the next extension", waitGuard, func() bool { return fx.written() > n })
+}
+
+func (fx *followFixture) shorten(t *testing.T) {
+	t.Helper()
+	n := fx.written()
+	fx.h.Shorten(followShort)
+	eventually(t, "the short expiry", waitGuard, func() bool { return fx.written() > n })
+}
+
+func (fx *followFixture) released(t *testing.T) {
+	t.Helper()
+	if err := fx.h.Release(t.Context(), OutcomeStored, ""); err != nil {
+		t.Fatal(err)
+	}
+	if token, found := fx.srv.value(lockKeyName(testFlight)); found {
+		t.Fatalf("the lock %q stayed after its release", token)
+	}
+	if fx.h.Lost() {
+		t.Fatal("the hold counts as lost")
+	}
+}
+
+// The second mark of a shortened lock says what the holder said last (R-REPO-026, R-ARCH-033): it is written and taken back with the
+// next extension, leaves the other marks and the expiry as they are, and a release gives the lock back whichever value it has. On the
+// fixture's manual clock.
+func TestR_REPO_026_TheSecondMarkSaysWhatTheHolderSaidLast(t *testing.T) {
+	t.Run("R-REPO-026 it is set, taken back and set again, and no expiry changes", func(t *testing.T) {
+		fx := newFollowFixture(t)
+		fx.shorten(t)
+		if fx.free(t) {
+			t.Fatal("a holder that said nothing carries the second mark")
+		}
+		for _, on := range []bool{true, false, true} {
+			fx.h.Follow(!on)
+			fx.h.Follow(on) // the last word counts
+			fx.extended(t)
+			if got := fx.free(t); got != on {
+				t.Fatalf("the second mark after Follow(%v) = %v", on, got)
+			}
+		}
+		want := "30000" // taken with; every later one is the short one
+		for _, c := range fx.srv.commands("SET") {
+			if c[1] != lockKeyName(testFlight) {
+				continue
+			}
+			if c[len(c)-1] != want {
+				t.Errorf("a SET of the lock has the expiry %s, want %s", c[len(c)-1], want)
+			}
+			want = "900"
+		}
+		fx.released(t)
+	})
+	t.Run("R-REPO-026 a lock that is not shortened carries it with its shortening alone", func(t *testing.T) {
+		fx := newFollowFixture(t)
+		fx.h.Follow(true)
+		n := fx.written()
+		eventually(t, "the extension's ticker", waitGuard, func() bool { return fx.clk.armed() == 1 })
+		fx.clk.Advance(10 * time.Second)
+		eventually(t, "an extension", waitGuard, func() bool { return fx.written() > n })
+		if free, err := fx.lock.Free(t.Context(), testFlight); err != nil || free {
+			t.Fatalf("Free of a lock nobody shortened = %v, %v", free, err)
+		}
+		fx.shorten(t)
+		if !fx.free(t) {
+			t.Fatal("the shortened lock does not carry what the holder said before")
+		}
+		fx.released(t)
+	})
+	t.Run("R-ARCH-033 a word said while a call is unanswered follows with the next one", func(t *testing.T) {
+		fx := newFollowFixture(t)
+		fx.shorten(t)
+		held := fx.srv.holdReply("SET", lockKeyName(testFlight))
+		fx.h.Follow(true)
+		fx.clk.Advance(followShort / 3)
+		closedWithin(t, "the SET that writes the mark", held.applied)
+		fx.h.Follow(false)
+		close(held.release)
+		fx.extended(t)
+		if fx.free(t) {
+			t.Fatal("the mark stands after the holder took it back")
+		}
+		fx.released(t)
+	})
+	t.Run("R-ARCH-033 a call that failed here and wrote there loses no lock", func(t *testing.T) {
+		fx := newFollowFixture(t)
+		fx.shorten(t)
+		fx.srv.useClock(newManualClock()) // which stands still: this case is not about the expiry
+		held := fx.srv.holdReply("SET", lockKeyName(testFlight))
+		fx.h.Follow(true)
+		fx.clk.Advance(followShort / 3)
+		closedWithin(t, "the SET that writes the mark", held.applied)
+		time.Sleep(fixtureCommandTimeout + 100*time.Millisecond) // the call ends unanswered
+		close(held.release)
+		if token, _ := fx.srv.value(lockKeyName(testFlight)); !strings.HasSuffix(token, freeMark) {
+			t.Fatalf("the lock's value after the call that failed here = %q", token)
+		}
+		fx.h.Follow(false)
+		eventually(t, "the mark that the holder took back is gone", waitGuard, func() bool {
+			fx.clk.Advance(followShort / 3)
+			token, _ := fx.srv.value(lockKeyName(testFlight))
+			return strings.HasSuffix(token, watchedMark)
+		})
+		if fx.h.Lost() {
+			t.Fatal("the hold counts as lost")
+		}
+		_ = fx.h.Release(t.Context(), OutcomeStored, "") // the client may be dialling again
+	})
+	for _, on := range []bool{true, false} {
+		t.Run(fmt.Sprintf("R-ARCH-033 a release that crosses Follow(%v) leaves no lock", on), func(t *testing.T) {
+			fx := newFollowFixture(t)
+			fx.shorten(t)
+			if !on {
+				fx.h.Follow(true)
+				fx.extended(t)
+			}
+			held := fx.srv.holdReply("SET", lockKeyName(testFlight))
+			fx.h.Follow(on)
+			fx.clk.Advance(followShort / 3)
+			closedWithin(t, "the SET that changes the mark", held.applied)
+			fx.h.stop()
+			<-fx.h.done
+			close(held.release)
+			fx.released(t)
+		})
+	}
+	t.Run("R-REPO-078 a background fetch's lock reads as one with both marks", func(t *testing.T) {
+		fx := newFlightFixture(t, 30*time.Second, fixturePoll)
+		h, ok, err := fx.lock.AcquireBackground(t.Context(), testFlight)
+		if err != nil || !ok {
+			t.Fatalf("AcquireBackground = %v, %v", ok, err)
+		}
+		h.Follow(true)
+		h.Shorten(followShort)
+		eventually(t, "both marks", waitGuard, func() bool { free, err := fx.lock.Free(t.Context(), testFlight); return err == nil && free })
+		if bg, err := fx.lock.HeldInBackground(t.Context(), testFlight); err != nil || !bg {
+			t.Fatalf("HeldInBackground with both marks = %v, %v", bg, err)
+		}
+		if err := h.Release(t.Context(), OutcomeStored, ""); err != nil {
+			t.Fatal(err)
+		}
+	})
 }
 
 // closedWithin fails the case when ch is not closed within the guard, which is no bound of the case.

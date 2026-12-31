@@ -181,6 +181,9 @@ func (e *Engine) fetchArtifact(ctx context.Context, rq Request, w http.ResponseW
 		st.stream = newStream(w, e.now)
 		st.stream.charge = limits.FromContext(ctx)
 	}
+	if st.get {
+		st.begins = firstByte(rq, r.Header)
+	}
 	if st.get && !pass && mayRead(rq) {
 		st.reader = w
 	}
@@ -531,6 +534,7 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 		_ = window.Close()
 	}()
 	body, bodyDone := f.bodyReader(ctx, resp, bodySink(window, tee))
+	f.transfer.pace(f.pacedNow) // what it reads is set from here on
 	sp, fill, err := f.ingest(ctx, body, resp)
 	bodyDone()
 	window.Finish(err)

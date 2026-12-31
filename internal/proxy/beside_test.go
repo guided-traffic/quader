@@ -26,7 +26,9 @@ type longWorld struct {
 	timers *timers
 	fl     *flight
 	marks  int
-	ran    int // the timers that have run
+	ran    int      // the timers that have run
+	f      *fetcher // the fetch
+	free   bool     // what the holder said last of a fetch that may be followed
 }
 
 // newLongWorld begins the fetch of a file of size bytes, below zero for one without an announced length, on a replica whose waits end
@@ -36,11 +38,12 @@ func newLongWorld(size int64, bg *bgSlot) (*longWorld, *transfer) {
 	w.e = &Engine{o: Options{Now: w.clk.now, Config: config.Proxy{FetchWaitTimeoutSeconds: 10}}, m: newMetrics(nil), after: w.timers.after}
 	w.e.settling.perByte = map[string]float64{"": 0}
 	w.e.shortenHold = func(*kv.FlightHold, time.Duration) { w.marks++ }
+	w.e.followHold = func(_ *kv.FlightHold, on bool) { w.free = on }
 	w.fl.lock.Store(new(kv.FlightHold))
 	rq := Request{Kind: Artifact, slot: bg}
-	f := &fetcher{e: w.e, rq: rq, st: &reqState{}, fl: w.fl, sentAt: w.clk.now()}
+	w.f = &fetcher{e: w.e, rq: rq, st: &reqState{}, fl: w.fl, sentAt: w.clk.now()}
 	w.clk.advance(time.Minute)
-	f.measure(&http.Response{ContentLength: size, Header: http.Header{}, Body: http.NoBody})
+	w.f.measure(&http.Response{ContentLength: size, Header: http.Header{}, Body: http.NoBody})
 	return w, w.fl.transfer.Load()
 }
 
@@ -151,10 +154,12 @@ func TestR_REPO_026_AHolderSaysWhenItsFetchOutlastsTheWait(t *testing.T) {
 // the case says so.
 type otherReplica struct {
 	kv.FlightLock
-	marked, background atomic.Bool
-	waits, reads       atomic.Int64
-	released           chan kv.Outcome
-	bound              chan struct{}
+	marked, background, free atomic.Bool
+	waits, reads             atomic.Int64
+	released                 chan kv.Outcome
+	bound                    chan struct{}
+	// broken, closed: the Valkey between them answers no more.
+	broken chan struct{}
 }
 
 func (o *otherReplica) Acquire(context.Context, kv.FlightKey) (*kv.FlightHold, bool, error) {
@@ -181,6 +186,8 @@ func (o *otherReplica) Wait(ctx context.Context, _ kv.FlightKey) (kv.Outcome, er
 		return kv.OutcomeGone, nil
 	case <-o.bound:
 		return "", context.DeadlineExceeded
+	case <-o.broken:
+		return "", kv.ErrUnavailable
 	case <-ctx.Done():
 		return "", ctx.Err()
 	}
@@ -195,6 +202,29 @@ func (o *otherReplica) Watched(context.Context, kv.FlightKey) (bool, error) {
 	return o.marked.Load(), nil
 }
 
+func (o *otherReplica) Free(context.Context, kv.FlightKey) (bool, error) {
+	select {
+	case <-o.broken:
+		return false, kv.ErrUnavailable
+	default:
+		return o.free.Load(), nil
+	}
+}
+
+func newOtherReplica() *otherReplica {
+	return &otherReplica{released: make(chan kv.Outcome, 1), bound: make(chan struct{}), broken: make(chan struct{})}
+}
+
+// reachesBound ends the wait for the other replica as proxy.fetch_wait_timeout_seconds does.
+func (o *otherReplica) reachesBound(t *testing.T) {
+	t.Helper()
+	select {
+	case o.bound <- struct{}{}:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no flight waits for the other replica")
+	}
+}
+
 // besideWorld is a replica whose clients ask for "file", which another replica fetches.
 type besideWorld struct {
 	*largeWorld
@@ -205,7 +235,7 @@ type besideWorld struct {
 
 func newBesideWorld(t *testing.T) *besideWorld {
 	t.Helper()
-	w := &besideWorld{other: &otherReplica{released: make(chan kv.Outcome, 1), bound: make(chan struct{})}, timers: &timers{}}
+	w := &besideWorld{other: newOtherReplica(), timers: &timers{}}
 	w.largeWorld = newLargeWorld(t, func(rw http.ResponseWriter, _ *http.Request) {
 		w.gets.Add(1)
 		rw.Header().Set("Content-Length", strconv.Itoa(waitSize))
@@ -231,16 +261,6 @@ func (w *besideWorld) part(ctx context.Context) <-chan flightResult {
 func (w *besideWorld) waiting(t *testing.T, n int64) {
 	t.Helper()
 	waitFor(t, func() bool { return w.other.waits.Load() >= n })
-}
-
-// reachesBound ends the wait for the other replica as proxy.fetch_wait_timeout_seconds does.
-func (w *besideWorld) reachesBound(t *testing.T) {
-	t.Helper()
-	select {
-	case w.other.bound <- struct{}{}:
-	case <-time.After(5 * time.Second):
-		t.Fatal("no flight waits for the other replica")
-	}
 }
 
 // storesElsewhere lets the other replica leave its answer. The stand-in for the stored file is a negative entry, which the same checks read.
@@ -373,7 +393,7 @@ func TestR_REPO_026_AWholeDownloadFetchesBesideAHolderThatGoesOn(t *testing.T) {
 		s := staged(w)
 		s.found[0].Facts.Source = "another address" // which decides at the first look
 		part := w.part(context.Background())
-		w.reachesBound(t)
+		w.other.reachesBound(t)
 		isStored(t, "the part's answer", part)
 		w.ends(t, 1, bypassWaitTimeout)
 		if n := s.asked.Load(); n != 1 {
@@ -421,15 +441,16 @@ var asking = []struct {
 	}},
 }
 
-// A client's holder that says that it goes on lengthens no wait: whoever does not fetch beside it fetches when the bound ends. Only a
-// background fetch that lets a client wait is waited for longer (Q-REPO-734), with a look at the entry each time the bound ends.
+// Whoever does not fetch beside a client's holder that says that it goes on fetches when the bound ends, but for a part far into the file
+// (farpart_test.go). A background fetch that lets a client wait is waited for longer (Q-REPO-734), with a look at the entry each time the
+// bound ends.
 func TestR_REPO_026_APartKeepsTheBoundBesideAHolderThatGoesOn(t *testing.T) {
 	for _, c := range asking {
 		t.Run("R-REPO-026 "+c.name+" fetches for itself when the bound ends", func(t *testing.T) {
 			w := newBesideWorld(t)
 			w.other.marked.Store(true)
 			results := c.ask(t, w)
-			w.reachesBound(t)
+			w.other.reachesBound(t)
 			isStored(t, "the answer", results)
 			w.ends(t, 1, bypassWaitTimeout)
 		})
@@ -446,7 +467,7 @@ func TestR_REPO_026_APartKeepsTheBoundBesideAHolderThatGoesOn(t *testing.T) {
 	t.Run("R-REPO-026 without the mark the bound holds", func(t *testing.T) {
 		w := newBesideWorld(t)
 		results := w.part(context.Background())
-		w.reachesBound(t)
+		w.other.reachesBound(t)
 		isStored(t, "the part's answer", results)
 		w.ends(t, 1, bypassWaitTimeout)
 	})
@@ -461,7 +482,7 @@ func TestR_REPO_026_APartKeepsTheBoundBesideAHolderThatGoesOn(t *testing.T) {
 			defer close(done)
 			_, _ = w.e.collapse(context.Background(), rq, &reqState{role: roleLeader})
 		}()
-		w.reachesBound(t)
+		w.other.reachesBound(t)
 		within(t, "the document's fetch", 5*time.Second, done)
 		w.ends(t, 1, bypassWaitTimeout)
 	})
@@ -481,8 +502,8 @@ func TestR_REPO_026_APartKeepsTheBoundBesideAHolderThatGoesOn(t *testing.T) {
 	for name, whole := range map[string]bool{"a part": false, "a whole download": true} {
 		t.Run("R-REPO-078 "+name+" waits past the bound for a background fetch that lets it wait", func(t *testing.T) {
 			w, results := behind(t, whole)
-			w.reachesBound(t)
-			w.reachesBound(t)
+			w.other.reachesBound(t)
+			w.other.reachesBound(t)
 			w.waiting(t, 3)
 			w.storesElsewhere(t)
 			w.other.released <- kv.OutcomeStored
@@ -493,12 +514,12 @@ func TestR_REPO_026_APartKeepsTheBoundBesideAHolderThatGoesOn(t *testing.T) {
 		w, results := behind(t, false)
 		w.waiting(t, 1)
 		w.storesElsewhere(t)
-		w.reachesBound(t)
+		w.other.reachesBound(t)
 		w.servedFromTheHolder(t, results)
 	})
 	t.Run("R-REPO-078 a background holder that failed past the bound lets it take the lock and fetch", func(t *testing.T) {
 		w, results := behind(t, false)
-		w.reachesBound(t)
+		w.other.reachesBound(t)
 		w.waiting(t, 2)
 		w.other.released <- kv.OutcomeFailed
 		isStored(t, "the part's answer", results)

@@ -172,8 +172,8 @@ func (e *Engine) cut(fl *flight, w *takeover, outcome string, why error) {
 	}
 }
 
-// moving says that the upstream sends the file of fl's background fetch, and how long it may be silent from now on before a client that
-// waits takes the fetch over. A fetch without an answer yet does not move, nor does one of a replica that shuts down.
+// moving says that the upstream sends the file of fl's fetch, and how long it may be silent from now on before a client that waits takes a
+// background fetch over, and before one that follows a client's fetch does so no longer ([Engine.follow]). A fetch without an answer yet does not move, nor does one of a replica that shuts down.
 func (e *Engine) moving(fl *flight) (left time.Duration, ok bool) {
 	t := fl.transfer.Load()
 	if t == nil || e.draining.Load() {
@@ -244,6 +244,8 @@ type flightTakeover struct {
 	// announce ends the timer that asks whether a client's fetch outlasts the wait of another replica ([Engine.announceLong]), nil for
 	// none; mu of the flight guards it.
 	announce func() bool
+	// outlasts says that the lock of a client's fetch was marked for it; mu of the flight guards it.
+	outlasts bool
 	// watched says that a client of any replica waits for the fetch, which is then no fetch nobody asked for.
 	watched atomic.Bool
 }
@@ -273,6 +275,8 @@ type transfer struct {
 	// staged says that a fetch which takes over continues behind bytes this one staged, and so sends its client none (Q-STOR-856);
 	// ranges that the upstream answers the request of the rest.
 	staged, ranges bool
+	// paced says whether the request that leads the fetch paces it now ([fetcher.pacedNow]), nil before the body is read.
+	paced func() bool
 }
 
 // newTransfer is the transfer of rest bytes that begins to count at begun.
@@ -299,6 +303,24 @@ func (t *transfer) silence() time.Duration {
 		return 0
 	}
 	return now.Sub(t.asked)
+}
+
+// pace sets what says whether the fetch is paced.
+func (t *transfer) pace(by func() bool) {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.paced = by
+}
+
+// isPaced says that the request that leads the fetch paces it now, or that nobody can tell yet.
+func (t *transfer) isPaced() bool {
+	t.mu.Lock()
+	by := t.paced
+	t.mu.Unlock()
+	return by == nil || by()
 }
 
 // keep notes that a part of the file is staged for a later fetch to go on from.

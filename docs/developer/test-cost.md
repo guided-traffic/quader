@@ -11691,3 +11691,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/meta/postgres` | Five rows of `TestR_ARCH_019_OnlyALockWaitThatRanOutIsBusy`: a job's waits and its deadlock | below 0.01 s | none | none measurable |
 
 No new test, no integration and no end-to-end case, and nothing for another format.
+
+## 695. What a part that follows another replica's fetch adds (SRF-PARTFOLLOWS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | five tests of `farpart_test.go`, on a clock, timers and a lock of the test | 0.2 s in all | 256 KiB a request, in memory | none measurable |
+| Unit, `internal/cluster/kv` | `TestR_REPO_026_TheSecondMarkSaysWhatTheHolderSaidLast`, on the manual clock but for one call that ends at its timeout of 1 s | 1.6 s with the race detector | none | the unit leg, about 1 s |
+| Integration, `proxy` | `TestR_REPO_026_APartFarIntoAFileFollowsTheFetchOfAnotherReplica`: two replicas, a wait bound of 1 s that ends twice | 2.7 s | one file of 96 KiB, fetched once | `integration (proxy)` that much |
+
+No client and no end-to-end case. With 25 formats nothing grows: the engine is tested once.

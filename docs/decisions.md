@@ -23626,10 +23626,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-445 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+446 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 445 questions</summary>
+<summary>Q-REPO: 446 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24078,6 +24078,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-131340](spec/repositories-and-proxy.md#q-repo-131340--a-freed-fetch-slot-goes-to-the-first-waiter-that-can-run) | A freed fetch slot goes to the first waiter that can run | Decided by the development agent on 2026-12-31 | (a) One line per replica, the first that fits | — |
 | [Q-REPO-131350](spec/repositories-and-proxy.md#q-repo-131350--another-upstream-address-resets-the-mirrors-state-in-the-save) | Another upstream address resets the mirror's state in the save | Decided by the development agent on 2026-12-31 | (a), in every mode, so a mirror that is switched on again begins at its present upstream. | — |
 | [Q-REPO-131440](spec/repositories-and-proxy.md#q-repo-131440--a-failure-of-the-outbound-proxys-tls-has-a-code-of-its-own) | A failure of the outbound proxy's TLS has a code of its own | Decided by the development agent on 2026-12-31 (package SRF-TLSALERT-1) | (a) `502 outbound_proxy_tls_failed`, class `tls`, side `connection`; it counts toward no circuit | — |
+| [Q-REPO-142110](spec/repositories-and-proxy.md#q-repo-142110--a-part-far-into-a-file-follows-a-fetch-on-another-replica-that-moves-unpaced) | A part far into a file follows a fetch on another replica that moves unpaced | Decided by the development agent on 2026-12-31 | (a) of each table. | — |
 
 </details>
 

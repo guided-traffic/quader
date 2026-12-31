@@ -98,6 +98,9 @@ type FlightLock interface {
 	// client that waits, or a client's whose fetch goes on. The mark says that its writer renews the key, for a hold of this package that
 	// its process and its Valkey client live; it does not say that the fetch moves. False when nobody holds it.
 	Watched(ctx context.Context, f FlightKey) (bool, error)
+	// Free reports whether the holder of the flight says that its fetch moves and that nothing of its own request paces it
+	// ([FlightHold.Follow]). False when nobody holds it.
+	Free(ctx context.Context, f FlightKey) (bool, error)
 	// Wait returns when the holder publishes an outcome, when the lock is
 	// gone, or when ctx ends. The caller then repeats the proxy's checks and
 	// may call Acquire again.
@@ -243,6 +246,9 @@ const backgroundMark = ".bg"
 // watchedMark ends the token of any hold once it was shortened, behind the other mark where there is one.
 const watchedMark = ".watched"
 
+// freeMark ends the token of a shortened hold, behind watchedMark, while its holder says so ([FlightHold.Follow]).
+const freeMark = ".free"
+
 func (l *flightLock) Acquire(ctx context.Context, f FlightKey) (*FlightHold, bool, error) {
 	return l.acquire(ctx, f, "")
 }
@@ -253,12 +259,17 @@ func (l *flightLock) AcquireBackground(ctx context.Context, f FlightKey) (*Fligh
 
 func (l *flightLock) HeldInBackground(ctx context.Context, f FlightKey) (bool, error) {
 	token, err := l.holder(ctx, f)
-	return strings.HasSuffix(strings.TrimSuffix(token, watchedMark), backgroundMark), err
+	return strings.HasSuffix(strings.TrimSuffix(strings.TrimSuffix(token, freeMark), watchedMark), backgroundMark), err
 }
 
 func (l *flightLock) Watched(ctx context.Context, f FlightKey) (bool, error) {
 	token, err := l.holder(ctx, f)
-	return strings.HasSuffix(token, watchedMark), err
+	return strings.HasSuffix(strings.TrimSuffix(token, freeMark), watchedMark), err
+}
+
+func (l *flightLock) Free(ctx context.Context, f FlightKey) (bool, error) {
+	token, err := l.holder(ctx, f)
+	return strings.HasSuffix(token, freeMark), err
 }
 
 // holder returns the token of the flight's holder, "" when nobody holds it.
@@ -326,13 +337,15 @@ type FlightHold struct {
 	key Key
 	ch  Channel
 	// token is the lock's value and next the one the next extension writes; marking says that they differ until a call of it was
-	// answered. They are the extension's alone until done is closed.
+	// answered, before which no other value is written: the lock's is one of the two. They are the extension's alone until done is closed.
 	token, next string
 	marking     bool
 	stop        context.CancelFunc
 	done        chan struct{}
 	// short carries the expiry [FlightHold.Shorten] asks for to the extension.
 	short chan time.Duration
+	// free is what [FlightHold.Follow] asked for last; the extension writes it once the lock is shortened.
+	free atomic.Bool
 
 	lost atomic.Bool
 
@@ -349,6 +362,8 @@ type FlightHold struct {
 func (h *FlightHold) extend(ctx context.Context) {
 	defer close(h.done)
 	k := h.key
+	base, shortened := h.token, false
+	var has, want string // the marks of a shortened lock behind base: those it carries, and those of next
 	t := h.l.clock.newTicker(h.l.ttl / 3)
 	defer t.stop()
 	for {
@@ -356,12 +371,18 @@ func (h *FlightHold) extend(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case ttl := <-h.short:
-			k.ttl, h.next, h.marking = ttl, h.token+watchedMark, true
+			k.ttl, shortened = ttl, true
 			t.reset(ttl / 3)
 		case <-t.ch():
 		}
+		if shortened && !h.marking {
+			if want = watchedMark; h.free.Load() {
+				want += freeMark
+			}
+			h.next, h.marking = base+want, want != has
+		}
 		ok, err := h.l.v.setIfEq(ctx, k, h.token, h.next)
-		if err == nil && !ok && h.marking { // an earlier call failed here and marked the token there all the same
+		if err == nil && !ok && h.marking { // an earlier call failed here and changed the token there all the same
 			ok, err = h.l.v.setIfEq(ctx, k, h.next, h.next)
 		}
 		if err != nil || ctx.Err() != nil {
@@ -372,7 +393,7 @@ func (h *FlightHold) extend(ctx context.Context) {
 			h.l.lost.Inc()
 			return
 		}
-		h.token, h.marking = h.next, false
+		h.token, h.marking, has = h.next, false, want
 	}
 }
 
@@ -385,6 +406,11 @@ func (h *FlightHold) Shorten(ttl time.Duration) {
 	}
 	h.shorten.Do(func() { h.short <- ttl })
 }
+
+// Follow says whether the holder's fetch moves and nothing of its own request paces it, so that a request elsewhere may wait on for it
+// ([FlightLock.Free]). The last call counts. The mark is written, or taken back, with the next extension of a lock that is shortened;
+// one that is not carries none. It does not block and changes no expiry.
+func (h *FlightHold) Follow(on bool) { h.free.Store(on) }
 
 // Lost reports whether an extension found the lock gone or owned by another
 // token: another replica may fetch the same entry now. The fetch stays

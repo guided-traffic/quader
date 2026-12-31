@@ -110,7 +110,7 @@ a forged or repeated signal costs time and an upstream request, not integrity.
 
 ## What this does not cover
 
-- [H-49](../spec/architecture.md#h-49--write-access-to-valkey-denies-service): write access to Valkey denies service; it cannot suppress a change, only evict early, delay and refuse. A flight lock whose value carries a client holder's mark lets a whole download that would read the file as it arrives fetch without the lock; one that carries a background holder's marks is waited for by every request for the artifact while it stands.
+- [H-49](../spec/architecture.md#h-49--write-access-to-valkey-denies-service): write access to Valkey denies service; it cannot suppress a change, only evict early, delay and refuse. A flight lock whose value carries a client holder's mark lets a whole download that would read the file as it arrives fetch without the lock; one that carries a background holder's marks is waited for by every request for the artifact while it stands, and one that carries the mark of a client's fetch that moves unpaced by requests for a part far into the artifact.
 
 ### H-76 · Advisory locks are per database, not per schema
 

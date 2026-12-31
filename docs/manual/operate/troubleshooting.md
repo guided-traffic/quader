@@ -106,8 +106,8 @@ Clients receive a file while a remote fetches it, its end after the checks. They
 
 - up to 64 KiB, or behind a strict malware or signature gate;
 - above 16 MiB, in most formats, and asked for 256 MiB behind the fetch;
-- being fetched by another replica, up to 2 minutes (`proxy.fetch_wait_timeout_seconds`): then this replica fetches too. Whole
-  downloads do not wait for a longer fetch.
+- being fetched by another replica, up to 2 minutes (`proxy.fetch_wait_timeout_seconds`): then this replica fetches. Whole
+  downloads do not wait longer; later parts do.
 
 ## Raise a log level for a while
 

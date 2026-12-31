@@ -211,6 +211,8 @@ type Engine struct {
 	releaseHold func(*kv.FlightHold, kv.Outcome)
 	// shortenHold, when set, takes the place of [kv.FlightHold.Shorten], as releaseHold does of release.
 	shortenHold func(*kv.FlightHold, time.Duration)
+	// followHold, when set, takes the place of [kv.FlightHold.Follow].
+	followHold func(*kv.FlightHold, bool)
 	// stageFill, when set, takes the place of the stager's StageFill and ContinueStage: a test commits a staged fill without an object
 	// store behind.
 	stageFill func(ctx context.Context, body io.Reader, o uploads.FillOptions) (stagedFill, error)

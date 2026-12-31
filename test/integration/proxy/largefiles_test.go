@@ -307,7 +307,7 @@ func TestR_REPO_026_AnotherReplicaFollowsAFetchThatGoesOn(t *testing.T) {
 	for path := range bodies {
 		waitFor(t, "replica a to say that its fetch goes on", slotsBound, func() bool {
 			token, ok := getKey(t, admin, e.lockKey(rem, path, ""))
-			return ok && strings.HasSuffix(token, ".watched")
+			return ok && strings.Contains(token, ".watched")
 		})
 	}
 	waitFor(t, "replica a's first part to be staged", slotsBound, func() bool { _, received := e.stages(); return received == stagedPart })
@@ -351,6 +351,98 @@ func TestR_REPO_026_AnotherReplicaFollowsAFetchThatGoesOn(t *testing.T) {
 		t.Errorf("%d items are stored, want one of each file", n)
 	}
 	e.nothingStaged(t)
+}
+
+// followedFlights counts the times a waiter found that the holder's fetch moves unpaced, and the flights it took itself.
+type followedFlights struct {
+	kv.FlightLock
+	free, taken atomic.Int64
+}
+
+func (f *followedFlights) Free(ctx context.Context, k kv.FlightKey) (bool, error) {
+	ok, err := f.FlightLock.Free(ctx, k)
+	if ok {
+		f.free.Add(1)
+	}
+	return ok, err
+}
+
+func (f *followedFlights) Acquire(ctx context.Context, k kv.FlightKey) (*kv.FlightHold, bool, error) {
+	h, ok, err := f.FlightLock.Acquire(ctx, k)
+	if ok {
+		f.taken.Add(1)
+	}
+	return h, ok, err
+}
+
+// R-REPO-026 across two replicas (Q-REPO-142110): replica a fetches a file of 96 KiB for its client, 256 bytes every 50 ms, and says on the
+// flight lock that its fetch moves unpaced. A part of it that begins at replica b's part size (1 KiB here) waits on beside that fetch
+// past proxy.fetch_wait_timeout_seconds (1 s here) and has its bytes from the stored file: the upstream is asked once. The rest of the file
+// comes at once when the bound has ended for the second time, about 2 s after the part was asked for.
+func TestR_REPO_026_APartFarIntoAFileFollowsTheFetchOfAnotherReplica(t *testing.T) {
+	const path, from = "pkg/far/-/far-1.tgz", 1 << 10
+	e := newEnv(t)
+	up := e.upstream()
+	body := make([]byte, 96<<10)
+	_, _ = rand.Read(body)
+	twice := make(chan struct{})
+	up.Set("/"+path, proxytest.Route{Handler: func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+		rest := body
+		for len(rest) > 256 {
+			_, _ = w.Write(rest[:256])
+			w.(http.Flusher).Flush()
+			rest = rest[256:]
+			select {
+			case <-twice:
+				_, _ = w.Write(rest)
+				return
+			case <-r.Context().Done():
+				return
+			case <-time.After(50 * time.Millisecond):
+			}
+		}
+		_, _ = w.Write(rest)
+	}})
+	rem := e.remote("far", up)
+	bound := func(p *config.Proxy) { p.FetchWaitTimeoutSeconds = 1 }
+	flights := &followedFlights{}
+	a := e.newReplica("a", replicaOpts{proxy: bound})
+	b := e.newReplica("b", replicaOpts{
+		stager: true, storage: func(s *config.Storage) { s.Uploads.PartSize = from }, proxy: bound,
+		flights: func(l kv.FlightLock) kv.FlightLock { flights.FlightLock = l; return flights },
+	})
+	first, part := make(chan served, 1), make(chan served, 1)
+	go func() { first <- a.artifact(rem, path) }()
+	admin, key := e.valkeyAdmin(a), e.lockKey(rem, path, "")
+	waitFor(t, "replica a to say that its fetch moves unpaced", slotsBound, func() bool {
+		token, ok := getKey(t, admin, key)
+		return ok && strings.HasSuffix(token, ".watched.free")
+	})
+	began := time.Now()
+	go func() {
+		part <- b.artifactWith(rem, http.MethodGet, path, http.Header{"Range": {"bytes=" + strconv.Itoa(from) + "-" + strconv.Itoa(from+15)}})
+	}()
+	// The end of the bound reads the mark, the wait that goes on reads it as it begins, and so does the next end of the bound.
+	waitFor(t, "replica b's wait to go on for the second time", slotsBound, func() bool { return flights.free.Load() >= 3 || len(part) == 1 })
+	t.Logf("replica b's bound ended twice after %s", time.Since(began))
+	close(twice)
+	// The rig's serve point answers the stored item whole; only a fetch of b's own, which the count below judges, answers the range.
+	if s := <-part; s.err != nil || !bytes.Equal(s.body, body) && !bytes.Equal(s.body, body[from:from+16]) {
+		t.Fatalf("the part on replica b: %v, %d, %d bytes", s.err, s.status, len(s.body))
+	}
+	if s := <-first; s.err != nil || s.status != http.StatusOK || !bytes.Equal(s.body, body) {
+		t.Fatalf("the file on replica a: %v, %d, %d bytes", s.err, s.status, len(s.body))
+	}
+	most := 1
+	if flights.taken.Load() > 0 || b.metric("quader_flight_lock_bypass_total", "reason", "valkey_unavailable") > 0 {
+		// A lock that was not renewed for a second, or a call given up on: b fetched with the lock, or without asking for it.
+		most = 2
+		t.Logf("replica b took the flight %d times; %s", flights.taken.Load(), bypasses(b))
+	}
+	if n := up.Count("GET", "/"+path); n > most {
+		t.Fatalf("the upstream saw %d downloads, want replica a's alone (%s)", n, bypasses(b))
+	}
 }
 
 // A client that waits for a worker's almost finished download is not held by the worker's death (Q-REPO-732): the worker shortened its

@@ -6941,6 +6941,10 @@ func (h *FlightHold) Release(ctx context.Context, o Outcome, traceparent string)
 // The token is marked with it, which FlightLock.Watched reads, whoever holds the lock.
 func (h *FlightHold) Shorten(ttl time.Duration)
 
+// Follow says whether the holder's fetch moves and nothing of its own request paces it. The last call counts; a
+// shortened lock carries it as a second mark from its next extension on, which FlightLock.Free reads.
+func (h *FlightHold) Follow(on bool)
+
 // Lost reports that an extension found the key gone or owned by another token.
 func (h *FlightHold) Lost() bool
 ```
@@ -6956,8 +6960,10 @@ func (h *FlightHold) Lost() bool
   extending, counts `quader_flight_lock_lost_total`, and never deletes the other holder's key. A holder that lets a client wait for
   it shortens the TTL to 1 s, renewed every third of it (`Shorten`; [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-732),
   and marks its token with `.watched`, which tells the waiter that its holder knows of it (`Watched`, Q-REPO-734). A client's fetch that
-  outlasts the wait bound does the same unasked (Q-REPO-85320): there the mark lets a request for the whole artifact fetch beside it and
-  lengthens no wait.
+  outlasts the wait bound does the same unasked (Q-REPO-85320): there the mark lets a request for the whole artifact fetch beside it.
+  A second mark, `.free`, is set and taken back while a client's fetch of an artifact moves and nothing of its request paces it (`Free`,
+  Q-REPO-142110). It stands behind `.watched`, changes no expiry and is written by the extension alone, so the key holds one of two
+  values while a call is unanswered, and a release tries both.
 - **Release.** After the entry has committed, after an upstream `404` or `410` has been recorded
   as a negative entry, or after the fetch has failed, the hold runs `DELIFEQ <key> <token>` and then
   `PUBLISH quader:<ks>:fill:v1:<f> <stored|failed>`, in that order, so a woken waiter finds the lock gone. A recorded
@@ -23883,7 +23889,8 @@ An attacker who can write under the prefix can:
   before the proxy goes on without the lock. A value that carries the mark of a client's holder makes a request
   for the whole artifact that would read it as it arrives fetch without the lock at once, one fetch per replica and artifact. A value that
   carries the marks of a background holder that lets a client wait is waited for by every request for that artifact while the lock stands;
-  the waiter looks at the entry each time the bound ends. For expired metadata the client is served the stale
+  the waiter looks at the entry each time the bound ends. So is one that carries the mark of a client's fetch that moves unpaced, by
+  requests for a part that begins at or after `storage.uploads.part_size`. For expired metadata the client is served the stale
   copy meanwhile, and the refresh follows without the lock, so a held lock cannot keep a document
   stale beyond `proxy.fetch_wait_timeout_seconds`
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026 step 4);
