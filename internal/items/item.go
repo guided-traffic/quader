@@ -63,11 +63,24 @@ type Item struct {
 	// Q-MAL-23), as the item's path reads it ([malware.Verdict.At]); the zero value is a blob without a row, which is pending. A folder has
 	// none.
 	Malware malware.Verdict
+	// ContentMalware is the verdict Malware was read from where a file's name tells it apart, nil where every name reads the same: what
+	// [Item.Under] reads for another name of the same bytes.
+	ContentMalware *malware.Verdict
 	// Copies are the copy rows of the item's blob, read in the lookup when CopiesRead is set (storage.md R-STOR-055,
 	// Q-STOR-275): Open hands them to the blob store, so that a download costs the lookup alone (R-ARCH-027). An item built
 	// another way has none read, and Open then asks for them.
 	Copies     []blob.Copy
 	CopiesRead bool
+}
+
+// Under is the item as a file of the same bytes at path is judged: its verdict of the malware scanning is read by that path. Nothing else of
+// it changes, and nothing is asked of the database.
+func (it Item) Under(path string) Item {
+	it.Path = path
+	if it.ContentMalware != nil {
+		it.Malware = it.ContentMalware.At(path)
+	}
+	return it
 }
 
 // itemFrom converts the row of GetLiveItem.
@@ -105,7 +118,10 @@ func itemFrom(repoKey qname.Repo, key servefacts.Key, r q.GetLiveItemRow) Item {
 	copy(it.Digest[:], r.BlobSha256)
 	it.SHA1, it.MD5, it.SHA512 = r.BlobSha1, r.BlobMd5, r.BlobSha512
 	it.ContentStatus = r.ContentStatus.String
-	it.Malware = malwareVerdict(it.Digest, r).At(it.Path)
+	v := malwareVerdict(it.Digest, r)
+	if it.Malware = v.At(it.Path); v.Model.ByName != "" {
+		it.ContentMalware = &v
+	}
 	// An array the store cannot read leaves the copies unread; Open then asks for them with a statement of its own.
 	if cs, err := blob.ParseCopies(r.BlobCopies); err == nil {
 		it.Copies, it.CopiesRead = cs, true

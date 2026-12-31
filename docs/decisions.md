@@ -22392,10 +22392,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-184 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+185 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 184 questions</summary>
+<summary>Q-MAL: 185 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22552,6 +22552,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-8781](spec/malware-scanning.md#q-mal-8781--the-walk-of-a-zip-remembers-the-members-it-reads-again-and-of-the-others-how-far-it-looked) | The walk of a zip remembers the members it reads again, and of the others how far it looked | Decided by the development agent on 2026-12-26 in building package TORCH-FILES | (a) Only the headers of zstd members are noted; of the others the walk keeps the offset up to which it looked | — |
 | [Q-MAL-8782](spec/malware-scanning.md#q-mal-8782--a-scan-whose-clamd-ended-with-its-content-spends-an-attempt) | A scan whose clamd ended with its content spends an attempt | Decided by the development agent on 2026-12-26 in building package TORCH-FILES | (a) A code of its own, `clamd_lost`, that spends an attempt | — |
 | [Q-MAL-11610](spec/malware-scanning.md#q-mal-11610--a-file-with-a-pickles-name-waits-for-a-check-that-knew-the-name) | A file with a pickle's name waits for a check that knew the name | Decided by the development agent on 2026-12-31 in building package SRF-NAMEDPENDING-1 | (a) The file with the name reads the verdict as `pending`; every other file keeps it | — |
+| [Q-MAL-11620](spec/malware-scanning.md#q-mal-11620--what-a-check-could-not-read-under-a-pickles-name-holds-for-the-files-of-that-name) | What a check could not read under a pickle's name holds for the files of that name | Decided by the development agent on 2026-12-31 in building package SRF-NAMEELSEWHERE-1 | (c) What could not be read holds for the files with a pickle's name; every other file keeps ClamAV's verdict | — |
 | [Q-MAL-12610](spec/malware-scanning.md#q-mal-12610--every-member-of-a-zip-that-can-be-read-in-more-than-one-way-is-a-part) | Every member of a zip that can be read in more than one way is a part | Decided by the development agent on 2026-12-26 in building package SRF-SCANZIPUNREAD-1 | (a) in all three. | — |
 | [Q-MAL-12620](spec/malware-scanning.md#q-mal-12620--a-blob-token-lives-as-long-as-the-scanner-may-work-on-the-call) | A blob token lives as long as the scanner may work on the call | Decided by the development agent on 2026-12-26 in building package SRF-SCANZIPUNREAD-1 | (a): the token still reads one blob, from the malware scanner's certificate only, while its repository holds the blob. | — |
 | [Q-MAL-16770](spec/malware-scanning.md#q-mal-16770--every-member-of-every-zip-blob-is-a-part) | Every member of every zip blob is a part | Decided by the development agent on 2026-12-26 in building package SRF-SCANZIPLOCAL-1 | (a) in all three. | — |

@@ -8,9 +8,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -521,9 +523,14 @@ func TestR_HF_034_AReconstructionNamesABoundedNumberOfXorbs(t *testing.T) {
 type storedRemote struct {
 	*formattest.MemRemote
 	h *formattest.Host
+	// looked is told of each lookup; nil tells nobody.
+	looked func(formats.Path)
 }
 
 func (r *storedRemote) Cached(ctx context.Context, rq *formats.Request, p formats.Path) (formats.Item, bool, error) {
+	if r.looked != nil {
+		r.looked(p)
+	}
 	return r.h.Items().Stat(ctx, rq.RepoRef(), p)
 }
 
@@ -610,6 +617,69 @@ func TestR_HF_034_AXetReadIsDecidedAsADownloadOfItsFile(t *testing.T) {
 			}
 			if resp := get(t, h, http.MethodGet, "api/models/"+testModel+"/xet-read-token/"+keptCommit); resp.Code != http.StatusOK {
 				t.Errorf("%s, artifacts refused %v: the token route answers %d", class, refused, resp.Code)
+			}
+		}
+	}
+}
+
+// TestR_HF_034_AXetReadIsCheckedUnderBothReadingsOfItsBytes: a xorb whose bytes the commit lists under several names is asked for the checks
+// of a download at the file's own path and, where that is no pickle's name, first at one listed name that is, however many there are and
+// whether or not the remote has stored it; a refusal of either is the answer. The second check decides on an item read after the first, so
+// that a verdict the first waited for is not waited for again (R-HF-034, R-MAL-013, R-MAL-014). Unit tier, milliseconds; files of a few
+// dozen bytes, one listing of 3,000 names.
+func TestR_HF_034_AXetReadIsCheckedUnderBothReadingsOfItsBytes(t *testing.T) {
+	data := weights(keptCommit)
+	many := []string{"model.gguf"}
+	for i := range 3000 {
+		many = append(many, fmt.Sprintf("w/%04d.pkl", i))
+	}
+	for _, tc := range []struct{ names, checked []string }{
+		{names: []string{"model.gguf", "model.bin"}, checked: []string{"model.gguf"}},
+		{names: []string{"model.gguf", "model.bin", "x.pkl"}, checked: []string{"x.pkl", "model.gguf"}},
+		{names: []string{"a.pkl", "model.gguf", "x.pkl"}, checked: []string{"a.pkl"}},
+		{names: many, checked: []string{"w/0000.pkl", "model.gguf"}},
+	} {
+		for _, refused := range append([]string{""}, tc.checked...) {
+			m := upstream()
+			listed := []testFile{{path: "other.pkl", data: []byte("other bytes"), lfs: true}}
+			for _, n := range tc.names {
+				listed = append(listed, testFile{path: n, data: data, lfs: true})
+			}
+			m.Docs[ListingPath(testModel, keptCommit)] = listingDoc(listed)
+			var steps []string
+			r := &storedRemote{MemRemote: m, looked: func(formats.Path) { steps = append(steps, "look") }}
+			h := formattest.NewHost(Format{}, formattest.HostOptions{
+				Class: formats.Remote, RemoteURL: hubURL, Remote: r, Data: &memStore{}, XetTokens: fixedXetTokens{},
+				Check: func(_ context.Context, _ *formats.Request, it formats.Item) error {
+					name := strings.TrimPrefix(it.Ref.Path, FilePath(testModel, keptCommit, ""))
+					steps = append(steps, name)
+					if name == refused {
+						return errs.E(errs.Forbidden, errs.CodeMalwareNotChecked, "refused by the download's checks")
+					}
+					return nil
+				},
+			})
+			r.h = h
+			stored := formats.Path{Path: FilePath(testModel, keptCommit, tc.names[0])}
+			s, _ := parseStored(stored.Path)
+			if _, err := h.Fill(ctxBackground(), stored, "", data, inspection(ctxBackground(), h.FillContext(), s)); err != nil {
+				t.Fatal(err)
+			}
+			steps = nil
+			status, want := http.StatusOK, []string(nil)
+			for _, n := range tc.checked {
+				want = append(want, "look", n)
+				if n == refused {
+					status = http.StatusForbidden
+					break
+				}
+			}
+			resp := get(t, h, http.MethodGet, xetCase(keptCommit, "xorbs/"+weightsSHA256(keptCommit)+"/0"))
+			if resp.Code != status {
+				t.Errorf("%d names, %q refused: %d, want %d", len(tc.names), refused, resp.Code, status)
+			}
+			if !slices.Equal(steps, want) {
+				t.Errorf("%d names, %q refused: %d lookups and checks, %v, want %v", len(tc.names), refused, len(steps), steps[:min(len(steps), 6)], want)
 			}
 		}
 	}

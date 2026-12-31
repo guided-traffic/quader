@@ -594,6 +594,9 @@ func layerTable() []layerRule {
 		// The malware scanning (malware-scanning.md): the verdicts, releases, the switch and the gate's decision at the root, the
 		// store of the malware_* tables below it. The item store carries a verdict and the format host decides on it.
 		{"internal/malware", layerDomain},
+		// The one rule of a path that names a pickle (malware-scanning.md R-MAL-044): the standard library only, a leaf so that the
+		// scanning and a format that serves one content under several names read it alike.
+		{"internal/malware/picklename", layerLeaf},
 		// Signatures on artifacts (signatures.md): the vocabulary at the root, the store of the signature tables below it. The format
 		// host turns a format's candidates into the store's batch and records it in the hook's transaction.
 		{"internal/signatures", layerDomain},

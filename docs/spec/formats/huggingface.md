@@ -1626,9 +1626,14 @@ Below `<repo URL>/api/xet/read/{id}/{commit}`, the read token's `casUrl`
 - **The link** carries a grant naming the Quader token the read token narrows (ADR-486), alive 3,600 s. An expired grant answers 403, on
   which hf_xet asks for the reconstruction again [V-code], and counts no failed credential; every other refusal is R-EP-021's. The body
   is read by one range from the stored file after the checks of its download (`Items.Check`: the malware gate, the vulnerability block,
-  the signature gate), the headers between its chunks; a `Range` of several ranges answers 416, since v1 names one per URL. Each link is
-  a transfer of the download limits ([usage-and-limits.md](../usage-and-limits.md) R-LIM-007): checked against the byte budgets, paced
-  and holding a parallel lease as a file's `GET` does.
+  the signature gate), the headers between its chunks. The hash names the bytes, and the commit may list them under several names. The
+  malware gate reads a verdict for a pickle's name or for any other ([malware-scanning.md](../malware-scanning.md) R-MAL-002), so the
+  checks are asked for two names at the most, however many the commit lists: the file's own, and before it the first listed name of a
+  pickle where the file's own is none. A refusal, or a wait without a verdict, of either ends the read, and a verdict the first waited for
+  decides the second (`checkXetItem`; unit `TestR_HF_034_AXetReadIsCheckedUnderBothReadingsOfItsBytes`,
+  `TestR_MAL_013_AStoredFileIsCheckedUnderTheNameItIsAskedFor`). A `Range` of several ranges answers 416, since v1 names one per URL. Each
+  link is a transfer of the download limits ([usage-and-limits.md](../usage-and-limits.md) R-LIM-007): checked against the byte budgets,
+  paced and holding a parallel lease as a file's `GET` does.
 - **A download** is counted once, at a reconstruction whose range starts at the file's first byte
   ([Q-HF-101](#q-hf-101--a-xet-read-counts-one-download-at-the-reconstruction-of-the-files-first-byte)).
 - **Through a Bastion** the token route and the reconstructions are forwarded and render their URLs on the Bastion's host; a xorb's

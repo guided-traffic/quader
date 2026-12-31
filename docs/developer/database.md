@@ -2654,7 +2654,8 @@ order of their ids, so a repository deleted meanwhile gets none. `RemoteCheckFil
 the partial index of the same name. `model_archives_cut` says that the model check left a part of the archives unread at a bound of its own
 ([Q-MAL-88250](../spec/malware-scanning.md#q-mal-88250--a-verdict-says-that-the-model-check-did-not-read-all-of-an-archive)):
 `MalwareWriteVerdict` writes it with every verdict. `model_by_name` is `unnamed` where the check asked for a name of a pickle and the blob's
-items had none ([Q-MAL-88270](../spec/malware-scanning.md#q-mal-88270--content-that-gets-a-pickles-name-is-checked-again-at-once)): written with every
+items had none, and `unreadable` where it read the content as a pickle for such a name alone and not to its end; that row keeps `limits` too,
+and `MalwareRequestLimits` finds it by the partial index `malware_scan_unreadable_by_name` ([Q-MAL-88270](../spec/malware-scanning.md#q-mal-88270--content-that-gets-a-pickles-name-is-checked-again-at-once)): written with every
 verdict too, read by `MalwareNamedPickle` and by whatever reads a verdict for one file
 ([Q-MAL-11610](../spec/malware-scanning.md#q-mal-11610--a-file-with-a-pickles-name-waits-for-a-check-that-knew-the-name)).
 `model_name_asked` says that a file's name asked for the check the row is due for: `MalwareNamedPickle` and the gate's ask set it,

@@ -1,6 +1,7 @@
 package huggingface
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
@@ -19,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/huggingface/xet"
+	"github.com/guided-traffic/quader/internal/malware/picklename"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/workmem"
@@ -230,7 +232,47 @@ func xetFileOf(ctx context.Context, rq *formats.Request) (xetFile, error) {
 // entryBySHA256 is the LFS file of a listing whose SHA-256 is sum.
 func entryBySHA256(l *Listing, sum string) (Entry, bool) {
 	for _, e := range l.Entries {
-		if e.IsFile() && e.LFS != nil && e.LFS.OID == sum {
+		if hasSHA256(e, sum) {
+			return e, true
+		}
+	}
+	return Entry{}, false
+}
+
+// hasSHA256 reports whether e is an LFS file whose SHA-256 is sum.
+func hasSHA256(e Entry, sum string) bool { return e.IsFile() && e.LFS != nil && e.LFS.OID == sum }
+
+// checkXetItem asks the checks of a download of the stored item of a Xet read, whose hash names the bytes and not which of the commit's
+// files of them its client wants. The malware gate reads a verdict in two ways, for a pickle's name and for any other, and never more mildly
+// for a pickle's; every other check decides by the bytes, the version or the package, which those files share. So two names are asked at the
+// most, whatever number the listing gives the bytes: a pickle's name of it where the file's own is none, and the file's own. The pickle's is
+// asked first and the item read again after it: the verdict its check waited for decides the second, which waits for none again.
+func checkXetItem(ctx context.Context, rq *formats.Request, x xetFile, it formats.Item) error {
+	if e, ok := pickleOfSameBytes(x); ok {
+		named := it
+		named.Ref.Path = FilePath(x.id, x.commit, e.Path)
+		if err := rq.Host.Items().Check(ctx, rq, named); err != nil {
+			return err
+		}
+		again, found, err := storedXetItem(ctx, rq, x)
+		if err != nil {
+			return err
+		}
+		if found && bytes.Equal(again.Digests.SHA256, it.Digests.SHA256) {
+			it = again
+		}
+	}
+	return rq.Host.Items().Check(ctx, rq, it)
+}
+
+// pickleOfSameBytes is the first file of the commit's listing that has the bytes of a Xet read's file and a pickle's name; ok is false where
+// there is none, and where the file's own name is one.
+func pickleOfSameBytes(x xetFile) (Entry, bool) {
+	if picklename.Matches(x.entry.Path) {
+		return Entry{}, false
+	}
+	for _, e := range x.listing.Entries {
+		if hasSHA256(e, x.entry.LFS.OID) && picklename.Matches(e.Path) {
 			return e, true
 		}
 	}
@@ -475,7 +517,7 @@ func (f Format) xetXorb(ctx context.Context, rq *formats.Request, w http.Respons
 		return errs.E(errs.Internal, errs.CodeInternal, fmt.Sprintf("huggingface: the stored file has %d bytes, its listing %d", it.Size, size))
 	}
 	// The checks of a download, the malware gate's included, which a ranged read does not ask by itself.
-	if err := rq.Host.Items().Check(ctx, rq, it); err != nil {
+	if err := checkXetItem(ctx, rq, x, it); err != nil {
 		return err
 	}
 	if rq.SourceMaxBytes > 0 && size <= rq.SourceMaxBytes {

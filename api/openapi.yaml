@@ -25289,8 +25289,9 @@ paths:
         The installation's switch and the rescan settings with their `ETag`, the backlog that switching the switch on would refuse or
         hold and the signature database in use (R-MAL-019, R-MAL-022, R-MAL-023, R-MAL-041); the scanners are the rows of
         `GET /api/v1/system/scanners` (Q-MAL-110). The backlog is the scan controller's count of at most five minutes ago, with its time
-        (`backlogAt`, Q-MAL-136): `backlog.unchecked` counts the blobs that wait for their first verdict, `backlog.notCheckable` those
-        whose verdict is unscannable or failed and that no release passes. Read from PostgreSQL, so an answer shows a change another
+        (`backlogAt`, Q-MAL-136): `backlog.unchecked` counts the blobs that wait for their first verdict, or for
+        a check that knows a file's pickle name, `backlog.notCheckable` those whose verdict is unscannable or failed, for a file with
+        such a name included, and that no release passes. Read from PostgreSQL, so an answer shows a change another
         replica committed.
       x-quader-ci: provisioning
       x-quader-permission:
@@ -25440,7 +25441,8 @@ paths:
       summary: List the blobs the malware scan found or could not check
       description: |
         One page of blobs whose verdict is `infected`, `unscannable` or `failed`, newest find first, each with its verdict, its
-        release and the items that hold it (R-MAL-022, R-MAL-025). A holder of `content:metadata-read` sees every find; a caller
+        release and the items that hold it (R-MAL-022, R-MAL-025). Content the model check could not read under a pickle's name is
+        `unscannable` for the items with such a name, and the find names those alone (Q-MAL-11620). A holder of `content:metadata-read` sees every find; a caller
         with `read` on some repositories sees the items in those, and a blob only with them. A page may hold fewer finds than
         `limit` when the caller reads only some items of a repository; `nextCursor` is null only on the last page. A find lists at
         most 100 of its items and 100 of its repositories; `itemCount`, `repositoryCount` and `itemsTruncated` say how many the
@@ -25528,8 +25530,8 @@ paths:
       description: |
         Passes the blob through the gate in every repository that holds it, under the switch and without it, until the release is
         withdrawn; it survives rescans and the removal of the blob's items (R-MAL-021). For a false positive (`infected`) and for
-        content nothing could check (`unscannable`, `failed`): a `pending` or `clean` blob answers `409 nothing_to_release`, a
-        released one `409 already_released`. Needs the capability `vulnerabilities:triage` together with `content:metadata-read`
+        content nothing could check (`unscannable`, `failed`), also where it is so for a file with a pickle's name alone: any other
+        `pending` or `clean` blob answers `409 nothing_to_release`, a released one `409 already_released`. Needs the capability `vulnerabilities:triage` together with `content:metadata-read`
         (Q-MAL-21): the system roles `auditor` and `admin`. Records `malware.release.granted`.
       x-quader-permission:
         permission: vulnerabilities:triage

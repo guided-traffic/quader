@@ -12189,14 +12189,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 No end-to-end case: no client does anything different. With 25 formats the same, for every format's files come through the same hooks.
 
-## 739. What a verdict that is read by a file's name adds (SRF-NAMEDPENDING-1, 2026-12-31)
+## 739. What a verdict that is read by a file's name adds (SRF-NAMEDPENDING-1, SRF-NAMEELSEWHERE-1, 2026-12-31)
 
 Measured on the second development machine (`darwin/arm64`), the integration tests with their stack in Docker there [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/malware`, `internal/malware/gate` | one test of the reading, two rows more in the test of an unstored body | below 0.01 s | none | none measurable |
-| Integration, area `malware` | one test: a file under a pickle's name beside another name, a verdict in its day, a file no hook told of, a name that is gone when its check runs, a name that came while a check ran; no scanner | 5 s | thirteen files of under 20 bytes | the `integration` leg 5 s |
+| Unit, `internal/malware`, `internal/malware/gate` | one test of the reading, two rows more in the tests of an unstored body and of the combination | below 0.01 s | none | none measurable |
+| Integration, area `malware` | one test: a file under a pickle's name beside another name, a verdict in its day, a file no hook told of, a name that is gone when its check runs, a name that came while a check ran, content no check could read; no scanner | 7 to 15 s, by the load | fifteen files of under 20 bytes | the `integration` leg some 9 s |
+| Integration, area `malware` | one test: what the check of a name alone ends in, for the files with the name and for the others, with the find and its release; the job and the fake `clamd` | 2 to 8 s, by the load | six files of under 40 bytes | the `integration` leg some 5 s |
+| Unit, `internal/formathost`, `internal/formats/huggingface` | two tests: a stored file checked under another name of its bytes, a xorb checked under two names of its bytes at the most | 0.1 s | files of a few dozen bytes, one listing of 3,000 names | none measurable |
+| Integration, area `postgres` | one kind of row more in the test of the plan of a change of the limits | below 0.1 s | 25 of its 5,000 rows | none measurable |
 
 No end-to-end case: a client sees the answers of the gate it sees today. With 25 formats the same, for the gate and the reading are one for
 every format.

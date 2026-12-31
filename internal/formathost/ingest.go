@@ -565,7 +565,7 @@ func (s itemStore) Stat(ctx context.Context, repo formats.RepoRef, p formats.Pat
 
 // Check implements [formats.ItemStore]: the three checks of R-SIG-069 decided for the item as for its download, which the malware gate
 // asks on a download alone, with their wait and their records, and nothing served or counted (Q-SIG-241). The system read asks none, as
-// at Serve.
+// at Serve. An item asked for under another path than it was read at is judged as a file of the same bytes there, by what its lookup read.
 func (s itemStore) Check(ctx context.Context, rq *formats.Request, it formats.Item) error {
 	if systemRead(rq) {
 		return nil
@@ -573,6 +573,9 @@ func (s itemStore) Check(ctx context.Context, rq *formats.Request, it formats.It
 	row, err := s.row(ctx, it)
 	if err != nil {
 		return err
+	}
+	if it.Ref.Path != row.Path {
+		row = row.Under(it.Ref.Path)
 	}
 	_, err = s.h.checks(ctx, rq, it.Ref.Repo, row, true)
 	return err

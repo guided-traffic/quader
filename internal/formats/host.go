@@ -378,6 +378,9 @@ type ItemStore interface {
 	// counts no download and records the refusal as a download's. A format whose client reads a
 	// document before the artifact, and shows that document's error text but not the artifact's,
 	// asks it where it serves the document (Ansible Galaxy's version document, Q-SIG-241).
+	// An item whose Ref.Path is set to another name of the same content, stored or not, is decided under that name: the malware
+	// gate reads a verdict by the file's name (malware-scanning.md R-MAL-002). A format that serves content for several names asks
+	// for those whose reading differs, two at the most (formats/huggingface.md R-HF-034). It reads no further item.
 	Check(ctx context.Context, rq *Request, it Item) error
 	// Open reads the content of an item through the verifying reader, whole.
 	Open(ctx context.Context, it Item) (io.ReadCloser, error)
