@@ -12236,3 +12236,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `repository` | three loops more in `TestR_REPO_011_WritersAndSavesOfARepositoryNeverWaitInACycle`, which runs for a fixed 2 s | none more | a few hundred rows | none |
 
 With 25 formats the same: the lock and the comparison know no format.
+
+## 743. What the replay of a claim that changed its kind or its reach adds (SRF-CLAIMREPLAYKIND-1, SRF-REPLAYOVERLAP-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `test/integration/backup` | `TestR_REPO_061_AManualClaimThatReplacedAnAutomaticOneIsManualAgain`: two entries | 0.4 s | a few hundred bytes | the backup leg 0.4 s |
+| Integration, `test/integration/backup` | two repositories more in `TestR_REPO_061_AnOverlappingManualClaimDisablesItsRepository` | none measurable | two entries | none measurable |
+
+With 25 formats the same: a claim's entry is read before a format is asked.

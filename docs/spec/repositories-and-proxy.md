@@ -1054,16 +1054,18 @@ The detail names the parts and, for a suspension, prints the entry, so an admini
 **Replay of `repository.claims_changed`**, on the local repository of the entry's ID (a repository of another class or of a
 format without claims is `subject unknown`), for each added claim:
 
-- the restored repository holds the pattern with the journaled scope, or with `global` for a journaled `members`: nothing;
-- it holds the pattern with `members` and the entry says `global`: the scope is widened to `global`;
+- the restored repository holds the pattern with the journaled scope, or with `global` for a journaled `members`, and the claim is manual
+  or the entry is an automatic one's: nothing;
+- it holds the pattern as a manual claim with `members` and the entry says `global`: the scope is widened to `global`;
+- it holds the pattern as an automatic claim and the entry is of a manual one: the claim is a manual one from then on, with the
+  entry's scope, and its reservation applies;
 - an auto claim (`source: auto`) is one exact name of scope `members`, else the entry is skipped as malformed; it is created as a
   first publish creates it, unless a manual claim of the repository covers the name, or a claim of another repository that is in effect
   together with it does (the name then keeps resolving from that repository). The first publish's own code decides, on the name
   ([Q-REPO-69030](#q-repo-69030--the-replay-of-a-claims-entry-asks-for-the-names-it-carries-and-decides-an-automatic-claim-as-a-first-publish-does));
-- a manual claim is created with its scope. When a claim of another repository that is in effect together with it overlaps the
-  pattern (either claim is `global`, or the two repositories are members of one virtual repository: the condition of
-  `claim_overlaps`), the claim is created and the claiming repository is disabled, because the claim could take names from the
-  other repository (Q-REPO-250).
+- a manual claim is created with its scope. When a claim created or widened here overlaps a claim of another repository that is in
+  effect together with it (either claim is `global`, or the two repositories are members of one virtual repository: the condition of
+  `claim_overlaps`), the claiming repository is disabled, because the claim could take names from the other repository (Q-REPO-250).
 
 The limits of the claims do not stop a replayed claim: a claim only narrows, and a dropped one leaves a name unclaimed. An entry that
 created a claim and leaves its repository above the limit of its manual or of its automatic claims is printed with a warning; one that
@@ -1071,7 +1073,8 @@ created none has none.
 
 An entry without its `added` member is skipped as malformed. A created claim has no creator, `claims_version` rises,
 and the change area `claims` is told. The outcome is `suspended` when the repository was disabled, `applied` when a claim was
-created or widened, and `already in effect` otherwise. The entries of one change are applied one by one, in any order: each only narrows.
+created, widened or made manual, and `already in effect` otherwise. The entries of one change are applied one by one, in any order:
+each only narrows.
 
 Acceptance criteria (project `web`: `npm-internal` local with `local.autoClaim: true`, `npmjs` remote of the public registry,
 `npm-all` virtual over both with `npm-internal` first; a Quader backup is taken at *t*, and each criterion restores it):
@@ -11458,7 +11461,7 @@ reads membership, not state), so the overlapping names answer 404 instead of mov
 first publish and is not created where another repository's claim covers the name. The limits of the claims do not stop a
 replayed claim: a claim only narrows, and a dropped one leaves a name unclaimed, the case dependency confusion uses. The entry of
 an auto claim carries exactly one claim, and a repository that ends above the limit is noted in the replay output.
-**Choice:** (a).
+**Choice:** (a). The same holds of a claim the replay widens to `global`.
 **Rationale:** the auto claim is the protection of every name published after the restore point; the disable is the one state in
 which an overlapping claim takes nothing and lets nothing through. The development agent would revisit this if the journal
 volume of first publishes became a cost.

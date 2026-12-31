@@ -816,9 +816,10 @@ func readClaims(o journal.Object) (e claimsEntry, id int64, why string) {
 }
 
 // claims replays repository.claims_changed on a local repository of a format with claims: each added claim is created, or
-// widened to global; an auto claim follows the rule of a first publish; a manual claim that overlaps a claim in effect
-// together with it is created and its repository disabled (Q-REPO-250). The limits of the claims do not stop a replayed
-// claim: a claim only narrows, and a dropped one would leave a name unclaimed. A repository left above one is noted.
+// widened to global; an auto claim follows the rule of a first publish; a manual claim takes the place of an automatic one, and
+// one created or widened here that overlaps a claim in effect together with it disables its repository (Q-REPO-250). The limits
+// of the claims do not stop a replayed claim: a claim only narrows, and a dropped one would leave a name unclaimed. A repository
+// left above one is noted.
 func (r *replayer) claims() (journal.Result, error) {
 	e, id, why := readClaims(r.o)
 	if why != "" {
@@ -906,8 +907,8 @@ type claimReplay struct {
 	named  map[string]q.JournalClaimsNamedRow // by pattern
 	others []q.ListOtherClaimsRow
 	loaded bool
-	// changed says that a claim was created or widened, created that one was created; autoState is what the last automatic one was
-	// decided on.
+	// changed says that a claim was created, widened or made manual, created that there is one more claim of the entry's source;
+	// autoState is what the last automatic one was decided on.
 	changed, created bool
 	autoState        q.AutoClaimStateRow
 }
@@ -932,18 +933,23 @@ func (c *claimReplay) read(added []ClaimPattern, reserved []journalOwners) error
 	return nil
 }
 
+// one brings back a claim the entry adds. A claim the repository holds with the scope or a wider one stays; a manual one of a wider scope
+// is widened. A manual entry makes an automatic claim of its pattern manual with its own scope, as the write that made the entry did
+// (UpsertManualClaims, Q-REPO-106), so that the entry's reservations apply; an automatic claim is of scope members, so none is narrowed.
+// A claim that was created or widened takes names it did not take before and is checked for overlaps (checkOverlap); one that only
+// changed its source takes none.
 func (c *claimReplay) one(pat ClaimPattern, scope string) error {
 	r, pattern := c.r, pat.String()
 	held, ok := c.named[pattern]
 	switch {
-	case ok && (held.Scope == scope || held.Scope == ScopeGlobal):
+	case ok && (held.Scope == scope || held.Scope == ScopeGlobal) && (held.Source == SourceManual || c.source == SourceAuto):
 		return nil
-	case ok:
-		n, err := r.qs.JournalWidenClaim(r.ctx, q.JournalWidenClaimParams{RepoID: r.id, Pattern: pattern})
-		held.Scope = ScopeGlobal
-		c.named[pattern] = held
-		c.changed = c.changed || n > 0
-		return err
+	case ok && held.Source == SourceManual:
+		if _, err := r.qs.JournalWidenClaim(r.ctx, q.JournalWidenClaimParams{RepoID: r.id, Pattern: pattern}); err != nil {
+			return err
+		}
+		held.Scope, c.named[pattern], c.changed = ScopeGlobal, held, true
+		return c.checkOverlap(pattern, ScopeGlobal)
 	case c.source == SourceAuto:
 		return c.auto(pat)
 	}
@@ -951,6 +957,9 @@ func (c *claimReplay) one(pat ClaimPattern, scope string) error {
 		return err
 	}
 	c.create(q.JournalClaimsNamedRow{Pattern: pattern, Source: SourceManual, Scope: scope})
+	if ok && held.Scope == scope {
+		return nil
+	}
 	return c.checkOverlap(pattern, scope)
 }
 
@@ -978,7 +987,7 @@ func (c *claimReplay) auto(pat ClaimPattern) error {
 	return nil
 }
 
-// create records a claim the entry created.
+// create records a claim the entry created or made manual.
 func (c *claimReplay) create(row q.JournalClaimsNamedRow) {
 	c.named[row.Pattern] = row
 	c.changed, c.created = true, true
@@ -1008,10 +1017,10 @@ func (c *claimReplay) loadOthers() error {
 	return err
 }
 
-// checkOverlap disables the repository when the manual claim overlaps a claim of another repository that is in effect
-// together with it: either of the two is global, or the repositories are members of one virtual repository (the condition of
-// claim_overlaps). The claim stays; a claim of a disabled repository stays in effect, so the overlapping names answer 404
-// instead of moving to it (Q-REPO-250).
+// checkOverlap disables the repository when a manual claim created or widened here overlaps a claim of another repository that is
+// in effect together with it: either of the two is global, or the repositories are members of one virtual repository (the
+// condition of claim_overlaps). The claim stays; a claim of a disabled repository stays in effect, so the overlapping names answer
+// 404 instead of moving to it (Q-REPO-250).
 func (c *claimReplay) checkOverlap(pattern, scope string) error {
 	if err := c.loadOthers(); err != nil {
 		return err

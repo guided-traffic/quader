@@ -733,36 +733,89 @@ func TestR_HA_054_AReplayBringsAPatternBackAsItWasWritten(t *testing.T) {
 	}
 }
 
-// TestR_REPO_061_AnOverlappingManualClaimDisablesItsRepository: a manual claim created after t is created in the restored
-// database; when it overlaps a claim of another repository that is in effect together with it, its repository is disabled
+// TestR_REPO_061_AManualClaimThatReplacedAnAutomaticOneIsManualAgain: the entry of a manual claim turns the automatic claim of its pattern
+// into a manual one with the entry's scope, and its reservation applies. With its scope unchanged the claim takes no name it had
+// not before, so another repository's claim that overlaps it disables nothing. Two entries of a few hundred bytes.
+func TestR_REPO_061_AManualClaimThatReplacedAnAutomaticOneIsManualAgain(t *testing.T) {
+	w := newNarrowWorld(t)
+	w.create("local", "internal", "npm", "")
+	w.create("local", "other", "npm", `"local":{"autoClaim":false}`)
+	w.create("virtual", "all", "npm", `"virtual":{"members":["internal","other"]}`)
+	w.src.exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope)
+		SELECT id, unnest(ARRAY['acme-lib', 'late-lib']), 'auto', 'members' FROM repositories WHERE key = 'internal'`)
+	w.claims("other", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "acme-*"}}})
+	owner := seedUser(w.src, "owner")
+	w.snapshot()
+	store := newMemStore()
+	entry := func(pattern, scope string, reserved ...map[string]any) string {
+		return forged(t, store, "repository.claims_changed", map[string]any{
+			"repositoryId": fmt.Sprint(w.src.repoID("internal")), "key": "web/internal", "source": "manual",
+			"added": []map[string]string{{"pattern": pattern, "scope": scope}}, "reserved": reserved,
+		})
+	}
+	same := entry("acme-lib", "members", map[string]any{"pattern": "acme-lib", "owners": []map[string]string{{"principalId": owner, "display": "owner"}}})
+	wider := entry("late-lib", "global")
+	w.src.close()
+
+	rst := w.tw.open(w.tw.restored)
+	sum, _ := rst.replay(store, w.tw.copied, rst.changes)
+	for name, id := range map[string]string{"the scope of the automatic claim": same, "a wider scope": wider} {
+		if got := outcomeOf(t, sum, id); got != journal.Applied {
+			t.Errorf("a manual claim with %s: %s, want applied", name, got)
+		}
+	}
+	if list := rst.claimList("internal"); list != "acme-lib:members:manual,late-lib:global:manual" {
+		t.Errorf("claims = %s", list)
+	}
+	if got := rst.text(`SELECT COALESCE(string_agg(c.pattern || ':' || o.principal_id::text, ','), '') FROM namespace_claims c
+		JOIN namespace_claim_owners o USING (repo_id, pattern) WHERE c.reserved`); got != "acme-lib:"+owner {
+		t.Errorf("reservations = %q, want acme-lib of %s", got, owner)
+	}
+	if rst.disabledRepo("internal") {
+		t.Error("the repository was disabled for a claim that kept its scope")
+	}
+	secondPass(t, rst, store, w.tw.copied, 2)
+}
+
+// TestR_REPO_061_AnOverlappingManualClaimDisablesItsRepository: a manual claim created or widened after t is created or widened in the
+// restored database; when it overlaps a claim of another repository that is in effect together with it, its repository is disabled
 // (Q-REPO-250).
 func TestR_REPO_061_AnOverlappingManualClaimDisablesItsRepository(t *testing.T) {
 	w := newNarrowWorld(t)
-	for _, k := range []string{"team-a", "team-b", "solo", "elsewhere"} {
+	for _, k := range []string{"team-a", "team-b", "solo", "elsewhere", "widened", "widened-alone"} {
 		w.create("local", k, "npm", `"local":{"autoClaim":false}`)
 	}
 	w.create("virtual", "all", "npm", `"virtual":{"members":["team-a","team-b"]}`)
 	w.claims("team-b", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@acme/*"}}})
 	w.claims("elsewhere", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@wide/*", Scope: "global"}}})
+	w.claims("widened", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@acme/late"}}}) // shares no virtual repository with team-b
+	w.claims("widened-alone", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@alone/*"}}})
 	w.snapshot()
 	w.claims("team-a", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@acme/lib"}}})                                        // shares a virtual repository
 	w.claims("solo", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@wide/lib"}}})                                          // a global claim of another repository overlaps
 	w.claims("elsewhere", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@wide/*", Scope: "global"}, {Pattern: "@own/*"}}}) // no overlap
-	store := w.ship(3)
+	w.claims("widened", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@acme/late", Scope: "global"}}})                     // overlaps a claim of team-b once it is global
+	w.claims("widened-alone", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@alone/*", Scope: "global"}}})                 // overlaps nothing
+	store := w.ship(5)
 	w.src.close()
 
 	rst := w.tw.open(w.tw.restored)
 	sum, _ := rst.replay(store, w.tw.copied, rst.changes)
 	got := outcomes(sum)
-	for key, want := range map[string]journal.Outcome{"team-a": journal.Suspended, "solo": journal.Suspended, "elsewhere": journal.Applied} {
+	for key, want := range map[string]journal.Outcome{
+		"team-a": journal.Suspended, "solo": journal.Suspended, "elsewhere": journal.Applied, "widened": journal.Suspended, "widened-alone": journal.Applied,
+	} {
 		if o := got["repository.claims_changed web/"+key]; !slices.Equal(o, []journal.Outcome{want}) {
 			t.Errorf("%s: %v, want %s", key, o, want)
 		}
 	}
-	for key, want := range map[string]bool{"team-a": true, "solo": true, "elsewhere": false} {
+	for key, want := range map[string]bool{"team-a": true, "solo": true, "elsewhere": false, "widened": true, "widened-alone": false} {
 		if rst.disabledRepo(key) != want {
 			t.Errorf("%s: disabled = %v, want %v", key, rst.disabledRepo(key), want)
 		}
+	}
+	if got := rst.claimList("widened"); got != "@acme/late:global:manual" {
+		t.Errorf("claims of widened = %s: the claim of a suspended repository is widened", got)
 	}
 	if rst.claimList("team-a") != "@acme/lib:members:manual" || rst.claimList("elsewhere") != "@own/*:members:manual,@wide/*:global:manual" {
 		t.Errorf("claims: team-a %s, elsewhere %s: the claim of a suspended repository is created", rst.claimList("team-a"), rst.claimList("elsewhere"))
@@ -789,7 +842,7 @@ func TestR_REPO_061_AnOverlappingManualClaimDisablesItsRepository(t *testing.T) 
 			}
 		}
 	})
-	secondPass(t, rst, store, w.tw.copied, 3)
+	secondPass(t, rst, store, w.tw.copied, 5)
 }
 
 // failingHook fails the update after the audit events were recorded in its transaction.
