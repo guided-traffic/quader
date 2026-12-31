@@ -27889,7 +27889,8 @@ export interface components {
         };
         /**
          * @description A trust anchor (R-SIG-015). It carries the member of its kind; its material is public data. In the installation's anchors of
-         *     a project's list the material, the note, the creator and the number of signatures are left out, and suspendedAt is null.
+         *     a project's list the material but a Sigstore identity's issuer, identity and trust root, the note, the creator and the number of
+         *     signatures are left out, and suspendedAt is null.
          */
         SignatureAnchor: {
             /** Format: int64 */
@@ -27938,7 +27939,7 @@ export interface components {
             projectAnchors: boolean;
             /** @description The project's own anchors. */
             items: components["schemas"]["SignatureAnchor"][];
-            /** @description The installation's anchors that apply in the project's scope ("Also trusted in this project"), without material, note, creator and number of signatures. */
+            /** @description The installation's anchors that apply in the project's scope ("Also trusted in this project"), without note, creator, number of signatures and mark of a restore, and without material but a Sigstore identity's issuer, identity and trust root. */
             installation: components["schemas"]["SignatureAnchor"][];
         };
         NewSignatureAnchor: {

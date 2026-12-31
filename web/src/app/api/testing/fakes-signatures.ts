@@ -408,8 +408,14 @@ export class FakeSignaturesApi extends SignaturesApi {
     return {
       projectAnchors: this.current.projectAnchors,
       items: structuredClone(this.projectList[project] ?? []),
-      // The reduced form of R-SIG-037: without the note, the creator, the number of signatures and the mark of a restore.
-      installation: this.anchorList.filter((a) => a.applied).map((a) => structuredClone({ ...a, note: null, createdBy: null, signatures: null, suspendedAt: null })),
+      // The reduced form of R-SIG-037: without the note, the creator, the number of signatures and the mark of a restore, and of the material
+      // a Sigstore identity without its own root's document alone.
+      installation: this.anchorList
+        .filter((a) => a.applied)
+        .map((a) => {
+          const sigstore = a.sigstore && { ...a.sigstore, trustedRoot: undefined };
+          return structuredClone({ ...a, ca: undefined, openpgp: undefined, publicKey: undefined, sigstore, note: null, createdBy: null, signatures: null, suspendedAt: null });
+        }),
     };
   }
 

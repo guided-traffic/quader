@@ -282,7 +282,8 @@ What the handlers decide and what they leave to the store:
   revision as the version (`*` is 0, no check). `409 anchor_managed`, `403 project_anchors_disabled`, `409 anchor_exists`, `409 anchor_limit_reached` (32 per project),
   `409 block_exists` and `412` are the store's errors, passed through. The Owner's DELETE of a project anchor is refused in the handler
   while the switch is off (`ownerWhileSwitchOn`), because the store removes a project anchor for an administrator whatever it says.
-- **A project's list** carries the switch and, in `installation`, the installation's applied anchors without material, note and creator,
+- **A project's list** carries the switch and, in `installation`, the installation's applied anchors without note, creator, number of
+  signatures and mark of a restore, and without material but a Sigstore identity's issuer, identity and trust root (never `trustedRoot`),
   because the project's members read the page without `settings:read` (R-SIG-037).
 - **The original** is an attachment with `nosniff` and `Content-Security-Policy: sandbox; default-src 'none'`: its media type is the
   format's and so the uploader's.

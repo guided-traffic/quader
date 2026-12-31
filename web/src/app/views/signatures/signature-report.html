@@ -12,10 +12,13 @@
       @if (blockedBy(); as block) {
         <!-- The badge falls because an administrator blocked the signer, whatever anchor knows it (R-SIG-020): the block decides. -->
         <span data-testid="signature-blocked-sentence"
-          ><ng-container i18n="@@sig.sentence.blocked"
+          >@if (block.matches) {<ng-container i18n="@@sig.sentence.blocked"
             >The signature matches the content, but an administrator blocked its signer on
             <time [attr.datetime]="block.createdAt">{{ block.createdAt | time: 'date' }}</time>:</ng-container
-          >&ngsp;<span translate="no">{{ block.reason }}</span></span
+          >&ngsp;} @else {<ng-container i18n="@@sig.sentence.blocked-unchecked"
+            >An administrator blocked the signer of this signature on
+            <time [attr.datetime]="block.createdAt">{{ block.createdAt | time: 'date' }}</time>:</ng-container
+          >&ngsp;}<span translate="no">{{ block.reason }}</span></span
         >
       } @else {
         <span>{{ sentence() }}</span>

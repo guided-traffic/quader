@@ -147,11 +147,17 @@ export class SignatureReport {
     return r.state === 'unsupported' ? unsupportedWords(r.signatures) : null;
   });
   protected readonly sentence = computed(() => this.refined()?.sentence ?? signatureStateSentence(this.report().state, this.report().untrustedReason));
-  /** The block of an untrusted badge whose reason is a blocked signer: its sentence names the block's date and reason (R-SIG-020). */
+  /**
+   * The block of an untrusted badge whose reason is a blocked signer: its sentence names the block's date and reason (R-SIG-020), and that
+   * the signature matches the content only where a key checked it (`matches`, R-SIG-035). A checked signature's block goes first.
+   */
   protected readonly blockedBy = computed(() => {
     const r = this.report();
     if (r.untrustedReason !== 'signer_blocked') return null;
-    return r.signatures.find((e) => (e.role === 'publisher' || e.role === 'provenance') && e.trust?.block)?.trust?.block ?? null;
+    const blocked = r.signatures.filter((e) => (e.role === 'publisher' || e.role === 'provenance') && e.trust?.block);
+    const checked = blocked.find((e) => e.state === 'valid');
+    const block = (checked ?? blocked[0])?.trust?.block;
+    return block ? { ...block, matches: checked !== undefined } : null;
   });
   protected readonly stateWord = computed(() => this.refined()?.word ?? signatureStateWord(this.report().state, this.report().untrustedReason));
 

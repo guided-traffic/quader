@@ -5661,7 +5661,7 @@ async function openTechnical(page: Page): Promise<void> {
 /**
  * The tab **Signatures** of the versions of one package in every state (R-SIG-009, R-SIG-035): Verified · public with npm's registry
  * signature and a provenance, its technical details opened, Verified · internal, a blocked signer, an invalid provenance, one that
- * waits and none.
+ * waits and none; the blocked signer again with a signature no key has checked (Q-SIG-66870), answered in the browser.
  */
 async function* signatureVersions(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="signature-entry"]').first()).toBeVisible();
@@ -5683,6 +5683,15 @@ async function* signatureVersions(page: Page): AsyncGenerator<string> {
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'issued';
   await page.unroute(report);
+  const blocked = `**/api/v1/packages/*/versions/${signedVersions.blocked}/signatures`;
+  await page.goto(`${ver(P, manyVersionsPackage, signedVersions.blocked)}?tab=signatures`);
+  await reloadWith<'SignatureVersionReport'>(page, blocked, (b) => ({
+    ...b,
+    repositories: b.repositories.map((r) => ({ ...r, signatures: r.signatures.map((e) => (e.trust?.block ? { ...e, state: 'no_key' as const } : e)) })),
+  }));
+  await expect(page.locator('main [data-testid="signature-blocked-sentence"]')).toBeVisible();
+  yield 'blocked-unchecked';
+  await page.unroute(blocked);
 }
 
 /** A signature whose check failed (R-SIG-009): the tab **Signatures**, then its file. The seed's waiting signature is changed in the browser. */

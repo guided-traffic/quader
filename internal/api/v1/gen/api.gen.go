@@ -27545,7 +27545,7 @@ type ProjectRole string
 
 // ProjectSignatureAnchorList defines model for ProjectSignatureAnchorList.
 type ProjectSignatureAnchorList struct {
-	// Installation The installation's anchors that apply in the project's scope ("Also trusted in this project"), without material, note, creator and number of signatures.
+	// Installation The installation's anchors that apply in the project's scope ("Also trusted in this project"), without note, creator, number of signatures and mark of a restore, and without material but a Sigstore identity's issuer, identity and trust root.
 	Installation []SignatureAnchor `json:"installation"`
 
 	// Items The project's own anchors.
@@ -30375,7 +30375,8 @@ type SessionList struct {
 }
 
 // SignatureAnchor A trust anchor (R-SIG-015). It carries the member of its kind; its material is public data. In the installation's anchors of
-// a project's list the material, the note, the creator and the number of signatures are left out, and suspendedAt is null.
+// a project's list the material but a Sigstore identity's issuer, identity and trust root, the note, the creator and the number of
+// signatures are left out, and suspendedAt is null.
 type SignatureAnchor struct {
 	// Applied False for a switched-off anchor and for a project anchor while project anchors are switched off.
 	Applied bool `json:"applied"`

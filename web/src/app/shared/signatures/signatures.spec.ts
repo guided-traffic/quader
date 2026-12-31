@@ -285,6 +285,23 @@ describe('The details of the signatures (R-SIG-035)', () => {
     expect(text(after.querySelector('.sig-sentence')!)).toBe('An administrator blocked this signer.');
   });
 
+  it('R-SIG-020 R-SIG-035 a blocked signature says that it matches the content only where a key checked it', async () => {
+    const trust = { state: 'blocked' as const, anchors: [], computedAt: '2026-11-21T09:31:00Z', stale: false };
+    const block = (id: number, reason: string) => ({ id, kind: 'fingerprint' as const, reason, createdAt: '2026-11-21T09:30:00Z' });
+    const unmatched = sigstoreEntry({ id: 21, state: 'no_key', trust: { ...trust, block: block(3, 'The key was copied.') } });
+    const alone = await report(repositoryReport({ state: 'untrusted', untrustedReason: 'signer_blocked', signatures: [unmatched] }));
+    const state = text(alone.querySelector('[data-testid="signature-state"]')!);
+    expect(state).toContain('An administrator blocked the signer of this signature on 21.11.2026 (Sat.): The key was copied.');
+    expect(state).not.toContain('matches the content');
+    await expectAccessible(alone);
+    // Beside a blocked signature a key checked, that one's block and its match are named, whichever stands first.
+    const matched = sigstoreEntry({ id: 22, trust: { ...trust, block: block(4, 'The account was taken over.') } });
+    const both = await report(repositoryReport({ state: 'untrusted', untrustedReason: 'signer_blocked', signatures: [unmatched, matched] }));
+    expect(text(both.querySelector('[data-testid="signature-blocked-sentence"]')!)).toBe(
+      'The signature matches the content, but an administrator blocked its signer on 21.11.2026 (Sat.): The account was taken over.',
+    );
+  });
+
   it('R-SIG-007 a signature past the end date its signer set reads expired, whichever anchor knows its signer', async () => {
     const block = { id: 3, kind: 'fingerprint' as const, reason: 'The key was copied.', createdAt: '2026-11-21T09:30:00Z' };
     const trust = { anchors: [{ id: 7, title: 'Company CA', scope: 'installation' as const }], computedAt: '2026-11-21T09:31:00Z', stale: false };

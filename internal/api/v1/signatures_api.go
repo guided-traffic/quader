@@ -159,9 +159,9 @@ type anchorMaterial struct {
 	Sigstore  *gen.SignatureAnchorSigstore  `json:"sigstore,omitempty"`
 }
 
-// signatureAnchorRep renders an anchor. full false leaves out the material, the note, the creator, the mark of a restore and the number of signatures it knows,
-// which is counted over the whole installation: the installation's anchors as a project's page lists them (R-SIG-037), which the
-// project's members read without settings:read.
+// signatureAnchorRep renders an anchor. full false leaves out the note, the creator, the mark of a restore, the number of signatures it
+// knows, which is counted over the whole installation, and the material but a Sigstore identity without its own root's document: the
+// installation's anchors as a project's page lists them (R-SIG-037), which the project's members read without settings:read.
 func signatureAnchorRep(a signatures.AnchorRecord, full bool) gen.SignatureAnchor {
 	out := gen.SignatureAnchor{
 		Id: a.ID, Scope: gen.SignatureAnchorScope(a.Scope), Project: optionalText(a.ProjectKey), Key: a.Key, Title: a.Title,
@@ -173,17 +173,22 @@ func signatureAnchorRep(a signatures.AnchorRecord, full bool) gen.SignatureAncho
 			Kind: f.Kind, Value: f.Value, Subject: optionalText(f.Subject), NotAfter: optionalTime(f.NotAfter),
 		})
 	}
+	var m anchorMaterial
+	// The store answers the material it validated on save; a document that does not decode is shown without it rather than failing
+	// the list of every anchor.
+	if len(a.Material) > 0 && json.Unmarshal(a.Material, &m) != nil {
+		m = anchorMaterial{}
+	}
 	if !full {
+		if m.Sigstore != nil {
+			m.Sigstore.TrustedRoot = nil
+		}
+		out.Sigstore = m.Sigstore
 		return out
 	}
 	out.Note, out.CreatedBy, out.Signatures = optionalText(a.Note), optionalText(a.CreatedBy), &a.Signatures
 	out.SuspendedAt = optionalTime(a.SuspendedAt)
-	var m anchorMaterial
-	// The store answers the material it validated on save; a document that does not decode is shown without it rather than failing
-	// the list of every anchor.
-	if len(a.Material) > 0 && json.Unmarshal(a.Material, &m) == nil {
-		out.Ca, out.Openpgp, out.PublicKey, out.Sigstore = m.CA, m.OpenPGP, m.PublicKey, m.Sigstore
-	}
+	out.Ca, out.Openpgp, out.PublicKey, out.Sigstore = m.CA, m.OpenPGP, m.PublicKey, m.Sigstore
 	return out
 }
 

@@ -66772,7 +66772,7 @@
         <note category="location">src/app/views/packages/package-readme.ts:221</note>
         <note category="location">src/app/views/packages/package-version-view.html:171,173</note>
         <note category="location">src/app/views/packages/version-facts.ts:144,146</note>
-        <note category="location">src/app/views/signatures/signature-report.html:127,129</note>
+        <note category="location">src/app/views/signatures/signature-report.html:130,132</note>
       </notes>
       <segment>
         <source>(opens another site)</source>
@@ -123763,8 +123763,8 @@
       <notes>
         <note category="location">src/app/views/packages/vsx-extension.ts:70,71</note>
         <note category="location">src/app/views/packages/vsx-extension.ts:75,76</note>
-        <note category="location">src/app/views/signatures/signature-report.html:34,36</note>
-        <note category="location">src/app/views/signatures/signature-report.html:420,421</note>
+        <note category="location">src/app/views/signatures/signature-report.html:37,39</note>
+        <note category="location">src/app/views/signatures/signature-report.html:423,424</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -125510,9 +125510,18 @@
         <target>Die Signatur passt zum Inhalt, aber ein Administrator hat ihren Signierer am <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;block.createdAt&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ block.createdAt | time: &apos;date&apos; }}"/></pc> gesperrt:</target>
       </segment>
     </unit>
+    <unit id="sig.sentence.blocked-unchecked">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-report.html:19,21</note>
+      </notes>
+      <segment>
+        <source>An administrator blocked the signer of this signature on <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;block.createdAt&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ block.createdAt | time: &apos;date&apos; }}"/></pc>:</source>
+        <target>Ein Administrator hat den Signierer dieser Signatur am <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;block.createdAt&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ block.createdAt | time: &apos;date&apos; }}"/></pc> gesperrt:</target>
+      </segment>
+    </unit>
     <unit id="sig.stale">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:29,32</note>
+        <note category="location">src/app/views/signatures/signature-report.html:32,35</note>
       </notes>
       <segment>
         <source>Trust is being recomputed after a change of trust anchors; the badge may still change.</source>
@@ -125521,7 +125530,7 @@
     </unit>
     <unit id="sig.origin.protected">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:43,44</note>
+        <note category="location">src/app/views/signatures/signature-report.html:46,47</note>
       </notes>
       <segment>
         <source>protected ref</source>
@@ -125530,7 +125539,7 @@
     </unit>
     <unit id="sig.origin.unprotected">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:45,47</note>
+        <note category="location">src/app/views/signatures/signature-report.html:48,50</note>
       </notes>
       <segment>
         <source>ref not protected</source>
@@ -125539,7 +125548,7 @@
     </unit>
     <unit id="sig.origin.job">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:48</note>
+        <note category="location">src/app/views/signatures/signature-report.html:51</note>
       </notes>
       <segment>
         <source>job</source>
@@ -125548,7 +125557,7 @@
     </unit>
     <unit id="sig.origin.commit">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:52</note>
+        <note category="location">src/app/views/signatures/signature-report.html:55</note>
       </notes>
       <segment>
         <source>commit</source>
@@ -125557,7 +125566,7 @@
     </unit>
     <unit id="sig.covering.terraform">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:71,73</note>
+        <note category="location">src/app/views/signatures/signature-report.html:74,76</note>
       </notes>
       <segment>
         <source>Checksum files signed by the upstream that name this provider</source>
@@ -125566,7 +125575,7 @@
     </unit>
     <unit id="sig.covering">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:73,75</note>
+        <note category="location">src/app/views/signatures/signature-report.html:76,78</note>
       </notes>
       <segment>
         <source>Releases whose signed index names this package</source>
@@ -125575,7 +125584,7 @@
     </unit>
     <unit id="sig.blocked">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:112</note>
+        <note category="location">src/app/views/signatures/signature-report.html:115</note>
       </notes>
       <segment>
         <source>Blocked by an administrator on <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;block.createdAt&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ block.createdAt | time: &apos;date&apos; }}"/></pc>:</source>
@@ -125584,7 +125593,7 @@
     </unit>
     <unit id="sig.fact.published-from">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:122,123</note>
+        <note category="location">src/app/views/signatures/signature-report.html:125,126</note>
       </notes>
       <segment>
         <source>Published from</source>
@@ -125593,7 +125602,7 @@
     </unit>
     <unit id="sig.fact.signer">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:135,136</note>
+        <note category="location">src/app/views/signatures/signature-report.html:138,139</note>
       </notes>
       <segment>
         <source>Signer</source>
@@ -125602,8 +125611,8 @@
     </unit>
     <unit id="sig.fact.identity">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:140,141</note>
-        <note category="location">src/app/views/signatures/signature-report.html:232,233</note>
+        <note category="location">src/app/views/signatures/signature-report.html:143,144</note>
+        <note category="location">src/app/views/signatures/signature-report.html:235,236</note>
       </notes>
       <segment>
         <source>Identity</source>
@@ -125612,8 +125621,8 @@
     </unit>
     <unit id="sig.fact.issuer">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:144,145</note>
-        <note category="location">src/app/views/signatures/signature-report.html:236,237</note>
+        <note category="location">src/app/views/signatures/signature-report.html:147,148</note>
+        <note category="location">src/app/views/signatures/signature-report.html:239,240</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -125622,9 +125631,9 @@
     </unit>
     <unit id="sig.receipt.identity">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:156,157</note>
-        <note category="location">src/app/views/signatures/signature-report.html:285,287</note>
-        <note category="location">src/app/views/signatures/signature-report.html:453,455</note>
+        <note category="location">src/app/views/signatures/signature-report.html:159,160</note>
+        <note category="location">src/app/views/signatures/signature-report.html:288,290</note>
+        <note category="location">src/app/views/signatures/signature-report.html:456,458</note>
       </notes>
       <segment>
         <source>Signing identity</source>
@@ -125633,7 +125642,7 @@
     </unit>
     <unit id="sig.fact.key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:163</note>
+        <note category="location">src/app/views/signatures/signature-report.html:166</note>
       </notes>
       <segment>
         <source>Key</source>
@@ -125642,7 +125651,7 @@
     </unit>
     <unit id="sig.fact.signed">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:165,167</note>
+        <note category="location">src/app/views/signatures/signature-report.html:168,170</note>
       </notes>
       <segment>
         <source>Signed</source>
@@ -125651,7 +125660,7 @@
     </unit>
     <unit id="sig.fact.expiry">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:171,172</note>
+        <note category="location">src/app/views/signatures/signature-report.html:174,175</note>
       </notes>
       <segment>
         <source>Valid until</source>
@@ -125660,7 +125669,7 @@
     </unit>
     <unit id="sig.fact.expiry-by">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:172,174</note>
+        <note category="location">src/app/views/signatures/signature-report.html:175,177</note>
       </notes>
       <segment>
         <source>· set by the signer</source>
@@ -125669,7 +125678,7 @@
     </unit>
     <unit id="sig.fact.certificate">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:175,176</note>
+        <note category="location">src/app/views/signatures/signature-report.html:178,179</note>
       </notes>
       <segment>
         <source>Certificate</source>
@@ -125678,7 +125687,7 @@
     </unit>
     <unit id="sig.fact.anchor">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:179,181</note>
+        <note category="location">src/app/views/signatures/signature-report.html:182,184</note>
       </notes>
       <segment>
         <source>Trust anchor</source>
@@ -125687,7 +125696,7 @@
     </unit>
     <unit id="sig.fact.no-anchor">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:189,191</note>
+        <note category="location">src/app/views/signatures/signature-report.html:192,194</note>
       </notes>
       <segment>
         <source>None knows this signer</source>
@@ -125696,8 +125705,8 @@
     </unit>
     <unit id="sig.fact.ci">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:196,198</note>
-        <note category="location">src/app/views/signatures/signature-report.html:246,247</note>
+        <note category="location">src/app/views/signatures/signature-report.html:199,201</note>
+        <note category="location">src/app/views/signatures/signature-report.html:249,250</note>
       </notes>
       <segment>
         <source>CI job</source>
@@ -125706,8 +125715,8 @@
     </unit>
     <unit id="sig.fact.platform">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:206,207</note>
-        <note category="location">src/app/views/signatures/signature-report.html:398,399</note>
+        <note category="location">src/app/views/signatures/signature-report.html:209,210</note>
+        <note category="location">src/app/views/signatures/signature-report.html:401,402</note>
       </notes>
       <segment>
         <source>Platform</source>
@@ -125716,8 +125725,8 @@
     </unit>
     <unit id="sig.fact.file">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:211,212</note>
-        <note category="location">src/app/views/signatures/signature-report.html:402,403</note>
+        <note category="location">src/app/views/signatures/signature-report.html:214,215</note>
+        <note category="location">src/app/views/signatures/signature-report.html:405,406</note>
       </notes>
       <segment>
         <source>File</source>
@@ -125726,8 +125735,8 @@
     </unit>
     <unit id="sig.fact.repository">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:215,216</note>
-        <note category="location">src/app/views/signatures/signature-report.html:406,407</note>
+        <note category="location">src/app/views/signatures/signature-report.html:218,219</note>
+        <note category="location">src/app/views/signatures/signature-report.html:409,410</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -125736,8 +125745,8 @@
     </unit>
     <unit id="sig.download">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:220,222</note>
-        <note category="location">src/app/views/signatures/signature-report.html:489,491</note>
+        <note category="location">src/app/views/signatures/signature-report.html:223,225</note>
+        <note category="location">src/app/views/signatures/signature-report.html:492,494</note>
       </notes>
       <segment>
         <source>Download original</source>
@@ -125746,7 +125755,7 @@
     </unit>
     <unit id="sig.tech.note">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:226,227</note>
+        <note category="location">src/app/views/signatures/signature-report.html:229,230</note>
       </notes>
       <segment>
         <source>Verifier&apos;s note</source>
@@ -125755,7 +125764,7 @@
     </unit>
     <unit id="sig.tech.statement">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:254,255</note>
+        <note category="location">src/app/views/signatures/signature-report.html:257,258</note>
       </notes>
       <segment>
         <source>Publisher statement</source>
@@ -125764,7 +125773,7 @@
     </unit>
     <unit id="sig.tech.subject">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:264,266</note>
+        <note category="location">src/app/views/signatures/signature-report.html:267,269</note>
       </notes>
       <segment>
         <source>Statement subject</source>
@@ -125773,7 +125782,7 @@
     </unit>
     <unit id="sig.tech.key-ids">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:273,275</note>
+        <note category="location">src/app/views/signatures/signature-report.html:276,278</note>
       </notes>
       <segment>
         <source>Key identifiers</source>
@@ -125782,7 +125791,7 @@
     </unit>
     <unit id="sig.tech.algorithm">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:281,282</note>
+        <note category="location">src/app/views/signatures/signature-report.html:284,285</note>
       </notes>
       <segment>
         <source>Algorithm</source>
@@ -125791,7 +125800,7 @@
     </unit>
     <unit id="sig.tech.serial">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:292,293</note>
+        <note category="location">src/app/views/signatures/signature-report.html:295,296</note>
       </notes>
       <segment>
         <source>Serial</source>
@@ -125800,7 +125809,7 @@
     </unit>
     <unit id="sig.tech.chain">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:296,298</note>
+        <note category="location">src/app/views/signatures/signature-report.html:299,301</note>
       </notes>
       <segment>
         <source>Chain</source>
@@ -125809,7 +125818,7 @@
     </unit>
     <unit id="sig.tech.log">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:304,306</note>
+        <note category="location">src/app/views/signatures/signature-report.html:307,309</note>
       </notes>
       <segment>
         <source>Transparency log</source>
@@ -125818,7 +125827,7 @@
     </unit>
     <unit id="sig.tech.timestamp">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:313,315</note>
+        <note category="location">src/app/views/signatures/signature-report.html:316,318</note>
       </notes>
       <segment>
         <source>Timestamp</source>
@@ -125827,7 +125836,7 @@
     </unit>
     <unit id="sig.tech.claimed">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:322,323</note>
+        <note category="location">src/app/views/signatures/signature-report.html:325,326</note>
       </notes>
       <segment>
         <source>Time the signer claims</source>
@@ -125836,8 +125845,8 @@
     </unit>
     <unit id="sig.tech.received">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:325,326</note>
-        <note category="location">src/app/views/signatures/signature-report.html:418,419</note>
+        <note category="location">src/app/views/signatures/signature-report.html:328,329</note>
+        <note category="location">src/app/views/signatures/signature-report.html:421,422</note>
       </notes>
       <segment>
         <source>Received by Quader</source>
@@ -125846,8 +125855,8 @@
     </unit>
     <unit id="sig.tech.predicate">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:328,329</note>
-        <note category="location">src/app/views/signatures/signature-report.html:460,461</note>
+        <note category="location">src/app/views/signatures/signature-report.html:331,332</note>
+        <note category="location">src/app/views/signatures/signature-report.html:463,464</note>
       </notes>
       <segment>
         <source>Predicate</source>
@@ -125856,7 +125865,7 @@
     </unit>
     <unit id="sig.tech.media-type">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:332,333</note>
+        <note category="location">src/app/views/signatures/signature-report.html:335,336</note>
       </notes>
       <segment>
         <source>Media type</source>
@@ -125865,8 +125874,8 @@
     </unit>
     <unit id="sig.tech.size">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:335,336</note>
-        <note category="location">src/app/views/signatures/signature-report.html:463,464</note>
+        <note category="location">src/app/views/signatures/signature-report.html:338,339</note>
+        <note category="location">src/app/views/signatures/signature-report.html:466,467</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -125875,8 +125884,8 @@
     </unit>
     <unit id="sig.tech.attached">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:337,339</note>
-        <note category="location">src/app/views/signatures/signature-report.html:465,467</note>
+        <note category="location">src/app/views/signatures/signature-report.html:340,342</note>
+        <note category="location">src/app/views/signatures/signature-report.html:468,470</note>
       </notes>
       <segment>
         <source>Attached at</source>
@@ -125885,7 +125894,7 @@
     </unit>
     <unit id="sig.tech.cut">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:344,345</note>
+        <note category="location">src/app/views/signatures/signature-report.html:347,348</note>
       </notes>
       <segment>
         <source>Cut at the bounds</source>
@@ -125894,7 +125903,7 @@
     </unit>
     <unit id="sig.attestations">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:354,356</note>
+        <note category="location">src/app/views/signatures/signature-report.html:357,359</note>
       </notes>
       <segment>
         <source>Attestations and SBOMs</source>
@@ -125903,7 +125912,7 @@
     </unit>
     <unit id="sig.attestations-only">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:356,359</note>
+        <note category="location">src/app/views/signatures/signature-report.html:359,362</note>
       </notes>
       <segment>
         <source>Attestations</source>
@@ -125912,7 +125921,7 @@
     </unit>
     <unit id="sig.receipt.pending">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:361,364</note>
+        <note category="location">src/app/views/signatures/signature-report.html:364,367</note>
       </notes>
       <segment>
         <source> This installation&apos;s receipt follows once the checks of the artifact have answered. </source>
@@ -125921,7 +125930,7 @@
     </unit>
     <unit id="sig.receipt.issued">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:372,373</note>
+        <note category="location">src/app/views/signatures/signature-report.html:375,376</note>
       </notes>
       <segment>
         <source>Issued</source>
@@ -125930,7 +125939,7 @@
     </unit>
     <unit id="sig.receipt.malware">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:375,376</note>
+        <note category="location">src/app/views/signatures/signature-report.html:378,379</note>
       </notes>
       <segment>
         <source>Malware scan</source>
@@ -125939,7 +125948,7 @@
     </unit>
     <unit id="sig.receipt.released">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:379,381</note>
+        <note category="location">src/app/views/signatures/signature-report.html:382,384</note>
       </notes>
       <segment>
         <source>· released by a security administrator</source>
@@ -125948,7 +125957,7 @@
     </unit>
     <unit id="sig.receipt.scanned">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:383</note>
+        <note category="location">src/app/views/signatures/signature-report.html:386</note>
       </notes>
       <segment>
         <source>scanned</source>
@@ -125957,7 +125966,7 @@
     </unit>
     <unit id="sig.receipt.served">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:389,390</note>
+        <note category="location">src/app/views/signatures/signature-report.html:392,393</note>
       </notes>
       <segment>
         <source>Served</source>
@@ -125966,7 +125975,7 @@
     </unit>
     <unit id="sig.receipt.download">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:412,415</note>
+        <note category="location">src/app/views/signatures/signature-report.html:415,418</note>
       </notes>
       <segment>
         <source>Download attestation</source>
@@ -125975,7 +125984,7 @@
     </unit>
     <unit id="sig.receipt.database">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:423,425</note>
+        <note category="location">src/app/views/signatures/signature-report.html:426,428</note>
       </notes>
       <segment>
         <source>Signature database</source>
@@ -125984,7 +125993,7 @@
     </unit>
     <unit id="sig.receipt.vulnerabilities">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:431,433</note>
+        <note category="location">src/app/views/signatures/signature-report.html:434,436</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -125993,7 +126002,7 @@
     </unit>
     <unit id="sig.receipt.advisories">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:436</note>
+        <note category="location">src/app/views/signatures/signature-report.html:439</note>
       </notes>
       <segment>
         <source>advisories of</source>
@@ -126002,7 +126011,7 @@
     </unit>
     <unit id="sig.receipt.signatures">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:440,442</note>
+        <note category="location">src/app/views/signatures/signature-report.html:443,445</note>
       </notes>
       <segment>
         <source>Signatures it names</source>
@@ -126011,7 +126020,7 @@
     </unit>
     <unit id="sig.receipt.signatures-none">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:445,447</note>
+        <note category="location">src/app/views/signatures/signature-report.html:448,450</note>
       </notes>
       <segment>
         <source>None</source>
@@ -126020,7 +126029,7 @@
     </unit>
     <unit id="sig.receipt.omitted">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:448</note>
+        <note category="location">src/app/views/signatures/signature-report.html:451</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {and 1 more left out at the bound} other {and <ph id="0" equiv="INTERPOLATION"/> more left out at the bound}}</source>
@@ -126047,7 +126056,7 @@
     </unit>
     <unit id="sig.att.type">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:236</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:242</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -126056,7 +126065,7 @@
     </unit>
     <unit id="sig.att.platform">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:237</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:243</note>
       </notes>
       <segment>
         <source>Platform</source>
@@ -126065,7 +126074,7 @@
     </unit>
     <unit id="sig.att.size">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:238</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:244</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -126074,7 +126083,7 @@
     </unit>
     <unit id="sig.att.received">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:239</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:245</note>
       </notes>
       <segment>
         <source>Received</source>
@@ -126083,7 +126092,7 @@
     </unit>
     <unit id="sig.att.download">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:240</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:246</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -126092,7 +126101,7 @@
     </unit>
     <unit id="sig.att.caption">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:242</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:248</note>
       </notes>
       <segment>
         <source>Attestations and SBOMs of this image</source>
@@ -126101,7 +126110,7 @@
     </unit>
     <unit id="sig.technical">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:243</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:249</note>
       </notes>
       <segment>
         <source>Technical details</source>
@@ -126110,7 +126119,7 @@
     </unit>
     <unit id="sig.att.image">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:244</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:250</note>
       </notes>
       <segment>
         <source>Image</source>

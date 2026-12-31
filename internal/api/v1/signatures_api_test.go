@@ -359,7 +359,7 @@ func TestR_SIG_034_Anchors(t *testing.T) {
 			t.Fatalf("%d %s", w.Code, w.Body.String())
 		}
 	})
-	t.Run("R-SIG-037 a project's list carries its anchors, the switch and the installation's applied anchors without material and notes", func(t *testing.T) {
+	t.Run("R-SIG-037 a project's list carries its anchors, the switch and the installation's applied anchors without notes and material but a Sigstore identity", func(t *testing.T) {
 		st := withAnchors(newFakeSigStore())
 		w := env.setup(t, st, sigCallers()["member"]).get("/api/v1/projects/web/signatures/anchors")
 		var got struct {
@@ -375,7 +375,7 @@ func TestR_SIG_034_Anchors(t *testing.T) {
 			t.Fatalf("%s", w.Body.String())
 		}
 		for _, a := range got.Installation {
-			if a["note"] != nil || a["createdBy"] != nil || a["ca"] != nil || a["sigstore"] != nil || a["fingerprints"] == nil {
+			if a["note"] != nil || a["createdBy"] != nil || a["ca"] != nil || (a["sigstore"] != nil) != (a["kind"] == "sigstore") || a["fingerprints"] == nil {
 				t.Fatalf("%v", a)
 			}
 		}

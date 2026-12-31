@@ -1993,7 +1993,8 @@ default, details on demand" ([CLAUDE.md](../../CLAUDE.md)): the plain user sees 
   `expired`, with that date as **Valid until** (R-SIG-007), "Not
   verified: the artifact holds files this signature does not cover." for `content_uncovered`, the files named in the technical details, and
   "Scheme not supported." for every other of `unsupported` (Q-SIG-542), "No signature found. Signatures this format knows: Notation,
-  cosign."). A block shows its date and reason.
+  cosign."). A block shows its date and reason, and the sentence of a blocked badge says that the signature matches only where a key checked
+  it ([Q-SIG-66870](#q-sig-66870--a-blocked-signature-and-an-anchor-of-the-installation-say-only-what-is-known)).
 - **Origin:** the file's and version's details carry **Uploaded by** (a user, a service account, or "CI job <project path> · <ref> ·
   pipeline <id>" with `ref_protected`) or **Fetched from** the remote's upstream and time (R-SIG-010); to a reader the address is not told
   to, the line reads "Fetched from the remote's upstream" with the time, and to a reader who is not shown who uploaded, "Uploaded" with
@@ -2089,6 +2090,8 @@ Priority: **P1** · Covers: quader-only
   holds anchors shows them to its Owner with "Not applied: project anchors are switched off by an administrator."
 - The installation's anchors are listed read-only below the project's ("Also trusted in this project"), so an Owner sees the whole scope,
   without the column **Signatures**: that number counts the whole installation ([Q-SIG-2080](#q-sig-2080--the-accepted-anchors-are-told-to-who-reads-the-repositorys-configuration-and-an-anchors-count-to-who-reads-the-installations-settings)).
+  An anchor of the installation is named as on the administrator's page; of its material a project's members read only a Sigstore
+  identity's issuer, identity and trust root (public or own, never the document).
 
 - **Built** (package 4): the section `quader-project-signature-anchors` after **Details** of the project's settings; an administrator
   removes a project's anchor through the installation's route whatever the switch says, an Owner through the project's.
@@ -2100,6 +2103,8 @@ Acceptance criteria:
 
 - Unit (`TestR_SIG_037_AProjectsListKeepsTheInstallationsCountsToItself`, microseconds): `signatures` and `suspendedAt` are null in the reduced
   form.
+- Unit (`TestR_SIG_037_AProjectsListNamesASigstoreIdentityWithoutItsRoot`, microseconds): the reduced form carries a Sigstore identity
+  without `trustedRoot`, and no other material.
 - Web unit (Vitest, under a second): the section is hidden with the switch off and no anchors; read-only for a member; only the project's
   own table has the column **Signatures**.
 
@@ -10112,6 +10117,23 @@ page is where somebody switches it on again, perhaps weeks later and not the one
 | The anchors of the installation in a project's list | `suspendedAt` is null | Its readers need no `settings:read` |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-036, R-SIG-037, R-SIG-041; [H-5214](../security/artifact-signatures.md#h-5214--a-trust-anchor-the-replay-suspended-still-stores-what-it-held-at-the-restore-point).
+
+### Q-SIG-66870 · A blocked signature and an anchor of the installation say only what is known
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-BLOCKEDUNKNOWNKEY-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: a block names a fingerprint, a key ID or an identity, so it also meets a signature whose key Quader does not have (`no_key`) and
+which nothing has matched with the content. A project's list of the installation's anchors carries no material, and the table names a
+Sigstore anchor by its issuer.
+
+| Question | Options | Choice and reason |
+|---|---|---|
+| The sentence of a blocked badge | (a) "An administrator blocked the signer of this signature on …" for a signature no key checked, and the match only for a `valid` one (chosen); (b) one sentence without the match for both | (a): the match is what tells a blocked, genuine signature from a claim |
+| Several blocked signatures | (a) The block of a `valid` one goes first (chosen); (b) the first in the list | (a): it is the one the sentence can say more about; the list below names every block |
+| How a project's list names a Sigstore anchor | (a) The reduced form carries the identity, never `trustedRoot` (chosen); (b) the browser recognises the server's word for "any issuer" | (a): the fingerprint's subject already tells the issuer and the identity to the same reader; (b) would read a sentence as data (R-UI-214) |
+
+**Applied in the spec:** R-SIG-035, R-SIG-037.
 
 ### Q-SIG-8750 · A Sigstore signature is verified with the hash its signer used
 

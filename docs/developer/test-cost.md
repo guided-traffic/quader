@@ -12736,3 +12736,15 @@ With 25 formats the same: a trust anchor knows no format.
 | Unit, `internal/app` | one more question, asked twice, in `TestR_ARCH_001_EveryRoleThatClaimsJobsHasAHostForTheirCaller` | under 0.01 s [V] | none | none measurable |
 
 With 25 formats the same: the host is asked once, whatever the format.
+
+## 792. What the words of a blocked signature and of an anchor of the installation add (SRF-BLOCKEDUNKNOWNKEY-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, the web | one case of `signatures.spec.ts`: a blocked signature no key checked, alone and beside a checked one | under 0.1 s | literals | none measurable |
+| Unit, `internal/api/v1` | `TestR_SIG_037_AProjectsListNamesASigstoreIdentityWithoutItsRoot`: four anchors | under 0.01 s | literals | none measurable |
+| Renders | the state `blocked-unchecked` of `package-version-signatures` | about 1 s for each size and scheme | one answer changed in the browser | 1 s for each size and scheme in one part of `ui-layout` |
+
+With 25 formats the same: the component is one for every format.

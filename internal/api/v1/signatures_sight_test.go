@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -36,6 +37,33 @@ func TestR_SIG_037_AProjectsListKeepsTheInstallationsCountsToItself(t *testing.T
 		}
 		if at, has := got["suspendedAt"]; !has || at != c.suspended {
 			t.Errorf("full %v: suspendedAt %v (present %v), want %v", c.full, at, has, c.suspended)
+		}
+	}
+}
+
+// TestR_SIG_037_AProjectsListNamesASigstoreIdentityWithoutItsRoot: an anchor of the installation as a project's page lists it carries the
+// issuer and the identity of a Sigstore identity, by which the table names it as on the administrator's page, and never the document of an
+// own trust root, nor the material of another kind. Unit, microseconds, no payload.
+func TestR_SIG_037_AProjectsListNamesASigstoreIdentityWithoutItsRoot(t *testing.T) {
+	const own = `{"sigstore":{"issuer":"https://gitlab.example","identityPattern":"ci@.+","trustRoot":"own","trustedRoot":{"tlogs":[]}}}`
+	for _, c := range []struct {
+		kind, material string
+		full           bool
+		want           string
+	}{
+		{"sigstore", own, true, `{"issuer":"https://gitlab.example","identityPattern":"ci@.+","trustRoot":"own","trustedRoot":{"tlogs":[]}}`},
+		{"sigstore", own, false, `{"issuer":"https://gitlab.example","identityPattern":"ci@.+","trustRoot":"own"}`},
+		{"sigstore", `{"sigstore":{"identityPattern":".*","trustRoot":"public"}}`, false, `{"issuer":"","identityPattern":".*","trustRoot":"public"}`},
+		{"ca", `{"ca":{"certificates":"PEM"}}`, false, ``},
+	} {
+		rep := signatureAnchorRep(signatures.AnchorRecord{ID: 1, Scope: "installation", Kind: c.kind, Material: []byte(c.material)}, c.full)
+		var want, got any
+		raw, err := json.Marshal(rep.Sigstore)
+		if err != nil || json.Unmarshal(raw, &got) != nil || c.want != "" && json.Unmarshal([]byte(c.want), &want) != nil {
+			t.Fatal(err, string(raw))
+		}
+		if !reflect.DeepEqual(got, want) || !c.full && (rep.Ca != nil || rep.Openpgp != nil || rep.PublicKey != nil) {
+			t.Errorf("full %v, %s: %s, want %s", c.full, c.kind, raw, c.want)
 		}
 	}
 }
