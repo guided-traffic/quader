@@ -62,12 +62,19 @@ func (q *Queries) CurrentLockTimeout(ctx context.Context) (string, error) {
 }
 
 const deleteExpiredIdempotencyKeys = `-- name: DeleteExpiredIdempotencyKeys :execrows
-DELETE FROM api_idempotency_keys WHERE expires_at <= now()
+WITH step AS (
+    SELECT k.principal_id, k.idem_key FROM api_idempotency_keys k
+     WHERE k.expires_at <= now()
+     LIMIT $1::int
+       FOR UPDATE SKIP LOCKED)
+DELETE FROM api_idempotency_keys d USING step
+ WHERE d.principal_id = step.principal_id AND d.idem_key = step.idem_key
 `
 
-// The hourly task idempotency-cleanup (R-API-014).
-func (q *Queries) DeleteExpiredIdempotencyKeys(ctx context.Context) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredIdempotencyKeys)
+// One step of the hourly task idempotency-cleanup (R-API-014): at most row_limit expired rows. SKIP LOCKED: a row a request is
+// claiming again is left to it. The CTE runs once, so a step never exceeds its limit.
+func (q *Queries) DeleteExpiredIdempotencyKeys(ctx context.Context, rowLimit int32) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredIdempotencyKeys, rowLimit)
 	if err != nil {
 		return 0, err
 	}

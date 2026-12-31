@@ -850,6 +850,8 @@ the server accepts 1 to 255 printable ASCII characters. The header is optional.
 - Only that wait is "in progress". A lock the operation itself waits for in vain is a failure of the operation: it answers what the
   same request answers without a key and stores nothing, so a retry with the same key runs the operation
   ([Q-API-20960](#q-api-20960--only-the-wait-for-the-keys-row-answers-that-the-first-request-is-still-running)).
+  The hourly removal of expired rows takes them in steps of 1,000, each a transaction of its own, so a request that claims an
+  expired key does not wait for it to end.
 - The row is the only state, and it lives in PostgreSQL, so a retry behaves the same on every
   replica (INV-18). A first request whose replica is cut off during a drain or crash rolls back
   and stores nothing, and its retry, on whichever replica it reaches, runs again.

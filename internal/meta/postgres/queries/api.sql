@@ -46,8 +46,15 @@ UPDATE api_idempotency_keys
 RETURNING COALESCE(response_body::text, '')::text AS response_body;
 
 -- name: DeleteExpiredIdempotencyKeys :execrows
--- The hourly task idempotency-cleanup (R-API-014).
-DELETE FROM api_idempotency_keys WHERE expires_at <= now();
+-- One step of the hourly task idempotency-cleanup (R-API-014): at most row_limit expired rows. SKIP LOCKED: a row a request is
+-- claiming again is left to it. The CTE runs once, so a step never exceeds its limit.
+WITH step AS (
+    SELECT k.principal_id, k.idem_key FROM api_idempotency_keys k
+     WHERE k.expires_at <= now()
+     LIMIT sqlc.arg(row_limit)::int
+       FOR UPDATE SKIP LOCKED)
+DELETE FROM api_idempotency_keys d USING step
+ WHERE d.principal_id = step.principal_id AND d.idem_key = step.idem_key;
 
 -- name: ListJobsNewestFirst :many
 -- The job list (R-OPS-019), newest first. after_at and after_id are the sort key

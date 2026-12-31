@@ -333,8 +333,8 @@ func (i *Idempotency) read(ctx context.Context, qs *q.Queries, req idemRequest) 
 		return nil, err
 	}
 	if len(rows) == 0 {
-		// The row expired between the claim and the read; the retry runs again.
-		return nil, errs.E(errs.Conflict, errs.CodeIdempotencyInFlight, "Retry the request.", errs.WithRetryAfter(time.Second))
+		// The claim met a live row and holds it locked, and both statements read the transaction's one now(), so the row is there.
+		return nil, errs.Wrap(errors.New("the row of a claimed Idempotency-Key is not there: "+req.route), "api.idempotency")
 	}
 	row := rows[0]
 	if row.Method != req.method || row.Route != req.route || !bytes.Equal(row.RequestSha256, req.sum) {

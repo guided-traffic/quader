@@ -10,11 +10,25 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
+	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
 	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
+
+// countedStatements counts the statements that return no rows.
+type countedStatements struct {
+	q.DBTX
+	n int
+}
+
+func (c *countedStatements) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	c.n++
+	return c.DBTX.Exec(ctx, sql, args...)
+}
 
 func newWidgetTable(e *env) { e.exec(widgetSchema) }
 
@@ -280,20 +294,42 @@ func TestIdempotentCreate(t *testing.T) {
 		}
 	})
 
-	t.Run("R-API-014 the cleanup task deletes expired keys", func(t *testing.T) {
+	t.Run("R-API-014 the cleanup task deletes expired keys and waits for none a request holds", func(t *testing.T) {
 		e := e.at(t)
-		e.exec("INSERT INTO quader.api_idempotency_keys (principal_id, idem_key, method, route, request_sha256, response_status, expires_at) VALUES ($1, 'old', 'POST', 'x', decode(repeat('00', 32), 'hex'), 201, now() - interval '1 hour')", uuidV4())
+		expired := func(keys ...string) {
+			e.exec(`INSERT INTO quader.api_idempotency_keys (principal_id, idem_key, method, route, request_sha256, response_status, expires_at)
+			        SELECT $1::uuid, k, 'POST', 'x', decode(repeat('00', 32), 'hex'), 201, now() - interval '1 hour' FROM unnest($2::text[]) k`, uuidV4(), keys)
+		}
+		left := func() int64 {
+			return e.scalar("SELECT count(*) FROM quader.api_idempotency_keys WHERE idem_key LIKE 'old-%'")
+		}
+		db := e.openDB("cleanup")
+		expired("old-a", "old-b", "old-c")
+		counted := &countedStatements{DBTX: db.Main()}
+		if n, err := v1.CleanupIdempotencyKeys(context.Background(), counted, 1); err != nil || n != 3 || counted.n != 4 || left() != 0 {
+			t.Fatalf("a cleanup in steps of one row: %d rows in %d steps, %d left, %v; want 3 rows, and a fourth step that finds none", n, counted.n, left(), err)
+		}
+
+		expired("old-held", "old-1", "old-2")
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		tx, err := db.Main().Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		if _, err := tx.Exec(ctx, "SELECT 1 FROM quader.api_idempotency_keys WHERE idem_key = 'old-held' FOR UPDATE"); err != nil {
+			t.Fatal(err)
+		}
 		e.newNode("worker-1", nodeOpts{role: "worker"})
 		a := send(t, e.cluster(nodes[0]), "POST", "/api/v1/system/tasks/idempotency-cleanup/run", nil, e.admin.header()...)
 		// The real scheduler of the worker may have queued the task's first run
 		// already; the trigger then names that run (409, R-OPS-020), which deletes the
-		// key all the same.
+		// keys all the same.
 		queued := a.Status == 409 && a.JSON(t)["job"].(map[string]any)["kind"] == "idempotency-cleanup"
 		if a.Status != 202 && !queued {
 			t.Fatalf("%d %s", a.Status, a.Body)
 		}
-		waitFor(t, "the cleanup", 20*time.Second, func() bool {
-			return e.scalar("SELECT count(*) FROM quader.api_idempotency_keys WHERE idem_key = 'old'") == 0
-		})
+		waitFor(t, "the cleanup beside the held key", 20*time.Second, func() bool { return left() == 1 })
 	})
 }

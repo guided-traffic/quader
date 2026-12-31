@@ -463,7 +463,8 @@ transaction of its own. With it:
    log just before `COMMIT`), is set by `Outcome.Finish`. `Do` registers it as a `Before` hook after the ones `Run` registered, so
    it sees their results, and the stored outcome, and with it every replay, carries the value.
 
-The task `idempotency-cleanup` ([cleanup.go](../../internal/api/v1/cleanup.go), hourly `13 * * * *`) deletes expired rows.
+The task `idempotency-cleanup` ([cleanup.go](../../internal/api/v1/cleanup.go), hourly `13 * * * *`) deletes expired rows in steps of
+1,000, each its own transaction (`CleanupIdempotencyKeys`).
 
 ## How to add a management resource
 

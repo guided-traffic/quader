@@ -12876,3 +12876,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `repository` | two subtests of `TestR_EP_020_DeletingARepositoryRecordsItsExposureRules`: a deletion that meets a rule being created, a rule for a repository being deleted | 0.6 s | two empty repositories, one rule | the shard of `repository` 0.6 s |
 
 With 25 formats the same: a rule names a repository, whatever its format.
+
+## 805. What the stepwise removal of expired Idempotency-Keys adds (SRF-IDEMPOTENTCLEANUP-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `api` | the subtest of the cleanup in `TestIdempotentCreate`: steps of one row, and the task beside a key a request holds | 2.7 s, nearly all of it the start of the worker the subtest had before | six rows without content | none measurable |
+
+With 25 formats the same: the keys belong to the management API.
