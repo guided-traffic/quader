@@ -11906,3 +11906,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Dialog states | `shadowing-dialog-claims`, `upstream-address-shadowing`, in English and in German | 1.5 s each | literals | `ui-layout-fixtures` about 6 s |
 
 With 25 formats the same: neither the question nor the dialog knows a format.
+
+## 715. What an upload that waits for the list of formats adds (SRF-UPLOADBRIEFLY-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `repository-content.spec.ts` | one test: the list pending, then read with each answer, then failed | 0.2 s | literals | `web` 0.2 s of one worker |
+
+With 25 formats the same: every format's upload asks one function.

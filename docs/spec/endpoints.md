@@ -3694,7 +3694,8 @@ upload ended in a `404` of the page's host.
 **Choice:** (a). The answer is made from the endpoint's configured surface, not from what the role of the process leaves of it: the pods of
 role `api` answer the list, and pods of role `packages` take the publish. A host is named only to a signed-in caller, since an endpoint does
 not reveal to a stranger what another one serves; a visitor is offered no upload in any case. An endpoint with `exposure: rules` is named
-nowhere, since it refuses every write. Where no host takes the publish, the sentence sends the reader to an administrator. The publish
+nowhere, since it refuses every write. Where no host takes the publish, the sentence sends the reader to an administrator. Until the
+page has read the list it shows neither. The publish
 command beside the upload (RubyGems, VS Code extensions, Dart and Flutter, Hex) goes with it, since it names this host. A generic
 repository's **Upload files** goes through the management API and is not affected.
 

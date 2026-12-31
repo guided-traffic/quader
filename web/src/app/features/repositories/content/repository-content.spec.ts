@@ -601,6 +601,43 @@ describe('Repository content page', () => {
     expect(sentence(await page(['clients.example.com'], true, 'remote'))).toBeNull();
   });
 
+  it('R-EP-005 while the page has not read which host takes the upload, neither the button nor the sentence stands; a failed read leaves the button', async () => {
+    type Answer = Awaited<ReturnType<FakeRepositoriesApi['formats']>> | ApiError;
+    const upload = (served: boolean): Answer => [GENERIC_FORMAT, { ...PACKAGE_FORMAT, screenUpload: { served, hosts: served ? [] : ['clients.example.com'] } }];
+    const cases: readonly [Answer, string[], boolean][] = [
+      [upload(true), ['upload Upload package'], false],
+      [upload(false), [], true],
+      [new ApiError(500, { code: 'internal_error', detail: 'Later.' }, null), ['upload Upload package'], false],
+    ];
+    for (const [answer, buttons, sentence] of cases) {
+      const waiting: (() => void)[] = [];
+      const { fixture, root } = await renderScreen(RepositoryContent, {
+        inputs: { project: 'web', key: 'npm-local' },
+        loading: true,
+        setup: (get) => {
+          const catalog = get(RepositoriesApi) as FakeRepositoriesApi;
+          catalog.repositories = [...catalog.repositories, NPM_REPO as never];
+          catalog.formats = () =>
+            new Promise((resolve, reject) => waiting.push(() => (answer instanceof ApiError ? reject(answer) : resolve(answer))));
+        },
+      });
+      const shown = () => ({
+        buttons: [...root.querySelectorAll('quader-repository-items .files-actions button')].map((b) => text(b)),
+        sentence: root.querySelector('[data-testid="upload-elsewhere"]') !== null,
+      });
+      // Everything but the formats is read: the list stands, and the reader's permissions are known.
+      for (let i = 0; i < 20; i++) {
+        await new Promise((resolve) => setTimeout(resolve));
+        fixture.detectChanges();
+      }
+      expect(root.querySelector('quader-repository-items')).not.toBeNull();
+      expect(shown()).toEqual({ buttons: [], sentence: false });
+      waiting.forEach((settleRead) => settleRead());
+      await settle(fixture);
+      expect(shown()).toEqual({ buttons, sentence });
+    }
+  });
+
   it('R-NPM-036 an npm repository offers Upload package in its toolbar to who may deploy, and opens npm\'s dialog for it', async () => {
     const npm = (deploy: boolean) => open(NPM_REPO, ({ session }) => void (session.allow = (c) => deploy || c.action !== 'deploy'));
     const act = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('quader-repository-items .files-actions button')];

@@ -588,8 +588,13 @@ export class RepositoryContent {
     );
   });
 
-  /** The sentence in the upload's place on a host that does not take it (Q-EP-25990), for the readers the upload has; else null. */
-  protected readonly uploadElsewhere = computed(() => (this.mayUpload() ? uploadElsewhere(this.descriptor(), this.locale) : null));
+  /**
+   * The sentence in the upload's place on a host that does not take it (Q-EP-25990), for the readers the upload has; else null, and
+   * undefined until the formats are read.
+   */
+  protected readonly uploadElsewhere = computed(() =>
+    this.mayUpload() ? uploadElsewhere(this.formats, this.repository()?.format, this.locale) : null,
+  );
 
   /**
    * **Upload collection** in the toolbar of the collections (R-ANS-061, Q-UI-1320), **Upload package** in a NuGet, npm, Debian, PyPI or Maven
@@ -599,8 +604,9 @@ export class RepositoryContent {
    * a Dart and Flutter repository's (formats/pub.md R-PUB-025), an Alpine (apk) one's (formats/alpine.md R-APK-022), a Conda one's
    * (formats/conda.md R-CONDA-022) and a CRAN one's (formats/cran.md R-CRAN-013), and **Upload extension** in a VS Code extension repository's
    * (formats/vsx.md R-VSX-029), where a generic repository's folder has **Upload files**: a repository of these formats that takes a publish, local or virtual (the decision point refuses the deploy of a virtual one without
-   * a deployment target), for a caller who may deploy there; none in a disabled repository or a system one, and none on a host that
-   * does not take the format's publish, where `uploadElsewhere` stands in its place (R-EP-005, Q-EP-25990).
+   * a deployment target), for a caller who may deploy there; none in a disabled repository or a system one, none on a host that
+   * does not take the format's publish, where `uploadElsewhere` stands in its place, and none until the page has read whether it does
+   * (R-EP-005, Q-EP-25990).
    */
   protected readonly collectionUpload = computed(() => {
     const r = this.repository();

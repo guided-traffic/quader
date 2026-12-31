@@ -14,8 +14,11 @@ const TARGETS_READ = 100;
 export interface CollectionUpload {
   /** The Ansible Galaxy repositories the reader may publish into, `<project>/<key>`; empty offers no act. */
   readonly targets: Signal<readonly string[]>;
-  /** The sentence in the act's place where there are such repositories and this host takes no upload into them (Q-EP-25990); else null. */
-  readonly elsewhere: Signal<string | null>;
+  /**
+   * The sentence in the act's place where there are such repositories and this host takes no upload into them (Q-EP-25990); else none.
+   * Until the page has read which host does, neither this nor `targets` holds anything.
+   */
+  readonly elsewhere: Signal<string | null | undefined>;
   /** Opens the dialog with them (R-ANS-061). */
   open(): void;
 }
@@ -49,7 +52,7 @@ export function collectionUpload(scope: () => string | null | undefined): Collec
     },
   });
   const formats = resource({ params: () => ((valueOf(read) ?? []).length > 0 ? {} : undefined), loader: () => catalog.formats() });
-  const sentence = computed(() => uploadElsewhere((valueOf(formats) ?? []).find((f) => f.name === 'ansible'), locale));
+  const sentence = computed(() => uploadElsewhere(formats, 'ansible', locale));
   const targets = computed(() => (sentence() === null ? (valueOf(read) ?? []) : []));
   return {
     targets,
