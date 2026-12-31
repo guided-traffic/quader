@@ -6250,6 +6250,12 @@ async function* signaturesSection(page: Page): AsyncGenerator<string> {
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield '';
+  // The gate on and the fetch off, unsaved: what is refused then (R-SIG-074), in OCI's words and in the general ones.
+  const form = page.locator('main [data-testid="repo-signatures"]');
+  await form.locator('quader-checkbox input').first().check();
+  await form.locator('.fetch quader-checkbox input').uncheck();
+  await expect(form.locator('[data-testid="gate-fetch-off"]')).toBeVisible();
+  yield 'fetch-off';
 }
 
 /** The dashboard's view **Signatures** (R-SIG-038): the findings, the drawer, a filter of a kind, and the empty list. */

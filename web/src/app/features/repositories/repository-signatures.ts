@@ -30,6 +30,14 @@ export interface GateAnchorOption {
 /** The members of `signatures` a save changes; an absent member stays as stored. */
 export type SignatureSettingsChange = Partial<RepositorySignatureSettings>;
 
+/**
+ * The formats whose signatures a remote fetches on their own (R-SIG-026): the server's adapters with `formats.SignatureFetcher`. npm and
+ * PyPI are among them: their documents name a version's attestations and a file's provenance, and the ones a gate counts are fetched
+ * apart (npm's registry signature stands in the document and passes no gate, R-SIG-062). Every other format brings its signatures with
+ * what a client fetches.
+ */
+const FETCHED_APART: ReadonlySet<string> = new Set(['oci', 'generic', 'npm', 'pypi']);
+
 /** The fields of the section, as a recent sign-in keeps them. */
 interface GateDraft {
   readonly onlyVerified: boolean;
@@ -216,7 +224,11 @@ export function anchorOptions(
               <div id="repo-signatures-note" class="notes">
                 <p class="hint warn-line" data-testid="gate-fetch-off">
                   <span class="material-icons inline warn" aria-hidden="true">warning</span
-                  ><span i18n="@@repo.gate.fetch-off">Signatures of images are not fetched: an image whose signature no client pulled is refused.</span>
+                  >@if (format() === 'oci') {
+                    <span i18n="@@repo.gate.fetch-off">Signatures of images are not fetched: an image whose signature no client pulled is refused.</span>
+                  } @else {
+                    <span i18n="@@repo.gate.fetch-off-other">The upstream's signatures are not fetched: an artifact whose signature no client downloaded is refused.</span>
+                  }
                 </p>
               </div>
             }
@@ -523,8 +535,8 @@ export class RepositorySignaturesSection {
   protected readonly fetchName = $localize`:@@repo.signatures.fetch:Fetch the upstream's signatures`;
   /** What the fetch does and when to switch it off, behind its help sign (R-UI-267). */
   protected readonly fetchHelp = $localize`:@@repo.signatures.help:Quader asks the upstream in the background for the signatures of what this repository stores, at most 600\u00a0requests an hour. Switch it off for an upstream with tight rate limits, such as Docker Hub without an account.`;
-  /** The gate refuses images whose signatures are not fetched: the one line that stays under the fetch's box. */
-  protected readonly fetchOffWarns = computed(() => this.onlyVerified() && !this.fetch() && this.format() === 'oci');
+  /** The gate refuses what no fetched signature covers: the one line that stays under the fetch's box. */
+  protected readonly fetchOffWarns = computed(() => this.onlyVerified() && !this.fetch() && FETCHED_APART.has(this.format()));
 }
 
 /** The line before the preview's examples. */

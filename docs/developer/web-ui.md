@@ -2954,7 +2954,8 @@ and a block through the API, uploads a generic file with three signature files, 
 rows under the current anchor epoch into the database, after the advisories' sync, so that the worker's jobs have nothing left to do with
 them. The screens: `package-version-signatures` (every state of `chart-render-kit`), `package-version-signatures-oci`, `files-signatures`,
 `admin-settings-signatures` (each form, the switch off, a failed refresh of the root, the signatures off), `project-settings-anchors`,
-`security-signatures`, `repository-settings-signatures` and `-docker-hub`; the lists that gained the badge render it from the same seed.
+`security-signatures`, `repository-settings-signatures` and `-docker-hub` (as saved, and with the gate on and the fetch off, unsaved); the
+lists that gained the badge render it from the same seed.
 `admin-settings-signing` renders the section **Signing identity** as the administrator (the form of the key request with its More options)
 and as the auditor: a key request shown, an upload that expires in 12 days with two previous identities, the Helm values' identity, and
 the Helm values with a refused pair. The profile has no identity, so these states are its real answer changed in the browser

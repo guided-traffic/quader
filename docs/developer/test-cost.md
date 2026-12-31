@@ -13137,3 +13137,14 @@ Measured on a second development machine (`darwin/arm64`) [V].
 | Renders | no screen more: the seed's release of Maven, module of Terraform and package of pub have something that runs | none | under 300 bytes | none |
 
 With 25 formats the same: each kind is its format's.
+
+## 829. What the sentence of a fetch switched off adds (SRF-FETCHOFFWARN-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `repository-signature-gate.spec.ts` | one test: the gate on and the fetch off for five formats | 0.1 s | literals | `web` 0.1 s of one worker |
+| Renders | a state more, `fetch-off`, of `repository-settings-signatures` and `repository-settings-signatures-docker-hub`, in German too | about 2 s each [I] | none, nothing is saved | the legs of `ui-layout` that hold the screens about 8 s |
+
+With 25 formats the same: a format is one entry of a set.

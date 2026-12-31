@@ -22779,7 +22779,7 @@
         <note category="location">src/app/features/repositories/repository-download-links.ts:82,84</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:53,55</note>
         <note category="location">src/app/features/repositories/repository-names.ts:260,262</note>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:233,235</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:245,247</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:57,59</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:105,107</note>
         <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:149,151</note>
@@ -36294,7 +36294,7 @@
         <note category="location">src/app/features/repositories/repository-download-links.ts:131</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:103</note>
         <note category="location">src/app/features/repositories/repository-names.ts:350</note>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:355</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:367</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:109</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:167</note>
         <note category="location">src/app/features/repositories/repository-visibility.ts:340</note>
@@ -49742,7 +49742,7 @@
         <note category="location">src/app/features/repositories/repository-download-links.ts:78,79</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:49,50</note>
         <note category="location">src/app/features/repositories/repository-names.ts:256,257</note>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:229,230</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:241,242</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:53,54</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:101,102</note>
         <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:145,146</note>
@@ -53055,7 +53055,7 @@
     </unit>
     <unit id="repo.signatures.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:88,90</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:96,98</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -53063,7 +53063,7 @@
     </unit>
     <unit id="repo.gate.deb">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:102,104</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:110,112</note>
       </notes>
       <segment>
         <source> apt checks the signature of this repository&apos;s index, not of a package. This setting is not available for Debian repositories. </source>
@@ -53071,7 +53071,7 @@
     </unit>
     <unit id="repo.gate.checks-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:108,110</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:116,118</note>
       </notes>
       <segment>
         <source>Signature checks are switched off in this installation. This setting does not apply.</source>
@@ -53079,8 +53079,8 @@
     </unit>
     <unit id="repo.gate.only-verified">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:120,121</note>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:517</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:128,129</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:529</note>
       </notes>
       <segment>
         <source>Only artifacts with a verified signature can be downloaded from this repository</source>
@@ -53088,7 +53088,7 @@
     </unit>
     <unit id="repo.gate.locked">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:125,127</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:133,135</note>
       </notes>
       <segment>
         <source>Only an administrator or someone who triages security findings can loosen this.</source>
@@ -53096,7 +53096,7 @@
     </unit>
     <unit id="repo.gate.accepted">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:131,132</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:139,140</note>
       </notes>
       <segment>
         <source>Accepted trust anchors</source>
@@ -53104,7 +53104,7 @@
     </unit>
     <unit id="repo.gate.any">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:135,136</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:143,144</note>
       </notes>
       <segment>
         <source>Any trust anchor of this repository</source>
@@ -53112,7 +53112,7 @@
     </unit>
     <unit id="repo.gate.any-warning">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:139,141</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:147,149</note>
       </notes>
       <segment>
         <source>This includes the public Sigstore, where anyone can sign. Choose anchors to accept only your own signers.</source>
@@ -53120,7 +53120,7 @@
     </unit>
     <unit id="repo.gate.these">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:146,147</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:154,155</note>
       </notes>
       <segment>
         <source>These trust anchors</source>
@@ -53128,7 +53128,7 @@
     </unit>
     <unit id="repo.gate.no-anchors">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:152,154</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:160,162</note>
       </notes>
       <segment>
         <source>No trust anchor applies to this repository yet.</source>
@@ -53136,7 +53136,7 @@
     </unit>
     <unit id="sig.gate.removed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:167</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:175</note>
         <note category="location">src/app/views/signatures/signature-gate.ts:65</note>
       </notes>
       <segment>
@@ -53145,7 +53145,7 @@
     </unit>
     <unit id="repo.gate.off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:171,172</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:179,180</note>
       </notes>
       <segment>
         <source>switched off, matches nothing</source>
@@ -53153,7 +53153,7 @@
     </unit>
     <unit id="repo.gate.choose">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:180,182</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:188,190</note>
       </notes>
       <segment>
         <source>Choose at least one trust anchor.</source>
@@ -53161,7 +53161,7 @@
     </unit>
     <unit id="repo.gate.if-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:191</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:199</note>
       </notes>
       <segment>
         <source>Switched on with the stored anchors:</source>
@@ -53169,7 +53169,7 @@
     </unit>
     <unit id="repo.gate.refusals-link">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:194,197</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:202,205</note>
       </notes>
       <segment>
         <source>Refused downloads</source>
@@ -53177,7 +53177,7 @@
     </unit>
     <unit id="repo.gate.scope">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:197,198</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:205,206</note>
       </notes>
       <segment>
         <source>It counts only the artifacts you may read.</source>
@@ -53185,7 +53185,7 @@
     </unit>
     <unit id="repo.gate.counting">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:199,203</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:207,211</note>
       </notes>
       <segment>
         <source>Counting what the setting lets pass.</source>
@@ -53193,8 +53193,8 @@
     </unit>
     <unit id="repo.signatures.fetch">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:213,214</note>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:523</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:221,222</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:535</note>
       </notes>
       <segment>
         <source>Fetch the upstream&apos;s signatures</source>
@@ -53202,15 +53202,23 @@
     </unit>
     <unit id="repo.gate.fetch-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:219,221</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:228,229</note>
       </notes>
       <segment>
         <source>Signatures of images are not fetched: an image whose signature no client pulled is refused.</source>
       </segment>
     </unit>
-    <unit id="repo.signatures.save-for">
+    <unit id="repo.gate.fetch-off-other">
       <notes>
         <note category="location">src/app/features/repositories/repository-signatures.ts:230,232</note>
+      </notes>
+      <segment>
+        <source>The upstream&apos;s signatures are not fetched: an artifact whose signature no client downloaded is refused.</source>
+      </segment>
+    </unit>
+    <unit id="repo.signatures.save-for">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:242,244</note>
       </notes>
       <segment>
         <source> (signatures)</source>
@@ -53218,7 +53226,7 @@
     </unit>
     <unit id="repo.gate.no-copy">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:354</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:366</note>
       </notes>
       <segment>
         <source>This repository keeps no copy of downloaded artifacts, and only a kept copy is verified.</source>
@@ -53226,7 +53234,7 @@
     </unit>
     <unit id="repo.signatures.hint-gate-remote">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:359</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:371</note>
       </notes>
       <segment>
         <source>Whether only artifacts with a verified signature can be downloaded, and whether Quader fetches the upstream&apos;s signatures.</source>
@@ -53234,7 +53242,7 @@
     </unit>
     <unit id="repo.signatures.hint-gate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:360</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:372</note>
       </notes>
       <segment>
         <source>Whether only artifacts with a verified signature can be downloaded from this repository.</source>
@@ -53242,7 +53250,7 @@
     </unit>
     <unit id="repo.gate.ask-title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:506</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:518</note>
       </notes>
       <segment>
         <source>Refuse downloads of artifacts without an accepted signature?</source>
@@ -53250,7 +53258,7 @@
     </unit>
     <unit id="repo.gate.ask-confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:509</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:521</note>
       </notes>
       <segment>
         <source>Save and refuse them</source>
@@ -53258,7 +53266,7 @@
     </unit>
     <unit id="repo.gate.what">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:520</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:532</note>
       </notes>
       <segment>
         <source>Artifacts without a signature that a trust anchor of this repository knows are refused. A signature says who signed an artifact, not that it is safe.</source>
@@ -53266,7 +53274,7 @@
     </unit>
     <unit id="repo.gate.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:521</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:533</note>
       </notes>
       <segment>
         <source>Applies to everything this repository serves from its members.</source>
@@ -53274,7 +53282,7 @@
     </unit>
     <unit id="repo.signatures.help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:525</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:537</note>
       </notes>
       <segment>
         <source>Quader asks the upstream in the background for the signatures of what this repository stores, at most 600 requests an hour. Switch it off for an upstream with tight rate limits, such as Docker Hub without an account.</source>
@@ -53282,7 +53290,7 @@
     </unit>
     <unit id="repo.gate.examples">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:532</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:544</note>
       </notes>
       <segment>
         <source>The newest <ph id="0" equiv="count" disp="count"/> of them:</source>

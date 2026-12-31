@@ -70,7 +70,7 @@ request shows only to its deciders.
 
 With a signing identity, Quader signs a receipt of every artifact: the bytes, when, the kind of account or well-known
 registry, the signature, malware and vulnerability verdicts, never who made it. It follows the first verdicts,
-or an hour, and is renewed with the malware verdict.
+or an hour, renewed with the malware verdict.
 
 **Set up client › Verify** shows the offline command:
 
@@ -90,7 +90,7 @@ It has no log entry or timestamp, hence `--insecure-ignore-…`. Under
 [exposure rules](../operate/endpoints.md#exposure-rules), a virtual repository shows it only if a rule names the local one too.
 
 A copied or promoted image gets its own receipt in the target; the source keeps its own, which a move deletes. To show an
-image's origin, verify it at the source: the digest is the same. Your `--policy` checks what the receipt says: pin
+image's origin, verify it at the source. Your `--policy` checks what the receipt says: pin
 `predicate.repository` where it matters, as a client can push another repository's receipt.
 
 ## Trust anchors
@@ -149,4 +149,4 @@ The public Sigstore root and npm's keys refresh daily (**Checked**: last success
 A remote asks its upstream for signatures, at most 600 requests an hour: for an image its referrers and cosign's
 `.sig` and `.att` tags, by `HEAD` (no pull at Docker Hub), at most daily per tag. A generic remote asks only where a
 [gate](#repositories-that-serve-only-verified-artifacts) would refuse the file; the first download waits.
-**Fetch the upstream's signatures** under **Settings › Signatures** switches this off.
+With **Fetch the upstream's signatures** (**Settings › Signatures**) off, a gate refuses artifacts whose signature no client downloaded.

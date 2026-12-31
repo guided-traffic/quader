@@ -97,6 +97,20 @@ describe('The gate of a repository in its settings (R-SIG-074, R-SIG-061)', () =
     }
   });
 
+  it('R-SIG-074 under the gate a remote whose signatures are fetched on their own says what the fetch switched off refuses', async () => {
+    const line = async (format: string, stored: Partial<RepositorySignatureSettings>): Promise<string | null> => {
+      const { root } = await section({ onlyVerified: true, fetch: false, ...stored }, { format, repoClass: 'remote' });
+      const note = root.querySelector('[data-testid="gate-fetch-off"]');
+      return note && words(note);
+    };
+    const general = "The upstream's signatures are not fetched: an artifact whose signature no client downloaded is refused.";
+    for (const format of ['generic', 'npm', 'pypi']) expect(await line(format, {}), format).toBe(general);
+    expect(await line('oci', {})).toBe('Signatures of images are not fetched: an image whose signature no client pulled is refused.');
+    expect(await line('generic', { fetch: true })).toBeNull();
+    expect(await line('generic', { onlyVerified: false })).toBeNull();
+    expect(await line('maven', {})).toBeNull();
+  });
+
   it('R-SIG-074 chosen anchors list the scope with kind, source and the owner of the key, never its fingerprint, and a removed reference in red', async () => {
     const { root } = await section({ onlyVerified: true, anchors: ['installation/company-ca', 'installation/gone-key'] });
     const rows = [...root.querySelectorAll('[data-testid="gate-anchor-list"] li')].map((li) =>

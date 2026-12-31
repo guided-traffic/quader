@@ -4524,7 +4524,10 @@ in the main view of a repository; a plain user sees why a download is refused wh
   artifacts you may read." ([Q-SIG-506](#q-sig-506--the-preview-says-always-that-it-counts-only-what-the-reader-may-read)).
   - On a virtual repository its help adds "Applies to everything this repository serves from its members."; on a remote with `fetch` off,
     the visible line under **Fetch the upstream's signatures** "Signatures of images are not fetched: an image whose signature no client
-    pulled is refused." The fetch's own help: "Quader asks the upstream in the background for the signatures of what this repository
+    pulled is refused." The same line, in general words, stands for every format whose signatures are fetched on their own (R-SIG-026: npm,
+    PyPI, generic): "The upstream's signatures are not fetched: an artifact whose signature no client downloaded is refused."
+    ([Q-SIG-66270](#q-sig-66270--a-remote-of-every-format-whose-signatures-are-fetched-on-their-own-says-what-the-fetch-switched-off-refuses)).
+    The fetch's own help: "Quader asks the upstream in the background for the signatures of what this repository
     stores, at most 600 requests an hour. Switch it off for an upstream with tight rate limits, such as Docker Hub without an account."
   - On a Debian repository the section says "apt checks the signature of this repository's index, not of a package. This setting is not
     available for Debian repositories." and offers nothing.
@@ -10152,6 +10155,25 @@ every colon and comma. With one number for both, a document a little under it pa
 
 **Choice:** (a). The bound is checked when an anchor is saved. A stored root is read as the row holds it and is bounded by the row.
 **Applied in the spec:** R-SIG-015.
+
+### Q-SIG-66270 · A remote of every format whose signatures are fetched on their own says what the fetch switched off refuses
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-FETCHOFFWARN-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: the gate on and the fetch off refuse a file whose signature no client brought (R-SIG-067), at every format of R-SIG-026's fetch.
+
+| Where the line stands | For | Against |
+|---|---|---|
+| (a) A remote of OCI, npm, PyPI or generic, OCI in its own words (chosen) | It stands wherever the switch refuses something, and nowhere else | One set in the web interface follows the server's adapters |
+| (b) Every remote | No set | It is wrong where the signature comes with the package (NuGet, Terraform) |
+| (c) A member of the format's descriptor | The set has one place | A member of the API for one line of a detail view |
+
+**Choice:** (a). npm and PyPI belong to the set: their documents name a version's attestations and a file's provenance, and both are fetched
+apart. npm's registry signature stands in the document and passes no gate (R-SIG-062). **Applied in the spec:** R-SIG-074.
+
+**Rationale:** who switches the fetch off for a rate limit reads what it costs before the first refused download. The development agent would
+revisit this with (c) if a second screen needed the set.
 
 ### Q-SIG-8750 · A Sigstore signature is verified with the hash its signer used
 
