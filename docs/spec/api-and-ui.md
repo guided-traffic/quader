@@ -45134,7 +45134,7 @@ switch of a repository, and the switch and the address of a well-known one. Test
 | (b) The screen asks before it sends, from the preset's `terms` | No refused request | A typed URL and an address moved onto the host ask nothing, or the screen repeats the server's rule |
 
 **Choice:** (a). The title names the preset ("Use Anaconda main under its provider's terms?"); the body says the condition in one
-sentence, links the terms and says that the audit log records the confirmation; the buttons are Cancel and the one that states the
+sentence, links the terms and says that Quader keeps the name and the time with the repository and in the audit log; the buttons are Cancel and the one that states the
 confirmation ("We hold Anaconda's authorization to mirror this channel through a proxy").
 
 ### Q-UI-2322 · A provider's terms are a red mark beside the registry that shows the note on hover

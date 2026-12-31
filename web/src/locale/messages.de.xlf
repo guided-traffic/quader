@@ -40406,7 +40406,7 @@
         <note category="location">src/app/features/projects/project-storage-quota.ts:116</note>
         <note category="location">src/app/features/repositories/remote-cache.ts:453</note>
         <note category="location">src/app/features/repositories/repository-delivery.ts:212</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:828</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:830</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:131</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:103</note>
         <note category="location">src/app/features/repositories/repository-names.ts:326</note>
@@ -41966,7 +41966,7 @@
     <unit id="upstream.hosts.send">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:23</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:599,601</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:603,605</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:96,98</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:327,328</note>
       </notes>
@@ -41981,8 +41981,8 @@
         <note category="location">src/app/features/repositories/repository-create.html:101,103</note>
         <note category="location">src/app/features/repositories/repository-create.ts:683</note>
         <note category="location">src/app/features/repositories/repository-detail.html:243,245</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1105</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1135</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1107</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1137</note>
       </notes>
       <segment>
         <source>Description (optional)</source>
@@ -41994,9 +41994,9 @@
         <note category="location">src/app/features/repositories/conflict-fields.ts:69</note>
         <note category="location">src/app/features/repositories/repository-create.html:215,216</note>
         <note category="location">src/app/features/repositories/repository-create.ts:685</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:679,680</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1115</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1137</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:681,682</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1117</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1139</note>
       </notes>
       <segment>
         <source>Administrator notes</source>
@@ -42007,7 +42007,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:71</note>
         <note category="location">src/app/features/repositories/repository-create.ts:687</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1139</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1141</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:48,50</note>
       </notes>
       <segment>
@@ -42019,7 +42019,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:73</note>
         <note category="location">src/app/features/repositories/repository-create.ts:689</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1141</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1143</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:66,68</note>
       </notes>
       <segment>
@@ -42031,7 +42031,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:75</note>
         <note category="location">src/app/features/repositories/repository-create.ts:691</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1143</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1145</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:109,111</note>
       </notes>
       <segment>
@@ -42089,8 +42089,8 @@
         <note category="location">src/app/features/repositories/repository-create.ts:448</note>
         <note category="location">src/app/features/repositories/repository-detail.html:345,346</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:242</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:143</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:277,279</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:144</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:278,280</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:69,70</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:278,279</note>
       </notes>
@@ -42102,8 +42102,8 @@
     <unit id="upstream.auth">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:90</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:144</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:317,318</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:145</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:318,319</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:37,38</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:422,423</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:453,454</note>
@@ -42116,8 +42116,8 @@
     <unit id="upstream.username">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:92</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:145</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:336,338</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:146</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:337,339</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:45</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:461</note>
       </notes>
@@ -42129,8 +42129,8 @@
     <unit id="upstream.password">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:94</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:146</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:358,360</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:147</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:359,361</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:55,56</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:472,473</note>
       </notes>
@@ -42143,8 +42143,8 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:96</note>
         <note category="location">src/app/features/repositories/repository-detail.html:349,351</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:147</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:574,575</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:148</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:578,579</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:76,77</note>
         <note category="location">src/app/features/upstream/registry-presets.ts:214</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:309,310</note>
@@ -42157,8 +42157,8 @@
     <unit id="upstream.metadata-ttl">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:98</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:149</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:628,630</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:150</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:632,634</note>
       </notes>
       <segment>
         <source>Metadata cache period in seconds</source>
@@ -42168,8 +42168,8 @@
     <unit id="upstream.notfound-ttl">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:100</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:152</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:660,662</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:153</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:664,666</note>
       </notes>
       <segment>
         <source>Negative cache period in seconds</source>
@@ -42179,8 +42179,8 @@
     <unit id="upstream.max-artifact">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:102</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:157</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:688,690</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:158</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:692,694</note>
       </notes>
       <segment>
         <source>Largest file in bytes</source>
@@ -42190,8 +42190,8 @@
     <unit id="upstream.pace">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:104</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:159</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:716,718</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:160</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:720,722</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:351,352</note>
       </notes>
       <segment>
@@ -42203,8 +42203,8 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:108</note>
         <note category="location">src/app/features/repositories/repository-detail.html:368,370</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:161</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:996,998</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:162</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1000,1002</note>
       </notes>
       <segment>
         <source>Offline</source>
@@ -42214,8 +42214,8 @@
     <unit id="upstream.download-on-probe">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:113</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:163</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:791,793</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:164</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:795,797</note>
       </notes>
       <segment>
         <source>Start the download when a version is asked for</source>
@@ -42225,8 +42225,8 @@
     <unit id="upstream.private-addresses">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:116</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:165</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:827,829</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:166</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:831,833</note>
       </notes>
       <segment>
         <source>Reach private addresses</source>
@@ -42236,8 +42236,8 @@
     <unit id="upstream.proxy">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:120</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:166</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:848,849</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:167</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:852,853</note>
       </notes>
       <segment>
         <source>Outbound proxy</source>
@@ -42247,8 +42247,8 @@
     <unit id="upstream.client-certificate">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:122</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:167</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:882,883</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:168</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:886,887</note>
       </notes>
       <segment>
         <source>Client certificate</source>
@@ -42258,7 +42258,7 @@
     <unit id="upstream.client-certificate.none">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:122</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1473</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1481</note>
       </notes>
       <segment>
         <source>None</source>
@@ -42268,8 +42268,8 @@
     <unit id="upstream.headers">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:124</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:168</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:919,920</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:169</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:923,924</note>
       </notes>
       <segment>
         <source>Custom headers</source>
@@ -42279,7 +42279,7 @@
     <unit id="upstream.sources">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:126</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:169</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:170</note>
         <note category="location">src/app/features/repositories/upstream/source-access.ts:168,169</note>
       </notes>
       <segment>
@@ -47075,7 +47075,7 @@
     <unit id="repo.deleting">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:358,359</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:863,864</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:865,866</note>
         <note category="location">src/app/features/repositories/repository-list.html:187,188</note>
       </notes>
       <segment>
@@ -53071,8 +53071,8 @@
         <note category="location">src/app/features/repositories/mirror-settings.ts:47</note>
         <note category="location">src/app/features/repositories/repository-create.html:231,232</note>
         <note category="location">src/app/features/repositories/repository-detail.html:158</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:419</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1109</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:421</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1111</note>
       </notes>
       <segment>
         <source>Mirror</source>
@@ -54754,7 +54754,7 @@
       <notes>
         <note category="location">src/app/features/repositories/remote-cache.ts:53,54</note>
         <note category="location">src/app/features/repositories/remote-cache.ts:248,249</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:804,805</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:806,807</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -55442,7 +55442,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-class.ts:40</note>
         <note category="location">src/app/features/repositories/repository-detail.html:144,145</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:750,751</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:752,753</note>
         <note category="location">src/app/features/repositories/repository-list.html:70,71</note>
         <note category="location">src/app/features/repositories/repository-list.html:74</note>
         <note category="location">src/app/features/repositories/repository-list.ts:369</note>
@@ -55691,7 +55691,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:158,159</note>
         <note category="location">src/app/features/repositories/repository-create.ts:693</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:400,401</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:402,403</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -55756,8 +55756,8 @@
     <unit id="repo.group.access">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:226,227</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:546,547</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1113</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:548,549</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1115</note>
       </notes>
       <segment>
         <source>Access details</source>
@@ -55797,7 +55797,7 @@
     <unit id="repo.api.function-hint">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:275,278</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:789,791</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:791,793</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code&gt;" dispEnd="&lt;/code&gt;">quader_curl</pc> is the function of the manual&apos;s Personal access tokens: it hands curl the token from <pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code&gt;" dispEnd="&lt;/code&gt;">QUADER_TOKEN</pc> on standard input, so no process list shows it. </source>
@@ -55902,7 +55902,7 @@
     <unit id="repo.detail.api.copy-request">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.ts:488</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1020</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1022</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:309</note>
       </notes>
       <segment>
@@ -55932,7 +55932,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-create.ts:891</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:243</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:306,308</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:307,309</note>
       </notes>
       <segment>
         <source>Enter the address of the registry, such as https://registry.example.com/.</source>
@@ -56168,7 +56168,7 @@
     <unit id="repo.col.format">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:146,147</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:752,753</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:754,755</note>
         <note category="location">src/app/features/repositories/repository-list.html:57,58</note>
         <note category="location">src/app/features/repositories/repository-list.html:61</note>
         <note category="location">src/app/features/repositories/repository-list.ts:367</note>
@@ -56255,9 +56255,9 @@
     <unit id="upstream.heading">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:342,343</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1107</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:170</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:211,213</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1109</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:171</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:212,214</note>
       </notes>
       <segment>
         <source>Upstream</source>
@@ -56267,7 +56267,7 @@
     <unit id="upstream.hosts.none">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:354,356</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:609,611</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:613,615</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:106,109</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:337,339</note>
       </notes>
@@ -56297,7 +56297,7 @@
     </unit>
     <unit id="repo.settings.mirror-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:420,421</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:422,423</note>
       </notes>
       <segment>
         <source>Whether background passes store what the upstream offers, and within which bounds.</source>
@@ -56306,7 +56306,7 @@
     </unit>
     <unit id="mirror.status.unsaved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:435,437</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:437,439</note>
       </notes>
       <segment>
         <source>The status appears once the repository is saved in mode mirror.</source>
@@ -56315,7 +56315,7 @@
     </unit>
     <unit id="repo.settings.format-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:501,502</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:503,504</note>
       </notes>
       <segment>
         <source>What the format does differently in this repository. The defaults suit most repositories.</source>
@@ -56324,7 +56324,7 @@
     </unit>
     <unit id="repo.settings.notes-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:681,683</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:683,685</note>
       </notes>
       <segment>
         <source>Notes for the people who configure the repository.</source>
@@ -56333,7 +56333,7 @@
     </unit>
     <unit id="repo.settings.service-accounts">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:731,732</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:733,734</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -56342,7 +56342,7 @@
     </unit>
     <unit id="repo.settings.service-accounts-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:733,734</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:735,736</note>
       </notes>
       <segment>
         <source>Accounts that hold their rights on this repository and nowhere else, each with its technical tokens.</source>
@@ -56351,7 +56351,7 @@
     </unit>
     <unit id="repo.settings.details">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:746</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:748</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:525</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:544</note>
       </notes>
@@ -56362,7 +56362,7 @@
     </unit>
     <unit id="repo.settings.details-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:747,750</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:749,752</note>
       </notes>
       <segment>
         <source>The class, the format, the layout and the dates of the repository.</source>
@@ -56371,7 +56371,7 @@
     </unit>
     <unit id="repo.detail.layout">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:754,755</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:756,757</note>
       </notes>
       <segment>
         <source>Layout</source>
@@ -56380,7 +56380,7 @@
     </unit>
     <unit id="repo.detail.project">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:757,758</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:759,760</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -56389,7 +56389,7 @@
     </unit>
     <unit id="repo.detail.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:761,762</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:763,764</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:577,578</note>
       </notes>
       <segment>
@@ -56399,7 +56399,7 @@
     </unit>
     <unit id="repo.detail.updated">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:765,766</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:767,768</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:581,582</note>
       </notes>
       <segment>
@@ -56409,7 +56409,7 @@
     </unit>
     <unit id="repo.col.activity">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:769,770</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:771,772</note>
         <note category="location">src/app/features/repositories/repository-list.ts:455</note>
       </notes>
       <segment>
@@ -56419,7 +56419,7 @@
     </unit>
     <unit id="repo.tab.api">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:778</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:780</note>
       </notes>
       <segment>
         <source>API</source>
@@ -56428,7 +56428,7 @@
     </unit>
     <unit id="repo.settings.api-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:779,781</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:781,783</note>
       </notes>
       <segment>
         <source>The stored document, and each unsaved change as the request that saves it.</source>
@@ -56437,7 +56437,7 @@
     </unit>
     <unit id="repo.detail.api.document">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:781,782</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:783,784</note>
       </notes>
       <segment>
         <source>Stored document</source>
@@ -56446,7 +56446,7 @@
     </unit>
     <unit id="repo.detail.api.patch">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:783,784</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:785,786</note>
       </notes>
       <segment>
         <source>Your change as a request</source>
@@ -56455,7 +56455,7 @@
     </unit>
     <unit id="repo.detail.api.nochange">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:794,796</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:796,798</note>
       </notes>
       <segment>
         <source>Change a setting to see the request that saves it.</source>
@@ -56464,7 +56464,7 @@
     </unit>
     <unit id="repo.settings.advanced-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:806,808</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:808,810</note>
       </notes>
       <segment>
         <source>Disable, move or delete this repository.</source>
@@ -56473,7 +56473,7 @@
     </unit>
     <unit id="repo.enable.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:813,814</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:815,816</note>
       </notes>
       <segment>
         <source>Enable repository</source>
@@ -56482,7 +56482,7 @@
     </unit>
     <unit id="repo.enable.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:814,815</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:816,817</note>
       </notes>
       <segment>
         <source>The repository is disabled: it serves nothing and takes no publish.</source>
@@ -56491,8 +56491,8 @@
     </unit>
     <unit id="repo.enable.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:815,817</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1864</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:817,819</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1866</note>
       </notes>
       <segment>
         <source>Enable repository</source>
@@ -56501,7 +56501,7 @@
     </unit>
     <unit id="repo.disable.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:817,818</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:819,820</note>
       </notes>
       <segment>
         <source>Disable repository</source>
@@ -56510,7 +56510,7 @@
     </unit>
     <unit id="repo.disable.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:818,819</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:820,821</note>
       </notes>
       <segment>
         <source>Clients can no longer download from it or publish to it; its content stays.</source>
@@ -56519,8 +56519,8 @@
     </unit>
     <unit id="repo.disable.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:819,821</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1858</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:821,823</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1860</note>
       </notes>
       <segment>
         <source>Disable repository</source>
@@ -56529,7 +56529,7 @@
     </unit>
     <unit id="repo.move.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:829,830</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:831,832</note>
       </notes>
       <segment>
         <source>Move to another project</source>
@@ -56538,7 +56538,7 @@
     </unit>
     <unit id="repo.move.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:831,832</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:833,834</note>
       </notes>
       <segment>
         <source> The repository keeps its key and its content; its address changes. You must be Owner of the target project too. </source>
@@ -56547,7 +56547,7 @@
     </unit>
     <unit id="repo.move.target">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:836,837</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:838,839</note>
       </notes>
       <segment>
         <source>Target project</source>
@@ -56556,7 +56556,7 @@
     </unit>
     <unit id="repo.move.action">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:843,844</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:845,846</note>
       </notes>
       <segment>
         <source> Move repository </source>
@@ -56565,7 +56565,7 @@
     </unit>
     <unit id="repo.delete.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:849,850</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:851,852</note>
       </notes>
       <segment>
         <source>Delete repository</source>
@@ -56574,7 +56574,7 @@
     </unit>
     <unit id="repo.detail.delete-note">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:850,851</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:852,853</note>
       </notes>
       <segment>
         <source>Deleting the repository removes it and everything in it for good. It runs as a job, and the key stays taken until it has finished.</source>
@@ -56583,7 +56583,7 @@
     </unit>
     <unit id="repo.detail.delete">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:851,853</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:853,855</note>
       </notes>
       <segment>
         <source>Delete repository</source>
@@ -56592,7 +56592,7 @@
     </unit>
     <unit id="wellknown.account.basic-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:361</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:363</note>
       </notes>
       <segment>
         <source>Username and password of <ph id="0" equiv="user" disp="remote.username"/></source>
@@ -56601,8 +56601,8 @@
     </unit>
     <unit id="upstream.auth.basic">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:362</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:189</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:364</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:190</note>
         <note category="location">src/app/features/upstream/upstream-account.ts:15</note>
       </notes>
       <segment>
@@ -56612,8 +56612,8 @@
     </unit>
     <unit id="upstream.auth.bearer">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:364</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:191</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:366</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:192</note>
         <note category="location">src/app/features/upstream/upstream-account.ts:16</note>
       </notes>
       <segment>
@@ -56623,7 +56623,7 @@
     </unit>
     <unit id="wellknown.account.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:366</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:368</note>
       </notes>
       <segment>
         <source>No account</source>
@@ -56632,7 +56632,7 @@
     </unit>
     <unit id="repo.settings.access-hint-remote">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:392</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:394</note>
       </notes>
       <segment>
         <source>What callers without access learn about the repository.</source>
@@ -56641,7 +56641,7 @@
     </unit>
     <unit id="repo.settings.access-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:393</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:395</note>
       </notes>
       <segment>
         <source>Which paths the repository admits, and what callers without access learn about it.</source>
@@ -56650,7 +56650,7 @@
     </unit>
     <unit id="repo.settings.index-hint-state">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:475</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:477</note>
       </notes>
       <segment>
         <source>The state of the repository&apos;s indexes.</source>
@@ -56659,7 +56659,7 @@
     </unit>
     <unit id="repo.settings.index-hint-both">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:477</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:479</note>
       </notes>
       <segment>
         <source>The state of the repository&apos;s indexes, and a rebuild.</source>
@@ -56668,7 +56668,7 @@
     </unit>
     <unit id="repo.settings.index-hint-rebuild">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:478</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:480</note>
       </notes>
       <segment>
         <source>A rebuild of the repository&apos;s indexes.</source>
@@ -56677,7 +56677,7 @@
     </unit>
     <unit id="repo.settings.reindex-running">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:523</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:525</note>
       </notes>
       <segment>
         <source>Reading the packages again</source>
@@ -56686,7 +56686,7 @@
     </unit>
     <unit id="repo.settings.npm-reindex-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:528</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:530</note>
       </notes>
       <segment>
         <source>Read the stored tarballs again after a fix of the tarball reader.</source>
@@ -56695,7 +56695,7 @@
     </unit>
     <unit id="repo.settings.nuget-reindex-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:529</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:531</note>
       </notes>
       <segment>
         <source>Read the stored packages again after a fix of the package reader.</source>
@@ -56704,8 +56704,8 @@
     </unit>
     <unit id="repo.no-copy.ahead">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:688</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:796,797</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:690</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:800,801</note>
       </notes>
       <segment>
         <source>While this repository keeps no copy of downloaded artifacts, nothing is downloaded ahead.</source>
@@ -56714,7 +56714,7 @@
     </unit>
     <unit id="archive-keys.no-user-id">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:731</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:733</note>
         <note category="location">src/app/shared/archive-keys.ts:127</note>
       </notes>
       <segment>
@@ -56724,7 +56724,7 @@
     </unit>
     <unit id="deb.upstream-keys.remove-title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:734</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:736</note>
       </notes>
       <segment>
         <source>Remove the upstream keys of <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -56733,7 +56733,7 @@
     </unit>
     <unit id="deb.upstream-keys.remove-text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:736</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:738</note>
       </notes>
       <segment>
         <source>The remote then stores what its upstream sends without checking its signature, and apt verifies it with the keys of each machine. A remote without keys cannot be a mirror or a member of a virtual repository.</source>
@@ -56742,7 +56742,7 @@
     </unit>
     <unit id="deb.upstream-keys.remove-confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:739</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:741</note>
       </notes>
       <segment>
         <source>Remove the keys</source>
@@ -56751,7 +56751,7 @@
     </unit>
     <unit id="deb.upstream-keys.removed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:770</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:772</note>
       </notes>
       <segment>
         <source>Upstream keys removed.</source>
@@ -56760,7 +56760,7 @@
     </unit>
     <unit id="repo.detail.api.copy-document">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1019</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1021</note>
       </notes>
       <segment>
         <source>Copy the stored document</source>
@@ -56769,8 +56769,8 @@
     </unit>
     <unit id="repo.edit.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1228</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1254</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1230</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1256</note>
       </notes>
       <segment>
         <source>Repository saved.</source>
@@ -56779,7 +56779,7 @@
     </unit>
     <unit id="repo.visibility.lower-managed-title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1378</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1380</note>
       </notes>
       <segment>
         <source>Lower the visibility of <ph id="0" equiv="repository" disp="stored.key"/>?</source>
@@ -56788,7 +56788,7 @@
     </unit>
     <unit id="repo.visibility.lower-managed-confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1380</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1382</note>
       </notes>
       <segment>
         <source>Lower the visibility</source>
@@ -56797,7 +56797,7 @@
     </unit>
     <unit id="repo.visibility.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1391</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1393</note>
       </notes>
       <segment>
         <source>Visibility saved.</source>
@@ -56806,7 +56806,7 @@
     </unit>
     <unit id="repo.malware.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1458</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1460</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded from this repository now.</source>
@@ -56815,7 +56815,7 @@
     </unit>
     <unit id="repo.malware.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1459</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1461</note>
       </notes>
       <segment>
         <source>This repository follows the installation&apos;s malware setting again.</source>
@@ -56824,7 +56824,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-mirror">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1483</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1485</note>
       </notes>
       <segment>
         <source>A mirror keeps every artifact it discovers.</source>
@@ -56833,7 +56833,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-installation">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1485</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1487</note>
       </notes>
       <segment>
         <source>The installation lets only checked artifacts be downloaded, and only a kept copy is checked.</source>
@@ -56842,7 +56842,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-malware">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1488</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1490</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded from this repository, and only a kept copy is checked.</source>
@@ -56851,7 +56851,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-signatures">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1491</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1493</note>
       </notes>
       <segment>
         <source>Only artifacts with a verified signature can be downloaded from this repository, and only a kept copy is verified.</source>
@@ -56860,7 +56860,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-images">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1495</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1497</note>
       </notes>
       <segment>
         <source>Only images scanned for vulnerabilities can be downloaded from this repository, and only a kept copy is scanned.</source>
@@ -56869,7 +56869,7 @@
     </unit>
     <unit id="repo.cache.store.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1512</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1514</note>
       </notes>
       <segment>
         <source>This repository keeps a copy of every downloaded artifact again.</source>
@@ -56878,7 +56878,7 @@
     </unit>
     <unit id="repo.cache.store.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1513</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1515</note>
       </notes>
       <segment>
         <source>This repository keeps no copy now: every download is fetched from the upstream.</source>
@@ -56887,7 +56887,7 @@
     </unit>
     <unit id="repo.vuln.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1552</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1554</note>
       </notes>
       <segment>
         <source>The vulnerability scanning of this repository is saved.</source>
@@ -56896,7 +56896,7 @@
     </unit>
     <unit id="repo.vuln.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1553</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1555</note>
       </notes>
       <segment>
         <source>This repository&apos;s versions are no longer checked for vulnerabilities.</source>
@@ -56905,7 +56905,7 @@
     </unit>
     <unit id="repo.links.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1615</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1617</note>
       </notes>
       <segment>
         <source>Large downloads of this repository may go by signed links again.</source>
@@ -56914,7 +56914,7 @@
     </unit>
     <unit id="repo.links.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1616</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1618</note>
       </notes>
       <segment>
         <source>Quader delivers every download of this repository itself now.</source>
@@ -56923,7 +56923,7 @@
     </unit>
     <unit id="repo.quota.removed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1655</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1657</note>
       </notes>
       <segment>
         <source>Storage quota of this repository removed.</source>
@@ -56932,7 +56932,7 @@
     </unit>
     <unit id="repo.quota.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1656</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1658</note>
       </notes>
       <segment>
         <source>Storage quota of this repository saved.</source>
@@ -56941,7 +56941,7 @@
     </unit>
     <unit id="delivery.saved-only-allowed-one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1695</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1697</note>
       </notes>
       <segment>
         <source>Saved. 1 stored package is allowed, and the repository delivers only what is allowed.</source>
@@ -56950,7 +56950,7 @@
     </unit>
     <unit id="delivery.saved-only-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1697</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1699</note>
       </notes>
       <segment>
         <source>Saved. <ph id="0" equiv="count" disp="allowed"/> stored packages are allowed, and the repository delivers only what is allowed.</source>
@@ -56959,7 +56959,7 @@
     </unit>
     <unit id="delivery.saved-only">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1699</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1701</note>
       </notes>
       <segment>
         <source>Saved. The repository delivers only what is allowed.</source>
@@ -56968,7 +56968,7 @@
     </unit>
     <unit id="delivery.saved-all">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1700</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1702</note>
       </notes>
       <segment>
         <source>Saved. The repository delivers everything except what is blocked.</source>
@@ -56977,7 +56977,7 @@
     </unit>
     <unit id="syncs.settings.saved-paused">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1722</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1724</note>
       </notes>
       <segment>
         <source>Saved. No sync of this repository starts a run until they are resumed.</source>
@@ -56986,7 +56986,7 @@
     </unit>
     <unit id="syncs.settings.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1723</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1725</note>
       </notes>
       <segment>
         <source>Saved. The syncs of this repository run at the new interval from their next run.</source>
@@ -56995,7 +56995,7 @@
     </unit>
     <unit id="repo.members.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1757</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1759</note>
       </notes>
       <segment>
         <source>Members saved.</source>
@@ -57004,7 +57004,7 @@
     </unit>
     <unit id="mirror.paused-notice">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1786</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1788</note>
       </notes>
       <segment>
         <source>Mirror paused.</source>
@@ -57013,7 +57013,7 @@
     </unit>
     <unit id="mirror.resumed-notice">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1786</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1788</note>
       </notes>
       <segment>
         <source>Mirror resumed.</source>
@@ -57022,7 +57022,7 @@
     </unit>
     <unit id="repo.disable.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1854</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1856</note>
       </notes>
       <segment>
         <source>Disable repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -57031,7 +57031,7 @@
     </unit>
     <unit id="repo.disable.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1856</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1858</note>
       </notes>
       <segment>
         <source>Clients can no longer download from it or publish to it, and virtual repositories skip it, until it is enabled again. Its content stays.</source>
@@ -57040,7 +57040,7 @@
     </unit>
     <unit id="repo.enable.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1862</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1864</note>
       </notes>
       <segment>
         <source>Enable repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -57049,7 +57049,7 @@
     </unit>
     <unit id="repo.enable.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1863</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1865</note>
       </notes>
       <segment>
         <source>Clients can download from it and publish to it again.</source>
@@ -57058,7 +57058,7 @@
     </unit>
     <unit id="repo.disable.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1902</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1904</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> disabled.</source>
@@ -57067,7 +57067,7 @@
     </unit>
     <unit id="repo.enable.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1903</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1905</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> enabled.</source>
@@ -57076,7 +57076,7 @@
     </unit>
     <unit id="repo.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1910</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1912</note>
         <note category="location">src/app/features/repositories/repository-list.ts:557</note>
       </notes>
       <segment>
@@ -57086,7 +57086,7 @@
     </unit>
     <unit id="repo.delete.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1912</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1914</note>
         <note category="location">src/app/features/repositories/repository-list.ts:559</note>
       </notes>
       <segment>
@@ -57096,7 +57096,7 @@
     </unit>
     <unit id="repo.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1914</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1916</note>
         <note category="location">src/app/features/repositories/repository-list.ts:561</note>
         <note category="location">src/app/features/repositories/shadowing-dialog.ts:122,124</note>
       </notes>
@@ -57107,7 +57107,7 @@
     </unit>
     <unit id="repo.move.choose">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1954</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1956</note>
       </notes>
       <segment>
         <source>Choose a project</source>
@@ -57116,7 +57116,7 @@
     </unit>
     <unit id="repo.move.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1994</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1996</note>
       </notes>
       <segment>
         <source>Move repository <ph id="0" equiv="key" disp="this.ref()"/> to project <ph id="1" equiv="project" disp="target"/>?</source>
@@ -57125,7 +57125,7 @@
     </unit>
     <unit id="repo.move.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1996</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1998</note>
       </notes>
       <segment>
         <source>The repository gets a new address; clients must switch to it. Policies, pins, virtual memberships and CI mappings that name it in this project stop applying, and the move is refused while any of them exists.</source>
@@ -57134,7 +57134,7 @@
     </unit>
     <unit id="repo.move.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1998</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2000</note>
       </notes>
       <segment>
         <source>Move repository</source>
@@ -57143,7 +57143,7 @@
     </unit>
     <unit id="repo.move.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2007</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2009</note>
       </notes>
       <segment>
         <source>Repository moved to project <ph id="0" equiv="project" disp="target"/>.</source>
@@ -57152,7 +57152,7 @@
     </unit>
     <unit id="repo.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2021</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2023</note>
         <note category="location">src/app/features/repositories/repository-list.ts:610</note>
       </notes>
       <segment>
@@ -57162,7 +57162,7 @@
     </unit>
     <unit id="repo.delete.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2026</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2028</note>
         <note category="location">src/app/features/repositories/repository-list.ts:600</note>
       </notes>
       <segment>
@@ -57172,7 +57172,7 @@
     </unit>
     <unit id="repo.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2031</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2033</note>
         <note category="location">src/app/features/repositories/repository-list.ts:497</note>
       </notes>
       <segment>
@@ -57182,7 +57182,7 @@
     </unit>
     <unit id="repo.gate.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2037</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2039</note>
       </notes>
       <segment>
         <source>Only artifacts with a verified signature can be downloaded from this repository now.</source>
@@ -57191,7 +57191,7 @@
     </unit>
     <unit id="repo.gate.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2040</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2042</note>
       </notes>
       <segment>
         <source>This repository serves artifacts whatever their signatures say again.</source>
@@ -57200,7 +57200,7 @@
     </unit>
     <unit id="repo.signatures.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2043</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2045</note>
       </notes>
       <segment>
         <source>Quader no longer fetches the upstream&apos;s signatures for this repository.</source>
@@ -57209,7 +57209,7 @@
     </unit>
     <unit id="repo.signatures.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2044</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2046</note>
       </notes>
       <segment>
         <source>Quader fetches the upstream&apos;s signatures for this repository again.</source>
@@ -60608,7 +60608,7 @@
     <unit id="repo.warning.unused-cache-removed">
       <notes>
         <note category="location">src/app/features/repositories/repository-warnings.ts:61</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:770,773</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:774,777</note>
       </notes>
       <segment>
         <source>Cached content no client used for this period is removed. What the upstream no longer has cannot be fetched again.</source>
@@ -62101,8 +62101,8 @@
         <note category="location">src/app/features/repositories/terms-dialog.ts:50,52</note>
       </notes>
       <segment>
-        <source>The audit log records your confirmation.</source>
-        <target>Das Audit-Protokoll hält Ihre Bestätigung fest.</target>
+        <source>Quader keeps your name and the time with the repository and in the audit log.</source>
+        <target>Quader hält Ihren Namen und den Zeitpunkt beim Repository und im Audit-Protokoll fest.</target>
       </segment>
     </unit>
     <unit id="terraform.key.state.primary">
@@ -63625,8 +63625,8 @@
     </unit>
     <unit id="upstream.unused">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:155</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:741,742</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:156</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:745,746</note>
       </notes>
       <segment>
         <source>Remove cached content no client used</source>
@@ -63635,7 +63635,7 @@
     </unit>
     <unit id="upstream.proxy.direct">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:177</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:178</note>
       </notes>
       <segment>
         <source>No proxy</source>
@@ -63644,7 +63644,7 @@
     </unit>
     <unit id="upstream.proxy.default">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:181</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:182</note>
       </notes>
       <segment>
         <source>Installation default</source>
@@ -63653,7 +63653,7 @@
     </unit>
     <unit id="upstream.auth.none">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:193</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:194</note>
         <note category="location">src/app/features/upstream/upstream-account.ts:14</note>
       </notes>
       <segment>
@@ -63663,7 +63663,7 @@
     </unit>
     <unit id="upstream.intro.files">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:213,215</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:214,216</note>
       </notes>
       <segment>
         <source>The server this repository fetches files from.</source>
@@ -63672,7 +63672,7 @@
     </unit>
     <unit id="upstream.intro.registry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:215,218</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:216,219</note>
       </notes>
       <segment>
         <source>The registry this repository fetches from.</source>
@@ -63681,7 +63681,7 @@
     </unit>
     <unit id="upstream.presets">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:225,226</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:226,227</note>
       </notes>
       <segment>
         <source>Well-known registries</source>
@@ -63690,7 +63690,7 @@
     </unit>
     <unit id="wellknown.central">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:249</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:250</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ c.displayName }}"/> is offered to every project as <pc id="1" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="2" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="3" equiv="INTERPOLATION_1" disp="{{ c.name }}"/></pc>.</pc> A virtual repository can list it instead of a remote of your own.</source>
@@ -63699,7 +63699,7 @@
     </unit>
     <unit id="wellknown.central.link">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:249,251</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:250,252</note>
       </notes>
       <segment>
         <source>New virtual repository</source>
@@ -63708,7 +63708,7 @@
     </unit>
     <unit id="upstream.own-presets">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:259,260</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:260,261</note>
       </notes>
       <segment>
         <source>Registries of this installation</source>
@@ -63717,7 +63717,7 @@
     </unit>
     <unit id="upstream.url.hint-both">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:294,295</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:295,296</note>
       </notes>
       <segment>
         <source>Choose a well-known registry or one of this installation, or enter the address of another.</source>
@@ -63726,7 +63726,7 @@
     </unit>
     <unit id="upstream.url.hint-presets">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:296,297</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:297,298</note>
       </notes>
       <segment>
         <source>Choose a well-known registry or enter the address of another.</source>
@@ -63735,7 +63735,7 @@
     </unit>
     <unit id="upstream.url.hint-own">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:298,299</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:299,300</note>
       </notes>
       <segment>
         <source>Choose a registry of this installation or enter the address of another.</source>
@@ -63744,7 +63744,7 @@
     </unit>
     <unit id="upstream.url.hint-required">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:301,303</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:302,304</note>
       </notes>
       <segment>
         <source>This format has no well-known upstream: enter the address of the registry.</source>
@@ -63753,7 +63753,7 @@
     </unit>
     <unit id="upstream.password.address-changed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:376,378</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:377,379</note>
       </notes>
       <segment>
         <source>The address differs from the stored one, so the stored password is not kept for it: type it again to save, or remove it.</source>
@@ -63762,7 +63762,7 @@
     </unit>
     <unit id="upstream.password.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:381,383</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:382,384</note>
         <note category="location">src/app/features/upstream/upstream-registry.ts:924</note>
       </notes>
       <segment>
@@ -63772,7 +63772,7 @@
     </unit>
     <unit id="upstream.password.reference">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:387,389</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:388,390</note>
       </notes>
       <segment>
         <source>A reference to a secret file or variable is stored. Leave the field empty to keep it; type a password to replace it.</source>
@@ -63781,7 +63781,7 @@
     </unit>
     <unit id="upstream.password.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:395,397</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:396,398</note>
       </notes>
       <segment>
         <source>Sealed when you save, then never shown again. With bearer authentication this is the token.</source>
@@ -63790,7 +63790,7 @@
     </unit>
     <unit id="upstream.password.clear">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:416,418</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:417,419</note>
       </notes>
       <segment>
         <source>Remove the stored password</source>
@@ -63799,7 +63799,7 @@
     </unit>
     <unit id="upstream.unchecked.text">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:432,433</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:433,434</note>
       </notes>
       <segment>
         <source>The upstream signs its metadata, but no key is entered to check them.</source>
@@ -63808,7 +63808,7 @@
     </unit>
     <unit id="upstream.unchecked.test">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:434,435</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:435,436</note>
       </notes>
       <segment>
         <source>Test the connection</source>
@@ -63817,8 +63817,8 @@
     </unit>
     <unit id="upstream.test.enter-keys">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:436,438</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:520,522</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:437,439</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:521,523</note>
       </notes>
       <segment>
         <source>Enter the keys yourself</source>
@@ -63827,7 +63827,7 @@
     </unit>
     <unit id="upstream.test">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:446,447</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:447,448</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:487,488</note>
       </notes>
       <segment>
@@ -63837,7 +63837,7 @@
     </unit>
     <unit id="upstream.test.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:451,454</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:452,455</note>
       </notes>
       <segment>
         <source>The test does not use the stored password; type it to test with it.</source>
@@ -63846,7 +63846,7 @@
     </unit>
     <unit id="upstream.test.allow-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:462,463</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:463,464</note>
       </notes>
       <segment>
         <source>Allow the host as a further host if it is the registry&apos;s own token service.</source>
@@ -63855,7 +63855,7 @@
     </unit>
     <unit id="upstream.test.allow">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:464</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:465</note>
       </notes>
       <segment>
         <source>Allow</source>
@@ -63864,7 +63864,7 @@
     </unit>
     <unit id="upstream.test.key-shipped-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:479,480</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:480,481</note>
       </notes>
       <segment>
         <source>Quader ships this key for the well-known registry <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ preset }}"/></pc>.</source>
@@ -63873,7 +63873,7 @@
     </unit>
     <unit id="upstream.test.key-offer-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:481,483</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:482,484</note>
       </notes>
       <segment>
         <source>The upstream publishes the key that signs it. Compare the fingerprint with the one the upstream&apos;s vendor publishes before you use the key.</source>
@@ -63882,7 +63882,7 @@
     </unit>
     <unit id="upstream.test.copy-fingerprint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:490,491</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:491,492</note>
       </notes>
       <segment>
         <source>Copy the fingerprint</source>
@@ -63891,7 +63891,7 @@
     </unit>
     <unit id="upstream.test.keys-field-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:503,505</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:504,506</note>
       </notes>
       <segment>
         <source>Paste the upstream&apos;s keys in the advanced settings, so that Quader checks what it signs.</source>
@@ -63900,7 +63900,7 @@
     </unit>
     <unit id="upstream.test.use-key">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:507,509</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:508,510</note>
       </notes>
       <segment>
         <source>Use this key</source>
@@ -63909,7 +63909,7 @@
     </unit>
     <unit id="upstream.test.show-setting">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:518,519</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:519,520</note>
       </notes>
       <segment>
         <source>Show the setting</source>
@@ -63918,7 +63918,7 @@
     </unit>
     <unit id="upstream.details">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:568,569</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:569,570</note>
       </notes>
       <segment>
         <source>Upstream details</source>
@@ -63927,7 +63927,7 @@
     </unit>
     <unit id="upstream.hosts.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:576,578</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:580,582</note>
       </notes>
       <segment>
         <source> Hosts the upstream&apos;s documents and its token service may lead to. Only a host that receives the credential gets it. </source>
@@ -63936,7 +63936,7 @@
     </unit>
     <unit id="upstream.hosts.pattern">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:580,582</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:584,586</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:82,84</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:313,315</note>
       </notes>
@@ -63947,7 +63947,7 @@
     </unit>
     <unit id="upstream.hosts.remove">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:602</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:606</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:99</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:331,332</note>
       </notes>
@@ -63958,7 +63958,7 @@
     </unit>
     <unit id="upstream.hosts.add">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:613,614</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:617,618</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:109,111</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:341,343</note>
       </notes>
@@ -63969,7 +63969,7 @@
     </unit>
     <unit id="upstream.metadata-ttl.hint-files">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:646,648</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:650,652</note>
       </notes>
       <segment>
         <source> How long a name the upstream redirects to another of its paths is kept before it is asked again. </source>
@@ -63978,7 +63978,7 @@
     </unit>
     <unit id="upstream.metadata-ttl.hint-value">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:650,652</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:654,656</note>
       </notes>
       <segment>
         <source> How long fetched metadata is served without asking the upstream again. </source>
@@ -63987,7 +63987,7 @@
     </unit>
     <unit id="upstream.notfound-ttl.hint-value">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:677,679</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:681,683</note>
       </notes>
       <segment>
         <source> How long a &quot;not found&quot; answer of the upstream is remembered. </source>
@@ -63996,7 +63996,7 @@
     </unit>
     <unit id="upstream.max-artifact.hint-installation">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:705,707</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:709,711</note>
       </notes>
       <segment>
         <source>A larger file of the upstream is refused before it is fetched. Empty: the installation&apos;s limit.</source>
@@ -64005,7 +64005,7 @@
     </unit>
     <unit id="upstream.pace.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:731,733</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:735,737</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:353,355</note>
       </notes>
       <segment>
@@ -64015,7 +64015,7 @@
     </unit>
     <unit id="upstream.unused.never">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:749,750</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:753,754</note>
       </notes>
       <segment>
         <source>Never: keep all cached content</source>
@@ -64024,7 +64024,7 @@
     </unit>
     <unit id="upstream.unused.after">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:750,752</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:754,756</note>
       </notes>
       <segment>
         <source>After a period without use</source>
@@ -64033,7 +64033,7 @@
     </unit>
     <unit id="upstream.unused.days">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:764,766</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:768,770</note>
       </notes>
       <segment>
         <source>days</source>
@@ -64042,7 +64042,7 @@
     </unit>
     <unit id="upstream.download-on-probe.files">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:789,791</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:793,795</note>
       </notes>
       <segment>
         <source>Start the download when a file is asked for without its content</source>
@@ -64051,7 +64051,7 @@
     </unit>
     <unit id="upstream.download-on-probe.hint-files">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:799,802</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:803,806</note>
       </notes>
       <segment>
         <source> A client that asks for a file with HEAD, without downloading it, starts its download in the background while it is within its limits; the download does not count against the client&apos;s limits. </source>
@@ -64060,7 +64060,7 @@
     </unit>
     <unit id="upstream.download-on-probe.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:804,806</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:808,810</note>
       </notes>
       <segment>
         <source> A client that asks for one version without downloading it, such as for an image&apos;s manifest, starts its download in the background while it is within its limits; the download does not count against the client&apos;s limits. </source>
@@ -64069,7 +64069,7 @@
     </unit>
     <unit id="upstream.private-addresses.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:831,833</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:835,837</note>
       </notes>
       <segment>
         <source>Allows the upstream and its further hosts to be in a private network, such as 10.0.0.0/8 or 192.168.0.0/16.</source>
@@ -64078,7 +64078,7 @@
     </unit>
     <unit id="upstream.private-addresses.restricted">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:835,837</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:839,841</note>
       </notes>
       <segment>
         <source>Only an administrator who may change the settings of every repository sets it.</source>
@@ -64087,7 +64087,7 @@
     </unit>
     <unit id="upstream.proxy.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:864,865</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:868,869</note>
       </notes>
       <segment>
         <source>The installation default is the proxy an administrator set for remote repositories, or none.</source>
@@ -64096,7 +64096,7 @@
     </unit>
     <unit id="upstream.proxy.restricted">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:866,867</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:870,871</note>
       </notes>
       <segment>
         <source>Only an administrator who may change the settings of every repository chooses another.</source>
@@ -64105,7 +64105,7 @@
     </unit>
     <unit id="upstream.proxy.manage">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:868,870</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:872,874</note>
       </notes>
       <segment>
         <source>Outbound proxies</source>
@@ -64114,7 +64114,7 @@
     </unit>
     <unit id="upstream.client-certificate.unmatched">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:900,901</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:904,905</note>
       </notes>
       <segment>
         <source>Presented only to <ph id="0" equiv="INTERPOLATION" disp="{{ u.hosts }}"/>, not to the upstream host <ph id="1" equiv="INTERPOLATION_1" disp="{{ u.host }}"/>: choose another certificate or none.</source>
@@ -64123,7 +64123,7 @@
     </unit>
     <unit id="upstream.client-certificate.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:904,905</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:908,909</note>
       </notes>
       <segment>
         <source>Presented to an upstream that asks who connects (mutual TLS).</source>
@@ -64132,7 +64132,7 @@
     </unit>
     <unit id="upstream.client-certificate.restricted">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:906,907</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:910,911</note>
       </notes>
       <segment>
         <source>Only an administrator who may change the settings of every repository chooses one.</source>
@@ -64141,7 +64141,7 @@
     </unit>
     <unit id="upstream.client-certificate.manage">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:908,911</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:912,915</note>
       </notes>
       <segment>
         <source>Client certificates</source>
@@ -64150,7 +64150,7 @@
     </unit>
     <unit id="upstream.headers.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:920,921</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:924,925</note>
       </notes>
       <segment>
         <source>Sent with every request to the upstream and to the hosts that receive the credential.</source>
@@ -64159,7 +64159,7 @@
     </unit>
     <unit id="upstream.headers.name">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:923,925</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:927,929</note>
       </notes>
       <segment>
         <source>Header name</source>
@@ -64168,7 +64168,7 @@
     </unit>
     <unit id="upstream.headers.value">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:936,938</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:940,942</note>
       </notes>
       <segment>
         <source>Header value</source>
@@ -64177,7 +64177,7 @@
     </unit>
     <unit id="upstream.headers.sensitive">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:956,958</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:960,962</note>
       </notes>
       <segment>
         <source>Sensitive</source>
@@ -64186,7 +64186,7 @@
     </unit>
     <unit id="upstream.headers.remove">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:959</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:963</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -64195,7 +64195,7 @@
     </unit>
     <unit id="upstream.headers.none">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:966,968</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:970,972</note>
       </notes>
       <segment>
         <source>No custom header.</source>
@@ -64204,7 +64204,7 @@
     </unit>
     <unit id="upstream.headers.add">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:970,971</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:974,975</note>
       </notes>
       <segment>
         <source>Add header</source>
@@ -64213,7 +64213,7 @@
     </unit>
     <unit id="upstream.offline.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:999,1001</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1003,1005</note>
       </notes>
       <segment>
         <source> The upstream is not contacted: clients get what is already stored. </source>
@@ -64222,7 +64222,7 @@
     </unit>
     <unit id="upstream.credential-hosts">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1295</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1303</note>
         <note category="location">src/app/features/upstream/upstream-registry.ts:397</note>
       </notes>
       <segment>
@@ -64232,7 +64232,7 @@
     </unit>
     <unit id="upstream.unused.days-label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1422</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1430</note>
       </notes>
       <segment>
         <source>Days without use</source>
@@ -64241,7 +64241,7 @@
     </unit>
     <unit id="upstream.client-certificate.not-for">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1474</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1482</note>
       </notes>
       <segment>
         <source>not for <ph id="0" equiv="host" disp="host"/></source>
@@ -64250,7 +64250,7 @@
     </unit>
     <unit id="upstream.headers.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1486</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1494</note>
       </notes>
       <segment>
         <source>Stored; type to replace</source>
@@ -67094,6 +67094,24 @@
       <segment>
         <source>The address differs from the stored one, so the stored key is not kept for it: type it again to save, or remove it.</source>
         <target>Die Adresse weicht von der gespeicherten ab, daher gilt der gespeicherte Schlüssel nicht für sie: Geben Sie ihn erneut ein, um zu speichern, oder entfernen Sie ihn.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.terms-confirmed.by">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/terms-confirmation.ts:22,23</note>
+      </notes>
+      <segment>
+        <source><pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [href]=&quot;confirmation().url&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;" dispEnd="&lt;/a&gt;">Terms of <pc id="1" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ registry() }}"/></pc></pc>, version of <ph id="3" equiv="INTERPOLATION_1" disp="{{ version() }}"/>, confirmed on <ph id="4" equiv="INTERPOLATION_2" disp="{{ confirmation().confirmedAt | time: &apos;date&apos; }}"/> by <pc id="5" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="6" equiv="INTERPOLATION_3" disp="{{ who }}"/></pc>.</source>
+        <target><pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [href]=&quot;confirmation().url&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;" dispEnd="&lt;/a&gt;">Bedingungen von <pc id="1" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ registry() }}"/></pc></pc>, Fassung vom <ph id="3" equiv="INTERPOLATION_1" disp="{{ version() }}"/>, am <ph id="4" equiv="INTERPOLATION_2" disp="{{ confirmation().confirmedAt | time: &apos;date&apos; }}"/> von <pc id="5" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="6" equiv="INTERPOLATION_3" disp="{{ who }}"/></pc> bestätigt.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.terms-confirmed">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/terms-confirmation.ts:26,27</note>
+      </notes>
+      <segment>
+        <source><pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [href]=&quot;confirmation().url&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;" dispEnd="&lt;/a&gt;">Terms of <pc id="1" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ registry() }}"/></pc></pc>, version of <ph id="3" equiv="INTERPOLATION_1" disp="{{ version() }}"/>, confirmed on <ph id="4" equiv="INTERPOLATION_2" disp="{{ confirmation().confirmedAt | time: &apos;date&apos; }}"/>.</source>
+        <target><pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [href]=&quot;confirmation().url&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;" dispEnd="&lt;/a&gt;">Bedingungen von <pc id="1" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ registry() }}"/></pc></pc>, Fassung vom <ph id="3" equiv="INTERPOLATION_1" disp="{{ version() }}"/>, am <ph id="4" equiv="INTERPOLATION_2" disp="{{ confirmation().confirmedAt | time: &apos;date&apos; }}"/> bestätigt.</target>
       </segment>
     </unit>
     <unit id="upstream.show-downloads">

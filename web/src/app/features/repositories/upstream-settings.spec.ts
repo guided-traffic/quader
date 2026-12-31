@@ -25,6 +25,7 @@ import {
   text,
   type,
 } from '../../testing/screen';
+import { formatTime } from '../../shared/time-format';
 import { EMPTY_FORM, formOf, maskSecrets, settingsOf } from './repository-model';
 import {
   EMPTY_UPSTREAM,
@@ -1119,6 +1120,27 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
         },
       });
       expect(local.root.querySelector('quader-upstream-settings')).toBeNull();
+    });
+
+    it("R-REPO-062 the upstream details say who confirmed which version of the provider's terms, without a name the date alone, and nothing without a confirmation", async () => {
+      const confirmation = {
+        preset: 'npmjs',
+        version: '2025-07-15',
+        url: 'https://terms.example/service',
+        confirmedAt: '2027-03-03T12:00:00Z',
+        confirmedBy: 'user:jane' as string | null,
+      };
+      const line = async (repo: Repository) => (await open(repo)).r.root.querySelector('[data-testid="terms-confirmation"]');
+      const registry = NPM.upstreamPresets.find((p) => p.id === 'npmjs')!.displayName;
+      const day = (at: string) => formatTime(at, { part: 'date', zone: 'UTC' });
+      const words = `Terms of ${registry}, version of ${day('2025-07-15')}, confirmed on ${day('2027-03-03')}`;
+
+      const named = await line({ ...stored(), termsConfirmation: confirmation });
+      expect(text(named!)).toBe(`${words} by jane.`);
+      expect(named!.querySelector('a')!.getAttribute('href')).toBe('https://terms.example/service');
+      const unnamed = await line({ ...stored(), termsConfirmation: { ...confirmation, preset: 'gone', confirmedBy: null } });
+      expect(text(unnamed!)).toBe(`${words.replace(registry, 'gone')}.`);
+      expect(await line(stored())).toBeNull();
     });
 
     it('R-REPO-033 the stored password is never read into the field: it is empty, the page says one is stored, and no value of it exists anywhere', async () => {

@@ -5,23 +5,28 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	neturl "net/url"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
 // The terms of an upstream's provider (R-REPO-062, Q-REPO-651, Q-REPO-652): a remote uses an upstream when it is switched on, so a write
 // that leaves a remote switched on at a URL on the host of a preset with terms, where before it was not (created, switched on, or moved
 // there from another host or terms version), needs the caller's confirmation of those terms: termsAccepted naming their version. Without
-// it the write answers 422 upstream_terms_required and stores nothing; with it the write records repository.upstream_terms.accepted in its
-// transaction. The reconcile of the product's catalog writes the product's address and asks nothing.
+// it the write answers 422 upstream_terms_required and stores nothing; with it the write records repository.upstream_terms.accepted and
+// keeps the confirmation with the repository (repository_terms, Q-REPO-121420), both in its transaction. The reconcile of the product's
+// catalog writes the product's address and asks nothing.
 //
 //	write ─▶ termsAt(after) ─▶ none, or the same terms before and switched on ─▶ write
-//	                        └▶ new terms ─▶ termsAccepted = version? ─▶ write + event
+//	                        └▶ new terms ─▶ termsAccepted = version? ─▶ write + event + record
 //	                                                                 └▶ 422 upstream_terms_required {terms, preset}
 
 // termsUse is what a write asks of the caller's confirmation: the terms and the preset they come from, and the URL the remote uses.
@@ -136,13 +141,52 @@ func termsRequired(u termsUse) error {
 		errs.WithExtension("preset", map[string]string{"id": u.preset.ID, "displayName": u.preset.DisplayName}))
 }
 
-// recordTerms records repository.upstream_terms.accepted for the repository r in the write's transaction.
-func (s *Service) recordTerms(ctx context.Context, tx meta.Tx, c Caller, r Repository, u *termsUse) error {
+// TermsConfirmation is the latest confirmation of the terms a remote's provider attaches to its upstream (R-REPO-062): which version of
+// which preset's terms, when, and who gave it. The server writes it and nothing decides by it (Q-REPO-121420).
+type TermsConfirmation struct {
+	Preset      string
+	Version     string
+	URL         string
+	ConfirmedAt time.Time
+	// ConfirmedBy is the principal's reference (managed.Ref), "" when the account is gone or the actor was no principal.
+	ConfirmedBy string
+}
+
+// termsConfirmation reads the confirmation the repository id keeps; nil without one.
+func termsConfirmation(ctx context.Context, qs *q.Queries, id int64) (*TermsConfirmation, error) {
+	rows, err := qs.RepositoryTermsOf(ctx, id)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	r := rows[0]
+	out := &TermsConfirmation{Preset: r.Preset, Version: r.Version, URL: r.Url, ConfirmedAt: time.UnixMicro(r.ConfirmedUs).UTC()}
+	if r.ByName != "" {
+		out.ConfirmedBy = managed.Ref(r.ByKind, r.ByName)
+	}
+	return out, nil
+}
+
+// recordTerms records the confirmation u of the write that left st: the event repository.upstream_terms.accepted and the record the
+// repository keeps, in the write's transaction.
+func (s *Service) recordTerms(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, st *Stored, u *termsUse) error {
 	if u == nil {
 		return nil
 	}
+	r := st.Repository
 	raw, err := json.Marshal(map[string]string{"preset": u.preset.ID, "version": u.terms.Version, "url": u.terms.URL, "remote": u.url})
 	if err != nil {
+		return err
+	}
+	id, err := strconv.ParseInt(r.ID, 10, 64)
+	if err != nil {
+		return err
+	}
+	if err := qs.SetRepositoryTerms(ctx, q.SetRepositoryTermsParams{
+		RepoID: id, Preset: u.preset.ID, Version: u.terms.Version, Url: u.terms.URL, ConfirmedBy: c.principalID(),
+	}); err != nil {
+		return err
+	}
+	if st.Terms, err = termsConfirmation(ctx, qs, id); err != nil {
 		return err
 	}
 	return s.rec.RecordTx(ctx, tx, audit.Event{

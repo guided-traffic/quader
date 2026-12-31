@@ -2721,6 +2721,15 @@ type RepositorySecret struct {
 	UpdatedAt pgtype.Timestamptz
 }
 
+type RepositoryTerm struct {
+	RepoID      int64
+	Preset      string
+	Version     string
+	Url         string
+	ConfirmedAt pgtype.Timestamptz
+	ConfirmedBy pgtype.UUID
+}
+
 type RepositoryUsage struct {
 	RepoID       int64
 	LogicalBytes int64

@@ -143,6 +143,9 @@ type repositoryRep struct {
 	// ManagedBy is the pipeline that wrote the repository last (terraform-provider.md R-TFP-013); the read of one repository and
 	// the answer of its save carry it.
 	ManagedBy *gen.ManagedBy `json:"managedBy,omitempty"`
+	// TermsConfirmation is who confirmed the terms of the provider of a remote's upstream (R-REPO-062, Q-REPO-121420); the read of one
+	// repository and the answer of its save carry it (termsConfirmation).
+	TermsConfirmation *gen.RepositoryTermsConfirmation `json:"termsConfirmation,omitempty"`
 	// BoundHost is the host the endpoint of the request binds to the repository (endpoints.<name>.hostRoots), with the port of the
 	// endpoint's base URL when it has one; only the read of one repository carries it, and only when a host is bound
 	// (formats/terraform.md R-TF-013, Q-REPO-533).
@@ -160,17 +163,21 @@ func (r repositoryRep) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	added, err := json.Marshal(struct {
-		Project         *string               `json:"project"`
-		Lifecycle       string                `json:"lifecycle"`
-		CreatedAt       time.Time             `json:"createdAt"`
-		UpdatedAt       time.Time             `json:"updatedAt"`
-		LastActivityAt  *time.Time            `json:"lastActivityAt"`
-		AvatarURL       *string               `json:"avatarUrl"`
-		Warnings        *[]repository.Warning `json:"warnings,omitempty"`
-		CredentialCheck *credentialCheckRep   `json:"credentialCheck,omitempty"`
-		ManagedBy       *gen.ManagedBy        `json:"managedBy,omitempty"`
-		BoundHost       string                `json:"boundHost,omitempty"`
-	}{r.Project, r.Lifecycle, r.CreatedAt, r.UpdatedAt, r.LastActivityAt, r.AvatarURL, r.Warnings, r.CredentialCheck, r.ManagedBy, r.BoundHost})
+		Project           *string                          `json:"project"`
+		Lifecycle         string                           `json:"lifecycle"`
+		CreatedAt         time.Time                        `json:"createdAt"`
+		UpdatedAt         time.Time                        `json:"updatedAt"`
+		LastActivityAt    *time.Time                       `json:"lastActivityAt"`
+		AvatarURL         *string                          `json:"avatarUrl"`
+		Warnings          *[]repository.Warning            `json:"warnings,omitempty"`
+		CredentialCheck   *credentialCheckRep              `json:"credentialCheck,omitempty"`
+		ManagedBy         *gen.ManagedBy                   `json:"managedBy,omitempty"`
+		TermsConfirmation *gen.RepositoryTermsConfirmation `json:"termsConfirmation,omitempty"`
+		BoundHost         string                           `json:"boundHost,omitempty"`
+	}{
+		r.Project, r.Lifecycle, r.CreatedAt, r.UpdatedAt, r.LastActivityAt, r.AvatarURL, r.Warnings, r.CredentialCheck, r.ManagedBy,
+		r.TermsConfirmation, r.BoundHost,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +193,7 @@ func (r repositoryRep) MarshalJSON() ([]byte, error) {
 
 // readOnlyMembers are the members of the representation that the server adds.
 func readOnlyMembers() []string {
-	return []string{"lifecycle", "createdAt", "updatedAt", "lastActivityAt", "avatarUrl", "warnings", "credentialCheck", "managedBy", "boundHost"}
+	return []string{"lifecycle", "createdAt", "updatedAt", "lastActivityAt", "avatarUrl", "warnings", "credentialCheck", "managedBy", "termsConfirmation", "boundHost"}
 }
 
 // toRep renders a stored repository. A caller without repositories:read-config
@@ -213,6 +220,18 @@ func toRep(st repository.Stored, icon string, notes, withWarnings bool) reposito
 		rep.Warnings = &w
 	}
 	return rep
+}
+
+// termsConfirmation is the member of st's representation of the same name: for a reader of the configuration, nil without a
+// confirmation. Who confirmed is named to an internal caller alone (names, Q-API-652).
+func termsConfirmation(st repository.Stored, cfg, names bool) *gen.RepositoryTermsConfirmation {
+	if !cfg || st.Terms == nil {
+		return nil
+	}
+	t := st.Terms
+	return &gen.RepositoryTermsConfirmation{
+		Preset: t.Preset, Version: t.Version, Url: t.URL, ConfirmedAt: t.ConfirmedAt, ConfirmedBy: nameFor(names, t.ConfirmedBy),
+	}
 }
 
 // protocolBase returns the client address template of a format.
@@ -440,6 +459,15 @@ func repositoryETag(st repository.Stored, view string, check *credentialCheckRep
 		suffix += hashPart("avatar:" + icon)
 	}
 	return tag[:len(tag)-1] + suffix + `"`
+}
+
+// withConfirmer adds who confirmed the terms to the tag of a read: the name goes with a deleted account and depends on who asks, neither of
+// which is a new revision. The rest of the confirmation changes with the revision of its write.
+func withConfirmer(tag string, t *gen.RepositoryTermsConfirmation) string {
+	if t == nil || t.ConfirmedBy == nil {
+		return tag
+	}
+	return tag[:len(tag)-1] + hashPart("terms:"+*t.ConfirmedBy) + `"`
 }
 
 // hashPart is a part of the suffix of repositoryETag that follows a text: withoutActivity takes decimal numbers alone.
@@ -1117,6 +1145,7 @@ func (s *Server) CreateProjectRepository(w http.ResponseWriter, r *http.Request,
 				return Outcome{}, err
 			}
 			rep := toRep(s.listedBastions(st), "", cfg, true) // a new repository has no picture
+			rep.TermsConfirmation = termsConfirmation(st, cfg, internalCaller(ctx))
 			// The create has not committed: its marker is read in its transaction (R-TFP-013).
 			if rep.ManagedBy, err = markerInTx(ctx, tx, managed.Repository(st.Repository.ID)); err != nil {
 				return Outcome{}, err
@@ -1230,7 +1259,8 @@ func (s *Server) GetRepository(w http.ResponseWriter, r *http.Request, projectKe
 	}
 	// The host is the endpoint's, not the repository's: the same repository may be bound on one endpoint and not on another.
 	bound := httpserver.BoundHost(ctx, key)
-	tag := repositoryETag(st, view, check, bound, icon)
+	terms := termsConfirmation(st, cfg, internalCaller(ctx))
+	tag := withConfirmer(repositoryETag(st, view, check, bound, icon), terms)
 	if NotModified(w, r, tag) {
 		return
 	}
@@ -1243,7 +1273,7 @@ func (s *Server) GetRepository(w http.ResponseWriter, r *http.Request, projectKe
 		return
 	}
 	rep := toRep(s.listedBastions(st), icon, true, false)
-	rep.CredentialCheck = check
+	rep.CredentialCheck, rep.TermsConfirmation = check, terms
 	if rep.ManagedBy, err = s.markerOf(ctx, managed.Repository(st.Repository.ID)); err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -1329,6 +1359,7 @@ func (s *Server) writeRepository(w http.ResponseWriter, r *http.Request, name qn
 	}
 	rep := toRep(s.listedBastions(st), s.iconsAfterWrite(r.Context(), st)[st.Repository.ID], cfg, true)
 	rep.ManagedBy = s.markerAfterWrite(r, managed.Repository(st.Repository.ID))
+	rep.TermsConfirmation = termsConfirmation(st, cfg, internalCaller(r.Context()))
 	SetETag(w, st.Repository.Version, "")
 	writeJSON(w, r, http.StatusOK, rep)
 }

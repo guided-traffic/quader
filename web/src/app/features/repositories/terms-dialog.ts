@@ -47,7 +47,7 @@ export function termsOf(error: ApiError): TermsData | null {
         <p>{{ n }}</p>
       }
       <p><a [href]="data.terms.url" target="_blank" rel="noopener noreferrer">{{ link }}</a></p>
-      <p class="hint" i18n="@@upstream.provider-terms.audit">The audit log records your confirmation.</p>
+      <p class="hint" i18n="@@upstream.provider-terms.audit">Quader keeps your name and the time with the repository and in the audit log.</p>
     </div>
     <div class="dialog-actions">
       <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@confirm.cancel">Cancel</button>

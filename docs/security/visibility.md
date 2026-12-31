@@ -74,6 +74,7 @@ Who acted on something every reader sees is told by the same boundary, for the s
 | What is seen | Withheld (`null`) unless the caller is internal and at the main installation's own door | Decided in |
 |---|---|---|
 | A repository's signing key | who created, promoted and retired it | [Q-API-652](../spec/api-and-ui.md#q-api-652--a-signing-key-names-who-created-promoted-and-retired-it-to-an-internal-caller) |
+| The terms of a remote's provider, for a reader of the configuration | who confirmed them | [Q-REPO-121420](../spec/repositories-and-proxy.md#q-repo-121420--the-latest-confirmation-of-a-providers-terms-is-kept-with-the-remote) |
 | A released file, a release of the malware scan or of a signature gate | who released it; the written reason | [Q-MAL-179](../spec/malware-scanning.md#q-mal-179--who-released-a-file-and-why-is-told-to-an-internal-caller-only) |
 | An owner of a package name | who added it; the effective read and the permission explanation keep it, for `manage` and `policies:read` | [Q-AUTHZ-1142](../spec/authorization.md#q-authz-1142--who-added-an-owner-is-named-to-an-internal-caller) |
 | An uploaded file, its signatures and Quader's receipt in the answers, an earlier build of a Maven snapshot, an earlier image of an OCI tag, an Ansible import task | who uploaded it; a CI job's project, branch, commit, workflow and login | [Q-SIG-2240](../spec/signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file) |

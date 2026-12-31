@@ -386,6 +386,8 @@
               [keepsNoCopy]="storeArtifacts() === false"
               [formatFields]="formatFormFields() && canSave('format')"
               [uncheckedSignature]="uncheckedSignature()"
+              [termsConfirmation]="repo.termsConfirmation ?? null"
+              [formats]="formatList()"
               (reveal)="formatFold()?.movedByViewer(); formatOpen.set(true)"
             />
             <quader-agent-mark [on]="marks.any('remote.url', 'remote.username')" [fields]="markedLabels('remote.url', 'remote.username')" />

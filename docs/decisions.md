@@ -23606,10 +23606,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-439 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+440 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 439 questions</summary>
+<summary>Q-REPO: 440 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24052,6 +24052,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-102370](spec/repositories-and-proxy.md#q-repo-102370--a-batch-takes-the-locks-of-all-its-entries-before-the-first-one-runs) | A batch takes the locks of all its entries before the first one runs | Decided by the development agent on 2026-12-29 (package SRF-BATCHLOCKORDER-1) | (a) One pass over the entries takes their locks before the first savepoint | — |
 | [Q-REPO-102450](spec/repositories-and-proxy.md#q-repo-102450--the-first-client-of-a-staged-file-reads-the-window-which-waits-for-it-alone) | The first client of a staged file reads the window, which waits for it alone | Decided by the development agent on 2026-12-30 | (a) of each table. | — |
 | [Q-REPO-111790](spec/repositories-and-proxy.md#q-repo-111790--a-failed-full-build-is-the-state-of-a-unit-without-changes-too) | A failed full build is the state of a unit without changes too | Decided by the development agent on 2026-12-30 (SRF-VIRTKEYSLATE-1, SRF-DEBNOKEYSTATE-1) | (a) of each table. | — |
+| [Q-REPO-121420](spec/repositories-and-proxy.md#q-repo-121420--the-latest-confirmation-of-a-providers-terms-is-kept-with-the-remote) | The latest confirmation of a provider's terms is kept with the remote | Decided by the development agent on 2026-12-31 (package SRF-TERMSEVENTKEEP-1) | (a) The latest confirmation is kept with the remote, written by the server in the write's transaction, read-only | — |
 
 </details>
 

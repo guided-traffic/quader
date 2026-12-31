@@ -18,6 +18,7 @@ import {
   vendorPackages,
   zipArchive,
 } from './advisories';
+import { read } from './answer';
 import { edge, root, stateDir } from './paths';
 import { hubUrl, localModel, model, seedModels } from './models';
 import { ollamaRepos, seedOllama } from './ollama';
@@ -77,7 +78,10 @@ export interface RepoSeed {
   readonly vulnerabilities?: { readonly matchPublicAdvisories: 'auto' | 'always' | 'never' };
   /** `remote.downloadOnProbe` of a remote (R-REPO-065); absent is the default, on. Set on an existing repository too. */
   readonly downloadOnProbe?: boolean;
-  /** The version of the provider's terms the create confirms (`termsAccepted`, R-REPO-062): a remote on the host of a preset with terms. */
+  /**
+   * The version of the provider's terms the create confirms (`termsAccepted`, R-REPO-062): a remote on the host of a preset with terms.
+   * Confirmed on an existing repository too.
+   */
   readonly termsAccepted?: string;
   /** The levels of the artifacts and of the wiki (R-AUTHZ-033); absent takes the lower of the installation's default and the project's level. */
   readonly visibility?: { readonly artifacts: 'private' | 'internal' | 'public'; readonly wiki: 'private' | 'internal' | 'public' };
@@ -817,6 +821,7 @@ export async function seedProjectsAndRepositories(admin: Api): Promise<void> {
       const set = await admin.patch(`/api/v1/projects/${r.project}/repositories/${r.key}`, { remote: { downloadOnProbe: r.downloadOnProbe } }, { 'If-Match': '*' });
       await expectStatus(set, [200], `downloadOnProbe of ${r.project}/${r.key}`);
     }
+    if (res.status() === 409 && r.termsAccepted) await confirmTerms(admin, r, r.termsAccepted);
     if (res.status() === 409 && r.unlisted) {
       const set = await admin.patch(`/api/v1/projects/${r.project}/repositories/${r.key}`, { unlisted: true }, { 'If-Match': '*' });
       await expectStatus(set, [200], `unlisted of ${r.project}/${r.key}`);
@@ -835,6 +840,20 @@ export async function seedProjectsAndRepositories(admin: Api): Promise<void> {
       const rule = await admin.post(`/api/v1/projects/${r.project}/repositories/${r.key}/delivery-rules`, { kind: 'section', pattern, effect: 'block', note });
       await expectStatus(rule, [200, 201], `the rule ${pattern} of ${r.project}/${r.key}`);
     }
+  }
+}
+
+/**
+ * The confirmation of the provider's terms on a remote a database of an earlier run holds without it, as every one made before the record
+ * was kept does (Q-REPO-121420): switched off and on again, since the server asks for the terms when a remote is switched on.
+ */
+async function confirmTerms(admin: Api, r: RepoSeed, version: string): Promise<void> {
+  const url = `/api/v1/projects/${r.project}/repositories/${r.key}`;
+  const held = await read<'Repository'>(await admin.get(url));
+  if (held.termsConfirmation?.version === version) return;
+  for (const disabled of [true, false]) {
+    const set = await admin.patch(`${url}?termsAccepted=${version}`, { disabled }, { 'If-Match': '*' });
+    await expectStatus(set, [200], `the terms of ${r.project}/${r.key}, disabled ${disabled}`);
   }
 }
 

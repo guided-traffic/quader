@@ -57,7 +57,7 @@ read no page: they take the tags the last lookup listed, the tags the repository
 
 Section 4 of [Ollama's terms of service](https://ollama.com/terms) does not allow automated access without permission; whether your use
 needs one is yours to check. A remote of `registry.ollama.ai` shows a red **!** with this note and asks you to confirm the terms when you
-create or switch it on.
+create or switch it on; its settings say under **Upstream details** who did and when.
 
 | In a tag's row | What it says |
 |---|---|

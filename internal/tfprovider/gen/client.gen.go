@@ -3673,8 +3673,8 @@ type RemoteSettingsOutboundProxyMode string
 // Repository The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
 // read and the base of a patch. A member that does not apply to the class or the format is absent.
 // Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
-// `lastActivityAt`, `warnings`, `credentialCheck` and `avatarUrl` are read-only: a body obtained by `GET` can be sent
-// back, and they are ignored.
+// `lastActivityAt`, `warnings`, `credentialCheck`, `managedBy`, `termsConfirmation`, `boundHost` and `avatarUrl` are read-only:
+// a body obtained by `GET` can be sent back, and they are ignored.
 type Repository struct {
 	// AdminNotes Only for holders of `repositories:read-config`.
 	AdminNotes *string `json:"adminNotes,omitempty"`
@@ -3855,6 +3855,12 @@ type Repository struct {
 	// all check a digest (the `formats` of `GET /api/v1/download-links/switch`) and answered 422 with the reason `not_for_kind` on any other. `false` records
 	// `repository.narrowed`. An absent member is the default.
 	Storage *RepositoryStorageSettings `json:"storage,omitempty"`
+
+	// TermsConfirmation The latest confirmation of the terms the provider of a remote's upstream attaches to its use (R-REPO-062, Q-REPO-121420), for a
+	// reader of the configuration: on the read of a repository by its key and on the answer of its save, absent without one and in a
+	// list. The server writes it with the write that carried `termsAccepted`; the next confirmation replaces it. Nothing decides by it, and
+	// nothing of it is sent to the upstream.
+	TermsConfirmation *RepositoryTermsConfirmation `json:"termsConfirmation,omitempty"`
 
 	// Unlisted A repository of a format whose clients read no listing (`unlistable` of `GET /api/v1/formats`, the generic format)
 	// lists nothing to whoever reads it only by its level `internal` or `public`: such a reader fetches a file by its exact path,
@@ -4106,6 +4112,26 @@ type RepositoryStorageSettings struct {
 	// above it is refused with `507 quota_exceeded`. Taken on a local repository; 422 with the reason `not_for_kind` on a remote or a virtual one.
 	// Absent is none; the project's quota bounds the repository as well.
 	Quota *int64 `json:"quota,omitempty"`
+}
+
+// RepositoryTermsConfirmation The latest confirmation of the terms the provider of a remote's upstream attaches to its use (R-REPO-062, Q-REPO-121420), for a
+// reader of the configuration: on the read of a repository by its key and on the answer of its save, absent without one and in a
+// list. The server writes it with the write that carried `termsAccepted`; the next confirmation replaces it. Nothing decides by it, and
+// nothing of it is sent to the upstream.
+type RepositoryTermsConfirmation struct {
+	ConfirmedAt time.Time `json:"confirmedAt"`
+
+	// ConfirmedBy `<kind>:<name>` of who confirmed; null when the account is gone, and for a caller who is not internal or asks through a Bastion (Q-API-652).
+	ConfirmedBy *string `json:"confirmedBy"`
+
+	// Preset The `id` of the preset the terms came with (`upstreamPresets` of `GET /api/v1/formats`); it stays when the remote's URL moves to another host.
+	Preset string `json:"preset"`
+
+	// Url Where the provider publishes its terms.
+	Url string `json:"url"`
+
+	// Version The date of the terms that were confirmed.
+	Version string `json:"version"`
 }
 
 // RepositoryVisibility The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and

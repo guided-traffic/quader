@@ -2605,3 +2605,11 @@ for what no Bastion does ([bastion.md](../spec/bastion.md#r-bas-9350--the-main-i
 while `closed_at` is NULL and gone with the registration. `event_at` and `event_count` keep the hourly event to one across the replicas. The
 rules are a list in Go, so a new one needs no step. Exported as data: a restore brings back the signs open at its point. Expand phase only,
 nothing is filled.
+
+## Who confirmed the terms of a remote's provider (00408)
+
+[00408_repository_terms](../../internal/meta/postgres/migrations/00408_repository_terms.sql) creates `repository_terms`: the latest
+confirmation of a remote ([Q-REPO-121420](../spec/repositories-and-proxy.md#q-repo-121420--the-latest-confirmation-of-a-providers-terms-is-kept-with-the-remote)),
+written with the repository's write, replaced by the next one and gone with the repository; `upstream_repository_purge` names it.
+`confirmed_by` has no foreign key: a deleted account takes its name along, the version and the time stay. Exported as data: a restore
+brings back the confirmation of the backup's state. Expand phase only, nothing is filled.

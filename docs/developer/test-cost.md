@@ -10973,3 +10973,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | two states of `admin-settings-signing`, `off` and `off-none` | seconds of the walk | answers in the browser | the render job: a few seconds |
 
 No client and no end-to-end case. With 25 formats the same.
+
+## 635. What the record of a confirmation of a provider's terms adds (SRF-TERMSEVENTKEEP-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_REPO_062_WhoConfirmedTheTermsIsToldToAnInternalReaderOfTheConfiguration`: five readers and the tag of a read | under 1 ms | none | none measurable |
+| Unit, `web` | the line of the upstream settings, with a name, without one and without a confirmation | 0.1 s | none | none measurable |
+| Integration, `upstream` | the case of R-REPO-062: about a dozen requests more on one remote | 0.3 s | one row | `integration` 0.3 s |
+| Render | `repository-remote-terms`, at two widths | locally with the other renders | a remote the seed has | none |
+
+No client and no end-to-end case. With 25 formats the same.

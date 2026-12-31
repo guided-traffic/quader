@@ -3413,6 +3413,10 @@ Priority: **MVP** · Covers: RMT-004
   - The API requires it too: such a write without `termsAccepted` naming the preset's terms version answers `422`
     `upstream_terms_required`, so the rule holds for every client, not only the screen.
   - A confirmation is an audit event `repository.upstream_terms.accepted`: the actor, the repository, the preset and the terms version.
+    The latest confirmation is kept with the repository too: the preset, the version and the address of the terms, who confirmed them
+    and when. It is replaced by the next one, goes with the repository and outlives the audit log's retention. The server writes it; a
+    write that carries the member changes nothing. Nothing of it is sent to the upstream
+    ([Q-REPO-121420](#q-repo-121420--the-latest-confirmation-of-a-providers-terms-is-kept-with-the-remote)).
   - **Switch all on** (R-REPO-073) leaves a repository whose preset carries terms off; it is switched on alone, with the dialog. The
     screen's question names only the registries it switches on, and while only such registries are off the button is disabled with
     "The registries that are off carry their provider's terms: switch each on in its row." (`offRows` of
@@ -15739,7 +15743,31 @@ a create, a replace, a patch, the switch and the address of R-REPO-073, a batch'
 
 **Choice:** (a). A switched-off remote asks nothing: it uses no upstream; switching it on asks. The confirmation is the event
 `repository.upstream_terms.accepted` in the write's transaction (preset, version, the terms' URL, the remote's URL); the reconcile of the
-product's catalog writes the product's own address and is no person's act.
+product's catalog writes the product's own address and is no person's act. The latest one is kept with the repository as a record the
+server writes (Q-REPO-121420).
+
+### Q-REPO-121420 · The latest confirmation of a provider's terms is kept with the remote
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-TERMSEVENTKEEP-1) — selected from the options below; it stands until
+the owner objects. **Built:** the table `repository_terms` (migration 00408), `recordTerms` of
+[terms.go](../../internal/repository/terms.go), the member `termsConfirmation` of
+[repositories_api.go](../../internal/api/v1/repositories_api.go), the line of
+[terms-confirmation.ts](../../web/src/app/features/repositories/upstream/terms-confirmation.ts) under **Upstream details**. Tests:
+`TestR_REPO_062_WhoConfirmedTheTermsIsToldToAnInternalReaderOfTheConfiguration` (unit), the case of R-REPO-062 in integration `upstream`,
+the spec of the upstream settings (`web-test`).
+
+Context: a remote whose provider attaches terms runs for years; the audit log keeps an event for `audit.retention_days`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The latest confirmation is kept with the remote, written by the server in the write's transaction, read-only (chosen) | The remote's present state says on what it rests; ends with the remote | One small table |
+| (b) A sentence that the record ends with the audit log's retention | Nothing to build | Nobody can say later who confirmed what |
+| (c) The event is exempt from the retention | No new row | Breaks what the retention promises |
+
+**Choice:** (a). A remote runs because somebody confirmed a version of the terms; that is its present state. It is no setting: a client cannot
+send it, and nothing decides by it. It names the preset it was given for, also after the address moved to another host, and stays with a
+repository that moves to another project. A deleted account takes its name along; the version and the time stay. Who confirmed is told as
+Q-API-652 tells who changed a signing key.
 
 ### Q-REPO-653 · Switch all on leaves a repository with terms off; a batch confirms by key
 

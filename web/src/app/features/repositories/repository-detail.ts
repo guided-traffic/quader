@@ -240,6 +240,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected readonly explainOwn = computed(() => ownExplainLink(this.session, { repository: this.ref(), action: 'read' }));
 
   protected readonly formats = resource({ loader: () => this.api.formats() });
+  /** The formats once they are read, none before and after a failed read. */
+  protected readonly formatList = computed(() => valueOf(this.formats) ?? []);
   private readonly baseUrl = resource({ loader: () => this.serverAddress.baseUrl() });
   protected readonly loaded = resource({
     params: () => this.ref(),
@@ -272,7 +274,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
   /** The section **Download limits** after Access details: for an Owner and the holders of `limits:read` (R-UI-180). */
   protected readonly limitsShown = computed(() => this.session.has('limits:read') || this.session.isOwnerOf(this.project()));
   protected readonly format = computed(
-    () => (valueOf(this.formats) ?? []).find((f) => f.name === this.stored()?.format) ?? null,
+    () => this.formatList().find((f) => f.name === this.stored()?.format) ?? null,
   );
   protected readonly formatLabel = computed(() => this.format()?.displayName ?? this.stored()?.format ?? '');
   /**
@@ -286,7 +288,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
   /** The format of the reader's view by its name, as every other place shows a format (R-UI-006). */
   protected readonly consumerFormat = computed(() => {
     const key = this.consumer()?.format ?? '';
-    return (valueOf(this.formats) ?? []).find((f) => f.name === key)?.displayName ?? key;
+    return this.formatList().find((f) => f.name === key)?.displayName ?? key;
   });
   /** The repository's view of the vulnerability report (R-VULN-022): a scanned format, not a virtual repository. */
   protected readonly vulnerabilitiesShown = computed(() => {

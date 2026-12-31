@@ -252,6 +252,7 @@ func (s *Server) batchWrite(w http.ResponseWriter, r *http.Request, svc *reposit
 			out := batchStored{Repositories: make([]repositoryRep, len(stored))}
 			for i, st := range stored {
 				rep := toRep(s.listedBastions(st), icons[st.Repository.ID], cfg, true)
+				rep.TermsConfirmation = termsConfirmation(st, cfg, internalCaller(ctx))
 				// The writes have not committed: the markers are read in their transaction (R-TFP-013).
 				if rep.ManagedBy, err = markerInTx(ctx, tx, managed.Repository(st.Repository.ID)); err != nil {
 					return Outcome{}, err
@@ -327,7 +328,9 @@ func (s *Server) BatchGetRepositories(w http.ResponseWriter, r *http.Request, pr
 			}
 			continue
 		case cfg:
-			out.Repositories[k] = toRep(s.listedBastions(st), icons[st.Repository.ID], true, false)
+			rep := toRep(s.listedBastions(st), icons[st.Repository.ID], true, false)
+			rep.TermsConfirmation = termsConfirmation(st, true, internalCaller(ctx))
+			out.Repositories[k] = rep
 		default:
 			out.Repositories[k] = consumerViewRep{
 				ConsumerView: consumerRep(base, s.listedBastions(st)), AvatarURL: repositoryAvatarURL(st.Repository.Name, icons[st.Repository.ID]),

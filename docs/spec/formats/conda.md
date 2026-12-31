@@ -3249,9 +3249,9 @@ names would state to Anaconda that they were accepted. The question was whether 
 **Choice:** (a). Why:
 
 - **The header is a statement to a third party in the operator's name.** A person should make it, not Quader with every request.
-- **Quader holds less than the header states.** A confirmation is the audit event `repository.upstream_terms.accepted`: who, when, the
-  repository, the preset, the address and date of the terms, and the remote's URL (`recordTerms` of
-  [terms.go](../../../internal/repository/terms.go)). The repository itself keeps nothing of it.
+- **Quader holds less than the header states.** A confirmation is the audit event `repository.upstream_terms.accepted` and the record the
+  remote keeps of its latest one (R-REPO-062): who, when, the preset, the address and date of the terms (`recordTerms` of
+  [terms.go](../../../internal/repository/terms.go)).
 - **The same header in every request would mark the installation.**
 - **It is not needed today.** If Anaconda comes to require it, (c) is what is built then.
 
@@ -3578,7 +3578,7 @@ plugin sends `Anaconda-ToS-Accept` only to `repo.anaconda.com` [V-doc], so Anaco
 Anaconda refusing requests without the header; Anaconda's channels are presets (Q-CONDA-13), so such remotes are a click away.
 
 It stays by the owner's decision (Q-CONDA-60830): Quader sends no header of its own that states the acceptance of terms. What it holds of a
-confirmation is the audit event `repository.upstream_terms.accepted` (R-REPO-062). What would end it, if Anaconda refuses requests without
+confirmation is the audit event `repository.upstream_terms.accepted` and the record the remote keeps of its latest one (R-REPO-062). What would end it, if Anaconda refuses requests without
 the header: a switch in the remote's advanced settings with which an administrator has the remote send it.
 
 ### H-4050 · A `.tar.bz2` whose `info/` lies at its end is read to the end at its store

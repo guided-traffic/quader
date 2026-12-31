@@ -86,7 +86,7 @@ import { withVerify } from './verify';
 import { boundRepository, boundSetup, ciSnippetTerraform, fetchedProviderDocs, keyRotation, storedSourceKeys, upstreamSignature } from './terraform';
 import { conanRevisionRule, revisionsTicked } from './conan-cleanup';
 import { ollamaCacheRule, ollamaCachePreview } from './ollama-cleanup';
-import { ollamaCached, ollamaCloudModel, ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRepos, ollamaSetup } from './ollama';
+import { ollamaCached, ollamaCloudModel, ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRemoteTerms, ollamaRepos, ollamaSetup } from './ollama';
 import { dataset, datasetCommits, localModel, model, modelCommits } from './models';
 import { routeTooMany } from './suggestions';
 import { OUTDATED_DAILY, clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
@@ -7375,6 +7375,8 @@ export const screens: readonly Screen[] = [
   // The Details of an Ollama remote: the library it caches and its own key with where to add it there (R-OLL-011), for a reader who
   // sees the upstream.
   { id: 'repository-ollama-remote-details', path: `${O}/repositories/${ollamaRepos.remote}/details`, kinds: ['admin'], walk: ollamaRemoteKey, de: true },
+  // Its settings: the line of the provider's terms, which the seed confirmed (R-REPO-062).
+  { id: 'repository-remote-terms', path: `${O}/repositories/${ollamaRepos.remote}/settings`, kinds: ['admin'], walk: ollamaRemoteTerms, de: true, only: narrowAndWide },
   // Every state of a check by its cause in the list and the opened item (R-VULN-039, Q-UI-1120): a word beside the N/A shield, the
   // sentence as the tooltip; the German words in the narrow cell.
   { id: 'repository-oci-scan-states', path: `${P}/repositories/images`, kinds: ['plain'], walk: scanStatesList, de: true },

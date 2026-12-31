@@ -783,6 +783,82 @@ func (q *Queries) RepositoryProjectShare(ctx context.Context, key string) ([]Rep
 	return items, nil
 }
 
+const repositoryTermsOf = `-- name: RepositoryTermsOf :many
+SELECT t.preset, t.version, t.url, (extract(epoch FROM t.confirmed_at) * 1000000)::bigint AS confirmed_us,
+       COALESCE(p.kind, '')::text AS by_kind, COALESCE(p.name, '')::text AS by_name
+  FROM repository_terms t
+  LEFT JOIN principal p ON p.id = t.confirmed_by
+ WHERE t.repo_id = $1::bigint
+`
+
+type RepositoryTermsOfRow struct {
+	Preset      string
+	Version     string
+	Url         string
+	ConfirmedUs int64
+	ByKind      string
+	ByName      string
+}
+
+// The latest confirmation of a remote's terms, none for a repository without one; the kind and the name of who gave it are empty when
+// the account is gone.
+func (q *Queries) RepositoryTermsOf(ctx context.Context, repoID int64) ([]RepositoryTermsOfRow, error) {
+	rows, err := q.db.Query(ctx, repositoryTermsOf, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RepositoryTermsOfRow{}
+	for rows.Next() {
+		var i RepositoryTermsOfRow
+		if err := rows.Scan(
+			&i.Preset,
+			&i.Version,
+			&i.Url,
+			&i.ConfirmedUs,
+			&i.ByKind,
+			&i.ByName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setRepositoryTerms = `-- name: SetRepositoryTerms :exec
+INSERT INTO repository_terms (repo_id, preset, version, url, confirmed_by)
+VALUES ($1::bigint, $2::text, $3::text, $4::text,
+        NULLIF($5::text, '')::uuid)
+ON CONFLICT (repo_id) DO UPDATE
+   SET preset = EXCLUDED.preset, version = EXCLUDED.version, url = EXCLUDED.url,
+       confirmed_at = EXCLUDED.confirmed_at, confirmed_by = EXCLUDED.confirmed_by
+`
+
+type SetRepositoryTermsParams struct {
+	RepoID      int64
+	Preset      string
+	Version     string
+	Url         string
+	ConfirmedBy string
+}
+
+// The latest confirmation of the terms of the provider of a remote's upstream (R-REPO-062, Q-REPO-121420): it replaces the one before.
+// confirmed_by is empty for an actor that is no principal.
+func (q *Queries) SetRepositoryTerms(ctx context.Context, arg SetRepositoryTermsParams) error {
+	_, err := q.db.Exec(ctx, setRepositoryTerms,
+		arg.RepoID,
+		arg.Preset,
+		arg.Version,
+		arg.Url,
+		arg.ConfirmedBy,
+	)
+	return err
+}
+
 const takenRepositoryKeys = `-- name: TakenRepositoryKeys :many
 SELECT r.key
   FROM repositories r

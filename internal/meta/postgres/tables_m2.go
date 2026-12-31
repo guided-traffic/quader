@@ -27,6 +27,8 @@ func init() {
 	tables.Register("remote_upstream_state", tables.Data, tables.Options{})
 	tables.Register("remote_cache_invalidations", tables.Data, tables.Options{})
 	tables.Register("repository_secrets", tables.Data, tables.Options{})
+	// The latest confirmation of a remote's provider's terms (00408, R-REPO-062).
+	tables.Register("repository_terms", tables.Data, tables.Options{})
 
 	// Virtual repositories, claims and ownership (00015_virtual_claims_ownership,
 	// R-REPO-017 to R-REPO-023, R-AUTHZ-018).

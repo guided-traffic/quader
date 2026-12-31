@@ -24,9 +24,10 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		f.listVirtual(v[0], v[1], "nuget", "nuget-org")
 	}
 	// carol owns the project web and holds no capability of the instance; dave reads in it.
-	carol, dave := f.e.User("carol"), f.e.User("dave")
+	carol, dave, erin := f.e.User("carol"), f.e.User("dave"), f.e.User("erin")
 	f.e.Member("web", carol, "owner")
 	f.e.Member("web", dave, "reader")
+	f.e.Member("web", erin, "owner") // confirms terms, and her account is deleted
 	f.start()
 
 	t.Run("R-REPO-073 the list holds the presets in catalog order and the system repositories last", func(t *testing.T) {
@@ -242,10 +243,12 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		if p, _ := create.JSON(t)["preset"].(map[string]any); p["id"] != "anaconda-main" {
 			t.Errorf("a typed URL of the host names the preset %v", p)
 		}
-		wantStatus(t, f.do(f.admin, "POST", "/api/v1/projects/web/repositories?termsAccepted=2025-07-15", doc, "Idempotency-Key", "terms-2"), 201, "")
+		created := f.do(f.admin, "POST", "/api/v1/projects/web/repositories?termsAccepted=2025-07-15", doc, "Idempotency-Key", "terms-2")
+		wantStatus(t, created, 201, "")
 		if n := f.e.Number("SELECT count(*) FROM audit_event WHERE action = 'repository.upstream_terms.accepted' AND repository = 'web/conda-anaconda'"); n != 1 {
 			t.Errorf("the confirmed create recorded %d confirmations, want 1", n)
 		}
+		f.theRemoteNamesWhoConfirmed(created, erin)
 	})
 	t.Run("R-REPO-073 the level of one and of all; scanner-trivy's is fixed", func(t *testing.T) {
 		f := f.at(t)

@@ -325,6 +325,9 @@ type Stored struct {
 	Repository Repository
 	Document   Document
 	Warnings   []Warning
+	// Terms is the latest confirmation of the terms a remote's provider attaches to its upstream (R-REPO-062), nil without one. The read
+	// of one repository and the answer of its write carry it, a list does not.
+	Terms *TermsConfirmation
 }
 
 // Precondition is the If-Match of an update (R-REPO-011): either a config_version
@@ -465,7 +468,7 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 	if err := s.afterWrite(ctx, tx, c, EventCreated, out.Repository, []string{"key", "class", "format"}); err != nil {
 		return Stored{}, err
 	}
-	if err := s.recordTerms(ctx, tx, c, out.Repository, terms); err != nil {
+	if err := s.recordTerms(ctx, tx, qs, c, &out, terms); err != nil {
 		return Stored{}, err
 	}
 	// >>> M2 virtual
@@ -726,7 +729,7 @@ func (s *Service) updateHeldTx(ctx context.Context, tx meta.Tx, held *heldLocks,
 	if err := s.recordUpdate(ctx, tx, c, out.Repository, changes, &cur, &nd, curRel, rel); err != nil {
 		return Stored{}, err
 	}
-	if err := s.recordTerms(ctx, tx, c, out.Repository, terms); err != nil {
+	if err := s.recordTerms(ctx, tx, qs, c, &out, terms); err != nil {
 		return Stored{}, err
 	}
 	// >>> M2 virtual
@@ -934,6 +937,9 @@ func (s *Service) stored(ctx context.Context, qs *q.Queries, row q.Repository, p
 	out.Document.Bastions = orNone(bastions[row.ID])
 	if out.Document.Virtual != nil {
 		out.Document.Virtual.EffectiveMembers = effective
+	}
+	if err == nil && Class(row.Class) == Remote {
+		out.Terms, err = termsConfirmation(ctx, qs, row.ID)
 	}
 	return out, err
 }

@@ -352,6 +352,17 @@ export async function* ollamaRemoteKey(page: Page): AsyncGenerator<string> {
   yield '';
 }
 
+/** The remote's settings with **Upstream details** open: who confirmed which version of the provider's terms, and when (R-REPO-062, Q-REPO-121420). */
+export async function* ollamaRemoteTerms(page: Page): AsyncGenerator<string> {
+  const toggle = page.locator('main .upstream-details button[aria-expanded]').first();
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('main quader-terms-confirmation')).toBeVisible();
+  await toggle.scrollIntoViewIfNeeded();
+  await page.waitForLoadState('networkidle');
+  yield '';
+}
+
 /**
  * The creation form of an Ollama remote (R-OLL-011): the library preset as it opens, with the mark of Ollama's terms, whose note shows on
  * focus (R-REPO-062, formats/ollama.md Q-OLL-65); then Hugging Face's Ollama view pressed, which carries none, then the Advanced settings.

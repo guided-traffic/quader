@@ -20,6 +20,7 @@ import { RouterLink } from '@angular/router';
 import { upstreamName } from '../../core/upstream-project';
 import { presetTermsText, upstreamTokenWords } from './upstream/upstream-words';
 import { ProviderTermsNote } from './upstream/provider-terms';
+import { TermsConfirmation, TermsConfirmationLine } from './upstream/terms-confirmation';
 import { ApiError, FieldProblem } from '../../api/problem';
 import {
   FormatDescriptor,
@@ -205,7 +206,7 @@ export function upstreamAuthLabel(mode: string): string {
  */
 @Component({
   selector: 'quader-upstream-settings',
-  imports: [Busy, ConnectionTest, CopyButton, Disclosure, ErrorNotice, NgTemplateOutlet, ProviderTermsNote, RouterLink, SourceAccess, SourceHosts, ValueList],
+  imports: [Busy, ConnectionTest, CopyButton, Disclosure, ErrorNotice, NgTemplateOutlet, ProviderTermsNote, RouterLink, SourceAccess, SourceHosts, TermsConfirmationLine, ValueList],
   template: `
     <section class="upstream" [id]="sectionId" tabindex="-1" aria-labelledby="upstream-heading">
       <h2 id="upstream-heading" i18n="@@upstream.heading">Upstream</h2>
@@ -570,6 +571,9 @@ export function upstreamAuthLabel(mode: string): string {
         (expandedChange)="detailsOpened.set($event)"
       >
         <div class="upstream-grid details">
+          @if (termsConfirmation(); as confirmed) {
+            <quader-terms-confirmation [confirmation]="confirmed" [formats]="formats()" />
+          }
           <div class="field" role="group" aria-labelledby="upstream-hosts-label" [id]="hostsId">
             <span id="upstream-hosts-label" class="field-label" i18n="@@upstream.hosts">Further hosts</span>
             <p class="hint" i18n="@@upstream.hosts.hint">
@@ -1218,6 +1222,10 @@ export class UpstreamSettings {
    * answer of `GET …/upstream-signatures`, the creation form none.
    */
   readonly uncheckedSignature = input<UpstreamSignatures | null>(null);
+  /** Who confirmed the terms of the upstream's provider (R-REPO-062): the settings page's, the creation form has none. */
+  readonly termsConfirmation = input<TermsConfirmation | null>(null);
+  /** The installation's formats, which name the registry of a confirmation. */
+  readonly formats = input<readonly FormatDescriptor[]>([]);
   /** The router commands and the query of the form of a new virtual repository of the same format. */
   readonly virtualLink = input<readonly string[]>([]);
   readonly virtualQuery = input<Readonly<Record<string, string>>>({});

@@ -138,6 +138,25 @@ DELETE FROM items
 -- The last transaction of R-REPO-013: the key becomes free.
 DELETE FROM repositories WHERE id = sqlc.arg(id)::bigint AND lifecycle = 'deleting';
 
+-- name: SetRepositoryTerms :exec
+-- The latest confirmation of the terms of the provider of a remote's upstream (R-REPO-062, Q-REPO-121420): it replaces the one before.
+-- confirmed_by is empty for an actor that is no principal.
+INSERT INTO repository_terms (repo_id, preset, version, url, confirmed_by)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(preset)::text, sqlc.arg(version)::text, sqlc.arg(url)::text,
+        NULLIF(sqlc.arg(confirmed_by)::text, '')::uuid)
+ON CONFLICT (repo_id) DO UPDATE
+   SET preset = EXCLUDED.preset, version = EXCLUDED.version, url = EXCLUDED.url,
+       confirmed_at = EXCLUDED.confirmed_at, confirmed_by = EXCLUDED.confirmed_by;
+
+-- name: RepositoryTermsOf :many
+-- The latest confirmation of a remote's terms, none for a repository without one; the kind and the name of who gave it are empty when
+-- the account is gone.
+SELECT t.preset, t.version, t.url, (extract(epoch FROM t.confirmed_at) * 1000000)::bigint AS confirmed_us,
+       COALESCE(p.kind, '')::text AS by_kind, COALESCE(p.name, '')::text AS by_name
+  FROM repository_terms t
+  LEFT JOIN principal p ON p.id = t.confirmed_by
+ WHERE t.repo_id = sqlc.arg(repo_id)::bigint;
+
 -- name: RepositoryProjectKeys :many
 -- Every project's id and key: the readers resolve project_id of the rows they hold
 -- to the key (Q-REPO-212).
