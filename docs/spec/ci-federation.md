@@ -125,8 +125,8 @@ cannot be mixed up):
 | `kind` | Closed enum of the lowercase literals `gitlab`, `github`, `bitbucket`, `generic` (R-CI-002) | — |
 | `recipe` | Only for `generic`: the recipe of R-CI-034 whose values fill what the request leaves out (`forgejo`, `jenkins`, `circleci`, `buildkite`, `entra`, `kubernetes`), or none | `null` # default |
 | `issuer` | Expected `iss`, compared exactly (no trailing-slash or case normalization) | — |
-| `discovery_url` | OIDC discovery document | `null` = `<issuer>/.well-known/openid-configuration` # default (proposed) |
-| `jwks_uri` | Overrides the key-set URL from discovery | `null` # default (proposed) |
+| `discovery_url` | OIDC discovery document; `https`, without user information | `null` = `<issuer>/.well-known/openid-configuration` # default (proposed) |
+| `jwks_uri` | Overrides the key-set URL from discovery; `https`, without user information | `null` # default (proposed) |
 | `allowed_audiences` | Accepted `aud` values, exact string match; at least one entry, so the audience is always checked (R-CI-004 step 7). The second default value serves npm-family trusted publishing (below). A profile whose tokens never name this server (the Entra recipe, R-CI-034) has no default: the request names them | `[<server.base_url>, "npm:<host name of server.base_url>"]` # default (proposed) |
 | `exclusive_audience` | Every element of `aud` must be an entry of `allowed_audiences`, so the token names no recipient other than Quader (Q-CI-3) | `true` # default (proposed) |
 | `allowed_algorithms` | JWS algorithms accepted | `["RS256"]` # default (proposed) for `gitlab` and `github` |

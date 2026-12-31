@@ -165,6 +165,40 @@ func TestIssuersFromTheConfiguration(t *testing.T) {
 	})
 }
 
+// Every address of a declared issuer is an https URL without user information, and the refusal prints no password.
+func TestR_CI_001_TheAddressesOfADeclaredIssuerCarryNoCredential(t *testing.T) {
+	const password = "s3cretpw"
+	address := func(scheme, info string) string { return scheme + "://" + info + "g.example.com/x" }
+	for _, key := range []string{"issuer", "discovery_url", "jwks_uri"} {
+		for _, c := range []struct{ name, address, want string }{
+			{"with a password", address("https", "reader:"+password+"@"), "user information"},
+			{"over http with a password", address("http", "reader:"+password+"@"), "https"},
+			{"without a host", "https:///x", "https"},
+			{"with a slash in the password", "https://reader:pa/" + password + "@g.example.com/x", "https"},
+			{"without a scheme", "//reader:" + password + "@g.example.com/x", "https"},
+		} {
+			t.Run(key+" "+c.name, func(t *testing.T) {
+				entry := map[string]string{"issuer": "https://g.example.com"}
+				entry[key] = c.address
+				file := "ci:\n  issuers:\n    - name: gl\n      kind: gitlab\n"
+				for k, v := range entry {
+					file += "      " + k + ": " + v + "\n"
+				}
+				_, err := loadCI(t, file)
+				if err == nil || !strings.Contains(err.Error(), "ci.issuers[0]."+key) || !strings.Contains(err.Error(), c.want) {
+					t.Fatalf("err = %v, want a refusal of %s that names %q", err, key, c.want)
+				}
+				if strings.Contains(err.Error(), password) {
+					t.Error("the refusal prints the password")
+				}
+			})
+		}
+	}
+	if _, err := loadCI(t, "ci:\n  issuers:\n    - {name: gl, kind: gitlab, issuer: https://g.example.com, jwks_uri: \"https://g.example.com/k?p=main\"}\n"); err != nil {
+		t.Errorf("a key set address with a query: %v", err)
+	}
+}
+
 // R-AUTH-026, R-AUTH-041: the ceilings of the personal and service-account token lifetimes stop at 100 years, the largest
 // maximum the replay of settings.auth.changed reads, so the runtime maximum the settings API stores is one the journal replays.
 func TestR_AUTH_026_TheTokenLifetimeCeilingsStopAtOneHundredYears(t *testing.T) {

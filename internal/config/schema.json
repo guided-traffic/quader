@@ -1936,7 +1936,7 @@
                 "type": "string"
               },
               "discovery_url": {
-                "description": "Default \u003cissuer\u003e/.well-known/openid-configuration. The document's issuer must equal issuer exactly.",
+                "description": "Default \u003cissuer\u003e/.well-known/openid-configuration. The document's issuer must equal issuer exactly. An https URL without user information.",
                 "type": "string"
               },
               "enabled": {
@@ -1959,7 +1959,7 @@
                 "type": "string"
               },
               "jwks_uri": {
-                "description": "Default the jwks_uri of the discovery document: where the signing keys are fetched; https only.",
+                "description": "Default the jwks_uri of the discovery document: where the signing keys are fetched; an https URL without user information.",
                 "type": "string"
               },
               "kind": {

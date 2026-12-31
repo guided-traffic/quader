@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net/netip"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -155,8 +156,8 @@ type CIIssuer struct {
 	Issuer                 string   `yaml:"issuer" json:"issuer" doc:"The iss of the CI system's ID tokens, compared exactly, without trailing-slash or case normalization; an https URL, unique; required, never changes. For GitLab the instance's base URL, for GitHub https://token.actions.githubusercontent.com (or the enterprise's), for Bitbucket the workspace's OIDC URL."`
 	Description            string   `yaml:"description" json:"description,omitempty" doc:"Free text, at most 1024 characters."`
 	Enabled                *bool    `yaml:"enabled" json:"enabled,omitempty" doc:"Default true. A disabled issuer refuses every exchange; disabling revokes the unexpired tokens issued through it."`
-	DiscoveryURL           *string  `yaml:"discovery_url" json:"discovery_url,omitempty" doc:"Default <issuer>/.well-known/openid-configuration. The document's issuer must equal issuer exactly."`
-	JWKSURI                *string  `yaml:"jwks_uri" json:"jwks_uri,omitempty" doc:"Default the jwks_uri of the discovery document: where the signing keys are fetched; https only."`
+	DiscoveryURL           *string  `yaml:"discovery_url" json:"discovery_url,omitempty" doc:"Default <issuer>/.well-known/openid-configuration. The document's issuer must equal issuer exactly. An https URL without user information."`
+	JWKSURI                *string  `yaml:"jwks_uri" json:"jwks_uri,omitempty" doc:"Default the jwks_uri of the discovery document: where the signing keys are fetched; an https URL without user information."`
 	AllowedAudiences       []string `yaml:"allowed_audiences" json:"allowed_audiences,omitempty" doc:"Default server.base_url and npm:<its host name>: the aud values accepted, exact strings, at least one. Add a further origin a pipeline uses as its audience."`
 	ExclusiveAudience      *bool    `yaml:"exclusive_audience" json:"exclusive_audience,omitempty" doc:"Default true: every element of aud must be an allowed audience, so a token also addressed to another service is refused."`
 	AllowedAlgorithms      []string `yaml:"allowed_algorithms" json:"allowed_algorithms,omitempty" doc:"Default [RS256]; of RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384 and EdDSA, never none or an HMAC algorithm."`
@@ -281,12 +282,16 @@ func (c CI) validateIssuers(r *Report) {
 		if is.Kind != "generic" && (is.Recipe != "" || is.ProtectionClaim != nil || is.RepositoryClaim != nil || is.RefClaim != nil || is.EnvironmentClaim != nil) {
 			r.Add(key+".recipe", "recipe and the role claims belong to kind generic; the profile of %q fixes them (R-CI-031)", is.Kind)
 		}
-		if !strings.HasPrefix(is.Issuer, "https://") {
-			r.Add(key+".issuer", "%q must be an https URL (R-CI-001)", is.Issuer)
-		} else if j, dup := urls[is.Issuer]; dup {
+		if j, dup := urls[is.Issuer]; checkIssuerAddress(r, key+".issuer", is.Issuer) && dup {
 			r.Add(key+".issuer", "%q is also the issuer of ci.issuers[%d]", is.Issuer, j)
 		}
 		urls[is.Issuer] = i
+		if is.DiscoveryURL != nil && *is.DiscoveryURL != "" {
+			checkIssuerAddress(r, key+".discovery_url", *is.DiscoveryURL)
+		}
+		if is.JWKSURI != nil && *is.JWKSURI != "" {
+			checkIssuerAddress(r, key+".jwks_uri", *is.JWKSURI)
+		}
 		if is.BrowseProvider != nil && *is.BrowseProvider != "" {
 			c.validateBrowseProvider(r, key, is)
 		}
@@ -307,6 +312,24 @@ func (c CI) validateIssuers(r *Report) {
 			}
 		}
 	}
+}
+
+// checkIssuerAddress reports an address of an issuer that is no https URL with a host, or that carries user information, and tells
+// whether it passed. A value that holds an "@" is never printed: what stands before it may be a credential in a form no parser reads.
+func checkIssuerAddress(r *Report, key, raw string) bool {
+	if u, err := url.Parse(raw); err != nil || !strings.HasPrefix(raw, "https://") || u.Hostname() == "" {
+		if strings.Contains(raw, "@") {
+			r.Add(key, "the value must be an https URL without user information (R-CI-001); it is not shown, because it holds an \"@\"")
+		} else {
+			r.Add(key, "%q must be an https URL (R-CI-001)", raw)
+		}
+		return false
+	}
+	if hasUserinfo(raw) {
+		rejectUserinfo(r, key, raw, "")
+		return false
+	}
+	return true
 }
 
 // CIAlgorithms are the JWS algorithms an issuer may accept (R-CI-001, RFC 8725).

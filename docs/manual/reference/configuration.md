@@ -307,12 +307,12 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `ci.issuers[].ca_bundle_ref` | string | A PEM bundle for an instance behind a private CA, beside the system roots: file:/path or env:NAME; never key material. |
 | `ci.issuers[].clock_skew_seconds` | integer | Default 60, 0 to 300: the leeway for exp, nbf and iat. |
 | `ci.issuers[].description` | string | Free text, at most 1024 characters. |
-| `ci.issuers[].discovery_url` | string | Default \<issuer\>/.well-known/openid-configuration. The document's issuer must equal issuer exactly. |
+| `ci.issuers[].discovery_url` | string | Default \<issuer\>/.well-known/openid-configuration. The document's issuer must equal issuer exactly. An https URL without user information. |
 | `ci.issuers[].enabled` | boolean | Default true. A disabled issuer refuses every exchange; disabling revokes the unexpired tokens issued through it. |
 | `ci.issuers[].environment_claim` | list | Only for kind generic: the claim path of the deployment environment. Left out: the recipe's. |
 | `ci.issuers[].exclusive_audience` | boolean | Default true: every element of aud must be an allowed audience, so a token also addressed to another service is refused. |
 | `ci.issuers[].issuer` | string | The iss of the CI system's ID tokens, compared exactly, without trailing-slash or case normalization; an https URL, unique; required, never changes. For GitLab the instance's base URL, for GitHub https://token.actions.githubusercontent.com (or the enterprise's), for Bitbucket the workspace's OIDC URL. |
-| `ci.issuers[].jwks_uri` | string | Default the jwks\_uri of the discovery document: where the signing keys are fetched; https only. |
+| `ci.issuers[].jwks_uri` | string | Default the jwks\_uri of the discovery document: where the signing keys are fetched; an https URL without user information. |
 | `ci.issuers[].kind` | string | gitlab, github, bitbucket or generic; required, never changes. A generic issuer names its CI system with recipe. |
 | `ci.issuers[].max_ttl_seconds` | integer | Default none: an upper bound of this issuer's CI tokens in seconds, from ci.token.min\_ttl to ci.token.max\_ttl. |
 | `ci.issuers[].name` | string | The issuer's handle in the API, the audit trail and the metrics: ^\[a-z0-9\]\[a-z0-9.\_-\]{1,63}$ except new and provisioning, unique; required, never changes. |

@@ -2,6 +2,7 @@ package ci
 
 import (
 	"errors"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -93,6 +94,8 @@ func TestR_CI_001_RefusalsOfTheSettings(t *testing.T) {
 		{"an issuer with a fragment", func(in *IssuerInput) { in.Issuer = "https://gitlab.example.com/#x" }, "/issuer url_no_userinfo"},
 		{"an http discovery URL", func(in *IssuerInput) { in.DiscoveryURL = str("http://gitlab.example.com/d") }, "/discoveryUrl https_required"},
 		{"an http key URL", func(in *IssuerInput) { in.JWKSURI = str("http://gitlab.example.com/k") }, "/jwksUri https_required"},
+		{"a discovery URL with a credential", func(in *IssuerInput) { in.DiscoveryURL = str(withUser("https://gitlab.example.com/d")) }, "/discoveryUrl url_no_userinfo"},
+		{"a key URL with a credential", func(in *IssuerInput) { in.JWKSURI = str(withUser("https://gitlab.example.com/k?p=main")) }, "/jwksUri url_no_userinfo"},
 		{"a path claim in pin_claims", func(in *IssuerInput) { in.PinClaims = []string{"project_path"} }, "/pinClaims pin_claim_not_immutable"},
 		{"gitlab.com as a private issuer", func(in *IssuerInput) { in.Issuer = "https://gitlab.com"; in.PublicIssuer = &off }, "/publicIssuer public_issuer_required"},
 		// R-CI-031: a named kind's profile fixes the recipe and the role claims; a generic issuer names a known recipe.
@@ -134,6 +137,21 @@ func TestR_CI_001_RefusalsOfTheSettings(t *testing.T) {
 	if _, fields := buildIssuer(IssuerInput{Name: "gitlab-main", Kind: KindGitLab, Issuer: "https://gitlab.example.com", ClockSkewSeconds: &five}, limits()); len(fields) > 0 {
 		t.Errorf("a skew of 300 is refused: %v", codes(fields))
 	}
+	in := base()
+	in.JWKSURI = str("https://gitlab.example.com/k?p=main")
+	if _, fields := buildIssuer(in, limits()); len(fields) != 0 {
+		t.Errorf("a key URL with a query is refused: %v", codes(fields))
+	}
+}
+
+// withUser puts user information into the address.
+func withUser(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		panic(err)
+	}
+	u.User = url.UserPassword("reader", "pw")
+	return u.String()
 }
 
 func TestR_CI_001_AllowedPinClaimsAndBundles(t *testing.T) {

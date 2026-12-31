@@ -12886,3 +12886,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `api` | the subtest of the cleanup in `TestIdempotentCreate`: steps of one row, and the task beside a key a request holds | 2.7 s, nearly all of it the start of the worker the subtest had before | six rows without content | none measurable |
 
 With 25 formats the same: the keys belong to the management API.
+
+## 806. What the addresses of a CI issuer add (SRF-ISSUERUSERINFO-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/ci` | two rows and a key set address with a query in `TestR_CI_001_RefusalsOfTheSettings` | under 0.1 s | literals | none measurable |
+| Unit, `internal/config` | `TestR_CI_001_TheAddressesOfADeclaredIssuerCarryNoCredential`: three keys, five addresses each | under 0.1 s | literals | none measurable |
+
+With 25 formats the same: an issuer knows no format.

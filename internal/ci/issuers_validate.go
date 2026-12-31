@@ -131,15 +131,11 @@ func buildIssuer(in IssuerInput, lim issuerLimits) (Issuer, []errs.FieldError) {
 		fe = append(fe, errs.AtMost("/description", maxDescription, errs.UnitCharacters))
 	}
 	if v := derefStr(in.DiscoveryURL); v != "" {
-		if !isHTTPS(v) {
-			fe = append(fe, field("/discoveryUrl", errs.ReasonHTTPS, "The discovery URL is an https URL."))
-		}
+		fe = append(fe, checkKeySource("/discoveryUrl", "The discovery URL", v)...)
 		is.DiscoveryURL = &v
 	}
 	if v := derefStr(in.JWKSURI); v != "" {
-		if !isHTTPS(v) {
-			fe = append(fe, field("/jwksUri", errs.ReasonHTTPS, "The key set URL is an https URL."))
-		}
+		fe = append(fe, checkKeySource("/jwksUri", "The key set URL", v)...)
 		is.JWKSURI = &v
 	}
 
@@ -364,6 +360,18 @@ func checkIssuerURL(raw string) string {
 		return "The issuer has no user information, query, fragment or white space."
 	}
 	return ""
+}
+
+// checkKeySource checks the address an issuer's discovery document or key set is fetched from: an https URL without user
+// information. A query is allowed, as identity providers publish key sets under one.
+func checkKeySource(pointer, name, raw string) []errs.FieldError {
+	if !isHTTPS(raw) {
+		return []errs.FieldError{field(pointer, errs.ReasonHTTPS, name+" is an https URL.")}
+	}
+	if u, err := url.Parse(raw); err != nil || u.User != nil {
+		return []errs.FieldError{field(pointer, errs.ReasonURLNoUserinfo, name+" carries no user name or password.")}
+	}
+	return nil
 }
 
 func pick(p *bool, def bool) bool {
