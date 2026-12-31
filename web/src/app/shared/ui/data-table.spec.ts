@@ -743,6 +743,42 @@ describe('Data table', () => {
     }
   });
 
+  it('R-UI-174 a cell behind one that spans several columns carries the name of its own column', async () => {
+    @Component({
+      imports: [DataTable],
+      template: `
+        <quader-data-table caption="Endpoints" [columns]="columns">
+          <tr>
+            <th scope="row">partners</th>
+            <td colspan="3">No longer configured</td>
+            <td>4 (2)</td>
+            <td>web</td>
+          </tr>
+          <tr>
+            <th scope="row">default</th>
+            <td>https://quader.example.com</td>
+            <td>quader.example.com</td>
+            <td>all</td>
+            <td>0 (0)</td>
+            <td>web</td>
+          </tr>
+        </quader-data-table>
+      `,
+    })
+    class Spanning {
+      readonly columns: readonly TableColumn[] = ['Name', 'Base URL', 'Hosts', 'Exposure', 'Rules', 'Pool'].map((label) => ({ id: label, label }));
+    }
+    await TestBed.configureTestingModule({ imports: [Spanning] }).compileComponents();
+    const fixture = TestBed.createComponent(Spanning);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')];
+    expect(rows.map((tr) => [...tr.querySelectorAll('td')].map((td) => td.getAttribute('data-label')))).toEqual([
+      [null, 'Rules', 'Pool'],
+      ['Base URL', 'Hosts', 'Exposure', 'Rules', 'Pool'],
+    ]);
+  });
+
   it('R-UI-174 a list in a block of a stacked list measures the names of its own rows', async () => {
     // A package's versions opened in a repository's packages at 390 px: the versions fit by themselves and stand as blocks by the
     // rules of the list around them. Without names of their own they took the outer list's column ("Aktualisiert", 82 px), and

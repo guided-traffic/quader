@@ -11916,3 +11916,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Web unit, `repository-content.spec.ts` | one test: the list pending, then read with each answer, then failed | 0.2 s | literals | `web` 0.2 s of one worker |
 
 With 25 formats the same: every format's upload asks one function.
+
+## 716. What a cell behind one that spans several columns adds (SRF-HOSTSLABELSPAN-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `data-table.spec.ts` | one test: a row with a cell over three of six columns | under 0.1 s | literals | none measurable |
+| Renders | the state `not-configured` of `admin-endpoints`, as two administrators, in German too | about 5 s each [I] | none, answered in the browser | the leg of `ui-layout` that holds the screen about 10 s |
+
+With 25 formats the same: the table knows no format.

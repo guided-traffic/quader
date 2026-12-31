@@ -450,8 +450,10 @@ export class DataTable<K extends string = string> {
         const decided = new Set<number>();
         for (const row of Array.from(current?.rows ?? [])) {
           row.setAttribute('role', 'row');
-          Array.from(row.cells).forEach((cell, i) => {
-            const c = columns[i];
+          // The column a cell stands in: a cell that spans several moves those behind it on by as many.
+          let at = 0;
+          for (const cell of Array.from(row.cells)) {
+            const c = columns[at];
             cell.setAttribute('role', cellRole(cell));
             const text = cell.textContent?.trim() ?? '';
             const across = cell.colSpan > 1 || cell.hasAttribute('data-row-span');
@@ -465,13 +467,14 @@ export class DataTable<K extends string = string> {
             if (c?.pair && !across) cell.setAttribute('data-pair', c.pair);
             else cell.removeAttribute('data-pair');
             cell.toggleAttribute('data-empty', cell.tagName === 'TD' && emptyCell(cell, text));
-            if (!across && startsWithTime(cell)) timed.add(i);
-            const time = across || decided.has(i) ? null : cellTime(cell);
+            if (!across && startsWithTime(cell)) timed.add(at);
+            const time = across || decided.has(at) ? null : cellTime(cell);
             if (time) {
-              decided.add(i);
-              if (isStampElement(time)) stamps.set(i, time);
+              decided.add(at);
+              if (isStampElement(time)) stamps.set(at, time);
             }
-          });
+            at += cell.colSpan;
+          }
         }
         this.spanRows(host);
         // A column of relative times holds the widest wording of the language (Q-UI-1069): its header is marked, and the wordings are

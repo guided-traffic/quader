@@ -1446,6 +1446,25 @@ async function* goVerified(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * The endpoints, then with one more that the Helm configuration no longer names while its rules are kept: the profile configures no
+ * further endpoint, so the list is answered in the browser.
+ */
+async function* endpointNoLongerConfigured(page: Page): AsyncGenerator<string> {
+  yield '';
+  const read = (url: URL): boolean => url.pathname === '/api/v1/endpoints';
+  await page.route(read, (route) =>
+    amend<'EndpointList'>(route, (body) => ({
+      ...body,
+      items: [...body.items, { ...body.items[0]!, name: 'partners', inert: true, configuration: null, ruleCount: 3, enabledRuleCount: 2 }],
+    })),
+  );
+  await page.reload();
+  await expect(page.locator('main tbody tr', { hasText: 'partners' }).locator('td[colspan]')).toBeVisible();
+  yield 'not-configured';
+  await page.unroute(read);
+}
+
+/**
  * An endpoint's page, then its Helm configuration open with an answer whose `ui_base_url` is `""` (endpoints.md Q-EP-114): the profile
  * configures no further endpoint, so the endpoint's read is answered in the browser with `uiBaseUrl: null`. The configuration with an
  * address is admin-endpoint-sections'.
@@ -9148,7 +9167,8 @@ export const screens: readonly Screen[] = [
     de: true,
   },
   // In German too: its card's names are wider, so the surface's list wraps in a narrower column of values (Q-UI-2348).
-  { id: 'admin-endpoints', path: '/ui/admin/endpoints', kinds: admins, de: true },
+  // With one that the Helm configuration no longer names (H-58): one sentence over four columns, then its rules and its pool.
+  { id: 'admin-endpoints', path: '/ui/admin/endpoints', kinds: admins, walk: endpointNoLongerConfigured, de: true },
   // The endpoint every installation has (R-EP-001).
   { id: 'admin-endpoint', path: '/ui/admin/endpoints/default', kinds: admins, walk: endpointWithoutPageLinks },
   { id: 'admin-endpoint-menu', path: '/ui/admin/endpoints/default', kinds: ['admin'], walk: rowMenuOpen },
