@@ -211,8 +211,8 @@ func (s localStore) rebuildOne(ctx context.Context, repoID int64, a q.AnsibleArc
 	return created, rewritten, skipped, err
 }
 
-// remoteArchiveTexts is the reindex of a remote repository (R-ANS-053, R-ANS-063): the changelog and the fragments of every cached archive
-// that was not read by this generator; the rest of a remote's documentation is the upstream's and is not read from the archive. A reader
+// remoteArchiveTexts is the reindex of a remote repository (R-ANS-053, R-ANS-063, R-ANS-052): the texts of every cached archive that was not
+// read by this generator; the rest of a remote's documentation is the upstream's and is not read from the archive. A reader
 // without ReadArchiveTexts reads nothing.
 func remoteArchiveTexts(ctx context.Context, run *jobs.Run, st *Store, reader rows.ArchiveReader, repoID int64, cp *reindexCheckpoint) error {
 	tr, ok := reader.(rows.ArchiveTextsReader)
@@ -245,8 +245,9 @@ type reindexCheckpoint struct {
 }
 
 // ReindexHandler is the handler of the job ansible-reindex: it reads the repository named by the job's target and steps through its
-// archives with reader until the last (R-ANS-012). For a remote repository it reads the changelogs and fragments of the cached collection
-// archives (R-ANS-053, R-ANS-063) and the facts of the cached role archives (R-ANS-056); a job for any other repository has nothing to rebuild (the endpoint refuses a virtual one, R-REPO-016).
+// archives with reader until the last (R-ANS-012). For a remote repository it reads the changelogs, the fragments and the roles' argument
+// specs of the cached collection archives (R-ANS-053, R-ANS-063, R-ANS-052) and the facts of the cached role archives (R-ANS-056); a job
+// for any other repository has nothing to rebuild (the endpoint refuses a virtual one, R-REPO-016).
 func ReindexHandler(st *Store, reader rows.ArchiveReader) jobs.Handler {
 	return func(ctx context.Context, run *jobs.Run) error {
 		repoID, err := strconv.ParseInt(run.TargetKey, 10, 64)

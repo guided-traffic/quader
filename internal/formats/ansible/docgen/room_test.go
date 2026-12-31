@@ -120,12 +120,13 @@ func TestR_ANS_034_AReplicaWithoutRoomIsNoDocumentationLeftOut(t *testing.T) {
 			set, err := g.Build("README.md", testCollection)
 			return set.Readme != nil && set.Changelog != nil && len(set.Fragments) == 2 && len(set.Warnings) == 0, err
 		}},
-		"a remote's archive": {6, func(ctx context.Context) (bool, error) {
+		// The texts, the changelog and its configuration, the two attributes of the fragment, the role's tree and its copy, the result.
+		"a remote's archive": {8, func(ctx context.Context) (bool, error) {
 			r := docgen.NewArchiveTextsReader(ctx)
 			defer r.Release()
 			feed(r, members)
 			got, err := r.Texts(testCollection)
-			return got.Changelog != nil && len(got.Fragments) == 2, err
+			return got.Changelog != nil && len(got.Fragments) == 2 && len(got.Roles) == 1, err
 		}},
 		"a role's archive": {6, func(ctx context.Context) (bool, error) {
 			r := docgen.NewRoleArchiveReader(ctx)

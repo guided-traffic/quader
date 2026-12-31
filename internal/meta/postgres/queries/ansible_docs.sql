@@ -1,6 +1,8 @@
 -- The statements of the documentation of Ansible Galaxy collections (R-ANS-033 to R-ANS-036, R-ANS-044, R-ANS-053, R-ANS-063). The tables
--- are ansible_doc_tables (ansible_version_docs, ansible_doc_entries, ansible_doc_files), ansible_doc_fetches, ansible_changelogs and
--- ansible_doc_fragments. The documentation is derived data.
+-- are ansible_doc_tables (ansible_version_docs, ansible_doc_entries, ansible_doc_files), ansible_doc_fetches, ansible_changelogs,
+-- ansible_doc_fragments and ansible_role_specs. The documentation is derived data. ansible_role_specs has rows for a remote's cached
+-- archives alone (R-ANS-052): the reads join a role's to its entry of the upstream's documentation, which has no entry points; a role the
+-- documentation does not list has no entry to join.
 
 -- name: AnsibleDocsDeleteVersion :execrows
 -- The rows of a version go with their version row: the entries and files cascade.
@@ -58,12 +60,15 @@ WITH t AS MATERIALIZED (
   SELECT (sqlc.arg(patterns)::text[])[i] AS pattern, prefix_tsquery((sqlc.arg(word_queries)::text[])[i]) AS query
     FROM generate_series(1, cardinality(sqlc.arg(patterns)::text[])) AS i
 )
-SELECT content_type, content_name, short_description, has_docs
-  FROM ansible_doc_entries
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text
+SELECT e.content_type, e.content_name, COALESCE(NULLIF(e.short_description, ''), s.short_description, '')::text AS short_description,
+       (e.has_docs OR s.role IS NOT NULL)::boolean AS has_docs
+  FROM ansible_doc_entries e
+  LEFT JOIN ansible_role_specs s ON e.content_type = 'role' AND s.repo_id = e.repo_id AND s.name = e.name AND s.version = e.version
+                                AND s.role = e.content_name
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.name = sqlc.arg(name)::text AND e.version = sqlc.arg(version)::text
    AND (NOT sqlc.arg(has_terms)::boolean OR NOT EXISTS (
-         SELECT 1 FROM t WHERE NOT (content_name ~ t.pattern OR COALESCE(search @@ t.query, false))))
- ORDER BY content_type, content_name
+         SELECT 1 FROM t WHERE NOT (e.content_name ~ t.pattern OR COALESCE(e.search @@ t.query, false) OR COALESCE(s.search @@ t.query, false))))
+ ORDER BY e.content_type, e.content_name
  LIMIT 5000;
 
 -- name: AnsibleDocsTypeCounts :many
@@ -80,10 +85,14 @@ SELECT file_name, format, left(body, 16384)::text AS head
  ORDER BY file_name;
 
 -- name: AnsibleDocsGetEntry :one
-SELECT content_type, content_name, short_description, has_docs, doc, readme_md, readme_html, search_text
-  FROM ansible_doc_entries
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text
-   AND content_type = sqlc.arg(content_type)::text AND content_name = sqlc.arg(content_name)::text;
+-- One entry; a role's document is the one of its argument specs where the archive a remote cached has them (R-ANS-052).
+SELECT e.content_type, e.content_name, COALESCE(NULLIF(e.short_description, ''), s.short_description, '')::text AS short_description,
+       (e.has_docs OR s.role IS NOT NULL)::boolean AS has_docs, COALESCE(s.doc, e.doc) AS doc, e.readme_md, e.readme_html, e.search_text
+  FROM ansible_doc_entries e
+  LEFT JOIN ansible_role_specs s ON e.content_type = 'role' AND s.repo_id = e.repo_id AND s.name = e.name AND s.version = e.version
+                                AND s.role = e.content_name
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.name = sqlc.arg(name)::text AND e.version = sqlc.arg(version)::text
+   AND e.content_type = sqlc.arg(content_type)::text AND e.content_name = sqlc.arg(content_name)::text;
 
 -- name: AnsibleDocsGetFile :one
 SELECT file_name, format, body
@@ -242,11 +251,21 @@ ON CONFLICT DO NOTHING;
 -- The caller keeps the newest version of each collection the reader may read the wiki of, then reads their entries
 -- (AnsibleDocsSearch); a version without a matching entry is never read. For the similar names (Q-ANS-20240) query names the similar
 -- words, any of them, and similar_re is the expression of a name that holds one as a whole word (textfold.WholeWordsAnyCase), '' else.
-SELECT DISTINCT e.repo_id, (e.name COLLATE "C")::text AS name, (e.version COLLATE "C")::text AS version
-  FROM ansible_doc_entries e
- WHERE e.search @@ prefix_tsquery(sqlc.arg(query)::text)
-   AND e.repo_id = ANY(sqlc.arg(repo_ids)::bigint[])
-   AND (sqlc.arg(similar_re)::text = '' OR e.content_name ~ sqlc.arg(similar_re)::text)
+-- The second branch finds a role by the words of its argument specs (R-ANS-052), through ansible_role_specs_search.
+SELECT DISTINCT c.repo_id, (c.name COLLATE "C")::text AS name, (c.version COLLATE "C")::text AS version
+  FROM (SELECT e.repo_id, e.name, e.version
+          FROM ansible_doc_entries e
+         WHERE e.search @@ prefix_tsquery(sqlc.arg(query)::text)
+           AND e.repo_id = ANY(sqlc.arg(repo_ids)::bigint[])
+           AND (sqlc.arg(similar_re)::text = '' OR e.content_name ~ sqlc.arg(similar_re)::text)
+        UNION ALL
+        SELECT s.repo_id, s.name, s.version
+          FROM ansible_role_specs s
+          JOIN ansible_doc_entries e ON e.repo_id = s.repo_id AND e.name = s.name AND e.version = s.version AND e.content_type = 'role'
+                                    AND e.content_name = s.role
+         WHERE s.search @@ prefix_tsquery(sqlc.arg(query)::text)
+           AND s.repo_id = ANY(sqlc.arg(repo_ids)::bigint[])
+           AND (sqlc.arg(similar_re)::text = '' OR s.role ~ sqlc.arg(similar_re)::text)) c
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: AnsibleDocsSearch :many
@@ -260,7 +279,8 @@ SELECT DISTINCT e.repo_id, (e.name COLLATE "C")::text AS name, (e.version COLLAT
 -- names (Q-ANS-20240) similar_res holds the expression of each similar word as a whole word, the most similar first, query names any of the
 -- words, and unlike is the query of the text itself, whose entries the tiers 0 to 3 answered: the tier is 3 and the place of the first
 -- similar word the name holds, and an entry whose name holds none is left out. Both are empty else. deprecated and
--- deprecation_message are the collection's deprecation in its repository (R-ANS-060), read for the page's hits by their key.
+-- deprecation_message are the collection's deprecation in its repository (R-ANS-060), read for the page's hits by their key, as is the
+-- short description of a role's argument specs; a role matches by their words as by its entry's (R-ANS-052).
 WITH k AS (
   SELECT unnest(sqlc.arg(repo_ids)::bigint[]) AS repo_id, unnest(sqlc.arg(names)::text[]) AS name,
          unnest(sqlc.arg(versions)::text[]) AS version
@@ -274,10 +294,20 @@ WITH k AS (
                ELSE 3 END)::integer AS tier
     FROM k
     JOIN ansible_doc_entries e ON e.repo_id = k.repo_id AND e.name = k.name AND e.version = k.version
-   WHERE e.search @@ (SELECT prefix_tsquery(sqlc.arg(query)::text))
-     AND (sqlc.arg(unlike)::text = '' OR NOT e.search @@ (SELECT prefix_tsquery(sqlc.arg(unlike)::text)))
+   WHERE (e.search @@ (SELECT prefix_tsquery(sqlc.arg(query)::text))
+          OR e.content_type = 'role' AND EXISTS (
+               SELECT 1 FROM ansible_role_specs s
+                WHERE s.repo_id = e.repo_id AND s.name = e.name AND s.version = e.version AND s.role = e.content_name
+                  AND s.search @@ (SELECT prefix_tsquery(sqlc.arg(query)::text))))
+     AND (sqlc.arg(unlike)::text = ''
+          OR NOT e.search @@ (SELECT prefix_tsquery(sqlc.arg(unlike)::text))
+             AND NOT (e.content_type = 'role' AND EXISTS (
+               SELECT 1 FROM ansible_role_specs s
+                WHERE s.repo_id = e.repo_id AND s.name = e.name AND s.version = e.version AND s.role = e.content_name
+                  AND s.search @@ (SELECT prefix_tsquery(sqlc.arg(unlike)::text)))))
 )
-SELECT pg.repo_id, pg.name, pg.version, pg.content_type, pg.content_name, pg.short_description, pg.tier,
+SELECT pg.repo_id, pg.name, pg.version, pg.content_type, pg.content_name,
+       COALESCE(NULLIF(pg.short_description, ''), s.short_description, '')::text AS short_description, pg.tier,
        (d.repo_id IS NOT NULL)::boolean AS deprecated, COALESCE(d.message, '')::text AS deprecation_message
   FROM (SELECT h.repo_id, (h.name COLLATE "C")::text AS name, (h.version COLLATE "C")::text AS version,
                (h.content_type COLLATE "C")::text AS content_type, (h.content_name COLLATE "C")::text AS content_name,
@@ -290,6 +320,8 @@ SELECT pg.repo_id, pg.name, pg.version, pg.content_type, pg.content_name, pg.sho
          ORDER BY h.tier, h.content_name COLLATE "C", h.name COLLATE "C", h.repo_id, h.content_type COLLATE "C"
          LIMIT sqlc.arg(max_rows)::int) pg
   LEFT JOIN ansible_collection_deprecations d ON d.repo_id = pg.repo_id AND d.name = pg.name
+  LEFT JOIN ansible_role_specs s ON pg.content_type = 'role' AND s.repo_id = pg.repo_id AND s.name = pg.name AND s.version = pg.version
+                                AND s.role = pg.content_name
  ORDER BY pg.tier, pg.content_name, pg.name, pg.repo_id, pg.content_type;
 
 -- name: AnsibleViewReadme :many
@@ -303,6 +335,15 @@ SELECT f.body
   JOIN ansible_doc_files f ON f.repo_id = vd.repo_id AND f.name = vd.name AND f.version = vd.version AND f.file_name = 'README.md'
  WHERE pv.id = sqlc.arg(version_id)::bigint AND vd.source = 'generated' AND f.format = 'markdown'
    AND NOT vd.warnings @> jsonb_build_array(jsonb_build_object('path', sqlc.arg(readme_path)::text));
+
+-- name: AnsibleRoleSpecsDelete :exec
+DELETE FROM ansible_role_specs
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
+
+-- name: AnsibleRoleSpecsInsert :exec
+INSERT INTO ansible_role_specs (repo_id, name, version, role, short_description, doc, search_text)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(role)::text, sqlc.arg(short_description)::text,
+        sqlc.arg(doc)::jsonb, sqlc.arg(search_text)::text);
 
 -- name: AnsibleFragmentsDelete :exec
 DELETE FROM ansible_doc_fragments

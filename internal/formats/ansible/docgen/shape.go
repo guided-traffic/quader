@@ -23,6 +23,10 @@ const (
 	// maxExpandedText is the most bytes of scalars a tree holds once its aliases are expanded (parseYAMLExpanded), each copy counted: the
 	// bound of an entry, which a text past it would not fit either.
 	maxExpandedText = 1 << 20
+	// maxCopiedNodes and maxCopiedText bound what the aliases of all texts of one pass copy together (room.copied): ten texts at the bound of
+	// one. A text without an alias copies nothing, so its work is in proportion to its bytes and it is read past them too.
+	maxCopiedNodes = 10 * maxYAMLNodes
+	maxCopiedText  = 10 * maxExpandedText
 	// indicatorsPerNode is how many indicators (yamlscan.Indicators) a text may hold per node of its bound before it is refused unparsed.
 	// The structure of a text holds about one per node at most; the rest is room for the commas and colons of prose, which the scan counts too.
 	indicatorsPerNode = 2
@@ -39,7 +43,10 @@ const (
 	sequenceKind = yaml.SequenceNode
 )
 
-var errYAMLRefused = errors.New("the YAML uses an anchor, an alias, a tag or a merge key, or is too large or too deep")
+var (
+	errYAMLRefused = errors.New("the YAML uses an anchor, an alias, a tag or a merge key, or is too large or too deep")
+	errCopies      = errors.New("the aliases of the archive's argument specs copy more than is read of one archive")
+)
 
 // parseTree builds the node tree of text for a caller that admits maxNodes nodes and counts them. A text whose indicators are more than
 // indicatorsPerNode times that is refused here, before a tree of it is built, and the tree is charged before it is.
@@ -103,7 +110,8 @@ func (r *room) parseYAMLWithin(text string, maxNodes int) (*yaml.Node, error) {
 // parseYAMLExpanded parses a role's argument specs (R-ANS-052) and the meta/main.yml of a role of its own (R-ANS-056): an anchor and a
 // plain alias are admitted, and the tree returned holds a copy of the anchored node in place of each alias, so the walkers never see an
 // alias. Every node of the expanded tree counts against maxYAMLNodes, its depth against maxYAMLDepth and its text against maxExpandedText,
-// so an alias bomb is refused by the copies it would make. A tag and a merge key stay refused. Only these files are read this way, as
+// so an alias bomb is refused by the copies it would make; the copies of all texts of a pass count against maxCopiedNodes and maxCopiedText as
+// well, so many small files cost no more than a few (Q-ANS-175). A tag and a merge key stay refused. Only these files are read this way, as
 // ansible-doc reads the specs; DOCUMENTATION, RETURN and a changelog keep the refusals.
 func (r *room) parseYAMLExpanded(text string) (*yaml.Node, error) {
 	root, err := r.parseTree(text, maxYAMLNodes)
@@ -114,8 +122,8 @@ func (r *room) parseYAMLExpanded(text string) (*yaml.Node, error) {
 		return nil, nil
 	}
 	nodes, textBytes := 0, 0
-	var expand func(n *yaml.Node, depth int) (*yaml.Node, error)
-	expand = func(n *yaml.Node, depth int) (*yaml.Node, error) {
+	var expand func(n *yaml.Node, depth int, copied bool) (*yaml.Node, error)
+	expand = func(n *yaml.Node, depth int, copied bool) (*yaml.Node, error) {
 		if nodes++; nodes > maxYAMLNodes || depth > maxYAMLDepth {
 			return nil, errYAMLRefused
 		}
@@ -128,10 +136,13 @@ func (r *room) parseYAMLExpanded(text string) (*yaml.Node, error) {
 			if n.Alias == nil {
 				return nil, errYAMLRefused
 			}
-			n = n.Alias
+			n, copied = n.Alias, true
 		}
 		if textBytes += len(n.Value); textBytes > maxExpandedText {
 			return nil, errYAMLRefused
+		}
+		if copied && !r.copied(len(n.Value)) {
+			return nil, errCopies
 		}
 		if n.Style&yaml.TaggedStyle != 0 || n.Kind == yaml.ScalarNode && n.Tag == "!!merge" {
 			return nil, errYAMLRefused
@@ -139,7 +150,7 @@ func (r *room) parseYAMLExpanded(text string) (*yaml.Node, error) {
 		c := *n
 		c.Anchor, c.Content = "", make([]*yaml.Node, 0, len(n.Content))
 		for _, child := range n.Content {
-			e, err := expand(child, depth+1)
+			e, err := expand(child, depth+1, copied)
 			if err != nil {
 				return nil, err
 			}
@@ -147,7 +158,7 @@ func (r *room) parseYAMLExpanded(text string) (*yaml.Node, error) {
 		}
 		return &c, nil
 	}
-	top, err := expand(&root, 0)
+	top, err := expand(&root, 0, false)
 	if err != nil || top.Kind != yaml.DocumentNode {
 		return top, err
 	}

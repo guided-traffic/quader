@@ -152,6 +152,25 @@ func TestR_ANS_052_ARolesEntryPointsAreTablesWithAnchorsOfTheirOwn(t *testing.T)
 	}
 }
 
+// TestR_ANS_052_ARemotesRoleHasItsReadmeAndItsEntryPoints: the entry of an upstream's role with the argument specs of the cached archive
+// shows the upstream's README, sanitized, and the entry points, whose version_added counts in the collection as ansible-doc counts it; one
+// without specs has the README alone. Unit, about a millisecond.
+func TestR_ANS_052_ARemotesRoleHasItsReadmeAndItsEntryPoints(t *testing.T) {
+	d := &docsRead{ps: PackageServices{Readme: testReadme(t)}, name: "acme.tools", state: rows.DocState{Source: rows.DocSourceUpstream}}
+	role := rows.DocEntry{Type: "role", Name: "web", ReadmeHTML: "<h1>web</h1><script>x</script>"}
+	if e := entryOf(d, role); e.HasDocs || e.EntryPoints != nil || e.ReadmeHtml == nil {
+		t.Errorf("without specs: %+v", e)
+	}
+	role.HasDocs, role.Doc = true, json.RawMessage(`{"doc":{"entry_points":[{"name":"main","version_added":"1.2.0","options":[{"name":"port","type":"int"}]}]}}`)
+	e := entryOf(d, role)
+	if e.Source != "upstream" || e.ReadmeHtml == nil || strings.Contains(*e.ReadmeHtml, "<script") || e.EntryPoints == nil {
+		t.Fatalf("with specs: %+v", e)
+	}
+	if ep := (*e.EntryPoints)[0]; ep.Options == nil || (*ep.Options)[0].Name != "port" || ep.VersionAddedCollection == nil || *ep.VersionAddedCollection != "acme.tools" {
+		t.Errorf("the entry point: %+v", ep)
+	}
+}
+
 // TestR_ANS_053_AChangelogInReStructuredTextIsTextInAPreElement: the text is escaped, and a text whose escaped form passes the bound of a
 // rendered document is cut on a character. Unit, about a millisecond.
 func TestR_ANS_053_AChangelogInReStructuredTextIsTextInAPreElement(t *testing.T) {

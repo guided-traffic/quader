@@ -29,8 +29,8 @@ func generatedStatement(t *testing.T, file, name string) string {
 
 // TestR_ANS_057_R_ANS_058_TheSearchOfCollectionsAndOfTheirDocumentationUsesItsIndexes: the find of collections reads
 // ansible_collection_versions_search (migration 00172: the stored vector of folded words, which the fill writes for rows stored by SQL)
-// and the first step of the documentation searched across collections reads ansible_doc_entries_search, in a custom and in a generic
-// plan, as the server's prepared statements run them, with enable_seqscan off as the search's plan tests state it, on 3,000 collections of which few match. The
+// and the first step of the documentation searched across collections reads ansible_doc_entries_search and, for the roles' argument specs
+// (R-ANS-052), ansible_role_specs_search, in a custom and in a generic plan, as the server's prepared statements run them, with enable_seqscan off as the search's plan tests state it, on 3,000 collections of which few match. The
 // measurement TestMeasureTheSearchOfCollections gives the times with 50,000 (formats/ansible.md R-ANS-057).
 func TestR_ANS_057_R_ANS_058_TheSearchOfCollectionsAndOfTheirDocumentationUsesItsIndexes(t *testing.T) {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "searchindex"})
@@ -54,6 +54,8 @@ func TestR_ANS_057_R_ANS_058_TheSearchOfCollectionsAndOfTheirDocumentationUsesIt
 	         SELECT d.repo_id, d.name, '1.0.0', 'module', 'mod_' || k, false,
 	                CASE WHEN k = 7 AND d.name LIKE '%7' THEN 'docker_run docker' ELSE 'mod_' || k || ' manage thing' END
 	           FROM ansible_version_docs d, generate_series(1, 20) k`)
+	st.Exec(`INSERT INTO ansible_role_specs (repo_id, name, version, role, doc, search_text)
+	         SELECT repo_id, name, '1.0.0', 'web', '{}', CASE WHEN name LIKE '%7' THEN 'web docker' ELSE 'web port' END FROM packages`)
 	st.FoldText()
 	st.Exec(`ANALYZE`)
 
@@ -85,6 +87,7 @@ func TestR_ANS_057_R_ANS_058_TheSearchOfCollectionsAndOfTheirDocumentationUsesIt
 	}{
 		{"the find of collections", "ansible_local.sql", "AnsibleViewFind", "ansible_collection_versions_search", `10001, '''docker'':*', '{` + repoKey + `}', ''`},
 		{"the documentation's candidates", "ansible_docs.sql", "AnsibleDocsCandidates", "ansible_doc_entries_search", `'''docker'':*', '{` + repoID + `}', '', 20001`},
+		{"the candidates by a role's argument specs", "ansible_docs.sql", "AnsibleDocsCandidates", "ansible_role_specs_search", `'''docker'':*', '{` + repoID + `}', '', 20001`},
 	} {
 		text := generatedStatement(t, c.file, c.statement)
 		for _, mode := range []string{"force_custom_plan", "force_generic_plan"} {

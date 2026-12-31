@@ -2709,3 +2709,13 @@ deleted, `VulnNamesBehind` for the names whose record has a `modified` not later
 restore empties the table. The column `vuln_source_state.read_anew_at` dates every name of the ecosystem at once: `VulnStateSave` sets it
 where the state goes from `empty` to `complete`. `AuditLastWithdrawnForNames` reads both by their primary keys. No foreign key: the record
 may be gone. Not exported (`transient`), as the advisory data beside it. Expand phase only, nothing is filled.
+
+## The argument specs of the roles of a remote's collection (00422)
+
+[00422_ansible_role_specs](../../internal/meta/postgres/migrations/00422_ansible_role_specs.sql) creates `ansible_role_specs`: one row per
+role of a collection version a remote has cached whose argument specs can be read
+([Q-ANS-40730](../spec/formats/ansible.md#q-ans-40730--the-argument-specs-of-a-remotes-roles-are-rows-of-their-own-joined-when-the-documentation-is-read)),
+with the entry points in `doc`, the short description and the words the searches find the role by (`search`, a GIN index). The rows are
+written with the version's row of `ansible_changelogs` and go with the version. `AnsibleDocsTree`, `AnsibleDocsGetEntry`,
+`AnsibleDocsCandidates`, `AnsibleDocsSearch` and `BastionCatalogueDocSearchWords` join them to the role's row of `ansible_doc_entries`. Export
+class `transient` (R-BAK-004). Expand phase only, nothing is filled: `docgen.Version` was raised, so the task `describe` queues the reindex.

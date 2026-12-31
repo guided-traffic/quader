@@ -249,13 +249,18 @@ func changelogKey(repoID int64, name, version string) string {
 	return strconv.FormatInt(repoID, 10) + "/" + name + "/" + version
 }
 
-// PutArchiveTexts records the changelog of a version, nil for none (R-ANS-053), and its fragments (R-ANS-063).
+// PutArchiveTexts records the changelog of a version, nil for none (R-ANS-053), its fragments (R-ANS-063) and the argument specs of its
+// roles (R-ANS-052).
 func (s *Store) PutArchiveTexts(_ context.Context, _ formats.Tx, repoID int64, name, version string, t rows.ArchiveTexts) error {
 	defer s.lock()()
 	if s.Fragments == nil {
 		s.Fragments = map[string][]rows.DocFragment{}
 	}
 	s.Fragments[changelogKey(repoID, name, version)] = append([]rows.DocFragment(nil), t.Fragments...)
+	if s.RoleSpecs == nil {
+		s.RoleSpecs = map[string][]rows.RoleSpecs{}
+	}
+	s.RoleSpecs[changelogKey(repoID, name, version)] = append([]rows.RoleSpecs(nil), t.Roles...)
 	c := t.Changelog
 	if s.Changelogs == nil {
 		s.Changelogs = map[string]*rows.DocChangelog{}

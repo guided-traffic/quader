@@ -18005,10 +18005,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-154 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+155 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 154 questions</summary>
+<summary>Q-ANS: 155 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18166,6 +18166,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-19880](spec/formats/ansible.md#q-ans-19880--what-a-roles-archive-says-of-it-is-kept-in-a-row-of-the-archive) | What a role's archive says of it is kept in a row of the archive | Decided by the development agent on 2026-12-26 | (c), as `ansible_collection_versions` holds the manifest. | — |
 | [Q-ANS-20240](spec/formats/ansible.md#q-ans-20240--the-documentations-similar-names-come-from-the-vocabulary-which-its-writer-fills) | The documentation's similar names come from the vocabulary, which its writer fills | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-ANS-30180](spec/formats/ansible.md#q-ans-30180--a-remote-that-allows-roles-by-number-looks-up-those-roles-alone) | A remote that allows roles by number looks up those roles alone | Decided by the development agent on 2026-12-31 | (c). | — |
+| [Q-ANS-40730](spec/formats/ansible.md#q-ans-40730--the-argument-specs-of-a-remotes-roles-are-rows-of-their-own-joined-when-the-documentation-is-read) | The argument specs of a remote's roles are rows of their own, joined when the documentation is read | Decided by the development agent on 2026-12-31 | (c). | — |
 
 </details>
 

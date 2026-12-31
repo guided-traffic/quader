@@ -276,11 +276,20 @@ func (q *Queries) AnsibleDocsAllFiles(ctx context.Context, arg AnsibleDocsAllFil
 }
 
 const ansibleDocsCandidates = `-- name: AnsibleDocsCandidates :many
-SELECT DISTINCT e.repo_id, (e.name COLLATE "C")::text AS name, (e.version COLLATE "C")::text AS version
-  FROM ansible_doc_entries e
- WHERE e.search @@ prefix_tsquery($1::text)
-   AND e.repo_id = ANY($2::bigint[])
-   AND ($3::text = '' OR e.content_name ~ $3::text)
+SELECT DISTINCT c.repo_id, (c.name COLLATE "C")::text AS name, (c.version COLLATE "C")::text AS version
+  FROM (SELECT e.repo_id, e.name, e.version
+          FROM ansible_doc_entries e
+         WHERE e.search @@ prefix_tsquery($1::text)
+           AND e.repo_id = ANY($2::bigint[])
+           AND ($3::text = '' OR e.content_name ~ $3::text)
+        UNION ALL
+        SELECT s.repo_id, s.name, s.version
+          FROM ansible_role_specs s
+          JOIN ansible_doc_entries e ON e.repo_id = s.repo_id AND e.name = s.name AND e.version = s.version AND e.content_type = 'role'
+                                    AND e.content_name = s.role
+         WHERE s.search @@ prefix_tsquery($1::text)
+           AND s.repo_id = ANY($2::bigint[])
+           AND ($3::text = '' OR s.role ~ $3::text)) c
  LIMIT $4::int
 `
 
@@ -306,6 +315,7 @@ type AnsibleDocsCandidatesRow struct {
 // The caller keeps the newest version of each collection the reader may read the wiki of, then reads their entries
 // (AnsibleDocsSearch); a version without a matching entry is never read. For the similar names (Q-ANS-20240) query names the similar
 // words, any of them, and similar_re is the expression of a name that holds one as a whole word (textfold.WholeWordsAnyCase), ” else.
+// The second branch finds a role by the words of its argument specs (R-ANS-052), through ansible_role_specs_search.
 func (q *Queries) AnsibleDocsCandidates(ctx context.Context, arg AnsibleDocsCandidatesParams) ([]AnsibleDocsCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, ansibleDocsCandidates,
 		arg.Query,
@@ -360,8 +370,10 @@ type AnsibleDocsDeleteVersionParams struct {
 }
 
 // The statements of the documentation of Ansible Galaxy collections (R-ANS-033 to R-ANS-036, R-ANS-044, R-ANS-053, R-ANS-063). The tables
-// are ansible_doc_tables (ansible_version_docs, ansible_doc_entries, ansible_doc_files), ansible_doc_fetches, ansible_changelogs and
-// ansible_doc_fragments. The documentation is derived data.
+// are ansible_doc_tables (ansible_version_docs, ansible_doc_entries, ansible_doc_files), ansible_doc_fetches, ansible_changelogs,
+// ansible_doc_fragments and ansible_role_specs. The documentation is derived data. ansible_role_specs has rows for a remote's cached
+// archives alone (R-ANS-052): the reads join a role's to its entry of the upstream's documentation, which has no entry points; a role the
+// documentation does not list has no entry to join.
 // The rows of a version go with their version row: the entries and files cascade.
 func (q *Queries) AnsibleDocsDeleteVersion(ctx context.Context, arg AnsibleDocsDeleteVersionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, ansibleDocsDeleteVersion, arg.RepoID, arg.Name, arg.Version)
@@ -412,10 +424,13 @@ func (q *Queries) AnsibleDocsFileHeads(ctx context.Context, arg AnsibleDocsFileH
 }
 
 const ansibleDocsGetEntry = `-- name: AnsibleDocsGetEntry :one
-SELECT content_type, content_name, short_description, has_docs, doc, readme_md, readme_html, search_text
-  FROM ansible_doc_entries
- WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
-   AND content_type = $4::text AND content_name = $5::text
+SELECT e.content_type, e.content_name, COALESCE(NULLIF(e.short_description, ''), s.short_description, '')::text AS short_description,
+       (e.has_docs OR s.role IS NOT NULL)::boolean AS has_docs, COALESCE(s.doc, e.doc) AS doc, e.readme_md, e.readme_html, e.search_text
+  FROM ansible_doc_entries e
+  LEFT JOIN ansible_role_specs s ON e.content_type = 'role' AND s.repo_id = e.repo_id AND s.name = e.name AND s.version = e.version
+                                AND s.role = e.content_name
+ WHERE e.repo_id = $1::bigint AND e.name = $2::text AND e.version = $3::text
+   AND e.content_type = $4::text AND e.content_name = $5::text
 `
 
 type AnsibleDocsGetEntryParams struct {
@@ -437,6 +452,7 @@ type AnsibleDocsGetEntryRow struct {
 	SearchText       string
 }
 
+// One entry; a role's document is the one of its argument specs where the archive a remote cached has them (R-ANS-052).
 func (q *Queries) AnsibleDocsGetEntry(ctx context.Context, arg AnsibleDocsGetEntryParams) (AnsibleDocsGetEntryRow, error) {
 	row := q.db.QueryRow(ctx, ansibleDocsGetEntry,
 		arg.RepoID,
@@ -766,10 +782,20 @@ WITH k AS (
                ELSE 3 END)::integer AS tier
     FROM k
     JOIN ansible_doc_entries e ON e.repo_id = k.repo_id AND e.name = k.name AND e.version = k.version
-   WHERE e.search @@ (SELECT prefix_tsquery($13::text))
-     AND ($14::text = '' OR NOT e.search @@ (SELECT prefix_tsquery($14::text)))
+   WHERE (e.search @@ (SELECT prefix_tsquery($13::text))
+          OR e.content_type = 'role' AND EXISTS (
+               SELECT 1 FROM ansible_role_specs s
+                WHERE s.repo_id = e.repo_id AND s.name = e.name AND s.version = e.version AND s.role = e.content_name
+                  AND s.search @@ (SELECT prefix_tsquery($13::text))))
+     AND ($14::text = ''
+          OR NOT e.search @@ (SELECT prefix_tsquery($14::text))
+             AND NOT (e.content_type = 'role' AND EXISTS (
+               SELECT 1 FROM ansible_role_specs s
+                WHERE s.repo_id = e.repo_id AND s.name = e.name AND s.version = e.version AND s.role = e.content_name
+                  AND s.search @@ (SELECT prefix_tsquery($14::text)))))
 )
-SELECT pg.repo_id, pg.name, pg.version, pg.content_type, pg.content_name, pg.short_description, pg.tier,
+SELECT pg.repo_id, pg.name, pg.version, pg.content_type, pg.content_name,
+       COALESCE(NULLIF(pg.short_description, ''), s.short_description, '')::text AS short_description, pg.tier,
        (d.repo_id IS NOT NULL)::boolean AS deprecated, COALESCE(d.message, '')::text AS deprecation_message
   FROM (SELECT h.repo_id, (h.name COLLATE "C")::text AS name, (h.version COLLATE "C")::text AS version,
                (h.content_type COLLATE "C")::text AS content_type, (h.content_name COLLATE "C")::text AS content_name,
@@ -782,6 +808,8 @@ SELECT pg.repo_id, pg.name, pg.version, pg.content_type, pg.content_name, pg.sho
          ORDER BY h.tier, h.content_name COLLATE "C", h.name COLLATE "C", h.repo_id, h.content_type COLLATE "C"
          LIMIT $7::int) pg
   LEFT JOIN ansible_collection_deprecations d ON d.repo_id = pg.repo_id AND d.name = pg.name
+  LEFT JOIN ansible_role_specs s ON pg.content_type = 'role' AND s.repo_id = pg.repo_id AND s.name = pg.name AND s.version = pg.version
+                                AND s.role = pg.content_name
  ORDER BY pg.tier, pg.content_name, pg.name, pg.repo_id, pg.content_type
 `
 
@@ -824,7 +852,8 @@ type AnsibleDocsSearchRow struct {
 // names (Q-ANS-20240) similar_res holds the expression of each similar word as a whole word, the most similar first, query names any of the
 // words, and unlike is the query of the text itself, whose entries the tiers 0 to 3 answered: the tier is 3 and the place of the first
 // similar word the name holds, and an entry whose name holds none is left out. Both are empty else. deprecated and
-// deprecation_message are the collection's deprecation in its repository (R-ANS-060), read for the page's hits by their key.
+// deprecation_message are the collection's deprecation in its repository (R-ANS-060), read for the page's hits by their key, as is the
+// short description of a role's argument specs; a role matches by their words as by its entry's (R-ANS-052).
 func (q *Queries) AnsibleDocsSearch(ctx context.Context, arg AnsibleDocsSearchParams) ([]AnsibleDocsSearchRow, error) {
 	rows, err := q.db.Query(ctx, ansibleDocsSearch,
 		arg.HasAfter,
@@ -1056,12 +1085,15 @@ WITH t AS MATERIALIZED (
   SELECT ($5::text[])[i] AS pattern, prefix_tsquery(($6::text[])[i]) AS query
     FROM generate_series(1, cardinality($5::text[])) AS i
 )
-SELECT content_type, content_name, short_description, has_docs
-  FROM ansible_doc_entries
- WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
+SELECT e.content_type, e.content_name, COALESCE(NULLIF(e.short_description, ''), s.short_description, '')::text AS short_description,
+       (e.has_docs OR s.role IS NOT NULL)::boolean AS has_docs
+  FROM ansible_doc_entries e
+  LEFT JOIN ansible_role_specs s ON e.content_type = 'role' AND s.repo_id = e.repo_id AND s.name = e.name AND s.version = e.version
+                                AND s.role = e.content_name
+ WHERE e.repo_id = $1::bigint AND e.name = $2::text AND e.version = $3::text
    AND (NOT $4::boolean OR NOT EXISTS (
-         SELECT 1 FROM t WHERE NOT (content_name ~ t.pattern OR COALESCE(search @@ t.query, false))))
- ORDER BY content_type, content_name
+         SELECT 1 FROM t WHERE NOT (e.content_name ~ t.pattern OR COALESCE(e.search @@ t.query, false) OR COALESCE(s.search @@ t.query, false))))
+ ORDER BY e.content_type, e.content_name
  LIMIT 5000
 `
 
@@ -1337,6 +1369,51 @@ func (q *Queries) AnsibleReindexRepository(ctx context.Context, repoID int64) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const ansibleRoleSpecsDelete = `-- name: AnsibleRoleSpecsDelete :exec
+DELETE FROM ansible_role_specs
+ WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
+`
+
+type AnsibleRoleSpecsDeleteParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+func (q *Queries) AnsibleRoleSpecsDelete(ctx context.Context, arg AnsibleRoleSpecsDeleteParams) error {
+	_, err := q.db.Exec(ctx, ansibleRoleSpecsDelete, arg.RepoID, arg.Name, arg.Version)
+	return err
+}
+
+const ansibleRoleSpecsInsert = `-- name: AnsibleRoleSpecsInsert :exec
+INSERT INTO ansible_role_specs (repo_id, name, version, role, short_description, doc, search_text)
+VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::text,
+        $6::jsonb, $7::text)
+`
+
+type AnsibleRoleSpecsInsertParams struct {
+	RepoID           int64
+	Name             string
+	Version          string
+	Role             string
+	ShortDescription string
+	Doc              json.RawMessage
+	SearchText       string
+}
+
+func (q *Queries) AnsibleRoleSpecsInsert(ctx context.Context, arg AnsibleRoleSpecsInsertParams) error {
+	_, err := q.db.Exec(ctx, ansibleRoleSpecsInsert,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Role,
+		arg.ShortDescription,
+		arg.Doc,
+		arg.SearchText,
+	)
+	return err
 }
 
 const ansibleVersionRequirement = `-- name: AnsibleVersionRequirement :one

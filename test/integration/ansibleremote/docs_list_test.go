@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/ansible"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -15,7 +16,8 @@ func listOf(v any) []any { l, _ := v.([]any); return l }
 
 // TestR_ANS_026_ACollectionInstalledThroughARemoteIsListedAndItsDocumentationIsShown: the archive a client installs through a remote makes
 // the package, the version and the files appear in the package API, the details announce the documentation the job fetched, and the three
-// documentation operations answer for the cached version.
+// documentation operations answer for the cached version, a role's entry with the entry points of the archive (R-ANS-052) whichever of the
+// archive and the documentation arrived first.
 func TestR_ANS_026_ACollectionInstalledThroughARemoteIsListedAndItsDocumentationIsShown(t *testing.T) {
 	e := newEnv(t, options{})
 	r := e.jobsReplica()
@@ -23,10 +25,10 @@ func TestR_ANS_026_ACollectionInstalledThroughARemoteIsListedAndItsDocumentation
 	if a := e.get(r, repo, "v3/collections/acme/tools/versions/2.0.0/"); a.Status != http.StatusOK {
 		t.Fatalf("version document: %d %s", a.Status, a.Body)
 	}
+	eventually(t, 30*time.Second, "the documentation job", func() bool { return e.docsState(repo) == "available" })
 	if a := e.get(r, repo, "v3/artifacts/collections/acme-tools-2.0.0.tar.gz"); a.Status != http.StatusOK {
 		t.Fatalf("archive: %d", a.Status)
 	}
-	eventually(t, 30*time.Second, "the documentation job", func() bool { return e.docsState(repo) == "available" })
 	// The management API's requests go to a replica of the role api, which serves no package protocol and builds no format host
 	// (R-ARCH-001, Q-ARCH-1070).
 	apiRep := e.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
@@ -74,6 +76,24 @@ func TestR_ANS_026_ACollectionInstalledThroughARemoteIsListedAndItsDocumentation
 			t.Errorf("callback lacks %s: %d %s", want, cb.Status, cb.Body)
 		}
 	}
+	// R-ANS-052: the entry points of the role are those of the cached archive's argument specs, in the tree, the entry and the searches.
+	rolesDocs := func(when string) {
+		t.Helper()
+		for path, wants := range map[string][]string{
+			p + "/docs?q=listen":                              {`"name":"webserver"`, `"hasDocs":true`, `"shortDescription":"Run a web server"`, `"matchCount":1`},
+			p + "/docs/entries/role/webserver":                {`"entryPoints":[{`, `"name":"listen_port"`, `"default":8080`, `"readmeHtml":"`, `"source":"upstream"`},
+			"/api/v1/search/documentation?q=listen_port":      {`"name":"webserver"`, `"shortDescription":"Run a web server"`},
+			"/api/v1/search/documentation?q=webserver+listen": {`"name":"webserver"`},
+		} {
+			a := e.st.Do(apiRep, http.MethodGet, path, e.admin, nil)
+			for _, want := range wants {
+				if a.Status != http.StatusOK || !strings.Contains(string(a.Body), want) {
+					t.Errorf("%s: %s lacks %s: %d %s", when, path, want, a.Status, a.Body)
+				}
+			}
+		}
+	}
+	rolesDocs("the documentation first, then the archive")
 	file := e.st.Do(apiRep, http.MethodGet, p+"/docs/files/README.md", e.admin, nil)
 	if file.Status != http.StatusOK || strings.Contains(string(file.Body), "<script") || strings.Contains(string(file.Body), "onerror") {
 		t.Errorf("file: %d %s", file.Status, file.Body)
@@ -96,12 +116,28 @@ func TestR_ANS_026_ACollectionInstalledThroughARemoteIsListedAndItsDocumentation
 	if n := fragments(); n != 1 {
 		t.Errorf("%d fragments of the cached archive, want 1", n)
 	}
-	// Both, where an older generator recorded them (as every cached archive has none before the upgrade), are read again from the archive
-	// by the reindex the task describe queues, which a starting worker queues itself (Q-ANS-99); the upstream is not asked.
+	specs := func() int64 { return e.st.Number(`SELECT count(*) FROM ansible_role_specs WHERE repo_id = $1`, rid) }
+	// The documentation fetched again replaces its own rows alone, and the document a client gets stays the upstream's.
+	e.st.Exec(`DELETE FROM ansible_version_docs WHERE repo_id = $1`, rid)
+	e.st.Exec(`DELETE FROM remote_cache_entries WHERE repo_id = $1 AND path = $2`, rid, ansible.DocsDocumentPath("acme", "tools", "2.0.0"))
+	if a := e.get(r, repo, "v3/collections/acme/tools/versions/2.0.0/docs-blob/"); a.Status != http.StatusOK || strings.Contains(string(a.Body), "listen_port") {
+		t.Fatalf("the upstream's document: %d %s", a.Status, a.Body)
+	}
+	eventually(t, 10*time.Second, "the rows of the document", func() bool { return e.docsState(repo) == "available" })
+	rolesDocs("the archive first, then the documentation")
+	// All of them, where an older generator recorded them, are read again from the archive by the reindex the task describe queues, which a
+	// starting worker queues itself (Q-ANS-99); the upstream is not asked.
 	e.st.Exec(`DELETE FROM ansible_changelogs WHERE repo_id = $1`, rid)
 	e.st.Exec(`DELETE FROM ansible_doc_fragments WHERE repo_id = $1`, rid)
+	e.st.Exec(`DELETE FROM ansible_role_specs WHERE repo_id = $1`, rid)
 	e.st.Start(t, testenv.ReplicaOptions{Name: "all-late", Role: "all", DialOverride: e.dial})
-	eventually(t, 60*time.Second, "the changelog and the fragments read again", func() bool {
-		return e.st.Number(`SELECT count(*) FROM ansible_changelogs WHERE repo_id = $1 AND format = 'markdown'`, rid) == 1 && fragments() == 1
+	eventually(t, 60*time.Second, "the changelog, the fragments and the argument specs read again", func() bool {
+		return e.st.Number(`SELECT count(*) FROM ansible_changelogs WHERE repo_id = $1 AND format = 'markdown'`, rid) == 1 && fragments() == 1 && specs() == 1
 	})
+	if a := e.st.Do(r, http.MethodDelete, "/files/"+project+"/"+repo+"/collections/acme/tools/acme-tools-2.0.0.tar.gz", e.admin, nil); a.Status/100 != 2 {
+		t.Fatalf("the removal of the archive: %d %s", a.Status, a.Body)
+	}
+	if n := specs(); n != 0 {
+		t.Errorf("%d argument specs after the version went, want none", n)
+	}
 }

@@ -7755,7 +7755,8 @@ Priority: **P1** · Covers: quader-only
   R-OPS-019), so a change a trigger missed stays at most an hour. A run renders only what changed: a unit (a package, a generic repository,
   a Terraform version's documentation, [Q-BAS-586](#q-bas-586--a-terraform-versions-documentation-is-a-unit-of-its-own)) is rendered again only when its fingerprint differs from the one it was rendered at. The fingerprint is read from the database in one
   statement per run, not rendered: the package's revision and versions, its findings (status, severity, what the page shows of them), its
-  files' verdicts and releases, the Debian contents' state, the descriptions of an RPM remote's cached files, its signatures with their trust, the Ansible documentation built for it, its
+  files' verdicts and releases, the Debian contents' state, the descriptions of an RPM remote's cached files, its signatures with their trust, the Ansible documentation built for it and
+  the generator that read its cached archives, its
   image scans' outcome, the runtimes its versions declare with the digest of the lines of the end-of-life data that have ended
   ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-056: a line's end renders the packages that declare a runtime again on its
   day, with no other write, and every Debian package, whose versions name the releases of their suites), and a Hugging Face model's stored documents that name its commits and declare their sizes

@@ -33,8 +33,9 @@ import (
 // argument specs and the changelog (R-ANS-051 to R-ANS-053); 4 reads a changelog in docs/ as well (R-ANS-053, R-ANS-062); 5 warns of a
 // documentation string assigned a value it does not read (docs_not_read, Q-ANS-150); 6 renders changelog.yaml with the titles and the
 // order of changelogs/config.yaml (R-ANS-053, Q-ANS-98); 7 merges a fragment once per entry and within the bounds of an entry and a version
-// (R-ANS-051, Q-ANS-173); 8 keeps the collection's fragments for the entries of other collections (R-ANS-063).
-const Version = 8
+// (R-ANS-051, Q-ANS-173); 8 keeps the collection's fragments for the entries of other collections (R-ANS-063); 9 reads the
+// argument specs of the roles of an archive a remote cached (R-ANS-052).
+const Version = 9
 
 // Limits are the bounds the generator reads under (R-ANS-031). A bound crossed drops that part, sets Truncated and adds a warning; it
 // never fails a publish (R-ANS-034).
@@ -171,6 +172,9 @@ func (g *Generator) Wants(p string, size int64) (maxBytes int64, ok bool) {
 		if changelogKind(p) != "" {
 			g.changelog.dropped = true
 		}
+		if role, file, spec := roleMember(strings.Split(p, "/")); spec {
+			g.addRoleSpecs(role, file, nil) // it is there, so no file of a lower rank is read in its place
+		}
 		g.warns.add(p, CodeBudgetExhausted, "the file does not fit the bytes the generator keeps of an archive, so it is not read")
 		return 0, false
 	}
@@ -239,11 +243,8 @@ func (g *Generator) Add(m Member) {
 	g.changelog.Take(m.Path, m.Body)
 	segs := strings.Split(m.Path, "/")
 	if role, file, spec := roleMember(segs); spec {
-		if g.roleSpecs[role] == nil {
-			g.roleSpecs[role] = map[string][]byte{}
-		}
 		g.roles[role] = true
-		g.roleSpecs[role][file] = m.Body
+		g.addRoleSpecs(role, file, m.Body)
 		return
 	}
 	switch {
@@ -259,6 +260,14 @@ func (g *Generator) Add(m Member) {
 	case strings.HasSuffix(m.Path, ".md") && (len(segs) == 1 || len(segs) == 2 && segs[0] == "docs"):
 		g.markdown[m.Path] = m.Body
 	}
+}
+
+// addRoleSpecs notes the file below meta/ of a role that can hold its argument specs; a nil body is a file that was not read.
+func (g *Generator) addRoleSpecs(role, file string, body []byte) {
+	if g.roleSpecs[role] == nil {
+		g.roleSpecs[role] = map[string][]byte{}
+	}
+	g.roleSpecs[role][file] = body
 }
 
 func (g *Generator) addPlugin(m Member, typ string, rest []string) {

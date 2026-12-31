@@ -720,6 +720,9 @@ func entryOf(d *docsRead, e rows.DocEntry) gen.PackageDocEntry {
 	out.Seealso = seeAlsoOf(m, doc["seealso"])
 	out.Attributes = attributesOf(m, doc["attributes"])
 	out.Deprecated = deprecatedOf(m, doc["deprecated"])
+	if d.role == "" {
+		m.addedIn = d.name // a remote's entry points are read by the generator too, from the archive (R-ANS-052)
+	}
 	out.EntryPoints = entryPointsOf(m, doc["entry_points"])
 	return out
 }

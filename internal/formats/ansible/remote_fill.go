@@ -59,8 +59,8 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 			Payload: &inspectedRole{id: t.roleID, facts: facts, fetchDocs: memberSettings(rc.Settings).FetchDocumentation},
 		}, nil
 	}
-	// The changelog and the fragments are read in the same pass (R-ANS-053, R-ANS-063): the upstream's docs-blob carries neither, and the
-	// rest of a remote's documentation stays the upstream's.
+	// The changelog, the fragments and the roles' argument specs are read in the same pass (R-ANS-053, R-ANS-063, R-ANS-052): the upstream's
+	// docs-blob carries none of them, and the rest of a remote's documentation stays the upstream's.
 	texts := docgen.NewArchiveTextsReader(ctx)
 	defer texts.Release()
 	arc, err := collection.ReadArchive(ctx, body, lim, collection.WithTap(texts))

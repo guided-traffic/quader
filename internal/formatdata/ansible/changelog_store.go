@@ -13,9 +13,9 @@ import (
 )
 
 // What is read of an archive in both classes: the changelog of a collection version (R-ANS-053, the table ansible_changelogs) and its
-// documentation fragments (R-ANS-063, the table ansible_doc_fragments, fragments_store.go). A row of ansible_changelogs records that the
-// archive was read for both, with format none when it holds no changelog, so the reindex and the start-up check read an archive once per
-// generator.
+// documentation fragments (R-ANS-063, the table ansible_doc_fragments, fragments_store.go), and of a remote's archive the argument specs
+// of its roles (R-ANS-052, the table ansible_role_specs, rolespecs_store.go). A row of ansible_changelogs records that the archive was read
+// for all of them, with format none when it holds no changelog, so the reindex and the start-up check read an archive once per generator.
 
 // PutArchiveTexts implements ansible.DocsStore: what the generator or the fill's reader read, in the transaction that writes the version
 // row.
@@ -29,7 +29,10 @@ func (s docsStore) PutArchiveTexts(ctx context.Context, tx meta.Tx, repoID int64
 		if err := qs.AnsibleChangelogUpsert(ctx, p); err != nil {
 			return err
 		}
-		return putFragments(ctx, qs, repoID, name, version, t.Fragments)
+		if err := putFragments(ctx, qs, repoID, name, version, t.Fragments); err != nil {
+			return err
+		}
+		return putRoleSpecs(ctx, qs, repoID, name, version, t.Roles)
 	})
 }
 
@@ -70,8 +73,7 @@ func (s docsStore) DocChangelog(ctx context.Context, repoID int64, name, version
 	return out, found, err
 }
 
-// RebuildArchiveTexts is the step of the reindex of a remote (R-ANS-053, R-ANS-063): it reads the changelog and the fragments of every
-// cached archive after the checkpoint that was not read by this generator, one transaction per version. An archive the reader cannot read
+// RebuildArchiveTexts is the step of the reindex of a remote (R-ANS-053, R-ANS-063, R-ANS-052): it reads the texts of every cached archive after the checkpoint that was not read by this generator, one transaction per version. An archive the reader cannot read
 // is left as it is; one the replica's memory has no room for now ends the step, and the job's next attempt reads it.
 func (s docsStore) RebuildArchiveTexts(ctx context.Context, repoID int64, reader rows.ArchiveTextsReader, checkpoint string) (string, bool, error) {
 	var list []q.AnsibleChangelogStaleVersionsRow

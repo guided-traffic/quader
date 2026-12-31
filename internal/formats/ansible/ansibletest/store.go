@@ -46,6 +46,9 @@ type Store struct {
 	Changelogs map[string]*rows.DocChangelog
 	// Fragments are the documentation fragments put per version (R-ANS-063), keyed as Changelogs.
 	Fragments map[string][]rows.DocFragment
+	// RoleSpecs are the argument specs of a remote's roles put per version (R-ANS-052), keyed as Changelogs. The twin records them; the
+	// join to the entries is the statements' and is tested against PostgreSQL.
+	RoleSpecs map[string][]rows.RoleSpecs
 	// deprecations are the deprecated collections (R-ANS-060), keyed by repository and name.
 	deprecations map[key]rows.CollectionDeprecation
 	// Describes are the jobs ansible-remote-describe the fills queued, one per repository and collection while it waits (R-ANS-060).

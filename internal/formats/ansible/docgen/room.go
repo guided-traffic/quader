@@ -29,6 +29,8 @@ type room struct {
 	trees []func()
 	kept  []func()
 	err   error
+	// copies and copiedText are the nodes and the bytes of text the aliases of the pass's texts copied so far (copied).
+	copies, copiedText int
 }
 
 func newRoom(ctx context.Context) *room {
@@ -67,6 +69,14 @@ func (r *room) charge(n int64) error {
 // tree charges the tree of a YAML text of n bytes with the given count of indicators.
 func (r *room) tree(n, indicators int) error { return r.charge(yamlscan.TreeCost(n, indicators)) }
 
+// copied counts a node that an alias copies, with n bytes of text; false is a pass past maxCopiedNodes or maxCopiedText, which stays so for
+// every later copy.
+func (r *room) copied(n int) bool {
+	r.copies++
+	r.copiedText += n
+	return r.copies <= maxCopiedNodes && r.copiedText <= maxCopiedText
+}
+
 // mark is the place of the next charge, for drop and keep.
 func (r *room) mark() int { return len(r.trees) }
 
@@ -94,7 +104,7 @@ func (r *room) result(n int64, items int) error {
 	return r.err
 }
 
-// textsSize is the size of an archive's changelog and fragments for result.
+// textsSize is the size of an archive's texts for result.
 func textsSize(t rows.ArchiveTexts) (n int64, items int) {
 	if t.Changelog != nil {
 		n, items = int64(len(t.Changelog.Body)), 1
@@ -102,7 +112,10 @@ func textsSize(t rows.ArchiveTexts) (n int64, items int) {
 	for _, f := range t.Fragments {
 		n += int64(len(f.Doc))
 	}
-	return n, items + len(t.Fragments)
+	for _, r := range t.Roles {
+		n += int64(len(r.Doc) + len(r.Short) + len(r.SearchText))
+	}
+	return n, items + len(t.Fragments) + len(t.Roles)
 }
 
 // setSize is the size of a set for result.

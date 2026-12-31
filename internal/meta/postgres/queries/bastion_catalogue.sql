@@ -136,7 +136,8 @@ SELECT b.place::integer AS place, b.sha256, b.size,
 -- with their status and what the page shows of them, the files' verdicts and releases, the Debian contents' state,
 -- whether a file's scripts are read, texts included, the descriptions of an RPM remote's cached files, the signatures with
 -- their trust and whether their signer's end date has passed (a write brings none, Q-SIG-28240), the Ansible documentation built for the versions (its generator, its entries, its bytes and when it was built, which
--- moves only with a build and which its page shows) and the state of a role's documentation, a Terraform provider version's documentation set, the
+-- moves only with a build and which its page shows), the generator that read the changelog and a remote's roles' argument specs from the
+-- archive (R-ANS-052) and the state of a role's documentation, a Terraform provider version's documentation set, the
 -- image scans' outcome, the runtimes the versions declare
 -- with the lines of the end-of-life data that have ended (R-VULN-056), and those lines for an OCI package with a chart that declares a
 -- kubeVersion (Q-VULN-340) and for every Debian package (Q-VULN-16610); for a Hugging Face model the stored metadata documents that name its commits and declare their sizes (the model
@@ -169,6 +170,8 @@ SELECT r.format, p.name,
                      FROM ansible_version_docs vd WHERE vd.repo_id = p.repo_id AND vd.name = p.name), '') || '/' ||
          COALESCE((SELECT string_agg(af.version || ' ' || af.state, ',' ORDER BY af.version)
                      FROM ansible_doc_fetches af WHERE af.repo_id = p.repo_id AND af.name = p.name), '') || '/' ||
+         COALESCE((SELECT string_agg(ac.version || ' ' || ac.generator::text, ',' ORDER BY ac.version)
+                     FROM ansible_changelogs ac WHERE ac.repo_id = p.repo_id AND ac.name = p.name), '') || '/' ||
          -- What a Terraform provider version's document says of its documentation set (metadata.providerDocs: its source, its pages
          -- and those its index lists, bastion.md Q-BAS-584); the set itself is a unit of its own (BastionCatalogueTerraformDocFacts).
          COALESCE((SELECT string_agg(ds.version || ' ' || ds.source || ' ' || ds.pages::text || ' ' || ds.listed::text,
@@ -281,11 +284,14 @@ SELECT (pr.key || '/' || r.key)::text AS repository,
 -- lexemes of its search vector and the folded words of its search text, which the builder hands to the Bastion's catalogue as the
 -- tree's searchWords, so that a version's documentation is searched in the browser by the main installation's rule (bastion.md
 -- R-BAS-124). The two differ where the parser cuts a word (00e3f8 is 00e3 and f8): the main installation's question is cut alike
--- (ADR-619) and finds the word, its prefixes and its parts, so the browser gets both. One statement per version over its rows (at
--- most 5,000), by the primary key.
+-- (ADR-619) and finds the word, its prefixes and its parts, so the browser gets both. A role's are those of its argument specs too,
+-- where a remote read them from the archive (R-ANS-052). One statement per version over its rows (at most 5,000), by the primary key.
 SELECT e.content_type, e.content_name,
-       ARRAY(SELECT DISTINCT w FROM unnest(tsvector_to_array(e.search) || string_to_array(e.search_text, ' ')) AS w WHERE w <> '')::text[] AS words
+       ARRAY(SELECT DISTINCT w FROM unnest(tsvector_to_array(e.search) || string_to_array(e.search_text, ' ')
+                                           || tsvector_to_array(s.search) || string_to_array(s.search_text, ' ')) AS w WHERE w <> '')::text[] AS words
   FROM ansible_doc_entries e
+  LEFT JOIN ansible_role_specs s ON e.content_type = 'role' AND s.repo_id = e.repo_id AND s.name = e.name AND s.version = e.version
+                                AND s.role = e.content_name
   JOIN repositories r ON r.id = e.repo_id
   JOIN project pr ON pr.id = r.project_id
  WHERE pr.key = sqlc.arg(project)::text AND r.key = sqlc.arg(repository)::text

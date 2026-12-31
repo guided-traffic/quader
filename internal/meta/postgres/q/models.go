@@ -181,6 +181,17 @@ type AnsibleRoleArchive struct {
 	ReadAt            pgtype.Timestamptz
 }
 
+type AnsibleRoleSpec struct {
+	RepoID           int64
+	Name             string
+	Version          string
+	Role             string
+	ShortDescription string
+	Doc              json.RawMessage
+	SearchText       string
+	Search           interface{}
+}
+
 type AnsibleTombstone struct {
 	RepoID    int64
 	Name      string

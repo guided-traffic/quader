@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test';
 
-import { Api, cachedSources, expectStatus, lit, otherProject, patient, psql, repoId, tarGz } from './seed';
+import { Api, cachedSources, collection, expectStatus, lit, otherProject, patient, psql, repoId, tarGz } from './seed';
 
 /**
  * Roles an Ansible Galaxy remote read (formats/ansible.md R-ANS-056). The render profile reaches no Galaxy, so the seed writes what the
@@ -11,12 +11,16 @@ import { Api, cachedSources, expectStatus, lit, otherProject, patient, psql, rep
  * - geerlingguy.pip (role/16): twenty versions, many tags, the README; the archive of its newest version names a licence, a minimum
  *   Ansible version, platforms and two entry points;
  * - acme.rolex (role/17): blocked by a rule of the remote, so its page says it is not delivered;
- * - role/18: a role the remote holds without facts, as one cached before the remote kept them (Q-ANS-113); the archive of its newest
- *   version names none either.
+ * - acme.motd (role/18): only what a client's lookup writes, the owner, the name and the description, without tags and without a README;
+ *   the archive of its newest version names no fact.
+ *
+ * And a collection of the same remote, acme.edge: its documentation is the upstream's, which has the role's README, and the role's entry
+ * points come from the cached archive (R-ANS-052).
  */
 export const pipRole = { format: 'ansible', name: 'role/16', display: 'geerlingguy.pip', version: '3.9.0' } as const;
 export const blockedRole = { format: 'ansible', name: 'role/17', display: 'acme.rolex', version: '1.0.0' } as const;
-export const bareRole = { format: 'ansible', name: 'role/18', version: '1.2.0' } as const;
+export const bareRole = { format: 'ansible', name: 'role/18', display: 'acme.motd', version: '1.2.0' } as const;
+export const remoteCollection = { format: 'ansible', name: 'acme.edge', version: '2.3.0' } as const;
 
 const pipVersions = [
   '1.0.0', '1.1.0', '1.2.0', '1.3.0', '2.0.0', '2.0.1', '2.1.0', '2.2.0', '2.3.0', '2.4.0',
@@ -112,7 +116,7 @@ ${pkg(pipRole.name, pipRole.display)}
 ${versions(pipRole.name, pipVersions)}
 ${pkg(blockedRole.name, blockedRole.display)}
 ${versions(blockedRole.name, ['0.9.0', '1.0.0'])}
-${pkg(bareRole.name, bareRole.name)}
+${pkg(bareRole.name, bareRole.display)}
 ${versions(bareRole.name, ['1.0.0', '1.1.0', '1.2.0'])}
 INSERT INTO ansible_roles (repo_id, role_id, owner, name, description, github_user, github_repo, github_branch, tags, dependencies, downloads,
                            commit_sha, imported_at, readme_state, readme_file, readme_html, readme_commit)
@@ -120,7 +124,9 @@ VALUES (${repo}, 16, 'geerlingguy', 'pip', 'Pip (Python package manager) for Lin
         ${tags(pipTags)}::jsonb, ${tags(['geerlingguy.repo-epel'])}::jsonb, 4182733, ${lit('5daab495728fb2b6fa35613039bd26b4034cf414')},
         now() - interval '3 days', 'available', 'README.md', ${lit(pipReadme)}, ${lit('5daab495728fb2b6fa35613039bd26b4034cf414')}),
        (${repo}, 17, 'acme', 'rolex', 'Sets up the Rolex time service of the Acme data centres.', 'acme', 'ansible-role-rolex', 'main',
-        ${tags(['time', 'ntp'])}::jsonb, '[]'::jsonb, 312, '', now() - interval '20 days', 'absent', '', '', '')
+        ${tags(['time', 'ntp'])}::jsonb, '[]'::jsonb, 312, '', now() - interval '20 days', 'absent', '', '', ''),
+       (${repo}, 18, 'acme', 'motd', 'Writes the message of the day.', 'acme', 'ansible-role-motd', 'main', '[]'::jsonb, '[]'::jsonb, 45, '',
+        now() - interval '40 days', 'absent', '', '', '')
 ON CONFLICT (repo_id, role_id) DO NOTHING;
 COMMIT;
 `);
@@ -231,24 +237,61 @@ const roleArchives = [
   },
   {
     role: bareRole,
-    archive: roleArchive('ansible-role-bare-1.2.0', {
+    archive: roleArchive('ansible-role-motd-1.2.0', {
       'meta/main.yml': '---\ngalaxy_info:\n  description: A role that names nothing else.\n  platforms: []\n',
       'tasks/main.yml': '---\n- name: Say hello\n  debug:\n    msg: hello\n',
     }),
   },
 ];
 
+/** The upstream's README of the role of {@link remoteCollection}, HTML as the Galaxy renders one. */
+const agentReadme = `<h1>agent</h1>
+<p>Installs the platform's agent and starts its service.</p>
+<h2>Example Playbook</h2>
+<pre><code class="language-yaml">- hosts: all
+  roles:
+    - role: acme.edge.agent
+</code></pre>
+`;
+
+/** The rows of {@link remoteCollection} beside its file: the version and the upstream's documentation, which names the role without entry points. */
+function remoteCollectionRows(remote: string, path: string): string {
+  const { name, version } = remoteCollection;
+  const info = { namespace: 'acme', name: 'edge', version, authors: ['Acme <ansible@acme.example>'], description: 'Roles for the edge hosts of Acme.', license: ['MIT'], tags: ['linux'] };
+  const at = `${remote}, ${lit(name)}, ${lit(version)}`;
+  return `
+INSERT INTO ansible_collection_versions (repo_id, name, version, sort_key, item_id, sha256, size, requires_ansible, collection_info, published_by)
+SELECT ${at}, '\\x${releaseKey(version)}'::bytea, i.id, i.blob_sha256, i.size, '>=2.15.0', ${lit(JSON.stringify(info))}::jsonb, 'upstream'
+  FROM items i WHERE i.repo_id = ${remote} AND i.path = ${lit(path)}
+ON CONFLICT DO NOTHING;
+INSERT INTO ansible_version_docs (repo_id, name, version, source, generator, entry_count, total_bytes) VALUES (${at}, 'upstream', 0, 1, ${agentReadme.length})
+ON CONFLICT DO NOTHING;
+INSERT INTO ansible_doc_entries (repo_id, name, version, content_type, content_name, has_docs, readme_html, search_text)
+VALUES (${at}, 'role', 'agent', false, ${lit(agentReadme)}, 'agent')
+ON CONFLICT DO NOTHING;`;
+}
+
 /**
- * The archives of the newest version of geerlingguy.pip and of role/18 as the remote caches them: each is uploaded to a repository of its
- * own, which the seed deletes again (cached.ts removeCachedSources), the remote's file row holds the same bytes, and the reindex of the
- * remote reads them, as an upgrade's does.
+ * The archives of the newest version of geerlingguy.pip and of acme.motd and of the collection acme.edge as the remote caches them: each is
+ * uploaded to a repository of its own, which the seed deletes again (cached.ts removeCachedSources), the remote's file row holds the same
+ * bytes, and the reindex of the remote reads them, as an upgrade's does.
  */
 export async function seedRoleArchives(ctx: APIRequestContext, token: string): Promise<void> {
   const remote = repoId(otherProject, 'galaxy');
   const source = repoId(otherProject, cachedSources.roles);
-  for (const { role, archive } of roleArchives) {
-    const id = role.name.slice('role/'.length);
-    const path = `roles/${id}/${role.version}.tar.gz`;
+  const { name, version } = remoteCollection;
+  psql(`
+INSERT INTO packages (repo_id, name, display_name) VALUES (${remote}, ${lit(name)}, ${lit(name)}) ON CONFLICT (repo_id, name) DO NOTHING;
+INSERT INTO package_versions (package_id, version, display_version, created_at, sort_key, prerelease)
+SELECT id, ${lit(version)}, ${lit(version)}, now() - interval '2 days', '\\x${releaseKey(version)}'::bytea, false
+  FROM packages WHERE repo_id = ${remote} AND name = ${lit(name)}
+ON CONFLICT DO NOTHING;`);
+  const collectionPath = `collections/acme/edge/acme-edge-${version}.tar.gz`;
+  const cached = [
+    ...roleArchives.map(({ role, archive }) => ({ role, archive, path: `roles/${role.name.slice('role/'.length)}/${role.version}.tar.gz` })),
+    { role: remoteCollection, archive: collection('acme', 'edge', version), path: collectionPath },
+  ];
+  for (const { role, archive, path } of cached) {
     const put = await patient(() =>
       ctx.put(`/files/${otherProject}/${cachedSources.roles}/${path}`, { data: archive, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/gzip' } }),
     );
@@ -261,7 +304,7 @@ SELECT ${remote}, s.path, s.parent_path, 'file', s.blob_sha256, s.size, 'applica
    AND p.repo_id = ${remote} AND p.name = ${lit(role.name)} AND v.version = ${lit(role.version)}
 ON CONFLICT DO NOTHING;`);
   }
-  psql(`
+  psql(`${remoteCollectionRows(remote, collectionPath)}
 INSERT INTO job (id, kind, queue, dedup_key, dedup_mode, target_kind, target_key)
 SELECT gen_random_uuid(), 'ansible-reindex', 'index', 'index:' || ${remote}, 'coalesce', 'repository', ${remote}::text
 ON CONFLICT DO NOTHING;`);

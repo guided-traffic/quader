@@ -231,9 +231,9 @@ type DocsStore interface {
 	RebuildDocs(ctx context.Context, repoID int64, reader rows.ArchiveReader, checkpoint string) (next string, done bool, err error)
 	// RebuildRemoteDocs re-derives a remote's rows from its stored docs-blob documents; the same checkpoint rule as RebuildDocs.
 	RebuildRemoteDocs(ctx context.Context, repoID int64, checkpoint string) (next string, done bool, err error)
-	// PutArchiveTexts records the changelog of a version (R-ANS-053) and its documentation fragments (R-ANS-063) in the transaction that
-	// writes its version row: at a publish, at the fill of a remote's archive and in the reindex. A nil changelog records that the archive
-	// holds none; the fragments of an earlier read go.
+	// PutArchiveTexts records the changelog of a version (R-ANS-053), its documentation fragments (R-ANS-063) and, of a remote's archive,
+	// the argument specs of its roles (R-ANS-052) in the transaction that writes its version row: at a publish, at the fill of a remote's
+	// archive and in the reindex. A nil changelog records that the archive holds none; the fragments and specs of an earlier read go.
 	PutArchiveTexts(ctx context.Context, tx formats.Tx, repoID int64, name, version string, t rows.ArchiveTexts) error
 	// DocChangelog reads the changelog of a version; found is false when it has none or was not read.
 	DocChangelog(ctx context.Context, repoID int64, name, version string) (rows.DocChangelog, bool, error)

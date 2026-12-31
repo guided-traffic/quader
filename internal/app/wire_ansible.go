@@ -61,7 +61,8 @@ func (r ansibleArchives) ReadDocs(ctx context.Context, ref rows.ArchiveRef) (row
 	return gen.Build(a.ReadmeName, a.Namespace+"."+a.Name)
 }
 
-// ReadArchiveTexts reads only the changelog and the fragments of a stored archive, for the reindex of a remote (R-ANS-053, R-ANS-063).
+// ReadArchiveTexts reads only the changelog, the fragments and the roles' argument specs of a stored archive, for the reindex of a remote
+// (R-ANS-053, R-ANS-063, R-ANS-052).
 func (r ansibleArchives) ReadArchiveTexts(ctx context.Context, ref rows.ArchiveRef) (rows.ArchiveTexts, error) {
 	body, err := r.blobs.Open(ctx, ref.SHA256, ref.Size)
 	if err != nil {

@@ -2,6 +2,8 @@ package docgen
 
 import (
 	"encoding/json"
+	"maps"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/storedtext"
@@ -13,7 +15,8 @@ import (
 // nested options are written as options (not suboptions); the generator shapes an entry point like a plugin's documentation, so the screens
 // draw its options with the same tables. The file is YAML read under the refusals of every other YAML the generator reads, except that an
 // anchor and a plain alias are expanded within the same bounds (parseYAMLExpanded); nothing in it is evaluated, and a role whose specs cannot
-// be read keeps its README and has no entry points, with a warning.
+// be read keeps its README and has no entry points, with a warning. A remote's documentation is the upstream's, which has no entry points,
+// so an ArchiveTextsReader reads the specs of a collection's roles from the archive it caches (RoleSpecs).
 
 // argSpecFiles are the files below a role's meta/ that can hold its argument specs, in the order ansible-doc tries them.
 var argSpecFiles = [...]string{"argument_specs.yml", "argument_specs.yaml", "argument_specs.json", "main.yml", "main.yaml", "main.json"}
@@ -42,7 +45,8 @@ func (g *Generator) entryPoints(role string, w *searchWords) (eps []any, short s
 
 // readEntryPoints reads the argument specs of one role from files, the bodies of those of argSpecFiles it has: the shaped entry points, in
 // the order of the file, and the short description of the role, which is main's or else the first entry point's. No entry point is a role
-// without argument specs; refused says why a file that is there, named by its Path, was not read.
+// without argument specs; refused says why a file that is there, named by its Path, was not read. The file ansible-doc reads is the first
+// there is, so a nil body, a file that did not fit and has its warning, ends the search as an empty one does.
 func (r *room) readEntryPoints(files map[string][]byte, maxFile int64, w *searchWords) (eps []any, short string, refused *rows.DocWarning) {
 	for _, f := range argSpecFiles {
 		body, have := files[f]
@@ -108,6 +112,28 @@ func entryPoint(name string, n *yamlNode, w *searchWords) (map[string]any, strin
 		ep["attributes"] = generic(a, 0)
 	}
 	return ep, short
+}
+
+// RoleSpecs are the roles whose argument specs could be read, in the order of their names, each as Build shapes its entry and within the
+// bounds of an entry and a version (R-ANS-052). A role whose specs cannot be read is left out: its entry stays the upstream's.
+func (g *Generator) RoleSpecs() []rows.RoleSpecs {
+	var out []rows.RoleSpecs
+	var total int64
+	for _, name := range slices.Sorted(maps.Keys(g.roleSpecs)) {
+		e := g.role(name)
+		if g.room.err != nil {
+			return nil
+		}
+		if !e.HasDocs {
+			continue
+		}
+		total += int64(len(e.Doc) + len(e.SearchText) + len(e.ShortDescription))
+		if total > g.lim.BytesPerVersion || int64(len(out)) >= g.lim.EntriesPerVersion {
+			return out
+		}
+		out = append(out, rows.RoleSpecs{Name: name, Short: e.ShortDescription, Doc: e.Doc, SearchText: e.SearchText})
+	}
+	return out
 }
 
 // roleDoc is the stored documentation of a role with argument specs: doc_strings with the entry points in doc.entry_points.

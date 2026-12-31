@@ -13258,3 +13258,17 @@ Measured [V].
 | Unit, `test/npmstub`, `test/nugetstub`, `test/hexstub` | `TestR_NPM_045_ATarballsAnswerAnnouncesItsLength`, one assertion more in a case of each of the other two | 0.01 s | the stubs' own packages | none measurable |
 
 With 25 formats the same: a stub answers as its own registry does.
+
+## 839. What the entry points of a remote collection's roles add (SRF-COLLECTIONROLEDOC-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V]: the area `ansibleremote` takes 32 s and `search` 11 s with them.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `docgen` | `TestR_ANS_052_ARemotesArchiveGivesItsRolesArgumentSpecs`, one charge more in the case of the room | under 0.01 s | an archive of a few hundred bytes | none measurable |
+| Unit, `docgen` | `TestR_ANS_052_TheAliasCopiesOfAnArchivesRolesShareOneBound`, `TestR_ANS_052_ARoleWhoseFirstSpecsFileWasNotReadHasNoEntryPoints` | 0.1 s | 40 files of 200 bytes; literals | none measurable |
+| Unit, `internal/api/v1` | `TestR_ANS_052_ARemotesRoleHasItsReadmeAndItsEntryPoints` | under 0.1 s | literals | none measurable |
+| Integration, `ansibleremote` | in the existing case of a cached collection: the tree, the entry and both searches in both orders of archive and documentation, the rebuild, the removal | ten requests | one argument-specs file of 300 bytes in the stub's archive | none measurable |
+| Integration, `search` | one plan more over the collections the case has | two plans | 3,000 rows of a few bytes, one statement | none measurable |
+
+With 25 formats the same: only an Ansible collection holds roles.

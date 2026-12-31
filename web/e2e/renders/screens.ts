@@ -227,7 +227,7 @@ import {
 } from './facts';
 import { explainOfficialImage } from './virtual-explain';
 import { usedByMany, usedByNone, usedByTwo } from './used-by';
-import { bareRole, blockedRole, pipRole } from './roles';
+import { bareRole, blockedRole, pipRole, remoteCollection } from './roles';
 import { accountOfferWalk, registryAccountWalk } from './upstream-accounts';
 import { helmGroup, helmIssuer, helmRoleBinding, helmServiceAccount, helmUser } from './helm-fixed';
 import { scimSettings, scimUser } from './scim';
@@ -8381,6 +8381,15 @@ export const screens: readonly Screen[] = [
     tables: 'quader-ansible-doc-entry quader-data-table',
     walk: docEntry,
   },
+  // A role of a collection a remote read: the upstream's README, and the entry points of the cached archive (R-ANS-052).
+  {
+    id: 'ansible-doc-role-remote',
+    path: `${ver(O, remoteCollection, remoteCollection.version)}?doc=role/agent`,
+    kinds: ['plain'],
+    de: true,
+    tables: 'quader-ansible-doc-entry quader-data-table',
+    walk: docEntry,
+  },
   {
     id: 'ansible-doc-role-anchor',
     path: `${ver(O, { format: 'ansible', name: collectionName }, ansiblePackage.versions[1])}?doc=role/agent#parameter-main--agent_tls/protocols`,
@@ -8420,7 +8429,7 @@ export const screens: readonly Screen[] = [
   },
   // A role a remote read (R-ANS-056, roles.ts): titled by its owner and name, its README first, the role's install command; its facts and
   // the name the rules see on Details; what its archive names there and in the facts line, its entry points on Documentation; its newest
-  // version on the package's address and twenty versions in its table; a role the remote's rules block, and one without facts.
+  // version on the package's address and twenty versions in its table; a role the remote's rules block, and one whose archive names nothing.
   { id: 'package-version-ansible-role', path: ver(O, pipRole, pipRole.version), kinds: all, de: ['plain'] },
   { id: 'package-version-ansible-role-details', path: `${ver(O, pipRole, pipRole.version)}?tab=details`, kinds: ['plain'], de: ['plain'] },
   { id: 'package-version-ansible-role-doc', path: `${ver(O, pipRole, pipRole.version)}?tab=documentation`, kinds: ['plain'], de: true, walk: docEntry },

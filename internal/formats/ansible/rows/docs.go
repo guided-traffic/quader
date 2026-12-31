@@ -103,11 +103,21 @@ type DocFragment struct {
 	Doc             json.RawMessage
 }
 
+// RoleSpecs are the argument specs of a role of a collection as the documentation shows them (R-ANS-052): the short description, the
+// document in the form of a role's DocEntry.Doc, and the words the role is found by.
+type RoleSpecs struct {
+	Name, Short string
+	Doc         json.RawMessage
+	SearchText  string
+}
+
 // ArchiveTexts is what is read of an archive in the local and the remote class alike, beside a local version's documentation: the
-// changelog, nil for none (R-ANS-053), and the fragments (R-ANS-063).
+// changelog, nil for none (R-ANS-053), and the fragments (R-ANS-063). Roles are a remote's alone, whose documentation is the upstream's and
+// has no entry points; a local version's roles have theirs in their entries (R-ANS-052).
 type ArchiveTexts struct {
 	Changelog *DocChangelog
 	Fragments []DocFragment
+	Roles     []RoleSpecs
 }
 
 // ArchiveTexts are the texts of the set that both classes keep.
@@ -213,8 +223,8 @@ type DocsReader interface {
 	ReadDocs(ctx context.Context, ref ArchiveRef) (DocSet, error)
 }
 
-// ArchiveTextsReader is the optional interface of an [ArchiveReader] that reads only the changelog and the fragments of an archive
-// (R-ANS-053, R-ANS-063): the reindex of a remote repository asks for it, whose other documentation is the upstream's.
+// ArchiveTextsReader is the optional interface of an [ArchiveReader] that reads only the changelog, the fragments and the roles' argument
+// specs of an archive (R-ANS-053, R-ANS-063, R-ANS-052): the reindex of a remote repository asks for it, whose other documentation is the upstream's.
 type ArchiveTextsReader interface {
 	ReadArchiveTexts(ctx context.Context, ref ArchiveRef) (ArchiveTexts, error)
 }

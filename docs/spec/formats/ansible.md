@@ -1350,7 +1350,7 @@ An entry has a type, a name, a short description and, where the source documents
 (`doc`, `return`, `examples`, R-ANS-035). The documentation is **derived data**: nothing in it is a source of truth for the archive, and it
 can be rebuilt (below). The changelog of a version (R-ANS-053) is read from the archive in both the local and the remote class and kept
 in a table of its own, `ansible_changelogs`; the documentation fragments, which the entries of other collections take over (R-ANS-063), are read
-with it and kept in `ansible_doc_fragments`.
+with it and kept in `ansible_doc_fragments`, and so are the argument specs of a remote's roles (R-ANS-052), in `ansible_role_specs`.
 
 | Class | Where the documentation comes from | What is kept | When |
 |---|---|---|---|
@@ -1416,7 +1416,7 @@ CREATE TABLE ansible_doc_fetches (
   `simple` configuration, which is why the search text repeats the name with its separators as spaces and the search also matches the name as a
   substring (R-ANS-036).
 - **Deleting the version** deletes its rows (`OnItemsRemoved`; the cascade of the repository), a remote's once its stored document is gone too
-  (R-ANS-043). These tables, `ansible_changelogs` and `ansible_doc_fragments` are **not exported** by a backup
+  (R-ANS-043). These tables, `ansible_changelogs`, `ansible_doc_fragments` and `ansible_role_specs` are **not exported** by a backup
   (R-BAK-004): a restore enqueues the reindex, which rebuilds the generated rows from the archives and the remote's rows from the stored
   documents; a restore without remote caches (R-BAK-008) drops the remote's rows with the documents (R-ANS-029, R-ANS-044).
 - **States** the screens and the operations report: `available` (an `ansible_version_docs` row exists), `pending` (a `queued` fetch row and no
@@ -1659,7 +1659,7 @@ rules the one asked for ([endpoints.md](../endpoints.md) R-EP-018).
   (the UI highlights it as YAML, R-ANS-050; Quader never runs it); `seealso` entries carry `module`, `entry` (R-ANS-048), `description` and `link` (a link is kept only
   for `http` and `https`); `extendsFragments` is the list of fragment names that were **not** merged (R-ANS-051, R-ANS-063), `mergedFragments` the fragments of
   other collections that were, each `{name, collection, version, repository}` (R-ANS-063); `readmeHtml` is set
-  for roles, and `entryPoints` for a role with argument specs (R-ANS-052). The tree carries `changelog` and the file operation answers the
+  for roles, and `entryPoints` for a role with argument specs, a remote's from the cached archive (R-ANS-052). The tree carries `changelog` and the file operation answers the
   name `changelog` (R-ANS-053), without `repository` the changelog of the documentation's repository or else of the first other the caller
   may read that keeps one, local before remote; `changelog.repository` names it
   ([Q-UI-51480](../api-and-ui.md#q-ui-51480--a-versions-changelog-is-the-one-of-the-first-readable-repository-that-keeps-one-and-says-whose-it-is)). `fullName` is
@@ -1921,7 +1921,8 @@ The `ansible-reindex` job (R-ANS-012) gains a documentation step: for every stor
 none, whose `generator` is below `docgen.Version`, or whose changelog row (R-ANS-053) is missing or older (the archive is read anyway). An archive that
 yields no documentation records an empty set of its generator, at the publish and in the step, which reads as none and is not read again
 ([Q-ANS-167](#q-ans-167--an-archive-without-documentation-records-an-empty-set-that-reads-as-none)). For a remote
-repository the job reads the changelog and the fragments (R-ANS-063) of every cached archive whose changelog row is missing or older, from the archive in the store and without asking the upstream;
+repository the job reads the changelog, the fragments (R-ANS-063) and the roles' argument specs (R-ANS-052) of every cached archive whose changelog row
+is missing or older, from the archive in the store and without asking the upstream;
 a second step reads the facts of every cached role archive (R-ANS-056) whose row is missing or older;
 its other documentation is fetched by the job `ansible-docs-fill` (R-ANS-042). `RebuildRemoteDocs` of the port, which would re-derive a remote's rows from the
 stored `docs-blob/` documents, is not called by the job (read on 2026-11-26). The enqueue of a restore (R-BAK-008) covers it, and the task
@@ -2256,14 +2257,18 @@ The generator reads a role's argument specs, as ansible-doc does for `-t role`
   `parameter-<entry point>--<path>`, as the documentation site spells it; `O(x)` in an entry point's prose links to its own option, and
   `O(ns.coll.role#role:entry:path)` to that anchor on the role's page when the tree holds the role (R-ANS-048's grammar, `docgen.PageLink`).
 - **The protocol document** (R-ANS-035) carries a generated role's entry points in `doc_strings.doc.entry_points`; a Galaxy's
-  `doc_strings` of a role is `{}` (community.sops 2.2.1, read 2026-11-26), so a role inside a collection of a remote has none
-  ([H-5177](#h-5177--a-role-inside-a-collection-read-through-a-remote-shows-no-entry-points)).
+  `doc_strings` of a role is `{}` (community.sops 2.2.1, read 2026-11-26), and a remote serves that document as it is.
+- **A collection read through a remote** shows the entry points of its roles too; they are read from the cached archive, since the
+  upstream's documentation has none. A role that documentation does not list gets none
+  ([Q-ANS-40730](#q-ans-40730--the-argument-specs-of-a-remotes-roles-are-rows-of-their-own-joined-when-the-documentation-is-read)).
 - **A role of its own**, read through a remote, has its entry points from its archive: the same files below the role's directory, read and
   shown the same way (R-ANS-056).
 - **Anchors.** The specs are read under R-ANS-034's refusals with one exception: an anchor and a plain alias (an option shared between
   entry points, as `sensu.sensu_go`'s roles do) are expanded, each copy counted against the 20,000 nodes, the depth of 24 and 1 MiB of
-  text, the bound of an entry, so an alias bomb is refused. A tag and a merge key stay refused. A role whose specs cannot be read keeps its README and has no entry points, with a
-  warning.
+  text, the bound of an entry, and the copies of all roles of one archive against one bound of the pass, 200,000 nodes and 10 MiB of text, so an
+  alias bomb is refused and the work of a pass stays in proportion to the bytes it keeps. A tag and a merge key stay refused. A role whose specs
+  cannot be read keeps its README and has no entry points, with a warning; so does one whose first file did not fit the bytes the generator
+  keeps, since a later file is not the one Ansible reads.
 
 Acceptance criteria:
 
@@ -2273,8 +2278,13 @@ Acceptance criteria:
   entry points, an alias bomb and a tag refused.
 - `TestR_ANS_052_AnEntryPointsProseLinksItsOwnOptions` (unit) and `TestR_ANS_052_ARolesEntryPointsAreTablesWithAnchorsOfTheirOwn` (unit,
   the operation).
-- `ansiblelocal` (integration): a role's two entry points and the link to an entry point's option.
-- The render `ansible-doc-role` and `ansible-doc-role-anchor`.
+- `TestR_ANS_052_ARemotesArchiveGivesItsRolesArgumentSpecs` and `TestR_ANS_052_ARemotesRoleHasItsReadmeAndItsEntryPoints` (unit): what is read
+  of a remote's archive, and the entry beside the upstream's README.
+- `TestR_ANS_052_TheAliasCopiesOfAnArchivesRolesShareOneBound` and `TestR_ANS_052_ARoleWhoseFirstSpecsFileWasNotReadHasNoEntryPoints` (unit).
+- `ansiblelocal` (integration): a role's two entry points and the link to an entry point's option. `ansibleremote` (integration): the tree, the
+  entry and the searches of a remote's collection, whichever of the archive and the documentation came first, and nothing left after the
+  version went.
+- The renders `ansible-doc-role`, `ansible-doc-role-anchor` and `ansible-doc-role-remote`.
 
 ### R-ANS-053 · The changelog of a version
 Priority: **P1** · Covers: quader-only
@@ -5269,6 +5279,11 @@ stays charged until the request that stores it ends, in a reindex until the arch
 ([Q-ARCH-179560](../architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)). Not chosen: fragments kept as JSON and decoded at each merge, since thousands of
 entries may name one, and lower bounds, which would cost real collections their fragments.
 
+Amended on 2027-01-01 (package SRF-COLLECTIONROLEDOC-1): the argument specs of a role expand aliases, so their work is not in proportion to their
+bytes; the copies of one pass are bounded together (`room.copied`), which restores it. The bound is ten files at the bound of one, so an archive
+of up to ten roles with argument specs never reaches it, and a role that shares an option by an alias copies a few nodes of it. The loops still
+ask no context.
+
 ### Q-ANS-176 · The compression ratio of a collection or role archive is the archive's, not a member's
 
 Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the owner objects.
@@ -5695,6 +5710,29 @@ should leave only for a role the operator allowed.
 `TestR_ANS_020_ARemoteThatDeliversAllowedRolesAsksForThoseAlone` (integration `ansibleremote`),
 `TestR_ANS_022_ARoleLookupPassesOverAMemberThatDoesNotAllowTheRole` (integration `ansiblevirtual`).
 
+### Q-ANS-40730 · The argument specs of a remote's roles are rows of their own, joined when the documentation is read
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-COLLECTIONROLEDOC-1) — selected from the options below; it stands
+until the owner objects. **Built.** R-ANS-052, R-ANS-036, R-ANS-058.
+
+Context: a remote's documentation of a collection is the upstream's document, which has a role's README and no entry points; the argument
+specs are in the archive. The two arrive in either order, and each can be read again alone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The specs are written into the rows of the upstream's entries | One table to read | Whichever arrives second has to find and keep what the other wrote |
+| (b) The archive's documentation replaces the upstream's | One source for both classes | The upstream's document is what the Galaxy shows and what a client gets |
+| **(c) A table of their own, joined to the role's entry at the read (chosen)** | Each source replaces its own rows whole; the upstream's document stays as received | One table more |
+
+**Choice:** (c). `ansible_role_specs` holds one row per role whose specs can be read, written with the changelog and the fragments at the fill of
+the archive, read again by the reindex for a row of an older generator (R-ANS-044), and gone with the version. The tree, the entry, the
+searches and the words of a Bastion's catalogue join it; the short description is the specs' where the upstream's is empty.
+
+**Applied:** `ArchiveTextsReader` of [archivetexts.go](../../../internal/formats/ansible/docgen/archivetexts.go), `Generator.RoleSpecs` of
+[argspecs.go](../../../internal/formats/ansible/docgen/argspecs.go),
+[rolespecs_store.go](../../../internal/formatdata/ansible/rolespecs_store.go), the statements of
+[ansible_docs.sql](../../../internal/meta/postgres/queries/ansible_docs.sql). Migration `ansible_role_specs`.
+
 ## What this does not cover
 
 ### H-5112 · The facts of a role are matched to a stored lookup by owner and name
@@ -5735,15 +5773,6 @@ collection versions; the entry points of a role read through a remote are kept w
 ([Q-ANS-19880](#q-ans-19880--what-a-roles-archive-says-of-it-is-kept-in-a-row-of-the-archive)) and are not among them. The role itself is found by
 its owner and name, its tags and its description (R-ANS-057). Live for every such role with argument specs. What makes it real: a person who
 looks for a role by the name of one of its options.
-
-### H-5177 · A role inside a collection read through a remote shows no entry points
-
-Component: the documentation of a collection version of a remote repository (R-ANS-036, R-ANS-052), at the main installation and on a Bastion.
-Subject: the roles inside such a collection. Quader shows the documentation the upstream answers for the version, and a Galaxy sends no entry
-points of a role; Quader does not read the roles' argument specs from the cached archive. The role is listed with its README where the upstream
-has one. A role of its own shows its entry points (R-ANS-056), and so does a role of a collection in a local repository. Live for every such
-role with argument specs. What makes it real: a person who looks for a role's options on its page finds none and opens the collection's
-source.
 
 ### H-839 · A remote's signatures are verified and shown, and refuse nothing
 
