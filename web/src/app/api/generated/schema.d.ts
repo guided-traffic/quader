@@ -17840,8 +17840,11 @@ export interface components {
         };
         /** @description The grant specification of a mapping (R-CI-013), with the grants derived from the job's subject (R-CI-024). `manage` is never grantable. A read shows `serviceAccounts` always and `groupsFromClaim` and `triggeringUser` when set. Each derived kind is allowed in some tiers only (`422 derived_grant_not_allowed_in_tier`): `serviceAccounts` and `groupsFromClaim` in the system tier, `triggeringUser` in every tier but the every-job mapping. */
         CiGrants: {
+            /** @description At most 256 (`422 invalid_value`). */
             policies?: string[];
+            /** @description At most 256 (`422 invalid_value`). */
             groups?: string[];
+            /** @description At most 256 (`422 invalid_pattern`). */
             inline?: components["schemas"]["CiInlineGrant"][];
             /** @description Service accounts whose live grants the token also carries, by name without the `sa:` prefix (`deploy-bot`, `web/publisher`, `web/npm-internal/publisher`); stored by ID, so a deleted account drops out of a read (Q-CI-101). `422 unknown_service_account` at the index of a name that names none; at most 64 (`422 invalid_value`). Under `derived_grants_read_only` they give read only (Q-CI-100). */
             serviceAccounts?: string[];

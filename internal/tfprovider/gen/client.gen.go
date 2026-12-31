@@ -1850,12 +1850,17 @@ type CiConditionEveryJob bool
 
 // CiGrants The grant specification of a mapping (R-CI-013), with the grants derived from the job's subject (R-CI-024). `manage` is never grantable. A read shows `serviceAccounts` always and `groupsFromClaim` and `triggeringUser` when set. Each derived kind is allowed in some tiers only (`422 derived_grant_not_allowed_in_tier`): `serviceAccounts` and `groupsFromClaim` in the system tier, `triggeringUser` in every tier but the every-job mapping.
 type CiGrants struct {
+	// Groups At most 256 (`422 invalid_value`).
 	Groups *[]string `json:"groups,omitempty"`
 
 	// GroupsFromClaim Groups named by a claim of the job (R-CI-024, Q-CI-102): the template renders once per element of the claim's array (or once for a string), and a rendered name counts when a group of that name exists and an `allowed` glob matches it; the issuance record lists the others with their reason. Refused on a public issuer (`422 claim_groups_on_public_issuer`).
 	GroupsFromClaim *CiGroupsFromClaim `json:"groupsFromClaim,omitempty"`
-	Inline          *[]CiInlineGrant   `json:"inline,omitempty"`
-	Policies        *[]string          `json:"policies,omitempty"`
+
+	// Inline At most 256 (`422 invalid_pattern`).
+	Inline *[]CiInlineGrant `json:"inline,omitempty"`
+
+	// Policies At most 256 (`422 invalid_value`).
+	Policies *[]string `json:"policies,omitempty"`
 
 	// ServiceAccounts Service accounts whose live grants the token also carries, by name without the `sa:` prefix (`deploy-bot`, `web/publisher`, `web/npm-internal/publisher`); stored by ID, so a deleted account drops out of a read (Q-CI-101). `422 unknown_service_account` at the index of a name that names none; at most 64 (`422 invalid_value`). Under `derived_grants_read_only` they give read only (Q-CI-100).
 	ServiceAccounts *[]string `json:"serviceAccounts,omitempty"`

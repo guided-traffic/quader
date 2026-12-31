@@ -133,8 +133,12 @@ func mappingInputOf(raw []byte) (ci.MappingInput, error) {
 // (authz.Engine.PathPatternProblems: Q-AUTHZ-253, Q-AUTHZ-255, Q-AUTHZ-343), with 422 invalid_pattern at each such pattern. Only the
 // repositories the saver may read count (Q-AUTHZ-466). The selectors are read in the project of a project mapping, else in the
 // instance context. A template is known only at the exchange and is not judged here, except where the packages have no path:
-// whatever it renders to, it restricts.
+// whatever it renders to, it restricts. The grants are checked first as the save checks them (claims.CheckInline), so the repositories
+// are asked about a bounded number of grants that read.
 func (s *Server) refuseInlinePaths(ctx context.Context, saver authz.Subject, in ci.MappingInput, project string) error {
+	if err := claims.CheckInline(project, in.Grants.Inline); err != nil {
+		return ci.RefusalOfClaims(err)
+	}
 	if s.o.Authz.Engine == nil {
 		return nil
 	}

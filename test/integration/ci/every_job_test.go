@@ -89,8 +89,8 @@ func TestR_CI_039_EveryJobOfAPrivateIssuerReadsWhatIsNamedOnce(t *testing.T) {
 		e := e.at(t)
 		wantStatus(t, e.do(a, "PUT", everyJobOf(xIssuer), mirrorReaders()), 428, "precondition_required")
 		wantStatus(t, e.do(a, "PUT", everyJobOf(xIssuer), mirrorReaders("read", "deploy"), "If-Match", etag(created)), 422, "every_job_read_only")
-		wantStatus(t, e.do(a, "POST", mappingsOf(xIssuer), mapping("every-job", 5, releaseCondition(), grants(inline("npm-internal", []string{"*"}, "read")))), 422, "validation_failed")
-		wantStatus(t, e.do(a, "POST", mappingsOf(xIssuer), mapping("all-jobs", 5, map[string]any{"everyJob": true}, grants(inline("npm-internal", []string{"*"}, "read")))), 422, "every_job_tier_only")
+		wantStatus(t, e.do(a, "POST", mappingsOf(xIssuer), mapping("every-job", 5, releaseCondition(), grants(inline("it/npm-internal", []string{"*"}, "read")))), 422, "validation_failed")
+		wantStatus(t, e.do(a, "POST", mappingsOf(xIssuer), mapping("all-jobs", 5, map[string]any{"everyJob": true}, grants(inline("it/npm-internal", []string{"*"}, "read")))), 422, "every_job_tier_only")
 		wantStatus(t, e.do(a, "PUT", issuersPath+"/"+xIssuer, e.d.body(xIssuer, map[string]any{"publicIssuer": true}), "If-Match", "*"), 409, "mappings_unpinned")
 	})
 

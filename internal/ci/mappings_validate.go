@@ -52,13 +52,14 @@ func mappingViolation(fields []errs.FieldError) error {
 	return errs.E(errs.Invalid, code, detail, errs.WithFields(fields...))
 }
 
-// fieldOfCheck turns the refusal of the claim engine into the field error of its pointer.
-func fieldOfCheck(err error) []errs.FieldError {
+// RefusalOfClaims is the 422 a save answers for the refusal of the claim engine, a field error at its pointer; any other error is returned
+// as it is.
+func RefusalOfClaims(err error) error {
 	var ce *claims.Error
 	if errors.As(err, &ce) {
-		return []errs.FieldError{FieldOfClaims(ce)}
+		return mappingViolation([]errs.FieldError{FieldOfClaims(ce)})
 	}
-	return nil
+	return err
 }
 
 // FieldOfClaims is the entry of the claim engine's refusal: a pattern or a value that does not read is the entry of its rule; a rule that the

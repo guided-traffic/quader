@@ -265,7 +265,7 @@ anchors), and the per-mapping bundle (Q-CI-17 as amended).
 | [claims/template.go](../../internal/ci/claims/template.go) | the grammar, the filters, the contexts, `Anchored` |
 | [claims/grants.go](../../internal/ci/claims/grants.go) | `Spec.Render`, `InlineGrant.ResolvedOwnership`, `Frozen`, `FrozenMapping`, `DecodeFrozen` |
 | [claims/scope.go](../../internal/ci/claims/scope.go), [selector.go](../../internal/ci/claims/selector.go) | `ParseScope`, `Narrow`, `NarrowFrozen`, `FormatScope`, `Frozen.InlineScope`, `Freeze`; the selector grammar of R-AUTHZ-004 through `qname.ParseSelector` (a test holds the scope grammar equal to `authz.ValidateSelector`); `instanceForm`, `covers`, `disjoint` over instance selectors |
-| [claims/check.go](../../internal/ci/claims/check.go) | `Check` and the warnings |
+| [claims/check.go](../../internal/ci/claims/check.go) | `Check` and the warnings; `CheckInline`, its part on the inline grants (their number, then each), which the API asks before the path patterns, and `CheckNames`, the number of the policies and the groups, which the save asks before it looks a name up |
 | [claims/own_rights.go](../../internal/ci/claims/own_rights.go) | `Rights`, `CheckOwnRights`: a Maintainer's project mapping within what it holds itself (R-CI-019, Q-CI-98), each member outside an `outside_own_rights` |
 
 ### What the other packages rely on

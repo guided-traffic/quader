@@ -11,6 +11,8 @@ import (
 	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 )
 
 // R-CI-024: a mapping's body carries the three derived grant kinds into the save, and a read shows them in the shape of
@@ -69,5 +71,40 @@ func TestR_CI_024_TheDryRunAndTheRecordShowWhatWasDerived(t *testing.T) {
 	}
 	if empty := issuanceBody(ci.Issuance{}).Derived; empty.ServiceAccounts == nil || empty.TriggeringUser != nil || empty.ClaimGroupsIgnored != nil {
 		t.Errorf("a record without a derived kind reads %+v", empty)
+	}
+}
+
+// TestR_CI_013_TheInlineGrantsAreValidBeforeTheirPathsAreJudged: the save reads every inline grant before it asks the installed
+// repositories about a path pattern, so a grant that does not read is the answer and no repository's format is asked, and neither is one
+// for more grants than a mapping holds; a mapping whose grants read is judged as ever. Unit, one repository, milliseconds.
+func TestR_CI_013_TheInlineGrantsAreValidBeforeTheirPathsAreJudged(t *testing.T) {
+	asked := 0
+	s := lowerCaseServer(t, lowerCaseSource{"open": "internal"}, func(e *catalog.Entry) {
+		e.InPackage = func(string) (string, bool) { asked++; return "", false }
+	})
+	grant := func(selector, pattern string) claims.InlineGrant {
+		return claims.InlineGrant{
+			Repositories: []string{selector}, Paths: &claims.PatternSet{Include: []string{pattern}}, Actions: []claims.Action{claims.Read},
+		}
+	}
+	for _, c := range []struct {
+		name, pointer string
+		grants        []claims.InlineGrant
+		judged        bool
+	}{
+		{"a selector that does not parse after a pattern the format refuses", "/grants/inline/1/repositories/0", []claims.InlineGrant{grant("ops/open", "Acme/**"), grant("ops/", "acme/**")}, false},
+		{"more grants than a mapping holds", "/grants/inline", slices.Repeat([]claims.InlineGrant{grant("ops/open", "Acme/**")}, 257), false},
+		{"a pattern the format refuses", "/grants/inline/0/paths/include/0", []claims.InlineGrant{grant("ops/open", "Acme/**"), grant("ops/open", "acme/**")}, true},
+	} {
+		t.Run("R-CI-013 "+c.name, func(t *testing.T) {
+			asked = 0
+			e, ok := errs.As(s.refuseInlinePaths(t.Context(), subjectOf(miaPrincipal), ci.MappingInput{Grants: claims.Spec{Inline: c.grants}}, ""))
+			if !ok || e.Status() != http.StatusUnprocessableEntity || len(e.Fields) != 1 || e.Fields[0].Pointer != c.pointer {
+				t.Fatalf("got %+v, want 422 at %s alone", e, c.pointer)
+			}
+			if (asked > 0) != c.judged {
+				t.Errorf("the format was asked %d times, want asked %v", asked, c.judged)
+			}
+		})
 	}
 }

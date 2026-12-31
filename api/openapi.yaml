@@ -41443,9 +41443,9 @@ components:
         tier, `triggeringUser` in every tier but the every-job mapping.
       additionalProperties: false
       properties:
-        policies: {type: array, items: {type: string, maxLength: 128}}
-        groups: {type: array, items: {type: string, maxLength: 128}}
-        inline: {type: array, items: {$ref: "#/components/schemas/CiInlineGrant"}}
+        policies: {type: array, maxItems: 256, items: {type: string, maxLength: 128}, description: "At most 256 (`422 invalid_value`)."}
+        groups: {type: array, maxItems: 256, items: {type: string, maxLength: 128}, description: "At most 256 (`422 invalid_value`)."}
+        inline: {type: array, maxItems: 256, items: {$ref: "#/components/schemas/CiInlineGrant"}, description: "At most 256 (`422 invalid_pattern`)."}
         serviceAccounts:
           type: array
           maxItems: 64

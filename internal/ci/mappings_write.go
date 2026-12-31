@@ -197,6 +197,9 @@ func storedWithinOwnRights(ctx context.Context, qs *q.Queries, rights *claims.Ri
 // checkRules is check without the bounds of a delegation.
 func (s *MappingService) checkRules(ctx context.Context, qs *q.Queries, is Issuer, tr tierRef, projectID, principalID string, in MappingInput) (saved, error) {
 	enabled, opts := withDefaults(in)
+	if err := claims.CheckNames(in.Grants); err != nil {
+		return saved{}, RefusalOfClaims(err)
+	}
 	rg, fields, err := s.resolveGrants(ctx, qs, tr, principalID, in.Grants)
 	if err != nil {
 		return saved{}, err
@@ -212,10 +215,7 @@ func (s *MappingService) checkRules(ctx context.Context, qs *q.Queries, is Issue
 		Name: in.Name, Match: in.Match, Grants: in.Grants, Options: opts, PolicyActions: rg.actions, LoginIssuer: s.loginIssuer(is),
 	}, claims.DefaultLimits())
 	if err != nil {
-		if fe := fieldOfCheck(err); fe != nil {
-			return saved{}, mappingViolation(fe)
-		}
-		return saved{}, err
+		return saved{}, RefusalOfClaims(err)
 	}
 	if tr.project != "" {
 		fe, err := outsideFields(ctx, qs, tr.project, projectID, checked.Grants)

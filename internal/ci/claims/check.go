@@ -108,6 +108,12 @@ type Checked struct {
 // maxPatterns is the limit of a pattern list of R-AUTHZ-005.
 const maxPatterns = 256
 
+// maxInlineGrants is the limit of a mapping's inline grants (R-CI-013).
+const maxInlineGrants = 256
+
+// maxGrantNames is the limit of the policies a mapping names, and of the groups (R-CI-013).
+const maxGrantNames = 256
+
 // Check applies every save-time rule of a mapping that needs no database (R-CI-005, R-CI-010 to
 // R-CI-014) and returns the checked mapping and the warnings, or the first *Error: condition limits
 // and syntax (condition_invalid), catch_all_condition, pin_required, unprotected_write (unless
@@ -248,16 +254,51 @@ func checkGrants(f IssuerFacts, in SaveInput, templates map[string]*Template) (S
 			return Spec{}, refuse(reason.ActionNotAllowed, "/grants/policies", "a listed policy or group grants "+strconv.Quote(string(a))+", which a CI token never holds")
 		}
 	}
+	if err := CheckNames(g); err != nil {
+		return Spec{}, err
+	}
 	out := Spec{Policies: slices.Clone(g.Policies), Groups: slices.Clone(g.Groups)}
-	for i, ig := range g.Inline {
-		resolved, err := checkInline(ig, "/grants/inline/"+strconv.Itoa(i), contextOf(f.Project), templates)
-		if err != nil {
-			return Spec{}, err
-		}
-		out.Inline = append(out.Inline, resolved)
+	var err error
+	if out.Inline, err = checkInlineGrants(f.Project, g.Inline, templates); err != nil {
+		return Spec{}, err
 	}
 	if err := checkDerived(f, in, &out, templates); err != nil {
 		return Spec{}, err
+	}
+	return out, nil
+}
+
+// CheckNames checks how many policies and groups a mapping names, as Check does, for a caller that looks the names up before the save. The
+// error is an *Error.
+func CheckNames(g Spec) error {
+	if len(g.Policies) > maxGrantNames {
+		return refuse(reason.InvalidValue, "/grants/policies", "a mapping names at most 256 policies")
+	}
+	if len(g.Groups) > maxGrantNames {
+		return refuse(reason.InvalidValue, "/grants/groups", "a mapping names at most 256 groups")
+	}
+	return nil
+}
+
+// CheckInline checks a mapping's inline grants as Check does, for a caller that reads them before the save: their number, then the shape
+// and the templates of each. project is the mapping's project, "" in the instance's tiers. The error is an *Error.
+func CheckInline(project string, grants []InlineGrant) error {
+	_, err := checkInlineGrants(project, grants, map[string]*Template{})
+	return err
+}
+
+// checkInlineGrants returns the grants with their resolved ownership; it fills templates with every parsed pattern.
+func checkInlineGrants(project string, grants []InlineGrant, templates map[string]*Template) ([]InlineGrant, error) {
+	if len(grants) > maxInlineGrants {
+		return nil, refuse(reason.InvalidPattern, "/grants/inline", "a mapping holds at most 256 inline grants")
+	}
+	var out []InlineGrant
+	for i, ig := range grants {
+		resolved, err := checkInline(ig, "/grants/inline/"+strconv.Itoa(i), contextOf(project), templates)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, resolved)
 	}
 	return out, nil
 }

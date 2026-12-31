@@ -78,10 +78,14 @@ func (s lowerCaseSource) Snapshot(context.Context) (*authz.Snapshot, error) {
 
 func (lowerCaseSource) Epochs(context.Context) (authz.Label, error) { return authz.Label{}, nil }
 
-func lowerCaseServer(t *testing.T, repos lowerCaseSource) *Server {
+func lowerCaseServer(t *testing.T, repos lowerCaseSource, edit ...func(*catalog.Entry)) *Server {
 	t.Helper()
 	reg := catalog.NewRegistry()
-	reg.Register(catalog.Entry{Facts: catalog.Facts{ID: "lowfmt", Classes: []catalog.Class{catalog.Local}, Layout: "lowfmt", PatternSubject: catalog.SubjectPath, LowerCasePaths: true}})
+	entry := catalog.Entry{Facts: catalog.Facts{ID: "lowfmt", Classes: []catalog.Class{catalog.Local}, Layout: "lowfmt", PatternSubject: catalog.SubjectPath, LowerCasePaths: true}}
+	for _, f := range edit {
+		f(&entry)
+	}
+	reg.Register(entry)
 	e, err := authz.New(authz.Options{
 		Source: repos, Changes: noChanges{}, Formats: reg, Config: config.Authz{Cache: config.AuthzCache{MaxStaleness: 10 * time.Second}},
 	})

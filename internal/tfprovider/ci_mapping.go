@@ -46,6 +46,8 @@ const (
 	mappingLabelsMax      = 16
 	mappingLabelMax       = 256
 	grantNameMax          = 128
+	grantNamesMax         = 256
+	inlineGrantsMax       = 256
 	grantSelectorMax      = 256
 	grantPatternMax       = 1024
 	serviceAccountsMax    = 64
@@ -316,7 +318,7 @@ func ciPatternAttribute(desc string) schema.SingleNestedAttribute {
 
 // grantsAttributes are the members of grants; the project's tier has neither groups, service accounts nor groups from a claim.
 func grantsAttributes(project bool) map[string]schema.Attribute {
-	names := []validator.Set{setvalidator.ValueStringsAre(stringvalidator.UTF8LengthAtMost(grantNameMax))}
+	names := []validator.Set{setvalidator.SizeAtMost(grantNamesMax), setvalidator.ValueStringsAre(stringvalidator.UTF8LengthAtMost(grantNameMax))}
 	m := map[string]schema.Attribute{
 		"policies": schema.SetAttribute{
 			Optional: true, ElementType: types.StringType, Validators: names,
@@ -324,6 +326,7 @@ func grantsAttributes(project bool) map[string]schema.Attribute {
 		},
 		"inline": schema.ListNestedAttribute{
 			Optional: true, Description: "Grants defined in the mapping, each on repositories with exactly one of packages and paths.",
+			Validators: []validator.List{listvalidator.SizeAtMost(inlineGrantsMax)},
 			NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
 				"repositories": schema.ListAttribute{
 					Required: true, ElementType: types.StringType,

@@ -171,7 +171,9 @@ hand an anonymous caller more than its author meant:
   ([Q-CI-200](../spec/ci-federation.md#q-ci-200--the-anchor-of-a-repositories-template-is-judged-within-its-part)); a render failure
   at the exchange never falls through to a broader mapping of the tier: a failure of the system tier fails the exchange, a failure of
   a project's tier drops that tier's contribution ([Q-CI-47](../spec/ci-federation.md#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token));
-- a condition is bounded in size (a literal 1,024 characters, a claim name 256, a path 16 members, the whole 64 KiB) and a project's
+- a condition is bounded in size (a literal 1,024 characters, a claim name 256, a path 16 members, the whole 64 KiB), a mapping in its
+  inline grants (256, read before a repository's format is asked about their paths), its policies and its groups (256 of each, counted
+  before a name is looked up), and a project's
   tier in count (`ci.mappings.max_per_project`), because every exchange of the issuer evaluates every tier
   ([Q-CI-49](../spec/ci-federation.md#q-ci-49--what-bounds-the-cost-of-an-exchange), [H-426](#h-426--several-projects-together-can-fill-an-issuers-mapping-limit));
 - a fork's pipeline gets no token, whatever the mappings say: the exchange refuses it with `fork_pipeline_refused` before any

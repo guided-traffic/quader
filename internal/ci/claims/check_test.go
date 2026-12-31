@@ -291,6 +291,23 @@ func TestR_CI_013_TheGrantSpecification(t *testing.T) {
 		g.Packages, g.Paths = nil, nil
 		refused(t, publicIssuer(), input(t, publishMatch, claims.Spec{Inline: []claims.InlineGrant{g}}), reason.InvalidValue, "/grants/inline/0")
 	})
+	t.Run("R-CI-013 a mapping holds at most 256 inline grants", func(t *testing.T) {
+		grants := slices.Repeat([]claims.InlineGrant{npmPublish()}, 256)
+		if _, _, err := check(t, publicIssuer(), input(t, publishMatch, claims.Spec{Inline: grants})); err != nil {
+			t.Fatalf("256 grants: %v", err)
+		}
+		// The number is refused before a grant is read: the last one names no repository.
+		grants = append(grants, claims.InlineGrant{})
+		refused(t, publicIssuer(), input(t, publishMatch, claims.Spec{Inline: grants}), reason.InvalidPattern, "/grants/inline")
+	})
+	t.Run("R-CI-013 a mapping names at most 256 policies and 256 groups", func(t *testing.T) {
+		names := slices.Repeat([]string{"npm-read"}, 257)
+		if _, _, err := check(t, publicIssuer(), input(t, publishMatch, claims.Spec{Policies: names[:256], Groups: names[:256]})); err != nil {
+			t.Fatalf("256 of each: %v", err)
+		}
+		refused(t, publicIssuer(), input(t, publishMatch, claims.Spec{Policies: names}), reason.InvalidValue, "/grants/policies")
+		refused(t, publicIssuer(), input(t, publishMatch, claims.Spec{Groups: names}), reason.InvalidValue, "/grants/groups")
+	})
 	t.Run("R-CI-013 an unknown ownership is refused", func(t *testing.T) {
 		g := npmPublish()
 		g.Ownership = "shared"

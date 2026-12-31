@@ -11600,3 +11600,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Web unit, `explanation.spec.ts` | one `R-AUTHZ-024` test of the two sentences | 0.1 s | literals | none measurable |
 
 With 25 formats the same: the decision point asks the ceiling, not the format.
+
+## 687. What the bound of a mapping's inline grants adds (SRF-CIGRANT-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/ci/claims` | two cases of `TestR_CI_013_TheGrantSpecification`: 256 grants and one more, 256 policies and groups and one more | under 0.01 s | literals | none measurable |
+| Unit, `internal/ci` | `TestR_CI_013_TheNamesOfAMappingAreCountedBeforeOneIsRead` | under 0.01 s | literals | none measurable |
+| Unit, `internal/api/v1` | `TestR_CI_013_TheInlineGrantsAreValidBeforeTheirPathsAreJudged`: three mappings over one repository | under 0.01 s | literals | none measurable |
+
+With 25 formats the same: a grant is read before a format is asked.

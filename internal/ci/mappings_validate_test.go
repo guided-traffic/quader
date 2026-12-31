@@ -1,6 +1,8 @@
 package ci
 
 import (
+	"context"
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -9,10 +11,32 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/ci/reason"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
+
+// TestR_CI_013_TheNamesOfAMappingAreCountedBeforeOneIsRead: a save of more policies or groups than a mapping names is refused at the list,
+// before the database is asked for a name: the test has none. Unit, literals.
+func TestR_CI_013_TheNamesOfAMappingAreCountedBeforeOneIsRead(t *testing.T) {
+	names := slices.Repeat([]string{"npm-read"}, 257)
+	for pointer, grants := range map[string]claims.Spec{"/grants/policies": {Policies: names}, "/grants/groups": {Groups: names}} {
+		_, err := (&MappingService{}).checkRules(t.Context(), q.New(noDatabase{}), Issuer{}, systemTier(), "", "", MappingInput{Grants: grants})
+		if e, ok := errs.As(err); !ok || e.Status() != 422 || len(e.Fields) != 1 || e.Fields[0].Pointer != pointer {
+			t.Errorf("%s: %v, want 422 there alone", pointer, err)
+		}
+	}
+}
+
+// noDatabase answers every question with an error.
+type noDatabase struct{ q.DBTX }
+
+func (noDatabase) Query(context.Context, string, ...any) (pgx.Rows, error) {
+	return nil, errors.New("the database was asked")
+}
 
 // TestR_API_009_EveryRefusalOfTheClaimEngineHasAnEntry: FieldOfClaims hands on no code it is given. Every reason the claim engine
 // refuses with (each refuse(reason.X, …) and Error{Reason: reason.X} of internal/ci/claims) is one of its two reading rules, a rule the

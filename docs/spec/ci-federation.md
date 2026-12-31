@@ -1505,34 +1505,33 @@ three, before `scope` narrowing:
 }
 ```
 
-- `policies`: names of permission policies ([authorization.md](authorization.md)): a system mapping names policies of no
-  project, a mapping of a project's tier policies of its project by their name within it (R-CI-019). The mapping
-  becomes a principal of each listed policy (INV-9 lists CI identity mappings as a principal
-  kind). It receives the actions the policy grants to that principal. The binding is stored once,
-  in the policy's principal list; this field reads and writes that same binding. Policy grants
-  are evaluated when the token is used, so changing a policy affects tokens that were already
-  issued. A save adds the missing entry with the actions `read` and removes the entry of a policy the mapping no longer
-  lists; an entry that stays keeps the actions the policy gives it, which an administrator widens in the policy
-  (Q-CI-35). Each added or removed entry, and the release of every entry when the mapping is deleted, writes the policy's own
-  `authz.policy.updated` with its journal entry ([authorization.md](authorization.md) R-AUTHZ-031) beside the mapping's event;
-  a replay of the journal writes none. The rules of R-CI-010 and R-CI-011 count the actions of these entries and of the listed groups,
-  and they keep holding after the save: a policy create or update that would give a mapping it reaches (through the mapping's own
-  entry, or the entry of a group a system mapping lists) `deploy`, `overwrite` or `delete` that a save of the mapping would refuse
-  (`pin_required`, `unprotected_write`, `unpinned_write`) answers 409 `mappings_widened`, as an issuer change that would unpin a
-  mapping answers `mappings_unpinned` (R-CI-001). The every-job mapping (R-CI-039) is judged the same way by its own rule: a policy
-  write that would give it, through its own entry or a listed group, any action but `read` answers 409 `mappings_widened`
-  (`every_job_read_only`), and switching its issuer to `public_issuer: true` answers 409 `mappings_unpinned` naming `every-job`
-  until it is deleted (Q-CI-50, [Q-CI-89](#q-ci-89--the-every-job-mapping-is-written-by-one-put-and-its-refusals-reuse-the-mapping-rules)).
-  The problem names the mappings in `mappings` to a caller with `ci:read` and a
-  project's own mappings to its Owner; anyone else, a project's Owner whose project policy a system mapping lists, is told only that
-  a CI mapping of the installation depends on the policy. A group gets its actions only from policy entries, so no write of a group
-  itself can widen a mapping.
-- `groups`: Quader groups whose grants the token also carries, also evaluated at use time. The API shows and accepts them by name;
-  a save resolves each name to the group's principal ID, and the stored mapping and the token's bundle keep the ID
-  ([authorization.md](authorization.md) R-AUTHZ-002): a deleted group drops out of the mapping's list, and a group created again
-  under the name is another principal that the mapping does not list and whose grants no token of the mapping carries.
-- `inline`: grants defined in the mapping. Each has a set of `repositories`, selectors of
-  [authorization.md](authorization.md) R-AUTHZ-004 in the form of the mapping's tier ([Q-AUTHZ-216](authorization.md#q-authz-216--repository-selectors-name-the-project-in-instance-contexts-and-a-bare-key-inside-a-project)): a
+- `policies`: names of permission policies, at most 256 (422 `invalid_value`) ([authorization.md](authorization.md)): a system
+  mapping names policies of no project, a mapping of a project's tier policies of its project by their name within it (R-CI-019).
+  The mapping becomes a principal of each listed policy (INV-9 lists CI identity mappings as a principal kind). It receives the
+  actions the policy grants to that principal. The binding is stored once, in the policy's principal list; this field reads and
+  writes that same binding. Policy grants are evaluated when the token is used, so changing a policy affects tokens that were
+  already issued. A save adds the missing entry with the actions `read` and removes the entry of a policy the mapping no longer
+  lists; an entry that stays keeps the actions the policy gives it, which an administrator widens in the policy (Q-CI-35). Each
+  added or removed entry, and the release of every entry when the mapping is deleted, writes the policy's own `authz.policy.updated`
+  with its journal entry ([authorization.md](authorization.md) R-AUTHZ-031) beside the mapping's event; a replay of the journal
+  writes none. The rules of R-CI-010 and R-CI-011 count the actions of these entries and of the listed groups, and they keep holding
+  after the save: a policy create or update that would give a mapping it reaches (through the mapping's own entry, or the entry of a
+  group a system mapping lists) `deploy`, `overwrite` or `delete` that a save of the mapping would refuse (`pin_required`,
+  `unprotected_write`, `unpinned_write`) answers 409 `mappings_widened`, as an issuer change that would unpin a mapping answers
+  `mappings_unpinned` (R-CI-001). The every-job mapping (R-CI-039) is judged the same way by its own rule: a policy write that would
+  give it, through its own entry or a listed group, any action but `read` answers 409 `mappings_widened` (`every_job_read_only`),
+  and switching its issuer to `public_issuer: true` answers 409 `mappings_unpinned` naming `every-job` until it is deleted (Q-CI-50,
+  [Q-CI-89](#q-ci-89--the-every-job-mapping-is-written-by-one-put-and-its-refusals-reuse-the-mapping-rules)). The problem names the
+  mappings in `mappings` to a caller with `ci:read` and a project's own mappings to its Owner; anyone else, a project's Owner whose
+  project policy a system mapping lists, is told only that a CI mapping of the installation depends on the policy. A group gets its
+  actions only from policy entries, so no write of a group itself can widen a mapping.
+- `groups`: Quader groups, at most 256 (422 `invalid_value`), whose grants the token also carries, also evaluated at use time. The
+  API shows and accepts them by name; a save resolves each name to the group's principal ID, and the stored mapping and the token's
+  bundle keep the ID ([authorization.md](authorization.md) R-AUTHZ-002): a deleted group drops out of the mapping's list, and a
+  group created again under the name is another principal that the mapping does not list and whose grants no token of the mapping
+  carries.
+- `inline`: grants defined in the mapping. A mapping holds at most 256 inline grants (422 `invalid_pattern` at the list). Each has a set of
+  `repositories`, selectors of [authorization.md](authorization.md) R-AUTHZ-004 in the form of the mapping's tier ([Q-AUTHZ-216](authorization.md#q-authz-216--repository-selectors-name-the-project-in-instance-contexts-and-a-bare-key-inside-a-project)): a
   system mapping's are an instance context (`web/npm-internal`, `web/npm-*`, `*/npm-remote`, `@any-local:npm`; a bare
   key is 422 `invalid_pattern`), as in the example above; a project tier's are a project context (`npm-internal`,
   `npm-*`, `@any-local:npm`), evaluated against the project's repositories only (R-CI-019). Each has exactly one of `packages` or `paths` (include/exclude patterns), `actions` from
