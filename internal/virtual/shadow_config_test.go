@@ -492,13 +492,27 @@ func TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes(t *
 			t.Errorf("%v, want the second pair and the last name unchecked", answers)
 		}
 	})
-	t.Run("a virtual repository two entries of a batch hold in two versions", func(t *testing.T) {
-		s := &heldServer{sets: 1, answer: func(virtual.HeldName, int) virtual.HeldAnswer { return virtual.HeldAnswer{Outcome: virtual.NotServed} }}
-		later := first
-		later.Version = first.Version + 1
-		run(t, s, []repository.ShadowCandidate{cand(first, mine, "tool", &stored), cand(first, mine, "lib", &stored), cand(later, theirs, "app", &stored)})
-		if len(s.asked) != 2 || s.asked[0].Virtual.Version != first.Version || s.asked[1].Virtual.Version != later.Version {
-			t.Errorf("asked %+v, want a question to each version", s.asked)
+	t.Run("a virtual repository two entries of a batch hold in two scopes", func(t *testing.T) {
+		s := &heldServer{sets: 1, answer: func(n virtual.HeldName, _ int) virtual.HeldAnswer {
+			if n.Path == "apk-theirs/tool" { // asked in the wider scope
+				return virtual.HeldAnswer{Outcome: virtual.Served}
+			}
+			return virtual.HeldAnswer{Outcome: virtual.NotServed}
+		}}
+		in := func(version int64, scope string, l repository.Repository, name string) repository.ShadowCandidate {
+			v := first
+			v.Version = version
+			cd := cand(v, l, name, &stored)
+			cd.Scope = scope
+			return cd
+		}
+		narrow, same, wide := in(1, "a", mine, "tool"), in(2, "a", theirs, "app"), in(3, "a b", theirs, "tool")
+		answers, _, _ := run(t, s, []repository.ShadowCandidate{narrow, in(1, "a", mine, "lib"), same, wide})
+		if len(s.asked) != 2 || s.asked[0].Virtual.Version != 1 || s.asked[1].Virtual.Version != 3 {
+			t.Errorf("asked %+v, want a question in each scope", s.asked)
+		}
+		if len(answers) != 4 || answers[narrow.Key(up)] != repository.ShadowNotServed || answers[wide.Key(up)] != repository.ShadowServed {
+			t.Errorf("answers %v, want one of its own in each scope", answers)
 		}
 	})
 	t.Run("a remote that is not asked", func(t *testing.T) {

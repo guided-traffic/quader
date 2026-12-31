@@ -12525,6 +12525,7 @@ Measured on the second development machine (`darwin/arm64`), the integration tes
 |---|---|---|---|---|
 | Unit, `internal/repository` | `TestR_REPO_014_TheEndOfABatchsRun` (nine batches), `TestR_REPO_048_EachEntryOfABatchSaysHowItsRemoteMemberIsAsked`, `TestR_REPO_048_ARemoteTheWriteCreatedIsUnsaved` | below 0.01 s | none | none measurable |
 | Unit, `internal/repository` | `TestR_REPO_048_ARunOfABatchKeepsTheQuestionsOfOneAsking`: four batches of up to 10,003 names in memory, where the count is what is tested | 0.1 s | none | 0.1 s |
+| Unit, `internal/repository` | `TestR_REPO_048_AnAnswerCountsForTheScopeItWasAskedIn` | below 0.01 s | none | none measurable |
 | Unit, `internal/virtual` | `TestR_REPO_048_AnAnswerIsNotSharedWithARemoteMemberThatIsNotAsked`, one case of the test of the held names | below 0.01 s | none | none measurable |
 | Integration, area `virtual` | a subtest of `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent`, on its replica: ten batches over the management API | 1.2 s | three npm packages of about 200 bytes, upstreams that count | the `integration` leg 1.2 s |
 

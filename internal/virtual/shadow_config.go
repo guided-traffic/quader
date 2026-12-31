@@ -41,7 +41,9 @@ type shadowQuestion struct {
 	x       Exposure
 	name    string
 	docPath string
-	keys    []repository.ShadowKey
+	// scope is the candidate's (repository.ShadowCandidate.Scope).
+	scope string
+	keys  []repository.ShadowKey
 	// locals are the local members of the virtual repository that hold the name.
 	locals []repository.Repository
 	// answer is 0 while the question is open.
@@ -153,8 +155,7 @@ func (r *Resolver) askStored(asking context.Context, qs []*shadowQuestion) ([]*s
 		}
 		stored++
 		if q.docPath == "" {
-			// Two entries of a batch can hold the virtual repository in two versions, whose settings can name two scopes.
-			pair := q.x.Virtual.Name.String() + "\x00" + strconv.FormatInt(q.x.Virtual.Version, 10) + "\x00" + q.x.Remote.Name.String()
+			pair := q.x.Virtual.Name.String() + "\x00" + q.x.Remote.Name.String() + "\x00" + q.scope
 			t, ok := pairs[pair]
 			if !ok {
 				t = &shadowTask{}
@@ -321,7 +322,8 @@ func (r *Resolver) shadowQuestions(cands []repository.ShadowCandidate) []*shadow
 			}
 			id := rem.Name.String() + "\x00" + cd.Name
 			if path == "" {
-				id += "\x00" + cd.Virtual.Name.String()
+				// Two entries of a batch can hold the virtual repository in two scopes.
+				id += "\x00" + cd.Virtual.Name.String() + "\x00" + cd.Scope
 			}
 			as := cd.StoredAs(rem)
 			if as.Row == nil {
@@ -330,7 +332,7 @@ func (r *Resolver) shadowQuestions(cands []repository.ShadowCandidate) []*shadow
 			}
 			q, ok := at[id]
 			if !ok {
-				q = &shadowQuestion{x: Exposure{Virtual: cd.Virtual}, name: cd.Name, docPath: path}
+				q = &shadowQuestion{x: Exposure{Virtual: cd.Virtual}, name: cd.Name, docPath: path, scope: cd.Scope}
 				switch {
 				case r.o.Documents == nil:
 					q.answer = repository.ShadowUnchecked

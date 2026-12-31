@@ -55,6 +55,9 @@ type ShadowCandidate struct {
 	ClaimedBy []qname.Repo
 	// AsStored are the remote members by ID as they may be asked, whatever the format asks them for (Q-REPO-8370).
 	AsStored map[int64]AskedAs
+	// Scope is the scope a name server answers the name in: the virtual repository's settings of its format, as the change leaves them
+	// (Q-REPO-270).
+	Scope string
 
 	// change is the repository whose change the candidate is due to: the event's change.
 	change qname.Repo
@@ -74,9 +77,12 @@ func (c ShadowCandidate) StoredAs(r Repository) AskedAs { return c.AsStored[r.Nu
 // ShadowKey names one question of the guard: whether the remote member serves the name in the virtual repository. The virtual
 // repository is named by its key, not its id: a create that rolled back to ask runs again under a new id (a sequence is not rolled
 // back), and its answers must still be found. Version is the configuration version of the remote member as the candidate holds it: an
-// answer decides only a candidate whose remote member holds the version the answer was asked under (Q-REPO-8380).
+// answer decides only a candidate whose remote member holds the version the answer was asked under (Q-REPO-8380). Scope is the candidate's:
+// an answer in one scope of the virtual repository decides no name in another. It is no version, because the delete of a member is one more
+// version of the virtual repository, and a batch-delete that refuses one key would ask about the names of the others again.
 type ShadowKey struct {
 	Virtual qname.Repo
+	Scope   string
 	Remote  int64
 	Version int64
 	Name    string
@@ -85,7 +91,7 @@ type ShadowKey struct {
 // Key is the key of the candidate's question to its remote member r, one of Remotes. It is the only place a key is built, so the guard,
 // the look-up of an answer and the findings agree on it.
 func (c ShadowCandidate) Key(r Repository) ShadowKey {
-	return ShadowKey{Virtual: c.Virtual.Name, Remote: r.NumericID(), Version: r.Version, Name: c.Name}
+	return ShadowKey{Virtual: c.Virtual.Name, Scope: c.Scope, Remote: r.NumericID(), Version: r.Version, Name: c.Name}
 }
 
 // ShadowAnswer is the guard's answer to one question.
@@ -604,7 +610,7 @@ func (s *Service) shadowCandidates(ctx context.Context, qs *q.Queries, base *sha
 		if !ok || !info.PinsAndClaims || !info.PackageNames || v.virt == nil || v.Disabled || v.Lifecycle != Active {
 			continue
 		}
-		prev := routedBefore(base, v.rid)
+		prev, scope := routedBefore(base, v.rid), scopeOf(v)
 		for _, l := range v.virt.members {
 			if l.Class != Local || l.takesNoPart() {
 				continue
@@ -622,13 +628,23 @@ func (s *Service) shadowCandidates(ctx context.Context, qs *q.Queries, base *sha
 					continue
 				}
 				if cd, ok := s.candidate(idx, bidx, before, after, v, prev, l, n); ok {
-					cd.change = changeOf(cd, sc.changed, after.nameOf(via[v.rid]))
+					cd.change, cd.Scope = changeOf(cd, sc.changed, after.nameOf(via[v.rid])), scope
 					out = append(out, cd)
 				}
 			}
 		}
 	}
 	return out, nil
+}
+
+// scopeOf are the settings of a virtual repository's format as they are stored, which a name server takes its scope from
+// (ShadowCandidate.Scope).
+func scopeOf(v Repository) string {
+	var doc map[string]json.RawMessage
+	if json.Unmarshal(v.Config, &doc) != nil {
+		return ""
+	}
+	return string(doc[v.Format])
 }
 
 // routedBefore is the virtual repository id as the snapshot before the change holds it, nil where it had no routing then: a create, and

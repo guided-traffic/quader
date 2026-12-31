@@ -504,6 +504,51 @@ func TestR_REPO_048_AnAnswerCountsForTheRemoteAsItWasAsked(t *testing.T) {
 	}
 }
 
+// TestR_REPO_048_AnAnswerCountsForTheScopeItWasAskedIn: a name server answers in the scope of the virtual repository's settings, so what was
+// answered in one scope decides no name in another (Q-REPO-270), while a change of the virtual repository that leaves the scope keeps the
+// answers. The candidates are those of shadowCandidates. Microseconds, no data.
+func TestR_REPO_048_AnAnswerCountsForTheScopeItWasAskedIn(t *testing.T) {
+	asked := func(version int64, config string) []ShadowCandidate {
+		sr := snapshotRows{projects: map[string]string{"": "it"}, rels: map[int64]*virtualRel{
+			rowInner: {members: []relRef{{rowLocal, "team-local"}, {rowRemote, "upstream"}}},
+		}}
+		for _, r := range []q.Repository{
+			{ID: rowLocal, Key: "team-local", Class: string(Local), Config: []byte("{}"), ConfigVersion: 7},
+			{ID: rowRemote, Key: "upstream", Class: string(Remote), Config: []byte("{}"), ConfigVersion: 7},
+			{ID: rowInner, Key: "inner", Class: string(Virtual), Config: []byte(config), ConfigVersion: version},
+		} {
+			r.Format, r.Lifecycle = "npmlike", string(Active)
+			sr.rows = append(sr.rows, r)
+		}
+		s := &Service{cat: npmCatalog()}
+		after, _ := buildSnapshot(sr, s.cat, slog.New(slog.DiscardHandler))
+		cands, err := s.shadowCandidates(t.Context(), q.New(heldNames{names: []string{"left-pad"}}), &shadowBase{}, after,
+			buildClaimIndex(nil, slog.New(slog.DiscardHandler)), shadowScope{changed: []int64{rowInner}})
+		if err != nil || len(cands) != 1 {
+			t.Fatalf("%v %v", cands, err)
+		}
+		return cands
+	}
+	const stable, wider = `{"npmlike":{"suites":["stable"]}}`, `{"npmlike":{"suites":["stable","testing"]}}`
+	first := asked(7, stable)[0]
+	answers := map[ShadowKey]ShadowAnswer{first.Key(first.Remotes[0]): ShadowNotServed}
+	for _, c := range []struct {
+		name    string
+		version int64
+		config  string
+		again   bool
+	}{
+		{"the same scope", 7, stable, false},
+		{"another member list, the same scope", 8, stable, false},
+		{"another setting beside the format's", 8, `{"npmlike":{"suites":["stable"]},"description":"x"}`, false},
+		{"a wider scope", 8, wider, true},
+	} {
+		if again := len(unanswered(asked(c.version, c.config), answers)) > 0; again != c.again {
+			t.Errorf("%s: asked again %v, want %v", c.name, again, c.again)
+		}
+	}
+}
+
 // heldNames is a database whose one query answers the names a repository holds.
 type (
 	heldNames struct {

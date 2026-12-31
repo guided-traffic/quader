@@ -2353,7 +2353,8 @@ sequenceDiagram
 - Another address counts the remote as new: every name a local member serves in front of it is asked about again, whatever decided it
   before, and no confirmation given before covers it, since the address is part of what a value counts for.
   In a batch an answer counts for the remote as it was asked; an entry that changes a remote an earlier entry was asked about asks
-  for itself. A disabled remote takes no part, so its address is stored without a question; the change that enables it asks with the stored
+  for itself. An answer of a `NameServer` counts for the scope of the virtual repository it was asked in: an entry, or a change another
+  request stores meanwhile, that gives the virtual repository another scope is asked about in that one. A disabled remote takes no part, so its address is stored without a question; the change that enables it asks with the stored
   address, and its names are compared at that try or a later one.
 - A change with names that shadow or are unchecked answers `409 shadowing_unconfirmed`, stores nothing, and lists them in
   `shadowed` and `unchecked` (every name, each list sorted), `uncheckedLate`, how many of the unchecked names are late,
@@ -18962,7 +18963,8 @@ until the owner objects. **Built:** `shadowBatch`, `askedAs` and `withCreated` o
 `batchFailure.end` and `BatchDeleteTx` of [batch.go](../../internal/repository/batch.go), `shadowQuestions` of
 [shadow_config.go](../../internal/virtual/shadow_config.go). Tests: `TestR_REPO_014_TheEndOfABatchsRun`,
 `TestR_REPO_048_EachEntryOfABatchSaysHowItsRemoteMemberIsAsked`, `TestR_REPO_048_ARemoteTheWriteCreatedIsUnsaved`,
-`TestR_REPO_048_AnAnswerIsNotSharedWithARemoteMemberThatIsNotAsked`, `TestR_REPO_048_ARunOfABatchKeepsTheQuestionsOfOneAsking` (unit), the subtest of batches in `virtual` (integration).
+`TestR_REPO_048_AnAnswerIsNotSharedWithARemoteMemberThatIsNotAsked`, `TestR_REPO_048_ARunOfABatchKeepsTheQuestionsOfOneAsking`,
+`TestR_REPO_048_AnAnswerCountsForTheScopeItWasAskedIn` (unit), the subtest of batches in `virtual` (integration).
 
 Context: every entry of a batch has a shadowing check of its own (R-REPO-048), and a write runs at most three times, the last time without
 a question. A refused entry fails the batch whatever the others need (R-REPO-014).
@@ -18998,6 +19000,10 @@ flowchart TB
   checked in the last.
 - **Each entry says for itself how a remote member may be asked** (Q-REPO-8370). Where one entry holds it as it is stored and another one
   changes its upstream settings, the answer for the first says nothing about the second, whose names are not checked.
+- **An answer of a `NameServer` counts for one scope** (Q-REPO-270): the settings of its format that the virtual repository has after the
+  entry (Debian's suites, components and architectures, RPM's paths) are part of the question. The version of the virtual repository would
+  be stricter than needed: the delete of a member is a new version of it, so a batch-delete that refuses one key would ask about the names
+  of the others again, and in the last run list them as not checked.
 - **A remote repository the batch creates** is not asked: no settings of it are stored. Its names are not checked from the first run on, and
   the refusal says to create it first. The confirmation holds names and not IDs, so it covers them when the batch is sent again.
 - **A check that needs the lock of virtual membership** (Q-REPO-166360) runs the batch again under it, also behind a refused entry: the
