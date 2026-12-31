@@ -12748,3 +12748,14 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Renders | the state `blocked-unchecked` of `package-version-signatures` | about 1 s for each size and scheme | one answer changed in the browser | 1 s for each size and scheme in one part of `ui-layout` |
 
 With 25 formats the same: the component is one for every format.
+
+## 793. What the bound of a private Sigstore's trusted root adds (SRF-ANCHORSIZEFORM-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/anchors` | a root of 512 KiB and one of a byte more in `TestR_SIG_015_SigstoreAnchor`, the second also as a stored one | under 0.01 s each | documents of 512 KiB, the size is what is tested | none measurable |
+| Unit, `internal/signatures/anchors` | `TestR_SIG_015_NoNULInTheMaterial`: six materials | 0.01 s | literals | none measurable |
+
+With 25 formats the same: a trust anchor knows no format.

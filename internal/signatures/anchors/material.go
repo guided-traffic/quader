@@ -1,16 +1,20 @@
 package anchors
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
-// The bounds of the material (R-SIG-015).
+// The bounds of the material (R-SIG-015). The trusted root's bound is the save's alone and half of what the row's check holds, because
+// PostgreSQL's text of a jsonb has a blank after every colon and comma (Q-SIG-66880); stored material is read in that text.
 const (
 	maxCABytes          = 64 << 10
 	maxCACertificates   = 16
@@ -18,7 +22,7 @@ const (
 	maxOpenPGPCerts     = 32
 	maxPublicKeys       = 32
 	maxPublicKeyPEM     = 16 << 10
-	maxTrustedRootBytes = 1 << 20
+	maxTrustedRootBytes = 512 << 10
 	maxPatternLength    = 512
 	maxIdentityLength   = 1024
 	maxSANPatterns      = 16
@@ -45,7 +49,14 @@ type checking struct {
 }
 
 func validate(kind string, m Material, now time.Time) (*Parsed, error) {
-	return check(kind, m, checking{now: now, atSave: true})
+	p, err := check(kind, m, checking{now: now, atSave: true})
+	if err != nil {
+		return nil, err
+	}
+	if err := refuseNUL(m); err != nil {
+		return nil, err
+	}
+	return p, nil
 }
 
 func parse(kind string, m Material) (*Parsed, error) {
@@ -142,6 +153,35 @@ func scanSecrets(m Material) error {
 		}
 	}
 	return nil
+}
+
+// refuseNUL refuses a text that holds the character U+0000, which a jsonb column does not take.
+func refuseNUL(m Material) error {
+	for _, f := range fields(m) {
+		if strings.ContainsRune(f.text, 0) {
+			return refuse(f.pointer, errs.ReasonPlainText, "the text holds the character U+0000")
+		}
+	}
+	if m.Sigstore != nil && jsonHoldsNUL(m.Sigstore.TrustedRoot) {
+		return refuse("/sigstore/trustedRoot", errs.ReasonPlainText, "a text of the trusted root holds the character U+0000")
+	}
+	return nil
+}
+
+// jsonHoldsNUL reports whether a string of a JSON document that parsed holds U+0000, which JSON writes as an escape only.
+func jsonHoldsNUL(doc json.RawMessage) bool {
+	if !bytes.Contains(doc, []byte(`\u0000`)) {
+		return false
+	}
+	for dec := json.NewDecoder(bytes.NewReader(doc)); ; {
+		tok, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		if s, ok := tok.(string); ok && strings.ContainsRune(s, 0) {
+			return true
+		}
+	}
 }
 
 // refuse is a refusal of the code invalid_value with its reason and the detail in plain words.

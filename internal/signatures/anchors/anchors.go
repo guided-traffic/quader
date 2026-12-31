@@ -106,7 +106,7 @@ type SigstoreMaterial struct {
 	IdentityPattern string `json:"identityPattern,omitempty"`
 	// TrustRoot is TrustRootPublic (the public root in use, R-SIG-017) or TrustRootOwn (TrustedRoot holds a private Sigstore's root).
 	TrustRoot string `json:"trustRoot"`
-	// TrustedRoot is a trusted_root.json of the private Sigstore, at most 1 MiB, when TrustRoot is TrustRootOwn.
+	// TrustedRoot is a trusted_root.json of the private Sigstore, at most 512 KiB, when TrustRoot is TrustRootOwn.
 	TrustedRoot json.RawMessage `json:"trustedRoot,omitempty"`
 }
 

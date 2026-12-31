@@ -55942,7 +55942,7 @@ components:
         trustedRoot:
           type: object
           additionalProperties: true
-          description: A private Sigstore's `trusted_root.json` when `trustRoot` is `own`, at most 1 MiB.
+          description: A private Sigstore's `trusted_root.json` when `trustRoot` is `own`, at most 512 KiB.
     SignatureFingerprint:
       type: object
       additionalProperties: false

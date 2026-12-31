@@ -541,20 +541,14 @@ func TestR_SIG_015_EveryStoredMaterialFitsAJournalEntry(t *testing.T) {
 		t.Errorf("its entry has %d bytes, the journal takes %d", len(entry), audit.MaxDocument)
 	}
 
-	// A trusted root within its own bound, in material within the bound of a request.
+	// A trusted root within its own bound (Q-SIG-66880) whose entry is larger, because JSON writes each "<" of it with six characters.
 	s := newSamples(t)
-	padded := func(n int) json.RawMessage {
-		var m map[string]any
-		if err := json.Unmarshal(s.root, &m); err != nil {
-			t.Fatal(err)
-		}
-		m["certificateAuthorities"].([]any)[0].(map[string]any)["uri"] = strings.Repeat("0", n)
-		return s.sigstore(ownRoot(mustRaw(t, m)))
+	var m map[string]any
+	if err := json.Unmarshal(s.root, &m); err != nil {
+		t.Fatal(err)
 	}
-	big := padded(maxMaterial - len(padded(0)))
-	if len(big) != maxMaterial {
-		t.Fatalf("the material has %d bytes", len(big))
-	}
+	m["certificateAuthorities"].([]any)[0].(map[string]any)["uri"] = strings.Repeat("<", audit.MaxDocument/6)
+	big := json.RawMessage(strings.ReplaceAll(string(s.sigstore(ownRoot(mustRaw(t, m)))), `\u003c`, "<"))
 	st := New(Options{})
 	_, err := st.CreateAnchor(t.Context(), audit.Actor{}, signatures.AnchorInput{
 		Scope: anchors.ScopeInstallation, Key: "k", Title: "K", Kind: anchors.KindSigstore, Material: big,

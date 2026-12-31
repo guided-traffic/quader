@@ -25,7 +25,7 @@ func checkSigstore(m *SigstoreMaterial, c checking) (*Parsed, error) {
 	if out.Pattern, err = sigstoreIdentity(m); err != nil {
 		return nil, err
 	}
-	if err := sigstoreTrustRoot(m); err != nil {
+	if err := sigstoreTrustRoot(m, c); err != nil {
 		return nil, err
 	}
 	issuer := m.Issuer
@@ -84,9 +84,10 @@ func sigstoreIdentity(m *SigstoreMaterial) (*regexp.Regexp, error) {
 	return re, nil
 }
 
-// sigstoreTrustRoot checks the trust root: public without a document, or own with a trusted_root.json of at most 1 MiB that sigstore-go
-// reads and that holds at least one certificate authority and at least one transparency log or timestamp authority.
-func sigstoreTrustRoot(m *SigstoreMaterial) error {
+// sigstoreTrustRoot checks the trust root: public without a document, or own with a trusted_root.json that sigstore-go reads and that holds
+// at least one certificate authority and at least one transparency log or timestamp authority. At save the document has at most 512 KiB; a
+// stored one is bounded by its row, whose text of it is longer.
+func sigstoreTrustRoot(m *SigstoreMaterial, c checking) error {
 	const ptr = "/sigstore/trustedRoot"
 	switch m.TrustRoot {
 	case TrustRootPublic:
@@ -101,7 +102,7 @@ func sigstoreTrustRoot(m *SigstoreMaterial) error {
 	if len(m.TrustedRoot) == 0 {
 		return refuseField(errs.Required(ptr, "the trust root own needs a private Sigstore's trusted_root.json"))
 	}
-	if len(m.TrustedRoot) > maxTrustedRootBytes {
+	if c.atSave && len(m.TrustedRoot) > maxTrustedRootBytes {
 		return refuseField(errs.AtMost(ptr, maxTrustedRootBytes, errs.UnitBytes))
 	}
 	tr, err := root.NewTrustedRootFromJSON(m.TrustedRoot)

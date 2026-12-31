@@ -818,7 +818,7 @@ signatures:
         issuer: https://gitlab.example.com
         identityPattern: "^https://gitlab.example.com/platform/.+//\\.gitlab-ci\\.yml@refs/heads/main$"   # or identity: an exact value
         trustRoot: own                # public: the shipped public Sigstore root (when no trusted root is given) | own: a private Sigstore's
-        trustedRootFrom:              # or trustedRoot: inline trusted_root.json, at most 1 MiB
+        trustedRootFrom:              # or trustedRoot: inline trusted_root.json, at most 512 KiB
           configMapKeyRef: {name: own-sigstore-root, key: trusted_root.json}
 ```
 

@@ -4040,7 +4040,7 @@
                   "trustedRoot": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "A trusted_root.json of the private Sigstore, at most 1 MiB"
+                    "description": "A trusted_root.json of the private Sigstore, at most 512 KiB"
                   },
                   "trustedRootFrom": {
                     "type": "object",

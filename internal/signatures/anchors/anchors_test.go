@@ -1,12 +1,14 @@
 package anchors
 
 import (
+	"bytes"
 	"crypto/elliptic"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -295,6 +297,10 @@ func TestR_SIG_015_SigstoreAnchor(t *testing.T) {
 		b, _ := json.Marshal(d)
 		return b
 	}
+	// The root filled with blanks to n bytes (Q-SIG-66880).
+	sized := func(n int) json.RawMessage {
+		return slices.Concat(own[:len(own)-1], bytes.Repeat([]byte(" "), n-len(own)), []byte("}"))
+	}
 	gitlab := "https://gitlab.example.com"
 	for _, tc := range []struct {
 		name    string
@@ -338,14 +344,10 @@ func TestR_SIG_015_SigstoreAnchor(t *testing.T) {
 			Issuer: gitlab, Identity: "a", TrustRoot: TrustRootOwn,
 			TrustedRoot: without("tlogs"),
 		}, "/sigstore/trustedRoot"},
-		{
-			"an own root above 1 MiB",
-			SigstoreMaterial{
-				Issuer: gitlab, Identity: "a", TrustRoot: TrustRootOwn,
-				TrustedRoot: append(append(json.RawMessage{}, own[:len(own)-1]...), []byte(strings.Repeat(" ", maxTrustedRootBytes)+"}")...),
-			},
-			"/sigstore/trustedRoot",
-		},
+		{"an own root of 512 KiB", SigstoreMaterial{Issuer: gitlab, Identity: "a", TrustRoot: TrustRootOwn, TrustedRoot: sized(512 << 10)}, ""},
+		{"an own root above 512 KiB", SigstoreMaterial{
+			Issuer: gitlab, Identity: "a", TrustRoot: TrustRootOwn, TrustedRoot: sized(512<<10 + 1),
+		}, "/sigstore/trustedRoot"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := tc.m
@@ -361,6 +363,11 @@ func TestR_SIG_015_SigstoreAnchor(t *testing.T) {
 				t.Fatalf("parsed %+v, %+v", p.Sigstore, p.Describes)
 			}
 		})
+	}
+	// A stored root is read as its row holds it, whose text is longer than what the save measured (Q-SIG-66880).
+	stored := Material{Sigstore: &SigstoreMaterial{Issuer: gitlab, Identity: "a", TrustRoot: TrustRootOwn, TrustedRoot: sized(512<<10 + 1)}}
+	if p, err := Parse(KindSigstore, stored); err != nil || p.Sigstore.TrustedRoot == nil {
+		t.Fatalf("a stored root above the bound of the save: %v", err)
 	}
 	p, err := Parse(KindSigstore, Material{Sigstore: &SigstoreMaterial{IdentityPattern: `.*`, TrustRoot: TrustRootPublic}})
 	if err != nil || p.Sigstore.Pattern == nil || !p.Sigstore.Pattern.MatchString("anyone") || p.Sigstore.TrustedRoot != nil {
@@ -432,5 +439,48 @@ func TestR_SIG_015_PacketFraming(t *testing.T) {
 	}
 	if _, _, _, err := nextPacket([]byte{0xc0 | tagPublicKey, 10, 4}); err == nil {
 		t.Fatal("a truncated packet is read")
+	}
+}
+
+// TestR_SIG_015_NoNULInTheMaterial: a text of the material that holds the character U+0000, which a jsonb column does not take, is refused
+// at its field on save, also inside the document of an own trust root; the six characters of an escaped backslash and "u0000" are none.
+// Unit, milliseconds.
+func TestR_SIG_015_NoNULInTheMaterial(t *testing.T) {
+	own := string(tuftest.TrustedRoot(t, "Example"))
+	root := func(name string) json.RawMessage {
+		return json.RawMessage(strings.ReplaceAll(own, `"Example"`, name))
+	}
+	sig := func(m SigstoreMaterial) Material {
+		m.Issuer = "https://gitlab.example.com"
+		return Material{Sigstore: &m}
+	}
+	for _, tc := range []struct {
+		name, kind string
+		m          Material
+		pointer    string
+	}{
+		{"an identity", KindSigstore, sig(SigstoreMaterial{Identity: "a\x00", TrustRoot: TrustRootPublic}), "/sigstore/identity"},
+		{"a pattern", KindSigstore, sig(SigstoreMaterial{IdentityPattern: "a\x00", TrustRoot: TrustRootPublic}), "/sigstore/identityPattern"},
+		{"a string of an own root", KindSigstore, sig(SigstoreMaterial{
+			Identity: "a", TrustRoot: TrustRootOwn, TrustedRoot: root(`"Ex\u0000ample"`),
+		}), "/sigstore/trustedRoot"},
+		{"an escaped backslash in an own root", KindSigstore, sig(SigstoreMaterial{
+			Identity: "a", TrustRoot: TrustRootOwn, TrustedRoot: root(`"Ex\\u0000ample"`),
+		}), ""},
+		{"a subject", KindCA, Material{CA: &CAMaterial{
+			Certificates: cert(t, certOpts{ca: true}), Subject: map[string]string{"O": "a\x00"},
+		}}, "/ca/subject/O"},
+		{"an alternative name", KindCA, Material{CA: &CAMaterial{
+			Certificates: cert(t, certOpts{ca: true}), SubjectAltNames: []string{"a", "a\x00"},
+		}}, "/ca/subjectAltNames/1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := Validate(tc.kind, tc.m, now)
+			if tc.pointer != "" {
+				wantInvalid(t, err, refused, tc.pointer)
+			} else if err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }

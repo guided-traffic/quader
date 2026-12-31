@@ -948,13 +948,14 @@ CREATE TABLE signature_anchors (
 | **CA certificate** (`ca`) | 1 to 16 PEM certificates; a detail `use`: `codeSigning` (default) or `timestamping`; an optional subject restriction: attributes of the leaf's subject that must match exactly (`O`, `OU`, `CN`, `C`) and patterns of its alternative names | each parses, is a CA certificate or a pinned end-entity certificate (a certificate that is the signer itself), uses RSA of 2048 bits or more, ECDSA P-256 to P-521 or Ed25519 (a shorter RSA key answers `weak_key`), and is not expired at save; a `timestamping` anchor's leaf or CA allows `timeStamping`; at most 64 KiB |
 | **OpenPGP key** (`openpgp`) | 1 to 32 armored public certificates | each parses, holds no secret key material, has a signing key or subkey, uses RSA of 2048 bits or more, ECDSA, EdDSA or X25519/Ed25519, and is neither revoked nor expired at save (the rules of `deb.upstreamKeys`, [formats/debian.md](formats/debian.md) R-DEB-020; a key too weak to trust answers `weak_key`); at most 256 KiB |
 | **Public key** (`public-key`) | 1 to 32 PEM public keys ([Q-SIG-513](#q-sig-513--a-public-key-anchor-holds-up-to-32-keys)), each with an optional `keyid` (npm's `SHA256:<base64>`) and `expires` | each parses as ECDSA P-256 to P-521, RSA of 2048 bits or more (a shorter one answers `weak_key`), or Ed25519 |
-| **Sigstore identity** (`sigstore`) | the OIDC issuer (exact, `https://…`), the identity as an exact value or a pattern (RE2, anchored, at most 512 characters), and the trust root: `public` (the shipped public root, R-SIG-017) or a `trusted_root.json` of the private Sigstore ([Q-SIG-27](#q-sig-27--a-sigstore-identity-carries-its-trust-root)) | the issuer is an HTTPS URL; the pattern compiles; an own trust root parses as Sigstore's trusted root (sigstore-go `root.NewTrustedRootFromJSON`), holds at least one certificate authority and one log or timestamp authority, whose every log's ID is the one its key makes (the SHA-256 of the key's SubjectPublicKeyInfo, RFC 6962; for an Ed25519 log of signed notes the C2SP note key ID over its host), names no timestamp authority of the public root under another chain (below), and is at most 1 MiB |
+| **Sigstore identity** (`sigstore`) | the OIDC issuer (exact, `https://…`), the identity as an exact value or a pattern (RE2, anchored, at most 512 characters), and the trust root: `public` (the shipped public root, R-SIG-017) or a `trusted_root.json` of the private Sigstore ([Q-SIG-27](#q-sig-27--a-sigstore-identity-carries-its-trust-root)) | the issuer is an HTTPS URL; the pattern compiles; an own trust root parses as Sigstore's trusted root (sigstore-go `root.NewTrustedRootFromJSON`), holds at least one certificate authority and one log or timestamp authority, whose every log's ID is the one its key makes (the SHA-256 of the key's SubjectPublicKeyInfo, RFC 6962; for an Ed25519 log of signed notes the C2SP note key ID over its host), names no timestamp authority of the public root under another chain (below), and is at most 512 KiB ([Q-SIG-66880](#q-sig-66880--a-private-sigstores-trusted-root-has-at-most-512-kib)) |
 
 - **What every anchor shows:** its title, its kind, its scope, the fingerprints of its material, the expiry of its certificates and keys,
   whether it is switched on, and the number of signatures it knows (read from `signature_trust.anchor_ids`): in the installation's scope,
   for a project's anchor in its project's.
 - An anchor's material is public data: no secret is accepted (a PEM block of a private key, an OpenPGP secret key answer 422
-  `secret_material`).
+  `secret_material`), and no text with the character U+0000, which a `jsonb` column does not take (422 `plain_text` at its member, inside an
+  own trust root's document too).
 - **An anchor's change always fits its journal entry** (R-SIG-039): a create and a changed material are refused at the kind's member with
   422 `out_of_range` when the entry of such an anchor would pass the 1 MiB an entry holds (`audit.MaxDocument`); a declaration of the Helm
   values stops `quader migrate` with the anchor's key, the member and the same reason. So every stored anchor can be switched off and
@@ -10134,6 +10135,22 @@ Sigstore anchor by its issuer.
 | How a project's list names a Sigstore anchor | (a) The reduced form carries the identity, never `trustedRoot` (chosen); (b) the browser recognises the server's word for "any issuer" | (a): the fingerprint's subject already tells the issuer and the identity to the same reader; (b) would read a sentence as data (R-UI-214) |
 
 **Applied in the spec:** R-SIG-035, R-SIG-037.
+
+### Q-SIG-66880 · A private Sigstore's trusted root has at most 512 KiB
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-ANCHORSIZEFORM-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: the save counts the bytes of the JSON it is given, the row's check those of PostgreSQL's text of the `jsonb`, which has a blank after
+every colon and comma. With one number for both, a document a little under it passes the save and not the row.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The save's bound is 512 KiB, half of the row's 1 MiB (chosen) | The blanks add at most half of a document, so every root the save takes fits; no migration; the refusal names the field and the bound | A root above 512 KiB is refused; the public Sigstore's in the release has 7 KB |
+| (b) The row's check rises to 2 MiB | Roots up to 1 MiB stay possible | Every replica parses every anchor; a document of a megabyte serves nobody |
+
+**Choice:** (a). The bound is checked when an anchor is saved. A stored root is read as the row holds it and is bounded by the row.
+**Applied in the spec:** R-SIG-015.
 
 ### Q-SIG-8750 · A Sigstore signature is verified with the hash its signer used
 

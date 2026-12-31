@@ -27874,7 +27874,7 @@ export interface components {
             identityPattern?: string;
             /** @enum {string} */
             trustRoot: "public" | "own";
-            /** @description A private Sigstore's `trusted_root.json` when `trustRoot` is `own`, at most 1 MiB. */
+            /** @description A private Sigstore's `trusted_root.json` when `trustRoot` is `own`, at most 512 KiB. */
             trustedRoot?: {
                 [key: string]: unknown;
             };
