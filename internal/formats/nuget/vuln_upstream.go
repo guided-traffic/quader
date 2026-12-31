@@ -537,8 +537,14 @@ func vulnRange(text string) func(version.Version) bool {
 	if r, err := version.ParseRange(text); err == nil {
 		return r.Satisfies
 	}
-	all := strings.Join(strings.Fields(text), "") == "(,)"
+	all := everyVersion(text)
 	return func(version.Version) bool { return all }
+}
+
+// everyVersion reports whether the text is the interval without a bound, "(, )", with which NuGet's documents write every version and
+// which version.ParseRange refuses, as no .nuspec declares it. The white space in it is bounded as a range is.
+func everyVersion(text string) bool {
+	return len(text) <= version.MaxRangeLength && strings.Join(strings.Fields(text), "") == "(,)"
 }
 
 // findVuln finds the page served under the name; its via is nil when there is none.

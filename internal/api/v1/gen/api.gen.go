@@ -2595,6 +2595,7 @@ const (
 	CopyCodeNpmVersionUnpublished     CopyCode = "npm_version_unpublished"
 	CopyCodeNugetInvalidId            CopyCode = "nuget_invalid_id"
 	CopyCodeNugetInvalidPackage       CopyCode = "nuget_invalid_package"
+	CopyCodeNugetInvalidVersionRange  CopyCode = "nuget_invalid_version_range"
 	CopyCodeNugetSymbolPackageExists  CopyCode = "nuget_symbol_package_exists"
 	CopyCodeNugetVersionDeleted       CopyCode = "nuget_version_deleted"
 	CopyCodeNugetVersionExists        CopyCode = "nuget_version_exists"
@@ -2739,6 +2740,8 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeNugetInvalidId:
 		return true
 	case CopyCodeNugetInvalidPackage:
+		return true
+	case CopyCodeNugetInvalidVersionRange:
 		return true
 	case CopyCodeNugetSymbolPackageExists:
 		return true

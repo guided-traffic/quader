@@ -570,8 +570,9 @@ size, spool, one-pass SHA-256, SHA-1, MD5 and SHA-512, commit). That covers prot
 - **A copy is a push of the same package.** Built (package M8-3): `OnItemsCopied` of
   [copy.go](../../../internal/formats/nuget/copy.go) stores a version copied into a local repository (R-STOR-019, R-STOR-119) from the
   source's rows, in the copy's transaction; the platform links its `.nupkg`, `.nuspec`, `.snupkg` and extracted PDBs to the same blobs.
-  Sources are local repositories and remote caches; the target applies the local ID rule of R-NUGET-003 and the rule of a framework (step 4). A remote's version has no
-  `.nuspec` linked to it: once the copy committed, its request stores the `.nuspec` of its first four such versions out of the copied
+  Sources are local repositories and remote caches; the target applies the local ID rule of R-NUGET-003 and, as step 4 does, the rule
+  of a framework and those of the ID and the version range of every dependency. The interval without a bound (`(, )`), as a registration
+  writes a dependency without a range, counts as no range. A remote's version has no `.nuspec` linked to it: once the copy committed, its request stores the `.nuspec` of its first four such versions out of the copied
   `.nupkg`, and the queued job `nuget-nuspec-extract` stores the rest
   ([Q-NUGET-193](#q-nuget-193--a-version-copied-without-its-nuspec-gets-it-from-its-package-in-the-copys-request-or-by-a-job)).
 
@@ -8898,8 +8899,8 @@ named by the assembly at its own path. No Windows PDB was among them. Tests:
 ### Q-NUGET-930 · A dependency group's framework that holds a separator is refused at the push
 
 Status: **Decided by the development agent on 2026-12-25** (package SRL-NUGETDEPS-1, SR-243) — selected from the options below; it stands
-until the owner objects. **Built:** `checkFramework` of [publish.go](../../../internal/formats/nuget/publish.go), called by `readLocal` and
-by the copier ([copy.go](../../../internal/formats/nuget/copy.go)). R-NUGET-005, R-NUGET-041.
+until the owner objects. **Built:** `checkFramework` of [publish.go](../../../internal/formats/nuget/publish.go), called through
+`checkDependencies` by `readLocal` and by the copier ([copy.go](../../../internal/formats/nuget/copy.go)). R-NUGET-005, R-NUGET-041.
 
 Context: a v2 entry's `Dependencies` joins `<id>:<range>:<framework>` with `|`. The ID and the range were checked at the push, the
 framework was not, so a framework with separators in it told a v2 client of dependencies the registration and the package page do not show.
@@ -8911,7 +8912,7 @@ framework was not, so a framework with separators in it told a v2 client of depe
 
 **Choice:** (a). A framework tools write (`net8.0-windows7.0`, `.NETFramework,Version=v4.8`, `portable-net45+win8`) holds none of these
 characters. A push, an upload and a reindex read a package with `readLocal`; a copy out of a remote's cache does not read it again, so the
-copier checks the stored frameworks; the API's list of a copy's codes and the copy dialog name this refusal and that of a legacy ID. A
+copier checks the stored dependency groups; the API's list of a copy's codes and the copy dialog name this refusal and that of a legacy ID. A
 remote's upstream writes its whole answer and gains nothing. Tests:
 `TestR_NUGET_005_PackagesThatBreakTheRulesAre400`, `TestR_NUGET_005_TheFrameworksToolsWriteAreAccepted`,
 `TestR_NUGET_005_ACopyOfARemotesVersionIsHeldToTheFrameworkRuleOfAPush` (unit), and a step of

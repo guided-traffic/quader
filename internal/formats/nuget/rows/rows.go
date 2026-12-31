@@ -169,11 +169,11 @@ type FirstSymbols struct {
 }
 
 // CopySource is what a copy decides on of the source's version (storage.md R-STOR-019, R-NUGET-005): the ID and the version as its
-// .nuspec declares them, the frameworks its dependency groups name, and the SHA-512 of its .nupkg, which a reserved number of the
-// target compares (R-NUGET-006).
+// .nuspec declares them, its dependency groups, and the SHA-512 of its .nupkg, which a reserved number of the target compares
+// (R-NUGET-006).
 type CopySource struct {
 	DeclaredID, OriginalVersion string
-	Frameworks                  []string
+	DependencyGroups            []DependencyGroup
 	SHA512                      []byte
 }
 

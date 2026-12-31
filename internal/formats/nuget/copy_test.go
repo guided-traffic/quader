@@ -3,6 +3,8 @@ package nuget
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -12,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
+	"github.com/guided-traffic/quader/internal/formats/nuget/version"
 )
 
 // seedCopy is the version kit check 31 copies (R-STOR-019): Acme.Widgets 1.0.0 pushed with its symbol package, so that the copy takes
@@ -297,5 +300,53 @@ func TestR_NUGET_005_ACopyOfARemotesVersionIsHeldToTheFrameworkRuleOfAPush(t *te
 	c.src.st.SetMetadata(1, "acme.widgets", "1.0.0", []byte(`{"dependencyGroups":[{"targetFramework":"net8.0"},{"targetFramework":"net9.0|Other::net9.0"}]}`))
 	if got := codeOfErr(c.copy(t, "acme.widgets", "1.0.0")); got != errs.CodeNuGetInvalidPackage {
 		t.Errorf("OnItemsCopied answered the code %q, want %q", got, errs.CodeNuGetInvalidPackage)
+	}
+}
+
+// TestR_NUGET_005_ACopyHoldsADependencyToTheRulesOfAPush: a dependency whose ID or version range a push refuses is refused by the copy of
+// the version with the push's own code and text; one without a range passes both, also where a remote's registration writes it as the
+// interval without a bound. Milliseconds, the in-memory host, packages of bytes.
+func TestR_NUGET_005_ACopyHoldsADependencyToTheRulesOfAPush(t *testing.T) {
+	for name, c := range map[string]struct {
+		id, rng string
+		// kept is the range as the source's row holds it, where it is not the .nuspec's.
+		kept, code string
+	}{
+		"an ID with two dots":             {id: "Other..Id", rng: "1.0.0", code: errs.CodeNuGetInvalidID},
+		"a range of two numbers":          {id: "Other", rng: "(1.0)", code: errs.CodeNuGetInvalidVersionRange},
+		"no range":                        {id: "Other"},
+		"no range, as a registration has": {id: "Other", kept: "(, )"},
+		"an interval longer than a range": {id: "Other", rng: "(" + strings.Repeat(" ", version.MaxRangeLength) + ",)", code: errs.CodeNuGetInvalidVersionRange},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newCopyPair(t)
+			pushed := p.dst.push(t, buildNupkg(t, "Acme.Pushed", "1.0.0", withDep(c.id, c.rng)))
+			p.src.mustPush(t, "Acme.Widgets", "1.0.0")
+			kept := c.rng
+			if c.kept != "" {
+				kept = c.kept
+			}
+			md, err := json.Marshal(rows.Metadata{DependencyGroups: []rows.DependencyGroup{
+				{TargetFramework: "net8.0", Dependencies: []rows.Dependency{{ID: "Fine", Version: "[1.0.0, )"}, {ID: c.id, Version: kept}}},
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			p.src.st.SetMetadata(1, "acme.widgets", "1.0.0", md)
+			err = p.copy(t, "acme.widgets", "1.0.0")
+			if c.code == "" {
+				if pushed.Code != http.StatusCreated || err != nil {
+					t.Fatalf("the push answered %d (%s), the copy %v; both take it", pushed.Code, pushed.Body.String(), err)
+				}
+				return
+			}
+			var refused *errs.Error
+			if !errors.As(err, &refused) || refused.Code != c.code || code(t, pushed) != c.code {
+				t.Fatalf("the copy: %v, the push: %d %s; want %s of both", err, pushed.Code, pushed.Body.String(), c.code)
+			}
+			if said := refused.Code + ": " + refused.Detail; !strings.HasSuffix(strings.TrimSpace(pushed.Body.String()), said) {
+				t.Errorf("the copy says %q, the push %q", said, pushed.Body.String())
+			}
+		})
 	}
 }

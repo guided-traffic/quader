@@ -516,11 +516,9 @@ func (s *Store) CopySource(_ context.Context, _ formats.Tx, versionID int64) (ro
 	if err := json.Unmarshal(rec.in.Metadata, &md); err != nil {
 		return rows.CopySource{}, false, err
 	}
-	src := rows.CopySource{DeclaredID: rec.in.DeclaredID, OriginalVersion: rec.in.OriginalVersion, SHA512: rec.in.SHA512}
-	for _, g := range md.DependencyGroups {
-		src.Frameworks = append(src.Frameworks, g.TargetFramework)
-	}
-	return src, true, nil
+	return rows.CopySource{
+		DeclaredID: rec.in.DeclaredID, OriginalVersion: rec.in.OriginalVersion, DependencyGroups: md.DependencyGroups, SHA512: rec.in.SHA512,
+	}, true, nil
 }
 
 // CopyVersion stores a copied version: the source's row with the target's ids, its listing, origin copy, and its symbol rows.

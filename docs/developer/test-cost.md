@@ -11507,3 +11507,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/files` | `TestR_STOR_019_AKeptFileOfAVersionIsCounted` (three things that keep a file, three ways each), `TestR_STOR_019_AVersionPlannedAgainIsAskedAgain` | under 0.01 s | none, two rows in memory | none measurable |
 
 With 25 formats the same: what is kept is the repository's question, not a format's.
+
+## 679. What a copy that checks a NuGet package's dependencies adds (SRF-NUGETCOPYCHECK-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/nuget` | `TestR_NUGET_005_ACopyHoldsADependencyToTheRulesOfAPush`, four packages pushed and copied | 0.01 s | packages of some hundred bytes | none measurable |
+| Unit, `internal/api/v1` | one code more in `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList` | none | none | nothing |
+
+No integration case: `TestR_STOR_019_ANuGetVersionIsCopiedAndMovedAsAPushDecides` runs the query. With 25 formats the same: the rule is NuGet's.

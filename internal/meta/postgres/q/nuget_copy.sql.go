@@ -14,8 +14,7 @@ import (
 const nuGetCopySource = `-- name: NuGetCopySource :many
 
 SELECT nv.declared_id, nv.original_version, b.sha512,
-       ARRAY(SELECT g ->> 'targetFramework' FROM jsonb_array_elements(nv.metadata -> 'dependencyGroups') g
-              WHERE g ? 'targetFramework')::text[] AS frameworks
+       COALESCE(nv.metadata -> 'dependencyGroups', '[]')::text AS dependency_groups
   FROM nuget_version nv
   JOIN package_versions pv ON pv.id = nv.version_id AND pv.trashed_at IS NULL
   JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
@@ -24,17 +23,17 @@ SELECT nv.declared_id, nv.original_version, b.sha512,
 `
 
 type NuGetCopySourceRow struct {
-	DeclaredID      string
-	OriginalVersion string
-	Sha512          []byte
-	Frameworks      []string
+	DeclaredID       string
+	OriginalVersion  string
+	Sha512           []byte
+	DependencyGroups string
 }
 
 // The statements of a copy into a local NuGet repository (internal/formatdata/nuget; storage.md R-STOR-019, formats/nuget.md
 // R-NUGET-005, R-NUGET-020, R-NUGET-021): the target's rows are the source's, written in the copy's transaction.
-// What a copy decides on of a source's live version: the ID and the version as its .nuspec declares them, the frameworks its
-// dependency groups name and the SHA-512 of its .nupkg (the lead item's blob). No row: the source keeps no NuGet row of the version,
-// or it is in the trash.
+// What a copy decides on of a source's live version: the ID and the version as its .nuspec declares them, its
+// dependency groups as JSON and the SHA-512 of its .nupkg (the lead item's blob). No row: the source keeps no NuGet row of the
+// version, or it is in the trash.
 func (q *Queries) NuGetCopySource(ctx context.Context, versionID int64) ([]NuGetCopySourceRow, error) {
 	rows, err := q.db.Query(ctx, nuGetCopySource, versionID)
 	if err != nil {
@@ -48,7 +47,7 @@ func (q *Queries) NuGetCopySource(ctx context.Context, versionID int64) ([]NuGet
 			&i.DeclaredID,
 			&i.OriginalVersion,
 			&i.Sha512,
-			&i.Frameworks,
+			&i.DependencyGroups,
 		); err != nil {
 			return nil, err
 		}

@@ -2,6 +2,7 @@ package nuget
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -17,8 +18,8 @@ var _ formats.ItemsCopier = (*Format)(nil)
 // items to the source's blobs: the .nupkg, the .nuspec, the symbol package and the PDBs its indexing extracted. The copier writes the
 // target's rows from the source's and decides what a push decides, whatever the request's overwrite says:
 //
-//   - the ID by the rule of a local repository (R-NUGET-003), which a remote's legacy ID may break, and the framework of every
-//     dependency group (checkFramework), which a remote keeps as its upstream wrote it;
+//   - the ID by the rule of a local repository (R-NUGET-003), which a remote's legacy ID may break, and the framework, the IDs and the
+//     version ranges of every dependency group (checkDependencies), which a remote keeps as its upstream wrote them;
 //   - a version the target holds with the same .nupkg is the same copy again: it gains the files it lacked (a symbol package with
 //     its keys) and nothing else; one it holds with other bytes is refused (nuget_version_exists), and so is a symbol package of other
 //     bytes (nuget_symbol_package_exists);
@@ -56,10 +57,8 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	if err := id.ValidateLocal(src.DeclaredID); err != nil {
 		return err
 	}
-	for _, fw := range src.Frameworks {
-		if err := checkFramework(fw); err != nil {
-			return err
-		}
+	if err := checkDependencies(asDeclared(src.DependencyGroups)); err != nil {
+		return err
 	}
 	n := number{declaredID: src.DeclaredID, lowerID: e.TargetPackage, lowerVersion: e.TargetVersion}
 	// The package row lock first, as a push takes it: the version and tombstone checks read after it (R-NUGET-006).
@@ -81,6 +80,21 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 		return err
 	}
 	return f.storeCopied(ctx, tx, st, e, copiedVersion{n: n, pkg: pkg, first: len(live) == 0, reserved: reserved, lead: lead, others: others, sha512: src.SHA512})
+}
+
+// asDeclared are a source's dependency groups with their ranges as a .nuspec declares them: a registration, which a remote's row is read
+// from, writes a dependency without a range as the interval without a bound.
+func asDeclared(groups []rows.DependencyGroup) []rows.DependencyGroup {
+	out := make([]rows.DependencyGroup, len(groups))
+	for i, g := range groups {
+		out[i] = rows.DependencyGroup{TargetFramework: g.TargetFramework, Dependencies: slices.Clone(g.Dependencies)}
+		for j, d := range g.Dependencies {
+			if everyVersion(d.Version) {
+				out[i].Dependencies[j].Version = ""
+			}
+		}
+	}
+	return out
 }
 
 // copiedVersion is a version the copier stores in the target.

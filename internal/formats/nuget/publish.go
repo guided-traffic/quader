@@ -76,21 +76,8 @@ func readLocal(ctx context.Context, ra io.ReaderAt, size int64, lim nupkg.Limits
 	if m.IsSymbols() {
 		return nil, nuspec.Invalid(errSymbolPackage, symbolPackageMessage)
 	}
-	for _, g := range m.DependencyGroups {
-		if err := checkFramework(g.TargetFramework); err != nil {
-			return nil, err
-		}
-		for _, d := range g.Dependencies {
-			if err := id.ValidateUpstream(d.ID); err != nil {
-				return nil, dependencyError(err, "the ID of a dependency")
-			}
-			if d.Range == "" {
-				continue
-			}
-			if _, err := version.ParseRange(d.Range); err != nil {
-				return nil, dependencyError(err, "the version range of the dependency "+d.ID)
-			}
-		}
+	if err := checkDependencies(dependencyRows(m.DependencyGroups)); err != nil {
+		return nil, err
 	}
 	within, err := withinLimits(ctx, res)
 	if err != nil {
@@ -173,6 +160,42 @@ func checkFramework(fw string) error {
 		"The .nuspec names the framework %q in a dependency group: a framework holds no \"|\", no \":\" and no control character, and at most %d bytes.", named, maxFramework))
 }
 
+// checkDependencies refuses the dependency groups no local package may carry (R-NUGET-005): a framework of checkFramework, a dependency
+// whose ID breaks the upstream rule of an ID, and a version range NuGet's grammar does not read. A dependency without a range is any
+// version. A push asks it of the .nuspec, a copy of the source's row.
+func checkDependencies(groups []rows.DependencyGroup) error {
+	for _, g := range groups {
+		if err := checkFramework(g.TargetFramework); err != nil {
+			return err
+		}
+		for _, d := range g.Dependencies {
+			if err := id.ValidateUpstream(d.ID); err != nil {
+				return dependencyError(err, "the ID of a dependency")
+			}
+			if d.Version == "" {
+				continue
+			}
+			if _, err := version.ParseRange(d.Version); err != nil {
+				return dependencyError(err, "the version range of the dependency "+d.ID)
+			}
+		}
+	}
+	return nil
+}
+
+// dependencyRows are the dependency groups of a .nuspec as nuget_version.metadata holds them.
+func dependencyRows(groups []nuspec.DependencyGroup) []rows.DependencyGroup {
+	var out []rows.DependencyGroup
+	for _, g := range groups {
+		group := rows.DependencyGroup{TargetFramework: g.TargetFramework}
+		for _, d := range g.Dependencies {
+			group.Dependencies = append(group.Dependencies, rows.Dependency{ID: d.ID, Version: d.Range, Include: d.Include, Exclude: d.Exclude})
+		}
+		out = append(out, group)
+	}
+	return out
+}
+
 // dependencyError names what is wrong with a dependency in the detail of the refusal,
 // keeping the code and the cause of the leaf that refused it.
 func dependencyError(err error, what string) error {
@@ -201,13 +224,7 @@ func (in *incoming) metadataJSON() ([]byte, error) {
 	if r := m.Repository; r != nil {
 		out.Repository = &rows.Repository{Type: r.Type, URL: r.URL, Branch: r.Branch, Commit: r.Commit}
 	}
-	for _, g := range m.DependencyGroups {
-		group := rows.DependencyGroup{TargetFramework: g.TargetFramework}
-		for _, d := range g.Dependencies {
-			group.Dependencies = append(group.Dependencies, rows.Dependency{ID: d.ID, Version: d.Range, Include: d.Include, Exclude: d.Exclude})
-		}
-		out.DependencyGroups = append(out.DependencyGroups, group)
-	}
+	out.DependencyGroups = dependencyRows(m.DependencyGroups)
 	for _, t := range m.PackageTypes {
 		out.PackageTypes = append(out.PackageTypes, rows.PackageType{Name: t.Name, Version: t.Version})
 	}
