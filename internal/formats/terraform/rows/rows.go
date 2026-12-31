@@ -72,14 +72,16 @@ const MaxModuleViews = 64
 
 // Interface is what the .tf files of a module's directory declare, read without evaluating anything (R-TF-022, Q-TF-90): its variable
 // blocks as inputs and its output blocks as outputs, each sorted by name, the constraints of its terraform blocks' required_version as
-// written, the files the reader skipped with the reason, and Cut when a bound of the reader left entries out. Stored as JSON
-// (tf_versions.interface, tf_module_views.interface).
+// written, the provisioners of its resources, the files the reader skipped with the reason, and Cut when a bound of the reader left entries
+// out. Stored as JSON (tf_versions.interface, tf_module_views.interface).
 type Interface struct {
-	Inputs           []Input   `json:"inputs"`
-	Outputs          []Output  `json:"outputs"`
-	RequiredVersions []string  `json:"requiredVersions,omitempty"`
-	Skipped          []Skipped `json:"skipped,omitempty"`
-	Cut              bool      `json:"cut,omitempty"`
+	Inputs           []Input  `json:"inputs"`
+	Outputs          []Output `json:"outputs"`
+	RequiredVersions []string `json:"requiredVersions,omitempty"`
+	// Provisioners are the provisioners the directory's resources run when they are created or destroyed ("local-exec"), sorted.
+	Provisioners []string  `json:"provisioners,omitempty"`
+	Skipped      []Skipped `json:"skipped,omitempty"`
+	Cut          bool      `json:"cut,omitempty"`
 }
 
 // Input is a variable block: its type and default as the source writes them, its description where it is a literal text, whether it is
@@ -174,6 +176,8 @@ type ViewRow struct {
 	Version
 	// HasReadme says that the version has a README, whether or not its text was read.
 	HasReadme bool
+	// SubmoduleProvisioners are the provisioners of the module's submodules, not of its examples, sorted; read with the views.
+	SubmoduleProvisioners []string
 	// Docs is the head of the version's documentation set (R-TF-023); nil when it has none.
 	Docs *DocHead
 }

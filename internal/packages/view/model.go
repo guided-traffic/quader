@@ -200,7 +200,7 @@ type Data struct {
 	// for a caller who may not read the wiki of the repository the version was read from (R-API-058).
 	WikiMetadata []string
 	// ContentMetadata names the members of Metadata read from the content of the files at ContentPaths: the service drops them for a
-	// caller who may not read every one of those paths (formats.ViewData.ContentMetadata).
+	// caller who may not read every one of those paths (formats.ViewData.ContentMetadata). The name MemberRuns stands for Runs.
 	ContentMetadata []string
 	ContentPaths    []string
 	// OutsideMetadata replaces members of Metadata for a caller who is not told who uploaded (formats.ViewData.OutsideMetadata).

@@ -2,6 +2,8 @@ package hclread
 
 import (
 	"encoding/json"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -196,4 +198,41 @@ func FuzzReadHCL(f *testing.F) {
 			check(c, maxConstraintBytes)
 		}
 	})
+}
+
+// TestR_TF_022_TheProvisionersOfTheResources: the provisioners of the resources of every file that was read, sorted and once each; one outside a
+// resource, one without a type and one of a skipped file are not named. Unit, texts of under 1 KiB.
+func TestR_TF_022_TheProvisionersOfTheResources(t *testing.T) {
+	resource := func(name, body string) string {
+		return "resource \"null_resource\" \"" + name + "\" {\n" + body + "\n}\n"
+	}
+	const local, remote = "  provisioner \"local-exec\" {\n    command = \"true\"\n  }", "  provisioner \"remote-exec\" {\n    when = destroy\n  }"
+	var many strings.Builder
+	for i := range 20 {
+		fmt.Fprintf(&many, "  provisioner \"p%02d\" {}\n", i)
+	}
+	for name, c := range map[string]struct {
+		files []File
+		names []string
+	}{
+		"two resources": {files: []File{
+			{Name: "a.tf", Data: []byte(resource("a", remote+"\n"+local) + resource("b", local))}, {Name: "b.tf", Data: []byte(resource("c", local))},
+		}, names: []string{"local-exec", "remote-exec"}},
+		"none":                  {files: []File{{Name: "a.tf", Data: []byte(resource("a", "  triggers = {}") + variables)}}},
+		"outside a resource":    {files: []File{{Name: "a.tf", Data: []byte("data \"http\" \"a\" {\n" + local + "\n}\n" + resource("a", "  provisioner {}"))}}},
+		"in a file not read":    {files: []File{{Name: "a.tf", Data: []byte(resource("a", local) + "resource {")}, {Name: "b.tf", Data: []byte(variables)}}},
+		"more than are counted": {files: []File{{Name: "a.tf", Data: []byte(resource("a", many.String()))}}, names: manyNames(maxProvisioners)},
+	} {
+		if got := read(t, c.files...); !slices.Equal(got.Provisioners, c.names) {
+			t.Errorf("%s: %v, want %v", name, got.Provisioners, c.names)
+		}
+	}
+}
+
+func manyNames(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = fmt.Sprintf("p%02d", i)
+	}
+	return out
 }

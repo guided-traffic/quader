@@ -127,7 +127,7 @@ func TestR_PUB_020_To_R_PUB_022_AdvisoriesAndAnEndpointOfALocal(t *testing.T) {
 	e := newEnv(t)
 	app := pubtest.Spec{Name: "acme_app", Version: "1.0.0", Readme: "# acme_app\n\nCatches roadrunners.\n", Pubspec: []string{
 		"topics:", "  - roadrunner", "dependencies:", "  acme_core: ^1.0.0", "  flutter:", "    sdk: flutter", "dev_dependencies:", "  test: ^1.25.0",
-	}}
+	}, Extra: map[string]string{"hook/build.dart": "void main() {}\n"}}
 	for _, p := range []struct {
 		key string
 		s   pubtest.Spec
@@ -211,7 +211,7 @@ func TestR_PUB_020_To_R_PUB_022_AdvisoriesAndAnEndpointOfALocal(t *testing.T) {
 		v := c.st.Do(c.r, http.MethodGet, "/api/v1/packages/"+appID+"/versions/1.0.0", c.tokC, nil)
 		body := string(v.Body)
 		for _, want := range []string{
-			`"kind":"pub-package"`, `"hasReadme":true`, `"keywords":["roadrunner"]`,
+			`"kind":"pub-package"`, `"hasReadme":true`, `"runs":[{"kind":"build-hook","names":["hook/build.dart"]}]`, `"keywords":["roadrunner"]`,
 			`{"name":"acme_core","kind":"dependencies","source":"hosted","constraint":"^1.0.0"}`,
 			`{"name":"flutter","kind":"dependencies","source":"sdk","sdk":"flutter"}`,
 			`{"name":"test","kind":"dev_dependencies","source":"hosted","constraint":"^1.25.0"}`,

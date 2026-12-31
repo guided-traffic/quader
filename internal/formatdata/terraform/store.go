@@ -257,7 +257,7 @@ func (s *Store) ViewRows(ctx context.Context, keys []rows.VersionKey, want rows.
 			if r.DocsSource != "" {
 				out[len(out)-1].Docs = &rows.DocHead{Source: r.DocsSource, Pages: int(r.DocsPages), Listed: int(r.DocsListed)}
 			}
-			out[len(out)-1].Interface = interfaceOf(r.Interface)
+			out[len(out)-1].Interface, out[len(out)-1].SubmoduleProvisioners = interfaceOf(r.Interface), r.SubmoduleProvisioners
 			for i, path := range r.ViewPaths {
 				mv := rows.ModuleView{Path: path}
 				if i < len(r.ViewReadmeFiles) {

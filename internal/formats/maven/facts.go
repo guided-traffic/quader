@@ -21,11 +21,12 @@ import (
 type facts = rows.Facts
 
 // jarFacts is what the upload or the fill of a main JAR read of it: the goal prefix of its plugin descriptor `META-INF/maven/plugin.xml`
-// (Q-MVN-12) and the Java line its classes need (Q-MVN-20), each "" where the JAR names none, whether it is an archetype's (R-MVN-4900), and
-// the number of its snapshot build.
+// (Q-MVN-12) and the Java line its classes need (Q-MVN-20), each "" where the JAR names none, the annotation processors it names, whether it is
+// an archetype's (R-MVN-4900), and the number of its snapshot build.
 type jarFacts struct {
 	prefix, name string
 	java         string
+	processors   []string
 	archetype    bool
 	build        int
 }
@@ -36,10 +37,10 @@ func (j *jarFacts) isArchetype() bool { return j != nil && j.archetype }
 // maxPrefixBytes bounds a goal prefix a group's document takes.
 const maxPrefixBytes = 128
 
-// readJAR reads a main JAR's plugin prefix, its Java line and an archetype's descriptor within lim (R-MVN-010, R-MVN-023, R-MVN-4900). A
-// JAR the zip reader refuses, one past its bounds (R-ARCH-028), and one with neither a descriptor naming a prefix of 1 to 128 letters, digits
-// and `._-` nor a class file nor an archetype's descriptor name nothing: the JAR is stored as it is, only its facts are not taken. The
-// error is the memory guard's alone, which says nothing of the JAR.
+// readJAR reads a main JAR's plugin prefix, its Java line, its annotation processors and an archetype's descriptor within lim (R-MVN-010,
+// R-MVN-023, R-MVN-4900). A JAR the zip reader refuses, one past its bounds (R-ARCH-028), and one with neither a descriptor naming a prefix of
+// 1 to 128 letters, digits and `._-` nor a class file nor an annotation processor nor an archetype's descriptor name nothing: the JAR is
+// stored as it is, only its facts are not taken. The error is the memory guard's alone, which says nothing of the JAR.
 func readJAR(ctx context.Context, sp formats.Spooled, build int, lim untrusted.Limits) (*jarFacts, error) {
 	ra, err := sp.ReaderAt()
 	if err != nil {
@@ -53,7 +54,7 @@ func readJAR(ctx context.Context, sp formats.Spooled, build int, lim untrusted.L
 		return nil, nil //nolint:nilerr // a JAR that does not read names nothing
 	}
 	defer j.Close()
-	out := jarFacts{build: build, archetype: j.Archetype()}
+	out := jarFacts{build: build, archetype: j.Archetype(), processors: j.Processors()}
 	if p, ok, err := j.Plugin(); err == nil && ok && p.GoalPrefix != "" && len(p.GoalPrefix) <= maxPrefixBytes && prefixBytes(p.GoalPrefix) {
 		out.prefix = p.GoalPrefix
 		if documentText(p.Name) {
@@ -63,7 +64,7 @@ func readJAR(ctx context.Context, sp formats.Spooled, build int, lim untrusted.L
 	if cv, ok, err := j.ClassVersion(); err == nil && ok && cv.Line() >= 1 {
 		out.java = strconv.Itoa(cv.Line())
 	}
-	if out.prefix == "" && out.java == "" && !out.archetype {
+	if out.prefix == "" && out.java == "" && len(out.processors) == 0 && !out.archetype {
 		return nil, nil
 	}
 	return &out, nil
@@ -93,12 +94,14 @@ func withPOM(pomFacts []byte, held json.RawMessage) (json.RawMessage, error) {
 	if len(held) > 0 && json.Unmarshal(held, &old) == nil {
 		fx.GoalPrefix, fx.PluginName, fx.PluginBuild = old.GoalPrefix, old.PluginName, old.PluginBuild
 		fx.Java, fx.JavaBuild = old.Java, old.JavaBuild
+		fx.Processors, fx.ProcessorsBuild = old.Processors, old.ProcessorsBuild
 	}
 	return json.Marshal(fx)
 }
 
 // withJAR is the attributes of a version a main JAR joins: what the version holds, with the JAR's plugin prefix and Java line, each where
-// the JAR names it and its build is not older than the one the version's fact came from; changed is false when nothing changes.
+// the JAR names it and its build is not older than the one the version's fact came from, and with its annotation processors, or none of
+// them, where its build is not older; changed is false when nothing changes.
 func withJAR(held json.RawMessage, j *jarFacts) (json.RawMessage, bool, error) {
 	var fx facts
 	if len(held) > 0 {
@@ -113,11 +116,26 @@ func withJAR(held json.RawMessage, j *jarFacts) (json.RawMessage, bool, error) {
 	if j.java != "" && (fx.Java == "" || j.build >= fx.JavaBuild) {
 		fx.Java, fx.JavaBuild, changed = j.java, j.build, true
 	}
+	if takeProcessors(&fx, j.processors, j.build) {
+		changed = true
+	}
 	if !changed {
 		return nil, false, nil
 	}
 	b, err := json.Marshal(fx)
 	return b, err == nil, err
+}
+
+// takeProcessors gives fx, its Java line merged already, the annotation processors of a main JAR of the snapshot build, or none of them,
+// unless fx was read of a newer build's JAR; false when nothing changes.
+func takeProcessors(fx *facts, processors []string, build int) bool {
+	if len(fx.Processors) == 0 && len(processors) == 0 || build < max(fx.ProcessorsBuild, fx.JavaBuild) {
+		return false
+	}
+	if fx.Processors, fx.ProcessorsBuild = processors, build; len(processors) == 0 {
+		fx.ProcessorsBuild = 0
+	}
+	return true
 }
 
 // checkPOM reads the POM of the file f within lim and holds its coordinates to the path's (R-MVN-007, Q-MVN-8): the POM's groupId

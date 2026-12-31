@@ -60872,7 +60872,7 @@
         <note category="location">src/app/views/packages/maven-facts.ts:93</note>
         <note category="location">src/app/views/packages/pub-facts.ts:92</note>
         <note category="location">src/app/views/packages/rubygems-facts.ts:115</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:882</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:891</note>
         <note category="location">src/app/views/packages/vsx-facts.ts:120</note>
       </notes>
       <segment>
@@ -60882,7 +60882,7 @@
     <unit id="pkg.meta.docs-site">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:34</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:884</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:893</note>
       </notes>
       <segment>
         <source>Docs site</source>
@@ -60898,7 +60898,7 @@
         <note category="location">src/app/views/packages/pub-facts.ts:94</note>
         <note category="location">src/app/views/packages/rubygems-facts.ts:118</note>
         <note category="location">src/app/views/packages/version-metadata.ts:307</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:884</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:893</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -60914,7 +60914,7 @@
         <note category="location">src/app/views/packages/maven-facts.ts:94</note>
         <note category="location">src/app/views/packages/pub-facts.ts:93</note>
         <note category="location">src/app/views/packages/rubygems-facts.ts:116</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:885</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:894</note>
         <note category="location">src/app/views/packages/vsx-facts.ts:121</note>
       </notes>
       <segment>
@@ -60927,7 +60927,7 @@
         <note category="location">src/app/views/packages/pub-facts.ts:95</note>
         <note category="location">src/app/views/packages/rubygems-facts.ts:119</note>
         <note category="location">src/app/views/packages/version-metadata.ts:308</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:886</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:895</note>
         <note category="location">src/app/views/packages/vsx-facts.ts:122</note>
       </notes>
       <segment>
@@ -110063,9 +110063,33 @@
         <source>A procedural macro: its code runs in the compiler of a project that depends on it.</source>
       </segment>
     </unit>
+    <unit id="pkg.runs.annotation-processor">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:675</note>
+      </notes>
+      <segment>
+        <source>Has an annotation processor: its code can run in the compiler of a project that depends on it:</source>
+      </segment>
+    </unit>
+    <unit id="pkg.runs.provisioners">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:677</note>
+      </notes>
+      <segment>
+        <source>Runs commands when it is applied, by its provisioners:</source>
+      </segment>
+    </unit>
+    <unit id="pkg.runs.build-hook">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:680</note>
+      </notes>
+      <segment>
+        <source>Has a build hook that runs when a project that depends on it is built:</source>
+      </segment>
+    </unit>
     <unit id="pkg.meta.deb-pre-depends">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:697</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:706</note>
       </notes>
       <segment>
         <source>Pre-Depends</source>
@@ -110073,7 +110097,7 @@
     </unit>
     <unit id="pkg.meta.deb-depends">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:698</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:707</note>
       </notes>
       <segment>
         <source>Depends</source>
@@ -110081,7 +110105,7 @@
     </unit>
     <unit id="pkg.meta.deb-recommends">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:699</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:708</note>
       </notes>
       <segment>
         <source>Recommends</source>
@@ -110089,7 +110113,7 @@
     </unit>
     <unit id="pkg.meta.deb-suggests">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:700</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:709</note>
       </notes>
       <segment>
         <source>Suggests</source>
@@ -110097,7 +110121,7 @@
     </unit>
     <unit id="pkg.meta.deb-enhances">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:701</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:710</note>
       </notes>
       <segment>
         <source>Enhances</source>
@@ -110105,7 +110129,7 @@
     </unit>
     <unit id="pkg.meta.deb-breaks">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:702</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:711</note>
       </notes>
       <segment>
         <source>Breaks</source>
@@ -110113,7 +110137,7 @@
     </unit>
     <unit id="pkg.meta.deb-conflicts">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:703</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:712</note>
       </notes>
       <segment>
         <source>Conflicts</source>
@@ -110121,7 +110145,7 @@
     </unit>
     <unit id="pkg.meta.deb-replaces">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:704</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:713</note>
       </notes>
       <segment>
         <source>Replaces</source>
@@ -110129,7 +110153,7 @@
     </unit>
     <unit id="pkg.meta.deb-provides">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:705</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:714</note>
       </notes>
       <segment>
         <source>Provides</source>
@@ -110137,7 +110161,7 @@
     </unit>
     <unit id="pkg.meta.ansible-requires">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:833</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:842</note>
       </notes>
       <segment>
         <source>Requires Ansible</source>
@@ -110145,7 +110169,7 @@
     </unit>
     <unit id="pkg.role.min-ansible">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:834</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:843</note>
       </notes>
       <segment>
         <source>Minimum Ansible version</source>
@@ -110153,7 +110177,7 @@
     </unit>
     <unit id="pkg.meta.terraform-protocols">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:846</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:855</note>
       </notes>
       <segment>
         <source>Plugin protocols</source>
@@ -110161,7 +110185,7 @@
     </unit>
     <unit id="pkg.meta.terraform-signed">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:847</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:856</note>
       </notes>
       <segment>
         <source>Signed by key ID</source>

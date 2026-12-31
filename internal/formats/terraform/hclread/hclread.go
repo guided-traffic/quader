@@ -1,8 +1,8 @@
 // Package hclread reads what the .tf files of one directory of a Terraform module declare (formats/terraform.md R-TF-022, Q-TF-90): its
-// variable blocks as inputs, its output blocks as outputs and the required_version of its terraform blocks, the facts the version page
-// shows as a table and the runtime declaration of R-VULN-038. It parses with github.com/hashicorp/hcl/v2's native syntax and evaluates
-// nothing: a type, a default and a constraint are the source text as written, a description is kept only where it is a literal text, a
-// function is never called, a module block's source is never followed.
+// variable blocks as inputs, its output blocks as outputs, the required_version of its terraform blocks and the provisioners of its
+// resources, the facts the version page shows as a table, the runtime declaration of R-VULN-038 and what the module runs (R-UI-221). It
+// parses with github.com/hashicorp/hcl/v2's native syntax and evaluates nothing: a type, a default and a constraint are the source text as
+// written, a description is kept only where it is a literal text, a function is never called, a module block's source is never followed.
 //
 //	.tf files of one directory ──▶ bounds (count, size, total) ──▶ lexed: nesting, unary runs, conditionals ──▶ hclsyntax.ParseConfig
 //	                                       │ crossed                      │ crossed                                  │ an error, a panic
@@ -64,6 +64,7 @@ const (
 	maxDescriptionBytes = 8 << 10
 	maxConstraintBytes  = 256
 	maxNameBytes        = 128
+	maxProvisioners     = 16
 )
 
 // File is a .tf file of the directory: its name within the directory and its bytes, or Skip, the reason it was not read in full.
@@ -109,6 +110,7 @@ func Read(files []File, l Limits, deadline time.Time) *rows.Interface {
 		}
 	}
 	slices.SortFunc(r.out.Inputs, func(a, b rows.Input) int { return strings.Compare(a.Name, b.Name) })
+	slices.Sort(r.out.Provisioners)
 	slices.SortFunc(r.out.Outputs, func(a, b rows.Output) int { return strings.Compare(a.Name, b.Name) })
 	return r.out
 }
@@ -163,7 +165,7 @@ func (r *reader) file(f File) (reason string) {
 	return ""
 }
 
-// block keeps a variable, an output or a terraform block of the file's top level.
+// block keeps a variable, an output or a terraform block of the file's top level, and the provisioners of a resource.
 func (r *reader) block(src []byte, b *hclsyntax.Block) {
 	switch {
 	case b.Type == "variable" && len(b.Labels) == 1:
@@ -200,6 +202,15 @@ func (r *reader) block(src []byte, b *hclsyntax.Block) {
 		}
 		r.seenOut[name] = true
 		r.out.Outputs = append(r.out.Outputs, out)
+	case b.Type == "resource":
+		for _, p := range b.Body.Blocks {
+			if p.Type != "provisioner" || len(p.Labels) != 1 || len(r.out.Provisioners) == maxProvisioners {
+				continue
+			}
+			if name := clip(p.Labels[0], maxNameBytes); name != "" && !slices.Contains(r.out.Provisioners, name) {
+				r.out.Provisioners = append(r.out.Provisioners, name)
+			}
+		}
 	case b.Type == "terraform" && len(b.Labels) == 0:
 		if c := strings.TrimSpace(literal(b.Body.Attributes["required_version"])); c != "" && len(r.out.RequiredVersions) < 8 {
 			r.out.RequiredVersions = append(r.out.RequiredVersions, clip(c, maxConstraintBytes))

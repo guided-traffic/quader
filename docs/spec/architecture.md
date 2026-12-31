@@ -3180,7 +3180,8 @@ type Yank struct {
 
 // Run is one kind of code of a package that runs on the machine that installs the version or builds a project with it (api-and-ui.md
 // R-UI-221): its kind and the files, scripts or tools it is about. ViewData.Runs carries it with the details, from what Quader holds of
-// the version; Quader runs none of it. RunKinds is the closed list of the kinds, each of which the screens have a sentence for; kit
+// the version; Quader runs none of it. A format that reads them from a file's content names ContentRuns in ContentMetadata, and a caller who
+// may not read that file is not told. RunKinds is the closed list of the kinds, each of which the screens have a sentence for; kit
 // check 11 holds a format to its fixture's Runs, or a format whose packages run nothing to RunsNothing.
 type Run struct {
 	Kind  RunKind
@@ -3189,25 +3190,28 @@ type Run struct {
 type RunKind string
 
 const (
-	RunInstallScript      RunKind = "install-script"      // npm
-	RunBuildLogic         RunKind = "build-logic"         // NuGet
-	RunAnalyzers          RunKind = "analyzers"           // NuGet
-	RunPowerShellScripts  RunKind = "powershell-scripts"  // NuGet
-	RunChocolateyScripts  RunKind = "chocolatey-scripts"  // NuGet
-	RunMaintainerScripts  RunKind = "maintainer-scripts"  // Debian
-	RunScriptlets         RunKind = "scriptlets"          // RPM
-	RunInstallScripts     RunKind = "install-scripts"     // Alpine and OpenWrt
-	RunLinkScripts        RunKind = "link-scripts"        // Conda
-	RunSourceOnly         RunKind = "source-only"         // PyPI
-	RunSourceFallback     RunKind = "source-fallback"     // PyPI
-	RunSourceInstall      RunKind = "source-install"      // CRAN
-	RunPlugin             RunKind = "plugin"              // Composer
-	RunBuildFile          RunKind = "build-file"          // Hex
-	RunRecipe             RunKind = "recipe"              // Conan
-	RunExtensions         RunKind = "extensions"          // RubyGems
-	RunExtensionsFallback RunKind = "extensions-fallback" // RubyGems
-	RunBuildScript        RunKind = "build-script"        // Cargo
-	RunProcMacro          RunKind = "proc-macro"          // Cargo
+	RunInstallScript       RunKind = "install-script"       // npm
+	RunBuildLogic          RunKind = "build-logic"          // NuGet
+	RunAnalyzers           RunKind = "analyzers"            // NuGet
+	RunPowerShellScripts   RunKind = "powershell-scripts"   // NuGet
+	RunChocolateyScripts   RunKind = "chocolatey-scripts"   // NuGet
+	RunMaintainerScripts   RunKind = "maintainer-scripts"   // Debian
+	RunScriptlets          RunKind = "scriptlets"           // RPM
+	RunInstallScripts      RunKind = "install-scripts"      // Alpine and OpenWrt
+	RunLinkScripts         RunKind = "link-scripts"         // Conda
+	RunSourceOnly          RunKind = "source-only"          // PyPI
+	RunSourceFallback      RunKind = "source-fallback"      // PyPI
+	RunSourceInstall       RunKind = "source-install"       // CRAN
+	RunPlugin              RunKind = "plugin"               // Composer
+	RunBuildFile           RunKind = "build-file"           // Hex
+	RunRecipe              RunKind = "recipe"               // Conan
+	RunExtensions          RunKind = "extensions"           // RubyGems
+	RunExtensionsFallback  RunKind = "extensions-fallback"  // RubyGems
+	RunBuildScript         RunKind = "build-script"         // Cargo
+	RunProcMacro           RunKind = "proc-macro"           // Cargo
+	RunAnnotationProcessor RunKind = "annotation-processor" // Maven
+	RunProvisioners        RunKind = "provisioners"         // Terraform
+	RunBuildHook           RunKind = "build-hook"           // pub
 )
 
 // RunCompiledCode is the name of a RunSourceInstall whose sources are compiled.

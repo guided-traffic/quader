@@ -22956,8 +22956,10 @@ export interface components {
             /**
              * @description The files, scripts or tools the kind is about, as the package writes them, which is text of a publisher: a NuGet package's
              *     files (at most 20 a kind), a Debian package's maintainer scripts, an RPM package's scriptlets and triggers (a trigger's with
-             *     what it watches), an Alpine package's install scripts, the paths of a Conda package's link scripts, a Hex package's build tools, the files that build a gem's extensions, a crate's build script; for
-             *     `source-install`, `compiled code` where the install compiles the package's sources. Empty for a kind that names none.
+             *     what it watches), an Alpine package's install scripts, the paths of a Conda package's link scripts, a Hex package's build tools, the
+             *     files that build a gem's extensions, a crate's build script, the classes of a Maven version's annotation processors (at most 32), a
+             *     Terraform module's provisioners (at most 16), a pub package's build hooks; for `source-install`, `compiled code` where the install
+             *     compiles the package's sources. Empty for a kind that names none.
              */
             names: string[];
         };
@@ -22975,10 +22977,14 @@ export interface components {
          *     Conan: `recipe`, the Python file the client runs. RubyGems: `extensions`, native extensions every install builds;
          *     `extensions-fallback`, extensions built where the version has no ready-built gem for the machine (also of a remote repository, whose
          *     upstream may have one). Cargo: `build-script`, compiled and run at every build of a project that depends on the crate; `proc-macro`,
-         *     a crate that runs in the compiler of such a project.
+         *     a crate that runs in the compiler of such a project. Maven: `annotation-processor`, classes the main JAR names as annotation
+         *     processors, which can run in the compiler of a project that depends on it; absent for a caller who may not read the JAR or is not
+         *     served it now.
+         *     Terraform: `provisioners`, the provisioners of a module's and its submodules' resources, which run commands when the module is
+         *     applied. pub: `build-hook`, the hooks of the archive the Dart SDK runs when a project that depends on the package is built.
          * @enum {string}
          */
-        PackageRunKind: "install-script" | "build-logic" | "analyzers" | "powershell-scripts" | "chocolatey-scripts" | "maintainer-scripts" | "scriptlets" | "install-scripts" | "link-scripts" | "source-only" | "source-fallback" | "source-install" | "plugin" | "build-file" | "recipe" | "extensions" | "extensions-fallback" | "build-script" | "proc-macro";
+        PackageRunKind: "install-script" | "build-logic" | "analyzers" | "powershell-scripts" | "chocolatey-scripts" | "maintainer-scripts" | "scriptlets" | "install-scripts" | "link-scripts" | "source-only" | "source-fallback" | "source-install" | "plugin" | "build-file" | "recipe" | "extensions" | "extensions-fallback" | "build-script" | "proc-macro" | "annotation-processor" | "provisioners" | "build-hook";
         PackageReadme: {
             /**
              * @description The type of the source: `text/markdown` is rendered, `text/html` is an upstream's HTML (an Ansible role's README, R-ANS-039,
@@ -23636,6 +23642,8 @@ export interface components {
             outputs: components["schemas"]["TerraformModuleOutput"][];
             /** @description The constraints of the terraform blocks' required_version as written; Terraform and OpenTofu require each of them. */
             requiredVersions?: string[];
+            /** @description The provisioners of the directory's resources (`local-exec`), sorted, each once; absent for none. */
+            provisioners?: string[];
             /** @description The .tf files the read skipped, each with the reason (not valid HCL, past a bound of the read). */
             skipped?: components["schemas"]["TerraformModuleSkipped"][];
             /** @description A bound of the read left inputs, outputs or skipped files out. */

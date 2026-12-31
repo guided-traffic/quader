@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/maven/jar"
 	"github.com/guided-traffic/quader/internal/formats/maven/rows"
 )
 
@@ -105,8 +106,9 @@ func classFile(major uint16) []byte {
 }
 
 // javaJAR is a JAR as the leaf's test builds the JAR of a plugin: a class of the major version, a module descriptor of 53 and a class
-// for Java 17 under META-INF/versions/, which declare nothing (Q-MVN-25), and with a prefix the plugin's descriptor. Under 1 KiB.
-func javaJAR(major uint16, prefix string) []byte {
+// for Java 17 under META-INF/versions/, which declare nothing (Q-MVN-25), and with a prefix the plugin's descriptor and with a processor the
+// service entry that names it. Under 1 KiB.
+func javaJAR(major uint16, prefix string, processors ...string) []byte {
 	var b bytes.Buffer
 	z := zip.NewWriter(&b)
 	entries := [][2]string{
@@ -116,6 +118,9 @@ func javaJAR(major uint16, prefix string) []byte {
 	}
 	if prefix != "" {
 		entries = append(entries, [2]string{"META-INF/maven/plugin.xml", "<plugin><goalPrefix>" + prefix + "</goalPrefix></plugin>"})
+	}
+	for _, p := range processors {
+		entries = append(entries, [2]string{jar.ProcessorService, p + "\n"})
 	}
 	for _, e := range entries {
 		w, err := z.Create(e[0])
@@ -204,6 +209,68 @@ func TestR_MVN_023_ARemoteReadsJavaFromAFetchedMainJAR(t *testing.T) {
 	}
 }
 
+// TestR_MVN_023_AVersionSaysWhichAnnotationProcessorsItsMainJARNames: the page of a version names the annotation processors of its main JAR,
+// read from its content, before or after its POM; a classified JAR's are not the version's, and a snapshot's are those of its newest build,
+// one that names none included, in whichever order the builds arrive. Unit through the deploy route, milliseconds; JARs under 1 KiB.
+func TestR_MVN_023_AVersionSaysWhichAnnotationProcessorsItsMainJARNames(t *testing.T) {
+	h := newHost()
+	says := func(version string, want ...string) {
+		t.Helper()
+		d := describe(t, h, versionRow(t, h, version), formats.ViewDetails)
+		var got []string
+		for _, r := range d.Runs {
+			if r.Kind != formats.RunAnnotationProcessor {
+				t.Fatalf("%s runs %+v", version, d.Runs)
+			}
+			got = r.Names
+		}
+		if !slices.Equal(got, want) || slices.Contains(d.ContentMetadata, formats.ContentRuns) != (len(want) > 0) {
+			t.Fatalf("%s runs %+v, content metadata %v, want the processors %v", version, d.Runs, d.ContentMetadata, want)
+		}
+	}
+	dir := folderOf("org.acme", "lib", "1.0") + "/lib-1.0"
+	mustPut(t, h, dir+".jar", javaJAR(61, "", "org.acme.A"), 201, "")
+	mustPut(t, h, dir+".pom", pomOf("org.acme", "lib", "1.0"), 201, "")
+	mustPut(t, h, dir+"-tests.jar", javaJAR(61, "", "org.acme.T"), 201, "")
+	says("1.0", "org.acme.A")
+
+	snap := folderOf("org.acme", "lib", "4.3-SNAPSHOT") + "/lib-4.3-"
+	mustPut(t, h, snap+"20261213.101500-1.pom", pomOf("org.acme", "lib", "4.3-SNAPSHOT"), 201, "")
+	mustPut(t, h, snap+"20261213.111500-2.jar", javaJAR(61, "", "org.acme.B"), 201, "")
+	mustPut(t, h, snap+"20261213.101500-1.jar", javaJAR(61, "", "org.acme.A"), 201, "")
+	says("4.3-SNAPSHOT", "org.acme.B")
+	mustPut(t, h, snap+"20261213.121500-3.jar", javaJAR(61, ""), 201, "")
+	says("4.3-SNAPSHOT")
+	mustPut(t, h, snap+"20261213.111500-2.jar", javaJAR(61, "", "org.acme.B"), 200, "")
+	says("4.3-SNAPSHOT")
+}
+
+// TestR_MVN_023_ACopysAnnotationProcessorsAreItsNewestBuilds: the facts of a version files are copied to take the processors of the source's
+// JAR where its build is not older, and keep their own where it is or where the source's POM alone leads. Unit of the pure merge, microseconds.
+func TestR_MVN_023_ACopysAnnotationProcessorsAreItsNewestBuilds(t *testing.T) {
+	const held = `{"java":"17","javaBuild":2,"processors":["a.Held"],"processorsBuild":2}`
+	for name, c := range map[string]struct {
+		src, want string
+		pom       bool
+	}{
+		"an older build":          {`{"java":"17","javaBuild":1,"processors":["a.Src"],"processorsBuild":1}`, `"processors":["a.Held"],"processorsBuild":2`, false},
+		"a newer one":             {`{"java":"17","javaBuild":3,"processors":["a.Src"],"processorsBuild":3}`, `"processors":["a.Src"],"processorsBuild":3`, false},
+		"a newer one names none":  {`{"java":"17","javaBuild":3}`, ``, false},
+		"a POM that leads, alone": {`{"name":"lib"}`, `"processors":["a.Held"],"processorsBuild":2`, true},
+	} {
+		next, changed, err := mergedFacts([]byte(held), []byte(c.src), c.pom)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !changed {
+			next = []byte(held)
+		}
+		if got := string(next); !strings.Contains(got, c.want) || c.want == "" && strings.Contains(got, "processors") {
+			t.Errorf("%s: %s, want %q", name, got, c.want)
+		}
+	}
+}
+
 // viewPOM is a POM with what the version screen shows: a description, a licence, an SCM, a parent and dependencies of four scopes.
 const viewPOM = `<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -254,10 +321,10 @@ func metadataJSON(t *testing.T, d formats.ViewData, member string) string {
 func TestR_MVN_021_AVersionIsDescribedByItsPOMItsFilesAndItsDependenciesByScope(t *testing.T) {
 	h := newHost()
 	dir := folderOf("org.acme", "lib", "1.0") + "/lib-1.0"
-	jar := javaJAR(61, "acme")
+	main := javaJAR(61, "acme")
 	mustPut(t, h, dir+".pom", []byte(strings.Replace(viewPOM, "VERSION", "1.0", 1)), 201, "")
-	mustPut(t, h, dir+".jar", jar, 201, "")
-	mustPut(t, h, dir+".jar.asc", detachSign(t, jar), 201, "")
+	mustPut(t, h, dir+".jar", main, 201, "")
+	mustPut(t, h, dir+".jar.asc", detachSign(t, main), 201, "")
 	mustPut(t, h, dir+"-sources.jar", jarOf("sources"), 201, "")
 	r := versionRow(t, h, "1.0")
 

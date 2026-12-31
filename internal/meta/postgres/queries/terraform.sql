@@ -45,7 +45,7 @@ DELETE FROM tf_tombstones WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = s
 -- the download answer names: the primary key when a stored signature of it exists, else the publish's (R-TF-021). A module's README is
 -- named always and its text read only when asked for (R-TF-022): a list never carries it; its views are named, in the order of their
 -- paths, only when asked for, each with its README's file name ('' for none) and never its text (Q-TF-88); the root's interface
--- (Q-TF-90) only with the views. A file whose item carries the property unencrypted_key ("true") came over HTTP without TLS (Q-TF-109).
+-- (Q-TF-90) and the provisioners of the submodules (not of the examples) only with the views. A file whose item carries the property unencrypted_key ("true") came over HTTP without TLS (Q-TF-109).
 SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.published_by, v.published_at,
        v.protocols, (v.readme IS NOT NULL)::boolean AS has_readme, COALESCE(v.readme_file, '')::text AS readme_file,
        CASE WHEN sqlc.arg(readme)::boolean THEN COALESCE(v.readme, '') ELSE '' END::text AS readme,
@@ -65,7 +65,12 @@ SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.
          COALESCE((SELECT array_agg(COALESCE(mv.readme_file, '') ORDER BY mv.path) FROM tf_module_views mv
                     WHERE mv.repo_id = v.repo_id AND mv.name = v.name AND mv.version = v.version), '{}')
        ELSE '{}' END::text[] AS view_readme_files,
-       (CASE WHEN sqlc.arg(views)::boolean THEN v.interface END)::jsonb AS interface
+       (CASE WHEN sqlc.arg(views)::boolean THEN v.interface END)::jsonb AS interface,
+       CASE WHEN sqlc.arg(views)::boolean THEN
+         COALESCE((SELECT array_agg(DISTINCT p.name) FROM tf_module_views mv
+                    CROSS JOIN LATERAL jsonb_array_elements_text(mv.interface -> 'provisioners') AS p(name)
+                    WHERE mv.repo_id = v.repo_id AND mv.name = v.name AND mv.version = v.version AND starts_with(mv.path, 'modules/')), '{}')
+       ELSE '{}' END::text[] AS submodule_provisioners
   FROM package_versions pv
   JOIN packages pk ON pk.id = pv.package_id
   JOIN tf_versions v ON v.repo_id = pk.repo_id AND v.name = pk.name AND v.version = pv.version

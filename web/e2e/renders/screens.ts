@@ -7923,7 +7923,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-go-versions', path: pkg(O, goModule), kinds: ['plain'], de: true, tables: versionList },
   // A Maven artifact (formats/maven.md R-MVN-021, maven.ts): a release's five files by their names and kinds, its POM's facts, links and
   // licence, the Java line and its dependencies by scope, one held here and linked; a snapshot version's newest build and its eleven
-  // earlier builds, ten rows and Show all; the artifact's versions, the snapshot marked.
+  // earlier builds, ten rows and Show all; the artifact's versions, the snapshot marked. The release's note names the annotation processor
+  // of its JAR (R-UI-221).
   { id: 'package-version-maven', path: `${ver(O, mavenArtifact, mavenArtifact.version)}?tab=files`, kinds: ['plain'], de: true },
   { id: 'package-version-maven-details', path: `${ver(O, mavenArtifact, mavenArtifact.version)}?tab=details`, kinds: ['plain'], de: true },
   // An artifact its publisher relocated (formats/maven.md R-MVN-021, Q-MVN-13650): Moved to links to the new coordinates' page.
@@ -7943,7 +7944,8 @@ export const screens: readonly Screen[] = [
   // A pub version (formats/pub.md R-PUB-026, pub.ts): the README first, then its tabs with the CHANGELOG; the acts in pub's words, and the
   // sentence that names the repository it is retracted in; the details with the SDKs, twelve dependencies of three kinds, one held here and
   // linked, the dev dependencies apart, the SHA-256 as a detail and the license file opened; the retracted version; the discontinued
-  // package; a long name without a README; the package's versions, the retracted one marked.
+  // package; a long name without a README; the package's versions, the retracted one marked. The newest version's note names its build
+  // hook (R-UI-221).
   { id: 'package-version-pub', path: ver(O, pubPackage, pubPackage.version), kinds: ['plain'], de: true },
   { id: 'package-version-pub-acts', path: ver(O, pubPackage, pubPackage.version), kinds: ['power'], walk: pubActs, de: true },
   { id: 'package-version-pub-details', path: `${ver(O, pubPackage, pubPackage.version)}?tab=details`, kinds: ['plain'], walk: pubLicense, de: true },
@@ -8071,7 +8073,8 @@ export const screens: readonly Screen[] = [
   // The older version is marked as fetched over HTTP without TLS (Q-TF-109, Q-UI-2184): the pill and its sentence under the facts.
   { id: 'package-version-terraform-unencrypted', path: ver(O, terraformModule, terraformModule.versions[0]), kinds: ['plain'], de: true },
   { id: 'package-version-terraform-files', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=files`, kinds: ['plain'] },
-  // The README at the module's root, read when the version was stored (R-TF-022): a usage block and two tables.
+  // The README at the module's root, read when the version was stored (R-TF-022): a usage block and two tables; the note names the
+  // provisioner of the submodule vpc (R-UI-221).
   { id: 'package-version-terraform-readme', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=readme`, kinds: ['plain'], de: true },
   // The inputs and outputs its .tf files declare, read and never evaluated (R-TF-022, Q-TF-90): a table that grows the page.
   { id: 'package-version-terraform-inputs', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=inputs`, kinds: ['plain'], de: true },

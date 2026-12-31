@@ -2,6 +2,8 @@ package pub
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"math"
 
 	"github.com/guided-traffic/quader/internal/formats/pub/names"
@@ -95,6 +97,11 @@ func (s *Store) ViewVersions(ctx context.Context, keys []rows.VersionKey, texts 
 				License:   viewText(r.LicenseName, r.License, r.LicenseSize, r.LicenseCut),
 			}
 			copy(v.SHA256[:], r.Sha256)
+			if len(r.Hooks) > 0 {
+				if err := json.Unmarshal(r.Hooks, &v.Hooks); err != nil {
+					return fmt.Errorf("pub: the build hooks of version %d: %w", r.ID, err)
+				}
+			}
 			out[i] = v
 		}
 		return err

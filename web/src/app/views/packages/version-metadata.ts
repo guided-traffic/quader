@@ -670,6 +670,15 @@ const RUNS: Readonly<Record<PackageRun['kind'], (names: readonly string[], own: 
     icon: 'code',
     text: $localize`:@@pkg.runs.proc-macro:A procedural macro: its code runs in the compiler of a project that depends on it.`,
   }),
+  'annotation-processor': () => ({
+    icon: 'code',
+    text: $localize`:@@pkg.runs.annotation-processor:Has an annotation processor: its code can run in the compiler of a project that depends on it:`,
+  }),
+  provisioners: () => ({ icon: 'terminal', text: $localize`:@@pkg.runs.provisioners:Runs commands when it is applied, by its provisioners:` }),
+  'build-hook': () => ({
+    icon: 'build',
+    text: $localize`:@@pkg.runs.build-hook:Has a build hook that runs when a project that depends on it is built:`,
+  }),
 };
 
 /**

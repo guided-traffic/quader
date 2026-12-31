@@ -165,8 +165,12 @@ func (m *memStore) ViewRows(_ context.Context, keys []rows.VersionKey, want rows
 			}
 			views := v.Views
 			v.Views = nil
+			var provisioners []string
 			for _, mv := range views {
 				if want.Views {
+					if mv.Interface != nil && strings.HasPrefix(mv.Path, "modules/") {
+						provisioners = append(provisioners, mv.Interface.Provisioners...)
+					}
 					mv.Readme.Text, mv.Interface = "", nil
 					v.Views = append(v.Views, mv)
 				}
@@ -180,7 +184,8 @@ func (m *memStore) ViewRows(_ context.Context, keys []rows.VersionKey, want rows
 					v.Files[i].Unencrypted = m.itemProps(v.Files[i].ItemID)[rows.PropertyUnencryptedSource] == "true"
 				}
 			}
-			r := rows.ViewRow{VersionID: k.VersionID, Version: v, HasReadme: has}
+			slices.Sort(provisioners)
+			r := rows.ViewRow{VersionID: k.VersionID, Version: v, HasReadme: has, SubmoduleProvisioners: slices.Compact(provisioners)}
 			if d, ok := m.docs[memKey(k.RepoID, k.Name, k.Version)]; ok {
 				r.Docs = &rows.DocHead{Source: d.Source, Pages: len(d.Pages)}
 			}

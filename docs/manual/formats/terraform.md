@@ -70,7 +70,7 @@ A provider version is uploaded in one multipart `PUT` to `…/upload/providers/<
 | An archive without a configuration file at its root, a name that leaves the archive | `422 terraform_invalid_archive` |
 | An archive with a symbolic link | the same; pack the files instead: `tar -h`, `zip` without `-y` |
 
-Installing needs read, publishing deploy. A module version's page shows its archive, read when stored; `.tf` files are parsed, never run.
+Installing needs read, publishing deploy. A module version's page shows its archive, read when stored; `.tf` files are parsed, never run. A module with provisioners says in [the line under the links](../use/packages.md#a-versions-page) that applying it runs commands.
 
 | Tab | Shows | Address |
 |---|---|---|

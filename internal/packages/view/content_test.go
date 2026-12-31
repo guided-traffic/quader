@@ -104,3 +104,39 @@ func TestR_API_029_TheNamedAndTheCommitImagesArePartsOfOneList(t *testing.T) {
 		t.Errorf("the batch's lead was changed: %v", leads[0].holding)
 	}
 }
+
+// TestR_API_058_WhatAVersionRunsGoesOnlyWhereTheContentItWasReadFromGoes: what a version runs, where the format read it from a file's content,
+// goes to a caller who may read the file and to whom it would be served now; what it reads from the version's document goes to every caller of
+// the page. A copy's answer follows the copy's own file, and none is taken while the described one's is held. Unit, microseconds.
+func TestR_API_058_WhatAVersionRunsGoesOnlyWhereTheContentItWasReadFromGoes(t *testing.T) {
+	repo, runs := qname.Repo{Project: "web", Key: "libs"}, []Run{{Kind: "annotation-processor", Names: []string{"org.acme.A"}}}
+	may := func(ok bool) Scope { return Scope{path: func(qname.Repo, string, string, string) bool { return ok }} }
+	held := may(true).WithHold(func(context.Context, qname.Repo, string) (string, error) { return errs.CodeMalwareFound, nil })
+	content := Data{Runs: runs, ContentMetadata: []string{"java", MemberRuns}, ContentPaths: []string{"org/acme/lib/1.0/lib-1.0.jar"}}
+	document := Data{Runs: runs, ContentMetadata: []string{"java"}, ContentPaths: content.ContentPaths}
+	for name, c := range map[string]struct {
+		sc    Scope
+		data  Data
+		shown bool
+	}{
+		"a reader of the file": {may(true), content, true}, "no reader of it": {may(false), content, false}, "held": {held, content, false},
+		"of the document": {may(false), document, true},
+	} {
+		if got := readableRuns(context.Background(), c.sc, repo, "org.acme:lib", "1.0", c.data); (len(got) == 1) != c.shown {
+			t.Errorf("%s: %+v, shown %t", name, got, c.shown)
+		}
+	}
+	for name, c := range map[string]struct {
+		described map[string]any
+		lender    Data
+		taken     bool
+	}{
+		"of a copy": {nil, content, true}, "of the document, the content held": {map[string]any{MemberContentHeld: "x"}, document, true},
+		"of a copy, the content held": {map[string]any{MemberContentHeld: "x"}, content, false},
+	} {
+		d := VersionDetail{Metadata: c.described}
+		if fillFromCopy(&d, true, c.lender, nil); (len(d.Runs) == 1) != c.taken {
+			t.Errorf("%s: %+v, taken %t", name, d.Runs, c.taken)
+		}
+	}
+}

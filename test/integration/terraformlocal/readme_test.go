@@ -25,9 +25,10 @@ import (
 // and its example are named in metadata.moduleDocs and each answers its own README on getTerraformModuleView (Q-TF-88); a view the
 // version lacks answers 404, and the reindex writes the views back with the README. The inputs and outputs its .tf files declare stand in
 // metadata.moduleDocs.interface and the view's interface (Q-TF-90); a module whose versions.tf declares required_version (a crafted
-// archive of under 400 bytes) has the runtimes terraform and opentofu in package_runtimes (Q-TF-16).
+// archive of under 600 bytes) has the runtimes terraform and opentofu in package_runtimes (Q-TF-16), and its page names the provisioners of
+// its resources and of its submodule's as what it runs, not its example's (R-UI-221).
 //
-// Integration, area terraformlocal: archives of 125, 689 and under 400 bytes; a few seconds with the start of two replicas and one job.
+// Integration, area terraformlocal: archives of 125, 689 and under 600 bytes; a few seconds with the start of two replicas and one job.
 func TestR_TF_022_AModulesReadmeIsReadOnItsVersion(t *testing.T) {
 	e := newEnv(t)
 	api := e.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
@@ -36,6 +37,7 @@ func TestR_TF_022_AModulesReadmeIsReadOnItsVersion(t *testing.T) {
 	e.mustPublish("1.2.0", tarGz(t, map[string]string{
 		"main.tf":     "variable \"cidr\" {\n  type = string\n}\n",
 		"versions.tf": "terraform {\n  required_version = \">= 1.6\"\n}\n",
+		"run.tf":      provisioned("local-exec"), "modules/copy/main.tf": provisioned("file"), "examples/basic/main.tf": provisioned("remote-exec"),
 	}))
 	id := url.PathEscape(view.ID("terraform", module))
 	readme := func(r *testenv.Replica, ver string) testenv.Answer {
@@ -84,6 +86,12 @@ func TestR_TF_022_AModulesReadmeIsReadOnItsVersion(t *testing.T) {
 			t.Errorf("the view %s/%s: %d %s", c.kind, c.name, a.Status, a.Body)
 		}
 	}
+	for ver, want := range map[string]string{"1.0.0": "null", "1.2.0": `[{"kind":"provisioners","names":["file","local-exec"]}]`} {
+		page := e.st.Do(api, http.MethodGet, "/api/v1/packages/"+id+"/versions/"+ver, e.tokC, nil).JSON(t)
+		if runs, _ := json.Marshal(page["runs"]); string(runs) != want {
+			t.Errorf("what %s runs: %s, want %s", ver, runs, want)
+		}
+	}
 	if iface, _ := json.Marshal(moduleView("1.0.0", "modules", "vpc").JSON(t)["interface"]); string(iface) !=
 		`{"inputs":[{"name":"cidr","nullable":true,"type":"string"}],"outputs":[{"name":"id"}]}` {
 		t.Errorf("the interface of modules/vpc: %s", iface)
@@ -128,6 +136,11 @@ func TestR_TF_022_AModulesReadmeIsReadOnItsVersion(t *testing.T) {
 		e.repoID()); got != "examples/basic README.md,modules/vpc README.md" {
 		t.Errorf("the views after the reindex: %s", got)
 	}
+}
+
+// provisioned is a .tf file with a resource that has the provisioner.
+func provisioned(name string) string {
+	return "resource \"null_resource\" \"run\" {\n  provisioner \"" + name + "\" {}\n}\n"
 }
 
 // tarGz is a module archive of the files, in the order of their names.

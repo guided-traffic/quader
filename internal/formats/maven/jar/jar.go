@@ -1,7 +1,8 @@
 // Package jar reads the facts Quader takes from a JAR (formats/maven.md R-MVN-010, R-MVN-023, R-MVN-4900): the `goalPrefix` of a Maven
 // plugin's descriptor `META-INF/maven/plugin.xml` (Q-MVN-12), the class-file version of the main JAR's classes, which declares the Java a
-// version needs (Q-MVN-20), and whether the JAR holds an archetype's descriptor. They are read through untrusted's zip reader, within its bounds: 10,000 entries, a declared total of 2 GiB,
-// a ratio of 100:1, the descriptor at most 1 MiB, and of a class only its first eight bytes are inflated.
+// version needs (Q-MVN-20), the classes it names as annotation processors, and whether the JAR holds an archetype's descriptor. They are
+// read through untrusted's zip reader, within its bounds: 10,000 entries, a declared total of 2 GiB, a ratio of 100:1, the descriptor at
+// most 1 MiB, and of a class only its first eight bytes are inflated.
 //
 // It is a leaf: it imports the untrusted readers and the standard library only.
 package jar
@@ -13,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -68,6 +70,50 @@ func (j *JAR) Archetype() bool {
 		}
 	}
 	return false
+}
+
+// ProcessorService is the entry that names a JAR's annotation processors to the compiler that has the JAR on its class path.
+const ProcessorService = "META-INF/services/javax.annotation.processing.Processor"
+
+// The bounds of what is read of the entry ProcessorService.
+const (
+	maxServiceBytes   = 64 << 10
+	maxProcessors     = 32
+	maxClassNameBytes = 256
+)
+
+// Processors is the classes the JAR names as annotation processors, in the entry's order and each once, at most 32: a line's text before
+// a "#" is a name. A name past 256 bytes, or with a byte other than a letter, a digit, ".", "_" and "$", is left out; an entry past 64 KiB
+// or one that does not read names nothing.
+func (j *JAR) Processors() []string {
+	var out []string
+	for _, e := range j.z.Entries() {
+		if e.Name != ProcessorService || e.Dir {
+			continue
+		}
+		data, err := j.z.ReadEntry(e, maxServiceBytes)
+		if err != nil {
+			return nil
+		}
+		for line := range strings.Lines(string(data)) {
+			name, _, _ := strings.Cut(line, "#")
+			if name = trim(name); className(name) && !slices.Contains(out, name) {
+				if out = append(out, name); len(out) == maxProcessors {
+					break
+				}
+			}
+		}
+	}
+	return out
+}
+
+func className(s string) bool {
+	for i := range len(s) {
+		if c := s[i]; (c|0x20 < 'a' || c|0x20 > 'z') && (c < '0' || c > '9') && c != '.' && c != '_' && c != '$' {
+			return false
+		}
+	}
+	return s != "" && len(s) <= maxClassNameBytes
 }
 
 // Plugin is what is read of a plugin's descriptor.

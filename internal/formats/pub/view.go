@@ -23,7 +23,8 @@ import (
 //	details  + kind "pub-package"; package (name, version, homepage, repository, issue tracker, documentation, the Dart SDK's and
 //	         Flutter's constraints); dependencies (dependencies and dev_dependencies in the pubspec's order, each with its source:
 //	         hosted with its constraint and another hosted URL where it names one, git, path or sdk); sha256 (a detail, R-UI-283);
-//	         whether the archive kept a README; the content key, the archive's SHA-256
+//	         whether the archive kept a README; the build hooks the archive holds as what the version runs (R-UI-221); the content key,
+//	         the archive's SHA-256
 //	facts    + changelog and license, each with its file's name, its text as kept and whether it was cut
 //	readme   + the README's text and its file's name: wiki content (authorization.md R-AUTHZ-034), which the core withholds from a
 //	         caller who may not read the wiki
@@ -192,6 +193,9 @@ func describe(r rows.ViewVersion, want formats.ViewFields) formats.ViewData {
 	sum := hex.EncodeToString(r.SHA256[:])
 	d.ContentKey = "sha256 " + sum
 	d.HasReadme = r.HasReadme
+	if len(r.Hooks) > 0 {
+		d.Runs = []formats.Run{{Kind: formats.RunBuildHook, Names: r.Hooks}}
+	}
 	md := map[string]any{
 		memberKind: kindPackage,
 		memberPackage: packageView{
@@ -244,9 +248,10 @@ func markdownFile(name string) bool {
 	return false
 }
 
-// versionAttributes are the attributes a version's publish or fill writes from its pubspec for the search (Find): the description and
-// the topics, nil for neither. A NUL character, which a JSON text in the database may not hold, is left out of each.
-func versionAttributes(pubspecJSON []byte) json.RawMessage {
+// versionAttributes are the attributes a version's publish or fill writes: from its pubspec the description and the topics for the search
+// (Find), and the build hooks its archive holds (archive.Archive.Hooks), nil for none of them. A NUL character, which a JSON text in the
+// database may not hold, is left out of each.
+func versionAttributes(pubspecJSON []byte, hooks []string) json.RawMessage {
 	fx := pubspec.ReadFacts(pubspecJSON)
 	clean := func(s string) string { return strings.ReplaceAll(s, "\x00", "") }
 	var topics []string
@@ -256,13 +261,14 @@ func versionAttributes(pubspecJSON []byte) json.RawMessage {
 		}
 	}
 	desc := clean(fx.Description)
-	if desc == "" && len(topics) == 0 {
+	if desc == "" && len(topics) == 0 && len(hooks) == 0 {
 		return nil
 	}
 	b, err := json.Marshal(struct {
 		Description string   `json:"description,omitempty"`
 		Topics      []string `json:"topics,omitempty"`
-	}{desc, topics})
+		Hooks       []string `json:"hooks,omitempty"`
+	}{desc, topics, hooks})
 	if err != nil {
 		return nil
 	}

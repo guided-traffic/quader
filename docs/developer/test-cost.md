@@ -13123,3 +13123,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, the same package | `TestR_PUB_004_TheScannersRulesReadThePartsOfANodeOnce`: the bytes stepped over, counted | under 0.01 s | two documents of 2 KiB | none measurable |
 
 With 25 formats the same. The comparison with the SDK's reader was a measurement: 1.3 million documents read by both in 7 minutes, once.
+
+## 828. What the three kinds of what a version runs add (SRF-MAVENPROCESSORS-1, 2026-12-31)
+
+Measured on a second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, the readers | `TestR_MVN_023_AJARNamesItsAnnotationProcessors`, `TestR_TF_022_TheProvisionersOfTheResources`, `TestR_PUB_004_TheBuildHooksAreNamed` | under 0.1 s together | archives and texts of a few hundred bytes, one entry of 79 KB | none measurable |
+| Unit and kit, the formats and the page | the cases of check 11 of Maven, Terraform and pub; what a deploy, a copy and a fill keep; `TestR_API_058_WhatAVersionRunsGoesOnlyWhereTheContentItWasReadFromGoes` | under 0.1 s together | JARs and archives under 1 KiB | none measurable |
+| Integration, `terraformlocal`, `publocal` | three files more in an archive and two page reads; one file more in an archive and a string more in a page read | under 0.1 s [I] | under 300 bytes | none measurable |
+| Web unit | three sentences in a test that stands | none measurable | literals | none measurable |
+| Renders | no screen more: the seed's release of Maven, module of Terraform and package of pub have something that runs | none | under 300 bytes | none |
+
+With 25 formats the same: each kind is its format's.

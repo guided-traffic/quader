@@ -889,7 +889,7 @@ Priority: **P1** · Covers: PKG-MAVEN-001
 Status: **Built** (MVN-7, MVN-10): the data of the version page, `Describe` and `Find` of [view.go](../../../internal/formats/maven/view.go)
 over one query of the data port ([maven_view.sql](../../../internal/meta/postgres/queries/maven_view.sql)): the POM's description,
 licences, facts and dependencies by scope (`compile`, `provided`, `runtime`, `test`, `system`, `import`), the files per classifier and
-extension, a snapshot version's newest build, each with its size and its `.asc`, and `java` and `plugin` as content of the main JAR; unit
+extension, a snapshot version's newest build, each with its size and its `.asc`, and `java`, `plugin` and the annotation processors as content of the main JAR; unit
 `TestR_MVN_021_*`. A snapshot version's earlier builds are in the same data (MVN-9, R-MVN-009). The screens (MVN-10): the version page's
 facts, files, dependencies and **Earlier builds** ([maven-facts.ts](../../../web/src/app/views/packages/maven-facts.ts),
 [maven-builds.ts](../../../web/src/app/views/packages/maven-builds.ts), web unit `maven-facts.spec.ts`); the creation form is the generic
@@ -960,6 +960,9 @@ data port.
   A version without a main JAR declares nothing. The JAR is read when a local stores it and when a remote fetches it; of a snapshot
   version the newest build's JAR that names a line decides, and a POM keeps the line its version holds. The row of `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` is
   `{runtimeeol.ProductJava}` ([runtimes_test.go](../../../internal/formats/all/runtimes_test.go) [V]).
+- **Annotation processors:** the page says that a version has them (R-UI-221): the classes the main JAR names in
+  `META-INF/services/javax.annotation.processing.Processor`, at most 32 of an entry of at most 64 KiB, of a snapshot version those of its
+  newest build. They are read with the Java line and shown, as the Java line is, to who may read the JAR and is served it now.
 - **Dependencies** (`DependencyRanges`, R-API-086): the POM's `dependencies` with their scopes, the kind of each row (`compile` for none),
   a property the POM itself defines resolved; a version range in Maven's syntax (`[1.0,2.0)`, `(,1.5]`, `[1.2]`, several joined by
   commas) is read by the leaf of R-MVN-004 and holds what it contains in that order. A plain version (`2.0.17`) holds that version alone

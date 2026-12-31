@@ -20,6 +20,8 @@ type ViewVersion struct {
 	Size    int64
 	// Pubspec is the pubspec as the listing carries it.
 	Pubspec []byte
+	// Hooks are the archive's build hooks as the version's attributes name them, nil for none and for an archive Quader did not read.
+	Hooks []string
 	// HasReadme says that the archive kept a README; Readme, Changelog and License are the texts kept of the archive, nil where it holds
 	// none or where they were not asked for.
 	HasReadme                  bool

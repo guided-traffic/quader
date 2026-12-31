@@ -154,6 +154,14 @@ describe('The facts of a version, per format (R-UI-221)', () => {
       ],
       'build-script': [[['build.rs'], 'Has a build script that is compiled and run at every build of a project that depends on it: | build.rs']],
       'proc-macro': [[[], 'A procedural macro: its code runs in the compiler of a project that depends on it.']],
+      'annotation-processor': [
+        [
+          ['org.acme.Builder', 'org.acme.Mapper'],
+          'Has an annotation processor: its code can run in the compiler of a project that depends on it: | org.acme.Builder, org.acme.Mapper',
+        ],
+      ],
+      provisioners: [[['local-exec'], 'Runs commands when it is applied, by its provisioners: | local-exec']],
+      'build-hook': [[['hook/build.dart'], 'Has a build hook that runs when a project that depends on it is built: | hook/build.dart']],
     };
     for (const [kind, cases] of Object.entries(sentences) as [Kind, [string[], string][]][]) {
       for (const [names, sentence] of cases) expect(says(kind, ...names)).toEqual([sentence]);

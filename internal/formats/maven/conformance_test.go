@@ -165,7 +165,7 @@ func conformance(t testing.TB) formattest.Fixture {
 				{Range: "${lib.version}", Version: "1.0", Want: formats.RangeUnknown},
 				{Range: "[1.0", Version: "1.0", Want: formats.RangeUnknown},
 			},
-			RunsNothing: "a dependency is put on the class path; a build plugin runs because a project names it",
+			Runs: runCases(),
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					p := folderOf("org.acme", "lib", v) + "/lib-" + v + ".jar"

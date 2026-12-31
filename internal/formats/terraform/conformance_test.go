@@ -195,7 +195,7 @@ func conformance() formattest.Fixture {
 				"2.0.0-rc.1": {Major: "2", Minor: "0", Patch: "0"}, "2.0.0": {Major: "2", Minor: "0", Patch: "0"},
 			},
 			NoDependencies: "a module names its dependencies in its HCL, which Quader does not parse (Q-TF-16)",
-			RunsNothing:    "nothing at the installation: a provider is the program Terraform runs, and a module is configuration",
+			Runs:           runCases(),
 			Seed:           func(h *formattest.Host) error { return seed(versions...)(h) },
 		},
 		// The documentation of a provider version is wiki content (R-TF-023); no answer of the protocol carries it.

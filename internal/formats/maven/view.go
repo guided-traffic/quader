@@ -221,8 +221,8 @@ func scopeRank(s string) int {
 	return len(scopes)
 }
 
-// describeVersion adds the details of a version from its facts and its files. java and plugin are read from the main JAR's content, so
-// they are content metadata of its path, and absent while the version holds no live main JAR.
+// describeVersion adds the details of a version from its facts and its files. java, plugin and the annotation processors it runs are read
+// from the main JAR's content, so they are content metadata of its path, and absent while the version holds no live main JAR.
 func describeVersion(d *formats.ViewData, fx facts, files []rows.ViewFile) {
 	for _, l := range fx.Licenses {
 		if l.Name != "" {
@@ -251,6 +251,10 @@ func describeVersion(d *formats.ViewData, fx facts, files []rows.ViewFile) {
 		if fx.GoalPrefix != "" {
 			md[memberPlugin] = pluginView{GoalPrefix: fx.GoalPrefix, Name: fx.PluginName}
 			d.ContentMetadata = append(d.ContentMetadata, memberPlugin)
+		}
+		if len(fx.Processors) > 0 {
+			d.Runs = []formats.Run{{Kind: formats.RunAnnotationProcessor, Names: fx.Processors}}
+			d.ContentMetadata = append(d.ContentMetadata, formats.ContentRuns)
 		}
 		if len(d.ContentMetadata) > 0 {
 			d.ContentPaths = []string{main}

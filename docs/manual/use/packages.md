@@ -58,7 +58,7 @@ reservation's owners and who may start a new name.
 
 The head holds the version switch and **Install** or **Pull**, or why no client can. Below stand
 the facts (grade, published, size, last download, licences) and declared links. Then come
-the code it runs when installed or built, **Deprecated.**,
+the code it runs when installed, built or applied, **Deprecated.**,
 **Blocked in** a repository, or **Malware found in** a file, each with its reason. Its menu offers
 **Copy to…**: a version you could download, into a repository you may deploy to ([formats with **Copy and move**](../reference/formats.md#packages-and-versions)). A copied Go module may carry
 [a note](../formats/go-modules.md#a-versions-page). Copying out of a remote

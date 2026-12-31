@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -209,7 +210,7 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		return err
 	}
 	spec := fa.pubspec(up)
-	id, err := joinFilled(ctx, c, pkg, live, version, spec)
+	id, err := joinFilled(ctx, c, pkg, live, version, versionAttributes(spec, fa.a.Hooks))
 	if err != nil {
 		return err
 	}
@@ -304,21 +305,21 @@ func storedSince(ctx context.Context, st Store, tx formats.Tx, row rows.Version,
 	return at, nil
 }
 
-// joinFilled links the archive to the live version of its string, or creates the version with the archive as its lead and the search's
-// attributes of its pubspec; it returns the version. A second read of the version's lead (CommitEvent.Reread) writes its attributes again: the
-// first one's were the listing's.
-func joinFilled(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, version string, spec []byte) (formats.VersionID, error) {
+// joinFilled links the archive to the live version of its string, or creates the version with the archive as its lead and the
+// attributes attrs; it returns the version. A live version takes them too: a second read of its archive (CommitEvent.Reread) knows more than
+// the listing the first ones are of, and another archive at its path has its own.
+func joinFilled(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, version string, attrs json.RawMessage) (formats.VersionID, error) {
 	for _, v := range live {
 		if v.Version != version {
 			continue
 		}
-		if err := c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0); err != nil || !c.Reread || v.LeadItem != c.Item.ID {
+		if err := c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0); err != nil {
 			return v.ID, err
 		}
-		return v.ID, c.Packages.SetVersionAttributes(ctx, v.ID, versionAttributes(spec))
+		return v.ID, c.Packages.SetVersionAttributes(ctx, v.ID, attrs)
 	}
 	return c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
-		Version: version, DisplayVersion: version, LeadItem: &c.Item, Attributes: versionAttributes(spec), CreatedBy: c.Actor,
+		Version: version, DisplayVersion: version, LeadItem: &c.Item, Attributes: attrs, CreatedBy: c.Actor,
 	})
 }
 

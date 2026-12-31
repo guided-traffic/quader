@@ -88,6 +88,7 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 			if r.Kind == rows.KindModule {
 				d.Metadata["moduleDocs"] = moduleMetadata(r.Version)
 				d.WikiMetadata = append(d.WikiMetadata, "moduleDocs")
+				d.Runs = moduleRuns(r)
 			}
 		}
 		if want.Has(formats.ViewReadme) {
@@ -179,6 +180,24 @@ func moduleMetadata(v rows.Version) moduleDoc {
 		out.Views = append(out.Views, moduleViewHead{Path: mv.Path, Kind: strings.TrimSuffix(kind, "s"), Name: name, Readme: mv.Readme.File != ""})
 	}
 	return out
+}
+
+// maxRunNames bounds the provisioners a version's page names.
+const maxRunNames = 16
+
+// moduleRuns is what applying the module runs (R-UI-221): the provisioners of its root's resources and of its submodules', nil for none. An
+// example's are left out: nobody applies it with the module.
+func moduleRuns(r rows.ViewRow) []formats.Run {
+	names := slices.Clone(r.SubmoduleProvisioners)
+	if r.Interface != nil {
+		names = append(names, r.Interface.Provisioners...)
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	slices.Sort(names)
+	names = slices.Compact(names)
+	return []formats.Run{{Kind: formats.RunProvisioners, Names: names[:min(len(names), maxRunNames)]}}
 }
 
 // platform is one platform of a provider version in its details: the zip, its zh: hash (the SHA-256 that SHA256SUMS names) and its h1:

@@ -126,14 +126,14 @@ func TestR_PUB_021_AVersionIsDescribedByItsPubspecAndTheTextsOfItsArchive(t *tes
 // TestR_PUB_021_TheSearchFindsADescriptionAndATopicNotTheReadme: the attributes a publish writes for the search hold the description and
 // the topics, without a NUL character, which the database's JSON may not hold; the README is wiki content and never part of them.
 func TestR_PUB_021_TheSearchFindsADescriptionAndATopicNotTheReadme(t *testing.T) {
-	got := string(versionAttributes([]byte(`{"name":"a","description":"Fast\u0000 HTTP","topics":["http","","net\u0000"],"version":"1.0.0"}`)))
+	got := string(versionAttributes([]byte(`{"name":"a","description":"Fast\u0000 HTTP","topics":["http","","net\u0000"],"version":"1.0.0"}`), nil))
 	if want := `{"description":"Fast HTTP","topics":["http","net"]}`; got != want {
 		t.Errorf("attributes %s, want %s", got, want)
 	}
-	if b := versionAttributes([]byte(`{"name":"a","version":"1.0.0"}`)); b != nil {
+	if b := versionAttributes([]byte(`{"name":"a","version":"1.0.0"}`), nil); b != nil {
 		t.Errorf("a pubspec without either has attributes %s", b)
 	}
-	if strings.Contains(string(versionAttributes([]byte(pubtest.JSON(netSpec)))), "Networking") {
+	if strings.Contains(string(versionAttributes([]byte(pubtest.JSON(netSpec)), nil)), "Networking") {
 		t.Error("the attributes hold the README")
 	}
 }

@@ -10,8 +10,8 @@ import { expectStatus, patient } from './seed';
  * which are answered 200 and change nothing.
  *
  *   http-client 4.2.0         a release of five files: its POM with a name, a description, a URL, a licence, its SCM and dependencies
- *                             of four scopes (one of this repository, so its name links), the JAR (Java 17), the sources, the javadoc
- *                             and Gradle's module file
+ *                             of four scopes (one of this repository, so its name links), the JAR (Java 17, an annotation processor),
+ *                             the sources, the javadoc and Gradle's module file
  *   http-client 4.3-SNAPSHOT  twelve builds of a POM and a JAR each, two days apart: the newest and eleven earlier ones
  *   money 1.1.0               the dependency http-client names in this repository
  */
@@ -85,12 +85,13 @@ function pom(artifact: string, version: string): string {
   ].join('\n');
 }
 
-/** A JAR of one class of class-file version 61 (Java 17), and a manifest; a few hundred bytes. */
-function jar(artifact: string, note: string): Buffer {
+/** A JAR of one class of class-file version 61 (Java 17), and a manifest, with the entry that names an annotation processor; a few hundred bytes. */
+function jar(artifact: string, note: string, processor?: string): Buffer {
   const cls = Buffer.from([0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 61, 0, 2, 1, 0, 1, 0x41]);
   return zipArchive([
     { name: 'META-INF/MANIFEST.MF', data: Buffer.from(`Manifest-Version: 1.0\nImplementation-Title: ${artifact}\nImplementation-Version: ${note}\n`) },
     { name: `org/acme/platform/${artifact.replace(/-/g, '')}/Client.class`, data: cls },
+    ...(processor ? [{ name: 'META-INF/services/javax.annotation.processing.Processor', data: Buffer.from(`${processor}\n`) }] : []),
   ]);
 }
 
@@ -111,7 +112,7 @@ export async function seedMaven(ctx: APIRequestContext, project: string, token: 
   await put('money/1.1.0/money-1.1.0.jar', jar('money', '1.1.0'));
   const release = `http-client/${mavenArtifact.version}/http-client-${mavenArtifact.version}`;
   await put(`${release}.pom`, pom('http-client', mavenArtifact.version));
-  await put(`${release}.jar`, jar('http-client', mavenArtifact.version));
+  await put(`${release}.jar`, jar('http-client', mavenArtifact.version, 'org.acme.platform.httpclient.ClientProcessor'));
   await put(`${release}-sources.jar`, zipArchive([{ name: 'org/acme/platform/httpclient/Client.java', data: Buffer.from('package org.acme.platform.httpclient;\n\npublic final class Client {}\n') }]));
   await put(`${release}-javadoc.jar`, zipArchive([{ name: 'index.html', data: Buffer.from('<!DOCTYPE html><title>Acme HTTP client</title>\n') }]));
   await put(`${release}.module`, moduleFile(mavenArtifact.version));

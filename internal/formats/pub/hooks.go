@@ -102,7 +102,7 @@ func (f *Format) commitArchive(ctx context.Context, tx formats.Tx, c formats.Com
 	return st.RecordPublished(ctx, tx, pub)
 }
 
-// createVersion creates the version with the archive as its lead and the search's attributes of its pubspec: a version holds one archive
+// createVersion creates the version with the archive as its lead and its attributes: a version holds one archive
 // (R-PUB-007). The claim runs for it, and for the package's first own version the namespace auto claim (R-REPO-023).
 func createVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (claim string, _ formats.VersionID, err error) {
 	in := p.in
@@ -124,7 +124,7 @@ func createVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg fo
 		claim = res.String()
 	}
 	id, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
-		Version: in.version(), DisplayVersion: in.version(), LeadItem: &c.Item, Attributes: versionAttributes(in.a.Pubspec.JSON),
+		Version: in.version(), DisplayVersion: in.version(), LeadItem: &c.Item, Attributes: versionAttributes(in.a.Pubspec.JSON, in.a.Hooks),
 		CreatedBy: c.Actor,
 	})
 	return claim, id, err

@@ -218,9 +218,9 @@ func joinCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEven
 	return st.PutVersionFacts(ctx, tx, int64(cur.ID), attrs)
 }
 
-// mergedFacts is the facts of a version the target holds after a copy joined files to it: the source's POM facts when its POM leads
-// now (pom), and the source's plugin prefix and Java line where their build is not older than the held ones' (withPOM and withJAR's
-// rule). changed is false when nothing changes.
+// mergedFacts is the facts of a version the target holds after a copy joined files to it: the source's POM facts when its POM leads now
+// (pom), and the source's plugin prefix, Java line and annotation processors where their build is not older than the held ones' (withPOM
+// and withJAR's rule). changed is false when nothing changes.
 func mergedFacts(held, src json.RawMessage, pom bool) (json.RawMessage, bool, error) {
 	if len(src) == 0 {
 		return held, false, nil
@@ -242,12 +242,16 @@ func mergedFacts(held, src json.RawMessage, pom bool) (json.RawMessage, bool, er
 		kept := fx
 		fx = s
 		fx.GoalPrefix, fx.PluginName, fx.PluginBuild, fx.Java, fx.JavaBuild = kept.GoalPrefix, kept.PluginName, kept.PluginBuild, kept.Java, kept.JavaBuild
+		fx.Processors, fx.ProcessorsBuild = kept.Processors, kept.ProcessorsBuild
 	}
 	if s.GoalPrefix != "" && (fx.GoalPrefix == "" || s.PluginBuild >= fx.PluginBuild) {
 		fx.GoalPrefix, fx.PluginName, fx.PluginBuild = s.GoalPrefix, s.PluginName, s.PluginBuild
 	}
 	if s.Java != "" && (fx.Java == "" || s.JavaBuild >= fx.JavaBuild) {
 		fx.Java, fx.JavaBuild = s.Java, s.JavaBuild
+	}
+	if s.Java != "" || len(s.Processors) > 0 {
+		takeProcessors(&fx, s.Processors, max(s.ProcessorsBuild, s.JavaBuild))
 	}
 	after, err := json.Marshal(fx)
 	if err != nil {

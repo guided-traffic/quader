@@ -6933,25 +6933,28 @@ func (e PackageReadmeContentType) Valid() bool {
 
 // Defines values for PackageRunKind.
 const (
-	PackageRunKindAnalyzers          PackageRunKind = "analyzers"
-	PackageRunKindBuildFile          PackageRunKind = "build-file"
-	PackageRunKindBuildLogic         PackageRunKind = "build-logic"
-	PackageRunKindBuildScript        PackageRunKind = "build-script"
-	PackageRunKindChocolateyScripts  PackageRunKind = "chocolatey-scripts"
-	PackageRunKindExtensions         PackageRunKind = "extensions"
-	PackageRunKindExtensionsFallback PackageRunKind = "extensions-fallback"
-	PackageRunKindInstallScript      PackageRunKind = "install-script"
-	PackageRunKindInstallScripts     PackageRunKind = "install-scripts"
-	PackageRunKindLinkScripts        PackageRunKind = "link-scripts"
-	PackageRunKindMaintainerScripts  PackageRunKind = "maintainer-scripts"
-	PackageRunKindPlugin             PackageRunKind = "plugin"
-	PackageRunKindPowershellScripts  PackageRunKind = "powershell-scripts"
-	PackageRunKindProcMacro          PackageRunKind = "proc-macro"
-	PackageRunKindRecipe             PackageRunKind = "recipe"
-	PackageRunKindScriptlets         PackageRunKind = "scriptlets"
-	PackageRunKindSourceFallback     PackageRunKind = "source-fallback"
-	PackageRunKindSourceInstall      PackageRunKind = "source-install"
-	PackageRunKindSourceOnly         PackageRunKind = "source-only"
+	PackageRunKindAnalyzers           PackageRunKind = "analyzers"
+	PackageRunKindAnnotationProcessor PackageRunKind = "annotation-processor"
+	PackageRunKindBuildFile           PackageRunKind = "build-file"
+	PackageRunKindBuildHook           PackageRunKind = "build-hook"
+	PackageRunKindBuildLogic          PackageRunKind = "build-logic"
+	PackageRunKindBuildScript         PackageRunKind = "build-script"
+	PackageRunKindChocolateyScripts   PackageRunKind = "chocolatey-scripts"
+	PackageRunKindExtensions          PackageRunKind = "extensions"
+	PackageRunKindExtensionsFallback  PackageRunKind = "extensions-fallback"
+	PackageRunKindInstallScript       PackageRunKind = "install-script"
+	PackageRunKindInstallScripts      PackageRunKind = "install-scripts"
+	PackageRunKindLinkScripts         PackageRunKind = "link-scripts"
+	PackageRunKindMaintainerScripts   PackageRunKind = "maintainer-scripts"
+	PackageRunKindPlugin              PackageRunKind = "plugin"
+	PackageRunKindPowershellScripts   PackageRunKind = "powershell-scripts"
+	PackageRunKindProcMacro           PackageRunKind = "proc-macro"
+	PackageRunKindProvisioners        PackageRunKind = "provisioners"
+	PackageRunKindRecipe              PackageRunKind = "recipe"
+	PackageRunKindScriptlets          PackageRunKind = "scriptlets"
+	PackageRunKindSourceFallback      PackageRunKind = "source-fallback"
+	PackageRunKindSourceInstall       PackageRunKind = "source-install"
+	PackageRunKindSourceOnly          PackageRunKind = "source-only"
 )
 
 // Valid indicates whether the value is a known member of the PackageRunKind enum.
@@ -6959,7 +6962,11 @@ func (e PackageRunKind) Valid() bool {
 	switch e {
 	case PackageRunKindAnalyzers:
 		return true
+	case PackageRunKindAnnotationProcessor:
+		return true
 	case PackageRunKindBuildFile:
+		return true
+	case PackageRunKindBuildHook:
 		return true
 	case PackageRunKindBuildLogic:
 		return true
@@ -6984,6 +6991,8 @@ func (e PackageRunKind) Valid() bool {
 	case PackageRunKindPowershellScripts:
 		return true
 	case PackageRunKindProcMacro:
+		return true
+	case PackageRunKindProvisioners:
 		return true
 	case PackageRunKindRecipe:
 		return true
@@ -26233,13 +26242,19 @@ type PackageRun struct {
 	// Conan: `recipe`, the Python file the client runs. RubyGems: `extensions`, native extensions every install builds;
 	// `extensions-fallback`, extensions built where the version has no ready-built gem for the machine (also of a remote repository, whose
 	// upstream may have one). Cargo: `build-script`, compiled and run at every build of a project that depends on the crate; `proc-macro`,
-	// a crate that runs in the compiler of such a project.
+	// a crate that runs in the compiler of such a project. Maven: `annotation-processor`, classes the main JAR names as annotation
+	// processors, which can run in the compiler of a project that depends on it; absent for a caller who may not read the JAR or is not
+	// served it now.
+	// Terraform: `provisioners`, the provisioners of a module's and its submodules' resources, which run commands when the module is
+	// applied. pub: `build-hook`, the hooks of the archive the Dart SDK runs when a project that depends on the package is built.
 	Kind PackageRunKind `json:"kind"`
 
 	// Names The files, scripts or tools the kind is about, as the package writes them, which is text of a publisher: a NuGet package's
 	// files (at most 20 a kind), a Debian package's maintainer scripts, an RPM package's scriptlets and triggers (a trigger's with
-	// what it watches), an Alpine package's install scripts, the paths of a Conda package's link scripts, a Hex package's build tools, the files that build a gem's extensions, a crate's build script; for
-	// `source-install`, `compiled code` where the install compiles the package's sources. Empty for a kind that names none.
+	// what it watches), an Alpine package's install scripts, the paths of a Conda package's link scripts, a Hex package's build tools, the
+	// files that build a gem's extensions, a crate's build script, the classes of a Maven version's annotation processors (at most 32), a
+	// Terraform module's provisioners (at most 16), a pub package's build hooks; for `source-install`, `compiled code` where the install
+	// compiles the package's sources. Empty for a kind that names none.
 	Names []string `json:"names"`
 }
 
@@ -26256,7 +26271,11 @@ type PackageRun struct {
 // Conan: `recipe`, the Python file the client runs. RubyGems: `extensions`, native extensions every install builds;
 // `extensions-fallback`, extensions built where the version has no ready-built gem for the machine (also of a remote repository, whose
 // upstream may have one). Cargo: `build-script`, compiled and run at every build of a project that depends on the crate; `proc-macro`,
-// a crate that runs in the compiler of such a project.
+// a crate that runs in the compiler of such a project. Maven: `annotation-processor`, classes the main JAR names as annotation
+// processors, which can run in the compiler of a project that depends on it; absent for a caller who may not read the JAR or is not
+// served it now.
+// Terraform: `provisioners`, the provisioners of a module's and its submodules' resources, which run commands when the module is
+// applied. pub: `build-hook`, the hooks of the archive the Dart SDK runs when a project that depends on the package is built.
 type PackageRunKind string
 
 // PackageScript defines model for PackageScript.
@@ -32897,6 +32916,9 @@ type TerraformModuleInterface struct {
 	Cut     *bool                   `json:"cut,omitempty"`
 	Inputs  []TerraformModuleInput  `json:"inputs"`
 	Outputs []TerraformModuleOutput `json:"outputs"`
+
+	// Provisioners The provisioners of the directory's resources (`local-exec`), sorted, each once; absent for none.
+	Provisioners *[]string `json:"provisioners,omitempty"`
 
 	// RequiredVersions The constraints of the terraform blocks' required_version as written; Terraform and OpenTofu require each of them.
 	RequiredVersions *[]string `json:"requiredVersions,omitempty"`

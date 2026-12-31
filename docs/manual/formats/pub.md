@@ -113,6 +113,7 @@ names in full, and of those it already holds; a pattern such as `flutter_*` adds
 ## A package's page
 
 The package opens at its newest version; **Versions** lists every one, newest first, with its marks.
+A package with a build hook says in [the line under the links](../use/packages.md#a-versions-page) that the hook runs when a project that depends on it is built.
 
 | Place | What it shows |
 |---|---|

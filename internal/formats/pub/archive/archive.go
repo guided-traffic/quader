@@ -23,6 +23,7 @@ import (
 	"io"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -50,6 +51,12 @@ const (
 	ReadmeFile    = "README.md"
 	ChangelogFile = "CHANGELOG.md"
 	licenseFile   = "LICENSE"
+)
+
+// The build hooks of a package: the Dart SDK runs them when a project that depends on the package is built (R-PUB-026).
+const (
+	hookBuild = "hook/build.dart"
+	hookLink  = "hook/link.dart"
 )
 
 // reserved is the file the version is read from; it has one spelling in the archive (Q-ARCH-1586).
@@ -90,6 +97,8 @@ type Archive struct {
 	// Readme, Changelog and License are the files of the package's root, nil where it holds none. License is LICENSE where the root
 	// holds it, else the first file of the archive whose name the client's validator takes as a license.
 	Readme, Changelog, License *File
+	// Hooks are the build hooks the archive holds as files, "hook/build.dart" before "hook/link.dart".
+	Hooks []string
 }
 
 // Checksum is the archive's SHA-256 in lower-case hexadecimal.
@@ -203,7 +212,8 @@ func entryPath(e untrusted.Entry) (string, error) {
 	return name, nil
 }
 
-// keep keeps README.md, CHANGELOG.md and the license file at the root, cut at MaxTextBytes, and streams every other file through.
+// keep keeps README.md, CHANGELOG.md and the license file at the root, cut at MaxTextBytes, and streams every other file through, a build
+// hook by its name.
 func (a *Archive) keep(tr *untrusted.TarReader, e untrusted.Entry, name string) error {
 	var slot **File
 	switch {
@@ -214,6 +224,10 @@ func (a *Archive) keep(tr *untrusted.TarReader, e untrusted.Entry, name string) 
 	case !strings.Contains(name, "/") && licenseLike.MatchString(name) && (a.License == nil || name == licenseFile):
 		slot = &a.License
 	default:
+		if name == hookBuild || name == hookLink {
+			a.Hooks = append(a.Hooks, name)
+			slices.Sort(a.Hooks)
+		}
 		_, err := tr.Stream(io.Discard)
 		return err
 	}

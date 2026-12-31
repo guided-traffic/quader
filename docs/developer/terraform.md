@@ -95,7 +95,7 @@ flowchart LR
 | [version/](../../internal/formats/terraform/version/version.go) | A leaf: SemVer 2.0.0 without build metadata, the leading `v` of an upload, the memcmp-ordered key of `versionkey` |
 | [archive.go](../../internal/formats/terraform/archive.go) | `readArchive`: zip or tar.gz by the first bytes, regular files and directories only (`uploadedLink` says what to do about a link, Q-TF-122), no absolute name or `..`, a configuration file at the root (Q-TF-6); the README at the root and the views, read in the same pass (`tarNames` with a `moduledoc.Collector`; `zipNames` checks a zip's names and hands back the opened archive, which `zipDocs` reads once at the module's root) |
 | [moduledoc/](../../internal/formats/terraform/moduledoc/moduledoc.go) | A leaf the format and its data port share: the ranking of a README's names at the module's root (`Rank`), the bound and the clean-up of its text (`Text`, `rows.MaxReadmeBytes`), the readers `FromTarGz`, `FromZip`, `FromZipReader`, the archives' `Limits`; the `Collector` that reads the root's README and the views `modules/<name>`, `examples/<name>` below a given root (R-TF-022, Q-TF-88), and their `.tf` files for hclread |
-| [hclread/](../../internal/formats/terraform/hclread/hclread.go) | A leaf on `github.com/hashicorp/hcl/v2`: `Read` turns one directory's `.tf` files into `rows.Interface` (inputs, outputs, `required_version`, skipped files), the guards on the lexed tokens and `DefaultLimits` (Q-TF-90); `IsSource` names the files it reads |
+| [hclread/](../../internal/formats/terraform/hclread/hclread.go) | A leaf on `github.com/hashicorp/hcl/v2`: `Read` turns one directory's `.tf` files into `rows.Interface` (inputs, outputs, `required_version`, provisioners, skipped files), the guards on the lexed tokens and `DefaultLimits` (Q-TF-90); `IsSource` names the files it reads |
 | [upload.go](../../internal/formats/terraform/upload.go) | The module publish and `Inspect`: `deploy` on the path the first bytes complete (`archiveType`) before the body is spooled (Q-TF-160); `201` with the answer of R-TF-004, `200` for the same bytes, `409` otherwise; the item properties `terraform.*` |
 | [provider_files.go](../../internal/formats/terraform/provider_files.go) | The multipart body of a provider publish: the release's file names, the parts' bounds, the manifest's protocols |
 | [provider_zip.go](../../internal/formats/terraform/provider_zip.go), [h1.go](../../internal/formats/terraform/h1.go) | A provider zip through `untrusted.NewZip` with the bounds measured on hashicorp/aws; the `h1:` hash as Terraform records it |
@@ -471,13 +471,15 @@ flowchart LR
 ```
 
 - **Kept.** `rows.Interface`: inputs (name, type and default as source text, a literal description, `sensitive`, `nullable`), outputs,
-  `requiredVersions` (at most 8), `skipped` (file and reason, at most 16) and `cut`. A view with `.tf` files and no README is a view.
-- **Stored.** As JSON in `tf_versions.interface` and `tf_module_views.interface` (migration 00271); `ViewRows` reads the root's only
-  with `views`, `ModuleView` a view's.
+  `requiredVersions` (at most 8), `provisioners` of its `resource` blocks (at most 16), `skipped` (file and reason, at most 16) and `cut`. A view with `.tf` files and no README is a view.
+- **Stored.** As JSON in `tf_versions.interface` and `tf_module_views.interface` (migration 00271); with `views` alone, `ViewRows` reads the
+  root's and the names of the submodules' provisioners; `ModuleView` reads a view's.
 - **Runtime.** `putVersion` of [store.go](../../internal/formatdata/terraform/store.go) calls `putRuntimes`
   ([interface.go](../../internal/formatdata/terraform/interface.go)): the root's constraints joined with ", ", parsed by
   `hashicorp/go-version`, are one need of `terraform` and one of `opentofu`; `RuntimeSource` gives the same to the grade's rebuild
   (`runtimeSources` of [wire_remote_describe.go](../../internal/app/wire_remote_describe.go)).
+- **Run.** `moduleRuns` of [view.go](../../internal/formats/terraform/view.go) answers the provisioners of the root and the submodules as
+  `RunProvisioners` (R-UI-221).
 - **Shown.** `metadata.moduleDocs.interface` and the view's `interface`; the tab **Inputs** (inputs and outputs) and a view's tables are
   [terraform-interface.ts](../../web/src/app/views/packages/terraform-interface.ts), on the main installation and the Bastion. A type
   and a default go through `sourceLines`: the source text is cut into lines, the block's indent taken off, each line into words; a line

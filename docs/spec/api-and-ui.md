@@ -13106,7 +13106,9 @@ section **Package details**.
   link of the row: the licence on the facts line is its link.
 - **What a version runs** where it is installed or built is said under the links, one note per kind, from the member `runs` (R-API-029): the
   kind's sentence and the files, scripts or tools it is about, as text. The server says it from what it holds of the version and runs
-  none of it. A version whose files are not read yet has no `runs`, no note and no word that it runs nothing. Debian's note has a sentence by which scripts the version
+  none of it. A version whose files are not read yet has no `runs`, no note and no word that it runs nothing; nor has a Maven version
+  for a caller who may not read its main JAR or to whom its download is not served now. A Terraform module's provisioners and a pub
+  package's build hooks are said to every reader of the page. Debian's note has a sentence by which scripts the version
   has ([Q-UI-7500](#q-ui-7500--a-debian-packages-scripts-are-one-note-and-a-closed-row-each)); npm's stands in its Package details as well.
 - **The scripts a package file carries** are one facility for every format
   ([Q-UI-68050](#q-ui-68050--the-scripts-a-package-file-carries-are-one-facility-of-the-host)). The format reads them; the host makes the
@@ -13141,15 +13143,15 @@ a format with "nothing" have no member `runs`:
 | Cargo | `build-script`, `proc-macro` | the crate has a build script; its library is a procedural macro (R-CARGO-007) |
 | RubyGems | `extensions`, `extensions-fallback` | the specification lists native extensions to build: in every gem of the version, or not in every one (R-GEMS-024) |
 | Go | nothing | a module is source code without a script for its installation |
-| Maven | nothing | a dependency is put on the class path; a build plugin runs because a project names it |
+| Maven | `annotation-processor` | the main JAR names one, which can run in the compiler of a project that depends on it; a build plugin runs because a project names it (R-MVN-023) |
 | OCI | nothing | an image runs when a container is started from it, not when it is pulled |
 | Helm | nothing | nothing on the installing machine: a chart's hooks are workloads of its release in the cluster |
 | Ansible Galaxy | nothing | an installation unpacks the content |
-| Terraform | nothing | nothing at the installation: a provider is the program Terraform runs, a module is configuration |
+| Terraform | `provisioners` | a resource of the module or of a submodule has a provisioner, which runs when the module is applied; a provider is the program Terraform runs (R-TF-022) |
 | Hugging Face | nothing | nothing at the download; what a weight file runs when it is loaded is the model check's ([malware-scanning.md](malware-scanning.md) R-MAL-044) |
 | Ollama | nothing | a model is weights and a template |
 | VS Code extensions | nothing | nothing at the installation: an extension is the code the editor runs |
-| pub | nothing | nothing at `pub get` |
+| pub | `build-hook` | the archive holds a hook the Dart SDK runs when a project that depends on the package is built; nothing at `pub get` (R-PUB-026) |
 | generic | nothing is said | Quader does not know what the file is |
 
 Acceptance criteria:

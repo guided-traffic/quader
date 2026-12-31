@@ -299,6 +299,8 @@ flowchart LR
 - **What is shown** besides the pubspec: `README.md`, `CHANGELOG.md` and the license file at the root, each cut at 512 KiB (Q-PUB-34),
   for the version's page (R-PUB-026). The license file is `LICENSE` where the root holds it, else the first name the client's validator takes
   (`^(([a-zA-Z0-9]+[-_])?(LICENSE|COPYING)|UNLICENSE)(\..*)?$` of `validator/license.dart` [V-doc]).
+- **Build hooks:** the version's attributes name `hook/build.dart` and `hook/link.dart` where the archive holds them as files. An archive
+  stored without its pubspec read (Q-PUB-44) names none.
 
 Acceptance criteria:
 
@@ -1059,7 +1061,8 @@ of `package-version.spec.ts`, the dialogs' specs, `repository-content.spec.ts`; 
   of the pubspec and the license file under its name; the CHANGELOG has its own tab (Q-PUB-56). A dependency of the default host links to
   its package here; one of another host, of Git, of a folder or of an SDK says where it comes from. **Download** and the `dart pub add` and
   `flutter pub add` lines stand in the head. The SHA-256 stands in the details with a copy action (R-UI-283). A remote's version shows its
-  README once its archive is stored (Q-PUB-33).
+  README once its archive is stored (Q-PUB-33). The page says that a package has a build hook (R-PUB-004), which the Dart SDK runs when a project that
+  depends on it is built (R-UI-221).
 - **Retracting and discontinuing** stand in the menu of the version's head for who may publish to the local repository that holds it, in
   pub's words. One who may publish through a virtual repository alone gets no act and one sentence that names the repository the version is
   changed in, with a link (Q-PUB-53, Q-UI-2425).

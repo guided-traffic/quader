@@ -126,6 +126,7 @@ with `mvn deploy`, `gradle publish` or `sbt publish`, which number its builds.
 ## A version's page
 
 The POM's description stands under the title, its licence, homepage and source repository beside the version's facts.
+A JAR with annotation processors says in [the line under the links](../use/packages.md#a-versions-page) which classes can run in the compiler of a project that depends on it.
 
 | Tab | What it shows |
 |---|---|

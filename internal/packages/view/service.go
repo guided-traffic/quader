@@ -2046,7 +2046,7 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 		// the version was read from; the artifacts level alone does not give them (R-AUTHZ-034, R-API-058).
 		wiki := sc.MayReadWiki(sc.topo.Name(pri.RepoID), name, version)
 		d.HasReadme = data.HasReadme && wiki
-		d.Runs = data.Runs
+		d.Runs = readableRuns(ctx, sc, sc.topo.Name(pri.RepoID), name, version, data)
 		if data.Licenses != nil {
 			d.Licenses = data.Licenses
 		}
@@ -2062,6 +2062,7 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 				return VersionDetail{}, false, err
 			}
 			if found {
+				sd.Runs = readableRuns(ctx, sc, sc.topo.Name(src.RepoID), name, version, sd)
 				fillFromCopy(&d, data.Incomplete, sd, readableMetadata(ctx, sc, sc.topo.Name(src.RepoID), name, version, sd, true))
 			}
 		}
@@ -2167,6 +2168,19 @@ func readableMetadata(ctx context.Context, sc Scope, repo qname.Repo, name, vers
 
 // MemberContentHeld is the member of a version's metadata that says why the content the format read from its files is not shown.
 const MemberContentHeld = "contentHeld"
+
+// MemberRuns is the name Data.ContentMetadata holds where Data.Runs is read from the content too (formats.ContentRuns).
+const MemberRuns = "runs"
+
+// readableRuns is what the version runs, nil for a caller who may not read the file it was read from or to whom it is not served now
+// (MemberRuns), as readableMetadata leaves the members of that content out.
+func readableRuns(ctx context.Context, sc Scope, repo qname.Repo, name, version string, data Data) []Run {
+	if slices.Contains(data.ContentMetadata, MemberRuns) &&
+		(!mayReadAll(sc, repo, name, version, data.ContentPaths) || heldCode(ctx, sc, repo, data) != "") {
+		return nil
+	}
+	return data.Runs
+}
 
 // heldCode is the code of the first file of the version's content whose download would not be served to the caller now, "" when
 // every one would be (or the scope asks nothing). A question that fails holds the content as unavailable: it fails closed.
@@ -2335,10 +2349,10 @@ func fillFromCopy(d *VersionDetail, incomplete bool, src Data, md map[string]any
 	if len(d.Keywords) == 0 && len(src.Keywords) > 0 {
 		d.Keywords = src.Keywords
 	}
-	if d.Runs == nil {
+	_, held := d.Metadata[MemberContentHeld]
+	if d.Runs == nil && (!held || !slices.Contains(src.ContentMetadata, MemberRuns)) {
 		d.Runs = src.Runs
 	}
-	_, held := d.Metadata[MemberContentHeld]
 	var filled map[string]any
 	for k, v := range md {
 		content := slices.Contains(src.ContentMetadata, k)

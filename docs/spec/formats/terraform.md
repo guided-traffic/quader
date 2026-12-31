@@ -1455,6 +1455,9 @@ flowchart LR
   ([Q-TF-90](#q-tf-90--the-hcl-read-is-bounded-reads-the-roots-tf-files-and-evaluates-nothing)). The root's `required_version` declares
   the runtimes `terraform` and `opentofu` of R-VULN-038
   ([Q-TF-16](#q-tf-16--a-modules-required_version-declares-its-runtime-read-with-hashicorphcl)).
+- **Provisioners:** the page says that a module runs commands when it is applied (R-UI-221): the names of the `provisioner` blocks in the
+  `resource` blocks of its root and its submodules, at most 16, for every reader of the page; an example's are not named there. Each
+  `interface` lists its own directory's as `provisioners`.
 - **Shown:** the version's details carry `hasReadme`, `metadata.moduleDocs.views` (each view's path, kind, name, without its text) and
   `metadata.moduleDocs.interface` (the root's inputs and outputs), a view's answer its own `interface`;
   `GET /api/v1/packages/{id}/versions/{version}/readme` answers the root's README and

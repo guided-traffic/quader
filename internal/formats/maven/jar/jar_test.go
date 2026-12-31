@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"hash/crc32"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -180,6 +182,36 @@ func TestR_MVN_4900_AnArchetypeIsKnownByItsDescriptor(t *testing.T) {
 	for _, name := range []string{PluginDescriptor, "META-INF/archetype.xml/", "archetype-resources/META-INF/maven/archetype.xml"} {
 		if mustOpen(t, build(t, entry{name: name})).Archetype() {
 			t.Errorf("a JAR with %s alone is an archetype's", name)
+		}
+	}
+}
+
+// TestR_MVN_023_AJARNamesItsAnnotationProcessors: the classes of the JAR's service entry are read in its order and once each, without its
+// comments; a name past 256 bytes or that no class has is left out, and an entry past 64 KiB, one as a folder or none names nothing. Unit,
+// JARs of about 200 bytes.
+func TestR_MVN_023_AJARNamesItsAnnotationProcessors(t *testing.T) {
+	many := func(n int) string {
+		var b strings.Builder
+		for i := range n {
+			fmt.Fprintf(&b, "a.P%d\n", i)
+		}
+		return b.String()
+	}
+	for name, c := range map[string]struct {
+		entry   string
+		content string
+		want    []string
+	}{
+		"two classes and a comment": {ProcessorService, "# Generated\norg.acme.B # the builder's\r\n\n  org.acme.a_$1\norg.acme.B\n", []string{"org.acme.B", "org.acme.a_$1"}},
+		"a name past the bound":     {ProcessorService, strings.Repeat("a", 257) + "\n" + strings.Repeat("a", 256) + "\n<b>\n", []string{strings.Repeat("a", 256)}},
+		"more than 32":              {ProcessorService, many(33), strings.Fields(many(32))},
+		"an entry past 64 KiB":      {ProcessorService, many(10_000), nil},
+		"comments alone":            {ProcessorService, "# none\n", nil},
+		"a folder":                  {ProcessorService + "/", "", nil},
+		"another service":           {"META-INF/services/java.sql.Driver", "a.P\n", nil},
+	} {
+		if got := mustOpen(t, build(t, entry{name: "a/A.class", content: class(52)}, entry{name: c.entry, content: []byte(c.content)})).Processors(); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
 	}
 }

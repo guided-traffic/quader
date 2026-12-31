@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -440,4 +441,25 @@ func FuzzR_PUB_004_Read(f *testing.F) {
 			t.Fatalf("%+v", a)
 		}
 	})
+}
+
+// R-PUB-004: an archive names its build hooks, in one order whichever the archive has them in; a folder of that name, another file of the
+// folder and one deeper are none. Archives of a few hundred bytes.
+func TestR_PUB_004_TheBuildHooksAreNamed(t *testing.T) {
+	const buildHook, link = "hook/build.dart", "hook/link.dart"
+	for name, c := range map[string]struct {
+		entries []entry
+		want    []string
+	}{
+		"one":                   {[]entry{file(buildHook, "void main() {}")}, []string{buildHook}},
+		"the other":             {[]entry{file(link, "void main() {}")}, []string{link}},
+		"both":                  {[]entry{file(link, ""), file(buildHook, "")}, []string{buildHook, link}},
+		"a folder of that name": {[]entry{dir(buildHook + "/"), file(buildHook+"/a.dart", "")}, nil},
+		"none":                  {[]entry{file("hook/README.md", ""), file("example/hook/build.dart", ""), file("lib/a.dart", "")}, nil},
+	} {
+		a, err := read(t, build(t, append([]entry{file(PubspecFile, spec)}, c.entries...)...))
+		if err != nil || !slices.Equal(a.Hooks, c.want) {
+			t.Errorf("%s: %v %v, want %v", name, a.Hooks, err, c.want)
+		}
+	}
 }

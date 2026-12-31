@@ -8,7 +8,8 @@ import { expectStatus, patient, tarEntry } from './seed';
  * of Dart and the texts its package has, a few kilobytes at most, with a fixed time in every entry, so its bytes and its checksum are the
  * same on every machine. The same archive again is no change.
  *
- *   acme_design 2.1.0     a Flutter package: README, CHANGELOG, license, twelve dependencies of three kinds and three dev dependencies
+ *   acme_design 2.1.0     a Flutter package: README, CHANGELOG, license, twelve dependencies of three kinds, three dev dependencies and a
+ *                         build hook
  *   acme_design 2.0.1     retracted with its reason (R-PUB-012)
  *   acme_design 2.0.0     the version before it
  *   acme_core 1.4.0+2     a Dart package acme_design names in this repository, so its name links
@@ -151,7 +152,7 @@ const PACKAGES: readonly PubArchive[] = [
   { ...design(pubLongName.version), name: pubLongName.name, description: 'Larger targets, spoken labels and reduced motion for the widgets of the customer portal.', texts: {} },
   design('2.0.0'),
   design(pubPackage.retracted),
-  design(pubPackage.version),
+  { ...design(pubPackage.version), texts: { ...design(pubPackage.version).texts, 'hook/build.dart': '/// Compiles the shaders.\nvoid main(List<String> args) {}\n' } },
 ];
 
 /** The archive Upload package's walk chooses (R-PUB-025): a version the seed does not publish; the walk's answer stores it. */

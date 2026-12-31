@@ -7,6 +7,7 @@ package q
 
 import (
 	"context"
+	"encoding/json"
 )
 
 const pubVersionNames = `-- name: PubVersionNames :many
@@ -141,7 +142,8 @@ SELECT pv.id, pk.name, pk.discontinued, pk.replaced_by, v.version, v.sha256, v.s
        v.readme_name, (CASE WHEN $1::boolean THEN v.readme END)::bytea AS readme, v.readme_size, v.readme_cut,
        v.changelog_name, (CASE WHEN $1::boolean THEN v.changelog END)::bytea AS changelog, v.changelog_size,
        v.changelog_cut,
-       v.license_name, (CASE WHEN $1::boolean THEN v.license END)::bytea AS license, v.license_size, v.license_cut
+       v.license_name, (CASE WHEN $1::boolean THEN v.license END)::bytea AS license, v.license_size, v.license_cut,
+       (pv.attributes -> 'hooks')::jsonb AS hooks
   FROM (SELECT unnest($2::bigint[]) AS id, unnest($3::text[]) AS fold) w
   JOIN package_versions pv ON pv.id = w.id
   JOIN packages p ON p.id = pv.package_id
@@ -180,6 +182,7 @@ type PubViewVersionsRow struct {
 	License       []byte
 	LicenseSize   int64
 	LicenseCut    bool
+	Hooks         json.RawMessage
 }
 
 // The pub side of the package view and of a version's facts (internal/formatdata/pub/facts.go; formats/pub.md R-PUB-021, R-PUB-026): what
@@ -187,7 +190,7 @@ type PubViewVersionsRow struct {
 // its row by the repository, the name's fold and the version as written; the fold is Go's (names.Fold, R-HA-013), passed beside each id.
 // What the screens show of the given versions, each id with its name's fold: the live row's pubspec, SHA-256, size and retraction, the
 // package's spelling and discontinuation, whether the archive kept a README, and with texts the README, the CHANGELOG and the license file
-// (a version's page asks for them, a list does not). A version without a live row is absent.
+// (a version's page asks for them, a list does not), and the build hooks the version's attributes name. A version without a live row is absent.
 func (q *Queries) PubViewVersions(ctx context.Context, arg PubViewVersionsParams) ([]PubViewVersionsRow, error) {
 	rows, err := q.db.Query(ctx, pubViewVersions, arg.Texts, arg.Ids, arg.Folds)
 	if err != nil {
@@ -221,6 +224,7 @@ func (q *Queries) PubViewVersions(ctx context.Context, arg PubViewVersionsParams
 			&i.License,
 			&i.LicenseSize,
 			&i.LicenseCut,
+			&i.Hooks,
 		); err != nil {
 			return nil, err
 		}

@@ -108,6 +108,10 @@ type Facts struct {
 	// number of the snapshot build whose JAR it was (0 for a release).
 	Java      string `json:"java,omitempty"`
 	JavaBuild int    `json:"javaBuild,omitempty"`
+	// Processors are the classes the main JAR names as annotation processors (R-MVN-023), ProcessorsBuild the number of the snapshot build
+	// whose JAR it was (0 for a release).
+	Processors      []string `json:"processors,omitempty"`
+	ProcessorsBuild int      `json:"processorsBuild,omitempty"`
 }
 
 // Coordinates are a POM's parent.

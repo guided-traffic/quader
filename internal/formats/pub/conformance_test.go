@@ -141,7 +141,7 @@ func conformance() formattest.Fixture {
 				{Range: "^1.x", Version: "1.0.0", Want: formats.RangeUnknown},
 				{Range: "^1.0.0", Version: "1.x", Want: formats.RangeUnknown},
 			},
-			RunsNothing: "dart pub get unpacks a package and runs nothing of it",
+			Runs: runCases(),
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := published(pubtest.Spec{Name: "acme_core", Version: v})(h); err != nil {

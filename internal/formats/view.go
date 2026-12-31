@@ -230,6 +230,9 @@ const (
 // Has reports whether f includes every field of o.
 func (f ViewFields) Has(o ViewFields) bool { return f&o == o }
 
+// ContentRuns is the name in [ViewData.ContentMetadata] that says that [ViewData.Runs] is read from the content of the version's files.
+const ContentRuns = "runs"
+
 // ViewData is what the adapter knows of one version.
 type ViewData struct {
 	Description string
@@ -256,7 +259,8 @@ type ViewData struct {
 	// ContentMetadata names the members of Metadata that are read from the content of the version's files beyond its document, and
 	// ContentPaths the canonical paths of those files: an OCI image's configuration, whose environment and labels can hold what a
 	// builder baked into the image, is read from its config blob (formats/oci.md R-OCI-040). The core drops the members for a caller who
-	// may not read every one of the paths, the decision the format's serving of the files makes (R-API-058).
+	// may not read every one of the paths, the decision the format's serving of the files makes (R-API-058). The name [ContentRuns] stands
+	// for Runs.
 	ContentMetadata []string
 	ContentPaths    []string
 	// OutsideMetadata holds the members of Metadata that name who uploaded a file, as a caller reads them who is not told it (signatures.md

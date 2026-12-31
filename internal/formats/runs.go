@@ -56,6 +56,13 @@ const (
 	// RunProcMacro: the compiler of such a project loads the crate, a procedural macro (R-CARGO-007).
 	RunBuildScript RunKind = "build-script"
 	RunProcMacro   RunKind = "proc-macro"
+	// RunAnnotationProcessor: the main JAR of a Maven version names the classes as annotation processors, which can run in the compiler of
+	// a project that has the JAR on its class path (R-MVN-023).
+	RunAnnotationProcessor RunKind = "annotation-processor"
+	// RunProvisioners: the named provisioners of a Terraform module's resources run commands when the module is applied (R-TF-022).
+	RunProvisioners RunKind = "provisioners"
+	// RunBuildHook: the Dart SDK runs the named hooks of a pub package when a project that depends on it is built (R-PUB-026).
+	RunBuildHook RunKind = "build-hook"
 )
 
 // RunCompiledCode is the name a [RunSourceInstall] has for a package whose sources are compiled when it is installed.
@@ -67,5 +74,6 @@ func RunKinds() []RunKind {
 		RunInstallScript, RunBuildLogic, RunAnalyzers, RunPowerShellScripts, RunChocolateyScripts, RunMaintainerScripts,
 		RunScriptlets, RunInstallScripts, RunLinkScripts, RunSourceOnly, RunSourceFallback, RunSourceInstall, RunPlugin, RunBuildFile,
 		RunRecipe, RunExtensions, RunExtensionsFallback, RunBuildScript, RunProcMacro,
+		RunAnnotationProcessor, RunProvisioners, RunBuildHook,
 	}
 }

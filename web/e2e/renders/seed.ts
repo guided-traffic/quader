@@ -2102,7 +2102,8 @@ async function publishCollections(ctx: APIRequestContext, auth: Record<string, s
 /**
  * The versions of {@link terraformModule}, uploaded as the publish snippet does (R-TF-004): a main.tf and a README.md at the root, which
  * the version's page shows (R-TF-022): a usage block and the tables of its inputs and outputs, as a module's README has them. The newer
- * version has the submodules vpc and subnets and the example basic, each with its main.tf and README (Q-TF-88).
+ * version has the submodules vpc, whose resource has a provisioner, and subnets and the example basic, each with its main.tf and README
+ * (Q-TF-88).
  */
 /**
  * The inputs and outputs a module declares beside its main.tf (Q-TF-90): enough rows for the table to grow the page, a required input, a
@@ -2155,7 +2156,7 @@ async function publishModules(ctx: APIRequestContext, auth: Record<string, strin
     const views: [string, Buffer][] =
       version === terraformModule.versions[1]
         ? [
-            ['modules/vpc/main.tf', Buffer.from('variable "cidr" {\n  type = string\n}\n\nresource "aws_vpc" "this" {\n  cidr_block = var.cidr\n}\n')],
+            ['modules/vpc/main.tf', Buffer.from('variable "cidr" {\n  type = string\n}\n\nresource "aws_vpc" "this" {\n  cidr_block = var.cidr\n\n  provisioner "local-exec" {\n    command = "./register-vpc.sh ${self.id}"\n  }\n}\n')],
             [
               'modules/vpc/README.md',
               Buffer.from(
