@@ -71,6 +71,14 @@ test('R-UI-276 R-VULN-030 with numbers masked, a row with an exploit probability
   expect(comparable(maskAria(row(' EPSS 12%')), {})).toContain('EPSS 12%');
 });
 
+test('R-UI-276 R-OPS-003 with numbers masked, a dependency without the time of its check compares as one with it', () => {
+  const card = (text: string) => `- heading "Valkey" [level=3]\n- text: ${text}\n- term: Mode`;
+  const shot = { maskNumbers: true };
+  const committed = comparable(maskAria(card('Connected 0.6 ms'), shot), shot);
+  expect(comparable(maskAria(card('Connected'), shot), shot)).toBe(committed);
+  expect(comparable(maskAria(card('1 of 1 replica fails'), shot), shot)).not.toBe(committed);
+});
+
 test('R-UI-276 a docs picture is a lossless WebP with the pixels of its capture', async ({ page }) => {
   await page.setContent('<p style="font:16px sans-serif;color:#c2410c">A picture of <b>text</b></p>');
   const capture = await page.screenshot({ type: 'webp', clip: { x: 0, y: 0, width: 240, height: 60 } });

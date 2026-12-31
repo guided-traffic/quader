@@ -449,10 +449,13 @@ function oneTime(text: string): string {
  * stand in the order their scans wrote them, which is another on each machine; only the renders' advisories with a CVE have a
  * probability (advisories.ts epssFile), so whether the row at a place reads "EPSS 12%" depends on the machine, and CI found the
  * security dashboard stale where the committed shot had another row there (run 49470094013). The file keeps what the screen showed.
+ * Nor has it the time of a dependency's check on the dashboard: Valkey's is the round trip of the last probe, and the replica reports
+ * none after a probe that failed, while the check still passes until health.failure_threshold runs have failed (Q-OPS-175). A slow
+ * moment of the machine decides that, not the screen; a check that fails still differs.
  */
 export function comparable(text: string, shot: Pick<DocsShot, 'maskNumbers'>): string {
   const once = oneTime(text);
-  return shot.maskNumbers ? once.replace(/ EPSS <n>%/g, '') : once;
+  return shot.maskNumbers ? once.replace(/ EPSS <n>%/g, '').replace(/\bConnected <n> ms$/gm, 'Connected') : once;
 }
 
 /**

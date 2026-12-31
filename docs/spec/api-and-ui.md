@@ -15411,7 +15411,8 @@ Acceptance criteria:
 - Script ([docs.spec.ts](../../web/src/docs/docs.spec.ts), jsdom): the lightbox opens a diagram by moving it and a screenshot by a copy,
   and gives both back on Escape.
 - Fixture ([docs-shots-mask.spec.ts](../../web/e2e/renders/docs-shots-mask.spec.ts), no page, ms): the masks of a snapshot, a time
-  in every form a reader can choose among them, and a row with an exploit probability compared as one without.
+  in every form a reader can choose among them, a row with an exploit probability compared as one without, and a dependency's card with
+  the time of its check as one without.
 - Rendered: `docs-illustrated` (the pilot page) in both schemes at the three widths, and its lightbox open; every leg of `ui-layout`
   checks the fingerprints of the shots of its screens.
 
