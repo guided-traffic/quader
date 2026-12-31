@@ -1152,11 +1152,12 @@ flowchart LR
   `precondition_required` naming its index; a stale value fails it with 412.
 - The batch size is limited by `repositories.batch_limit`; larger batches answer 400
   `batch_too_large`. The whole body is bounded by `api.max_configuration_body_bytes`. A refused create or update entry fails the
-  batch with the status and code of the first refused entry, `errors` pointing into every refused entry up to one whose shadowing check
-  asks a remote member: a batch refused by then ends there, and the entries behind it are not evaluated (R-REPO-048)
-  ([api-and-ui.md](api-and-ui.md) Q-API-542).
-- An entry whose change shadows names answers 409 `shadowing_unconfirmed` for that entry at once; `confirmShadowing` takes its
-  `confirmation` under the entry's key (R-REPO-048,
+  batch with the status and code of the first refused entry, `errors` pointing into every refused entry
+  ([api-and-ui.md](api-and-ui.md) Q-API-542). A batch with a refused entry asks no remote member and answers no
+  `shadowing_unconfirmed` (R-REPO-048,
+  [Q-REPO-179180](#q-repo-179180--a-batch-is-evaluated-whole-before-it-asks-a-remote-member-and-asks-once)).
+- When no entry is refused, the first entry whose change shadows names without its confirmation answers 409 `shadowing_unconfirmed` for
+  that entry; `confirmShadowing` takes its `confirmation` under the entry's key (R-REPO-048,
   [Q-REPO-575](#q-repo-575--a-batch-confirms-the-shadowing-of-each-entry-under-its-key)).
 - Keys are bare keys of the path's project; members may name repositories of that project and of the project `upstream`
   (R-REPO-017, R-REPO-071). A batch in the project `upstream`, and an entry of `batch-update` or `batch-delete` that names one of
@@ -2313,7 +2314,8 @@ sequenceDiagram
   deletion leaves to another member is asked at the delete or checked at its publish, never left to the job's end. The auto claim of
   such a publish counts them as gone too (R-REPO-023), so the name stays claimed when the row goes.
 - Whether a remote member serves a name follows "Whether R serves n", outside every transaction, with three bounds, the counts per
-  asking and the time per change; a change asks a second time only where its second run meets questions the first did not have
+  asking and the time per change; a change asks a second time only where its second run meets questions the first did not have, or did not
+  keep for the bound of a batch
   ([Q-REPO-45760](#q-repo-45760--the-asking-of-a-configuration-change-ends-at-one-bound-and-what-is-late-is-confirmed-unchecked)):
 
   | Bound | Value | What it leaves |
@@ -2324,8 +2326,9 @@ sequenceDiagram
 
   A replica without the remote engine (role `api`) leaves its names unchecked too, and an undetermined probe does, late or **failed** by what
   it met. A name nothing got to before the time ended, by Quader's own reading or because its probe was not started, has none of these reasons: `detail` says that Quader
-  did not get to all of the names in time, and offers no other try for them. A batch whose earlier entry was refused asks nothing: it
-  answers the refusals so far. A remote member's silence never fails the change, and a probe the bound ends counts toward no circuit. Each
+  did not get to all of the names in time, and offers no other try for them. The questions of all entries of a batch are asked together, within
+  the bounds of one change, and those of a batch with a refused entry not at all
+  ([Q-REPO-179180](#q-repo-179180--a-batch-is-evaluated-whole-before-it-asks-a-remote-member-and-asks-once)). A remote member's silence never fails the change, and a probe the bound ends counts toward no circuit. Each
   question is asked once per change; the write runs again with the answers, at most three times, and a name another write adds meanwhile is
   unchecked in the last run, never a refusal of the change.
 - A format whose indexes stand beside the packages is asked as at a first publish
@@ -2340,7 +2343,8 @@ sequenceDiagram
   A remote member whose `remote` section or format settings the same write changes, or for which it writes a credential (a value the write
   carries counts, also one equal to the stored value; in a batch, an earlier entry's write counts), is not asked, and nothing it stores is
   read: its names are unchecked, and the answer's `detail` says to store those settings first and send the rest of the change again without
-  them. A remote member the write creates is not asked either; its names are unchecked. One that is stored disabled is asked only by the
+  them. A remote repository the batch itself creates is not asked: its names count as not checked, and the refusal says to create it
+  first. One that is stored disabled is asked only by the
   write that enables it. Where the format's name server holds no index of it (CRAN, Debian, Helm, RPM), the fill the check queues reads
   the upstream while the remote is disabled, for the configuration version that is stored; a fill may begin until 15 minutes after the last
   try of the write and runs to its end ([Q-REPO-142090](#q-repo-142090--the-check-of-a-change-that-enables-a-remote-has-its-index-read-while-it-is-disabled)).
@@ -14421,7 +14425,7 @@ runs in the transaction of the request's `Idempotency-Key` (R-API-014).
 
 | Option | For | Against |
 |---|---|---|
-| (a) One transaction, each entry in a savepoint; a refused entry rolls back to its savepoint with its hooks, the next entry runs, any refusal fails the batch (chosen) | The refused entries are reported together, up to one that would ask a remote member (R-REPO-048); a later entry decides on what the earlier ones stored, so a virtual repository's members may be in the batch; the outcome and the idempotency row commit together | A batch holds its row locks until its last entry ([H-3555](../security/repository-model.md#h-3555--a-batch-holds-the-locks-of-its-entries-until-its-last-entry)) |
+| (a) One transaction, each entry in a savepoint; a refused entry rolls back to its savepoint with its hooks, the next entry runs, any refusal fails the batch (chosen) | The refused entries are reported together; a later entry decides on what the earlier ones stored, so a virtual repository's members may be in the batch; the outcome and the idempotency row commit together | A batch holds its row locks until its last entry ([H-3555](../security/repository-model.md#h-3555--a-batch-holds-the-locks-of-its-entries-until-its-last-entry)) |
 | (b) One transaction, stop at the first refusal | Simplest | Names one refused entry, not every one |
 | (c) A transaction per entry | Short locks | Not all or nothing |
 
@@ -14431,14 +14435,14 @@ order; the answer stays in request order. **Applied in the spec:** R-REPO-014.
 ### Q-REPO-575 · A batch confirms the shadowing of each entry under its key
 
 Status: **Decided by the development agent** on 2026-12-14 (RS-7) — selected from the options below; it stands until the owner
-objects. Built: `batchFailure.add` of [batch.go](../../internal/repository/batch.go).
+objects. Built: `batchFailure.end` of [batch.go](../../internal/repository/batch.go).
 
 Context: an entry's change may shadow names (R-REPO-048); the single call takes the confirmation of exactly that change in
 `confirmShadowing`, and the batch has several changes.
 
 | Option | For | Against |
 |---|---|---|
-| (a) `confirmShadowing` is an object, by repository key, of the confirmations; an entry's `shadowing_unconfirmed` ends the batch at once with its own problem and a pointer to the entry (chosen) | The answer keeps the names and the `confirmation` of the entry; each confirmation still confirms one change | A batch with two shadowing entries is sent three times |
+| (a) `confirmShadowing` is an object, by repository key, of the confirmations; an entry's `shadowing_unconfirmed` is the batch's answer when no entry is refused, with its own problem and a pointer to the entry (chosen) | The answer keeps the names and the `confirmation` of the entry; each confirmation still confirms one change | A batch with two shadowing entries is sent three times |
 | (b) One confirmation over the names of every entry | One resend | A new token form beside the single call's |
 | (c) No confirmation in a batch | Nothing new | A shadowing change can never be part of a batch |
 
@@ -18950,6 +18954,56 @@ flowchart TB
 
 **Applied in the spec:** R-REPO-014, R-REPO-018, R-REPO-048 "Configuration changes", Q-REPO-102370; [architecture.md](architecture.md)
 R-ARCH-017 and Q-ARCH-97070.
+
+### Q-REPO-179180 · A batch is evaluated whole before it asks a remote member, and asks once
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-SHADOWBATCHROUNDS-1) — selected from the options below; it stands
+until the owner objects. **Built:** `shadowBatch`, `askedAs` and `withCreated` of [shadowing.go](../../internal/repository/shadowing.go),
+`batchFailure.end` and `BatchDeleteTx` of [batch.go](../../internal/repository/batch.go), `shadowQuestions` of
+[shadow_config.go](../../internal/virtual/shadow_config.go). Tests: `TestR_REPO_014_TheEndOfABatchsRun`,
+`TestR_REPO_048_EachEntryOfABatchSaysHowItsRemoteMemberIsAsked`, `TestR_REPO_048_ARemoteTheWriteCreatedIsUnsaved`,
+`TestR_REPO_048_AnAnswerIsNotSharedWithARemoteMemberThatIsNotAsked`, `TestR_REPO_048_ARunOfABatchKeepsTheQuestionsOfOneAsking` (unit), the subtest of batches in `virtual` (integration).
+
+Context: every entry of a batch has a shadowing check of its own (R-REPO-048), and a write runs at most three times, the last time without
+a question. A refused entry fails the batch whatever the others need (R-REPO-014).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A run evaluates every entry and collects the questions; what it answers is decided at its end (chosen) | One asking for any number of entries; a batch that cannot succeed asks no upstream and for no confirmation; every refused entry is named | A question's entry goes on as if it were confirmed; the run is rolled back at its end |
+| (b) An entry's question ends the run | Nothing to collect | As many askings as entries, against three runs |
+| (c) A pass of its own for the refusals first, then the entries one by one | No question in front of a refusal | A second validation path beside the write's, and (b) after it |
+
+**Choice:** (a). The end of a run takes the first of these that is there:
+
+```mermaid
+flowchart TB
+  E[every entry, each in its savepoint] --> R{an entry refused?}
+  R -- yes --> A[the refusals of all entries]
+  R -- no --> Q{a question open?}
+  Q -- yes --> G["roll back, ask once for all entries, run again"] --> E
+  Q -- no --> U{a change without its confirmation?}
+  U -- yes --> C["409 shadowing_unconfirmed for the first one"]
+  U -- no --> S[stored]
+```
+
+- **The bounds are those of one change**, for the batch as a whole: each asking reads the stored state of at most 10,000 pairs and makes
+  at most 50 probes, and the asking of all runs ends 10 s after the first question. They protect the upstream, which does not care how many
+  entries ask it. A name beyond them is not checked.
+- **A run keeps the questions of at most 10,000 pairs**, whatever the number of entries, so what a replica holds for a batch is bounded.
+  What it leaves out is asked about by the next run and is not checked in the last: the refusal lists those names, says that the batch has
+  more names to check than one request asks about, and that smaller batches may have them checked.
+- **A batch-delete** asks for all its keys together as well; a key without its confirmation, or refused otherwise, is that key's result
+  (Q-REPO-576), and nobody is asked for a key the run refuses before it asks. A key behind one that is refused for its confirmation
+  decides on what is stored without that delete: a question it then has for the first time is asked by the second run and counts as not
+  checked in the last.
+- **Each entry says for itself how a remote member may be asked** (Q-REPO-8370). Where one entry holds it as it is stored and another one
+  changes its upstream settings, the answer for the first says nothing about the second, whose names are not checked.
+- **A remote repository the batch creates** is not asked: no settings of it are stored. Its names are not checked from the first run on, and
+  the refusal says to create it first. The confirmation holds names and not IDs, so it covers them when the batch is sent again.
+- **A check that needs the lock of virtual membership** (Q-REPO-166360) runs the batch again under it, also behind a refused entry: the
+  answer names every refused entry.
+
+**Applied in the spec:** R-REPO-014, R-REPO-048 "Configuration changes", Q-REPO-574, Q-REPO-575; [api-and-ui.md](api-and-ui.md) Q-API-542.
 
 ### Q-REPO-131280 · The format that read the document for a file says that it leaves the version out
 

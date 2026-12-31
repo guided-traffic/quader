@@ -75,14 +75,14 @@ func (s *Service) QuickSetupTx(ctx context.Context, tx meta.Tx, c Caller, projec
 		}
 		err := inEntry(ctx, tx, func() error {
 			var err error
-			out[i], err = s.createTx(ctx, tx, c, project, docs[i], "")
+			out[i], err = s.createTx(ctx, tx, fail.entry(c, i), project, docs[i], "")
 			return keyTaken(err)
 		})
 		if err := fail.add(i, err); err != nil {
 			return Set{}, err
 		}
 	}
-	if err := fail.err(); err != nil {
+	if err := fail.end(); err != nil {
 		return Set{}, err
 	}
 	return Set{Local: out[0], Remote: out[1], Virtual: out[2]}, nil

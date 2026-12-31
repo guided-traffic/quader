@@ -624,7 +624,15 @@ stored disabled and that the write does not enable. One the write enables is rec
 `checkFillKeep` (`allowCheckFills` of [check_fill.go](../../internal/repository/check_fill.go)), so that the fill its name server queues may
 read it while it is disabled ([Q-REPO-142090](../spec/repositories-and-proxy.md#q-repo-142090--the-check-of-a-change-that-enables-a-remote-has-its-index-read-while-it-is-disabled); [mirror.md](mirror.md#background-fetches-outside-a-pass)). A write that gives a remote member another `remote.url` gets a baseline in which the
 remote takes no part (`shadowBase.apart`), so every name in front of it is a candidate; `ShadowKey` holds the remote's configuration
-version, so an answer decides only a candidate whose remote holds the version the answer was asked under (Q-REPO-8380). A batch with a refused entry asks nothing (`batchFailure.add`).
+version, so an answer decides only a candidate whose remote holds the version the answer was asked under (Q-REPO-8380).
+
+An entry of a batch leaves its question, and its refusal without a confirmation, in the `shadowBatch` of its caller and goes on. The end of
+the run (`batchFailure.end`, for a delete `BatchDeleteTx`) answers the refusals, then asks for all entries at once (`shadowAsk.parts`, each
+with its own `AsStored`), then answers the first missing confirmation, and only without any of these is the batch stored
+([Q-REPO-179180](../spec/repositories-and-proxy.md#q-repo-179180--a-batch-is-evaluated-whole-before-it-asks-a-remote-member-and-asks-once)).
+A remote the write created (`createdKey`) is `ShadowUnsaved` from the first run on. A run keeps the questions of at most
+`MaxShadowPairs` pairs (`shadowBatch.hold`), the bound of the guard's reads; what it leaves out is open in the next run.
+
 A change that shadows answers 409 `shadowing_unconfirmed` with every name, unless `Caller.ConfirmShadowing` covers each of them:
 `confirmShadowing` ([shadow_confirmation.go](../../internal/repository/shadow_confirmation.go), Q-REPO-53370) compares the value with
 the run's lists and makes the next one, which carries on what the sent one covered. Both hashes of the value hold each

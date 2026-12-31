@@ -492,6 +492,15 @@ func TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes(t *
 			t.Errorf("%v, want the second pair and the last name unchecked", answers)
 		}
 	})
+	t.Run("a virtual repository two entries of a batch hold in two versions", func(t *testing.T) {
+		s := &heldServer{sets: 1, answer: func(virtual.HeldName, int) virtual.HeldAnswer { return virtual.HeldAnswer{Outcome: virtual.NotServed} }}
+		later := first
+		later.Version = first.Version + 1
+		run(t, s, []repository.ShadowCandidate{cand(first, mine, "tool", &stored), cand(first, mine, "lib", &stored), cand(later, theirs, "app", &stored)})
+		if len(s.asked) != 2 || s.asked[0].Virtual.Version != first.Version || s.asked[1].Virtual.Version != later.Version {
+			t.Errorf("asked %+v, want a question to each version", s.asked)
+		}
+	})
 	t.Run("a remote that is not asked", func(t *testing.T) {
 		s := &heldServer{sets: 1, listed: map[string]bool{"listed": true}}
 		disabled, unknown := cand(first, mine, "disabled", nil), cand(first, mine, "unknown", nil)
@@ -601,5 +610,60 @@ func TestR_REPO_048_AConfigurationChangeAsksARemoteMemberAsItIsStoredOrNotAtAll(
 				t.Errorf("not stored: answered %v after the calls %v for %d pairs, want %v and no call", got, calls, len(pairs), c.unasked)
 			}
 		})
+	}
+}
+
+// TestR_REPO_048_AnAnswerIsNotSharedWithARemoteMemberThatIsNotAsked: two entries of a batch hold one remote member in two configuration
+// versions, the first as it is stored, the second with other upstream settings. The answer of the stored row decides the first alone, in
+// either order; two versions that are both asked as the stored row share one probe (Q-REPO-8370, Q-REPO-8380). Milliseconds, no data.
+func TestR_REPO_048_AnAnswerIsNotSharedWithARemoteMemberThatIsNotAsked(t *testing.T) {
+	const name = "acme-app"
+	stored := remote
+	stored.Version = 3
+	cand := func(version int64, as repository.AskedAs) repository.ShadowCandidate {
+		after := remote
+		after.Version = version
+		return repository.ShadowCandidate{
+			Virtual: vt.VirtualRepo(5, "npm-all", 7200, nil, local, after), Local: local, Name: name,
+			Remotes: []repository.Repository{after}, AsStored: map[int64]repository.AskedAs{idRemote: as},
+		}
+	}
+	asked, unsaved := repository.AskedAs{Row: &stored}, repository.AskedAs{Unasked: repository.ShadowUnsaved}
+	for what, c := range map[string]struct {
+		cands []repository.ShadowCandidate
+		want  map[int64]repository.ShadowAnswer // by the version of the remote member
+	}{
+		"the stored settings first": {
+			[]repository.ShadowCandidate{cand(3, asked), cand(4, unsaved)},
+			map[int64]repository.ShadowAnswer{3: repository.ShadowNotServed, 4: repository.ShadowUnsaved},
+		},
+		"the stored settings last": {
+			[]repository.ShadowCandidate{cand(4, unsaved), cand(3, asked)},
+			map[int64]repository.ShadowAnswer{3: repository.ShadowNotServed, 4: repository.ShadowUnsaved},
+		},
+		"both as stored": {
+			[]repository.ShadowCandidate{cand(3, asked), cand(4, asked)},
+			map[int64]repository.ShadowAnswer{3: repository.ShadowNotServed, 4: repository.ShadowNotServed},
+		},
+	} {
+		rem := vt.NewRemote()
+		rem.Register(remote)
+		rem.SetProbe("npm-remote", virtual.ProbeResult{Outcome: virtual.NotServed})
+		r, err := virtual.New(virtual.Options{
+			Router: &vt.Router{}, Decider: vt.NewDecider(t, specs("read"), grants()), Locals: vt.NewRows(), Remotes: rem,
+			Documents: func(_, name string) (string, bool) { return name, true },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		answers, err := r.ShadowAnswers(t.Context(), c.cands, time.Now().Add(time.Minute))
+		if err != nil || rem.Count("probe:") != 1 || len(answers) != len(c.want) {
+			t.Errorf("%s: %v %v after the calls %v, want one probe", what, answers, err, rem.Calls())
+		}
+		for version, want := range c.want {
+			if got := answers[repository.ShadowKey{Virtual: qr("npm-all"), Remote: idRemote, Version: version, Name: name}]; got != want {
+				t.Errorf("%s: version %d answered %v, want %v", what, version, got, want)
+			}
+		}
 	}
 }

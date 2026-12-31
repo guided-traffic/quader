@@ -230,9 +230,9 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   A `403` counts as a missing directory only where the same remote reads the same upstream after it and the directory's index is refused
   again after that read
   ([Q-REPO-153590](../spec/repositories-and-proxy.md#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream)).
-  A configuration change asks a remote member with its stored settings and credentials alone, whatever its format; a member whose upstream
-  settings the same change changes, or for which it writes a credential value, is not asked and not read, and its names are
-  confirmed unchecked ([Q-REPO-8370](../spec/repositories-and-proxy.md#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)).
+  A configuration change asks a remote member with its stored settings and credentials alone, whatever its format; a member that the same
+  change creates, whose upstream settings it changes, or for which it writes a credential value, is not asked and not read, and its names
+  are confirmed unchecked, also where another entry of the same batch asks the member as it is stored ([Q-REPO-8370](../spec/repositories-and-proxy.md#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)).
   Another upstream address of a remote member asks for every name a local member serves in front of it
   ([Q-REPO-8380](../spec/repositories-and-proxy.md#q-repo-8380--another-upstream-address-of-a-remote-member-asks-first-and-the-new-upstream-is-not-asked-before-the-address-is-stored)).
 - **A remote nobody has used yet is asked too.** Where a format's indexes stand beside the packages and the remote stored none of a
@@ -397,8 +397,10 @@ each, up to 1,000.
 
 Component: batch-create, batch-update and batch-delete (R-REPO-014, Q-REPO-574, Q-REPO-102370).
 
-Subject: the changes other callers make while a batch runs, in the batch's project and outside it. Live. A batch is one transaction and
-holds the locks of its entries to its end; a batch of updates or deletes takes most of them before its first entry.
+Subject: the changes other callers make while a batch runs, in the batch's project and outside it. Live. A run of a batch is one
+transaction and holds the locks of its entries to its end; a batch of updates or deletes takes most of them before its first entry. A
+batch whose entries ask remote members runs again with the answers, at most three times, each run to its last entry under these locks, and
+holds none of them while the remote members are asked.
 
 | What waits for the batch | Where | When |
 |---|---|---|

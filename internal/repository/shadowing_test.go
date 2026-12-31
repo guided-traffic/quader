@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -55,7 +56,7 @@ func TestR_REPO_048_OneBoundForTheAskingOfAConfigurationChange(t *testing.T) {
 					if runs++; caller.shadowLast {
 						return nil
 					}
-					return &shadowAsk{cands: []ShadowCandidate{{Name: "acme-app"}}}
+					return &shadowAsk{parts: []shadowPart{{cands: []ShadowCandidate{{Name: "acme-app"}}}}}
 				})
 				if err != nil || runs != maxShadowRounds {
 					t.Fatalf("%v after %d runs", err, runs)
@@ -85,7 +86,7 @@ func TestR_REPO_048_AChangeThatComparesTheRoutingRunsAgainUnderTheLock(t *testin
 			case c.shadowLast:
 				return nil
 			}
-			return &shadowAsk{cands: []ShadowCandidate{{Name: "acme-app"}}}
+			return &shadowAsk{parts: []shadowPart{{cands: []ShadowCandidate{{Name: "acme-app"}}}}}
 		})
 		want := append([]bool{false}, slices.Repeat([]bool{true}, maxShadowRounds)...)
 		if err != nil || !slices.Equal(serial, want) || len(g.ends) != maxShadowRounds-1 {
@@ -154,7 +155,7 @@ func TestR_REPO_048_TheRefusalSaysWhyANameIsUnchecked(t *testing.T) {
 			"sending the change again does not help, the connection test of the remote members says why.",
 		ShadowUnsettled: "A remote member gave no usable answer in time for some of the names that are not checked.",
 		ShadowUnread:    "Quader did not get to all of the names in the time a change has for them",
-		ShadowUnsaved:   "Store those settings first, then send the rest of the change again",
+		ShadowUnsaved:   "Store those settings first, a new remote repository by creating it alone, then send the rest of the change again",
 	}
 	counted := map[ShadowAnswer]string{
 		ShadowLate: "uncheckedLate", ShadowFailed: "uncheckedFailed", ShadowUnsettled: "uncheckedUnsettled", ShadowUnsaved: "uncheckedUnsaved",
@@ -235,6 +236,71 @@ func TestR_REPO_048_ARemoteMemberIsAskedAsItIsStored(t *testing.T) {
 	}
 	if !off.Disabled {
 		t.Error("the stored row itself was switched on")
+	}
+}
+
+// TestR_REPO_048_EachEntryOfABatchSaysHowItsRemoteMemberIsAsked: where one entry of a batch enables a remote member and a later one gives it
+// a credential, the candidates of the first are asked with the stored row and those of the second not at all (Q-REPO-8370), and the
+// member's fill is allowed once, in its stored version. Microseconds, no data.
+func TestR_REPO_048_EachEntryOfABatchSaysHowItsRemoteMemberIsAsked(t *testing.T) {
+	const config = `"remote":{"url":"https://upstream.example.org/","authMode":"none"}}`
+	row := func(version int64, disabled string) Repository {
+		t.Helper()
+		r, err := Build(7, version, qname.Repo{Project: "it", Key: "up"}, Remote, "npm", []byte(`{"disabled":`+disabled+`,`+config), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	part := func(version int64, secret bool) shadowPart {
+		return shadowPart{
+			cands: []ShadowCandidate{{Name: "acme-app", Remotes: []Repository{row(version, "false")}}, {Name: "acme-db", Remotes: []Repository{row(version, "false")}}},
+			// The marks of the transaction as each entry's check read them.
+			enabled: map[int64]bool{7: true}, secrets: map[int64]bool{7: secret},
+		}
+	}
+	ask := &shadowAsk{parts: []shadowPart{part(4, false), part(5, true), part(4, false)}}
+	up := row(3, "true")
+	fills := ask.askedAs(&snapshot{byName: map[qname.Repo]Repository{up.Name: up}, keys: map[int64]qname.Repo{7: up.Name}})
+	if len(fills) != 1 || fills[7] != 3 {
+		t.Errorf("fills %v, want the remote in version 3", fills)
+	}
+	for i, cd := range ask.cands() {
+		as, second := cd.StoredAs(cd.Remotes[0]), cd.Remotes[0].Version == 5
+		if second != (as.Row == nil) || second != (as.Unasked == ShadowUnsaved) || as.Row != nil && as.Row.Version != 3 {
+			t.Errorf("candidate %d, %s of version %d: %+v", i, cd.Name, cd.Remotes[0].Version, as)
+		}
+	}
+}
+
+// createdTx is a transaction in which the write created the remotes of these IDs.
+type createdTx struct {
+	meta.Tx
+	ids []int64
+}
+
+func (tx createdTx) Value(key any) any {
+	if k, ok := key.(createdKey); ok && slices.Contains(tx.ids, k.rid) {
+		return true
+	}
+	return nil
+}
+
+// TestR_REPO_048_ARemoteTheWriteCreatedIsUnsaved: a remote member the write itself created has its answer from the start, in every run and
+// under whatever ID, and the answers of the runs before stay as they are (Q-REPO-8370). Microseconds, no data.
+func TestR_REPO_048_ARemoteTheWriteCreatedIsUnsaved(t *testing.T) {
+	stored, created := Repository{ID: "2", rid: 2, Version: 3}, Repository{ID: "9", rid: 9, Version: 1}
+	cd := ShadowCandidate{Name: "acme-app", Remotes: []Repository{stored, created}}
+	before := map[ShadowKey]ShadowAnswer{cd.Key(stored): ShadowNotServed}
+	got := withCreated(createdTx{ids: []int64{9}}, []ShadowCandidate{cd}, before)
+	if len(got) != 2 || got[cd.Key(stored)] != ShadowNotServed || got[cd.Key(created)] != ShadowUnsaved || len(before) != 1 {
+		t.Errorf("answers %v, those before %v", got, before)
+	}
+	if open := unanswered([]ShadowCandidate{cd}, withCreated(createdTx{ids: []int64{9}}, []ShadowCandidate{cd}, nil)); len(open) != 1 {
+		t.Errorf("%d candidates are asked about, want the one with the stored member", len(open))
+	}
+	if got := withCreated(createdTx{}, []ShadowCandidate{cd}, nil); got != nil {
+		t.Errorf("a write that created nothing has the answers %v", got)
 	}
 }
 

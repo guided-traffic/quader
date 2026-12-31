@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"reflect"
 	"slices"
 	"sort"
@@ -35,6 +36,10 @@ const maxShadowRounds = 3
 // shadowAskWait bounds the asking of one change, over all its rounds, from its first question: the wait Q-REPO-270 gives one fill of a
 // remote's index. What a remote member was asked and did not answer by then is ShadowLate (Q-REPO-45760).
 const shadowAskWait = 10 * time.Second
+
+// MaxShadowPairs is the most (remote member, name) pairs one asking is about: the guard reads the stored state of no more, and a run of a
+// batch keeps the questions of no more (shadowBatch.hold).
+const MaxShadowPairs = 10000
 
 // ShadowCandidate is a name a local member of a virtual repository holds and that a configuration change lets it serve in front
 // of what served it before, or lets another member serve beside it.
@@ -122,6 +127,14 @@ func (s *Service) BindShadowGuard(g ShadowGuard) {
 // shadowAsk is the error of a run that found questions the answers lack: the transaction rolls back, the caller asks the guard
 // outside it and runs the write again (Service.WithShadowing). It is no errs.Error, so an Idempotency-Key stores nothing for it.
 type shadowAsk struct {
+	parts []shadowPart
+	// cut says that the run had more questions than it kept (shadowBatch.hold).
+	cut bool
+}
+
+// shadowPart is what one check asks: the only one of a write, or that of an entry of a batch. Each says for itself how its remote members
+// may be asked, because two entries can hold one of them in two configuration versions.
+type shadowPart struct {
 	cands []ShadowCandidate
 	// secrets are the remote members among them of which the run replaced or removed a stored credential or carried a value for one,
 	// enabled those it switched on.
@@ -130,6 +143,69 @@ type shadowAsk struct {
 
 func (*shadowAsk) Error() string {
 	return "repository: the shadowing check asks the remote members first"
+}
+
+// cands are the candidates of all parts, in the order of the checks.
+func (a *shadowAsk) cands() []ShadowCandidate {
+	var out []ShadowCandidate
+	for _, p := range a.parts {
+		out = append(out, p.cands...)
+	}
+	return out
+}
+
+// shadowBatch collects, in one run of a batch, what the shadowing checks of its entries need, so that the run evaluates every entry before
+// anything is asked (R-REPO-014, R-REPO-048). A check that leaves something here lets its entry go on: the entries behind it see what they
+// would see once it is answered. Whoever sets it on a caller (Caller.batch) MUST end the run with an error while it holds something, which
+// rolls back all the run wrote: batchFailure.end, and BatchDeleteTx for its keys.
+type shadowBatch struct {
+	// each leaves the refusal of a change that is not confirmed to its entry: a batch-delete answers a result per key.
+	each  bool
+	parts []shadowPart
+	// cut is set once a question was left out for MaxShadowPairs.
+	cut bool
+	// entry is the entry that runs, unconfirmed the first refusal of a change that is not confirmed and at its entry.
+	entry, at   int
+	unconfirmed *errs.Error
+}
+
+// hold keeps what the check of the entry that runs asks. Every entry leaves its names here, so what is kept is bounded: a candidate that
+// would make it more than MaxShadowPairs is left out, and those behind it. It has no answer then, so the next run asks about it, and the
+// last lists it as unchecked and says why (shadowScope.cut). Something is always kept where something is left out, so the run asks.
+func (b *shadowBatch) hold(part shadowPart) {
+	pairs := 0
+	for _, p := range b.parts {
+		for _, cd := range p.cands {
+			pairs += len(cd.Remotes)
+		}
+	}
+	var kept []ShadowCandidate // a slice of its own, which leaves the others to the collector
+	for _, cd := range part.cands {
+		if pairs += len(cd.Remotes); pairs > MaxShadowPairs && len(b.parts)+len(kept) > 0 {
+			b.cut = true
+			break
+		}
+		kept = append(kept, cd)
+	}
+	if len(kept) > 0 {
+		part.cands = kept
+		b.parts = append(b.parts, part)
+	}
+}
+
+// ask is the question of all entries together, nil where none has one.
+func (b *shadowBatch) ask() error {
+	if len(b.parts) == 0 {
+		return nil
+	}
+	return &shadowAsk{parts: b.parts, cut: b.cut}
+}
+
+// keep keeps the refusal of the entry that runs, unless an entry before it left one: a caller confirms one change at a time (Q-REPO-575).
+func (b *shadowBatch) keep(refusal *errs.Error) {
+	if b.unconfirmed == nil {
+		b.unconfirmed, b.at = refusal, b.entry
+	}
 }
 
 // shadowSerial is the error of a run whose shadowing check has a routing to compare and that does not hold the lock of virtual
@@ -176,10 +252,11 @@ func (s *Service) WithShadowing(ctx context.Context, c Caller, write func(Caller
 		if err := s.asStored(ctx, ask); err != nil {
 			return err
 		}
-		answers, err := s.askGuard(ctx, ask.cands, end)
+		answers, err := s.askGuard(ctx, ask.cands(), end)
 		if err != nil {
 			return err
 		}
+		c.shadowCut = ask.cut
 		merged := make(map[ShadowKey]ShadowAnswer, len(c.shadow)+len(answers))
 		for k, v := range c.shadow {
 			merged[k] = v
@@ -195,7 +272,9 @@ func (s *Service) WithShadowing(ctx context.Context, c Caller, write func(Caller
 // rows and not the routing the write saw before it: an entry of a batch sees what the entries before it wrote. A remote member that is
 // stored disabled and asked, because the change enables it, is recorded for the fills the guard's name servers queue (allowCheckFills).
 func (s *Service) asStored(ctx context.Context, ask *shadowAsk) error {
-	if !slices.ContainsFunc(ask.cands, func(c ShadowCandidate) bool { return len(c.Remotes) > 0 }) {
+	if !slices.ContainsFunc(ask.parts, func(p shadowPart) bool {
+		return slices.ContainsFunc(p.cands, func(c ShadowCandidate) bool { return len(c.Remotes) > 0 })
+	}) {
 		return nil
 	}
 	sr, err := readSnapshot(ctx, s.run)
@@ -203,21 +282,36 @@ func (s *Service) asStored(ctx context.Context, ask *shadowAsk) error {
 		return err
 	}
 	stored, _ := buildSnapshot(sr, s.cat, s.log)
-	as := map[int64]AskedAs{}
-	var ids, versions []int64
-	for i := range ask.cands {
-		for _, r := range ask.cands[i].Remotes {
-			if _, done := as[r.rid]; !done {
-				was, ok := stored.byID(r.rid)
-				as[r.rid] = askedAsStored(was, r, ok && !ask.secrets[r.rid], ask.enabled[r.rid])
-				if was.Disabled && as[r.rid].Row != nil {
-					ids, versions = append(ids, r.rid), append(versions, was.Version)
-				}
-			}
-		}
-		ask.cands[i].AsStored = as
+	fills := ask.askedAs(stored)
+	ids := slices.Sorted(maps.Keys(fills))
+	versions := make([]int64, len(ids))
+	for i, id := range ids {
+		versions[i] = fills[id]
 	}
 	return s.allowCheckFills(ctx, ids, versions)
+}
+
+// askedAs gives the candidates of each part their remote members as they may be asked, from the snapshot of what is stored, and returns the
+// members that are asked while they are stored disabled, with their stored versions.
+func (a *shadowAsk) askedAs(stored *snapshot) (fills map[int64]int64) {
+	fills = map[int64]int64{}
+	for _, p := range a.parts {
+		as := map[int64]AskedAs{}
+		for i := range p.cands {
+			for _, r := range p.cands[i].Remotes {
+				if _, done := as[r.rid]; done {
+					continue
+				}
+				was, ok := stored.byID(r.rid)
+				as[r.rid] = askedAsStored(was, r, ok && !p.secrets[r.rid], p.enabled[r.rid])
+				if was.Disabled && as[r.rid].Row != nil {
+					fills[r.rid] = was.Version
+				}
+			}
+			p.cands[i].AsStored = as
+		}
+	}
+	return fills
 }
 
 // askedAsStored is the stored row was of a remote member of a change, r after it, switched on. It is not asked where kept is false (no row
@@ -247,6 +341,27 @@ type credentialReplacedKey struct{ rid int64 }
 
 // enabledKey keys, in a transaction, a remote repository that a write switched on.
 type enabledKey struct{ rid int64 }
+
+// createdKey keys, in a transaction, a remote repository that a write created.
+type createdKey struct{ rid int64 }
+
+// withCreated are the answers and, for each remote member that the write itself created, ShadowUnsaved: nothing it could be asked with is
+// stored, and it has another ID in every run, so an answer of an earlier run would not be found (ShadowKey).
+func withCreated(tx meta.Tx, cands []ShadowCandidate, answers map[ShadowKey]ShadowAnswer) map[ShadowKey]ShadowAnswer {
+	created := map[ShadowKey]ShadowAnswer{}
+	for _, cd := range cands {
+		for _, r := range cd.Remotes {
+			if tx.Value(createdKey{r.rid}) != nil {
+				created[cd.Key(r)] = ShadowUnsaved
+			}
+		}
+	}
+	if len(created) == 0 {
+		return answers
+	}
+	maps.Copy(created, answers) // holds none of the keys: the ID is of this run
+	return created
+}
 
 // shadowAskEnd is when the asking of a change whose first question comes at now ends: after shadowAskWait, and at the latest when half
 // the time left to the request has passed (Options.RequestCut), so that the write runs again and answers before the request is cut.
@@ -319,6 +434,8 @@ type shadowScope struct {
 	// listed are the virtual repositories that listed a changed repository before the change and may no longer list it after (the
 	// detach of a delete): the snapshot after the change no longer names them for it.
 	listed []int64
+	// cut says that names of the change have no answer because the batch had more questions than were asked (shadowBatch.hold).
+	cut bool
 }
 
 // shadowCause is the kind of change a shadowing check asks for.
@@ -400,7 +517,7 @@ func (s *Service) shadowSnapshot(ctx context.Context, qs *q.Queries) (*snapshot,
 // checkShadowing is the shadowing check of a configuration write, in its transaction after the write: base is the routing the
 // transaction saw before it, sc what the write can move. A run without the answers it needs returns shadowAsk; a change that
 // shadows answers 409 shadowing_unconfirmed unless the caller confirmed it, and records repository.remote_package_shadowed for
-// each name when it did. The claims of a repository being deleted count as gone: the routing keeps them until the deletion job
+// each name when it did. The check of an entry of a batch leaves both to the end of the batch's run (shadowBatch). The claims of a repository being deleted count as gone: the routing keeps them until the deletion job
 // removes the row (Q-REPO-106), and the check decides on what serves the names from then on (Q-REPO-530).
 func (s *Service) checkShadowing(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, base *shadowBase, sc shadowScope) error {
 	after, err := s.shadowSnapshot(ctx, qs)
@@ -415,20 +532,33 @@ func (s *Service) checkShadowing(ctx context.Context, tx meta.Tx, qs *q.Queries,
 	if err != nil || len(cands) == 0 {
 		return err
 	}
-	if ask := unanswered(cands, c.shadow); len(ask) > 0 && !c.shadowLast {
-		return &shadowAsk{
+	answers := withCreated(tx, cands, c.shadow)
+	ask := unanswered(cands, answers)
+	if len(ask) > 0 && !c.shadowLast {
+		part := shadowPart{
 			cands:   ask,
 			secrets: markedIn(tx, ask, func(rid int64) any { return credentialReplacedKey{rid} }),
 			enabled: markedIn(tx, ask, func(rid int64) any { return enabledKey{rid} }),
 		}
+		if c.batch == nil {
+			return &shadowAsk{parts: []shadowPart{part}}
+		}
+		c.batch.hold(part)
+		return nil
 	}
-	findings := shadowFindings(cands, c.shadow)
+	findings := shadowFindings(cands, answers)
 	if len(findings) == 0 {
 		return nil
 	}
 	shadowed, unchecked, why := shadowLists(findings)
+	sc.cut = c.shadowCut && len(ask) > 0
 	if ok, next := confirmShadowing(c.ConfirmShadowing, cands, shadowed, unchecked); !ok {
-		return shadowingUnconfirmed(sc, after, shadowed, unchecked, why, next)
+		refusal := shadowingUnconfirmed(sc, after, shadowed, unchecked, why, next)
+		if c.batch == nil || c.batch.each {
+			return refusal
+		}
+		c.batch.keep(refusal)
+		return nil
 	}
 	return s.recordShadowed(ctx, tx, c, findings)
 }
@@ -763,9 +893,10 @@ func shadowLists(findings []*shadowFinding) (shadowed, unchecked []string, why u
 // shadowed and every name whose remote members could not be asked (the bounds of ShadowGuard leave the rest unchecked, never
 // unlisted), how many of those have a remote member that did not answer in time, that failed, whose index was not read in time or that was
 // not asked, and the confirmation that covers the names (confirmShadowing). Where names are among them that nothing got to in time, it says so and offers no other try,
-// and where unsaved names are, what to store first (Q-REPO-8370); the sentence of another address says that itself (Q-REPO-8380).
+// where a batch had more names than were asked about, that a smaller one may have them checked, and where unsaved names are, what to store
+// first (Q-REPO-8370); the sentence of another address says that itself (Q-REPO-8380).
 // Its sentence says what answers for the names instead, by the cause of the change; it names no remote member but the well-known repositories the caller switches on, which the request names itself.
-func shadowingUnconfirmed(sc shadowScope, after *snapshot, shadowed, unchecked []string, why uncheckedWhy, confirmation string) error {
+func shadowingUnconfirmed(sc shadowScope, after *snapshot, shadowed, unchecked []string, why uncheckedWhy, confirmation string) *errs.Error {
 	detail := shadowSentence(sc, after)
 	if why[ShadowLate] > 0 {
 		detail += " A remote member did not answer in time for some of the names that are not checked; the change sent again in a moment, " +
@@ -783,9 +914,14 @@ func shadowingUnconfirmed(sc shadowScope, after *snapshot, shadowed, unchecked [
 			"and the change can be confirmed with them."
 	}
 	if why[ShadowUnsaved] > 0 && sc.cause != causeAddress {
-		detail += " Some of the names that are not checked belong to a remote member that was not asked: this change changes its upstream " +
-			"settings or writes a credential value for it, and an upstream is asked with stored settings alone. Store those settings first, " +
-			`then send the rest of the change again without them, a stored credential value as {"set": true}.`
+		detail += " Some of the names that are not checked belong to a remote member that was not asked: this change creates it, changes its " +
+			"upstream settings or writes a credential value for it, and an upstream is asked with stored settings alone. Store those settings " +
+			"first, a new remote repository by creating it alone, then send the rest of the change again without them, a stored credential " +
+			`value as {"set": true}.`
+	}
+	if sc.cut {
+		detail += " The batch has more names to check than one request asks about; those left over are listed as not checked. Sent in smaller " +
+			"batches, the changes may have them checked."
 	}
 	return errs.E(errs.Conflict, errs.CodeShadowingUnconfirmed, detail,
 		errs.WithExtension("shadowed", shadowed), errs.WithExtension("unchecked", unchecked), errs.WithExtension("uncheckedLate", why[ShadowLate]),

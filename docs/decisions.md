@@ -23662,10 +23662,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-453 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+454 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 453 questions</summary>
+<summary>Q-REPO: 454 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23948,7 +23948,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-572](spec/repositories-and-proxy.md#q-repo-572--a-proxys-kept-password-does-not-follow-a-change-of-its-address) | A proxy's kept password does not follow a change of its address | Decided by the development agent on 2026-12-14 (RS-1), amended 2026-12-24 (package SRL-CREDHOST-1, SR-127: the scheme and the port count, not the host alone) | (a). | — |
 | [Q-REPO-573](spec/repositories-and-proxy.md#q-repo-573--the-scope-system-is-every-outbound-client-but-the-remotes-and-the-object-stores) | The scope `system` is every outbound client but the remotes' and the object store's | Decided by the development agent on 2026-12-14 (RS-1) | (a) `remote` takes `repositories`, `objectstore` none, every other purpose `system`; a client that must go direct says so with `WithDirect` | [ADR-490](#adr-490--the-outbound-factory-picks-a-named-proxy-per-request-from-the-replicas-snapshot) |
 | [Q-REPO-574](spec/repositories-and-proxy.md#q-repo-574--the-entries-of-a-batch-run-in-savepoints-of-one-transaction) | The entries of a batch run in savepoints of one transaction | Decided by the development agent on 2026-12-14 (RS-7) | (a) One transaction, each entry in a savepoint; a refused entry rolls back to its savepoint with its hooks, the next entry runs, any refusal fails the batch | [ADR-500](#adr-500--a-batch-runs-its-entries-as-savepoints-of-the-requests-transaction) |
-| [Q-REPO-575](spec/repositories-and-proxy.md#q-repo-575--a-batch-confirms-the-shadowing-of-each-entry-under-its-key) | A batch confirms the shadowing of each entry under its key | Decided by the development agent on 2026-12-14 (RS-7) | (a) `confirmShadowing` is an object, by repository key, of the confirmations; an entry's `shadowing_unconfirmed` ends the batch at once with its own problem and a pointer to the entry | — |
+| [Q-REPO-575](spec/repositories-and-proxy.md#q-repo-575--a-batch-confirms-the-shadowing-of-each-entry-under-its-key) | A batch confirms the shadowing of each entry under its key | Decided by the development agent on 2026-12-14 (RS-7) | (a) `confirmShadowing` is an object, by repository key, of the confirmations; an entry's `shadowing_unconfirmed` is the batch's answer when no entry is refused, with its own problem and a pointer to the entry | — |
 | [Q-REPO-576](spec/repositories-and-proxy.md#q-repo-576--a-batch-delete-answers-one-result-per-key) | A batch-delete answers one result per key | Decided by the development agent on 2026-12-14 (RS-7) | (a) One transaction, each key in a savepoint; 202 with `{"key", "status", "job"}`, `{"key", "status": 204}` or `{"key", "status", "problem"}` per key, also when every key was refused | — |
 | [Q-REPO-577](spec/repositories-and-proxy.md#q-repo-577--every-replica-holds-the-switch-in-memory-and-follows-upstream_state) | Every replica holds the switch in memory and follows `upstream_state` | Decided by the development agent on 2026-12-14 (RS-2) | (a) An atomic copy per replica, read at start (a failed first read fails the start), reloaded on a note `{"offline": …}` of `upstream_state`, on a cache flush and every minute | [ADR-509](#adr-509--the-global-offline-switch-is-a-row-every-replica-holds-in-memory) |
 | [Q-REPO-578](spec/repositories-and-proxy.md#q-repo-578--switching-on-is-journaled-switching-off-is-not) | Switching on is journaled, switching off is not | Decided by the development agent on 2026-12-14 (RS-2) | (a) The change that turns it on writes a journal entry; the replay turns it on again with the entry's reason, nothing if it is already on | [ADR-509](#adr-509--the-global-offline-switch-is-a-row-every-replica-holds-in-memory) |
@@ -24122,6 +24122,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-153600](spec/repositories-and-proxy.md#q-repo-153600--a-name-that-is-not-checked-says-whether-its-remote-member-was-late-or-failed) | A name that is not checked says whether its remote member was late or failed | Decided by the development agent on 2026-12-31 (package SRF-SHADOWFORBIDDEN-1) | (b) Late and failed told apart, and "no usable answer in time" where a job reads the index | — |
 | [Q-REPO-166280](spec/repositories-and-proxy.md#q-repo-166280--a-part-behind-what-is-staged-takes-a-background-fetch-over) | A part behind what is staged takes a background fetch over | Decided by the development agent on 2026-12-31 | (b) A client that asks for a part behind the stage takes the fetch over | — |
 | [Q-REPO-166360](spec/repositories-and-proxy.md#q-repo-166360--changes-that-move-the-routing-run-one-after-the-other) | Changes that move the routing run one after the other | Decided by the development agent on 2026-12-31 (package SRF-SHADOWTWOCHANGES-1) | (b) A change whose check has something to compare takes the lock of virtual membership first | — |
+| [Q-REPO-179180](spec/repositories-and-proxy.md#q-repo-179180--a-batch-is-evaluated-whole-before-it-asks-a-remote-member-and-asks-once) | A batch is evaluated whole before it asks a remote member, and asks once | Decided by the development agent on 2026-12-31 (package SRF-SHADOWBATCHROUNDS-1) | (a) A run evaluates every entry and collects the questions; what it answers is decided at its end | — |
 
 </details>
 

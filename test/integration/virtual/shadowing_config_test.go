@@ -431,8 +431,9 @@ func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
 // upstreamCall is a request a stub got: the stub's name, the package, and what a remote's settings put into it.
 type upstreamCall struct{ stub, pkg, account, team string }
 
-// upstreamCalls keeps the requests of several stubs, each of which serves version 2.0.0 of every npm package.
+// upstreamCalls keeps the requests of several stubs, each of which serves version 2.0.0 of every npm package, or with empty none.
 type upstreamCalls struct {
+	empty bool
 	mu    sync.Mutex
 	calls []upstreamCall
 }
@@ -444,6 +445,10 @@ func (u *upstreamCalls) stub(t *testing.T, name string) string {
 		u.mu.Lock()
 		u.calls = append(u.calls, upstreamCall{name, pkg, user + ":" + password, r.Header.Get("X-Team")})
 		u.mu.Unlock()
+		if u.empty {
+			http.NotFound(w, r)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"name":"` + pkg + `","dist-tags":{"latest":"2.0.0"},"versions":{"2.0.0":{"name":"` + pkg + `","version":"2.0.0",` +
 			`"dist":{"tarball":"http://` + r.Host + `/` + pkg + `/-/` + pkg + `-2.0.0.tgz","shasum":"da39a3ee5e6b4b0d3255bfef95601890afd80709"}}}}`))
@@ -537,4 +542,148 @@ func asksWithStoredSettings(t *testing.T, st *testenv.Stack, r *testenv.Replica,
 		t.Errorf("storing the address of a disabled remote sent %+v", calls)
 	}
 	refused("enabled after its address was stored", patch("up", doc{"disabled": false}), held, none, upstreamCall{"second", name, "reader:another", "stored"})
+}
+
+// asksForEveryEntryOfABatchAtOnce sends batches whose entries let a local package answer in front of a remote member, over the management
+// API: a batch with a refused entry asks no upstream and for no confirmation, one that goes through asks each upstream once, a remote
+// repository the batch creates is not asked, an answer counts for the remote member as it was asked, and a batch-delete asks for all its
+// keys and answers each. About two seconds; three npm packages of about 200 bytes, upstreams that serve none of them and count.
+func asksForEveryEntryOfABatchAtOnce(t *testing.T, st *testenv.Stack, r *testenv.Replica, token string) {
+	const project = "/api/v1/projects/" + testenv.DefaultProject + "/repositories"
+	type doc = map[string]any
+	type refusal struct {
+		shadowRefusal
+		Detail string `json:"detail"`
+		Errors []struct {
+			Pointer string `json:"pointer"`
+		} `json:"errors"`
+	}
+	up := upstreamCalls{empty: true}
+	groups := []string{"one", "two", "three"}
+	name := func(group string) string { return "acme-" + group }
+	batch := func(op string, body doc, headers ...string) testenv.Answer {
+		t.Helper()
+		return st.Do(r, http.MethodPost, project+"/batch-"+op, token, body, headers...)
+	}
+	// answered checks the status, the entries the refusal points into, and the stubs that were asked, each once.
+	answered := func(what string, a testenv.Answer, status int, pointers []string, asked ...string) (got refusal) {
+		t.Helper()
+		var at, stubs []string
+		if a.Status >= 400 {
+			if err := json.Unmarshal(a.Body, &got); err != nil {
+				t.Fatal(err)
+			}
+			for _, e := range got.Errors {
+				at = append(at, e.Pointer)
+			}
+		}
+		for _, c := range up.take() {
+			stubs = append(stubs, c.stub)
+		}
+		slices.Sort(stubs)
+		slices.Sort(asked)
+		if a.Status != status || !slices.Equal(at, pointers) || !slices.Equal(stubs, asked) {
+			t.Errorf("%s: %d %s\nthe upstreams asked: %v; want %d at %v and %v asked", what, a.Status, a.Body, stubs, status, pointers, asked)
+		}
+		return got
+	}
+	unchecked := func(what string, got refusal, pkg string) {
+		t.Helper()
+		if got.Code != "shadowing_unconfirmed" || len(got.Shadowed) != 0 || !slices.Equal(got.Unchecked, []string{pkg}) || got.Unsaved != 1 {
+			t.Errorf("%s: %+v, want %s unchecked for a remote member that was not asked", what, got, pkg)
+		}
+	}
+	for _, g := range groups {
+		st.CreateRepository(r, token, doc{"key": "own-" + g, "class": "local", "format": "npm", "local": doc{"autoClaim": false}})
+		st.CreateRepository(r, token, doc{"key": "up-" + g, "class": "remote", "format": "npm", "disabled": true, "remote": doc{"url": up.stub(t, g) + "/"}})
+		st.CreateRepository(r, token, doc{"key": "all-" + g, "class": "virtual", "format": "npm", "virtual": doc{"members": []string{"own-" + g, "up-" + g}}})
+		if a := st.Do(r, http.MethodPut, "/api/npm/"+testenv.DefaultProject+"/own-"+g+"/"+name(g), token, npmPublish(t, name(g)), "Content-Type", "application/json"); a.Status >= 300 {
+			t.Fatalf("publish: %d %s", a.Status, a.Body)
+		}
+	}
+	enable := func(versions ...string) doc {
+		updates := make([]doc, len(groups))
+		for i, g := range groups {
+			updates[i] = doc{"key": "up-" + g, "ifMatch": versions[i], "patch": doc{"disabled": false}}
+		}
+		return doc{"updates": updates}
+	}
+	answered("three remotes enabled, the last with a stale version", batch("update", enable("*", "*", "999")),
+		http.StatusPreconditionFailed, []string{"/updates/2"})
+	answered("three remotes enabled, the first and the last with a stale version", batch("update", enable("999", "*", "999")),
+		http.StatusPreconditionFailed, []string{"/updates/0", "/updates/2"})
+	answered("three remotes enabled", batch("update", enable("*", "*", "*")), http.StatusOK, nil, groups...)
+	if n := st.Number(`SELECT count(*) FROM repositories WHERE key LIKE 'up-%' AND coalesce(config->>'disabled', 'false') = 'false'`); n != 3 {
+		t.Errorf("%d of the three remotes are enabled", n)
+	}
+
+	// The remote repository a batch creates has no stored settings to be asked with; the stored one beside it is asked.
+	fresh := doc{"key": "fresh", "class": "remote", "format": "npm", "remote": doc{"url": up.stub(t, "fresh") + "/"}}
+	listing := func(key string, members ...string) doc {
+		return doc{"key": key, "class": "virtual", "format": "npm", "virtual": doc{"members": members}}
+	}
+	refused := answered("a new remote, a virtual repository that asks for a confirmation and one that is refused",
+		batch("create", doc{"repositories": []doc{fresh, listing("merged", "own-one", "fresh"), listing("none", "nowhere")}}),
+		http.StatusUnprocessableEntity, []string{"/repositories/2/virtual/members/0"})
+	if refused.Code == "shadowing_unconfirmed" || refused.Confirmation != "" {
+		t.Errorf("a refused batch asks for a confirmation: %+v", refused)
+	}
+	create := doc{"repositories": []doc{fresh, listing("merged", "own-one", "up-one", "fresh")}}
+	got := answered("a new remote and a virtual repository that lists it", batch("create", create, "Idempotency-Key", "batch-merged"),
+		http.StatusConflict, []string{"/repositories/1"}, "one")
+	unchecked("a new remote", got, name("one"))
+	if !strings.Contains(got.Detail, "a new remote repository by creating it alone") {
+		t.Errorf("the answer does not say what to do: %s", got.Detail)
+	}
+	answered("the same request again", batch("create", create, "Idempotency-Key", "batch-merged"), http.StatusConflict, []string{"/repositories/1"})
+	if n := st.Number(`SELECT count(*) FROM repositories WHERE key IN ('fresh', 'merged')`); n != 0 {
+		t.Errorf("%d repositories of the unconfirmed batch are stored", n)
+	}
+	create["confirmShadowing"] = doc{"merged": got.Confirmation}
+	answered("the confirmed batch", batch("create", create), http.StatusCreated, nil, "one")
+
+	// The first entry asks the remote as it is stored; its answer says nothing about the address the second entry gives it.
+	st.CreateRepository(r, token, listing("later", "own-two"))
+	got = answered("a member and its other address in one batch", batch("update", doc{"updates": []doc{
+		{"key": "later", "ifMatch": "*", "patch": doc{"virtual": doc{"members": []string{"own-two", "up-two"}}}},
+		{"key": "up-two", "ifMatch": "*", "patch": doc{"remote": doc{"url": up.stub(t, "elsewhere") + "/"}}},
+	}}), http.StatusConflict, []string{"/updates/1"}, "two")
+	unchecked("another address", got, name("two"))
+
+	// Repositories whose claims keep the names, deleted together: each key has its own confirmation and its own result.
+	keys := make([]string, len(groups))
+	for i, g := range groups {
+		keys[i] = "kept-" + g
+		st.CreateRepository(r, token, doc{"key": keys[i], "class": "local", "format": "npm"})
+		if a := st.Do(r, http.MethodPut, project+"/"+keys[i]+"/claims", token, doc{"claims": []doc{{"pattern": name(g), "scope": "members"}}}, "If-Match", "*"); a.Status != http.StatusOK {
+			t.Fatalf("claim: %d %s", a.Status, a.Body)
+		}
+		a := st.Do(r, http.MethodPatch, project+"/all-"+g, token, doc{"virtual": doc{"members": []string{"own-" + g, "up-" + g, keys[i]}}},
+			"Content-Type", "application/merge-patch+json", "If-Match", "*")
+		answered("list the holder of the claim", a, http.StatusOK, nil)
+	}
+	remove := func(confirm doc, statuses ...int) []string {
+		t.Helper()
+		a := batch("delete", doc{"keys": keys, "detach": true, "confirmShadowing": confirm})
+		answered("the holders deleted", a, http.StatusAccepted, nil, groups...)
+		var out struct {
+			Results []struct {
+				Status  int           `json:"status"`
+				Problem shadowRefusal `json:"problem"`
+			} `json:"results"`
+		}
+		if err := json.Unmarshal(a.Body, &out); err != nil || len(out.Results) != len(keys) {
+			t.Fatalf("%v %s", err, a.Body)
+		}
+		confirmations := make([]string, len(keys))
+		for i, res := range out.Results {
+			if res.Status != statuses[i] || res.Status == http.StatusConflict && !slices.Equal(res.Problem.Shadowed, []string{name(groups[i])}) {
+				t.Fatalf("%s: %s, want %v", keys[i], a.Body, statuses)
+			}
+			confirmations[i] = res.Problem.Confirmation
+		}
+		return confirmations
+	}
+	confirmations := remove(nil, http.StatusConflict, http.StatusConflict, http.StatusConflict)
+	remove(doc{keys[0]: confirmations[0], keys[2]: confirmations[2]}, http.StatusAccepted, http.StatusConflict, http.StatusAccepted)
 }

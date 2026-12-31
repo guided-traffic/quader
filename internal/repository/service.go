@@ -291,6 +291,10 @@ type Caller struct {
 	shadow map[ShadowKey]ShadowAnswer
 	// shadowLast is set on the last run of the write: it asks nothing more, and an open question is unchecked.
 	shadowLast bool
+	// shadowCut says that the asking before this run left questions out for its bound (shadowBatch.hold).
+	shadowCut bool
+	// batch is set on the caller of an entry of a batch: its shadowing check leaves there what the end of the run answers (shadowBatch).
+	batch *shadowBatch
 	// serial is set on the runs of a write whose shadowing check compares the routing: it takes the lock of virtual membership first.
 	serial bool
 
@@ -438,6 +442,7 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 		return Stored{}, err
 	}
 	if d.Class == Remote {
+		tx.SetValue(createdKey{rows[0].ID}, true)
 		if err := s.writeSecrets(ctx, tx, rows[0].ID, d.pending); err != nil {
 			return Stored{}, err
 		}

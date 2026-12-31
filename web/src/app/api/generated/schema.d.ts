@@ -4552,9 +4552,11 @@ export interface paths {
          *     the same batch wherever they stand in it. More entries than `repositories.batch_limit` answer `400 batch_too_large`. A refused
          *     entry creates nothing: the answer has the status and code of the first refused entry, and `errors` points into every refused
          *     entry (`/repositories/2/format`; `/repositories/2` itself for a refusal without a field, such as `409 already_exists` or
-         *     `409 repository_limit_reached`, Q-API-542), up to one whose shadowing check would ask a remote member: a batch refused by then ends there, and the entries
-         *     behind it are not evaluated (R-REPO-048). An entry whose change shadows names answers `409 shadowing_unconfirmed` for that entry at once, its pointer in
-         *     `errors`; `confirmShadowing` takes its `confirmation` under the entry's key (R-REPO-048). The answer is the stored documents
+         *     `409 repository_limit_reached`, Q-API-542). A batch with a refused entry asks no remote member and for no confirmation. When no
+         *     entry is refused, the first entry whose change shadows names without its confirmation answers `409 shadowing_unconfirmed` for that
+         *     entry, its pointer in `errors`; `confirmShadowing` takes its `confirmation` under the entry's key (R-REPO-048). The questions of all
+         *     entries are asked together, within the bounds of one change; a remote repository the batch creates is not asked, its names are
+         *     `unchecked` and count as `uncheckedUnsaved`. The answer is the stored documents
          *     in request order. An entry that names a higher level or a Bastion needs a recent sign-in of a session, as its single create does.
          */
         post: operations["batchCreateRepositories"];

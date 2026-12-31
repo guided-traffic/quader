@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -19,9 +20,9 @@ import (
 // caller's bound (ShadowAnswers). A format whose indexes stand beside its packages has the upstream asked for the index sets the held names
 // need, each of which is a probe (Q-REPO-8360).
 const (
-	// ConfigShadowStoredReads is the most (remote member, name) pairs whose stored state one change reads: a package's stored
+	// ConfigShadowStoredReads is the most (remote member, name) pairs whose stored state one asking reads: a package's stored
 	// document, or the index a format's name server answers from.
-	ConfigShadowStoredReads = 10000
+	ConfigShadowStoredReads = repository.MaxShadowPairs
 	// ConfigShadowProbes is the most probes one change makes; the wait for one unread index counts as one, and so does each index set
 	// that is asked of an upstream.
 	ConfigShadowProbes = 50
@@ -152,7 +153,8 @@ func (r *Resolver) askStored(asking context.Context, qs []*shadowQuestion) ([]*s
 		}
 		stored++
 		if q.docPath == "" {
-			pair := q.x.Virtual.Name.String() + "\x00" + q.x.Remote.Name.String()
+			// Two entries of a batch can hold the virtual repository in two versions, whose settings can name two scopes.
+			pair := q.x.Virtual.Name.String() + "\x00" + strconv.FormatInt(q.x.Virtual.Version, 10) + "\x00" + q.x.Remote.Name.String()
 			t, ok := pairs[pair]
 			if !ok {
 				t = &shadowTask{}
@@ -306,7 +308,8 @@ func (r *Resolver) askName(asking context.Context, q *shadowQuestion, end time.T
 	return true
 }
 
-// shadowQuestions turns the candidates into questions, in the order of the candidates, each asked once.
+// shadowQuestions turns the candidates into questions, in the order of the candidates, each asked once. A candidate whose remote member
+// may be asked shares no question with one whose may not.
 func (r *Resolver) shadowQuestions(cands []repository.ShadowCandidate) []*shadowQuestion {
 	var out []*shadowQuestion
 	at := map[string]*shadowQuestion{}
@@ -320,9 +323,13 @@ func (r *Resolver) shadowQuestions(cands []repository.ShadowCandidate) []*shadow
 			if path == "" {
 				id += "\x00" + cd.Virtual.Name.String()
 			}
+			as := cd.StoredAs(rem)
+			if as.Row == nil {
+				// An entry of a batch can ask the member as it is stored and another one change its settings: no answer is for both.
+				id += "\x00unasked " + strconv.Itoa(int(as.Unasked))
+			}
 			q, ok := at[id]
 			if !ok {
-				as := cd.StoredAs(rem)
 				q = &shadowQuestion{x: Exposure{Virtual: cd.Virtual}, name: cd.Name, docPath: path}
 				switch {
 				case r.o.Documents == nil:

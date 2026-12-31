@@ -25506,9 +25506,8 @@ index of every failing entry". The entries may be refused for different reasons,
 | (b) 207 with a status per entry | One status per entry | Nothing was stored, which 207 does not say; a body form the API uses nowhere else |
 | (c) Always 422 | One status | A missing `ifMatch` would not answer 428, which R-API-012 asks for |
 
-**Choice:** (a). A shadowing refusal is answered alone (repositories-and-proxy.md Q-REPO-575). `errors` goes up to an entry whose shadowing
-check would ask a remote member: a batch refused by then ends there, and the entries behind it are not evaluated
-([R-REPO-048](repositories-and-proxy.md#r-repo-048--shadowing-check-on-the-first-publish-of-a-name)). **Applied in the spec:**
+**Choice:** (a). A shadowing refusal is answered alone, and only when no entry is refused
+([Q-REPO-575](repositories-and-proxy.md#q-repo-575--a-batch-confirms-the-shadowing-of-each-entry-under-its-key)). **Applied in the spec:**
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-014.
 
 ### Q-API-543 · `ifMatch` of a batch entry is the config_version or the ETag of a read

@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -78,8 +77,8 @@ func (b BatchConfirm) of(c Caller, key string) Caller {
 // BatchCreateTx creates the repositories of entries in project in tx, all or nothing (R-REPO-014). The local and remote repositories
 // are created first and the virtual ones after them, each group in request order, so a virtual repository's members may be
 // repositories of the same batch wherever they stand in it. confirm holds, by key, the confirmations of an entry (R-REPO-048,
-// R-REPO-062). The answer is in request order; a refused entry fails the batch with the refusals of the entries, up to one whose
-// shadowing check asks a remote member ([batchFailure.add]).
+// R-REPO-062). The answer is in request order; a refused entry fails the batch with the refusals of all entries, before a remote member is
+// asked and before a confirmation is asked for ([batchFailure.end]).
 func (s *Service) BatchCreateTx(ctx context.Context, tx meta.Tx, c Caller, project string, entries []BatchCreate, confirm BatchConfirm) ([]Stored, error) {
 	if err := s.CheckBatchSize("repositories", len(entries)); err != nil {
 		return nil, err
@@ -101,7 +100,7 @@ func (s *Service) BatchCreateTx(ctx context.Context, tx meta.Tx, c Caller, proje
 		if fail.failed(i) {
 			continue
 		}
-		ec := confirm.of(c, decoded[i].Key)
+		ec := fail.entry(confirm.of(c, decoded[i].Key), i)
 		err := inEntry(ctx, tx, func() error {
 			var err error
 			out[i], err = s.createTx(ctx, tx, ec, project, decoded[i], "")
@@ -111,7 +110,7 @@ func (s *Service) BatchCreateTx(ctx context.Context, tx meta.Tx, c Caller, proje
 			return nil, err
 		}
 	}
-	if err := fail.err(); err != nil {
+	if err := fail.end(); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -137,7 +136,7 @@ func createOrder(docs []Document) []int {
 // BatchUpdateTx applies the merge patches of updates to repositories of project in tx, in request order and all or nothing
 // (R-REPO-014). An entry without a precondition answers 428 and one that names a key twice 422; a batch in the project upstream
 // fails every entry with 409 managed_by_product (R-REPO-069), although an administrator patches such a repository one at a time. The locks
-// of the entries that are not refused before are taken first (lockBatch).
+// of the entries that are not refused before are taken first (lockBatch). The run ends as one of BatchCreateTx does.
 func (s *Service) BatchUpdateTx(ctx context.Context, tx meta.Tx, c Caller, project string, updates []BatchUpdate, confirm BatchConfirm) ([]Stored, error) {
 	if err := s.CheckBatchSize("updates", len(updates)); err != nil {
 		return nil, err
@@ -158,7 +157,7 @@ func (s *Service) BatchUpdateTx(ctx context.Context, tx meta.Tx, c Caller, proje
 	for i, u := range updates {
 		err := refused[i]
 		if err == nil {
-			ec := confirm.of(c, u.Key)
+			ec := fail.entry(confirm.of(c, u.Key), i)
 			err = inEntry(ctx, tx, func() error {
 				var err error
 				out[i], err = s.updateHeldTx(ctx, tx, held, ec, qname.Repo{Project: project, Key: u.Key}, u.Pre,
@@ -170,7 +169,7 @@ func (s *Service) BatchUpdateTx(ctx context.Context, tx meta.Tx, c Caller, proje
 			return nil, err
 		}
 	}
-	if err := fail.err(); err != nil {
+	if err := fail.end(); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -242,8 +241,8 @@ func (s *Service) BatchGet(ctx context.Context, project string, keys []string) (
 // BatchDeleteTx deletes the repositories of project that keys name, in request order and best effort (R-REPO-014): each key is the
 // single delete (DeleteTx, without If-Match) in a savepoint of tx, and a refused key is rolled back alone and reported with its
 // refusal. As the single delete, it bypasses the trash can: the deletion job removes the items for good (R-REPO-013). An error
-// that is no refusal of the key (the database, the shadowing check's question) fails the whole batch. The locks of all keys are taken
-// first (lockBatch).
+// that is no refusal of the key (the database) fails the whole batch, and the questions of the keys' shadowing checks end the run together
+// once every key has had its turn. The locks of all keys are taken first (lockBatch).
 func (s *Service) BatchDeleteTx(ctx context.Context, tx meta.Tx, c Caller, project string, keys []string, detach bool, confirm map[string]string) ([]BatchDeleted, error) {
 	if err := s.CheckBatchSize("keys", len(keys)); err != nil {
 		return nil, err
@@ -260,9 +259,11 @@ func (s *Service) BatchDeleteTx(ctx context.Context, tx meta.Tx, c Caller, proje
 		return nil, err
 	}
 	out := make([]BatchDeleted, len(keys))
+	asked := shadowBatch{each: true}
 	for i, k := range keys {
 		ec := c
-		ec.ConfirmShadowing = confirm[k]
+		ec.ConfirmShadowing, ec.batch = confirm[k], &asked
+		parts := len(asked.parts)
 		out[i].Key = k
 		err := inEntry(ctx, tx, func() error {
 			var err error
@@ -277,6 +278,10 @@ func (s *Service) BatchDeleteTx(ctx context.Context, tx meta.Tx, c Caller, proje
 			return nil, err
 		}
 		out[i].Err = refusal
+		asked.parts = asked.parts[:parts] // nobody is asked for a key that is refused
+	}
+	if err := asked.ask(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -326,15 +331,39 @@ func entryRefusal(err error) (*errs.Error, bool) {
 	return e, true
 }
 
-// batchFailure collects the refused entries of an all-or-nothing batch.
+// batchFailure collects the refused entries of an all-or-nothing batch and what the shadowing checks of its entries leave to its end.
 type batchFailure struct {
 	member string // the request's member that holds the entries: repositories, updates
 	total  int
 	verb   string // what nothing was: created, changed
 	// bases are the pointers of the entries where they are not /<member>/<index>: the parts of a quick setup (/local, /remote,
 	// /virtual).
-	bases []string
-	byIdx map[int]*errs.Error
+	bases  []string
+	byIdx  map[int]*errs.Error
+	shadow shadowBatch
+}
+
+// entry is c as the caller of entry i, whose shadowing check leaves its question and its refusal to the end of the run.
+func (f *batchFailure) entry(c Caller, i int) Caller {
+	f.shadow.entry = i
+	c.batch = &f.shadow
+	return c
+}
+
+// end is the end of a run that evaluated every entry, nil only where the batch may be stored: the refusals of the entries, else the
+// questions of all of them in one asking, else the first change that is not confirmed, whose confirmation is the caller's way on. So a
+// batch that cannot succeed asks no remote member and for no confirmation (R-REPO-014, R-REPO-048).
+func (f *batchFailure) end() error {
+	if err := f.err(); err != nil {
+		return err
+	}
+	if err := f.shadow.ask(); err != nil {
+		return err
+	}
+	if f.shadow.unconfirmed != nil {
+		return f.at(f.shadow.at, f.shadow.unconfirmed)
+	}
+	return nil
 }
 
 // base is the pointer of entry i.
@@ -345,26 +374,16 @@ func (f *batchFailure) base(i int) string {
 	return "/" + f.member + "/" + strconv.Itoa(i)
 }
 
-// add records err as the refusal of entry i. It returns err itself when err is no refusal of an entry ([entryRefusal]), and the
-// refusal at once when it is shadowing_unconfirmed: its confirmation is the caller's way on, and a merged answer would drop it. The
-// question of a shadowing check, asked after an entry was refused, ends the batch with the refusals so far, and so does a check that needs
-// the batch to run again under the lock of virtual membership (shadowSerial): it cannot succeed, so no remote member is asked for it
-// (R-REPO-048), and the entries behind the asking one are not evaluated.
+// add records err as the refusal of entry i. It returns err itself, which ends the run at once, when err is no refusal of an entry
+// ([entryRefusal]); a check that needs the lock of virtual membership (shadowSerial) is none, also behind a refused entry: the run under
+// the lock names every refused entry.
 func (f *batchFailure) add(i int, err error) error {
 	if err == nil {
 		return nil
 	}
-	var ask *shadowAsk
-	var serial shadowSerial
-	if len(f.byIdx) > 0 && (errors.As(err, &ask) || errors.As(err, &serial)) {
-		return f.err()
-	}
 	e, ok := entryRefusal(err)
 	if !ok {
 		return err
-	}
-	if e.Code == errs.CodeShadowingUnconfirmed {
-		return f.at(i, e)
 	}
 	if f.byIdx == nil {
 		f.byIdx = map[int]*errs.Error{}

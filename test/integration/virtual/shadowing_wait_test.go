@@ -23,6 +23,7 @@ type shadowRefusal struct {
 	Unchecked    []string `json:"unchecked"`
 	Late         int      `json:"uncheckedLate"`
 	Unsettled    int      `json:"uncheckedUnsettled"`
+	Unsaved      int      `json:"uncheckedUnsaved"`
 	Confirmation string   `json:"confirmation"`
 }
 
@@ -35,7 +36,7 @@ type shadowRefusal struct {
 // takes a tenth of a second on an idle machine. Each format waits twice for its asking, 5 s each, so the two run beside each other. What
 // the bound does to each kind of question is the unit test of internal/virtual, what a confirmation covers that of internal/repository,
 // that a cut probe counts toward no circuit the engine's (integration area proxy). The last subtests use the replica for
-// asksWithStoredSettings and asksTheIndexOfTheStoredAddress.
+// asksWithStoredSettings, asksForEveryEntryOfABatchAtOnce and asksTheIndexOfTheStoredAddress.
 func TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent(t *testing.T) {
 	silent := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 	t.Cleanup(silent.Close)
@@ -137,6 +138,10 @@ func TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent(t *testing.T) {
 	t.Run("R-REPO-048 a remote member is asked with its stored settings, never with those the same change brings", func(t *testing.T) {
 		st := st.For(t)
 		asksWithStoredSettings(t, st, r, token)
+	})
+	t.Run("R-REPO-014 R-REPO-048 a batch is evaluated whole and then asks once for all its entries", func(t *testing.T) {
+		st := st.For(t)
+		asksForEveryEntryOfABatchAtOnce(t, st, r, token)
 	})
 	t.Run("R-REPO-048 the names of a remote member are read from the index of the address it has now", func(t *testing.T) {
 		st := st.For(t)
