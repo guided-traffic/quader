@@ -45,9 +45,10 @@ func NewAPI(db DB) *API { return &API{db: db} }
 // at the version, Q-VULN-81). Repositories travel as IDs so that the statements compare the indexed column vuln_finding.repo_id
 // and not an expression over the names they return (R-VULN-028).
 //
-// WithheldRows and WithheldPackages take away from the three what a request's examination keeps from a caller who may not decide a
-// remote's requests (remote-curation.md Q-CUR-283): [RowEntry] per withheld version as stored and [PackageEntry] per package withheld
-// whole. They are empty for a decider, an administrator and the system.
+// WithheldRows and WithheldPackages take away from the three what a caller who may not decide a remote's requests is not shown: what a
+// request's examination keeps (remote-curation.md Q-CUR-283), [RowEntry] per withheld version as stored and [PackageEntry] per package
+// withheld whole, and the packages a global claim refuses the remote (repositories-and-proxy.md Q-REPO-18850), a [PackageEntry] each. They
+// are empty for a decider, an administrator and the system.
 type Scope struct {
 	Whole                          []int64
 	Rows, Packages                 []string
@@ -132,6 +133,11 @@ func (f Filter) folded() folded {
 		out.nugetPackages[i] = id.Lower(p)
 	}
 	return out
+}
+
+// PackageNames are the exact package names the filter asks for, each also as NuGet stores an ID; none for a filter without.
+func (f Filter) PackageNames() []string {
+	return slices.Concat(f.Packages, f.folded().nugetPackages)
 }
 
 // Order is the sort of a list: severity, detectedAt, package, advisory, status or epss.
@@ -289,6 +295,35 @@ func (a *API) CandidatePackages(ctx context.Context, repoIDs []int64, f Filter, 
 		pairs = append(pairs, p)
 	}
 	return pairs, len(rows), err
+}
+
+// NameRange is the names from Low up to and without High, in byte order.
+type NameRange struct{ Low, High string }
+
+// RefusedPackages returns the distinct packages of the repositories with a finding, of any status, that have one of the names or lie in one
+// of the ranges and start with the filter's prefix, at most max; the caller asks for one more than it accepts. cut says that the ranges
+// hold max names or more with a finding in any repository: the walk through them ended there, and no package is returned.
+func (a *API) RefusedPackages(ctx context.Context, repoIDs []int64, names []string, ranges []NameRange, f Filter, max int) (pairs []Pair, cut bool, err error) {
+	p := q.VulnRefusedPackagesParams{
+		Repos: nid(repoIDs), Names: nn(names), Lows: make([]string, len(ranges)), Highs: make([]string, len(ranges)),
+		PackagePrefix: f.folded().prefix, MaxRows: rows32(max),
+	}
+	for i, r := range ranges {
+		p.Lows[i], p.Highs[i] = r.Low, r.High
+	}
+	var rows []q.VulnRefusedPackagesRow
+	err = a.db.Read(ctx, func(db q.DBTX) (err error) {
+		rows, err = q.New(db).VulnRefusedPackages(ctx, p)
+		return err
+	})
+	pairs = make([]Pair, 0, len(rows))
+	for _, r := range rows {
+		if r.Cut {
+			return nil, true, err
+		}
+		pairs = append(pairs, Pair{RepoID: r.RepoID, Package: r.Name})
+	}
+	return pairs, false, err
 }
 
 // PackageCandidates returns the triples of one package's stored versions in the repositories; version "" means every one.

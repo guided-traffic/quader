@@ -11401,3 +11401,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/npm/tarball`, `deb/debfile`, `apk/apkfile` | the same of what each keeps by itself | 0.07 s, 0.5 s with race and coverage | 1 to 3 MiB each, generated | the unit leg, below 1 s |
 
 No integration and no end-to-end case. A further format reads through the shared reader and adds nothing.
+
+## 671. What the claimed names in the vulnerability views add (SRF-VULNCLAIM-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/vuln/report` | `TestR_VULN_019_AClaimedNameOfARemoteIsWithheld`: five callers of one remote | below 0.01 s | none | none measurable |
+| Integration, `vulnapi` | `TestR_VULN_019_AClaimedNameOfARemoteIsInNoReadersReport`: three callers and a badge | 0.5 s beside the start of its stack, 6 s with it | 3 version rows, 4 findings | `vulnapi` 6 s |
+| Integration, `vulnapi` | a case of `TestR_VULN_028_ThePackagePrefixReadsItsIndex`: the walk through a claim's names ends at the bound | below 0.1 s | the rows of its test | none measurable |
+
+The statement that reads the claimed names was measured once and is no test: beside 200,000 findings of 40,000 packages it takes 5 ms for
+1,000 exact and 1,000 prefix claims that no finding meets, and 89 ms where one claim covers 11,111 of the packages. A further format adds
+nothing.

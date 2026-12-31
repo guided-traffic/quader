@@ -1,6 +1,6 @@
 # Vulnerabilities
 
-See which stored versions an advisory or a malicious-package report affects, read a version's grade, and confirm, dismiss or block a finding.
+See which stored versions an advisory or a malicious-package report affects, read a version's grade, and confirm, dismiss or block findings.
 
 ## What Quader checks
 
@@ -13,9 +13,10 @@ See which stored versions an advisory or a malicious-package report affects, rea
 | Container images | The packages `vuln-scanner-grype` or `vuln-scanner-trivy` found, compared again with each new database, about every six hours | Grype's or Trivy's database |
 | Every other format ([What works with which format](../reference/formats.md#security-and-access)), OpenWrt, NuGet remotes of the PowerShell Gallery or Chocolatey | Not checked: no public source lists them by name and version | — |
 
-Versions are compared as the format orders them: Maven's `1.0` and `1.0.0` are one version. A match is a **finding**: one advisory
-affecting one stored version in one repository. You see the findings of the repositories you may read; auditors see every project's on
-the [Security dashboard](security-dashboard.md).
+Versions compare as the format orders them: Maven's `1.0` equals `1.0.0`. A match is a **finding**: one advisory affecting one stored
+version in one repository. You see those of repositories you may read; auditors see every project's on the
+[Security dashboard](security-dashboard.md). A remote shows findings of a name
+[claimed](../administer/repositories.md#protection-against-dependency-confusion) format-wide only to holders of **manage**.
 
 ## The report
 
@@ -31,11 +32,11 @@ Select **Vulnerabilities** in a project's side bar.
 | **Malicious**, **Needs triage**, **Blocked versions** | Counts that filter the list |
 | **About these counts** | Which repositories are scanned, hold only internal names, wait for data or are not covered; *Advisory data not current* when data is stale |
 | Trend | Open findings per day over 30, 90 or 365 days; **Show as table** gives the numbers |
-| List | One row per finding: severity and status (and [EPSS](vulnerability-sources.md) where on), identifier (**Malicious**, **Known exploited**), package with version and repository, fixed versions, detection time |
+| List | Per finding: severity and status (and [EPSS](vulnerability-sources.md) where on), identifier (**Malicious**, **Known exploited**), package with version and repository, fixed versions, detection time |
 | **Filter findings**, **Filters** | Search name, identifier, summary or CVE; filter by severity, status, repository, format, advisory or alias, fix, block and dates |
 | **Export CSV** | The current filter's rows, CVEs included; refused above the installation's size bound |
 
-A link keeps the filters, sort and the trend's period.
+A link keeps filters, sort and the trend's period.
 
 A finding's page shows its history and the advisory (aliases, CVEs, CVSS vector, affected ranges, references, source, licence),
 rendered inert. **Where else is it used?** lists its findings you may read. An advisory with no finding you read opens only if you
@@ -54,8 +55,7 @@ read every repository.
 | **Resolved** | None: set when the version is no longer affected, the advisory is withdrawn, the version is removed or scanning is off; reopened if it returns |
 
 **Dismiss** takes a reason (**Not exploitable**, **False positive**, **Risk accepted**, **Mitigated elsewhere**, **Test code only**); a
-comment of up to 4,000 characters stays in the history. **Change status** changes several ticked rows and reports each
-result.
+comment of up to 4,000 characters stays in the history. **Change status** changes ticked rows and reports each result.
 
 **Dismissed for** sets how long: **Permanently**, **30 days**, **90 days**, **1 year** or **Until a date**. It starts at
 **90 days** for **Risk accepted**, else **Permanently**; meanwhile the status reads **Dismissed until**. Then, within the hour, the
@@ -71,7 +71,7 @@ Changing a finding changed meanwhile is refused; the page shows the current stat
 ## Grades
 
 A version shows a **grade**: a shield with a letter, the number of open findings and how many have a fix, such as **E · 1,145 findings
-· 112 fixable**. Open it for its rule, its counts and what checked it against which data. Dismissed and resolved findings do not
+· 112 fixable**. Open it for its rule, counts and what checked it against which data. Dismissed and resolved findings do not
 count.
 
 | Grade | When |

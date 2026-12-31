@@ -24494,6 +24494,9 @@ paths:
         The findings the caller can read, with cursor pagination (R-VULN-020). A finding is visible to a caller who holds `read`
         on its repository, narrowed by the package-name patterns of the grant, evaluated in SQL; a virtual repository in a
         filter expands to the members the caller can read (R-VULN-019). A cursor grants nothing: every page is filtered again.
+        What a remote stored of a name a `global` claim covers is served to nobody: its findings are left out here and in every
+        other read of findings, but for who manages the remote and for a reader of a virtual repository whose pin rule leaves
+        the name to the remote.
         `sort` is `-severity` (the default: level, then score), `severity`, `-detectedAt`, `detectedAt`, `package`, `-package`,
         `advisory`, `-advisory`, `status`, `-status`, `-epss` or `epss` (a finding without a score counts as the lowest, a malicious
         finding as above every score, Q-VULN-375). Findings that tie follow their IDs, which rise as findings are made, in the sort's

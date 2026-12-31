@@ -3,6 +3,7 @@
 package vulnapi
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -16,6 +17,7 @@ import (
 // Q-HA-511) and reads vuln_finding_package_fold for it, as it read vuln_finding_package with the lower-cased prefix before: the
 // statements of the scope, the list and the count, planned for their values (the plan a statement sent with its values gets), with
 // enable_seqscan off, on 3,000 findings of which one matches. The rows are written by SQL and folded by the fill of `quader migrate`.
+// On the same rows a claim over every name walks no further than the request's bound (Q-VULN-51170).
 func TestR_VULN_028_ThePackagePrefixReadsItsIndex(t *testing.T) {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "vulnprefix"})
 	st.Repository("npm-local", "local", "npm", `{}`)
@@ -60,4 +62,21 @@ func TestR_VULN_028_ThePackagePrefixReadsItsIndex(t *testing.T) {
 			}
 		})
 	}
+	t.Run("R-VULN-019 the walk through a claim's names ends at the bound", func(t *testing.T) {
+		st := st.For(t)
+		for _, bound := range []int{5, 3001} {
+			wantCut := bound < 3001
+			sql := testenv.QueryText(t, "vuln_api.sql", "VulnRefusedPackages", map[string]string{
+				"lows": "ARRAY['']::text[]", "highs": "ARRAY['zzz']::text[]", "names": "'{}'", "repos": "ARRAY[0]::bigint[]", "package_prefix": "''", "max_rows": strconv.Itoa(bound),
+			})
+			if read := st.RowsRead(sql)["vuln_finding"]; wantCut && read > float64(bound) {
+				t.Errorf("bound %d: the statement read %v findings, want at most the bound", bound, read)
+			}
+			cut := false
+			st.Query("SELECT coalesce(bool_or(x.cut), false) FROM ("+sql+") x", func(r pgx.Rows) error { return r.Scan(&cut) })
+			if cut != wantCut {
+				t.Errorf("bound %d: the walk says it was cut: %v, want %v", bound, cut, wantCut)
+			}
+		}
+	})
 }

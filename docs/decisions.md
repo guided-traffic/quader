@@ -26655,10 +26655,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-277 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+278 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 277 questions</summary>
+<summary>Q-VULN: 278 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26939,6 +26939,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-41130](spec/vulnerability-scanning.md#q-vuln-41130--an-audit-names-the-upstreams-copies-under-a-claimed-name) | An audit names the upstream's copies under a claimed name | Decided by the development agent on 2026-12-29 | (b), with these bounds: | [ADR-952](#adr-952--a-format-reads-which-versions-of-an-internal-name-an-audit-names-all-the-same) |
 | [Q-VULN-41140](spec/vulnerability-scanning.md#q-vuln-41140--a-page-or-document-that-names-the-upstreams-copies-is-kept-per-set-of-them) | A page or document that names the upstream's copies is kept per set of them | Decided by the development agent on 2026-12-29 | (a) The page's key and validator carry a digest of the (name, version) pairs the caller may read and an advisory affects | — |
 | [Q-VULN-41210](spec/vulnerability-scanning.md#q-vuln-41210--v-4-is-asserted-as-a-round-trip-and-a-median-and-its-p99-is-recorded) | V-4 is asserted as a round trip and a median, and its p99 is recorded | Decided by the development agent on 2026-12-29 | (b) A push counts the round trips; the nightly gates the median at 5 ms and records the p99 | — |
+| [Q-VULN-51170](spec/vulnerability-scanning.md#q-vuln-51170--the-vulnerability-views-show-a-claimed-name-of-a-remote-to-who-manages-it) | The vulnerability views show a claimed name of a remote to who manages it | Decided by the development agent on 2026-12-31 | (a), as the malware finds do ([Q-MAL-26850](spec/malware-scanning.md#q-mal-26850--what-shows-a-stored-file-through-malwares-scope-leaves-out-a-claimed-name-of-a-remote)). | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

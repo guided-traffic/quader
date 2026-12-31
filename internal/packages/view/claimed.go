@@ -33,15 +33,11 @@ func (r refusedIn) holds(id int64, name string) bool {
 	return ok && !x.rows.Allows(name, "")
 }
 
-// refusedOf reads what the claims refuse in the remote repositories of ids the caller does not manage; reads says which virtual
-// repositories it reads. A remote that stores no refused name, which is every one but those that stored it before the claim, is left out:
-// one statement by index says so, and only where the format has a global claim.
-func (s *Service) refusedOf(ctx context.Context, topo Topology, ids []int64, manages, reads func(int64) bool) (refusedIn, error) {
-	if s.claims == nil {
-		return nil, nil
-	}
-	found := refusedIn{}
-	p := q.PackageViewStoresRefusedParams{ExactRepos: []int64{}, ExactNames: []string{}, RangeRepos: []int64{}, Lows: []string{}, Highs: []string{}}
+// RefusedNamesOf states what the claims refuse of the names of each remote repository of ids that the caller does not manage, by its ID,
+// without those they refuse nothing; reads says which virtual repositories the caller reads, whose pin rules leave a name to the remote.
+// The package view and the vulnerability report (vulnerability-scanning.md R-VULN-019) ask it, so both show a caller the same names.
+func RefusedNamesOf(ctx context.Context, claims Claims, topo Topology, ids []int64, manages, reads func(int64) bool) (map[int64]repository.RefusedNames, error) {
+	out := map[int64]repository.RefusedNames{}
 	for _, id := range ids {
 		remote, _ := topo.Repository(id)
 		if remote.Class != repository.Remote || manages != nil && manages(id) {
@@ -53,13 +49,31 @@ func (s *Service) refusedOf(ctx context.Context, topo Topology, ids []int64, man
 				through = append(through, vr)
 			}
 		}
-		names, err := s.claims.RefusedNames(ctx, remote, through)
+		names, err := claims.RefusedNames(ctx, remote, through)
 		if err != nil {
 			return nil, err
 		}
-		if names.Empty() {
-			continue
+		if !names.Empty() {
+			out[id] = names
 		}
+	}
+	return out, nil
+}
+
+// refusedOf reads what the claims refuse in the remote repositories of ids the caller does not manage; reads says which virtual
+// repositories it reads. A remote that stores no refused name, which is every one but those that stored it before the claim, is left out:
+// one statement by index says so, and only where the format has a global claim.
+func (s *Service) refusedOf(ctx context.Context, topo Topology, ids []int64, manages, reads func(int64) bool) (refusedIn, error) {
+	if s.claims == nil {
+		return nil, nil
+	}
+	names, err := RefusedNamesOf(ctx, s.claims, topo, ids, manages, reads)
+	if err != nil {
+		return nil, err
+	}
+	found := refusedIn{}
+	p := q.PackageViewStoresRefusedParams{ExactRepos: []int64{}, ExactNames: []string{}, RangeRepos: []int64{}, Lows: []string{}, Highs: []string{}}
+	for id, names := range names {
 		found[id] = refusedRemote{names: names, rows: names.Restrict(rowfilter.All()).Evaluator()}
 		for _, n := range names.Exact {
 			p.ExactRepos, p.ExactNames = append(p.ExactRepos, id), append(p.ExactNames, n)

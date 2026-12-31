@@ -23,8 +23,9 @@ type vulnAPIArea struct{ services v1.VulnServices }
 // (authz.ReadScoper) and the repositories' policy from the replica's snapshot; the triage writes the history row and the audit
 // event in the transaction of the change. The advisories port is optional: without it every name of a local
 // repository counts as public in the evaluation state of a version.
-func (a *App) wireVulnAPI(_ context.Context, in infra, az authzArea, repo repositoryArea, vz vulnArea) (vulnAPIArea, error) {
-	if err := requireInputs(AreaVulnAPI, given("database", in.db), given("decision point", az.engine), given("repository reader", repo.reader)); err != nil {
+func (a *App) wireVulnAPI(_ context.Context, in infra, az authzArea, repo repositoryArea, vr virtualArea, vz vulnArea) (vulnAPIArea, error) {
+	if err := requireInputs(AreaVulnAPI, given("database", in.db), given("decision point", az.engine), given("repository reader", repo.reader),
+		given("claim routing", vr.routing)); err != nil {
 		return vulnAPIArea{}, err
 	}
 	cfg := a.cfg.Vulnerabilities
@@ -35,6 +36,8 @@ func (a *App) wireVulnAPI(_ context.Context, in infra, az authzArea, repo reposi
 		Scanners: scannerPresence{a: a},
 		// What a request's examination stored is the deciders' until an allow, its findings too (remote-curation.md Q-CUR-283).
 		Withheld: a.examinedReader(),
+		// What a remote stored of a claimed name is its managers' (repositories-and-proxy.md Q-REPO-18850).
+		Claims: vr.routing,
 		Config: report.Config{
 			// The deadline of the worker's call of the scanner (R-VULN-048): a mark older than it is a lost call's (Q-VULN-276).
 			ScanCallBound: cfg.Images.PullTimeout + cfg.Images.Timeout + time.Minute,

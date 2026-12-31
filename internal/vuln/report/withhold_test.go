@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/rowfilter"
 	"github.com/guided-traffic/quader/internal/vuln/store"
 )
 
@@ -77,7 +78,7 @@ func TestR_VULN_019_TheFindingsOfAnExaminationAreTheDecidersAlone(t *testing.T) 
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = s.withhold(context.Background(), &sc, c, digestsOf(&calls))
+		err = s.withhold(context.Background(), &sc, c, digestsOf(&calls), nil)
 		return sc, asked, calls, err
 	}
 	wantRows := []string{"21\x1fpart\x1f2.0.0-RC.1", "21\x1fpart\x1f2.0.0-rc.1", "23\x1fapp\x1frc", "23\x1fapp\x1fsha256:abc"}
@@ -139,11 +140,99 @@ func TestR_VULN_019_TheFindingsOfAnExaminationAreTheDecidersAlone(t *testing.T) 
 		s, sn := withholdFixture(&asked, nil)
 		s.withheld = nil
 		sc := Scope{snap: sn, Readable: []int64{21, 22, 23}, Holders: cands}
-		if err := s.withhold(context.Background(), &sc, Caller{}, nil); err != nil || len(sc.Holders) != len(cands) || len(sc.WithheldRows) != 0 {
+		if err := s.withhold(context.Background(), &sc, Caller{}, nil, nil); err != nil || len(sc.Holders) != len(cands) || len(sc.WithheldRows) != 0 {
 			t.Errorf("scope %+v, err %v", sc, err)
 		}
 		if _, _, _, err := scope(t, Caller{}, false, errors.New("down")); err == nil {
 			t.Error("a reader's error was swallowed: the list would show what it withholds")
+		}
+	})
+}
+
+// acmeClaimed is a claim of @acme/* that a pin rule of npm-pins leaves @acme/pinned to the remote of. asked are the remotes it was asked for.
+type acmeClaimed struct {
+	asked []string
+	err   error
+}
+
+func (c *acmeClaimed) RefusedNames(_ context.Context, remote repository.Repository, through []repository.Repository) (repository.RefusedNames, error) {
+	c.asked = append(c.asked, remote.Name.Key)
+	factor := []rowfilter.Set{{NameExclude: "^@acme/"}}
+	if slices.ContainsFunc(through, func(v repository.Repository) bool { return v.Name == qr("npm-pins") }) {
+		factor = append(factor, rowfilter.Set{NameInclude: "^@acme/pinned$"})
+	}
+	return repository.RefusedNames{Factors: [][]rowfilter.Set{factor}}, c.err
+}
+
+// TestR_VULN_019_AClaimedNameOfARemoteIsWithheld: of a name a global claim covers, the scope of a findings list, count, grade and export
+// takes away what the remote stored, and a package view its versions as holders, by the rule of the package view
+// (repositories-and-proxy.md R-REPO-023, Q-REPO-18850): from every caller who does not decide the remote, but for the name a pin rule of
+// a virtual repository the caller reads leaves to it. A local repository's name stays. Milliseconds, no database.
+func TestR_VULN_019_AClaimedNameOfARemoteIsWithheld(t *testing.T) {
+	npm := func(id, key string, class repository.Class) repository.Repository {
+		return repository.Repository{ID: id, Name: qr(key), Class: class, Format: "npm"}
+	}
+	remote, local := npm("21", "npm-remote", repository.Remote), npm("22", "npm-local", repository.Local)
+	pins := repository.Assemble(npm("30", "npm-pins", repository.Virtual), []repository.Repository{remote}, nil, 0)
+	sn := newSnapshot([]repository.Repository{remote, local, pins})
+	var stored []store.Candidate
+	var pairs []store.Pair
+	for _, id := range []int64{21, 22} {
+		for _, n := range []string{"@acme/pinned", "@acme/x", "free"} {
+			stored = append(stored, store.Candidate{RepoID: id, Package: n, Version: "1.0.0"})
+		}
+	}
+	for _, n := range []string{"@acme/pinned", "@acme/x", "@acmes"} {
+		pairs = append(pairs, store.Pair{RepoID: 21, Package: n})
+	}
+	const x, pinned = "21\x1f@acme/x", "21\x1f@acme/pinned"
+	manages := func(int64) bool { return true }
+	for name, c := range map[string]struct {
+		caller Caller
+		want   []string
+		asked  int
+	}{
+		"R-VULN-019 a reader of the remote":                                  {Caller{}, []string{pinned, x}, 1},
+		"R-VULN-019 a reader of the virtual repository that pins the name":   {Caller{VirtualReadable: []int64{30}}, []string{x}, 1},
+		"R-VULN-019 who manages the remote reads all":                        {Caller{Decides: manages}, nil, 0},
+		"R-VULN-019 the anonymous caller manages nothing":                    {Caller{Anonymous: true, Decides: manages}, []string{pinned, x}, 1},
+		"R-VULN-019 an anonymous reader of the virtual repository that pins": {Caller{Anonymous: true, VirtualReadable: []int64{30}}, []string{x}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			claims := &acmeClaimed{}
+			s := &Service{cfg: Config{MaxScopeRows: 1000}, claims: claims}
+			c.caller.Reads = readsAll{}
+			sc, err := s.build(sn, c.caller, nil, true, func([]int64, int) ([]store.Candidate, error) { return stored, nil }, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = s.withhold(context.Background(), &sc, c.caller, nil, func(_ context.Context, refused map[int64]repository.RefusedNames) ([]store.Pair, error) {
+				if len(refused) != 1 {
+					t.Errorf("the packages of %d repositories were asked for, want the remote's", len(refused))
+				}
+				return pairs, nil
+			})
+			if err != nil || !slices.Equal(sc.WithheldPackages, c.want) || len(sc.WithheldRows) != 0 {
+				t.Errorf("withheld packages %q, rows %q, err %v, want %q", sc.WithheldPackages, sc.WithheldRows, err, c.want)
+			}
+			if len(claims.asked) != c.asked {
+				t.Errorf("the claims were asked for %v, want %d remotes", claims.asked, c.asked)
+			}
+			var gone []string
+			for _, h := range stored {
+				if !slices.Contains(sc.Holders, h) {
+					gone = append(gone, store.PackageEntry(h.RepoID, h.Package))
+				}
+			}
+			if !slices.Equal(gone, c.want) {
+				t.Errorf("the package view lost the holders %q, want %q", gone, c.want)
+			}
+		})
+	}
+	t.Run("R-VULN-019 claims that cannot be read fail the scope", func(t *testing.T) {
+		s := &Service{claims: &acmeClaimed{err: errors.New("down")}}
+		if err := s.withhold(context.Background(), &Scope{snap: sn, Readable: []int64{21}}, Caller{}, nil, nil); err == nil {
+			t.Error("the error was swallowed: the list would show a claimed name")
 		}
 	})
 }

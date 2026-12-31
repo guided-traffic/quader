@@ -465,8 +465,8 @@ type VulnFindingFoldsPendingRow struct {
 //	        one entry "<repository id>\x1f<package name>" per package the caller may read in the other repositories whose
 //	        decision does not depend on the version (authz.VersionIndependent, Q-VULN-81): every version of it is readable.
 //	withheld_rows, withheld_packages
-//	        what a request's examination keeps from a caller who may not decide the remote's requests (remote-curation.md
-//	        Q-CUR-283): "<repository id>\x1f<package name>\x1f<version in lower case>" per withheld version (of an image, also the
+//	        what a caller who may not decide a remote's requests is not shown of it: what a request's examination keeps
+//	        (remote-curation.md Q-CUR-283) and the packages a global claim refuses it (repositories-and-proxy.md Q-REPO-18850): "<repository id>\x1f<package name>\x1f<version in lower case>" per withheld version (of an image, also the
 //	        digest of a manifest only withheld tags stand for) and "<repository id>\x1f<package name>" per package withheld whole.
 //	        They take away from the three lists above, never add; both are empty for a decider, an administrator and the system.
 //
@@ -1460,6 +1460,81 @@ func (q *Queries) VulnPackageCandidates(ctx context.Context, arg VulnPackageCand
 	for rows.Next() {
 		var i VulnPackageCandidatesRow
 		if err := rows.Scan(&i.RepoID, &i.Name, &i.Version); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const vulnRefusedPackages = `-- name: VulnRefusedPackages :many
+WITH RECURSIVE held AS (
+    SELECT x.high, m.name
+      FROM (SELECT unnest($1::text[]) AS low, unnest($2::text[]) AS high) x
+     CROSS JOIN LATERAL (SELECT f.package_name AS name FROM vuln_finding f WHERE f.package_name >= x.low ORDER BY f.package_name LIMIT 1) m
+     WHERE m.name < x.high
+    UNION
+    SELECT h.high, m.name
+      FROM held h
+     CROSS JOIN LATERAL (SELECT f.package_name AS name FROM vuln_finding f WHERE f.package_name > h.name ORDER BY f.package_name LIMIT 1) m
+     WHERE m.name < h.high
+), walked AS MATERIALIZED (
+    SELECT held.name FROM held LIMIT $3::int
+)
+SELECT 0::bigint AS repo_id, ''::text AS name, true AS cut
+ WHERE (SELECT count(*) FROM walked) >= $3::int
+UNION ALL
+(SELECT DISTINCT f.repo_id, f.package_name, false
+  FROM vuln_finding f
+ WHERE (SELECT count(*) FROM walked) < $3::int
+   AND f.package_name = ANY(ARRAY(SELECT unnest($4::text[]) UNION ALL SELECT walked.name FROM walked))
+   AND f.repo_id = ANY($5::bigint[])
+   AND ($6::text = '' OR starts_with(f.package_fold, $6::text))
+ LIMIT $3::int)
+`
+
+type VulnRefusedPackagesParams struct {
+	Lows          []string
+	Highs         []string
+	MaxRows       int32
+	Names         []string
+	Repos         []int64
+	PackagePrefix string
+}
+
+type VulnRefusedPackagesRow struct {
+	RepoID int64
+	Name   string
+	Cut    bool
+}
+
+// The packages with a finding whose name a global claim may refuse one of the remotes (R-VULN-019, repositories-and-proxy.md
+// Q-REPO-18850): one of the exact names, or one from a low bound up to and without its high bound. The caller decides which of them its
+// remote is refused. The names are read from the findings: a resolved finding outlives its package. held steps through the names of
+// each range by the first entry of vuln_finding_package after the last, in byte order (ha-and-helm.md Q-HA-510): a join on the two
+// bounds compares every finding with every range where the planner takes a range for a large part of the table. walked ends that walk after
+// max_rows names, whatever repository they are of: a walk that long answers one row, cut, and no package (Q-VULN-51170). At most max_rows
+// packages; the caller asks for one more than it accepts.
+func (q *Queries) VulnRefusedPackages(ctx context.Context, arg VulnRefusedPackagesParams) ([]VulnRefusedPackagesRow, error) {
+	rows, err := q.db.Query(ctx, vulnRefusedPackages,
+		arg.Lows,
+		arg.Highs,
+		arg.MaxRows,
+		arg.Names,
+		arg.Repos,
+		arg.PackagePrefix,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VulnRefusedPackagesRow{}
+	for rows.Next() {
+		var i VulnRefusedPackagesRow
+		if err := rows.Scan(&i.RepoID, &i.Name, &i.Cut); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
