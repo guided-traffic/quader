@@ -15,6 +15,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // conformance is the fixture of the kit over the local class (R-RPM-001, R-RPM-014): an upload goes through the PUT route into the
@@ -229,6 +231,15 @@ func conformance() formattest.Fixture {
 			Seed:      publish(time.Unix(1_700_000_000, 0)),
 			Reach:     reachPrimary,
 			Virtual: &formattest.ExposedVirtual{
+				// The two members the metadata's paths name by their tags.
+				Edit: func(o *formattest.HostOptions) {
+					for _, id := range []string{"2", "3"} {
+						o.Members = append(o.Members, repository.Repository{
+							ID: id, Name: qname.Repo{Project: "it", Key: "rpm-member-" + id}, Class: formats.Local, Format: string(ID),
+							Lifecycle: repository.Active, Version: 1,
+						})
+					}
+				},
 				Package: lib, Versions: []string{"1.0-1", "2.0-1"}, Hidden: "2.0-1", Documents: []string{"el10/repodata/" + RepoMD},
 				Seed: published("el10", time.Unix(1_700_000_000, 0),
 					[]string{"members/" + formats.MemberTag(2) + "/" + lib + "-1.0-1.noarch.rpm", "members/" + formats.MemberTag(3) + "/" + lib + "-2.0-1.noarch.rpm"},

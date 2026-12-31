@@ -511,7 +511,8 @@ engine says why where it could have changed the answer (R-REPO-072, Q-REPO-382, 
   when the caller cannot read it and never in `unreadableMembers`; a placeholder's line is `disabled` with `upstreamState`.
 - `Quader-Resolved-From` writes the member as the member list writes it: `upstream/npmjs`.
 - A format that must tell members apart in an answer writes `formats.MemberTag(member.ID)` and finds the member again with
-  `formats.MemberByTag`; a member's key stands in no body, path or header but `Quader-Resolved-From` (R-EP-018, Q-EP-44290).
+  `formats.MemberByTag`; a member's key stands in no body, path or header but `Quader-Resolved-From` (R-EP-018, Q-EP-44290). Kit
+  check 41 holds every format to it.
 - The usage store learns the virtual repository a member of `upstream` served a request of another project through: the bridge's tiers
   call `limits.Charge.ServedThrough(member, virtual)` before a stored item of such a member is served and before its fetch, and put the
   addressed repository back after a fetch that found nothing ([usage-and-limits.md](usage-and-limits.md#the-usage-of-a-well-known-member-through-a-teams-virtual-repository)).

@@ -53,7 +53,7 @@ var kitChecks = [...]Check{
 	CheckRevision, CheckNames, CheckView, CheckShared, CheckAuthzPaths, CheckWiki, CheckAdmission, CheckMalware, CheckSignatures,
 	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent, CheckSidecars,
 	CheckWriteRefusals, CheckVersionPlan, CheckExposure, CheckHidden, CheckCopy, CheckPassThrough, CheckFileProperties, CheckDocumentRows,
-	CheckExposedDocuments, CheckTrashTwice, CheckIdentity, CheckCaller, CheckReread, CheckScripts,
+	CheckExposedDocuments, CheckTrashTwice, CheckIdentity, CheckCaller, CheckReread, CheckScripts, CheckMemberNames,
 }
 
 // checkNames are the short names of the checks, by number.
@@ -97,6 +97,7 @@ var checkNames = [...]string{
 	CheckCaller:           "caller's answers",
 	CheckReread:           "second read",
 	CheckScripts:          "package scripts",
+	CheckMemberNames:      "member names",
 }
 
 // name is the short name of the check.
@@ -680,6 +681,7 @@ func checkRun(c Check) func(*run) {
 		CheckCaller:           (*run).caller,
 		CheckReread:           (*run).reread,
 		CheckScripts:          (*run).scriptsCheck,
+		CheckMemberNames:      (*run).memberNames,
 	}[c]
 }
 
@@ -832,6 +834,8 @@ func (r *run) declarationContradicts(c Check, reason string) string {
 		return fmt.Sprintf("%s is skipped (%s) and the format declares Descriptor.MarksUnread", c, reason)
 	case c == CheckScripts && formats.CapabilitiesOf(r.f).Scripts != nil:
 		return fmt.Sprintf("%s is skipped (%s) and the format implements formats.ScriptCarrier", c, reason)
+	case c == CheckMemberNames && r.f.Virtual() != nil:
+		return fmt.Sprintf("%s is skipped (%s) and the format has a virtual adapter", c, reason)
 	case c == CheckDocumentRows && r.d.DocumentRows:
 		return fmt.Sprintf("%s is skipped (%s) and the format states Descriptor.DocumentRows", c, reason)
 	}

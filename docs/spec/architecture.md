@@ -5204,6 +5204,14 @@ built in [checks_scripts.go](../../internal/formats/formattest/checks_scripts.go
     label. A format that reads its files in a job hands the job's reader; until it ran the file is pending. Skipped by a format without the
     interface. In process, one package file of a few kilobytes, milliseconds.
 
+Check 41 is specified with the tag of a member ([Q-EP-44290](endpoints.md#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id),
+built in [checks_membernames.go](../../internal/formats/formattest/checks_membernames.go)):
+
+41. Member names, for a format with a virtual adapter: no `2xx` of a virtual repository holds the key of a member in its body or its headers,
+    `Quader-Resolved-From` on an endpoint without rules apart. Served are the content cases, the `Merge` fixture's documents and the
+    `Exposure` fixture's virtual case, the documents on an endpoint without rules and on one whose rule exposes everything. Skipped by a
+    format without the class virtual. In process, bytes, milliseconds.
+
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
 later class cannot pass a check vacuously. The kit also refuses a skip that the format contradicts:
@@ -5213,7 +5221,7 @@ answers `FirstMatch` for every path), check 6 with an `Upload` route, check 8 wi
 package names or a route that writes, check 10 with package names, check 11 with a view adapter, check 14 with a
 vulnerability adapter, check 15 with wiki content, checks 16 and 17 with a `Download` route, check 26 on a format that declares
 `ChecksumSidecars`, check 27 on one with package names and a route that writes or `PinsAndClaims`, check 34 on one that states
-`DocumentRows`, check 39 on one that states `MarksUnread`, check 40 on one with the interface `ScriptCarrier`. Checks 2, 18, 29 and 35 are never
+`DocumentRows`, check 39 on one that states `MarksUnread`, check 40 on one with the interface `ScriptCarrier`, check 41 on one with a virtual adapter. Checks 2, 18, 29 and 35 are never
 skipped. A check with nothing to run over (an empty fixture) fails unless it
 is skipped. npm and NuGet skip no check (`TestR_ARCH_010_NoCheckIsSkipped`); what a check of theirs does not look at
 is an entry of `NoRevision` or `NoContent`, each with its reason, in the format's `conformance_test.go`.
@@ -5302,6 +5310,8 @@ Acceptance criteria:
 - A test format that states `DocumentRows` without the hook (`KeepsDocumentRows`), or has the hook without the statement
   (`DropsUndeclaredRows`), fails kit check 34 and no other check; one with both (`DropsDocumentRows`) passes it
   (`TestR_STOR_045_KitCheck34`).
+- A test format that writes a member's key into its merged document, or into a header of the document or of a file, fails kit check 41;
+  one that writes the member's tag passes it (`TestR_EP_018_KitCheck41`).
 
 ## Request paths
 

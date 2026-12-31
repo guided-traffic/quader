@@ -154,7 +154,8 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
   attestation of a member's file there through the virtual repository (R-SIG-054); the referrers of an OCI virtual repository still list
   it ([H-5271](#h-5271--the-referrers-of-an-image-a-member-holds-list-quaders-attestation-which-names-the-member)). One test asks every
   read operation of the API that takes a repository, through an endpoint with rules and through one without
-  (`TestR_EP_018_NoReadOfTheAPINamesAVirtualRepositorysMember`, [H-5269](#h-5269--an-operation-that-names-a-member-in-a-state-no-test-builds-is-not-found)). Where an answer must tell members apart, on any endpoint, it carries a tag of the member's row ID
+  (`TestR_EP_018_NoReadOfTheAPINamesAVirtualRepositorysMember`, [H-5269](#h-5269--an-operation-that-names-a-member-in-a-state-no-test-builds-is-not-found)).
+  Where an answer must tell members apart, on any endpoint, it carries a tag of the member's row ID
   (`formats.MemberTag`, [Q-EP-44290](../spec/endpoints.md#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id);
   what the tag gives away: [H-5270](#h-5270--a-members-tag-gives-its-row-id-to-who-tries-the-numbers)).
 - **Cache state.** On an endpoint with rules no answer of a format route carries `Cache-Status`: `formats.ServeRoute` removes it

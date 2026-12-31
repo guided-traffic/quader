@@ -10871,3 +10871,13 @@ No test was added: `TestR_TF_020_TheArchiveAddressCarriesTheTagOfTheMemberThatAn
 
 No test was added: `TestR_NUGET_023_AVirtualRenamesAndBoundsItsMembersPages` (unit, microseconds) also tells two long names of one
 beginning apart, and the area `nuget` reads the tag where it read the hash of the member's name. With 25 formats the same.
+
+## 626. What the kit's check of member names adds (SRF-RPMMEMBERPATH-1, 2026-12-31)
+
+| Test | Tier | Time (once, macOS on arm64) | Data |
+|---|---|---|---|
+| Kit check 41 in every format's conformance test | unit, in process | 0 to 0.14 s a format, 0.8 s over all formats | the fixtures the kit already has, bytes to kilobytes |
+| `TestR_EP_018_KitCheck41`, seven cases | unit, in process | 0.1 s | bytes |
+
+No integration area and no end-to-end leg gains a second. A new format adds its own run of check 41, below 0.2 s; with 25 formats about
+1.5 s of the unit job, spread over the formats' test binaries.
