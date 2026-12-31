@@ -243,7 +243,7 @@ func manifestRow(m q.OCIGetManifestRow) rows.Manifest {
 	out := rows.Manifest{
 		RepoID: m.RepoID, Name: m.Name, MediaType: m.MediaType, ArtifactType: m.ArtifactType.String, Size: m.Size,
 		ContentSize: m.ContentSize, Annotations: m.Annotations, AnnotationsCut: m.AnnotationsCut, CreatedAt: m.CreatedAt.Time,
-		Attachment: m.Attachment, Image: m.Image,
+		Attachment: m.Attachment, Receipt: m.Receipt, Image: m.Image,
 	}
 	copy(out.Digest[:], m.Digest)
 	if len(m.Subject) == 32 {

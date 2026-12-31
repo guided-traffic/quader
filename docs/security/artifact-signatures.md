@@ -213,6 +213,8 @@ issued before that rule keeps what it says ([H-5042](remote-curation.md#h-5042--
 account was not taken over, or that the content is safe today. The receipt names no account and no pipeline, because every reader of the
 file reads it and only internal callers are shown who uploaded ([Q-SIG-2240](../spec/signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file));
 a receipt issued before that rule keeps what it says until it is made again. The malware and vulnerability states are snapshots (R-SIG-051).
+A receipt is of the repository that received the bytes. A copy takes none along; the target's verifier finds Quader's receipt once the
+target's own is made.
 
 **Who holds the key, and what that holder can do.**
 

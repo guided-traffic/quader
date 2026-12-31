@@ -343,6 +343,19 @@ func (f *Format) onLocalRemoved(ctx context.Context, tx formats.Tx, st Store, e 
 		if holders, err = liveHolders(ctx, tx, st, e.Repo.ID, name, holders); err != nil {
 			return err
 		}
+		if len(holders) > 0 && len(g.manifests) > 0 {
+			with, err := followers(ctx, tx, st, e.Repo.ID, name, g.manifests)
+			if err != nil {
+				return err
+			}
+			holders = slices.DeleteFunc(holders, func(h [32]byte) bool {
+				_, follows := with[h]
+				if follows {
+					scoped = append(scoped, h)
+				}
+				return follows
+			})
+		}
 		if e.Replay {
 			scoped, holders = append(scoped, holders...), nil
 		}
@@ -604,6 +617,32 @@ func liveHolders(ctx context.Context, tx formats.Tx, st Store, repoID int64, nam
 	for i, h := range holders {
 		if !trashed[paths[i]] {
 			out = append(out, h)
+		}
+	}
+	return out, nil
+}
+
+// followers are the referrers that the removal of the manifests takes along (manifestRemoved), each with its subject: those the removal does
+// not name itself and no manifest of the name lists. Quader's receipt is one: a move leaves it out of what it copies (VersionClosure), and it
+// must hold no blob of the image it goes with.
+func followers(ctx context.Context, tx formats.Tx, st Store, repoID int64, name string, manifests map[[32]byte]bool) (map[[32]byte][32]byte, error) {
+	out := map[[32]byte][32]byte{}
+	for _, d := range sortedDigests(manifests) {
+		referrers, err := st.SubjectManifests(ctx, tx, repoID, name, d)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range referrers {
+			if manifests[r] {
+				continue
+			}
+			listed, err := st.ReferencedBy(ctx, tx, repoID, name, r)
+			if err != nil {
+				return nil, err
+			}
+			if len(listed) == 0 {
+				out[r] = d
+			}
 		}
 	}
 	return out, nil

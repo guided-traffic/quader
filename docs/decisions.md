@@ -23011,10 +23011,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-204 questions on [spec/formats/oci.md](spec/formats/oci.md).
+205 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 204 questions</summary>
+<summary>Q-OCI: 205 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23222,6 +23222,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-47190](spec/formats/oci.md#q-oci-47190--a-manifest-that-embeds-a-blobs-content-is-refused-by-its-tag-to-who-may-not-read-the-blob) | A manifest that embeds a blob's content is refused by its tag to who may not read the blob | Decided by the development agent on 2026-12-30 | (a). | — |
 | [Q-OCI-47280](spec/formats/oci.md#q-oci-47280--a-page-of-tags-links-to-a-next-page-only-if-the-caller-finds-a-tag-there) | A page of tags links to a next page only if the caller finds a tag there | Decided by the development agent on 2026-12-30 (SRF-OCITAGSLINK-1) | (a) A full page goes on until it finds one more tag the caller may read, and links only then; what it walks past counts against the budgets of today | — |
 | [Q-OCI-57050](spec/formats/oci.md#q-oci-57050--a-mount-is-recorded-at-its-source-and-counts-no-download) | A mount is recorded at its source and counts no download | Decided by the development agent on 2026-12-31 (package SRF-MOUNTAUDIT-1) | (a) `artifact.downloaded` at the source with `delivery: mount`, without a count | — |
+| [Q-OCI-57110](spec/formats/oci.md#q-oci-57110--a-copy-leaves-quaders-receipt-behind-and-the-target-gets-its-own) | A copy leaves Quader's receipt behind, and the target gets its own | Decided by the development agent on 2026-12-31 | (a). | — |
 
 </details>
 

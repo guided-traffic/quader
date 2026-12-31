@@ -14,7 +14,7 @@ import (
 
 const oCIGetManifest = `-- name: OCIGetManifest :one
 
-SELECT repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut, created_at, attachment, image
+SELECT repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut, created_at, attachment, receipt, image
 FROM oci_manifests
 WHERE repo_id = $1::bigint AND name = $2::text AND digest = $3::bytea
 `
@@ -38,6 +38,7 @@ type OCIGetManifestRow struct {
 	AnnotationsCut bool
 	CreatedAt      pgtype.Timestamptz
 	Attachment     bool
+	Receipt        bool
 	Image          bool
 }
 
@@ -61,6 +62,7 @@ func (q *Queries) OCIGetManifest(ctx context.Context, arg OCIGetManifestParams) 
 		&i.AnnotationsCut,
 		&i.CreatedAt,
 		&i.Attachment,
+		&i.Receipt,
 		&i.Image,
 	)
 	return i, err
@@ -107,7 +109,7 @@ func (q *Queries) OCIListReferences(ctx context.Context, arg OCIListReferencesPa
 }
 
 const oCIListReferrers = `-- name: OCIListReferrers :many
-SELECT repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut, created_at, attachment, image
+SELECT repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut, created_at, attachment, receipt, image
 FROM oci_manifests
 WHERE repo_id = $1::bigint AND name = $2::text AND subject = $3::bytea
   AND ($4::text = '' OR artifact_type = $4::text)
@@ -141,6 +143,7 @@ type OCIListReferrersRow struct {
 	AnnotationsCut bool
 	CreatedAt      pgtype.Timestamptz
 	Attachment     bool
+	Receipt        bool
 	Image          bool
 }
 
@@ -175,6 +178,7 @@ func (q *Queries) OCIListReferrers(ctx context.Context, arg OCIListReferrersPara
 			&i.AnnotationsCut,
 			&i.CreatedAt,
 			&i.Attachment,
+			&i.Receipt,
 			&i.Image,
 		); err != nil {
 			return nil, err

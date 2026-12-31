@@ -26,7 +26,7 @@ func (t *twin) CopyManifests(_ context.Context, _ formats.Tx, in rows.ManifestCo
 		if _, have := t.manifests[to]; !ok || have {
 			continue
 		}
-		m.RepoID, m.Name = in.ToRepoID, in.ToName
+		m.RepoID, m.Name, m.Receipt = in.ToRepoID, in.ToName, false
 		t.manifests[to] = m
 		t.refs[to] = slices.Clone(t.refs[from])
 	}
@@ -130,12 +130,48 @@ func TestR_OCI_059_ATagsClosureIsItsIndexChildrenBlobsReferrersAndAttachmentTags
 		{formats.CopyVersion{Package: "app", Version: "1.0", TargetPackage: "App", TargetVersion: "1.0"}, errs.CodeOCINameInvalid},
 		{formats.CopyVersion{Package: "app", Version: "1.0", TargetPackage: "app", TargetVersion: sigTag}, errs.CodeOCITagInvalid},
 		{formats.CopyVersion{Package: "app", Version: sigTag, TargetPackage: "app", TargetVersion: sigTag}, errs.CodeNotFound},
+		{formats.CopyVersion{Package: "app", Version: p.referrer, TargetPackage: "app", TargetVersion: "1.0"}, errs.CodeNotFound},
 		{formats.CopyVersion{Package: "app", Version: "9.9", TargetPackage: "app", TargetVersion: "9.9"}, errs.CodeNotFound},
 	} {
 		_, err := fx.f.VersionClosure(t.Context(), fx.h, fx.h.Ref(), tc.v)
 		if e, ok := errs.As(err); !ok || e.Code != tc.code {
 			t.Errorf("%+v: %v, want %s", tc.v, err, tc.code)
 		}
+	}
+}
+
+// TestR_OCI_059_ACopyLeavesQuadersReceiptBehind: the closure of an attested image holds the image, a publisher's referrer and the config both
+// share, and neither Quader's receipt nor its bundle, nor a tag that attaches the receipt to the image: the receipt says where the image was
+// received, and the target gets its own. A version whose tag names the receipt itself is the copied content and stays whole. Unit, the
+// in-memory host, bytes; milliseconds.
+func TestR_OCI_059_ACopyLeavesQuadersReceiptBehind(t *testing.T) {
+	a := newAttestedImage(t, formattest.HostOptions{Class: formats.Local})
+	a.attest()
+	receipt, _ := digestFromText(a.receipt)
+	attached := "sha256-" + strings.TrimPrefix(digestText(a.image), "sha256:")
+	a.twin.putTag("app", attached, receipt)
+	a.twin.putTag("app", "receipt", receipt)
+	closure := func(tag string) []string {
+		t.Helper()
+		got, err := a.f.VersionClosure(t.Context(), a.h, a.repo, formats.CopyVersion{Package: "app", Version: tag, TargetPackage: "app", TargetVersion: tag})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pairs(got)
+	}
+	same := func(paths ...string) []string {
+		for i, p := range paths {
+			paths[i] = p + " -> " + p
+		}
+		slices.Sort(paths)
+		return paths
+	}
+	config := BlobPath("app", emptyConfigDigest)
+	if got, want := closure("1.0"), same(TagPath("app", "1.0"), ManifestPath("app", digestText(a.image)), ManifestPath("app", a.publishers), config); !slices.Equal(got, want) {
+		t.Errorf("the image's closure\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if got, want := closure("receipt"), same(TagPath("app", "receipt"), ManifestPath("app", a.receipt), config, BlobPath("app", a.receiptLayer)); !slices.Equal(got, want) {
+		t.Errorf("the closure of the tag that names the receipt\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 

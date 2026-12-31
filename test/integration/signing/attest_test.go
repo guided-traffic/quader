@@ -46,7 +46,7 @@ func attestEnv() []string {
 	return []string{"QUADER_SIGNING_ATTESTATIONS_WAIT_FOR_CHECKS=2s", "QUADER_MALWARE_ENABLED=true"}
 }
 
-// attestFixture is the stack with a generic, a gated local OCI and a local npm repository, created before the replicas start, and a database handle of the
+// attestFixture is the stack with two generic, a gated local OCI and a local npm repository, created before the replicas start, and a database handle of the
 // test for the data port's rows and the malware stand-in.
 type attestFixture struct {
 	*env
@@ -60,6 +60,7 @@ func newAttestFixture(t *testing.T, name string) *attestFixture {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: name})
 	st.Repository("files", "local", "generic", "{}")
+	st.Repository("released", "local", "generic", "{}") // the target of a copy
 	// docker-local serves only verified artifacts: the gate's readers must never count Quader's receipt as a publisher's signature.
 	st.Repository("docker-local", "local", "oci", `{"signatures":{"onlyVerified":true}}`)
 	st.Repository("npm-local", "local", "npm", "{}") // its client setup's tab verify
@@ -221,7 +222,7 @@ func (f *attestFixture) verdict(digest [32]byte, state, database string) {
 // rescan with the same verdict changes nothing; the bundle verifies against the trusted root the API serves for the identity's URI; the
 // client setup shows the tab verify with the cosign command, and npm's client npm audit signatures before it; deleting the file removes
 // the attestation; a file overwritten in place gets the attestation of its new bytes (Q-SIG-508); a file copied in the repository gets its
-// own attestation for the current identity from the copy's work (Q-SIG-507); the receipt of a file a remote fetched names its address only
+// own attestation for the current identity from the copy's work (Q-SIG-507) and names none before; the receipt of a file a remote fetched names its address only
 // where the remote's upstream is a preset (R-SIG-051, Q-CUR-344). Integration, about 8 s, files of 16 bytes.
 func TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState(t *testing.T) {
 	f := newAttestFixture(t, "attestfile")
@@ -255,6 +256,19 @@ func TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState(
 	raw, p := f.await("the attestation at the bound of wait_for_checks", "files", "tools/a.bin", func(raw []byte, p receipt) bool { return raw != nil })
 	if p.Malware.State != statement.MalwarePending || p.Origin.Kind != statement.OriginUpload || p.Origin.PrincipalKind != "user" || p.Artifact.Name != "tools/a.bin" {
 		t.Fatalf("the first attestation: %+v", p)
+	}
+	// A copy into another repository takes no receipt along: until the target's own is made, here once the wait for the pending verdict ends, its report names none.
+	f.call("POST", "/api/v1/content/copy", f.admin, map[string]any{
+		"source": map[string]string{"repository": testenv.DefaultProject + "/files", "path": "tools/a.bin"},
+		"target": map[string]string{"repository": testenv.DefaultProject + "/released", "path": "copied/a.bin"},
+	}, http.StatusOK)
+	var early struct {
+		Attestations   []json.RawMessage `json:"attestations"`
+		ReceiptPending bool              `json:"receiptPending"`
+	}
+	unmarshal(t, f.call("GET", "/api/v1/projects/"+testenv.DefaultProject+"/repositories/released/signatures?path=copied/a.bin", f.admin, nil, http.StatusOK), &early)
+	if len(early.Attestations) != 0 || !early.ReceiptPending {
+		t.Errorf("the report of a file just copied names %s (its own receipt pending: %v), want none of the source's", early.Attestations, early.ReceiptPending)
 	}
 	for repo, from := range fetched {
 		if repo == "private" {

@@ -302,7 +302,8 @@ CREATE INDEX signature_attachments_repo_name ON signature_attachments (repo_id, 
   [Q-STOR-764](storage.md#q-stor-764--a-copy-takes-the-signatures-of-its-items-along)): each attachment of a copied source item is
   recorded on the target item linked to the same blob, at the target's path and under the target's package name, in the copy's
   transaction; the signature and its check's verdict are the content's and stay. A checked signature that reaches the target's repository
-  for the first time loses its installation trust row, and the job `signature-trust` is woken to compute it again (R-SIG-008).
+  for the first time loses its installation trust row, and the job `signature-trust` is woken to compute it again (R-SIG-008). Quader's own
+  receipt stays behind (R-SIG-053).
 - **Embedded signatures** (NuGet's `.signature.p7s`) are part of the subject's bytes: every repository that commits the blob gets an
   attachment with `source` `embedded` at the commit, without a new read when the signature row exists.
 - **A document's signatures** (npm's `dist.signatures`, Ansible's `signatures[]` of a remote) are attached to the repository whose stored
@@ -3079,8 +3080,10 @@ Priority: **P1** · Covers: quader-only
   [Q-SIG-508](#q-sig-508--an-attestation-names-the-bytes-its-item-holds-an-overwrite-makes-it-again)). Not when a rescan keeps the state,
   not when advisories change the vulnerability state, not when anchors change (no trust state is in it).
 - **One attestation per item and repository:** a replaced one is removed in the transaction that stores its successor; for OCI the new
-  referrer is stored first and the old one removed after.
-- **Removed with the item:** a delete, an unpublish, the eviction of a remote's cache; the trash keeps it while it keeps the item, and a
+  referrer is stored first and the old one removed after. A copy takes none along, of an image neither as a referrer nor in the report. Until
+  the copy's work is done the target has none, as after a push
+  ([Q-OCI-57110](formats/oci.md#q-oci-57110--a-copy-leaves-quaders-receipt-behind-and-the-target-gets-its-own)).
+- **Removed with the item:** a delete, a move, an unpublish, the eviction of a remote's cache; the trash keeps it while it keeps the item, and a
   restore from the trash brings it back. Quader attests no deletion. A restored file that no attestation of a listed identity stands for
   (a retirement or the first identity passed it by in the trash) gets the work of its commit in the restore's transaction
   ([Q-SIG-507](#q-sig-507--a-restore-and-a-copy-write-their-signing-work-at-once)). Until the job has made it, a verifier finds a retired

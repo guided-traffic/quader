@@ -221,9 +221,9 @@ func (q *Queries) OCIConfigWaiting(ctx context.Context, arg OCIConfigWaitingPara
 
 const oCICopyManifests = `-- name: OCICopyManifests :execrows
 INSERT INTO oci_manifests (repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut,
-                           attachment, receipt, image, cache_config_unread, config_digest, blobs, config_facts, chart_layer, chart_files)
+                           attachment, image, cache_config_unread, config_digest, blobs, config_facts, chart_layer, chart_files)
 SELECT $1::bigint, $2::text, m.digest, m.media_type, m.artifact_type, m.subject, m.size, m.content_size,
-       m.annotations, m.annotations_cut, m.attachment, m.receipt, m.image, m.cache_config_unread, m.config_digest, m.blobs, m.config_facts,
+       m.annotations, m.annotations_cut, m.attachment, m.image, m.cache_config_unread, m.config_digest, m.blobs, m.config_facts,
        m.chart_layer, m.chart_files
   FROM oci_manifests m
  WHERE m.repo_id = $3::bigint AND m.name = $4::text AND m.digest = ANY($5::bytea[])
@@ -241,7 +241,8 @@ type OCICopyManifestsParams struct {
 // The rows of the manifests a copy linked into another repository or under another name (formats/oci.md R-OCI-059, Q-OCI-337): each row
 // as the source records it, under the target's repository and name. A row is a function of the manifest's bytes and of the config's
 // the source read, which are the target's bytes too; a manifest the target records already keeps its row, and the untagged mark is the
-// target's sweep's to set. A chart's README and values go with its row (Q-OCI-348).
+// target's sweep's to set. A chart's README and values go with its row (Q-OCI-348). The mark of Quader's own attestation (receipt) stays
+// behind: it says that Quader wrote the row in the repository that holds it.
 func (q *Queries) OCICopyManifests(ctx context.Context, arg OCICopyManifestsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, oCICopyManifests,
 		arg.ToRepoID,

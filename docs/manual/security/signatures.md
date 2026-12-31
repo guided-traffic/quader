@@ -2,25 +2,25 @@
 
 See who signed an artifact, serve only verified ones, set Quader's signing identity.
 
-A signature says who signed an artifact, not that it is safe: the [malware scan](malware-scanning.md) and
+A signature says who signed, not that the artifact is safe: the [malware scan](malware-scanning.md) and
 [vulnerability findings](vulnerabilities.md) check that.
 
 ## The badge
 
-A signed version carries a badge beside its number and in its page's head, a file in its facts.
+A signed version carries a badge beside its number and its page's head, a file in its facts.
 
-![A version's tab Signatures: where the artifact came from, each signature with its kind, signer, time and trust anchor](../shots/signatures-version.light.webp)
+![A version's tab Signatures: origin and signatures](../shots/signatures-version.light.webp)
 
 | Badge | Means |
 |---|---|
 | **Verified · public** | The signature matches, and an anchor Quader ships knows the signer: public Sigstore, npm, nuget.org, Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux, CentOS Stream, openSUSE, SUSE |
-| **Verified · internal** | The signature matches, and your installation's or project's anchor knows the signer |
-| **Signed** | No anchor knows the signer or its key (**signer not trusted**), an administrator blocked it (**signer blocked**), or the signature has **expired** |
+| **Verified · internal** | The same with your installation's or project's anchor |
+| **Signed** | No anchor knows the signer or its key (**signer not trusted**), an administrator blocked it (**signer blocked**), or the signature **expired** |
 | **Invalid signature** | The only signatures do not match the content or the named publisher |
 
-Without one the details say **Not checked yet**, **Could not be checked** (retried daily), **Scheme not supported** (or its key, see **Verifier's note**),
-**Weak signature algorithm**, **Not verified: files without a signature** or **No signature**. A registry's signature or a receipt alone
-reads **No signature of the publisher**. A registry's is no badge but **Registry signature verified**.
+Otherwise: **Not checked yet**, **Could not be checked** (retried daily), **Scheme not supported** (or its key: **Verifier's note**),
+**Weak signature algorithm**, **Not verified: files without a signature** or **No signature**. A registry's signature (**Registry signature verified**)
+or a receipt alone reads **No signature of the publisher**.
 
 The tab **Signatures** names the origin, to your company the uploader, and each signature's signer, time, certificate, anchor and CI job
 (**Published from**). A virtual repository lists each readable member.
@@ -35,42 +35,41 @@ The tab **Signatures** names the origin, to your company the uploader, and each 
 | Ansible Galaxy | A signature a CI job posted, or the upstream's |
 | Helm | The chart's provenance file `.prov` |
 | Maven | A file's OpenPGP signature `.asc` |
-| RubyGems | The `.gem`'s X.509 signature (RubyGems 2.7 or later); `gem push --attestation`'s Sigstore attestation |
+| RubyGems | The `.gem`'s X.509 signature (RubyGems 2.7+); `gem push --attestation`'s Sigstore attestation |
 | Terraform | A provider's `SHA256SUMS` signature, the publisher's and the registry's |
 | [VS Code extensions](../formats/vsx.md#signature-advisories-and-malware) | Open VSX's signature |
 | Alpine, CRAN, RPM | The package's signature |
-| Generic | A file beside the file (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`); the signed file carries the badge |
+| Generic | A signature beside the file (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`); the file carries the badge |
 | Conan | Its signing plugin checks on the client (**Scheme not supported**) |
 | Every other format ([by format](../reference/formats.md#security-and-access)) | None |
 
 ## Repositories that serve only verified artifacts
 
-**Who:** a project Owner switches it on and narrows it; switching it off, accepting any anchor or adding one needs an administrator or a holder of `vulnerabilities:triage`
+**Who:** a project Owner switches it on and narrows it; switching it off, accepting any anchor or adding one needs an administrator or `vulnerabilities:triage`
 **Formats:** every format but Debian
 
 **Settings › Signatures** of a repository holds **Only artifacts with a verified signature can be downloaded from this repository** and the
-**Accepted trust anchors**: any anchor of the repository, the public Sigstore included, or those you tick. A change that would refuse
-something asks first, with numbers. Who manages it or reads its settings sees the accepted anchors, every reader the
-decision.
+**Accepted trust anchors**: any of the repository's, the public Sigstore included, or those you tick. A change that would refuse
+something asks first, with numbers. Its managers and settings readers see the accepted anchors, every reader the decision.
 
 A refused download gets `signature_not_verified`; the version's page shows why, its tab **Files** says **Refused here**.
 An unsigned Ansible collection offers **Add signature** to its publishers. A multi-platform image is decided
 per platform: a passing one is served by digest. During a check the client retries.
-Whoever may push an image may read it unsigned to sign it, audited. A holder of `vulnerabilities:triage` can
+An image's pushers may read it unsigned to sign it, audited. A holder of `vulnerabilities:triage` can
 **Release for this repository** with a reason; it holds until withdrawn, even with its signer blocked.
 
 ## Under Security audit
 
 **Who:** holders of `content:metadata-read` (auditor, admin)
 
-**Security audit › Signatures** lists **Refused downloads** per repository and artifact, each with **Release for this repository**;
-the closed **Releases** by repository and signer; and invalid and blocked signers' signatures. A file fetched to examine an open
+**Security audit › Signatures** lists **Refused downloads** by repository and artifact, with **Release for this repository**,
+closed **Releases**, and invalid and blocked signers' signatures. A file fetched to examine an open
 request shows only to its deciders.
 
 ## Quader's receipt attestation
 
 With a signing identity, Quader signs a receipt of every artifact: the bytes, when, the kind of account or well-known
-registry, and the signature, malware and vulnerability verdicts. It never says who made it, follows the first verdicts,
+registry, the signature, malware and vulnerability verdicts, never who made it. It follows the first verdicts,
 or an hour, and is renewed with the malware verdict.
 
 **Set up client › Verify** shows the offline command:
@@ -87,8 +86,12 @@ cosign verify-attestation --trusted-root root.json \
   quader.example.com/web/docker-local/app@sha256:<digest>
 ```
 
-It has no log entry or timestamp, hence `--insecure-ignore-…`. Your `--policy` checks what it says. Under
+It has no log entry or timestamp, hence `--insecure-ignore-…`. Under
 [exposure rules](../operate/endpoints.md#exposure-rules), a virtual repository shows it only if a rule names the local one too.
+
+A copied or promoted image gets its own receipt in the target; the source keeps its own, which a move deletes. To show an
+image's origin, verify it at the source: the digest is the same. Your `--policy` checks what the receipt says: pin
+`predicate.repository` where it matters, as a client can push another repository's receipt.
 
 ## Trust anchors
 
@@ -111,18 +114,18 @@ anchor is **expired** and verifies nothing newer.
 | **CA certificate** | Your code-signing CA (Notation, NuGet, cosign with your PKI), or a pinned signer; optionally by subject |
 | **OpenPGP key** | A release key for files, Debian indexes or Ansible collections |
 | **Public key** | An ECDSA, RSA or Ed25519 key: `cosign sign-blob --key`'s, a registry's npm key |
-| **Sigstore identity** | A CI job's keyless signature: the OIDC issuer, the identity or a pattern, the public or your own trust root, whose logs, if any, must prove the signature |
+| **Sigstore identity** | A CI job's keyless signature, by OIDC issuer and identity or pattern, with the public or your own trust root, whose logs, if any, must prove it |
 
-cosign 3 with your CA's certificate writes a format neither `cosign verify` nor Quader reads (**Scheme not supported**): sign with
+cosign 3 with your CA's certificate writes a format neither `cosign verify` nor Quader reads: sign with
 `--new-bundle-format=false`, or use Notation.
 
-**Project owners may add trust anchors for their project** (off by default) lets Owners do so under
-**Settings › Trust anchors**, at most 32. **Block signer** (fingerprint, issuer and serial, key ID or identity; with a reason) makes its signatures
+**Project owners may add trust anchors for their project** (off by default): under
+**Settings › Trust anchors**, at most 32. **Block signer** (fingerprint, issuer and serial, key ID or identity; with reason) makes its signatures
 **Signed · signer blocked**. **Withdraw these releases** covers its artifacts. Removing an anchor, blocking a signer or switching project anchors off first counts the refusals.
 
 ## Signing identity
 
-Quader signs local npm versions and the receipts with one key and your CA's code-signing certificate, otherwise nothing.
+Quader signs local npm versions and the receipts with one key and your CA's code-signing certificate.
 Set it in the Helm values (`signing.identity.existingSecret`, or `certManager`), or here:
 
 1. **Create signing key** with a common name and the installation's address; the key never leaves Quader.
@@ -134,7 +137,7 @@ Set it in the Helm values (`signing.identity.existingSecret`, or `certManager`),
 announced 10 minutes before it signs. **Retire** a previous identity whose key you believe taken ([runbook](../operate/runbook.md#a-signing-key-believed-taken)).
 
 **Pausing:** with [`signing.enabled: false`](../reference/configuration.md#signing) the keys stay served; npm versions published
-meanwhile lack a signature until it is on again.
+meanwhile lack a signature until it is on.
 
 The public Sigstore root and npm's keys refresh daily (**Checked**: last success); offline the release's snapshot holds.
 [`signatures.trust_root.url`](../reference/configuration.md#signatures) names a mirror.
@@ -143,7 +146,7 @@ The public Sigstore root and npm's keys refresh daily (**Checked**: last success
 
 ## Signatures of a remote's content
 
-A remote asks its upstream for its artifacts' signatures, at most 600 requests an hour: for an image its referrers and cosign's
+A remote asks its upstream for signatures, at most 600 requests an hour: for an image its referrers and cosign's
 `.sig` and `.att` tags, by `HEAD` (no pull at Docker Hub), at most daily per tag. A generic remote asks only where a
 [gate](#repositories-that-serve-only-verified-artifacts) would refuse the file; the first download waits.
 **Fetch the upstream's signatures** under **Settings › Signatures** switches this off.

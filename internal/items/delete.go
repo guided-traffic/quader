@@ -342,7 +342,7 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 		cascaded := &takenFiles{}
 		if len(removed) > 0 {
 			hctx := ctx
-			if w.journal && w.reason != reasonMove {
+			if w.journal || w.moved != nil {
 				hctx = context.WithValue(ctx, takenKey{}, cascaded)
 			}
 			if err := s.hooks.OnItemsRemoved(hctx, tx, ev); err != nil {
@@ -366,18 +366,20 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 			outer.files = append(outer.files, taken...) // the removal this cascade follows records them, with its entry
 			continue
 		}
+		if w.moved != nil {
+			// The copy's half records artifact.moved for these files, with the entries (R-STOR-019, Q-STOR-801). What a cascade took is in no
+			// target: it is recorded and journaled as deleted, below.
+			if err := s.movedEntries(w, repo, taken); err != nil {
+				return err
+			}
+			taken = taken[:0]
+		}
 		taken = append(taken, cascaded.files...)
 		entries, err := s.removalEntries(w, repo, taken)
 		if err != nil {
 			return err
 		}
 		for j, t := range taken {
-			if w.reason == reasonMove {
-				if entries[j] != nil {
-					w.moved[t.row.Path] = entries[j]
-				}
-				continue // the copy's half records artifact.moved for the file, with the entry (R-STOR-019, Q-STOR-801)
-			}
 			t.by.why = w.why // a cascade's files go for the reason of the removal it follows
 			if err := s.recordDeleted(ctx, tx, t.by, repo, t.row.Path, t.row.BlobSha256, t.row.Size.Int64, entries[j]); err != nil {
 				return err
@@ -397,14 +399,28 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 	return nil
 }
 
+// movedEntries puts the journal's entry of each of a move's sources that carries one where the copy's half reads it (who.moved).
+func (s *Store) movedEntries(w who, repo RepoRef, sources []takenFile) error {
+	entries, err := s.removalEntries(w, repo, sources)
+	if err != nil {
+		return err
+	}
+	for i, t := range sources {
+		if entries[i] != nil {
+			w.moved[t.row.Path] = entries[i]
+		}
+	}
+	return nil
+}
+
 // takenFile is a file a removal took, with who took it.
 type takenFile struct {
 	by  who
 	row q.DeleteItemsByIDRow
 }
 
-// takenFiles collects, for a journaled removal, the files the cascades of its storage hook took (Q-ARCH-1532): the entry names everything
-// that left with the removal, so the replay needs no rule of the format to find it. It travels in the hook's context.
+// takenFiles collects, for a journaled removal and for a move's, the files the cascades of its storage hook took (Q-ARCH-1532): the entry
+// names everything that left with the removal, so the replay needs no rule of the format to find it. It travels in the hook's context.
 type takenFiles struct{ files []takenFile }
 
 type takenKey struct{}

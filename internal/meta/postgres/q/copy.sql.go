@@ -84,6 +84,8 @@ SELECT $1::bigint, a.signature_id, m.target_path || substr(a.location, length(m.
                unnest($6::bigint[]) AS target_item, unnest($7::text[]) AS target_path) AS m
   JOIN signature_attachments a ON a.repo_id = $8::bigint AND a.item_id = m.source_item
                                 AND (a.location = m.source_path OR starts_with(a.location, m.source_path || '#'))
+ WHERE a.source <> 'issued'
+    OR NOT EXISTS (SELECT 1 FROM signatures s WHERE s.id = a.signature_id AND s.role = 'attestation')
 ON CONFLICT (repo_id, signature_id, location) DO NOTHING
 `
 
@@ -100,7 +102,9 @@ type CopySignatureAttachmentsParams struct {
 
 // The signatures of a unit's source items, attached to the target items the copy linked to the same blobs (signatures.md R-SIG-004,
 // Q-STOR-764): the location's path is the target's, the name the target's package where it was the source's, none in a repository without
-// package names. The signatures and their checks are the content's and stay as they are.
+// package names. The signatures and their checks are the content's and stay as they are. Quader's own receipt (source issued, role
+// attestation) stays behind: it says where the source received the file, and the target gets its own (R-SIG-053, Q-OCI-57110). npm's
+// registry signature names no repository and goes along.
 func (q *Queries) CopySignatureAttachments(ctx context.Context, arg CopySignatureAttachmentsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, copySignatureAttachments,
 		arg.TargetRepoID,

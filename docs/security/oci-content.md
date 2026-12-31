@@ -74,7 +74,8 @@ The blob phase runs on the frame [layersweep](../../internal/formatdata/layerswe
 - **The run then writes the lost row again, from the stored bytes alone** (Q-OCI-362): they are read against the item's digest, must be the
   manifest their file name says, and pass the parser and the reference check of a push, under the name's lock. It grants nobody anything: no
   claim, no version, no tag, no file changes, and who may read the repository is asked as before. In a local repository a manifest with the
-  predicate of Quader's receipt is marked as Quader's, which only narrows what an endpoint with exposure rules serves of it (R-OCI-057).
+  predicate of Quader's receipt is marked as Quader's, which only narrows what an endpoint with exposure rules serves of it (R-OCI-057) and what a copy takes
+  (R-OCI-059).
 - The sweep never deletes an object of the blob store: it removes items, and the garbage collection of R-STOR-024 collects the object
   once no item references it.
 

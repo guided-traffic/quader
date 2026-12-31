@@ -2787,8 +2787,11 @@ flowchart LR
 
 - **The closure** of a tag ([Q-OCI-323](#q-oci-323--a-copied-tag-takes-its-manifests-blobs-referrers-and-attachment-tags)): its manifest; an
   index's children at every depth; the config and the layers of each; the referrers of each copied digest with their closures; the attachment
-  tags of each copied digest with their manifests. A manifest whose row records a foreign layer refuses the copy (R-OCI-056). The format names it through R-STOR-119's
-  `VersionCopier`; the platform links every item, no byte moves. A closure of more than 4,096 manifests answers `422 oci_unsupported`.
+  tags of each copied digest with their manifests. Quader's own attestation of a copied digest stays behind: it says where Quader received
+  the image. The target gets its own from the copy's signing work ([signatures.md](../signatures.md) R-SIG-053); a move removes the source's
+  with the image ([Q-OCI-57110](#q-oci-57110--a-copy-leaves-quaders-receipt-behind-and-the-target-gets-its-own)).
+  A manifest whose row records a foreign layer refuses the copy (R-OCI-056). The format names it through R-STOR-119's `VersionCopier`; the
+  platform links every item, no byte moves. A closure of more than 4,096 manifests answers `422 oci_unsupported`.
 - **Renaming**: the target name and tag may differ (`docker-staging/app:1.4.0-rc.2` → `docker-release/app:1.4.0`). Digests stay, so every
   signature still holds.
 - **In the target** the copy is decided as a push: `deploy` on each target path, `overwrite` for a tag that names another digest, the
@@ -2799,7 +2802,8 @@ flowchart LR
   only with its subject ([Q-OCI-338](#q-oci-338--the-target-name-and-tag-are-checked-as-a-push-checks-them)).
 - **A move** takes from the source what the tag alone holds: a manifest another tag or a kept manifest names stays with its attachment tags
   and referrers, and a layer or config a kept manifest names stays, each reported as `kept_in_source` (`KeptByMove` of
-  [move.go](../../../internal/formats/oci/move.go), [storage.md](../storage.md) Q-STOR-778); integration
+  [move.go](../../../internal/formats/oci/move.go), [storage.md](../storage.md) Q-STOR-778); Quader's receipt of a manifest that goes holds
+  nothing there and is deleted with it; integration
   `TestR_STOR_119_AMoveLeavesWhatAKeptTagNamesInTheSource` of [oci_move_test.go](../../../test/integration/files/oci_move_test.go).
 - **A remote source** copies only what it holds: its tag is the cached document, so the target's tag is linked to the manifest item it names;
   a closure item the cache does not hold is refused per item with `oci_not_cached`, and the rest of the unit with the first refusal's code ([Q-OCI-336](#q-oci-336--a-closure-item-the-source-cannot-give-refuses-the-version-item-by-item)).
@@ -2807,7 +2811,8 @@ flowchart LR
 Acceptance criteria: integration (area `files`, in process, about 1 s, where the object store's requests are counted): `app:1.0`, an index
 of two platforms with a Cosign signature by referrer and by `.sig` tag, copied from `oci-local` to `oci-release` as `app:1.0`: a pull
 through the target returns the same digest; both signatures are listed, with their attachments; the object store counts no request; a dry
-run without `deploy` on the target lists `forbidden` per item and changes nothing
+run without `deploy` on the target lists `forbidden` per item and changes nothing; Quader's receipt of the index, its bundle and its entry
+among the signatures are not in the target
 (`TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures` of [oci_copy_test.go](../../../test/integration/files/oci_copy_test.go)). Out
 of a remote (area `ociremote`, about 2 s): an image pulled whole is promoted under another name and tag and pulls with the remote's digest,
 an index whose second platform no client pulled is refused with `oci_not_cached` naming that platform and stores nothing, and the
@@ -6178,7 +6183,8 @@ Status: **Decided by the development agent on 2026-12-12** — selected from the
 | (a) The whole closure: children, blobs, referrers and attachment tags of each copied digest (chosen) | A signature gate in the target finds the signatures; PKG-OCI-012 | A larger copy (rows only, no bytes) |
 | (b) The image without referrers | Smaller | A promoted image is unsigned in the target |
 
-**Choice:** (a). **Applied in the spec:** R-OCI-059.
+**Choice:** (a). **Applied in the spec:** R-OCI-059. Of the referrers Quader's own receipt stays behind
+([Q-OCI-57110](#q-oci-57110--a-copy-leaves-quaders-receipt-behind-and-the-target-gets-its-own)).
 
 ### Q-OCI-326 · wkg signs in through its two variables
 
@@ -7600,6 +7606,42 @@ client fetches the manifest by its digest (R-OCI-024). A local repository's list
 `refuseEmbedded` of [handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go). Tests:
 `TestR_OCI_009_AManifestThatEmbedsABlobIsReadByWhoMayReadTheBlob`, `TestR_OCI_024_AReferrerIsListedWithoutItsContent`,
 `TestR_OLL_003_AManifestThatEmbedsABlobIsReadByWhoMayReadTheBlob`.
+
+### Q-OCI-57110 · A copy leaves Quader's receipt behind, and the target gets its own
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-RECEIPTCOPY-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: Quader's receipt of an image is a referrer (R-SIG-054) whose signed statement names the repository that received the image. It is
+made again there when the malware state or the identity changes (R-SIG-053). A copy, a promotion and a move write the signing work of the
+target's files at once (Q-SIG-507).
+
+| Option | A verifier and a policy at the target | What the target names of the source |
+|---|---|---|
+| **(a) The receipt stays behind (chosen)** | No receipt until the target's own is made, as after a push; then one, of the target | Nothing |
+| (b) It goes along, marked as Quader's | The source's at once, two later; the source's is never made again there, so an old malware state or a retired identity stays | The source, to every reader of the target |
+| (c) It goes along until the target's own is made | The source's at once | The source for that time, and without end while signing is off |
+| (d) The target's receipt names the copy's source | Its own receipt | The source, signed, for good |
+
+**Choice:** (a). A receipt is a statement of one repository; in another it is true in the wrong place, and nothing mends it there.
+
+| Case | What happens |
+|---|---|
+| A referrer marked as Quader's (`oci_manifests.receipt`), its bundle, an attachment tag that names it | In no closure; the empty config goes along where something copied names it |
+| The receipt's own path | It is no version, so a copy takes nothing and says `not_in_a_version`, as for the receipts in a copied folder; by its digest it is no tag, `404` |
+| A tag a person set on the receipt, an index that lists it | Copied content: the manifest goes along whole and carries no mark, as if it had been pushed |
+| A move | The source's receipt follows its manifest through the removal hook's cascade (R-SIG-025), as in a delete: in the move's transaction, for good, recorded as `artifact.deleted` and journaled ([storage.md](../storage.md) Q-STOR-801). It holds no config or layer of the image in the source. It stays while the manifest stays for another tag |
+| The entries of the signature store (`CopySignatureAttachments`), every format | A receipt (source `issued`, role `attestation`) is not attached in the target; npm's registry signature is, as it names no repository |
+| A publisher's referrer, and a receipt a client pushes itself | Goes along: it is what somebody published |
+| Signing off, no identity, or a copy out of a remote with `signing.attestations.fills: false` | The target has no receipt until discovery makes one |
+
+After a move no receipt says where the image came from; the target's `package.published` names it (`copiedFrom`).
+
+**Applied in the spec:** R-OCI-059, Q-OCI-323, [signatures.md](../signatures.md) R-SIG-004 and R-SIG-053, [storage.md](../storage.md)
+R-STOR-019, Q-STOR-764 and Q-STOR-801. Code: `closureWalk.edges` of [copy.go](../../../internal/formats/oci/copy.go), `followers` of
+[hooks_remove.go](../../../internal/formats/oci/hooks_remove.go), `removeRows` of [delete.go](../../../internal/items/delete.go). Tests:
+`TestR_OCI_059_ACopyLeavesQuadersReceiptBehind`, `TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures`,
+`TestR_STOR_119_AMoveLeavesWhatAKeptTagNamesInTheSource`, `TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState`.
 
 ### H-5166 · A chart's dependency on a chart of the other kind of repository is not under Used by
 

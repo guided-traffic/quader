@@ -368,6 +368,7 @@ flowchart TD
   target unjudged.
 - `copySignatures` of items/copy.go copies a unit's signature attachments onto its target items (`CopySignatureAttachments`), forgets the
   installation trust rows they may change (`CopyForgetTrust`) and wakes `signature-trust` through `CopySpec.WakeTrust` (Q-STOR-764).
+  Quader's own receipt is not copied (Q-OCI-57110).
 - Properties: `CopyItemProperties` copies user keys with `copyProperties` and the format's own namespace in a version copy (Q-STOR-754).
 - `enqueueCopy` keys the job with `jobs.RequestKey` over the whole `CopyRequest` as `prepareCopy` left it, both ids and the `JobSubject`
   (Q-STOR-867): a new option of the request is in the key without a change there. `enqueueRestore` and the store's `deleteKey` do the same.

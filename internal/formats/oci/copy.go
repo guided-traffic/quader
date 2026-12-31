@@ -26,11 +26,13 @@ const maxClosureManifests = 4096
 // closureReferrersPage is the page the closure reads a manifest's referrers in.
 const closureReferrersPage = 1000
 
-// VersionClosure implements formats.VersionCopier (R-OCI-059, Q-OCI-323, Q-OCI-336): the closure of the tag v.Version of v.Package is
-// the manifest it names; an index's children at every depth; the config and the layers of each image manifest; the referrers of every
-// copied digest and its attachment tags (the referrers tag, cosign's .sig, .att and .sbom) with what they name, each with its own
-// closure. Each item lands at the same place under v.TargetPackage, the tag itself as v.TargetVersion; digests do not change, so every
-// signature still holds. A manifest whose row records a foreign layer refuses the copy as its pull is refused (R-OCI-056).
+// VersionClosure implements formats.VersionCopier (R-OCI-059, Q-OCI-323, Q-OCI-336): the closure of the tag v.Version of v.Package is the
+// manifest it names; an index's children at every depth; the config and the layers of each image manifest; the referrers of every copied
+// digest and its attachment tags (the referrers tag, cosign's .sig, .att and .sbom) with what they name, each with its own closure.
+// Quader's own attestation of a copied digest stays behind (rows.Manifest.Receipt, Q-OCI-57110): it says where the image was received, and
+// the target gets its own from the copy's signing work. Each item lands at the same place under v.TargetPackage, the tag itself as
+// v.TargetVersion; digests do not change, so every signature still holds. A manifest whose row records a foreign layer refuses the copy as
+// its pull is refused (R-OCI-056).
 //
 // A local repository holds every item its manifests name. A remote holds what its clients pulled: an item of the closure its cache
 // does not hold is refused with oci_not_cached, and so is the copy. A remote's tags and attachment tags are cached documents, no items:
@@ -126,7 +128,8 @@ func (w *closureWalk) walk(ctx context.Context, root [32]byte) error {
 }
 
 // edges records the blobs a manifest names and a foreign layer its row records, and returns the manifests it leads to: its children,
-// its referrers and the manifests its attachment tags name.
+// its referrers and the manifests its attachment tags name. Quader's receipt is none that hangs on it here, neither as a referrer nor by an
+// attachment tag; one that the copied tag or an index names is content and goes along.
 func (w *closureWalk) edges(ctx context.Context, m rows.Manifest) ([][32]byte, error) {
 	var next [][32]byte
 	if err := foreignRefusal(ctx, w.st, nil, w.repo.ID, w.name, m.Digest); err != nil {
@@ -155,7 +158,9 @@ func (w *closureWalk) edges(ctx context.Context, m rows.Manifest) ([][32]byte, e
 			return nil, err
 		}
 		for _, r := range page {
-			next = append(next, r.Digest)
+			if !r.Receipt {
+				next = append(next, r.Digest)
+			}
 		}
 		if len(page) < closureReferrersPage {
 			break
@@ -168,6 +173,13 @@ func (w *closureWalk) edges(ctx context.Context, m rows.Manifest) ([][32]byte, e
 		return nil, err
 	}
 	for _, p := range sortedKeys(tags) {
+		named, _, err := w.st.Manifest(ctx, w.repo.ID, w.name, tags[p])
+		if err != nil {
+			return nil, err
+		}
+		if named.Receipt {
+			continue
+		}
 		w.tags = append(w.tags, closureTag{path: p, target: tags[p]})
 		next = append(next, tags[p])
 	}

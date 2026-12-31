@@ -12,7 +12,8 @@ var _ formats.MoveKeeper = (*Format)(nil)
 // KeptByMove implements formats.MoveKeeper (storage.md Q-STOR-778): of a moved tag's closure, the items the source keeps because a tag or
 // a manifest the move leaves there still names them. A manifest stays while a tag the move does not take points at it or a live manifest
 // it does not take lists it; a blob stays while such a manifest names it; a manifest that stays keeps its attachment tags and its
-// referrers, which hang on it (signatures.md R-SIG-025). What stays keeps what it names in turn, so the answer is the fixed point. The
+// referrers, which hang on it (signatures.md R-SIG-025). A referrer the move leaves out, Quader's receipt (VersionClosure), goes with its
+// manifest and keeps nothing (followers). What stays keeps what it names in turn, so the answer is the fixed point. The
 // rest goes with the reason move, which the removal hook then takes without a refusal: a tag whose layers another tag shares moves its
 // manifest and its own layers, and a tag whose manifest another tag names moves alone.
 func (f *Format) KeptByMove(ctx context.Context, tx formats.Tx, ports formats.DataPorts, repo formats.RepoRef, paths []string) ([]string, error) {
@@ -77,10 +78,20 @@ type moveKeep struct {
 	st     Store
 	repoID int64
 	name   string
+	// follow are the referrers the move does not name and the removal of their subject takes along (followers), with that subject.
+	follow map[[32]byte][32]byte
 }
 
 // run keeps items until nothing more stays.
 func (k *moveKeep) run() error {
+	manifests := make(map[[32]byte]bool, len(k.manifests))
+	for d := range k.manifests {
+		manifests[d] = true
+	}
+	var err error
+	if k.follow, err = followers(k.ctx, k.tx, k.st, k.repoID, k.name, manifests); err != nil {
+		return err
+	}
 	for changed := true; changed; {
 		changed = false
 		for _, d := range sortedPathKeys(k.manifests) {
@@ -119,8 +130,11 @@ func (k *moveKeep) run() error {
 	return nil
 }
 
-// moving reports whether the move takes the manifest d.
+// moving reports whether the source loses the manifest d: the move takes it, or it follows a manifest the move takes.
 func (k *moveKeep) moving(d [32]byte) bool {
+	if subject, ok := k.follow[d]; ok {
+		d = subject
+	}
 	p, ok := k.manifests[d]
 	return ok && !k.kept[p]
 }

@@ -11156,3 +11156,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Web unit, `virtual-members.spec.ts` | one test: no member, one and two that the explanation counts without a name | 0.1 s | literals | none measurable |
 
 With 25 formats the same: the screen of the members is one for every format.
+
+## 650. What leaving Quader's receipt behind in a copy and a move adds (SRF-RECEIPTCOPY-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/oci` | `TestR_OCI_059_ACopyLeavesQuadersReceiptBehind`: the closures of an attested image and of a tag that names its receipt | under 0.01 s | an image of a few hundred bytes in memory | none measurable |
+| Integration, `files` | in `TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures` one receipt and the copy of its path; in `TestR_STOR_119_AMoveLeavesWhatAKeptTagNamesInTheSource` three receipts, a third tag, its dry run and its move | 0.4 s in both together | sixteen items of a few dozen to a few hundred bytes | about 0.4 s in the shard of `files` |
+| Integration, `signing` | in `TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState` a second repository, one copy and one report | under 0.1 s, below the spread of the case (9 s) | none of its own | none measurable |
+
+With 25 formats the same: only OCI stores the receipt beside the file, and the copy of the signature entries is one statement for every format.

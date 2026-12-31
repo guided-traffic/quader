@@ -3212,8 +3212,10 @@ Content-Type: application/json
   `ollama_referenced`); at level `info`, `not_in_a_version` for an item no copied version takes, `generated_item` for a file Quader
   builds from the repository's rows, which the target builds itself, and `kept_in_source` for an item a move copied and left.
 - The audit records `artifact.copied` or `artifact.moved` per file in the operation's transaction
-  ([operations-and-observability.md](operations-and-observability.md) R-OPS-037); a move records no `artifact.deleted`, and its
-  `artifact.moved` journals the source's removal ([Q-STOR-801](#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved)).
+  ([operations-and-observability.md](operations-and-observability.md) R-OPS-037); a move records no `artifact.deleted` of a moved file, and
+  its `artifact.moved` journals the source's removal. A file that a format's cascade takes from the source and the target does not get
+  (Quader's receipt of an image) is recorded and journaled as `artifact.deleted`
+  ([Q-STOR-801](#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved)).
 - Response `200`: `{"files": 12, "folders": 3, "unchanged": 0, "bytes": 81233920, "messages": [{"level": "error", "path": "tools/widget/2.3/a.bin", "code": "exists", "text": "target exists and overwrite is false"}], "versions": [], "unreadable": 0}`.
   Above `storage.delete.max_sync_items` items, and at any size where the role `api` would have to ask an upstream
   ([Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)), the operation runs as a background job (`202`), whose result is this body. The same request
@@ -14805,7 +14807,9 @@ written by the job whose discovery walks the stored items (R-SIG-011). A copy li
 | (b) Leave it to the signature job's discovery | Nothing to build | The target's items wait for the discovery's next pass over every item (R-SIG-011), which reads the carriers from the object store again; the target's gate refuses the copy meanwhile |
 | (c) Each format copies its own | The format knows its carriers | The same statement in every copier |
 
-**Choice:** (a). **Applied in the spec:** R-STOR-019; [signatures.md](signatures.md) R-SIG-004.
+**Choice:** (a). **Applied in the spec:** R-STOR-019; [signatures.md](signatures.md) R-SIG-004. Quader's own receipt of a file is not
+copied, since it names the repository that received it
+([Q-OCI-57110](formats/oci.md#q-oci-57110--a-copy-leaves-quaders-receipt-behind-and-the-target-gets-its-own)).
 
 ### Q-STOR-765 · A copy is judged by the target's gates as a publish there is
 
@@ -15503,7 +15507,9 @@ first's `Also`; after a backup from after the move it finds the move done (`alre
 (Q-STOR-742), so it writes one entry per file. **Applied in the spec:** R-STOR-019, R-STOR-022, [ha-and-helm.md](ha-and-helm.md)
 R-HA-054, [operations-and-observability.md](operations-and-observability.md) R-OPS-014, [bastion.md](bastion.md) R-BAS-015,
 [formats/huggingface.md](formats/huggingface.md) R-HF-036. Tests: unit `TestR_STOR_022_AMoveJournalsTheRemovalOfItsSource`; integration
-`TestR_STOR_019_CopyAndMove` (`files`: a move between repositories and a rename over a file, each replayed).
+`TestR_STOR_019_CopyAndMove` (`files`: a move between repositories and a rename over a file, each replayed). Extended on 2026-12-31 by
+[Q-OCI-57110](formats/oci.md#q-oci-57110--a-copy-leaves-quaders-receipt-behind-and-the-target-gets-its-own): what the source format's cascade
+takes beside the moved files is in no target, so it is a deletion: an `artifact.deleted` with an entry of its own, in the move's transaction.
 
 ### Q-STOR-802 · The scheduled figure counts a marked cached tag's manifest as a local tag's mark counts its tag
 
