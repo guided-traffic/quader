@@ -134,6 +134,22 @@ func (q *Queries) JournalRepositoryFormat(ctx context.Context, id int64) (string
 	return format, err
 }
 
+const journalRequestFullEvaluation = `-- name: JournalRequestFullEvaluation :execrows
+UPDATE vuln_source_state
+   SET full_evaluation_requested_at = now()
+ WHERE source = 'osv' AND ecosystem = $1::text AND state = 'complete'
+`
+
+// Asks for the full evaluation of an ecosystem in which a replayed entry changed where a claim is in effect (R-REPO-061, R-VULN-011).
+// Data that was never imported completely asks for nothing: its first complete import does (Q-VULN-18).
+func (q *Queries) JournalRequestFullEvaluation(ctx context.Context, ecosystem string) (int64, error) {
+	result, err := q.db.Exec(ctx, journalRequestFullEvaluation, ecosystem)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const journalWidenClaim = `-- name: JournalWidenClaim :execrows
 UPDATE namespace_claims
    SET scope = 'global'

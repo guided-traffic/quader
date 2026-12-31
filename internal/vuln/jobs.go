@@ -79,6 +79,10 @@ func ClaimedNamesKey(repoID, claimsVersion int64) string {
 // found the running job and was never evaluated (Q-VULN-18). Two rescans of one repository still never run together.
 var RescanKind = jobs.DeclareKind(KindRescan, jobs.KindSpec{Queue: QueueDefault, DedupMode: jobs.Coalesce})
 
+// EvaluateKind is the kind KindEvaluate: queue default, coalesce, the default ten attempts. The application registers it with the handler
+// (internal/app/wire_vuln_eval.go), and the replay of a repository's narrowings and claims writes it with [jobs.EnqueueTx] (R-REPO-061).
+var EvaluateKind = jobs.DeclareKind(KindEvaluate, jobs.KindSpec{Queue: QueueDefault, DedupMode: jobs.Coalesce})
+
 // The tasks (R-OPS-019) with their default schedules (R-VULN-004, R-VULN-014, R-VULN-025, R-VULN-031; cron, UTC). A task has the name
 // of its kind. maintenance.tasks.<name> overrides the schedule; the configuration's defaults (internal/config) hold
 // the same values, and a test holds the two equal.

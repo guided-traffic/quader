@@ -97,6 +97,8 @@ type replayer struct {
 	notes     []string // what a part found and only reports (Q-REPO-8300)
 	// setBy names, by the pointer of a setting that closes it, the later entry whose value decided (Q-REPO-61150).
 	setBy map[string]string
+	// reach says that a part changed for which names a claim is in effect, so the names' findings are decided again (requestEvaluation).
+	reach bool
 }
 
 // open locks the repository of the entry and reads it. A repository that is missing or being deleted is unknown; a stored
@@ -471,6 +473,7 @@ func (r *replayer) virtualParts(e narrowedEntry) error {
 		return err
 	}
 	r.touched = r.touched || membersChanged || pinsChanged
+	r.reach = r.reach || membersChanged
 	if pinsChanged {
 		return r.env.Notify(r.tx, cluster.AreaClaims, replayPayloadVersion, claimsPayload{ID: r.text, Key: r.subject, Op: "pins"})
 	}
@@ -644,6 +647,8 @@ func (r *replayer) vulnerabilities(c *vulnChange) error {
 	r.set.Vulnerabilities = &next
 	r.setMember("vulnerabilities", next)
 	r.applied(partVulnerabilities)
+	// With always the claims of a local repository make no name internal, in no other repository either (reevaluateHolder).
+	r.reach = r.reach || (r.class == Local && next.MatchPublicAdvisories != cur.MatchPublicAdvisories && next.MatchPublicAdvisories == vuln.MatchAlways)
 	if next.Enabled == cur.Enabled && next.MatchPublicAdvisories == cur.MatchPublicAdvisories {
 		return nil
 	}
@@ -734,9 +739,31 @@ func (r *replayer) finish(parts []string) (journal.Result, error) {
 			return journal.Result{}, err
 		}
 	}
+	if err := r.requestEvaluation(); err != nil {
+		return journal.Result{}, err
+	}
 	res := r.outcome(parts)
 	res.Note = strings.Join(r.notes, " ")
 	return res, nil
+}
+
+// requestEvaluation asks, in the entry's transaction, for the full evaluation of the format's ecosystem when the entry changed for which
+// names a claim is in effect (R-VULN-010, R-VULN-011). A write of the API queues the advisories of those names (queueClaimedNames); a
+// replay has no ClaimKeys to name them with, and the request is one row however many entries make it.
+func (r *replayer) requestEvaluation() error {
+	if !r.reach {
+		return nil
+	}
+	eco := claimEcosystem(r.cat, r.format)
+	if eco == "" {
+		return nil
+	}
+	n, err := r.qs.JournalRequestFullEvaluation(r.ctx, eco)
+	if err != nil || n == 0 {
+		return err
+	}
+	_, err = jobs.EnqueueTx(r.ctx, r.tx, vuln.EvaluateKind, jobs.EnqueueSpec{DedupKey: vuln.DedupEvaluate, Delay: claimSettle})
+	return err
 }
 
 // outcome is the result of the entry by what its parts did.
@@ -948,7 +975,7 @@ func (c *claimReplay) one(pat ClaimPattern, scope string) error {
 		if _, err := r.qs.JournalWidenClaim(r.ctx, q.JournalWidenClaimParams{RepoID: r.id, Pattern: pattern}); err != nil {
 			return err
 		}
-		held.Scope, c.named[pattern], c.changed = ScopeGlobal, held, true
+		held.Scope, c.named[pattern], c.changed, r.reach = ScopeGlobal, held, true, true
 		return c.checkOverlap(pattern, ScopeGlobal)
 	case c.source == SourceAuto:
 		return c.auto(pat)
@@ -960,6 +987,7 @@ func (c *claimReplay) one(pat ClaimPattern, scope string) error {
 	if ok && held.Scope == scope {
 		return nil
 	}
+	r.reach = true
 	return c.checkOverlap(pattern, scope)
 }
 
@@ -982,7 +1010,7 @@ func (c *claimReplay) auto(pat ClaimPattern) error {
 	if n > 0 {
 		c.create(q.JournalClaimsNamedRow{Pattern: pattern, Source: SourceAuto, Scope: ScopeMembers})
 		st.AutoClaims += n
-		c.autoState = st
+		c.autoState, r.reach = st, true
 	}
 	return nil
 }

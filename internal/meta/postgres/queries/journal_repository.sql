@@ -22,6 +22,13 @@ SELECT c.repo_id, c.pattern, c.scope
  WHERE r.format = sqlc.arg(format)::text
  ORDER BY c.repo_id, c.pattern COLLATE "C";
 
+-- name: JournalRequestFullEvaluation :execrows
+-- Asks for the full evaluation of an ecosystem in which a replayed entry changed where a claim is in effect (R-REPO-061, R-VULN-011).
+-- Data that was never imported completely asks for nothing: its first complete import does (Q-VULN-18).
+UPDATE vuln_source_state
+   SET full_evaluation_requested_at = now()
+ WHERE source = 'osv' AND ecosystem = sqlc.arg(ecosystem)::text AND state = 'complete';
+
 -- name: JournalWidenClaim :execrows
 -- A claim of scope members becomes global; a claim that is global already, or is missing, is left as it is.
 UPDATE namespace_claims

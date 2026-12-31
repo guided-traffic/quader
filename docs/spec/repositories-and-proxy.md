@@ -1019,6 +1019,7 @@ administrator enables it again.
    the restored repository stays (one the entry does not remove), the virtual repository is disabled instead of losing that
    member: the claim would leave effect in it, and the names it claims would reach the member that stays, a remote one or a local
    one that does not hold them ([Q-REPO-248](#q-repo-248--a-replayed-member-removal-that-would-take-a-members-claim-out-of-effect-beside-another-member-disables-the-virtual-repository)).
+   A member taken out asks for a full evaluation of the format's ecosystem (R-VULN-011): the claims of those that stay do not reach it.
 5. `pinMembersRemoved`: the members are taken out of the rule that holds the pattern; a rule left without members answers 404 for
    its names. When no rule holds the pattern, the repository is disabled.
 6. `pinsAdded`: when a rule holds the pattern, its members are reduced to those the entry names. Otherwise a rule with the pattern
@@ -1028,6 +1029,8 @@ administrator enables it again.
 7. `vulnerabilities`: each member takes the more blocking of its restored and its journaled after-value. When `enabled` or
    `matchPublicAdvisories` moved, a `vuln-rescan` of the repository is enqueued in the same transaction
    ([ha-and-helm.md](ha-and-helm.md) [Q-HA-180](ha-and-helm.md#q-ha-180--a-replay-handler-starts-follow-up-work-by-writing-a-job-row-in-its-own-transaction)).
+   A local repository whose `matchPublicAdvisories` becomes `always` asks for a full evaluation of the format's ecosystem too: its claims
+   make no name internal from then on (R-VULN-010).
    A repository without the member (virtual, or of a format without the vulnerability adapter) leaves the part out.
 8. `upstreamKeysRemoved`: the named keys leave the restored key text and the read-only list beside it; other keys stay. What the
    removed keys had verified is dropped as an update drops it. A remote that verifies less with the keys left is disabled: one without
@@ -1072,7 +1075,8 @@ created a claim and leaves its repository above the limit of its manual or of it
 created none has none.
 
 An entry without its `added` member is skipped as malformed. A created claim has no creator, `claims_version` rises,
-and the change area `claims` is told. The outcome is `suspended` when the repository was disabled, `applied` when a claim was
+and the change area `claims` is told. A claim created or widened here asks for a full evaluation of the format's ecosystem (R-VULN-011);
+one that is only made manual does not. The outcome is `suspended` when the repository was disabled, `applied` when a claim was
 created, widened or made manual, and `already in effect` otherwise. The entries of one change are applied one by one, in any order:
 each only narrows.
 

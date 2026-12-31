@@ -137,17 +137,14 @@ func (a *App) registerVulnEvaluationJobs(r *jobs.Registry) {
 			return run(ctx, svc, j)
 		}
 	}
-	r.RegisterKind(vuln.KindEvaluate, jobs.KindSpec{
-		Queue: vuln.QueueDefault, DedupMode: jobs.Coalesce,
-		// Every package of the graded formats is due after an import: an evaluation changes a grade without writing a finding when a
-		// package becomes checked (Q-UI-373).
-		Handler: handler(func(ctx context.Context, svc *evaluate.Service, j *jobs.Run) error {
-			if err := svc.RunEvaluate(ctx, j); err != nil {
-				return err
-			}
-			return part[vulnArea](a.parts).grades.markDue(ctx, 0)
-		}),
-	})
+	// Every package of the graded formats is due after an import: an evaluation changes a grade without writing a finding when a
+	// package becomes checked (Q-UI-373).
+	r.Register(vuln.EvaluateKind, handler(func(ctx context.Context, svc *evaluate.Service, j *jobs.Run) error {
+		if err := svc.RunEvaluate(ctx, j); err != nil {
+			return err
+		}
+		return part[vulnArea](a.parts).grades.markDue(ctx, 0)
+	}))
 	r.Register(vuln.RescanKind, handler(func(ctx context.Context, svc *evaluate.Service, j *jobs.Run) error {
 		if err := svc.RunRescan(ctx, j, j.Args); err != nil {
 			return err

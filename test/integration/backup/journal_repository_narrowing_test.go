@@ -177,6 +177,26 @@ func (s *twinSide) configVersion(key string) int64 {
 	return s.number("SELECT config_version FROM repositories WHERE key = $1", key)
 }
 
+// imported makes the advisory data of the ecosystem complete, as a point-in-time restore brings it back.
+func (s *twinSide) imported(ecosystem string) {
+	s.t.Helper()
+	s.exec("INSERT INTO vuln_source_state (source, ecosystem, state) VALUES ('osv', $1, 'complete')", ecosystem)
+}
+
+// evaluationAsked counts the ecosystems whose full evaluation is asked for, 0 when no vuln-evaluate waits for them, and takes the
+// requests and the job away as a run does.
+func (s *twinSide) evaluationAsked() int64 {
+	s.t.Helper()
+	asked := s.number("SELECT count(*) FROM vuln_source_state WHERE full_evaluation_requested_at IS NOT NULL")
+	waiting := s.number("SELECT count(*) FROM job WHERE kind = 'vuln-evaluate' AND dedup_key = 'vuln-evaluate' AND state = 'queued' AND queue = 'default' AND dedup_mode = 'coalesce'")
+	if (asked > 0) != (waiting == 1) || waiting > 1 {
+		s.t.Errorf("%d ecosystems ask for a full evaluation and %d evaluations wait", asked, waiting)
+	}
+	s.exec("UPDATE vuln_source_state SET full_evaluation_requested_at = NULL")
+	s.exec("DELETE FROM job WHERE kind = 'vuln-evaluate'")
+	return asked
+}
+
 // secondPass is the R-BAK-024 subtest: replaying the same journal again applies nothing and suspends nothing new.
 func secondPass(t *testing.T, rst *twinSide, store journal.Store, at time.Time, want int) {
 	t.Helper()
@@ -629,7 +649,8 @@ func firstPublish(t *testing.T, s *twinSide, rt *repository.Routing, reader *rep
 
 // TestR_REPO_061_AnAutoClaimIsCreatedAgain: the auto claim of a first publish after t is created in the restored database
 // unless a claim in effect together with it covers the name; a claim widened to global after t is widened again, and a manual
-// claim created after t is created (Q-REPO-250).
+// claim created after t is created (Q-REPO-250). The names are internal again, so the npm ecosystem's full evaluation is asked for
+// (R-VULN-011).
 func TestR_REPO_061_AnAutoClaimIsCreatedAgain(t *testing.T) {
 	w := newNarrowWorld(t)
 	w.create("local", "internal", "npm", `"local":{"autoClaim":true}`)
@@ -663,8 +684,12 @@ func TestR_REPO_061_AnAutoClaimIsCreatedAgain(t *testing.T) {
 	w.src.close()
 
 	rst := w.tw.open(w.tw.restored)
+	rst.imported("npm")
 	version := rst.number("SELECT claims_version FROM repositories WHERE key = 'internal'")
 	sum, _ := rst.replay(store, w.tw.copied, rst.changes)
+	if n := rst.evaluationAsked(); n != 1 {
+		t.Errorf("a claim created or widened: %d full evaluations asked for, want 1", n)
+	}
 	got := outcomes(sum)["repository.claims_changed web/internal"]
 	if !slices.Equal(got, []journal.Outcome{journal.Applied, journal.Applied, journal.Applied, journal.AlreadyInEffect}) {
 		t.Errorf("repository.claims_changed web/internal: %v, want the auto claims and the manual change applied, the covered one in effect", got)
@@ -685,6 +710,9 @@ func TestR_REPO_061_AnAutoClaimIsCreatedAgain(t *testing.T) {
 		t.Error("the repository was disabled")
 	}
 	secondPass(t, rst, store, w.tw.copied, 4)
+	if n := rst.evaluationAsked(); n != 0 {
+		t.Errorf("claims that were in effect already: %d full evaluations asked for, want none", n)
+	}
 	t.Run("R-REPO-061 a name that holds a character of the pattern language is claimed as a first publish claims it", func(t *testing.T) {
 		rst, store := rst.at(t), newMemStore()
 		claim := func(pattern string) string {
@@ -705,6 +733,46 @@ func TestR_REPO_061_AnAutoClaimIsCreatedAgain(t *testing.T) {
 			t.Errorf("claims = %s", list)
 		}
 	})
+}
+
+// TestR_REPO_061_AClaimThatEndsToReachARepositoryAsksForTheEvaluation: a member taken out of a virtual repository again is no longer
+// under the claims of the members that stay, and those of a repository whose matchPublicAdvisories is always again hide nothing in
+// another one: each asks for the ecosystem's full evaluation (R-VULN-010, R-VULN-011); a change of another member of the policy does not.
+func TestR_REPO_061_AClaimThatEndsToReachARepositoryAsksForTheEvaluation(t *testing.T) {
+	w := newNarrowWorld(t)
+	w.create("local", "holder", "npm", `"local":{"autoClaim":false}`)
+	w.create("local", "plain", "npm", `"local":{"autoClaim":false}`)
+	w.create("virtual", "all", "npm", `"virtual":{"members":["holder","plain"]}`)
+	w.claims("holder", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@acme/*"}}})
+	w.snapshot()
+	policy := func(match string) map[string]any {
+		return map[string]any{"enabled": true, "matchPublicAdvisories": match, "blockMalicious": true, "onMissingData": "block"}
+	}
+	type step struct {
+		name  string
+		store journal.Store
+		want  int64
+	}
+	var steps []step
+	w.patch("holder", "vulnerabilities", policy("auto"))
+	steps = append(steps, step{"another member of the policy", w.ship(1), 0})
+	w.patch("holder", "vulnerabilities", policy("always"))
+	steps = append(steps, step{"matchPublicAdvisories always", w.ship(1), 1})
+	w.patch("all", "virtual", virtualDoc([]string{"holder"}))
+	steps = append(steps, step{"a member taken out", w.ship(1), 1})
+	w.src.close()
+
+	rst := w.tw.open(w.tw.restored)
+	rst.imported("npm")
+	for _, s := range steps {
+		sum, _ := rst.replay(s.store, w.tw.copied, rst.changes)
+		if sum.Counts[journal.Applied] != 1 {
+			t.Errorf("%s: %v, want applied", s.name, sum.Counts)
+		}
+		if n := rst.evaluationAsked(); n != s.want {
+			t.Errorf("%s: %d full evaluations asked for, want %d", s.name, n, s.want)
+		}
+	}
 }
 
 // TestR_HA_054_AReplayBringsAPatternBackAsItWasWritten: a claim and an exclude pattern with a string the scrubber would replace are in

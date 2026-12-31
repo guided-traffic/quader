@@ -12260,3 +12260,14 @@ Measured on the second development machine (`darwin/arm64`) [V].
 
 With 25 formats: a format with a yank or a deprecation adds one row of about 0.05 s to the integration test and nothing to another
 format's leg.
+
+## 745. What the full evaluation a replayed claim asks for adds (SRF-REPLAYCLAIMEVAL-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`), beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `test/integration/backup` | two readings in `TestR_REPO_061_AnAutoClaimIsCreatedAgain`: after the replay and after the second one | none measurable | one row | none measurable |
+| Integration, `test/integration/backup` | `TestR_REPO_061_AClaimThatEndsToReachARepositoryAsksForTheEvaluation`: three replays of one entry each; one database, no replica | 2.5 to 6.0 s | three repositories, one claim, no file | the backup leg 2 to 6 s |
+
+Neither grows with the number of formats: both run for npm alone.

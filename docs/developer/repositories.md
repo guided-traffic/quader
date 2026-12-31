@@ -164,6 +164,9 @@ already stays as it is and reports nothing, which is what makes a second replay 
 so the rescan of a strengthened `vulnerabilities` member is written by `jobs.EnqueueTx` with the declared kind `vuln.RescanKind`,
 which `internal/app/wire_vuln_eval.go` registers (Q-HA-180, Q-ARCH-1392); the workers that start after the restore find the row
 by polling `jobs.poll_interval`.
+A part that changes where a claim is in effect (a claim created or widened, a member taken out of a virtual repository, a local
+repository set to `matchPublicAdvisories: always`) sets `replayer.reach`, and `finish` then writes the request of the ecosystem's full
+evaluation (`JournalRequestFullEvaluation`) and one `vuln-evaluate` (`vuln.EvaluateKind`), however many entries ask.
 
 What the replay of a claims entry reads does not grow with the claims of the repository
 ([Q-REPO-69030](../spec/repositories-and-proxy.md#q-repo-69030--the-replay-of-a-claims-entry-asks-for-the-names-it-carries-and-decides-an-automatic-claim-as-a-first-publish-does)):
