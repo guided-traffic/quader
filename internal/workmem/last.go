@@ -2,6 +2,7 @@ package workmem
 
 import (
 	"context"
+	"errors"
 	"sync"
 )
 
@@ -131,6 +132,20 @@ func (g *gathering) ChargeWorkFor(ctx context.Context, holder string, n int64) (
 		return g.ChargeWork(ctx, n)
 	}
 	return g.charge(func() (func(), error) { return h.ChargeWorkFor(ctx, holder, n) })
+}
+
+// errNoRoomNow is the refusal of a charge that may not wait, on its way through charge.
+var errNoRoomNow = errors.New("no room for the charge now")
+
+// chargeNow is [ChargeNow] of the charger behind it, which counts what it refuses.
+func (g *gathering) chargeNow(ctx context.Context, n int64) (release func(), ok bool) {
+	release, err := g.charge(func() (func(), error) {
+		if release, ok := chargeNow(ctx, g.to, n); ok {
+			return release, nil
+		}
+		return nil, errNoRoomNow
+	})
+	return release, err == nil
 }
 
 func (g *gathering) charge(charge func() (func(), error)) (func(), error) {

@@ -1283,7 +1283,8 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
   cgroup with several processes) the replica logs at start that the kernel's share is not bounded.
   With `server.send_buffer: 0` the kernel autotunes the buffer and the charge is the most it grows to,
   the third value of `net.ipv4.tcp_wmem` (4 MiB by default).
-- **Visibility.** Every refusal of step 4 counts in `quader_http_requests_shed_total{endpoint,reason}`
+- **Visibility.** Every refusal of step 4, and of a charge a request makes for its work later, counts in
+  `quader_http_requests_shed_total{endpoint,reason}`, also where the work must not wait for room (a copy or a restore in its transaction)
   (`in_flight`, `memory_slots`, `work_share`, `heap`, `kernel`); `quader_http_memory_slots` is the number of slots in downloads
   of a large object ([operations-and-observability.md](operations-and-observability.md) R-OPS-008), and the
   start's log line names the responses the kernel's share writes at once (`kernel_writers`). The heap

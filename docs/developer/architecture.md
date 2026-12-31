@@ -279,7 +279,7 @@ in-flight limit and no memory guard, so a probe is never refused because the req
    an avatar's decode) on top, through `chargeWork` with the request's own charges counted as its own, and waits on `workRoom` (closed
    by a release, a sample whose caches fell and a heap gate that opens, only while `waiting` is above zero) up to `WorkWait`, 2 s; then
    it returns the refusal `Chain.shed` answers (`503 server_busy`, `Retry-After: 1`), which the handler renders in its path's shape, and
-   calls the chain's `OnShed`. `Ticket.ChargeWorkFor` does the same in a holder's name: `hold` keeps what each holder's charges hold and lets
+   calls the chain's `OnShed`. `Ticket.ChargeWorkNow` (`workmem.ChargeNow`) refuses without the wait and counts the same. `Ticket.ChargeWorkFor` does the same in a holder's name: `hold` keeps what each holder's charges hold and lets
    them take `budget / WorkShare` together, one request alone always (`work_share`, Q-BAS-37540)
    ([Q-ARCH-1080](../spec/architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)). `Slots()` is (0.8 × limit − caches) ÷ request bytes and `InUse()`
    the charges in the same unit, rounded up: the two gauges keep their names.

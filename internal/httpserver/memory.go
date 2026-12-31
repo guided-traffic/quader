@@ -584,12 +584,7 @@ func (t *Ticket) ChargeWorkFor(ctx context.Context, holder string, n int64) (rel
 			return nil, ctx.Err()
 		case <-room:
 		case <-timer.C:
-			if g.heapShut.Load() {
-				short = ShedHeap
-			}
-			if t.onShed != nil {
-				t.onShed(short)
-			}
+			short = t.shed(short)
 			detail := "The replica is at the limit of what its memory holds; retry."
 			if short == ShedWorkShare {
 				detail = "The caller's other reads hold its share of the replica's memory; retry when one of them has ended."
@@ -597,6 +592,34 @@ func (t *Ticket) ChargeWorkFor(ctx context.Context, holder string, n int64) (rel
 			return nil, errs.E(errs.Unavailable, CodeServerBusy, detail, errs.WithRetryAfter(time.Second))
 		}
 	}
+}
+
+// ChargeWorkNow implements workmem.NowCharger: ChargeWork for work that must not
+// wait, a transaction's (Q-CONDA-60770). It takes the n bytes when there is room
+// now; when there is none ok is false, and a request is counted as shed.
+func (t *Ticket) ChargeWorkNow(n int64) (release func(), ok bool) {
+	if t == nil || n <= 0 {
+		return func() {}, true
+	}
+	charged, short := t.tryWork("", n)
+	if short != "" {
+		t.shed(short)
+		return nil, false
+	}
+	return t.workRelease("", n, charged), true
+}
+
+// shed counts the request of a refused work charge and returns the reason it is
+// counted under: short, or the heap's while its gate is closed. A flight's
+// counts nothing.
+func (t *Ticket) shed(short string) (reason string) {
+	if t.g.heapShut.Load() {
+		short = ShedHeap
+	}
+	if t.onShed != nil {
+		t.onShed(short)
+	}
+	return short
 }
 
 // tryWork takes a work charge of n bytes in the name of holder if the heap
@@ -699,6 +722,7 @@ func (t *Ticket) waitKernel(ctx context.Context) error {
 // formats and the avatar processor charge their work through that leaf.
 var (
 	_ workmem.HolderCharger = (*Ticket)(nil)
+	_ workmem.NowCharger    = (*Ticket)(nil)
 	_ workmem.ScopeCharger  = (*Ticket)(nil)
 )
 

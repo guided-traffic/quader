@@ -15,7 +15,7 @@ import (
 type Charger interface {
 	// ChargeWork charges n bytes until release is called, waiting for room while the replica's memory is taken; it
 	// returns the refusal of the request when no room comes in time, or the context's error. Where there is room it
-	// charges without looking at the context, which ChargeNow relies on.
+	// charges without looking at the context.
 	ChargeWork(ctx context.Context, n int64) (release func(), err error)
 }
 
@@ -25,6 +25,13 @@ type HolderCharger interface {
 	Charger
 	// ChargeWorkFor is ChargeWork in the name of holder.
 	ChargeWorkFor(ctx context.Context, holder string, n int64) (release func(), err error)
+}
+
+// NowCharger is a Charger that also answers at once (httpserver.Ticket, [ChargeNow]).
+type NowCharger interface {
+	Charger
+	// ChargeWorkNow is ChargeWork without the wait: ok is false, and the request counts as refused, when there is no room now.
+	ChargeWorkNow(n int64) (release func(), ok bool)
 }
 
 // ScopeCharger is a Charger of work that is long and made of steps, a job's run or a remote's fetch, which hands out parts of itself
@@ -182,11 +189,21 @@ func Texts(list []string) int64 {
 }
 
 // ChargeNow is Charge for work that must not wait, a transaction's: it takes n bytes when there is room now, and ok is false when there
-// is none. A charger tries before it looks at its context, so the charge is asked with one that has ended already.
+// is none. A charger that is no NowCharger tries before it looks at its context, so it is asked with one that has ended already.
 func ChargeNow(ctx context.Context, n int64) (release func(), ok bool) {
 	c := of(ctx).charger
 	if c == nil {
 		return func() {}, true
+	}
+	return chargeNow(ctx, c, n)
+}
+
+func chargeNow(ctx context.Context, c Charger, n int64) (release func(), ok bool) {
+	switch now := c.(type) {
+	case *gathering:
+		return now.chargeNow(ctx, n)
+	case NowCharger:
+		return now.ChargeWorkNow(n)
 	}
 	ended, cancel := context.WithCancel(ctx)
 	cancel()

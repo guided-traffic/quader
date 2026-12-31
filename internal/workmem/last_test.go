@@ -75,10 +75,39 @@ func TestR_ARCH_005_WhatAWorkIsHandedLastStaysCharged(t *testing.T) {
 			t.Errorf("%v, %d held after the part, want the request's 1", err, l.held)
 		}
 	})
+	t.Run("a charge of a part that may not wait is the request's own, refused and counted by its charger", func(t *testing.T) {
+		l := &atOnce{ledger: ledger{limit: 100}}
+		part, end := Gather(With(t.Context(), l))
+		if release, ok := ChargeNow(part, 101); ok || release != nil || l.refused != 1 || l.held != 0 {
+			t.Errorf("taken %v, %d refusals counted, %d held; want one refusal and nothing held", ok, l.refused, l.held)
+		}
+		if _, ok := ChargeNow(part, 60); !ok || l.held != 60 {
+			t.Errorf("taken %v, %d held, want 60", ok, l.held)
+		}
+		end()
+		if release, ok := ChargeNow(part, 101); !ok || release == nil || l.held != 0 || l.refused != 1 {
+			t.Errorf("after the part: taken %v, %d held, %d refusals; want a charge that counts nothing", ok, l.held, l.refused)
+		}
+	})
 	t.Run("a work without a charger is read as it is", func(t *testing.T) {
 		if ctx := WithLast(t.Context()); ctx != t.Context() || Last(ctx) != nil || hand(ctx, 10) != nil {
 			t.Error("a work without a charger charges")
 		}
 		Last(t.Context()).Release()
 	})
+}
+
+// atOnce is a ledger that also answers a charge at once and counts what it refuses then.
+type atOnce struct {
+	ledger
+	refused int
+}
+
+func (a *atOnce) ChargeWorkNow(n int64) (release func(), ok bool) {
+	release, err := a.ChargeWork(context.Background(), n)
+	if err != nil {
+		a.refused++
+		return nil, false
+	}
+	return release, true
 }

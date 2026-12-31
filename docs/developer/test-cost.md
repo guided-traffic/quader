@@ -12959,3 +12959,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/limits/httplimit` | `TestR_LIM_020_TheRateLimitPolicyOfEveryFigureThatRefusesBesideTheRequestFigures`: an answer of 429 and one of 503 | under 0.1 s | none | none measurable |
 
 With 25 formats the same: one format's longest wait stands for all.
+
+## 813. What the count of a charge refused in a transaction adds (SRF-CHARGENOWSHED-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/httpserver` | the subtest of `TestR_ARCH_005_WorkMemoryIsChargedToTheGuard` for work that must not wait: the reasons it is counted under | under 0.1 s | none | none measurable |
+| Unit, `internal/workmem` | the subtest of `TestR_ARCH_005_WhatAWorkIsHandedLastStaysCharged` for such a charge of a part of a request's work | under 0.01 s | numbers | none measurable |
+
+With 25 formats the same: the charge knows no format.

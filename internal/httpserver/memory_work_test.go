@@ -107,17 +107,27 @@ func TestR_ARCH_005_WorkMemoryIsChargedToTheGuard(t *testing.T) {
 		defer releaseA()
 		b, releaseB, _ := g.Admit()
 		defer releaseB()
+		var reasons []string
+		b.onShed = func(r string) { reasons = append(reasons, r) }
 		ctx := workmem.With(t.Context(), b)
 		if release, ok := workmem.ChargeNow(ctx, 79<<20); ok || release != nil || g.used.Load() != 2<<20 {
 			t.Fatalf("a charge above the free room: taken %v, %d bytes charged", ok, g.used.Load())
 		}
+		if len(reasons) != 1 || reasons[0] != ShedMemorySlots {
+			t.Fatalf("shed reasons %v, want [%s]", reasons, ShedMemorySlots)
+		}
 		release, ok := workmem.ChargeNow(ctx, 70<<20)
-		if !ok || g.used.Load() != 2<<20+70<<20 {
-			t.Fatalf("a charge there is room for: taken %v, %d bytes charged", ok, g.used.Load())
+		if !ok || g.used.Load() != 2<<20+70<<20 || len(reasons) != 1 {
+			t.Fatalf("a charge there is room for: taken %v, %d bytes charged, shed reasons %v", ok, g.used.Load(), reasons)
 		}
 		release()
 		if g.used.Load() != 2<<20 {
 			t.Fatalf("%d bytes charged after the work", g.used.Load())
+		}
+		heap.Store(90 << 20) // above the high-water mark of 80 MiB
+		g.Sample()
+		if _, ok := workmem.ChargeNow(ctx, 1); ok || len(reasons) != 2 || reasons[1] != ShedHeap {
+			t.Fatalf("a charge at a closed heap gate: taken %v, shed reasons %v", ok, reasons)
 		}
 	})
 
