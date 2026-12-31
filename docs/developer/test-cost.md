@@ -11624,3 +11624,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/auth/clilogin`, `internal/bastion/guard`, `internal/docssearch` | one row of an invalid address each | none measurable | literals | none measurable |
 
 With 25 formats the same: nothing here knows a format.
+
+## 689. What the end of a refused command-line login adds (SRF-LOGINSTAMP-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `test/integration/login` | one more reading in the case "a wrong verifier spends the code" of `TestR_AUTH_036_TerraformLoginWithAStandardClient`: a transaction that began before the refusal | 0.04 s for the case | one row | none measurable |
+
+With 25 formats the same: a login knows no format.

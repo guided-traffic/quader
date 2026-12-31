@@ -8564,7 +8564,9 @@ the user was enabled again.
 locked or written: a poll locks the login's row first and the person's second, so the two do not deadlock, and a poll that came first
 has minted a token the revocation then finds. A SCIM update that renames and deactivates a user at once has written the person's row
 before; a deadlock there is repeated by the database layer (R-ARCH-019). It sets `expires_at` to the row's `created_at` and not to `now()`: `now()` is the start of a
-transaction, and a poll that began before the withdrawal would still read a later expiry and mint. What it does not reach is
+transaction, and a poll that began before the withdrawal would still read a later expiry and mint. A refused exchange
+([Q-AUTH-689](#q-auth-689--a-terraform-logins-code-is-256-random-bits-in-place-of-the-poll-secret-and-a-wrong-exchange-spends-it)) ends
+its login the same way. What it does not reach is
 [H-4981](../security/command-line-login.md#h-4981--an-approval-given-while-the-approvers-credentials-are-withdrawn-still-mints-its-token).
 **Applied in the spec:** R-AUTH-010, R-AUTH-015, R-AUTH-016, R-AUTH-029, R-AUTH-034, R-AUTH-036.
 

@@ -442,10 +442,11 @@ func (q *Queries) CLILoginDevicePoll(ctx context.Context, pollSecretSha256 []byt
 }
 
 const cLILoginEnd = `-- name: CLILoginEnd :exec
-UPDATE cli_login SET expires_at = now() WHERE id = $1::text::uuid
+UPDATE cli_login SET expires_at = created_at WHERE id = $1::text::uuid
 `
 
 // A refused exchange of a known code ends its login (Q-AUTH-689): the code is spent, the record is gone, and session-cleanup deletes the row.
+// The expiry goes back to the start of the login for the reason at CLILoginWithdraw.
 func (q *Queries) CLILoginEnd(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, cLILoginEnd, id)
 	return err

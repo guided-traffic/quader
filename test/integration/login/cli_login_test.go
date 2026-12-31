@@ -4,6 +4,7 @@ package login
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -616,8 +617,24 @@ func TestR_AUTH_036_TerraformLoginWithAStandardClient(t *testing.T) {
 		e := e.at(t)
 		v := oauth2.GenerateVerifier()
 		code := approve(start(v, "s2"), "s2")
-		if _, err := conf.Exchange(ctx, code, oauth2.VerifierOption(oauth2.GenerateVerifier())); !invalidGrant(err) {
-			t.Fatalf("a wrong verifier: %v", err)
+		db, err := postgres.Open(ctx, e.st.DatabaseConfig(), "it-refusal", meta.RoleWeb, testenv.Quiet())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		if err := db.InTx(ctx, func(tx meta.Tx) error {
+			// The transaction's now(), against which an exchange reads the expiry, is older than the refusal.
+			if _, err := conf.Exchange(ctx, code, oauth2.VerifierOption(oauth2.GenerateVerifier())); !invalidGrant(err) {
+				t.Errorf("a wrong verifier: %v", err)
+			}
+			hash := sha256.Sum256([]byte(code))
+			rows, err := principal.Queries(tx).CLILoginLockByCode(ctx, hash[:])
+			if err == nil && (len(rows) != 1 || !rows[0].Expired) {
+				t.Errorf("a transaction that began before the refusal reads %+v, want the login ended", rows)
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
 		}
 		if _, err := conf.Exchange(ctx, code, oauth2.VerifierOption(v)); !invalidGrant(err) {
 			t.Fatalf("the right verifier after a wrong one: %v", err)
