@@ -651,7 +651,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
     this.creating.set(true);
     try {
       // A remote of an upstream whose provider attaches terms asks for them first (R-REPO-062), a virtual repository whose local
-      // members would replace what its remote members serve asks for the names (R-REPO-048, Q-REPO-502); a confirmed create is a
+      // members answer before what its remote members serve asks for the names (R-REPO-048, Q-REPO-502); a confirmed create is a
       // request of its own, with a key of its own, since the refusal is stored under the first key.
       const created = await this.terms.run((accepted) =>
         this.shadowing.run((confirm) =>

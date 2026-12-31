@@ -71,18 +71,28 @@ export abstract class UpstreamApi {
   abstract setVisibility(key: string, level: UpstreamVisibilityLevel): Promise<LoadedUpstreamRepository>;
   /** `POST …/set-visibility`: the level of every preset repository that is not retired. */
   abstract setAllVisibility(level: UpstreamVisibilityLevel, idempotencyKey: string): Promise<UpstreamRepositoryBulkResult>;
-  /** `PUT …/{key}/address` with `If-Match`; `termsAccepted` as for `setState`, for an address that moves a switched-on registry. */
+  /**
+   * `PUT …/{key}/address` with `If-Match`; `confirmShadowing` and `termsAccepted` as for `setState`, for an address that moves a
+   * switched-on registry.
+   */
   abstract setAddress(
     key: string,
     address: UpstreamRepositoryAddress,
     etag: string,
+    confirmShadowing?: string | null,
     termsAccepted?: string | null,
   ): Promise<LoadedUpstreamRepository>;
   /**
-   * `DELETE …/{key}/address` with `If-Match`; `removeAccount` where the product's hosts differ from the override's; `termsAccepted` as
-   * for `setState`.
+   * `DELETE …/{key}/address` with `If-Match`; `removeAccount` where the product's hosts differ from the override's; `confirmShadowing`
+   * and `termsAccepted` as for `setState`.
    */
-  abstract resetAddress(key: string, etag: string, removeAccount?: boolean, termsAccepted?: string | null): Promise<LoadedUpstreamRepository>;
+  abstract resetAddress(
+    key: string,
+    etag: string,
+    removeAccount?: boolean,
+    confirmShadowing?: string | null,
+    termsAccepted?: string | null,
+  ): Promise<LoadedUpstreamRepository>;
   /** `PUT …/{key}/account` with `If-Match`. */
   abstract setAccount(key: string, account: UpstreamRepositoryAccount, etag: string): Promise<LoadedUpstreamRepository>;
   /** `DELETE …/{key}/account` with `If-Match`. */
@@ -177,9 +187,10 @@ export class HttpUpstreamApi extends UpstreamApi {
     key: string,
     address: UpstreamRepositoryAddress,
     etag: string,
+    confirmShadowing: string | null = null,
     termsAccepted: string | null = null,
   ): Promise<LoadedUpstreamRepository> {
-    const r = await this.client.put<UpstreamRepository>(`${item(key)}/address`, address, etag, confirmations(null, termsAccepted));
+    const r = await this.client.put<UpstreamRepository>(`${item(key)}/address`, address, etag, confirmations(confirmShadowing, termsAccepted));
     return loaded(r);
   }
 
@@ -187,9 +198,10 @@ export class HttpUpstreamApi extends UpstreamApi {
     key: string,
     etag: string,
     removeAccount = false,
+    confirmShadowing: string | null = null,
     termsAccepted: string | null = null,
   ): Promise<LoadedUpstreamRepository> {
-    const params = { ...(removeAccount ? { removeAccount: true } : {}), ...(termsAccepted ? { termsAccepted } : {}) };
+    const params = { ...(removeAccount ? { removeAccount: true } : {}), ...confirmations(confirmShadowing, termsAccepted) };
     const r = await this.client.delete<UpstreamRepository>(`${item(key)}/address`, {
       etag,
       params: Object.keys(params).length > 0 ? params : undefined,

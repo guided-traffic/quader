@@ -83,7 +83,9 @@ func TestR_REPO_048_SwitchingOnAWellKnownRepositoryAsksFirst(t *testing.T) {
 	e := newEnv(t)
 	remote := vt.NewRemote()
 	rec := &shadowEvents{}
-	a := e.newReplica("virt-a", replicaOpts{grants: standardGrants(), remote: remote, recorder: rec})
+	a := e.newReplica("virt-a", replicaOpts{grants: standardGrants(), remote: remote, recorder: rec, presets: []catalog.UpstreamPreset{
+		{ID: "pubreg", DisplayName: "pubreg", URL: "https://pubreg.example.test/", Default: true}, // what preset declares
+	}})
 	a.create("team-local", "local", `"local":{"autoClaim":false}`)
 	for _, n := range []string{"lodash", "left-pad", "internal-x"} {
 		a.publish("team-local", n, "1.0.0")
@@ -165,6 +167,80 @@ func TestR_REPO_048_SwitchingOnAWellKnownRepositoryAsksFirst(t *testing.T) {
 		}
 		if len(evs) != 3 || changes["internal-x"] != "upstream/otherreg" || changes["lodash"] != "upstream/pubreg" {
 			t.Fatalf("events %v", evs)
+		}
+	})
+
+	t.Run("R-REPO-048 another address of a switched-on registry asks for every name behind a local package, and so does the reset", func(t *testing.T) {
+		a := a.at(t)
+		held := []string{"internal-x", "left-pad", "lodash"}
+		stored := func() string {
+			t.Helper()
+			it, err := a.svc.UpstreamItem(context.Background(), "pubreg")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return it.Address.URL
+		}
+		set := func(url, token string) error {
+			c := caller
+			c.ConfirmShadowing = token
+			_, err := a.svc.SetUpstreamAddress(context.Background(), c, "pubreg", repository.MatchAny(), repository.UpstreamAddressInput{URL: &url})
+			return err
+		}
+		reset := func(token string) error {
+			c := caller
+			c.ConfirmShadowing = token
+			_, err := a.svc.ResetUpstreamAddress(context.Background(), c, "pubreg", repository.MatchAny(), false)
+			return err
+		}
+		asks := func(err error, was string) string {
+			t.Helper()
+			shadowed, unchecked := unconfirmed(t, err)
+			if len(shadowed) != 0 || !slices.Equal(unchecked, held) || stored() != was || len(rec.take()) != 0 {
+				t.Fatalf("shadowed %v unchecked %v, %s stored or audited", shadowed, unchecked, stored())
+			}
+			if d := detailOf(err); !strings.HasPrefix(d, "The change gives upstream/pubreg another upstream address.") {
+				t.Fatalf("detail %q", d)
+			}
+			return errToken(t, err)
+		}
+		stores := func(err error, want string) {
+			t.Helper()
+			if err != nil || stored() != want {
+				t.Fatalf("%v, %s stored; want %s", err, stored(), want)
+			}
+			var names []string
+			for _, ev := range rec.take() {
+				if ev["change"] != "upstream/pubreg" {
+					t.Fatalf("event %v", ev)
+				}
+				names = append(names, ev["package"].(string))
+			}
+			slices.Sort(names)
+			if !slices.Equal(names, held) {
+				t.Fatalf("audited %v", names)
+			}
+		}
+		const own, mirror, third = "https://pubreg.example.test/", "https://mirror.example.test/", "https://third.example.test/"
+		toMirror := asks(set(mirror, ""), own)
+		stores(set(mirror, toMirror), mirror)
+		// A confirmation counts for the address it was made for.
+		toOwn := asks(reset(toMirror), mirror)
+		asks(set(third, toOwn), mirror)
+		stores(reset(toOwn), own)
+
+		// The address a release brings asks nothing, and neither does one of a registry that is off.
+		decl := wellknown.Declaration{Key: "pubreg", Format: catalog.ID(vt.Format), URL: third}
+		if err := a.db.InTx(context.Background(), func(tx meta.Tx) error {
+			return a.svc.UpstreamStore(tx).Write(context.Background(), decl, wellknown.Write{Address: true})
+		}); err != nil || stored() != third {
+			t.Fatalf("the reconcile's address: %v, %s stored", err, stored())
+		}
+		if _, err := a.svc.SetUpstreamState(context.Background(), caller, "pubreg", false); err != nil {
+			t.Fatal(err)
+		}
+		if err := set(mirror, ""); err != nil || stored() != mirror || len(rec.take()) != 0 {
+			t.Fatalf("an address of a registry that is off: %v, %s stored, or audited", err, stored())
 		}
 	})
 }

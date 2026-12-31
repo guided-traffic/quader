@@ -327,8 +327,7 @@ Subject: the names that the virtual repositories listing it resolve.
   gets the public package of that name: the dependency-confusion case of R-REPO-023, opened by someone outside the team. The first
   publishes made while it was off were not checked against it (the shadowing check skips a placeholder), so a public package of a name
   a team published in that time is shadowed without the check's `manage` decision; the switch itself asks for those names
-  first (Q-REPO-502), and the auto claim keeps them local; a new address of a switched-on well-known repository, set under
-  **Upstream registries**, asks nothing.
+  first (Q-REPO-502), as does a new address set for it while it is on (Q-REPO-8380), and the auto claim keeps them local.
 - **What protects**: the auto claim of every first publish (on by default), manual claims and pin rules, which hold for the member before
   and after the switch; the warning `dependency_confusion_unprotected` counts a placeholder as a remote member when the list is saved.
 - What makes it real: a virtual repository with `local.autoClaim: false` or without claims for names it means to publish later.

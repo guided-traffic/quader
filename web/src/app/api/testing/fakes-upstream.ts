@@ -220,10 +220,10 @@ export class FakeUpstreamApi extends UpstreamApi {
     termsAccepted?: string | null;
   }[] = [];
   /**
-   * The names a switch on would let local packages replace in the virtual repositories that list the registry: set, switching on
-   * answers `409 shadowing_unconfirmed` with them until the request carries `confirmation` (R-REPO-048, Q-REPO-502).
+   * The names local packages share with the registry in the virtual repositories that list it: set, switching it on and another address
+   * of it answer `409 shadowing_unconfirmed` with them until the request carries `confirmation` (R-REPO-048, Q-REPO-502).
    */
-  shadowing: { shadowed: readonly string[]; unchecked: readonly string[]; confirmation: string } | null = null;
+  shadowing: { shadowed: readonly string[]; unchecked: readonly string[]; uncheckedUnsaved?: number; confirmation: string } | null = null;
   testResult: ConnectionTestResult = REACHED;
   /** The installation's registry presets (R-REPO-076) and their version, the `ETag`. */
   presets: RegistryPreset[] = [];
@@ -343,8 +343,13 @@ export class FakeUpstreamApi extends UpstreamApi {
     return { items: changed.map((r) => this.loaded(r).value), bulkId: '0d1f7b52-74c4-4c8e-8a8d-3e0f1e9f5b21' };
   }
 
-  override async setAddress(key: string, address: UpstreamRepositoryAddress, etag: string): Promise<LoadedUpstreamRepository> {
-    this.calls.push({ op: 'address', key, body: structuredClone(address), etag });
+  override async setAddress(
+    key: string,
+    address: UpstreamRepositoryAddress,
+    etag: string,
+    confirmShadowing: string | null = null,
+  ): Promise<LoadedUpstreamRepository> {
+    this.calls.push({ op: 'address', key, body: structuredClone(address), etag, ...(confirmShadowing ? { confirmShadowing } : {}) });
     this.fail();
     const r = this.find(key);
     const url = address.url ?? r.address.product.url;
@@ -369,6 +374,7 @@ export class FakeUpstreamApi extends UpstreamApi {
         'rid-422',
       );
     }
+    if (url !== r.address.url) this.askShadowing(confirmShadowing);
     const pace = address.maxUpstreamRequestsPerMinute === undefined ? r.address.product.maxUpstreamRequestsPerMinute : address.maxUpstreamRequestsPerMinute;
     const overridden = url !== r.address.product.url || pace !== r.address.product.maxUpstreamRequestsPerMinute || JSON.stringify(extraHosts) !== JSON.stringify(r.address.product.extraHosts);
     const account =
@@ -385,11 +391,20 @@ export class FakeUpstreamApi extends UpstreamApi {
     });
   }
 
-  override async resetAddress(key: string, etag: string, removeAccount = false): Promise<LoadedUpstreamRepository> {
-    this.calls.push({ op: 'reset-address', key, etag, removeAccount });
+  override async resetAddress(
+    key: string,
+    etag: string,
+    removeAccount = false,
+    confirmShadowing: string | null = null,
+  ): Promise<LoadedUpstreamRepository> {
+    this.calls.push({ op: 'reset-address', key, etag, removeAccount, ...(confirmShadowing ? { confirmShadowing } : {}) });
     this.fail();
     const r = this.find(key);
     const p = r.address.product;
+    if (p.url !== r.address.url && r.account.authMode !== 'none' && !removeAccount) {
+      throw new ApiError(422, { code: 'secret_value_required', detail: 'The account goes to the old host only.', requestId: 'rid-422' }, 'rid-422');
+    }
+    if (p.url !== r.address.url) this.askShadowing(confirmShadowing);
     return this.store({
       ...r,
       address: { ...p, overridden: false, product: p },
@@ -488,9 +503,10 @@ export class FakeUpstreamApi extends UpstreamApi {
       409,
       {
         code: 'shadowing_unconfirmed',
-        detail: 'The change would let a virtual repository serve those names from another member than today.',
+        detail: 'The change would let other members of a virtual repository answer for those names.',
         shadowed: s.shadowed,
         unchecked: s.unchecked,
+        ...(s.uncheckedUnsaved ? { uncheckedUnsaved: s.uncheckedUnsaved } : {}),
         confirmation: s.confirmation,
       },
       null,

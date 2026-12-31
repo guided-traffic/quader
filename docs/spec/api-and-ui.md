@@ -11882,7 +11882,8 @@ Priority: **MVP** · Covers: quader-only
      line "Quader's address is https://registry-1.docker.io/." with **Reset to Quader's address**. **Save address** sends
      `setUpstreamRepositoryAddress` with `If-Match`. When the hosts that receive the account change and an account is stored, the save
      asks "The account goes to registry-1.docker.io only. Enter it again for the new address, or remove it." with the account fields
-     and **Remove account**, and sends both in one request. For `scanner-trivy` a muted line under **Upstream URL** says "The registry
+     and **Remove account**, and sends both in one request. **Save address** and **Reset to Quader's address** ask through the dialog of
+     R-REPO-048 where the server refuses with `shadowing_unconfirmed`. For `scanner-trivy` a muted line under **Upstream URL** says "The registry
      must serve the image aquasec/trivy-db. For a registry that names it otherwise, see the image scanning's database setting." with a
      link to the manual's page of that setting ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-044 says what to change). For a
      registry whose item has `asksContact` the line there says "Packagist asks every client for a contact address. Quader sends the one set

@@ -41,7 +41,7 @@ describe('dialogs of the upstream registries in a browser (R-UI-187, R-UI-188, R
     });
   });
 
-  it('Switching on a registry whose names local packages would replace: every name of both kinds, long names (R-REPO-048)', async () => {
+  it('Switching on a registry that serves names of local packages: every name of both kinds, long names (R-REPO-048)', async () => {
     await expectState('upstream-switch-on-shadowing', async () => {
       const get = await app();
       const api = get(UpstreamApi) as FakeUpstreamApi;
@@ -57,7 +57,24 @@ describe('dialogs of the upstream registries in a browser (R-UI-187, R-UI-188, R
     });
   });
 
-  it('Switch all on whose names local packages would replace: the registries, one name (R-REPO-048)', async () => {
+  it("Another address of a registry that virtual repositories list beside local packages: the names not asked about, long names (R-REPO-048)", async () => {
+    // The call site: Save address of the registry's page, through ShadowingConfirm (width 36rem).
+    await expectState('upstream-address-shadowing', () =>
+      openDialog(ShadowingDialog, {
+        width: '36rem',
+        data: {
+          shadowed: [],
+          unchecked: ['@platform-engineering-frankfurt/internal-build-tooling-for-the-deployment-pipeline', 'billing-api', 'customer-portal', 'left-pad'],
+          uncheckedUnsaved: 4,
+          confirmation: 'a'.repeat(64),
+          action: 'save',
+          registry: 'npm public registry',
+        },
+      }),
+    );
+  });
+
+  it('Switch all on beside local packages of the same names: the registries, one name (R-REPO-048)', async () => {
     // The call site: UpstreamActions.switchAllOn, after its own question, through ShadowingConfirm (width 36rem).
     await expectState('upstream-switch-all-on-shadowing', () =>
       openDialog(ShadowingDialog, {

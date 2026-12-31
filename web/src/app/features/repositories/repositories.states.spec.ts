@@ -404,6 +404,20 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
     );
   });
 
+  it('Claims saved that let other members answer for the names they kept: both lists (R-REPO-048)', async () => {
+    await expectState('shadowing-dialog-claims', () =>
+      openDialog(ShadowingDialog, {
+        width: '36rem',
+        data: {
+          shadowed: Array.from({ length: 12 }, (_, i) => `@platform-engineering/kubernetes-infrastructure-operators-${i}`),
+          unchecked: ['@platform-engineering/release-tooling'],
+          confirmation: 'd'.repeat(64),
+          action: 'claims',
+        },
+      }),
+    );
+  });
+
   it('A configuration change that shadows, asked again after its names changed: one list (R-REPO-048)', async () => {
     await expectState('shadowing-dialog-changed', () =>
       openDialog(ShadowingDialog, {

@@ -8572,7 +8572,9 @@ export interface paths {
          *     body carries `account` with a new value, or `null` to remove it; a `password` of `{"set": true}` is the stored one and is
          *     refused as well (Q-REPO-741). While the configuration declares the account (`repositories.upstream_accounts`, R-REPO-077), a
          *     body with `account` and an address that moves the hosts receiving it answer `409 managed_by_config`: only the configuration
-         *     decides where its account goes (Q-REPO-486). Raises `config_version`, records
+         *     decides where its account goes (Q-REPO-486). Another `url` of a repository that is on and that virtual repositories list beside
+         *     local members answers `409 shadowing_unconfirmed` with the names of their packages, nothing stored, until their confirmation is
+         *     sent in `confirmShadowing` (R-REPO-048, Q-REPO-8380). Raises `config_version`, records
          *     `repository.updated` (secrets as fingerprints) and invalidates the repository's metadata and negative entries (R-REPO-011).
          */
         put: operations["setUpstreamRepositoryAddress"];
@@ -8583,7 +8585,8 @@ export interface paths {
          *     (R-REPO-069). When the product's hosts that receive a credential differ from the override's while an account is stored, the
          *     reset answers `422 secret_value_required` unless it carries `removeAccount=true`, which removes the account in the same
          *     write. While the configuration declares the account (R-REPO-077), `removeAccount=true` and a reset that moves its hosts answer
-         *     `409 managed_by_config`. Raises `config_version` and records `repository.updated`; a reset of an address that is the product's
+         *     `409 managed_by_config`. It asks for the names behind local packages as another address does (`409 shadowing_unconfirmed`,
+         *     R-REPO-048). Raises `config_version` and records `repository.updated`; a reset of an address that is the product's
          *     changes nothing and records nothing.
          */
         delete: operations["resetUpstreamRepositoryAddress"];
@@ -33364,8 +33367,8 @@ export interface components {
          */
         TermsAccepted: string;
         /**
-         * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-         *     claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+         * @description Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+         *     or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
          *     to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
          *     extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
          *     member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
@@ -43080,8 +43083,8 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-                 *     claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+                 * @description Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+                 *     or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
                  *     to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
                  *     extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
                  *     member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
@@ -43544,8 +43547,8 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-                 *     claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+                 * @description Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+                 *     or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
                  *     to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
                  *     extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
                  *     member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
@@ -43617,8 +43620,8 @@ export interface operations {
             query?: {
                 detach?: boolean;
                 /**
-                 * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-                 *     claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+                 * @description Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+                 *     or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
                  *     to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
                  *     extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
                  *     member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
@@ -43687,8 +43690,8 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-                 *     claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+                 * @description Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+                 *     or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
                  *     to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
                  *     extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
                  *     member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
@@ -51098,8 +51101,8 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-                 *     claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+                 * @description Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+                 *     or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
                  *     to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
                  *     extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
                  *     member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
@@ -51171,8 +51174,8 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-                 *     claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+                 * @description Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+                 *     or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
                  *     to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
                  *     extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
                  *     member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
@@ -51364,6 +51367,22 @@ export interface operations {
         parameters: {
             query?: {
                 /**
+                 * @description Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+                 *     or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+                 *     to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
+                 *     extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
+                 *     member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
+                 *     its upstream settings or writes a credential value for it, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
+                 *     covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
+                 *     (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
+                 *     (`repository.remote_package_shadowed`); for a name not listed before, the answer is `409` again with the names and a
+                 *     `confirmation` that covers them too. Where packages came or went beside the change, and over very many names, it covers exactly
+                 *     the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
+                 *     local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
+                 *     nothing ignores it.
+                 */
+                confirmShadowing?: components["parameters"]["ConfirmShadowing"];
+                /**
                  * @description Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
                  *     of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
                  *     preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
@@ -51426,6 +51445,22 @@ export interface operations {
     resetUpstreamRepositoryAddress: {
         parameters: {
             query?: {
+                /**
+                 * @description Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+                 *     or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+                 *     to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
+                 *     extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
+                 *     member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
+                 *     its upstream settings or writes a credential value for it, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
+                 *     covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
+                 *     (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
+                 *     (`repository.remote_package_shadowed`); for a name not listed before, the answer is `409` again with the names and a
+                 *     `confirmation` that covers them too. Where packages came or went beside the change, and over very many names, it covers exactly
+                 *     the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
+                 *     local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
+                 *     nothing ignores it.
+                 */
+                confirmShadowing?: components["parameters"]["ConfirmShadowing"];
                 /**
                  * @description Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
                  *     of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
@@ -51686,8 +51721,8 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-                 *     claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+                 * @description Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+                 *     or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
                  *     to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
                  *     extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
                  *     member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes

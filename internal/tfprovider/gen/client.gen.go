@@ -4666,8 +4666,8 @@ type PatchProjectPermissionPolicyParams struct {
 
 // CreateProjectRepositoryParams defines parameters for CreateProjectRepository.
 type CreateProjectRepositoryParams struct {
-	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// ConfirmShadowing Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
 	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
@@ -4698,8 +4698,8 @@ type CreateProjectRepositoryParams struct {
 type DeleteRepositoryParams struct {
 	Detach *bool `form:"detach,omitempty" json:"detach,omitempty"`
 
-	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// ConfirmShadowing Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
 	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
@@ -4732,8 +4732,8 @@ type UpdateRepositoryApplicationMergePatchPlusJSONBody map[string]interface{}
 
 // UpdateRepositoryParams defines parameters for UpdateRepository.
 type UpdateRepositoryParams struct {
-	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// ConfirmShadowing Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
 	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes

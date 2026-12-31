@@ -625,7 +625,9 @@ A change that shadows answers 409 `shadowing_unconfirmed` with every name, unles
 `confirmShadowing` ([shadow_confirmation.go](../../internal/repository/shadow_confirmation.go), Q-REPO-53370) compares the value with
 the run's lists and makes the next one, which carries on what the sent one covered. Both hashes of the value hold each
 name with the pairs it stands for (`shadowedPairs`): the virtual repository, the local member, and the remote member with its address or the
-claiming repository, so a value confirms each name in front of those alone. The same check runs around two writes that are no configuration
+claiming repository, so a value confirms each name in front of those alone. `SetUpstreamAddress` and `ResetUpstreamAddress` of a
+well-known registry run under `WithShadowing` for another address too; the reconcile's address (`ReasonCatalog`) has no baseline. The
+same check runs around two writes that are no configuration
 update: `shadowSwitchOn` of [upstream_ops.go](../../internal/repository/upstream_ops.go) (the switch-on of well-known repositories,
 one `shadowScope` over all a **Switch all on** changes) and `claimsBaseline` of [claims.go](../../internal/repository/claims.go) (a
 claim removed or narrowed: the claim index before the write in `shadowBase.claims`, the names its patterns cover, and for a `global`

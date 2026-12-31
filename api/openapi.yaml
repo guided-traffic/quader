@@ -22412,7 +22412,9 @@ paths:
         body carries `account` with a new value, or `null` to remove it; a `password` of `{"set": true}` is the stored one and is
         refused as well (Q-REPO-741). While the configuration declares the account (`repositories.upstream_accounts`, R-REPO-077), a
         body with `account` and an address that moves the hosts receiving it answer `409 managed_by_config`: only the configuration
-        decides where its account goes (Q-REPO-486). Raises `config_version`, records
+        decides where its account goes (Q-REPO-486). Another `url` of a repository that is on and that virtual repositories list beside
+        local members answers `409 shadowing_unconfirmed` with the names of their packages, nothing stored, until their confirmation is
+        sent in `confirmShadowing` (R-REPO-048, Q-REPO-8380). Raises `config_version`, records
         `repository.updated` (secrets as fingerprints) and invalidates the repository's metadata and negative entries (R-REPO-011).
       x-quader-recent-auth: true
       x-quader-ci: provisioning
@@ -22421,6 +22423,7 @@ paths:
       x-quader-if-match: required
       parameters:
         - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/ConfirmShadowing"
         - $ref: "#/components/parameters/TermsAccepted"
       requestBody:
         required: true
@@ -22476,7 +22479,8 @@ paths:
         (R-REPO-069). When the product's hosts that receive a credential differ from the override's while an account is stored, the
         reset answers `422 secret_value_required` unless it carries `removeAccount=true`, which removes the account in the same
         write. While the configuration declares the account (R-REPO-077), `removeAccount=true` and a reset that moves its hosts answer
-        `409 managed_by_config`. Raises `config_version` and records `repository.updated`; a reset of an address that is the product's
+        `409 managed_by_config`. It asks for the names behind local packages as another address does (`409 shadowing_unconfirmed`,
+        R-REPO-048). Raises `config_version` and records `repository.updated`; a reset of an address that is the product's
         changes nothing and records nothing.
       x-quader-recent-auth: true
       x-quader-ci: provisioning
@@ -22485,6 +22489,7 @@ paths:
       x-quader-if-match: required
       parameters:
         - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/ConfirmShadowing"
         - $ref: "#/components/parameters/TermsAccepted"
         - name: removeAccount
           in: query
@@ -35997,8 +36002,8 @@ components:
       in: query
       required: false
       description: |
-        Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-        claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+        Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+        or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
         to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
         extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
         member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes

@@ -186,6 +186,23 @@ describe('The section Names of a repository (R-UI-087)', () => {
     expect(r.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
   });
 
+  it("R-REPO-048 saved claims that leave names to other members ask in those words and are saved with the names' confirmation", async () => {
+    const confirmation = 'c'.repeat(64);
+    const r = await openNames({ claims: [claim({ pattern: '@old/*' }), claim({ pattern: '@b/*' })] });
+    r.claims.failure = new ApiError(409, { code: 'shadowing_unconfirmed', detail: 'The change would let…', shadowed: ['@old/ui'], unchecked: [], confirmation }, null);
+    r.section.querySelectorAll<HTMLButtonElement>('.row-tools button')[0]!.click();
+    await settle(r.fixture);
+    saveButton(r.section).click();
+    await settle(r.fixture);
+    const asked = document.querySelector<HTMLElement>('quader-shadowing-dialog')!;
+    expect(text(asked.querySelector('h2')!)).toBe('Let other members answer for these names?');
+    expect(text(asked)).toContain('After saving, the other members of the virtual repositories answer for these names');
+    asked.querySelector<HTMLButtonElement>('[data-testid="shadowing-confirm"]')!.click();
+    await settle(r.fixture);
+    expect(r.claims.writes.map((w) => w.confirmShadowing)).toEqual([null, confirmation]);
+    expect(r.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+  });
+
   it('R-UI-087 an empty pattern is refused in the screen before any call', async () => {
     const r = await openNames();
     expect(text(r.section.querySelector('[data-testid="names-none"]')!)).toBe('No name or prefix is claimed by hand yet.');

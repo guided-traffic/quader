@@ -14,6 +14,7 @@ import { describeProblem } from '../../core/http/problem-messages';
 import { RepositoriesApi, Repository, isConsumerView, repoRef } from '../../api/repositories-api';
 import { ConnectionTestRun, NO_RUN, finishedRun } from '../../api/connection-test';
 import {
+  LoadedUpstreamRepository,
   UpstreamApi,
   UpstreamRepository,
   UpstreamRepositoryAccount,
@@ -48,6 +49,7 @@ import { ValueList, ValueText, ValueTextView, aroundValue, valueText } from '../
 import { AuthMode, HostRow, authOptions, credentialHostsOf, hostOf, sameHosts } from './upstream-account';
 import { UpstreamActions } from './upstream-actions';
 import { ProviderTermsNote } from '../repositories/upstream/provider-terms';
+import { ShadowingConfirm } from '../repositories/shadowing-dialog';
 import { TermsConfirm } from '../repositories/terms-dialog';
 import { UpstreamStatus } from './upstream-status';
 import { formatSize } from '../packages/format-size';
@@ -161,6 +163,7 @@ export class UpstreamRegistry {
   private readonly repositories = inject(RepositoriesApi);
   private readonly actions = inject(UpstreamActions);
   private readonly terms = inject(TermsConfirm);
+  private readonly shadowing = inject(ShadowingConfirm);
   private readonly session = inject(SessionStore);
   private readonly notifier = inject(Notifier);
   private readonly confirm = inject(Confirm);
@@ -758,8 +761,9 @@ export class UpstreamRegistry {
     this.busy.set('address');
     this.addressError.set(null);
     try {
-      // An address on the host of a provider whose terms the registry did not use asks for them (R-REPO-062).
-      const saved = await this.terms.run((accepted) => this.api.setAddress(r.key, body, this.etag, accepted));
+      // An address on the host of a provider whose terms the registry did not use asks for them (R-REPO-062);
+      // another address of a registry virtual repositories list beside local packages asks for their names (R-REPO-048).
+      const saved = await this.asked(r, (confirm, accepted) => this.api.setAddress(r.key, body, this.etag, confirm, accepted));
       if (!saved) return;
       this.take(saved);
       this.addressMarks.clear();
@@ -778,7 +782,7 @@ export class UpstreamRegistry {
     this.busy.set('reset');
     this.addressError.set(null);
     try {
-      const saved = await this.terms.run((accepted) => this.api.resetAddress(r.key, this.etag, false, accepted));
+      const saved = await this.asked(r, (confirm, accepted) => this.api.resetAddress(r.key, this.etag, false, confirm, accepted));
       if (!saved) return;
       this.take(saved);
       this.notifier.status($localize`:@@wellknown.address.reset-done:The address is Quader's again.`);
@@ -799,7 +803,7 @@ export class UpstreamRegistry {
       });
       if (!answer) return;
       try {
-        const saved = await this.terms.run((accepted) => this.api.resetAddress(r.key, this.etag, true, accepted));
+        const saved = await this.asked(r, (confirm, accepted) => this.api.resetAddress(r.key, this.etag, true, confirm, accepted));
         if (!saved) return;
         this.take(saved);
         this.notifier.status($localize`:@@wellknown.address.reset-done:The address is Quader's again.`);
@@ -809,6 +813,14 @@ export class UpstreamRegistry {
     } finally {
       this.busy.set(null);
     }
+  }
+
+  /** A write of the registry's address, through the questions of its provider's terms and of the names behind local packages. */
+  private asked(
+    r: UpstreamRepository,
+    write: (confirmShadowing: string | null, termsAccepted: string | null) => Promise<LoadedUpstreamRepository>,
+  ): Promise<LoadedUpstreamRepository | null> {
+    return this.terms.run((accepted) => this.shadowing.run((confirm) => write(confirm, accepted), 'save', r.displayName));
   }
 
   private async askAccount(hosts: readonly string[]): Promise<AccountAgainAnswer | undefined> {

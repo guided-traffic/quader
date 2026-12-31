@@ -32,6 +32,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formathost"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -237,6 +238,8 @@ type replicaOpts struct {
 	poll   time.Duration
 	// recorder takes the audit events of the repository service; nil records none.
 	recorder audit.Recorder
+	// presets are the well-known registries the catalog declares for the test format.
+	presets []catalog.UpstreamPreset
 }
 
 func (e *env) newReplica(name string, o replicaOpts) *replica {
@@ -274,7 +277,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	if err := r.changes.Start(ctx); err != nil {
 		t.Fatalf("changes.Start: %v", err)
 	}
-	cat := vt.Catalog()
+	cat := vt.Catalog(o.presets...)
 	if r.reader, err = repository.NewReader(repository.ReaderOptions{
 		Runner: r.runner, Catalog: cat, Caches: r.caches, Poller: r.changes,
 		SafetyTTL: 5 * time.Minute, UnknownKeys: 10000, LookupWait: 5 * time.Second, Log: quiet,

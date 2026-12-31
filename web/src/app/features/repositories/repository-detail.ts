@@ -1236,8 +1236,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
   }
 
   private async send(section: SettingsSection, patch: JsonObject, etag: string): Promise<void> {
-    // An upstream whose provider attaches terms asks for them first (R-REPO-062); a change that lets local packages replace what serves
-    // them in a virtual repository asks for the names (R-REPO-048, Q-REPO-502).
+    // An upstream whose provider attaches terms asks for them first (R-REPO-062); a change that lets local packages answer
+    // first in a virtual repository asks for the names (R-REPO-048, Q-REPO-502).
     const saved = await this.terms.run((accepted) =>
       this.shadowing.run((confirm) => this.api.patch(this.ref(), patch, etag, confirm, accepted)),
     );
@@ -1764,7 +1764,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
     this.membersSaving.set(true);
     this.membersFailure.set(null);
     try {
-      // Members that let a local package replace what a remote member or a claim serves ask first (R-REPO-048, Q-REPO-502).
+      // Members that let a local package answer before a remote member or a claim ask first (R-REPO-048, Q-REPO-502).
       const saved = await this.shadowing.run((confirm) =>
         this.api.patch(this.ref(), { virtual: { members: [...change.members], deployTarget: change.deployTarget } }, this.etag, confirm),
       );
@@ -1910,8 +1910,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
   }
 
   private async sendDisabled(disabled: boolean, etag: string): Promise<void> {
-    // Switching a remote on asks for its provider's terms (R-REPO-062); switching a member on again can let local packages replace what
-    // serves them in a virtual repository (R-REPO-048, Q-REPO-502).
+    // Switching a remote on asks for its provider's terms (R-REPO-062); switching a member on again can let local packages
+    // answer first in a virtual repository (R-REPO-048, Q-REPO-502).
     const saved = await this.terms.run((accepted) =>
       this.shadowing.run((confirm) => this.api.patch(this.ref(), { disabled }, etag, confirm, accepted)),
     );

@@ -163,6 +163,33 @@ func TestR_REPO_071_R_REPO_072_ATeamResolvesThroughAPlaceholderAndThroughTheMemb
 		}
 	})
 
+	t.Run("R-REPO-048 the address of the switched-on member and its reset ask for the local package's name, and take the confirmation", func(t *testing.T) {
+		e := e.at(t)
+		e.st.Exec(`WITH p AS (INSERT INTO packages (repo_id, name, display_name) VALUES ($1, 'acme-x', 'acme-x') RETURNING id)
+			INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease) SELECT id, '1.0.0', '1.0.0', '\x01'::bytea, false FROM p`,
+			e.id("web", "npm-local"))
+		address := func(method, url, confirmation string) testenv.Answer {
+			t.Helper()
+			var body any
+			if url != "" {
+				body = map[string]any{"url": url}
+			}
+			return e.do(method, "/api/v1/upstream-repositories/npmjs/address?confirmShadowing="+confirmation, e.admin, body, "If-Match", "*")
+		}
+		for _, w := range []struct{ method, url string }{{"PUT", "https://mirror.example.com/"}, {"DELETE", ""}, {"PUT", e.run.URL + "/"}} {
+			refused := address(w.method, w.url, strings.Repeat("0", 64))
+			body := refused.JSON(t)
+			unchecked, _ := body["unchecked"].([]any)
+			token, _ := body["confirmation"].(string)
+			if refused.Status != 409 || refused.Code(t) != "shadowing_unconfirmed" || !slices.Equal(unchecked, []any{"acme-x"}) {
+				t.Fatalf("%s %s: %d %s", w.method, w.url, refused.Status, refused.Body)
+			}
+			if a := address(w.method, w.url, token); a.Status != 200 {
+				t.Fatalf("%s %s with the confirmation: %d %s", w.method, w.url, a.Status, a.Body)
+			}
+		}
+	})
+
 	t.Run("R-AUTHZ-041 rows 1, 3, 5 and 8: CI tokens, with and without a scope that names npm-all, and a service account's token read the internal member by its level, a user flagged external does not", func(t *testing.T) {
 		e := e.at(t)
 		tarball := e.tarball()

@@ -155,7 +155,7 @@ describe('Upstream registries (R-UI-187)', () => {
     expect(text(root)).toContain('Every registry is on.');
   });
 
-  it('R-REPO-048 switching on a registry whose names local packages would replace says the registry answers for every name beside the local packages; Switch on sends their confirmation', async () => {
+  it('R-REPO-048 switching on a registry that serves names of local packages says the registry answers for every name beside the local packages; Switch on sends their confirmation', async () => {
     const confirmation = 'c'.repeat(64);
     const { fixture, root, api } = await render({
       setup: (a) => (a.shadowing = { shadowed: ['@acme/widget', 'lodash'], unchecked: ['flaky'], confirmation }),

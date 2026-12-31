@@ -37977,8 +37977,8 @@ type ListProjectRepositoriesParamsView string
 
 // CreateProjectRepositoryParams defines parameters for CreateProjectRepository.
 type CreateProjectRepositoryParams struct {
-	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// ConfirmShadowing Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
 	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
@@ -38037,8 +38037,8 @@ type QuickSetupRepositoriesParams struct {
 type DeleteRepositoryParams struct {
 	Detach *bool `form:"detach,omitempty" json:"detach,omitempty"`
 
-	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// ConfirmShadowing Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
 	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
@@ -38071,8 +38071,8 @@ type UpdateRepositoryApplicationMergePatchPlusJSONBody map[string]interface{}
 
 // UpdateRepositoryParams defines parameters for UpdateRepository.
 type UpdateRepositoryParams struct {
-	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// ConfirmShadowing Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
 	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
@@ -38100,8 +38100,8 @@ type UpdateRepositoryParams struct {
 
 // ReplaceRepositoryParams defines parameters for ReplaceRepository.
 type ReplaceRepositoryParams struct {
-	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// ConfirmShadowing Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
 	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
@@ -38263,8 +38263,8 @@ type GetRepositoryClaimsParamsInclude string
 
 // PutRepositoryClaimsParams defines parameters for PutRepositoryClaims.
 type PutRepositoryClaimsParams struct {
-	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// ConfirmShadowing Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
 	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
@@ -39855,8 +39855,8 @@ type SetAllUpstreamRepositoriesVisibilityParams struct {
 
 // SwitchOnAllUpstreamRepositoriesParams defines parameters for SwitchOnAllUpstreamRepositories.
 type SwitchOnAllUpstreamRepositoriesParams struct {
-	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// ConfirmShadowing Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
 	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
@@ -39889,6 +39889,21 @@ type SetUpstreamRepositoryAccountParams struct {
 
 // ResetUpstreamRepositoryAddressParams defines parameters for ResetUpstreamRepositoryAddress.
 type ResetUpstreamRepositoryAddressParams struct {
+	// ConfirmShadowing Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
+	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
+	// its upstream settings or writes a credential value for it, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
+	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
+	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
+	// (`repository.remote_package_shadowed`); for a name not listed before, the answer is `409` again with the names and a
+	// `confirmation` that covers them too. Where packages came or went beside the change, and over very many names, it covers exactly
+	// the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
+	// local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
+	// nothing ignores it.
+	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
+
 	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
 	// of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
 	// preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
@@ -39906,6 +39921,21 @@ type ResetUpstreamRepositoryAddressParams struct {
 
 // SetUpstreamRepositoryAddressParams defines parameters for SetUpstreamRepositoryAddress.
 type SetUpstreamRepositoryAddressParams struct {
+	// ConfirmShadowing Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
+	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
+	// its upstream settings or writes a credential value for it, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
+	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
+	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
+	// (`repository.remote_package_shadowed`); for a name not listed before, the answer is `409` again with the names and a
+	// `confirmation` that covers them too. Where packages came or went beside the change, and over very many names, it covers exactly
+	// the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
+	// local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
+	// nothing ignores it.
+	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
+
 	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
 	// of the `terms` a `422 upstream_terms_required` named. A write that leaves a remote switched on at a URL on the host of a
 	// preset with `terms` (a preset's own URL or one typed on its host), where before it was not, needs it: without it the write
@@ -39920,8 +39950,8 @@ type SetUpstreamRepositoryAddressParams struct {
 
 // SetUpstreamRepositoryStateParams defines parameters for SetUpstreamRepositoryState.
 type SetUpstreamRepositoryStateParams struct {
-	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// ConfirmShadowing Confirms that the change lets local packages answer for those names in a virtual repository, before what a remote member serves
+	// or another repository claims, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
 	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
@@ -72420,6 +72450,19 @@ func (siw *ServerInterfaceWrapper) ResetUpstreamRepositoryAddress(w http.Respons
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ResetUpstreamRepositoryAddressParams
 
+	// ------------- Optional query parameter "confirmShadowing" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "confirmShadowing", r.URL.Query(), &params.ConfirmShadowing, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "confirmShadowing"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "confirmShadowing", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "termsAccepted" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "termsAccepted", r.URL.Query(), &params.TermsAccepted, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -72499,6 +72542,19 @@ func (siw *ServerInterfaceWrapper) SetUpstreamRepositoryAddress(w http.ResponseW
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params SetUpstreamRepositoryAddressParams
+
+	// ------------- Optional query parameter "confirmShadowing" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "confirmShadowing", r.URL.Query(), &params.ConfirmShadowing, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "confirmShadowing"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "confirmShadowing", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "termsAccepted" -------------
 

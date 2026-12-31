@@ -108,7 +108,7 @@ export class UpstreamActions {
 
   /**
    * Switches one repository on or off; switching off one that virtual repositories list asks first, and switching on one whose
-   * names local packages would replace there asks after the server's refusal, with those names.
+   * names local packages carry there asks after the server's refusal, with those names.
    */
   async toggle(r: UpstreamRepository, on: boolean): Promise<UpstreamRepository | null> {
     if (!on && r.listedBy > 0) {
@@ -129,7 +129,7 @@ export class UpstreamActions {
       if (answer === null) return null;
     }
     // Switching on a registry whose provider attaches terms asks for them (R-REPO-062); one that virtual repositories list beside local
-    // packages asks which names they replace (R-REPO-048).
+    // packages asks for those names (R-REPO-048).
     const loaded = await this.terms.run((accepted) =>
       this.shadowing.run((confirm) => this.api.setState(r.key, on ? 'on' : 'off', confirm, accepted), 'switch-on', r.displayName),
     );

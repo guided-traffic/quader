@@ -144,6 +144,58 @@ describe("A well-known repository's page (R-UI-188)", () => {
     expect(text(root)).toContain("This is Quader's address.");
   });
 
+  it('R-REPO-048 a new address of a registry asks for the names behind local packages, in the words of a registry; Save sends their confirmation', async () => {
+    const confirmation = 'c'.repeat(64);
+    const { fixture, root, api } = await render('quay', {
+      setup: (a) => (a.shadowing = { shadowed: [], unchecked: ['billing-api', 'mail-relay'], uncheckedUnsaved: 2, confirmation }),
+    });
+    type(urlField(root), 'https://quay-mirror.example.com/');
+    await settle(fixture);
+    button(root, 'Save address').click();
+    await settle(fixture);
+    const asked = overlay().querySelector<HTMLElement>('quader-shadowing-dialog')!;
+    expect(text(asked.querySelector('h2')!)).toBe('Let local packages answer first for these names?');
+    expect(text(asked)).toContain('cancel, switch the registry off, save the address, then switch it on.');
+    buttonByText(asked, 'Cancel').click();
+    await settle(fixture);
+    expect(text(root)).not.toContain("Differs from Quader's");
+    expect(urlField(root).value).toBe('https://quay-mirror.example.com/');
+    expect(button(root, 'Save address').disabled).toBe(false);
+
+    button(root, 'Save address').click();
+    await settle(fixture);
+    buttonByText(overlay().querySelector<HTMLElement>('quader-shadowing-dialog')!, 'Save').click();
+    await settle(fixture);
+    expect(api.calls.filter((c) => c.op === 'address').map((c) => c.confirmShadowing)).toEqual([undefined, undefined, confirmation]);
+    expect(text(root)).toContain("Differs from Quader's");
+  });
+
+  it("R-REPO-048 the reset to Quader's address asks for the names the same way, and after the question of the account it still removes the account", async () => {
+    const confirmation = 'd'.repeat(64);
+    const product = { url: 'https://quay.io/', extraHosts: [], upstreamKeys: null, maxUpstreamRequestsPerMinute: null };
+    const { fixture, root, api } = await render('quay', {
+      setup: (a) => {
+        a.set('quay', {
+          address: { ...product, url: 'https://quay-mirror.example.com/', overridden: true, product },
+          account: { ...noAccount(), authMode: 'basic', username: 'ci-pull', password: { set: true } },
+        });
+        a.shadowing = { shadowed: [], unchecked: ['billing-api'], uncheckedUnsaved: 1, confirmation };
+      },
+    });
+    button(root, "Reset to Quader's address").click();
+    await settle(fixture);
+    buttonByText(overlay().querySelector<HTMLElement>('quader-confirm-dialog')!, 'Reset and remove the account').click();
+    await settle(fixture);
+    buttonByText(overlay().querySelector<HTMLElement>('quader-shadowing-dialog')!, 'Save').click();
+    await settle(fixture);
+    expect(api.calls.filter((c) => c.op === 'reset-address').map((c) => [c.removeAccount, c.confirmShadowing])).toEqual([
+      [false, undefined],
+      [true, undefined],
+      [true, confirmation],
+    ]);
+    expect(text(root)).toContain("This is Quader's address.");
+  });
+
   it('R-UI-188 saving a new URL of docker-hub with an account stored asks for the account and sends it with the address in one PUT', async () => {
     const { fixture, root, api } = await render('docker-hub', {
       setup: (a) =>

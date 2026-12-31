@@ -26,13 +26,14 @@ func (exactNames) Normalize(name string) (string, bool) { return name, name != "
 // by no claim (repositories-and-proxy.md Q-REPO-543).
 const FilesFormat = "pkgfiles"
 
-// Catalog registers the test format (package names, claims, the three classes) and FilesFormat (paths, no names, the three classes).
-func Catalog() *catalog.Registry {
+// Catalog registers the test format (package names, claims, the three classes) with the upstream presets, and FilesFormat (paths, no names,
+// the three classes).
+func Catalog(presets ...catalog.UpstreamPreset) *catalog.Registry {
 	r := catalog.NewRegistry()
 	r.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: Format, Classes: []catalog.Class{catalog.Local, catalog.Remote, catalog.Virtual}, Layout: Format,
 		ProtocolBasePath: "/api/" + Format + "/{project}/{key}/", PatternSubject: catalog.SubjectName,
-		PackageNames: true, PriorityMembers: true, PinsAndClaims: true,
+		PackageNames: true, PriorityMembers: true, PinsAndClaims: true, UpstreamPresets: presets,
 	}, Names: exactNames{}})
 	r.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: FilesFormat, Classes: []catalog.Class{catalog.Local, catalog.Remote, catalog.Virtual}, Layout: FilesFormat,

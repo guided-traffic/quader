@@ -253,7 +253,8 @@ func (s *Service) askGuard(ctx context.Context, cands []ShadowCandidate, end tim
 // shadowRelevant reports whether a write of a repository of class with these changed members can move the routing of a virtual
 // repository: a virtual repository's members, pin rules, patterns or switch, or a member's patterns or switch. member says
 // whether a virtual repository lists the repository. A write of the product is not checked here: the reconcile has no confirmation
-// to carry, and the switch-on of a well-known repository runs the check around its writes (shadowSwitchOn).
+// to carry, the switch-on of a well-known repository runs the check around its writes (shadowSwitchOn), and another address of one is
+// shadowBaseline's to see.
 func shadowRelevant(c Caller, class Class, changes []string, member bool) bool {
 	if c.product.on {
 		return false
@@ -310,9 +311,10 @@ const (
 
 // shadowBaseline reads the routing before an update of a repository of class with these changed members; nil when the update
 // cannot move a virtual repository's routing and does not put another upstream behind its local members (readdressed: the update gives a
-// remote that is on after it another address).
+// remote that is on after it another address). A write of a well-known registry's address by a person is asked about as another remote's
+// is; the address a release of Quader brings has nobody to ask (Q-REPO-8380).
 func (s *Service) shadowBaseline(ctx context.Context, qs *q.Queries, c Caller, class Class, changes []string, id int64, readdressed bool) (*shadowBase, error) {
-	readdressed = readdressed && !c.product.on
+	readdressed = readdressed && (!c.product.on || c.product.reason != ReasonCatalog)
 	relevant := readdressed || shadowRelevant(c, class, changes, true)
 	if relevant && class != Virtual {
 		member, err := qs.RepositoryIsMember(ctx, id)
@@ -754,8 +756,8 @@ func shadowingUnconfirmed(sc shadowScope, after *snapshot, shadowed, unchecked [
 		errs.WithExtension("uncheckedUnsaved", why.unsaved), errs.WithExtension("confirmation", confirmation))
 }
 
-// shadowSentence is the detail of the refusal by the change's cause: local packages in place of what serves the names today (a
-// configuration change), the switched-on registries beside the local packages, the virtual repository's other members where
+// shadowSentence is the detail of the refusal by the change's cause: local packages before what a remote member or a claim serves (a
+// configuration change, whatever it is), the switched-on registries beside the local packages, the virtual repository's other members where
 // the claim, or the claims of the repository deleted, kept the names to its repository, or the local packages in front of an upstream that
 // was not asked (another address of a remote member).
 func shadowSentence(sc shadowScope, after *snapshot) string {
@@ -787,8 +789,8 @@ func shadowSentence(sc shadowScope, after *snapshot) string {
 			"asked with stored settings alone. To have the names asked about first, disable the repository, store the address, then enable it: " +
 			"the enabling asks with the stored address." + resend
 	default:
-		return "The change would let local packages replace, in a virtual repository, what a remote member or another repository's " +
-			"claim serves for those names." + resend
+		return "The change would let local packages answer for those names in a virtual repository, before what a remote member serves " +
+			"or another repository claims." + resend
 	}
 }
 

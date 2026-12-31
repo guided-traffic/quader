@@ -823,48 +823,51 @@ type UpstreamAccountInput struct {
 
 // SetUpstreamAddress overrides the address of a well-known repository (R-REPO-069). A stored account stays only while the hosts that
 // receive it stay: otherwise the body must carry account with a new value, or null (422 secret_value_required at /account/password),
-// for every caller. The item reads overridden while the result differs from the product's address.
+// for every caller. The item reads overridden while the result differs from the product's address. Another address of a repository that
+// is on and that virtual repositories list asks for the names behind their local packages (R-REPO-048, Q-REPO-8380), as the reset does.
 func (s *Service) SetUpstreamAddress(ctx context.Context, c Caller, key string, pre Precondition, in UpstreamAddressInput) (UpstreamItem, error) {
 	var out UpstreamItem
-	err := s.run.InTx(ctx, func(tx meta.Tx) error {
-		decl, ok := wellknown.Lookup(wellknown.Declared(s.cat), key)
-		if !ok {
-			cur, err := s.upstreamItemTx(ctx, tx, key, nil)
-			if err != nil {
-				return err
+	err := s.WithShadowing(ctx, c, func(c Caller) error {
+		return s.run.InTx(ctx, func(tx meta.Tx) error {
+			decl, ok := wellknown.Lookup(wellknown.Declared(s.cat), key)
+			if !ok {
+				cur, err := s.upstreamItemTx(ctx, tx, key, nil)
+				if err != nil {
+					return err
+				}
+				decl = wellknown.Declaration{
+					Key: key, Format: catalog.ID(cur.Format), URL: cur.Address.URL, ExtraHosts: presetHosts(cur.Address.ExtraHosts),
+					RequestsPerMinute: cur.Address.RequestsPerMinute,
+				}
 			}
-			decl = wellknown.Declaration{
-				Key: key, Format: catalog.ID(cur.Format), URL: cur.Address.URL, ExtraHosts: presetHosts(cur.Address.ExtraHosts),
-				RequestsPerMinute: cur.Address.RequestsPerMinute,
+			want := decl.Address()
+			if in.URL != nil {
+				want.URL = *in.URL
 			}
-		}
-		want := decl.Address()
-		if in.URL != nil {
-			want.URL = *in.URL
-		}
-		if in.ExtraHosts != nil {
-			want.ExtraHosts = presetHosts(*in.ExtraHosts)
-		}
-		if in.RequestsPerMinuteSet {
-			if n := in.RequestsPerMinute; n != nil && (*n < 1 || *n > catalog.MaxUpstreamRequestsPerMinute) {
-				return addressInvalid(errs.Between("/maxUpstreamRequestsPerMinute", 1, catalog.MaxUpstreamRequestsPerMinute, errs.UnitNumber))
+			if in.ExtraHosts != nil {
+				want.ExtraHosts = presetHosts(*in.ExtraHosts)
 			}
-			want.RequestsPerMinute = intOr(in.RequestsPerMinute, 0)
-		}
-		if in.UpstreamKeys != nil {
-			if string(decl.Format) != debFormat {
-				return addressInvalid(errs.InvalidValue("/upstreamKeys", errs.ReasonNotForKind,
-					"archive keys belong to an APT archive; this repository is of the format "+string(decl.Format)))
+			if in.RequestsPerMinuteSet {
+				if n := in.RequestsPerMinute; n != nil && (*n < 1 || *n > catalog.MaxUpstreamRequestsPerMinute) {
+					return addressInvalid(errs.Between("/maxUpstreamRequestsPerMinute", 1, catalog.MaxUpstreamRequestsPerMinute, errs.UnitNumber))
+				}
+				want.RequestsPerMinute = intOr(in.RequestsPerMinute, 0)
 			}
-			raw, err := json.Marshal(map[string]string{"upstreamKeys": *in.UpstreamKeys})
-			if err != nil {
-				return err
+			if in.UpstreamKeys != nil {
+				if string(decl.Format) != debFormat {
+					return addressInvalid(errs.InvalidValue("/upstreamKeys", errs.ReasonNotForKind,
+						"archive keys belong to an APT archive; this repository is of the format "+string(decl.Format)))
+				}
+				raw, err := json.Marshal(map[string]string{"upstreamKeys": *in.UpstreamKeys})
+				if err != nil {
+					return err
+				}
+				want.Settings = raw
 			}
-			want.Settings = raw
-		}
-		var err error
-		out, err = s.writeAddress(ctx, tx, c, key, pre, decl, want, in.AccountSet, in.Account)
-		return err
+			var err error
+			out, err = s.writeAddress(ctx, tx, c, key, pre, decl, want, in.AccountSet, in.Account)
+			return err
+		})
 	})
 	return out, err
 }
@@ -873,17 +876,19 @@ func (s *Service) SetUpstreamAddress(ctx context.Context, c Caller, key string, 
 // credential differ from the override's while an account is stored, removeAccount must be set (422 secret_value_required otherwise).
 func (s *Service) ResetUpstreamAddress(ctx context.Context, c Caller, key string, pre Precondition, removeAccount bool) (UpstreamItem, error) {
 	var out UpstreamItem
-	err := s.run.InTx(ctx, func(tx meta.Tx) error {
-		decl, ok := wellknown.Lookup(wellknown.Declared(s.cat), key)
-		if !ok {
-			if _, err := s.upstreamFacts(ctx, tx, key); err != nil {
-				return err
+	err := s.WithShadowing(ctx, c, func(c Caller) error {
+		return s.run.InTx(ctx, func(tx meta.Tx) error {
+			decl, ok := wellknown.Lookup(wellknown.Declared(s.cat), key)
+			if !ok {
+				if _, err := s.upstreamFacts(ctx, tx, key); err != nil {
+					return err
+				}
+				return errs.E(errs.Conflict, errs.CodeUpstreamRetired, "Quader no longer offers upstream/"+key+": it has no address of the product's to reset to.")
 			}
-			return errs.E(errs.Conflict, errs.CodeUpstreamRetired, "Quader no longer offers upstream/"+key+": it has no address of the product's to reset to.")
-		}
-		var err error
-		out, err = s.writeAddress(ctx, tx, c, key, pre, decl, decl.Address(), removeAccount, nil)
-		return err
+			var err error
+			out, err = s.writeAddress(ctx, tx, c, key, pre, decl, decl.Address(), removeAccount, nil)
+			return err
+		})
 	})
 	return out, err
 }

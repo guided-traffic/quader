@@ -652,7 +652,7 @@ export class RepositoryNamesSection {
     let etag = this.etag;
     for (let attempt = 0; ; attempt++) {
       try {
-        return await this.shadowing.run((confirm) => this.api.put(this.ref(), input, etag, confirm));
+        return await this.shadowing.run((confirm) => this.api.put(this.ref(), input, etag, confirm), 'claims');
       } catch (e) {
         const error = asApiError(e);
         if (error.status !== 412 || attempt > 0) throw e;

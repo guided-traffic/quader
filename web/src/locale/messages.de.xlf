@@ -56717,7 +56717,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:280,281</note>
         <note category="location">src/app/features/repositories/repository-visibility.ts:68,69</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:272</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:275</note>
       </notes>
       <segment>
         <source>Visibility</source>
@@ -57588,7 +57588,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1934</note>
         <note category="location">src/app/features/repositories/repository-list.ts:561</note>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:122,124</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:133,135</note>
       </notes>
       <segment>
         <source>Delete repository</source>
@@ -62367,7 +62367,7 @@
     </unit>
     <unit id="shadowing.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:68,70</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:75,77</note>
       </notes>
       <segment>
         <source>Let other members answer for these names?</source>
@@ -62376,16 +62376,16 @@
     </unit>
     <unit id="shadowing.title">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:70,72</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:77,79</note>
       </notes>
       <segment>
-        <source>Replace packages in the virtual repository?</source>
-        <target>Pakete im virtuellen Repository ersetzen?</target>
+        <source>Let local packages answer first for these names?</source>
+        <target>Lokale Pakete für diese Namen zuerst antworten lassen?</target>
       </segment>
     </unit>
     <unit id="shadowing.changed">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:74,76</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:81,83</note>
       </notes>
       <segment>
         <source>The names, or the repositories that answer for them, changed since you were asked. Check them again.</source>
@@ -62394,25 +62394,34 @@
     </unit>
     <unit id="shadowing.delete.what">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:79,81</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:86,88</note>
       </notes>
       <segment>
         <source>After the delete, the other members of the virtual repositories answer for these names, which this repository&apos;s claims kept to it until now.</source>
         <target>Nach dem Löschen antworten die anderen Mitglieder der virtuellen Repositorys für diese Namen, die bisher durch die Claims dieses Repositorys ihm vorbehalten waren.</target>
       </segment>
     </unit>
-    <unit id="shadowing.what">
+    <unit id="shadowing.claims.what">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:81,83</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:88,90</note>
       </notes>
       <segment>
-        <source>After this change, a local package answers for these names in place of what clients receive today.</source>
-        <target>Nach dieser Änderung antwortet für diese Namen ein lokales Paket statt dessen, was Clients heute erhalten.</target>
+        <source>After saving, the other members of the virtual repositories answer for these names, which this repository&apos;s claims kept to it until now.</source>
+        <target>Nach dem Speichern antworten die anderen Mitglieder der virtuellen Repositorys für diese Namen, die bisher durch die Claims dieses Repositorys ihm vorbehalten waren.</target>
+      </segment>
+    </unit>
+    <unit id="shadowing.what">
+      <notes>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:90,92</note>
+      </notes>
+      <segment>
+        <source>After saving, a local package answers first for these names in the virtual repository, before a package of the same name from another repository.</source>
+        <target>Nach dem Speichern antwortet für diese Namen im virtuellen Repository zuerst ein lokales Paket, vor einem gleichnamigen Paket aus einem anderen Repository.</target>
       </segment>
     </unit>
     <unit id="shadowing.switch-on.unchecked">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:96,98</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:105,107</note>
       </notes>
       <segment>
         <source>Quader could not find out whether a registry serves these; it may serve them as well.</source>
@@ -62421,25 +62430,34 @@
     </unit>
     <unit id="shadowing.unchecked">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:98,100</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:107,109</note>
       </notes>
       <segment>
-        <source>Quader could not find out whether a remote repository serves these; they may be replaced as well.</source>
-        <target>Quader konnte nicht feststellen, ob ein Remote-Repository diese ausliefert; sie können also ebenfalls ersetzt werden.</target>
+        <source>Quader could not find out whether another repository serves these.</source>
+        <target>Quader konnte nicht feststellen, ob ein anderes Repository diese ausliefert.</target>
       </segment>
     </unit>
     <unit id="shadowing.unchecked-late">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:101,104</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:110,112</note>
       </notes>
       <segment>
         <source>A remote repository did not answer in time. Cancel and try again in a moment: these names may be checked then.</source>
         <target>Ein Remote-Repository hat nicht rechtzeitig geantwortet. Brechen Sie ab und versuchen Sie es gleich erneut: Dann lassen sich diese Namen vielleicht prüfen.</target>
       </segment>
     </unit>
+    <unit id="shadowing.unchecked-address">
+      <notes>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:113,115</note>
+      </notes>
+      <segment>
+        <source>This save changes the registry&apos;s address, and an upstream is asked only at an address that is stored. To have these names asked about first: cancel, switch the registry off, save the address, then switch it on.</source>
+        <target>Dieses Speichern ändert die Adresse der Registry, und ein Upstream wird nur unter einer gespeicherten Adresse gefragt. Damit vorher nach diesen Namen gefragt wird: Brechen Sie ab, schalten Sie die Registry aus, speichern Sie die Adresse und schalten Sie sie dann wieder ein.</target>
+      </segment>
+    </unit>
     <unit id="shadowing.unchecked-unsaved">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:104,106</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:115,117</note>
       </notes>
       <segment>
         <source>This save changes the repository&apos;s upstream settings, and an upstream is asked only with settings that are stored. To have these names asked about first: cancel, disable the repository, save, then enable it.</source>
@@ -62448,7 +62466,7 @@
     </unit>
     <unit id="shadowing.hint">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:114,116</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:125,127</note>
       </notes>
       <segment>
         <source>The audit log records each name.</source>
@@ -62457,7 +62475,7 @@
     </unit>
     <unit id="confirm.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:117,118</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:128,129</note>
         <note category="location">src/app/features/repositories/terms-dialog.ts:53,54</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:63,64</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:119,120</note>
@@ -62471,7 +62489,7 @@
     </unit>
     <unit id="shadowing.confirm-switch-on">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:120,121</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:131,132</note>
       </notes>
       <segment>
         <source>Switch on</source>
@@ -62480,16 +62498,16 @@
     </unit>
     <unit id="shadowing.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:124,126</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:135,137</note>
       </notes>
       <segment>
-        <source>Save and replace</source>
-        <target>Speichern und ersetzen</target>
+        <source>Save</source>
+        <target>Speichern</target>
       </segment>
     </unit>
     <unit id="shadowing.switch-on.title-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:182</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:196</note>
       </notes>
       <segment>
         <source>Switch on <ph id="0" equiv="name" disp="name"/> beside local packages?</source>
@@ -62498,7 +62516,7 @@
     </unit>
     <unit id="shadowing.switch-on.title-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:183</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:197</note>
       </notes>
       <segment>
         <source>Switch on the registries beside local packages?</source>
@@ -62507,7 +62525,7 @@
     </unit>
     <unit id="shadowing.switch-on.what-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:189</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:203</note>
       </notes>
       <segment>
         <source>After switching on, <ph id="0" equiv="name" disp="name"/> answers for these names in every virtual repository that lists it, beside the local packages clients receive today.</source>
@@ -62516,7 +62534,7 @@
     </unit>
     <unit id="shadowing.switch-on.what-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:190</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:204</note>
       </notes>
       <segment>
         <source>After switching on, the registries answer for these names in every virtual repository that lists them, beside the local packages clients receive today.</source>
@@ -62525,7 +62543,7 @@
     </unit>
     <unit id="shadowing.switch-on.served-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:197</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:211</note>
       </notes>
       <segment>
         <source>1 name served from upstream as well</source>
@@ -62534,7 +62552,7 @@
     </unit>
     <unit id="shadowing.switch-on.served-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:198</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:212</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="groupedCount(n)"/> names served from upstream as well</source>
@@ -62543,25 +62561,25 @@
     </unit>
     <unit id="shadowing.shadowed-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:201</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:215</note>
       </notes>
       <segment>
-        <source>1 name replaced</source>
-        <target>1 Name ersetzt</target>
+        <source>1 name another repository has or claims</source>
+        <target>1 Name, den ein anderes Repository hat oder beansprucht</target>
       </segment>
     </unit>
     <unit id="shadowing.shadowed-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:202</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:216</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="count" disp="groupedCount(n)"/> names replaced</source>
-        <target><ph id="0" equiv="count" disp="groupedCount(n)"/> Namen ersetzt</target>
+        <source><ph id="0" equiv="count" disp="groupedCount(n)"/> names another repository has or claims</source>
+        <target><ph id="0" equiv="count" disp="groupedCount(n)"/> Namen, die ein anderes Repository hat oder beansprucht</target>
       </segment>
     </unit>
     <unit id="shadowing.unchecked-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:208</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:222</note>
       </notes>
       <segment>
         <source>1 name not checked</source>
@@ -62570,7 +62588,7 @@
     </unit>
     <unit id="shadowing.unchecked-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:209</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:223</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="groupedCount(n)"/> names not checked</source>
@@ -64253,7 +64271,7 @@
     <unit id="upstream.password.stored">
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:382,384</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:924</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:936</note>
       </notes>
       <segment>
         <source>A password is stored and is not shown. Leave the field empty to keep it; type one to replace it.</source>
@@ -64713,7 +64731,7 @@
     <unit id="upstream.credential-hosts">
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:1303</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:397</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:400</note>
       </notes>
       <segment>
         <source>The credential is sent to <ph id="0" equiv="hosts" disp="list"/>.</source>
@@ -92925,7 +92943,7 @@
     </unit>
     <unit id="clamav.setup.certificate-further">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:254</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:257</note>
       </notes>
       <segment>
         <source>Further endpoints that admit client certificates: <ph id="0" equiv="addresses" disp="further.join(&apos;, &apos;)"/>.</source>
@@ -92934,7 +92952,7 @@
     </unit>
     <unit id="clamav.setup.without">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:266</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:269</note>
       </notes>
       <segment>
         <source>Without freshclam</source>
@@ -92943,7 +92961,7 @@
     </unit>
     <unit id="clamav.setup.copy-script">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:267</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:270</note>
       </notes>
       <segment>
         <source>Copy the script</source>
@@ -92952,7 +92970,7 @@
     </unit>
     <unit id="clamav.setup.copy-certificate">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:268</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:271</note>
       </notes>
       <segment>
         <source>Copy the setup</source>
@@ -92961,7 +92979,7 @@
     </unit>
     <unit id="clamav.setup.copy">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:269</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:272</note>
       </notes>
       <segment>
         <source>Copy the line</source>
@@ -92970,7 +92988,7 @@
     </unit>
     <unit id="clamav.setup.line-label">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:270</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:273</note>
       </notes>
       <segment>
         <source>Line of freshclam.conf</source>
@@ -92979,7 +92997,7 @@
     </unit>
     <unit id="clamav.setup.authenticate">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:271</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:274</note>
       </notes>
       <segment>
         <source>Authenticate</source>
@@ -92988,7 +93006,7 @@
     </unit>
     <unit id="clamav.updater.repository">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:315</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:318</note>
       </notes>
       <segment>
         <source>No updater runs: this installation takes its definitions from <ph id="0" equiv="repository" disp="repo"/>.</source>
@@ -92997,7 +93015,7 @@
     </unit>
     <unit id="clamav.updater.off">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:319</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:322</note>
       </notes>
       <segment>
         <source>The malware scan is off, so the definitions are not updated.</source>
@@ -93006,7 +93024,7 @@
     </unit>
     <unit id="clamav.updater.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:320</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:323</note>
       </notes>
       <segment>
         <source>No updater reports: the definitions are not updated.</source>
@@ -93015,7 +93033,7 @@
     </unit>
     <unit id="wellknown.account.remove.helm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:366</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:369</note>
       </notes>
       <segment>
         <source>Set in secrets.upstreamAccounts of the Helm configuration: change or remove it there.</source>
@@ -93024,7 +93042,7 @@
     </unit>
     <unit id="wellknown.cache.progress">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:550</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:553</note>
       </notes>
       <segment>
         <source>Deleting the cache</source>
@@ -93033,7 +93051,7 @@
     </unit>
     <unit id="wellknown.cache.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:574</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:577</note>
       </notes>
       <segment>
         <source>Delete the cache of <ph id="0" equiv="name" disp="r.displayName"/>?</source>
@@ -93042,7 +93060,7 @@
     </unit>
     <unit id="wellknown.cache.confirm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:576</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:579</note>
       </notes>
       <segment>
         <source>Delete cache</source>
@@ -93051,7 +93069,7 @@
     </unit>
     <unit id="wellknown.cache.done">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:599</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:602</note>
       </notes>
       <segment>
         <source>The cache is deleted.</source>
@@ -93060,7 +93078,7 @@
     </unit>
     <unit id="wellknown.address.held">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:749</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:752</note>
       </notes>
       <segment>
         <source>The account of this registry comes from the Helm configuration, so an address that sends it to other hosts is changed there too.</source>
@@ -93069,7 +93087,7 @@
     </unit>
     <unit id="wellknown.address.saved">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:766</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:770</note>
       </notes>
       <segment>
         <source>Address saved.</source>
@@ -93078,8 +93096,8 @@
     </unit>
     <unit id="wellknown.address.reset-done">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:784</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:805</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:788</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:809</note>
       </notes>
       <segment>
         <source>The address is Quader&apos;s again.</source>
@@ -93088,7 +93106,7 @@
     </unit>
     <unit id="wellknown.reset.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:796</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:800</note>
       </notes>
       <segment>
         <source>Reset the address and remove the account?</source>
@@ -93097,7 +93115,7 @@
     </unit>
     <unit id="wellknown.reset.text">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:797</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:801</note>
       </notes>
       <segment>
         <source>The account goes to <ph id="0" equiv="hosts" disp="hosts"/> only, and Quader&apos;s address uses other hosts. The reset removes it; enter it again afterwards if Quader&apos;s address needs one.</source>
@@ -93106,7 +93124,7 @@
     </unit>
     <unit id="wellknown.reset.confirm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:798</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:802</note>
       </notes>
       <segment>
         <source>Reset and remove the account</source>
@@ -93115,7 +93133,7 @@
     </unit>
     <unit id="wellknown.account.saved">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:857</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:869</note>
       </notes>
       <segment>
         <source>Account saved.</source>
@@ -93124,7 +93142,7 @@
     </unit>
     <unit id="wellknown.account.removed">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:872</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:884</note>
       </notes>
       <segment>
         <source>Account removed.</source>
@@ -93133,7 +93151,7 @@
     </unit>
     <unit id="wellknown.listed.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:934</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:946</note>
       </notes>
       <segment>
         <source>No virtual repository lists it.</source>
@@ -93142,7 +93160,7 @@
     </unit>
     <unit id="wellknown.listed.one">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:935</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:947</note>
       </notes>
       <segment>
         <source>1 virtual repository lists it.</source>
@@ -93151,7 +93169,7 @@
     </unit>
     <unit id="wellknown.listed.many-one-project">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:937</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:949</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> virtual repositories in 1 project list it.</source>
@@ -93160,7 +93178,7 @@
     </unit>
     <unit id="wellknown.listed.many">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:938</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:950</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> virtual repositories in <ph id="1" equiv="projects" disp="projects"/> projects list it.</source>
@@ -93169,7 +93187,7 @@
     </unit>
     <unit id="wellknown.listed.other">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:944</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:956</note>
       </notes>
       <segment>
         <source>And 1 more virtual repository.</source>
@@ -93178,7 +93196,7 @@
     </unit>
     <unit id="wellknown.listed.others">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:945</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:957</note>
       </notes>
       <segment>
         <source>And <ph id="0" equiv="count" disp="n"/> more virtual repositories.</source>

@@ -497,7 +497,7 @@ func (s *Server) SetUpstreamRepositoryAddress(w http.ResponseWriter, r *http.Req
 	var it repository.UpstreamItem
 	if err == nil {
 		c := repositoryCaller(r)
-		c.TermsAccepted = accepted(params.TermsAccepted)
+		c.ConfirmShadowing, c.TermsAccepted = confirmed(params.ConfirmShadowing), accepted(params.TermsAccepted)
 		it, err = svc.SetUpstreamAddress(r.Context(), c, key, repositoryPrecondition(pre), input)
 	}
 	if err != nil {
@@ -518,7 +518,7 @@ func (s *Server) ResetUpstreamRepositoryAddress(w http.ResponseWriter, r *http.R
 	if err == nil {
 		removeAccount := params.RemoveAccount != nil && *params.RemoveAccount
 		c := repositoryCaller(r)
-		c.TermsAccepted = accepted(params.TermsAccepted)
+		c.ConfirmShadowing, c.TermsAccepted = confirmed(params.ConfirmShadowing), accepted(params.TermsAccepted)
 		it, err = svc.ResetUpstreamAddress(r.Context(), c, key, repositoryPrecondition(pre), removeAccount)
 	}
 	if err != nil {

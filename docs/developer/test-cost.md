@@ -11893,3 +11893,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | `client-setup-elsewhere` (four states), `guide-elsewhere`, `guide-elsewhere-visitor`, `repository-cargo-elsewhere` (the last on a push that changes Cargo, and in the nightly) | about 5 s each [I] | none, answered in the browser | the legs of `ui-layout` that hold the screens about 10 s |
 
 With 25 formats the same: every format's address is built in one place.
+
+## 714. What the question before a registry's new address adds (SRF-SHADOWADDRESSUPSTREAM-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `virtual` | a subtest of `TestR_REPO_048_SwitchingOnAWellKnownRepositoryAsksFirst`: a registry's address set and reset, on and off, and the product's write | 0.3 s [I] | three names | none measurable |
+| Integration, `upstream` | a subtest of `TestR_REPO_071_R_REPO_072_ATeamResolvesThroughAPlaceholderAndThroughTheMemberOnceItIsOn`: both operations over HTTP | 0.2 s [I] | one name | none measurable |
+| Web unit, `shadowing-dialog.spec.ts`, `upstream-registry.spec.ts`, `repository-names.spec.ts` | four tests: the words of saved claims, the confirmation sent by both writes of the address and by the claims | 0.2 s | literals | `web` 0.2 s of one worker |
+| Dialog states | `shadowing-dialog-claims`, `upstream-address-shadowing`, in English and in German | 1.5 s each | literals | `ui-layout-fixtures` about 6 s |
+
+With 25 formats the same: neither the question nor the dialog knows a format.

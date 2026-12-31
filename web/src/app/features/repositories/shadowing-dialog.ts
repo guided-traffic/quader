@@ -6,10 +6,10 @@ import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle, QuaderDialog } from '
 import { groupedCount } from './upstream/upstream-package';
 
 /**
- * What a refusal `shadowing_unconfirmed` names (R-REPO-048, Q-REPO-502): every name whose local package would replace, in a virtual
- * repository, what a remote member or another repository's claim serves today, every name whose remote members could not be asked,
- * how many of those a remote member did not answer in time and how many belong to one that was not asked, and the confirmation that
- * covers these names and those confirmed before.
+ * What a refusal `shadowing_unconfirmed` names (R-REPO-048, Q-REPO-502): every name for which other members of a virtual repository
+ * answer first after the change, though another repository has or claims it, every name whose remote members could not be asked, how
+ * many of those a remote member did not answer in time and how many belong to one that was not asked, and the confirmation that covers
+ * these names and those confirmed before.
  */
 export interface ShadowingData {
   readonly shadowed: readonly string[];
@@ -25,16 +25,23 @@ export interface ShadowingData {
   /** The names, or the members they stand in front of, changed since the caller confirmed the ones shown before: the dialog says so. */
   readonly changed?: boolean;
   /**
-   * What the confirming button does: save the change (the repository screens), switch a registry on (Upstream registries), or delete
-   * the repository whose claims kept the names (Q-REPO-530).
+   * What the confirming button does: save the change (the repository screens, and the address of a registry with its `registry`), save
+   * the claims of a repository, switch a registry on (Upstream registries), or delete the repository whose claims kept the names
+   * (Q-REPO-530).
    */
   readonly action?: ShadowingAction;
-  /** The display name of the one registry a switch on turns on; absent for Switch all on, which says "the registries". */
+  /**
+   * The display name of the one registry a switch on turns on, absent for Switch all on, which says "the registries"; with `save` the
+   * registry whose address the save changes.
+   */
   readonly registry?: string;
 }
 
-/** The act a confirmation completes: `save` a configuration change, `switch-on` a well-known registry, `delete` a repository. */
-export type ShadowingAction = 'save' | 'switch-on' | 'delete';
+/**
+ * The act a confirmation completes: `save` a configuration change, which lets local packages answer first, `claims` saved, which lets the
+ * other members answer for the names no longer claimed, `switch-on` a well-known registry, `delete` a repository.
+ */
+export type ShadowingAction = 'save' | 'claims' | 'switch-on' | 'delete';
 
 /** The names of a refusal `shadowing_unconfirmed`; null for every other error. */
 export function shadowingOf(error: ApiError): ShadowingData | null {
@@ -52,8 +59,8 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
 }
 
 /**
- * Asks before a configuration change lets local packages replace what serves those names in a virtual repository (R-REPO-048,
- * Q-REPO-502): the dialog opens only on the server's refusal, so a change that shadows nothing is saved as it always was (simple by
+ * Asks before a configuration change lets local packages answer first, in a virtual repository, for names another repository has or claims
+ * (R-REPO-048, Q-REPO-502): the dialog opens only on the server's refusal, so a change that shadows nothing is saved as it always was (simple by
  * default, R-UI-067). It lists every name the confirmation covers, each kind in a bounded box that scrolls on its own (the boxed list
  * of R-UI-215) under a heading with its count, so the reader sees each package they approve. Closes with `true` for the change to be
  * saved with the confirmation, without a result when cancelled.
@@ -64,10 +71,10 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
   template: `
     @if (switchOn) {
       <h2 quaderDialogTitle data-agent-form="updateRepository">{{ switchOnTitle() }}</h2>
-    } @else if (data.action === 'delete') {
+    } @else if (others) {
       <h2 quaderDialogTitle data-agent-form="updateRepository" i18n="@@shadowing.delete.title">Let other members answer for these names?</h2>
     } @else {
-      <h2 quaderDialogTitle data-agent-form="updateRepository" i18n="@@shadowing.title">Replace packages in the virtual repository?</h2>
+      <h2 quaderDialogTitle data-agent-form="updateRepository" i18n="@@shadowing.title">Let local packages answer first for these names?</h2>
     }
     <div class="dialog-body" data-testid="shadowing-dialog">
       @if (data.changed) {
@@ -77,8 +84,10 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
         <p>{{ switchOnWhat() }}</p>
       } @else if (data.action === 'delete') {
         <p i18n="@@shadowing.delete.what">After the delete, the other members of the virtual repositories answer for these names, which this repository's claims kept to it until now.</p>
+      } @else if (others) {
+        <p i18n="@@shadowing.claims.what">After saving, the other members of the virtual repositories answer for these names, which this repository's claims kept to it until now.</p>
       } @else {
-        <p i18n="@@shadowing.what">After this change, a local package answers for these names in place of what clients receive today.</p>
+        <p i18n="@@shadowing.what">After saving, a local package answers first for these names in the virtual repository, before a package of the same name from another repository.</p>
       }
       @if (data.shadowed.length > 0) {
         <h3 id="shadowing-shadowed-head">{{ shadowedHead() }}</h3>
@@ -95,12 +104,14 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
         @if (switchOn) {
           <p class="hint" i18n="@@shadowing.switch-on.unchecked">Quader could not find out whether a registry serves these; it may serve them as well.</p>
         } @else {
-          <p class="hint" i18n="@@shadowing.unchecked">Quader could not find out whether a remote repository serves these; they may be replaced as well.</p>
+          <p class="hint" i18n="@@shadowing.unchecked">Quader could not find out whether another repository serves these.</p>
         }
         @if ((data.uncheckedLate ?? 0) > 0) {
           <p class="hint" data-testid="shadowing-late" i18n="@@shadowing.unchecked-late">A remote repository did not answer in time. Cancel and try again in a moment: these names may be checked then.</p>
         }
-        @if (unsaved) {
+        @if (unsaved && data.registry) {
+          <p class="hint" data-testid="shadowing-unsaved" i18n="@@shadowing.unchecked-address">This save changes the registry's address, and an upstream is asked only at an address that is stored. To have these names asked about first: cancel, switch the registry off, save the address, then switch it on.</p>
+        } @else if (unsaved) {
           <p class="hint" data-testid="shadowing-unsaved" i18n="@@shadowing.unchecked-unsaved">This save changes the repository's upstream settings, and an upstream is asked only with settings that are stored. To have these names asked about first: cancel, disable the repository, save, then enable it.</p>
         }
         <div class="names" [class.both]="both()" role="region" tabindex="0" aria-labelledby="shadowing-unchecked-head" data-testid="shadowing-unchecked">
@@ -121,7 +132,7 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
         } @else if (data.action === 'delete') {
           <ng-container i18n="@@repo.delete.confirm">Delete repository</ng-container>
         } @else {
-          <ng-container i18n="@@shadowing.confirm">Save and replace</ng-container>
+          <ng-container i18n="@@shadowing.confirm">Save</ng-container>
         }
       </button>
     </div>
@@ -143,7 +154,7 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
       overflow-wrap: anywhere;
     }
     .names.both {
-      max-block-size: min(10rem, 18vh);
+      max-block-size: min(10rem, 16vh);
     }
     .names ul {
       margin: 0;
@@ -173,8 +184,11 @@ export class ShadowingDialog {
   /** A switch on of a registry: the sentences name the registry, which answers beside the local packages (R-REPO-048). */
   protected readonly switchOn = this.data.action === 'switch-on';
 
-  /** A save that changes a remote's upstream settings; a switch on and a delete change none. */
-  protected readonly unsaved = (this.data.uncheckedUnsaved ?? 0) > 0 && !this.switchOn && this.data.action !== 'delete';
+  /** Claims saved and a delete: the other members answer for the names the repository's claims kept (Q-REPO-530). */
+  protected readonly others = this.data.action === 'claims' || this.data.action === 'delete';
+
+  /** A save that changes a remote's upstream settings or a registry's address; the other acts change none. */
+  protected readonly unsaved = (this.data.uncheckedUnsaved ?? 0) > 0 && !this.switchOn && !this.others;
 
   protected readonly switchOnTitle = computed(() => {
     const name = this.data.registry;
@@ -198,8 +212,8 @@ export class ShadowingDialog {
         : $localize`:@@shadowing.switch-on.served-many:${groupedCount(n)}:count:\u00a0names served from upstream as well`;
     }
     return n === 1
-      ? $localize`:@@shadowing.shadowed-one:1\u00a0name replaced`
-      : $localize`:@@shadowing.shadowed-many:${groupedCount(n)}:count:\u00a0names replaced`;
+      ? $localize`:@@shadowing.shadowed-one:1\u00a0name another repository has or claims`
+      : $localize`:@@shadowing.shadowed-many:${groupedCount(n)}:count:\u00a0names another repository has or claims`;
   });
 
   protected readonly uncheckedHead = computed(() => {
@@ -218,7 +232,8 @@ export class ShadowingDialog {
  * Runs a configuration write; a refusal `shadowing_unconfirmed` opens the dialog and, confirmed, runs the write again with the
  * confirmation of the names shown (R-REPO-048, Q-REPO-502). Where a name not shown before is listed by then, the server refuses again
  * and the dialog opens again with the names. Every other failure is thrown as it came. The switch of a well-known registry asks the
- * same way, with `action` `switch-on`, and the delete of a repository whose claims kept names, with `action` `delete`. The write makes a
+ * same way, with `action` `switch-on`, the claims of a repository with `claims`, and the delete of a repository whose claims kept names
+ * with `delete`. The write makes a
  * request of its own each time it is called: one with an Idempotency-Key takes a new key, since the confirmation changes the query,
  * which the server refuses under a key it knows (R-API-014).
  */

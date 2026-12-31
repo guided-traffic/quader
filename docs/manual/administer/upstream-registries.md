@@ -57,14 +57,12 @@ Every registry starts **switched off** and **Internal**: nothing reaches it unti
 - Switching on a registry that virtual repositories list beside local ones first lists every name it would answer for beside their
   packages; **Switch on** confirms, and the audit log records each name.
 - **Switch all on** switches on every registry that is off, each at **Internal**, a Private one too; it never makes one public. It asks
-  the same way, once for all.
+  the same way, once.
 - `anaconda-*`, `chocolatey` and `ollama` carry provider terms, a red **!** shows them on hover; confirmed when switched on, skipped by
   **Switch all on**.
 - A switched-off registry answers `404 repository_disabled` and is listed only here.
 
 **Size** is the gross size of the registry's cache, also while off.
-
-On a narrow screen each registry is a card.
 
 **Status** shows a symbol where something needs a look; hover or focus it for its sentence:
 
@@ -72,7 +70,7 @@ On a narrow screen each registry is a card.
 |---|---|
 | Tower | One or more Bastions distribute the registry; the sentence names them |
 | Broken link | It is off while virtual repositories list it, so they get nothing from it; the sentence names them |
-| Box | It is off and its cache holds artifacts; the sentence says how much storage they take |
+| Box | It is off and its cache holds artifacts; the sentence says how much |
 
 ## Who reads a registry
 
@@ -87,7 +85,7 @@ level asks for a recent sign-in. Where the installation restricts **Internal**, 
 
 ## Address and account
 
-**Details**, or a card's name, opens the registry's page:
+**Details** (on a narrow screen the card's name) opens the registry's page:
 
 - **Address**: the upstream URL, further hosts, [requests per minute](download-limits.md#an-upstreams-limit-per-minute) and a Debian archive's keys
   by user ID and date. Your own address is
@@ -96,6 +94,8 @@ level asks for a recent sign-in. Where the installation restricts **Internal**, 
   ([stages](remote-repositories.md#test-connection)).
 - An account goes only to the hosts it was entered for. Saving an address on other hosts asks you to enter the account again or remove
   it; a release that moves the registry removes it, and the row says so.
+- A new address of a registry that is on first lists the local packages beside it in virtual repositories, not compared with the new
+  upstream. To compare them, switch it off, save, switch it on.
 - It names the virtual repositories listing it.
 
 The registry's settings page keeps only **Offline** and the administrator's notes editable; the rest reads "Managed in Admin area ›
@@ -103,8 +103,8 @@ Upstream registries." [Download limits](download-limits.md) apply as to every re
 
 ## An account from the Helm values
 
-An installation run with Helm can give a registry its account from an existing Kubernetes Secret, so the value never enters the values
-or the database. Only the registries of this page take an account this way.
+With Helm a registry can take its account from an existing Kubernetes Secret, so the value never enters the values or the database.
+Only the registries of this page do.
 
 ```yaml
 secrets:
@@ -119,13 +119,13 @@ secrets:
 For Docker Hub use a personal access token with **Public Repo Read-only**; ghcr.io a classic token with `read:packages`; GitLab
 `read_registry`; Quay a robot account. The upgrade applies it and removes an account stored on the page. The page shows the source
 **Helm configuration** read-only. A missing Secret starts every pod, and that registry answers `502 upstream_secret_unavailable` until it
-exists; each replica logs it once and sets `quader_remote_secret_unresolved{repo} = 1`. To rotate, update the Secret and wait three minutes before you revoke the old token; the first replica that reads the new value
-records `repository.upstream_account.credential_changed` in the audit trail, without the value. Without Helm:
+exists; each replica logs it once and sets `quader_remote_secret_unresolved{repo} = 1`. To rotate, update the Secret and wait three minutes before you revoke the old token; the first replica that reads it
+records `repository.upstream_account.credential_changed` in the audit trail. Without Helm:
 [`repositories.upstream_accounts`](../reference/configuration.md#repositories).
 
 ## The image scanning's database
 
-Under **System repositories**, `scanner-grype` holds Grype's database, which Quader fetches itself; `scanner-trivy` is the registry
+Under **System repositories**, `scanner-grype` holds Grype's database, fetched by Quader; `scanner-trivy` is the registry
 through which Trivy's database, `aquasec/trivy-db`, is read, its address and account changeable like any registry's. The installation's
 tool uses one. Both have no switch, are always Private, and answer no client
 ([Advisory sources](../security/vulnerability-sources.md#container-images)).
@@ -133,21 +133,21 @@ tool uses one. Both have no switch, are always Private, and answer no client
 ## ClamAV's definitions
 
 `clamav` holds the signature databases of the malware scan (`main`, `daily`, `bytecode`), written only by Quader
-([Malware scanning](../security/malware-scanning.md#signature-updates)). The repository's own page lists each database's version in
-use and its age; a `daily` older than 7 days is **Outdated**.
+([Malware scanning](../security/malware-scanning.md#signature-updates)). The repository's page lists each database's version
+and age; a `daily` older than 7 days is **Outdated**.
 
 **ClamAV definition updates**, off by default, lets it serve the company's ClamAV installations at
 `https://<your installation>/api/clamav/upstream/clamav`: Public unless you choose lower, Internal with a warning where the installation
 allows no Public level. Switched on, the section shows the
 `PrivateMirror` line for `freshclam.conf`, with a token or a client certificate, and a `curl` script for an installation without
-`freshclam`, each with its copy button ([Client certificates](../operate/endpoints.md#client-certificates-for-clamav-installations)). **Updater** lists the pods
+`freshclam` ([Client certificates](../operate/endpoints.md#client-certificates-for-clamav-installations)). **Updater** lists the pods
 of `malware-updater-freshclam` with the definitions each holds.
 
 ## Where the system repositories show
 
 While they answer no client (`scanner-grype` and `scanner-trivy` always, `clamav` while its updates are off), they answer `404` to everyone, administrators
 included. Lists and the search show them with the badge **System** and without **Set up client**, an address, **Pull** or **Download**,
-and nothing offers them where you pick a repository to work with.
+and no choice of a repository offers them.
 
 ## Registries of this installation
 
