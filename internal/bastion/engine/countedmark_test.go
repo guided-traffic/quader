@@ -71,8 +71,8 @@ func TestR_BAS_059_AnArtifactsCountedMarkHoldsUntilItsRevalidation(t *testing.T)
 
 // TestR_BAS_059_ACallersCopyOfACountedAnswerIsReportedAsAnEntryIs: what the main installation counted as a download when it answered is
 // reported at every later serve from what the Bastion kept of it, a caller's own copy included: a token's after its 304, the anonymous
-// caller's while it is fresh, the copy that answers once every reader shares the document. A copy of an answer it did not count is
-// not. Unit tier, milliseconds; a body of a few bytes.
+// caller's while it is fresh, the copy that answers once every reader shares the document, each as a download of the repository the
+// answer that confirmed the copy names. A copy of an answer it did not count is not. Unit tier, milliseconds; a body of a few bytes.
 func TestR_BAS_059_ACallersCopyOfACountedAnswerIsReportedAsAnEntryIs(t *testing.T) {
 	const body = "the manifest a tag names"
 	for _, c := range []struct {
@@ -86,8 +86,8 @@ func TestR_BAS_059_ACallersCopyOfACountedAnswerIsReportedAsAnEntryIs(t *testing.
 		{"the anonymous caller's copy", false, true, false, "", 2},
 		{"a copy that became every reader's", true, true, true, "", 1}, // the read after it is a fill, which the main installation counts
 		{"a token's copy of an answer that is no download", true, false, false, "", 0},
-		{"a token's copy whose path another repository answers since", true, true, false, "web/npm-other", 0},
-		{"a copy that became every reader's at another repository", true, true, true, "web/npm-other", 0},
+		{"a token's copy whose path another repository answers since", true, true, false, "web/npm-other", 2},
+		{"a copy that became every reader's at another repository", true, true, true, "web/npm-other", 1},
 	} {
 		t.Run("R-BAS-059 "+c.name, func(t *testing.T) {
 			s := newSiteHarness(t, options{})
@@ -117,7 +117,7 @@ func TestR_BAS_059_ACallersCopyOfACountedAnswerIsReportedAsAnEntryIs(t *testing.
 				t.Fatalf("%d downloads reported, want %d: %+v", len(got), c.want, got)
 			}
 			for _, ev := range got {
-				if ev.Repository != "web/npm-all" || ev.SHA256 != sha([]byte(body)) || ev.TokenID != sub.TokenID || ev.Path != npmDoc {
+				if ev.Repository != repo || ev.SHA256 != sha([]byte(body)) || ev.TokenID != sub.TokenID || ev.Path != npmDoc {
 					t.Errorf("reported as %+v", ev)
 				}
 			}

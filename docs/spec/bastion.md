@@ -4787,8 +4787,9 @@ The existing rules hold for every format: a hit at the Bastion is not counted at
   ([Q-BAS-578](#q-bas-578--a-miss-streamed-before-its-commit-failed-keeps-its-counted-mark-until-the-bastion-revalidates-it)) by decision:*
   its mark holds until the Bastion revalidates the entry, whose answer then replaces it. Until then each serve from the cache is reported as
   `artifact.downloaded`. Those events name real deliveries, and no count moves, since no item holds the content (R-BAS-140).
-- **A caller's own copy** (R-BAS-023) of an answer that was counted for that caller is reported at every serve as a counted entry is, until a
-  `304` confirms it for another repository (*since 2026-12-30*; `TestR_BAS_059_ACallersCopyOfACountedAnswerIsReportedAsAnEntryIs`).
+- **A caller's own copy** (R-BAS-023) of an answer that was counted for that caller is reported at every serve as a counted entry is; a `304`
+  that names another repository makes it that repository's download (*since 2026-12-31*;
+  `TestR_BAS_059_ACallersCopyOfACountedAnswerIsReportedAsAnEntryIs`, `TestR_BAS_059_AMovedBindingKeepsTheCountOfWhatIsKept`).
 - **An image.** By the main installation's rule (formats/oci.md Q-OCI-222), a pull of a tag is the download of its manifest by the tag or
   by its digest, a `HEAD` is none, and a blob is a download of its item. Through a Bastion: `docker pull` of a warm single-platform image
   `GET`s the tag (a document, counted at its fill, so reported) and the blobs (artifacts, reported); containerd `HEAD`s the tag (not
@@ -19677,8 +19678,8 @@ also kept from a check, for the repository the check asked for by name (`recordC
 not asked: its key holds the link's SHA-256, no bound path lies below `/files/-/`, and only that link's own URL answer reaches it
 (R-BAS-139).
 
-A `304` makes an entry (`renewed`) and a copy (`onPrivate`) the repository's that its marking names. A caller it lets follow a running fill
-is reported as a download of that repository (`serveFill`).
+A `304` makes an entry (`renewed`) and a copy (`onPrivate`) the repository's that its marking names, and it stays counted. A caller it lets
+follow a running fill, or serves from an entry it does not renew, is reported as a download of that repository (`serveFill`, `onPrivate`).
 
 ### Q-BAS-581 · A find names the repositories whose trash holds the blob too
 

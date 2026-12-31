@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -546,9 +547,12 @@ type movingHost struct {
 	// blob is held by every repository; allowed is the one the partial reader may read it in.
 	blob    []byte
 	allowed string
-	// docs is the document of each repository, filtered for its caller; body, when set, is the next whole answer to a read of the blob.
-	docs map[string]string
-	body io.ReadCloser
+	// docs is the document of each repository, filtered for a caller without a full read; body, when set, is the next whole answer to a
+	// read of the blob. image is what stands between the names of the path and the blob; countsDocs counts a document as a download.
+	docs       map[string]string
+	body       io.ReadCloser
+	image      string
+	countsDocs bool
 
 	full, part string
 }
@@ -557,7 +561,12 @@ const movingDoc = "/v2/library/alpine/tags/list"
 
 func newMovingHost(t *testing.T, allowed string) *movingHost {
 	t.Helper()
-	m := &movingHost{harness: newHarness(t, options{}), blob: payload(4 << 10), allowed: allowed, full: newToken(t, "pat"), part: newToken(t, "pat")}
+	return movingHostOn(newHarness(t, options{}), allowed)
+}
+
+// movingHostOn is the moving host of a harness of its own.
+func movingHostOn(h *harness, allowed string) *movingHost {
+	m := &movingHost{harness: h, blob: payload(4 << 10), allowed: allowed, full: newToken(h.t, "pat"), part: newToken(h.t, "pat")}
 	m.docs = map[string]string{"team/old": `{"tags":["1"]}`, "team/new": `{"tags":["2","3"]}`}
 	m.main.doFn = m.answer
 	// The check of a caller whose answer named another repository than the binding asks for the binding's by name.
@@ -571,7 +580,9 @@ func newMovingHost(t *testing.T, allowed string) *movingHost {
 	return m
 }
 
-func (m *movingHost) blobPath() string { return "/v2/library/alpine/blobs/sha256:" + sha(m.blob) }
+func (m *movingHost) blobPath() string {
+	return "/v2/library/alpine/" + m.image + "blobs/sha256:" + sha(m.blob)
+}
 func (m *movingHost) blobETag() string { return `"sha256:` + sha(m.blob) + `"` }
 
 // answer is the answering replica's.
@@ -584,6 +595,9 @@ func (m *movingHost) answer(f mainclient.Forward) (*mainclient.Response, error) 
 		sub = tokenSubject("part", nil)
 	}
 	class, content, hdr := iface.ClassPrivate, m.docs[m.serves], http.Header{"Etag": {`"` + sha([]byte(m.docs[m.serves])) + `"`}}
+	if read == iface.ReadFull {
+		class = iface.ClassShared
+	}
 	if f.Request.URL.Path == m.blobPath() {
 		if read != iface.ReadFull && m.serves != m.allowed {
 			return resp(http.StatusForbidden, marking(iface.ClassPass, read, m.serves, sub), nil, `{"code":"forbidden"}`), nil
@@ -594,9 +608,9 @@ func (m *movingHost) answer(f mainclient.Forward) (*mainclient.Response, error) 
 	if f.IfNoneMatch == hdr.Get("Etag") {
 		return resp(http.StatusNotModified, mk, hdr, ""), nil
 	}
-	mk.Counted = class == iface.ClassArtifact
+	mk.Counted = class == iface.ClassArtifact || m.countsDocs
 	r := resp(http.StatusOK, mk, hdr, content)
-	if mk.Counted && m.body != nil {
+	if class == iface.ClassArtifact && m.body != nil {
 		r.Body, m.body = m.body, nil
 	}
 	return r, nil
@@ -625,9 +639,56 @@ func (m *movingHost) read(what, tok, path string, status int, body string, reque
 // labelled expects the repository the partial reader's URL answer for the blob was kept for.
 func (m *movingHost) labelled(repo string) {
 	m.t.Helper()
-	if a := m.e.answers.url(m.t.Context(), credentialKey(m.part), m.blobPath()); a == nil || a.Repository != repo {
+	m.answerOf(credentialKey(m.part), m.blobPath(), repo)
+}
+
+// answerOf expects the repository the URL answer of the credential for the path was kept for.
+func (m *movingHost) answerOf(cred, path, repo string) {
+	m.t.Helper()
+	if a := m.e.answers.url(m.t.Context(), cred, path); a == nil || a.Repository != repo {
 		m.t.Errorf("the kept URL answer: %+v, want one of %s", a, repo)
 	}
+}
+
+// entryOf expects the repository the entry of the path is kept for.
+func (m *movingHost) entryOf(path, repo string) {
+	m.t.Helper()
+	if ent, ok := m.e.loadEntry(m.t.Context(), path); !ok || ent.Repository != repo {
+		m.t.Errorf("the entry is kept for %q (kept %v), want %s", ent.Repository, ok, repo)
+	}
+}
+
+// reported expects the repositories of the downloads the Bastion reported, in order.
+func (m *movingHost) reported(what string, repos ...string) {
+	m.t.Helper()
+	got := make([]string, 0, len(repos))
+	for _, ev := range m.dl.list() {
+		got = append(got, ev.Repository)
+	}
+	if !slices.Equal(got, repos) {
+		m.t.Errorf("%s: downloads reported for %v, want %v", what, got, repos)
+	}
+}
+
+// TestR_BAS_059_AMovedBindingKeepsTheCountOfWhatIsKept: a counted blob both repositories hold stays a counted entry after the host
+// moved: the serve whose 304 names the new repository, and every hit after it, is one download of the new repository. Over the double of
+// the main installation, in a bubble of synctest; the blob is 4 KiB.
+func TestR_BAS_059_AMovedBindingKeepsTheCountOfWhatIsKept(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := newMovingHost(t, "")
+		blob := string(m.blob)
+		m.bind("team/old", "oci")
+		m.serves = "team/old"
+		m.read("the fill, which the main installation counts", m.full, m.blobPath(), http.StatusOK, blob, 1)
+		m.read("a hit before the move", m.full, m.blobPath(), http.StatusOK, blob, 0)
+		m.reported("before the move", "team/old")
+		m.bind("team/new", "oci")
+		m.serves = "team/new"
+		m.read("the read the 304 answers", m.full, m.blobPath(), http.StatusOK, blob, 1)
+		m.reported("after the 304", "team/old", "team/new")
+		m.read("a hit after the move", m.full, m.blobPath(), http.StatusOK, blob, 0)
+		m.reported("after the hit", "team/old", "team/new", "team/new")
+	})
 }
 
 // TestR_BAS_057_WhatAnAnswerLeavesIsKeptForTheRepositoryItNames: while a bound host moves, the Bastion's binding and the replica of
@@ -649,7 +710,59 @@ func TestR_BAS_057_WhatAnAnswerLeavesIsKeptForTheRepositoryItNames(t *testing.T)
 		m.read("a full reader of the binding's repository", m.full, m.blobPath(), http.StatusOK, blob, 1)
 		m.read("the same caller's next read", m.part, m.blobPath(), http.StatusForbidden, "", 1)
 	}
+	// decidesAgain: what an answer for the repository named left under the binding before answers no read after the host is bound to
+	// after (to none for the empty name), whose paths are the repository then; a full reader and the partial one each ask once.
+	decidesAgain := func(t *testing.T, before, named, after, then string) {
+		m := newMovingHost(t, named)
+		m.image = "app/"
+		blob := string(m.blob)
+		if before != "" {
+			m.bind(before, "oci")
+		}
+		m.serves = named
+		m.read("the allowed read", m.part, m.blobPath(), http.StatusOK, blob, 1)
+		m.labelled(named)
+		m.entryOf(m.blobPath(), named)
+		format := "oci"
+		if after == "" {
+			format = ""
+		}
+		m.bind(after, format)
+		m.serves = then
+		m.read("the same caller's next read", m.part, m.blobPath(), http.StatusForbidden, "", 1)
+		m.read("a full reader", m.full, m.blobPath(), http.StatusOK, blob, 1)
+		m.entryOf(m.blobPath(), then)
+	}
 	for name, run := range map[string]func(t *testing.T){
+		"an answer for a third repository, read under the same binding": func(t *testing.T) {
+			decidesAgain(t, "team/new", "team/third", "team/new", "team/new")
+		},
+		"an answer for a third repository, read under the other binding": func(t *testing.T) {
+			decidesAgain(t, "team/new", "team/third", "team/old", "team/old")
+		},
+		"a binding that appears on a host that had none": func(t *testing.T) {
+			decidesAgain(t, "", "library/alpine", "team/new", "team/new")
+		},
+		"a binding that goes": func(t *testing.T) {
+			decidesAgain(t, "team/new", "team/new", "", "library/alpine")
+		},
+		"an anonymous 304 on a shared entry": func(t *testing.T) {
+			m := newMovingHost(t, "")
+			m.docs["team/old"], m.countsDocs = m.docs["team/new"], true
+			doc, anon := m.docs["team/new"], anonymousKey
+			m.bind("team/new", "oci")
+			m.serves = "team/new"
+			m.read("a full reader's fill", m.full, movingDoc, http.StatusOK, doc, 1)
+			m.serves = "team/old"
+			m.read("the anonymous read the 304 answers", "", movingDoc, http.StatusOK, doc, 1)
+			m.answerOf(anon, movingDoc, "team/old")
+			m.entryOf(movingDoc, "team/new")
+			m.reported("the serve of the 304", "team/old")
+			m.serves = "team/new"
+			m.read("the next anonymous read", "", movingDoc, http.StatusOK, doc, 1)
+			m.read("the read after it", "", movingDoc, http.StatusOK, doc, 0)
+			m.reported("the reads for the binding", "team/old", "team/new", "team/new")
+		},
 		"an allowance":                        func(t *testing.T) { allowance(t, "team/new", "team/old") },
 		"an allowance in the other direction": func(t *testing.T) { allowance(t, "team/old", "team/new") },
 		"a refusal": func(t *testing.T) {
@@ -690,6 +803,28 @@ func TestR_BAS_057_WhatAnAnswerLeavesIsKeptForTheRepositoryItNames(t *testing.T)
 		},
 	} {
 		t.Run(name, func(t *testing.T) { synctest.Test(t, run) })
+	}
+	t.Run("an answer that is handed over", handedOverForTheNamedRepository) // the store's TLS connection is real, so no bubble
+}
+
+// handedOverForTheNamedRepository: the entry of a blob the Bastion reads directly from the store is the repository's the handover's
+// marking names, so the binding's next read of it is decided by the main installation.
+func handedOverForTheNamedRepository(t *testing.T) {
+	x := newHandoverRig(t, options{})
+	m := movingHostOn(x.harness, "")
+	m.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) { return x.answer(m.answer, f) }
+	m.bind("team/new", "oci")
+	m.serves = "team/old"
+	x.hand(t, m.blobPath(), m.blob, false)
+	for i, repo := range []string{"team/old", "team/new"} {
+		m.serves = repo
+		if w := m.get(m.blobPath(), "Authorization", bearer(m.full)); w.Code != http.StatusOK || !bytes.Equal(w.Body.Bytes(), m.blob) {
+			t.Fatalf("read %d: %d with %d bytes", i+1, w.Code, w.Body.Len())
+		}
+		m.entryOf(m.blobPath(), repo)
+		if n := m.asked(); n != i+1 || x.answers.Load() != 1 {
+			t.Fatalf("read %d: %d requests and %d handovers, want %d and 1", i+1, n, x.answers.Load(), i+1)
+		}
 	}
 }
 

@@ -12615,3 +12615,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/app`, `internal/auth` | cases of `TestR_HF_029_AXetTokenIsIssuedForThePresentedQuaderToken` and of the Hub spelling's test, in place of a test of their own | under 0.1 s | none | none |
 
 With 25 formats the same: only Hugging Face issues such a token.
+
+## 781. What the kept repository's tests of a moved host add (SRF-BASTIONLABELTESTS-1, SRF-RENEWEDCOUNT-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | `TestR_BAS_059_AMovedBindingKeepsTheCountOfWhatIsKept`; six more cases of `TestR_BAS_057_WhatAnAnswerLeavesIsKeptForTheRepositoryItNames`, one of them over the TLS store of `maintest` | under 0.1 s | a blob of 4 KiB per case, in memory | none measurable |
+
+With 25 formats the same: the engine's label knows no format.

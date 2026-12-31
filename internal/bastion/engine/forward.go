@@ -346,16 +346,16 @@ func (e *engine) recordAnswers(q *rq, resp *mainclient.Response, sent time.Time)
 }
 
 // renewed is the entry a 304 renews: validated at sent, with the package and the transfer mark of the marking, which are the main
-// installation's last word on them, and counted when either serving was. A marking of another repository than the entry's (a bound path
-// after the binding moved, Q-BAS-580) makes it that repository's entry, since the main installation has just said the bytes are that
-// repository's, and only that marking's count stands.
+// installation's last word on them, and counted when either serving was: a 304 carries no count, and what a download is depends on the
+// path, the method and the format (R-BAS-059), which are the key's. A marking of another repository than the entry's (a bound path after
+// the binding moved, Q-BAS-580) makes it that repository's entry, since the main installation has just said the bytes are that
+// repository's.
 func renewed(ent cache.Entry, q *rq, m iface.Marking, sent time.Time) cache.Entry {
 	ent.ValidatedAt = sent
 	ent.Transfer = m.Transfer || m.Class == iface.ClassArtifact // an artifact is a transfer by its class and carries no mark
 	ent.Package = entryPackage(q, m)                            // replaced by every 304, cleared by one without a package (R-BAS-084)
-	if m.Repository != "" && m.Repository != ent.Repository {
-		ent.Repository, ent.Counted = m.Repository, m.Counted
-		return ent
+	if m.Repository != "" {
+		ent.Repository = m.Repository
 	}
 	ent.Counted = ent.Counted || m.Counted
 	return ent
@@ -592,12 +592,9 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 	if resp.Status == http.StatusNotModified && bl != nil && bl.priv != nil {
 		_ = resp.Body.Close()
 		d := *bl.priv
-		d.Transfer = resp.Marking.Transfer
+		// The repository is the marking's, as an entry's is (renewed, Q-BAS-580); a counted copy stays one.
+		d.Transfer, d.Repository = resp.Marking.Transfer, decidedFor(q, resp.Marking)
 		if !q.otherCaller {
-			// Confirmed for the repository the marking names, as an entry is (renewed, Q-BAS-580).
-			if repo := decidedFor(q, resp.Marking); repo != d.Repository {
-				d.Repository, d.Download = repo, "" // a count of the other repository's
-			}
 			d.ObtainedAt = sent
 			e.privPut(q.cred.key, q.cacheKey, &d)
 			if newer := e.pairUp(q, half{priv: &d}); newer != nil && e.serveHalf(q, newer, metrics.ResultChecked) {
@@ -618,7 +615,8 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 		// virtual repository over one, is partial (Q-BAS-531).
 		_ = resp.Body.Close()
 		ent := *bl.ent
-		ent.Transfer = resp.Marking.Transfer // for this serve: the entry itself takes the mark at its own renewal
+		// For this serve: the entry itself takes the mark and the repository at its own renewal.
+		ent.Transfer, ent.Repository = resp.Marking.Transfer, decidedFor(q, resp.Marking)
 		if q.cred.anonymous {
 			e.putURL(q, resp.Marking, sent, answerVal{Allowed: true, SHA256: ent.SHA256})
 			if newer := e.pairUp(q, half{ent: &ent}); newer != nil && e.serveHalf(q, newer, metrics.ResultChecked) {
@@ -694,11 +692,10 @@ func (e *engine) onShared(q *rq, resp *mainclient.Response, sent time.Time, bl *
 		// no condition, as a 200. The copy itself is gone (process); the shared entry is not this caller's to
 		// renew (R-BAS-023, Q-BAS-107).
 		_ = resp.Body.Close()
-		src := e.copySource(bl.priv)
+		d := *bl.priv
+		d.Repository = decidedFor(q, resp.Marking) // whose download this serve is
+		src := e.copySource(&d)
 		src.transfer = resp.Marking.Transfer
-		if decidedFor(q, resp.Marking) != bl.priv.Repository {
-			src.download = nil // a count of the other repository's
-		}
 		if e.serveSource(q, src) {
 			q.finish(metrics.ClassShared, metrics.ResultChecked)
 			return
