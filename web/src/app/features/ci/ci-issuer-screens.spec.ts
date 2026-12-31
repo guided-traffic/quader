@@ -634,6 +634,25 @@ describe('The CI system of a new issuer (R-UI-035, R-CI-031)', () => {
     expect(text(field.closest('.field')!.querySelector('.hint')!)).toBe('One per line. This server has no base URL, so name the audiences.');
   });
 
+  it('R-UI-035 R-UI-216 a failed read of the server\'s address stands at the audiences with Retry, which fills them; an entry of the administrator stands', async () => {
+    const down = (g: Get): FakeRepositoriesApi => Object.assign(g(RepositoriesApi) as FakeRepositoriesApi, { formatsError: new ApiError(502, null, null) });
+    const audiences = (root: HTMLElement) => root.querySelector<HTMLTextAreaElement>('textarea[name="audiences"]')!;
+    for (const [typed, after] of [
+      ['', 'https://quader.example.net\nnpm:quader.example.net'],
+      ['corp', 'corp'],
+    ] as const) {
+      const { root, fixture, get } = await renderScreen(IssuerCreate, { setup: down });
+      const notice = () => root.querySelector<HTMLElement>('[data-testid="ci-address-failure"]');
+      expect(text(notice()!)).toContain("This server's address could not be read, so the audiences are not filled in.");
+      expect(audiences(root).value).toBe('');
+      if (typed) typeInto(root, 'Accepted audiences', typed);
+      Object.assign(get(RepositoriesApi), { formatsError: null });
+      await answerOf(fixture, () => buttonByText(notice()!, 'Retry').click());
+      expect(notice()).toBeNull();
+      expect(audiences(root).value).toBe(after);
+    }
+  });
+
   it('R-UI-035 the audiences of a stored issuer are its own, never the default', async () => {
     const { root } = await renderScreen(IssuerDetail, {
       inputs: { issuer: 'gitlab-com', tab: 'settings' },

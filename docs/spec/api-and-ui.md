@@ -12831,9 +12831,10 @@ the toast's **Details** in [failure-dialog.ts](../../web/src/app/shared/failure-
   3 s, then twice as long up to 5 minutes, only while the window is seen, and no more once it answered (`readAgainWhileFailed` of
   [paged-resource.ts](../../web/src/app/shared/paged-resource.ts), which every read of a page's `also` has); what the page shows of
   its failure stays until a read answers. A place to install from whose server's address failed is not kept: the next panel reads it
-  again, and until then the panel names this installation without its host. Three places read the server's
-  address once, when they open, and again only at the next opening: the dialog of a new signing key (its URI starts empty when the read
-  failed), the form of a new CI issuer (its audiences start empty) and a repository's signing keys (the address of the key file). A
+  again, and until then the panel names this installation without its host. The dialog of a new signing key reads the server's
+  address once, when it opens, and again only at the next opening: its URI starts empty when the read failed. The form of a new CI issuer
+  shows the failed read at **Accepted audiences**, whose default the address makes, and fills them once a read answers
+  ([Q-UI-125485](#q-ui-125485--the-form-of-a-new-ci-issuer-says-at-its-audiences-that-the-servers-address-could-not-be-read)). A
   statement such a read decides shows the read's failure in its place while it lasts, never a fact it cannot know: a
   repository's page says whether its format is scanned from the formats, the offline commands of the malware settings and the advisory
   sources name the server's address, and a package's page words an image's date by how each version arrived, which every row of the list
@@ -50665,3 +50666,20 @@ Context: a drawer lays its filters out with a gap of 20 px. A field component ke
 from what is above and below it, as in a dialog. Code: `.filter-body` of [_list-screens.scss](../../web/src/styles/_list-screens.scss),
 [virtual-members.scss](../../web/src/app/features/repositories/virtual-members.scss). Tests: `R-UI-085 the fields of the filter drawer …` of
 [filter-panel.states.spec.ts](../../web/src/app/shared/ui/filter-panel.states.spec.ts).
+
+### Q-UI-125485 · The form of a new CI issuer says at its audiences that the server's address could not be read
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-ADDRESSREADRETRY-1) — selected from the options below; it stands until
+the owner objects. R-UI-035, R-UI-216, R-CI-002.
+
+Context: a new issuer's audiences start with two values made of this server's address. A failed read of it leaves the field empty.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A notice above the field with a sentence of its own and Retry; a read that answers fills the field, unless the administrator typed an entry (chosen)** | The reader sees why the default is missing, where it is missing; the notice reads again by itself as every other does | A notice inside a form |
+| (b) The notice at the top of the form | One place for every failure of the page | Far from the field it speaks of |
+
+**Choice:** (a). A system whose tokens never name this server (Entra), and a stored issuer, need no default and show no notice. A repository's
+signing keys take the address of the key file from the repository's own answer ([Q-EP-65420](endpoints.md#q-ep-65420--every-address-an-answer-gives-a-client-names-a-host-that-serves-it-by-the-rule-of-the-client-setup)),
+whose failure is the page's. Code: `addressFailure` of [issuer-form.ts](../../web/src/app/features/ci/issuer-form.ts). Tests: `R-UI-035 R-UI-216 a failed read …` of
+[ci-issuer-screens.spec.ts](../../web/src/app/features/ci/ci-issuer-screens.spec.ts).

@@ -25271,10 +25271,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1326 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1327 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1326 questions</summary>
+<summary>Q-UI: 1327 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26601,6 +26601,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-125465](spec/api-and-ui.md#q-ui-125465--an-unlisted-remote-shows-the-tabs-of-its-queue-only-to-whom-the-queue-answers) | An unlisted remote shows the tabs of its queue only to whom the queue answers | Decided by the development agent on 2026-12-31 (package SRF-QUEUETABS-1) | (a). | — |
 | [Q-UI-125475](spec/api-and-ui.md#q-ui-125475--a-full-alpine-directory-and-a-full-conda-list-are-said-by-what-is-full-whose-the-limit-is-and-what-helps) | A full Alpine directory and a full Conda list are said by what is full, whose the limit is and what helps | Decided by the development agent on 2026-12-31 (package SRF-FULLWORDS-1) | (a). | — |
 | [Q-UI-125480](spec/api-and-ui.md#q-ui-125480--the-filters-of-a-drawer-stand-one-gap-apart-whatever-draws-them) | The filters of a drawer stand one gap apart, whatever draws them | Decided by the development agent on 2026-12-31 (package SRF-PERSONFIELDROOM-1) | (a). | — |
+| [Q-UI-125485](spec/api-and-ui.md#q-ui-125485--the-form-of-a-new-ci-issuer-says-at-its-audiences-that-the-servers-address-could-not-be-read) | The form of a new CI issuer says at its audiences that the server's address could not be read | Decided by the development agent on 2026-12-31 (package SRF-ADDRESSREADRETRY-1) | (a). | — |
 | [Q-UI-125540](spec/api-and-ui.md#q-ui-125540--a-manager-who-is-not-told-a-reservations-owners-reads-why-the-names-cannot-be-changed) | A manager who is not told a reservation's owners reads why the names cannot be changed | Decided by the development agent on 2026-12-31 (packages SRF-NAMESWHY-1, SRF-APPLIESCUT-1) | (a). | — |
 | [Q-UI-125575](spec/api-and-ui.md#q-ui-125575--a-shared-style-rule-asks-a-named-part-of-the-page-what-it-holds) | A shared style rule asks a named part of the page what it holds | Decided by the development agent on 2026-12-31 (package SRF-BASTIONPAGEPACE-1) | (b). | — |
 | [Q-UI-128010](spec/api-and-ui.md#q-ui-128010--a-downloads-row-names-a-models-commit-by-the-refs-and-the-date-the-api-answers-with-it) | A download's row names a model's commit by the refs and the date the API answers with it | Decided by the development agent on 2026-12-31 | (b). | — |

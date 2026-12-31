@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, resource, signal, untracked } from '@angular/core';
 import { Checkbox } from '../../shared/ui/checkbox';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { CI_NAME_PATTERN, CiApi, CiIssuer, CiIssuerCreate, CiIssuerInput, CiIssuerKind, CiProfile } from '../../api/ci-api';
@@ -16,7 +16,7 @@ import { DraftStore } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
 import { SettlesOnEdit } from '../../shared/field-edit';
 import { fieldErrorAt } from '../../shared/field-errors';
-import { asApiError } from '../../shared/paged-resource';
+import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
 import { changedMembers, overwriteBody } from './ci-common';
 import { splitValues } from './ci-model';
 import { profileOf } from './ci-profiles';
@@ -259,6 +259,12 @@ export function audiencesOf(base: string): readonly string[] {
           <ng-container i18n="@@ci.form.available-check">Available to projects: their Owners may give its pipelines rights</ng-container>
         </quader-checkbox>
         <quader-agent-mark [on]="marks.has('availableToProjects')" />
+        @if (isNew() && !audienceRequired()) {
+          @if (addressFailure(); as f) {
+            <!-- The default of the field below is made of this server's address: a failed read of it is said where the default is missing. -->
+            <quader-error-notice data-testid="ci-address-failure" [error]="f" [text]="addressUnread" (retry)="addressFailure.retry()" />
+          }
+        }
         <quader-text-field
           width="full"
           i18n-label="@@ci.form.audiences-lines"
@@ -518,11 +524,20 @@ export class IssuerForm {
   protected readonly hosts = computed(() => this.profile()?.hosts ?? []);
   /** The system's tokens never name this server's URL (R-CI-034): the field has no default and must be filled. */
   protected readonly audienceRequired = computed(() => this.profile()?.audienceRequired === true);
+  private readonly baseUrl = resource({ loader: () => this.address.baseUrl() });
+  /** The failed read of the server's address, kept while it reads again, and its Retry (R-UI-216). */
+  protected readonly addressFailure = failureOf(this.baseUrl);
+  protected readonly addressUnread = $localize`:@@ci.form.address-unread:This server's address could not be read, so the audiences are not filled in.`;
   /**
    * The audiences the server fills in for a new issuer whose request names none (R-CI-002): this server's base URL and `npm:<host>`,
    * one per line; `null` while the base URL is not read, `''` where the server has none, `undefined` when its read failed.
    */
-  private readonly defaultAudiences = signal<string | null | undefined>(null);
+  private readonly defaultAudiences = computed((): string | null | undefined => {
+    if (this.addressFailure()) return undefined;
+    const base = valueOf(this.baseUrl);
+    if (base === undefined) return null;
+    return base ? audiencesOf(base).join('\n') : '';
+  });
   /** What the field was last filled with by default; the field follows the default only while it holds that or nothing. */
   private audiencesFilled = '';
   protected readonly audiencesHint = computed(() => {
@@ -735,10 +750,6 @@ export class IssuerForm {
   }
 
   constructor() {
-    void this.address.baseUrl().then(
-      (base) => this.defaultAudiences.set(base ? audiencesOf(base).join('\n') : ''),
-      () => this.defaultAudiences.set(undefined),
-    );
     // A new issuer's audiences are the server's default as values in the field (CLAUDE.md: a default is a value in the field, Q-UI-2138),
     // none for a CI system whose tokens never name this server (Entra); an entry of the administrator stands.
     effect(() => {

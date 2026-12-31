@@ -12822,3 +12822,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Component states, `filter-panel.states.spec.ts` | one state, both windows, in English and in German | 0.7 s a language | none | `ui-states` 1.4 s |
 
 With 25 formats the same: one drawer stands for every list.
+
+## 800. What the address of a new CI issuer's form adds (SRF-ADDRESSREADRETRY-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `ci-issuer-screens.spec.ts` | one test, the form twice | 0.05 s | none | `web` 0.05 s of one worker |
+
+With 25 formats the same: the form knows no format.
