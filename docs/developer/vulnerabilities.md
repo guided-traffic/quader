@@ -1217,18 +1217,23 @@ loader (container database, kind grype-db)
 | The wiring | [wire_vuln_grype.go](../../internal/app/wire_vuln_grype.go), [wire_vuln_tool.go](../../internal/app/wire_vuln_tool.go) | the repository port over the item store, the archive in use for the scan listener; the unit's, check's and tool's names |
 | The fixture database | [dbfixture](../../cmd/quader-grype/dbfixture/main.go), [testdata/grype/db](../../internal/vuln/imagescan/testdata/grype/db) | written by Grype's own build package: two advisories for Alpine 3.12, 4,594 bytes; `cd cmd/quader-grype && go run ./dbfixture -out ../../internal/vuln/imagescan/testdata/grype/db` writes it again |
 
-**The analyser's version names what makes the analysis**, `0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.1` (`analyserVersion` of `grype.go`,
+**The analyser's version names what makes the analysis**, `0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.readers.1a2b3c4d.settings.1` (`analyserVersion` of `grype.go`,
 [Q-VULN-396](../spec/vulnerability-scanning.md#q-vuln-396--the-analysers-version-of-grype-names-its-syft-and-a-new-one-of-either-outdates-an-analysis),
-[Q-VULN-16600](../spec/vulnerability-scanning.md#q-vuln-16600--the-analysers-version-of-grype-names-the-libraries-that-read-an-image-and-the-revision-of-quaders-settings)).
-`quader-grype version` reads the libraries from its own build information; `NewGrype` joins them once, at the scanner's start.
+[Q-VULN-16600](../spec/vulnerability-scanning.md#q-vuln-16600--the-analysers-version-of-grype-names-the-libraries-that-read-an-image-and-the-revision-of-quaders-settings),
+[Q-VULN-64180](../spec/vulnerability-scanning.md#q-vuln-64180--the-analysers-version-carries-a-fingerprint-of-every-library-that-reads-an-image-and-trivys-the-revision-of-its-settings)).
+`quader-grype version` reads the libraries from its own build information; `NewGrype` joins them once, at the scanner's start. `readers` is
+the fingerprint of the list `readers` of [main.go](../../cmd/quader-grype/main.go). Trivy's version is `0.77.0+settings.1`, its binary's with
+`trivyAnalysisRevision` of [analyser.go](../../internal/vuln/imagescan/analyser.go).
 
 | A release brings | Stored analyses | Findings |
 |---|---|---|
-| another Grype, Syft, `stereoscope` (layers) or `go-rpmdb` (an RPM database), or a raised `analysisRevision` | each refused `409 analysis_outdated` at the image's next detection, which the next database starts; the image is analysed again | stay until that detection |
+| another Grype, Syft, `stereoscope` (layers), `go-rpmdb` (an RPM database) or library of the list `readers`, another Trivy, or a raised `analysisRevision` or `trivyAnalysisRevision` | each refused `409 analysis_outdated` at the image's next detection, which the next database starts; the image is analysed again | stay until that detection |
 | another library of `quader-grype` that changes what is found | stay, unless `analysisRevision` of [analyse.go](../../cmd/quader-grype/analyse.go) is raised with it | compared with each new database |
 | a version that does not fit (a part missing, over 192 characters) | — | the scanner stays not ready, reason `analyser`; `make test-analysers` fails first |
 
-A change of `analyse.go` fails `TestR_VULN_057_AnotherAnalysisHasAnotherRevision`, which says when to raise the revision.
+A change of `analyse.go` fails `TestR_VULN_057_AnotherAnalysisHasAnotherRevision`, one of Trivy's arguments
+`TestR_VULN_043_AnotherAnalysisOfTrivyHasAnotherRevision`; each says when to raise the revision. When a new Syft drops a listed library,
+`TestR_VULN_057_EveryListedReaderIsLinked` names it.
 
 The value stands as one in `Quader-Analyser-Version`, `vuln_image_sbom.analyser`, `vuln_image_scan.tool_version`, the scanner's report
 (`toolVersion`) and the grade (`scannerVersion`); the screens show two of its parts

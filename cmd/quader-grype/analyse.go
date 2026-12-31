@@ -10,9 +10,10 @@ import (
 	"github.com/anchore/syft/syft/sbom"
 )
 
-// analysisRevision is the revision of what Quader itself decides of an analysis: the code and the settings of this file, and a library no
-// version of [Versions] names. It is raised by one with every change of them after which an image could yield another package list; every
-// stored image is then analysed again at its next detection (Q-VULN-16600). TestR_VULN_057_AnotherAnalysisHasAnotherRevision asks for it.
+// analysisRevision is the revision of what Quader itself decides of an analysis: the code and the settings of this file, and a library that
+// neither a version of [Versions] nor its fingerprint of the [readers] names. It is raised by one with every change of them after which an
+// image could yield another package list; every stored image is then analysed again at its next detection (Q-VULN-16600).
+// TestR_VULN_057_AnotherAnalysisHasAnotherRevision asks for it.
 const analysisRevision = 1
 
 // analyseCommand writes Syft's CycloneDX analysis of the OCI image layout the scanner built from the checked blobs (R-VULN-036). Java

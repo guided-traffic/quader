@@ -2,6 +2,8 @@ package imagescan
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
 	"path/filepath"
@@ -78,5 +80,28 @@ func TestR_VULN_036_AFileOfTheAnalyserCannotPassFileBytes(t *testing.T) {
 	var se *ScanError
 	if err := writing(t, lim, 1, 256<<10, 0); !errors.As(err, &se) || se.Code != CodeAnalyserFailed {
 		t.Fatalf("a file past the bound: %v, want analyser_failed", err)
+	}
+}
+
+// R-VULN-043, Q-VULN-64180: the settings of Trivy's analysis stand under their revision, which its version carries, so that a change of them
+// has the stored images analysed again. Unit tier, microseconds, no data.
+func TestR_VULN_043_AnotherAnalysisOfTrivyHasAnotherRevision(t *testing.T) {
+	const fingerprint = "901c2db23707e474af6be679f4221cc76a0168231e639cc0db770266a165fc50"
+	args := strings.Join(analyseArgs("/layout", "/sbom.json", "/scratch", time.Minute), "\n")
+	sum := sha256.Sum256([]byte(strconv.Itoa(trivyAnalysisRevision) + "\n" + args))
+	if got := hex.EncodeToString(sum[:]); got != fingerprint {
+		t.Errorf("the arguments of the analysis changed (fingerprint %s, trivyAnalysisRevision %d):\n%s\nRaise trivyAnalysisRevision by one if an "+
+			"image could now yield another package list, else keep it; then set the fingerprint of this test to the new one", got, trivyAnalysisRevision, args)
+	}
+	bin := filepath.Join(t.TempDir(), "trivy")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho '{\"Version\": \"0.77.0\"}'\n"), 0o700); err != nil { //nolint:gosec // an executable of the test
+		t.Fatal(err)
+	}
+	tr, err := NewTrivy(t.Context(), bin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "0.77.0+settings." + strconv.Itoa(trivyAnalysisRevision); tr.Version() != want || !ValidAnalyserVersion(tr.Version()) {
+		t.Errorf("the version is %q, want %s, an analyser version", tr.Version(), want)
 	}
 }

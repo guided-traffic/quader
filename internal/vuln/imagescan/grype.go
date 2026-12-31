@@ -29,8 +29,9 @@ import (
 type Grype struct {
 	// Binary is the path of quader-grype.
 	Binary string
-	// AnalyserVersion names what makes an analysis and matches it, "0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.1", read once
-	// by [NewGrype] (Q-VULN-396, Q-VULN-16600).
+	// AnalyserVersion names what makes an analysis and matches it,
+	// "0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.readers.1a2b3c4d.settings.1", read once by [NewGrype] (Q-VULN-396, Q-VULN-16600,
+	// Q-VULN-64180).
 	AnalyserVersion string
 	// Scratch is the directory the detectors' working directories are made in (vulnerabilities.images.scan_dir).
 	Scratch string
@@ -69,24 +70,26 @@ func NewGrype(ctx context.Context, binary, scratch string) (*Grype, error) {
 }
 
 // grypeVersions are the versions `quader-grype version` answers: of Grype, which matches, of Syft, which makes the analysis, of the two
-// libraries by which Syft reads layers and an RPM database, and the revision of Quader's own settings of the analysis.
+// libraries by which Syft reads layers and an RPM database, the fingerprint of the further ones that unpack or parse an image's files, and
+// the revision of Quader's own settings of the analysis.
 type grypeVersions struct {
 	Grype       string `json:"grype"`
 	Syft        string `json:"syft"`
 	Stereoscope string `json:"stereoscope"`
 	RPMDB       string `json:"rpmdb"`
+	Readers     string `json:"readers"`
 	Settings    string `json:"settings"`
 }
 
-// analyserVersion is the analyser's version of the tool grype (Q-VULN-396, Q-VULN-16600): Grype's, with the rest as the build metadata of a
+// analyserVersion is the analyser's version of the tool grype (Q-VULN-396, Q-VULN-16600, Q-VULN-64180): Grype's, with the rest as the build metadata of a
 // semantic version, so that a new one of any makes a stored analysis outdated. An answer without one of them, or one that does not fit the
 // grammar of an analyser version, is refused whole: a cut version could equal another's.
 func (g grypeVersions) analyserVersion() (string, error) {
-	if g.Grype == "" || g.Syft == "" || g.Stereoscope == "" || g.RPMDB == "" || g.Settings == "" {
-		return "", fmt.Errorf("it names Grype %q, Syft %q, stereoscope %q, go-rpmdb %q and the settings %q, and each must have a version",
-			g.Grype, g.Syft, g.Stereoscope, g.RPMDB, g.Settings)
+	if g.Grype == "" || g.Syft == "" || g.Stereoscope == "" || g.RPMDB == "" || g.Readers == "" || g.Settings == "" {
+		return "", fmt.Errorf("it names Grype %q, Syft %q, stereoscope %q, go-rpmdb %q, the readers %q and the settings %q, and each must have a version",
+			g.Grype, g.Syft, g.Stereoscope, g.RPMDB, g.Readers, g.Settings)
 	}
-	v := g.Grype + "+syft." + g.Syft + ".stereoscope." + g.Stereoscope + ".rpmdb." + g.RPMDB + ".settings." + g.Settings
+	v := g.Grype + "+syft." + g.Syft + ".stereoscope." + g.Stereoscope + ".rpmdb." + g.RPMDB + ".readers." + g.Readers + ".settings." + g.Settings
 	if !ValidAnalyserVersion(v) {
 		return "", fmt.Errorf("the version %q (%d characters) is no analyser version of at most %d letters, digits and . + _ ~ -", v, len(v), MaxAnalyserVersion)
 	}

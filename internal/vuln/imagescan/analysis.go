@@ -39,8 +39,8 @@ var answerBounds = analysisBounds{stored: MaxStoredAnalysisBytes, decoded: MaxAn
 // at most MaxAnalyserVersion letters, digits and . + _ ~ - (R-VULN-043).
 var analyserVersion = regexp.MustCompile(`^[A-Za-z0-9.+_~-]{1,192}$`)
 
-// MaxAnalyserVersion bounds an analyser version in characters: Grype's names four libraries, each of which may be a pseudo-version
-// (Q-VULN-16600).
+// MaxAnalyserVersion bounds an analyser version in characters: Grype's names four libraries, of which three may be pseudo-versions
+// (Q-VULN-16600, Q-VULN-64180).
 const MaxAnalyserVersion = 192
 
 // ValidAnalyserVersion reports whether v is an analyser version as a call may name it.

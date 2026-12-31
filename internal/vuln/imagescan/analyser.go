@@ -92,7 +92,7 @@ const javaArchives = "**/*.jar,**/*.war,**/*.ear,**/*.par"
 type Trivy struct {
 	// Binary is the path of the executable.
 	Binary string
-	// AnalyserVersion is the version of the binary, read once by [NewTrivy].
+	// AnalyserVersion is the version of the binary with the revision of Quader's settings, "0.77.0+settings.1", set once by [NewTrivy].
 	AnalyserVersion string
 }
 
@@ -102,6 +102,11 @@ var _ Analyser = (*Trivy)(nil)
 func quietFlags() []string {
 	return []string{"--no-progress", "--quiet", "--skip-version-check", "--disable-telemetry", "--skip-db-update", "--skip-java-db-update", "--offline-scan"}
 }
+
+// trivyAnalysisRevision is the revision of the settings an analysis is made with ([analyseArgs]). It is raised by one with every change of
+// them after which an image could yield another package list; every stored image is then analysed again at its next detection
+// (Q-VULN-64180). TestR_VULN_043_AnotherAnalysisOfTrivyHasAnotherRevision asks for it.
+const trivyAnalysisRevision = 1
 
 // NewTrivy checks that the binary runs and reads its version.
 func NewTrivy(ctx context.Context, binary string) (*Trivy, error) {
@@ -114,7 +119,7 @@ func NewTrivy(ctx context.Context, binary string) (*Trivy, error) {
 	if v == "" {
 		return nil, fmt.Errorf("the analyser %s reports no version", binary)
 	}
-	t.AnalyserVersion = v
+	t.AnalyserVersion = v + "+settings." + strconv.Itoa(trivyAnalysisRevision)
 	return t, nil
 }
 
@@ -139,15 +144,18 @@ func (t *Trivy) Version() string { return t.AnalyserVersion }
 
 // Analyse implements [Analyser].
 func (t *Trivy) Analyse(ctx context.Context, layout, sbom, scratch string, lim Limits) error {
-	args := []string{
-		"image", "--input", layout, "--format", "cyclonedx", "--output", sbom, "--cache-dir", filepath.Join(scratch, "cache"),
-		"--timeout", timeoutArg(lim.Timeout), "--skip-files", javaArchives,
-	}
-	args = append(args, quietFlags()...)
-	if _, err := t.run(ctx, scratch, lim, args); err != nil {
+	if _, err := t.run(ctx, scratch, lim, analyseArgs(layout, sbom, scratch, lim.Timeout)); err != nil {
 		return err
 	}
 	return checkOutput(sbom, lim.OutputBytes)
+}
+
+// analyseArgs are the arguments of an analysis; a change of them is a new [trivyAnalysisRevision].
+func analyseArgs(layout, sbom, scratch string, timeout time.Duration) []string {
+	return append([]string{
+		"image", "--input", layout, "--format", "cyclonedx", "--output", sbom, "--cache-dir", filepath.Join(scratch, "cache"),
+		"--timeout", timeoutArg(timeout), "--skip-files", javaArchives,
+	}, quietFlags()...)
 }
 
 // Detect implements [Analyser]. The list goes in, the database is the directory its loader wrote, and no layer is touched.

@@ -14,30 +14,32 @@ import (
 // alpine:3.12.0, against Grype's database v6.1.10 built 2026-12-11 (Grype v0.122.1). The repository's word scan took two reference links
 // and one CNA's CWE entries out of ten busybox matches; nothing a test reads changed.
 
-// R-VULN-057, Q-VULN-16600: the analyser's version names the Grype, the Syft, the reader of the layers, the reader of an RPM database and
-// the revision of Quader's settings the program reports; an answer without one of them, or one longer than the grammar allows, stops the
-// analyser at its start and is never cut.
+// R-VULN-057, Q-VULN-16600, Q-VULN-64180: the analyser's version names the Grype, the Syft, the reader of the layers, the reader of an RPM
+// database, the fingerprint of the further readers and the revision of Quader's settings the program reports; an answer without one of
+// them, or one longer than the grammar allows, stops the analyser at its start and is never cut.
 func TestR_VULN_057_GrypesAnalyserVersionNamesWhatMakesTheAnalysis(t *testing.T) {
-	answer := func(grype, syft, stereoscope, rpmdb, settings string) string {
-		return `{"grype":"` + grype + `","syft":"` + syft + `","stereoscope":"` + stereoscope + `","rpmdb":"` + rpmdb + `","settings":"` + settings + `","schema":"v6.1.10"}`
+	answer := func(grype, syft, stereoscope, rpmdb, readers, settings string) string {
+		return `{"grype":"` + grype + `","syft":"` + syft + `","stereoscope":"` + stereoscope + `","rpmdb":"` + rpmdb + `","readers":"` + readers +
+			`","settings":"` + settings + `","schema":"v6.1.10"}`
 	}
 	const pseudo = "1.58.1-0.20261216101112-abcdef123456"
 	for name, tc := range map[string]struct{ answer, want, refused string }{
 		"releases": {
-			answer: answer("0.124.0", "1.58.0", "0.4.3", "0.2.2", "1"),
-			want:   "0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.1",
+			answer: answer("0.124.0", "1.58.0", "0.4.3", "0.2.2", "1a2b3c4d", "1"),
+			want:   "0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.readers.1a2b3c4d.settings.1",
 		},
 		"pseudo-versions": {
-			answer: answer(pseudo, pseudo, pseudo, pseudo, "12"),
-			want:   pseudo + "+syft." + pseudo + ".stereoscope." + pseudo + ".rpmdb." + pseudo + ".settings.12",
+			answer: answer(pseudo, pseudo, pseudo, "0.2.2", "1a2b3c4d", "12"),
+			want:   pseudo + "+syft." + pseudo + ".stereoscope." + pseudo + ".rpmdb.0.2.2.readers.1a2b3c4d.settings.12",
 		},
-		"too long":            {answer: answer(strings.Repeat("1", 160), "1.58.0", "0.4.3", "0.2.2", "1"), refused: "at most 192"},
-		"no Syft":             {answer: answer("0.124.0", "", "0.4.3", "0.2.2", "1"), refused: `Syft ""`},
-		"no Grype":            {answer: answer("", "1.58.0", "0.4.3", "0.2.2", "1"), refused: `Grype ""`},
-		"no stereoscope":      {answer: answer("0.124.0", "1.58.0", "", "0.2.2", "1"), refused: `stereoscope ""`},
-		"no RPM database":     {answer: answer("0.124.0", "1.58.0", "0.4.3", "", "1"), refused: `go-rpmdb ""`},
-		"no settings":         {answer: answer("0.124.0", "1.58.0", "0.4.3", "0.2.2", ""), refused: `settings ""`},
-		"a directory's build": {answer: answer("0.124.0", "(devel)", "0.4.3", "0.2.2", "1"), refused: "(devel)"},
+		"too long":            {answer: answer(strings.Repeat("1", 160), "1.58.0", "0.4.3", "0.2.2", "1a2b3c4d", "1"), refused: "at most 192"},
+		"no Syft":             {answer: answer("0.124.0", "", "0.4.3", "0.2.2", "1a2b3c4d", "1"), refused: `Syft ""`},
+		"no Grype":            {answer: answer("", "1.58.0", "0.4.3", "0.2.2", "1a2b3c4d", "1"), refused: `Grype ""`},
+		"no stereoscope":      {answer: answer("0.124.0", "1.58.0", "", "0.2.2", "1a2b3c4d", "1"), refused: `stereoscope ""`},
+		"no RPM database":     {answer: answer("0.124.0", "1.58.0", "0.4.3", "", "1a2b3c4d", "1"), refused: `go-rpmdb ""`},
+		"no readers":          {answer: answer("0.124.0", "1.58.0", "0.4.3", "0.2.2", "", "1"), refused: `readers ""`},
+		"no settings":         {answer: answer("0.124.0", "1.58.0", "0.4.3", "0.2.2", "1a2b3c4d", ""), refused: `settings ""`},
+		"a directory's build": {answer: answer("0.124.0", "(devel)", "0.4.3", "0.2.2", "1a2b3c4d", "1"), refused: "(devel)"},
 		"no JSON":             {answer: `grype 0.124.0`, refused: "reports no versions"},
 	} {
 		t.Run(name, func(t *testing.T) {

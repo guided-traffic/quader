@@ -217,20 +217,21 @@ func TestR_VULN_048_TheScannerRefusesADetectionBeforeItReadsTheBody(t *testing.T
 	})
 }
 
-// R-VULN-048, R-VULN-057, Q-VULN-16600: with the tool grype an analysis is outdated that was made with another Syft, another Grype, another
-// reader of layers or of an RPM database, or under other settings of Quader's; one made with all as they are is taken. The version travels
-// in the query, so its plus sign must survive it. Unit tier, one rig, no data.
+// R-VULN-048, R-VULN-057, Q-VULN-16600, Q-VULN-64180: with the tool grype an analysis is outdated that was made with another Syft, another
+// Grype, another reader of layers, of an RPM database or of other files, or under other settings of Quader's; one made with all as they are
+// is taken. The version travels in the query, so its plus sign must survive it. Unit tier, one rig, no data.
 func TestR_VULN_057_AnotherLibraryOrSettingOutdatesAStoredAnalysis(t *testing.T) {
 	r := newRig(t, 1)
-	const own = "0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.1"
+	const own = "0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.readers.1a2b3c4d.settings.1"
 	r.svc.o.Analyser = &imagescan.Grype{AnalyserVersion: own}
 	good := gz(t, testAnalysis)
 	for made, want := range map[string]string{
-		"0.124.0+syft.1.57.2.stereoscope.0.4.3.rpmdb.0.2.2.settings.1": imagescan.CodeAnalysisOutdated,
-		"0.123.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.1": imagescan.CodeAnalysisOutdated,
-		"0.124.0+syft.1.58.0.stereoscope.0.4.2.rpmdb.0.2.2.settings.1": imagescan.CodeAnalysisOutdated,
-		"0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.1.settings.1": imagescan.CodeAnalysisOutdated,
-		"0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.0": imagescan.CodeAnalysisOutdated,
+		"0.124.0+syft.1.57.2.stereoscope.0.4.3.rpmdb.0.2.2.readers.1a2b3c4d.settings.1": imagescan.CodeAnalysisOutdated,
+		"0.123.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.readers.1a2b3c4d.settings.1": imagescan.CodeAnalysisOutdated,
+		"0.124.0+syft.1.58.0.stereoscope.0.4.2.rpmdb.0.2.2.readers.1a2b3c4d.settings.1": imagescan.CodeAnalysisOutdated,
+		"0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.1.readers.1a2b3c4d.settings.1": imagescan.CodeAnalysisOutdated,
+		"0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.readers.1a2b3c4d.settings.0": imagescan.CodeAnalysisOutdated,
+		"0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.readers.4d3c2b1a.settings.1": imagescan.CodeAnalysisOutdated,
 		"0.124.0": imagescan.CodeAnalysisOutdated,
 		own:       imagescan.CodeDatabaseLoading, // past the version: this pod holds no database
 	} {

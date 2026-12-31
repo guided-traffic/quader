@@ -677,7 +677,7 @@ already reaches with the certificate of its kind ([ha-and-helm.md](ha-and-helm.m
   (`QUADER_NODE_NAME`), its build of Quader, its state in the vocabulary of R-OPS-003 (`starting`, `ready`, `unready`, `draining`) with the
   reason of the readiness check that fails (`database` for a malware scanner that has no signature database loaded yet, `clamd`, `disk` where `clamd` cannot write its temporary files, `analyser`,
   `certificate`, `spool`, `starting`, `seed` for the updater before its seed ended, or the check's name where it gave none), the version of
-  its tool (the analyser's version that Trivy or Grype answered at the start, Grype's with those of the libraries that make the analysis, `0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.1`; `clamd`'s from its answer to `VERSION`, asked until it answered once;
+  its tool (the analyser's version that Trivy or Grype answered at the start, Trivy's with the revision of Quader's settings, `0.77.0+settings.1`, Grype's also with the libraries that make the analysis, `0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.readers.1a2b3c4d.settings.1`; `clamd`'s from its answer to `VERSION`, asked until it answered once;
   `freshclam`'s from the first line of `freshclam --version` that its container wrote, [malware-scanning.md](malware-scanning.md)
   R-MAL-032), its slots in use and in all (none for the updater), and for ClamAV the signature database `clamd` scans with, for the updater
   the set its directory holds and the build time of its newest daily (the member `databaseBuiltAt`, kept in the column `db_built_at`,

@@ -26814,10 +26814,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-281 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+282 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 281 questions</summary>
+<summary>Q-VULN: 282 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -27102,6 +27102,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-64150](spec/vulnerability-scanning.md#q-vuln-64150--a-scan-that-knows-its-layers-are-missing-ends-without-calling-the-scanner) | A scan that knows its layers are missing ends without calling the scanner | Decided by the development agent on 2026-12-31 | (a) The job ends the scan `layer_missing` by its own count | — |
 | [Q-VULN-64160](spec/vulnerability-scanning.md#q-vuln-64160--a-scan-that-spent-its-quick-attempts-is-tried-once-a-day) | A scan that spent its quick attempts is tried once a day | Decided by the development agent on 2026-12-31 | (a) After `max_attempts` quick attempts one every 24 hours, without an end | — |
 | [Q-VULN-64170](spec/vulnerability-scanning.md#q-vuln-64170--the-result-of-an-image-scan-is-recorded-under-the-settings-of-that-moment) | The result of an image scan is recorded under the settings of that moment | Decided by the development agent on 2026-12-31 | (a) The transaction that records a detection reads the settings again | — |
+| [Q-VULN-64180](spec/vulnerability-scanning.md#q-vuln-64180--the-analysers-version-carries-a-fingerprint-of-every-library-that-reads-an-image-and-trivys-the-revision-of-its-settings) | The analyser's version carries a fingerprint of every library that reads an image, and Trivy's the revision of its settings | Decided by the development agent on 2026-12-31 | (b) A fingerprint of a fixed list: the libraries that unpack or parse an image's files | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

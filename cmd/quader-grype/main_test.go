@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"os"
 	"runtime/debug"
+	"slices"
 	"testing"
 )
 
@@ -21,6 +22,9 @@ func TestR_VULN_057_TheProgramNamesTheLibrariesItWasLinkedWith(t *testing.T) {
 			{Path: path + "stereoscope", Version: "v0.4.3"},
 			{Path: path + "go-rpmdb", Version: "v0.2.2"},
 			{Path: "example.org/other", Version: "v1.0.0"},
+		}
+		for _, p := range readers {
+			all = append(all, &debug.Module{Path: p, Version: "v1.0.0"})
 		}
 		for _, c := range change {
 			for i, d := range all {
@@ -47,9 +51,70 @@ func TestR_VULN_057_TheProgramNamesTheLibrariesItWasLinkedWith(t *testing.T) {
 		"none linked": {[]*debug.Module{{Path: "example.org/other", Version: "v1.0.0"}}, Versions{}},
 	} {
 		var got Versions
-		if got.libraries(tc.deps); got != tc.want {
+		got.libraries(tc.deps)
+		if got.Readers = ""; got != tc.want {
 			t.Errorf("%s: %+v, want %+v", name, got, tc.want)
 		}
+	}
+}
+
+// R-VULN-057, Q-VULN-64180: the version changes with every library that unpacks or parses an image's files and with no other one, so that
+// a release analyses every image again when its reading may have changed and only then. A listed library without a version leaves the
+// fingerprint out, which keeps a scanner from starting. Unit tier, microseconds, no data.
+func TestR_VULN_057_AnotherReaderOfAnImageHasAnotherVersion(t *testing.T) {
+	fingerprint := func(change func(path string) string) string {
+		deps := []*debug.Module{{Path: "example.org/other", Version: change("example.org/other")}}
+		for _, p := range readers {
+			deps = append(deps, &debug.Module{Path: p, Version: change(p)})
+		}
+		var v Versions
+		v.libraries(deps)
+		return v.Readers
+	}
+	// another is every library at v1.0.0 and the one of path at version.
+	another := func(path, version string) func(string) string {
+		return func(p string) string {
+			if p == path {
+				return version
+			}
+			return "v1.0.0"
+		}
+	}
+	own := fingerprint(another("", ""))
+	if len(own) != 8 {
+		t.Fatalf("the readers' fingerprint is %q, want 8 hex digits", own)
+	}
+	if got := fingerprint(another("example.org/other", "v2.0.0")); got != own {
+		t.Errorf("another library that reads no image changes the fingerprint from %s to %s", own, got)
+	}
+	for _, p := range readers {
+		if got := fingerprint(another(p, "v1.0.1")); got == own || len(got) != 8 {
+			t.Errorf("another %s has the fingerprint %q, and the one before is %s", p, got, own)
+		}
+		if got := fingerprint(another(p, "")); got != "" {
+			t.Errorf("without a version of %s the fingerprint is %q, want none", p, got)
+		}
+	}
+}
+
+// R-VULN-057, Q-VULN-64180: every listed reader is linked, so the list names none that Syft left behind. Unit tier, the test's own build
+// information.
+func TestR_VULN_057_EveryListedReaderIsLinked(t *testing.T) {
+	if v := versions(); v.Readers == "" {
+		bi, _ := debug.ReadBuildInfo()
+		linked := map[string]bool{}
+		for _, d := range bi.Deps {
+			linked[d.Path] = d.Version != ""
+		}
+		for _, p := range readers {
+			if !linked[p] {
+				t.Errorf("the list of readers names %s, which is not linked: take it out, or put its successor in", p)
+			}
+		}
+		t.Fatalf("no fingerprint of the readers among %d linked modules", len(linked))
+	}
+	if !slices.IsSorted(readers) || len(slices.Compact(slices.Clone(readers))) != len(readers) {
+		t.Errorf("the readers are not sorted, or one stands twice: %v", readers)
 	}
 }
 

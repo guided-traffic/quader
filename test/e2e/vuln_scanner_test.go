@@ -180,8 +180,11 @@ func TestVuln_R_VULN_041_R_VULN_046_AnImagePushedToALocalRepositoryIsAnalysedAnd
 	// and the API lists it by its pod name under that kind; an image scanner that detected the image is ready, names its libraries' versions
 	// and the database its pod holds, with its build time. The malware scanners are listed whatever their state: they wait for a database
 	// until the malware case deployed one. The versions are those of cmd/quader-grype/go.mod, which the release image's quader-grype was
-	// built with (ADR-373).
-	tag := grypeVersion(t)
+	// built with (ADR-373); between them and the revision of the settings stand the eight digits of the readers' fingerprint.
+	libraries, settings := grypeVersion(t)
+	ownVersion := func(v string) bool {
+		return strings.HasPrefix(v, libraries) && strings.HasSuffix(v, settings) && len(v) == len(libraries)+8+len(settings)
+	}
 	want := map[string]string{}
 	for _, p := range pods {
 		want[p.Name] = "grype"
@@ -204,7 +207,7 @@ func TestVuln_R_VULN_041_R_VULN_046_AnImagePushedToALocalRepositoryIsAnalysedAnd
 		listed := 0
 		for _, r := range list.Items {
 			kind, ok := want[r.Name]
-			grypeOK := r.State == "ready" && r.ToolVersion != nil && *r.ToolVersion == tag && r.Database != nil &&
+			grypeOK := r.State == "ready" && r.ToolVersion != nil && ownVersion(*r.ToolVersion) && r.Database != nil &&
 				"sha256:"+r.Database.Version == database && r.Database.BuiltAt != nil
 			if ok && r.Kind == kind && (kind != "grype" || grypeOK) {
 				listed++
@@ -269,9 +272,9 @@ func (e *vulnEnv) scannerDatabase(t *testing.T) string {
 	return digest
 }
 
-// grypeVersion is the analyser's version of the libraries that cmd/quader-grype/go.mod requires, with the revision of Quader's settings in
-// its analyse.go (Q-VULN-396, Q-VULN-16600).
-func grypeVersion(t *testing.T) string {
+// grypeVersion is the analyser's version around the fingerprint of the readers: the versions of the libraries that cmd/quader-grype/go.mod
+// requires before it, and the revision of Quader's settings in its analyse.go behind it (Q-VULN-396, Q-VULN-16600, Q-VULN-64180).
+func grypeVersion(t *testing.T) (libraries, settings string) {
 	t.Helper()
 	read := func(name string) string {
 		b, err := os.ReadFile(filepath.Join(cfg.repo, "cmd", "quader-grype", name)) //nolint:gosec // a file of the repository
@@ -293,7 +296,7 @@ func grypeVersion(t *testing.T) string {
 	if grype == "" || syft == "" || stereoscope == "" || rpmdb == "" || revision == "" {
 		t.Fatalf("cmd/quader-grype requires Grype %q, Syft %q, stereoscope %q, go-rpmdb %q, and its settings are of revision %q", grype, syft, stereoscope, rpmdb, revision)
 	}
-	return grype + "+syft." + syft + ".stereoscope." + stereoscope + ".rpmdb." + rpmdb + ".settings." + revision
+	return grype + "+syft." + syft + ".stereoscope." + stereoscope + ".rpmdb." + rpmdb + ".readers.", ".settings." + revision
 }
 
 // scannerImage is the fixture image of the case: Alpine 3.12 with four packages in its package database, two of which the fixture database

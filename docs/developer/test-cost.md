@@ -13532,3 +13532,13 @@ With 25 formats the same: only images are scanned.
 | Integration, `vulnimage` | a second switch in `TestR_VULN_002_TheScanningOfARepositoryOfImagesIsSwitchedByItsMember` | below 2.8 s, the time of the whole test | the test's one image | the integration leg below 2.8 s |
 
 With 25 formats the same: only images are scanned.
+
+## 863. What the revisions of an analysis add (SRF-ANALYSERREVISION-1, 2026-12-31)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `cmd/quader-grype` | `TestR_VULN_057_AnotherReaderOfAnImageHasAnotherVersion`, `TestR_VULN_057_EveryListedReaderIsLinked` | below 0.01 s each | none | none |
+| Unit, `internal/vuln/imagescan` | `TestR_VULN_043_AnotherAnalysisOfTrivyHasAnotherRevision` | 0.4 s, one start of a shell script | none | the unit job 0.4 s |
+| Web unit | `tool-version.spec.ts` | below 0.01 s | none | none measurable |
+
+With 25 formats the same: only images are scanned.
