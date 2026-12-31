@@ -525,7 +525,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		return nil, nil, fmt.Errorf("formats: signing-key custody: %w", err)
 	}
 	// The background fetch of a remote's signatures (signatures.md R-SIG-026), queued by the OCI, the npm and the PyPI data ports.
-	fetches := signatureFetchQueue(db, queue, sig.RefreshAfter)
+	fetches := signatureFetchQueue(db, queue, sig.RefreshAfter, log)
 	npmOpts := npm.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: npmBlobs(blobs),
 		Unread: npmReader(cfg.NPM), Log: log.With("component", "formats"),

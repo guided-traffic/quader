@@ -44,7 +44,7 @@ func (a *App) newSignatureGate(ctx context.Context, in infra, st *sigstore.Store
 			}
 		}
 	}
-	if fetches := signatureFetchQueue(in.db, in.queue, cfg.Remote.RefreshAfter); fetches != nil {
+	if fetches := signatureFetchQueue(in.db, in.queue, cfg.Remote.RefreshAfter, a.log); fetches != nil {
 		o.FetchTarget, o.RefetchAfter = signatureFetchTarget, cfg.Remote.RefreshAfter
 		o.QueueFetch = func(ctx context.Context, f sgate.Fetch, format string) error {
 			return fetches.Enqueue(ctx, nil, f.RepoID, format, f.Target, f.Subject, true)

@@ -18,7 +18,7 @@ var registeredComponents = []string{
 	"mirror", "npm-external", "nuget-nuspec-extract", "nuget-symbol-index", "oci-sweep", "ollama-sweep", "outbound",
 	"outbound-proxies", "postgres", "property-sets", "proxy", "proxy-view", "quader-docs", "quader-docs-search", "quota", "registry", "registry-token",
 	"release-check", "remote-cache-cleanup", "remote-cache-delete", "remote-downloads", "removed-providers", "replay-documents", "repository", "restore-adopt", "restore-items", "routing", "rpm-index",
-	"scan-listener", "scrub", "session", "shared", "signals", "signature-gate", "signatures-job", "signing", "storage-history",
+	"scan-listener", "scrub", "session", "shared", "signals", "signature-fetch", "signature-gate", "signatures-job", "signing", "storage-history",
 	"storage-reconcile", "support", "tls", "token", "tokens", "tracing", "ui", "ui-assets", "uploads", "upstream-catalogue", "upstream-downloads",
 	"usage-fold", "valkey", "virtual", "vuln-enforce", "vuln-evaluate", "vuln-grade", "vuln-images", "vulnerabilities",
 	// Computed at run time: the unit of the image scanner and its database loader (vuln.UnitScanner of the configured tool, the

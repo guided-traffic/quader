@@ -12702,3 +12702,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Web unit | two cases of `mirror-status.spec.ts` | 0.1 s | literals | none measurable |
 
 With 25 formats the same: the codes are Debian's.
+
+## 789. What the signatures of a file with a long path add (SRF-SIGFETCHLONGPATH-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/generic` | the longest path in `TestR_GENERIC_023_WhichFilesAGateAsksSignaturesFor`, three paths in `TestR_GENERIC_023_TheFetchAsksForEverySignatureFile` | under 0.01 s | literals | none measurable |
+| Integration, `test/integration/genericremote` | the case "a signed file in deep folders" of `TestR_GENERIC_023_AGatedFileIsJudgedWithTheSignatureFilesItsUpstreamHasBesideIt` | 0.2 s | 64 bytes and a signature | 0.2 s |
+| Integration, `test/integration/signatures` | `TestR_SIG_026_ATargetOfTheLongestPathIsQueued` | 0.1 s | two targets of 2 KiB | 0.1 s |
+
+With 25 formats the same: only the generic format's target holds a path of any length.

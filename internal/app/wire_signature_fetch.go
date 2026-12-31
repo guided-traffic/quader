@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formathost"
@@ -21,12 +22,12 @@ import (
 // signatureFetchQueue is the queue the data ports take. A queue that cannot enqueue (the restore's) queues nothing: the fetch is no
 // condition of a commit.
 // refreshAfter is signatures.remote.refresh_after (0 the default).
-func signatureFetchQueue(db meta.Runner, queue any, refreshAfter time.Duration) *sigfetch.Queue {
+func signatureFetchQueue(db meta.Runner, queue any, refreshAfter time.Duration, log *slog.Logger) *sigfetch.Queue {
 	jq, ok := queue.(sigfetch.Enqueuer)
 	if !ok {
 		return nil
 	}
-	return sigfetch.NewQueue(sigfetch.Options{DB: db, Jobs: jq, RefreshAfter: refreshAfter})
+	return sigfetch.NewQueue(sigfetch.Options{DB: db, Jobs: jq, RefreshAfter: refreshAfter, Log: log.With("component", "signature-fetch")})
 }
 
 // signatureFetchHandler is the handler registered for the kind signature-fetch; the replica that claims jobs sets the runtime
@@ -45,7 +46,7 @@ func (a *App) signatureFetchHandler() jobs.Handler {
 func (a *App) startSignatureFetch(in infra) {
 	cfg := a.cfg.Signatures
 	o := sigfetch.HandlerOptions{
-		Queue:      signatureFetchQueue(in.db, in.queue, cfg.Remote.RefreshAfter),
+		Queue:      signatureFetchQueue(in.db, in.queue, cfg.Remote.RefreshAfter, a.log),
 		Background: signatureBackground{a},
 		Fetcher: func(format string) (sigfetch.Fetcher, bool) {
 			f := formats.RemoteCapabilities(formats.ID(format)).Signatures

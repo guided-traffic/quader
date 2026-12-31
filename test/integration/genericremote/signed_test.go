@@ -4,6 +4,7 @@ package genericremote
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -64,6 +65,14 @@ func TestR_GENERIC_023_AGatedFileIsJudgedWithTheSignatureFilesItsUpstreamHasBesi
 				t.Errorf("%s was asked for %d times, want once", p, n)
 			}
 		}
+	})
+
+	t.Run("a signed file in deep folders is served to the first who asks", func(t *testing.T) {
+		e := e.at(t)
+		body := bytesOf("deep ", 64)
+		p := strings.Repeat(strings.Repeat("d", 210)+"/", 6) + "tool.bin"
+		signed(p, body)
+		served(t, "the first GET of a path of about 1,300 bytes", e.get("gr-gated", p), body)
 	})
 
 	t.Run("a file without a signature is refused, and its names are asked for once", func(t *testing.T) {

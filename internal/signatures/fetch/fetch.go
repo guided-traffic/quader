@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"strconv"
 	"sync"
@@ -45,6 +46,11 @@ const (
 	jobTimeout  = 5 * time.Minute
 )
 
+// MaxTargetBytes bounds a target, as the table signature_fetches does: a path of a repository (2,048 bytes, repository.MaxPathBytes),
+// "@sha256:" and the 64 hex digits of a digest (8 + 64), the longest target a format names. The primary key and the keys of the job table
+// hold a target of that length.
+const MaxTargetBytes = 2048 + 8 + 64
+
 // Args are the arguments of the job.
 type Args struct {
 	RepoID int64  `json:"repoId"`
@@ -69,6 +75,8 @@ type Options struct {
 	Jobs Enqueuer
 	// RefreshAfter is signatures.remote.refresh_after; 0 is the default.
 	RefreshAfter time.Duration
+	// Log is told of a target the queue leaves out; nil logs nothing.
+	Log *slog.Logger
 }
 
 // Queue queues the targets of the background fetch.
@@ -102,7 +110,14 @@ func (qu *Queue) enqueue(ctx context.Context, tx meta.Tx, repoID int64, format, 
 	if qu == nil || qu.o.Jobs == nil {
 		return nil // a replica that has not wired the fetch queues nothing (the composition root wires it where the database is)
 	}
-	if target == "" || len(target) > 1024 || repoID <= 0 {
+	if target == "" || repoID <= 0 {
+		return nil
+	}
+	if len(target) > MaxTargetBytes {
+		if qu.o.Log != nil {
+			qu.o.Log.WarnContext(ctx, "a fetch of signatures was not queued: its target is longer than the queue takes",
+				"repo_id", repoID, "format", format, "bytes", len(target))
+		}
 		return nil
 	}
 	if tx == nil {

@@ -758,7 +758,8 @@ Status: **Built** (GN-1): [generic.go](../../../internal/formats/generic/generic
 the purger of [generic.go](../../../internal/backup/fixup/generic.go); unit `TestR_REPO_065_WhatAProbeOfGenericIs`, the rows of
 `internal/formats/all`, the kit (`TestR_ARCH_010_R_GENERIC_032_Conformance`); integration `TestR_GENERIC_023_AHeadOfAFileDownloadsItInTheBackground`
 and `TestR_BAK_008_TheGenericPurgerEmptiesARemoteCacheAndForgetsItsNames`; the signatures under a gate (GAP-14)
-`TestR_GENERIC_023_AGatedFileIsJudgedWithTheSignatureFilesItsUpstreamHasBesideIt`. A `HEAD` of a path the remote knows nothing of asks its name
+`TestR_GENERIC_023_AGatedFileIsJudgedWithTheSignatureFilesItsUpstreamHasBesideIt`, which names are asked for the unit tests
+`TestR_GENERIC_023_WhichFilesAGateAsksSignaturesFor` and `TestR_GENERIC_023_TheFetchAsksForEverySignatureFile`. A `HEAD` of a path the remote knows nothing of asks its name
 first, so that the probe names the file a download stores.
 
 | Contract (R-ARCH-008) | Generic |
@@ -770,7 +771,7 @@ first, so that the probe names the file a download stores.
 | Kit check 22 (catalogue), 23 (delivery), 24 (held), 28 (version plan) | 22 and 28 skipped with the reason "no package names": 28 holds a version's plan, and the probe names one file (`remoteJudged` of [kit.go](../../../internal/formats/formattest/kit.go)); 23 runs its path variant and may not be skipped (R-GENERIC-024); 24 with `NoLists`: "no document lists versions" |
 | `fixup.RegisterPurger` (R-BAK-008) | `generic-remote`: deletes the cached items of every generic remote through the storage delete path; the format has no table of its own (`TestR_BAK_008_TheFormatsRegisterTheirPurgers`) |
 | `Route.ClientDigest` (R-STOR-071) | none: curl checks no digest |
-| `SignatureFetcher`, `SignatureTargeter` (signatures.md R-SIG-026, R-SIG-067) | only where a signature gate judges the file ([Q-GENERIC-3801](#q-generic-3801--a-gate-asks-for-the-signature-files-beside-a-file)): the gate queues the job `signature-fetch` for the target `<path>@sha256:<hex>`, which asks for the five names of R-SIG-032 (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`), stores what it finds as a client's fetch does and takes an answer that is no file (`404`, `401`, `403`, an error page, a move) as none ([signatures_fetch.go](../../../internal/formats/generic/signatures_fetch.go)). A signature file, a checksum file and a target above 1,024 bytes have none. Without a gate a signature file is fetched when a client asks for it, and detected then (R-SIG-032) |
+| `SignatureFetcher`, `SignatureTargeter` (signatures.md R-SIG-026, R-SIG-067) | only where a signature gate judges the file ([Q-GENERIC-3801](#q-generic-3801--a-gate-asks-for-the-signature-files-beside-a-file)): the gate queues the job `signature-fetch` for the target `<path>@sha256:<hex>`, which asks for the five names of R-SIG-032 (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`), stores what it finds as a client's fetch does and takes an answer that is no file (`404`, `401`, `403`, an error page, a move) as none ([signatures_fetch.go](../../../internal/formats/generic/signatures_fetch.go)). A signature file and a checksum file have none. A name longer than a path or a segment may be is not asked for: no repository could store it ([Q-GENERIC-42390](#q-generic-42390--a-gate-asks-for-the-signatures-of-a-file-at-any-path)). Without a gate a signature file is fetched when a client asks for it, and detected then (R-SIG-032) |
 | `catalog.Facts.PassThrough` ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044) | declared: a file is answered from the engine's answer and never read back from the store, so a remote may set `cache.storeArtifacts: false`; kit check 32 holds it. A checksum file then passes through as well (R-GENERIC-025 step 2), and Quader's own digest of step 3, which needs the stored file, is not answered: `404` |
 
 Acceptance criteria:
@@ -2289,6 +2290,25 @@ folders below it.
 R-REPO-024, R-REPO-069; [remote-curation.md](../remote-curation.md) R-CUR-005, R-CUR-006; [api-and-ui.md](../api-and-ui.md) R-UI-021,
 Q-UI-114460.
 
+### Q-GENERIC-42390 · A gate asks for the signatures of a file at any path
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-SIGFETCHLONGPATH-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: the target of the job `signature-fetch` holds the path of the file and its digest (Q-GENERIC-3801), and a path has up to 2,048
+bytes (Q-GENERIC-53).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A target has at most 2,120 bytes: a path, `@sha256:` and 64 hex digits (chosen) | Every file a repository holds is judged by the signatures its upstream has; the indexes hold a target of that length | A path and a digest are the most a target can name |
+| (b) The target names the file by the digest of its path | Short keys | The job needs the path from another table, and the row no longer says what is fetched |
+| (c) A shorter bound, and a file beyond it is refused | No migration | A signed file is refused for the length of its name |
+
+**Choice:** (a). What the queue still leaves out, a target above its bound that no format makes, is logged at `WARN` with the repository's
+number, the format and the length, not with the target. A signature's name that no repository could store (longer than a path, or with a
+segment longer than a segment may be) is not asked for; where that leaves no name, the run ends as one that found nothing. **Applied in the
+spec:** R-GENERIC-023, H-3233; [signatures.md](../signatures.md) R-SIG-067.
+
 ## What this does not cover
 
 ### H-131 · Generic content is served as stored, to whoever can read it
@@ -2338,9 +2358,8 @@ package's file by its path from the generic address.
 
 Component: the signatures of the generic format (R-GENERIC-023, Q-GENERIC-35, [signatures.md](../signatures.md) R-SIG-032). Subject:
 the badge of a fetched file that no signature gate judges. Live since GN-1. Quader detects a signature file when it stores it, and stores
-it only when a client asks for it or a gate does (Q-GENERIC-3801); until then the file counts as unsigned. The same holds under a gate for
-a file whose path is too long for a target (about 950 bytes), which the gate refuses until a client fetched its signature. What makes it
-real: a generic remote without a gate, whose badge someone reads as the publisher's word.
+it only when a client asks for it or a gate does (Q-GENERIC-3801); until then the file counts as unsigned. What makes it real: a generic
+remote without a gate, whose badge someone reads as the publisher's word.
 
 ### H-5186 · A remote at the Flutter SDK's address without the preset's rules can fetch any public file of Google's object storage
 

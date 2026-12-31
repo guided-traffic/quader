@@ -4034,14 +4034,15 @@ line and waits a bounded time.
   `pending`; a `valid` one has no trust row of the scope yet, or a row older than a change of material of an anchor the setting accepts
   (R-SIG-066, [Q-SIG-432](#q-sig-432--a-row-older-than-a-change-of-material-waits-for-the-trust-job)); a remote of the view has not completed
   its fetch of the subject's signatures (R-SIG-026) since it stored the item.
-- **The state of the fetch** is stage 1's table `signature_fetches` (migration 00096, built with R-SIG-026,
+- **The state of the fetch** is stage 1's table `signature_fetches` (migrations 00096 and 00419, built with R-SIG-026,
   [Q-SIG-106](#q-sig-106--one-table-of-fetch-state-for-both-stages-keyed-by-target-with-the-subject-beside-it)); the gate reads it and adds
   no table of its own:
 
   ```sql
   CREATE TABLE signature_fetches (
     repo_id        bigint      NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
-    target         text        COLLATE "C" NOT NULL,  -- OCI "<name>@sha256:<hex>", npm "<name>@<version>" or "keys", generic "<path>@sha256:<hex>"
+    target         text        COLLATE "C" NOT NULL,  -- OCI "<name>@sha256:<hex>", npm "<name>@<version>" or "keys", generic "<path>@sha256:<hex>";
+                                                      -- at most 2,120 bytes: a path and a digest
     format         text        NOT NULL,
     subject_sha256 bytea       NULL,                  -- the item whose signatures the target fetches; NULL for npm's keys
     queued_at      timestamptz NULL,                  -- set while a run is due or running
