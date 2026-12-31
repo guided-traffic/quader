@@ -387,7 +387,11 @@ func (in snippetInput) keys() ([]qname.Repo, map[qname.Repo]bool) {
 func provisioningRules(in snippetInput, w func(string, ...any)) {
 	var cond []string
 	if branch := pinnedBranch(in); branch != "" {
-		cond = append(cond, fmt.Sprintf("$CI_COMMIT_BRANCH == %q", branch))
+		if text, ok := gitlabString(branch); ok {
+			cond = append(cond, "$CI_COMMIT_BRANCH == "+text)
+		} else {
+			w("  # The branch the choice pins cannot be written in a GitLab condition. A job on another branch is refused by Quader.")
+		}
 	}
 	if in.Mapping.Match.RequiresTrue(in.Roles.Protection) {
 		cond = append(cond, `$CI_COMMIT_REF_PROTECTED == "true"`)
@@ -397,6 +401,17 @@ func provisioningRules(in snippetInput, w func(string, ...any)) {
 	}
 	w("  rules:")
 	w("    - if: %s   # the choice's pins", yamlString(strings.Join(cond, " && ")))
+}
+
+// gitlabString is a text as a string of GitLab's rules, which ends at the next quote of its own kind: in double quotes, in single ones where
+// it holds a double one, and not at all where it holds both (Q-CI-201).
+func gitlabString(s string) (string, bool) {
+	for _, quote := range []string{`"`, `'`} {
+		if !strings.Contains(s, quote) {
+			return quote + s + quote, true
+		}
+	}
+	return "", false
 }
 
 func jobRules(in snippetInput, w func(string, ...any)) {

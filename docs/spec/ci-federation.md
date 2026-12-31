@@ -7131,7 +7131,9 @@ branch may hold `,`, `#` or `]`, which breaks the file or changes what it says.
 | **(a) Each is a double-quoted scalar, GitLab's whole `if` text too, and so are the examples written in their place (chosen)** | One rule for every value and every CI system; unusual branch names work; nothing is refused | The snippet shows quotes the CI systems' own examples lack |
 | (b) (a), and a refusal of control characters | A second line | Nothing is left to defend, and a snippet that cannot be shown helps nobody |
 
-**Choice:** (a). `yamlString` of [mappings_snippet.go](../../internal/ci/mappings_snippet.go) is the one place. **Applied in the spec:** R-CI-027.
+**Choice:** (a). `yamlString` of [mappings_snippet.go](../../internal/ci/mappings_snippet.go) is the one place. Inside GitLab's condition a
+branch stands in the quotes its name does not hold; a name with both kinds is left out of the condition, with a comment (`gitlabString`).
+**Applied in the spec:** R-CI-027.
 
 ### Q-CI-250 · The record of a used ID token outlives the largest clock skew
 

@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -479,7 +478,11 @@ func TestR_CI_027_AStoredValueIsOneQuotedScalarOfTheSnippet(t *testing.T) {
 				t.Errorf("%s = %q, want %q", name, got, value)
 			}
 		}
-		if got, want := at(gl, "provision-terraform", "rules", 0, "if"), "$CI_COMMIT_BRANCH == "+strconv.Quote(value); got != want {
+		quote := `"`
+		if strings.Contains(value, quote) {
+			quote = `'`
+		}
+		if got, want := at(gl, "provision-terraform", "rules", 0, "if"), "$CI_COMMIT_BRANCH == "+quote+value+quote; got != want {
 			t.Errorf("gitlab-ci rule = %q, want %q", got, want)
 		}
 		for kind, doc := range map[string]map[string]any{KindGitLab: gl, KindGitHub: gh, KindBitbucket: bb} {
@@ -487,6 +490,61 @@ func TestR_CI_027_AStoredValueIsOneQuotedScalarOfTheSnippet(t *testing.T) {
 			if got, want := slices.Sorted(maps.Keys(doc)), slices.Sorted(maps.Keys(plain)); !slices.Equal(got, want) {
 				t.Errorf("%s with %q has the keys %q, want %q", kind, value, got, want)
 			}
+		}
+	}
+}
+
+// TestR_CI_027_ABranchInAGitLabConditionStandsInQuotesItsNameDoesNotHold: a string of GitLab's rules ends at the next quote of its own
+// kind. A name with both kinds is left out of the condition, and a comment says so.
+//
+// Unit: the renderer, no store; milliseconds, bytes.
+func TestR_CI_027_ABranchInAGitLabConditionStandsInQuotesItsNameDoesNotHold(t *testing.T) {
+	const protected = `$CI_COMMIT_REF_PROTECTED == "true"`
+	profile := Issuer{Kind: KindGitLab}.Profile()
+	for _, c := range []struct {
+		branch           string
+		requireProtected bool
+		want             string
+		comment          bool
+	}{
+		{branch: "main", want: `$CI_COMMIT_BRANCH == "main"`},
+		{branch: `a"b`, want: `$CI_COMMIT_BRANCH == 'a"b'`},
+		{branch: `a'b`, want: `$CI_COMMIT_BRANCH == "a'b"`},
+		{branch: `a"b'c`, comment: true},
+		{branch: `a"b`, requireProtected: true, want: `$CI_COMMIT_BRANCH == 'a"b' && ` + protected},
+		{branch: `a"b'c`, requireProtected: true, want: protected, comment: true},
+	} {
+		raw, err := json.Marshal(c.branch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		match := claims.Node{All: []claims.Node{{Claim: profile.Roles.Ref.Top(), Equals: raw}}}
+		if c.requireProtected {
+			match.All = append(match.All, claims.Node{Claim: profile.Roles.Protection.Top(), Equals: json.RawMessage(`"true"`)})
+		}
+		text := renderKind(profile.Snippet, at("https://quader.example.com", snippetInput{
+			Audience: "quader", Issuer: "ci", Format: FormatTerraform, Provisioning: true, Roles: profile.Roles,
+			Mapping: Mapping{Name: "platform", Tier: TierProvisioning, Match: match},
+		}))
+		var doc struct {
+			Job struct {
+				Rules []struct {
+					If string `yaml:"if"`
+				} `yaml:"rules"`
+			} `yaml:"provision-terraform"`
+		}
+		if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+			t.Fatalf("%q is not YAML: %v\n%s", c.branch, err, text)
+		}
+		var got string
+		if len(doc.Job.Rules) > 0 {
+			got = doc.Job.Rules[0].If
+		}
+		if got != c.want {
+			t.Errorf("%q, protected %t: the condition is %q, want %q", c.branch, c.requireProtected, got, c.want)
+		}
+		if got := strings.Contains(text, "cannot be written in a GitLab condition"); got != c.comment {
+			t.Errorf("%q, protected %t: the comment stands: %t, want %t", c.branch, c.requireProtected, got, c.comment)
 		}
 	}
 }
