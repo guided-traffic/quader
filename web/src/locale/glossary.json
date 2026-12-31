@@ -115,6 +115,11 @@
     ]
   },
   {
+    "en": ["storage quota", "storage quotas"],
+    "de": ["Quota"],
+    "not": ["Speicherkontingent", "Speicherkontingents", "Speicherkontingente", "Speicherkontingenten"]
+  },
+  {
     "en": ["theme", "themes"],
     "de": ["Theme"],
     "not": ["Design", "Designs", "Farbthema", "Farbschema"]

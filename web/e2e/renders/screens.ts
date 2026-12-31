@@ -261,6 +261,7 @@ import {
   valkeyDegraded,
   valkeyModes,
 } from './server-texts';
+import { badgeWithoutBastionPages, crateFromRemote, deletedBastionToken, dockerHubStartCeilings, malwareDiskFull, rpmFromRemote } from './state-answers';
 import { downloadsButtonWalk, downloadsExpected, downloadsPanelFailedWalk, downloadsPanelRunningWalk, downloadsPanelWalk } from './upstream-downloads';
 import { failureExpected, failureNotices, failureStates } from './failures';
 import { loginLoadsWalk } from './login-loads';
@@ -4162,6 +4163,8 @@ const rpmScreens: Screen[] = [
   { id: 'repository-settings-rpm-remote-index', path: `${rpmBase}/repositories/${rpmRepos.remote}/settings`, kinds: ['admin'], walk: rpmRemoteIndex, de: true },
   { id: 'package-rpm', path: `${rpmBase}/packages/rpm/${rpmPackage.name}`, kinds: ['plain'], tables: 'quader-data-table.versions-table' },
   { id: 'package-version-rpm-details', path: `${rpmBase}/packages/rpm/${rpmPackage.name}@${rpmPackage.versions[1]}?tab=details`, kinds: ['plain'], walk: rpmScripts, de: true },
+  // The same version as a remote holds it, which its upstream withdrew (R-RPM-016, R-REPO-079), answered in the browser.
+  { id: 'package-version-rpm-from-remote', path: `${rpmBase}/packages/rpm/${rpmPackage.name}@${rpmPackage.versions[1]}?tab=details`, kinds: ['plain'], walk: rpmFromRemote, only: [1440, 390] },
   // A version whose package runs no scriptlet, and the states of a cached one's header that no seeded file stays in (R-RPM-8530).
   { id: 'package-version-rpm-no-scripts', path: `${rpmBase}/packages/rpm/${rpmPackage.name}-debuginfo@${rpmPackage.versions[1]}?tab=details`, kinds: ['plain'], only: [1440, 390], de: true },
   { id: 'package-version-rpm-scripts', path: `${rpmBase}/packages/rpm/${rpmPackage.name}@${rpmPackage.versions[1]}?tab=details`, kinds: ['plain'], walk: rpmScriptStates, only: [1440, 390], de: true },
@@ -7701,6 +7704,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-nuget', path: pkg(O, nugetPackage), kinds: all, walk: versionHead, de: true },
   // The panel Badge of a public package (R-API-087): its three pictures and their snippets, naming the profile's Bastion.
   { id: 'package-nuget-badge', path: pkg(O, nugetPackage), kinds: ['plain'], walk: badgeHead, de: true },
+  // The panel where the repository's Bastion shows no pages: the snippets name this installation, answered in the browser.
+  { id: 'package-nuget-badge-main', path: pkg(O, nugetPackage), kinds: ['plain'], walk: badgeWithoutBastionPages, only: narrowAndWide },
   { id: 'package-nuget-versions', path: table(O, nugetPackage), kinds: ['plain'], tables: versionList },
   // The widest row of a table of versions (Q-UI-450): the widest signature badge, long grades and the malware states; a table at 1,024 px
   // in German, where it needed 705 px of 697 before its cells kept 12 px each side.
@@ -7945,6 +7950,8 @@ export const screens: readonly Screen[] = [
   // versions with the yanked one marked.
   { id: 'package-version-cargo', path: ver(O, cargoCrate, cargoCrate.version), kinds: ['plain'], de: true },
   { id: 'package-version-cargo-details', path: `${ver(O, cargoCrate, cargoCrate.version)}?tab=details`, kinds: ['plain'], de: true },
+  // The same crate as a remote holds it, yanked and withdrawn upstream (R-CARGO-023, R-REPO-079), answered in the browser.
+  { id: 'package-version-cargo-from-remote', path: `${ver(O, cargoCrate, cargoCrate.version)}?tab=details`, kinds: ['plain'], walk: crateFromRemote, only: narrowAndWide },
   { id: 'package-version-cargo-yanked', path: ver(O, cargoCrate, cargoCrate.yanked), kinds: ['plain', 'power'], de: true },
   // A procedural macro: the note under the links says that its code runs in the compiler (R-UI-221).
   { id: 'package-version-cargo-macro', path: ver(O, cargoMacro, cargoMacro.version), kinds: ['plain'], de: true },
@@ -8639,6 +8646,8 @@ export const screens: readonly Screen[] = [
   { id: 'security', path: '/ui/security', kinds: auditors, de: ['admin'], walk: filtersOpen(securityChips), tables: 'quader-vulnerability-report > quader-data-table' },
   { id: 'security-search', path: '/ui/security', kinds: ['auditor'], walk: searched('DEMO-2026-00001') },
   { id: 'security-project', path: `/ui/security?project=${mainProject}`, kinds: ['auditor'], tables: 'quader-vulnerability-report > quader-data-table' },
+  // The findings of one repository, the filter Repository set by the address (R-UI-159).
+  { id: 'security-repository', path: `/ui/security?repository=${mainProject}/npm-vendor`, kinds: ['auditor'], only: narrowAndWide, tables: 'quader-vulnerability-report > quader-data-table' },
   // The page Malware under Security audit (R-MAL-025, Q-UI-1005): what the auditor assesses and releases; an administrator sees the same.
   { id: 'security-malware', path: '/ui/security/malware', kinds: ['auditor'], walk: malwareFinds, tables: 'quader-malware-finds > quader-data-table', de: true },
   // The find of that Go program and its release (Q-UI-1206): the limit, the false alarm with the manual's page, the scanner's text.
@@ -9024,6 +9033,8 @@ export const screens: readonly Screen[] = [
 
   // The administrator's area (Q-UI-127).
   { id: 'repository-settings-oci-remote', path: `${O}/repositories/docker-hub-remote/settings`, kinds: all, walk: remoteSections },
+  // The ceilings a Docker Hub remote without an account starts with (Q-LIM-17251), answered in the browser: the seed sets its own.
+  { id: 'repository-settings-oci-remote-start-ceilings', path: `${O}/repositories/docker-hub-remote/settings`, kinds: admins, walk: dockerHubStartCeilings, only: narrowAndWide },
   // Keep a copy of every downloaded artifact (R-REPO-044, Q-UI-2114): free with its help, on an OCI remote then held by its image gate;
   // then each remote passing through, the choices that need a stored copy held (a Hugging Face remote serves over HTTP alone, Q-HF-134).
   {
@@ -9329,6 +9340,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-audit-event', path: '/ui/admin/audit', kinds: admins, walk: auditEvent, widths: [1280], tables: 'quader-audit-log quader-data-table' },
   // The traces of data keys handed to a Bastion (storage.md R-STOR-096), answered in the browser: the list and one opened.
   { id: 'admin-audit-data-keys', path: '/ui/admin/audit', kinds: admins, walk: auditDataKeys, tables: 'quader-audit-log quader-data-table' },
+  // The refused token of a Bastion that was deleted (bastion.md Q-BAS-15533), answered in the browser and opened.
+  { id: 'admin-audit-deleted-bastion', path: '/ui/admin/audit', kinds: admins, walk: deletedBastionToken, only: narrowAndWide, tables: 'quader-audit-log quader-data-table' },
   // An act of several items as one row (R-OPS-055, R-OPS-056), answered in the browser: a push of an image of 24 tiny layers closed and
   // opened in place beside its writes, a NuGet push, a delete of a version and of a package, files uploaded into a folder, a pull of an
   // image of 32 items opened, a pull by digest, an npm install of three packages, a pull still going on, a refusal, a file a remote's
@@ -9429,6 +9442,9 @@ export const screens: readonly Screen[] = [
   },
   // The malware scanning's page (R-MAL-023): every state of the administrator's, and the auditor's read-only page with the link to the finds.
   { id: 'admin-settings-malware', path: '/ui/admin/settings/malware', kinds: admins, walk: malwareSettings, de: true },
+  // Two replicas the controller rests, one for its full disk and one that refused the new signatures, and the scanner's own report
+  // (R-MAL-041, R-OPS-048), answered in the browser.
+  { id: 'admin-settings-malware-disk', path: '/ui/admin/settings/malware', kinds: admins, walk: malwareDiskFull, only: narrowAndWide, de: true },
   { id: 'admin-settings-malware-read', path: '/ui/admin/settings/malware', kinds: ['auditor'] },
   // The image scanning's page beside it (R-VULN-053): every state of the administrator's, and the auditor's read without Import now.
   { id: 'admin-settings-vulnerabilities', path: '/ui/admin/settings/vulnerabilities', kinds: admins, walk: vulnScanningSettings, de: true },

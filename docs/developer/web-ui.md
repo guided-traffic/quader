@@ -1067,7 +1067,9 @@ script's row in [disclosure.states.spec.ts](../../web/src/app/shared/ui/disclosu
 its place in the component. Every state is measured twice: in
 English, then in German (the target's configuration `de`), where a longer word breaks a line the English one fits. The job
 `ui-layout-fixtures` ("UI layout checks (fixtures and dialog states)") runs both on every push after the checks' fixtures, without a
-stack, bounded at 10 minutes.
+stack, bounded at 10 minutes. A state that a component can show alone is a component state, not a screen of the renders: it needs no
+stack and no seed. A state of a whole screen that the seed cannot hold is one changed answer of the API
+([state-answers.ts](../../web/e2e/renders/state-answers.ts)).
 
 ```shell
 make web-ci && (cd web && npx playwright install chromium)   # once; the Chromium of the locked Playwright, the renders' own

@@ -15,6 +15,18 @@
   }
 }
 
+// A severity and the words after it on one line: the badge's baseline is its icon's, so the line is centred (R-VULN-022).
+.sev-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--quader-space-1);
+
+  quader-severity {
+    display: flex;
+  }
+}
+
 // A status keeps its icon and label on one line; its reason may go to the next (Q-UI-380).
 .fstatus {
   flex-wrap: wrap;

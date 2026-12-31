@@ -36,6 +36,10 @@ const PROXY_PAGE =
   '<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r\n<hr><center>nginx/1.27.3</center>\r\n</body>\r\n</html>\r\n' +
   '<!-- a padding to disable MSIE and Chrome friendly error page -->\r\n'.repeat(6);
 
+/** A 503 of the installation itself with its code, as a save meets it. */
+const installation = (code: string, detail: string): ApiError =>
+  new ApiError(503, { code, status: 503, detail, requestId: REQUEST_ID }, REQUEST_ID, 5, { call: { method: 'PUT', path: PATH }, at: AT });
+
 const states: Readonly<Record<string, () => readonly ApiError[]>> = {
   // The owner's case: the shell's session read and the page's read failed the same way while the backend restarted.
   'notice-502-bare': () => [
@@ -79,6 +83,18 @@ const states: Readonly<Record<string, () => readonly ApiError[]>> = {
       null,
       read(),
     ),
+  ],
+  // The installation's own states, each in its own sentence: what a request waited for in vain, and what is away or busy (R-UI-042).
+  'notice-waits': () => [
+    installation('repository_busy', 'The repository platform-engineering-release-candidates/kubernetes-infrastructure-npm-remote is busy with another change; it did not end within 10 seconds.'),
+    installation('change_in_progress', 'Another change of what a virtual repository serves was still being saved after 30 seconds.'),
+    installation('database_timeout', 'The database did not answer within 30 seconds.'),
+    installation('handler_timeout', 'The request ran longer than 60 seconds and was stopped.'),
+  ],
+  'notice-away': () => [
+    installation('object_store_unavailable', 'The object store at storage-eu-central-1.internal did not answer.'),
+    installation('server_busy', 'The server handles as many requests as it can at once.'),
+    installation('shutting_down', 'The replica drains for a restart.'),
   ],
   'notice-validation': () => [
     new ApiError(

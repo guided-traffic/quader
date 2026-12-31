@@ -64,7 +64,7 @@ export function referenceLinks(advisory: Pick<VulnerabilityAdvisory, 'references
         <dt i18n="@@vuln.adv.kind">Kind</dt>
         <dd>{{ kind() }}</dd>
         <dt i18n="@@vuln.adv.severity">Severity</dt>
-        <dd>
+        <dd class="sev-line">
           <quader-severity [severity]="a.severity" [score]="a.cvss?.score ?? null" [explain]="true" />
           @if (a.cvss; as c) {
             <span class="secondary" translate="no">CVSS {{ c.version }} {{ c.vector }}</span>
@@ -144,9 +144,8 @@ export function referenceLinks(advisory: Pick<VulnerabilityAdvisory, 'references
 
       <p class="vuln-source">
         <ng-container i18n="@@vuln.adv.source">Source:</ng-container>
-        <span translate="no">{{ a.source.name }}</span>
-        @if (a.source.license) {
-          <ng-container i18n="@@vuln.adv.license">, licensed under</ng-container>
+        <!-- The comma follows the name at once: the template keeps its whitespace. -->
+        <span translate="no">{{ a.source.name }}</span>@if (a.source.license) {<ng-container i18n="@@vuln.adv.license">, licensed under</ng-container>
           <span translate="no">{{ a.source.license }}</span>
         }
         @if (sourceHref(); as href) {

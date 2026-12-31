@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CopyApi, CopyCode } from '../../../api/copy-api';
+import { CopyApi, CopyCode, CopyVersionResult } from '../../../api/copy-api';
 import { FilesApi } from '../../../api/files-api';
 import { RepositoriesApi } from '../../../api/repositories-api';
 import { FakeFilesApi, FakeRepositoriesApi, GENERIC_FORMAT, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
@@ -11,7 +11,8 @@ import { CopyDialog, CopyDialogData } from './copy-dialog';
 /**
  * The copy and move dialog (R-UI-013, R-STOR-119), as the pages open it (width 40 rem): a deep file of a long-named generic repository
  * copied to a folder with many subfolders, with the dry run's report of refused files; a long-named npm version's dry run by version with a
- * renaming format's Advanced open; and a refusal of the whole request.
+ * renaming format's Advanced open; a chart, a Conan recipe and a Conda file, each refused or noted in its format's words; and a refusal of
+ * the whole request.
  */
 const longProject = 'platform-engineering';
 const longRepo = 'generic-build-outputs-of-the-customer-portal-release-train';
@@ -57,6 +58,70 @@ const version: CopyDialogData = {
     name: '@platform-engineering/customer-portal-api-client-generated',
     version: '2026.12.0-rc.4.build.20261213',
     versionName: '2026.12.0-rc.4.build.20261213',
+  },
+};
+
+/** A version of a format, or a path of a repository that keeps its versions' paths, and what the dry run answers of its one version. */
+interface FormatCase {
+  readonly format: string;
+  readonly path?: string;
+  readonly name: string;
+  readonly version: string;
+  readonly answer: Partial<CopyVersionResult>;
+}
+
+const formatCases: Readonly<Record<string, FormatCase>> = {
+  'copy-dialog-helm-refused': {
+    format: 'helm',
+    name: 'customer-portal-platform-services-umbrella',
+    version: '2026.12.0-rc.4',
+    answer: {
+      outcome: 'refused',
+      code: 'helm_version_exists',
+      text: 'customer-portal-platform-services-umbrella 2026.12.0-rc.4 is published; a published chart version is never replaced. Publish a new version.',
+    },
+  },
+  'copy-dialog-conan-refused': {
+    format: 'conan',
+    path: 'customer-portal-crypto/2026.12.0-rc.4/platform/stable/5b1c0f7e2d9a4c386f0b7e1d2c3a4b59/package/8f0f3a7c1d2e4b5a69788796a5b4c3d2e1f00f1e',
+    name: 'customer-portal-crypto',
+    version: '2026.12.0-rc.4@platform/stable',
+    answer: {
+      outcome: 'refused',
+      code: 'conan_recipe_missing',
+      text:
+        'The target does not hold the recipe revision 5b1c0f7e2d9a4c386f0b7e1d2c3a4b59 of this binary; copy the folder of the recipe revision ' +
+        'with its binaries.',
+    },
+  },
+  'copy-dialog-conan-metadata': {
+    format: 'conan',
+    name: 'customer-portal-crypto',
+    version: '2026.12.0-rc.4@platform/stable',
+    answer: {
+      outcome: 'done',
+      files: 9,
+      note: {
+        code: 'conan_metadata_missing',
+        text:
+          'Whether the upstream of platform-engineering/conan-internal-release-candidates has files below metadata/ of ' +
+          'customer-portal-crypto/2026.12.0-rc.4@platform/stable could not be learned; a copy made again later asks for them again.',
+      },
+    },
+  },
+  'copy-dialog-conda-refused': {
+    format: 'conda',
+    path: 'linux-64/customer-portal-inference-runtime-2026.12.0rc4-py313h7c1a2b3_cuda126.conda',
+    name: 'customer-portal-inference-runtime',
+    version: '2026.12.0rc4',
+    answer: {
+      outcome: 'refused',
+      code: 'conda_name_full',
+      text:
+        'customer-portal-inference-runtime in linux-64 of this repository is full: its shard would pass what Quader reads of one shard (64 MiB). ' +
+        "The limit is Quader's own; no setting raises it. Nothing was stored. Delete builds of the package that are no longer needed, for " +
+        'example by a cleanup rule.',
+    },
   },
 };
 
@@ -178,6 +243,36 @@ describe('the copy and move dialog in a browser (R-UI-013, R-UI-173, R-UI-175, R
       panel.querySelector<HTMLButtonElement>('quader-technical-details button')!.click();
     });
   });
+
+  for (const [name, c] of Object.entries(formatCases)) {
+    it(`R-STOR-119 ${name}: the dry run's answer in the format's words, its technical details open`, async () => {
+      await expectState(name, async () => {
+        const repository = `${longProject}/${c.format}-internal-release-candidates`;
+        const source: CopyDialogData['source'] = c.path
+          ? { kind: 'path', repository, format: c.format, path: c.path }
+          : { kind: 'version', repositories: [repository], format: c.format, name: c.name, version: c.version, versionName: c.version };
+        const { panel, get } = await openDialog(CopyDialog, {
+          width: '40rem',
+          data: { source },
+          setup: (g) => {
+            const repos = g(RepositoriesApi) as FakeRepositoriesApi;
+            repos.formatsResult = [{ ...PACKAGE_FORMAT, name: c.format }];
+            repos.repositories.push({ key: `${c.format}-internal`, project: longProject, class: 'local', format: c.format } as never);
+          },
+        });
+        await until(() => panel.querySelector<HTMLButtonElement>('[data-testid="copy-dry-run"]')?.disabled === false, 'the target');
+        (get(CopyApi) as FakeCopyApi).answer = () => ({
+          done: true,
+          result: copyResult({
+            versions: [{ package: c.name, version: c.version, targetPackage: c.name, targetVersion: c.version, outcome: 'done', files: 1, ...c.answer }],
+          }),
+        });
+        await click(panel, 'Dry run');
+        await until(() => !!panel.querySelector('quader-technical-details button'), 'the report');
+        panel.querySelector<HTMLButtonElement>('quader-technical-details button')!.click();
+      });
+    });
+  }
 
   it('R-AGENT-014 the replacement the assistant filled: the bar at the checkbox\'s row and its line, not over Advanced', async () => {
     await expectState('copy-dialog-overwrite-filled', async () => {

@@ -13390,9 +13390,11 @@ other runs (both `darwin/arm64`) [V].
 No end-to-end case: no client does anything different. With 25 formats: one question of kit check 42, milliseconds, for each format with a
 `NameServer`, and nothing in another format's leg.
 
-## 850. What the small changes of the web add (SRF-DRAFTMARKED-1, SRF-GROUPUI-1, SRF-LIMITNOTESLANG-1, SRF-GITLABIF-1, 2027-01-01)
+## 850. What the small changes of the web add (SRF-DRAFTMARKED-1, SRF-GROUPUI-1, SRF-LIMITNOTESLANG-1, SRF-GITLABIF-1, SRF-RENDERKEYS-1, 2027-01-01)
 
-Measured on `darwin/arm64`, beside other runs [V].
+Measured on `darwin/arm64`, beside other runs [V]. The component states ran whole before and after
+SRF-RENDERKEYS-1: 252 tests in 35.2 s in English and 35.1 s in German before, 266 in 37.0 s and 44.6 s after, the second of these on a
+host at a load of 60.
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
@@ -13401,5 +13403,7 @@ Measured on `darwin/arm64`, beside other runs [V].
 | Web unit | `limit-rules.spec.ts`, one case in German: six rules listed, one saved | 0.8 to 1.8 s, most of it the German file read once | the fakes' own | none measurable |
 | Unit, `internal/limits` | `TestR_UI_179_TheScreensKnowTheShippedNotesOfTheBuiltinRules`: four source files compared | under 0.01 s | none | none measurable |
 | Unit, `internal/ci` | `TestR_CI_027_ABranchInAGitLabConditionStandsInQuotesItsNameDoesNotHold`: the Terraform job of six choices, read back as YAML | under 0.01 s | none | none measurable |
+| Component states (`make ui-states`, job `ui-layout-fixtures`) | 14 states of the trash, the copy dialog, a cleanup run, the error notice, the yank menu, an advisory, a malware mark and a signature report, each at two widths | 0.6 to 1.8 s each, about 13 s a language | none, in-memory fakes | about 4 to 10 s for both languages |
+| Renders (`make ui-renders`) | seven screens, each one changed answer of the API or one filter in the address, at 1,440 and 390 px, one of them in German too | 2.8 to 9.1 s each, about 44 s summed, the German one 4 s | none beyond the seed | their shards alone, and only when their files change |
 
 It does not grow with the number of formats.

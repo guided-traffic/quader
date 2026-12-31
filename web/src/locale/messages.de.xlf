@@ -51718,7 +51718,7 @@
       </notes>
       <segment>
         <source>A storage quota or the installation&apos;s capacity is reached, so nothing was stored. Another attempt ends the same until an administrator frees space or raises the limit.</source>
-        <target>Ein Speicherkontingent oder die Kapazität der Installation ist erreicht, daher wurde nichts gespeichert. Ein weiterer Versuch endet genauso, bis ein Administrator Platz schafft oder die Grenze anhebt.</target>
+        <target>Eine Speicher-Quota oder die Kapazität der Installation ist erreicht, daher wurde nichts gespeichert. Ein weiterer Versuch endet genauso, bis ein Administrator Platz schafft oder die Grenze anhebt.</target>
       </segment>
     </unit>
     <unit id="downloads.why.vulnerability-blocked">
@@ -64400,7 +64400,7 @@
       </notes>
       <segment>
         <source>The repository&apos;s storage quota would be exceeded.</source>
-        <target>Das Speicherkontingent des Repositorys würde überschritten.</target>
+        <target>Die Speicher-Quota des Repositorys würde überschritten.</target>
       </segment>
     </unit>
     <unit id="trash.refusal.shadows">
@@ -96923,7 +96923,7 @@
     </unit>
     <unit id="vuln.adv.severity">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:66,68</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:66,67</note>
       </notes>
       <segment>
         <source>Severity</source>
@@ -97040,7 +97040,7 @@
     </unit>
     <unit id="vuln.adv.license">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:149,150</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:148,149</note>
       </notes>
       <segment>
         <source>, licensed under</source>

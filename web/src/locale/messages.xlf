@@ -86292,7 +86292,7 @@
     </unit>
     <unit id="vuln.adv.severity">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:66,68</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:66,67</note>
       </notes>
       <segment>
         <source>Severity</source>
@@ -86396,7 +86396,7 @@
     </unit>
     <unit id="vuln.adv.license">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:149,150</note>
+        <note category="location">src/app/features/vulnerabilities/advisory-view.ts:148,149</note>
       </notes>
       <segment>
         <source>, licensed under</source>

@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
 import { CleanupApi } from '../../api/cleanup-api';
 import { FakeCleanupApi, cleanupRule, cleanupRun, cleanupRunItem } from '../../api/testing/fakes-cleanup';
-import { Get, expectState, openInPage, stable } from '../../testing/states';
+import { Get, expectState, openInPage, stable, until } from '../../testing/states';
 import { CleanupRulePage } from './cleanup-rule-page';
 
 /**
@@ -48,8 +48,39 @@ async function keptOpen(): Promise<void> {
   await stable(fixture);
 }
 
+/**
+ * A run that judged two of its repositories not at all, because a Bastion that distributes them had not reported its downloads (R-BAS-140),
+ * above the runs that ended otherwise than whole: stopped by the deletion pause, at a limit, with errors, and failed.
+ */
+function seedSkipped(get: Get): void {
+  const api = get(CleanupApi) as FakeCleanupApi;
+  seed(get);
+  const run = (id: string, over: Parameters<typeof cleanupRun>[0]) => cleanupRun({ id: `0193f000-0000-7000-8000-0000000000${id}`, scope: 'instance', repository: null, ...over });
+  api.runList = [
+    run('a1', { kind: 'preview', selected: 1, marked: 0, kept: 0 }),
+    run('a2', { status: 'stopped', error: { code: 'deletions_paused', message: 'The deletions are paused.' } as never }),
+    run('a3', { status: 'stopped-limit', marked: 100_000 }),
+    run('a4', { status: 'completed-with-errors', failed: 12 }),
+    run('a5', { status: 'failed', marked: 0, selected: 0, error: { code: 'internal', message: 'The run failed.' } as never }),
+  ];
+  const skipped = (seq: number, repository: string) =>
+    cleanupRunItem({ seq, repository, package: '', version: '', status: 'skipped', message: 'A Bastion that distributes the repository has not reported its downloads.' });
+  api.items = [
+    cleanupRunItem({ repository: DEB, package: 'quader-agent-with-a-long-package-name', version: '1:2.3.0-1+deb12u1' }),
+    skipped(2, NPM),
+    skipped(3, HF),
+  ];
+}
+
 describe("a cleanup run's kept versions in a browser (R-STOR-042, R-UI-173, R-UI-175, R-UI-215, R-UI-283)", () => {
   it('one kept version per kind of reason, the fold open', async () => {
     await expectState('cleanup-run-kept', keptOpen);
+  });
+
+  it('R-BAS-140 the repositories a run did not judge, above the runs that ended otherwise than whole', async () => {
+    await expectState('cleanup-run-skipped', async () => {
+      const fixture = await openInPage(CleanupRulePage, { rule: 'stale-versions' }, { setup: seedSkipped });
+      await until(() => !!(fixture.nativeElement as HTMLElement).querySelector('[data-testid="cleanup-skipped"]'), 'the repositories not judged');
+    });
   });
 });
