@@ -210,7 +210,7 @@ SELECT r.format, p.name,
   FROM packages p JOIN repositories r ON r.id = p.repo_id
   -- The files of the package's versions in one pass: their verdicts and releases for the fingerprint, their checks apart.
   LEFT JOIN LATERAL (
-    SELECT string_agg(encode(i.blob_sha256, 'hex') || ' ' || COALESCE(ms.state, '') || ' ' || COALESCE(ms.signature, '') || ' '
+    SELECT string_agg(encode(i.blob_sha256, 'hex') || ' ' || COALESCE(ms.state, '') || ' ' || COALESCE(ms.model_by_name, '') || ' ' || COALESCE(ms.signature, '') || ' '
                       || (mr.sha256 IS NOT NULL)::text || ' ' || COALESCE(dc.state, '') || ' ' || COALESCE(dc.reader, 0)::text || ' '
                       || COALESCE(sr.state, '')
                       || CASE WHEN rd.primary_xml IS NULL THEN '' ELSE ' described ' || rd.reader::text END, ',' ORDER BY i.id) AS files,
@@ -256,7 +256,7 @@ SELECT v.name, v.version,
 -- show (R-BAS-103), as the package's fingerprint holds them; and apart from it their malware checks, which the folders' lists and the
 -- files' descriptions carry (Q-MAL-133).
 SELECT (pr.key || '/' || r.key)::text AS repository,
-       md5(COALESCE(string_agg(i.path || ' ' || encode(i.blob_sha256, 'hex') || ' ' || COALESCE(ms.state, '') || ' '
+       md5(COALESCE(string_agg(i.path || ' ' || encode(i.blob_sha256, 'hex') || ' ' || COALESCE(ms.state, '') || ' ' || COALESCE(ms.model_by_name, '') || ' '
                                || (mr.sha256 IS NOT NULL)::text || ' '
                                || COALESCE((SELECT string_agg(s.id::text || ' ' || s.state || ' ' || COALESCE(st.state, '')
                                                               || CASE WHEN signature_expired(s.signer) THEN ' expired' ELSE '' END, ';'

@@ -27,6 +27,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/malware"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -281,6 +282,13 @@ func (a *Attester) checks(ctx context.Context, qs *q.Queries, it item, sub Subje
 		rows, err := qs.SigningAttestVerdicts(ctx, blobs)
 		if err != nil {
 			return ck, err
+		}
+		for i, r := range rows {
+			if bytes.Equal(r.Sha256, it.blob[:]) { // the file itself is read by its own path, what it names by the content
+				rows[i].State = string(malware.Verdict{
+					Known: true, State: malware.State(r.State), Model: malware.ModelCheck{ByName: malware.ByName(r.ModelByName)},
+				}.At(it.Path).State)
+			}
 		}
 		ck.malware = malwareOf(rows, len(scanned))
 	} else {

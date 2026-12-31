@@ -24,8 +24,8 @@ SELECT i.id, i.repo_id, i.path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS si
 
 -- name: SigningAttestVerdicts :many
 -- The malware verdicts of the blobs a statement names (R-MAL-002) and whether a release passes each (R-MAL-021); a blob without a row
--- is absent (pending).
-SELECT m.sha256, m.state, COALESCE(m.db_version, '')::text AS db_version,
+-- is absent (pending). model_by_name is what the attested file's own path is read with (malware.Verdict.At).
+SELECT m.sha256, m.state, COALESCE(m.model_by_name, '')::text AS model_by_name, COALESCE(m.db_version, '')::text AS db_version,
        COALESCE(to_char(m.db_built_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), '')::text AS db_built_at,
        COALESCE(to_char(m.scanned_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), '')::text AS scanned_at,
        EXISTS (SELECT 1 FROM malware_release rl WHERE rl.sha256 = m.sha256)::boolean AS released

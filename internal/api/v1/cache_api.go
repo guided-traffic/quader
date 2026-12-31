@@ -222,7 +222,7 @@ func (s *Server) addCacheMalware(ctx context.Context, key qname.Repo, rows []inv
 	}
 	for i, e := range rows {
 		if e.Kind == invalidation.EntryKindArtifact {
-			if out[i].Malware, err = mc.describe(key, verdicts[blob.Digest(e.SHA256)], false); err != nil {
+			if out[i].Malware, err = mc.describe(key, e.Path, verdicts[blob.Digest(e.SHA256)], false); err != nil {
 				return err
 			}
 		}

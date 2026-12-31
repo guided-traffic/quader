@@ -539,7 +539,7 @@ func (s *Server) hitsMalware(ctx context.Context, sc searchScope, page []items.H
 		if h.Generated || !ok {
 			continue
 		}
-		m, err := mc.describe(sc.topo.Name(h.RepoID), verdicts[dg], false)
+		m, err := mc.describe(sc.topo.Name(h.RepoID), h.Path, verdicts[dg], false)
 		if err != nil {
 			return err
 		}

@@ -97,6 +97,7 @@ type GetLiveItemRow struct {
 	MalwareModelFormat     string
 	MalwareModelFinding    string
 	MalwareModelImports    []string
+	MalwareModelByName     string
 	MalwareRankBase        pgtype.Timestamptz
 	MalwareDownloadsSince  int64
 	MalwareRequested       string
@@ -199,6 +200,7 @@ func (q *Queries) GetLiveItem(ctx context.Context, arg GetLiveItemParams) ([]Get
 			&i.MalwareModelFormat,
 			&i.MalwareModelFinding,
 			&i.MalwareModelImports,
+			&i.MalwareModelByName,
 			&i.MalwareRankBase,
 			&i.MalwareDownloadsSince,
 			&i.MalwareRequested,

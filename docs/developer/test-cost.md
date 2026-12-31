@@ -12188,3 +12188,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, area `malware` | one test: a second upload, a copy, a restore, a name while a check runs, a name of other letters | 4 s | twelve files of under 40 bytes | the `integration` leg 4 s |
 
 No end-to-end case: no client does anything different. With 25 formats the same, for every format's files come through the same hooks.
+
+## 739. What a verdict that is read by a file's name adds (SRF-NAMEDPENDING-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`), the integration tests with their stack in Docker there [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware`, `internal/malware/gate` | one test of the reading, two rows more in the test of an unstored body | below 0.01 s | none | none measurable |
+| Integration, area `malware` | one test: a file under a pickle's name beside another name, a verdict in its day, a file no hook told of, a name that is gone when its check runs, a name that came while a check ran; no scanner | 5 s | thirteen files of under 20 bytes | the `integration` leg 5 s |
+
+No end-to-end case: a client sees the answers of the gate it sees today. With 25 formats the same, for the gate and the reading are one for
+every format.
