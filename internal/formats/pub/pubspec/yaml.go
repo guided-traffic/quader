@@ -15,6 +15,8 @@ type writer struct {
 	nodes int
 	uses  map[*yaml.Node]int
 	tags  map[*yaml.Node]tagInfo
+	opens map[*yaml.Node]int      // where the "?" stands that opens a node of a flow collection, -1 for none
+	colon map[*yaml.Node]struct{} // the keys flowColon took
 	keys  map[*yaml.Node]struct{} // the scalars flowKey found to be keys
 	open  map[string]struct{}     // the anchors of the collections the walk is in
 	alias int                     // how many aliases the walk is in
@@ -25,6 +27,7 @@ type writer struct {
 func newWriter(doc []byte) *writer {
 	return &writer{
 		src: newSource(doc), uses: map[*yaml.Node]int{}, tags: map[*yaml.Node]tagInfo{},
+		opens: map[*yaml.Node]int{}, colon: map[*yaml.Node]struct{}{},
 		keys: map[*yaml.Node]struct{}{}, open: map[string]struct{}{},
 	}
 }
@@ -69,6 +72,11 @@ func (w *writer) value(n *yaml.Node, depth int) error {
 func (w *writer) follow(n *yaml.Node) (*yaml.Node, error) {
 	if n.Alias == nil {
 		return nil, invalid("line %d holds an alias without its anchor", n.Line)
+	}
+	if off, ok := w.src.offset(n.Line, n.Column); ok {
+		if _, err := w.src.anchorName(off+1, n.Line); err != nil {
+			return nil, err
+		}
 	}
 	if _, open := w.open[n.Value]; open && w.alias == 0 {
 		return nil, invalid("line %d uses the anchor %q within the collection it stands on", n.Line, cut(n.Value))
@@ -128,6 +136,9 @@ func (w *writer) mapping(n *yaml.Node, depth int) error {
 		w.out = appendString(w.out, k)
 		w.out = append(w.out, ':')
 		if n.Style&yaml.FlowStyle != 0 {
+			if err := w.flowColon(n.Content[i]); err != nil {
+				return err
+			}
 			if err := w.flowIndicators(n.Content[i+1]); err != nil {
 				return err
 			}
@@ -148,6 +159,11 @@ func (w *writer) key(n *yaml.Node, flow bool) (string, error) {
 	if w.nodes++; w.nodes > MaxNodes {
 		return "", invalid("holds more than %d YAML nodes", MaxNodes)
 	}
+	if flow {
+		if err := w.flowIndicators(n); err != nil {
+			return "", err
+		}
+	}
 	if n.Kind == yaml.AliasNode {
 		target, err := w.follow(n)
 		if err != nil {
@@ -155,9 +171,6 @@ func (w *writer) key(n *yaml.Node, flow bool) (string, error) {
 		}
 		n = target
 	} else if flow {
-		if err := w.flowIndicators(n); err != nil {
-			return "", err
-		}
 		if _, err := w.flowKey(n); err != nil {
 			return "", err
 		}

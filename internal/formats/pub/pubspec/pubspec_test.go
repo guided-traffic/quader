@@ -15,8 +15,9 @@ import (
 )
 
 // refusedHere are the documents of testdata/dartyaml.json with a JSON that Parse refuses: the YAML module refuses a %YAML 1.2 directive and
-// a flow collection right after a key's colon, and it reads a few tags, and in a flow collection a "?" or a ":" without a space, otherwise
-// than Dart's scanner; a tag of a %TAG handle or with an escape is refused rather than resolved. Each is a refusal, never another JSON.
+// a flow collection right after a key's colon, and it reads a few tags, the name of an anchor with another character than a letter, a digit,
+// "-" or "_", and in a flow collection a "?" or a ":" without a space otherwise than Dart's scanner; a tag of a %TAG handle or with an
+// escape is refused rather than resolved, and so is a key over several lines after a "?". Each is a refusal, never another JSON.
 var refusedHere = map[string]string{
 	"%YAML 1.2\n---\na: 1\n":                          "is not YAML",
 	"a: !foo_bar y\n":                                 "holds a tag Quader does not read",
@@ -30,6 +31,10 @@ var refusedHere = map[string]string{
 	"a: {?b: 1}\n":                                    "holds a ? without a space",
 	"a: [?\"b\"]\n":                                   "holds a ? without a space",
 	"a: {!!str :b}\n":                                 "holds a colon without a space",
+	"a: &x b\nc: [d, ?*x]\n":                          "holds a ? without a space",
+	"a: [?#\n  b]\n":                                  "holds a ? without a space",
+	"a: &x:y b\n":                                     "holds the name of an anchor",
+	"a: {? b\n  c}\n":                                 "holds a key over several lines",
 }
 
 // R-PUB-004: every document of testdata/dartyaml.json, which loadYaml of the pinned Dart SDK's YAML reader and Dart's jsonEncode read
@@ -45,7 +50,7 @@ func TestR_PUB_004_ThePubspecAsDartReadsIt(t *testing.T) {
 	if err := json.Unmarshal(b, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) < 365 {
+	if len(cases) < 377 {
 		t.Fatalf("%d cases", len(cases))
 	}
 	for _, c := range cases {
@@ -285,4 +290,26 @@ func FuzzR_PUB_004_Parse(f *testing.F) {
 			t.Fatalf("%q", p.JSON)
 		}
 	})
+}
+
+// TestR_PUB_004_TheScannersRulesReadThePartsOfANodeOnce: what stands before a node of a flow collection, and between a key and its ":", is
+// read once, however often aliases repeat the node. In process, two documents of under 4 KiB; it counts bytes and measures no time.
+func TestR_PUB_004_TheScannersRulesReadThePartsOfANodeOnce(t *testing.T) {
+	comments := "\n" + strings.Repeat("# a comment\n", 100)
+	uses := func(anchor string) string {
+		return "[" + strings.TrimSuffix(strings.Repeat("*"+anchor+", ", MaxAliasUses-1), ", ") + "]\n"
+	}
+	for what, node := range map[string]string{
+		"an item":           comments + " b",
+		"a key and its ':'": `? "b" ` + comments + " : c",
+	} {
+		doc := "x: &x [&y [" + node + "]]\ny: " + uses("x") + "z: " + uses("y")
+		_, w, err := convert([]byte(doc))
+		if err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		if w.src.steps < len(comments) || w.src.steps > 4*len(doc) {
+			t.Errorf("%s: %d bytes stepped over in a document of %d, want at most four times as many", what, w.src.steps, len(doc))
+		}
+	}
 }

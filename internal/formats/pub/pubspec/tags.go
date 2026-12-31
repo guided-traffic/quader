@@ -63,6 +63,7 @@ type source struct {
 	b     []byte
 	lines []int // the index of the character each line begins with
 	every []int // the byte offset of character 64·i
+	steps int   // the bytes opened and skipSpace stepped over
 }
 
 const sourceStep = 64
@@ -121,9 +122,9 @@ func (s *source) props(off, line int) (tagInfo, error) {
 		}
 		switch s.b[off] {
 		case '&':
-			off++
-			for off < len(s.b) && !isBlank(s.b[off]) && !strings.ContainsRune(",[]{}", rune(s.b[off])) {
-				off++
+			var err error
+			if off, err = s.anchorName(off+1, line); err != nil {
+				return tagInfo{}, err
 			}
 		case '!':
 			if t.kind != tagNone {
@@ -141,6 +142,21 @@ func (s *source) props(off, line int) (tagInfo, error) {
 	}
 	t.end = off
 	return t, nil
+}
+
+// anchorName is the end of the name of an anchor or an alias that begins at off. Dart's scanner ends it at white space and at a flow
+// indicator, the YAML module after its letters, digits, "-" and "_": a name with another character is refused.
+func (s *source) anchorName(off, line int) (int, error) {
+	for off < len(s.b) {
+		switch c := s.b[off]; {
+		case isBlank(c) || strings.IndexByte(",[]{}", c) >= 0:
+			return off, nil
+		case c != '-' && c != '_' && !isDigit(c) && (c|0x20 < 'a' || c|0x20 > 'z'):
+			return 0, invalid("line %d holds the name of an anchor with a character Quader does not read in one", line)
+		}
+		off++
+	}
+	return off, nil
 }
 
 // scanTag reads the tag at off, which begins with "!", as Dart's scanner does; a tag that does not end before white space is
@@ -185,6 +201,8 @@ func tagChars(b []byte, off int) int {
 
 // skipSpace skips white space, line breaks and comments.
 func (s *source) skipSpace(off int) int {
+	from := off
+	defer func() { s.steps += off - from }()
 	for off < len(s.b) {
 		switch c := s.b[off]; {
 		case isBlank(c):

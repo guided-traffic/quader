@@ -363,5 +363,17 @@
 {"yaml": "a: b\n\n\n\n  c\n", "json": "{\"a\":\"b\\nc\"}"},
 {"yaml": "a: b\n\n  c\n", "json": "{\"a\":\"b\\nc\"}"},
 {"yaml": "a: \"b\n\n\n  c\"\n", "json": "{\"a\":\"b\\n\\nc\"}"},
-{"yaml": "a: >\n  b\n\n\n  c\n", "json": "{\"a\":\"b\\n\\nc\\n\"}"}
+{"yaml": "a: >\n  b\n\n\n  c\n", "json": "{\"a\":\"b\\n\\nc\\n\"}"},
+{"yaml": "a: &x b\nc: [*x:]\n", "error": "YamlException"},
+{"yaml": "a: &x b\n*x: c\n", "error": "YamlException"},
+{"yaml": "a: &x b\nc: [*x :d]\n", "error": "YamlException"},
+{"yaml": "a: {? \"b\":c}\n", "error": "YamlException"},
+{"yaml": "a: {? # c\n  \"b\":c}\n", "error": "YamlException"},
+{"yaml": "a: {? b\n: c}\n", "error": "YamlException"},
+{"yaml": "a: &x b\nc: [d, ?*x]\n", "json": "{\"a\":\"b\",\"c\":[\"d\",\"?*x\"]}"},
+{"yaml": "a: [?#\n  b]\n", "json": "{\"a\":[\"?# b\"]}"},
+{"yaml": "a: &x:y b\n", "json": "{\"a\":\"b\"}"},
+{"yaml": "a: {? b\n  c}\n", "json": "{\"a\":{\"b c\":null}}"},
+{"yaml": "a: {? b : c}\n", "json": "{\"a\":{\"b\":\"c\"}}"},
+{"yaml": "a: {? \"b\": c}\n", "json": "{\"a\":{\"b\":\"c\"}}"}
 ]

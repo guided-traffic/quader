@@ -1,6 +1,7 @@
 package pubspec
 
 import (
+	"bytes"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -50,7 +51,7 @@ func (w *writer) flowIndicators(n *yaml.Node) error {
 	if plain(n) && n.Value == "-" {
 		return invalid("line %d holds a - alone in a flow collection", n.Line)
 	}
-	if off, ok := w.src.offset(n.Line, n.Column); ok && off > 0 && w.src.b[off-1] == '?' {
+	if at := w.opened(n); at >= 0 && !isBlank(w.src.b[at+1]) {
 		return invalid("line %d holds a ? without a space after it in a flow collection", n.Line)
 	}
 	if !plain(n) || n.Value != "" {
@@ -64,6 +65,102 @@ func (w *writer) flowIndicators(n *yaml.Node) error {
 		return invalid("line %d holds a colon without a space after it in a flow collection", n.Line)
 	}
 	return nil
+}
+
+// flowColon refuses the key k of a flow mapping whose ":" Dart's scanner does not take for the key's: after an alias, or after a quoted key
+// that a "?" opens, a ":" without a space after it; after a plain key that a "?" opens, a ":" on a later line. A key is read once.
+func (w *writer) flowColon(k *yaml.Node) error {
+	if _, ok := w.colon[k]; ok {
+		return nil
+	}
+	b := w.src.b
+	off, ok := w.src.offset(k.Line, k.Column)
+	if !ok || k.Kind != yaml.AliasNode && (k.Kind != yaml.ScalarNode || w.opened(k) < 0) {
+		return nil
+	}
+	w.colon[k] = struct{}{} // a refusal ends the walk
+	var end int
+	if k.Kind == yaml.AliasNode {
+		end = off + 1 + len(k.Value)
+	} else {
+		t, err := w.tag(k)
+		if err != nil {
+			return err
+		}
+		if end = t.end + len(k.Value); plain(k) && (end > len(b) || string(b[t.end:end]) != k.Value) {
+			return invalid("line %d holds a key over several lines after a ? in a flow collection", k.Line)
+		}
+		if !plain(k) {
+			end = quoted(b, t.end)
+		}
+	}
+	colon := w.src.skipSpace(end)
+	switch {
+	case colon >= len(b) || b[colon] != ':':
+		return nil
+	case plain(k):
+		if bytes.ContainsAny(b[end:colon], "\r\n") {
+			return invalid("line %d holds a key after a ? in a flow collection, its colon on a later line", k.Line)
+		}
+	case colon+1 < len(b) && !isBlank(b[colon+1]) && strings.IndexByte(",[]{}", b[colon+1]) < 0:
+		return invalid("line %d holds a colon without a space after it in a flow collection", k.Line)
+	}
+	return nil
+}
+
+// quoted is the end of the quoted scalar that begins at off.
+func quoted(b []byte, off int) int {
+	q := b[off]
+	for off++; off < len(b); off++ {
+		switch {
+		case q == '"' && b[off] == '\\':
+			off++
+		case b[off] == q && q == '\'' && off+1 < len(b) && b[off+1] == q:
+			off++
+		case b[off] == q:
+			return off + 1
+		}
+	}
+	return len(b)
+}
+
+// opened is source.opened of the node n, read once; -1 where the source does not hold the node.
+func (w *writer) opened(n *yaml.Node) int {
+	at, ok := w.opens[n]
+	if !ok {
+		at = -1
+		if off, held := w.src.offset(n.Line, n.Column); held {
+			at = w.src.opened(off)
+		}
+		w.opens[n] = at
+	}
+	return at
+}
+
+// opened is the offset of the "?" that opens the key at off of a flow collection, -1 for none: between the two stand only white space and
+// comments, of which the YAML module begins one right after the "?" too.
+func (s *source) opened(off int) int {
+	b, from := s.b, off
+	defer func() { s.steps += from - off }()
+	for above := false; ; off-- {
+		end := off
+		for off > 0 && isBlank(b[off-1]) {
+			off--
+		}
+		if at := off - 1; at >= 0 && b[at] == '?' && (at == 0 || isBlank(b[at-1]) || strings.IndexByte(",[{", b[at-1]) >= 0) {
+			return at
+		}
+		if above = above || bytes.ContainsAny(b[off:end], "\r\n"); !above {
+			return -1
+		}
+		// A "#" of the line above may begin a comment, or stand in a quoted scalar, before which no such "?" is found.
+		for off > 0 && b[off-1] != '\n' && b[off-1] != '\r' && (b[off-1] != '#' || off > 1 && !isBlank(b[off-2]) && b[off-2] != '?') {
+			off--
+		}
+		if off == 0 || b[off-1] != '#' {
+			return -1
+		}
+	}
 }
 
 // blankLines is the text of a plain scalar over several lines: however many blank lines follow each other in it, one line break stays of

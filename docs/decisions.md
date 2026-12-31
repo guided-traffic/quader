@@ -23529,10 +23529,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-71 questions on [spec/formats/pub.md](spec/formats/pub.md).
+72 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 71 questions</summary>
+<summary>Q-PUB: 72 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23607,6 +23607,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-18940](spec/formats/pub.md#q-pub-18940--a-package-archive-holds-at-most-65536-entries) | A package archive holds at most 65,536 entries | Decided by the development agent on 2026-12-30 | (a) 65,536, the registry's number | — |
 | [Q-PUB-29510](spec/formats/pub.md#q-pub-29510--an-unread-archive-no-listing-names-is-the-version-of-its-path) | An unread archive no listing names is the version of its path | Decided by the development agent on 2026-12-31 (package SRF-PUBUNREAD-1) | (a) The version of the path with the mark, and no row | — |
 | [Q-PUB-29520](spec/formats/pub.md#q-pub-29520--the-time-of-the-advisories-moves-when-a-record-stops-naming-the-package) | The time of the advisories moves when a record stops naming the package | Decided by the development agent on 2026-12-31 (package SRF-PUBNAMEGONE-1) | (a) The time a name was left, one row per name, by Quader's clock | — |
+| [Q-PUB-29530](spec/formats/pub.md#q-pub-29530--a-key-of-a-flow-collection-whose-colon-two-readings-place-apart-is-refused) | A key of a flow collection whose colon two readings place apart is refused | Decided by the development agent on 2026-12-31 (package SRF-PUBYAMLFLOW-1) | (a) Refused with its line, by what stands in the source beside the key | — |
 
 </details>
 

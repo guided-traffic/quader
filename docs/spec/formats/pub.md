@@ -289,8 +289,10 @@ flowchart LR
   anchor stands on and a second document refuse the archive. In a flow collection a `:` right before `,`, `]` or `}` ends a key whose value
   is null: `{a:, b:}`. A line ends at a line feed, a carriage return or both; U+0085, U+2028 and U+2029 are characters of the text. Where the
   YAML module's tree is not that of the reference, the pubspec is put right from the source or refused (Q-PUB-35, Q-PUB-2421). Refused are a
-  `%YAML 1.2` directive, a tag that ends at a `_`, `,` or `!`, a U+FEFF in a plain scalar, the escape `\'` in double quotes, and in a flow
-  collection a `-` alone and a `?` or, after a tag alone, a `:` without a space after it. The JSON is compact with the keys in
+  `%YAML 1.2` directive, a tag that ends at a `_`, `,` or `!`, the name of an anchor or an alias with another character than a letter, a
+  digit, `-` and `_`, a U+FEFF in a plain scalar, the escape `\'` in double quotes, and in a flow collection a `-` alone, a `?` without a
+  space after it, a `:` without one after an alias, after a tag alone or after a quoted key that a `?` opens, and a plain key that a `?`
+  opens over several lines or with its `:` on a later one (Q-PUB-29530). The JSON is compact with the keys in
   the document's order, the `pubspec` of the listing (Q-PUB-7).
 - **The identity** is the pubspec's `name` and `version`, which must be valid by R-PUB-003; a publish takes them from the pubspec whatever
   the client named the file.
@@ -2394,6 +2396,26 @@ clock hides no record. A backup leaves the rows out, and no import brings them b
 complete, the first one or the one after a restore, sets one time for every name, `read_anew_at`, and each client asks once. What stays
 open is [H-5280](#h-5280--advisoriesupdated-does-not-move-for-a-record-with-an-earlier-modified-than-another-advisory-of-the-package).
 **Applied in the spec:** R-PUB-020, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-004, R-VULN-006.
+
+### Q-PUB-29530 · A key of a flow collection whose colon two readings place apart is refused
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-PUBYAMLFLOW-1) — selected from the options below; it stands until
+the owner objects. Built: `flowColon`, `opened` and `anchorName` of
+[internal/formats/pub/pubspec](../../../internal/formats/pub/pubspec/scanner.go); tests `TestR_PUB_004_ThePubspecAsDartReadsIt`,
+`TestR_PUB_004_TheScannersRulesReadThePartsOfANodeOnce`.
+
+Context: every flow collection of at most eight tokens of YAML's indicators, a word, a tag, an anchor and an alias was read by the YAML
+module and by the reader of the pinned SDK [V-run]. The two part at three places: an anchor's or an alias's name before a `:`, a `:` after an
+alias or after a key that a `?` opens, and a `?` right before an alias or a `#`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refused with its line, by what stands in the source beside the key (chosen) | Q-PUB-2421's rule; what is read is read as the client reads it; each node's place in the source is read once, however often aliases repeat it | A key over several lines after a `?`, which both read, is refused too |
+| (b) Put right from the source | Nothing refused | Another key or another scalar than the module's tree holds: a second parser |
+| (c) Every `?` in a flow collection refused | One condition | `{? a : b}` is read alike by both |
+
+**Choice:** (a). Both read the 437 sampled pubspecs of pub.dev alike ([V-run], 2026-12-26), so none of them holds a form the two read
+apart. How the documents were read: [the test data's README](../../../internal/formats/pub/pubspec/testdata/README.md). **Applied in the spec:** R-PUB-004.
 
 ## What this does not cover
 

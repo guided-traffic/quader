@@ -233,7 +233,8 @@ When the pin of the Dart image (`E2E_PUBCLIENTS_IMAGE` in [versions.env](../../t
 
 Measured on 2026-12-26 in `dart:3.14.4`: of 437 pubspecs of 149 packages of pub.dev, each is read to the same JSON by yaml 3.1.3, by the
 SDK's revision and by Quader. To look for other differences, generate short documents of YAML's indicators, quotes, blanks and line ends,
-read them with both, and add a minimal document for each kind found.
+read them with both, and add a minimal document for each kind found; the SDK's own reader answers thousands of them in one run, offline, as
+the JSON a build hook gets of `hooks.user_defines` ([how](../../internal/formats/pub/pubspec/testdata/README.md#flow-collections)).
 
 ## Tests
 

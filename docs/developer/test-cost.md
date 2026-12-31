@@ -13112,3 +13112,14 @@ Measured on a second development machine (`darwin/arm64`) [V].
 | Integration, `vulnrestore` | in `TestR_VULN_026_AfterTheSyncAndTheFullEvaluation`: the time of one name read after the import | under 0.1 s [I] | none | none measurable |
 
 With 25 formats the same: the sync does not know the formats.
+
+## 827. What a pubspec's flow collections add (SRF-PUBYAMLFLOW-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pub/pubspec` | twelve documents more in the table of `TestR_PUB_004_ThePubspecAsDartReadsIt` | none measurable (the table 0.01 s) | 600 bytes | none measurable |
+| Unit, the same package | `TestR_PUB_004_TheScannersRulesReadThePartsOfANodeOnce`: the bytes stepped over, counted | under 0.01 s | two documents of 2 KiB | none measurable |
+
+With 25 formats the same. The comparison with the SDK's reader was a measurement: 1.3 million documents read by both in 7 minutes, once.

@@ -11,8 +11,20 @@ documents, in the official image `dart@sha256:d8305614715c7638d847ad57904cd96e4f
 | 2026-12-19 | `3.1.3` from pub.dev | 296, and the `<archive>.pubspec.json` files of [../../archive/testdata](../../archive/testdata/README.md) |
 | 2026-12-26 | the revision above, `git: {url: https://github.com/dart-lang/tools, ref: <revision>, path: pkgs/yaml}`, read from a checkout of it | the 296, those added for what changed between the two and for what the YAML module reads otherwise (Q-PUB-2421), and the two archives' pubspecs |
 
-The file is the second run, one document per line. When the Dart image's pin moves, both are run again
+The file is the second run, one document per line, and after it 12 documents of flow collections and anchors, read on 2026-12-31 by the
+reader compiled into that image's SDK: `error` is what `dart pub get --offline` answered of a `pubspec.yaml` that holds the document, `json`
+what a build hook got of it as `hooks.user_defines`. When the Dart image's pin moves, both runs are made again
 ([developer/pub.md](../../../../../docs/developer/pub.md#the-pubspecs-reader)).
+
+## Flow collections
+
+On 2026-12-31 every flow collection of these sets was given to Quader's reader as the value of a key, beside an anchor `&x`, and every one it
+read to the SDK's reader through `hooks.user_defines`. Neither set holds one the two read apart (Q-PUB-29530).
+
+| Between the brackets | Tokens | Collections | Read by Quader |
+|---|---|---|---|
+| at most 6 of 16 | `a`, `"a"`, `:`, `: `, `,`, `? `, `-`, `[`, `]`, `{`, `}`, a line feed, a space, `!`, `&x `, `*x` | 35,791,394 | 814,052 |
+| at most 4 of 34 | these with `&x` for `&x `, and `'b'`, `?`, `- `, a tab, `#`, ` # c` with a line feed, `!x`, `!!str `, `&y `, `1`, a pipe, `>`, `%`, `@`, `\`, a carriage return, `~`, `é` | 2,753,662 | 385,682 |
 
 ```dart
 // Reads a JSON list of YAML documents and writes, for each, jsonEncode(loadYaml(doc)) or the error loadYaml or jsonEncode raised.
