@@ -75,8 +75,13 @@ flowchart LR
 
 `Lock` is called once: the row of a step only the second plan has is not locked, since `lockRows` takes its rows in one round in id order,
 as a first publish shares them (Q-ARCH-1118), and a second round would leave that order. Beyond
-the held rows `apply` locks what a step's own write takes: a creation what a create does, a removal what a delete does (`lockForDelete`). The
-session's transaction is `READ COMMITTED`, so the second `Stored` reads what
+the held rows `apply` locks what a step's own write takes: a creation what a create does, a removal what a delete does (`lockForDelete`).
+
+A removal takes the locks of the virtual repositories that list the removed one after the reconcile's own (`lockForDelete`), against the
+order of [database.md](database.md). It meets none: only system repositories are removed, and no save lets a virtual repository list one
+(R-REPO-070, R-REPO-071). That a restored backup can bring no such member is not verified.
+
+The session's transaction is `READ COMMITTED`, so the second `Stored` reads what
 was committed before the locks were granted. The steps:
 
 | Step | `Plan` | `Store` |
@@ -145,7 +150,9 @@ transaction (a CTE), or the deferred guard refuses the commit.
 The operations of R-API-083 are methods of the repository service in [upstream_ops.go](../../internal/repository/upstream_ops.go): `UpstreamItems`,
 `UpstreamItem`, `SetUpstreamState`, `SwitchOnAllUpstreamTx`, `SetUpstreamVisibility`, `SetAllUpstreamVisibilityTx`, `SetUpstreamAddress`,
 `ResetUpstreamAddress`, `SetUpstreamAccount`, `RemoveUpstreamAccount`. Each writes through `updateTx`, the update of every repository, as a write
-of the product (`Caller.product`): the managed-member check does not apply, the levels' rules, the secrets, the narrowing and the events do. The
+of the product (`Caller.product`): the managed-member check does not apply, the levels' rules, the secrets, the narrowing and the events do.
+Each single operation runs in `inUpstreamRow`: the settings' lock and the row first, then the facts. A new operation reads nothing of the
+repository before it. The
 reason (`switched_on`, `switched_off`) and a bulk ID go into `repository.updated` and `repository.disabled`; switching off adds `listedBy` and its
 count. The bulk operations run in the transaction of their `Idempotency-Key` (Q-API-361). The address and the account keep the account to its hosts
 for every caller (`invalid_value` with the reason `value_needed` at `/account/password`), set `address_overridden` by comparing the stored address with the

@@ -251,7 +251,7 @@ func aChangedRetentionHoldsForTheNextRemoval(t *testing.T, e *env) {
 		return sw.Sweep(context.Background(), mavendata.SweepArgs{})
 	}
 
-	res, err := testenv.SaveDuring(e.st, e.st.SettingsSaves(swept), func() { window(30) }, run)
+	res, err := testenv.SaveDuring(t, testenv.SettingsSaves(e.st, testenv.DefaultProject, swept), func() { window(30) }, run)
 	if err != nil {
 		t.Fatal(err)
 	}

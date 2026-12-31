@@ -86,7 +86,7 @@ func aChangedPeriodHoldsForTheNextBatch(t *testing.T, e *env, db meta.Runner) {
 			expires_at, last_used_at)
 		SELECT id, 'd' || n, '', 'metadata', $1, 'https://registry.example/d' || n, now() - interval '80 hours', now() - interval '80 hours',
 			now(), now() - interval '72 hours' FROM repositories, generate_series(1, 3) n WHERE key = 'npm-short'`, s2[:])
-	res, err := testenv.SaveDuring(e.st, e.st.SettingsSaves("npm-short"), func() { period(200) }, run)
+	res, err := testenv.SaveDuring(t, testenv.SettingsSaves(e.st, testenv.DefaultProject, "npm-short"), func() { period(200) }, run)
 	if n := e.st.Number(entries); err != nil || res.Entries != 1 || n != 2 {
 		t.Errorf("%+v, %v, %d entries left: want the one removed whose batch the save waited for", res, err, n)
 	}
@@ -94,7 +94,7 @@ func aChangedPeriodHoldsForTheNextBatch(t *testing.T, e *env, db meta.Runner) {
 
 	e.st.Exec(`INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size, created_at)
 		SELECT id, 'f' || n, '', 'file', $1, 1, now() - interval '300 hours' FROM repositories, generate_series(1, 3) n WHERE key = 'npm-short'`, s2[:])
-	res, err = testenv.SaveDuring(e.st, e.st.SettingsSaves("npm-short"), func() { period(0) }, run)
+	res, err = testenv.SaveDuring(t, testenv.SettingsSaves(e.st, testenv.DefaultProject, "npm-short"), func() { period(0) }, run)
 	if n := e.st.Number(files); err != nil || res.Removed != 1 || n != 2 || res.Entries != 0 {
 		t.Errorf("%+v, %v, %d files left: want the one removed whose batch the save waited for", res, err, n)
 	}

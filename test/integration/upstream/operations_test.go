@@ -372,6 +372,14 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		f := f.at(t)
 		planUnderLocks(t, f)
 	})
+	t.Run("R-REPO-068 R-REPO-077 a single operation decides by what a write it waited for stored", func(t *testing.T) {
+		f := f.at(t)
+		operationsMeetTheMigrator(t, f)
+	})
+	t.Run("R-REPO-068 R-REPO-073 a bulk operation leaves a registry that another write changed before the bulk held it", func(t *testing.T) {
+		f := f.at(t)
+		bulkOperationsChooseUnderTheLocks(t, f)
+	})
 	t.Run("R-REPO-075 clamav has no state, no address and no account", func(t *testing.T) {
 		f := f.at(t)
 		wantStatus(t, f.do(f.admin, "PUT", items+"/clamav/state", map[string]any{"state": "on"}), 409, "managed_by_product")

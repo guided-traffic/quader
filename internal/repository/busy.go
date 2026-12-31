@@ -31,6 +31,11 @@ func changing(name qname.Repo) postgres.LockWait {
 	return postgres.RepositoryWait("The repository " + name.String() + " is being changed")
 }
 
+// beingWritten words the wait for the settings and the row of the repository name, which its writes and its other changes hold.
+func beingWritten(name qname.Repo) string {
+	return "The repository " + name.String() + " is being written to"
+}
+
 // settingsChanging words the wait of a first publish's step for the settings it decides by, which a save or a delete holds.
 const settingsChanging = "The settings of the repository, or of one served together with it, are being changed"
 
@@ -58,7 +63,7 @@ func lockRow(ctx context.Context, tx meta.Tx, qs *q.Queries, held *heldLocks, na
 	if as != nil {
 		mode = as(Class(keys[0].Class))
 	}
-	busy := "The repository " + name.String() + " is being written to"
+	busy := beingWritten(name)
 	if err := held.lockSettings(ctx, tx, keys[0].ID, busy); err != nil {
 		return nil, err
 	}
@@ -94,6 +99,9 @@ func lockRows(ctx context.Context, tx meta.Tx, qs *q.Queries, project string, ke
 		return nil, err
 	}
 	busy := "A repository of the project " + project + " is being written to"
+	if len(keys) == 1 {
+		busy = beingWritten(qname.Repo{Project: project, Key: keys[0]})
+	}
 	if err := cluster.LockSettings(ctx, tx, ids, true, busy); err != nil {
 		return nil, err
 	}

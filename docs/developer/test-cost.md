@@ -12203,3 +12203,14 @@ Measured on the second development machine (`darwin/arm64`), the integration tes
 
 No end-to-end case: a client sees the answers of the gate it sees today. With 25 formats the same, for the gate and the reading are one for
 every format.
+
+## 740. What the single operations under their repository's lock add (SRF-SINGLEPATHREADLOCK-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `upstream` | a subtest of `TestR_REPO_073_TheOperationsOfTheWellKnownRepositories`: a switch-on and an address beside an open transaction of `quader migrate`, and one that waits too long | 0.3 s | rows of two registries | the integration leg 0.3 s |
+| Integration, `upstream` | a subtest of the same test: Switch all on and the level of all beside an open transaction that changes a registry each of them chose | 0.9 s | rows of two registries | the integration leg 0.9 s |
+
+With 25 formats the same.

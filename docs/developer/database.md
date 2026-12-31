@@ -624,7 +624,8 @@ Rules that hold for them:
   [Q-REPO-93830](../spec/repositories-and-proxy.md#q-repo-93830--the-reconcile-plans-again-under-the-locks-of-the-rows-it-writes)) takes the locks of their settings exclusively and then their rows
   `FOR NO KEY UPDATE`, each in id order, before its first write (`lockRows`, `lockUpstreamRows`), the order of the step's shared locks: in
   key order it could hold a member the step
-  waits for while waiting for one the step holds, a cycle PostgreSQL ends only after `deadlock_timeout` by aborting one side. The
+  waits for while waiting for one the step holds, a cycle PostgreSQL ends only after `deadlock_timeout` by aborting one side. A single operation on one of them takes the same locks for its
+  one repository, before it reads what it decides by (`inUpstreamRow`). The
   cascade of a lowered project (`ProjectLowerRepositories`) takes its rows in id order and `FOR NO KEY UPDATE`, the lock its update
   takes, which the step's key share never waits for; it holds the project `FOR UPDATE`, and a delete takes the project `FOR SHARE`
   before its row (`DeleteTx`), as a create and an update do, so the two never hold a row the other waits for (Q-AUTHZ-282).
@@ -662,10 +663,23 @@ The locks of the row of `repositories`:
 | `FOR KEY SHARE`, by the foreign key | every transaction that stores a row naming the repository: a publish, a fill, an index build, a job | the holders of the last line only |
 | `FOR KEY SHARE`, after `(9, id)` shared | a first publish's pre-commit step (`HoldRepositoryForPublish`, `HoldExposureRowsForPublish`), a fill or a renewal of a format with checked settings or with a `NameServer` (`ProxyRepositoryKeyShare`), RPM's snapshot of a root and its record of a root the upstream lacks (`PutRemoteRoot`, `RpmRemoteAbsent`) | the holders of the last line only |
 | `FOR KEY SHARE`, alone | an addressed upload (`UploadLockAddressed`), the usage fold (`FoldUpsertRepositoryUsage`), a change of a Debian file's coordinates (`RepositoryKeyShare`) | the holders of the last line only |
-| `FOR SHARE` | a binding (`AuthzBindRepository`), an identity's repository (`IdentityRepositoryShare`), the members of a virtual save (`LockRepositoriesByKeys`), the remote cache's cleanup (`RemoteCacheDeletable`), Debian's upstream keys (`DebRemoteUpstreamShared`) | every update of the row |
+| `FOR SHARE` | a binding (`AuthzBindRepository`), an identity's repository (`IdentityRepositoryShare`), the members of a virtual save (`LockRepositoriesByKeys`), the asked deletion of a disabled remote's cache (`RemoteCacheDeletable`, job `remote-cache-delete`), Debian's upstream keys (`DebRemoteUpstreamShared`), and the triggers `policy_selector_project_guard`, `virtual_same_project_guard` and `repository_bastion_allowed` | every update of the row |
 | `FOR NO KEY UPDATE`, after `(9, id)` exclusive | the update, the delete that marks the repository, the writes of the well-known repositories, a batch for its entries (`LockRepositoryForSave`, `LockRepositoriesForWrite`) | every update and share, no key share |
 | `FOR NO KEY UPDATE`, alone | claims, their replay, a remote download, the repository's keys, an upload, the cascade of a lowered project | every update and share, no key share |
 | `FOR UPDATE` | the delete of a virtual repository, after `(9, id)` exclusive (`LockRepositoryByName`); the replay, a move, a single lowered repository, the virtual repositories a delete detaches | all of them |
+
+Why the holders of `FOR SHARE` hold the row and not only its key; a save waits for each of them:
+
+| Holder | What must not change before its commit |
+|---|---|
+| `AuthzBindRepository`, `policy_selector_project_guard` | the repository's project: a grant never ends on a repository of another project |
+| `IdentityRepositoryShare` | that the repository is not marked for deletion |
+| `LockRepositoriesByKeys`, `virtual_same_project_guard` | the members' project, state and settings |
+| `repository_bastion_allowed` | the repository's project, which the Bastion allows |
+| `RemoteCacheDeletable` | that the remote stays disabled: one that serves again loses no file |
+| `DebRemoteUpstreamShared` | the upstream's keys and settings (Q-DEB-133, Q-DEB-45090) |
+
+The run `remote-cache-cleanup` is not among them: it shares `(9, id)` (Q-ARCH-114060).
 
 - **Order.** `(9, id)` comes after `(4, 1)`, `(4, 5)` and the repository locks (5), and before any lock of the same repository's row
   stronger than `FOR KEY SHARE`. Several are taken in one call in id order. A transaction that already holds the row more strongly must

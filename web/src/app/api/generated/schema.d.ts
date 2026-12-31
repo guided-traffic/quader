@@ -8429,6 +8429,8 @@ export interface paths {
          *     managed_by_product` for a system repository, which has no state of its own. Switching on a repository that virtual
          *     repositories list beside local members asks as adding a remote member does: `409 shadowing_unconfirmed` with the names,
          *     nothing stored, until their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502).
+         *     The operation waits for the changes of the repository that are being stored. One that waits too long is `503 repository_busy` with
+         *     `Retry-After`, also where it would have been refused, and nothing is stored (Q-ARCH-48850).
          */
         put: operations["setUpstreamRepositoryState"];
         post?: never;
@@ -8489,6 +8491,8 @@ export interface paths {
          *     Raising the level asks for a recent sign-in where the session needs one (R-API-007, inside the write). Sets one value and
          *     takes no `If-Match`. The answer carries `warnings`, `public_populates_remote` when `public` lets a request without a
          *     credential fill the cache (R-AUTHZ-008). `409 managed_by_product` for a system repository, whose level is fixed.
+         *     The operation waits for the changes of the repository that are being stored. One that waits too long is `503 repository_busy` with
+         *     `Retry-After`, also where it would have been refused, and nothing is stored (Q-ARCH-48850).
          */
         put: operations["setUpstreamRepositoryVisibility"];
         post?: never;
@@ -8522,6 +8526,8 @@ export interface paths {
          *     both levels are `private`; the write records `repository.narrowed`, journaled. Each write records `repository.updated` with
          *     `clients` among its changes and the reason `clients_on` or `clients_off`. Sets one value and takes no `If-Match`.
          *     `409 managed_by_product` for every repository but `clamav`.
+         *     The operation waits for the changes of the repository that are being stored. One that waits too long is `503 repository_busy` with
+         *     `Retry-After`, also where it would have been refused, and nothing is stored (Q-ARCH-48850).
          */
         put: operations["setUpstreamRepositoryClients"];
         post?: never;
@@ -8583,6 +8589,8 @@ export interface paths {
          *     local members answers `409 shadowing_unconfirmed` with the names of their packages, nothing stored, until their confirmation is
          *     sent in `confirmShadowing` (R-REPO-048, Q-REPO-8380). Raises `config_version`, records
          *     `repository.updated` (secrets as fingerprints) and invalidates the repository's metadata and negative entries (R-REPO-011).
+         *     The operation waits for the changes of the repository that are being stored. One that waits too long is `503 repository_busy` with
+         *     `Retry-After`, also where it would have been refused, and nothing is stored (Q-ARCH-48850).
          */
         put: operations["setUpstreamRepositoryAddress"];
         post?: never;
@@ -8595,6 +8603,8 @@ export interface paths {
          *     `409 managed_by_config`. It asks for the names behind local packages as another address does (`409 shadowing_unconfirmed`,
          *     R-REPO-048). Raises `config_version` and records `repository.updated`; a reset of an address that is the product's
          *     changes nothing and records nothing.
+         *     The operation waits for the changes of the repository that are being stored. One that waits too long is `503 repository_busy` with
+         *     `Retry-After`, also where it would have been refused, and nothing is stored (Q-ARCH-48850).
          */
         delete: operations["resetUpstreamRepositoryAddress"];
         options?: never;
@@ -8625,6 +8635,8 @@ export interface paths {
          *     project that reads the repository against the account's allowance. Raises `config_version`, records `repository.updated` (the
          *     secret as a fingerprint), clears the account's removal by a release and invalidates the repository's metadata and negative
          *     entries. `422 secret` for a password outside the rules of R-REPO-033.
+         *     The operation waits for the changes of the repository that are being stored. One that waits too long is `503 repository_busy` with
+         *     `Retry-After`, also where it would have been refused, and nothing is stored (Q-ARCH-48850).
          */
         put: operations["setUpstreamRepositoryAccount"];
         post?: never;
@@ -8633,6 +8645,8 @@ export interface paths {
          * @description Removes the stored account (`authMode: none`, the secret rows deleted). Raises `config_version` and records
          *     `repository.updated`; a repository without an account changes nothing and records nothing. While the configuration declares
          *     the repository's account (R-REPO-077), `409 managed_by_config`: it is removed in the configuration.
+         *     The operation waits for the changes of the repository that are being stored. One that waits too long is `503 repository_busy` with
+         *     `Retry-After`, also where it would have been refused, and nothing is stored (Q-ARCH-48850).
          */
         delete: operations["removeUpstreamRepositoryAccount"];
         options?: never;

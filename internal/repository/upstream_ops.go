@@ -510,7 +510,7 @@ func (s *Service) upstreamFacts(ctx context.Context, tx meta.Tx, key string) (*U
 func (s *Service) SetUpstreamState(ctx context.Context, c Caller, key string, on bool) (UpstreamItem, error) {
 	var out UpstreamItem
 	err := s.WithShadowing(ctx, c, func(c Caller) error {
-		return s.run.InTx(ctx, func(tx meta.Tx) error {
+		return s.inUpstreamRow(ctx, key, func(tx meta.Tx) error {
 			write := func() error {
 				var err error
 				out, err = s.setUpstreamStateTx(ctx, tx, c, key, on, "")
@@ -598,16 +598,13 @@ func (s *Service) setUpstreamStateTx(ctx context.Context, tx meta.Tx, c Caller, 
 // events carry; a system repository is never touched. The shadowing check covers every repository it switches on at once
 // (shadowSwitchOn): the caller runs it under WithShadowing.
 func (s *Service) SwitchOnAllUpstreamTx(ctx context.Context, tx meta.Tx, c Caller) ([]UpstreamItem, string, error) {
-	keys, err := s.upstreamPresets(ctx, tx, func(f *UpstreamFacts) bool {
+	keys, err := s.holdUpstreamPresets(ctx, tx, func(f *UpstreamFacts) bool {
 		return f.State != wellknown.StateActive && f.State != wellknown.StateRetired
 	})
 	if err != nil {
 		return nil, "", err
 	}
 	keys = s.withoutTerms(keys)
-	if err := lockUpstreamRows(ctx, tx, keys); err != nil {
-		return nil, "", err
-	}
 	c.product.bulkID = newBulkID()
 	out := make([]UpstreamItem, 0, len(keys))
 	err = s.shadowSwitchOn(ctx, tx, c, keys, func() error {
@@ -630,7 +627,8 @@ func (s *Service) SwitchOnAllUpstreamTx(ctx context.Context, tx meta.Tx, c Calle
 // order (lockRows), after the project FOR SHARE. It serves a transaction that writes several of them (a bulk operation): the pre-commit
 // step of a first publish shares the settings of the remote members in id order, and writes that took them in key order could hold one
 // the step waits for while waiting for one it holds (Q-ARCH-1118). It serves one that decides by what is stored too (the reconcile, the
-// accounts of quader migrate, Q-REPO-93830): what it reads after the call stands to its end. Each write takes its locks again, held by then.
+// accounts of quader migrate, Q-REPO-93830): what it reads after the call stands to its end. The single operations hold their one
+// repository through it (inUpstreamRow). Each write takes its locks again, held by then.
 func lockUpstreamRows(ctx context.Context, tx meta.Tx, keys []string) error {
 	if len(keys) == 0 {
 		return nil
@@ -644,6 +642,34 @@ func lockUpstreamRows(ctx context.Context, tx meta.Tx, keys []string) error {
 	}
 	_, err = lockRows(ctx, tx, qs, wellknown.ProjectKey, keys)
 	return err
+}
+
+// inUpstreamRow runs fn in a transaction that holds the repository of the project upstream that key names: what fn reads of it stands
+// to the commit. A key without a repository locks nothing, and fn answers it.
+func (s *Service) inUpstreamRow(ctx context.Context, key string, fn func(tx meta.Tx) error) error {
+	return s.run.InTx(ctx, func(tx meta.Tx) error {
+		if err := lockUpstreamRows(ctx, tx, []string{key}); err != nil {
+			return err
+		}
+		return fn(tx)
+	})
+}
+
+// holdUpstreamPresets locks the preset repositories whose facts keep and chooses among them again once it holds them, so that a bulk
+// operation leaves one that another write changed meanwhile as it is (R-REPO-068). One that fits only by then is not held and left out.
+func (s *Service) holdUpstreamPresets(ctx context.Context, tx meta.Tx, keep func(*UpstreamFacts) bool) ([]string, error) {
+	held, err := s.upstreamPresets(ctx, tx, keep)
+	if err != nil {
+		return nil, err
+	}
+	if err := lockUpstreamRows(ctx, tx, held); err != nil {
+		return nil, err
+	}
+	keys, err := s.upstreamPresets(ctx, tx, keep)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(keys, func(k string) bool { return !slices.Contains(held, k) }), nil
 }
 
 // upstreamPresets lists the keys of the preset repositories whose facts keep, in key order.
@@ -676,7 +702,7 @@ func (s *Service) upstreamPresets(ctx context.Context, tx meta.Tx, keep func(*Up
 // c.RaiseGate.
 func (s *Service) SetUpstreamVisibility(ctx context.Context, c Caller, key, level string) (UpstreamItem, error) {
 	var out UpstreamItem
-	err := s.run.InTx(ctx, func(tx meta.Tx) error {
+	err := s.inUpstreamRow(ctx, key, func(tx meta.Tx) error {
 		var err error
 		out, err = s.setUpstreamVisibilityTx(ctx, tx, c, key, level)
 		return err
@@ -704,11 +730,8 @@ func (s *Service) setUpstreamVisibilityTx(ctx context.Context, tx meta.Tx, c Cal
 // SetAllUpstreamVisibilityTx sets the level of every preset repository that is not retired, in the caller's transaction: one refusal
 // changes none (Q-API-361). It answers the repositories whose level it changed.
 func (s *Service) SetAllUpstreamVisibilityTx(ctx context.Context, tx meta.Tx, c Caller, level string) ([]UpstreamItem, string, error) {
-	keys, err := s.upstreamPresets(ctx, tx, func(f *UpstreamFacts) bool { return !f.Retired() })
+	keys, err := s.holdUpstreamPresets(ctx, tx, func(f *UpstreamFacts) bool { return !f.Retired() })
 	if err != nil {
-		return nil, "", err
-	}
-	if err := lockUpstreamRows(ctx, tx, keys); err != nil {
 		return nil, "", err
 	}
 	c.product.bulkID = newBulkID()
@@ -747,7 +770,7 @@ const WarningPublicNotAllowedLowered = "public_not_allowed_lowered"
 // with clients among its changes and the reason clients_on or clients_off, and notifies repo_config.
 func (s *Service) SetUpstreamClients(ctx context.Context, c Caller, key string, enabled bool, level string) (UpstreamItem, error) {
 	var out UpstreamItem
-	err := s.run.InTx(ctx, func(tx meta.Tx) error {
+	err := s.inUpstreamRow(ctx, key, func(tx meta.Tx) error {
 		f, err := s.upstreamFacts(ctx, tx, key)
 		if err != nil {
 			return err
@@ -828,7 +851,7 @@ type UpstreamAccountInput struct {
 func (s *Service) SetUpstreamAddress(ctx context.Context, c Caller, key string, pre Precondition, in UpstreamAddressInput) (UpstreamItem, error) {
 	var out UpstreamItem
 	err := s.WithShadowing(ctx, c, func(c Caller) error {
-		return s.run.InTx(ctx, func(tx meta.Tx) error {
+		return s.inUpstreamRow(ctx, key, func(tx meta.Tx) error {
 			decl, ok := wellknown.Lookup(wellknown.Declared(s.cat), key)
 			if !ok {
 				cur, err := s.upstreamItemTx(ctx, tx, key, nil)
@@ -877,7 +900,7 @@ func (s *Service) SetUpstreamAddress(ctx context.Context, c Caller, key string, 
 func (s *Service) ResetUpstreamAddress(ctx context.Context, c Caller, key string, pre Precondition, removeAccount bool) (UpstreamItem, error) {
 	var out UpstreamItem
 	err := s.WithShadowing(ctx, c, func(c Caller) error {
-		return s.run.InTx(ctx, func(tx meta.Tx) error {
+		return s.inUpstreamRow(ctx, key, func(tx meta.Tx) error {
 			decl, ok := wellknown.Lookup(wellknown.Declared(s.cat), key)
 			if !ok {
 				if _, err := s.upstreamFacts(ctx, tx, key); err != nil {
@@ -981,7 +1004,7 @@ func keepsStored(raw json.RawMessage) bool {
 // declares is refused with 409 managed_by_config.
 func (s *Service) SetUpstreamAccount(ctx context.Context, c Caller, key string, pre Precondition, in UpstreamAccountInput) (UpstreamItem, error) {
 	var out UpstreamItem
-	err := s.run.InTx(ctx, func(tx meta.Tx) error {
+	err := s.inUpstreamRow(ctx, key, func(tx meta.Tx) error {
 		if err := s.refuseDeclared(ctx, tx, key); err != nil {
 			return err
 		}
@@ -1004,7 +1027,7 @@ func (s *Service) SetUpstreamAccount(ctx context.Context, c Caller, key string, 
 // RemoveUpstreamAccount removes the stored account; an account the configuration declares is refused with 409 managed_by_config.
 func (s *Service) RemoveUpstreamAccount(ctx context.Context, c Caller, key string, pre Precondition) (UpstreamItem, error) {
 	var out UpstreamItem
-	err := s.run.InTx(ctx, func(tx meta.Tx) error {
+	err := s.inUpstreamRow(ctx, key, func(tx meta.Tx) error {
 		if err := s.refuseDeclared(ctx, tx, key); err != nil {
 			return err
 		}

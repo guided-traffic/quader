@@ -239,7 +239,7 @@ func aChangedRetentionHoldsForTheNextRemoval(t *testing.T, e *env) {
 		waiting    func() (int64, error)
 		save       func(t *testing.T, e *env)
 	}{
-		{"the repository's own", repoLocal, e.st.SettingsSaves(repoLocal), func(t *testing.T, e *env) {
+		{"the repository's own", repoLocal, testenv.SettingsSaves(e.st, testenv.DefaultProject, repoLocal), func(t *testing.T, e *env) {
 			if a := e.st.Do(e.r, "PATCH", "/api/v1/projects/"+project+"/repositories/"+repoLocal, e.tokAdmin,
 				map[string]any{"oci": map[string]any{"untaggedManifestRetentionDays": 200}},
 				"Content-Type", "application/merge-patch+json", "If-Match", "*"); a.Status != 200 {
@@ -261,7 +261,7 @@ func aChangedRetentionHoldsForTheNextRemoval(t *testing.T, e *env) {
 				ims = append(ims, im)
 			}
 			e.markedLongAgo(c.repo, 100*days, ims...)
-			res, err := testenv.SaveDuring(e.st, c.waiting, func() { c.save(t, e) }, run)
+			res, err := testenv.SaveDuring(t, c.waiting, func() { c.save(t, e) }, run)
 			must(t, err)
 			left := 0
 			for _, im := range ims {

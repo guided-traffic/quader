@@ -2629,6 +2629,9 @@ repository of another project) holds `wellknown.Kind` and `wellknown.State`, der
   CI's, R-AUTHZ-030), directly and through every virtual
   repository that lists it ([H-1052](../security/visibility.md#h-1052--a-technical-token-or-a-private-cis-token-reads-every-internal-repository-not-only-what-it-was-made-for)). A retired repository is not switched on (409
   `upstream_retired`); a system repository has no state (409 `managed_by_product`).
+- A single operation holds the repository's settings and its row before it reads what it decides by (retired, a product's repository,
+  an account the configuration declares) and keeps them to its commit, as the bulk operations and the reconcile do. Beside a write that
+  lasts longer than the wait of a save it answers `503 repository_busy`, also where it would then have been refused.
 - **Switching off** sets `disabled: true` and records `repository.updated` and `repository.disabled`, both with `reason:
   switched_off`; `repository.disabled` carries `listedBy`, the qualified names of the virtual repositories that reach the repository
   through their member lists, nested virtual repositories included, or name it in their pin rules
@@ -2641,7 +2644,8 @@ repository of another project) holds `wellknown.Kind` and `wellknown.State`, der
   is never touched ([Q-REPO-384](#q-repo-384--switch-all-on-switches-on-what-is-off-and-makes-those-internal)), nor is one whose preset
   carries terms, which is switched on alone after their confirmation (R-REPO-062). It never sets `public` (owner). Each repository it changes records its events with one bulk ID. On a fresh installation every preset repository
   is `internal` already (Q-REPO-388), so there it only switches them on; it sets a level only where an administrator changed one
-  before.
+  before. **Switch all on** and the level of all choose their repositories again once they hold them: one that was switched on or retired
+  meanwhile is left as it is.
 - **What off means.** Nothing is fetched, served, probed in the background (R-REPO-065) or mirrored (a well-known repository is never
   a mirror, R-REPO-069) for it; what it cached stays stored until the cleanup of R-REPO-046 removes it, or until an administrator
   deletes the cache on the registry's page or a holder of `delete` on its settings (R-REPO-045, [Q-REPO-505](#q-repo-505--the-cache-of-a-disabled-remote-is-deleted-on-request-by-a-job-and-a-remote-that-serves-keeps-it)),
@@ -2661,6 +2665,8 @@ Acceptance criteria (integration area `upstream`, about 5 s, the stub npm upstre
   and `private` before, stays `private`; `scanner-trivy` and `clamav` are unchanged.
 - A Quader backup taken while `npmjs` is `active`, then `npmjs` switched off: after the restore (`journal.Replay` in process)
   `npmjs` is `switched-off`.
+- `setUpstreamRepositoryState` with `on` while `quader migrate` retires the repository waits for that transaction and answers 409
+  `upstream_retired`; one that waits too long answers 503 `repository_busy`, whose detail names the repository.
 
 ### R-REPO-069 · What the product manages and what an administrator changes
 Priority: **MVP** · Covers: quader-only
@@ -2714,6 +2720,9 @@ on and off, sets its level, may set its address and an account (owner), and may 
   the metadata and negative entries (R-REPO-011), clears `account_removed_at` when it sets an account, and needs recent
   authentication ([api-and-ui.md](api-and-ui.md) R-API-007): it redirects every project's traffic through the repository, or puts a
   credential behind every caller who reads it ([security/data-and-secret-flow.md](../security/data-and-secret-flow.md)).
+- A single operation holds the repository's settings and its row before it reads what it decides by (retired, a product's repository,
+  an account the configuration declares) and keeps them to its commit, as the bulk operations and the reconcile do. Beside a write that
+  lasts longer than the wait of a save it answers `503 repository_busy`, also where it would then have been refused.
 
 Acceptance criteria (integration area `upstream`, about 4 s):
 
@@ -3726,7 +3735,8 @@ is JSON (`QUADER_REPOSITORIES_UPSTREAM_ACCOUNTS`).
   with the Secret's name, the time of the declaration and the files' state. `setUpstreamRepositoryAccount` and
   `removeUpstreamRepositoryAccount` answer 409 `managed_by_config`, and so do `setUpstreamRepositoryAddress` with `account` or with an
   address that moves the hosts receiving the account, and `resetUpstreamRepositoryAddress` with `removeAccount=true` or a reset that
-  moves them ([Q-REPO-486](#q-repo-486--a-declared-account-follows-its-registry-an-address-that-moves-its-hosts-is-refused)): only the configuration decides where its account goes. A declared account follows the product's
+  moves them ([Q-REPO-486](#q-repo-486--a-declared-account-follows-its-registry-an-address-that-moves-its-hosts-is-refused)): only the configuration decides where its account goes. The declaration is
+  read while the repository is held, so one that `quader migrate` commits first is always seen. A declared account follows the product's
   address of its registry; an address an administrator had set before keeps it, and the migration logs the hosts that receive the
   account. The account counts for the replica that declares it or, while the configuration of a replica of the release before runs,
   for the mark of the migration.
@@ -3740,7 +3750,8 @@ Acceptance criteria (unit tests of `internal/config`, `internal/repository` and 
   the files in any audit event; a second run records nothing; a declaration of `clamav` or `docker-hbu` fails naming the key and writes
   nothing; a run without the declaration records `configuration_removed` and clears the mark.
 - The item reads `source: configuration`, the Secret's name, `files: readable` and no username; an empty file reads `empty`; the
-  account's two operations and an address that moves its hosts answer 409 `managed_by_config`.
+  account's two operations and an address that moves its hosts answer 409 `managed_by_config`, also one that waited for the
+  `quader migrate` that declares the account.
 - A replica that declares a `basic` account sends `Basic` of the two files; a password file changed on disk is sent after 10 s on a fake
   clock, on the same client, and moves the credential's digest that keys the tokens of a handshake; a missing, empty, colon-holding or
   NUL-holding file answers 502 `upstream_secret_unavailable` and sends nothing; the error names no path and the log names the path and
@@ -18535,6 +18546,7 @@ repositories. The plan names the rows to lock, so one plan has to come before th
 - **A creation** has no row to lock and is applied as the plan made last says. A run whose plan writes no stored repository plans once.
 - **The accounts of the configuration** (R-REPO-077) follow the same order: the first read chooses the repositories the declaration changes,
   and what is written, recorded and logged is decided from a second read under their locks. A declaration already applied locks nothing.
+- **The single operations** follow the same rule (`inUpstreamRow`).
 
 **Applied in the spec:** R-REPO-067, R-REPO-077.
 

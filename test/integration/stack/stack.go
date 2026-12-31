@@ -206,6 +206,15 @@ func (e *Env) Number(sql string, args ...any) int64 {
 	return v
 }
 
+// TryNumber is Number for a caller outside the test's goroutine, which gets the error.
+func (e *Env) TryNumber(sql string, args ...any) (int64, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	var v int64
+	err := e.admin.QueryRow(context.Background(), sql, args...).Scan(&v)
+	return v, err
+}
+
 func (e *Env) principalRow(kind, name string) string {
 	return e.Text("INSERT INTO principal (id, kind, name) VALUES (gen_random_uuid(), $1, $2) RETURNING id::text", kind, name)
 }

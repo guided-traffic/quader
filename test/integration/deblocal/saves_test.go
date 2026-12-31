@@ -92,7 +92,7 @@ func TestR_DEB_009_ASaveDoesNotWaitForOpenUploads(t *testing.T) {
 		end := e.st.HeldAt("deb_index_sums", func() testenv.Answer {
 			return e.upload(e.tokA, "late_1.0-1_archnew.deb", arch("late", "archnew"), []string{"testing"})
 		})
-		saved, waiting := make(chan testenv.Answer, 1), e.st.SettingsSaves(repo)
+		saved, waiting := make(chan testenv.Answer, 1), testenv.SettingsSaves(e.st, testenv.DefaultProject, repo)
 		go func() { saved <- e.save(list(names[:32])) }()
 		e.wait("the save at the lock of the settings", func() bool {
 			n, err := waiting()
