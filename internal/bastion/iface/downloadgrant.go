@@ -38,9 +38,9 @@ func DownloadGrantPresent(rawQuery string) bool {
 
 // DownloadGrantExpiry reads the expiry of the download grant in a raw query without verifying it: ok is false for a query whose
 // grant is not of the form the main installation mints, qdr_exp=<unix seconds>&qdr_tid=<token ID>&qdr_sig=v1.<key ID>.<base64url
-// HMAC-SHA-256>, each parameter once. A Bastion holds no key of the grant, so it reads the form and the expiry only and passes the
-// query to the main installation, which verifies the MAC over the host, the path, the expiry and the token ID; trusting the expiry
-// can only refuse, because a grant whose expiry was changed fails that MAC anyway (Q-BAS-563).
+// of two MACs>, each parameter once. A Bastion holds no key of the grant, so it reads the form and the expiry only and passes the query to
+// the main installation, which verifies both, over the host, the path, the expiry and the token ID, and over the token's stored hash
+// besides (Q-EP-11780); trusting the expiry can only refuse, because a grant whose expiry was changed fails the first anyway (Q-BAS-563).
 func DownloadGrantExpiry(rawQuery string) (exp time.Time, ok bool) {
 	var expires, tokenID, sig string
 	seen := map[string]bool{}
@@ -72,8 +72,8 @@ func DownloadGrantExpiry(rawQuery string) (exp time.Time, ok bool) {
 	return time.Unix(secs, 0), true
 }
 
-// grantSignatureForm reports whether qdr_sig reads v1.<key ID>.<MAC>, the MAC 32 bytes of unpadded base64url. A key ID may hold
-// dots, so the MAC is the part after the last one.
+// grantSignatureForm reports whether qdr_sig reads v1.<key ID>.<MACs>, the two of 16 bytes each in one unpadded base64url. A key ID may
+// hold dots, so the MACs are the part after the last one.
 func grantSignatureForm(sig string) bool {
 	rest, ok := strings.CutPrefix(sig, "v1.")
 	i := strings.LastIndexByte(rest, '.')

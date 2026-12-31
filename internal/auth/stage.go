@@ -1042,24 +1042,6 @@ func (c Presented) SecretSHA256() [32]byte {
 	return token.Hash(c.value())
 }
 
-// PresentedTokenSHA256 is the SHA-256 of the Quader token that a request the stage accepted presented in its Authorization header, as
-// Bearer or as a Basic password, in Quader's spelling or the Hugging Face Hub's (R-AUTH-022): the binding of a Xet token issued for the
-// request to the token cache of R-AUTH-023 (formats/huggingface.md R-HF-029), as SecretSHA256 is a registry token's. false when the
-// header carries no Quader token. It decides nothing: a Xet token whose binding disagrees with the token it names is refused at its use.
-func PresentedTokenSHA256(r *http.Request) ([32]byte, bool) {
-	raw, method, _, present := credentialHeader(r, &schemeAnswer{})
-	if !present || (method != MethodBearer && method != MethodBasic) {
-		return [32]byte{}, false
-	}
-	if q, ok := token.FromHubSpelling(raw); ok {
-		raw = q
-	}
-	if _, err := token.Check(raw); err != nil {
-		return [32]byte{}, false
-	}
-	return token.Hash(raw), true
-}
-
 // AuthenticateTokenRequest authenticates the credential of a token request of the registry's token service (R-OCI-004
 // step 3) with every rule of this stage and of the endpoint: a quader token as Bearer or Basic (Basic only while
 // auth.clients.basic is on), the failed-credential throttle, the endpoint's token types and bindings, and, without a

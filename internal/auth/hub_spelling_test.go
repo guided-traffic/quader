@@ -69,6 +69,10 @@ func TestR_HF_009_TheHubSpellingIsAQuaderTokenOnlyOnARouteThatDeclaresIt(t *test
 			if err != nil || res.Principal.Name != "alice" || res.Credential.Method != tc.wantMethod || res.Credential.TokenID == "" {
 				t.Fatalf("%+v %v", res, err)
 			}
+			// What a Xet token and a download grant are bound to is the hash the token's row holds, whichever spelling was presented (R-HF-029).
+			if want := map[token.Type]string{token.TypePAT: c.pat, token.TypeSAT: c.sat}[res.Credential.TokenType]; res.Credential.SecretSHA256 != token.Hash(want) {
+				t.Errorf("the credential carries another hash than the %s's", res.Credential.TokenType)
+			}
 		})
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/auth"
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -35,7 +34,7 @@ type xetIssuer struct {
 
 // Issue implements formats.XetTokens: an anonymous token of pull for an anonymous caller, who gets no token of push (401: an upload has
 // a writer, R-HF-030); for a caller a PAT, a SAT or a CI token authenticated
-// through Authorization a token bound to it (the SHA-256 of the presented secret, its ID, type and owner), ending no later than it; 403
+// through Authorization a token bound to it (the stored hash of its secret, its ID, type and owner), ending no later than it; 403
 // for every other credential, whose request no registry token can stand for.
 func (x xetIssuer) Issue(rq *formats.Request, pkg string, write bool) (string, time.Time, error) {
 	p := caller.PrincipalFrom(rq.Context())
@@ -51,7 +50,7 @@ func (x xetIssuer) Issue(rq *formats.Request, pkg string, write bool) (string, t
 		return x.signer.IssueXet(req, x.now())
 	}
 	c := p.Credential
-	sum, ok := auth.PresentedTokenSHA256(rq.Request)
+	sum, ok := c.TokenHash.Sum()
 	switch {
 	case !ok, c.Registry != nil, c.TokenID == "",
 		c.Method != caller.MethodBearer && c.Method != caller.MethodBasic,

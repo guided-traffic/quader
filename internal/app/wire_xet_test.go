@@ -41,9 +41,9 @@ func xetSigner(t *testing.T) *registrytoken.Signer {
 }
 
 // TestR_HF_029_AXetTokenIsIssuedForThePresentedQuaderToken (formats/huggingface.md R-HF-029): the token route's request of a PAT gets a
-// Xet token of push on the addressed repository and the model, bound to that PAT, which the signer verifies; a request of a registry
-// token, of a session or of an anonymous caller who asks push gets none, an anonymous caller who asks pull gets one. Unit tier,
-// milliseconds, no data.
+// Xet token of push on the addressed repository and the model, bound to that PAT by the hash the credential carries, which the signer
+// verifies; a request of a registry token, of a session, of a token without its hash or of an anonymous caller who asks push gets none,
+// an anonymous caller who asks pull gets one. Unit tier, milliseconds, no data.
 func TestR_HF_029_AXetTokenIsIssuedForThePresentedQuaderToken(t *testing.T) {
 	now := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
 	s := xetSigner(t)
@@ -53,20 +53,17 @@ func TestR_HF_029_AXetTokenIsIssuedForThePresentedQuaderToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := func(p caller.Principal, auth string, route formats.Route) *formats.Request {
+	request := func(p caller.Principal) *formats.Request {
 		r := httptest.NewRequest("GET", "/api/huggingface/ml/hf-local/api/models/acme/tiny/xet-write-token/main", nil)
-		if auth != "" {
-			r.Header.Set("Authorization", auth)
-		}
 		r = r.WithContext(caller.WithPrincipal(r.Context(), p))
-		return &formats.Request{Request: r, Repo: &repository.Repository{Name: repo}, Route: &route, Subject: authz.Subject{Endpoint: "default"}}
+		return &formats.Request{Request: r, Repo: &repository.Repository{Name: repo}, Route: &formats.Route{}, Subject: authz.Subject{Endpoint: "default"}}
 	}
 	alice := caller.Principal{
 		Kind: caller.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10",
-		Credential: caller.Credential{Method: caller.MethodBearer, TokenID: "t1", TokenType: caller.TokenPAT},
+		Credential: caller.Credential{Method: caller.MethodBearer, TokenID: "t1", TokenType: caller.TokenPAT, TokenHash: caller.HashOf(token.Hash(pat))},
 	}
 
-	tok, exp, err := x.Issue(request(alice, "Bearer "+pat, formats.Route{}), "acme/tiny", true)
+	tok, exp, err := x.Issue(request(alice), "acme/tiny", true)
 	if err != nil || !exp.Equal(now.Add(registrytoken.XetLifetime)) {
 		t.Fatalf("Issue = %v, %v", exp, err)
 	}
@@ -79,23 +76,24 @@ func TestR_HF_029_AXetTokenIsIssuedForThePresentedQuaderToken(t *testing.T) {
 		t.Fatalf("claims %+v", c)
 	}
 
-	narrowed := alice
+	narrowed, unhashed := alice, alice
+	unhashed.Credential.TokenHash = caller.TokenHash{}
 	narrowed.Credential.Registry = &caller.RegistryGrant{}
 	session := caller.Principal{Kind: caller.KindUser, ID: alice.ID, Credential: caller.Credential{Method: caller.MethodSession, SessionID: "s1"}}
 	for name, c := range map[string]struct {
 		rq   *formats.Request
 		kind errs.Kind
 	}{
-		"a registry token":        {request(narrowed, "Bearer "+pat, formats.Route{}), errs.Forbidden},
-		"a session":               {request(session, "", formats.Route{}), errs.Forbidden},
-		"an anonymous push":       {request(caller.AnonymousPrincipal(), "", formats.Route{}), errs.Unauthenticated},
-		"a header of another PAT": {request(alice, "Bearer opaque", formats.Route{}), errs.Forbidden},
+		"a registry token":         {request(narrowed), errs.Forbidden},
+		"a session":                {request(session), errs.Forbidden},
+		"an anonymous push":        {request(caller.AnonymousPrincipal()), errs.Unauthenticated},
+		"a token without its hash": {request(unhashed), errs.Forbidden},
 	} {
 		if _, _, err := x.Issue(c.rq, "acme/tiny", true); errs.KindOf(err) != c.kind {
 			t.Errorf("%s: %v, want %v", name, err, c.kind)
 		}
 	}
-	if _, _, err := x.Issue(request(caller.AnonymousPrincipal(), "", formats.Route{}), "acme/tiny", false); err != nil {
+	if _, _, err := x.Issue(request(caller.AnonymousPrincipal()), "acme/tiny", false); err != nil {
 		t.Errorf("an anonymous pull: %v", err)
 	}
 }

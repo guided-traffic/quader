@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"encoding/base64"
 	"net/http"
 	"strings"
 	"testing"
@@ -125,29 +124,4 @@ func TestR_HF_034_AnExpiredXorbLinkAnswers403(t *testing.T) {
 	*c.now = c.now.Add(5 * time.Minute)
 	_, err = c.stage.Authenticate(req("GET", archive), grantRules(nil))
 	wantErr(t, err, 401, errs.CodeInvalidGrant)
-}
-
-// TestR_HF_029_TheXetTokenBindsThePresentedQuaderToken: the binding of a Xet token is the SHA-256 of the Quader token the token route's
-// request presents, as Bearer, as Basic's password or in the Hub spelling; a request with no Quader token presents none. Unit tier,
-// microseconds, no data.
-func TestR_HF_029_TheXetTokenBindsThePresentedQuaderToken(t *testing.T) {
-	pat := newToken(t, token.TypePAT)
-	hub := token.HubSpelling(pat)
-	for name, r := range map[string]*http.Request{
-		"Bearer":           req("GET", "/x", "Authorization", "Bearer "+pat),
-		"Basic":            req("GET", "/x", "Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("u:"+pat))),
-		"the Hub spelling": req("GET", "/x", "Authorization", "Bearer "+hub),
-	} {
-		if sum, ok := PresentedTokenSHA256(r); !ok || sum != token.Hash(pat) {
-			t.Errorf("%s: %x %v", name, sum, ok)
-		}
-	}
-	for name, r := range map[string]*http.Request{
-		"no header":       req("GET", "/x"),
-		"no Quader token": req("GET", "/x", "Authorization", "Bearer opaque"),
-	} {
-		if _, ok := PresentedTokenSHA256(r); ok {
-			t.Errorf("%s presents a token", name)
-		}
-	}
 }

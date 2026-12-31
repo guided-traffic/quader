@@ -1386,7 +1386,7 @@ of [registrytoken/xet.go](../../../internal/auth/registrytoken/xet.go), the issu
 the dispatcher's `xetCeiling` ([ADR-535](../../decisions.md#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item));
 unit `TestR_HF_029_TheXetReadTokenAnswersBothForms`, `TestR_HF_029_TheXetWriteTokenAnswersInBothForms`,
 `TestR_HF_029_AXetTokenIsARegistryTokenOfItsOwnKind`, `TestR_HF_029_AXetTokenOutsideItsRuleIsRefused`,
-`TestR_HF_029_AXetTokenIsAcceptedOnAXetRouteAlone`, `TestR_HF_029_TheXetTokenBindsThePresentedQuaderToken`,
+`TestR_HF_029_AXetTokenIsAcceptedOnAXetRouteAlone`, `TestR_HF_009_TheHubSpellingIsAQuaderTokenOnlyOnARouteThatDeclaresIt`,
 `TestR_HF_029_AXetTokenIsIssuedForThePresentedQuaderToken`, `TestR_HF_029_TheXetRoutesTakeTheXetToken`,
 `TestR_HF_029_RegisterTakesTheXetTokenOnAGetOrPostAlone`.
 

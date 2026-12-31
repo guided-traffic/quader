@@ -12605,3 +12605,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/bastion/server` | two more handshakes in `TestR_BAS_042_ARefusedClientCertificateIsCountedAndItsLineKeepsItsForm` | under 0.1 s | none | none measurable |
 
 With 25 formats the same: a handshake knows no format.
+
+## 780. What a Xet token bound by the request's credential adds (SRF-TOKENHASHDUP-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/app`, `internal/auth` | cases of `TestR_HF_029_AXetTokenIsIssuedForThePresentedQuaderToken` and of the Hub spelling's test, in place of a test of their own | under 0.1 s | none | none |
+
+With 25 formats the same: only Hugging Face issues such a token.
