@@ -155,9 +155,9 @@ through the dev server works only against a Quader whose base URL is `https://lo
 - No Content Security Policy. The dev server sends `index.html` without Quader's CSP header and leaves the nonce
   placeholder in place, so a CSP or Trusted Types violation shows only in the embedded build.
 - Local administrator sessions last 8 h idle and 24 h absolute instead of 15 min and 1 h, and sessions through the provider the same
-  instead of 1 h and 12 h, so the session-expiry dialogs do not appear during a normal working session, and the session
-  `make ui-renders` signs the auditor in with at its start still holds when the auditor's screens come last, more than an
-  hour later. The only OpenID provider is the profile's own, which asks for no
+  instead of 1 h and 12 h, and a sign-in counts as recent for 24 h instead of 1 h (`auth.sessions.recent_auth_window`). So neither the
+  session-expiry dialogs nor the question for a new sign-in appear during a normal working session, and the sessions
+  `make ui-renders` opens at its start serve the whole pass. The only OpenID provider is the profile's own, which asks for no
   password; the sign-in screen offers it beside the local form (`auth.login_page.auto_redirect: false`).
 - A sign-in through the provider returns under the page's own base href, `/ui/` on the dev server, which builds one locale
   there (UI-A-49).

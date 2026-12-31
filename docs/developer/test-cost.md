@@ -11811,3 +11811,7 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Rule of the renders, `selection.spec.ts`, Chromium's project alone | `a picture of a tab never has the name of another screen's picture`: two pairs and the ids of every screen | 1 ms | none | none measurable |
+
+## 706. What the sign-in window of the UI development profile adds (SRF-RENDERPASSSIGNIN-1, 2026-12-31)
+
+No test: `recent_auth_window` is a value of the profile. No CI leg gains or loses time.
