@@ -48883,7 +48883,14 @@ components:
           type: string
           description: |
             The whole script as plain text, in the order of its bytes; the client shows it as text and never as markup. A line that is not
-            UTF-8 is read as ISO-8859-1, and CR LF is a line feed. Set for the kind `text`.
+            UTF-8 is read as ISO-8859-1, and CR LF is a line feed. Set for the kind `text`. At a Bastion without the main
+            installation's addresses (`masked`).
+        masked:
+          type: integer
+          format: int32
+          description: |
+            How many addresses of the main installation were replaced by `[internal address]` in the texts of this object. Set in a
+            Bastion's catalogue alone.
     PackageChangelog:
       type: object
       additionalProperties: false
@@ -48896,10 +48903,17 @@ components:
           enum: [changelog.Debian.gz, changelog.gz]
         text:
           type: string
-          description: Plain text; the client shows it as text and never as markup.
+          description: |
+            Plain text; the client shows it as text and never as markup. At a Bastion without the main installation's addresses (`masked`).
         truncated:
           type: boolean
           description: The changelog holds older entries that were not kept.
+        masked:
+          type: integer
+          format: int32
+          description: |
+            How many addresses of the main installation were replaced by `[internal address]` in the texts of this object. Set in a
+            Bastion's catalogue alone.
     PackageCopyright:
       type: object
       additionalProperties: false
@@ -48908,9 +48922,16 @@ components:
       properties:
         text:
           type: string
-          description: Plain text; the client shows it as text and never as markup.
+          description: |
+            Plain text; the client shows it as text and never as markup. At a Bastion without the main installation's addresses (`masked`).
         truncated:
           type: boolean
+        masked:
+          type: integer
+          format: int32
+          description: |
+            How many addresses of the main installation were replaced by `[internal address]` in the texts of this object. Set in a
+            Bastion's catalogue alone.
         licenses:
           type: array
           description: The short names of its `License` fields when it is in the machine-readable format, in the order they first appear.

@@ -95,3 +95,49 @@ func TestR_BAS_135_ABastionServesThePairsCatalogueOnItsOwnBaseURL(t *testing.T) 
 	}
 	var _ catalogue.Reader = rebase(r, own)
 }
+
+// TestR_BAS_107_AQuotedTextKeepsTheBaseURLItNames (Q-BAS-115920): a replica that serves the pair's catalogue on its own base URL leaves
+// the texts a page quotes from a package's file as the catalogue has them, and gives every other member its own: the scripts, the names
+// of what a version runs, a changelog, a copyright file, the quoted members of the metadata. The tag, the size and gzip are those of the
+// bytes served, and a document of quoted texts alone is the kept one. Unit, milliseconds, bytes.
+func TestR_BAS_107_AQuotedTextKeepsTheBaseURLItNames(t *testing.T) {
+	const other, own = "https://pkgs-eu.example.com", "https://bastion.example.com"
+	r := newReader()
+	r.origin = other
+	h := newGUI(t, r, nil)
+	at := "packages/" + pkgID + "/versions/1.0.0%2Bbuild.1"
+	scripts := `"scripts":{"items":[{"kind":"text","name":"postinst","text":"curl ` + other + `/x \u0026\u0026 true"}],"state":"read"}`
+	quoted := `"runs":[{"kind":"maintainer-scripts","names":["` + other + `/setup"]}]`
+	for path, doc := range map[string][2]string{
+		at: {
+			`{"homepage":"` + other + `/p","metadata":{"params":[{"key":"stop","values":["` + other + `"]}],"site":"` + other + `","texts":[{"text":"` + other + `"}]},` + quoted + `}`,
+			`{"homepage":"` + own + `/p","metadata":{"params":[{"key":"stop","values":["` + other + `"]}],"site":"` + own + `","texts":[{"text":"` + other + `"}]},` + quoted + `}`,
+		},
+		at + "/contents": {
+			`{"changelog":{"text":"` + other + `"},"copyright":{"text":"` + other + `/c"},"homepage":"` + other + `",` + scripts + `}`,
+			`{"changelog":{"text":"` + other + `"},"copyright":{"text":"` + other + `/c"},"homepage":"` + own + `",` + scripts + `}`,
+		},
+		at + "/signatures": {`{` + scripts + `}`, `{` + scripts + `}`},
+	} {
+		r.docs[path] = []byte(doc[0])
+		sum := sha256.Sum256([]byte(doc[1]))
+		if rec := do(h, http.MethodGet, "/ui/data/v1/"+path); rec.Code != 200 || rec.Body.String() != doc[1] || rec.Header().Get("ETag") != `"`+hex.EncodeToString(sum[:])+`"` {
+			t.Errorf("%s: %d %s %s, want %s", path, rec.Code, rec.Header().Get("ETag"), rec.Body.String(), doc[1])
+		}
+		d, _, err := rebase(r, own).Document(t.Context(), path)
+		if err != nil || d.Size != int64(len(doc[1])) {
+			t.Errorf("%s: %d bytes, want %d (%v)", path, d.Size, len(doc[1]), err)
+		}
+		zr, err := gzip.NewReader(do(h, http.MethodGet, "/ui/data/v1/"+path, "Accept-Encoding", "gzip").Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b, _ := io.ReadAll(zr); string(b) != doc[1] {
+			t.Errorf("%s in gzip: %s", path, b)
+		}
+	}
+	row, _ := rebaseDocument([]byte(`{`+quoted+`,"tarball":"`+other+`/x.tgz"}`), other, own)
+	if want := `{` + quoted + `,"tarball":"` + own + `/x.tgz"}`; string(row) != want {
+		t.Errorf("a version's row: %s, want %s", row, want)
+	}
+}

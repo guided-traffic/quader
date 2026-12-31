@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/guided-traffic/quader/internal/bastion/cataloguebounds"
 )
 
 // The post-processing of a rendered answer into a document of the catalogue (R-BAS-106, R-BAS-107): what the anonymous caller of
@@ -46,9 +48,13 @@ func malwareInternal() map[string]bool {
 // fact of the main installation's infrastructure that changes with an upgrade of the scanner and helps no visitor judge the artifact.
 func scannerVersions() map[string]bool { return map[string]bool{"scannerVersion": true} }
 
+// imageConfigRE names what stands below an image's configuration: the image's own, with a build history and its comments, which are no
+// finding's triage.
+var imageConfigRE = regexp.MustCompile(`^(?:/items/\d+)?/metadata/configs/[^/]+/image/`)
+
 // triageMembers are the members of a finding that name its triage: the person, the note and the history (B.10). The anonymous
 // answer of the main installation carries none of them already (R-VULN-019 as P3 revised it); the strip holds that for every
-// document, so a later member of the same name cannot reach a Bastion.
+// document but in an image's configuration (imageConfigRE), so a later member of the same name cannot reach a Bastion.
 func triageMembers() map[string]bool {
 	return map[string]bool{
 		"statusChangedBy": true, "triagedBy": true, "comment": true, "history": true, "dismissalReason": true, "dismissedUntil": true, "resolvedReason": true,
@@ -89,6 +95,53 @@ type Rewrite struct {
 	// /api/huggingface/{project}/{key}/), set for such a README alone: an image of a model card is the file its package route
 	// serves (Q-BAS-568). "" for every other document.
 	ModelCards string
+	// At is the JSON pointer the answer stands at in its document, "" for a document of its own: a package file's scripts are a member of
+	// its contents. The quoted places are named by it (cataloguebounds.QuotedText).
+	At string
+}
+
+// internalAddress is the mark that stands for an origin of the main installation in a quoted text (R-BAS-107, Q-BAS-115920). It is part of the text shown and
+// copied and is not translated.
+const internalAddress = "[internal address]"
+
+// maskedMember counts the marks in an object's own quoted texts; it is set above 0 alone, so that a page tells a mark from the same
+// words of the text's author.
+const maskedMember = "masked"
+
+// mask replaces every origin of the main installation in a quoted text by internalAddress, the longest first, and answers how many it
+// replaced. The Bastion's own base URL is public and stays. Nothing else of the text changes.
+func (rw Rewrite) mask(s string) (string, int) {
+	origins := make([]string, 0, len(rw.Main)+1)
+	for _, o := range append([]string{rw.Base}, rw.Main...) {
+		if o != "" && strings.Contains(s, o) {
+			origins = append(origins, o)
+		}
+	}
+	if len(origins) == 0 {
+		return s, 0
+	}
+	sort.SliceStable(origins, func(i, j int) bool { return len(origins[i]) > len(origins[j]) })
+	var out strings.Builder
+	n := 0
+	for s != "" {
+		at, found := len(s), ""
+		for _, o := range origins {
+			if i := strings.Index(s, o); i >= 0 && i < at {
+				at, found = i, o
+			}
+		}
+		out.WriteString(s[:at])
+		switch found {
+		case "":
+		case rw.Base:
+			out.WriteString(found)
+		default:
+			out.WriteString(internalAddress)
+			n++
+		}
+		s = s[at+len(found):]
+	}
+	return out.String(), n
 }
 
 // signatureObjectRE finds the signature objects a document names by the main installation's path.
@@ -184,6 +237,10 @@ func strip(v any, at string, times map[string]any, rw Rewrite) any {
 		}
 		return x
 	case string:
+		if cataloguebounds.QuotedText(rw.At + at) {
+			s, _ := rw.mask(x)
+			return s
+		}
 		return rw.value(x)
 	}
 	return v
@@ -242,7 +299,7 @@ func stripObject(o map[string]any, at string, times map[string]any, rw Rewrite) 
 				times[ptr] = val
 			}
 			delete(o, k)
-		case counters[k] || triage[k] || tools[k] || (malwareState && internal[k]) || k == uploaderMember:
+		case counters[k] || (triage[k] && !imageConfigRE.MatchString(rw.At+ptr)) || tools[k] || (malwareState && internal[k]) || k == uploaderMember:
 			delete(o, k)
 		case k == "releasedBy":
 			o[k] = nil // the principal who released a blob or a version (B.10); the member is nullable in every shape
@@ -260,11 +317,21 @@ func stripObject(o map[string]any, at string, times map[string]any, rw Rewrite) 
 			}
 		}
 	}
+	masked := 0
 	for k, val := range o {
 		if k == "origin" {
 			continue
 		}
-		o[k] = strip(val, at+"/"+escapePointer(k), times, rw)
+		ptr := at + "/" + escapePointer(k)
+		if s, ok := val.(string); ok && cataloguebounds.QuotedText(rw.At+ptr) {
+			text, n := rw.mask(s)
+			o[k], masked = text, masked+n
+			continue
+		}
+		o[k] = strip(val, ptr, times, rw)
+	}
+	if masked > 0 {
+		o[maskedMember] = masked
 	}
 	rw.fileDownload(o)
 	return o

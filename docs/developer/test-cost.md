@@ -11204,3 +11204,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | `admin-bastions-states`: one state more, the question before **Invalidate**, English and German | about 6 s of the screen's 40 to 46 s [I] | none, answered in the browser | the leg of `ui-layout` that holds the screen about 6 s |
 
 With 25 formats the same: a Bastion's token knows no format.
+
+## 654. What a package's quoted text at a Bastion adds (SRF-BASTIONSCRIPTTEXT-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain/catalogue` | `TestR_BAS_107_AScriptIsTheTextOfThePackage`, `TestR_BAS_107_AnImagesConfigurationIsTheTextOfTheImage`, and one catalogue more in `TestR_BAS_106_NoDocumentNamesAnInternalIdentityOrTheMainInstallation` | 0.01 s | texts of bytes | none measurable |
+| Unit, `internal/bastion/gui` | `TestR_BAS_107_AQuotedTextKeepsTheBaseURLItNames`: three documents and a row | under 0.01 s | texts of bytes | none measurable |
+| Web unit, `package-scripts.spec.ts`, `package-version.spec.ts` | four `R-BAS-107` tests: a script, the Debian texts, a model's text, an RPM changelog | 0.3 s | literals | none measurable |
+| Renders | `bastion-version-deb-scripts`, one kind of user, two widths, English and German | 5.0 s and 5.7 s | none, answered in the browser | one leg of `ui-layout` 5 s |
+
+With 25 formats the same: the quoted places are one table for every format.

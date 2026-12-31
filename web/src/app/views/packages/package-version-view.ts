@@ -135,6 +135,7 @@ import { rubygemsDependencies, rubygemsDescription, rubygemsFacts, rubygemsLinks
 import { KeptText, pubDependencies, pubFacts, pubLinks, pubRequires, pubText } from './pub-facts';
 import { hexDependencies, hexDocsPath, hexFacts, hexFileHashes, hexLinks, hexRequires } from './hex-facts';
 import { KeptTextBlock } from './kept-text';
+import { MaskedNote } from './masked-note';
 import { CondaUnverifiedMark } from './conda-unverified-mark';
 import { cranDependencies, cranDescription, cranFacts, cranFileHashes, cranFileRows, cranLinks, cranPlatformName, cranRequires } from './cran-facts';
 import {
@@ -375,6 +376,7 @@ interface TabEntry {
     VersionSwitch,
     PackageReadmeView,
     KeptTextBlock,
+    MaskedNote,
     AnsibleRoleFacts,
     TerraformPlatforms,
     AnsibleRoleReadmeNote,
@@ -1264,6 +1266,7 @@ export class PackageVersionView {
   protected readonly rpmChangelog = computed(() =>
     this.format() === 'rpm' ? rpmChangelog(this.metadata()) : [],
   );
+  protected readonly rpmChangelogMasked = computed(() => this.rpmChangelog().reduce((n, c) => n + c.masked, 0));
   /** A Debian package's source package; another format's member `source` (a conda package's source repository URL) is none. */
   protected readonly debSource = computed(() =>
     this.format() === 'deb' ? debSource(this.metadata()) : null,

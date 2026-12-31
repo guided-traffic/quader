@@ -528,6 +528,8 @@ export interface RpmChange {
   readonly at: string;
   readonly author: string;
   readonly text: string;
+  /** The marks a Bastion's catalogue put in the text; 0 at the main installation. */
+  readonly masked: number;
 }
 
 export function rpmChangelog(m: Record<string, unknown>): RpmChange[] {
@@ -542,6 +544,7 @@ export function rpmChangelog(m: Record<string, unknown>): RpmChange[] {
           at,
           author: text(r['author']),
           text: text(r['text']).trim(),
+          masked: typeof r['masked'] === 'number' ? r['masked'] : 0,
         },
       ];
     },

@@ -16,6 +16,8 @@ export interface KeptText {
   readonly file: string;
   readonly text: string;
   readonly cut: boolean;
+  /** The marks a Bastion's catalogue put in the text ({@link MaskedNote}); 0 at the main installation. */
+  readonly masked: number;
 }
 
 /** Whether a version's metadata is a pub package's. */
@@ -101,5 +103,5 @@ export function pubLinks(m: Record<string, unknown>): MetadataLink[] {
 export function pubText(m: Record<string, unknown>, member: 'changelog' | 'license'): KeptText | null {
   const t = isPubPackage(m) ? rec(m[member]) : {};
   const text = str(t['text']);
-  return text.trim() === '' ? null : { file: str(t['file']), text, cut: t['cut'] === true };
+  return text.trim() === '' ? null : { file: str(t['file']), text, cut: t['cut'] === true, masked: typeof t['masked'] === 'number' ? t['masked'] : 0 };
 }

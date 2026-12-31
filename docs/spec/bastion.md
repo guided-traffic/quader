@@ -7818,8 +7818,8 @@ Every JSON document passes the strip (`catalogue.Prepare`, W-35's B.10) before i
 | `upstreamUrl`, `fetchedFrom` | stays only when its host is one of the formats' well-known public registries (the remote presets: Docker Hub, Quay, ghcr.io, GitLab, npmjs.com, nuget.org, Galaxy, …), `null` otherwise |
 | a trust anchor (`id`, `title`, `scope`) | `title` goes unless `scope` is `shipped`; the state words stay |
 | the trust anchors a repository's gate accepts (`gate.anchors`) | nothing: the main installation gives the builder, an anonymous caller, `null` ([Q-SIG-2080](signatures.md#q-sig-2080--the-accepted-anchors-are-told-to-who-reads-the-repositorys-configuration-and-an-anchors-count-to-who-reads-the-installations-settings)) |
-| `statusChangedBy`, `triagedBy`, `comment`, `history`, `dismissalReason`, `resolvedReason`, `stateCode` | taken out (P3's anonymous answer carries none already) |
-| a value that is a principal's reference (`user:…`, `sa:…`, `ci:…`, `bastion:…`), such as a service account an npm version was published by; the main installation's anonymous answer names no local publisher already ([Q-NPM-1830](formats/npm.md#q-npm-1830--who-published-a-local-version-is-shown-only-to-people-of-the-company)) | `null` ([Q-BAS-364](#q-bas-364--a-principals-reference-is-no-value)) |
+| `statusChangedBy`, `triagedBy`, `comment`, `history`, `dismissalReason`, `resolvedReason`, `stateCode` | taken out (P3's anonymous answer carries none already); an image's configuration keeps its build history and the comments of its steps, which are no triage |
+| a value that is a principal's reference (`user:…`, `sa:…`, `ci:…`, `bastion:…`), such as a service account an npm version was published by; the main installation's anonymous answer names no local publisher already ([Q-NPM-1830](formats/npm.md#q-npm-1830--who-published-a-local-version-is-shown-only-to-people-of-the-company)) | `null` ([Q-BAS-364](#q-bas-364--a-principals-reference-is-no-value)); a quoted text of the package (R-BAS-107) is no value and stays |
 | `nextCursor` of a list | taken out |
 
 The main installation gives the builder, which reads as a caller without a credential, no address of a remote whose upstream is no preset
@@ -7828,7 +7828,7 @@ row of `upstreamUrl` judges the host of what is left.
 
 The members of a document are written in name order. A Debian package's contents carry no changelog or copyright while `docs` is off. The
 scripts of its package file (`…/scripts` of the main installation, [api-and-ui.md](api-and-ui.md) R-API-029) are the document's member
-`scripts` and stay; an RPM package's contents are its scripts alone, and a version that runs none has no such document. A document they would take above its bound is kept without them and named in the version's state. The Bastion's page
+`scripts` and stay as the package carries them, without the main installation's origins (R-BAS-107); an RPM package's contents are its scripts alone, and a version that runs none has no such document. A document they would take above its bound is kept without them and named in the version's state. The Bastion's page
 offers the one package file the document is about.
 
 *Built on 2026-11-26 (W-35's P6):* [prepare.go](../../internal/bastionmain/catalogue/prepare.go).
@@ -7836,8 +7836,8 @@ offers the one package file the document is about.
 Acceptance criteria:
 
 - Unit: `TestR_BAS_106_NoDocumentNamesAnInternalIdentityOrTheMainInstallation` (who uploaded, released and triaged, an internal anchor's
-  title, a state code, a download count, an upstream that is no public registry: none in any document; the shipped anchor's title and the
-  state stay), `TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck` (no time member in any document but the state documents, which hold them by
+  title, a state code, a download count, an upstream that is no public registry: none in any document; no origin of the main installation
+  in a quoted text either; the shipped anchor's title and the state stay), `TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck` (no time member in any document but the state documents, which hold them by
   pointer, and the three facts of each row's check in the lists and of a generic file's in its description), `TestR_BAS_103_EveryListRowCarriesItsCheck` (every checked row of the
   index, a package's versions, an image's list by content and a folder carries `scannedAt`, `database` and `databaseBuiltAt`, none
   `decidedBy`), milliseconds.
@@ -7865,6 +7865,13 @@ The rule of B.13 for what the builder writes:
   Bastion's package route, `/api/huggingface/<project>/<repo>/<id>/resolve/<commit>/<file>`
   ([Q-BAS-568](#q-bas-568--a-model-cards-image-is-its-file-at-the-bastions-package-route)).
 - A link of another host (a package's homepage, its repository) stays: public content, readable by pulling the artifact.
+- A text a page shows as a quotation of the package's own file is no link and is not rewritten: a script of the package file with its
+  name and program (`…/scripts`), the names of what a version runs (`runs`), a changelog of a Debian, an RPM or a pub package, a
+  copyright or license file, an Ollama model's text layers and parameters, a Helm chart's `values.yaml`, and of an image's
+  configuration the commands, the user, the paths and ports, the environment and the steps of its build history. A label and an annotation
+  hold links and are none. One table names the places by JSON pointer for every format (`cataloguebounds.QuotedText`). An origin of the main installation in it becomes the mark `[internal address]`; the answer counts the marks
+  of a text (`masked`) and the page says it. Nothing else of the text changes, here and in a Bastion that replaces the base URL by its
+  own ([Q-BAS-115920](#q-bas-115920--a-script-is-shown-as-the-package-carries-it-with-the-main-installations-address-masked)).
 - Text answers (a PEM chain) have their links rewritten the same way; bytes that are no text (a signature object) are kept as they are.
 - *Amended on 2026-11-27 (W-41's E, R-BAS-135):* the base URL of the links is the registration's stable one (R-BAS-104), named in the
   state document's `baseUrl`. A Bastion whose own `server.base_url` is another (the other deployment of a pair) replaces that origin with
@@ -7878,7 +7885,11 @@ Acceptance criteria:
 
 - Unit: `TestR_BAS_107_LinksAreTheBastionsAndItsDataPath`, milliseconds (a file's `contentUrl` the package route's path, and `null` for a
   `downloadUrl` on another origin); `TestR_BAS_107_AModelCardsImageIsItsFileAtThePackageRoute`, microseconds (a card's image of a model of
-  one and of two segments at the package route, a source that names no model's file kept, another format's README untouched).
+  one and of two segments at the package route, a source that names no model's file kept, another format's README untouched);
+  `TestR_BAS_107_AScriptIsTheTextOfThePackage`, milliseconds (every quoted place unchanged but for the marks, which are counted, beside a
+  link that is rewritten); `TestR_BAS_107_AnImagesConfigurationIsTheTextOfTheImage`, milliseconds (a whole configuration with its build
+  history); `TestR_BAS_107_AQuotedTextKeepsTheBaseURLItNames`, milliseconds (the same places at the pair's other deployment).
+  Web unit: the count above a script, a changelog, a copyright or license file and a model's text, and none without a mark.
 - Integration: every document of `TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch` is scanned for the main installation's
   base URL, the other entry of `server.additional_base_urls` and `/api/v1/`; `walkWebInterface` of
   `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut` follows the version page's `contentUrl` through the Bastion's
@@ -8569,8 +8580,8 @@ The priority is the one of R-BAS-101 to R-BAS-120.
   renders every document again (W-35's D1). A package's fingerprint reads the documentation built for each version (its generator, its
   entries and its bytes), so a rebuild that changes the search words renders the package again; a Terraform version's documentation
   unit reads its provider's set (source, pages, listed and ignored pages, licence and build) and its module's views (Q-BAS-586). The
-  builder's revision is `catalogue/10`; it rose when a version's document got `runs` ([api-and-ui.md](api-and-ui.md) R-UI-221) and a
-  Debian package's contents got `scripts` in place of `maintainerScripts` (R-BAS-106), which no stored fact shows.
+  builder's revision is `catalogue/11`; it rises with what the builder makes of an answer, which no stored fact shows, such as a quoted
+  text's marks (R-BAS-107).
 
 *Built on 2026-11-26 (W-35's P11):* `publicWiki`, `withoutWiki`, `TreeWithSearchWords` and `SearchWords` of
 [builder.go](../../internal/bastionmain/catalogue/builder.go), `DocSearchWords` of [store.go](../../internal/bastionmain/catalogue/store.go),
@@ -9342,7 +9353,7 @@ legitimate and each works as a Bastion of its own, with the one token and the on
   (R-BAS-121): whole origins only, where the byte after it cannot continue a host, a port or a path segment (the end, `/`, a quote, the
   backslash of an escape in JSON, `?`, `#`, a space); `https://pkgs-eu.example.com` inside `https://pkgs-eu.example.com.example.net` or
   before `:8443` is left. The copy it keeps is the main installation's: its SHA-256 stays, and an answer it rewrote carries the SHA-256 of
-  the bytes served as its tag and gzip of the same bytes. The sitemap's addresses are on its own base URL already (R-BAS-122).
+  the bytes served as its tag and gzip of the same bytes. A quoted text of a package keeps the base URL it names (R-BAS-107). The sitemap's addresses are on its own base URL already (R-BAS-122).
 - **Set up client.** `client-setup?bastion=<name>&address=<base URL>` renders on one address of the registration, without `address` on the
   first (R-BAS-007).
 - **What is divided and what stays per deployment.** The anonymous ceiling, the download slots and the throughput are divided equally among
@@ -15861,7 +15872,8 @@ Context: the owner's rule "Der Bastion verrät keine internen Informationen übe
 | (a) `server.base_url`, every additional base URL and every further endpoint's base URL become the registration's base URL wherever they stand, author content included (chosen) | No document names the main installation's origin | The rule holds for every document, as the integration test scans | A README link to the main installation's UI points at the Bastion, which may not serve it |
 | (b) Only the builder's own links | B.13's row 3 | Author content untouched | A README that names the internal host carries it to the internet |
 
-**Choice:** (a). A bare host name without a scheme is not rewritten (H-2308). **Applied in the spec:** R-BAS-107.
+**Choice:** (a). A bare host name without a scheme is not rewritten (H-2308). In a quoted text of a package the origin becomes a mark
+([Q-BAS-115920](#q-bas-115920--a-script-is-shown-as-the-package-carries-it-with-the-main-installations-address-masked)). **Applied in the spec:** R-BAS-107.
 
 ### Q-BAS-366 · A catalogue's numbers start at the clock, so a cursor of an earlier one answers reset
 
@@ -21425,6 +21437,25 @@ contact** one per replica, so neither says it; the contact's row holds the token
 start again with the token; a contact that names no token is claimed for none. It goes by the contact, not by a status report, which names
 no token. A replica that said goodbye or was replaced (Q-BAS-78240) counts for nothing, as in every line of the card. **Applied in the
 spec:** R-BAS-006, R-BAS-007, R-BAS-010; [api-and-ui.md](api-and-ui.md) R-UI-240.
+
+### Q-BAS-115920 · A script is shown as the package carries it, with the main installation's address masked
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-BASTIONSCRIPTTEXT-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-BAS-107, Q-BAS-365. A reader judges by the text what will run on a machine. The catalogue's rewrite of links is for links.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) No rewrite at all | The text is the package's to the byte | Simplest | An origin of the main installation stands on a public page, against Q-BAS-365 |
+| (b) No rewrite but a visible mark for an origin of the main installation (chosen) | The page says where a mark stands | No false text and no internal origin | A text with a mark is not whole, and says so |
+| (c) Withhold a script that names one | No text | No false text | What runs is hidden |
+| (d) The rewrite of R-BAS-107 | One rule for all texts | Nothing to build | The reader judges a text that is not the one that runs |
+
+**Choice:** (b). Q-BAS-365 holds for every document; only the form of the replacement differs. The Bastion's own base URL is public and
+stays. The page goes by the count (`masked`), since the mark's words could be the author's; a name, a parameter and an image's command or
+variable show the mark in place. A README, a documentation page and a description are prose with links and keep the rewrite. A bare host name stays (H-2308).
+**Applied in the spec:** R-BAS-106, R-BAS-107, R-BAS-135; [api-and-ui.md](api-and-ui.md) R-UI-221.
 
 ## What this does not cover
 

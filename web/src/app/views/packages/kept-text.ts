@@ -1,4 +1,5 @@
 import { Component, input } from '@angular/core';
+import { MaskedNote } from './masked-note';
 import { KeptText } from './pub-facts';
 
 /**
@@ -7,10 +8,12 @@ import { KeptText } from './pub-facts';
  */
 @Component({
   selector: 'quader-kept-text',
+  imports: [MaskedNote],
   template: `
     @if (text().cut) {
       <p class="hint" role="note" i18n="@@pkg.kept-text.cut">Only the start of {{ text().file }} is kept, because the file is larger than 512&nbsp;KiB.</p>
     }
+    <quader-masked-note [count]="text().masked" />
     <p class="kept" translate="no" data-testid="kept-text">{{ text().text }}</p>
   `,
   styles: `

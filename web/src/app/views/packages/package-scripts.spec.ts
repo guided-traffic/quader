@@ -201,6 +201,25 @@ describe('The scripts of a package file', () => {
     expect(bodies[2]).toContain('2 characters that change the reading direction were left out.');
   });
 
+  it('R-BAS-107 a Bastion says how many addresses of the main installation a mark stands for, and nothing where none does', async () => {
+    const one = 'curl [internal address]/setup\n';
+    const r = await open(
+      answer([
+        script('preinst', one, { masked: 1 }),
+        script('postinst', `${one}${one}`, { masked: 2 }),
+        // The author's own words are no mark.
+        script('prerm', one),
+      ]),
+    );
+    const notes = [...r.root.querySelectorAll('quader-disclosure .body')].map((b) => {
+      const note = b.querySelector('[data-testid="masked-note"]');
+      return note ? text(note) : null;
+    });
+    expect(notes).toEqual(['1 internal address was replaced by [internal address].', '2 internal addresses were replaced by [internal address].', null]);
+    expect(shown(r.root, 'preinst')).toBe(one);
+    await expectAccessible(r.root);
+  });
+
   it('R-UI-221 the texts are read once their tab is opened, and kept', async () => {
     let api: FakePackagesApi | undefined;
     const r = await open(answer([script('postinst', 'x\n')]), { active: false }, (fake) => (api = fake));

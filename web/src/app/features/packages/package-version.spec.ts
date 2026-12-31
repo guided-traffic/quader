@@ -1562,6 +1562,29 @@ describe('The page of a version (R-UI-111)', () => {
       await expectAccessible(r.root);
     });
 
+    it('R-BAS-107 a mark in the changelog or the copyright file is counted above the text', async () => {
+      const marked = await deb({ tab: 'changelog' }, (fake) => {
+        const c = [...fake.contentsFixtures.values()][0]!;
+        c.changelog = { ...c.changelog!, masked: 1 };
+        c.copyright = { ...c.copyright!, masked: 2 };
+      });
+      expect(text(marked.root.querySelector('quader-deb-changelog [data-testid="masked-note"]')!)).toBe('1 internal address was replaced by [internal address].');
+      await set(marked, { tab: 'details' });
+      expect(text(marked.root.querySelector('quader-deb-copyright [data-testid="masked-note"]')!)).toBe('2 internal addresses were replaced by [internal address].');
+      expect((await deb({ tab: 'changelog' })).root.querySelector('[data-testid="masked-note"]')).toBeNull();
+    });
+
+    it("R-BAS-107 the marks in an RPM version's changelog are counted above its entries", async () => {
+      const entry = (more: object) => ({ author: 'Ada <ada@example.org> - 1.0-1', date: '2026-01-02T00:00:00Z', text: '- See [internal address].', ...more });
+      const r = await open({ format: 'rpm', version: '2.10-3', tab: 'details' }, (fake) => {
+        debFixture(fake);
+        fake.packages.find((p) => p.id === DEB_PACKAGE.id)!.format = 'rpm';
+        const metadata = { changelog: [entry({ masked: 1 }), entry({ masked: 2 }), entry({})] };
+        fake.versionList = fake.versionList.map((v) => (v.packageId === DEB_PACKAGE.id ? { ...v, format: 'rpm', metadata } : v));
+      }, 'hello');
+      expect(text(r.root.querySelector('[data-testid="masked-note"]')!)).toBe('3 internal addresses were replaced by [internal address].');
+    });
+
     it('R-DEB-3980 the scripts that run as root are named under the links, and their text is a closed row of Details', async () => {
       const r = await deb({ tab: 'details' });
       expect(text(r.root.querySelector('[data-testid="runs-maintainer-scripts"]')!)).toBe(
@@ -2163,7 +2186,7 @@ describe('The page of a version (R-UI-111)', () => {
     it('R-PUB-026 Details names the SDKs, the CHANGELOG has its tab, and the license stands behind its file name, as text', async () => {
       const r = await pub([held('web/dart-local', 'local')], ['web/dart-local'], {
         package: { name: 'acme_net', version: '1.2.0', sdk: '^3.5.0', flutter: '>=3.24.0' },
-        changelog: { file: 'CHANGELOG.md', text: '## 1.2.0\n\n- <b>First</b>.\n', size: 27, cut: true },
+        changelog: { file: 'CHANGELOG.md', text: '## 1.2.0\n\n- <b>First</b>.\n', size: 27, cut: true, masked: 2 },
         license: { file: 'LICENSE', text: 'BSD 3-Clause\n', size: 13 },
       });
       await set(r as unknown as Opened, { tab: 'details' });
@@ -2174,6 +2197,8 @@ describe('The page of a version (R-UI-111)', () => {
       expect(text(kept)).toContain('- <b>First</b>.');
       expect(kept.querySelector('b')).toBeNull();
       expect(text(kept)).toContain('Only the start of CHANGELOG.md is kept');
+      // A Bastion's marks are counted (R-BAS-107).
+      expect(text(kept.querySelector('[data-testid="masked-note"]')!)).toBe('2 internal addresses were replaced by [internal address].');
       await expectAccessible(r.root);
     });
   });
@@ -2480,6 +2505,18 @@ describe("An Ollama tag's page (formats/ollama.md R-OLL-018)", () => {
   const openOllama = (version: string, tab?: string) =>
     open({ format: 'ollama', version, ...(tab ? { tab } : {}) }, (fake) => ollamaFixture(fake), 'team/llama3.2');
 
+  it("R-BAS-107 a mark in a model's text is counted above the text", async () => {
+    const r = await open({ format: 'ollama', version: '3b' }, (fake) => {
+      ollamaFixture(fake);
+      const texts = fake.versionList.find((v) => v.version === '3b')!.metadata!['texts'] as { role: string; masked?: number }[];
+      texts.find((t) => t.role === 'license')!.masked = 1;
+    }, 'team/llama3.2');
+    const note = r.root.querySelector('quader-masked-note p')!;
+    expect(text(note)).toBe('1 internal address was replaced by [internal address].');
+    expect(note.closest('quader-masked-note')!.nextElementSibling!.getAttribute('data-testid')).toBe('ollama-license');
+    expect(r.root.querySelectorAll('quader-masked-note p')).toHaveLength(1);
+  });
+
   it('R-OLL-018 a model opens on its tab Model: the template, the parameters as a table and the licence as text, a cut text with its download', async () => {
     const r = await openOllama('3b');
     expect(tabLabels(r)[0]).toBe('Model');
@@ -2490,6 +2527,8 @@ describe("An Ollama tag's page (formats/ollama.md R-OLL-018)", () => {
       text(tr.querySelector('th')!),
       [...tr.querySelectorAll('code.param-value')].map((c) => c.textContent),
     ]);
+    // The main installation puts no mark in a text (R-BAS-107).
+    expect(r.root.querySelector('[data-testid="masked-note"]')).toBeNull();
     expect(params).toEqual([
       ['stop', ['<|start_header_id|>', '<|eot_id|>']],
       ['temperature', ['0.6']],

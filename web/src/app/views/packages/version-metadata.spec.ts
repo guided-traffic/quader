@@ -237,6 +237,7 @@ describe('The facts of a version, per format (R-UI-221)', () => {
         at: '2026-01-02T00:00:00Z',
         author: 'Ada <ada@example.org> - 1.0-1',
         text: '- First.',
+        masked: 0,
       },
     ]);
     expect(rpmDependencies({})).toEqual([]);

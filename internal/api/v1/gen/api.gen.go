@@ -25410,7 +25410,11 @@ type PackageChangelog struct {
 	// File Its name below `/usr/share/doc/<package>/`.
 	File PackageChangelogFile `json:"file"`
 
-	// Text Plain text; the client shows it as text and never as markup.
+	// Masked How many addresses of the main installation were replaced by `[internal address]` in the texts of this object. Set in a
+	// Bastion's catalogue alone.
+	Masked *int32 `json:"masked,omitempty"`
+
+	// Text Plain text; the client shows it as text and never as markup. At a Bastion without the main installation's addresses (`masked`).
 	Text string `json:"text"`
 
 	// Truncated The changelog holds older entries that were not kept.
@@ -25425,7 +25429,11 @@ type PackageCopyright struct {
 	// Licenses The short names of its `License` fields when it is in the machine-readable format, in the order they first appear.
 	Licenses []string `json:"licenses"`
 
-	// Text Plain text; the client shows it as text and never as markup.
+	// Masked How many addresses of the main installation were replaced by `[internal address]` in the texts of this object. Set in a
+	// Bastion's catalogue alone.
+	Masked *int32 `json:"masked,omitempty"`
+
+	// Text Plain text; the client shows it as text and never as markup. At a Bastion without the main installation's addresses (`masked`).
 	Text      string `json:"text"`
 	Truncated bool   `json:"truncated"`
 }
@@ -26106,6 +26114,10 @@ type PackageScript struct {
 	// Lines The number of lines of `text`; set with it.
 	Lines *int32 `json:"lines,omitempty"`
 
+	// Masked How many addresses of the main installation were replaced by `[internal address]` in the texts of this object. Set in a
+	// Bastion's catalogue alone.
+	Masked *int32 `json:"masked,omitempty"`
+
 	// Name The format's name of the script. Debian: `config`, `preinst`, `postinst`, `prerm` or `postrm` (formats/debian.md R-DEB-3980).
 	// RPM: the name of the spec file such as `%post`, a trigger's with what it watches (`%triggerin -- glibc < 2.40`; formats/rpm.md
 	// R-RPM-8530). Without the characters `bidi` and `controls` count, as the interpreter is.
@@ -26115,7 +26127,8 @@ type PackageScript struct {
 	Size int64 `json:"size"`
 
 	// Text The whole script as plain text, in the order of its bytes; the client shows it as text and never as markup. A line that is not
-	// UTF-8 is read as ISO-8859-1, and CR LF is a line feed. Set for the kind `text`.
+	// UTF-8 is read as ISO-8859-1, and CR LF is a line feed. Set for the kind `text`. At a Bastion without the main
+	// installation's addresses (`masked`).
 	Text *string `json:"text,omitempty"`
 }
 

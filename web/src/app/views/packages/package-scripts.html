@@ -78,7 +78,7 @@
 } @else {
   <quader-loading>{{ words().loading }}</quader-loading>
 }
-<!-- What the reader left out of the name, the program and the text of a script. -->
+<!-- What the reader left out of the name, the program and the text of a script, and the marks a Bastion put in. -->
 <ng-template #leftOut let-r="r">
   @if (r.script.bidi; as n) {
     <p class="banner-warning" role="note">
@@ -92,4 +92,5 @@
   @if (r.script.controls; as n) {
     <p class="note" i18n="@@pkg.scripts.controls">{n, plural, =1 {1&nbsp;control character was left out.} other {{{ n | number }}&nbsp;control characters were left out.}}</p>
   }
+  <quader-masked-note [count]="r.script.masked" />
 </ng-template>

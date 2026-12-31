@@ -5,6 +5,7 @@ import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { HashDetails, checksumsOf, digestFact } from '../../shared/ui/hash-details';
 import { formatSize } from '../../features/packages/format-size';
 import { ImagePart } from './image-facts';
+import { MaskedNote } from './masked-note';
 import { layerNames } from './model-layers';
 
 /*
@@ -21,6 +22,8 @@ export interface OllamaText {
   readonly text: string;
   readonly size: number;
   readonly truncated: boolean;
+  /** The marks a Bastion's catalogue put in the text for the main installation's addresses; 0 at the main installation. */
+  readonly masked: number;
   /** The layer's path in the repository, whose content route downloads it whole. */
   readonly path: string;
 }
@@ -91,7 +94,7 @@ export function ollamaModelOf(metadata: Rec | undefined): OllamaModel | null {
     moreLayers: num(metadata, 'moreLayers'),
     children: records(metadata['children']).map((l) => ({ digest: str(l, 'digest'), mediaType: str(l, 'mediaType'), runner: str(l, 'runner'), format: str(l, 'format') })),
     texts: records(metadata['texts'])
-      .map((t) => ({ role: str(t, 'role'), text: str(t, 'text'), size: num(t, 'size'), truncated: t['truncated'] === true, path: str(t, 'path') }))
+      .map((t) => ({ role: str(t, 'role'), text: str(t, 'text'), size: num(t, 'size'), truncated: t['truncated'] === true, masked: num(t, 'masked'), path: str(t, 'path') }))
       .filter((t) => t.text.trim() !== ''),
     params: records(metadata['params'])
       .map((p) => ({ key: str(p, 'key'), values: Array.isArray(p['values']) ? (p['values'] as unknown[]).filter((v): v is string => typeof v === 'string') : [] }))
@@ -160,7 +163,7 @@ export function childName(c: OllamaChild): string {
  */
 @Component({
   selector: 'quader-ollama-model',
-  imports: [DataTable, HashDetails, NgTemplateOutlet],
+  imports: [DataTable, HashDetails, MaskedNote, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (model(); as m) {
@@ -206,6 +209,7 @@ export function childName(c: OllamaChild): string {
       }
       <ng-template #textSection let-t>
         <h2>{{ heading(t.role) }}</h2>
+        <quader-masked-note [count]="t.masked" />
         <pre class="ollama-text" translate="no" [attr.data-testid]="'ollama-' + t.role">{{ t.text }}</pre>
         @if (t.truncated) {
           <p class="hint" data-testid="ollama-text-cut">

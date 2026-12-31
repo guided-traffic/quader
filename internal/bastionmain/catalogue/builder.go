@@ -36,7 +36,7 @@ const CodeAnonymousRefused = "anonymous_requests_refused"
 
 // revision is the builder's own part of every fingerprint: a change of what the builder makes of an answer (the strip, the paths)
 // raises it, and every registration's catalogue is rendered again at its next run.
-const revision = "catalogue/10"
+const revision = "catalogue/11"
 
 // indexPage is the number of packages of one page of the index (index/<n>).
 const indexPage = 100
@@ -1221,7 +1221,9 @@ func (r *run) contents(ctx context.Context, format string, p iface.CataloguePath
 			return err
 		}
 	}
-	scripts, err := r.doc(ctx, p, vt+"/scripts", nil, omitted)
+	rw := r.rw
+	rw.At = "/scripts"
+	scripts, err := r.docWith(ctx, rw, p, vt+"/scripts", nil, omitted, nil)
 	if err != nil || scripts == nil && format != "deb" {
 		return err
 	}

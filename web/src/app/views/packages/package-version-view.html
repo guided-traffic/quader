@@ -566,6 +566,7 @@
             @case ('values') {
               <!-- A Helm chart's values.yaml as text, highlighted as YAML by the code window every snippet uses (R-OCI-042). -->
               @if (chartValues(); as v) {
+                <quader-masked-note [count]="v.masked" />
                 <quader-code-window class="chart-values" [content]="v.text" language="yaml" fileName="values.yaml" [downloadable]="false" [copyLabel]="copyValues" />
                 @if (v.cut) {
                   <p class="hint" i18n="@@pkg.chart.values-cut">The values are longer than 64&nbsp;KiB; the rest is not shown.</p>
@@ -1875,6 +1876,7 @@
                 <!-- An RPM version's newest changelog entries (formats/rpm.md R-RPM-026): when and who, then the text with its line breaks. -->
                 @if (rpmChangelog().length > 0) {
                   <h2 i18n="@@pkg.meta.rpm-changelog">Changelog</h2>
+                  <quader-masked-note [count]="rpmChangelogMasked()" />
                   <dl class="facts rpm-changelog" data-testid="rpm-changelog">
                     @for (c of rpmChangelog(); track $index) {
                       <dt>

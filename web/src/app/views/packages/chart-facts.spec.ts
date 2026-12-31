@@ -47,8 +47,10 @@ describe('A Helm chart shows the same blocks whichever format stores it (R-HELM-
       ['common', 'lib', '2.x', '', false],
       ['local', '', '0.1.0', '', false],
     ]);
-    expect(chartValues(helm)).toEqual({ text: 'replicaCount: 2\n', cut: false });
+    expect(chartValues(helm)).toEqual({ text: 'replicaCount: 2\n', cut: false, masked: 0 });
     expect(chartValues(oci)).toEqual(chartValues(helm));
+    // A Bastion's marks are counted beside the values (R-BAS-107).
+    expect(chartValues({ chartFiles: { hasValues: true, values: 'x\n', masked: 2 } })?.masked).toBe(2);
     // Another kind, and a chart whose Chart.yaml the reader may not see, have no chart view.
     expect(chartOf({ ...helm, kind: 'image' })).toBeNull();
     expect(chartOf({ kind: 'helm-chart', digest })).toBeNull();

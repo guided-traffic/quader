@@ -13067,7 +13067,9 @@ section **Package details**.
   its name, when it runs in the format's words, the program that runs it where the package names one, its text and a copy action. A script
   over 40 lines or 4,000 characters shows its beginning until **Show the whole script**. A script is never cut in what Quader keeps; what
   was left out of a script's name, program and text is counted beside it
-  ([Q-UI-76560](#q-ui-76560--a-scripts-name-and-program-follow-the-rule-of-its-text-and-the-texts-of-a-file-have-one-bound)). A script that is a program
+  ([Q-UI-76560](#q-ui-76560--a-scripts-name-and-program-follow-the-rule-of-its-text-and-the-texts-of-a-file-have-one-bound)).
+  At a Bastion an address of the main installation is replaced in it by a mark, and the page says how many ([bastion.md](bastion.md)
+  R-BAS-107). A script that is a program
   alone says so in the place of its text. The names in `runs` are those over all the version's files, and `runs` is absent until every file is
   read.
 - Every value of a package's metadata is text; an address becomes a link only when it is http or https (R-UI-007).

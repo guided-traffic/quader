@@ -47,7 +47,7 @@ describe("A pub version's facts (R-PUB-026)", () => {
   });
 
   it('R-PUB-026 gives a kept text with its mark of a cut one, nothing for an empty file or another format', () => {
-    expect(pubText(metadata, 'changelog')).toEqual({ file: 'CHANGELOG.md', text: '## 1.4.0\n\n- First.\n', cut: true });
+    expect(pubText(metadata, 'changelog')).toEqual({ file: 'CHANGELOG.md', text: '## 1.4.0\n\n- First.\n', cut: true, masked: 0 });
     expect(pubText(metadata, 'license')).toBeNull();
     const other = { ...metadata, kind: 'rubygems-gem' };
     expect([pubRequires(other), pubDependencies(other), pubFacts(other), pubLinks(other), pubText(other, 'changelog')]).toEqual([[], [], [], [], null]);

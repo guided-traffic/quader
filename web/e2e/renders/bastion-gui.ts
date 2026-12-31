@@ -1,10 +1,10 @@
 import { Page, Route, expect, request } from '@playwright/test';
 import type { BastionProject, BastionState, PublicRepository } from '../../src/bastion/data/answers';
-import { amendAs, answerAs, problem } from './answer';
+import { Schema, amendAs, answerAs, problem } from './answer';
 import { publicGradedPackage, publicMalwarePackage, publicReadmePackage, runtimePublicPackage } from './advisories';
 import { markedNewest, markedVersion } from './malware-marks';
 import { bastionGradeDetails } from './grade-details';
-import { docsDeb } from './debdocs';
+import { docsDeb, openScripts } from './debdocs';
 import { factsNugetReadme } from './facts';
 import { bastionEdge, locale } from './paths';
 import { legalDrawers } from './states';
@@ -75,6 +75,26 @@ async function* searchDocumentation(page: Page): AsyncGenerator<string> {
 /** The search inside a version's documentation (R-ANS-036 at the Bastion, R-BAS-124): the narrowed tree with its count of matches. */
 async function* searchVersion(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-ansible-docs .pane-tree a').first()).toBeVisible();
+  yield '';
+}
+
+/**
+ * A package's scripts at the Bastion, each opened, the first of which named an address of the main installation (bastion.md R-BAS-107): the
+ * mark in its text and the sentence above it, answered in the browser, since no seeded package names the address of its instance.
+ */
+async function* markedScripts(page: Page): AsyncGenerator<string> {
+  await page.route('**/ui/data/v1/packages/*/versions/*/contents', (route: Route) =>
+    amendAs<{ readonly scripts?: Schema<'PackageVersionScripts'> }>(route, (held) => {
+      const [first, ...rest] = held.scripts?.items ?? [];
+      if (!held.scripts || !first) throw new Error('the catalogue holds no script of the package');
+      const text = (first.text ?? '').replace('\n', '\n# Settings: [internal address]/generic/settings/agent.yaml\n');
+      return { ...held, scripts: { ...held.scripts, items: [{ ...first, text, lines: (first.lines ?? 0) + 1, masked: 1 }, ...rest] } };
+    }),
+  );
+  await page.reload();
+  await expect(page.locator('main quader-package-scripts quader-disclosure').first()).toBeVisible();
+  await openScripts(page);
+  await expect(page.locator('main quader-package-scripts pre').first()).toContainText('[internal address]');
   yield '';
 }
 
@@ -355,6 +375,8 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-version-nuget-readme', path: pkg(factsNugetReadme), kinds: ['anonymous'], expected: lookups, de: true },
   // The Debian package of debdocs.ts, whose file holds a changelog of thirty entries and a copyright.
   { id: 'bastion-version-deb-changelog', path: `${ver(docsDeb, docsDeb.version)}?tab=changelog`, kinds: ['anonymous'], expected: lookups, de: true },
+  // Its scripts as the package carries them, with the mark in place of the main installation's address (R-BAS-107).
+  { id: 'bastion-version-deb-scripts', path: `${ver(docsDeb, docsDeb.version)}?tab=details`, kinds: ['anonymous'], walk: markedScripts, only: [1440, 390], expected: lookups, de: true },
   // A Terraform version's documentation as the catalogue keeps it (Q-BAS-584, Q-BAS-586): the provider's index and one resource's page,
   // and a module's example, each read from the catalogue alone.
   { id: 'bastion-terraform-provider-docs', path: `${ver(terraformProvider, terraformProvider.version)}?tab=documentation`, kinds: ['anonymous'], de: true },

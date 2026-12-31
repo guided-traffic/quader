@@ -23043,9 +23043,16 @@ export interface components {
             controls: number;
             /**
              * @description The whole script as plain text, in the order of its bytes; the client shows it as text and never as markup. A line that is not
-             *     UTF-8 is read as ISO-8859-1, and CR LF is a line feed. Set for the kind `text`.
+             *     UTF-8 is read as ISO-8859-1, and CR LF is a line feed. Set for the kind `text`. At a Bastion without the main
+             *     installation's addresses (`masked`).
              */
             text?: string;
+            /**
+             * Format: int32
+             * @description How many addresses of the main installation were replaced by `[internal address]` in the texts of this object. Set in a
+             *     Bastion's catalogue alone.
+             */
+            masked?: number;
         };
         /** @description The newest part of the changelog, at most 64 KiB ending with a whole entry. Wiki content. */
         PackageChangelog: {
@@ -23054,16 +23061,28 @@ export interface components {
              * @enum {string}
              */
             file: "changelog.Debian.gz" | "changelog.gz";
-            /** @description Plain text; the client shows it as text and never as markup. */
+            /** @description Plain text; the client shows it as text and never as markup. At a Bastion without the main installation's addresses (`masked`). */
             text: string;
             /** @description The changelog holds older entries that were not kept. */
             truncated: boolean;
+            /**
+             * Format: int32
+             * @description How many addresses of the main installation were replaced by `[internal address]` in the texts of this object. Set in a
+             *     Bastion's catalogue alone.
+             */
+            masked?: number;
         };
         /** @description The copyright file, at most 64 KiB. Wiki content; the licences are also the version's `licenses`. */
         PackageCopyright: {
-            /** @description Plain text; the client shows it as text and never as markup. */
+            /** @description Plain text; the client shows it as text and never as markup. At a Bastion without the main installation's addresses (`masked`). */
             text: string;
             truncated: boolean;
+            /**
+             * Format: int32
+             * @description How many addresses of the main installation were replaced by `[internal address]` in the texts of this object. Set in a
+             *     Bastion's catalogue alone.
+             */
+            masked?: number;
             /** @description The short names of its `License` fields when it is in the machine-readable format, in the order they first appear. */
             licenses: string[];
         };

@@ -438,8 +438,8 @@ export function chartImages(m: Record<string, unknown>): ChartImages | null {
   return { list: listed, omitted, invalid: i['invalid'] === true };
 }
 
-/** A Helm chart's values.yaml read from its package (R-OCI-042); null where it has none or the reader may not see it. */
-export function chartValues(m: Record<string, unknown>): { readonly text: string; readonly cut: boolean } | null {
+/** A Helm chart's values.yaml read from its package (R-OCI-042), with the marks a Bastion's catalogue put in it; null where it has none or the reader may not see it. */
+export function chartValues(m: Record<string, unknown>): { readonly text: string; readonly cut: boolean; readonly masked: number } | null {
   const f = record(m['chartFiles']);
-  return f['hasValues'] === true ? { text: text(f['values']), cut: f['valuesCut'] === true } : null;
+  return f['hasValues'] === true ? { text: text(f['values']), cut: f['valuesCut'] === true, masked: num(f['masked']) ?? 0 } : null;
 }

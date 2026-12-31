@@ -48,7 +48,7 @@ and nothing more. While the main installation admits no request without a creden
 | The malware scan and the signatures | Your own trust anchors' titles, the scanner's engine |
 | The vulnerability grade and open findings | Dismissed and resolved findings, triage notes, who triaged |
 | With **Documentation**: READMEs and documentation where the **Wiki visibility** is **Public** (a Terraform provider's pages and a module's examples included; the search finds a provider by a resource's name, such as `aws_s3_bucket`), a Debian package's changelog | Download counts |
-| Public files, and **Set up client** on the Bastion's address without a token | The main installation's addresses: every one is written as the Bastion's |
+| Public files, and **Set up client** on the Bastion's address without a token | The main installation's addresses: every one is written as the Bastion's, in a package's own texts as `[internal address]` |
 
 > [!WARNING]
 > A public remote repository shows what your builds pulled: every package and version its cache holds, also in the sitemap for search
@@ -61,6 +61,10 @@ version's tabs **README** or **Documentation**, **Vulnerabilities**, **Files**, 
 or **Download** gives each client's commands on the Bastion's address, and **Set up client** the steps without a sign-in line or
 publish step. With **Hide repositories** a project opens on its packages. Times are in the installation's **Default time format**
 (**Admin area › Settings › General**).
+
+A package's scripts are shown as the package carries them, and so are its changelog, its license file, a chart's `values.yaml`, a
+model's texts and an image's commands, build history and environment. An address of the main installation in them is replaced by `[internal address]`;
+above a text the page says how many were.
 
 In the top bar a visitor picks another language from a list and switches between light and dark. Without a choice the pages follow the
 visitor's system; a choice stays in their browser until they switch back.

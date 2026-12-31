@@ -9,6 +9,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Loading } from '../../shared/ui/loading';
+import { MaskedNote } from './masked-note';
 import { ScriptWords } from './script-words';
 
 /** What a long script shows before "Show the whole script": the page stays short, and what it shows is no scroll box (R-UI-215). */
@@ -42,12 +43,12 @@ interface Wanted {
 /**
  * The scripts a version's package file carries (R-UI-221), which run on the machine that installs the package or builds with it: one
  * closed row per script, opened its text as plain text with a copy action. The text is the package's bytes in their order; what the
- * reader left out of it is said. A script Quader keeps no text of is named with the reason. A version with several package files offers
+ * reader left out of it is said, and so is a mark in it (MaskedNote). A script Quader keeps no text of is named with the reason. A version with several package files offers
  * each by its label. What a format alone can say of its scripts are its `words` (script-words.ts).
  */
 @Component({
   selector: 'quader-package-scripts',
-  imports: [CopyButton, DecimalPipe, Disclosure, ErrorNotice, Loading, NgTemplateOutlet],
+  imports: [CopyButton, DecimalPipe, Disclosure, ErrorNotice, Loading, MaskedNote, NgTemplateOutlet],
   templateUrl: './package-scripts.html',
   styleUrl: './package-scripts.scss',
 })

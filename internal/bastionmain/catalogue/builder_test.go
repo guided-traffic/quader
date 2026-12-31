@@ -2,6 +2,7 @@ package catalogue_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -52,7 +53,8 @@ type fakeAPI struct {
 	oci bool
 	// deb makes the package a Debian one, whose package file's contents and scripts are read (R-UI-221).
 	deb bool
-	// rpm makes the package an RPM one, of which the main installation reads the scripts alone; runs is what its version says it runs.
+	// rpm makes the package an RPM one, of which the main installation reads the scripts alone; runs is what an RPM or a Debian version
+	// says it runs.
 	rpm  bool
 	runs string
 	// second gives the generic repository a second file, in a folder, checked once at a time no rescan moves.
@@ -66,6 +68,9 @@ type fakeAPI struct {
 	long string
 	// copies lists the package that many times, each under an ID of its own that answers as the package does; 0 lists it once.
 	copies int
+	// scripts are the items of the package file's scripts, text the JSON string of its changelog and its copyright file, quoted what the
+	// version's metadata has beside the fake's own; "" for the fake's own.
+	scripts, text, quoted string
 	// disabled marks the npm repository disabled, as the management API still lists it (R-REPO-004).
 	disabled bool
 }
@@ -111,6 +116,9 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 		runs = `"runs":` + f.runs + `,`
 	}
 	if f.deb {
+		if f.runs != "" {
+			runs = `"runs":` + f.runs + `,`
+		}
 		format, deb = "deb", `{"name":"deb","displayName":"Debian","clients":[],"upstreamPresets":[]},`
 	}
 	// A malware member as the main installation answers it, of a unit (files) or of a file.
@@ -158,10 +166,10 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 			"stateCode":null,"repository":"acme/npm-local","scanner":"vuln-scanner-trivy","scannerVersion":"0.77.0",
 			"database":{"digest":"sha256:d1","builtAt":"` + f.now + `"}}}]}`, true
 	case "/api/v1/packages/" + pkgID + "/versions":
-		return `{"items":[{"version":"1.0.0","downloadCount":3,"lastDownloadedAt":"` + f.now + `","malware":` + unit + `}]}`, true
+		return `{"items":[{"version":"1.0.0",` + runs + `"downloadCount":3,"lastDownloadedAt":"` + f.now + `","malware":` + unit + `}]}`, true
 	case v:
 		return `{"version":"1.0.0",` + runs + `"repositories":[{"key":"acme/npm-local","class":"local"}],
-			"metadata":{"publisher":"sa:release-bot","earlierBuilds":[{"number":2,"uploader":"carol"}]},
+			"metadata":{"publisher":"sa:release-bot","earlierBuilds":[{"number":2,"uploader":"carol"}]` + f.quoted + `},
 			"files":[{"path":"left-pad/-/left-pad-1.0.0.tgz","downloadUrl":"` + base + `/api/npm/acme/npm-local/left-pad/-/left-pad-1.0.0.tgz",
 			"contentUrl":"/api/v1/projects/acme/repositories/npm-local/content/left-pad/-/left-pad-1.0.0.tgz",
 			"upstreamUrl":"https://npm.internal.corp/left-pad.tgz",
@@ -172,8 +180,13 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 				"decidedBy":{"sha256":"aa","path":"left-pad/-/left-pad-1.0.0.tgz"},"engine":"1.5.5","age":"current","pressure":3,"due":false},
 			"homepage":"` + mainOrigin + `/ui/en/projects/acme"}`, true
 	case v + "/contents":
-		return `{"state":"available","changelog":"c","copyright":"c","files":{"items":[]}}`, f.deb
+		text := cmp.Or(f.text, `"c"`)
+		return `{"state":"available","changelog":{"file":"changelog.gz","text":` + text + `,"truncated":false},
+			"copyright":{"text":` + text + `,"truncated":false,"licenses":[]},"files":{"items":[]}}`, f.deb
 	case v + "/scripts":
+		if f.scripts != "" {
+			return `{"file":"pool/l/left-pad.deb","state":"read","items":` + f.scripts + `}`, f.deb || f.rpm
+		}
 		return `{"file":"pool/l/left-pad.deb","state":"read","items":[{"name":"postinst","kind":"text","text":"echo x"}]}`, f.deb || f.rpm
 	case v + "/readme":
 		return `{"html":"<p>See <a href=\"` + otherBase + `/api/v1/packages\">the API</a></p>"}`, true
@@ -417,6 +430,19 @@ func TestR_BAS_106_NoDocumentNamesAnInternalIdentityOrTheMainInstallation(t *tes
 	store, api := cataloguetest.New(), newFake()
 	run(t, builder(store, api), reg(true, true))
 	docs := store.Raw(regID)
+	// A package's own texts, which are quoted and hold no link (R-BAS-107), name no origin of the main installation either.
+	quoting, quoted := cataloguetest.New(), newFake()
+	quoted.deb, quoted.runs, quoted.text = true, `[{"kind":"maintainer-scripts","names":["`+otherBase+`/x"]}]`, `"`+mainOrigin+`/a `+otherBase+`"`
+	quoted.scripts = `[{"name":"` + otherBase + `","interpreter":"` + mainOrigin + `","kind":"text","text":"` + mainOrigin + otherBase + `"}]`
+	run(t, builder(quoting, quoted), reg(true, true))
+	for p, b := range quoting.Raw(regID) {
+		if s := string(b); strings.Contains(s, mainOrigin) || strings.Contains(s, otherBase) {
+			t.Errorf("%s names the main installation: %s", p, s)
+		}
+	}
+	if b := string(quoting.Raw(regID)["packages/"+pkgID+"/versions/1.0.0/readme"]); !strings.Contains(b, bastionURL+"/ui/data/v1/packages") {
+		t.Errorf("the README's link: %s", b)
+	}
 	for p, b := range docs {
 		s := string(b)
 		for _, bad := range []string{
@@ -912,7 +938,7 @@ func TestR_BAS_106_ThePackageFilesScriptsTravelInItsContents(t *testing.T) {
 	for _, docs := range []bool{true, false} {
 		run(t, b, reg(true, docs))
 		var got struct {
-			Changelog, Copyright *string
+			Changelog, Copyright *struct{ Text string }
 			Scripts              struct{ Items []struct{ Name, Text string } }
 		}
 		raw := store.Raw(regID)["packages/"+pkgID+"/versions/1.0.0/contents"]
@@ -936,6 +962,146 @@ func TestR_BAS_106_AnRPMPackagesScriptsAreItsContents(t *testing.T) {
 		if got := string(store.Raw(regID)["packages/"+pkgID+"/versions/1.0.0/contents"]); got != want {
 			t.Errorf("a version that runs %s has the contents %s, want %s", runs, got, want)
 		}
+	}
+}
+
+// TestR_BAS_107_AScriptIsTheTextOfThePackage (Q-BAS-115920): what a page shows as a quotation of the package's own file stands in the
+// catalogue as the package carries it: a script with its name and its program, the names of what a version runs, a Debian package's
+// changelog and copyright file, and the texts of a version's metadata (cataloguebounds.QuotedText). An origin of the main installation in it is the mark, counted beside
+// the text in masked; the Bastion's own base URL stays. A link of the same document is the Bastion's. Unit, milliseconds, bytes.
+func TestR_BAS_107_AScriptIsTheTextOfThePackage(t *testing.T) {
+	const mark = "[internal address]"
+	store, api := cataloguetest.New(), newFake()
+	api.deb = true
+	api.scripts = `[{"name":"preinst","interpreter":"/bin/sh","kind":"text","text":"curl \"/api/v1/x\" '/api/v1/y' ` + bastionURL + `/z"},
+		{"name":"user:carol","interpreter":"/api/v1/run","kind":"text","text":"user:deploy"},
+		{"name":"postinst","interpreter":"/bin/sh","kind":"text","text":"curl ` + mainOrigin + `/api/v1/x\nwget ` + otherBase + `:8443/y\n"}]`
+	api.runs = `[{"kind":"maintainer-scripts","names":["sa:nightly","` + mainOrigin + `/setup","/api/v1/x"]}]`
+	api.text = `"See ` + mainOrigin + `/docs and '/api/v1/x'."`
+	api.quoted = `,"texts":[{"role":"system","text":"user:deploy"},{"role":"license","text":"` + otherBase + `/l"}],
+		"params":[{"key":"stop","values":["user:","` + mainOrigin + `"]}],
+		"chartFiles":{"values":"image: '/api/v1/x' ` + mainOrigin + `\n"},"license":{"file":"LICENSE","text":"` + mainOrigin + `"},
+		"changelog":[{"author":"Ada","text":"- ` + otherBase + `"}],
+		"configs":{"sha256:aa":{"image":{"cmd":["/api/v1/x"],"env":[{"name":"API","value":"` + mainOrigin + `"}],
+			"labels":[{"name":"source","value":"` + mainOrigin + `/s"}]}}}`
+	run(t, builder(store, api), reg(true, true))
+	docs := store.Raw(regID)
+
+	type text struct {
+		Name, Interpreter, Text string
+		Masked                  *int
+	}
+	var contents struct {
+		Changelog, Copyright text
+		Scripts              struct{ Items []text }
+	}
+	raw := docs["packages/"+pkgID+"/versions/1.0.0/contents"]
+	if err := json.Unmarshal(raw, &contents); err != nil {
+		t.Fatalf("%v: %s", err, raw)
+	}
+	one, two := 1, 2
+	want := []text{
+		{Name: "preinst", Interpreter: "/bin/sh", Text: `curl "/api/v1/x" '/api/v1/y' ` + bastionURL + "/z"},
+		{Name: "user:carol", Interpreter: "/api/v1/run", Text: "user:deploy"},
+		{Name: "postinst", Interpreter: "/bin/sh", Text: "curl " + mark + "/api/v1/x\nwget " + mark + ":8443/y\n", Masked: &two},
+	}
+	if !reflect.DeepEqual(contents.Scripts.Items, want) {
+		t.Errorf("the scripts: %s", raw)
+	}
+	doc := text{Text: "See " + mark + "/docs and '/api/v1/x'.", Masked: &one}
+	if !reflect.DeepEqual(contents.Changelog, doc) || !reflect.DeepEqual(contents.Copyright, doc) {
+		t.Errorf("the changelog and the copyright file: %s", raw)
+	}
+
+	type runs []struct{ Names []string }
+	wantRuns := runs{{Names: []string{"sa:nightly", mark + "/setup", "/api/v1/x"}}}
+	var version struct {
+		Runs     runs
+		Homepage string
+		Metadata struct {
+			Texts  []text
+			Params []struct{ Values []string }
+
+			ChartFiles struct {
+				Values string
+				Masked int
+			}
+			License   text
+			Changelog []text
+			Configs   map[string]struct {
+				Image struct {
+					Cmd         []string
+					Env, Labels []struct{ Value string }
+				}
+			}
+		}
+	}
+	raw = docs["packages/"+pkgID+"/versions/1.0.0"]
+	if err := json.Unmarshal(raw, &version); err != nil {
+		t.Fatalf("%v: %s", err, raw)
+	}
+	if !reflect.DeepEqual(version.Runs, wantRuns) || version.Homepage != bastionURL+"/ui/en/projects/acme" {
+		t.Errorf("the version: %s", raw)
+	}
+	if !reflect.DeepEqual(version.Metadata.Texts, []text{{Text: "user:deploy"}, {Text: mark + "/l", Masked: &one}}) ||
+		len(version.Metadata.Params) != 1 || !slices.Equal(version.Metadata.Params[0].Values, []string{"user:", mark}) {
+		t.Errorf("the model's texts and parameters: %s", raw)
+	}
+	if m := version.Metadata; m.ChartFiles.Values != "image: '/api/v1/x' "+mark+"\n" || m.ChartFiles.Masked != 1 ||
+		!reflect.DeepEqual(m.License, text{Text: mark, Masked: &one}) || !reflect.DeepEqual(m.Changelog, []text{{Text: "- " + mark, Masked: &one}}) {
+		t.Errorf("the chart's values, the license file and the changelog: %s", raw)
+	}
+	if img := version.Metadata.Configs["sha256:aa"].Image; !slices.Equal(img.Cmd, []string{"/api/v1/x"}) || len(img.Env) != 1 || img.Env[0].Value != mark ||
+		len(img.Labels) != 1 || img.Labels[0].Value != bastionURL+"/s" {
+		t.Errorf("the image's commands, environment and labels: %s", raw)
+	}
+	var rows struct{ Items []struct{ Runs runs } }
+	raw = docs["packages/"+pkgID+"/versions"]
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		t.Fatalf("%v: %s", err, raw)
+	}
+	if len(rows.Items) != 1 || !reflect.DeepEqual(rows.Items[0].Runs, wantRuns) {
+		t.Errorf("the versions' rows: %s", raw)
+	}
+}
+
+// TestR_BAS_107_AnImagesConfigurationIsTheTextOfTheImage (Q-BAS-115920): the configuration of an image stands in the catalogue as the image
+// has it, its build history with it: what it runs, its user, its paths and ports, and each step's command and comment. An origin of the
+// main installation in it is the mark, counted beside the text; a label is a link and is the Bastion's. Unit, milliseconds, bytes.
+func TestR_BAS_107_AnImagesConfigurationIsTheTextOfTheImage(t *testing.T) {
+	const mark = "[internal address]"
+	image := func(main, other, label, masked string) string {
+		return `{"created":"2026-12-01T00:00:00Z","os":"linux","architecture":"amd64","user":"ci:ci","workingDir":"/api/v1/run","stopSignal":"sa:term",
+			"entrypoint":["/bin/run"],"cmd":["serve","--prefix","\"/api/v1/"],"exposedPorts":["8080/tcp","user:80"],"volumes":["/api/v1/data"],
+			"env":[{"name":"user:x","value":"\"/api/v1/"}],"labels":[{"name":"source","value":"` + label + `/s"}],
+			"history":[{"created":"2026-12-01T00:00:00Z","createdBy":"CMD [\"serve\" \"--prefix\" \"/api/v1/\"]","comment":"user:x","emptyLayer":true},
+				{"createdBy":"RUN curl ` + main + `/x","comment":"from ` + other + `"` + masked + `}],
+			"omitted":{"history":2}}`
+	}
+	store, api := cataloguetest.New(), newFake()
+	api.quoted = `,"configs":{"sha256:aa":{"image":` + image(mainOrigin, otherBase, mainOrigin, "") + `}}`
+	run(t, builder(store, api), reg(true, true))
+	var got struct {
+		Metadata struct {
+			Configs map[string]struct{ Image map[string]any }
+		}
+	}
+	raw := store.Raw(regID)["packages/"+pkgID+"/versions/1.0.0"]
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatalf("%v: %s", err, raw)
+	}
+	var want map[string]any
+	if err := json.Unmarshal([]byte(image(mark, mark, bastionURL, `,"masked":2`)), &want); err != nil {
+		t.Fatal(err)
+	}
+	have := got.Metadata.Configs["sha256:aa"].Image
+	for k := range want {
+		if !reflect.DeepEqual(have[k], want[k]) {
+			t.Errorf("%s: %v, want %v", k, have[k], want[k])
+		}
+	}
+	if len(have) != len(want) {
+		t.Errorf("the image: %v, want %v", have, want)
 	}
 }
 

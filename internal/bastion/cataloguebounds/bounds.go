@@ -9,7 +9,9 @@
 // The figures follow the measurement of the catalogue's size of 2026-11-26 (docs/developer/bastion.md, "The size of the
 // public catalogue"): 37,376 documents for 2,670 public versions, 45 MiB gzip, the largest document 560 KiB raw.
 //
-// The package imports nothing, so that both sides may import it (R-BAS-001).
+// Beside the bounds stand the places of a document that quote a package's own file (quotes.go), which both sides leave as they are.
+//
+// The package imports nothing of Quader, so that both sides may import it (R-BAS-001).
 package cataloguebounds
 
 const (

@@ -678,7 +678,7 @@ The main installation renders what its anonymous caller reads into the documents
 |---|---|---|
 | The anonymous caller decides | The builder reads the management API as the anonymous caller of the default endpoint, through the decision point and the exposure ceiling, so the catalogue holds what an anonymous visitor reads today and nothing a level or a grant closes; it never reads as a user or with the Bastion token | R-BAS-104, Q-BAS-355 |
 | The strip | Who uploaded (which the anonymous answer withholds already, [Q-SIG-2240](../spec/signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file)), the kind of account a receipt states (its details there read "Uploaded", its bytes state the kind), who released or triaged, a CI job's claims, an internal anchor's title, a state code, an upstream that is no public registry, a principal's reference and every download count leave every document before it is kept ([H-2309](#h-2309--the-strip-knows-the-members-the-main-installation-writes-today)) | R-BAS-106, Q-BAS-364 |
-| Nothing names the main installation | Every link is the Bastion's; an origin of the main installation in any text becomes the Bastion's base URL; a link of the management API becomes the Bastion's data path or nothing ([H-2308](#h-2308--a-bare-host-name-of-the-main-installation-in-author-text-is-not-rewritten)) | R-BAS-107, Q-BAS-363, Q-BAS-365 |
+| Nothing names the main installation | Every link is the Bastion's; an origin of the main installation in any text becomes the Bastion's base URL, in a text quoted from a package's file the mark `[internal address]`, which the page counts; a link of the management API becomes the Bastion's data path or nothing ([H-2308](#h-2308--a-bare-host-name-of-the-main-installation-in-author-text-is-not-rewritten)) | R-BAS-107, Q-BAS-363, Q-BAS-365, Q-BAS-115920 |
 | The base URL is the installation's word | A registration's documents are rendered only on a base URL `server.additional_base_urls` lists; what a Bastion reports alone never decides a host the documents name | R-BAS-104 |
 | A narrowing is a change | A level lowered, a grant removed, a block set or a repository disabled changes the fingerprint or the public set (a disabled repository, which the management API still lists, is left out of it), and the next run deletes what fell out; the run starts 5 s after the change ([H-2311](#h-2311--a-narrowing-stays-in-the-catalogue-until-the-next-run), [H-2314](#h-2314--a-narrowing-the-builder-renders-late-reaches-a-bastions-pages-at-the-next-poll)) | R-BAS-105 |
 
@@ -1271,8 +1271,8 @@ bound only what this Bastion admits; the main installation charges every forward
 
 ### H-2308 · A bare host name of the main installation in author text is not rewritten
 
-Stage: the link rewrite of the builder (R-BAS-107, Q-BAS-365). Subject: a README, a docs entry or a package's metadata whose author wrote the
-main installation's host without a scheme (`quader.corp.example/team`), or a host of it no base URL names. The rewrite replaces origins
+Stage: the link rewrite of the builder (R-BAS-107, Q-BAS-365). Subject: a README, a docs entry or a package's metadata, or a script a package
+carries, whose author wrote the main installation's host without a scheme (`quader.corp.example/team`), or a host of it no base URL names. The rewrite replaces origins
 (`scheme://host[:port]`) of `server.base_url`, `server.additional_base_urls` and the further endpoints; a bare host name passes. Live
 wherever an author names the internal host in a public package's text; what makes it real is the author, not the builder. What holds: the
 links the main installation renders itself are on the Bastion's base URL; the integration test scans every document for the origins.

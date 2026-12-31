@@ -14,6 +14,7 @@ import { SearchText, SearchTextHint } from '../../shared/ui/search-text';
 import { TechnicalDetails } from '../../shared/technical-details';
 import { formatSize } from '../../features/packages/format-size';
 import { packageCommands } from '../../features/packages/package-links';
+import { MaskedNote } from './masked-note';
 
 /*
  * What a Debian package file tells about itself beyond its control paragraph (formats/debian.md R-DEB-039, Q-UI-1272): its changelog
@@ -59,7 +60,7 @@ function stateNote(c: PackageVersionContents): string | null {
 /** The changelog of a Debian version (the tab Changelog): the newest entries, as text. */
 @Component({
   selector: 'quader-deb-changelog',
-  imports: [Loading, RouterLink, TechnicalDetails],
+  imports: [Loading, MaskedNote, RouterLink, TechnicalDetails],
   template: `
     @if (!contents()) {
       <quader-loading i18n="@@deb.changelog.loading">Loading the changelog.</quader-loading>
@@ -72,6 +73,7 @@ function stateNote(c: PackageVersionContents): string | null {
       @if (log.truncated) {
         <p class="deb-note" i18n="@@deb.changelog.cut">The newest entries are shown: Quader keeps the first 64&nbsp;KiB of the changelog.</p>
       }
+      <quader-masked-note [count]="log.masked" />
       <pre class="deb-text" translate="no" data-testid="deb-changelog">{{ log.text }}</pre>
     } @else if (contents()?.docLink; as link) {
       @if (heldTarget() === link) {
@@ -119,12 +121,14 @@ export class DebChangelog {
 /** The copyright file of a Debian version (a fold of the tab Details, closed): the text as the package holds it. */
 @Component({
   selector: 'quader-deb-copyright',
+  imports: [MaskedNote],
   template: `
     @if (contents(); as c) {
       @if (c.copyright; as cr) {
         @if (cr.truncated) {
           <p class="deb-note" i18n="@@deb.copyright.cut">The beginning is shown: Quader keeps the first 64&nbsp;KiB of the copyright file.</p>
         }
+        <quader-masked-note [count]="cr.masked" />
         <pre class="deb-text" translate="no" data-testid="deb-copyright">{{ cr.text }}</pre>
       } @else if (note(); as n) {
         <p class="deb-note" role="status">{{ n }}</p>
