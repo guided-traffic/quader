@@ -1,6 +1,7 @@
 package huggingface
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -322,6 +323,10 @@ func TestR_HF_007_AFileThatIsNotTheListingsIsNotStored(t *testing.T) {
 func TestR_HF_007_AFillWhoseListingLeftTheCacheIsStillVerified(t *testing.T) {
 	h := remoteHost(upstream(), formattest.HostOptions{})
 	body := []byte("{}\n")
+	oid, err := gitBlobOID(bytes.NewReader(body), int64(len(body)))
+	if err != nil {
+		t.Fatal(err)
+	}
 	page := func(variant, next string, e Entry) rows.Document {
 		b, err := json.Marshal(listingPage{Next: next, Entries: []Entry{e}})
 		if err != nil {
@@ -330,7 +335,7 @@ func TestR_HF_007_AFillWhoseListingLeftTheCacheIsStillVerified(t *testing.T) {
 		return rows.Document{Path: ListingPath(testModel, keptCommit), Variant: variant, Body: b}
 	}
 	first := page("", "p2", Entry{Type: entryFile, OID: strings.Repeat("a", 40), Size: 1, Path: "a.txt"})
-	second := page(pageVariant("p2"), "", Entry{Type: entryFile, OID: gitOIDOf(body), Size: int64(len(body)), Path: "config.json"})
+	second := page(pageVariant("p2"), "", Entry{Type: entryFile, OID: oid, Size: int64(len(body)), Path: "config.json"})
 	inspect := func(st *memStore, data []byte) error {
 		rc := formats.RemoteContext{Repo: h.Repo(), Data: st}
 		_, err := remoteAdapter{}.InspectFill(t.Context(), rc, formats.Path{Path: FilePath(testModel, keptCommit, "config.json")}, formattest.Spool(data))

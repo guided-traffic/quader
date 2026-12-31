@@ -1,8 +1,8 @@
 package huggingface
 
 import (
+	"bytes"
 	"context"
-	"crypto/sha1" //nolint:gosec // git's object ids of a commit's files
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -482,25 +482,21 @@ func lfsPointer(sum [32]byte, size int64) []byte {
 	return []byte(lfsPointerVersion + "\noid sha256:" + hex.EncodeToString(sum[:]) + "\nsize " + strconv.FormatInt(size, 10) + "\n")
 }
 
-// gitOIDOf is the git blob SHA-1 of b: SHA-1 over "blob <size>\0" and the content.
-func gitOIDOf(b []byte) string {
-	h := sha1.New() //nolint:gosec // git's object id, not a security digest
-	h.Write([]byte("blob " + strconv.Itoa(len(b)) + "\x00"))
-	h.Write(b)
-	return hex.EncodeToString(h.Sum(nil))
-}
-
 // localEntry is the listing entry of a stored file (R-HF-005's shape): a regular file names its git blob SHA-1, an LFS file the git blob
 // SHA-1 of its pointer as oid and its SHA-256, size and pointer size as lfs.
-func localEntry(f rows.LocalFile) Entry {
+func localEntry(f rows.LocalFile) (Entry, error) {
 	if f.GitSHA1 != nil {
-		return Entry{Type: entryFile, OID: hex.EncodeToString(f.GitSHA1[:]), Size: f.Size, Path: f.Path}
+		return Entry{Type: entryFile, OID: hex.EncodeToString(f.GitSHA1[:]), Size: f.Size, Path: f.Path}, nil
 	}
 	pointer := lfsPointer(f.SHA256, f.Size)
-	return Entry{
-		Type: entryFile, OID: gitOIDOf(pointer), Size: f.Size, Path: f.Path,
-		LFS: &LFS{OID: hex.EncodeToString(f.SHA256[:]), Size: f.Size, PointerSize: int64(len(pointer))},
+	oid, err := gitBlobOID(bytes.NewReader(pointer), int64(len(pointer)))
+	if err != nil {
+		return Entry{}, errs.E(errs.Internal, errs.CodeInternal, "huggingface: the pointer of a stored file has no git id", errs.WithCause(err))
 	}
+	return Entry{
+		Type: entryFile, OID: oid, Size: f.Size, Path: f.Path,
+		LFS: &LFS{OID: hex.EncodeToString(f.SHA256[:]), Size: f.Size, PointerSize: int64(len(pointer))},
+	}, nil
 }
 
 // localListing reads the listing of a local commit: from the replica's cache of listings, else from its rows. A commit never changes,
@@ -519,7 +515,10 @@ func localListing(ctx context.Context, rq *formats.Request, st Store, id string,
 	}
 	l := &Listing{Commit: lc.Commit, Entries: make([]Entry, 0, len(files)), byPath: make(map[string]int, len(files))}
 	for _, f := range files {
-		e := localEntry(f)
+		e, err := localEntry(f)
+		if err != nil {
+			return nil, err
+		}
 		l.byPath[e.Path] = len(l.Entries)
 		l.Entries = append(l.Entries, e)
 		l.bytes += int64(len(e.Path)) + 160

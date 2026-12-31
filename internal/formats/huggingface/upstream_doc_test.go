@@ -215,7 +215,7 @@ func TestR_CUR_007_AHitsTagsAreReadAsFarAsAScreenShowsThem(t *testing.T) {
 }
 
 // TestR_ARCH_005_WhatIsReadOfAnUpstreamsDocumentIsCharged (Q-HF-189): each reader charges the memory guard for what it keeps, the upstream's
-// page while it arrives and the answer of a tree included, and gives all of it back; a charge the guard refuses is the reader's answer, 503 server_busy, and never a
+// page while it arrives and the answers of a tree and of a form of paths included, and gives all of it back; a charge the guard refuses is the reader's answer, 503 server_busy, and never a
 // document called broken. Unit tier and in-memory host, some 50 ms, documents of up to 40 KB.
 func TestR_ARCH_005_WhatIsReadOfAnUpstreamsDocumentIsCharged(t *testing.T) {
 	const n = 300
@@ -278,7 +278,15 @@ func TestR_ARCH_005_WhatIsReadOfAnUpstreamsDocumentIsCharged(t *testing.T) {
 		"the tree":               {n * entryCost, func(ctx context.Context) error { return request(ctx, Format{}.tree) }},
 		"the answer of a tree":   {int64(2 * len(tree)), func(ctx context.Context) error { return at(ctx, warm, "?recursive=true", Format{}.tree) }},
 		"the answer of a folder": {int64(2*len(tree)) + n*childCost, func(ctx context.Context) error { return at(ctx, warm, "", Format{}.tree) }},
-		"the info":               {int64(len(info)), func(ctx context.Context) error { return request(ctx, Format{}.modelInfo) }},
+		"the answer of a form of paths": {int64(2*len(tree)) + n*childCost, func(ctx context.Context) error {
+			form := string(listOf(``, `paths=f#`, n, ``))
+			rq, err := warm.NewRequest(ctx, http.MethodPost, InfoPath(testModel)+"/paths-info/"+keptCommit, strings.NewReader(strings.ReplaceAll(form, ",", "&")))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return Format{}.pathsInfo(ctx, rq, httptest.NewRecorder())
+		}},
+		"the info": {int64(len(info)), func(ctx context.Context) error { return request(ctx, Format{}.modelInfo) }},
 		"the lookup": {n * refCost, func(ctx context.Context) error {
 			_, err := remoteAdapter{}.Package(ctx, cat, testModel, discover.VersionsRequest{Limit: 1})
 			return err

@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"iter"
 	"math"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -494,23 +496,130 @@ func (l *Listing) directory(path string) Entry {
 	return Entry{Type: entryDirectory, Path: path}
 }
 
-// PathsInfo is the answer of paths-info (R-HF-005): the entries of the paths named, in their order, a directory derived where the
-// listing has no entry of it; a path the listing lacks is left out.
-func (l *Listing) PathsInfo(paths []string) []Entry {
-	out := []Entry{}
-	seen := map[string]bool{}
+// PathsInfo hands keep the answer of paths-info (R-HF-005): the entries of the paths named, each path once and in their order, a directory
+// derived where the listing has no entry of it; a path the listing lacks is left out. m is charged for each path.
+func (l *Listing) PathsInfo(m *workmem.Meter, paths []string, keep func(Entry) error) error {
+	return l.pathsInfo(m, paths, slices.Values(l.Entries), keep)
+}
+
+// pathsInfo is PathsInfo over the listing's entries as the caller reads them.
+func (l *Listing) pathsInfo(m *workmem.Meter, paths []string, entries iter.Seq[Entry], keep func(Entry) error) error {
+	named, seen := make([]string, 0, len(paths)), make(map[string]bool, len(paths))
+	var unlisted []string // the paths without an entry, as the prefix of what would lie below them
 	for _, p := range paths {
 		if seen[p] {
 			continue
 		}
+		if err := m.Add(childCost + int64(len(p))); err != nil {
+			return err
+		}
 		seen[p] = true
-		if e, ok := l.Find(p); ok {
-			out = append(out, e)
-		} else if ValidListedPath(p) && l.isDir(p) {
-			out = append(out, Entry{Type: entryDirectory, Path: p})
+		named = append(named, p)
+		if _, ok := l.Find(p); !ok && ValidListedPath(p) {
+			unlisted = append(unlisted, p+"/")
 		}
 	}
-	return out
+	folders := foldersAmong(unlisted, entries)
+	for _, p := range named {
+		e, ok := l.Find(p)
+		if !ok {
+			if !folders[p] {
+				continue
+			}
+			e = Entry{Type: entryDirectory, Path: p}
+		}
+		if err := keep(e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// foldersAmong are those of the prefixes, each a path and a slash, that an entry lies below, without the slash: one pass over the entries,
+// which ends once every prefix is found. The prefixes are sorted, so those of an entry's path are the last one not after it and the ones
+// that enclose that one: an entry costs one search, however many paths are asked and however deep they are.
+func foldersAmong(prefixes []string, entries iter.Seq[Entry]) map[string]bool {
+	found := make(map[string]bool, len(prefixes))
+	if len(prefixes) == 0 {
+		return found
+	}
+	slices.Sort(prefixes)
+	encloses := make([]int, len(prefixes)) // the longest prefix that encloses the prefix, -1 for none
+	for i, p := range prefixes {
+		up := i - 1
+		for up >= 0 && !strings.HasPrefix(p, prefixes[up]) {
+			up = encloses[up]
+		}
+		encloses[i] = up
+	}
+	jumps := jumpsOver(encloses)
+	for e := range entries {
+		i, _ := slices.BinarySearch(prefixes, e.Path) // never an entry's path itself: a prefix ends in a slash
+		i--
+		if i < 0 {
+			continue
+		}
+		i, _ = enclosing(prefixes, jumps, i, commonPrefix(prefixes[i], e.Path))
+		for ; i >= 0; i = encloses[i] {
+			folder := strings.TrimSuffix(prefixes[i], "/")
+			if found[folder] {
+				break // and so is every folder that encloses it
+			}
+			found[folder] = true
+		}
+		if len(found) == len(prefixes) {
+			break
+		}
+	}
+	return found
+}
+
+// jumpsOver are the jumps over the chains of encloses: jumps[k][i] is the prefix 2^k steps up from the prefix i, -1 past the end of its
+// chain. There are as many as the longest chain needs.
+func jumpsOver(encloses []int) [][]int {
+	jumps := [][]int{encloses}
+	for {
+		last := jumps[len(jumps)-1]
+		next, any := make([]int, len(last)), false
+		for i, up := range last {
+			next[i] = -1
+			if up >= 0 {
+				next[i] = last[up]
+			}
+			any = any || next[i] >= 0
+		}
+		if !any {
+			return jumps
+		}
+		jumps = append(jumps, next)
+	}
+}
+
+// enclosing is the longest of the prefix i and those that enclose it that is at most common bytes long, -1 for none, and how many prefixes
+// it looked at: one, and one a jump.
+func enclosing(prefixes []string, jumps [][]int, i, common int) (at, looks int) {
+	if looks++; len(prefixes[i]) <= common {
+		return i, looks
+	}
+	for k := len(jumps) - 1; k >= 0; k-- {
+		up := jumps[k][i]
+		if up < 0 {
+			continue
+		}
+		if looks++; len(prefixes[up]) > common {
+			i = up
+		}
+	}
+	return jumps[0][i], looks
+}
+
+// commonPrefix is how many bytes a and b begin with alike.
+func commonPrefix(a, b string) int {
+	n := 0
+	for n < len(a) && n < len(b) && a[n] == b[n] {
+		n++
+	}
+	return n
 }
 
 // The listings of commits a replica read lately (Q-HF-18): a commit's listing never changes, so the merged form of its pages is kept in

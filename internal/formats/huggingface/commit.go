@@ -413,6 +413,17 @@ func readPendingCommit(ctx context.Context, rq *formats.Request, st Store, id, r
 
 // spoolRegular spools a regular file of a commit and computes its row: its size, SHA-256 and git blob SHA-1.
 func spoolRegular(ctx context.Context, rq *formats.Request, op commitOp) (listed, error) {
+	oid, err := gitBlobOID(bytes.NewReader(op.content), int64(len(op.content)))
+	switch {
+	case errors.Is(err, errMadeToCollide):
+		return listed{}, refuseCommit("the file %s cannot be stored: %v", quote(op.path), err)
+	case err != nil:
+		return listed{}, err
+	}
+	git, err := hex.DecodeString(oid)
+	if err != nil {
+		return listed{}, err
+	}
 	sp, err := rq.Host.Ingest().Spool(ctx, rq, bytes.NewReader(op.content), formats.IngestOptions{Length: int64(len(op.content))})
 	if err != nil {
 		return listed{}, err
@@ -420,10 +431,6 @@ func spoolRegular(ctx context.Context, rq *formats.Request, op commitOp) (listed
 	sum := sp.Digests().SHA256
 	if len(sum) != 32 {
 		return listed{}, errs.E(errs.Internal, errs.CodeInternal, "huggingface: a spooled file has no SHA-256")
-	}
-	git, err := hex.DecodeString(gitOIDOf(op.content))
-	if err != nil {
-		return listed{}, err
 	}
 	g := [20]byte(git)
 	return listed{file: rows.LocalFile{Path: op.path, Size: int64(len(op.content)), SHA256: [32]byte(sum), GitSHA1: &g}, sp: sp}, nil

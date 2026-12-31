@@ -22120,10 +22120,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-126 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+127 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 126 questions</summary>
+<summary>Q-HF: 127 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22253,6 +22253,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-3640](spec/formats/huggingface.md#q-hf-3640--a-front-matter-is-read-up-to-512-kib-and-100000-nodes) | A front matter is read up to 512 KiB and 100,000 nodes | Decided by the development agent on 2026-12-25 | (a) 512 KiB and 100,000 nodes for every card, the tree charged to the memory guard before it is built | — |
 | [Q-HF-7510](spec/formats/huggingface.md#q-hf-7510--a-former-name-is-answered-with-a-redirect-to-the-current-one) | A former name is answered with a redirect to the current one | Decided by the development agent on 2026-12-26 | (a) `307` to the same route under the current name; the remote stores the name alone under the former one | — |
 | [Q-HF-15490](spec/formats/huggingface.md#q-hf-15490--a-name-the-remote-learned-its-upstream-deleted-protects-no-commit) | A name the remote learned its upstream deleted protects no commit | Decided by the development agent on 2026-12-28 (GAP-71b) | (a) The newest statement about a name counts: refs confirmed after the name's own model info do not list it, or the upstream answered that the revision exists no longer while another document of the model was confirmed after that | [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
+| [Q-HF-25990](spec/formats/huggingface.md#q-hf-25990--a-file-whose-git-hash-shows-a-collision-attack-is-refused) | A file whose Git hash shows a collision attack is refused | Decided by the development agent on 2026-12-31 | (a) The SHA-1 of [Q-TF-15400](spec/formats/terraform.md#q-tf-15400--an-object-made-for-a-sha-1-collision-refuses-the-commit) at every place, and a file it reports is refused: a remote's with 502, a commit's with 400 | — |
 
 </details>
 

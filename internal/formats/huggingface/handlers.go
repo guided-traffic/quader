@@ -381,10 +381,11 @@ func (f Format) pathsInfo(ctx context.Context, rq *formats.Request, w http.Respo
 	m := readMeter(ctx)
 	defer m.Release()
 	body := []byte{'['}
-	for _, e := range l.PathsInfo(paths) {
-		if body, err = appendEntry(m, body, e); err != nil {
-			return err
-		}
+	if err := l.PathsInfo(m, paths, func(e Entry) (err error) {
+		body, err = appendEntry(m, body, e)
+		return err
+	}); err != nil {
+		return err
 	}
 	return writeDocument(rq, w, append(body, ']'), l.Commit)
 }

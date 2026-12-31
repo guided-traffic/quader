@@ -12058,3 +12058,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Chart, `rules_test.yaml` | one more series in the case of `QuaderSpoolNearlyFull` | milliseconds | 90 samples | none measurable |
 
 No integration and no end-to-end case. With 25 formats nothing grows: the spool knows no format.
+
+## 728. What the paths of a commit and the Git hash of its files add (SRF-HFPATHSINFO-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | `TestR_HF_005_OnePassOverTheListingAnswersEveryPath`: forms of 1,000 paths over 5,000 entries, counted, and a table of answers | 0.01 s | entries made in memory | none measurable |
+| Unit, `internal/formats/huggingface` | `TestR_HF_007_AFileMadeForACollisionIsNotStored`: a remote's fill and a commit with a hash that reports one | below 0.01 s | files of a few bytes | none measurable |
+
+No integration and no end-to-end case, and nothing for another format.

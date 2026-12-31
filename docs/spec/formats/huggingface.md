@@ -393,7 +393,8 @@ Acceptance criteria (integration, `huggingfaceremote`, stub of R-HF-017):
 Priority: **P2** · Covers: PKG-HF-006, PKG-HF-018
 
 Status: **Built** (HF-12): [listing.go](../../../internal/formats/huggingface/listing.go); unit `TestR_HF_005_*` over a tree page
-recorded from the Hub; integration `TestR_HF_005_AListingOfThreeUpstreamPagesIsServedInOnePage` (HF-3).
+recorded from the Hub; integration `TestR_HF_005_AListingOfThreeUpstreamPagesIsServedInOnePage` (HF-3). The pass of paths-info: unit
+`TestR_HF_005_OnePassOverTheListingAnswersEveryPath`.
 
 - **One listing per commit** ([Q-HF-8](#q-hf-8--a-commits-listing-is-fetched-whole-stored-once-and-served-in-one-page)): the first request
   that needs a commit's entries fetches `api/models/{org}/{name}/tree/{commit}?recursive=true` from the upstream, every page (`Link:
@@ -405,7 +406,8 @@ recorded from the Hub; integration `TestR_HF_005_AListingOfThreeUpstreamPagesIsS
   (directories as entries of `type: "directory"`, derived from the paths), sorted as the upstream sorted them, in one page without `Link`.
   `expand=true` is answered with the same entries (the Hub's extra members are not kept). A `path` that is neither a file nor a directory
   of the listing answers 404 `EntryNotFound` with `X-Repo-Commit`.
-- **Paths-info** answers the entries of the paths the form names; a path the listing lacks is left out, as the Hub does.
+- **Paths-info** answers the entries of the paths the form names, each once and in the form's order; a path the listing lacks is left out,
+  as the Hub does. One pass over the listing answers every path.
 - A listing above the bounds of R-HF-016 is refused: 502.
 
 Acceptance criteria:
@@ -483,7 +485,10 @@ while the file arrived ([Q-HF-2440](#q-hf-2440--a-listing-the-cache-dropped-duri
   cuts the leader's client before the withheld tail and answers its followers 502 `upstream_integrity_mismatch`. A file the Hub keeps in
   Xet is listed with that `lfs.oid` beside its `xetHash` [V-live 2026-12-19: every weights file of `openai-community/gpt2`'s tree].
 - A git file is verified against its git blob SHA-1 (`SHA-1("blob <size>\0" ‖ content)`) by the format's fill inspection
-  (`InspectFill`), with the same outcome on a mismatch.
+  (`InspectFill`), with the same outcome on a mismatch. The SHA-1 is one that detects a collision attack: a file it reports is not stored,
+  whatever its listing names, and answers 502 `upstream_failed` as Quader's own refusal
+  ([Q-HF-25990](#q-hf-25990--a-file-whose-git-hash-shows-a-collision-attack-is-refused); unit
+  `TestR_HF_007_AFileMadeForACollisionIsNotStored`).
 - `integrity.checksumPolicy` is `verify-if-available`: every file is verified whatever it says
   ([Q-HF-9](#q-hf-9--every-file-is-verified-lfs-files-by-sha-256-git-files-by-their-git-blob-sha-1)), so `ignore` and `pass-through` are
   refused (422 with the reason `not_for_kind`, `ChecksumAlwaysVerified`), and so is `require` (`ChecksumRequireUnsupported`): a file in git announces no
@@ -970,7 +975,7 @@ flowchart LR
 - **A commit** is a row and never changes: its ID, 40 hexadecimal characters drawn at random
   ([Q-HF-76](#q-hf-76--commit-ids-are-drawn-at-random-and-a-parent-commit-is-a-prefix-of-the-branchs-head)), the model, the parent,
   `summary`, `description`, the principal, the time, and its listing: per file the path, the size, the SHA-256, whether it is an LFS file
-  (R-HF-023), and a regular file's git blob SHA-1.
+  (R-HF-023), and a regular file's git blob SHA-1, by the SHA-1 of R-HF-007 that detects a collision attack.
 - **A file** of a commit is an item at `models/{org}/{name}/{commit}/{path}` (R-HF-002) of the commit's version. A file a commit keeps
   from its parent is linked again by its content address, and no byte is copied (R-STOR-005,
   [Q-HF-78](#q-hf-78--a-local-commits-files-are-items-of-the-commit)). The gross size counts it once per commit: 20 commits of a
@@ -1159,7 +1164,7 @@ branch moves meanwhile is built again on the new head ([Q-HF-95](#q-hf-95--a-com
 | `key` | `value` | What Quader does |
 |---|---|---|
 | `header`, the first line and once | `summary` (required), `description`, `parentCommit` | kept with the commit |
-| `file` | `path`, `content` (base64), `encoding: "base64"` | a regular file, stored with its SHA-256 and git blob SHA-1 |
+| `file` | `path`, `content` (base64), `encoding: "base64"` | a regular file, stored with its SHA-256 and git blob SHA-1; content made for a SHA-1 collision answers 400 naming the path (Q-HF-25990) |
 | `lfsFile` | `path`, `algo: "sha256"`, `oid`, `size` (absent for a copy within the repository) | the file whose SHA-256 is `oid`: an upload this caller holds for this model (R-HF-028, R-HF-031), or a file the model already stores; anything else answers 400 naming the path ([Q-HF-75](#q-hf-75--a-commit-takes-an-lfs-file-the-caller-uploaded-for-the-model-or-the-model-already-holds)) |
 | `deletedFile` | `path` | the path leaves the listing; 404 `EntryNotFound` when the parent lacks it |
 | `deletedFolder` | `path`, a trailing `/` allowed | every path below it leaves; 404 when none does |
@@ -2343,8 +2348,9 @@ Ollama remote of the preset `huggingface-gguf` ([formats/ollama.md](ollama.md) R
   one, and the upstream's token never reaches the CDN (R-HF-002, R-HF-009).
 - A Quader token in the Hub's spelling (`hf_qdr…`) is the same secret as the token: it opens what the token opens, on this format's
   routes only, and a Hub-style secret scanner flags it as a Hub token; the scanner pattern of R-AUTH-022 names both spellings (Q-HF-49).
-- Every file is verified against its commit's listing before a client receives its last byte (R-HF-007); the listing itself is trusted
-  as the upstream sent it over TLS, as every remote's metadata is (R-REPO-041).
+- Every file is verified against its commit's listing before a client receives its last byte (R-HF-007), a file in git by a SHA-1 that
+  detects a collision attack (Q-HF-25990); the listing itself is trusted as the upstream sent it over TLS, as every remote's metadata is
+  (R-REPO-041).
 - A model card is the upstream's content: its body goes through the README renderer and sanitizer, its front matter is walked as a
   bounded node tree without anchors, aliases or tags, and only three short facts leave it (R-HF-018, R-HF-019).
 - Weight files in pickle form can carry code that runs when they are loaded; the model check of the malware scanning reads every
@@ -4508,6 +4514,25 @@ What stays: an upstream that names no move within its origin
 fetched again ([H-5103](#h-5103--what-was-stored-under-a-former-name-is-not-reused-for-the-current-one)).
 The refs' validators are not kept: a conditional request for a moved document is answered from the current name's address, and refs name no
 ID that would change with it. **Applied in the spec:** R-HF-002, R-HF-009, R-HF-035, R-HF-041, R-HF-042; R-REPO-029, R-REPO-039.
+
+### Q-HF-25990 · A file whose Git hash shows a collision attack is refused
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-HFPATHSINFO-1, row SRF-HFGITHASH-1) — selected from the options
+below; it stands until the owner objects. Code: `gitBlobOID` of [inspect.go](../../../internal/formats/huggingface/inspect.go), which both
+classes hash with. Test: `TestR_HF_007_AFileMadeForACollisionIsNotStored`.
+
+Context: a file in git is held to the git blob SHA-1 its commit's listing names (Q-HF-9), and a local commit records that hash for its
+regular files. The hash alone does not say whether another content has it too.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The SHA-1 of [Q-TF-15400](terraform.md#q-tf-15400--an-object-made-for-a-sha-1-collision-refuses-the-commit) at every place, and a file it reports is refused: a remote's with 502, a commit's with 400 (chosen) | One hash for Git's ids in the binary, no new module; the hash of every other file is the same | It knows the published attacks; about 2.5 times the time of the plain SHA-1, for files the Hub keeps below 10 MB |
+| (b) As (a), and the file is stored with a note | Nothing is refused | A reader who trusts the hash is told nothing |
+| (c) The SHA-256 of the file as its identity | A strong hash | The Hub's listing names none for a file in git, and clients key their cache by the hash it names |
+
+**Choice:** (a). The refusal is Quader's own (R-CUR-034), so it carries `upstream_failed` and not `upstream_integrity_mismatch`: the file is
+the one the listing names. A file in LFS is held to its SHA-256 and asks nothing of the SHA-1. **Applied in the spec:** R-HF-007, R-HF-020,
+R-HF-025.
 
 ### H-5017 · A small shard can make a replica write a file of the largest size
 

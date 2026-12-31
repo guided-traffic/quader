@@ -2,12 +2,14 @@ package huggingface
 
 import (
 	"context"
-	"crypto/sha1" //nolint:gosec // the git blob digest is SHA-1 by git's definition; it is what the Hub's listing names (R-HF-007)
 	"encoding/hex"
+	"errors"
 	"io"
 	"math"
 	"slices"
 	"strconv"
+
+	"github.com/pjbgf/sha1cd"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -17,7 +19,8 @@ import (
 // The verification of a file (R-HF-007). The SHA-256 of an LFS file is the digest BeforeArtifact holds the download to, which the
 // engine checks while the file arrives. A file in git has no SHA-256 the upstream names: the listing of its commit names its git blob
 // SHA-1, the SHA-1 of "blob <size>\0" followed by the content, which the fill inspection computes over the spooled file before it is
-// stored. A file whose digest or size differs from the listing's is refused with 502 and nothing is stored.
+// stored. A file whose digest or size differs from the listing's is refused with 502 and nothing is stored, and so is one whose content
+// was made for a SHA-1 collision.
 
 // InspectsFill declares the hook for every file of a commit: an LFS file is checked by the engine already, but its size is held to the
 // listing's here as well, which costs no read of the content.
@@ -57,8 +60,11 @@ func (remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, 
 	if e.LFS != nil {
 		return inspection(ctx, rc, s), nil // the engine checked the SHA-256 the listing names
 	}
-	sum, err := gitBlobSHA1(ctx, sp)
-	if err != nil {
+	sum, err := spooledOID(ctx, sp)
+	switch {
+	case errors.Is(err, errMadeToCollide):
+		return nil, madeToCollide(s)
+	case err != nil:
 		return nil, err
 	}
 	if sum != e.OID {
@@ -130,19 +136,42 @@ func mismatch(s stored, detail string) error {
 		"The upstream's file "+quote(s.file)+" of the commit "+s.commit+" "+detail+"; it is not stored.")
 }
 
-// gitBlobSHA1 is the git blob digest of a spooled file: SHA-1 over "blob <size>\0" and the content.
-func gitBlobSHA1(ctx context.Context, sp formats.Spooled) (string, error) {
+// madeToCollide refuses a file in git whose git blob SHA-1 may name another content too (Q-HF-25990): that it is the listing's says nothing.
+func madeToCollide(s stored) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "Quader refuses the upstream's file "+quote(s.file)+" of the commit "+s.commit+
+		": "+errMadeToCollide.Error()+". It is not stored.", errs.WithOwnRule())
+}
+
+// newGitHash makes the hash of Git's object ids: SHA-1 that also says whether what it hashed was made for a collision (Q-TF-15400). A
+// variable so that a unit test needs no such content.
+var newGitHash = func() sha1cd.CollisionResistantHash { return sha1cd.New().(sha1cd.CollisionResistantHash) }
+
+// errMadeToCollide is the error of a content whose git blob SHA-1 may name another content as well.
+var errMadeToCollide = errors.New("its content was made for a SHA-1 collision, so its Git hash cannot be trusted")
+
+// gitBlobOID is the git blob SHA-1 of the size bytes r reads: SHA-1 over "blob <size>\0" and the content. A content made for a collision
+// has none a caller could go on with: errMadeToCollide.
+func gitBlobOID(r io.Reader, size int64) (string, error) {
+	h := newGitHash()
+	_, _ = io.WriteString(h, "blob "+strconv.FormatInt(size, 10)+"\x00")
+	if _, err := io.Copy(h, r); err != nil {
+		return "", err
+	}
+	sum, collision := h.CollisionResistantSum(nil)
+	if collision {
+		return "", errMadeToCollide
+	}
+	return hex.EncodeToString(sum), nil
+}
+
+// spooledOID is the git blob SHA-1 of a spooled file.
+func spooledOID(ctx context.Context, sp formats.Spooled) (string, error) {
 	rc, err := sp.Open()
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = rc.Close() }()
-	h := sha1.New() //nolint:gosec // see the import
-	_, _ = io.WriteString(h, "blob "+strconv.FormatInt(sp.Size(), 10)+"\x00")
-	if _, err := io.Copy(h, ctxReader{ctx: ctx, r: rc}); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return gitBlobOID(ctxReader{ctx: ctx, r: rc}, sp.Size())
 }
 
 // ctxReader ends a read once its context is done.

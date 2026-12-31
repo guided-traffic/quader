@@ -151,7 +151,11 @@ func describeLocal(ctx context.Context, st Store, v formats.ViewVersion, lv rows
 	}
 	l := &Listing{Commit: v.Version, Entries: make([]Entry, 0, len(files))}
 	for _, f := range files {
-		l.Entries = append(l.Entries, localEntry(f))
+		e, err := localEntry(f)
+		if err != nil {
+			return formats.ViewData{}, err
+		}
+		l.Entries = append(l.Entries, e)
 	}
 	md["declaredSizeBytes"] = l.declaredSize()
 	if want.Has(formats.ViewFacts) {
