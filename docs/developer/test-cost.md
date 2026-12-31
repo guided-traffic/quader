@@ -10961,3 +10961,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `signatures` | `TestR_SIG_041_AReplayAfterRefreshesThatPassedAChangeOfKeys`, in process without a replica | 0.5 s with its database | an update repository in memory, about 40 KB | the shard of `signatures`: about 0.5 s |
 
 No client and no end-to-end case. With 25 formats the same.
+
+## 634. What the sentences on switched-off signing add (SRF-SIGWORDS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, web | one case of `signing-identity.spec.ts`: the banner with an identity, with one of the Helm values, without an npm key, without an identity, and the state's words | under 0.1 s | literals | none measurable |
+| Integration, `signing` | a step of `TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories`: published while signing is off, signed once it is on again; a replica and a worker started | 1.1 s | two packages of a few hundred bytes | the shard of `signing`: about 1 s |
+| Renders | two states of `admin-settings-signing`, `off` and `off-none` | seconds of the walk | answers in the browser | the render job: a few seconds |
+
+No client and no end-to-end case. With 25 formats the same.

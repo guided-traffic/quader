@@ -74,6 +74,7 @@ information is not available right now." The pages read newer information by the
 The main installation builds five seconds after a change. A narrowing (a repository made private, a version deleted) makes each
 replica read at once, a new version reaches it at its next round. While the Bastion cannot reach the main installation, it serves its
 last copy, a repository made private included; downloads are still decided by the main installation.
+A signature's end date shows there within about an hour after it has passed; whether a gate serves the artifact is decided at the date itself.
 
 ## Kept or lost across a restart
 

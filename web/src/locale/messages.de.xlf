@@ -77450,7 +77450,7 @@
         <note category="location">src/app/features/settings/signing-dialogs.ts:115,116</note>
         <note category="location">src/app/features/settings/signing-dialogs.ts:312,313</note>
         <note category="location">src/app/features/settings/signing-dialogs.ts:438,439</note>
-        <note category="location">src/app/features/settings/signing-identity.html:199,200</note>
+        <note category="location">src/app/features/settings/signing-identity.html:215,216</note>
       </notes>
       <segment>
         <source>More options</source>
@@ -77543,7 +77543,7 @@
     <unit id="signing.key.heading">
       <notes>
         <note category="location">src/app/features/settings/signing-dialogs.ts:179</note>
-        <note category="location">src/app/features/settings/signing-identity.html:194,198</note>
+        <note category="location">src/app/features/settings/signing-identity.html:210,214</note>
       </notes>
       <segment>
         <source>Create signing key</source>
@@ -77553,7 +77553,7 @@
     <unit id="signing.cert.heading">
       <notes>
         <note category="location">src/app/features/settings/signing-dialogs.ts:298,299</note>
-        <note category="location">src/app/features/settings/signing-identity.html:188,189</note>
+        <note category="location">src/app/features/settings/signing-identity.html:204,205</note>
       </notes>
       <segment>
         <source>Upload certificate</source>
@@ -77611,7 +77611,7 @@
     <unit id="signing.import.heading">
       <notes>
         <note category="location">src/app/features/settings/signing-dialogs.ts:395,396</note>
-        <note category="location">src/app/features/settings/signing-identity.html:203,205</note>
+        <note category="location">src/app/features/settings/signing-identity.html:219,221</note>
       </notes>
       <segment>
         <source>Import key and certificate</source>
@@ -77675,7 +77675,7 @@
     <unit id="signing.fact.subject">
       <notes>
         <note category="location">src/app/features/settings/signing-identity.html:5,6</note>
-        <note category="location">src/app/features/settings/signing-identity.html:161,162</note>
+        <note category="location">src/app/features/settings/signing-identity.html:177,178</note>
       </notes>
       <segment>
         <source>Subject</source>
@@ -77721,7 +77721,7 @@
     <unit id="signing.expired">
       <notes>
         <note category="location">src/app/features/settings/signing-identity.html:25,26</note>
-        <note category="location">src/app/features/settings/signing-identity.html:229,231</note>
+        <note category="location">src/app/features/settings/signing-identity.html:245,247</note>
       </notes>
       <segment>
         <source>expired</source>
@@ -77740,7 +77740,7 @@
     <unit id="signing.fact.key">
       <notes>
         <note category="location">src/app/features/settings/signing-identity.html:38,39</note>
-        <note category="location">src/app/features/settings/signing-identity.html:164,165</note>
+        <note category="location">src/app/features/settings/signing-identity.html:180,181</note>
       </notes>
       <segment>
         <source>Key</source>
@@ -77750,7 +77750,7 @@
     <unit id="signing.no-npm">
       <notes>
         <note category="location">src/app/features/settings/signing-identity.html:42,45</note>
-        <note category="location">src/app/features/settings/signing-identity.html:168,171</note>
+        <note category="location">src/app/features/settings/signing-identity.html:184,187</note>
       </notes>
       <segment>
         <source>npm packages are not signed with this key type: npm&apos;s client takes an ECDSA P-256 key alone.</source>
@@ -77777,16 +77777,34 @@
     </unit>
     <unit id="signing.off">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:67,69</note>
+        <note category="location">src/app/features/settings/signing-identity.html:68,69</note>
       </notes>
       <segment>
         <source>Signing is off in this installation: <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">config.signing.enabled</pc> is false in the Helm configuration. Quader signs nothing, also with an identity. What it signed stays and is served.</source>
         <target>Signieren ist in dieser Installation aus: <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">config.signing.enabled</pc> ist in der Helm-Konfiguration false. Quader signiert nichts, auch nicht mit einer Identität. Was es signiert hat, bleibt und wird ausgeliefert.</target>
       </segment>
     </unit>
+    <unit id="signing.off-keys-managed">
+      <notes>
+        <note category="location">src/app/features/settings/signing-identity.html:75,77</note>
+      </notes>
+      <segment>
+        <source>Its keys stay listed, so npm versions published meanwhile read as missing a signature. Once signing is on again, Quader signs them. To stop serving the npm keys and signatures too, take the identity out of the Helm configuration.</source>
+        <target>Die Schlüssel bleiben gelistet, deshalb fehlt npm-Versionen, die in der Zwischenzeit veröffentlicht werden, die Signatur. Ist Signieren wieder an, signiert Quader sie nach. Sollen auch die npm-Schlüssel und Signaturen nicht mehr ausgeliefert werden, die Identität aus der Helm-Konfiguration nehmen.</target>
+      </segment>
+    </unit>
+    <unit id="signing.off-keys">
+      <notes>
+        <note category="location">src/app/features/settings/signing-identity.html:80,82</note>
+      </notes>
+      <segment>
+        <source>Its keys stay listed, so npm versions published meanwhile read as missing a signature. Once signing is on again, Quader signs them. To stop serving the npm keys and signatures too, remove the identity.</source>
+        <target>Die Schlüssel bleiben gelistet, deshalb fehlt npm-Versionen, die in der Zwischenzeit veröffentlicht werden, die Signatur. Ist Signieren wieder an, signiert Quader sie nach. Sollen auch die npm-Schlüssel und Signaturen nicht mehr ausgeliefert werden, die Identität entfernen.</target>
+      </segment>
+    </unit>
     <unit id="signing.refused">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:77</note>
+        <note category="location">src/app/features/settings/signing-identity.html:93</note>
       </notes>
       <segment>
         <source>The files of the Helm configuration were refused</source>
@@ -77795,7 +77813,7 @@
     </unit>
     <unit id="signing.refused-keeps">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:81,83</note>
+        <note category="location">src/app/features/settings/signing-identity.html:97,99</note>
       </notes>
       <segment>
         <source>The identity in use keeps signing.</source>
@@ -77804,7 +77822,7 @@
     </unit>
     <unit id="signing.refused-nothing">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:83,85</note>
+        <note category="location">src/app/features/settings/signing-identity.html:99,101</note>
       </notes>
       <segment>
         <source>Quader signs nothing until a pair passes.</source>
@@ -77813,8 +77831,8 @@
     </unit>
     <unit id="signing.uploaded-by">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:98</note>
-        <note category="location">src/app/features/settings/signing-identity.html:176</note>
+        <note category="location">src/app/features/settings/signing-identity.html:114</note>
+        <note category="location">src/app/features/settings/signing-identity.html:192</note>
       </notes>
       <segment>
         <source>by</source>
@@ -77823,7 +77841,7 @@
     </unit>
     <unit id="signing.download-chain">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:107,108</note>
+        <note category="location">src/app/features/settings/signing-identity.html:123,124</note>
       </notes>
       <segment>
         <source>Download chain</source>
@@ -77832,8 +77850,8 @@
     </unit>
     <unit id="signing.download-root">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:108,109</note>
-        <note category="location">src/app/features/settings/signing-identity.html:211,214</note>
+        <note category="location">src/app/features/settings/signing-identity.html:124,125</note>
+        <note category="location">src/app/features/settings/signing-identity.html:227,230</note>
       </notes>
       <segment>
         <source>Download trusted root</source>
@@ -77842,7 +77860,7 @@
     </unit>
     <unit id="signing.replace">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:110,112</note>
+        <note category="location">src/app/features/settings/signing-identity.html:126,128</note>
       </notes>
       <segment>
         <source>Replace</source>
@@ -77851,7 +77869,7 @@
     </unit>
     <unit id="signing.remove">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:113,116</note>
+        <note category="location">src/app/features/settings/signing-identity.html:129,132</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -77860,7 +77878,7 @@
     </unit>
     <unit id="signing.announced">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:117,118</note>
+        <note category="location">src/app/features/settings/signing-identity.html:133,134</note>
       </notes>
       <segment>
         <source>Announced</source>
@@ -77869,7 +77887,7 @@
     </unit>
     <unit id="signing.announced-text">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:119,121</note>
+        <note category="location">src/app/features/settings/signing-identity.html:135,137</note>
       </notes>
       <segment>
         <source> npm&apos;s keys list this identity already, so that caches learn it before it signs. Until the switch the current identity signs. </source>
@@ -77878,7 +77896,7 @@
     </unit>
     <unit id="signing.source.configuration">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:125</note>
+        <note category="location">src/app/features/settings/signing-identity.html:141</note>
         <note category="location">src/app/shared/signatures/signing-words.ts:85</note>
       </notes>
       <segment>
@@ -77888,7 +77906,7 @@
     </unit>
     <unit id="signing.managed-waiting">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:126,129</note>
+        <note category="location">src/app/features/settings/signing-identity.html:142,145</note>
       </notes>
       <segment>
         <source>Quader signs nothing until a pair of its files passes the checks.</source>
@@ -77897,7 +77915,7 @@
     </unit>
     <unit id="signing.none">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:131,136</note>
+        <note category="location">src/app/features/settings/signing-identity.html:147,152</note>
       </notes>
       <segment>
         <source> No signing identity: Quader signs nothing. Packages of local npm repositories carry no registry signature, and no artifact gets a receipt attestation. </source>
@@ -77906,7 +77924,7 @@
     </unit>
     <unit id="signing.backlog.idle">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:140,142</note>
+        <note category="location">src/app/features/settings/signing-identity.html:156,158</note>
       </notes>
       <segment>
         <source>Nothing waits to be signed.</source>
@@ -77915,7 +77933,7 @@
     </unit>
     <unit id="signing.backlog.due">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:143</note>
+        <note category="location">src/app/features/settings/signing-identity.html:159</note>
       </notes>
       <segment>
         <source>Waiting to be signed:</source>
@@ -77924,7 +77942,7 @@
     </unit>
     <unit id="signing.backlog.npm">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:144,145</note>
+        <note category="location">src/app/features/settings/signing-identity.html:160,161</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 npm version} other {<ph id="0" equiv="INTERPOLATION"/> npm versions}}</source>
@@ -77933,7 +77951,7 @@
     </unit>
     <unit id="signing.backlog.and">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:145</note>
+        <note category="location">src/app/features/settings/signing-identity.html:161</note>
       </notes>
       <segment>
         <source>and</source>
@@ -77942,7 +77960,7 @@
     </unit>
     <unit id="signing.backlog.receipts">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:146,147</note>
+        <note category="location">src/app/features/settings/signing-identity.html:162,163</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 receipt attestation} other {<ph id="0" equiv="INTERPOLATION"/> receipt attestations}}</source>
@@ -77951,7 +77969,7 @@
     </unit>
     <unit id="signing.backlog.oldest">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:147</note>
+        <note category="location">src/app/features/settings/signing-identity.html:163</note>
       </notes>
       <segment>
         <source>the oldest since</source>
@@ -77960,7 +77978,7 @@
     </unit>
     <unit id="signing.backlog.failed">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:150,151</note>
+        <note category="location">src/app/features/settings/signing-identity.html:166,167</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 reached its last attempt; the job tries again once a day.} other {<ph id="0" equiv="INTERPOLATION"/> reached their last attempt; the job tries again once a day.}}</source>
@@ -77969,7 +77987,7 @@
     </unit>
     <unit id="signing.request">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:159,160</note>
+        <note category="location">src/app/features/settings/signing-identity.html:175,176</note>
       </notes>
       <segment>
         <source>Certificate request</source>
@@ -77978,7 +77996,7 @@
     </unit>
     <unit id="signing.fact.requested">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:172,174</note>
+        <note category="location">src/app/features/settings/signing-identity.html:188,190</note>
       </notes>
       <segment>
         <source>Key made</source>
@@ -77987,7 +78005,7 @@
     </unit>
     <unit id="signing.request-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:185,187</note>
+        <note category="location">src/app/features/settings/signing-identity.html:201,203</note>
       </notes>
       <segment>
         <source>Have your CA issue a code-signing certificate for this request, then upload it with its chain.</source>
@@ -77996,7 +78014,7 @@
     </unit>
     <unit id="signing.discard">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:189,192</note>
+        <note category="location">src/app/features/settings/signing-identity.html:205,208</note>
       </notes>
       <segment>
         <source>Discard</source>
@@ -78005,7 +78023,7 @@
     </unit>
     <unit id="signing.import.note">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:201,203</note>
+        <note category="location">src/app/features/settings/signing-identity.html:217,219</note>
       </notes>
       <segment>
         <source> For a CA that hands out the key and the certificate together, or a key moved from another installation. </source>
@@ -78014,7 +78032,7 @@
     </unit>
     <unit id="signing.prev">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:208</note>
+        <note category="location">src/app/features/settings/signing-identity.html:224</note>
       </notes>
       <segment>
         <source>Previous identities</source>
@@ -78023,7 +78041,7 @@
     </unit>
     <unit id="signing.unused">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:221,223</note>
+        <note category="location">src/app/features/settings/signing-identity.html:237,239</note>
       </notes>
       <segment>
         <source>Not in use: the Helm configuration names the signing identity</source>
@@ -78032,7 +78050,7 @@
     </unit>
     <unit id="signing.retire">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:243</note>
+        <note category="location">src/app/features/settings/signing-identity.html:259</note>
       </notes>
       <segment>
         <source>Retire</source>
@@ -78041,7 +78059,7 @@
     </unit>
     <unit id="signing.loading">
       <notes>
-        <note category="location">src/app/features/settings/signing-identity.html:253,255</note>
+        <note category="location">src/app/features/settings/signing-identity.html:269,271</note>
       </notes>
       <segment>
         <source>Loading the signing identity.</source>
@@ -106420,6 +106438,15 @@
       <segment>
         <source>Current: signs</source>
         <target>Aktuell: signiert</target>
+      </segment>
+    </unit>
+    <unit id="signing.state.current-off">
+      <notes>
+        <note category="location">src/app/shared/signatures/signing-words.ts:74</note>
+      </notes>
+      <segment>
+        <source>Current: signing is off</source>
+        <target>Aktuell: Signieren ist aus</target>
       </segment>
     </unit>
     <unit id="signing.state.previous">

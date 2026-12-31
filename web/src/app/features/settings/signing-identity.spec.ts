@@ -58,6 +58,24 @@ describe('Signing identity (R-SIG-056)', () => {
     expect(labels(pending.root)).toEqual([]);
   });
 
+  it('R-SIG-058 with signing off the banner says what the npm keys leave behind, only where an identity with an npm key is current', async () => {
+    const banner = async (over: Parameters<typeof signingOverview>[0]): Promise<string> => {
+      const { root } = await render(READER, (api) => (api.current = signingOverview({ enabled: false, ...over })));
+      return text(root.querySelector('[data-testid="signing-off"]')!);
+    };
+    const stays = 'What it signed stays and is served.';
+    const keys = ' Its keys stay listed, so npm versions published meanwhile read as missing a signature. Once signing is on again, Quader signs them.';
+    const end = ' To stop serving the npm keys and signatures too, ';
+    expect(await banner({ state: 'upload', current: signingIdentity() })).toMatch(new RegExp(`${stays}${keys}${end}remove the identity\\.$`));
+    expect(await banner({ state: 'configuration', managed: true, current: signingIdentity({ source: 'configuration' }) })).toMatch(
+      new RegExp(`${stays}${keys}${end}take the identity out of the Helm configuration\\.$`),
+    );
+    expect(await banner({ state: 'upload', current: signingIdentity({ npmKeyId: null }) })).toMatch(new RegExp(`${stays}$`));
+    expect(await banner({})).toMatch(new RegExp(`${stays}$`));
+    const { root } = await render(READER, (api) => (api.current = signingOverview({ enabled: false, state: 'upload', current: signingIdentity() })));
+    expect(text(root.querySelector('[data-testid="signing-facts-current"]')!)).toContain('Current: signing is off');
+  });
+
   it('R-SIG-047 a pending key: its request with Copy and Download, the sentence about the CA, Upload certificate and Discard', async () => {
     const { fixture, root, api } = await render(WRITER, (fake) => (fake.current = signingOverview({ pending: pendingIdentity() })));
     const window = root.querySelector('quader-code-window')!;

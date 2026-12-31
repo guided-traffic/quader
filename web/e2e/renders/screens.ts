@@ -6063,7 +6063,7 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
  * The section **Signing identity** of **Settings › Signatures** (R-SIG-056): the page without an identity is the real answer and
  * `admin-settings-signatures`' first picture; here, for the holder of `security-settings:write`, the form of **Create signing key**
  * with its More options; then, for both kinds, a key request shown, an upload that expires in 12 days with two previous identities
- * (the section opened), the Helm values' identity of a P-384 key that signs no npm package, and the Helm values with a refused pair of an RSA key. The states are answered in the browser
+ * (the section opened), the Helm values' identity of a P-384 key that signs no npm package, and the Helm values with a refused pair of an RSA key; signing off, with an identity and without one. The states are answered in the browser
  * (renders/signing.ts); nothing is saved. The walk finds its controls by their message IDs, so the German pass renders the same states.
  */
 async function* signingIdentity(page: Page): AsyncGenerator<string> {
@@ -6099,6 +6099,13 @@ async function* signingIdentity(page: Page): AsyncGenerator<string> {
   await answerWith<'SigningOverview'>(page, url, signingAnswer('helm-refused'));
   await expect(section.locator('[data-testid="signing-refused"]')).toBeVisible();
   yield 'helm-refused';
+  // signing.enabled false (R-SIG-058): with an identity, whose npm keys stay listed, then without one.
+  for (const [current, name] of [[true, 'off'], [false, 'off-none']] as const) {
+    await answerWith<'SigningOverview'>(page, url, (b) => ({ ...(current ? signingAnswer('upload')(b) : b), enabled: false }));
+    await expect(section.locator('[data-testid="signing-off"]')).toBeVisible();
+    await expect(section.locator('[data-testid="signing-facts-current"]')).toHaveCount(current ? 1 : 0);
+    yield name;
+  }
   await page.unroute(url);
 }
 

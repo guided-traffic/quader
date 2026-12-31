@@ -92,13 +92,13 @@ npm and Yarn Classic record each tarball's address and integrity; an install fro
 
 Integrity values hold: a local version's bytes never change, and a remote checks what it stores. A version the upstream withdrew stays installable and listed while its remote cached it, unless the remote turns off **Serve removed versions**. `EINTEGRITY` means the lockfile was written against a registry that served other bytes.
 
-Through a Bastion the snippet adds `replace-registry-host=always`, so one lockfile works through this installation and the Bastion.
+Through a Bastion the snippet adds `replace-registry-host=always`, so one lockfile works through both.
 
 ## Audit and signatures
 
 `npm audit` is answered as the repository's **Security audit** says ([below](#settings)); a local repository without Quader's advisory data answers `501 npm_audit_unavailable`.
 
-`npm audit signatures` checks registry signatures and provenance. A remote serves its upstream's keys and attestations. A provenance you publish (`npm publish --provenance --access public`) is kept with the version, shown on its page, and served when the public Sigstore verifies it. Once Quader has verified it, the package document names it, and the command checks it. While an administrator has set up a signing identity ([Signatures](../security/signatures.md)), Quader signs every version of a local repository shortly after its publish, and a virtual repository serves its members' keys with Quader's. Without one, a local repository serves no keys and the command reports your own packages unsigned. npm asks the public Sigstore service for keys first, so the machine must reach it.
+`npm audit signatures` checks registry signatures and provenance. A remote serves its upstream's keys and attestations. A provenance you publish (`npm publish --provenance --access public`) is kept with the version, shown on its page, and served when the public Sigstore verifies it. Then the package document names it, and the command checks it. With a [signing identity](../security/signatures.md#signing-identity), Quader signs every version of a local repository shortly after its publish, and a virtual repository serves its members' keys with Quader's. With `signing.enabled: false` the keys stay served; new versions lack a signature until it is on again. Without an identity, a local repository serves no keys and your packages are reported unsigned. npm asks the public Sigstore service first, so the machine must reach it.
 
 ## Settings
 

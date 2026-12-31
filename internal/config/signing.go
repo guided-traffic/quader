@@ -9,7 +9,7 @@ import (
 // (R-SIG-046) with the reload and the announce period (R-SIG-048), the receipt attestations (R-SIG-053), and the bounds of the job
 // signing (R-SIG-049). The queue signing has its slots in jobs.workers.signing.
 type Signing struct {
-	Enabled      bool                `yaml:"enabled" default:"true" doc:"false: Quader signs nothing, also with an identity; the job signing takes no work, the identities stay manageable, and what is stored stays and is served (R-SIG-058)."`
+	Enabled      bool                `yaml:"enabled" default:"true" doc:"false: Quader signs nothing, also with an identity; the job signing takes no work, the identities stay manageable, and what is stored stays and is served. While an identity is set up its keys stay listed too, so an npm version published meanwhile reads as missing its signature; switched on again, Quader signs what arrived meanwhile. Removing the identity ends the serving of the npm keys and signatures too (R-SIG-058)."`
 	Identity     SigningIdentity     `yaml:"identity"`
 	Attestations SigningAttestations `yaml:"attestations"`
 	Concurrency  int                 `yaml:"concurrency" default:"4" validate:"min=1,max=64" doc:"Signing operations the one job of the installation has in flight at a time (R-SIG-049)."`

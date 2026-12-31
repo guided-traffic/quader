@@ -45,7 +45,7 @@
     </dd>
     <dt i18n="@@signing.fact.state">State</dt>
     <dd>
-      {{ stateText(i) }}
+      {{ stateText(i, overview()?.enabled !== false) }}
       @if (i.state === 'announced' && i.switchAt) {
         &ngsp;<span class="muted"
           ><ng-container i18n="@@signing.switch-at">becomes current</ng-container>&ngsp;<quader-time-ago [at]="i.switchAt" absolute="title"
@@ -63,10 +63,26 @@
   @if (!ov.enabled) {
     <p class="banner-warning" role="note" data-testid="signing-off">
       <span class="material-icons inline warn" aria-hidden="true">warning</span>
-      <span i18n="@@signing.off"
-        >Signing is off in this installation: <code translate="no">config.signing.enabled</code> is false in the Helm configuration.
-        Quader signs nothing, also with an identity. What it signed stays and is served.</span
-      >
+      <span>
+        <ng-container i18n="@@signing.off"
+          >Signing is off in this installation: <code translate="no">config.signing.enabled</code> is false in the Helm configuration.
+          Quader signs nothing, also with an identity. What it signed stays and is served.</ng-container
+        >
+        <!-- The npm keys stay served (R-SIG-050); a key type npm does not take signs no npm version either way. -->
+        @if (ov.current?.npmKeyId) {
+          @if (ov.managed) {
+            &ngsp;<ng-container i18n="@@signing.off-keys-managed"
+              >Its keys stay listed, so npm versions published meanwhile read as missing a signature. Once signing is on again, Quader signs
+              them. To stop serving the npm keys and signatures too, take the identity out of the Helm configuration.</ng-container
+            >
+          } @else {
+            &ngsp;<ng-container i18n="@@signing.off-keys"
+              >Its keys stay listed, so npm versions published meanwhile read as missing a signature. Once signing is on again, Quader signs
+              them. To stop serving the npm keys and signatures too, remove the identity.</ng-container
+            >
+          }
+        }
+      </span>
     </p>
   }
   @if (ov.refused; as r) {

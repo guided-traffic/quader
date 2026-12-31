@@ -2897,7 +2897,8 @@ Acceptance criteria:
   check written in Go (SHA-256, DER); the keys document for each combination of states and key types; `dist.signatures` rendered only for
   listed identities, in the full and the abbreviated document.
 - Integration (area `signing`, `TestR_SIG_050_…`, about 3 s, bytes): a publish to `npm-local` carries the current keyid in the documents of
-  `npm-local` and `npm-all`; the keys of `npm-all` hold the npm stub's key and Quader's; the keys of `npm-remote` the stub's alone.
+  `npm-local` and `npm-all`; the keys of `npm-all` hold the npm stub's key and Quader's; the keys of `npm-remote` the stub's alone;
+  a version published while signing is off carries no signature and gets it once signing is on again (R-SIG-058).
 - End to end (the set `e2e (npm)`, one case, about 6 s, a package of a few hundred bytes): `npm publish` to `npm-local`, a wait until its
   document carries the signature, `npm install` through `npm-all` of it and of a package of the npm test upstream, and `npm audit
   signatures` exits 0 and reports both verified. The case needs the client pod to reach the public Sigstore TUF repository, or the npm
@@ -3375,7 +3376,8 @@ Priority: **P1** · Covers: quader-only
 
 ```yaml
 signing:
-  enabled: true                     # default; false: Quader signs nothing, also with an identity; what is stored stays and is served
+  enabled: true                     # default; false: Quader signs nothing, also with an identity; what is stored stays and is served, and
+                                    # discovery signs what arrived meanwhile once it is on again
   identity:
     cert_file: ""                   # default; the chart sets /var/run/secrets/quader/signing/tls.crt (R-HA-071)
     key_file: ""                    # default; the chart sets /var/run/secrets/quader/signing/tls.key
@@ -3407,7 +3409,7 @@ jobs:
   [Q-SIG-152](#q-sig-152--the-identitys-migration-adds-the-column-of-the-issued-signatures-the-attestations-keys-come-with-the-attestations));
   `wait_for_checks` is bounded 0 s to 168 h (7 days). npm's signing adds no key: `signing.enabled` decides it alone, whatever
   `signatures.enabled` of stage 1 says (Q-SIG-161), and with it false a publish writes no work and the job takes none, while the stored
-  signatures stay served.
+  signatures stay served, and discovery signs what arrived meanwhile once it is on again.
 
 Acceptance criteria: unit (`internal/config`, under a second): the defaults; each refusal of the validation, with the key named.
 

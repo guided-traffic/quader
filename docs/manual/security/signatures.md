@@ -41,7 +41,7 @@ The tab **Signatures** names the origin, to your company the uploader, and each 
 | Alpine, CRAN, RPM | The package's own signature |
 | Generic | A file beside the file (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`); the signed file carries the badge |
 | Conan | Nothing: its signing plugin checks on the client (**Scheme not supported**) |
-| Every other format ([What works with which format](../reference/formats.md#security-and-access)) | None |
+| Every other format ([by format](../reference/formats.md#security-and-access)) | None |
 
 ## Repositories that serve only verified artifacts
 
@@ -121,20 +121,23 @@ cosign 3 with your CA's certificate writes a format neither `cosign verify` nor 
 
 ## Signing identity
 
-Quader signs npm's registry signatures of local versions and the receipts with one key and a code-signing certificate of your CA,
-otherwise nothing. Set it in the Helm values (`signing.identity.existingSecret`, or `certManager`), or here:
+Quader signs local npm versions and the receipts with one key and your CA's code-signing certificate, otherwise nothing.
+Set it in the Helm values (`signing.identity.existingSecret`, or `certManager`), or here:
 
-1. **Create signing key** with a common name and the installation's address; the key never leaves Quader. **Key type** under
+1. **Create signing key** with a common name and the installation's address; the key never leaves Quader.
    **More options** offers P-384; only the default P-256 signs npm packages. Your CA's own key may be RSA.
 2. **Copy** or **Download** the **Certificate request**; your CA issues a certificate with the use `codeSigning`.
-3. **Upload certificate** with its chain, root last. An unusable one is refused, naming the check.
+3. **Upload certificate** with its chain, root last. A refusal names the check.
 
 **Import key and certificate** (**More options**) takes your CA's pair. **Replace** starts a new key,
 announced 10 minutes before it signs. **Retire** a previous identity whose key you believe taken ([runbook](../operate/runbook.md#a-signing-key-believed-taken)).
-Configuration keys: [`signatures`](../reference/configuration.md#signatures), [`signing`](../reference/configuration.md#signing).
+
+**Pausing:** with [`signing.enabled: false`](../reference/configuration.md#signing) the keys stay served; npm versions published
+meanwhile lack a signature until it is on again.
 
 The public Sigstore root and npm's keys refresh daily (**Checked**: last success); offline the release's snapshot holds.
-`signatures.trust_root.url` names a mirror. **Last failure** about older metadata: the mirror lags, the root's state stays.
+[`signatures.trust_root.url`](../reference/configuration.md#signatures) names a mirror.
+**Last failure** about older metadata: the mirror lags, the root's state stays.
 **Out of use since a restore**: [what ends it](../operate/limitations.md#trust-anchors-after-a-restore).
 
 ## Signatures of a remote's content

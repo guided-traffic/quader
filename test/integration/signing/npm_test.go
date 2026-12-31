@@ -237,13 +237,14 @@ func (e *env) verified(repo, name, version string) {
 // identity exists a local version carries no signature and the keys of npm-local are none; with the first identity, discovery signs
 // what was published before (R-SIG-049) and a publish carries its signature shortly after its answer (R-SIG-049); the documents of
 // npm-local and npm-all carry the current keyid and pacote's check passes against each one's keys, npm-all's keys hold the upstream's
-// key and Quader's, npm-remote's the upstream's alone, and the signatures answer names the identity (R-SIG-050, R-SIG-055); after a
+// key and Quader's, npm-remote's the upstream's alone, and the signatures answer names the identity (R-SIG-050, R-SIG-055); what is published
+// while signing is off carries no signature and is signed once it is on again (R-SIG-058); after a
 // rotation the old signature stays with its key's expiry after the version's time and a new publish carries the new keyid; a retirement
 // takes the old key and its signatures off the wire at once and the job signs those versions again, and a version that lay in the trash
 // can meanwhile right after its restore (Q-SIG-507); a removal leaves no key and no signature (R-SIG-048). Integration, about 10 s, the
 // npm test upstream, packages of a few hundred bytes.
 func TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories(t *testing.T) {
-	e := newNPMEnv(t)
+	whole, e := t, newNPMEnv(t)
 	ca := signingtest.NewCA(t, "Example")
 
 	e.publish("early", "1.0.0")
@@ -333,6 +334,40 @@ func TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories(t *testing.T) {
 			t.Errorf("the gated document: keyids %v", got)
 		}
 		patch(`{"signatures":{"onlyVerified":false}}`)
+	})
+
+	t.Run("R-SIG-058 what is published while signing is off is signed once it is on again", func(t *testing.T) {
+		outer, e := e, e.at(t)
+		// No worker runs and the replica that takes the publish has signing off: the key and the signatures of before stay served, the
+		// new version has none and no work waits for it. The worker with signing on finds it by discovery.
+		if err := e.wkr.Stop(); err != nil {
+			t.Fatal(err)
+		}
+		on := e.web
+		e.web = e.st.Start(t, testenv.ReplicaOptions{Name: "web-off", Env: append(baseEnv(), "QUADER_SIGNING_ENABLED=false")})
+		e.publish("paused", "1.0.0")
+		if got := e.doc(npmLocal, "paused").keyIDsOf("1.0.0"); len(got) != 0 {
+			t.Errorf("published while signing is off: keyids %v", got)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM signing_work w JOIN items i ON i.id = w.item_id WHERE i.path = 'paused/-/paused-1.0.0.tgz' AND w.kind = 'npm'`); n != 0 {
+			t.Errorf("a publish while signing is off left %d rows of work", n)
+		}
+		if got := keyIDs(e.keys(npmLocal)); !slices.Equal(got, []string{first.NpmKeyID}) {
+			t.Errorf("the keys while signing is off: %v", got)
+		}
+		e.verified(npmLocal, "@acme/ui", "1.0.0")
+		if err := e.web.Stop(); err != nil {
+			t.Fatal(err)
+		}
+		e.web = on
+		// The worker of the steps after this one too, so its end is the whole test's.
+		outer.wkr = e.st.Start(whole, testenv.ReplicaOptions{Name: "worker2", Role: "worker", Env: baseEnv()})
+		e.wkr = outer.wkr
+		e.publish("resumed", "1.0.0")
+		e.eventually("paused@1.0.0 is signed", func() bool {
+			return slices.Equal(e.doc(npmLocal, "paused").keyIDsOf("1.0.0"), []string{first.NpmKeyID})
+		})
+		e.verified(npmLocal, "paused", "1.0.0")
 	})
 
 	t.Run("R-SIG-048 a rotation keeps the old signature and signs new versions with the new key", func(t *testing.T) {

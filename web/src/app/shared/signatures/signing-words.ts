@@ -63,15 +63,15 @@ export function signingFieldError(error: ApiError | null, pointer: string): stri
   return problem ? fieldMessage(problem) : null;
 }
 
-/** The state of an identity in words (R-SIG-045); the colour of a badge is a second signal, never the only one. */
-export function signingStateText(identity: SigningIdentity): string {
+/** The state of an identity in words (R-SIG-045); the colour of a badge is a second signal, never the only one. `enabled` is signing.enabled. */
+export function signingStateText(identity: SigningIdentity, enabled: boolean): string {
   switch (identity.state) {
     case 'pending':
       return $localize`:@@signing.state.pending:Waiting for its certificate`;
     case 'announced':
       return $localize`:@@signing.state.announced:Announced: listed, does not sign yet`;
     case 'current':
-      return $localize`:@@signing.state.current:Current: signs`;
+      return enabled ? $localize`:@@signing.state.current:Current: signs` : $localize`:@@signing.state.current-off:Current: signing is off`;
     case 'previous':
       return $localize`:@@signing.state.previous:Previous: its npm signatures stay valid`;
     default:
