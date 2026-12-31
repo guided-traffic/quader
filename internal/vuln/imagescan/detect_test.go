@@ -497,6 +497,9 @@ type rig struct {
 	enqueued []time.Duration
 	applied  []Detection
 	packages []int
+	// scoped says of each applied detection whether its findings were written, and off whether the repository's scanning is switched off.
+	scoped []bool
+	off    bool
 }
 
 func newJobRig(t *testing.T, stored string) *rig {
@@ -515,12 +518,12 @@ func newJobRig(t *testing.T, stored string) *rig {
 			return nil
 		},
 	}}
-	r.svc.scope = func(context.Context, ImageRef) (bool, error) { return true, nil }
-	r.svc.apply = func(_ context.Context, _ ImageRef, det Detection, a store.StoredAnalysis, digest string, _ bool) error {
+	r.svc.scope = func(context.Context, meta.Tx, int64) (bool, error) { return !r.off, nil }
+	r.svc.apply = func(_ context.Context, _ meta.Tx, _ ImageRef, det Detection, a store.StoredAnalysis, digest string, scoped bool) error {
 		if digest != testDB {
 			t.Errorf("the detection was recorded under %q", digest)
 		}
-		r.applied, r.packages = append(r.applied, det), append(r.packages, a.Packages)
+		r.applied, r.packages, r.scoped = append(r.applied, det), append(r.packages, a.Packages), append(r.scoped, scoped)
 		return nil
 	}
 	return r
@@ -586,6 +589,46 @@ func TestR_VULN_050_AnImageWhoseBlobsAreOnTheirWayIsScannedAfterThem(t *testing.
 			called := len(r.scanner.analyses)+len(r.scanner.detects) > 0
 			if called != c.called || fmt.Sprint(r.rows.failures) != c.failed || fmt.Sprint(r.rows.deferred) != c.deferred {
 				t.Fatalf("called %v, failed %v, deferred %v; want %v, %s, %s", called, r.rows.failures, r.rows.deferred, c.called, c.failed, c.deferred)
+			}
+		})
+	}
+}
+
+// R-VULN-034: a detection is recorded under the settings of the moment it is recorded in. Switched off while the scanner detected, it writes
+// no finding and none of its facts, and the row is scanned, as one that was off from the start. Switched on after the run had passed the
+// image over, the row is not recorded as scanned and stays due. Unit, milliseconds.
+func TestR_VULN_034_ADetectionIsRecordedUnderTheSettingsOfThatMoment(t *testing.T) {
+	found := Detection{OSFamily: "alpine", Advisories: []Advisory{{ID: "CVE-2026-0001"}}}
+	for _, c := range []struct {
+		name                string
+		offBefore, offAfter bool
+		want                string
+	}{
+		{"on", false, false, "[true] alpine 7"},
+		{"switched off meanwhile", false, true, "[false]  0"},
+		{"off", true, true, "[false]  0"},
+		{"switched on meanwhile", true, false, "[]"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newJobRig(t, testAnalyser)
+			r.off = c.offBefore
+			reads := 0
+			r.svc.scope = func(context.Context, meta.Tx, int64) (bool, error) {
+				if reads++; reads > 1 {
+					r.off = c.offAfter
+				}
+				return !r.off, nil
+			}
+			r.scanner.detect = func(DetectCall) (Detection, error) { return found, nil }
+			if err := r.svc.RunScan(t.Context(), &fakeRun{}); err != nil {
+				t.Fatal(err)
+			}
+			got := fmt.Sprint(r.scoped)
+			if len(r.applied) == 1 {
+				got += fmt.Sprintf(" %s %d", r.applied[0].OSFamily, r.packages[0])
+			}
+			if got != c.want || len(r.rows.failed)+len(r.rows.deferred) != 0 || (len(r.scanner.detects) > 0) == c.offBefore {
+				t.Fatalf("recorded %q, failed %v, deferred %v, %d detections; want %q", got, r.rows.failed, r.rows.deferred, len(r.scanner.detects), c.want)
 			}
 		})
 	}

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/vuln/store"
 )
@@ -33,10 +34,10 @@ func TestR_ARCH_028_APanicInAScanIsThatManifestsFailure(t *testing.T) {
 			return Detection{}, nil
 		}
 		apply := r.svc.apply
-		r.svc.apply = func(ctx context.Context, ref ImageRef, det Detection, a store.StoredAnalysis, digest string, scoped bool) error {
+		r.svc.apply = func(ctx context.Context, tx meta.Tx, ref ImageRef, det Detection, a store.StoredAnalysis, digest string, scoped bool) error {
 			r.rows.mu.Lock()
 			defer r.rows.mu.Unlock()
-			return apply(ctx, ref, det, a, digest, scoped)
+			return apply(ctx, tx, ref, det, a, digest, scoped)
 		}
 		return r
 	}

@@ -54,7 +54,12 @@ func (s *Service) ImageScope(ctx context.Context, tx meta.Tx, repoID int64) (boo
 	if err != nil {
 		return false, err
 	}
-	return v.Settings.Enabled && v.Settings.MatchPublicAdvisories != vuln.MatchNever, nil
+	return imagesScanned(v), nil
+}
+
+// imagesScanned says whether the settings of a repository of images have them scanned: the detection and the rescan read one rule.
+func imagesScanned(v repoView) bool {
+	return v.Settings.Enabled && v.Settings.MatchPublicAdvisories != vuln.MatchNever
 }
 
 // ApplyImage brings the findings of one manifest in line with a detection, in the caller's transaction, through the lifecycle every

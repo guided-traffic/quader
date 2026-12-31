@@ -136,10 +136,10 @@ type Options struct {
 type Service struct {
 	o   Options
 	log *slog.Logger
-	// scope answers whether a repository takes part in the scanning, and apply records a detection in one transaction; New sets them to
-	// the evaluation's, a unit test to stand-ins.
-	scope func(ctx context.Context, ref ImageRef) (bool, error)
-	apply func(ctx context.Context, ref ImageRef, det Detection, a store.StoredAnalysis, digest string, scoped bool) error
+	// scope answers whether a repository takes part in the scanning, and apply writes a detection, both in the caller's transaction; New
+	// sets them to the evaluation's and to applyDetection, a unit test to stand-ins.
+	scope func(ctx context.Context, tx meta.Tx, repoID int64) (bool, error)
+	apply func(ctx context.Context, tx meta.Tx, ref ImageRef, det Detection, a store.StoredAnalysis, digest string, scoped bool) error
 }
 
 // New returns the service.
@@ -163,7 +163,7 @@ func New(o Options) (*Service, error) {
 		o.MaxAttempts = 5
 	}
 	s := &Service{o: o, log: o.Log}
-	s.scope, s.apply = s.scoped, s.recordDetection
+	s.scope, s.apply = o.Evaluate.ImageScope, s.applyDetection
 	return s, nil
 }
 
@@ -477,14 +477,14 @@ func (s *Service) observe(started time.Time) {
 // deletes the stored analysis, so that the next attempt analyses the image again (Q-VULN-202).
 func (s *Service) detect(ctx context.Context, d store.ImageDue, digest string) error {
 	ref := imageRefOf(d)
-	scoped, err := s.scope(ctx, ref)
+	scoped, err := s.scoped(ctx, ref)
 	if err != nil {
 		return err
 	}
 	if !scoped {
 		// Off for this repository: the row says the current database, so the job does not come back; R-VULN-001 shows not_covered and a
 		// change of the setting re-arms the row.
-		return s.apply(ctx, ref, Detection{}, store.StoredAnalysis{}, digest, false)
+		return s.recordDetection(ctx, ref, Detection{}, store.StoredAnalysis{}, digest, false)
 	}
 	a, found, err := s.o.Images.SBOM(ctx, ref.Digest)
 	if err != nil {
@@ -502,7 +502,7 @@ func (s *Service) detect(ctx context.Context, d store.ImageDue, digest string) e
 		switch {
 		case err == nil:
 			s.log.DebugContext(ctx, "the scanner detected an image", "call", call, "advisories", len(det.Advisories))
-			return s.apply(ctx, ref, det, a, digest, true)
+			return s.recordDetection(ctx, ref, det, a, digest, true)
 		case !errors.As(err, &se):
 			return err
 		case se.Code == CodeDatabaseLoading:
@@ -531,7 +531,7 @@ func (s *Service) detect(ctx context.Context, d store.ImageDue, digest string) e
 func (s *Service) scoped(ctx context.Context, ref ImageRef) (bool, error) {
 	var ok bool
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) (err error) {
-		ok, err = s.o.Evaluate.ImageScope(ctx, tx, ref.RepoID)
+		ok, err = s.scope(ctx, tx, ref.RepoID)
 		return err
 	})
 	return ok, err
@@ -583,22 +583,42 @@ func (s *Service) blobsStored(ctx context.Context, ref ImageRef) error {
 	return &ScanError{Code: CodeLayerMissing, Detail: "the repository does not hold " + counted(missing, "blob") + " of the image"}
 }
 
-// recordDetection applies a detection in one transaction: the advisories, the findings and the scan row with the facts of the analysis.
+// recordDetection records a detection in one transaction, under the scanning settings of that transaction (Q-VULN-64170): a detection takes
+// minutes, and scoped is what the settings said when it began. Switched off meanwhile, the row is scanned without a finding, as one that was
+// off from the start: the save's rescan resolves the repository's findings. Switched on meanwhile, nothing was detected, so nothing is
+// recorded and the row stays due.
 func (s *Service) recordDetection(ctx context.Context, ref ImageRef, det Detection, a store.StoredAnalysis, digest string, scoped bool) error {
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		images, err := store.ImageTxOf(tx)
+		now, err := s.scope(ctx, tx, ref.RepoID)
 		if err != nil {
 			return err
 		}
-		if scoped {
-			if err := s.applyFindings(ctx, tx, images, ref, det, digest); err != nil {
-				return err
-			}
+		if now && !scoped {
+			s.log.InfoContext(ctx, "an image's scanning was switched on while its row was worked off; the row stays due", "repository", ref.Repo, "name", ref.Name)
+			return nil
 		}
-		return images.Scanned(ctx, store.ImageApplied{
-			RepoID: ref.RepoID, Name: ref.Name, Digest: ref.Digest, DBDigest: digest, OSFamily: det.OSFamily, OSName: det.OSName, EOSL: det.EOSL,
-			Packages: a.Packages, JavaArchives: a.JavaArchives, ToolVersion: det.Analyser,
-		})
+		if !now {
+			det, a = Detection{}, store.StoredAnalysis{}
+		}
+		return s.apply(ctx, tx, ref, det, a, digest, now)
+	})
+}
+
+// applyDetection writes a detection: the advisories and the findings of a repository that is scanned, and the scan row with the facts of the
+// analysis.
+func (s *Service) applyDetection(ctx context.Context, tx meta.Tx, ref ImageRef, det Detection, a store.StoredAnalysis, digest string, scoped bool) error {
+	images, err := store.ImageTxOf(tx)
+	if err != nil {
+		return err
+	}
+	if scoped {
+		if err := s.applyFindings(ctx, tx, images, ref, det, digest); err != nil {
+			return err
+		}
+	}
+	return images.Scanned(ctx, store.ImageApplied{
+		RepoID: ref.RepoID, Name: ref.Name, Digest: ref.Digest, DBDigest: digest, OSFamily: det.OSFamily, OSName: det.OSName, EOSL: det.EOSL,
+		Packages: a.Packages, JavaArchives: a.JavaArchives, ToolVersion: det.Analyser,
 	})
 }
 
@@ -666,8 +686,8 @@ func microsOf(t time.Time) int64 {
 	return t.UnixMicro()
 }
 
-// Rescan is the image half of vuln-rescan (R-VULN-011): with the scanning off the repository's findings resolve, and otherwise every manifest
-// of it is due again, whose analysis is kept.
+// Rescan is the image half of vuln-rescan (R-VULN-011): with its images not scanned the repository's findings resolve, and otherwise every
+// manifest of it is due again, whose analysis is kept.
 func (s *Service) Rescan(ctx context.Context, repoID int64, enabled bool) error {
 	if !enabled {
 		return s.o.DB.InTx(ctx, func(tx meta.Tx) error { return s.o.Evaluate.ResolveImageRepository(ctx, tx, repoID) })

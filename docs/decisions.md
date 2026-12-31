@@ -26814,10 +26814,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-280 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+281 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 280 questions</summary>
+<summary>Q-VULN: 281 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -27101,6 +27101,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-51170](spec/vulnerability-scanning.md#q-vuln-51170--the-vulnerability-views-show-a-claimed-name-of-a-remote-to-who-manages-it) | The vulnerability views show a claimed name of a remote to who manages it | Decided by the development agent on 2026-12-31 | (a), as the malware finds do ([Q-MAL-26850](spec/malware-scanning.md#q-mal-26850--what-shows-a-stored-file-through-malwares-scope-leaves-out-a-claimed-name-of-a-remote)). | — |
 | [Q-VULN-64150](spec/vulnerability-scanning.md#q-vuln-64150--a-scan-that-knows-its-layers-are-missing-ends-without-calling-the-scanner) | A scan that knows its layers are missing ends without calling the scanner | Decided by the development agent on 2026-12-31 | (a) The job ends the scan `layer_missing` by its own count | — |
 | [Q-VULN-64160](spec/vulnerability-scanning.md#q-vuln-64160--a-scan-that-spent-its-quick-attempts-is-tried-once-a-day) | A scan that spent its quick attempts is tried once a day | Decided by the development agent on 2026-12-31 | (a) After `max_attempts` quick attempts one every 24 hours, without an end | — |
+| [Q-VULN-64170](spec/vulnerability-scanning.md#q-vuln-64170--the-result-of-an-image-scan-is-recorded-under-the-settings-of-that-moment) | The result of an image scan is recorded under the settings of that moment | Decided by the development agent on 2026-12-31 | (a) The transaction that records a detection reads the settings again | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

@@ -13523,3 +13523,12 @@ With 25 formats the same: only images are scanned.
 | Renders | one state more of `package-version-oci-not-checked`, `tried-again`, in two languages | about 1 s a picture | an answer of the browser's | the job `ui-layout` a few seconds |
 
 With 25 formats the same: only images are scanned.
+
+## 862. What the settings read with an image scan's result add (SRF-IMAGESCOPEREAD-1, 2026-12-31)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/vuln/imagescan` | `TestR_VULN_034_ADetectionIsRecordedUnderTheSettingsOfThatMoment`, four cases | below 0.01 s | none | none |
+| Integration, `vulnimage` | a second switch in `TestR_VULN_002_TheScanningOfARepositoryOfImagesIsSwitchedByItsMember` | below 2.8 s, the time of the whole test | the test's one image | the integration leg below 2.8 s |
+
+With 25 formats the same: only images are scanned.

@@ -482,7 +482,7 @@ func (s *Service) imageRescan(ctx context.Context, repoID int64) (bool, error) {
 		if err != nil {
 			return err
 		}
-		enabled, isImage = v.Settings.Enabled, true
+		enabled, isImage = imagesScanned(v), true
 		return nil
 	})
 	if err != nil || !isImage {

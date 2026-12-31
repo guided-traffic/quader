@@ -694,8 +694,9 @@ func TestR_VULN_015_ABlockedImageIsRefusedInTheRegistrysShape(t *testing.T) {
 	}
 }
 
-// R-VULN-002, R-VULN-033: a repository of images has the member `vulnerabilities`. Switching it off resolves the images' findings through
-// the rescan, and switching it on again re-detects them with their status.
+// R-VULN-002, R-VULN-033: a repository of images has the member `vulnerabilities`. Switching the scanning off, or the matching of its images
+// (`matchPublicAdvisories: never`), resolves the images' findings through the rescan, and switching it on again re-detects them with their
+// status.
 func TestR_VULN_002_TheScanningOfARepositoryOfImagesIsSwitchedByItsMember(t *testing.T) {
 	f := newFlow(t)
 	f.push("app", "1.0", newImage(t))
@@ -709,19 +710,24 @@ func TestR_VULN_002_TheScanningOfARepositoryOfImagesIsSwitchedByItsMember(t *tes
 		}
 		return f.st.Do(f.api, "PATCH", path, f.adm, []byte(body), "If-Match", got.Header.Get("ETag"), "Content-Type", "application/merge-patch+json")
 	}
-	if a := patch(`{"vulnerabilities":{"enabled":false}}`); a.Status != http.StatusOK {
-		t.Fatalf("switch the scanning off: %d %s", a.Status, a.Body)
+	for _, set := range []struct{ off, on string }{
+		{`{"vulnerabilities":{"enabled":false}}`, `{"vulnerabilities":{"enabled":true}}`},
+		{`{"vulnerabilities":{"matchPublicAdvisories":"never"}}`, `{"vulnerabilities":{"matchPublicAdvisories":"auto"}}`},
+	} {
+		if a := patch(set.off); a.Status != http.StatusOK {
+			t.Fatalf("%s: %d %s", set.off, a.Status, a.Body)
+		}
+		testenv.WaitFor(t, "the findings to resolve with scanning_disabled after "+set.off, 60*time.Second, func() bool {
+			return f.st.Number(`SELECT count(*) FROM vuln_finding WHERE ecosystem = 'OCI' AND status = 'resolved' AND resolved_reason = 'scanning_disabled'`) == 1
+		})
+		if a := patch(set.on); a.Status != http.StatusOK {
+			t.Fatalf("%s: %d %s", set.on, a.Status, a.Body)
+		}
+		f.runScan()
+		testenv.WaitFor(t, "the finding to be detected again after "+set.on, 60*time.Second, func() bool {
+			return f.st.Number(`SELECT count(*) FROM vuln_finding WHERE ecosystem = 'OCI' AND status = 'needs_triage'`) == 1
+		})
 	}
-	testenv.WaitFor(t, "the findings to resolve with scanning_disabled", 60*time.Second, func() bool {
-		return f.st.Number(`SELECT count(*) FROM vuln_finding WHERE ecosystem = 'OCI' AND status = 'resolved' AND resolved_reason = 'scanning_disabled'`) == 1
-	})
-	if a := patch(`{"vulnerabilities":{"enabled":true}}`); a.Status != http.StatusOK {
-		t.Fatalf("switch the scanning on: %d %s", a.Status, a.Body)
-	}
-	f.runScan()
-	testenv.WaitFor(t, "the finding to be detected again", 60*time.Second, func() bool {
-		return f.st.Number(`SELECT count(*) FROM vuln_finding WHERE ecosystem = 'OCI' AND status = 'needs_triage'`) == 1
-	})
 	if n := f.an.analyses.Load(); n != 1 {
 		t.Fatalf("switching the scanning read the layers again: %d analyses", n)
 	}
