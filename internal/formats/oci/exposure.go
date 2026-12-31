@@ -207,13 +207,20 @@ func decodeReach(b []byte) (*reach, bool) {
 // (R-OCI-018): a tag's manifest, the manifests an index of the set lists, every referrer whose subject is in the set and the manifests
 // the attachment tags of a digest in the set name, each to any depth; and with every manifest of the set, the blobs it names. A target a
 // reached manifest names counts whether it is recorded or not, so a remote fetches an index's child or a layer once the index is stored.
-func reachOf(g rows.Graph, exposed func(tag string) bool) *reach {
+// Quader's own attestation of an image (GraphManifest.Receipt), whose signed statement names the repository that holds it, is reached only
+// where receipts is set, and what it alone names with it (signatures.md R-SIG-054).
+func reachOf(g rows.Graph, receipts bool, exposed func(tag string) bool) *reach {
 	children := make(map[[32]byte][][32]byte, len(g.Manifests))
 	for _, e := range g.Edges {
 		children[e.From] = append(children[e.From], e.To)
 	}
 	referrers := map[[32]byte][][32]byte{}
+	withheld := map[[32]byte]bool{}
 	for _, m := range g.Manifests {
+		if m.Receipt && !receipts {
+			withheld[m.Digest] = true
+			continue
+		}
 		if m.Subject != nil {
 			referrers[*m.Subject] = append(referrers[*m.Subject], m.Digest)
 		}
@@ -222,7 +229,7 @@ func reachOf(g rows.Graph, exposed func(tag string) bool) *reach {
 	seen := make(map[[32]byte]struct{}, len(g.Manifests)+len(g.Edges))
 	queue := make([][32]byte, 0, len(g.Manifests)+len(g.Edges))
 	visit := func(d [32]byte) {
-		if _, ok := seen[d]; !ok {
+		if _, ok := seen[d]; !ok && !withheld[d] {
 			seen[d] = struct{}{}
 			queue = append(queue, d)
 		}
@@ -254,8 +261,12 @@ func reachOf(g rows.Graph, exposed func(tag string) bool) *reach {
 }
 
 // reachVariant is the rendition variant of the reach of the repository a request is made for; the addressed repository is part of it,
-// because a member of a virtual repository is decided with the virtual repository's rules.
-const reachVariant = "oci-exposure-reach/"
+// because a member of a virtual repository is decided with the virtual repository's rules, and so is whether Quader's receipts are reached
+// (receiptsVariant): a rule on the member changes that and not the fingerprint of the virtual repository's rules.
+const (
+	reachVariant    = "oci-exposure-reach/"
+	receiptsVariant = "receipts/"
+)
 
 // endpointView is what is asked for the exposure of a repository's digests: the host the graph is read through and the question, which
 // a request of the protocol (viewOf) and the raw view of the files (Unexposed) build alike, so both share a name's kept set.
@@ -273,9 +284,23 @@ func viewOf(rq *formats.Request) endpointView {
 	}}
 }
 
+// holderTeller is the part of the exposure view (authz.ExposureView) that says whether a rule of the endpoint is on the repository read.
+type holderTeller interface{ TellsHolder() bool }
+
+// tellsHolder reports whether the endpoint tells a reader of q.Addressed that q.Repo stores the image: where q.Repo is what the client
+// named, on an endpoint without rules, and where a rule of the endpoint is on q.Repo. Quader's receipt, whose signed statement names the
+// repository, is served only there (R-EP-018, signatures.md R-SIG-054). A view that does not say it tells none.
+func tellsHolder(q formats.ExposureQuery) bool {
+	if q.View == nil || q.Addressed == q.Repo.Name {
+		return true
+	}
+	v, ok := q.View.(holderTeller)
+	return ok && v.TellsHolder()
+}
+
 // reach returns what the endpoint exposes of an image name in the repository: nil when the endpoint does not restrict. The set is kept in
 // the rendition cache under the name's revision and the endpoint's exposure fingerprint, so a push, a removal or a rule change computes it
-// again.
+// again. Quader's receipts are in it where the endpoint tells who holds the image (tellsHolder).
 func (v endpointView) reach(ctx context.Context, name string) (*reach, error) {
 	if v.q.View == nil {
 		return nil, nil
@@ -287,8 +312,12 @@ func (v endpointView) reach(ctx context.Context, name string) (*reach, error) {
 	if err != nil {
 		return nil, err
 	}
+	receipts, variant := tellsHolder(v.q), reachVariant
+	if receipts {
+		variant += receiptsVariant
+	}
 	key := formats.RenditionKey{
-		Repo: v.q.Repo, Package: name, RevSeq: revs[v.q.Repo.ID], Variant: reachVariant + v.q.Addressed.String(),
+		Repo: v.q.Repo, Package: name, RevSeq: revs[v.q.Repo.ID], Variant: variant + v.q.Addressed.String(),
 		Endpoint: v.q.Endpoint, Exposure: v.q.Fingerprint,
 	}
 	if b, ok := v.h.Renditions().Get(key); ok {
@@ -304,7 +333,7 @@ func (v endpointView) reach(ctx context.Context, name string) (*reach, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := reachOf(g, func(tag string) bool { return v.q.View.Version(name, tag) })
+	r := reachOf(g, receipts, func(tag string) bool { return v.q.View.Version(name, tag) })
 	v.h.Renditions().Put(key, r.encode())
 	return r, nil
 }

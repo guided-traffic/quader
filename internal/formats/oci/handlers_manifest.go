@@ -221,6 +221,9 @@ type pushed struct {
 	chart []byte
 	// cache is what the reader read of a build cache's config before the commit (Q-OCI-5740).
 	cache manifest.CacheConfig
+	// receipt says that the manifest is Quader's own attestation of an image, whose lost row is written again (RecordStored); a push
+	// leaves it false (rows.Manifest.Receipt).
+	receipt bool
 }
 
 // tagCommit is the payload of the tag item, the lead of a push by tag; manifestCommit the payload of the manifest item, the companion

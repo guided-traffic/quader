@@ -2109,6 +2109,7 @@ type OciManifest struct {
 	ChartLayer        []byte
 	ChartFiles        json.RawMessage
 	CacheConfigUnread []byte
+	Receipt           bool
 }
 
 type OciReference struct {

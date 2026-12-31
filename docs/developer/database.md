@@ -2613,3 +2613,11 @@ confirmation of a remote ([Q-REPO-121420](../spec/repositories-and-proxy.md#q-re
 written with the repository's write, replaced by the next one and gone with the repository; `upstream_repository_purge` names it.
 `confirmed_by` has no foreign key: a deleted account takes its name along, the version and the time stay. Exported as data: a restore
 brings back the confirmation of the backup's state. Expand phase only, nothing is filled.
+
+## The mark of Quader's own referrer (00409)
+
+[00409_oci_manifest_receipt](../../internal/meta/postgres/migrations/00409_oci_manifest_receipt.sql) adds `oci_manifests.receipt`: the
+manifest is Quader's attestation of an image ([signatures.md](../spec/signatures.md) R-SIG-054). `OCIPutManifest` sets it in the transaction
+that stores the manifest and never takes it back, `OCICopyManifests` carries it, and `OCIExposureManifests` reads it for the reach of an
+endpoint with exposure rules ([oci.md](oci.md#exposure-rules-r-oci-057)). A manifest a client pushed has `false`. Expand phase only, nothing
+is filled: a referrer stored before the step has `false`.

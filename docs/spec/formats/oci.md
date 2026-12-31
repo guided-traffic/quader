@@ -2676,7 +2676,9 @@ Status: **Built** (OC-6, 2026-12-13): [exposure.go](../../../internal/formats/oc
   a rendition (`endpointView.reach`); each of the three reads stops at 100,000 rows (H-3341). A target a stored manifest names counts whether it is
   stored or not, so a remote fetches a reached layer. A remote's referrer counts once it is stored: until a client's pull or the background
   signature fetch (R-SIG-026) stores it, a pull of it by digest answers as for what does not exist and the referrers list leaves it out,
-  which exposes less and never more.
+  which exposes less and never more. A referrer Quader wrote into a member is reached through a virtual repository only where a rule of the
+  endpoint is on the member (R-SIG-054, [Q-EP-53990](../endpoints.md#q-ep-53990--quaders-receipt-of-a-members-file-is-served-through-a-virtual-repository-where-a-rule-is-on-the-member)).
+  The commit of Quader's referrer raises the name's revision, so what an endpoint exposes of the name is computed again.
 - **Filtered**: the tags list, the referrers list (a subject that is not exposed lists none), the catalog (names a rule admits,
   [Q-OCI-332](#q-oci-332--the-catalog-names-the-names-a-rule-admits)) and the package screens (their read scope decides each tag as a
   version). A virtual repository filters each member's part with its own rules.

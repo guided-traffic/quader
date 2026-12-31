@@ -152,6 +152,9 @@ type HostOptions struct {
 	// decided with the decision point's own code (authz.RepositoryExposure, R-EP-013, Q-ARCH-1359): a target the server hides on the
 	// endpoint, the Host hides. A rule exposes only while Enabled, and none exposes nothing.
 	ExposureRules []authz.ExposureRuleInput
+	// RuledMembers are the Members an enabled exposure rule of the endpoint is on as well, which decides what of a member names it
+	// (authz.ExposureView.TellsHolder); nil is none.
+	RuledMembers []qname.Repo
 	// members are the Hosts of a virtual repository's Members where each holds its items, rows and upstream itself (check 21).
 	members []*Host
 }
@@ -691,7 +694,7 @@ func (h *Host) SetEndpoint(e formats.EndpointFacts, rules ...authz.ExposureRuleI
 		if !m.TakesPart() {
 			continue
 		}
-		member := authz.ExposedRepository{Name: m.Name, Class: m.Class, Format: m.Format}
+		member := authz.ExposedRepository{Name: m.Name, Class: m.Class, Format: m.Format, Ruled: slices.Contains(h.opts.RuledMembers, m.Name)}
 		if rs, ok := m.Remote(); ok {
 			member.UpstreamURL = rs.URL
 		}

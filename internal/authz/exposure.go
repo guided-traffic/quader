@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -496,6 +497,14 @@ func (e *ExposureCeiling) Endpoints() []string {
 	return out
 }
 
+// ruleOn reports whether an enabled rule of the endpoint is on the repository, whatever it admits: the endpoint then shows the repository
+// by its name. False for a repository the index does not know and for one of a format that is not exposable.
+func (e *ExposureCeiling) ruleOn(x *Index, endpoint string, r *repoInfo) bool {
+	ee := x.exposure[endpoint]
+	return r != nil && ee != nil && e.exposure(r.Format).Exposable &&
+		slices.ContainsFunc(ee.byRepo[r.ID], func(rule *compiledRule) bool { return rule.enabled })
+}
+
 // Admits implements [Ceiling].
 func (e *ExposureCeiling) Admits(x *Index, endpoint string, c Coordinate, a Action) CeilingVerdict {
 	if endpoint == "" || e.Mode(endpoint) == ExposureModeAll {
@@ -562,6 +571,10 @@ type ExposureView struct {
 	// member of it (ForMember), and find the repository of a name, nil for one the view does not know.
 	repo, names *repoInfo
 	find        func(qname.Repo) *repoInfo
+	// holder is the repository whose content the view is asked about, repo or the member of ForMember, and ruleOn whether an enabled rule
+	// of the endpoint is on a repository; nil answers no.
+	holder *repoInfo
+	ruleOn func(*repoInfo) bool
 }
 
 // ForMember is the view of the same rules in the names of a member of the repository, which the documents of the member are filtered with
@@ -577,8 +590,15 @@ func (v *ExposureView) ForMember(member qname.Repo) *ExposureView {
 		return &ExposureView{}
 	}
 	m := *v
-	m.names = v.repo.namesIn(r)
+	m.names, m.holder = v.repo.namesIn(r), r
 	return &m
+}
+
+// TellsHolder reports whether an enabled rule of the endpoint is on the repository whose content the view is asked about, the addressed
+// one or the member of ForMember: only there does a document Quader signed, which names that repository, answer a read through another one
+// (R-EP-018, signatures.md R-SIG-054). The zero view tells none.
+func (v *ExposureView) TellsHolder() bool {
+	return v != nil && v.holder != nil && v.ruleOn != nil && v.ruleOn(v.holder)
 }
 
 // item is the item of a package of the view, on its document's path and with its other spelling.
@@ -612,12 +632,12 @@ func (e *ExposureCeiling) View(x *Index, endpoint string, repoKey qname.Repo) *E
 	if ee := x.exposure[endpoint]; ee != nil {
 		rules = ee.byRepo[r.ID]
 	}
-	return viewOf(e.reg, rules, r, x.repo)
+	return viewOf(e.reg, rules, r, x.repo, func(m *repoInfo) bool { return e.ruleOn(x, endpoint, m) })
 }
 
-// viewOf is the view the rules of the addressed repository r give it: none for a format that is not exposable. find knows its members.
-// [ExposureCeiling.View] and [RepositoryExposure.View] build it.
-func viewOf(reg *catalog.Registry, rules []*compiledRule, r *repoInfo, find func(qname.Repo) *repoInfo) *ExposureView {
+// viewOf is the view the rules of the addressed repository r give it: none for a format that is not exposable. find knows its members,
+// and ruleOn says whether a rule of the endpoint is on one of them. [ExposureCeiling.View] and [RepositoryExposure.View] build it.
+func viewOf(reg *catalog.Registry, rules []*compiledRule, r *repoInfo, find func(qname.Repo) *repoInfo, ruleOn func(*repoInfo) bool) *ExposureView {
 	en, _ := reg.Lookup(r.Format)
 	f := en.Exposure
 	if !f.Exposable {
@@ -625,7 +645,7 @@ func viewOf(reg *catalog.Registry, rules []*compiledRule, r *repoInfo, find func
 	}
 	format := r.Format
 	return &ExposureView{
-		rules: rules, v: f.Versioning, repo: r, names: r, find: find,
+		rules: rules, v: f.Versioning, repo: r, names: r, find: find, holder: r, ruleOn: ruleOn,
 		doc: func(name string) string { return documentPathIn(reg, format, name) },
 	}
 }

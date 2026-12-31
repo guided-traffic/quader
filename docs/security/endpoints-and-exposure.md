@@ -150,9 +150,10 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
   caller addressed and no other; the replica's log holds at level `info` the sentence that was replaced, which names the member
   where the member's own sentence did. The management API names the addressed repository too, except in the operations on a
   repository's configuration, for its readers. The endpoint's mode travels with the subject of a request, so the files service, the
-  resolution and a format word a member's answer as the addressed repository's whoever calls them. The API does not serve Quader's
-  attestation of a member's file there through the virtual repository (R-SIG-054); the referrers of an OCI virtual repository still list
-  it ([H-5271](#h-5271--the-referrers-of-an-image-a-member-holds-list-quaders-attestation-which-names-the-member)). One test asks every
+  resolution and a format word a member's answer as the addressed repository's whoever calls them. Quader's attestation
+  names the repository that holds the file in what it signs, so it is served there through a virtual repository only where a rule of the
+  endpoint is on that member, by the API, among an image's referrers and by digest alike (R-SIG-054,
+  [H-5273](#h-5273--a-receipt-read-through-a-virtual-repository-tells-which-shown-member-holds-the-file)). One test asks every
   read operation of the API that takes a repository, through an endpoint with rules and through one without
   (`TestR_EP_018_NoReadOfTheAPINamesAVirtualRepositorysMember`, [H-5269](#h-5269--an-operation-that-names-a-member-in-a-state-no-test-builds-is-not-found)).
   Where an answer must tell members apart, on any endpoint, it carries a tag of the member's row ID
@@ -368,14 +369,10 @@ The number stands beside the repository's name only in an audit event's `resourc
 roles of the instance read. What makes it real: a reader for whom the number of repositories of the installation, or that two virtual
 repositories share a member, is confidential; or one who holds a tag and an audit export.
 
-### H-5271 · The referrers of an image a member holds list Quader's attestation, which names the member
+### H-5273 · A receipt read through a virtual repository tells which shown member holds the file
 
-Stage: the referrers of an OCI virtual repository on an endpoint with exposure rules (R-OCI-027, R-SIG-054).
+Stage: Quader's attestation read through a virtual repository on an endpoint with exposure rules (R-SIG-054, R-OCI-057).
 
-Live where such an endpoint serves `packages`, a rule exposes the virtual repository and the image, a local member without a rule of its
-own holds the image, and Quader attests. The attestation is listed among the image's referrers as on any endpoint, and its signed
-statement names the repository that holds the image. Subject: the project, the key, the format and the class of that member; no upstream,
-since Quader writes a referrer into a local repository alone
-([H-1215](artifact-signatures.md#h-1215--a-remotes-and-a-virtuals-images-carry-quaders-attestation-only-through-the-api)), and no content
-the reader may not read. What would close it: the referrer listed there only where a rule exposes the member itself, as the API serves it.
-What makes it real: a deployment whose consumers must not know a virtual repository's members, and an image with Quader's attestation.
+Dormant until a rule of the endpoint is on a virtual repository and on one of its members. Subject: that the member holds the file, and for
+a remote the upstream its receipt names, also where the member's own rule does not expose the file; no content. Among an image's referrers
+only a local member's. What makes it real: a member shown for other content than the virtual repository serves.

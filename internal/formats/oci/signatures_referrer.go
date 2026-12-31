@@ -21,7 +21,8 @@ import (
 // .att stands for the digest, because cosign 3.1.4 reads those older tags only when it finds no bundle among the referrers. A remote's and
 // a virtual's images get their attestation through the API (Q-SIG-183). The job signing commits the files through the item store as its
 // own system write; the manifest's commit carries attestationCommit, which OnCommit admits like a push of the manifest by digest without
-// a claim of the name, a version or a revision: a referrer is in no list and no count (R-SIG-024).
+// a claim of the name or a version: a referrer is in no list and no count (R-SIG-024). The row is marked as Quader's (rows.Manifest.Receipt),
+// because the statement names the repository that holds the image: the exposure of an endpoint reads the mark (reachOf, R-OCI-057).
 
 // The media types of the referrer (R-SIG-054).
 const (
@@ -35,6 +36,10 @@ const emptyConfigJSON = "{}"
 
 // emptyConfigDigest is the digest of emptyConfigJSON: the one blob a config of mediaTypeEmpty is (Q-OCI-5740).
 const emptyConfigDigest = "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+
+// receiptPredicate is the predicate type of Quader's receipt (signatures.md R-SIG-051, statement.PredicateType), by which a referrer's bytes
+// say that Quader wrote it.
+const receiptPredicate = "https://github.com/guided-traffic/quader/blob/main/docs/spec/signatures.md#receipt-attestation-v1"
 
 // attestationCommit is the payload of the manifest of an attestation's referrer: the parsed manifest and its image name.
 type attestationCommit struct {
@@ -119,7 +124,9 @@ func (f *Format) ReferrerPaths(item formats.AttestationItem, manifestSum, bundle
 }
 
 // commitAttestationReferrer records the manifest of an attestation's referrer in the transaction that stores its item (R-SIG-054): the
-// references are held as for a push, and no name is claimed, no version made, no revision raised.
+// references are held as for a push, and no name is claimed and no version made. An image that a removal took since the job read it gets
+// none: the check stands behind the package row's lock, which a removal takes first (LockRemoval). The name's revision rises as for a push:
+// what an endpoint exposes of the name is kept under it (endpointView.reach).
 func (f *Format) commitAttestationReferrer(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *attestationCommit) error {
 	if c.Repo.Class != formats.Local || !strings.HasPrefix(c.Path.Path, p.name+"/"+dirManifests+"/") {
 		return errs.E(errs.Conflict, errs.CodeConflict, "An attestation's referrer is stored in a local repository under its image only.")
@@ -128,8 +135,32 @@ func (f *Format) commitAttestationReferrer(ctx context.Context, tx formats.Tx, c
 	if err != nil {
 		return err
 	}
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, p.name, p.name)
+	if err != nil {
+		return err
+	}
+	image := ManifestPath(p.name, p.m.Subject.Digest)
+	live, err := st.ExistingItems(ctx, tx, c.Repo.ID, []string{image})
+	if err != nil {
+		return err
+	}
+	if len(live) == 0 {
+		return errs.E(errs.NotFound, errs.CodeNotFound, "The image "+image+" is not stored any more; it gets no attestation.")
+	}
 	if err := checkReferences(ctx, st, tx, c.Repo.ID, p.name, p.m); err != nil {
 		return err
 	}
-	return st.PutManifest(ctx, tx, manifestInput(c.Repo.ID, p.name, p.m, nil, manifest.CacheConfigUnread))
+	in := manifestInput(c.Repo.ID, p.name, p.m, nil, manifest.CacheConfigUnread)
+	in.Receipt = true
+	if err := st.PutManifest(ctx, tx, in); err != nil {
+		return err
+	}
+	_, _, err = c.Packages.BumpRevision(ctx, pkg)
+	return err
+}
+
+// isReceipt reports by its content whether a manifest is a referrer Quader writes for its own attestation (AttestationReferrer): a
+// Sigstore bundle whose predicate is the receipt's.
+func isReceipt(m *manifest.Manifest) bool {
+	return m.Subject != nil && m.ArtifactType == mediaTypeBundle && m.Annotations["dev.sigstore.bundle.predicateType"] == receiptPredicate
 }

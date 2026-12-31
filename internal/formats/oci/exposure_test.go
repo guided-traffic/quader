@@ -113,7 +113,7 @@ func TestR_OCI_057_ReachOfAFixtureGraph(t *testing.T) {
 			{Tag: tagOf(hidden, ".sig"), Digest: hiddenSig},
 		},
 	}
-	r := reachOf(g, func(tag string) bool { return tag == "1.0" })
+	r := reachOf(g, true, func(tag string) bool { return tag == "1.0" })
 	for name, x := range map[string][32]byte{
 		"index": index, "amd64": amd, "arm64": arm, "a config": cfgA, "b config": cfgB, "the layer": layer, "the referrer": ref,
 		"the signature": sig, "the signature's layer": sigLayer,
@@ -135,7 +135,7 @@ func TestR_OCI_057_ReachOfAFixtureGraph(t *testing.T) {
 		t.Fatalf("the rendition does not round-trip")
 	}
 	g.Cut = true
-	if cut, _ := decodeReach(reachOf(g, func(string) bool { return false }).encode()); cut == nil || !cut.cut || len(cut.digests) != 0 {
+	if cut, _ := decodeReach(reachOf(g, true, func(string) bool { return false }).encode()); cut == nil || !cut.cut || len(cut.digests) != 0 {
 		t.Fatalf("a cut graph with nothing exposed: %+v", cut)
 	}
 	if _, ok := decodeReach([]byte{0, 1}); ok {

@@ -11123,3 +11123,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/files` | `TestR_AUTHZ_029_ALookAtARepositoryRecordsNoRefusal`, `TestR_AUTHZ_029_ATrashRequestRecordsTheRefusalItGives` | under 0.01 s | rows in memory | none measurable |
 
 With 25 formats the same: the target's questions know no format.
+
+## 647. What Quader's receipt of a member's image adds (SRF-OCIREFMEMBER-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/oci` | `TestR_EP_018_AVirtualRepositoryServesNoReceiptOfAMemberWithoutARule`, `TestR_OCI_057_AReceiptWrittenAfterANamesFirstReadIsExposed`, `TestR_SIG_054_AReceiptWhoseRowIsWrittenAgainKeepsItsMark`, `TestR_SIG_054_NoReceiptIsStoredForAnImageThatIsGone`, `TestR_OCI_057_TheReachLeavesAReceiptOut` | 0.02 s | an image of a few hundred bytes in memory | none measurable |
+| Unit, `internal/authz` | `TestR_EP_018_AHolderIsToldOnlyWhereARuleIsOnIt` | under 1 ms | literals | none measurable |
+| Unit, `internal/api/v1` | `TestR_EP_018_AMembersReceiptIsServedWhereARuleIsOnTheMember` | 0.04 s | literals | none measurable |
+| Integration, `signing` and `files` | the mark asked in `TestR_SIG_054_AnImagesAttestationIsAReferrerUntilAnOlderSignatureTagArrives` and in the copy of an image | two queries | none of its own | none measurable |
+
+With 25 formats the same: only OCI stores Quader's attestation beside the file.

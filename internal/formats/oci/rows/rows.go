@@ -55,6 +55,9 @@ type Manifest struct {
 	// Attachment says the format recognised the manifest by its content as a carrier of signatures, attestations or SBOMs and not as a
 	// runnable image (signatures.md R-SIG-063, Q-SIG-82): the signature gate passes it.
 	Attachment bool
+	// Receipt says that Quader wrote the manifest, its own attestation of the subject (signatures.md R-SIG-054), whose signed statement
+	// names the repository that holds the image. The commit of the attestation sets it; a client's push never does.
+	Receipt bool
 	// Image says the format recognised the manifest by its content as a container image a runtime may run (vulnerability-scanning.md
 	// R-VULN-033): the image scanning scans it, and nothing else.
 	Image     bool
@@ -168,10 +171,11 @@ type Graph struct {
 	Cut  bool
 }
 
-// GraphManifest is a manifest of a Graph.
+// GraphManifest is a manifest of a Graph. Receipt marks Quader's own attestation of the subject (Manifest.Receipt).
 type GraphManifest struct {
 	Digest  [32]byte
 	Subject *[32]byte
+	Receipt bool
 }
 
 // GraphEdge is a reference of a Graph: From names To, of kind KindManifest or KindBlob.

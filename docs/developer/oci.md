@@ -1047,6 +1047,7 @@ decided by reach:
 | Manifest by digest, blob, referrer | `hiddenDigest`: in the reach of the name? |
 | Attachment tag (`sha256-<hex>`, `.sig`, `.att`, `.sbom`) | `Classify` gives no version; `hiddenTag`: its subject reached? |
 | Tags list, referrers list | `exposedMask` after `PathsAllowed`; a hidden subject lists no referrer |
+| Quader's own referrer (`GraphManifest.Receipt`) and its bundle | `reachOf` leaves it out where `tellsHolder` says no: a member read through another repository without a rule of the endpoint on it |
 | Catalog | the core's catalog, names a rule admits (Q-OCI-332) |
 | Stored files (`/files/`, items operations) | `Unexposed`: the layout's digest or attachment tag in the reach; `_taglist` never (Q-EP-119) |
 
@@ -1061,7 +1062,10 @@ flowchart LR
 
 `reachOf` walks from the tags the view admits along the references (children, configs, layers), the referrers by subject and the
 attachment tags by subject; the result is a sorted list of digests with a flag for a cut read. A member of a virtual repository is asked
-with the virtual repository's rules (the variant names the addressed repository). The bound and its measurement are H-3341; a remote's
+with the virtual repository's rules (the variant names the addressed repository, and `receipts` where Quader's own referrers are in the
+reach: a rule on the member does not move the virtual repository's fingerprint). The mark is set by `commitAttestationReferrer`, which
+raises the name's revision too and refuses an image that is gone, and in a local repository by `RecordStored`, which knows Quader's
+referrer by its predicate (`isReceipt`). The bound and its measurement are H-3341; a remote's
 referrer counts once it is stored (R-OCI-057). Tests: `TestR_OCI_057_*` (unit), kit checks 29 and 35, `TestProtocol/R-OCI-057_…`
 (integration, a rule on the local repository and one on the virtual over it,
 [exposure_test.go](../../test/integration/oci/exposure_test.go), the endpoint `customers` of `proto_env_test.go`).

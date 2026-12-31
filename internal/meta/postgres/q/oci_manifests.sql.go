@@ -221,10 +221,10 @@ func (q *Queries) OCIConfigWaiting(ctx context.Context, arg OCIConfigWaitingPara
 
 const oCICopyManifests = `-- name: OCICopyManifests :execrows
 INSERT INTO oci_manifests (repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut,
-                           attachment, image, cache_config_unread, config_digest, blobs, config_facts, chart_layer, chart_files)
+                           attachment, receipt, image, cache_config_unread, config_digest, blobs, config_facts, chart_layer, chart_files)
 SELECT $1::bigint, $2::text, m.digest, m.media_type, m.artifact_type, m.subject, m.size, m.content_size,
-       m.annotations, m.annotations_cut, m.attachment, m.image, m.cache_config_unread, m.config_digest, m.blobs, m.config_facts, m.chart_layer,
-       m.chart_files
+       m.annotations, m.annotations_cut, m.attachment, m.receipt, m.image, m.cache_config_unread, m.config_digest, m.blobs, m.config_facts,
+       m.chart_layer, m.chart_files
   FROM oci_manifests m
  WHERE m.repo_id = $3::bigint AND m.name = $4::text AND m.digest = ANY($5::bytea[])
 ON CONFLICT (repo_id, name, digest) DO NOTHING
@@ -762,32 +762,34 @@ func (q *Queries) OCIPutConfigFacts(ctx context.Context, arg OCIPutConfigFactsPa
 const oCIPutManifest = `-- name: OCIPutManifest :exec
 
 INSERT INTO oci_manifests (repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut,
-                           attachment, image, cache_config_unread, config_digest, blobs, config_facts, chart_layer, chart_files)
+                           attachment, receipt, image, cache_config_unread, config_digest, blobs, config_facts, chart_layer, chart_files)
 VALUES (
   $1::bigint, $2::text, $3::bytea, $4::text,
   NULLIF($5::text, ''), $6::bytea, $7::bigint, $8::bigint,
-  $9::jsonb, $10::boolean, $11::boolean, $12::boolean,
-  $13::bytea, $14::bytea, $15::jsonb,
-  COALESCE($16::jsonb,
+  $9::jsonb, $10::boolean, $11::boolean, $12::boolean, $13::boolean,
+  $14::bytea, $15::bytea, $16::jsonb,
+  COALESCE($17::jsonb,
            (SELECT s.config_facts FROM oci_manifests s
              WHERE s.repo_id = $1::bigint AND s.name = $2::text
-               AND s.config_digest = $14::bytea AND s.config_facts IS NOT NULL
+               AND s.config_digest = $15::bytea AND s.config_facts IS NOT NULL
              LIMIT 1)),
-  $17::bytea,
-  COALESCE($18::jsonb,
+  $18::bytea,
+  COALESCE($19::jsonb,
            (SELECT s.chart_files FROM oci_manifests s
              WHERE s.repo_id = $1::bigint AND s.name = $2::text
-               AND s.chart_layer = $17::bytea AND s.chart_files IS NOT NULL
+               AND s.chart_layer = $18::bytea AND s.chart_files IS NOT NULL
              LIMIT 1))
 )
 ON CONFLICT (repo_id, name, digest) DO UPDATE
    SET config_facts = COALESCE(oci_manifests.config_facts, EXCLUDED.config_facts),
        chart_files = COALESCE(oci_manifests.chart_files, EXCLUDED.chart_files),
+       receipt = oci_manifests.receipt OR EXCLUDED.receipt,
        image = CASE WHEN oci_manifests.cache_config_unread IS NULL THEN oci_manifests.image ELSE EXCLUDED.image END,
        cache_config_unread = CASE WHEN oci_manifests.cache_config_unread IS NULL THEN NULL ELSE EXCLUDED.cache_config_unread END
  WHERE (oci_manifests.config_facts IS NULL AND EXCLUDED.config_facts IS NOT NULL)
     OR (oci_manifests.chart_files IS NULL AND EXCLUDED.chart_files IS NOT NULL)
     OR (oci_manifests.cache_config_unread IS NOT NULL AND EXCLUDED.cache_config_unread IS NULL)
+    OR (EXCLUDED.receipt AND NOT oci_manifests.receipt)
 `
 
 type OCIPutManifestParams struct {
@@ -802,6 +804,7 @@ type OCIPutManifestParams struct {
 	Annotations       json.RawMessage
 	AnnotationsCut    bool
 	Attachment        bool
+	Receipt           bool
 	Image             bool
 	CacheConfigUnread []byte
 	ConfigDigest      []byte
@@ -819,7 +822,7 @@ type OCIPutManifestParams struct {
 // configuration that another manifest of the name names was read already when that one's was: its facts are a function of the config's
 // bytes, so they are taken over. A Helm chart's README and values (chart_files, Q-OCI-348) are kept and taken over the same way, by the
 // digest of its content layer. A row that waits for a build cache's config (cache_config_unread, Q-OCI-5740) takes what a later push read
-// of it.
+// of it. The mark of Quader's own attestation (receipt, signatures.md R-SIG-054) is set and never taken back.
 func (q *Queries) OCIPutManifest(ctx context.Context, arg OCIPutManifestParams) error {
 	_, err := q.db.Exec(ctx, oCIPutManifest,
 		arg.RepoID,
@@ -833,6 +836,7 @@ func (q *Queries) OCIPutManifest(ctx context.Context, arg OCIPutManifestParams) 
 		arg.Annotations,
 		arg.AnnotationsCut,
 		arg.Attachment,
+		arg.Receipt,
 		arg.Image,
 		arg.CacheConfigUnread,
 		arg.ConfigDigest,

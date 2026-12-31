@@ -125,7 +125,7 @@ What a container client, a token and the storage see of an OCI repository ([name
 | `system_state` keys | `release_check` (`{"enabled": false}`, the administrator's switch; absent: on), `release_check_result` (`{"checkedAt", "by", "reason", "status", "version", "releasedAt"}`, the last outcome of the task `release-check`, R-OPS-1080); the outbound purpose is `release_check`, the log's `component` `release-check` | yes (`internal/sysstate/releasecheck.go`) |
 | `system_state` key | `upstream_contact` (`{"address": "ops@example.com"}`, the contact address for the registries that ask for one, R-REPO-11280; absent or empty: none) | yes (`internal/sysstate/upstream_contact.go`) |
 | `system_state` key | `oci_untagged_manifest_retention` (`{"days": n}`, the administrator's retention of untagged manifests; absent: 90) | yes |
-| Columns | `oci_manifests.unreachable_since` (the sweep's mark of a manifest no tag reaches, migration 00206) | yes |
+| Columns | `oci_manifests.unreachable_since` (the sweep's mark of a manifest no tag reaches, migration 00206), `oci_manifests.receipt` (Quader's own attestation of an image, migration 00409) | yes |
 
 ## OCI remote cache and mirror paths
 

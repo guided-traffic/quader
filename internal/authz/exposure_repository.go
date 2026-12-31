@@ -12,13 +12,15 @@ import (
 
 // ExposedRepository is the repository a [RepositoryExposure] decides on: the addressed repository of an endpoint's requests. UpstreamURL
 // is a remote's remote.url, which binds the format's spellings of a name as the grant index binds them; Members are the effective members
-// of a virtual repository that take part, in member order, whose own Members are not read.
+// of a virtual repository that take part, in member order, whose own Members are not read. Ruled says of a member that an enabled rule of the
+// endpoint is on it too, which decides what of it names it ([ExposureView.TellsHolder]); the addressed repository's own rules say it.
 type ExposedRepository struct {
 	Name        qname.Repo
 	Class       repository.Class
 	Format      string
 	UpstreamURL string
 	Members     []ExposedRepository
+	Ruled       bool
 }
 
 // info is the repository as the grant index knows it, as far as a rule reads it.
@@ -36,6 +38,7 @@ type RepositoryExposure struct {
 	rules   []*compiledRule
 	repo    *repoInfo
 	members map[qname.Repo]*repoInfo
+	ruled   map[*repoInfo]bool
 	reg     *catalog.Registry
 }
 
@@ -45,10 +48,10 @@ type RepositoryExposure struct {
 func NewRepositoryExposure(reg *catalog.Registry, repo ExposedRepository, rules []ExposureRuleInput) (*RepositoryExposure, error) {
 	reg = catalog.Or(reg)
 	svc := pureExposureService(reg)
-	x := &RepositoryExposure{reg: reg, repo: repo.info(reg), members: map[qname.Repo]*repoInfo{}}
+	x := &RepositoryExposure{reg: reg, repo: repo.info(reg), members: map[qname.Repo]*repoInfo{}, ruled: map[*repoInfo]bool{}}
 	for _, m := range repo.Members {
 		info := m.info(reg)
-		x.members[m.Name] = info
+		x.members[m.Name], x.ruled[info] = info, m.Ruled
 		x.repo.via.add(repo.Format, info)
 	}
 	names := map[string]bool{}
@@ -74,6 +77,7 @@ func NewRepositoryExposure(reg *catalog.Registry, repo ExposedRepository, rules 
 			return nil, fmt.Errorf("the exposure rule %q: %w", in.Name, err)
 		}
 		x.rules = append(x.rules, cr)
+		x.ruled[x.repo] = x.ruled[x.repo] || cr.enabled
 	}
 	sort.Slice(x.rules, func(i, j int) bool { return x.rules[i].name < x.rules[j].name }) // the order of the index (buildExposure)
 	return x, nil
@@ -94,7 +98,9 @@ func (x *RepositoryExposure) Admits(c Coordinate, a Action) CeilingVerdict {
 }
 
 // View is the view a format filters its documents with on the endpoint, as [ExposureCeiling.View] builds it.
-func (x *RepositoryExposure) View() *ExposureView { return viewOf(x.reg, x.rules, x.repo, x.find) }
+func (x *RepositoryExposure) View() *ExposureView {
+	return viewOf(x.reg, x.rules, x.repo, x.find, func(r *repoInfo) bool { return x.ruled[r] })
+}
 
 // DocumentPath is the path of a package's document in the repository's format, on which the decision point decides a question about
 // the package as a whole (Q-AUTHZ-250); "" for a format without package documents.

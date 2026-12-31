@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -66,13 +67,23 @@ func onEndpoint(t *testing.T, rules bool, ask http.HandlerFunc) *httptest.Respon
 	return nil
 }
 
-// memberSource is the decision point's snapshot of sigRepos with the virtual repository's members.
-type memberSource struct{ addressSource }
+// memberSource is the decision point's snapshot of sigRepos with the virtual repository's members, and on the endpoint partners an enabled
+// exposure rule for everything of each repository of ruled.
+type memberSource struct {
+	addressSource
+	ruled []int64
+}
 
 func (m memberSource) Snapshot(ctx context.Context) (*authz.Snapshot, error) {
 	s, err := m.addressSource.Snapshot(ctx)
 	if err == nil {
 		s.VirtualMembers = []q.AuthzBuildVirtualMembersRow{{VirtualID: 3, MemberProject: "web", MemberKey: "npm-local"}, {VirtualID: 3, MemberProject: "web", MemberKey: "npmjs"}}
+	}
+	for _, id := range m.ruled {
+		s.Exposure = append(s.Exposure, q.EndpointsExposureBuildRow{
+			ID: fmt.Sprintf("rule-%d", id), Endpoint: "partners", Name: fmt.Sprintf("rule-%d", id), RepoID: id, Enabled: true, Revision: 1,
+			Packages: `{"include":["**"]}`, Paths: `{}`, Versions: `{}`, DistTags: `{}`, Prereleases: true,
+		})
 	}
 	return s, err
 }
@@ -96,15 +107,20 @@ func (memberItems) Attestation(_ context.Context, repo int64, path string) ([]by
 	return []byte(`{"names":"web/npm-local"}`), repo == 1 && path == memberFile, nil
 }
 
-// memberServer is a server over sigRepos with the real decision point.
-func memberServer(t *testing.T, st SignatureStore) *Server {
+// memberServer is a server over sigRepos with the real decision point, which knows the exposure rules of the endpoint partners when a
+// repository has one (ruled).
+func memberServer(t *testing.T, st SignatureStore, ruled ...int64) *Server {
 	t.Helper()
 	repos := sigRepos()
 	local := repos.repos["npm-local"]
 	local.Lifecycle = repository.Active // only an active member answers a read
 	repos.repos["npm-all"] = repository.Assemble(repos.repos["npm-all"], []repository.Repository{local, repos.repos["npmjs"]}, nil, 0)
+	var ceiling authz.Ceiling
+	if len(ruled) > 0 {
+		ceiling = authz.NewExposureCeiling(map[string]string{"default": authz.ExposureModeAll, "partners": authz.ExposureModeRules}, catalog.Default())
+	}
 	e, err := authz.New(authz.Options{
-		Source: memberSource{addressSource{repos}}, Changes: noChanges{}, Formats: catalog.Default(), Recorder: &captureRecorder{},
+		Source: memberSource{addressSource{repos}, ruled}, Ceiling: ceiling, Changes: noChanges{}, Formats: catalog.Default(), Recorder: &captureRecorder{},
 		Config: config.Authz{Cache: config.AuthzCache{MaxStaleness: 10 * time.Second}},
 	})
 	if err == nil {
@@ -194,6 +210,63 @@ func TestR_EP_018_AVersionsSignaturesNameNoMember(t *testing.T) {
 			if named == rules || (len(front.Members) == 0) != rules || len(front.Signatures) != 3 || len(front.Attestations) != map[bool]int{false: 2, true: 1}[rules] {
 				t.Errorf("rules %v: the virtual repository's entry %s", rules, b)
 			}
+		})
+	}
+}
+
+// TestR_EP_018_AMembersReceiptIsServedWhereARuleIsOnTheMember: on an endpoint with rules Quader's receipt of a member's file is served
+// through the virtual repository, by its own operation and in the reports of the file and of the version, where a rule of the endpoint is on
+// the member that holds the file, and a member without one keeps its own to itself; the reports name the virtual repository all the same.
+// Whether a receipt is still queued is said of the same members. Unit, milliseconds, no payload.
+func TestR_EP_018_AMembersReceiptIsServedWhereARuleIsOnTheMember(t *testing.T) {
+	const front, holder = 3, 1
+	for _, c := range []struct {
+		name  string
+		ruled []int64
+		told  bool
+	}{{"the virtual repository alone", []int64{front}, false}, {"the holder too", []int64{front, holder}, true}} {
+		st, in, tgz := sigFixture()
+		for id, repo := range map[int64]int64{5: holder, 6: 2} {
+			receipt := sigViewFor(id, tgz, signatures.RoleAttestation, signatures.StateValid, nil, repo)
+			receipt.IssuedBy = &signatures.IssuedBy{Identity: 3}
+			st.views = append(st.views, receipt)
+		}
+		st.receiptPending = map[int64]bool{71: true}
+		s := memberServer(t, st, c.ruled...)
+		w := onEndpoint(t, true, func(w http.ResponseWriter, r *http.Request) {
+			s.GetAttestation(w, r, "web", "npm-all", gen.GetAttestationParams{Path: memberFile})
+		})
+		if want := map[bool]int{false: http.StatusNotFound, true: http.StatusOK}[c.told]; w.Code != want {
+			t.Errorf("%s: the attestation: %d %s, want %d", c.name, w.Code, w.Body, want)
+		}
+		var file gen.SignatureFileReport
+		w = onEndpoint(t, true, func(w http.ResponseWriter, r *http.Request) {
+			s.GetFileSignatures(w, r, "web", "npm-all", gen.GetFileSignaturesParams{Path: memberFile})
+		})
+		if err := json.Unmarshal(w.Body.Bytes(), &file); err != nil || w.Code != http.StatusOK {
+			t.Fatalf("%s: the file's report: %d %s", c.name, w.Code, w.Body)
+		}
+		receipts := func(where, body string, got []gen.SignatureEntry, pending bool) {
+			t.Helper()
+			ids := map[int64]bool{}
+			for _, a := range got {
+				ids[a.Id] = true
+			}
+			if ids[5] != c.told || ids[6] || !ids[3] || pending != c.told || strings.Contains(body, "npm-local") || strings.Contains(body, "npmjs") {
+				t.Errorf("%s: %s: attestations %v, one queued: %v: %s", c.name, where, ids, pending, body)
+			}
+		}
+		receipts("the file's report", w.Body.String(), file.Attestations, file.ReceiptPending)
+		onEndpoint(t, true, func(_ http.ResponseWriter, r *http.Request) {
+			lookup := func(_ context.Context, repo qname.Repo, path string) (items.Item, bool, error) {
+				return items.Item{ID: 71, Repository: repo, Path: path, Digest: tgz, CreatedAt: sigT0()}, repo.Key == "npm-local", nil
+			}
+			out, err := s.versionSignatureReport(r.Context(), s.o.Signatures, in, &qname.Repo{Project: "web", Key: "npm-all"}, sigReads{item: lookup})
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, _ := json.Marshal(out)
+			receipts("the version's report", string(b), out.Repositories[0].Attestations, out.Repositories[0].ReceiptPending)
 		})
 	}
 }

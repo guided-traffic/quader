@@ -30,7 +30,7 @@ func (s *Store) ExposureGraph(ctx context.Context, repoID int64, name string, re
 			if !ok {
 				continue
 			}
-			gm := rows.GraphManifest{Digest: d}
+			gm := rows.GraphManifest{Digest: d, Receipt: m.Receipt}
 			if sub, ok := digestOf(m.Subject); ok {
 				gm.Subject = &sub
 			}

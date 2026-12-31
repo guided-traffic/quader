@@ -122,8 +122,8 @@ In mode `rules` they cap every read; they grant none.
 - **Hidden is missing:** unexposed content answers `404`, also at `/files/` and in the API, audited as `deny.exposure`.
   [Explain access](../administer/permissions.md#explain-access) calls it missing too; ask on an endpoint without rules.
 - **Read-only:** every write answers `403 endpoint_read_only`.
-- **A virtual repository's members stay unnamed**, except in the configuration and in an OCI image's referrers, by Quader's
-  attestation, which the API withholds. No `Cache-Status`; the log (`info`) names them.
+- **A virtual repository's members stay unnamed**, except in the configuration and the log (`info`). Quader's
+  attestation names the one that holds the file and needs a rule there too. No `Cache-Status`.
 - **Rules add up:** a rule names one repository and exposes what it admits; an exclude beats an include, a rule without patterns
   exposes everything. At most 1,000 per endpoint.
 - **Formats:** as below; any other serves nothing.

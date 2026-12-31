@@ -1,6 +1,6 @@
 # Signatures
 
-Read who signed an artifact, serve only verified ones, and set Quader's signing identity.
+See who signed an artifact, serve only verified ones, set Quader's signing identity.
 
 A signature says who signed an artifact, not that it is safe: the [malware scan](malware-scanning.md) and
 [vulnerability findings](vulnerabilities.md) check that.
@@ -38,9 +38,9 @@ The tab **Signatures** names the origin, to your company the uploader, and each 
 | RubyGems | The `.gem`'s X.509 signature (RubyGems 2.7 or later); `gem push --attestation`'s Sigstore attestation |
 | Terraform | A provider's `SHA256SUMS` signature, the publisher's and the registry's |
 | [VS Code extensions](../formats/vsx.md#signature-advisories-and-malware) | Open VSX's signature |
-| Alpine, CRAN, RPM | The package's own signature |
+| Alpine, CRAN, RPM | The package's signature |
 | Generic | A file beside the file (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`); the signed file carries the badge |
-| Conan | Nothing: its signing plugin checks on the client (**Scheme not supported**) |
+| Conan | Its signing plugin checks on the client (**Scheme not supported**) |
 | Every other format ([by format](../reference/formats.md#security-and-access)) | None |
 
 ## Repositories that serve only verified artifacts
@@ -69,11 +69,11 @@ request shows only to its deciders.
 
 ## Quader's receipt attestation
 
-With a signing identity, Quader signs a receipt of every artifact received: the bytes, when, the kind of account or
-well-known registry, and the verdicts of signatures, malware and vulnerabilities. It never says who made the content,
-follows the first verdicts, or an hour, and is renewed with the malware verdict.
+With a signing identity, Quader signs a receipt of every artifact: the bytes, when, the kind of account or well-known
+registry, and the signature, malware and vulnerability verdicts. It never says who made it, follows the first verdicts,
+or an hour, and is renewed with the malware verdict.
 
-**Set up client**'s step **Verify** shows the command; no internet needed:
+**Set up client › Verify** shows the offline command:
 
 ```shell
 # example: an image of the repository web/docker-local
@@ -87,7 +87,8 @@ cosign verify-attestation --trusted-root root.json \
   quader.example.com/web/docker-local/app@sha256:<digest>
 ```
 
-The receipt has no log entry or timestamp, hence the `--insecure-ignore-…` flags. Your `--policy` checks what it says.
+It has no log entry or timestamp, hence `--insecure-ignore-…`. Your `--policy` checks what it says. Under
+[exposure rules](../operate/endpoints.md#exposure-rules), a virtual repository shows it only if a rule names the local one too.
 
 ## Trust anchors
 
@@ -101,14 +102,14 @@ The receipt has no log entry or timestamp, hence the `--insecure-ignore-…` fla
 | Added by an administrator | Switch off and on, **Remove** |
 
 **Expires** is the next expiry of valid keys or certificates; expired ones stay for older signatures. With none valid, the
-anchor reads **expired** and verifies nothing signed since.
+anchor is **expired** and verifies nothing newer.
 
 **Add trust anchor** takes a kind, title and public material; badges follow within minutes.
 
 | Kind | For |
 |---|---|
-| **CA certificate** | Your CA of code-signing certificates (Notation, NuGet, cosign with your PKI), or a pinned signer; optionally by subject |
-| **OpenPGP key** | A release key that signs files, Debian indexes or Ansible collections |
+| **CA certificate** | Your code-signing CA (Notation, NuGet, cosign with your PKI), or a pinned signer; optionally by subject |
+| **OpenPGP key** | A release key for files, Debian indexes or Ansible collections |
 | **Public key** | An ECDSA, RSA or Ed25519 key: `cosign sign-blob --key`'s, a registry's npm key |
 | **Sigstore identity** | A CI job's keyless signature: the OIDC issuer, the identity or a pattern, the public or your own trust root, whose logs, if any, must prove the signature |
 
@@ -125,7 +126,7 @@ Quader signs local npm versions and the receipts with one key and your CA's code
 Set it in the Helm values (`signing.identity.existingSecret`, or `certManager`), or here:
 
 1. **Create signing key** with a common name and the installation's address; the key never leaves Quader.
-   **More options** offers P-384; only the default P-256 signs npm packages. Your CA's own key may be RSA.
+   **More options** offers P-384; only the default P-256 signs npm packages. Your CA's key may be RSA.
 2. **Copy** or **Download** the **Certificate request**; your CA issues a certificate with the use `codeSigning`.
 3. **Upload certificate** with its chain, root last. A refusal names the check.
 

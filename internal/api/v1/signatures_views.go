@@ -120,12 +120,39 @@ func countedOf(views []signatures.View) []signatures.Counted {
 	return out
 }
 
-// withoutReceipts leaves Quader's receipt attestations out of the views: the signed statement of each names the repository that holds the
-// file and the upstream it came from, which an endpoint with exposure rules tells nobody of a member (R-EP-018, R-SIG-054).
-func withoutReceipts(views []signatures.View) []signatures.View {
+// toldReceipts leaves out of the views Quader's receipt attestations of the repositories that told does not name: the signed statement of
+// each names the repository that holds the file and the upstream it came from, which an endpoint with exposure rules tells of a member only
+// where a rule is on it (toldHolders, R-EP-018, R-SIG-054).
+func toldReceipts(views []signatures.View, told map[int64]bool) []signatures.View {
 	return slices.DeleteFunc(slices.Clone(views), func(v signatures.View) bool {
-		return v.Signature.Role == signatures.RoleAttestation && (v.IssuedBy != nil || v.Receipt != nil)
+		if v.Signature.Role != signatures.RoleAttestation || v.IssuedBy == nil && v.Receipt == nil {
+			return false
+		}
+		return len(v.Attachments) == 0 || slices.ContainsFunc(v.Attachments, func(a signatures.Attachment) bool { return !told[a.RepoID] })
 	})
+}
+
+// toldHolders are the repositories among holders whose receipts the answer to a read of addressed carries (edge.Access.TellsHolder). Only
+// an endpoint with exposure rules asks the decision point.
+func (s *Server) toldHolders(ctx context.Context, addressed qname.Repo, holders map[int64]qname.Repo) (map[int64]bool, error) {
+	sub, told := SubjectFrom(ctx), make(map[int64]bool, len(holders))
+	ask := []qname.Repo{addressed}
+	for id, h := range holders {
+		if told[id] = sub.Shown(addressed, h) == h; !told[id] {
+			ask = append(ask, h)
+		}
+	}
+	if _, ok := edge.AccessFrom(ctx); len(ask) == 1 || !ok && s.o.FilesDecider == nil {
+		return told, nil
+	}
+	acc, err := edge.Resolve(ctx, s.o.FilesDecider, sub, ask...)
+	if err != nil {
+		return nil, err
+	}
+	for id, h := range holders {
+		told[id] = acc.TellsHolder(addressed, h)
+	}
+	return told, nil
 }
 
 // sigEntries renders the views of one entry: the signatures of the roles publisher, provenance and registry, and apart the
@@ -362,6 +389,13 @@ type sigReads struct {
 	members sigMemberReads
 }
 
+// sigShown is what one entry says of the repositories it reads: the name an answer shows each by, and those whose receipts it carries
+// (toldHolders).
+type sigShown struct {
+	names func(int64) qname.Repo
+	told  map[int64]bool
+}
+
 // sigItemLookup resolves the stored file at a path of a physical repository for the caller: found false for a path the repository
 // does not hold (or the caller may not read).
 type sigItemLookup func(ctx context.Context, repo qname.Repo, path string) (items.Item, bool, error)
@@ -533,7 +567,15 @@ func (s *Server) versionSignatureReport(ctx context.Context, sv SignatureService
 				return out, err
 			}
 		}
-		rep, err := s.repositorySignatures(ctx, sv, in, holders, attached, docs, scopeProject(repo), rd.item, names)
+		all := make(map[int64]qname.Repo, len(holders)+len(attached))
+		for _, h := range slices.Concat(holders, attached) {
+			all[h] = in.topo.Name(h)
+		}
+		told, err := s.toldHolders(ctx, e.Repo, all)
+		if err != nil {
+			return out, err
+		}
+		rep, err := s.repositorySignatures(ctx, sv, in, holders, attached, docs, scopeProject(repo), rd.item, sigShown{names, told})
 		if err != nil {
 			return out, err
 		}
@@ -584,7 +626,7 @@ func versionPaths(d view.VersionDetail) []string {
 // repositorySignatures reads one entry: the subjects of the version in each holding repository, their attachments there and in the
 // attached members (a virtual repository's members that hold none of them), and the origin of the first file a holder stores. docs
 // are the documents each holder keeps the version as (versionDocuments).
-func (s *Server) repositorySignatures(ctx context.Context, sv SignatureServices, in sigVersion, holders, attached []int64, docs map[int64][][32]byte, project string, lookup sigItemLookup, names func(int64) qname.Repo) (gen.SignatureRepositoryReport, error) {
+func (s *Server) repositorySignatures(ctx context.Context, sv SignatureServices, in sigVersion, holders, attached []int64, docs map[int64][][32]byte, project string, lookup sigItemLookup, shown sigShown) (gen.SignatureRepositoryReport, error) {
 	rep := gen.SignatureRepositoryReport{Signatures: []gen.SignatureEntry{}, Attestations: []gen.SignatureEntry{}, Covering: []gen.SignatureCovering{}, State: gen.SignatureBadgeState(signatures.BadgeNone)}
 	var ss sigSubjects
 	var first items.Item
@@ -598,7 +640,9 @@ func (s *Server) repositorySignatures(ctx context.Context, sv SignatureServices,
 		for _, sub := range got.list {
 			ss.add(sub.digest, sub.path, sub.platform)
 		}
-		ss.items = append(ss.items, got.items...)
+		if shown.told[h] {
+			ss.items = append(ss.items, got.items...)
+		}
 		ss.names = got.names
 		if first.ID == 0 {
 			first = it
@@ -612,27 +656,24 @@ func (s *Server) repositorySignatures(ctx context.Context, sv SignatureServices,
 			return rep, err
 		}
 	}
-	// A member that is not named keeps its receipt, which names it, to itself (R-SIG-054).
-	told := !slices.ContainsFunc(slices.Concat(holders, attached), func(h int64) bool { return names(h) != in.topo.Name(h) })
-	if !told {
-		views = withoutReceipts(views)
+	// A member the endpoint does not tell keeps its receipt, which names it, to itself (R-SIG-054).
+	if slices.ContainsFunc(slices.Concat(holders, attached), func(h int64) bool { return !shown.told[h] }) {
+		views = toldReceipts(views, shown.told)
 	}
 	badge := signatures.Badge(countedOf(views))
 	rep.State, rep.UntrustedReason, rep.Stale = gen.SignatureBadgeState(badge.State), untrustedReasonOf(badge), badge.Stale
-	rep.Signatures, rep.Attestations = sigEntries(views, ss, func(id int64) string { return names(id).String() })
-	if told {
-		pending, err := sv.Store.ReceiptPending(ctx, ss.items)
-		if err != nil {
-			return rep, err
-		}
-		rep.ReceiptPending = pending
+	rep.Signatures, rep.Attestations = sigEntries(views, ss, func(id int64) string { return shown.names(id).String() })
+	pending, err := sv.Store.ReceiptPending(ctx, ss.items)
+	if err != nil {
+		return rep, err
 	}
+	rep.ReceiptPending = pending
 	for _, h := range holders {
 		hr, ok := in.topo.Repository(h)
 		if !ok {
 			continue
 		}
-		cov, err := s.covering(ctx, sv, h, in.topo.Name(h), names(h), hr.Format, string(hr.Class), project, perHolder[h])
+		cov, err := s.covering(ctx, sv, h, in.topo.Name(h), shown.names(h), hr.Format, string(hr.Class), project, perHolder[h])
 		if err != nil {
 			return rep, err
 		}
@@ -820,7 +861,7 @@ func (s *Server) GetFileSignatures(w http.ResponseWriter, r *http.Request, proje
 // fileSignatureReport reads the attachments of the file's blob in its repository, judged in its project's scope, and its origin. A
 // tarball of an npm repository also asks for the registry signature of its version, by the subject name its path classifies to.
 // addressed is the repository the caller read the file of: the one the report names on an endpoint with exposure rules (R-EP-018), where
-// it leaves a member's receipt out, which names the member (R-SIG-054).
+// it leaves the receipt of a member no rule is on out, which names the member (R-SIG-054).
 func (s *Server) fileSignatureReport(ctx context.Context, sv SignatureServices, addressed qname.Repo, it items.Item) (gen.SignatureFileReport, error) {
 	repoKey := it.Repository
 	shown := SubjectFrom(ctx).Shown(addressed, repoKey)
@@ -848,13 +889,17 @@ func (s *Server) fileSignatureReport(ctx context.Context, sv SignatureServices, 
 	if err != nil {
 		return out, err
 	}
-	if shown != repoKey {
-		views = withoutReceipts(views)
+	told, err := s.toldHolders(ctx, addressed, map[int64]qname.Repo{repo.NumericID(): repoKey})
+	if err != nil {
+		return out, err
+	}
+	if !told[repo.NumericID()] {
+		views = toldReceipts(views, told)
 	}
 	badge := signatures.Badge(countedOf(views))
 	out.State, out.UntrustedReason, out.Stale = gen.SignatureBadgeState(badge.State), untrustedReasonOf(badge), badge.Stale
 	out.Signatures, out.Attestations = sigEntries(views, ss, func(int64) string { return shown.String() })
-	if shown == repoKey {
+	if told[repo.NumericID()] {
 		if out.ReceiptPending, err = sv.Store.ReceiptPending(ctx, []int64{it.ID}); err != nil {
 			return out, err
 		}

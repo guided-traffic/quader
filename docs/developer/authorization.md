@@ -757,6 +757,8 @@ steps: it holds no grant, so only a level reads for it, and through a virtual re
 recursively, are `public` (`Index.publicThroughout`, rule 6). `readShape` follows: a level that reads every package gives `ReadAll`
 (`public` also under a narrowing scope), an internal one under a narrowing scope `ReadRows`. On an endpoint with exposure rules
 `ReadScopeOn` answers `ReadNone` for a repository read through an addressed one no enabled rule is on (`exposesSome`), else `ReadRows`;
+`Engine.TellsHolder` asks the same of a member that holds a file (`ExposureCeiling.ruleOn`): whether Quader's attestation of it is served
+through the addressed repository (R-SIG-054);
 `TestR_AUTHZ_035_AReadShapeAllNeverMeetsARefusedRead` and `TestR_BAS_012_ShapeAgreesWithTheDecisionPoint` hold the shape to the decision;
 `TestR_AUTHZ_035_WorkedRows` are the eight rows of the spec.
 

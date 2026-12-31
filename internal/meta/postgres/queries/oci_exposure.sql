@@ -2,8 +2,9 @@
 -- exposed.go): the manifests with their subjects, the references they name and the tags, each read bounded (H-3341).
 
 -- name: OCIExposureManifests :many
--- The recorded manifests of an image name with their subject, at most max_rows (the primary key answers it).
-SELECT m.digest, m.subject
+-- The recorded manifests of an image name with their subject and whether Quader wrote them as its attestation of an image (receipt), at
+-- most max_rows (the primary key answers it).
+SELECT m.digest, m.subject, m.receipt
 FROM oci_manifests m
 WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.name = sqlc.arg(name)::text
 LIMIT sqlc.arg(max_rows)::int;

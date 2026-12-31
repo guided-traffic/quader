@@ -1942,8 +1942,8 @@ The operations, in `api/openapi.yaml` under the tag `signatures` ([Q-SIG-44](#q-
   ([Q-SIG-8370](#q-sig-8370--every-answer-with-the-badges-state-says-why-it-is-untrusted));
   absent for a folder and while `signatures.enabled` is false; the version list carries it per version for the badge.
 - **Through a virtual repository** the two reports name the member that holds the file or the signature; on an endpoint with exposure
-  rules the name is the addressed repository's ([endpoints.md](endpoints.md) R-EP-018), `members` is empty, and Quader's receipts are left
-  out (R-SIG-054).
+  rules the name is the addressed repository's ([endpoints.md](endpoints.md) R-EP-018), `members` is empty, and Quader's receipt of a
+  member's file is left out unless a rule of the endpoint is on the member (R-SIG-054).
   Stage 3 adds `refused` and `refusedReason` while a gate applies (R-SIG-073).
 - Every text a signature carries (a subject, a user ID, an identity, a predicate) is shown as text and never as markup.
 - **The format descriptor** of `GET /api/v1/formats` carries `signatureKinds` (`name`, `role`): the kinds of the format's declaration
@@ -3133,8 +3133,8 @@ Priority: **P1** · Covers: quader-only
   `dev.sigstore.bundle.predicateType: <type>` and `org.opencontainers.image.created`: the form cosign 3 writes and reads (cosign keeps a
   referrer whose single layer's media type starts with `application/vnd.dev.sigstore.bundle`; read 2026-11-21). The writer inserts its rows
   before the commit hook runs, so stage 1's detection finds them and adds nothing. It is a referrer without a version (R-SIG-024), in no
-  list and no count, and follows its image (R-SIG-025). A deleted attestation referrer is made again by discovery: it is Quader's
-  statement, not the user's.
+  list and no count, and follows its image (R-SIG-025); an image deleted or moved before the commit gets none. A deleted attestation
+  referrer is made again by discovery: it is Quader's statement, not the user's.
   - **Only where it hides nothing**
     ([Q-SIG-66](#q-sig-66--quaders-referrer-never-stands-where-cosign-would-stop-reading-an-older-signature)). cosign 3.1.4 reads the
     older tags `sha256-<hex>.sig` and `.att` only when it finds no bundle among the referrers, counted before verification and before
@@ -3158,9 +3158,12 @@ Priority: **P1** · Covers: quader-only
   (`application/vnd.dev.sigstore.bundle.v0.3+json`, `Content-Disposition: attachment; filename="<file>.quader.sigstore.json"`), with the
   permission to read the item (R-STOR-016), and the version's and the file's pages offer **Download attestation**. Not a sibling file: it
   would stand in a generic repository's tree, could take a user's name and would be read as a publisher's signature by R-SIG-032.
-- **On an endpoint with exposure rules** the API does not serve the attestation of a file a member holds through the virtual repository: its
-  signed statement names the member ([endpoints.md](endpoints.md) R-EP-018). The answer is the 404 of a file Quader has not attested.
-  The referrer of an image a local member holds is listed through the virtual repository there as on any endpoint.
+- **On an endpoint with exposure rules** Quader's attestation of a file or an image that a member holds is served through the virtual
+  repository only where a rule of the endpoint is on that member: its signed statement names the member ([endpoints.md](endpoints.md)
+  R-EP-018, [Q-EP-53990](endpoints.md#q-ep-53990--quaders-receipt-of-a-members-file-is-served-through-a-virtual-repository-where-a-rule-is-on-the-member)).
+  Elsewhere the API answers the 404 of a file Quader has not attested, the referrers list none of Quader's, and its manifest and bundle
+  answer by digest as unknown, at `/files/` too. A publisher's referrers stay. A policy that demands Quader's receipt refuses such an image
+  until a rule names the member.
 - **npm:** not through npm's attestations endpoint and not in `dist.attestations` (Q-SIG-60); stage 1's serving of a local version's
   provenance (R-SIG-028) is unchanged.
 - **The Bastion** serves an attestation referrer like any manifest (R-SIG-033); the API route is not in its URL space.

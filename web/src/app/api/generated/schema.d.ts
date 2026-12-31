@@ -10907,7 +10907,7 @@ export interface paths {
          *     root of `/api/v1/signing/trusted-root.json`. Served as a download `<file>.quader.sigstore.json`. Decided as the item (R-STOR-016):
          *     `read` on the path; a path the caller may not read answers `404`, as a missing one, a folder and a file Quader has not attested do.
          *     On an endpoint with exposure rules a file that a member of a virtual repository holds answers as one Quader has not attested,
-         *     because the signed statement names the member (R-EP-018).
+         *     unless a rule of the endpoint is on that member, because the signed statement names the member (R-EP-018).
          *     An attestation of a retired identity is not served (R-SIG-048).
          */
         get: operations["getAttestation"];

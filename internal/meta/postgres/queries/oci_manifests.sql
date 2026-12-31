@@ -8,13 +8,13 @@
 -- configuration that another manifest of the name names was read already when that one's was: its facts are a function of the config's
 -- bytes, so they are taken over. A Helm chart's README and values (chart_files, Q-OCI-348) are kept and taken over the same way, by the
 -- digest of its content layer. A row that waits for a build cache's config (cache_config_unread, Q-OCI-5740) takes what a later push read
--- of it.
+-- of it. The mark of Quader's own attestation (receipt, signatures.md R-SIG-054) is set and never taken back.
 INSERT INTO oci_manifests (repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut,
-                           attachment, image, cache_config_unread, config_digest, blobs, config_facts, chart_layer, chart_files)
+                           attachment, receipt, image, cache_config_unread, config_digest, blobs, config_facts, chart_layer, chart_files)
 VALUES (
   sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(digest)::bytea, sqlc.arg(media_type)::text,
   NULLIF(sqlc.arg(artifact_type)::text, ''), sqlc.narg(subject)::bytea, sqlc.arg(size)::bigint, sqlc.arg(content_size)::bigint,
-  sqlc.narg(annotations)::jsonb, sqlc.arg(annotations_cut)::boolean, sqlc.arg(attachment)::boolean, sqlc.arg(image)::boolean,
+  sqlc.narg(annotations)::jsonb, sqlc.arg(annotations_cut)::boolean, sqlc.arg(attachment)::boolean, sqlc.arg(receipt)::boolean, sqlc.arg(image)::boolean,
   sqlc.narg(cache_config_unread)::bytea, sqlc.narg(config_digest)::bytea, sqlc.narg(blobs)::jsonb,
   COALESCE(sqlc.narg(config_facts)::jsonb,
            (SELECT s.config_facts FROM oci_manifests s
@@ -31,11 +31,13 @@ VALUES (
 ON CONFLICT (repo_id, name, digest) DO UPDATE
    SET config_facts = COALESCE(oci_manifests.config_facts, EXCLUDED.config_facts),
        chart_files = COALESCE(oci_manifests.chart_files, EXCLUDED.chart_files),
+       receipt = oci_manifests.receipt OR EXCLUDED.receipt,
        image = CASE WHEN oci_manifests.cache_config_unread IS NULL THEN oci_manifests.image ELSE EXCLUDED.image END,
        cache_config_unread = CASE WHEN oci_manifests.cache_config_unread IS NULL THEN NULL ELSE EXCLUDED.cache_config_unread END
  WHERE (oci_manifests.config_facts IS NULL AND EXCLUDED.config_facts IS NOT NULL)
     OR (oci_manifests.chart_files IS NULL AND EXCLUDED.chart_files IS NOT NULL)
-    OR (oci_manifests.cache_config_unread IS NOT NULL AND EXCLUDED.cache_config_unread IS NULL);
+    OR (oci_manifests.cache_config_unread IS NOT NULL AND EXCLUDED.cache_config_unread IS NULL)
+    OR (EXCLUDED.receipt AND NOT oci_manifests.receipt);
 
 -- name: OCIConfigWaiting :many
 -- The manifests of the name that name the blob as a configuration not read yet (an image's, R-OCI-040, or a Helm chart's, R-OCI-042):
@@ -490,10 +492,10 @@ SELECT t.ord::bigint AS ord,
 -- the source read, which are the target's bytes too; a manifest the target records already keeps its row, and the untagged mark is the
 -- target's sweep's to set. A chart's README and values go with its row (Q-OCI-348).
 INSERT INTO oci_manifests (repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut,
-                           attachment, image, cache_config_unread, config_digest, blobs, config_facts, chart_layer, chart_files)
+                           attachment, receipt, image, cache_config_unread, config_digest, blobs, config_facts, chart_layer, chart_files)
 SELECT sqlc.arg(to_repo_id)::bigint, sqlc.arg(to_name)::text, m.digest, m.media_type, m.artifact_type, m.subject, m.size, m.content_size,
-       m.annotations, m.annotations_cut, m.attachment, m.image, m.cache_config_unread, m.config_digest, m.blobs, m.config_facts, m.chart_layer,
-       m.chart_files
+       m.annotations, m.annotations_cut, m.attachment, m.receipt, m.image, m.cache_config_unread, m.config_digest, m.blobs, m.config_facts,
+       m.chart_layer, m.chart_files
   FROM oci_manifests m
  WHERE m.repo_id = sqlc.arg(from_repo_id)::bigint AND m.name = sqlc.arg(from_name)::text AND m.digest = ANY(sqlc.arg(digests)::bytea[])
 ON CONFLICT (repo_id, name, digest) DO NOTHING;

@@ -21272,10 +21272,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-80 questions on [spec/endpoints.md](spec/endpoints.md).
+81 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 80 questions</summary>
+<summary>Q-EP: 81 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21359,6 +21359,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-34700](spec/endpoints.md#q-ep-34700--a-validator-follows-what-the-caller-is-shown-or-the-state-of-its-source-by-where-the-document-is-made) | A validator follows what the caller is shown, or the state of its source, by where the document is made | Decided by the development agent on 2026-12-30 | (a). | — |
 | [Q-EP-44200](spec/endpoints.md#q-ep-44200--the-management-api-names-the-addressed-repository-by-the-subject-and-one-test-holds-every-operation-to-it) | The management API names the addressed repository by the subject, and one test holds every operation to it | Decided by the development agent on 2026-12-30 | (e). | — |
 | [Q-EP-44290](spec/endpoints.md#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id) | An answer names a member of a virtual repository by a tag of its row ID | Decided by the development agent on 2026-12-30 (package SRF-RPMMEMBERPATH-1) | (a), `formats.MemberTag(repoID)`: the first 16 hex digits of the SHA-256 of `quader-member:<row ID>`. | — |
+| [Q-EP-53990](spec/endpoints.md#q-ep-53990--quaders-receipt-of-a-members-file-is-served-through-a-virtual-repository-where-a-rule-is-on-the-member) | Quader's receipt of a member's file is served through a virtual repository where a rule is on the member | Decided by the development agent on 2026-12-31 (package SRF-OCIREFMEMBER-1) | (b). | — |
 
 </details>
 

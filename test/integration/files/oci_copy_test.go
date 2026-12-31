@@ -90,6 +90,9 @@ func TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures(t *testing.T) {
 	f.e.exec(`UPDATE oci_manifests SET image = true, cache_config_unread = decode($1, 'hex') WHERE digest = decode($2, 'hex')`,
 		strings.TrimPrefix(cfg, "sha256:"), strings.TrimPrefix(kids[0], "sha256:"))
 
+	// The mark of a receipt Quader wrote stays with the row: what an endpoint with exposure rules serves of it is decided by it (R-SIG-054).
+	f.e.exec(`UPDATE oci_manifests SET receipt = true WHERE digest = decode($1, 'hex')`, strings.TrimPrefix(shaOf(referrer), "sha256:"))
+
 	gets, puts := f.r.obj.gets.Load(), f.r.obj.puts.Load()
 	res = f.r.postJSON("writer", copyRoute, map[string]any{"target": "it/oci-release"})
 	if got := copyAnswer(t, res); got.Files != 11 || len(got.Messages) != 0 {
@@ -136,6 +139,9 @@ func TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures(t *testing.T) {
 	}
 	if n := f.count("SELECT count(*) FROM oci_manifests m JOIN repositories r ON r.id = m.repo_id WHERE r.key = 'oci-release'"); n != 5 {
 		t.Errorf("the target records %d manifest rows, want the index, two platforms and two signatures", n)
+	}
+	if n := f.count("SELECT count(*) FROM oci_manifests m JOIN repositories r ON r.id = m.repo_id WHERE r.key = 'oci-release' AND m.receipt"); n != 1 {
+		t.Errorf("%d of the target's manifests are marked as Quader's receipt, want the one marked in the source", n)
 	}
 	if n := f.count(`SELECT count(*) FROM oci_manifests m JOIN repositories r ON r.id = m.repo_id
 		JOIN job j ON j.kind = 'oci-describe' AND j.state = 'queued' AND (j.args->>'repoId')::bigint = m.repo_id AND j.args->>'manifest' = encode(m.digest, 'hex')

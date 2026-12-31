@@ -74,7 +74,7 @@ func (s *Store) PutManifest(ctx context.Context, tx meta.Tx, in rows.ManifestInp
 	if err := qs.OCIPutManifest(ctx, q.OCIPutManifestParams{
 		RepoID: in.RepoID, Name: in.Name, Digest: in.Digest[:], MediaType: in.MediaType, ArtifactType: in.ArtifactType,
 		Subject: subject, Size: in.Size, ContentSize: in.ContentSize, Annotations: annotations, AnnotationsCut: in.AnnotationsCut,
-		Attachment: in.Attachment, Image: in.Image, CacheConfigUnread: cacheConfig, ConfigDigest: configDigest, Blobs: nilIfEmpty(in.Blobs), ConfigFacts: nilIfEmpty(in.ConfigFacts),
+		Attachment: in.Attachment, Receipt: in.Receipt, Image: in.Image, CacheConfigUnread: cacheConfig, ConfigDigest: configDigest, Blobs: nilIfEmpty(in.Blobs), ConfigFacts: nilIfEmpty(in.ConfigFacts),
 		ChartLayer: chartLayer, ChartFiles: nilIfEmpty(in.ChartFiles),
 	}); err != nil {
 		return err

@@ -477,6 +477,10 @@ func TestR_SIG_054_AnImagesAttestationIsAReferrerUntilAnOlderSignatureTagArrives
 	if artifactType != "application/vnd.dev.sigstore.bundle.v0.3+json" || predicate != statement.PredicateType || !attachment {
 		t.Fatalf("the referrer row: %q %q attachment %v", artifactType, predicate, attachment)
 	}
+	// The row says that Quader wrote it, which an endpoint's exposure rules read (R-EP-018); the pushed image's does not.
+	if marks := f.st.Text(`SELECT string_agg(receipt::text, ' ' ORDER BY subject NULLS FIRST) FROM oci_manifests WHERE repo_id = $1`, repoID); marks != "false true" {
+		t.Errorf("the image and Quader's referrer are marked as its receipts: %q", marks)
+	}
 	if n := f.st.Number(`SELECT count(*) FROM package_versions pv JOIN packages p ON p.id = pv.package_id WHERE p.repo_id = $1`, repoID); n != 0 {
 		t.Errorf("the referrer made %d versions", n)
 	}

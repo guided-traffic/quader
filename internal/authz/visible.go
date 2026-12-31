@@ -2,7 +2,6 @@ package authz
 
 import (
 	"context"
-	"slices"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
@@ -234,9 +233,28 @@ func (e *Engine) exposesSome(idx *Index, endpoint string, addressed, key qname.R
 	if addressed.IsZero() {
 		addressed = key
 	}
-	r, ee := idx.repo(addressed), idx.exposure[endpoint]
-	return r != nil && ee != nil && ec.exposure(r.Format).Exposable &&
-		slices.ContainsFunc(ee.byRepo[r.ID], func(rule *compiledRule) bool { return rule.enabled })
+	return ec.ruleOn(idx, endpoint, idx.repo(addressed))
+}
+
+// HolderTeller is the optional property of a [Decider] that says whether a document that names the repository holding a file, and that
+// cannot be worded otherwise because Quader signed it, may answer a read through another repository (signatures.md R-SIG-054). A decider
+// that does not implement it tells no holder.
+type HolderTeller interface {
+	// TellsHolder reports whether an answer to the subject's read of addressed may name holder: always where [Subject.Shown] names it, and
+	// on an endpoint with exposure rules where an enabled rule of the endpoint is on holder too, which the endpoint then shows by its name
+	// (R-EP-018).
+	TellsHolder(idx *Index, sub Subject, addressed, holder qname.Repo) bool
+}
+
+var _ HolderTeller = (*Engine)(nil)
+
+// TellsHolder implements [HolderTeller]. A decision point without the exposure rules of the subject's endpoint tells no holder (fail closed).
+func (e *Engine) TellsHolder(idx *Index, sub Subject, addressed, holder qname.Repo) bool {
+	if sub.Shown(addressed, holder) == holder {
+		return true
+	}
+	ec, ok := e.o.Ceiling.(*ExposureCeiling)
+	return ok && ec.ruleOn(idx, sub.Endpoint, idx.repo(holder))
 }
 
 // readShape is the classification of one repository. It follows evaluate for a

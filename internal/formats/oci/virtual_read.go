@@ -565,14 +565,16 @@ type unionDesc struct {
 }
 
 // localReferrers is the union of the local members' referrers of a virtual repository's referrers API (R-OCI-027), each page read with
-// the member's listing decision, and whether a member has more or cut its page.
+// the member's listing decision, and whether a member has more or cut its page. A referrer the endpoint does not expose in the member is left
+// out: Quader's receipt of a member no rule of the endpoint is on (reachOf, R-SIG-054).
 func localReferrers(ctx context.Context, st Store, locals []vmember, name string, subject [32]byte, artifactType string, after *[32]byte) (union []unionDesc, more, cut bool, err error) {
 	for _, m := range locals {
 		// A subject the endpoint does not expose in the member has no referrer there (R-OCI-057).
-		if hidden, err := viewOf(m.rq).hiddenDigest(ctx, name, digestText(subject)); err != nil || hidden {
-			if err != nil {
-				return nil, false, false, err
-			}
+		exposed, err := viewOf(m.rq).reach(ctx, name)
+		if err != nil {
+			return nil, false, false, err
+		}
+		if exposed != nil && !exposed.has(subject) {
 			continue
 		}
 		pg, err := readReferrers(ctx, st, m.rq.RepoRef().ID, name, subject, artifactType, after, func(ms []rows.Manifest) ([]bool, error) {
@@ -580,7 +582,13 @@ func localReferrers(ctx context.Context, st Store, locals []vmember, name string
 			for i, x := range ms {
 				paths[i] = ManifestPath(name, digestText(x.Digest))
 			}
-			return m.rq.Host.PathsAllowed(ctx, m.rq, formats.ActionRead, paths)
+			allowed, err := m.rq.Host.PathsAllowed(ctx, m.rq, formats.ActionRead, paths)
+			if err == nil && exposed != nil {
+				for i, x := range ms {
+					allowed[i] = allowed[i] && exposed.has(x.Digest)
+				}
+			}
+			return allowed, err
 		})
 		if err != nil {
 			return nil, false, false, err

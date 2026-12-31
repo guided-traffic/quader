@@ -250,7 +250,7 @@ func putManifest(ctx context.Context, tx formats.Tx, st Store, pw formats.Packag
 		return err
 	}
 	in := manifestInput(repoID, p.name, p.m, p.config, p.cache)
-	in.ChartFiles = p.chart
+	in.ChartFiles, in.Receipt = p.chart, p.receipt
 	if err := st.PutManifest(ctx, tx, in); err != nil {
 		return err
 	}
@@ -265,7 +265,8 @@ func putManifest(ctx context.Context, tx formats.Tx, st Store, pw formats.Packag
 
 // RecordStored writes the row of a stored manifest again that lost it (Q-OCI-362): read gives the bytes at a path, which are read as a push's
 // body is, and write runs a transaction. It claims no name, publishes nothing and changes no file. The manifest's configuration and chart
-// are read by the job PutManifest queues.
+// are read by the job PutManifest queues. In a local repository Quader's own attestation of an image is known by its content and marked
+// again (isReceipt); a remote repository holds none of this installation's, only what its upstream lists.
 func (f *Format) RecordStored(ctx context.Context, repo formats.RepoRef, path string, data any,
 	read func(ctx context.Context, path string, limit int64) (body []byte, mediaType string, found bool, err error),
 	write func(ctx context.Context, fn func(formats.Tx, formats.PackageWriter) error) error,
@@ -298,7 +299,7 @@ func (f *Format) RecordStored(ctx context.Context, repo formats.RepoRef, path st
 		if err != nil || len(live) == 0 {
 			return err // removed meanwhile: nothing lacks its row
 		}
-		return putManifest(ctx, tx, st, pw, pkg, repo.ID, &pushed{name: name, m: m})
+		return putManifest(ctx, tx, st, pw, pkg, repo.ID, &pushed{name: name, m: m, receipt: repo.Class == formats.Local && isReceipt(m)})
 	})
 }
 

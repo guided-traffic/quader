@@ -131,6 +131,16 @@ func (a *Access) MayRead(ctx context.Context, c authz.Coordinate) bool {
 	return read
 }
 
+// TellsHolder reports whether the answer to the subject's read of addressed may name holder, the repository that holds the file, in a
+// document that cannot be worded otherwise: Quader's own attestation (authz.HolderTeller, signatures.md R-SIG-054). A decision point that
+// does not answer it tells none beyond what authz.Subject.Shown names.
+func (a *Access) TellsHolder(addressed, holder qname.Repo) bool {
+	if t, ok := a.D.(authz.HolderTeller); ok {
+		return t.TellsHolder(a.Index(), a.Subject, addressed, holder)
+	}
+	return a.Subject.Shown(addressed, holder) == holder
+}
+
 // MayPopulateAct asks the populate check of an explicit act of the management API (remote-curation.md R-CUR-010, Q-CUR-27): a POST that
 // needs the session's CSRF token is an act the person meant, not a navigation or an image, so the session cookie's refusal of
 // R-AUTHZ-008 does not apply; read, the action of cacheFillAction and the endpoint's cache_fill decide as for a client. Nothing is

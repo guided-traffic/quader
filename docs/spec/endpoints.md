@@ -1627,6 +1627,9 @@ The files address holds to the same: a member's refusal or failure is worded as 
   in its members, its URLs and its problems. The members of a virtual repository are its configuration (R-REPO-010) and are shown to its
   readers by the operations on the configuration alone
   ([Q-EP-44200](#q-ep-44200--the-management-api-names-the-addressed-repository-by-the-subject-and-one-test-holds-every-operation-to-it)).
+  A document Quader signed names its holder and cannot be worded: Quader's attestation is served through a virtual repository only where a
+  rule of the endpoint is on the member that holds the file ([signatures.md](signatures.md) R-SIG-054,
+  [Q-EP-53990](#q-ep-53990--quaders-receipt-of-a-members-file-is-served-through-a-virtual-repository-where-a-rule-is-on-the-member)).
   A path, an id or a URL of an answer that must tell a virtual repository's members apart carries the member's tag (`formats.MemberTag`),
   never its key, on every endpoint: RPM's and Debian's member paths, Ansible's role ids, Terraform's
   `qdr_member` and the names of NuGet's vulnerability pages
@@ -3750,7 +3753,7 @@ repository an operation also needs the member's true name, to read more of the i
 | The upstream's address of a file | is told to nobody, by the reason of Q-EP-60: it would tell that the repository proxies an upstream |
 | A search | shows, links and filters a hit as the addressed repository's; two members' files at one path stay two hits |
 | The resolution | counts every member in `unreadableMembers` and names no claimant, except to who may read the configuration |
-| Quader's attestation of a member's file | is not served by the API through the virtual repository, because its signed statement names the member; a rule on the member itself serves it there. The referrers of an OCI virtual repository list it ([H-5271](../security/endpoints-and-exposure.md#h-5271--the-referrers-of-an-image-a-member-holds-list-quaders-attestation-which-names-the-member)) |
+| Quader's attestation of a member's file | is served through the virtual repository only where a rule of the endpoint is on the member, by the API and among an image's referrers alike: its signed statement names the member ([Q-EP-53990](#q-ep-53990--quaders-receipt-of-a-members-file-is-served-through-a-virtual-repository-where-a-rule-is-on-the-member)) |
 | A repository no enabled rule is on | is read by no listing, so no count or coverage of an answer holds it |
 
 An endpoint in mode `all` answers as before.
@@ -3788,6 +3791,42 @@ that header is sent. What the tag gives away is
 **Applied in the spec:** R-EP-018, [formats/rpm.md](formats/rpm.md) R-RPM-019, [formats/debian.md](formats/debian.md) R-DEB-025 and R-DEB-027,
 [formats/ansible.md](formats/ansible.md) R-ANS-022, [formats/terraform.md](formats/terraform.md) R-TF-020, [formats/nuget.md](formats/nuget.md) R-NUGET-023,
 [bastion.md](bastion.md) R-BAS-114.
+
+### Q-EP-53990 · Quader's receipt of a member's file is served through a virtual repository where a rule is on the member
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-OCIREFMEMBER-1) — selected from the options below; it stands until
+the owner objects. Built: the predicate `ExposureView.TellsHolder` and `Engine.TellsHolder` of `internal/authz`, the mark
+`oci_manifests.receipt`, `tellsHolder` and `reachOf` of [exposure.go](../../internal/formats/oci/exposure.go), `getAttestation` and the two signature reports
+of the API. Tests: `TestR_EP_018_AVirtualRepositoryServesNoReceiptOfAMemberWithoutARule`,
+`TestR_EP_018_AMembersReceiptIsServedWhereARuleIsOnTheMember`, `TestR_EP_018_AHolderIsToldOnlyWhereARuleIsOnIt`,
+`TestR_OCI_057_TheReachLeavesAReceiptOut`.
+
+Context: Quader's attestation of a file is a signed statement that names the repository holding the file (R-SIG-051). R-EP-018 lets no answer
+of an endpoint with exposure rules name a member of a virtual repository, and a signed statement cannot be worded as the addressed
+repository's without making another one. An admission controller or cosign reads the attestation of an image among its referrers at the
+address the image is pulled from, so a policy can demand it there.
+
+| Option | What a reader learns | A verifier at the virtual address | Cost |
+|---|---|---|---|
+| (a) Never through a virtual repository | nothing | Refused for every image; the client has to pull at the member's address | Small |
+| **(b) Only where a rule of the endpoint is on the member (chosen)** | Of a member with a rule, which the endpoint names anyway, that it holds the file; of another nothing | Works once the operator adds one rule for the local repository; nothing changes at the client | A mark on the manifest's row |
+| (c) Always, as a stated gap | Project, key, format and class of the member | Works | None, and R-EP-018 has an exception |
+| (d) A second receipt that names the addressed repository | nothing | Works; a policy can pin the virtual repository | One document per file and virtual repository, issued again with every membership, rename and rule; "the virtual repository received it" is no fact |
+| (e) A second receipt that names no repository | nothing | Works; no policy can pin a repository | Two signatures, two stored bundles and two referrers per file |
+| (f) The one receipt names no repository | nothing | Works | The policy "received in the release repository" ends on every endpoint |
+
+**Choice:** (b).
+
+**Rationale:** an endpoint with rules serves nothing until a rule names it, and the receipt follows the same rule: an operator who wants it
+verified through the virtual repository names the local repository by the product's own mechanism. (a) takes the receipt from the one client
+its referrer exists for. (e) needs no rule and stays possible later; nothing of (b) stands in its way.
+
+One rule holds for the API, the referrers list, a manifest or blob asked by digest and `/files/`, because the last three ask one reach
+(R-OCI-057). The mark stands on the manifest's row and is written in its transaction, so no reach is kept that holds the receipt unmarked. A
+referrer or an attestation of a publisher is never held back by it. What the choice leaves is
+[H-5273](../security/endpoints-and-exposure.md#h-5273--a-receipt-read-through-a-virtual-repository-tells-which-shown-member-holds-the-file).
+
+**Applied in the spec:** R-EP-018, Q-EP-44200; [signatures.md](signatures.md) R-SIG-034, R-SIG-054; [formats/oci.md](formats/oci.md) R-OCI-057.
 
 ## What this does not cover
 

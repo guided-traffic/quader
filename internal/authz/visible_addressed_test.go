@@ -179,3 +179,63 @@ func TestR_EP_018_ARepositoryWithoutARuleIsReadByNoListing(t *testing.T) {
 		}
 	}
 }
+
+// TestR_EP_018_AHolderIsToldOnlyWhereARuleIsOnIt: an answer to a read through a virtual repository may name the member that holds the file
+// (Engine.TellsHolder, ExposureView.TellsHolder) where an enabled rule of the endpoint is on the member, whatever the rule admits, and in
+// mode all; a disabled rule, one of another endpoint and none tell nothing, a read of the member itself always names it, and a decision
+// point without the rules of the endpoint tells nothing. The view the format contract's kit builds without an index agrees. Fakes,
+// no data, milliseconds.
+func TestR_EP_018_AHolderIsToldOnlyWhereARuleIsOnIt(t *testing.T) {
+	dims := ruleDims{Packages: PatternLists{Include: []string{"@other/*"}}}
+	for _, c := range []struct {
+		name, endpoint string
+		rule           *ruleDef
+		told           bool
+	}{
+		{"no rule on the member", "customers", nil, false},
+		{"a rule", "customers", &ruleDef{endpoint: "customers", name: "a", repo: "npm-a", dims: dims}, true},
+		{"a disabled rule", "customers", &ruleDef{endpoint: "customers", name: "a", repo: "npm-a", dims: dims, disabled: true}, false},
+		{"a rule of another endpoint", "customers", &ruleDef{endpoint: "resellers", name: "a", repo: "npm-a", dims: dims}, false},
+		{"mode all", "partners", nil, true},
+	} {
+		f := addressedFixture()
+		if c.rule != nil {
+			f.exposure(*c.rule)
+		}
+		ceiling := exposureCeiling()
+		e := newTestEngine(t, f, func(o *Options) { o.Ceiling = ceiling })
+		sub := onEP(botSub, c.endpoint)
+		sub.ExposureRules = c.endpoint == "customers"
+		idx, err := e.Begin(t.Context(), sub, qrs([]string{"npm-v", "npm-a", "npm-b"})...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := e.TellsHolder(idx, sub, qr("npm-v"), qr("npm-a")); got != c.told {
+			t.Errorf("%s: the member is told through the virtual repository: %v, want %v", c.name, got, c.told)
+		}
+		if !e.TellsHolder(idx, sub, qr("npm-a"), qr("npm-a")) || !e.TellsHolder(idx, sub, qname.Repo{}, qr("npm-a")) {
+			t.Errorf("%s: a read of the member itself does not name it", c.name)
+		}
+		if !sub.ExposureRules {
+			continue
+		}
+		if e.TellsHolder(idx, sub, qr("npm-v"), qr("ghost")) || newTestEngine(t, f, nil).TellsHolder(idx, sub, qr("npm-v"), qr("npm-a")) {
+			t.Errorf("%s: a repository nobody knows, or a decision point without the endpoint's rules, tells a holder", c.name)
+		}
+		v := ceiling.View(idx, c.endpoint, qr("npm-v"))
+		kit, err := NewRepositoryExposure(testRegistry(), ExposedRepository{
+			Name: qr("npm-v"), Class: "virtual", Format: "npm", Members: []ExposedRepository{{Name: qr("npm-a"), Class: "local", Format: "npm", Ruled: c.told}},
+		}, []ExposureRuleInput{{Name: "acme-v", Enabled: true, Packages: PatternLists{Include: []string{"@acme/*"}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for from, v := range map[string]*ExposureView{"the index": v, "the kit": kit.View()} {
+			if v.ForMember(qr("npm-a")).TellsHolder() != c.told || !v.TellsHolder() || v.ForMember(qr("ghost")).TellsHolder() {
+				t.Errorf("%s: the view of %s: member %v, itself %v", c.name, from, v.ForMember(qr("npm-a")).TellsHolder(), v.TellsHolder())
+			}
+		}
+	}
+	if (&ExposureView{}).TellsHolder() || (*ExposureView)(nil).TellsHolder() {
+		t.Error("a view that exposes nothing tells a holder")
+	}
+}

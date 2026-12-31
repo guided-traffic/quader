@@ -51,7 +51,7 @@ func (q *Queries) OCIExposureLocalTags(ctx context.Context, arg OCIExposureLocal
 
 const oCIExposureManifests = `-- name: OCIExposureManifests :many
 
-SELECT m.digest, m.subject
+SELECT m.digest, m.subject, m.receipt
 FROM oci_manifests m
 WHERE m.repo_id = $1::bigint AND m.name = $2::text
 LIMIT $3::int
@@ -66,11 +66,13 @@ type OCIExposureManifestsParams struct {
 type OCIExposureManifestsRow struct {
 	Digest  []byte
 	Subject []byte
+	Receipt bool
 }
 
 // The manifest graph of one image name as the exposure of an endpoint reads it (formats/oci.md R-OCI-057, internal/formatdata/oci
 // exposed.go): the manifests with their subjects, the references they name and the tags, each read bounded (H-3341).
-// The recorded manifests of an image name with their subject, at most max_rows (the primary key answers it).
+// The recorded manifests of an image name with their subject and whether Quader wrote them as its attestation of an image (receipt), at
+// most max_rows (the primary key answers it).
 func (q *Queries) OCIExposureManifests(ctx context.Context, arg OCIExposureManifestsParams) ([]OCIExposureManifestsRow, error) {
 	rows, err := q.db.Query(ctx, oCIExposureManifests, arg.RepoID, arg.Name, arg.MaxRows)
 	if err != nil {
@@ -80,7 +82,7 @@ func (q *Queries) OCIExposureManifests(ctx context.Context, arg OCIExposureManif
 	items := []OCIExposureManifestsRow{}
 	for rows.Next() {
 		var i OCIExposureManifestsRow
-		if err := rows.Scan(&i.Digest, &i.Subject); err != nil {
+		if err := rows.Scan(&i.Digest, &i.Subject, &i.Receipt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
