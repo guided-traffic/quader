@@ -8219,7 +8219,11 @@ Priority: **MVP** · Covers: quader-only
     notice below with "Retry".
 - 401 `reauthentication_required`: a dialog explains why, keeps the draft of non-secret forms in
   session storage keyed by route, and starts the re-authentication flow of R-AUTH-011; after return
-  the draft is restored and the action can be repeated. Forms holding secrets are not kept.
+  the draft is restored and the action can be repeated. Forms holding secrets are not kept. A section that saves on its own keeps what
+  was changed in it under a key of its own and comes back in view, such as the switch for project trust anchors and the visibility of
+  the installation. The dialog of the download limits' mode, the installation's or a Bastion's, opens again with its preview read anew,
+  unless the mode was switched meanwhile. Nothing is sent by itself
+  ([Q-UI-128480](#q-ui-128480--a-switch-and-a-confirmation-come-back-after-a-recent-sign-in-as-they-were)).
 - 429: idempotent GETs retry once after `Retry-After`; otherwise a message with the wait time.
 - The UI sends an `Idempotency-Key` on every request that accepts one (R-API-014): creates, job
   starts and job-starting deletes. The key is generated when the form or dialog opens and kept
@@ -50759,3 +50763,25 @@ list it.
 `R-REPO-048 R-REPO-013 the delete of a virtual repository …` of
 [shadowing-dialog.spec.ts](../../web/src/app/features/repositories/shadowing-dialog.spec.ts), and of the page,
 [repository-detail.spec.ts](../../web/src/app/features/repositories/repository-detail.spec.ts); the state `shadowing-dialog-delete-virtual`.
+
+### Q-UI-128480 · A switch and a confirmation come back after a recent sign-in as they were
+
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until the owner objects.
+R-UI-042.
+
+Context: a switch, a choice of levels and a dialog that only confirms hold nothing typed, and their save can ask for a recent sign-in
+as a form's can.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) They keep what was set as a form keeps its entries: only what differs from the stored value, applied once; the dialog opens again (chosen)** | One behaviour for every save; what another administrator saved meanwhile stays | The person presses the button a second time |
+| (b) The request is sent by itself after the sign-in | One press fewer | A change is made at a moment nobody confirmed it, against values nobody has seen |
+| (c) The page as it is stored | Nothing to build | The person looks for the switch or the button again |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-UI-042. Code: `sectionDraft` of [section-draft.ts](../../web/src/app/shared/section-draft.ts), which a page with
+several sections gives the section to show, [signature-settings.ts](../../web/src/app/features/settings/signature-settings.ts),
+[general-settings.ts](../../web/src/app/features/settings/general-settings.ts),
+[limit-mode.ts](../../web/src/app/features/limits/limit-mode.ts) and
+[bastion-limits.ts](../../web/src/app/features/bastions/bastion-limits.ts). Tests: the cases R-UI-042 of their specs.

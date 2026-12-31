@@ -6,14 +6,16 @@ import { DraftStore } from './drafts';
 /**
  * The draft of a section that saves on its own, across a recent sign-in (R-UI-042, R-API-007): when any save of the page asks for one,
  * the section keeps what `edited` returns under its own key, null for nothing unsaved; a secret is never part of it (R-UI-043). Called
- * while the section is created: returns the draft kept before the sign-in, once, brings the section into view and says so.
+ * while the section is created: returns the draft kept before the sign-in, once, brings the section into view and says so. A page that
+ * holds several sections in one component names the section's element with `shown`, read whenever it is brought into view; without it
+ * the component's own element is.
  */
-export function sectionDraft<T>(section: string, edited: () => T | null): T | null {
+export function sectionDraft<T>(section: string, edited: () => T | null, shown?: () => ElementRef<HTMLElement> | undefined): T | null {
   const drafts = inject(DraftStore);
   const session = inject(SessionStore);
   const notifier = inject(Notifier);
   const destroyed = inject(DestroyRef);
-  const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  const host = inject<ElementRef<HTMLElement>>(ElementRef);
   effect(() => {
     if (!session.reauthRequired()) return;
     const draft = untracked(edited);
@@ -22,7 +24,7 @@ export function sectionDraft<T>(section: string, edited: () => T | null): T | nu
   const kept = drafts.take<T>(section);
   if (kept === null) return null;
   afterNextRender(() => {
-    destroyed.onDestroy(holdInView(host));
+    destroyed.onDestroy(holdInView(() => (shown ? shown() : host)?.nativeElement));
     notifier.status($localize`:@@signing.draft-restored:Your entries were restored. Send them again.`);
   });
   return kept;
@@ -32,11 +34,11 @@ export function sectionDraft<T>(section: string, edited: () => T | null): T | nu
 const SETTLE_MS = 3000;
 
 /**
- * Brings an element to the top and keeps it there while what stands above it still loads and pushes it down, until the reader scrolls,
+ * Brings an element to the top, once it is there, and keeps it there while what stands above it still loads and pushes it down, until the reader scrolls,
  * types or clicks, or the page has had its time. Returns what ends it.
  */
-function holdInView(el: HTMLElement): () => void {
-  const show = (): void => el.scrollIntoView?.({ block: 'start' });
+function holdInView(el: () => HTMLElement | undefined): () => void {
+  const show = (): void => el()?.scrollIntoView?.({ block: 'start' });
   show();
   if (typeof ResizeObserver === 'undefined') return () => undefined; // a test without layout
   const grown = new ResizeObserver(show);

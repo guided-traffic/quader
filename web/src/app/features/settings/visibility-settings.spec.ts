@@ -1,7 +1,8 @@
 import { ApiError } from '../../api/problem';
 import { VisibilityApi } from '../../api/visibility-api';
 import { FakeVisibilityApi } from '../../api/testing/fakes-projects';
-import { button, expectAccessible, renderScreen, settle, text } from '../../testing/screen';
+import { SessionStore } from '../../core/session-store';
+import { browserStorage, button, expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { GeneralSettings } from './general-settings';
 
 async function render(options: { capabilities?: readonly string[]; setup?: (api: FakeVisibilityApi) => void } = {}) {
@@ -133,5 +134,30 @@ describe('General settings: the restricted visibility levels (R-UI-140)', () => 
     const { boxes } = await render({ capabilities: ['settings:read'], setup: (api) => (api.stored.settings.restrictedLevels = ['public']) });
     expect(boxes().map((b) => b.checked)).toEqual([false, false, true]);
     expect(boxes().every((b) => b.closest('fieldset')!.disabled)).toBe(true);
+  });
+});
+
+describe('General settings: the visibility after a recent sign-in (R-API-007, R-UI-042)', () => {
+  it('R-UI-042 comes back as it was set, once, beside what another administrator saved, and nothing is sent by itself', async () => {
+    browserStorage.clear('session');
+    const drafts = (): string[][] => browserStorage.entries('session').filter(([k]) => k.startsWith('quader.draft:'));
+    const first = await render();
+    first.boxes()[2]!.click();
+    await settle(first.fixture);
+    first.api.failure = new ApiError(401, { code: 'reauthentication_required' }, 'r');
+    first.save().click();
+    first.get(SessionStore).markReauthRequired();
+    await settle(first.fixture);
+    expect(drafts()).toEqual([['quader.draft:/#visibility', '{"restrictedLevels":["public"]}']]);
+
+    // The default another administrator changed meanwhile is the server's; only what was set here comes back.
+    const again = await render({ setup: (api) => (api.stored = { etag: '"2"', settings: { ...api.stored.settings, defaultLevel: 'internal' } }) });
+    expect(again.radios().map((x) => x.checked)).toEqual([false, true, false]);
+    expect(again.boxes().map((b) => b.checked)).toEqual([false, false, true]);
+    expect(drafts()).toEqual([]);
+    expect(again.api.patches).toEqual([]);
+    again.save().click();
+    await settle(again.fixture);
+    expect(again.api.patches).toEqual([{ patch: { restrictedLevels: ['public'] }, etag: '"2"' }]);
   });
 });

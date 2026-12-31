@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, LOCALE_ID, afterNextRender, computed, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Bastion, BastionsApi } from '../../api/bastions-api';
@@ -7,6 +7,7 @@ import { ApiError } from '../../api/problem';
 import { Versioned } from '../../api/repositories-api';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
+import { DraftStore } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
@@ -14,7 +15,7 @@ import { QuaderDialog } from '../../shared/ui/dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Setting } from '../../shared/ui/setting';
 import { formatCount } from '../limits/figures';
-import { LimitModeDialog, ModeDialogData } from '../limits/limit-mode';
+import { LimitModeDialog, ModeDialogData, ModeDraft, modeDraftSection } from '../limits/limit-mode';
 import { UsageMeter } from '../usage/usage-meter';
 import { stateOfRatio } from '../usage/usage-words';
 import { BastionEgress } from './bastion-egress';
@@ -282,6 +283,7 @@ export class BastionLimits {
   readonly changed = output<void>();
 
   private readonly api = inject(BastionsApi);
+  private readonly drafts = inject(DraftStore);
   private readonly dialog = inject(QuaderDialog);
   private readonly notifier = inject(Notifier);
   private readonly session = inject(SessionStore);
@@ -374,6 +376,14 @@ export class BastionLimits {
       ? null
       : $localize`:@@bastion.throughput.invalid:A whole number of MB/s from 1, or empty for unlimited.`;
   });
+
+  constructor() {
+    // After the sign-in the mode's switch asked for, its dialog opens again at this Bastion (R-UI-042); nothing is sent by itself.
+    afterNextRender(() => {
+      const draft = this.drafts.take<ModeDraft>(modeDraftSection(this.bastion().name));
+      if (draft && this.canLimits()) void this.chooseMode(draft.to);
+    });
+  }
 
   /** The fields of the card's limits as the assistant's fill reaches them (R-AGENT-011): the maximum throughput in bytes a second, and
    *  the fields of Details. */

@@ -1,5 +1,5 @@
 import { personName } from '../../shared/person-name';
-import { Component, LOCALE_ID, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, LOCALE_ID, computed, inject, signal, viewChild } from '@angular/core';
 import { ApiError } from '../../api/problem';
 import {
   Banner as BannerModel,
@@ -20,6 +20,7 @@ import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { noticeBeside } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
+import { changedMembers, sectionDraft } from '../../shared/section-draft';
 import { RouterLink } from '@angular/router';
 import { LoadedVisibilitySettings, VisibilityApi } from '../../api/visibility-api';
 import { Checkbox } from '../../shared/ui/checkbox';
@@ -52,6 +53,12 @@ type Severity = 'info' | 'warning' | 'critical';
 /** The longest messages the API accepts (R-OPS-025, R-OPS-024); the fields show them as hints. */
 const MESSAGE_MAX = 2000;
 const MAINTENANCE_MESSAGE_MAX = 500;
+
+/** The two members of the section **Visibility**, as its draft keeps them. */
+interface VisibilityFields {
+  readonly defaultLevel: VisibilityLevel;
+  readonly restrictedLevels: readonly VisibilityLevel[];
+}
 
 /** The longest contact address the API accepts (R-REPO-11280). */
 const CONTACT_MAX = 254;
@@ -233,6 +240,22 @@ export class GeneralSettings {
     () =>
       this.visibility() !== null &&
       (this.defaultLevel() !== this.visibility()!.settings.defaultLevel || this.restrictedChanged()),
+  );
+  private readonly visibilitySection = viewChild<unknown, ElementRef<HTMLElement>>('visibilitySection', { read: ElementRef });
+  /** What was set before the sign-in the save asked for (R-UI-042), until the section's first answer takes it: only the members that
+   *  changed, so that what another administrator saved meanwhile stays. */
+  private keptVisibility = sectionDraft<Partial<VisibilityFields>>(
+    'visibility',
+    () => {
+      const stored = this.visibility()?.settings;
+      return stored
+        ? changedMembers<VisibilityFields>(
+            { defaultLevel: stored.defaultLevel, restrictedLevels: stored.restrictedLevels },
+            { defaultLevel: this.defaultLevel(), restrictedLevels: this.restricted() },
+          )
+        : null;
+    },
+    this.visibilitySection,
   );
   /** A default option is off while Public is unavailable, and while its level is restricted (Q-AUTHZ-284). */
   protected readonly defaultReasons = computed<Partial<Record<VisibilityLevel, string>>>(() => {
@@ -423,8 +446,9 @@ export class GeneralSettings {
 
   private adoptVisibility(v: LoadedVisibilitySettings): void {
     this.visibility.set(v);
-    this.defaultLevel.set(v.settings.defaultLevel);
-    this.restricted.set(v.settings.restrictedLevels);
+    this.defaultLevel.set(this.keptVisibility?.defaultLevel ?? v.settings.defaultLevel);
+    this.restricted.set(this.keptVisibility?.restrictedLevels ?? v.settings.restrictedLevels);
+    this.keptVisibility = null;
   }
 
   protected async saveVisibility(event: Event): Promise<void> {

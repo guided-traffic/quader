@@ -2,7 +2,7 @@ import { personName } from '../../shared/person-name';
 import { DecimalPipe } from '@angular/common';
 import { TimePipe } from '../../shared/time-pipe';
 import { formatTime } from '../../shared/time-format';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiError } from '../../api/problem';
@@ -17,6 +17,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { TechnicalDetails } from '../../shared/technical-details';
 import { asApiError } from '../../shared/paged-resource';
 import { DraftStore } from '../../shared/drafts';
+import { sectionDraft } from '../../shared/section-draft';
 import { ANCHOR_DRAFT, AnchorDialog, AnchorDialogData, AnchorDraft } from '../../shared/signatures/anchor-dialog';
 import { AnchorRowControls, AnchorTable } from '../../shared/signatures/anchor-table';
 import { BlockDialog } from '../../shared/signatures/block-dialog';
@@ -133,6 +134,9 @@ export class SignatureSettingsPage {
     const s = this.settings();
     return s !== null && s.projectAnchors !== this.projectAnchors();
   });
+  private readonly switchSection = viewChild<unknown, ElementRef<HTMLElement>>('switchSection', { read: ElementRef });
+  /** The switch as it was set before the sign-in its save asked for (R-UI-042), until the first answer of the settings takes it. */
+  private kept = sectionDraft('signature-switch', () => (this.dirty() ? { projectAnchors: this.projectAnchors() } : null), this.switchSection);
   /** The anchors of the installation in the order the page lists them: shipped, from the Helm values, the administrator's. */
   protected readonly installationAnchors = computed(() => {
     const rank = { shipped: 0, configuration: 1, installation: 2, project: 3 } as const;
@@ -263,7 +267,8 @@ export class SignatureSettingsPage {
 
   private adopt(loaded: LoadedSignatureSettings): void {
     this.loaded.set(loaded);
-    this.projectAnchors.set(loaded.settings.projectAnchors);
+    this.projectAnchors.set(this.kept?.projectAnchors ?? loaded.settings.projectAnchors);
+    this.kept = null;
   }
 
   private mark(id: number, on: boolean): void {

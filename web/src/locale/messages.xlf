@@ -9231,7 +9231,7 @@
     <unit id="limits.unlimited">
       <notes>
         <note category="location">src/app/features/bastions/bastion-limit-details.ts:397</note>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:368</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:370</note>
         <note category="location">src/app/features/limits/figure-fields.ts:80,81</note>
         <note category="location">src/app/features/limits/figures.ts:85</note>
         <note category="location">src/app/features/limits/figures.ts:270</note>
@@ -9413,7 +9413,7 @@
     </unit>
     <unit id="bastion.limits.heading">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:58,60</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:59,61</note>
       </notes>
       <segment>
         <source>Limits</source>
@@ -9421,7 +9421,7 @@
     </unit>
     <unit id="bastion.limits.edge">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:64,67</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:65,68</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {The ingress refuses more than 1 request a second per address, below this Bastion&apos;s flood figures.} other {The ingress refuses more than <ph id="0" equiv="INTERPOLATION"/> requests a second per address, below this Bastion&apos;s flood figures.}}</source>
@@ -9429,7 +9429,7 @@
     </unit>
     <unit id="bastion.preset.label">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:70</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:71</note>
       </notes>
       <segment>
         <source>Preset</source>
@@ -9437,7 +9437,7 @@
     </unit>
     <unit id="bastion.preset.custom">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:82,85</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:83,86</note>
         <note category="location">src/app/features/bastions/presets.ts:28</note>
       </notes>
       <segment>
@@ -9446,7 +9446,7 @@
     </unit>
     <unit id="bastion.row.mode">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:95</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:96</note>
       </notes>
       <segment>
         <source>Mode</source>
@@ -9454,7 +9454,7 @@
     </unit>
     <unit id="bastion.row.throughput">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:109,110</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:110,111</note>
       </notes>
       <segment>
         <source>Maximum throughput</source>
@@ -9462,7 +9462,7 @@
     </unit>
     <unit id="bastion.throughput.unit">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:129,130</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:130,131</note>
       </notes>
       <segment>
         <source>MB/s</source>
@@ -9470,7 +9470,7 @@
     </unit>
     <unit id="bastion.throughput.save-field">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:133,135</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:134,136</note>
       </notes>
       <segment>
         <source> Save </source>
@@ -9478,7 +9478,7 @@
     </unit>
     <unit id="bastion.row.now">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:152</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:153</note>
       </notes>
       <segment>
         <source>Now</source>
@@ -9486,7 +9486,7 @@
     </unit>
     <unit id="bastion.state.none">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:174,176</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:175,177</note>
       </notes>
       <segment>
         <source>No report in the last 5 minutes</source>
@@ -9494,7 +9494,7 @@
     </unit>
     <unit id="bastion.details.heading">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:186</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:187</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -9502,7 +9502,7 @@
     </unit>
     <unit id="bastion.details.note">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:187,189</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:188,190</note>
       </notes>
       <segment>
         <source>Web interface, flood protection, addresses, rules</source>
@@ -9510,7 +9510,7 @@
     </unit>
     <unit id="bastion.limits.rules-link">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:197,200</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:198,201</note>
       </notes>
       <segment>
         <source>Rules of this Bastion</source>
@@ -9518,7 +9518,7 @@
     </unit>
     <unit id="bastion.help.preset">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:296</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:298</note>
       </notes>
       <segment>
         <source>Internet: strict limits, administrators too. Partner network: the installation&apos;s own profiles. Internal: no limits, everything counted. A choice first shows what it replaces.</source>
@@ -9526,7 +9526,7 @@
     </unit>
     <unit id="bastion.help.mode">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:297</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:299</note>
       </notes>
       <segment>
         <source>Enforce applies the download limits at this Bastion; Audit only counts them. Flood protection, ceiling, slots and throughput hold in both.</source>
@@ -9534,7 +9534,7 @@
     </unit>
     <unit id="bastion.help.throughput">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:298</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:300</note>
       </notes>
       <segment>
         <source>The Bastion&apos;s share of the link between the two networks: only what it does not hold crosses it. Several deployments divide it, the slots and the anonymous ceiling equally. Empty is unlimited.</source>
@@ -9542,7 +9542,7 @@
     </unit>
     <unit id="bastion.throughput.label">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:305</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:307</note>
       </notes>
       <segment>
         <source>Maximum throughput of <ph id="0" equiv="name" disp="this.bastion().name"/> in MB/s</source>
@@ -9550,7 +9550,7 @@
     </unit>
     <unit id="bastion.over.help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:337</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:339</note>
       </notes>
       <segment>
         <source>More replicas run than its Helm chart names: set their number there instead of scaling by hand, or give the Bastion a Valkey of its own.</source>
@@ -9558,7 +9558,7 @@
     </unit>
     <unit id="bastion.state.meter">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:349</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:351</note>
       </notes>
       <segment>
         <source>Throughput of <ph id="0" equiv="name" disp="this.bastion().name"/> against its maximum</source>
@@ -9566,7 +9566,7 @@
     </unit>
     <unit id="bastion.throughput.invalid">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:375</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:377</note>
       </notes>
       <segment>
         <source>A whole number of MB/s from 1, or empty for unlimited.</source>
@@ -9574,7 +9574,7 @@
     </unit>
     <unit id="bastion.preset.applied">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:402</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:412</note>
       </notes>
       <segment>
         <source>The preset <ph id="0" equiv="preset" disp="presetLabel(preset)"/> applies to <ph id="1" equiv="name" disp="this.bastion().name"/>.</source>
@@ -9582,7 +9582,7 @@
     </unit>
     <unit id="bastion.mode.switched">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:421</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:431</note>
       </notes>
       <segment>
         <source>Mode of <ph id="0" equiv="name" disp="name"/>: <ph id="1" equiv="mode" disp="modeName(result.value.limits.mode)"/>.</source>
@@ -9590,7 +9590,7 @@
     </unit>
     <unit id="bastion.throughput.saved">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:439</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:449</note>
       </notes>
       <segment>
         <source>The maximum throughput of <ph id="0" equiv="name" disp="name"/> is saved.</source>
@@ -9695,7 +9695,7 @@
     <unit id="limits.cancel">
       <notes>
         <note category="location">src/app/features/bastions/bastion-preset-dialog.ts:72,73</note>
-        <note category="location">src/app/features/limits/limit-mode.ts:112,113</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:123,124</note>
         <note category="location">src/app/features/limits/limits-rules-tab.ts:58,60</note>
         <note category="location">src/app/features/limits/maximum-dialog.ts:84,85</note>
         <note category="location">src/app/features/limits/rule-dialog.ts:204,205</note>
@@ -27368,7 +27368,7 @@
     </unit>
     <unit id="limits.mode.enforce-sentence">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:24</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:25</note>
       </notes>
       <segment>
         <source>Limits refuse and slow requests.</source>
@@ -27376,7 +27376,7 @@
     </unit>
     <unit id="limits.mode.audit-sentence">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:25</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:26</note>
       </notes>
       <segment>
         <source>Every limit is counted and shown; nothing is refused or slowed.</source>
@@ -27384,8 +27384,8 @@
     </unit>
     <unit id="limits.mode.to-enforce-title">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:50,52</note>
-        <note category="location">src/app/features/limits/limit-mode.ts:114,116</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:61,63</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:125,127</note>
       </notes>
       <segment>
         <source>Switch to Enforce</source>
@@ -27393,8 +27393,8 @@
     </unit>
     <unit id="limits.mode.to-audit-title">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:52,54</note>
-        <note category="location">src/app/features/limits/limit-mode.ts:116,120</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:63,65</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:127,131</note>
       </notes>
       <segment>
         <source>Switch to Audit</source>
@@ -27402,7 +27402,7 @@
     </unit>
     <unit id="limits.mode.preview-none">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:66,68</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:77,79</note>
       </notes>
       <segment>
         <source>In the last 24 hours no caller would have been limited.</source>
@@ -27410,7 +27410,7 @@
     </unit>
     <unit id="limits.mode.preview-figures">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:75,77</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:86,88</note>
       </notes>
       <segment>
         <source>Would have refused most</source>
@@ -27418,7 +27418,7 @@
     </unit>
     <unit id="limits.mode.preview-kinds">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:86,88</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:97,99</note>
       </notes>
       <segment>
         <source>Kinds of caller</source>
@@ -27426,7 +27426,7 @@
     </unit>
     <unit id="limits.mode.bastion-to-enforce">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:98,100</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:109,111</note>
       </notes>
       <segment>
         <source>From now on, the download limits of this Bastion refuse and slow requests on every replica within seconds.</source>
@@ -27434,7 +27434,7 @@
     </unit>
     <unit id="limits.mode.consequence">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:100,103</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:111,114</note>
       </notes>
       <segment>
         <source>From now on, limits refuse and slow requests on every replica within seconds.</source>
@@ -27442,7 +27442,7 @@
     </unit>
     <unit id="limits.mode.preview-loading">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:103,105</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:114,116</note>
       </notes>
       <segment>
         <source>Reading the last 24 hours…</source>
@@ -27450,7 +27450,7 @@
     </unit>
     <unit id="limits.mode.bastion-to-audit">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:106,108</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:117,119</note>
       </notes>
       <segment>
         <source>In Audit this Bastion refuses and slows nothing by its download limits; every limit is counted and shown as &quot;Would have been limited&quot;. Its flood protection per address, the anonymous ceiling, the slots and the throughput still hold.</source>
@@ -27458,7 +27458,7 @@
     </unit>
     <unit id="limits.mode.to-audit-removes">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:108,111</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:119,122</note>
       </notes>
       <segment>
         <source>In Audit nothing is refused or slowed on the package and registry addresses, not even by the request limits; every limit is counted and shown as &quot;Would have been limited&quot;.</source>
@@ -27466,7 +27466,7 @@
     </unit>
     <unit id="limits.mode.one-caller">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:180</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:192</note>
       </notes>
       <segment>
         <source>1 caller would have been limited.</source>
@@ -27474,7 +27474,7 @@
     </unit>
     <unit id="limits.mode.callers">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:181</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:193</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> callers would have been limited.</source>
@@ -27482,7 +27482,7 @@
     </unit>
     <unit id="limits.mode.one-refused">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:187</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:199</note>
       </notes>
       <segment>
         <source>1 request would have been refused.</source>
@@ -27490,7 +27490,7 @@
     </unit>
     <unit id="limits.mode.refused">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:188</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:200</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> requests would have been refused.</source>
@@ -27498,7 +27498,7 @@
     </unit>
     <unit id="limits.mode.one-slowed">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:194</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:206</note>
       </notes>
       <segment>
         <source>1 download would have been slowed down.</source>
@@ -27506,7 +27506,7 @@
     </unit>
     <unit id="limits.mode.slowed">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:195</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:207</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> downloads would have been slowed down.</source>
@@ -27514,7 +27514,7 @@
     </unit>
     <unit id="limits.mode.one-blocked">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:201</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:213</note>
       </notes>
       <segment>
         <source>1 caller would have been blocked.</source>
@@ -27522,7 +27522,7 @@
     </unit>
     <unit id="limits.mode.blocked">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:202</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:214</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> callers would have been blocked.</source>
@@ -27530,7 +27530,7 @@
     </unit>
     <unit id="limits.mode.caller-count-one">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:211</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:223</note>
       </notes>
       <segment>
         <source>1 caller</source>
@@ -27538,7 +27538,7 @@
     </unit>
     <unit id="limits.mode.caller-count">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:211</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:223</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n, this.locale)"/> callers</source>
@@ -27546,7 +27546,7 @@
     </unit>
     <unit id="limits.mode.times-one">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:215</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:227</note>
       </notes>
       <segment>
         <source>once</source>
@@ -27554,7 +27554,7 @@
     </unit>
     <unit id="limits.mode.times">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:215</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:227</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n, this.locale)"/> times</source>
@@ -27562,7 +27562,7 @@
     </unit>
     <unit id="limits.mode.label">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:250</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:266</note>
       </notes>
       <segment>
         <source>Mode:</source>
@@ -27570,7 +27570,7 @@
     </unit>
     <unit id="limits.mode.to-enforce">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:256,257</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:272,273</note>
       </notes>
       <segment>
         <source>Switch to Enforce…</source>
@@ -27578,7 +27578,7 @@
     </unit>
     <unit id="limits.mode.to-audit">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:258,260</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:274,276</note>
       </notes>
       <segment>
         <source>Switch to Audit…</source>
@@ -27586,7 +27586,7 @@
     </unit>
     <unit id="limits.mode.switched">
       <notes>
-        <note category="location">src/app/features/limits/limit-mode.ts:323</note>
+        <note category="location">src/app/features/limits/limit-mode.ts:349</note>
       </notes>
       <segment>
         <source>Mode: <ph id="0" equiv="mode" disp="modeWord(result.value.mode)"/>. <ph id="1" equiv="sentence" disp="modeSentence(result.value.mode)"/></source>
@@ -36191,10 +36191,10 @@
     <unit id="signing.draft-restored">
       <notes>
         <note category="location">src/app/features/projects/project-signature-anchors.ts:150</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:283</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:288</note>
         <note category="location">src/app/features/settings/signing-identity.ts:269</note>
         <note category="location">src/app/features/settings/signing-identity.ts:272</note>
-        <note category="location">src/app/shared/section-draft.ts:26</note>
+        <note category="location">src/app/shared/section-draft.ts:28</note>
       </notes>
       <segment>
         <source>Your entries were restored. Send them again.</source>
@@ -36203,7 +36203,7 @@
     <unit id="sig.anchor.remove-title">
       <notes>
         <note category="location">src/app/features/projects/project-signature-anchors.ts:178</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:343</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:348</note>
       </notes>
       <segment>
         <source>Remove the trust anchor <ph id="0" equiv="title" disp="title"/>?</source>
@@ -36212,7 +36212,7 @@
     <unit id="sig.anchor.remove-text">
       <notes>
         <note category="location">src/app/features/projects/project-signature-anchors.ts:179</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:345</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:350</note>
       </notes>
       <segment>
         <source>The signatures it knows read &quot;Signed · signer not trusted&quot; unless another anchor knows their signer.</source>
@@ -36221,7 +36221,7 @@
     <unit id="sig.anchor.remove-confirm">
       <notes>
         <note category="location">src/app/features/projects/project-signature-anchors.ts:180</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:347</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:352</note>
       </notes>
       <segment>
         <source>Remove trust anchor</source>
@@ -36230,7 +36230,7 @@
     <unit id="sig.anchor.removed">
       <notes>
         <note category="location">src/app/features/projects/project-signature-anchors.ts:191</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:358</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:363</note>
       </notes>
       <segment>
         <source>Trust anchor removed.</source>
@@ -66626,7 +66626,7 @@
     </unit>
     <unit id="general.visibility">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:24,25</note>
+        <note category="location">src/app/features/settings/general-settings.html:25,26</note>
       </notes>
       <segment>
         <source>Visibility</source>
@@ -66634,7 +66634,7 @@
     </unit>
     <unit id="general.visibility.default">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:34,36</note>
+        <note category="location">src/app/features/settings/general-settings.html:35,37</note>
       </notes>
       <segment>
         <source>Default project visibility</source>
@@ -66642,7 +66642,7 @@
     </unit>
     <unit id="general.visibility.default-note">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:43,46</note>
+        <note category="location">src/app/features/settings/general-settings.html:44,47</note>
       </notes>
       <segment>
         <source> A new project takes this level. It also bounds new repositories: a new repository takes it, or its project&apos;s level where that is lower. Projects and repositories that exist keep their levels. </source>
@@ -66650,7 +66650,7 @@
     </unit>
     <unit id="general.visibility.restricted">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:48,50</note>
+        <note category="location">src/app/features/settings/general-settings.html:49,51</note>
       </notes>
       <segment>
         <source>Restricted visibility levels</source>
@@ -66658,7 +66658,7 @@
     </unit>
     <unit id="general.visibility.restricted-note">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:56,59</note>
+        <note category="location">src/app/features/settings/general-settings.html:57,60</note>
       </notes>
       <segment>
         <source> A project or repository that already has a restricted level keeps it, and its Owner may lower it, but only an administrator chooses it again. </source>
@@ -66666,7 +66666,7 @@
     </unit>
     <unit id="general.visibility.read-only">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:61,64</note>
+        <note category="location">src/app/features/settings/general-settings.html:62,65</note>
       </notes>
       <segment>
         <source> Changing these settings needs the permission security-settings:write. </source>
@@ -66674,13 +66674,13 @@
     </unit>
     <unit id="general.save-changes">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:68,69</note>
-        <note category="location">src/app/features/settings/general-settings.html:124,125</note>
-        <note category="location">src/app/features/settings/general-settings.html:167,168</note>
-        <note category="location">src/app/features/settings/general-settings.html:199,200</note>
-        <note category="location">src/app/features/settings/general-settings.html:236,237</note>
-        <note category="location">src/app/features/settings/general-settings.html:307,308</note>
-        <note category="location">src/app/features/settings/general-settings.html:384,385</note>
+        <note category="location">src/app/features/settings/general-settings.html:69,70</note>
+        <note category="location">src/app/features/settings/general-settings.html:125,126</note>
+        <note category="location">src/app/features/settings/general-settings.html:168,169</note>
+        <note category="location">src/app/features/settings/general-settings.html:200,201</note>
+        <note category="location">src/app/features/settings/general-settings.html:237,238</note>
+        <note category="location">src/app/features/settings/general-settings.html:308,309</note>
+        <note category="location">src/app/features/settings/general-settings.html:385,386</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -66688,7 +66688,7 @@
     </unit>
     <unit id="general.visibility.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:69,71</note>
+        <note category="location">src/app/features/settings/general-settings.html:70,72</note>
       </notes>
       <segment>
         <source> (visibility)</source>
@@ -66696,7 +66696,7 @@
     </unit>
     <unit id="general.visibility.public-now">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:73,74</note>
+        <note category="location">src/app/features/settings/general-settings.html:74,75</note>
       </notes>
       <segment>
         <source>Public now</source>
@@ -66704,7 +66704,7 @@
     </unit>
     <unit id="general.visibility.nothing-public">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:75,77</note>
+        <note category="location">src/app/features/settings/general-settings.html:76,78</note>
       </notes>
       <segment>
         <source>Nothing is public.</source>
@@ -66712,7 +66712,7 @@
     </unit>
     <unit id="general.visibility.project">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:80,82</note>
+        <note category="location">src/app/features/settings/general-settings.html:81,83</note>
       </notes>
       <segment>
         <source>(project)</source>
@@ -66720,7 +66720,7 @@
     </unit>
     <unit id="general.visibility.repository">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:85,88</note>
+        <note category="location">src/app/features/settings/general-settings.html:86,89</note>
       </notes>
       <segment>
         <source>(repository)</source>
@@ -66728,7 +66728,7 @@
     </unit>
     <unit id="general.visibility.truncated">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:90,94</note>
+        <note category="location">src/app/features/settings/general-settings.html:91,95</note>
       </notes>
       <segment>
         <source>The lists show the first 100 of each; there are more.</source>
@@ -66736,7 +66736,7 @@
     </unit>
     <unit id="general.time-format">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:101,102</note>
+        <note category="location">src/app/features/settings/general-settings.html:102,103</note>
       </notes>
       <segment>
         <source>Time format</source>
@@ -66744,7 +66744,7 @@
     </unit>
     <unit id="general.time-format.legend">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:107,109</note>
+        <note category="location">src/app/features/settings/general-settings.html:108,110</note>
       </notes>
       <segment>
         <source>Time format settings</source>
@@ -66752,7 +66752,7 @@
     </unit>
     <unit id="general.time-format.default">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:110,112</note>
+        <note category="location">src/app/features/settings/general-settings.html:111,113</note>
       </notes>
       <segment>
         <source>Default time format</source>
@@ -66760,7 +66760,7 @@
     </unit>
     <unit id="general.time-format.note">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:118,121</note>
+        <note category="location">src/app/features/settings/general-settings.html:119,122</note>
       </notes>
       <segment>
         <source> Every user who chose no time format of their own reads times in this one, and so does the sign-in page. A user&apos;s choice in their preferences wins. </source>
@@ -66768,7 +66768,7 @@
     </unit>
     <unit id="general.time-format.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:125,127</note>
+        <note category="location">src/app/features/settings/general-settings.html:126,128</note>
       </notes>
       <segment>
         <source> (time format)</source>
@@ -66776,7 +66776,7 @@
     </unit>
     <unit id="general.theme">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:135,136</note>
+        <note category="location">src/app/features/settings/general-settings.html:136,137</note>
       </notes>
       <segment>
         <source>Theme</source>
@@ -66784,7 +66784,7 @@
     </unit>
     <unit id="general.theme.default">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:143,144</note>
+        <note category="location">src/app/features/settings/general-settings.html:144,145</note>
       </notes>
       <segment>
         <source>Default theme</source>
@@ -66792,7 +66792,7 @@
     </unit>
     <unit id="general.theme.note">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:161,164</note>
+        <note category="location">src/app/features/settings/general-settings.html:162,165</note>
       </notes>
       <segment>
         <source> Every user who chose no theme of their own sees this one, and so does the sign-in page. A user&apos;s choice in their preferences wins. A theme sets the colours only. </source>
@@ -66800,7 +66800,7 @@
     </unit>
     <unit id="general.theme.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:168,170</note>
+        <note category="location">src/app/features/settings/general-settings.html:169,171</note>
       </notes>
       <segment>
         <source> (theme)</source>
@@ -66808,7 +66808,7 @@
     </unit>
     <unit id="general.release">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:178</note>
+        <note category="location">src/app/features/settings/general-settings.html:179</note>
       </notes>
       <segment>
         <source>Check for newer versions</source>
@@ -66816,7 +66816,7 @@
     </unit>
     <unit id="general.release.enabled">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:189,190</note>
+        <note category="location">src/app/features/settings/general-settings.html:190,191</note>
       </notes>
       <segment>
         <source>Look for a newer version of Quader once a day</source>
@@ -66824,7 +66824,7 @@
     </unit>
     <unit id="general.release.note">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:193,196</note>
+        <note category="location">src/app/features/settings/general-settings.html:194,197</note>
       </notes>
       <segment>
         <source> Quader reads the list of versions in its public chart repository and shows the newest one on the dashboard. The request says nothing about this installation, not even its version. Nothing is installed. </source>
@@ -66832,7 +66832,7 @@
     </unit>
     <unit id="general.release.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:200,202</note>
+        <note category="location">src/app/features/settings/general-settings.html:201,203</note>
       </notes>
       <segment>
         <source> (check for newer versions)</source>
@@ -66840,7 +66840,7 @@
     </unit>
     <unit id="general.contact">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:210,211</note>
+        <note category="location">src/app/features/settings/general-settings.html:211,212</note>
       </notes>
       <segment>
         <source>Contact address for public registries</source>
@@ -66848,7 +66848,7 @@
     </unit>
     <unit id="general.contact.legend">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:216,217</note>
+        <note category="location">src/app/features/settings/general-settings.html:217,218</note>
       </notes>
       <segment>
         <source>Contact address settings</source>
@@ -66856,7 +66856,7 @@
     </unit>
     <unit id="general.contact.address">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:220,222</note>
+        <note category="location">src/app/features/settings/general-settings.html:221,223</note>
       </notes>
       <segment>
         <source>Contact address</source>
@@ -66864,7 +66864,7 @@
     </unit>
     <unit id="general.contact.note">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:229,232</note>
+        <note category="location">src/app/features/settings/general-settings.html:230,233</note>
       </notes>
       <segment>
         <source> Some public registries ask every client for an address they can write to when its requests cause them a problem, and may block a client that sends none. Quader adds this address to its requests to these registries and to no other: <ph id="0" equiv="INTERPOLATION" disp="{{ contactRegistries() }}"/>. Use a shared mailbox: the registry&apos;s operators see the address with every request. Left empty, Quader sends none. </source>
@@ -66872,7 +66872,7 @@
     </unit>
     <unit id="general.contact.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:237,239</note>
+        <note category="location">src/app/features/settings/general-settings.html:238,240</note>
       </notes>
       <segment>
         <source> (contact address)</source>
@@ -66880,7 +66880,7 @@
     </unit>
     <unit id="general.banner">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:249</note>
+        <note category="location">src/app/features/settings/general-settings.html:250</note>
       </notes>
       <segment>
         <source>Banner</source>
@@ -66888,7 +66888,7 @@
     </unit>
     <unit id="general.banner.intro">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:250,252</note>
+        <note category="location">src/app/features/settings/general-settings.html:251,253</note>
       </notes>
       <segment>
         <source>Shown at the top of every screen for every user, including the sign-in page, within a minute after you save.</source>
@@ -66896,7 +66896,7 @@
     </unit>
     <unit id="general.banner.legend">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:257,258</note>
+        <note category="location">src/app/features/settings/general-settings.html:258,259</note>
       </notes>
       <segment>
         <source>Banner settings</source>
@@ -66904,7 +66904,7 @@
     </unit>
     <unit id="general.banner.enabled">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:259,260</note>
+        <note category="location">src/app/features/settings/general-settings.html:260,261</note>
       </notes>
       <segment>
         <source>Show the banner</source>
@@ -66912,7 +66912,7 @@
     </unit>
     <unit id="general.banner.severity">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:263,265</note>
+        <note category="location">src/app/features/settings/general-settings.html:264,266</note>
       </notes>
       <segment>
         <source>Severity</source>
@@ -66920,7 +66920,7 @@
     </unit>
     <unit id="general.banner.title">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:273,275</note>
+        <note category="location">src/app/features/settings/general-settings.html:274,276</note>
       </notes>
       <segment>
         <source>Title (optional)</source>
@@ -66928,7 +66928,7 @@
     </unit>
     <unit id="general.banner.message">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:281,283</note>
+        <note category="location">src/app/features/settings/general-settings.html:282,284</note>
       </notes>
       <segment>
         <source>Banner message</source>
@@ -66936,7 +66936,7 @@
     </unit>
     <unit id="general.banner.preview">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:292,294</note>
+        <note category="location">src/app/features/settings/general-settings.html:293,295</note>
       </notes>
       <segment>
         <source>Preview of the message</source>
@@ -66944,7 +66944,7 @@
     </unit>
     <unit id="general.banner.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:308,310</note>
+        <note category="location">src/app/features/settings/general-settings.html:309,311</note>
       </notes>
       <segment>
         <source> (banner)</source>
@@ -66952,7 +66952,7 @@
     </unit>
     <unit id="general.mode">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:319,320</note>
+        <note category="location">src/app/features/settings/general-settings.html:320,321</note>
       </notes>
       <segment>
         <source>Maintenance mode</source>
@@ -66960,7 +66960,7 @@
     </unit>
     <unit id="general.mode.intro">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:324,327</note>
+        <note category="location">src/app/features/settings/general-settings.html:325,328</note>
       </notes>
       <segment>
         <source> In read-only mode every write is refused with 503 and the message below, for example during a storage migration or an incident. Downloads, sign-in, creating and revoking tokens, and this switch keep working. </source>
@@ -66968,7 +66968,7 @@
     </unit>
     <unit id="general.mode.state-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:331,332</note>
+        <note category="location">src/app/features/settings/general-settings.html:332,333</note>
       </notes>
       <segment>
         <source>Read-only mode is on.</source>
@@ -66976,7 +66976,7 @@
     </unit>
     <unit id="general.mode.since">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:334</note>
+        <note category="location">src/app/features/settings/general-settings.html:335</note>
       </notes>
       <segment>
         <source>Since</source>
@@ -66984,7 +66984,7 @@
     </unit>
     <unit id="general.mode.by">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:337</note>
+        <note category="location">src/app/features/settings/general-settings.html:338</note>
       </notes>
       <segment>
         <source>by</source>
@@ -66992,7 +66992,7 @@
     </unit>
     <unit id="general.mode.state-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:342,344</note>
+        <note category="location">src/app/features/settings/general-settings.html:343,345</note>
       </notes>
       <segment>
         <source>Normal mode: writes are accepted.</source>
@@ -67000,7 +67000,7 @@
     </unit>
     <unit id="general.mode.legend">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:351,352</note>
+        <note category="location">src/app/features/settings/general-settings.html:352,353</note>
       </notes>
       <segment>
         <source>Maintenance mode settings</source>
@@ -67008,7 +67008,7 @@
     </unit>
     <unit id="general.mode.enabled">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:353,354</note>
+        <note category="location">src/app/features/settings/general-settings.html:354,355</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode</source>
@@ -67016,7 +67016,7 @@
     </unit>
     <unit id="general.mode.message">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:359,360</note>
+        <note category="location">src/app/features/settings/general-settings.html:360,361</note>
       </notes>
       <segment>
         <source>Maintenance message</source>
@@ -67024,7 +67024,7 @@
     </unit>
     <unit id="general.mode.cache-fill">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:367,368</note>
+        <note category="location">src/app/features/settings/general-settings.html:368,369</note>
       </notes>
       <segment>
         <source>Remote repositories keep filling their cache</source>
@@ -67032,7 +67032,7 @@
     </unit>
     <unit id="general.mode.retry-after">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:372,373</note>
+        <note category="location">src/app/features/settings/general-settings.html:373,374</note>
       </notes>
       <segment>
         <source>Retry after (seconds)</source>
@@ -67040,7 +67040,7 @@
     </unit>
     <unit id="general.mode.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:385,387</note>
+        <note category="location">src/app/features/settings/general-settings.html:386,388</note>
       </notes>
       <segment>
         <source> (maintenance mode)</source>
@@ -67048,7 +67048,7 @@
     </unit>
     <unit id="general.theme.declared">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:161</note>
+        <note category="location">src/app/features/settings/general-settings.ts:168</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.ui.default_theme).</source>
@@ -67056,7 +67056,7 @@
     </unit>
     <unit id="general.release.summary-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:171</note>
+        <note category="location">src/app/features/settings/general-settings.ts:178</note>
       </notes>
       <segment>
         <source>Once a day</source>
@@ -67064,7 +67064,7 @@
     </unit>
     <unit id="general.release.summary-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:171</note>
+        <note category="location">src/app/features/settings/general-settings.ts:178</note>
       </notes>
       <segment>
         <source>Off</source>
@@ -67072,7 +67072,7 @@
     </unit>
     <unit id="general.release.declared">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:173</note>
+        <note category="location">src/app/features/settings/general-settings.ts:180</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.system.release_check).</source>
@@ -67080,7 +67080,7 @@
     </unit>
     <unit id="general.contact.summary-none">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:186</note>
+        <note category="location">src/app/features/settings/general-settings.ts:193</note>
       </notes>
       <segment>
         <source>Not set</source>
@@ -67088,7 +67088,7 @@
     </unit>
     <unit id="general.visibility.default-restricted">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:241</note>
+        <note category="location">src/app/features/settings/general-settings.ts:264</note>
       </notes>
       <segment>
         <source>A restricted level cannot be the default.</source>
@@ -67096,7 +67096,7 @@
     </unit>
     <unit id="general.visibility.restrict-default">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:247</note>
+        <note category="location">src/app/features/settings/general-settings.ts:270</note>
       </notes>
       <segment>
         <source>This is the default project visibility, which cannot be restricted.</source>
@@ -67104,7 +67104,7 @@
     </unit>
     <unit id="general.visibility.summary-internal">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:254</note>
+        <note category="location">src/app/features/settings/general-settings.ts:277</note>
       </notes>
       <segment>
         <source>New projects are internal.</source>
@@ -67112,7 +67112,7 @@
     </unit>
     <unit id="general.visibility.summary-public">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:257</note>
+        <note category="location">src/app/features/settings/general-settings.ts:280</note>
       </notes>
       <segment>
         <source>New projects are public.</source>
@@ -67120,7 +67120,7 @@
     </unit>
     <unit id="general.visibility.summary-private">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:260</note>
+        <note category="location">src/app/features/settings/general-settings.ts:283</note>
       </notes>
       <segment>
         <source>New projects are private.</source>
@@ -67128,7 +67128,7 @@
     </unit>
     <unit id="general.visibility.summary-restricted">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:265</note>
+        <note category="location">src/app/features/settings/general-settings.ts:288</note>
       </notes>
       <segment>
         <source>Restricted to administrators: <ph id="0" equiv="levels" disp="names"/>.</source>
@@ -67136,7 +67136,7 @@
     </unit>
     <unit id="general.mode.summary-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:272</note>
+        <note category="location">src/app/features/settings/general-settings.ts:295</note>
       </notes>
       <segment>
         <source>Read-only mode is on: every write is refused.</source>
@@ -67144,7 +67144,7 @@
     </unit>
     <unit id="general.mode.summary-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:273</note>
+        <note category="location">src/app/features/settings/general-settings.ts:296</note>
       </notes>
       <segment>
         <source>Refuse every write during a migration or an incident.</source>
@@ -67152,7 +67152,7 @@
     </unit>
     <unit id="general.banner.severity.info">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:277</note>
+        <note category="location">src/app/features/settings/general-settings.ts:300</note>
       </notes>
       <segment>
         <source>Notice</source>
@@ -67160,7 +67160,7 @@
     </unit>
     <unit id="general.banner.severity.warning">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:278</note>
+        <note category="location">src/app/features/settings/general-settings.ts:301</note>
       </notes>
       <segment>
         <source>Warning</source>
@@ -67168,7 +67168,7 @@
     </unit>
     <unit id="general.banner.severity.critical">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:279</note>
+        <note category="location">src/app/features/settings/general-settings.ts:302</note>
       </notes>
       <segment>
         <source>Critical</source>
@@ -67176,7 +67176,7 @@
     </unit>
     <unit id="general.base-url.config">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:313</note>
+        <note category="location">src/app/features/settings/general-settings.ts:336</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.server.base_url).</source>
@@ -67184,7 +67184,7 @@
     </unit>
     <unit id="general.base-url.request">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:314</note>
+        <note category="location">src/app/features/settings/general-settings.ts:337</note>
       </notes>
       <segment>
         <source>Derived from the request, because config.server.base_url is not set. This is for development only.</source>
@@ -67192,7 +67192,7 @@
     </unit>
     <unit id="general.banner.message-hint">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:317</note>
+        <note category="location">src/app/features/settings/general-settings.ts:340</note>
       </notes>
       <segment>
         <source>Plain text. A link is written [text](https://example.com). Other links stay text. At most <ph id="0" equiv="max" disp="MESSAGE_MAX"/> characters.</source>
@@ -67200,7 +67200,7 @@
     </unit>
     <unit id="general.mode.message-hint">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:318</note>
+        <note category="location">src/app/features/settings/general-settings.ts:341</note>
       </notes>
       <segment>
         <source>Shown to every user and sent with every refused write. At most <ph id="0" equiv="max" disp="MAINTENANCE_MESSAGE_MAX"/> characters.</source>
@@ -67208,7 +67208,7 @@
     </unit>
     <unit id="general.visibility.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:443</note>
+        <note category="location">src/app/features/settings/general-settings.ts:467</note>
       </notes>
       <segment>
         <source>Visibility settings saved.</source>
@@ -67216,7 +67216,7 @@
     </unit>
     <unit id="general.time-format.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:532</note>
+        <note category="location">src/app/features/settings/general-settings.ts:556</note>
       </notes>
       <segment>
         <source>Time format saved.</source>
@@ -67224,7 +67224,7 @@
     </unit>
     <unit id="general.theme.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:561</note>
+        <note category="location">src/app/features/settings/general-settings.ts:585</note>
       </notes>
       <segment>
         <source>Theme saved.</source>
@@ -67232,7 +67232,7 @@
     </unit>
     <unit id="general.release.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:586</note>
+        <note category="location">src/app/features/settings/general-settings.ts:610</note>
       </notes>
       <segment>
         <source>The check for newer versions is on.</source>
@@ -67240,7 +67240,7 @@
     </unit>
     <unit id="general.release.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:587</note>
+        <note category="location">src/app/features/settings/general-settings.ts:611</note>
       </notes>
       <segment>
         <source>The check for newer versions is off.</source>
@@ -67248,7 +67248,7 @@
     </unit>
     <unit id="general.contact.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:612</note>
+        <note category="location">src/app/features/settings/general-settings.ts:636</note>
       </notes>
       <segment>
         <source>Contact address saved.</source>
@@ -67256,7 +67256,7 @@
     </unit>
     <unit id="general.contact.cleared">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:613</note>
+        <note category="location">src/app/features/settings/general-settings.ts:637</note>
       </notes>
       <segment>
         <source>Contact address removed.</source>
@@ -67264,7 +67264,7 @@
     </unit>
     <unit id="general.banner.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:659</note>
+        <note category="location">src/app/features/settings/general-settings.ts:683</note>
       </notes>
       <segment>
         <source>Banner saved.</source>
@@ -67272,7 +67272,7 @@
     </unit>
     <unit id="general.mode.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:689</note>
+        <note category="location">src/app/features/settings/general-settings.ts:713</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode is on.</source>
@@ -67280,7 +67280,7 @@
     </unit>
     <unit id="general.mode.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:690</note>
+        <note category="location">src/app/features/settings/general-settings.ts:714</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode is off.</source>
@@ -67288,7 +67288,7 @@
     </unit>
     <unit id="general.mode.confirm-title">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:702</note>
+        <note category="location">src/app/features/settings/general-settings.ts:726</note>
       </notes>
       <segment>
         <source>Switch to read-only maintenance mode?</source>
@@ -67296,7 +67296,7 @@
     </unit>
     <unit id="general.mode.confirm-1">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:704</note>
+        <note category="location">src/app/features/settings/general-settings.ts:728</note>
       </notes>
       <segment>
         <source>Every user&apos;s writes are refused with 503 until you switch the mode off again: publishing, pushing, deleting and every change of the configuration.</source>
@@ -67304,7 +67304,7 @@
     </unit>
     <unit id="general.mode.confirm-2">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:705</note>
+        <note category="location">src/app/features/settings/general-settings.ts:729</note>
       </notes>
       <segment>
         <source>Downloads, sign-in, creating and revoking tokens, and this switch keep working.</source>
@@ -67312,7 +67312,7 @@
     </unit>
     <unit id="general.mode.confirm">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:707</note>
+        <note category="location">src/app/features/settings/general-settings.ts:731</note>
       </notes>
       <segment>
         <source>Switch on</source>
@@ -69296,8 +69296,8 @@
     <unit id="sig.settings.switch">
       <notes>
         <note category="location">src/app/features/settings/signature-settings.html:71,72</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:156</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:428</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:160</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:433</note>
       </notes>
       <segment>
         <source>Project owners may add trust anchors for their project</source>
@@ -69482,7 +69482,7 @@
     </unit>
     <unit id="sig.settings.switch-note">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:157</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:161</note>
       </notes>
       <segment>
         <source>Project anchors apply only to the repositories of their project. A project cannot switch off an anchor of the installation.</source>
@@ -69490,7 +69490,7 @@
     </unit>
     <unit id="sig.settings.anchors-caption">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:160</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:164</note>
       </notes>
       <segment>
         <source>Trust anchors of the installation</source>
@@ -69498,7 +69498,7 @@
     </unit>
     <unit id="sig.settings.project-caption">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:161</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:165</note>
       </notes>
       <segment>
         <source>Trust anchors of the projects</source>
@@ -69506,7 +69506,7 @@
     </unit>
     <unit id="sig.settings.project-empty">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:162</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:166</note>
       </notes>
       <segment>
         <source>No project has a trust anchor of its own.</source>
@@ -69514,7 +69514,7 @@
     </unit>
     <unit id="sig.settings.blocks-caption">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:163</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:167</note>
       </notes>
       <segment>
         <source>Blocked signers</source>
@@ -69522,7 +69522,7 @@
     </unit>
     <unit id="sig.settings.blocks-empty">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:164</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:168</note>
       </notes>
       <segment>
         <source>No signer is blocked.</source>
@@ -69530,7 +69530,7 @@
     </unit>
     <unit id="sig.settings.blocks-hint">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:165</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:169</note>
       </notes>
       <segment>
         <source>Signers whose signatures read as not trusted, whatever anchor knows them.</source>
@@ -69538,7 +69538,7 @@
     </unit>
     <unit id="sig.settings.root">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:166</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:170</note>
       </notes>
       <segment>
         <source>Public Sigstore root</source>
@@ -69546,7 +69546,7 @@
     </unit>
     <unit id="sig.settings.root-hint">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:167</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:171</note>
       </notes>
       <segment>
         <source>Where the public Sigstore root and npm&apos;s registry keys in use come from.</source>
@@ -69554,7 +69554,7 @@
     </unit>
     <unit id="sig.root.held-note">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:169</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:173</note>
       </notes>
       <segment>
         <source>Out of use since a restore</source>
@@ -69562,7 +69562,7 @@
     </unit>
     <unit id="sig.root.held-both">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:177</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:181</note>
       </notes>
       <segment>
         <source>The public Sigstore root and npm&apos;s registry keys are out of use since a restore: the backup is from before the refreshes up to version <ph id="0" equiv="version" disp="version"/>, which took something from them. Signatures that need them read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.</source>
@@ -69570,7 +69570,7 @@
     </unit>
     <unit id="sig.root.held-root">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:180</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:184</note>
       </notes>
       <segment>
         <source>The public Sigstore root is out of use since a restore: the backup is from before the refresh to version <ph id="0" equiv="version" disp="root"/>, which took something from it. Signatures that need it read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.</source>
@@ -69578,7 +69578,7 @@
     </unit>
     <unit id="sig.root.held-npm">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:183</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:187</note>
       </notes>
       <segment>
         <source>npm&apos;s registry keys are out of use since a restore: the backup is from before the refresh to version <ph id="0" equiv="version" disp="npm"/>, which took something from them. Signatures that need them read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.</source>
@@ -69586,7 +69586,7 @@
     </unit>
     <unit id="sig.root.fetched-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:192</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:196</note>
       </notes>
       <segment>
         <source>The root in use was fetched from the update repository on <ph id="0" equiv="time" disp="time"/></source>
@@ -69594,7 +69594,7 @@
     </unit>
     <unit id="sig.root.built-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:193</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:197</note>
       </notes>
       <segment>
         <source>The release&apos;s snapshot was read from the update repository on <ph id="0" equiv="time" disp="time"/></source>
@@ -69602,7 +69602,7 @@
     </unit>
     <unit id="sig.root.checked-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:199</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:203</note>
       </notes>
       <segment>
         <source>A refresh last confirmed on <ph id="0" equiv="time" disp="time"/> that the root in use is current</source>
@@ -69610,7 +69610,7 @@
     </unit>
     <unit id="sig.block.col.signer">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:202</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:206</note>
       </notes>
       <segment>
         <source>Signer</source>
@@ -69618,7 +69618,7 @@
     </unit>
     <unit id="sig.anchor.col.signatures">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:203</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:207</note>
         <note category="location">src/app/shared/signatures/anchor-table.ts:202</note>
       </notes>
       <segment>
@@ -69627,7 +69627,7 @@
     </unit>
     <unit id="sig.block.col.blocked">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:204</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:208</note>
       </notes>
       <segment>
         <source>Blocked</source>
@@ -69635,7 +69635,7 @@
     </unit>
     <unit id="sig.anchor.col.actions">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:205</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:209</note>
         <note category="location">src/app/shared/signatures/anchor-table.ts:212</note>
       </notes>
       <segment>
@@ -69644,7 +69644,7 @@
     </unit>
     <unit id="sig.anchor.off-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:301</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:306</note>
       </notes>
       <segment>
         <source>Switch off the trust anchor <ph id="0" equiv="title" disp="title"/>?</source>
@@ -69652,7 +69652,7 @@
     </unit>
     <unit id="sig.anchor.off-confirm">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:302</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:307</note>
       </notes>
       <segment>
         <source>Switch off</source>
@@ -69660,7 +69660,7 @@
     </unit>
     <unit id="sig.anchor.switched-on">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:314</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:319</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="title" disp="title"/> applies again. Its signatures are judged again in the background.</source>
@@ -69668,7 +69668,7 @@
     </unit>
     <unit id="sig.anchor.switched-off">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:315</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:320</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="title" disp="title"/> no longer applies. Its signatures are judged again in the background.</source>
@@ -69676,7 +69676,7 @@
     </unit>
     <unit id="sig.switch.off-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:377</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:382</note>
       </notes>
       <segment>
         <source>Switch project trust anchors off?</source>
@@ -69684,7 +69684,7 @@
     </unit>
     <unit id="sig.switch.off-confirm">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:378</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:383</note>
       </notes>
       <segment>
         <source>Switch off</source>
@@ -69692,7 +69692,7 @@
     </unit>
     <unit id="sig.switch.off-text-one">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:386</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:391</note>
       </notes>
       <segment>
         <source>1 project anchor stays stored and stops applying. The signatures only it knows read &quot;Signed · signer not trusted&quot;.</source>
@@ -69700,7 +69700,7 @@
     </unit>
     <unit id="sig.switch.off-text">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:387</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:392</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> project anchors stay stored and stop applying. The signatures only they know read &quot;Signed · signer not trusted&quot;.</source>
@@ -69708,7 +69708,7 @@
     </unit>
     <unit id="sig.switch.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:401</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:406</note>
       </notes>
       <segment>
         <source>Project owners may add trust anchors for their project now.</source>
@@ -69716,7 +69716,7 @@
     </unit>
     <unit id="sig.switch.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:402</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:407</note>
       </notes>
       <segment>
         <source>Project trust anchors are switched off.</source>
@@ -69724,7 +69724,7 @@
     </unit>
     <unit id="sig.block.lift-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:451</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:456</note>
       </notes>
       <segment>
         <source>Lift this block?</source>
@@ -69732,7 +69732,7 @@
     </unit>
     <unit id="sig.block.lift-text">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:452</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:457</note>
       </notes>
       <segment>
         <source>The signer&apos;s signatures are judged by the trust anchors again.</source>
@@ -69740,7 +69740,7 @@
     </unit>
     <unit id="sig.block.lift-confirm">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:453</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:458</note>
       </notes>
       <segment>
         <source>Lift block</source>
@@ -69748,7 +69748,7 @@
     </unit>
     <unit id="sig.block.lifted">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:461</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:466</note>
       </notes>
       <segment>
         <source>Block lifted.</source>
@@ -69756,7 +69756,7 @@
     </unit>
     <unit id="sig.settings.blocks-count-one">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:475</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:480</note>
       </notes>
       <segment>
         <source>1 blocked signer</source>
@@ -69764,7 +69764,7 @@
     </unit>
     <unit id="sig.settings.blocks-count">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:475</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:480</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> blocked signers</source>

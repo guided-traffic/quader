@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { LimitMode, LimitSettings, LimitsApi, ModePreview } from '../../api/limits-api';
 import { ApiError } from '../../api/problem';
 import { Versioned } from '../../api/repositories-api';
 import { Notifier } from '../../core/notifier';
+import { DraftStore } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle, QuaderDialog } from '../../shared/ui/dialog';
@@ -33,11 +34,21 @@ export interface ModeDialogData {
   readonly bastion?: { readonly name: string; readonly send: (to: LimitMode) => Promise<unknown> };
 }
 
+/** What the dialog keeps across the sign-in its switch asked for (R-UI-042): whoever opens it opens it again while the mode is still the other one. */
+export interface ModeDraft {
+  readonly to: LimitMode;
+}
+
+/** The section of the route the dialog's draft waits under: the installation's own, or one of each Bastion. */
+export function modeDraftSection(bastion?: string): string {
+  return bastion === undefined ? 'limit-mode' : `limit-mode:${bastion}`;
+}
+
 /**
  * The dialog of the mode switch (R-UI-182, Q-UI-733). **Switch to Enforce** shows first what the last 24 hours would have been
  * in Enforce, with the figures that would have refused most and the kinds of caller, each a link to the overview filtered by
  * **Would have been limited**; **Switch to Audit** says in one sentence that it removes the protection (Q-LIM-4). The switch sends `PATCH` with the `ETag`; recent
- * authentication is asked for by the session dialog of R-UI-042, and its refusal stands in the dialog. For a Bastion (R-UI-240) the same
+ * authentication is asked for by the session dialog of R-UI-042, its refusal stands in the dialog, and after the sign-in the dialog opens again. For a Bastion (R-UI-240) the same
  * dialog names the Bastion, previews what its place would have limited and says what stays in Audit there (Q-LIM-309). The preview and its
  * links name the place: `installation` for the instance's switch, `bastion:<name>` for a Bastion's (R-LIM-045).
  */
@@ -144,6 +155,7 @@ export class LimitModeDialog {
   protected readonly data = inject<ModeDialogData>(DIALOG_DATA);
   private readonly ref = inject<DialogRef<unknown>>(DialogRef);
   private readonly api = inject(LimitsApi);
+  private readonly drafts = inject(DraftStore);
   private readonly locale = inject(LOCALE_ID);
 
   protected readonly preview = signal<ModePreview | null>(null);
@@ -226,7 +238,11 @@ export class LimitModeDialog {
       const { bastion, settings } = this.data;
       this.ref.close(bastion ? await bastion.send(this.data.to) : await this.api.patchSettings({ mode: this.data.to }, settings!.etag));
     } catch (e) {
-      this.failure.set(asApiError(e));
+      const error = asApiError(e);
+      if (error.code === 'reauthentication_required') {
+        this.drafts.keep({ to: this.data.to } satisfies ModeDraft, modeDraftSection(this.data.bastion?.name));
+      }
+      this.failure.set(error);
     } finally {
       this.busy.set(false);
     }
@@ -277,6 +293,7 @@ export class LimitModeDialog {
 })
 export class LimitModeLine {
   private readonly api = inject(LimitsApi);
+  private readonly drafts = inject(DraftStore);
   private readonly dialog = inject(QuaderDialog);
   private readonly notifier = inject(Notifier);
 
@@ -291,6 +308,15 @@ export class LimitModeLine {
 
   constructor() {
     void this.load();
+    // After the sign-in the switch asked for, its dialog opens again with the first answer (R-UI-042); its preview is read anew, and
+    // nothing is sent by itself.
+    const reopen = effect(() => {
+      const s = this.settings();
+      if (!s) return;
+      reopen.destroy();
+      const draft = this.drafts.take<ModeDraft>(modeDraftSection());
+      if (draft && this.canWrite() && draft.to !== s.value.mode) untracked(() => void this.openSwitch(s));
+    });
   }
 
   async load(): Promise<void> {

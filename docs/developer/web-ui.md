@@ -2504,7 +2504,7 @@ Conventions these screens follow:
   policy `PUT` and a role binding). After such a write the screen also calls `SessionStore.refreshCapabilities()`.
 - **Re-authentication and expiry.** An editor that gets 401 `reauthentication_required` stores its non-secret entries with `DraftStore.keep` (session storage, keyed by route);
   after the sign-in returns to the route, `DraftStore.take` fills the form again. A page with several forms names each by a section (`sectionDraft` of [section-draft.ts](../../web/src/app/shared/section-draft.ts), which
-  also brings the restored section into view), and
+  also brings the restored section into view: its component, or the element a page with several sections names), and
   `unsavedChangesGuard` does not ask on the way to that sign-in while the route holds a draft. Editors register their unsaved state with `DraftStore.track`, which is what "Copy draft as JSON"
   in the "Your session has ended" dialog copies. A secret in a form (a password, a private key, a pasted token) is left out of both: the store empties every text that holds a
   private key, `privateKeyFields` names these fields for the form, and `<quader-not-kept>` ([not-kept.ts](../../web/src/app/shared/not-kept.ts)) says under the empty field to fill it in

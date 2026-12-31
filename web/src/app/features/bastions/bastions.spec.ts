@@ -1520,6 +1520,28 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     expect(pressedMode(limitsOf(root, 'partners'))).toBe('Audit');
   });
 
+  it('R-UI-042 R-UI-240 after a recent sign-in the mode\'s dialog opens again at its own Bastion, once, and nothing is sent by itself', async () => {
+    browserStorage.clear('session');
+    const dialogs = (): Element[] => [...(overlay()?.querySelectorAll('quader-limit-mode-dialog') ?? [])];
+    const two = (g: <A>(token: abstract new (...args: never[]) => A) => A): void => {
+      const api = g(BastionsApi) as FakeBastionsApi;
+      api.bastions = [api.bastions[0]!, { ...api.bastions[0]!, name: 'press' }];
+    };
+    const first = await renderScreen(BastionList, { capabilities: ADMIN, setup: two });
+    buttonByText(limitsOf(first.root, 'press'), 'Audit').click();
+    await settle(first.fixture);
+    (first.get(BastionsApi) as FakeBastionsApi).failure = new ApiError(401, { code: 'reauthentication_required' }, 'req-1');
+    buttonByText(dialogs()[0]!.querySelector('.dialog-actions')!, 'Switch to Audit').click();
+    await settle(first.fixture);
+
+    const again = await renderScreen(BastionList, { capabilities: ADMIN, setup: two });
+    expect(dialogs()).toHaveLength(1);
+    expect(text(dialogs()[0]!.querySelector('.subject')!)).toBe('press');
+    expect((again.get(BastionsApi) as FakeBastionsApi).patches).toEqual([]);
+    await renderScreen(BastionList, { capabilities: ADMIN, setup: two });
+    expect(dialogs()).toHaveLength(0);
+  });
+
   it('R-UI-240 R-LIM-045 Switch to Enforce on a Bastion previews what its own place would have limited, with links filtered by it', async () => {
     const { fixture, root, get } = await renderScreen(BastionList, {
       capabilities: ADMIN,

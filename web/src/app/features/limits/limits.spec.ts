@@ -5,7 +5,7 @@ import { FakeLimitsApi } from '../../api/testing/fakes-limits';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { SessionApi } from '../../api/session-api';
 import { seriousViolations } from '../../testing/axe';
-import { answerOf, buttonByText, choosePrincipal, renderScreen, settle, text, type, typeInto } from '../../testing/screen';
+import { answerOf, browserStorage, buttonByText, choosePrincipal, renderScreen, settle, text, type, typeInto } from '../../testing/screen';
 import { LimitModeLine } from './limit-mode';
 import { LimitsBlocksTab } from './limits-blocks-tab';
 import { LimitsProfilesTab } from './limits-profiles-tab';
@@ -89,6 +89,40 @@ describe('Download limits in the admin area (R-UI-177 to R-UI-182)', () => {
     expect(api.ifMatch).toEqual(['"4"']);
     expect(text(root)).toContain('Mode: Enforce. Limits refuse and slow requests.');
     expect(buttonByText(root, 'Switch to Audit…')).toBeTruthy();
+  });
+
+  it('R-UI-042 R-UI-182 after a recent sign-in the dialog of the mode opens again, once, with its preview read anew, and nothing is sent by itself', async () => {
+    browserStorage.clear('session');
+    const dialogs = (): Element[] => [...(overlay()?.querySelectorAll('quader-limit-mode-dialog') ?? [])];
+    const ask = async (): Promise<void> => {
+      const first = await renderScreen(RulesWithMode, { capabilities: WRITER });
+      buttonByText(first.root, 'Switch to Enforce…').click();
+      await settle(first.fixture);
+      (first.get(LimitsApi) as FakeLimitsApi).failures.set('patchSettings', new ApiError(401, { code: 'reauthentication_required' }, 'r'));
+      buttonByText(dialogs().at(-1)!.querySelector('.dialog-actions')!, 'Switch to Enforce').click();
+      await settle(first.fixture);
+    };
+    await ask();
+    const again = await renderScreen(RulesWithMode, { capabilities: WRITER });
+    expect(dialogs()).toHaveLength(1);
+    expect(text(dialogs()[0]!)).toContain('12 callers would have been limited.');
+    const api = again.get(LimitsApi) as FakeLimitsApi;
+    expect(api.calls.filter((c) => c.startsWith('modePreview'))).toEqual(['modePreview installation']);
+    expect(api.ifMatch).toEqual([]);
+    await renderScreen(RulesWithMode, { capabilities: WRITER });
+    expect(dialogs()).toHaveLength(0);
+
+    // Another administrator switched it meanwhile: there is nothing left to confirm.
+    await ask();
+    await renderScreen(RulesWithMode, {
+      capabilities: WRITER,
+      setup: (get) => {
+        const fake = get(LimitsApi) as FakeLimitsApi;
+        fake.settingsValue = { ...fake.settingsValue, mode: 'enforce' };
+      },
+    });
+    expect(dialogs()).toHaveLength(0);
+    expect(browserStorage.entries('session').filter(([k]) => k.startsWith('quader.draft:'))).toEqual([]);
   });
 
   it('R-UI-182 a preview without limits says so', async () => {

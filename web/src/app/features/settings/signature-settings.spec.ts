@@ -1,9 +1,11 @@
+import { onTestFinished } from 'vitest';
 import { ApiError } from '../../api/problem';
 import { SessionApi } from '../../api/session-api';
 import { SignaturesApi } from '../../api/signatures-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeSignaturesApi, signatureAnchor, signatureBlock, signatureRelease, signatureSettings } from '../../api/testing/fakes-signatures';
 import { Navigation, areaItems } from '../../core/navigation';
+import { SessionStore } from '../../core/session-store';
 import { ProjectSignatureAnchors } from '../projects/project-signature-anchors';
 import { browserStorage, button, buttonByText, expectAccessible, helpSigns, renderScreen, settle, text, typeInto } from '../../testing/screen';
 import { SignatureSettingsPage } from './signature-settings';
@@ -403,6 +405,30 @@ describe('An anchor whose write needs a recent sign-in (R-API-007, R-UI-042)', (
     await settle(restored.fixture);
     expect(drafts().join()).toContain('BEGIN CERTIFICATE');
     expect(drafts().join()).not.toMatch(/mhcc/i);
+  });
+
+  it('R-UI-042 the switch for project trust anchors stands as it was set, once, its section in view, and nothing is sent by itself', async () => {
+    browserStorage.clear('session');
+    const box = (root: Element): HTMLInputElement => root.querySelector<HTMLInputElement>('section[aria-labelledby="sig-project-anchors"] input[type="checkbox"]')!;
+    const first = await render(ADMIN);
+    box(first.root).click();
+    await settle(first.fixture);
+    first.api.failure = reauth();
+    button(first.root, /^\s*Save changes/).click();
+    first.get(SessionStore).markReauthRequired();
+    await settle(first.fixture);
+    expect(browserStorage.entries('session').filter(([k]) => k.startsWith('quader.draft:'))).toEqual([['quader.draft:/#signature-switch', '{"projectAnchors":true}']]);
+
+    const shown: Element[] = [];
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { value(this: Element) { shown.push(this); }, configurable: true });
+    onTestFinished(() => { delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView; });
+    const again = await render(ADMIN);
+    expect(box(again.root).checked).toBe(true);
+    expect(button(again.root, /^\s*Save changes/).disabled).toBe(false);
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.every((el) => el.getAttribute('aria-labelledby') === 'sig-project-anchors')).toBe(true);
+    expect(again.api.calls).toEqual([]);
+    expect(drafts()).toEqual([]);
   });
 });
 
