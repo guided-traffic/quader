@@ -204,7 +204,7 @@ func (o *Ownership) effectiveOwnership(ctx context.Context, qs *q.Queries, r *re
 		return out, nil
 	}
 	out.Checked = true
-	k := ownKey{repo: r, domain: domainOf(r), format: r.Format, name: hq.Package}
+	k := o.key(r, hq.Package)
 	state, owners, res, err := readCheckState(ctx, qs, k, false)
 	if err != nil {
 		return out, err

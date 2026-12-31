@@ -114,5 +114,6 @@ code.
 | `rubygems_version_exists` | this version's file of this platform, or its build for this platform and Ruby, is published: build a new version |
 | `rubygems_invalid_name` | the name breaks RubyGems' rules, or the gem's file name reads as another gem's: rename the gem |
 | `rubygems_name_taken` | the gem is held in another spelling of case: push under the one the detail names |
+| `name_reserved` | the repository reserves the name, in any spelling of case, for its owners: ask one of them or a manager |
 | `upstream_package_mismatch` | the upstream sent another gem, version or platform than the file's name says; nothing was kept: tell an administrator |
 | `no_deploy_target` | the virtual repository takes no push: push to a local repository |

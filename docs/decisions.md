@@ -21387,10 +21387,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-81 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+82 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 81 questions</summary>
+<summary>Q-GEMS: 82 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21475,6 +21475,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-38910](spec/formats/rubygems.md#q-gems-38910--a-remotes-gem-is-keyed-by-its-name-as-the-upstream-writes-it) | A remote's gem is keyed by its name as the upstream writes it | Decided by the development agent on 2026-12-31 | (a) The name's fold in a local repository, the name as written in a remote | — |
 | [Q-GEMS-38920](spec/formats/rubygems.md#q-gems-38920--a-copy-brings-one-build-for-a-platform-and-a-ruby-and-a-push-no-second-spelling-of-a-platform) | A copy brings one build for a platform and a Ruby, and a push no second spelling of a platform | Decided by the development agent on 2026-12-31 | (a) The files of a copy are held to one build against each other; a push is held to the spellings of the live files too, a copy is not | — |
 | [Q-GEMS-38930](spec/formats/rubygems.md#q-gems-38930--a-run-catches-its-replica-up-before-it-reads-the-repository-and-after-it-read-the-claims-digest) | A run catches its replica up before it reads the repository and after it read the claims' digest | Decided by the development agent on 2026-12-31 | (a) The run asks the change log for what was committed, before it reads the repository and again after the digest | — |
+| [Q-GEMS-38940](spec/formats/rubygems.md#q-gems-38940--a-reservation-covers-a-gems-name-in-every-spelling-of-case) | A reservation covers a gem's name in every spelling of case | Decided by the development agent on 2026-12-31 | (a) In a local RubyGems repository a reservation covers every spelling its row stands for; the most specific decides, and of two that differ only by case the one that covers the name as written | — |
 
 </details>
 

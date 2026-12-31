@@ -153,6 +153,13 @@ type OwnershipCheck struct {
 type ownKey struct {
 	repo                 *repoInfo
 	domain, format, name string
+	// one is the format's OwnershipOptions.OneSpelling, nil for none.
+	one func(name string) string
+}
+
+// key is the key of a normalized name in a repository.
+func (o *Ownership) key(r *repoInfo, name string) ownKey {
+	return ownKey{repo: r, domain: domainOf(r), format: r.Format, name: name, one: o.one[r.Format]}
 }
 
 func (k ownKey) lockParams() q.OwnershipLockStateParams {
@@ -196,6 +203,10 @@ type OwnershipOptions struct {
 	// Recorder records the ownership events in the transaction of the change; nil
 	// is the engine's recorder.
 	Recorder audit.Recorder
+	// OneSpelling is, by format, the key under which a local repository holds one spelling of a name, for a format whose names are compared
+	// as written: a reservation covers a name in every spelling of its key (R-AUTHZ-018 rule 1). A format without one holds each name the
+	// name rule tells apart.
+	OneSpelling map[string]func(name string) string
 }
 
 // Ownership is package ownership on top of the decision point: the check and the
@@ -205,6 +216,7 @@ type Ownership struct {
 	e   *Engine
 	db  meta.Runner
 	rec audit.Recorder
+	one map[string]func(name string) string
 }
 
 // NewOwnership creates the ownership service.
@@ -215,7 +227,7 @@ func NewOwnership(o OwnershipOptions) (*Ownership, error) {
 	if o.Recorder == nil {
 		o.Recorder = o.Engine.rec
 	}
-	return &Ownership{e: o.Engine, db: o.DB, rec: o.Recorder}, nil
+	return &Ownership{e: o.Engine, db: o.DB, rec: o.Recorder, one: o.OneSpelling}, nil
 }
 
 // domainOf is the ownership domain of a repository: the repository itself in the
@@ -245,9 +257,9 @@ func (o *Ownership) keyOf(idx *Index, c Coordinate) (ownKey, bool, error) {
 		return ownKey{}, false, nil
 	}
 	if r.ownership != OwnershipEnforce {
-		return ownKey{repo: r, domain: domainOf(r), format: r.Format, name: c.Package}, false, nil
+		return o.key(r, c.Package), false, nil
 	}
-	return ownKey{repo: r, domain: domainOf(r), format: r.Format, name: c.Package}, true, nil
+	return o.key(r, c.Package), true, nil
 }
 
 // keyFor is keyOf for the subject of the write: independently of packageOwnership, ownership is checked for
@@ -722,7 +734,7 @@ func (o *Ownership) nameIn(idx *Index, repoKey qname.Repo, name string) (k ownKe
 	if norm, ok = names.Normalize(name); !ok {
 		return ownKey{}, name, false
 	}
-	return ownKey{repo: r, domain: domainOf(r), format: r.Format, name: norm}, norm, true
+	return o.key(r, norm), norm, true
 }
 
 // manages reports whether the subject holds manage on the name, content:bypass

@@ -365,6 +365,17 @@ func TestR_GEMS_002_To_R_GEMS_012_R_GEMS_014_AGemSourceOfOneRepository(t *testin
 		}
 	})
 
+	t.Run("a reserved name in another spelling", func(t *testing.T) {
+		e := e.at(t)
+		claims := map[string]any{"claims": []any{map[string]any{"pattern": "KitCore", "reservation": map[string]any{"owners": []string{"user:bob"}}}}}
+		if a := e.st.Do(e.r, http.MethodPut, "/api/v1/projects/"+project+"/repositories/"+release+"/claims", e.admin, claims, "If-Match", "*"); a.Status != http.StatusOK {
+			t.Fatalf("the reservation: %d %s", a.Status, a.Body)
+		}
+		kit := gemtest.Gem(gemtest.Spec{Name: "kitcore", Version: "1.0.0"})
+		status(t, e.pushTo(release, e.tokA, kit), http.StatusForbidden, "name_reserved")
+		status(t, e.pushTo(release, e.tokB, kit), http.StatusOK, "")
+	})
+
 	t.Run("signin and owners", func(t *testing.T) {
 		e := e.at(t)
 		for _, tok := range []string{e.tokA, e.tokC} {

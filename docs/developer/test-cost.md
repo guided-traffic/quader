@@ -12399,3 +12399,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/rubygems` | `TestR_GEMS_020_ARunDecidesByTheClaimsItsBuildIsNamedAfter` | under 0.01 s | a `versions` of one line | none measurable |
 
 No integration and no end-to-end case, and nothing for another format.
+
+## 757. What a reservation of a gem's every spelling adds (SRF-GEMRESERVEDFOLD-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/authz` | a case of `TestR_AUTHZ_018_AReservationDecidesTheFirstPublishUnderItsPattern` | under 0.01 s | none | none measurable |
+| Integration, `test/integration/rubygemslocal` | the case "a reserved name in another spelling" | 0.12 s | one gem of 4 KB | 0.12 s in the leg of `integration` that runs the area |
+
+No end-to-end case, and nothing for another format.

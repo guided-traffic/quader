@@ -1,6 +1,7 @@
 package authz
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -121,15 +122,28 @@ func TestR_AUTHZ_018_AClaimUnderAReservationRecordsItsOwners(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-018 the most specific reserved pattern decides", func(t *testing.T) {
-		got := coveringPattern(7, []string{"@web/*", "@web/billing-*", "@acme/*"}, "@web/billing-api")
+		got := coveringPattern(7, []string{"@web/*", "@web/billing-*", "@acme/*"}, "@web/billing-api", nil)
 		if got != "@web/billing-*" {
 			t.Fatalf("pattern %q", got)
 		}
-		if p := coveringPattern(7, []string{"@acme/*"}, "@web/x"); p != "" {
+		if p := coveringPattern(7, []string{"@acme/*"}, "@web/x", nil); p != "" {
 			t.Fatalf("a reservation of another prefix decides: %q", p)
 		}
-		if p := coveringPattern(7, []string{"@web/*"}, "@web/sub/x"); p != "" {
+		if p := coveringPattern(7, []string{"@web/*"}, "@web/sub/x", nil); p != "" {
 			t.Fatalf("a trailing * crossed a slash: %q", p)
+		}
+	})
+	t.Run("R-AUTHZ-018 a repository that holds one spelling of a name covers each of them", func(t *testing.T) {
+		patterns := []string{"Kit*", "KitCore", "kitcore", "Other"}
+		for name, want := range map[string]string{
+			"KitCore": "KitCore", "kitcore": "kitcore", "KITCORE": "KitCore", "kitty": "Kit*", "OTHER": "Other", "ki": "",
+		} {
+			if got := coveringPattern(7, patterns, name, strings.ToLower); got != want {
+				t.Errorf("%s: pattern %q, want %q", name, got, want)
+			}
+		}
+		if got := coveringPattern(7, patterns, "kitty", nil); got != "" {
+			t.Errorf("without a key a name is covered as written: %q", got)
 		}
 	})
 }

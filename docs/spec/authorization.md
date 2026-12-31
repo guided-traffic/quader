@@ -2207,7 +2207,9 @@ Rules:
    a name under it (rule 6, R-AUTHZ-031). A reservation never grants: its owners still need
    `deploy`. It is read in the commit transaction with the ownership rows, so every format whose
    writer asks the ownership check gets it with no code of its own; it is in force only while
-   `packageOwnership` is `enforce`. The text of `name_reserved` names the name, the pattern and the
+   `packageOwnership` is `enforce`. It covers a name as the format compares names; in a local RubyGems
+   repository, which holds one spelling of a name ignoring case, it covers each spelling
+   ([Q-GEMS-38940](formats/rubygems.md#q-gems-38940--a-reservation-covers-a-gems-name-in-every-spelling-of-case)). The text of `name_reserved` names the name, the pattern and the
    repository, never an owner: "`@acme/new` lies under the reservation `@acme/*` of
    web/npm-internal; an owner of the reservation or a holder of manage can publish it or add you."
    A generic repository has no names, so no reservation (#32-D2, H-21).

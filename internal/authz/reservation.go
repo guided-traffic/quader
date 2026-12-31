@@ -62,7 +62,7 @@ func readReservation(ctx context.Context, qs *q.Queries, k ownKey) (*reservation
 	if err != nil {
 		return nil, err
 	}
-	pattern := coveringPattern(k.repo.ID, patterns, k.name)
+	pattern := coveringPattern(k.repo.ID, patterns, k.name, k.one)
 	if pattern == "" {
 		return nil, nil
 	}
@@ -87,8 +87,27 @@ func readReservationOwners(ctx context.Context, qs *q.Queries, repoID int64, pat
 }
 
 // coveringPattern is the most specific of the reserved patterns of a repository that covers the normalized name, by the claims'
-// order (R-REPO-023 "most specific wins"); "" when none does.
-func coveringPattern(repoID int64, patterns []string, name string) string {
+// order (R-REPO-023 "most specific wins"); "" when none does. one is the format's key of a name's spellings
+// (OwnershipOptions.OneSpelling), nil for none: a pattern then covers the name in every spelling, and of two patterns of one key the one
+// that covers it as written decides.
+func coveringPattern(repoID int64, patterns []string, name string, one func(string) string) string {
+	if one == nil {
+		return mostSpecific(repoID, patterns, name)
+	}
+	keys, written := make([]string, 0, len(patterns)), make(map[string]string, len(patterns))
+	for _, p := range patterns {
+		k := one(p)
+		if _, held := written[k]; !held {
+			keys, written[k] = append(keys, k), p
+		} else if mostSpecific(repoID, []string{p}, name) != "" {
+			written[k] = p
+		}
+	}
+	return written[mostSpecific(repoID, keys, one(name))]
+}
+
+// mostSpecific is the most specific of the patterns that covers the name as it stands, "" for none.
+func mostSpecific(repoID int64, patterns []string, name string) string {
 	stored := make([]repository.StoredClaim, len(patterns))
 	for i, p := range patterns {
 		stored[i] = repository.StoredClaim{RepoID: repoID, Pattern: p}

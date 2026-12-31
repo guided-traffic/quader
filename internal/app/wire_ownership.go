@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/formats/rubygems"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -22,7 +24,11 @@ func (a *App) wireOwnership(_ context.Context, in infra, az authzArea) (ownershi
 	if err := requireInputs(AreaOwnership, given("decision point", az.engine)); err != nil {
 		return ownershipArea{}, err
 	}
-	svc, err := authz.NewOwnership(authz.OwnershipOptions{Engine: az.engine, DB: in.db})
+	svc, err := authz.NewOwnership(authz.OwnershipOptions{
+		Engine: az.engine, DB: in.db,
+		// A local RubyGems repository holds one spelling of a name ignoring case (formats/rubygems.md Q-GEMS-38940).
+		OneSpelling: map[string]func(string) string{string(rubygems.ID): names.Fold},
+	})
 	if err != nil {
 		return ownershipArea{}, err
 	}

@@ -556,7 +556,8 @@ creates, and `copyWriter.copied` of [formathost/copy.go](../../internal/formatho
 (Q-STOR-861). All refuse when no ownership rule is bound.
 
 **Wiring.** [wire_ownership.go](../../internal/app/wire_ownership.go): `ownershipService` builds `authz.NewOwnership` over the
-engine of step 8 and the database (the engine's recorder records the events); `authzServices` hands it to the handlers as
+engine of step 8 and the database (the engine's recorder records the events), with `OneSpelling`, the key under which a format's local
+repository holds one spelling of a name, for the reservations (RubyGems, Q-GEMS-38940); `authzServices` hands it to the handlers as
 `AuthzServices.Owners`, and `wireFormats` binds it as `formathost.Deps.Ownership` (`ownershipSeam`), which the package writer and
 the files seam share. `ownershipHook` is the last entry of the hook list in `wireRepository`.
 
