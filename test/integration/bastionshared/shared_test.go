@@ -307,32 +307,45 @@ func TestR_BAS_035_WithoutValkeyTheAnonymousLimitHoldsInTotalOverTwoReplicas(t *
 
 func TestR_BAS_035_WithValkeyAnonymousRequestsAreBoundedAcrossReplicas(t *testing.T) {
 	s := newSetup(t)
+	s.commandTimeout = 30 * time.Second
 	a, b := s.pair(t)
 	addr, other := address(), address()
-	admitted := 0
-	for i := 0; i < 1000; i++ {
+	// 10 s of requests, one every 10 ms or as fast as Valkey answers, 1,000 at most: at any moment the address has been
+	// admitted at most its burst of 40 plus 10 for every second since the first, 140 in all, and nothing is refused inside
+	// the burst. What a client slightly over its rate gets afterwards is the question of slight_over_test.go.
+	s.clk.follow()
+	start, admitted := s.clk.now(), 0
+	for i := 0; s.clk.now().Sub(start) < 10*time.Second; i++ {
 		r := a
 		if i%2 == 1 {
 			r = b
 		}
 		if v := r.g.Blocked(ctx, addr); !v.Allowed {
-			continue
+			break
 		}
 		if r.g.Request(ctx, addr, false).Allowed {
 			admitted++
+		} else if admitted < 40 {
+			t.Fatalf("refused after %d admitted: the burst of 40 was not admitted", admitted)
+		}
+		elapsed := s.clk.now().Sub(start)
+		if bound := 40 + 10*elapsed.Seconds(); float64(admitted) > bound {
+			t.Fatalf("%d admitted from one address within %s, the bound is %.1f (burst 40 plus 10 per second)", admitted, elapsed, bound)
 		}
 		s.clk.advance(10 * time.Millisecond)
 	}
-	if admitted > 140 {
-		t.Fatalf("%d admitted from one address within 10 s, the bound is 140 (burst 40 plus 10 per second)", admitted)
-	}
-	// The burst is admitted; what a client slightly over its rate gets afterwards is the question of
-	// slight_over_test.go.
-	if admitted < 40 {
-		t.Fatalf("%d admitted: the burst of 40 was not admitted", admitted)
-	}
 	if !a.g.Request(ctx, other, false).Allowed || !b.g.Request(ctx, other, false).Allowed {
 		t.Fatal("a second address was slowed down")
+	}
+	// The shared counters decided every request, no replica's own share.
+	for _, r := range []*replica{a, b} {
+		for _, outcome := range []string{"admitted", "refused"} {
+			if n := metricValue(t, r.reg, "quader_ratelimit_decisions_total", map[string]string{
+				"limiter": "bastion.requests_anonymous", "mode": "fallback", "outcome": outcome,
+			}); n != 0 {
+				t.Fatalf("%s decided %v requests (%s) without Valkey", r.name, n, outcome)
+			}
+		}
 	}
 }
 

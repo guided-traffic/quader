@@ -87,23 +87,42 @@ func valkeySection(t *testing.T, prefix string, unreachable bool) config.Bastion
 }
 
 // clock is the injectable clock the replicas of a test share: the limits are bounded by what the requirement
-// bounds, and nothing waits for a minute or a quarter of an hour.
+// bounds, and nothing waits for a minute or a quarter of an hour. It stands still between two advances unless the
+// test lets it follow.
 type clock struct {
 	mu sync.Mutex
 	t  time.Time
+	// since is when the last step began on the machine's clock; zero while the clock stands still between advances.
+	since time.Time
 }
 
 func newClock() *clock { return &clock{t: time.Now().Truncate(time.Hour)} }
 
+// follow lets a step last as long as it takes, where that is longer than its advance. The counters in Valkey expire by
+// Valkey's own clock, two windows after their first request; a test whose steps are short against its round trips
+// follows, so that no counter ends before its windows do on the replicas' clock.
+func (c *clock) follow() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.since = time.Now()
+}
+
 func (c *clock) now() time.Time {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.t
+	if c.since.IsZero() {
+		return c.t
+	}
+	return c.t.Add(time.Since(c.since))
 }
 
 func (c *clock) advance(d time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if !c.since.IsZero() {
+		now := time.Now()
+		d, c.since = max(d, now.Sub(c.since)), now
+	}
 	c.t = c.t.Add(d)
 }
 
@@ -121,9 +140,12 @@ type setup struct {
 	prefix      string
 	replicas    int
 	unreachable bool
-	clk         *clock
-	signer      *cache.Signer
-	mutate      func(*iface.Flood)
+	// commandTimeout replaces the replicas' valkey.command_timeout where it is set: a test of what the replicas count
+	// together waits for a late answer, which else is decided by the replica's own share.
+	commandTimeout time.Duration
+	clk            *clock
+	signer         *cache.Signer
+	mutate         func(*iface.Flood)
 	// figures is the configuration both replicas' guards decide with; a test applies another one to change their figures
 	// while they run (R-BAS-093).
 	figures *settings.Holder
@@ -164,6 +186,9 @@ func withFlood(rev int64, f iface.Flood) iface.Configuration {
 func (s *setup) replica(t *testing.T, n int) *replica {
 	t.Helper()
 	r := &replica{name: fmt.Sprintf("bastion-%d", n), reg: prometheus.NewRegistry(), valk: valkeySection(t, s.prefix, s.unreachable)}
+	if s.commandTimeout > 0 {
+		r.valk.CommandTimeout = s.commandTimeout
+	}
 	var err error
 	if r.m, err = metrics.New(r.reg); err != nil {
 		t.Fatal(err)
