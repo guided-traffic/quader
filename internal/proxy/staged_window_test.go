@@ -150,7 +150,7 @@ func TestR_REPO_026_APartOfAStagedFileIsReadWhileItArrives(t *testing.T) {
 	ahead := w.get(nil, "Range", "bytes=140000-149999")
 	across := w.get(nil, "Range", "bytes="+strconv.Itoa(early-500)+"-")
 	inside := w.get(nil, "Range", "bytes=-100")
-	w.joined(t, 4)
+	reading(t, ahead, across, inside)
 	ahead.waits(t, "a part the fetch has not reached")
 	close(w.rest)
 	within(t, "the commit", 3*time.Second, w.items.committing)
@@ -283,7 +283,7 @@ func TestR_REPO_026_AReaderTheFetchPassedIsAnsweredFromTheStoredFile(t *testing.
 			return a != nil && a.body.Arrived() == arrivingSize
 		})
 		late = w.get(with, "Range", "bytes=0-999")
-		w.joined(t, 1)
+		reading(t, late)
 		return begun, late
 	}
 
@@ -340,7 +340,7 @@ func TestR_REPO_026_AReaderTheFetchPassedIsAnsweredFromTheStoredFile(t *testing.
 		begun, late := begin(t, w, nil)
 		had := begun.resumes(t)
 		inside := w.get(nil, "Range", "bytes=-100")
-		w.joined(t, 2)
+		reading(t, inside)
 		close(w.items.gate)
 		if out := within(t, "the reader that has begun", 5*time.Second, begun.done); !out.cut || begun.written.Len() != had {
 			t.Fatalf("the reader that has begun ended %+v with %d bytes", out, begun.written.Len())
@@ -426,7 +426,7 @@ func TestR_STOR_118_APartBehindTheStagedBytesIsReadWhileTheRestArrives(t *testin
 	behind := w.get(nil, "Range", "bytes=70000-79999")
 	w.whole(t, "a part behind the stage", behind, 206, 70000, 80000)
 	before := w.get(nil, "Range", "bytes=0-999")
-	w.joined(t, 2)
+	reading(t, before)
 	close(w.rest)
 	within(t, "the commit", 3*time.Second, w.items.committing)
 	before.waits(t, "a part of the staged bytes")

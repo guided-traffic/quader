@@ -99,7 +99,7 @@ func TestR_REPO_026_TheFetchOfAStagedFileWaitsWhereItWouldPassItsFirstClient(t *
 		t.Fatalf("the spool holds %d bytes, want the window's %d", n, size)
 	}
 	follower := w.get(by("bob", "pkg/a.bin"))
-	w.joined(t, 1)
+	reading(t, follower)
 	close(first.takes)
 	within(t, "the commit", 3*time.Second, w.items.committing)
 	first.holds(t, "the first client", early)

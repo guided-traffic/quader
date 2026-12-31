@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -129,6 +130,8 @@ type taker struct {
 	wrote func(n int)
 	// asked says that a write waits for takes.
 	asked atomic.Bool
+	// reads says that the client's request holds the arriving file and is answered from it.
+	reads atomic.Bool
 }
 
 func (w *taker) Header() http.Header { return w.header }
@@ -189,6 +192,8 @@ type answered struct {
 	cut bool
 }
 
+func (a answered) String() string { return fmt.Sprintf("{err:%v cut:%v}", a.err, a.cut) }
+
 // ask starts a GET of the file with the headers hdr; with changes the request before it enters the engine.
 func (w *arrivingWorld) ask(ctx context.Context, tk *taker, with func(*Request), hdr ...string) request {
 	r := httptest.NewRequest(http.MethodGet, "/pkg/a.bin", nil).WithContext(ctx)
@@ -216,6 +221,14 @@ func (w *arrivingWorld) ask(ctx context.Context, tk *taker, with func(*Request),
 	if with != nil {
 		with(&rq)
 	}
+	if a := rq.Arriving; a != nil {
+		told := *a
+		told.Serve = func(ctx context.Context, rw http.ResponseWriter, f ArrivingFile) error {
+			tk.reads.Store(true)
+			return a.Serve(ctx, rw, f)
+		}
+		rq.Arriving = &told
+	}
 	var rw http.ResponseWriter = tk
 	if c := limits.FromContext(ctx); c != nil {
 		rw = httplimit.Wrap(ctx, tk, nil, c, nil)
@@ -239,6 +252,15 @@ func (w *arrivingWorld) ask(ctx context.Context, tk *taker, with func(*Request),
 
 func (w *arrivingWorld) get(with func(*Request), hdr ...string) request {
 	return w.ask(context.Background(), &taker{}, with, hdr...)
+}
+
+// reading waits until each of rs holds the arriving file. A request that joined its flight does not yet: when the fetch ends before it
+// does, the fetch's result answers it, not the file.
+func reading(t *testing.T, rs ...request) {
+	t.Helper()
+	for _, r := range rs {
+		waitFor(t, r.reads.Load)
+	}
 }
 
 // joined waits until n requests joined the flight of the file.
@@ -332,7 +354,7 @@ func TestR_REPO_026_AnArrivingFileIsReadByEveryRequestOfTheReplica(t *testing.T)
 		across := w.get(nil, "Range", "bytes="+strconv.Itoa(early-500)+"-")
 		across.holds(t, "a part that ends in the tail", 500)
 		inside := w.get(nil, "Range", "bytes=-100")
-		w.joined(t, 3)
+		reading(t, inside)
 		if status, n := inside.has(); status != 0 || n != 0 {
 			t.Fatalf("a part of the tail was answered %d with %d bytes before the file is stored", status, n)
 		}
@@ -464,7 +486,7 @@ func TestR_REPO_026_AFileThatLostToAnotherFetchIsCompletedByNoReader(t *testing.
 	leader := w.get(nil, "Range", "bytes=0-")
 	leader.holds(t, "the leader", arrivingHalf)
 	inside := w.get(nil, "Range", "bytes=-100")
-	w.joined(t, 1)
+	reading(t, inside)
 	close(w.rest)
 	close(w.items.gate)
 	if out := within(t, "the leader", 5*time.Second, leader.done); !out.cut || leader.written.Len() > early || len(leader.delivered()) != 0 {
@@ -487,7 +509,7 @@ func TestR_REPO_041_ARefusedFileIsCompletedByNoReader(t *testing.T) {
 	follower := w.get(announced)
 	follower.holds(t, "the follower", arrivingHalf)
 	inside := w.get(announced, "Range", "bytes=-100")
-	w.joined(t, 2)
+	reading(t, inside)
 	close(w.rest)
 	for what, r := range map[string]request{"the leader": leader, "the follower": follower} {
 		if out := within(t, what, 5*time.Second, r.done); !out.cut {
@@ -636,7 +658,7 @@ func TestR_MAL_013_AReaderOfAnArrivingFilePassesTheGateOfItsBody(t *testing.T) {
 	w.joined(t, 0)
 	begun, inside := w.get(refused), w.get(refused, "Range", "bytes=-100")
 	begun.holds(t, "the refused reader", arrivingHalf)
-	w.joined(t, 2)
+	reading(t, inside)
 	close(w.rest)
 	close(w.items.gate)
 	w.whole(t, "the leader", leader, 200, 0, arrivingSize)
