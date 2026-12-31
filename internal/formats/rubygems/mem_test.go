@@ -45,6 +45,11 @@ type twin struct {
 	clock     func() time.Time
 	claims    string
 	putErr    error
+	// took is what a test says the last build of a repository took, pauses are the waits BuildPause asked the next runs for, and started is
+	// when the run that stored the last build began.
+	took    map[int64]time.Duration
+	pauses  []time.Duration
+	started time.Time
 	// nameMembers are the members the builds took their names from, by repository.
 	nameMembers map[int64]map[string]int64
 }
@@ -416,7 +421,7 @@ func (t *twin) PutBuild(_ context.Context, b rows.Build, files map[string]io.Rea
 		t.blobs[sum] = body
 		b.Files[n] = rows.Blob{SHA256: sum, Size: int64(len(body))}
 	}
-	b.BuiltAt, b.Failed, b.Failure = t.clock(), "", ""
+	b.BuiltAt, b.Failed, b.Failure, t.started = t.clock(), "", "", b.Started
 	t.builds[b.RepoID] = b
 	if ns.Whole || t.nameMembers[b.RepoID] == nil {
 		if t.nameMembers == nil {
@@ -467,6 +472,20 @@ func (t *twin) RequestBuild(_ context.Context, repoID int64, _ bool) error {
 		return nil
 	}
 	return run(repoID)
+}
+
+// twinInterval is the twin's rubygems.virtual_index_interval.
+const twinInterval = time.Minute
+
+func (t *twin) BuildPause(_ context.Context, repoID int64) (time.Duration, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	rest := t.builds[repoID].BuiltAt.Add(min(t.took[repoID], twinInterval)).Sub(t.clock())
+	if rest <= 0 {
+		return 0, nil
+	}
+	t.pauses = append(t.pauses, rest)
+	return rest, nil
 }
 
 func (t *twin) ClaimsFingerprint(context.Context, []int64) (string, error) {

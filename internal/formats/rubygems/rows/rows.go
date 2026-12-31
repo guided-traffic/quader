@@ -201,7 +201,9 @@ type Build struct {
 	Cursors             []Cursor
 	Files               map[string]Blob
 	BuiltAt             time.Time
-	Failed, Failure     string
+	// Started is when the run that made the build began to read its members, for the store alone, which keeps how long the build took.
+	Started         time.Time
+	Failed, Failure string
 }
 
 // NameMembers are the members of a virtual repository's build by name, as a run changes them (R-GEMS-019, Q-GEMS-19941): the id of the

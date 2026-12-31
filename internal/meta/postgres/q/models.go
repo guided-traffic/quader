@@ -2890,6 +2890,7 @@ type RubygemsBuild struct {
 	BuiltAt           pgtype.Timestamptz
 	FailedFingerprint string
 	Failure           string
+	TookMs            int64
 }
 
 type RubygemsBuildFile struct {

@@ -938,7 +938,8 @@ Priority: **P2** · Covers: PKG-GEMS-015, PKG-GEMS-016
 
 Status: **Built** (GEMS-9): the job, [build.go](../../../internal/formats/rubygems/build.go) and
 [formatdata/rubygems/build.go](../../../internal/formatdata/rubygems/build.go) over the tables of
-[00317_rubygems_builds.sql](../../../internal/meta/postgres/migrations/00317_rubygems_builds.sql), wired in
+[00317_rubygems_builds.sql](../../../internal/meta/postgres/migrations/00317_rubygems_builds.sql) and
+[00417_rubygems_build_took.sql](../../../internal/meta/postgres/migrations/00417_rubygems_build_took.sql), wired in
 [wire_rubygems_index.go](../../../internal/app/wire_rubygems_index.go); who asks for a build (GAP-59),
 [formatdata/rubygems/enqueue.go](../../../internal/formatdata/rubygems/enqueue.go) and the hooks of `wire_rubygems_index.go`; the build served,
 [handlers_built.go](../../../internal/formats/rubygems/handlers_built.go); the key `rubygems.virtual_index_interval`,
@@ -964,16 +965,18 @@ damaged input (SRF-GEMSIDX-1): [build_state.go](../../../internal/formats/rubyge
   reads only what each member appended since its last run where the member's own `versions` is append-only (R-GEMS-016).
 - **A change builds at once** (Q-GEMS-19940). These enqueue the job in their own transaction, without delay:
   - a push, a yank and its withdrawal (of one platform too), a deletion, a restore and a copy in a local repository: for every virtual
-    repository that contains it, directly or through a nested one;
+    repository that contains it, directly or through a nested one. Where pushes follow each other, the next build starts at the earliest as
+    long after the last one as that one took, at most `rubygems.virtual_index_interval`; a change of the settings, the rules or the claims
+    does not wait (Q-GEMS-38890);
   - the creation of a virtual or a remote repository: for itself. The first run fetches the `versions` of a remote member that stored none; a
     run after a gem's change does not ask it again: a read, a change of the settings and a reindex do (Q-GEMS-38870);
   - a change of a repository's settings, its delivery rules or its claims: for itself and every virtual repository that contains it, a
     global claim for every virtual RubyGems repository. A change of only its description or notes builds nothing (R-REPO-011); a remote
     that goes online does, and that build fetches its `versions`.
 - **A read finds the rest**: a new version upstream, a file a remote stored, a member that was deleted. It brings the remote members'
-  `versions` up to date and compares the build's fingerprint (the repository's, each nested one's and each member's `serving_version` and rules, the
-  claims of the repositories it is built from and the global ones, each member's listed files, stored `versions` and held files) with the members' state. Where they differ it asks for
-  the job, which waits until `rubygems.virtual_index_interval` (default 60 s, 10 s to 1 h) has passed since the last build, and is served
+  `versions` up to date and compares the build's fingerprint (the repository's, each nested one's and each member's `serving_version` and
+  rules, the claims of the repositories it is built from and the global ones, each member's listed files, stored `versions` and held files)
+  with the members' state. Where they differ it asks for the job, which waits until `rubygems.virtual_index_interval` (default 60 s, 10 s to 1 h) has passed since the last build, and is served
   the last build meanwhile (Q-GEMS-53). A build made before a remote member had `versions` stored is not served while the member has some:
   the read asks for the job at once and waits for it as before a first build, then takes the last build.
 - **What a build keeps**: the five files, and a sixth, `state`, the lines each name is served with and its member, from which the next
@@ -1044,6 +1047,8 @@ Acceptance criteria:
 - Unit (`rubygems`): a reindex's run writes the build anew where a run of the same state does nothing.
 - Unit (`rubygems`): after a member left, was switched off or is being deleted, the build made with it lists none of its gems and its specs
   files are `404`, also after a build that failed; the next build's `versions` holds no line of it. A member that joins appends its lines.
+- Unit (`rubygems`): a run that a pushed gem asks for sooner after a build than that one took builds nothing and asks for the run that does;
+  a change of the settings, a reindex and a first build do not wait. Integration (`rubygemsvirtual`): the same with the queue.
 - Integration (`rubygemsvirtual`): the first version of a new name in a repository that is no member leaves the build current; a global
   claim elsewhere and its withdrawal are built.
 - Unit (`rubygems`): a remote member without `versions` is asked by the first run, a changed configuration's and a reindex's, and by no run
@@ -2608,7 +2613,8 @@ already ends in one call of the data port (`SetInfoMD5`), so no write path has t
 **Choice:** (a). The job is coalesced: however many pushes come while a build runs, one more runs after it. The enqueue is taken in the
 transaction's last stage, so a push holds the waiting job's row for its commit only. A remote's upstream has no write in Quader, so a new
 version there stays a read's to find, and the interval keeps a busy upstream from a run per read; a read that comes while a build runs
-asks for the next one after a whole interval. The first run of a new repository reads the `versions` of a remote that stored none through
+asks for the next one after a whole interval. Amended (SRF-GEMBUILDBURST-1): the pause of the length of the last build (Q-GEMS-38890).
+The first run of a new repository reads the `versions` of a remote that stored none through
 the remote's own engine, as a background request; where the upstream does not answer, the build goes on without its gems, and the first
 read that has the file stored waits for a build with it. Which change of the settings counts: Q-REPO-45790. **Applied in the spec:** R-GEMS-020.
 
@@ -2744,6 +2750,27 @@ a new name takes a claim in its repository, so it happens at every new gem.
 
 **Choice:** (a). A member that is switched off counts, since its claims stay in effect. A change of the member list, a pattern, a pin or a
 rule still reads the remote members whole. **Applied in the spec:** R-GEMS-020.
+
+### Q-GEMS-38890 · The next build of pushes that follow each other waits as long as the last one took
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMBUILDBURST-1) — selected from the options below; it stands
+until the owner objects. Built: `RunIndex` of [build.go](../../../internal/formats/rubygems/build.go), `BuildPause` of
+[enqueue.go](../../../internal/formatdata/rubygems/enqueue.go), the column `took_ms` of
+[00417_rubygems_build_took.sql](../../../internal/meta/postgres/migrations/00417_rubygems_build_took.sql). Tests: unit
+`TestR_GEMS_020_ABuildFollowsTheLastOneAfterAsLongAsThatOneTook`; integration `rubygemsvirtual`.
+
+Context: a changed gem enqueues the build at once (Q-GEMS-19940), and a build reads and writes files of the size of the whole index
+(H-4841).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The pause is the length of the last build, at most `rubygems.virtual_index_interval` (chosen) | A small repository's build takes milliseconds, so a push there is built at once; a large one is built at most about half of the time | The gem pushed after a long build is listed after two of its lengths |
+| (b) A fixed pause between two builds | One run per period whatever is pushed | A pipeline that pushes and installs waits, also where a build is cheap (Q-GEMS-19940 (b)) |
+| (c) A setting for it | An administrator decides | A number nobody can know before the repository has grown |
+
+**Choice:** (a). The length runs from the read of the members to the build's store; the fetch of a member's first `versions` before it is a
+wait for its upstream and does not count. The run that comes too soon asks for the one that builds and ends, so no worker waits. A change
+of the settings, the rules or the claims, a first build and a reindex do not wait. **Applied in the spec:** R-GEMS-020, Q-GEMS-19940.
 
 ## What this does not cover
 

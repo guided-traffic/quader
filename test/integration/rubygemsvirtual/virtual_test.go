@@ -294,6 +294,23 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 		}
 		status(t, e.push(local, gemtest.Spec{Name: "acme-new", Version: "2.0.0"}), http.StatusOK, "the push")
 		e.versionsUntil("acme-new 2.0.0 ")
+		// A push after a build that took an hour is built when the interval has passed, the longest pause (Q-GEMS-38890): the run enqueued
+		// behind the pushes asks for that one itself. A push after a short build is built at once, as above.
+		e.idle()
+		age(`took_ms = 3600000, built_at = now()`)
+		last := state()
+		status(t, e.push(local, gemtest.Spec{Name: "acme-new", Version: "2.1.0"}), http.StatusOK, "the push after a long build")
+		testenv.WaitFor(t, "the run that waits for the pause to pass", 15*time.Second, waits)
+		if n := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'rubygems-index' AND state = 'queued' AND run_at > now() + interval '60 seconds'`); n != 0 || state() != last {
+			t.Errorf("the run waits past the interval (%d) or has built: state %q, before %q", n, state(), last)
+		}
+		age(`took_ms = 0`)
+		status(t, e.push(local, gemtest.Spec{Name: "acme-new", Version: "2.2.0"}), http.StatusOK, "the push after a short build")
+		e.versionsUntil("acme-new 2.1.0,2.2.0 ")
+		e.idle()
+		if n := e.st.Number(`SELECT took_ms FROM rubygems_builds b JOIN repositories r ON r.id = b.repo_id WHERE r.key = $1`, all); n <= 0 {
+			t.Errorf("the build says it took %d ms", n)
+		}
 		age(`fingerprint = 'older', cursors = '[]'`)
 		if status(t, e.get(all, "versions"), http.StatusOK, "versions of a build without the remote"); state() == "older" {
 			t.Error("the read was served the build made before the remote's versions were stored")

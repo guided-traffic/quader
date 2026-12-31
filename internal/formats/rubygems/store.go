@@ -3,6 +3,7 @@ package rubygems
 import (
 	"context"
 	"io"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -84,6 +85,9 @@ type Store interface {
 	// RequestBuild enqueues the job rubygems-index of a repository for a read that found its members moved on: after the delay that keeps
 	// rubygems.virtual_index_interval since its last build, without delay where now is set.
 	RequestBuild(ctx context.Context, repoID int64, now bool) error
+	// BuildPause enqueues the job rubygems-index of a repository for when as much time has passed since its last build as that one took, at
+	// most rubygems.virtual_index_interval, and returns how long that is; zero, and no job, where it has passed.
+	BuildPause(ctx context.Context, repoID int64) (rest time.Duration, err error)
 	// ClaimsFingerprint is a digest of the claims that can change which member a name comes from: those of the repositories given and the
 	// global ones of every RubyGems repository.
 	ClaimsFingerprint(ctx context.Context, repos []int64) (string, error)

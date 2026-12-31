@@ -217,11 +217,11 @@ func (e *tenv) builtUntil(repo, what string, want ...string) {
 	})
 }
 
-// idle waits until no build of an index waits or runs, for at most 15 s.
+// idle waits until no build of an index runs or is due, for at most 15 s; one that a read asked for may wait for the interval.
 func (e *tenv) idle() {
 	e.t.Helper()
 	testenv.WaitFor(e.t, "the builds of the changes before", 15*time.Second, func() bool {
-		return e.st.Number(`SELECT count(*) FROM job WHERE kind = 'rubygems-index' AND state IN ('queued', 'running')`) == 0
+		return e.st.Number(`SELECT count(*) FROM job WHERE kind = 'rubygems-index' AND (state = 'running' OR state = 'queued' AND run_at <= now())`) == 0
 	})
 }
 

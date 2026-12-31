@@ -135,7 +135,8 @@ A request for `versions` and for a `.gem`:
 A virtual repository and a remote with delivery rules serve `versions`, `names` and the three specs files from a build the job
 `rubygems-index` stores; `info/<name>`, the `.rz` and the `.gem` come from the member the build took the name from (R-GEMS-019 to
 R-GEMS-021). A change of a local member, a setting (not a description's, `repository.ServingChanged`), a rule or a claim and the creation
-of the repository enqueue the build in their own transaction, without delay; a read enqueues it for what no write shows, after the interval (Q-GEMS-19940).
+of the repository enqueue the build in their own transaction, without delay; a run that a changed gem asked for sooner after the last build
+than that one took asks for a later one and ends (Q-GEMS-38890); a read enqueues it for what no write shows, after the interval (Q-GEMS-19940).
 
 ```mermaid
 flowchart LR
@@ -167,14 +168,16 @@ flowchart LR
 | [formatdata/rubygems/enqueue.go](../../internal/formatdata/rubygems/enqueue.go) | Who asks for a build, and when it runs: `listChanged`, called by `SetInfoMD5`, for every change of a local repository's list; `EnqueueBuild`, `EnqueueAbove` and `EnqueueVirtuals` for the hooks; `RequestBuild` for a read, which keeps the interval |
 | [wire_rubygems_index.go](../../internal/app/wire_rubygems_index.go) | The job's handler, the repository and its members from the routing with each member's claims, the background fetch of a remote member's `versions`, the interval `rubygems.virtual_index_interval`; the hooks of a created repository, of changed settings, delivery rules and claims |
 
-The migrations [00317_rubygems_builds.sql](../../internal/meta/postgres/migrations/00317_rubygems_builds.sql) and
-[00379_rubygems_build_names.sql](../../internal/meta/postgres/migrations/00379_rubygems_build_names.sql) hold three tables, all transient:
+The migrations [00317_rubygems_builds.sql](../../internal/meta/postgres/migrations/00317_rubygems_builds.sql),
+[00379_rubygems_build_names.sql](../../internal/meta/postgres/migrations/00379_rubygems_build_names.sql) and
+[00417_rubygems_build_took.sql](../../internal/meta/postgres/migrations/00417_rubygems_build_took.sql) hold three tables, all transient:
 
 | Table | Column | What it holds |
 |---|---|---|
 | `rubygems_builds` | `repo_id` | the repository the build is for, one row each |
 | | `fingerprint`, `config`, `members` | the state the build was made from; its repository's and members' `serving_version` and rules, their claims and the global ones (Q-GEMS-38880), whose change reads every member whole; the members' ids |
 | | `created_at`, `cursors`, `built_at` | the `created_at` of `versions`' header, written anew on the month's first run; per remote member the header, the offset, the version entries counted up to it and the bytes before it; when it was stored |
+| | `took_ms` | how long the run that stored the build took: the next one that a changed gem asks for comes at the earliest as long after it (`BuildPause`, Q-GEMS-38890) |
 | | `failed_fingerprint`, `failure` | the state whose build failed and why, answered `503` at once for that state |
 | `rubygems_build_files` | `repo_id`, `file` | `versions`, `names`, the three specs files and `state`, each a blob by `blob_sha256` and `size` |
 | `rubygems_build_names` | `repo_id`, `name` | of a virtual repository's build, the member (`member_id`) the name's `versions` line was made from; a run writes the names whose member changed |

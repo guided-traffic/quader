@@ -23,7 +23,7 @@ import (
 )
 
 // The built index of a virtual repository and of a remote with delivery rules (formats/rubygems.md R-GEMS-020): the rows of
-// rubygems_builds and rubygems_build_files (migration 00317) and rubygems_build_names (migration 00379), the blobs they name, and the job
+// rubygems_builds and rubygems_build_files (migrations 00317 and 00417) and rubygems_build_names (migration 00379), the blobs they name, and the job
 // rubygems-index that writes them; who asks for a build is enqueue.go's. The job's handler is the composition root's (internal/app/wire_rubygems_index.go): it reads the repository through the repository model and
 // builds through the format's code (internal/formats/rubygems/build.go); this file holds the queue's side and the rows.
 //
@@ -178,7 +178,7 @@ func (s *Store) PutBuild(ctx context.Context, b rows.Build, files map[string]io.
 		return s.run(ctx, tx, func(qs *q.Queries) error {
 			if err := qs.RubyGemsPutBuild(ctx, q.RubyGemsPutBuildParams{
 				RepoID: b.RepoID, Fingerprint: b.Fingerprint, Config: b.Config, Members: slices.Clone(b.Members),
-				CreatedUnix: b.CreatedAt.Unix(), Cursors: cursors,
+				CreatedUnix: b.CreatedAt.Unix(), Cursors: cursors, TookMs: max(0, time.Since(b.Started).Milliseconds()),
 			}); err != nil {
 				return err
 			}

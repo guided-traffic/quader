@@ -17,6 +17,7 @@ import (
 //	a push, yank, deletion, restore, copy in a local ─▶ in the change's transaction, at once: the virtual repositories above it
 //	a repository created, its settings, rules, claims ─▶ in the change's transaction, at once: its own and those of the virtuals above
 //	a read that finds the members moved on            ─▶ after rubygems.virtual_index_interval since the last build (RequestBuild)
+//	a run a changed gem asked for, too soon           ─▶ as long after the last build as that one took, at most the interval (BuildPause)
 //
 // "At once" moves a build that waits for the interval to now. Without a queue (the item store of a restore) nothing is enqueued: a restore
 // brings back no build, and the first read asks for one. The replay of a yank brings the queue of declared kinds (journal_marks.go).
@@ -131,4 +132,24 @@ func requestDelay(rest, interval time.Duration, running bool) time.Duration {
 		return max(rest, interval)
 	}
 	return rest
+}
+
+// BuildPause implements the port. The run that calls it holds the key's running job, so the one enqueued here is the one that waits; where
+// a change has enqueued one already, that one stays due and, when it runs, waits here in its turn. Without a queue there is no pause.
+func (s *Store) BuildPause(ctx context.Context, repoID int64) (rest time.Duration, err error) {
+	if s.b.Jobs == nil {
+		return 0, nil
+	}
+	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		us, err := qs.RubyGemsBuildPause(ctx, q.RubyGemsBuildPauseParams{IntervalUs: s.b.Interval.Microseconds(), RepoID: repoID})
+		if rest = time.Duration(us) * time.Microsecond; err != nil || rest <= 0 {
+			return err
+		}
+		return indexjob.Enqueue(ctx, tx, s.b.Jobs, IndexJobKind, repoID, rest)
+	})
+	return rest, err
 }

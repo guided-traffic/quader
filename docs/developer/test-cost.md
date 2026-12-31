@@ -12347,3 +12347,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `test/integration/rubygemsvirtual` | in the case "each change is built without a request": a push to a repository that is no member, a global claim and its withdrawal | 0.4 s | one gem of 4 KB, rows | 0.4 s in the leg of `integration` that runs the area |
 
 Nothing for another format.
+
+## 752. What the pause after a long build adds (SRF-GEMBUILDBURST-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rubygems` | `TestR_GEMS_020_ABuildFollowsTheLastOneAfterAsLongAsThatOneTook`: seven runs with a clock of its own | under 0.01 s | rows of a few hundred bytes | none measurable |
+| Integration, `test/integration/rubygemsvirtual` | in the case "a read keeps the interval and a push does not": two pushes, `took_ms` written by hand | 0.4 s | two gems of 4 KB | 0.4 s in the leg of `integration` that runs the area |
+
+One migration, which adds a column to a table a backup leaves out. Nothing for another format.

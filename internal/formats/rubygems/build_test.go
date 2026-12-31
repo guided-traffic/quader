@@ -442,6 +442,46 @@ func TestR_GEMS_020_TheClaimsOfABuildAreThoseOfItsRepositories(t *testing.T) {
 	}
 }
 
+// TestR_GEMS_020_ABuildFollowsTheLastOneAfterAsLongAsThatOneTook: a run that a pushed gem asks for, one second after a build that took ten, builds
+// nothing and asks for a run in nine; then it builds. The pause is at most the interval. A change of the settings, a reindex and a first
+// build do not wait, and a run that finds the build current asks for none. Unit, over the twin with a clock; milliseconds.
+func TestR_GEMS_020_ABuildFollowsTheLastOneAfterAsLongAsThatOneTook(t *testing.T) {
+	fx := newBuildFixture(t, nil)
+	fx.publish("acme", "1.0.0")
+	before := time.Now()
+	fx.run()
+	if fx.t.started.Before(before) || fx.t.started.After(time.Now()) {
+		t.Errorf("the build began at %v by its run, want a time since %v", fx.t.started, before)
+	}
+	step := func(what string, took, later time.Duration, whole bool, version string, want ...time.Duration) {
+		t.Helper()
+		fx.t.took, fx.t.pauses = map[int64]time.Duration{bvID: took}, nil
+		last := fx.t.builds[bvID].BuiltAt
+		fx.now = last.Add(later)
+		if version != "" {
+			fx.publish("acme", version)
+		}
+		b := fx.runAs(whole)
+		if !slices.Equal(fx.t.pauses, want) {
+			t.Errorf("%s: the next runs were asked for after %v, want %v", what, fx.t.pauses, want)
+		}
+		if built := b.BuiltAt.After(last); built != (len(want) == 0) {
+			t.Errorf("%s: built %t, want %t", what, built, !built)
+		}
+	}
+	step("a push one second after a build of ten", 10*time.Second, time.Second, false, "1.1.0", 9*time.Second)
+	step("the run after the pause", 10*time.Second, 10*time.Second, false, "")
+	step("a push within the longest pause", time.Hour, time.Second, false, "1.2.0", twinInterval-time.Second)
+	step("the run after the longest pause", time.Hour, twinInterval, false, "")
+	step("a reindex", 10*time.Second, time.Second, true, "1.3.0")
+	fx.repo.Serving++
+	step("a change of the settings", 10*time.Second, time.Second, false, "1.4.0")
+	last := fx.t.builds[bvID]
+	if fx.t.pauses = nil; fx.run().BuiltAt != last.BuiltAt || len(fx.t.pauses) != 0 {
+		t.Errorf("a run that finds the build current stored one, or asked for another after %v", fx.t.pauses)
+	}
+}
+
 // openedBlobs counts the blobs a run opens: a member's stored versions among them.
 type openedBlobs struct {
 	*twin

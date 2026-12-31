@@ -32,7 +32,7 @@ type RubyGemsBuildRow struct {
 
 // The statements of the built index of a virtual RubyGems repository and of a remote with delivery rules (internal/formatdata/rubygems;
 // formats/rubygems.md R-GEMS-020): the build's row and its files, a failed build, the delay that keeps rubygems.virtual_index_interval
-// between two builds, the claims a build depends on, and a member's state a build is made from; the member each name of a build was taken
+// between two builds, the pause after a long one, the claims a build depends on, and a member's state a build is made from; the member each name of a build was taken
 // from, and the virtual repositories a change of a member reaches.
 // The build of a repository (R-GEMS-020): no row for a repository never built.
 func (q *Queries) RubyGemsBuild(ctx context.Context, repoID int64) ([]RubyGemsBuildRow, error) {
@@ -146,6 +146,25 @@ func (q *Queries) RubyGemsBuildNameMember(ctx context.Context, arg RubyGemsBuild
 	return items, nil
 }
 
+const rubyGemsBuildPause = `-- name: RubyGemsBuildPause :one
+SELECT COALESCE(GREATEST(0, (EXTRACT(EPOCH FROM (built_at - now())) * 1000000)::bigint + LEAST(took_ms * 1000, $1::bigint)), 0)::bigint
+FROM (SELECT max(built_at) AS built_at, max(took_ms) AS took_ms FROM rubygems_builds WHERE repo_id = $2::bigint) b
+`
+
+type RubyGemsBuildPauseParams struct {
+	IntervalUs int64
+	RepoID     int64
+}
+
+// How long a build that a changed gem asks for still waits (R-GEMS-020, Q-GEMS-38890): as long after the last build as that one took, at
+// most the interval; zero where that has passed and for a repository never built.
+func (q *Queries) RubyGemsBuildPause(ctx context.Context, arg RubyGemsBuildPauseParams) (int64, error) {
+	row := q.db.QueryRow(ctx, rubyGemsBuildPause, arg.IntervalUs, arg.RepoID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const rubyGemsClaimsFingerprint = `-- name: RubyGemsClaimsFingerprint :one
 SELECT COALESCE(md5(string_agg(r.id::text || ':' || r.claims_version::text, ',' ORDER BY r.id)), '')::text
   FROM repositories r
@@ -194,12 +213,12 @@ func (q *Queries) RubyGemsFailBuild(ctx context.Context, arg RubyGemsFailBuildPa
 }
 
 const rubyGemsPutBuild = `-- name: RubyGemsPutBuild :exec
-INSERT INTO rubygems_builds (repo_id, fingerprint, config, members, created_at, cursors, built_at)
+INSERT INTO rubygems_builds (repo_id, fingerprint, config, members, created_at, cursors, built_at, took_ms)
 VALUES ($1::bigint, $2::text, $3::text, $4::bigint[],
-        to_timestamp($5::bigint), $6::jsonb, now())
+        to_timestamp($5::bigint), $6::jsonb, now(), $7::bigint)
 ON CONFLICT (repo_id) DO UPDATE
    SET fingerprint = EXCLUDED.fingerprint, config = EXCLUDED.config, members = EXCLUDED.members, created_at = EXCLUDED.created_at,
-       cursors = EXCLUDED.cursors, built_at = EXCLUDED.built_at, failed_fingerprint = '', failure = ''
+       cursors = EXCLUDED.cursors, built_at = EXCLUDED.built_at, took_ms = EXCLUDED.took_ms, failed_fingerprint = '', failure = ''
 `
 
 type RubyGemsPutBuildParams struct {
@@ -209,10 +228,11 @@ type RubyGemsPutBuildParams struct {
 	Members     []int64
 	CreatedUnix int64
 	Cursors     json.RawMessage
+	TookMs      int64
 }
 
 // Stores the row of a build: the state it was built from, the versions file's created_at (in seconds, as its header writes it), the
-// members' cursors and the time; a failure recorded before is cleared. Its files are written beside it (RubyGemsPutBuildFile) in the same transaction.
+// members' cursors, the time and how long the run took; a failure recorded before is cleared. Its files are written beside it (RubyGemsPutBuildFile) in the same transaction.
 func (q *Queries) RubyGemsPutBuild(ctx context.Context, arg RubyGemsPutBuildParams) error {
 	_, err := q.db.Exec(ctx, rubyGemsPutBuild,
 		arg.RepoID,
@@ -221,6 +241,7 @@ func (q *Queries) RubyGemsPutBuild(ctx context.Context, arg RubyGemsPutBuildPara
 		arg.Members,
 		arg.CreatedUnix,
 		arg.Cursors,
+		arg.TookMs,
 	)
 	return err
 }

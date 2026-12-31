@@ -33,6 +33,7 @@ import (
 //	run    ─▶ a first build, a reindex or a changed configuration: a remote member that stored no versions yet is fetched (BuildRepo.Fetch)
 //	       ─▶ the members' states: a local's listed files, a remote's stored versions and the files it holds ─▶ fingerprint
 //	       ─▶ the build of the same state: nothing to do
+//	       ─▶ a gem's change sooner after the last build than that one took: a run asked for then, and nothing else (Store.BuildPause)
 //	       ─▶ what changed: a local's names whole, what each remote member appended to its versions since the last run (its cursor),
 //	          the names whose member lost them, read from the members whole
 //	       ─▶ per changed name the first member that holds it and is not kept away from it (R-GEMS-019), its lines under its rules
@@ -259,7 +260,8 @@ func lacksMember(b rows.Build, ms []mstate) bool {
 }
 
 // RunIndex is the job rubygems-index of a repository at the time now (R-GEMS-020): the build of a virtual repository's or a filtered
-// remote's index, unless it is current. How far two builds are apart is decided where one is asked for, not here (Q-GEMS-19940).
+// remote's index, unless it is current. A read's build is held back where it is asked for (Q-GEMS-19940); one that changed gems ask for is held
+// back here, as long after the last one as that one took without its wait for an upstream (Q-GEMS-38890).
 // whole is a reindex's (R-REPO-016): the build is written anew whether current or not, as if none were stored, every name from its
 // first member, each remote member read whole and its cursor set anew, versions with the time of this run.
 func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, whole bool, now time.Time) error {
@@ -284,6 +286,7 @@ func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, whol
 			return err
 		}
 	}
+	started := time.Now()
 	states, err := readStates(ctx, st, r.Members)
 	if err != nil {
 		return err
@@ -291,6 +294,11 @@ func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, whol
 	fp := fingerprint(cfg, states)
 	if old.Fingerprint == fp {
 		return nil
+	}
+	if old.Config == cfg {
+		if rest, err := st.BuildPause(ctx, repoID); err != nil || rest > 0 {
+			return err
+		}
 	}
 	b := &builder{
 		st: st, repo: r.Ref, keepsPackage: r.KeepsPackage, ms: states, old: old, cfg: cfg, now: now.UTC(),
@@ -304,7 +312,7 @@ func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, whol
 	if err != nil {
 		return failBuild(ctx, st, repoID, fp, err)
 	}
-	nb.RepoID, nb.Fingerprint, nb.Config = repoID, fp, cfg
+	nb.RepoID, nb.Fingerprint, nb.Config, nb.Started = repoID, fp, cfg, started
 	if err := st.PutBuild(ctx, nb, files, ns); err != nil {
 		return failBuild(ctx, st, repoID, fp, err)
 	}

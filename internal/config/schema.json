@@ -4751,7 +4751,7 @@
       "properties": {
         "virtual_index_interval": {
           "default": "1m",
-          "description": "Least time between the last build of the index (versions, names and the specs files) of a virtual RubyGems repository or of a remote with delivery rules and one that a read asks for because an upstream changed (R-GEMS-020); a push, a yank and a change of members, rules or claims build without this delay, and the old build is served until the next one is stored.",
+          "description": "Least time between the last build of the index (versions, names and the specs files) of a virtual RubyGems repository or of a remote with delivery rules and one that a read asks for because an upstream changed (R-GEMS-020); a push, a yank and a change of members, rules or claims build without this delay, but where pushes follow each other the next build starts at the earliest as long after the last one as that one took, at most this time; the old build is served until the next one is stored.",
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_RUBYGEMS_VIRTUAL_INDEX_INTERVAL",

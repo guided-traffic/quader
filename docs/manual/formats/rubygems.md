@@ -73,7 +73,8 @@ rubygems.org its stage **Index** also asks `index.rubygems.org`, where the remot
 let both hosts through. A virtual asks its **Members** and its **Deployment target**, the local repository that takes its pushes.
 
 A virtual repository follows its members at once: a gem pushed to one of them, or yanked there, starts the build of the
-virtual's index, and the gem can be installed through the virtual once that background job has run. The index of a new virtual repository
+virtual's index, and the gem can be installed through the virtual once that background job has run. After a build that took long, the build of the next push
+waits as long as that one took, at most a minute as installed (`rubygems.virtual_index_interval`). The index of a new virtual repository
 is built when you create it, and again when you change a setting of it or of a member; editing a description builds nothing. A member you take out or switch off is listed no
 more from then on; `gem search` and `gem list -r` find nothing in the virtual until the build has run. A version
 new at an upstream is listed after the remote's metadata period and the build that the next read starts.
