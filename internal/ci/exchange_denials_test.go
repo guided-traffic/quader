@@ -71,6 +71,44 @@ func TestR_CI_021_DenialsAreAggregatedPerAddressReasonAndMinute(t *testing.T) {
 		}
 	})
 
+	t.Run("R-CI-021 an IPv6 address counts as its /64, an IPv4-mapped one as its IPv4 address", func(t *testing.T) {
+		for _, c := range []struct {
+			name, first, second, network string
+			atOnce                       int
+		}{
+			{"two addresses of one /64", "2001:db8:1:2::1", "2001:db8:1:2:ffff::1", "2001:db8:1:2::/64", 1},
+			{"two /64 networks", "2001:db8:1:2::1", "2001:db8:1:3::1", "", 2},
+			{"an IPv4 address in both forms", "::ffff:192.0.2.1", "192.0.2.1", "", 1},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				rec, clk := &recorder{}, &clock{t: start}
+				d := newDenials(rec, nil, clk.now)
+				defer d.stop()
+				d.record(ctx, "", reason.SignatureInvalid, denial(c.first, reason.SignatureInvalid))
+				d.record(ctx, "", reason.SignatureInvalid, denial(c.second, reason.SignatureInvalid))
+				got := rec.of(audit.EventCIExchangeDenied)
+				if len(got) != c.atOnce || got[0].Source.ClientAddr != c.first {
+					t.Fatalf("%d events at once, want %d and the first with %s: %+v", len(got), c.atOnce, c.first, got)
+				}
+				clk.set(start.Add(51 * time.Second))
+				d.tick()
+				got = rec.of(audit.EventCIExchangeDenied)[c.atOnce:]
+				if len(got) != 2-c.atOnce {
+					t.Fatalf("%d summaries, want %d", len(got), 2-c.atOnce)
+				}
+				for _, sum := range got {
+					var det struct {
+						Network string `json:"network"`
+					}
+					_ = json.Unmarshal(sum.Details, &det)
+					if countOf(t, sum) != 1 || sum.Source.ClientAddr != c.first || det.Network != c.network {
+						t.Errorf("the summary %+v %s, want the first address and the network %q", sum, sum.Details, c.network)
+					}
+				}
+			})
+		}
+	})
+
 	t.Run("R-CI-021 the counts left at shutdown are written by the flush, and a later denial at once", func(t *testing.T) {
 		rec, clk := &recorder{}, &clock{t: start}
 		d := newDenials(rec, nil, clk.now)
@@ -88,12 +126,12 @@ func TestR_CI_021_DenialsAreAggregatedPerAddressReasonAndMinute(t *testing.T) {
 		}
 	})
 
-	t.Run("R-ARCH-032 the buffer is bounded: addresses beyond it are counted under the reason alone", func(t *testing.T) {
+	t.Run("R-ARCH-032 the buffer is bounded: networks beyond it are counted under the reason alone", func(t *testing.T) {
 		rec, clk := &recorder{}, &clock{t: start}
 		d := newDenials(rec, nil, clk.now)
 		defer d.stop()
 		for i := range maxDenialKeys + 50 {
-			d.record(ctx, "", reason.SubjectTokenMalformed, denial(fmt.Sprintf("2001:db8::%x", i), reason.SubjectTokenMalformed))
+			d.record(ctx, "", reason.SubjectTokenMalformed, denial(fmt.Sprintf("2001:db8:0:%x::1", i), reason.SubjectTokenMalformed))
 		}
 		d.mu.Lock()
 		n := len(d.entries)
@@ -102,7 +140,7 @@ func TestR_CI_021_DenialsAreAggregatedPerAddressReasonAndMinute(t *testing.T) {
 			t.Errorf("%d entries, bound %d plus the overflow", n, maxDenialKeys)
 		}
 		if got := len(rec.of(audit.EventCIExchangeDenied)); got != maxDenialKeys+1 {
-			t.Errorf("%d events at once, want one per held address and one for the overflow", got)
+			t.Errorf("%d events at once, want one per held network and one for the overflow", got)
 		}
 	})
 }

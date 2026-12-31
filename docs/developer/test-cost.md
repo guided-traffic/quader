@@ -11612,3 +11612,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/api/v1` | `TestR_CI_013_TheInlineGrantsAreValidBeforeTheirPathsAreJudged`: three mappings over one repository | under 0.01 s | literals | none measurable |
 
 With 25 formats the same: a grant is read before a format is asked.
+
+## 688. What the one fold of a client address adds (SRF-IPV6FOLD-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/clientnet` | `TestR_AUTH_038_TheNetworkOfAClientAddress`: nine addresses, in place of three tables of the callers | under 0.01 s | literals | none measurable |
+| Unit, `internal/ci` | three cases of `TestR_CI_021_DenialsAreAggregatedPerAddressReasonAndMinute` | under 0.01 s | literals | none measurable |
+| Unit, `internal/auth/clilogin`, `internal/bastion/guard`, `internal/docssearch` | one row of an invalid address each | none measurable | literals | none measurable |
+
+With 25 formats the same: nothing here knows a format.

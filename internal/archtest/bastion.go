@@ -54,6 +54,8 @@ func bastionAllowed() []string {
 		"internal/textfold",
 		// The set of the bidirectional controls, which the README renderer removes from code; it imports nothing (R-UI-008).
 		"internal/bidi",
+		// The network a client address counts as, which the guard's keys name (R-BAS-019); the standard library only.
+		"internal/clientnet",
 		// The one way to start a goroutine in the request path, the standard library only: a panic in a fill or a refresh
 		// of the engine is logged and contained, not the end of the role (architecture.md R-ARCH-028).
 		"internal/panics",

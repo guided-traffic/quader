@@ -167,6 +167,7 @@ COPY docs/manual docs/manual
 COPY hack/docs-search-eval hack/docs-search-eval
 COPY internal/bidi internal/bidi
 COPY internal/buildinfo internal/buildinfo
+COPY internal/clientnet internal/clientnet
 COPY internal/docssearch internal/docssearch
 COPY internal/manual internal/manual
 COPY internal/packages/readme internal/packages/readme

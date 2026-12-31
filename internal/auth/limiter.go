@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/internal/clientnet"
 )
 
 // FailureLimiter is the count-only limiter of R-ARCH-034 that the failed-credential
@@ -134,23 +135,14 @@ func NewAddressThrottle(l FailureLimiter, addr netip.Addr, exemptCIDRs []netip.P
 }
 
 // AddressBucket is the bucket of a client address in the limits counted per
-// address (R-AUTH-038, R-CI-021, Q-AUTH-90, Q-AUTH-704): an IPv4 address as it is, an IPv6 address as its
-// /64. One host commonly holds a whole /64, so counting each IPv6 address on its
-// own would let a single client take as many budgets as it has addresses. A
-// value that is no address is its own bucket.
+// address (R-AUTH-038, R-CI-021, Q-AUTH-90, Q-AUTH-704): the client's network, an IPv6 address as its /64 (clientnet.Of). A value that is
+// no address is its own bucket.
 func AddressBucket(addr string) string {
 	a, err := netip.ParseAddr(addr)
 	if err != nil {
 		return addr
 	}
-	if a = a.Unmap(); a.Is4() {
-		return a.String()
-	}
-	p, err := a.WithZone("").Prefix(64)
-	if err != nil {
-		return addr
-	}
-	return p.String()
+	return clientnet.Text(clientnet.Of(a))
 }
 
 func exempt(addr netip.Addr, cidrs []netip.Prefix) bool {

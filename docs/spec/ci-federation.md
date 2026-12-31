@@ -2517,14 +2517,16 @@ bounded:
   token is validated, and by the per-subject budget after that.
 - Signature verification happens before any database write. An unauthenticated caller can make
   Quader write only an audit row for a denial. Denials are aggregated per replica: the first
-  denial of a client address and reason in a minute writes its `ci.exchange.denied` event at once,
-  and the later ones of that minute are written as one event with their count when the minute
-  ends. With n `web` replicas, that is at most 2n events per address, reason and minute. The
+  denial of a client address (an IPv6 address counts as its `/64`) and reason in a minute writes its
+  `ci.exchange.denied` event at once, and the later ones of that minute are written as one event with
+  their count when the minute ends, with the address of the first and, for an IPv6 client, the `/64`
+  in `network`; the other addresses of that `/64`, and what their requests carried, are not recorded.
+  With n `web` replicas, that is at most 2n events per address, reason and minute. The
   aggregation buffer is per-replica state that requests write and never read
   ([architecture.md](architecture.md) R-ARCH-032). A crashed replica loses at most one minute of
   counts, never the first denial's event. The end of a minute is a timer the first denial arms, not a
   loop; the flush phase of a shutdown (R-ARCH-024 step 6) writes the counts left. The buffer holds at
-  most 10,000 addresses; a further address is counted under its reason alone. Before the signature
+  most 10,000 of them; a further one is counted under its reason alone. Before the signature
   is verified the event's unverified `iss` is cut to 256 bytes.
 
 **Configuration**

@@ -120,6 +120,9 @@ func layerTable() []layerRule {
 		// The bidirectional controls (R-ARCH-005): the standard library alone, a leaf so that the path rule, the formats' name rules and
 		// the display names refuse one set.
 		{"internal/bidi", layerLeaf},
+		// The network a client address counts as (R-AUTH-038): the standard library only, a leaf so that the limits, the audit
+		// aggregation of the CI exchange, the Bastion and the documentation search fold an address alike.
+		{"internal/clientnet", layerLeaf},
 		// The one way to print a text Quader did not write in a command's plain output (R-ARCH-001, Q-BAK-900): the standard library only.
 		{"internal/termtext", layerLeaf},
 		// The charge of a request's own work memory (R-ARCH-005 step 4, Q-ARCH-1080): the standard library only, a leaf so that the

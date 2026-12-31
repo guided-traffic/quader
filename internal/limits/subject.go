@@ -3,6 +3,8 @@ package limits
 import (
 	"net/netip"
 	"strings"
+
+	"github.com/guided-traffic/quader/internal/clientnet"
 )
 
 // SubjectKind is the kind of the unit a budget hangs on (R-LIM-001). The values are the usage store's subject_kind.
@@ -197,22 +199,13 @@ func SubjectOf(c Caller) (Subject, bool) {
 	return anon, false
 }
 
-// AddressPrefix is the anonymous subject of a client address (R-LIM-002): an IPv4 address itself, the IPv6 /64 it lies in
-// written as <prefix>::/64 in canonical form, an IPv4-mapped address as its IPv4 address, the zone dropped. An invalid
-// address is UnknownAddress.
+// AddressPrefix is the anonymous subject of a client address (R-LIM-002): the client's network (clientnet.Of), an IPv4 address itself or
+// the IPv6 /64 it lies in, written as <prefix>::/64. An invalid address is UnknownAddress.
 func AddressPrefix(a netip.Addr) string {
-	if !a.IsValid() {
-		return UnknownAddress
+	if n := clientnet.Of(a); n.IsValid() {
+		return clientnet.Text(n)
 	}
-	a = a.WithZone("").Unmap()
-	if a.Is4() {
-		return a.String()
-	}
-	p, err := a.Prefix(64)
-	if err != nil {
-		return UnknownAddress
-	}
-	return p.String()
+	return UnknownAddress
 }
 
 // addressOfSubject reads the address of an anonymous subject back, for the address rules: the IPv4 address, or the first

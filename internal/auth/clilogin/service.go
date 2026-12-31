@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/internal/clientnet"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -85,11 +86,8 @@ type StartLimiter interface {
 
 // bucketOf is the bucket of a client address in the limits counted per address: an IPv6 address counts as its /64 (R-AUTH-038).
 func bucketOf(addr netip.Addr) string {
-	addr = addr.Unmap()
-	if addr.Is6() {
-		if p, err := addr.WithZone("").Prefix(64); err == nil {
-			return p.String()
-		}
+	if n := clientnet.Of(addr); n.IsValid() {
+		return clientnet.Text(n)
 	}
 	return addr.String()
 }

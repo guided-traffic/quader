@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/clientnet"
 )
 
 // Credentialed says whether a request carries a credential: it selects the stricter anonymous limits
@@ -65,19 +66,13 @@ type Guard interface {
 	FailedAuth(ctx context.Context, addr string)
 }
 
-// AddressKey is the key under which the limits, the timeout and the blocks count an address: an IPv4 address
-// as itself, an IPv6 address as its /64 (R-BAS-019, Q-BAS-37), because one IPv6 host holds a whole /64 and
-// counting single addresses would be no limit. An IPv4-mapped IPv6 address counts as the IPv4 address.
+// AddressKey is the key under which the limits, the timeout and the blocks count an address: the client's network
+// (clientnet.Of), an IPv4 address as itself and an IPv6 address as its /64 (R-BAS-019, Q-BAS-37).
 func AddressKey(a netip.Addr) string {
-	a = a.Unmap()
-	if a.Is4() {
-		return a.String()
+	if n := clientnet.Of(a); n.IsValid() {
+		return clientnet.Text(n)
 	}
-	p, err := a.Prefix(64)
-	if err != nil {
-		return a.String()
-	}
-	return p.String()
+	return a.String()
 }
 
 // ParseAddressKey parses a client address in text form and returns its key; an unparsable address is an

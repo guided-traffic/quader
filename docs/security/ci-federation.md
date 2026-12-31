@@ -317,10 +317,12 @@ can refuse exchanges with 429 and cannot make Quader accept one.
   its tokens (`ExchangeRequest.LogValue`). The integration tests grep every answer and every log line of the replicas for the subject
   tokens they sent and for any `qdr_cit_` value.
 - `ci.exchange.succeeded` is written in the transaction with the token ID, the mappings, the allowlisted claim snapshot (no
-  `user_email`), the scope and the lifetime; `token.created` beside it. `ci.exchange.denied` holds the reason and, before the signature
-  is verified, only the unverified `iss` (cut to 256 bytes) and `kid` (at most 256 characters, R-CI-004), after it the snapshot. Denials
-  are aggregated per replica, address, reason and minute ([exchange_denials.go](../../internal/ci/exchange_denials.go)): the first at
-  once, the rest of the minute as one event with its count, the buffer bounded at 10,000 addresses
+  `user_email`), the scope and the lifetime; `token.created` beside it. `ci.exchange.denied` holds the reason and, before the
+  signature is verified, only the unverified `iss` (cut to 256 bytes) and `kid` (at most 256 characters, R-CI-004), after it the
+  snapshot. Denials are aggregated per replica, address (an IPv6 address as its `/64`), reason and minute
+  ([exchange_denials.go](../../internal/ci/exchange_denials.go)): the first at once, the rest of the minute as one event with its
+  count, the address of the first and, for an IPv6 client, the `/64` in `network`. The other addresses of that `/64` in the minute,
+  and what their requests carried, are not recorded. The buffer is bounded at 10,000 counts
   ([H-419](#h-419--a-flood-from-many-addresses-writes-one-denial-row-per-address)). `ci.exchange.replayed` and `.repeated` carry the
   `jti` and its count, a refusal while another exchange of the `jti` ran the detail `exchange_in_progress` instead of a count.
 - The metrics label an exchange with the issuer's name only once it was resolved from the configured set, and with a closed outcome
@@ -547,11 +549,11 @@ an `allow_cidrs` entry covers an internal range.
 ### H-419 · A flood from many addresses writes one denial row per address
 
 Component: the aggregation of `ci.exchange.denied` (R-CI-021). Subject: an attacker who sends refused requests from many source
-addresses, an IPv6 prefix or a botnet. The aggregation is per address and reason, so each new address writes its first denial at once:
-up to 10,000 rows per replica, reason and minute before the bounded buffer counts further addresses under the reason alone, and each of
-the first rows may carry up to 256 bytes of a chosen `iss` and a chosen `kid`. Live today. What bounds it: the per-address budget
-before the body is read, the 10,000 keys of the buffer, the audit buffer that drops and counts
-(`quader_audit_events_dropped_total`) when it is full, and the retention of the audit store.
+addresses or many IPv6 `/64` networks. The aggregation is per address or `/64` and reason, so each new one writes its first denial
+at once and a summary when the minute ends: up to 10,000 of each per replica and minute, all reasons together, before the bounded
+buffer counts further ones under the reason alone, and each of the first rows may carry up to 256 bytes of a chosen `iss` and a
+chosen `kid`. Live today. What bounds it: the per-address budget before the body is read, the 10,000 keys of the buffer, the audit
+buffer that drops and counts (`quader_audit_events_dropped_total`) when it is full, and the retention of the audit store.
 
 ### H-420 · The reason of a refusal tells an anonymous caller which issuers Quader trusts
 

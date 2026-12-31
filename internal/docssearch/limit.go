@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/clientnet"
 )
 
 // The public endpoint's limits (R-AGENT-022, Q-AGENT-19): their defaults, and the bound of a request's body, which is not a setting.
@@ -156,17 +158,8 @@ func contains(list []netip.Prefix, a netip.Addr) bool {
 }
 
 // clientKey is a client's bucket: an IPv4 address, or the /64 of an IPv6 address, which one client usually holds whole.
-func clientKey(a netip.Addr) netip.Prefix {
-	if !a.IsValid() {
-		return netip.Prefix{}
-	}
-	bits := 32
-	if a.Is6() {
-		bits = 64
-	}
-	p, _ := a.Prefix(bits)
-	return p
-}
+// An invalid address is the zero prefix.
+func clientKey(a netip.Addr) netip.Prefix { return clientnet.Of(a) }
 
 // bucket is a token bucket: tokens at the time at.
 type bucket struct {

@@ -1,6 +1,7 @@
 package clilogin
 
 import (
+	"net/netip"
 	"net/url"
 	"testing"
 
@@ -102,4 +103,13 @@ func TestR_AUTH_036_TheTerraformLoginsChecks(t *testing.T) {
 			t.Fatalf("scope %+v: %v", sc, err)
 		}
 	})
+}
+
+// TestR_AUTH_038_TheStartsBucketOfNoAddress: an IPv6 address counts as its /64, and no address has the bucket of its text. Unit: no I/O.
+func TestR_AUTH_038_TheStartsBucketOfNoAddress(t *testing.T) {
+	for in, want := range map[netip.Addr]string{netip.MustParseAddr("2001:db8:1:2::1"): "2001:db8:1:2::/64", {}: "invalid IP"} {
+		if got := bucketOf(in); got != want {
+			t.Errorf("%v: %q, want %q", in, got, want)
+		}
+	}
 }

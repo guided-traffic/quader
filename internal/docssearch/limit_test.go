@@ -62,6 +62,9 @@ func TestR_AGENT_022_TheLimiterRefusesTheTwentyFirstRequestOfAnAddress(t *testin
 	if ok, _ := l.Allow(addr("2001:db8:1:3::1")); !ok {
 		t.Error("an address of another /64 is refused")
 	}
+	if k := clientKey(netip.Addr{}); k.IsValid() {
+		t.Errorf("no address has the bucket %s", k)
+	}
 }
 
 // TestR_AGENT_022_TheLimiterHoldsItsBoundOfBuckets: beyond its bound new addresses share one bucket, and a bucket that has
