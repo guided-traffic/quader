@@ -22,11 +22,17 @@ import { Watched } from './requests';
  * may already press; what comes with a page is rendered in its state, and only the viewer's act animates (Q-UI-8320). It is named when it
  * starts: nothing is waited for or measured.
  *
+ * The check `toggle-moved` (Q-UI-51540; `toggles`, of a pass with UI_RENDERS_HOLD_FOLDS=1): a press on a control with `aria-expanded`
+ * whose `aria-controls` names a region. Once the fold has ended the control lies where it was pressed, the page's scroll counted, so a
+ * second press at the same place closes what the first opened. It is moved where both its edges of one axis moved: a label that grows
+ * moves one. A control its own press takes away is not judged (as H-4740), nor one whose fold a further press did not wait for, nor one
+ * that stands after the region it opens (**Show more** under a cut description, R-UI-275): it follows the text by design.
+ *
  * In the page (an init script) on every document of the screen; each finding reaches the test through a binding, so a walk's later load
  * keeps the findings of the document before. `watchPresses` answers a function that waits for the checks still open and hands over the
  * findings of the screen, each with the width it was pressed at.
  */
-export async function watchPresses(page: Page, width: () => number, calls = true): Promise<() => Promise<PressFinding[]>> {
+export async function watchPresses(page: Page, width: () => number, calls = true, toggles = false): Promise<() => Promise<PressFinding[]>> {
   const found = new Map<string, PressFinding>();
   await page.exposeBinding('__quaderPressMoved', (_source, f: LayoutFinding) => {
     const at = width();
@@ -35,7 +41,7 @@ export async function watchPresses(page: Page, width: () => number, calls = true
     if (known) known.count++;
     else found.set(key, { ...f, width: at, count: 1 });
   });
-  await page.addInitScript(pressWatch, { bound: PRESS_ANIMATION_BOUND, judged: calls });
+  await page.addInitScript(pressWatch, { bound: PRESS_ANIMATION_BOUND, judged: calls, toggles });
   return async () => {
     // The checks of the presses whose animations still run: at most PRESS_ANIMATION_BOUND, and none on a page that left the document.
     await page.evaluate(() => (window as unknown as { __quaderPresses?: { open(): Promise<unknown> } }).__quaderPresses?.open()).catch(() => undefined);
@@ -43,7 +49,23 @@ export async function watchPresses(page: Page, width: () => number, calls = true
   };
 }
 
-/** A finding of `press-moved` or `load-moved`, with the width of the window it was found in. */
+/**
+ * Lets every fold of the page stand still for the first half of its motion (UI_RENDERS_HOLD_FOLDS=1), which takes `duration`, twice the
+ * token's. Playwright presses a control whose box was the same for two frames: on an idle machine that is before a fold moves it only
+ * where the fold holds, so a walk that presses below a fold it has just opened is named there too. A sheet of its own, which a page's
+ * content security policy does not judge, over the tokens of every theme; a reader's reduced motion stays without one.
+ */
+export async function holdFolds(page: Page, duration = '400ms'): Promise<void> {
+  await page.addInitScript((motion) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(
+      `@media not (prefers-reduced-motion: reduce) { :root { --quader-motion-duration: ${motion} !important; --quader-motion-easing: linear(0, 0 50%, 1) !important } }`,
+    );
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  }, duration);
+}
+
+/** A finding of `press-moved`, `toggle-moved` or `load-moved`, with the width of the window it was found in. */
 export interface PressFinding extends LayoutFinding {
   readonly width: number;
   count: number;
@@ -56,7 +78,7 @@ export const PRESS_ANIMATION_BOUND = 2_000;
  * The watch in the page: it holds what it needs, since the page runs it alone. A press's control is the nearest element a person presses
  * (a link, a button, a summary, a label, a field, an element with a role of one or with a tab stop), else the element pressed.
  */
-function pressWatch({ bound, judged }: { bound: number; judged: boolean }): void {
+function pressWatch({ bound, judged, toggles }: { bound: number; judged: boolean; toggles: boolean }): void {
   const CONTROL =
     'a[href], button, summary, label, input, select, textarea, [role="button"], [role="link"], [role="tab"], [role="menuitem"], ' +
     '[role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="checkbox"], [role="radio"], [role="switch"], ' +
@@ -145,6 +167,45 @@ function pressWatch({ bound, judged }: { bound: number; judged: boolean }): void
       };
     }
   };
+  /** How far the boxes around an element are scrolled, the window's scroll included. */
+  const scrolled = (el: Element): { x: number; y: number } => {
+    let x = 0;
+    let y = 0;
+    for (let e = el.parentElement; e; e = e.parentElement) {
+      x += e.scrollLeft;
+      y += e.scrollTop;
+    }
+    return { x, y };
+  };
+  let presses = 0;
+  /** Whether a toggle's own fold moves it. */
+  const judgeToggle = (control: Element, x: number, y: number): void => {
+    const region = document.getElementById(control.getAttribute('aria-controls') ?? '');
+    if (!control.hasAttribute('aria-expanded') || !region) return;
+    if (region.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING) return;
+    const press = presses;
+    const before = control.getBoundingClientRect();
+    const at = scrolled(control);
+    const released = new Promise((done) => addEventListener('pointerup', done, { capture: true, once: true }));
+    keep(
+      atMost(released)
+        .then(stands)
+        .then(() => {
+          if (press !== presses || !control.isConnected) return;
+          const after = control.getBoundingClientRect();
+          const now = scrolled(control);
+          /** How far both edges moved: with the page's scroll, or without it for a control that sticks. */
+          const both = (start: number, end: number, scroll: number): number => {
+            const least = (by: number): number => Math.min(Math.abs(start + by), Math.abs(end + by));
+            return Math.min(least(0), least(scroll));
+          };
+          const across = both(after.left - before.left, after.right - before.right, now.x - at.x);
+          const down = both(after.top - before.top, after.bottom - before.bottom, now.y - at.y);
+          if (across <= 1 && down <= 1) return;
+          report(control, `its own press moved it by ${Math.round(down)} px in height and ${Math.round(across)} px across: it does not lie where it was pressed (${Math.round(x)}, ${Math.round(y)})`, 'toggle-moved');
+        }),
+    );
+  };
   /** Properties whose change moves what stands beside or below the element, in the logical and the physical spelling. */
   const FLOW =
     /^((min-|max-)?(width|height|inline-size|block-size)|(margin|padding|inset)(-.+)?|top|right|bottom|left|grid-template(-rows|-columns)?|flex-basis|(row-|column-)?gap|font-size|line-height|border-(.+-)?width)$/;
@@ -212,6 +273,8 @@ function pressWatch({ bound, judged }: { bound: number; judged: boolean }): void
       const y = e.clientY;
       pressed = { control, x, y, at: performance.now() };
       if (judged) judgeCalls(control, x, y);
+      presses++;
+      if (toggles) judgeToggle(control, x, y);
       const moving = movers();
       if (moving.length === 0) return;
       const named = moving

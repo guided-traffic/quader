@@ -6,7 +6,7 @@ import { bastionEdge, edge, engine, inShard, locale, manifestDir, outDir, passId
 import { getsOf, trackRequests, watchCalls } from './requests';
 import { awaitAnswersOnUnroute, endScreen } from './routes';
 import { watchWrites } from './writes';
-import { watchPresses } from './presses';
+import { holdFolds, watchPresses } from './presses';
 import { egressDenied } from './egress';
 import { debug, resizeAndSettle, settleAct, settleLoad, settlePictures } from './settle';
 import { staleDocsShots, uncomparedDocsShots } from './docs-shots';
@@ -28,6 +28,8 @@ import { shotName } from './shot-name';
 /** The widths: wide, the narrowest window with the pinned sidebar, a phone. UI_RENDERS_WIDTHS=1440,1280,1024,390 adds one. */
 export const widths: readonly number[] = (process.env['UI_RENDERS_WIDTHS'] ?? '1440,1024,390').split(',').map(Number);
 export const schemes = ['light', 'dark'] as const;
+/** UI_RENDERS_HOLD_FOLDS=1: every fold stands still for the first half of its motion, and a toggle its own fold moves is named (presses.ts). */
+const foldsHeld = process.env['UI_RENDERS_HOLD_FOLDS'] === '1';
 const heightOf = (width: number): number => (width < 600 ? 844 : width < 1200 ? 768 : 900);
 
 /** What one picture shows, beside the picture: the contact sheet and the audit read it. */
@@ -110,7 +112,8 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
       let width = 0;
       // A walk's click whose target moved between its press and its release (presses.ts, Q-UI-2584); by a call's answer
       // too with UI_RENDERS_PRESS_CALLS=1 (Q-UI-2612, H-4701). And a load that animates a size or a place in the flow (Q-UI-8321).
-      const presses = await watchPresses(page, () => width, process.env['UI_RENDERS_PRESS_CALLS'] === '1');
+      const presses = await watchPresses(page, () => width, process.env['UI_RENDERS_PRESS_CALLS'] === '1', foldsHeld);
+      if (foldsHeld) await holdFolds(page);
       try {
         for (width of [...widths.filter((w) => !screen.only || screen.only.includes(w)), ...(screen.widths ?? [])]) {
           await page.setViewportSize({ width, height: heightOf(width) });

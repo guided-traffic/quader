@@ -1,6 +1,6 @@
 import { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './fixture-page';
-import { watchPresses } from './presses';
+import { holdFolds, watchPresses } from './presses';
 import { watchCalls } from './requests';
 
 // The check `press-moved` (presses.ts, Q-UI-2584) on a page of its own: **Fold** opens a room of 200 px, which moves **Next** down; its
@@ -208,4 +208,59 @@ test('a side bar that folds because the window was made narrower passes: a resiz
   await expect.poll(() => page.evaluate(() => document.getElementById('fold')!.getAnimations().length)).toBe(1);
   await started(page);
   expect(await presses()).toEqual([]);
+});
+
+// The held folds and the check `toggle-moved` (`make ui-renders` with UI_RENDERS_HOLD_FOLDS=1), pressed as Playwright presses: **Fold** opens a
+// room of 200 px above **Next** with the app's tokens. Held, the room stands still for the first second of two, so a loaded machine presses
+// inside it too.
+const page3 = (row: string): string => `<!doctype html><html><head><style>
+  :root { --quader-motion-duration: 200ms; --quader-motion-easing: linear }
+  body { margin: 0; font: 16px sans-serif }
+  button { block-size: 32px; inline-size: 120px }
+  .room { block-size: 0; overflow: clip; transition: block-size var(--quader-motion-duration) var(--quader-motion-easing) }
+  div:has(> [aria-expanded='true']) > .room { block-size: 200px }
+</style></head><body><div style="${row}">
+  <button id="fold" style="display:block" aria-expanded="false" aria-controls="room">Fold</button><div id="room" class="room">Room</div>
+</div><button id="next">Next</button>
+<script>document.getElementById('fold').addEventListener('click', (e) => e.target.setAttribute('aria-expanded', String(e.target.getAttribute('aria-expanded') !== 'true')));</script>
+</body></html>`;
+
+/** The page with its row laid out as `row` says, its folds held for the first half of `motion` and its toggles judged. */
+async function openFold(context: BrowserContext, row: string, motion?: string): Promise<{ page: Page; presses: Awaited<ReturnType<typeof watchPresses>> }> {
+  const page = await context.newPage();
+  await holdFolds(page, motion);
+  const presses = await watchPresses(page, () => 1024, false, true);
+  // answer-untyped: the fixture's page, no answer of the API
+  await page.route('https://fixture.test/', (route) => route.fulfill({ contentType: 'text/html', body: page3(row) }));
+  await page.goto('https://fixture.test/');
+  return { page, presses };
+}
+
+test('a fold that is held stands still for the first half of its motion, and a click below it then is found', async ({ context }) => {
+  const { page, presses } = await openFold(context, '', '2s');
+  await page.locator('#fold').click();
+  const heights = await page.evaluate(() => {
+    const room = document.getElementById('room')!;
+    const motion = room.getAnimations()[0]!;
+    return [0, 500, 1000, 1500, 0].map((ms) => {
+      motion.currentTime = ms;
+      return Math.round(room.getBoundingClientRect().height);
+    });
+  });
+  expect(heights).toEqual([0, 0, 0, 100, 0]);
+  await page.locator('#next').click();
+  expect((await presses()).map((f) => `${f.check} ${f.what}`)).toEqual(['press-moved button']);
+});
+
+test('a toggle its own region pushes down is found, one that stands still or that follows its region passes', async ({ context }) => {
+  for (const [row, found] of [['display:flex;align-items:center', ['toggle-moved div > button Fold']], ['display:flex;align-items:start', []]] as const) {
+    const { page, presses } = await openFold(context, row);
+    await page.locator('#fold').click();
+    expect((await presses()).map((f) => `${f.check} ${f.what} ${f.text}`), row).toEqual(found);
+  }
+  // **Show less** under the text it opened (R-UI-275) follows the text by design.
+  const { page, presses } = await openFold(context, '');
+  await page.evaluate(() => document.getElementById('room')!.after(document.getElementById('fold')!));
+  await page.locator('#fold').click();
+  expect(await presses(), 'a toggle after its region').toEqual([]);
 });

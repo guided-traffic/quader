@@ -48737,7 +48737,9 @@ motion, `press-moved` named a toggle at every width on each of the three screens
 | (c) The walk opens the scripts from the last to the first | No wait: nothing above a toggle moves | The page can still scroll under a press while a script folds; an order nobody opens them in |
 
 **Choice:** (a). With the held fold, `press-moved` names no toggle on these screens since. The rule holds for every walk that presses a
-control inside or below what it has just opened or closed: `settleAct` stands between the two.
+control inside or below what it has just opened or closed: `settleAct` stands between the two. `UI_RENDERS_HOLD_FOLDS=1` asks it of
+every screen, and of every toggle that it stands still while its own region opens and closes
+([web-ui.md](../developer/web-ui.md#renders-of-every-screen)).
 **Applied in the spec:** none; [web-ui.md](../developer/web-ui.md#renders-of-every-screen).
 
 ### Q-UI-2587 · A row's name and its marks share one line with one gap, held by the lint

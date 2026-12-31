@@ -11823,3 +11823,13 @@ No test: `recent_auth_window` is a value of the profile. No CI leg gains or lose
 | Lint | one search more of `check-rules.mjs` over the templates and the code | milliseconds [estimated] | the sources | none measurable |
 
 A look by hand, no test: 311 pages of the embedded build with the installation's policy in WebKit, once, 4.4 min [V].
+
+## 708. What the render pass that holds the folds adds (SRF-HELDFOLDS-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Layout fixture, `presses.spec.ts` | a press below a held fold, and a toggle that its own region pushes down, stands still or follows its region | 2.2 to 2.8 s and 1.2 to 1.9 s a browser engine | four pages of a few elements | the layout fixtures, about 4 s an engine |
+
+The pass over every screen, English, light, 1,440 and 390 px, took 65 min in six parts, once [V]. It runs by hand, for a change of a fold or of many walks; no leg of CI sets `UI_RENDERS_HOLD_FOLDS`, so none gains anything from it.
