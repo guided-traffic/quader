@@ -19667,10 +19667,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-558 questions on [spec/bastion.md](spec/bastion.md).
+559 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 558 questions</summary>
+<summary>Q-BAS: 559 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20230,6 +20230,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-115920](spec/bastion.md#q-bas-115920--a-script-is-shown-as-the-package-carries-it-with-the-main-installations-address-masked) | A script is shown as the package carries it, with the main installation's address masked | Decided by the development agent on 2026-12-31 | (b) No rewrite but a visible mark for an origin of the main installation | — |
 | [Q-BAS-115930](spec/bastion.md#q-bas-115930--a-deployment-that-runs-more-replicas-than-its-limits-are-divided-by-is-named) | A deployment that runs more replicas than its limits are divided by is named | Decided by the development agent on 2026-12-31 | (a), after 10 minutes, so no rollout shows it, and only where every running replica counts alone: of some that do the line of the mixed state speaks already. | — |
 | [Q-BAS-126250](spec/bastion.md#q-bas-126250--the-chart-names-the-trace-trust-of-a-bastion-and-never-fills-it) | The chart names the trace trust of a Bastion and never fills it | Decided by the development agent on 2026-12-31 | (a) The chart names the setting in a comment, and the manual says when it helps | — |
+| [Q-BAS-136530](spec/bastion.md#q-bas-136530--kept-bytes-that-cannot-be-opened-are-fetched-as-a-miss-is-once-for-all-who-wait) | Kept bytes that cannot be opened are fetched as a miss is, once for all who wait | Decided by the development agent on 2026-12-31 | (a) The request takes the shared fetch of a miss, once | — |
 | [Q-BAS-137430](spec/bastion.md#q-bas-137430--a-bastion-finds-a-misspelled-name-by-the-words-of-the-names-it-holds) | A Bastion finds a misspelled name by the words of the names it holds | Decided by the development agent on 2026-12-31 | (a) Each index keeps the distinct words of its names; a search follows the 8 words most like the text by the rule there is in Go | — |
 | [Q-BAS-137440](spec/bastion.md#q-bas-137440--an-address-of-the-main-installation-is-part-of-what-every-document-is-rendered-from) | An address of the main installation is part of what every document is rendered from | Decided by the development agent on 2026-12-31 | (a) The addresses are part of the salt, sorted, each once | — |
 

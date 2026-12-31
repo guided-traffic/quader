@@ -14,14 +14,13 @@ import (
 // read is the read flow of R-BAS-018 step 6 (R-BAS-020 to R-BAS-025): the cache entry for the cache key and
 // the caller's answers decide between a hit, a check and a miss.
 func (e *engine) read(q *rq) {
-	for attempt := 0; attempt < 2; attempt++ {
+	// A round that waited is decided again with what it waited for. A request waits once for another request's conditional request
+	// (rq.asked) and once for a fetch (rq.collapsed), so the third round answers, and a result that is not shared (a private document,
+	// a refusal) costs each waiter its own request, never a queue (R-BAS-025).
+	for range 3 {
 		if !e.attempt(q) {
 			return
 		}
-		// A fetch this request waited for has ended: decide again with what it left. The second round
-		// does not wait again, so a result that is not shared (a private document, a refusal) costs each
-		// waiter its own request, never a queue (R-BAS-025).
-		q.collapsed = true
 		if e.rejectedMeanwhile(q) {
 			e.stepKeptInvalid(q)
 			return
@@ -56,7 +55,37 @@ func (e *engine) stepKeptInvalid(q *rq) bool {
 	return false
 }
 
-// attempt decides once; it reports true when a collapsed fetch ended and the decision is to be made again.
+// refetch serves a request whose kept bytes the main installation has just confirmed with the marking m and that could not be opened:
+// it fetches them as a miss does, so the requests that find them gone or refused share one fetch (R-BAS-025), and each is served on its
+// own permission (allowed), to which the confirmation of its own request belongs (rq.confirmed). A request comes here once; the second
+// time it forwards for itself, so a store that loses every object costs one request more and no loop.
+func (e *engine) refetch(q *rq, m iface.Marking, sent time.Time, ent cache.Entry) {
+	if q.refetched {
+		e.forward(q, mainclient.KindForward, "", nil)
+		return
+	}
+	q.refetched, q.collapsed = true, false
+	if !q.otherCaller {
+		q.confirmed = e.urlAnswer(q, m, sent, answerVal{Allowed: true, SHA256: ent.SHA256})
+	}
+	if !e.miss(q) {
+		return
+	}
+	// The request has waited for a fetch: this round answers it.
+	link, rejected := q.fam == forwardable.FamilyLink, e.rejectedMeanwhile(q)
+	switch {
+	case link && rejected:
+		e.refuseLink(q, metrics.RefusedInvalid)
+	case link:
+		e.attemptLink(q)
+	case rejected:
+		e.stepKeptInvalid(q)
+	default:
+		e.attempt(q)
+	}
+}
+
+// attempt decides once; it reports true when what the request waited for ended and the decision is to be made again.
 func (e *engine) attempt(q *rq) (again bool) {
 	ctx := q.ctx()
 	e.computeKey(q) // a fetch the request waited for may have taught the Vary of the target
@@ -136,35 +165,43 @@ func (e *engine) fromEntry(q *rq, ent cache.Entry, shape, url *answerVal) (done,
 		e.unreachable(q)
 		return true, false
 	}
-	if shape == nil && !q.collapsed {
+	if shape == nil && !q.collapsed && !q.asked {
 		return e.firstRead(q, &ent)
 	}
 	return e.conditional(q, &ent, e.privGet(q.cred.key, q.cacheKey)), false
 }
 
 // allowed is step 2 of fromEntry: the caller may read the entry's bytes. A running fill is judged by the entry it writes
-// (followFill).
+// (followFill). A request that fetches bytes the main installation confirmed for it has that answer too, also where none is kept for
+// its credential, a download grant's until the grant ends (refetch, confirmedFor).
 func (e *engine) allowed(q *rq, ent cache.Entry, shape, url *answerVal) bool {
 	if !keptFor(q, ent.Repository) {
 		return false
 	}
 	return isFull(shape) || isFull(e.packageAnswer(q.ctx(), q, ent.Repository, ent.Package, shape)) ||
-		(url.allows(ent.Kind, ent.SHA256) && keptFor(q, url.Repository))
+		(url.allows(ent.Kind, ent.SHA256) && keptFor(q, url.Repository)) ||
+		e.confirmedFor(q, ent)
+}
+
+// confirmedFor reports whether the 304 of the request's own conditional request (refetch) lets it read the entry: the same bytes and the
+// same repository, while the answer would hold as a URL answer and, for a download grant, while the grant itself holds.
+func (e *engine) confirmedFor(q *rq, ent cache.Entry) bool {
+	c := q.confirmed
+	return c.allows(ent.Kind, ent.SHA256) && keptFor(q, c.Repository) && e.state().Usable(c.Answer) &&
+		(!q.cred.grant || e.now().Before(q.cred.expires))
 }
 
 // firstRead sends the conditional request of a caller without a usable shape answer (R-BAS-022, Q-BAS-544), collapsed per
 // credential and cache key as the check it replaces was: a concurrent request of the same caller for the same key waits for
-// that answer and is decided again with what its marking taught; it sends a request of its own only when the marking taught
-// nothing that serves it, as a waiter of a refused fetch of an uncached path does. The collapse ends once the marking is
-// recorded (process), never with the client's speed (Q-BAS-123).
+// that answer and is decided again with what its marking taught, once (rq.asked); it sends a request of its own only when the
+// marking taught nothing that serves it, and joins the fetch of bytes that turned out to be gone as any miss does. The collapse ends
+// once the marking is recorded (process), never with the client's speed (Q-BAS-123).
 func (e *engine) firstRead(q *rq, ent *cache.Entry) (done, again bool) {
 	key := "first|" + q.cred.key + "|" + q.cacheKey
 	c, leader := e.checks.join(key)
 	if !leader {
-		if e.waitFirst(q, c) {
-			return false, true
-		}
-		return true, false
+		q.asked = e.waitFirst(q, c)
+		return !q.asked, q.asked
 	}
 	q.endFirst = func() { e.checks.finish(key, c) }
 	defer q.endFirst()
@@ -331,12 +368,18 @@ func (e *engine) conditional(q *rq, ent *cache.Entry, priv *privDoc) bool {
 
 // miss forwards the request; concurrent misses for one cache key share one fetch per replica and, with Valkey
 // and the bucket backend, across replicas (R-BAS-025). It reports true when the request waited for a fetch and
-// is to be decided again.
+// is to be decided again; the request then waits for no other fetch (rq.collapsed).
 func (e *engine) miss(q *rq) (again bool) {
 	if q.collapsed || e.isVolatileFor(q) {
 		e.forward(q, mainclient.KindForward, "", nil)
 		return false
 	}
+	q.collapsed = e.fetchShared(q)
+	return q.collapsed
+}
+
+// fetchShared leads the fetch of the request's cache key or waits for the one another request leads; it reports true when it waited.
+func (e *engine) fetchShared(q *rq) (again bool) {
 	if q.cacheKey != q.baseKey {
 		// A fetch that began before this replica knew the Vary of the target leads under the plain key, and its
 		// entry is not stored yet, although the names are known since the response arrived: a request that

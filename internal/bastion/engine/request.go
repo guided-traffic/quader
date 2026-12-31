@@ -74,9 +74,16 @@ type rq struct {
 
 	class, result, reason string
 	counted               bool
-	collapsed             bool
 	mainRequestID         string
 	limiter               string
+
+	// collapsed is set once the request has waited for a fetch, asked once it has waited for another request's conditional request
+	// (firstRead): it waits for neither again, but once more for the fetch of kept bytes that could not be opened (refetch, R-BAS-025).
+	collapsed, asked bool
+	// refetched is set once the request fetched kept bytes that could not be opened after the main installation confirmed them, and
+	// confirmed is that confirmation as a URL answer of this request alone, nil without one (refetch).
+	refetched bool
+	confirmed *answerVal
 
 	// flight is the flight this request leads, nil if it leads none; hold is the context of the request to the
 	// main installation, which a fill takes over from the request (Q-BAS-123). call is the flight's call, through

@@ -387,12 +387,17 @@ func (e *engine) putURL(q *rq, m iface.Marking, sent time.Time, v answerVal) {
 	if !q.cred.keeps() || q.otherCaller {
 		return
 	}
+	e.answers.put(q.ctx(), answers.URL, urlKey(q.cred.key, q.cacheKey), e.urlAnswer(q, m, sent, v))
+}
+
+// urlAnswer is the URL answer v with what the validity rules read of it: the caller, the time and the repository it was decided for.
+func (e *engine) urlAnswer(q *rq, m iface.Marking, sent time.Time, v answerVal) *answerVal {
 	sub := q.subject
 	if q.cred.anonymous {
 		sub = iface.Subject{Kind: iface.SubjectAnonymous}
 	}
 	v.Answer = answerBase(answers.URL, sent, sub, decidedFor(q, m))
-	e.answers.put(q.ctx(), answers.URL, urlKey(q.cred.key, q.cacheKey), &v)
+	return &v
 }
 
 // passThrough replays the main installation's response to the caller: its status, headers and body, without
@@ -587,7 +592,11 @@ func (e *engine) onAbsent(q *rq, resp *mainclient.Response, bl *baseline) {
 // onPrivate handles a document filtered for the caller (R-BAS-023): the caller's last copy is kept in memory,
 // validated with a conditional request on every use; the anonymous caller's for the metadata period (R-BAS-094).
 func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl *baseline) {
-	e.markVolatileFor(q) // the document is filtered for this caller; a full reader's fetch is shareable
+	// The caller's rendition is the shared entry's bytes: a fetch of them is as shareable as the entry.
+	entrysBytes := resp.Status == http.StatusNotModified && bl != nil && bl.priv == nil && bl.ent != nil
+	if !entrysBytes {
+		e.markVolatileFor(q) // the document is filtered for this caller; a full reader's fetch is shareable
+	}
 	sub := q.subject
 	if resp.Status == http.StatusNotModified && bl != nil && bl.priv != nil {
 		_ = resp.Body.Close()
@@ -604,7 +613,7 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 		e.servePrivate(q, &d, metrics.ResultChecked)
 		return
 	}
-	if resp.Status == http.StatusNotModified && bl != nil && bl.ent != nil {
+	if entrysBytes {
 		// The Bastion's own condition named the shared entry's validator and the main installation answered 304 for
 		// this caller: the caller's rendition is the entry's bytes (R-NPM-013's validators are derived from what the
 		// caller may read). The entry is served as this caller's 200, without renewing it: it is not this caller's
@@ -624,7 +633,7 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 			}
 		}
 		if !e.serveEntry(q, ent, metrics.ResultChecked) {
-			e.forward(q, mainclient.KindForward, "", nil)
+			e.refetch(q, resp.Marking, sent, ent)
 		}
 		return
 	}
@@ -682,7 +691,7 @@ func (e *engine) onShared(q *rq, resp *mainclient.Response, sent time.Time, bl *
 			return
 		}
 		if !e.serveEntry(q, ent, metrics.ResultChecked) {
-			e.forward(q, mainclient.KindForward, "", nil)
+			e.refetch(q, resp.Marking, sent, ent)
 		}
 		return
 	}

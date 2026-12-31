@@ -151,7 +151,6 @@ func (e *engine) readLink(q *rq) {
 		if !e.attemptLink(q) {
 			return
 		}
-		q.collapsed = true
 		if e.rejectedMeanwhile(q) {
 			e.refuseLink(q, metrics.RefusedInvalid)
 			return

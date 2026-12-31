@@ -1966,8 +1966,10 @@ the registration's ÷ `configuration.deployments`, rounded down and at least 1; 
   with `503`).
 - **Collapsing.** Concurrent misses for one cache key share one fetch per replica (single-flight), and with Valkey one fetch
   across replicas with the bucket backend, under a fetch lock of R-ARCH-033's form (`quader-bastion:<prefix>:flight:<sha256 of
-  the cache key>`, 30 s, extended by the holder). A waiter is served from the result only when its own answer allows it
-  (R-BAS-022, R-BAS-023); otherwise it makes its own conditional request, unless its credential was rejected meanwhile: then it is
+  the cache key>`, 30 s, extended by the holder). A kept file whose bytes turn out to be gone or refused is fetched the same way: the
+  requests that find it so, also after the main installation confirmed it, share one fetch
+  ([Q-BAS-136530](#q-bas-136530--kept-bytes-that-cannot-be-opened-are-fetched-as-a-miss-is-once-for-all-who-wait)). A waiter is served from
+  the result only when its own answer allows it (R-BAS-022, R-BAS-023); otherwise it makes its own conditional request, unless its credential was rejected meanwhile: then it is
   refused without one, as every use of a rejected credential is
   ([Q-BAS-600](#q-bas-600--one-rejected-credential-is-one-failed-authentication-per-answer-period)). Collapsing never shares a decision. The flight ends
   when the fill is committed, not when the leader's client has taken the bytes, and a waiter that has waited 30 s answers `503
@@ -2008,6 +2010,13 @@ Acceptance criteria:
   entry (`TestR_BAS_025_ADocumentServedFromMemoryHoldsNoOtherCallerOfItsKey`), while one takes a document the cache could not store,
   another fetches it (`TestR_BAS_025_ALeaderThatKeepsNothingLeavesItsWaiterAFetchOfItsOwn`), and while one takes a `404` marked absent,
   a caller whose full read shape is kept is answered from the negative entry (`TestR_BAS_024_ACallerThatWaitedIsAnsweredFromTheNegativeEntry`).
+- Eight callers whose kept file the main installation confirms and whose bytes are refused or gone (a xorb's grants, full readers, anonymous
+  callers, a link) cause one transfer, and each receives the file (`TestR_BAS_025_AKeptFileThatIsRefusedIsFetchedOnce`); each on its own
+  permission: another rendition is its caller's own, and a token revoked meanwhile is refused, as is a download
+  grant that ended meanwhile (`TestR_BAS_025_AWaiterOfASharedFetchIsServedOnItsOwnPermission`).
+- Ten requests of one caller without a shape answer for such a document cause one conditional request and one transfer
+  (`TestR_BAS_025_AWaiterOfAnotherCallersCheckSharesTheFetch`). While the store has no bytes at any open, each request is answered after at
+  most three requests to the main installation (`TestR_BAS_025_AStoreThatLosesEveryObjectServesEveryRequest`).
 
 ### R-BAS-026 · Applying the revocation feed
 Priority: **MVP** · Covers: quader-only
@@ -2410,7 +2419,7 @@ Priority: **MVP** · Covers: quader-only
   ([Q-BAS-60700](#q-bas-60700--a-ranged-read-of-a-kept-object-is-checked-against-segment-digests-taken-from-one-verified-read)). The first such read of an object on a replica reads the whole object through the verifying reader and keeps the SHA-256 of each
   of its segments. That range and every later one reads the segments its window touches, and no byte of a segment leaves before the
   segment's SHA-256 matched; a mismatch is handled as above, and one found before the first byte is a miss, so the caller is served from
-  the main installation. A fill made for a xorb takes the segments' digests while it is verified, so its replica needs no whole read. With a
+  the main installation, by the shared fetch of R-BAS-025. A fill made for a xorb takes the segments' digests while it is verified, so its replica needs no whole read. With a
   cache key the stored format authenticates the segments (R-BAS-061) and none of this is read or kept. Not configurable:
 
   | Bound | Value |
@@ -21598,6 +21607,27 @@ addresses those are is read from the configuration at a start.
 address is replaced only where it stands whole: where a longer address begins with it, the Bastion's own included, the longer one stands.
 **Applied in the spec:** R-BAS-105. Test:
 `TestR_BAS_105_ANewAddressOfTheMainInstallationRendersTheCatalogueWhole` (unit, milliseconds).
+
+### Q-BAS-136530 · Kept bytes that cannot be opened are fetched as a miss is, once for all who wait
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-BASTIONREFETCH-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: R-BAS-025, R-BAS-032. The main installation confirms a kept file with `304`, and its bytes are gone from the store or fail their
+check before the first byte.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The request takes the shared fetch of a miss, once (chosen) | One fetch and one rule for every road that ends without bytes | A request may wait once more, for that fetch: at most 30 s on its own replica, up to `bastion.cache.fill_wait_max` for another replica's |
+| (b) Each request fetches the file for itself | Nobody waits for another | The bytes are not shared, unlike those of any other miss |
+| (c) The bytes are opened before the conditional request is sent | The file is known to be gone before anything is asked | A store read before every answer, also for a caller who is then refused |
+
+**Choice:** (a). Collapsing shares the bytes, never the decision: a waiter is served on its own shape, package or URL answer, or on the
+`304` its own request received, while that would hold as a URL answer (R-BAS-020) and, for a download grant, until the grant's own expiry,
+for the same bytes and the same repository. So a xorb's grant, of which no answer is kept, costs the main installation one request here too.
+A second loss within one request is fetched by that request alone. A caller whose filtered rendition is the shared document takes part; a
+file the spool has no room for is passed through as before. **Applied in the spec:** R-BAS-025, R-BAS-032. Code: `refetch`, `miss` and
+`allowed` of [readflow.go](../../internal/bastion/engine/readflow.go). Tests: the last two acceptance criteria of R-BAS-025 (unit, 0.8 s).
 
 ## What this does not cover
 

@@ -38,7 +38,7 @@ func (e *engine) onArtifact(q *rq, resp *mainclient.Response, sent time.Time, bl
 				return
 			}
 			// The bytes are gone: fetch them.
-			e.forward(q, mainclient.KindForward, "", nil)
+			e.refetch(q, resp.Marking, sent, ent)
 			return
 		}
 		e.passThrough(q, resp, nil, metrics.ClassArtifact, metrics.ResultMiss)

@@ -14,6 +14,7 @@ import (
 type Fault struct {
 	down    atomic.Bool
 	failPut atomic.Bool
+	onRead  atomic.Pointer[func(key string)]
 }
 
 // ErrFault is what a faulty storage returns.
@@ -24,6 +25,16 @@ func (f *Fault) SetDown(on bool) { f.down.Store(on) }
 
 // SetFailPut makes every write of bytes fail, or stops that; reads keep working.
 func (f *Fault) SetFailPut(on bool) { f.failPut.Store(on) }
+
+// SetOnRead calls fn with the storage's name of every record and object before it is opened, or stops that with nil: a test takes the
+// bytes away between the look-up of an entry and the open of its object.
+func (f *Fault) SetOnRead(fn func(key string)) {
+	if fn == nil {
+		f.onRead.Store(nil)
+		return
+	}
+	f.onRead.Store(&fn)
+}
 
 func (f *Fault) read() error {
 	if f.down.Load() {
@@ -69,6 +80,9 @@ func (s *faultStore) putStream(ctx context.Context, key string, rs io.ReadSeeker
 func (s *faultStore) get(ctx context.Context, key string, off, n int64) (io.ReadCloser, int64, error) {
 	if err := s.f.read(); err != nil {
 		return nil, 0, err
+	}
+	if fn := s.f.onRead.Load(); fn != nil {
+		(*fn)(key)
 	}
 	return s.store.get(ctx, key, off, n)
 }

@@ -13024,3 +13024,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Chart | `TestTheComposeSetupsSecretsAreLettersAndDigits`: one function of `init.sh` run by `sh` | under 0.1 s | 15 bytes | none measurable |
 
 With 25 formats the same.
+
+## 819. What the shared fetch of a kept file that cannot be opened adds (SRF-BASTIONREFETCH-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) with the race detector [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | four tests of [refetch_test.go](../../internal/bastion/engine/refetch_test.go): eight callers of a xorb, of a document as full readers and as anonymous callers, and of a link; ten requests of one caller; a store that loses every object; a waiter's own permission | 0.8 s together | one file of 300 KiB, else bytes | `unit` 0.8 s |
+
+With 25 formats the same: the engine knows no format's client.
