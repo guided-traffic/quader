@@ -67,6 +67,7 @@ type fakeStore struct {
 	sigs      map[int64]trust.Signature
 	reach     map[int64][]string
 	failed    []string
+	failure   string
 	stored    []shipped.Refreshed
 	// notNewer makes StoreTrustRoot store nothing, as for a refresh whose TUF version is not newer; stats is what Stats answers.
 	notNewer bool
@@ -207,8 +208,8 @@ func (f *fakeStore) AddKeyIDs(_ context.Context, _ meta.Tx, id int64, keyIDs []s
 	return nil
 }
 
-func (f *fakeStore) TrustRootFailed(_ context.Context, code, _ string) error {
-	f.failed = append(f.failed, code)
+func (f *fakeStore) TrustRootFailed(_ context.Context, code, detail string) error {
+	f.failed, f.failure = append(f.failed, code), detail
 	return nil
 }
 
@@ -853,8 +854,8 @@ func TestR_SIG_012_AVerdictDecidedUnderOlderAnchorsIsNotWritten(t *testing.T) {
 }
 
 // TestR_SIG_017_TheTrustRootTask: the task is skipped while refresh is off; a failure is kept and the run ends without an error; a
-// refresh starts its chain from the root the last one kept and hands the store its targets; one the store refuses for older metadata is a
-// failure as any other.
+// refresh starts its chain from the root the last one kept and hands the store its targets; one the store refuses for older metadata, or
+// because it has not reached what a restore holds the root for, is a failure as any other, with its sentence (R-SIG-017, Q-SIG-45710).
 func TestR_SIG_017_TheTrustRootTask(t *testing.T) {
 	f := newFake()
 	j := newJob(t, f, Options{})
@@ -882,6 +883,18 @@ func TestR_SIG_017_TheTrustRootTask(t *testing.T) {
 	f.rootRefused = &shipped.RollbackError{Role: "targets", Got: 13, Floor: 14}
 	if err := j.RunTrustRoot(context.Background(), r); err != nil || !slices.Equal(f.failed, []string{codeRefreshFailed, codeRefreshFailed}) {
 		t.Fatalf("older metadata: %v, %v", err, f.failed)
+	}
+	for want, back := range map[string]shipped.RollbackError{
+		"the update repository served older metadata (snapshot version 14) than the public root is held for since a restore (15)": {Got: 14, Floor: 15},
+		"the update repository still serves metadata of before a change of its keys, and the public root is held since a restore for a version of after it (5)": {
+			Got: 15, Floor: 5,
+		},
+	} {
+		back.Role, back.Held = shipped.RoleSnapshot, true
+		f.rootRefused = &back
+		if err := j.RunTrustRoot(context.Background(), r); err != nil || f.failure != want {
+			t.Errorf("not what the root is held for: %v, %q, want %q", err, f.failure, want)
+		}
 	}
 }
 

@@ -2209,16 +2209,16 @@ by the unit tests of [units_test.go](../../internal/fills/units_test.go) and the
 ## The hold of the public trust roots after a restore (00401)
 
 [00401_signature_roots_held](../../internal/meta/postgres/migrations/00401_signature_roots_held.sql) adds three columns to
-`signature_settings`, written by the journal's replay and cleared by a refresh that succeeds or a release that ships that state
+`signature_settings`, written by the journal's replay and cleared by a refresh that reaches the held version or a release that ships that state
 ([Q-SIG-8430](../spec/signatures.md#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)):
 
 | Column | Value |
 |---|---|
 | `trusted_root_held_for`, `npm_keys_held_for` | The TUF version the document is out of use for, 0 while it is in use. Numbers of the update repository, so no revision columns |
-| `roots_let_go_at` | When the last replayed refresh that let a kept version go ran, NULL for none: numbers before and after it do not order |
+| `roots_let_go_at` | When the last replayed refresh that let the kept snapshot go ran, NULL for none: numbers before and after it do not order. A release that lets the restored snapshot go clears it and leaves the versions |
 
 `SignatureSettings` and `SignatureEpoch` read the first two, `SignatureRootsHeldLock` all three; `SignaturePublicProvenance` answers nothing while the
-root is held. Tested by `TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed`
+root is held. Tested by `TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed` and `TestR_SIG_041_AHoldAfterAChangeOfTheSnapshotsKeys`
 ([trust_root_restore_test.go](../../test/integration/signatures/trust_root_restore_test.go)).
 
 ## A Debian index's rows have generations (00334)

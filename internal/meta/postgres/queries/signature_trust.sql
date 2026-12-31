@@ -545,11 +545,8 @@ UPDATE signature_settings
 
 -- name: SignatureTrustRootSucceeded :exec
 -- A run of the task that succeeded, a newer root or not, clears the last failure, records that the root in use was confirmed current
--- (R-SIG-039, Q-SIG-536) and ends a hold after a restore (Q-SIG-8430).
-UPDATE signature_settings
-   SET trust_root_error = NULL, trust_root_error_at = NULL, trust_root_checked_at = now(),
-       trusted_root_held_for = 0, npm_keys_held_for = 0, roots_let_go_at = NULL
- WHERE id;
+-- (R-SIG-039, Q-SIG-536).
+UPDATE signature_settings SET trust_root_error = NULL, trust_root_error_at = NULL, trust_root_checked_at = now() WHERE id;
 
 -- name: SignatureTrustRootFailed :one
 -- A run of the task that failed: the failure is kept, and report says whether the event signature.trust_root.failed is due (at most

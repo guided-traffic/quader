@@ -338,9 +338,9 @@ const codeRefreshFailed = "refresh_failed"
 // the TUF metadata through the outbound client, verifies the chain from the newest TUF root Quader knows (the last refresh's, the release's
 // or the embedded one), and stores the two targets when their TUF version is newer than the stored one and the release's, or when what was
 // kept does not verify any more (Q-SIG-4040; the store raises the epoch, wakes the trust job and records signature.trust_root.updated). Its
-// success ends the hold of a restore, with a newer document or not (Q-SIG-8430). A failure, metadata older than what was verified before
-// included, keeps what was there, is kept in the settings and records signature.trust_root.failed at most once a day; the run itself ends
-// without an error, so that the task is not retried before its next slot.
+// success ends the hold of a restore (Q-SIG-8430). A failure, metadata older than what was verified before or than a restore holds the root
+// for (Q-SIG-45710) included, keeps what was there, is kept in the settings and records signature.trust_root.failed at most once a day; the
+// run itself ends without an error, so that the task is not retried before its next slot.
 func (j *Job) RunTrustRoot(ctx context.Context, run Run) error {
 	if !j.o.TrustRoot.Refresh {
 		return run.SetResult(map[string]string{"skipped": "signatures.trust_root.refresh is off"})

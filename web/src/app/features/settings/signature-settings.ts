@@ -174,13 +174,13 @@ export class SignatureSettingsPage {
     const { heldRootVersion: root, heldNpmKeysVersion: npm } = held;
     if (root !== null && npm !== null) {
       const version = Math.max(root, npm);
-      return $localize`:@@sig.root.held-both:The public Sigstore root and npm's registry keys are out of use since a restore: the backup is from before the refreshes up to version ${version}:version:, which took something from them. Signatures that need them read as not trusted until a refresh succeeds or a release of Quader is installed that ships that state.`;
+      return $localize`:@@sig.root.held-both:The public Sigstore root and npm's registry keys are out of use since a restore: the backup is from before the refreshes up to version ${version}:version:, which took something from them. Signatures that need them read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.`;
     }
     if (root !== null) {
-      return $localize`:@@sig.root.held-root:The public Sigstore root is out of use since a restore: the backup is from before the refresh to version ${root}:version:, which took something from it. Signatures that need it read as not trusted until a refresh succeeds or a release of Quader is installed that ships that state.`;
+      return $localize`:@@sig.root.held-root:The public Sigstore root is out of use since a restore: the backup is from before the refresh to version ${root}:version:, which took something from it. Signatures that need it read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.`;
     }
     if (npm !== null) {
-      return $localize`:@@sig.root.held-npm:npm's registry keys are out of use since a restore: the backup is from before the refresh to version ${npm}:version:, which took something from them. Signatures that need them read as not trusted until a refresh succeeds or a release of Quader is installed that ships that state.`;
+      return $localize`:@@sig.root.held-npm:npm's registry keys are out of use since a restore: the backup is from before the refresh to version ${npm}:version:, which took something from them. Signatures that need them read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.`;
     }
     return null;
   });

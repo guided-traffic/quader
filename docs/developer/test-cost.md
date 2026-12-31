@@ -10938,3 +10938,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | `repository-npm-upstream-auditor`, one kind of user, one state | 4.4 s | none, answered in the browser | one leg of `ui-layout` 4.4 s |
 
 With 25 formats the same: the member is decided on the name, whatever the format.
+
+## 632. What the version a refresh of the public root is held to after a restore adds (SRF-TRUSTFLOORRESTORE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/store` | `TestR_SIG_041_WhichRefreshEndsAHold`, `TestR_SIG_039_WhatARefreshJournals`, four cases more of what a release ends | under 0.01 s | literals | none measurable |
+| Unit, `internal/signatures/job` | two sentences of a refused refresh in `TestR_SIG_017_TheTrustRootTask` | under 1 ms | none | none |
+| Integration, `signatures` | `TestR_SIG_041_AHoldAfterAChangeOfTheSnapshotsKeys`, in process without a replica; two refused refreshes in the test beside it | 0.5 s with its database | an update repository in memory, about 30 KB | the shard of `signatures`: about 0.5 s |
+
+No client and no end-to-end case. With 25 formats the same.

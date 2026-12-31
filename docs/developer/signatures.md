@@ -173,8 +173,9 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
    `signature_trust_roots.tuf_version_number` and the release's, or of a refresh that let a kept version go, are stored, which raises the epoch and, as a change of the material of
    `sigstore-public` and `npmjs`, runs `recheckInvalid` too (Q-SIG-430). Every success, a newer root or not, sets
    `signature_settings.trust_root_checked_at`, from which the gauge `quader_signatures_trust_root_age_seconds` counts (`gaugesOf`, Q-SIG-536),
-   and ends a hold (`rootsHold`, Q-SIG-8430). A refresh that took something away carries a journal entry (`TrustRootEntry`), whose replay
-   decides in `decideRoots` whether the restored documents are older and holds them; `TrustMaterial` then leaves them out.
+   and ends a hold where it reaches it (`rootsHold.reachedBy`, Q-SIG-45710); one that does not is a failed refresh, as a step back is. A
+   refresh that took something away or let a version go carries a journal entry (`entryOf`), whose replay decides in `decideRoots` whether
+   the restored documents are older and holds them; `TrustMaterial` then leaves them out.
 5. `quader migrate` applies the release's shipped anchors (an administrator's `enabled` kept), records the release's snapshot of the two
    TUF targets with its metadata when it is newer than the stored ones, or when it verifies and the kept snapshot does not (`Compare`, which
    also decides the documents in use), narrows what it takes from them (`ApplyRelease`, Q-SIG-433), and applies the

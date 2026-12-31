@@ -68694,7 +68694,7 @@
         <note category="location">src/app/features/settings/signature-settings.ts:177</note>
       </notes>
       <segment>
-        <source>The public Sigstore root and npm&apos;s registry keys are out of use since a restore: the backup is from before the refreshes up to version <ph id="0" equiv="version" disp="version"/>, which took something from them. Signatures that need them read as not trusted until a refresh succeeds or a release of Quader is installed that ships that state.</source>
+        <source>The public Sigstore root and npm&apos;s registry keys are out of use since a restore: the backup is from before the refreshes up to version <ph id="0" equiv="version" disp="version"/>, which took something from them. Signatures that need them read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.</source>
       </segment>
     </unit>
     <unit id="sig.root.held-root">
@@ -68702,7 +68702,7 @@
         <note category="location">src/app/features/settings/signature-settings.ts:180</note>
       </notes>
       <segment>
-        <source>The public Sigstore root is out of use since a restore: the backup is from before the refresh to version <ph id="0" equiv="version" disp="root"/>, which took something from it. Signatures that need it read as not trusted until a refresh succeeds or a release of Quader is installed that ships that state.</source>
+        <source>The public Sigstore root is out of use since a restore: the backup is from before the refresh to version <ph id="0" equiv="version" disp="root"/>, which took something from it. Signatures that need it read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.</source>
       </segment>
     </unit>
     <unit id="sig.root.held-npm">
@@ -68710,7 +68710,7 @@
         <note category="location">src/app/features/settings/signature-settings.ts:183</note>
       </notes>
       <segment>
-        <source>npm&apos;s registry keys are out of use since a restore: the backup is from before the refresh to version <ph id="0" equiv="version" disp="npm"/>, which took something from them. Signatures that need them read as not trusted until a refresh succeeds or a release of Quader is installed that ships that state.</source>
+        <source>npm&apos;s registry keys are out of use since a restore: the backup is from before the refresh to version <ph id="0" equiv="version" disp="npm"/>, which took something from them. Signatures that need them read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.</source>
       </segment>
     </unit>
     <unit id="sig.root.fetched-title">

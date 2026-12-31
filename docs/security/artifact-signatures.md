@@ -102,8 +102,8 @@ puts that document out of use ([Q-SIG-8430](../spec/signatures.md#q-sig-8430--af
 [roots_hold.go](../../internal/signatures/store/roots_hold.go)): `TrustMaterial` gives none to the trust step and the check of an
 upload's attestations, with no fallback to the release's snapshot, and npm's attestations endpoint answers nothing that rests on the root
 (`SignaturePublicProvenance` of [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql)). The hold ends when a refresh
-succeeds, which the replay queues, whatever version it brought
-([H-5219](#h-5219--a-refresh-that-succeeds-ends-a-restores-hold-also-where-its-source-is-behind-the-withdrawal)), or with a release that
+reaches the held version, which the replay queues ([Q-SIG-45710](../spec/signatures.md#q-sig-45710--a-refresh-ends-a-restores-hold-only-where-it-reaches-the-held-version),
+[H-5219](#h-5219--after-two-changes-of-the-snapshots-keys-a-refreshs-number-does-not-say-that-it-reached-a-restores-hold)), or with a release that
 ships that state; no switch ends it. The admin page's section **Public Sigstore root** shows it.
 
 ## What a verdict rests on
@@ -410,21 +410,18 @@ kept can stop verifying and then no longer counts, while an older one may still 
 version, only the snapshot's signature says which version is the current one. What makes it real: the update repository's current online key
 in other hands at that time. What ends it: the first refresh after the change, whose version counts again.
 
-### H-5219 · A refresh that succeeds ends a restore's hold also where its source is behind the withdrawal
+### H-5219 · After two changes of the snapshot's keys a refresh's number does not say that it reached a restore's hold
 
 Component: the hold of the public Sigstore root and npm's keys after a restore (R-SIG-041,
-[Q-SIG-8430](../spec/signatures.md#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds),
-[roots.go](../../internal/signatures/store/roots.go), `StoreTrustRoot`). Subject: an installation restored from a backup made before a
-refresh that took something from one of the two documents, whose refresh source then serves metadata older than that refresh. Dormant until
-such a restore. Every refresh that passes verification ends the hold of both documents. Quader refuses metadata that has expired, that the
-roles do not sign, or whose version is below the one the backup kept or the release ships (R-SIG-017); it does not compare the version with
-the one a document is held for. Where the source serves a version between the two, the document in use afterwards is the backup's or that
-older one, with the entry the later refresh had taken away. What shows it: **Version** in the admin page's section **Public Sigstore root** is
-below the version the restore printed with `suspended`, while the note **Out of use since a restore** is gone and **Checked** is new. What
-makes it real: a mirror named by `signatures.trust_root.url` that was last synchronised before the withdrawal, or a source in other hands
-that serves such a copy, while its metadata has not expired. What helps: a mirror that is kept current, and comparing **Version** with the
-printed one after a restore. What ends it: the first refresh from a source that serves the current metadata, or a release that ships that
-state.
+[Q-SIG-45710](../spec/signatures.md#q-sig-45710--a-refresh-ends-a-restores-hold-only-where-it-reaches-the-held-version),
+[roots.go](../../internal/signatures/store/roots.go), `StoreTrustRoot`). Subject: an installation restored from a backup made before two
+changes of the keys of the update repository's snapshot, whose refresh source serves, or whose release ships, metadata of between the two.
+Dormant until such a restore. The refresh lets the restored version go and its number can lie above the held one, although it is the
+earlier state: the hold ends with a document that still holds what the later refresh had taken away. A release of between the two that is
+installed after the replay takes the place of that refresh: it lets the restored version go, and from its next migration its own number
+counts. What bounds it: the metadata must be signed and not expired. What makes it real: a mirror last synchronised between the two
+changes, or a release built between them that is installed after the restore. What shows it: **Fetched** is new and **Version** is not the
+update repository's. What ends it: the first refresh from a current source, or a release that ships that state.
 
 ### H-1171 · A verified signature says who signed, not that the content is safe
 

@@ -166,7 +166,7 @@ the same-bucket check of R-BAK-002 what it compares against the source.
    too, returns the same outcomes and does not call the rule, and the writer asks the same function what to journal. The trust anchor is the
    one such object ([journal_anchor.go](../../internal/signatures/store/journal_anchor.go),
    [Q-SIG-8420](../spec/signatures.md#q-sig-8420--an-anchors-change-is-journaled-unless-it-only-adds-and-the-replay-cuts-the-anchor)).
-   An object Quader fetches instead of storing a person's change is held out of use until the fetch succeeds, which the handler queues: the
+   An object Quader fetches instead of storing a person's change is held out of use until the fetch reaches the journaled state, which the handler queues: the
    public trust roots ([roots_hold.go](../../internal/signatures/store/roots_hold.go),
    [Q-SIG-8430](../spec/signatures.md#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)).
 4. An act whose entry can pass the audit writer's 1 MiB is cut into parts: set `Handler.PartOf`, which verifies a part and names its

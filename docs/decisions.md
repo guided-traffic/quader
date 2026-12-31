@@ -24236,10 +24236,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-317 questions on [spec/signatures.md](spec/signatures.md).
+318 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 317 questions</summary>
+<summary>Q-SIG: 318 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24560,6 +24560,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-28260](spec/signatures.md#q-sig-28260--a-project-holds-at-most-32-trust-anchors-a-constant) | A project holds at most 32 trust anchors, a constant | Decided by the development agent | (a) 32 per project, a constant, counted in the transaction that adds the anchor | — |
 | [Q-SIG-28270](spec/signatures.md#q-sig-28270--a-local-npm-documents-validator-names-the-identities-its-statement-read) | A local npm document's validator names the identities its statement read | Decided by the development agent | (a) The statement returns the listed identities with the rows, and the validator and the rendition's key hold them | — |
 | [Q-SIG-36110](spec/signatures.md#q-sig-36110--a-check-that-failed-is-a-state-of-its-own-without-a-badge) | A check that failed is a state of its own, without a badge | Decided by the development agent on 2026-12-28 (package GAP-70) | (a) The state `check_failed`, in words, without a badge | — |
+| [Q-SIG-45710](spec/signatures.md#q-sig-45710--a-refresh-ends-a-restores-hold-only-where-it-reaches-the-held-version) | A refresh ends a restore's hold only where it reaches the held version | Decided by the development agent | — | — |
 
 </details>
 

@@ -77142,8 +77142,8 @@
         <note category="location">src/app/features/settings/signature-settings.ts:177</note>
       </notes>
       <segment>
-        <source>The public Sigstore root and npm&apos;s registry keys are out of use since a restore: the backup is from before the refreshes up to version <ph id="0" equiv="version" disp="version"/>, which took something from them. Signatures that need them read as not trusted until a refresh succeeds or a release of Quader is installed that ships that state.</source>
-        <target>Die öffentliche Sigstore-Vertrauensbasis und die Registry-Schlüssel von npm sind seit einer Wiederherstellung nicht in Verwendung: das Backup stammt aus der Zeit vor den Aktualisierungen bis Version <ph id="0" equiv="version" disp="version"/>, die ihnen etwas entzogen haben. Signaturen, die sie brauchen, gelten als nicht vertrauenswürdig, bis eine Aktualisierung gelingt oder ein Release von Quader installiert wird, das diesen Stand mitbringt.</target>
+        <source>The public Sigstore root and npm&apos;s registry keys are out of use since a restore: the backup is from before the refreshes up to version <ph id="0" equiv="version" disp="version"/>, which took something from them. Signatures that need them read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.</source>
+        <target>Die öffentliche Sigstore-Vertrauensbasis und die Registry-Schlüssel von npm sind seit einer Wiederherstellung nicht in Verwendung: das Backup stammt aus der Zeit vor den Aktualisierungen bis Version <ph id="0" equiv="version" disp="version"/>, die ihnen etwas entzogen haben. Signaturen, die sie brauchen, gelten als nicht vertrauenswürdig, bis eine Aktualisierung diese Version erreicht oder ein Release von Quader installiert wird, das diesen Stand mitbringt.</target>
       </segment>
     </unit>
     <unit id="sig.root.held-root">
@@ -77151,8 +77151,8 @@
         <note category="location">src/app/features/settings/signature-settings.ts:180</note>
       </notes>
       <segment>
-        <source>The public Sigstore root is out of use since a restore: the backup is from before the refresh to version <ph id="0" equiv="version" disp="root"/>, which took something from it. Signatures that need it read as not trusted until a refresh succeeds or a release of Quader is installed that ships that state.</source>
-        <target>Die öffentliche Sigstore-Vertrauensbasis ist seit einer Wiederherstellung nicht in Verwendung: das Backup stammt aus der Zeit vor der Aktualisierung auf Version <ph id="0" equiv="version" disp="version"/>, die ihr etwas entzogen hat. Signaturen, die sie brauchen, gelten als nicht vertrauenswürdig, bis eine Aktualisierung gelingt oder ein Release von Quader installiert wird, das diesen Stand mitbringt.</target>
+        <source>The public Sigstore root is out of use since a restore: the backup is from before the refresh to version <ph id="0" equiv="version" disp="root"/>, which took something from it. Signatures that need it read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.</source>
+        <target>Die öffentliche Sigstore-Vertrauensbasis ist seit einer Wiederherstellung nicht in Verwendung: das Backup stammt aus der Zeit vor der Aktualisierung auf Version <ph id="0" equiv="version" disp="version"/>, die ihr etwas entzogen hat. Signaturen, die sie brauchen, gelten als nicht vertrauenswürdig, bis eine Aktualisierung diese Version erreicht oder ein Release von Quader installiert wird, das diesen Stand mitbringt.</target>
       </segment>
     </unit>
     <unit id="sig.root.held-npm">
@@ -77160,8 +77160,8 @@
         <note category="location">src/app/features/settings/signature-settings.ts:183</note>
       </notes>
       <segment>
-        <source>npm&apos;s registry keys are out of use since a restore: the backup is from before the refresh to version <ph id="0" equiv="version" disp="npm"/>, which took something from them. Signatures that need them read as not trusted until a refresh succeeds or a release of Quader is installed that ships that state.</source>
-        <target>Die Registry-Schlüssel von npm sind seit einer Wiederherstellung nicht in Verwendung: das Backup stammt aus der Zeit vor der Aktualisierung auf Version <ph id="0" equiv="version" disp="version"/>, die ihnen etwas entzogen hat. Signaturen, die sie brauchen, gelten als nicht vertrauenswürdig, bis eine Aktualisierung gelingt oder ein Release von Quader installiert wird, das diesen Stand mitbringt.</target>
+        <source>npm&apos;s registry keys are out of use since a restore: the backup is from before the refresh to version <ph id="0" equiv="version" disp="npm"/>, which took something from them. Signatures that need them read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.</source>
+        <target>Die Registry-Schlüssel von npm sind seit einer Wiederherstellung nicht in Verwendung: das Backup stammt aus der Zeit vor der Aktualisierung auf Version <ph id="0" equiv="version" disp="version"/>, die ihnen etwas entzogen hat. Signaturen, die sie brauchen, gelten als nicht vertrauenswürdig, bis eine Aktualisierung diese Version erreicht oder ein Release von Quader installiert wird, das diesen Stand mitbringt.</target>
       </segment>
     </unit>
     <unit id="sig.root.fetched-title">

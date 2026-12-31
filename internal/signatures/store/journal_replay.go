@@ -199,7 +199,7 @@ const (
 )
 
 // noteRootsHeld says what ends a hold.
-const noteRootsHeld = "It is out of use until a refresh succeeds, which is queued, or a release of Quader that ships that state is installed."
+const noteRootsHeld = "It is out of use until a refresh reaches this state, which is queued, or a release of Quader that ships it is installed."
 
 // noteRootsLetGo is the note of an entry that narrowed neither document.
 const noteRootsLetGo = "The refresh let a kept version go and took nothing from the root or the keys."
@@ -252,8 +252,8 @@ func holdRoots(ctx context.Context, qs *q.Queries, tx meta.Tx, env journal.Env, 
 	return err
 }
 
-// rootsResult is the line of each document the entry concerns. An entry that concerns none is journaled for the version it let go, which
-// decideRoots remembers: it is in effect.
+// rootsResult is the line of each document the entry concerns. An entry that concerns none is journaled for the version it let go: it is in
+// effect.
 func rootsResult(o journal.Object, e TrustRootEntry, d rootsReplay) journal.Result {
 	var out []journal.Result
 	for _, l := range []struct {
@@ -271,9 +271,7 @@ func rootsResult(o journal.Object, e TrustRootEntry, d rootsReplay) journal.Resu
 	}
 	if len(out) == 0 {
 		r := o.Result(journal.AlreadyInEffect, subjectPublicRoot)
-		if e.LetGo {
-			r.Note = noteRootsLetGo
-		}
+		r.Note = noteRootsLetGo
 		return r
 	}
 	out[0].Also = out[1:]

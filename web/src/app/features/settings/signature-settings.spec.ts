@@ -149,9 +149,9 @@ describe('Admin area › Settings › Signatures (R-SIG-036)', () => {
 
   it('R-SIG-017 says which document a restore holds out of use, for which version, and what ends it', async () => {
     for (const [heldRootVersion, heldNpmKeysVersion, says] of [
-      [173, null, /^The public Sigstore root is out of use since a restore: .*version 173.* until a refresh succeeds or a release of Quader is installed that ships that state/],
-      [null, 174, /^npm's registry keys are out of use since a restore: .*version 174.* until a refresh succeeds or a release of Quader is installed that ships that state/],
-      [173, 174, /^The public Sigstore root and npm's registry keys are out of use since a restore: .*up to version 174.* until a refresh succeeds or a release of Quader is installed that ships that state/],
+      [173, null, /^The public Sigstore root is out of use since a restore: .*version 173.* until a refresh reaches that version or a release of Quader is installed that ships that state/],
+      [null, 174, /^npm's registry keys are out of use since a restore: .*version 174.* until a refresh reaches that version or a release of Quader is installed that ships that state/],
+      [173, 174, /^The public Sigstore root and npm's registry keys are out of use since a restore: .*up to version 174.* until a refresh reaches that version or a release of Quader is installed that ships that state/],
     ] as const) {
       const { root } = await render(ADMIN, (fake) => {
         const base = signatureSettings();

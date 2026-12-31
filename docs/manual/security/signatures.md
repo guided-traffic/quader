@@ -134,7 +134,7 @@ announced 10 minutes before it signs. **Retire** a previous identity whose key y
 Configuration keys: [`signatures`](../reference/configuration.md#signatures), [`signing`](../reference/configuration.md#signing).
 
 The public Sigstore root and npm's keys refresh daily (**Checked**: last success); offline the release's snapshot holds.
-`signatures.trust_root.url` names a mirror. **Last failure** about older metadata: the mirror lags, the root stays.
+`signatures.trust_root.url` names a mirror. **Last failure** about older metadata: the mirror lags, the root's state stays.
 **Out of use since a restore**: [what ends it](../operate/limitations.md#trust-anchors-after-a-restore).
 
 ## Signatures of a remote's content

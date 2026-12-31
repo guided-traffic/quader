@@ -27,18 +27,19 @@ func (s *Store) KeptTUFRoot(ctx context.Context) ([]byte, error) {
 	return out, err
 }
 
-// StoreTrustRoot stores the two targets of a refresh when its TUF version is newer than the stored one and the release's (R-SIG-017),
-// in one transaction: the documents, the last failure cleared, the anchor epoch raised, the change area announced, the trust job woken,
+// StoreTrustRoot stores the two targets of a refresh when its TUF version is newer than the stored one and the release's (R-SIG-017), in
+// one transaction: the documents, the last failure cleared, the anchor epoch raised, the change area announced, the trust job woken,
 // signature.trust_root.updated recorded, the anchors marked narrowed whose material the refresh took something from (R-SIG-066,
 // Q-SIG-431), and the invalid verdicts made due again that the material of the shipped anchors sigstore-public and npmjs may have decided
-// (a log entry or a timestamp the previous root refuted, an npm key it replaced; R-SIG-016, Q-SIG-430). Every refresh, newer or not,
-// clears the last failure, records that the root in use was confirmed current (Q-SIG-536) and ends the hold of a restore (Q-SIG-8430: the
-// epoch rises and the verdicts made without the held root are due again), and keeps the TUF root, the snapshot, the
-// targets metadata and npm's role it verified where their version rose. A refresh that verified an older version of a role than an earlier
-// one or than the release ships is a *shipped.RollbackError and changes nothing, the last failure included. A kept or shipped document that
-// does not verify under the refreshed metadata any more holds nothing back (shipped.Floors): what the refresh verified replaces it, the two
-// targets with it, whatever their number, and the event names the version let go. A refresh that takes something away or lets a
-// version go is journaled ([TrustRootEntry]). It reports whether it stored.
+// (a log entry or a timestamp the previous root refuted, an npm key it replaced; R-SIG-016, Q-SIG-430). Every refresh that is not refused,
+// newer or not, clears the last failure, records that the root in use was confirmed current (Q-SIG-536), ends the hold of a restore it has
+// reached (Q-SIG-45710: the epoch rises and the verdicts made without the held root are due again), and keeps the TUF root, the snapshot,
+// the targets metadata and npm's role it verified where their version rose. A refresh that verified an older version of a role than an
+// earlier one or than the release ships, or that has not reached what a restore holds the root for ([rootsHold.reachedBy]), is a
+// *shipped.RollbackError and changes nothing, the last failure included. A kept or shipped document that does not verify under the
+// refreshed metadata any more holds nothing back (shipped.Floors): what the refresh verified replaces it, the two targets with it,
+// whatever their number, and the event names the version let go. A refresh that takes something away or lets a version go is journaled
+// ([entryOf]). It reports whether it stored.
 func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, error) {
 	stored := false
 	err := s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
@@ -58,6 +59,10 @@ func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, 
 		kept, rel := rolesKept(have), shipped.Release()
 		floor, relFloor, letGo := shipped.Floors(kept, rel.Metadata, r.Roles())
 		if err := shipped.CheckRollback(floor, relFloor, r.Versions()); err != nil {
+			return err
+		}
+		snapshotLetGo := kept.Snapshot.Version > 0 && floor.Snapshot == 0
+		if err := endHold(ctx, qs, held, r.TUFVersion, snapshotLetGo); err != nil {
 			return err
 		}
 		if err := keepMetadata(ctx, qs, kept, floor, r.Roles()); err != nil {
@@ -84,10 +89,8 @@ func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, 
 				Narrowed: narrowedTargets(root, npm),
 			}),
 		}
-		if root || npm || len(letGo) > 0 {
-			ev.Journal = details(TrustRootEntry{
-				TUFVersion: r.TUFVersion, TrustedRoot: trustRootFile(r.TrustedRoot, root), NPMKeys: trustRootFile(r.NPMKeys, npm), LetGo: len(letGo) > 0,
-			})
+		if entry := entryOf(r, root, npm, snapshotLetGo, letGo); entry != nil {
+			ev.Journal = details(entry)
 		}
 		if err := s.o.Audit.RecordTx(ctx, tx, ev); err != nil {
 			return err
@@ -96,6 +99,18 @@ func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, 
 		return s.rootsChanged(ctx, qs, tx, root, npm)
 	})
 	return stored && err == nil, err
+}
+
+// endHold ends the hold a refresh reached, or refuses the refresh as a step back. Without a held document the time a replay remembered goes
+// with any refresh.
+func endHold(ctx context.Context, qs *q.Queries, held rootsHold, version int64, letGo bool) error {
+	if !held.reachedBy(version, letGo) {
+		return &shipped.RollbackError{Role: shipped.RoleSnapshot, Got: version, Floor: held.version(), Held: true}
+	}
+	if held == (rootsHold{}) {
+		return nil
+	}
+	return storeHold(ctx, qs, rootsHold{})
 }
 
 // rootsChanged makes a change of the documents in use count: the epoch rises and wakes the trust job, the anchors that read a document that
@@ -199,7 +214,7 @@ func documentsInUse(have map[string]StoredRoot) (docs shipped.Snapshot, stored b
 // snapshot dropped a log or an npm key holds back the rows of the previous documents until the trust job computed them again. Replicas
 // of the previous release read the recorded documents from the commit on, since they are newer than their own snapshot, so during a
 // rollout every trust job computes with the same root. A release older than what is stored changes no document. The hold of a restore ends
-// for a document whose version in use reached the one it is held for ([rootsHold.after], Q-SIG-8430).
+// for a document whose version in use reached the one it is held for ([rootsHold.afterRelease], Q-SIG-8430).
 func (s *Store) ApplyRelease(ctx context.Context, tx meta.Tx, rel shipped.Snapshot) error {
 	qs, err := queries(tx)
 	if err != nil {
@@ -213,13 +228,15 @@ func (s *Store) ApplyRelease(ctx context.Context, tx meta.Tx, rel shipped.Snapsh
 	if err != nil {
 		return err
 	}
-	step := releaseStepOf(have, rel)
+	step, letGo := releaseStepOf(have, rel), false
 	if step.record {
-		if err := recordRelease(ctx, qs, rolesKept(have), rel); err != nil {
+		kept := rolesKept(have)
+		letGo = kept.Snapshot.Version > 0 && rel.Floors(kept).Snapshot == 0
+		if err := recordRelease(ctx, qs, kept, rel); err != nil {
 			return err
 		}
 	}
-	left := held.after(usedRoots(have, rel))
+	left := held.afterRelease(usedRoots(have, rel), letGo)
 	if left != held {
 		if err := storeHold(ctx, qs, left); err != nil {
 			return err

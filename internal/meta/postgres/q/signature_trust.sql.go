@@ -1893,14 +1893,11 @@ func (q *Queries) SignatureTrustRootFailed(ctx context.Context, detail string) (
 }
 
 const signatureTrustRootSucceeded = `-- name: SignatureTrustRootSucceeded :exec
-UPDATE signature_settings
-   SET trust_root_error = NULL, trust_root_error_at = NULL, trust_root_checked_at = now(),
-       trusted_root_held_for = 0, npm_keys_held_for = 0, roots_let_go_at = NULL
- WHERE id
+UPDATE signature_settings SET trust_root_error = NULL, trust_root_error_at = NULL, trust_root_checked_at = now() WHERE id
 `
 
 // A run of the task that succeeded, a newer root or not, clears the last failure, records that the root in use was confirmed current
-// (R-SIG-039, Q-SIG-536) and ends a hold after a restore (Q-SIG-8430).
+// (R-SIG-039, Q-SIG-536).
 func (q *Queries) SignatureTrustRootSucceeded(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, signatureTrustRootSucceeded)
 	return err

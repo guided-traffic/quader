@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/signatures/shipped"
 )
 
 // TestR_SIG_041_WhatTheReplayHoldsOfAJournaledRefresh: a document a journaled refresh narrowed is held where the restored one is older, and
@@ -84,25 +85,94 @@ func TestR_SIG_041_WhatTheReplayHoldsOfAJournaledRefresh(t *testing.T) {
 	}
 }
 
+// TestR_SIG_041_WhichRefreshEndsAHold: a refresh ends the hold of both documents once its snapshot reaches the higher of the two versions
+// held for; after a replayed refresh that let the kept snapshot go it must have let the restored one go too, and then the number still counts
+// (Q-SIG-45710). Unit, microseconds, literals.
+func TestR_SIG_041_WhichRefreshEndsAHold(t *testing.T) {
+	at := time.Date(2026, 12, 1, 4, 17, 0, 0, time.UTC)
+	both, letGo := rootsHold{root: 11, npm: 13}, rootsHold{root: 5, letGo: at}
+	for _, c := range []struct {
+		name    string
+		hold    rootsHold
+		version int64
+		letGo   bool
+		want    bool
+	}{
+		{"no hold", rootsHold{}, 1, false, true},
+		{"a let-go remembered without a held document", rootsHold{letGo: at}, 1, false, true},
+		{"below", rootsHold{root: 11}, 10, false, false},
+		{"below, and the refresh let the snapshot go", rootsHold{root: 11}, 10, true, false},
+		{"at the version", rootsHold{root: 11}, 11, false, true},
+		{"above", rootsHold{npm: 11}, 12, false, true},
+		{"two versions, the lower one reached", both, 12, false, false},
+		{"two versions, both reached", both, 13, false, true},
+		{"after a let-go, a higher number of before it", letGo, 10, false, false},
+		{"after a let-go, the restored snapshot let go", letGo, 5, true, true},
+		{"after a let-go, the restored snapshot let go, below", letGo, 4, true, false},
+	} {
+		if got := c.hold.reachedBy(c.version, c.letGo); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// TestR_SIG_039_WhatARefreshJournals: a refresh is journaled where a document narrowed, where it let the kept snapshot go, whatever the
+// snapshot's number, and where its event lists a version of any role let go. The entry's letGo is the snapshot's alone. Unit, microseconds,
+// literals.
+func TestR_SIG_039_WhatARefreshJournals(t *testing.T) {
+	r := shipped.Refreshed{TrustedRoot: []byte("root"), NPMKeys: []byte("keys"), TUFVersion: 7}
+	listed := func(role string) []shipped.LetGo { return []shipped.LetGo{{Role: role, Version: 9}} }
+	for _, c := range []struct {
+		name             string
+		root, npm, letGo bool
+		listed           []shipped.LetGo
+		want             bool
+	}{
+		{"nothing taken away", false, false, false, nil, false},
+		{"the root narrowed", true, false, false, nil, true},
+		{"npm's keys narrowed", false, true, false, nil, true},
+		{"the snapshot let go, its number above the refresh's", false, false, true, listed(shipped.RoleSnapshot), true},
+		{"the snapshot let go, its number below the refresh's", false, false, true, nil, true},
+		{"npm's role let go alone", false, false, false, listed("registry.npmjs.org"), true},
+		{"the targets let go alone", false, false, false, listed("targets"), true},
+	} {
+		got := entryOf(r, c.root, c.npm, c.letGo, c.listed)
+		if (got != nil) != c.want {
+			t.Errorf("%s: journaled %v, want %v", c.name, got != nil, c.want)
+			continue
+		}
+		if got != nil && (got.LetGo != c.letGo || got.TUFVersion != 7 || got.TrustedRoot.Narrowed != c.root || got.NPMKeys.Narrowed != c.npm) {
+			t.Errorf("%s: the entry is %+v", c.name, *got)
+		}
+	}
+}
+
 // TestR_SIG_017_WhatAReleaseEndsOfAHold: the migration to a release ends the hold of a document once the version in use reaches the one it
-// is held for, each document by itself; after a refresh that let a version go only a release built later ends it (Q-SIG-8430). Unit,
-// microseconds, literals.
+// is held for, each document by itself. After a refresh that let the kept snapshot go only a release built later ends it; one built before
+// that lets the restored snapshot go itself leaves the versions, which order from there on (Q-SIG-8430, Q-SIG-45710). Unit, microseconds,
+// literals.
 func TestR_SIG_017_WhatAReleaseEndsOfAHold(t *testing.T) {
 	at := time.Date(2026, 12, 1, 4, 17, 0, 0, time.UTC)
+	before, after := at.Add(-time.Hour), at.Add(time.Hour)
 	for _, c := range []struct {
-		name string
-		hold rootsHold
-		use  rootsInUse
-		want rootsHold
+		name  string
+		hold  rootsHold
+		use   rootsInUse
+		letGo bool
+		want  rootsHold
 	}{
-		{"older than both", rootsHold{root: 11, npm: 13}, rootsInUse{version: 10}, rootsHold{root: 11, npm: 13}},
-		{"the root's reached", rootsHold{root: 11, npm: 13}, rootsInUse{version: 12}, rootsHold{npm: 13}},
-		{"both reached", rootsHold{root: 11, npm: 13}, rootsInUse{version: 13}, rootsHold{}},
-		{"let go: a higher number of a release built before", rootsHold{root: 5, letGo: at}, rootsInUse{version: 10, built: at.Add(-time.Hour)}, rootsHold{root: 5, letGo: at}},
-		{"let go: a higher number of a stored refresh", rootsHold{root: 5, letGo: at}, rootsInUse{version: 10}, rootsHold{root: 5, letGo: at}},
-		{"let go: a release built after", rootsHold{root: 5, letGo: at}, rootsInUse{version: 6, built: at.Add(time.Hour)}, rootsHold{}},
+		{"older than both", rootsHold{root: 11, npm: 13}, rootsInUse{version: 10}, false, rootsHold{root: 11, npm: 13}},
+		{"the root's reached", rootsHold{root: 11, npm: 13}, rootsInUse{version: 12}, false, rootsHold{npm: 13}},
+		{"both reached", rootsHold{root: 11, npm: 13}, rootsInUse{version: 13}, false, rootsHold{}},
+		{"let go: a higher number of a release built before", rootsHold{root: 5, letGo: at}, rootsInUse{version: 10, built: before}, false, rootsHold{root: 5, letGo: at}},
+		{"let go: a higher number of a stored refresh", rootsHold{root: 5, letGo: at}, rootsInUse{version: 10}, false, rootsHold{root: 5, letGo: at}},
+		{"let go: a release built after", rootsHold{root: 5, letGo: at}, rootsInUse{version: 6, built: after}, true, rootsHold{}},
+		{"let go: a release built after, below the version", rootsHold{root: 5, letGo: at}, rootsInUse{version: 4, built: after}, true, rootsHold{root: 5}},
+		{"let go: a release built before that let the snapshot go", rootsHold{root: 5, npm: 5, letGo: at}, rootsInUse{version: 10, built: before}, true, rootsHold{root: 5, npm: 5}},
+		{"the next migration of that release counts its own number (H-5219)", rootsHold{root: 5, npm: 5}, rootsInUse{version: 10, built: before}, false, rootsHold{}},
+		{"a let-go remembered without a held document", rootsHold{letGo: at}, rootsInUse{version: 10, built: before}, true, rootsHold{}},
 	} {
-		if got := c.hold.after(c.use); got != c.want {
+		if got := c.hold.afterRelease(c.use, c.letGo); got != c.want {
 			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
 		}
 	}

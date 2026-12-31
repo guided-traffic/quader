@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -15,135 +16,186 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
+	"github.com/guided-traffic/quader/internal/signatures/shipped/tuftest"
 	sigstore "github.com/guided-traffic/quader/internal/signatures/store"
 )
 
-// TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed: a refresh that takes an entry from the public Sigstore root or from npm's
-// keys is journaled, one that only adds is not. Replayed over the documents in use it changes nothing; replayed over the older ones of a
-// backup it puts the narrowed document out of use, in one transaction with the epoch, the narrowing of the anchors that read it and a
-// queued refresh, and a second pass changes nothing. The scopes then hold no public root, or no anchor npmjs. The next refresh that
-// succeeds brings it back, also one that stores nothing newer, and so does the migration to a release that ships the journaled version or
-// a later one, not one that ships an earlier one (R-SIG-017, R-SIG-041, Q-SIG-8430). Integration in process, about a second, the
-// release's two documents.
-func TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed(t *testing.T) {
-	e := newEpochEnv(t, 0)
-	ctx := context.Background()
+// rootsEnv drives the public root's refreshes, its backup, the replay of their entries and the migrations over one database.
+type rootsEnv struct {
+	*epochEnv
+}
+
+func newRootsEnv(t *testing.T) rootsEnv {
+	t.Helper()
+	e := rootsEnv{newEpochEnv(t, 0)}
 	rec, err := audit.New(audit.Options{DB: e.db, Replica: "sigepoch"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := sigstore.New(sigstore.Options{Runner: e.db, Audit: rec})
-	rel := shipped.Release()
-	migrate := func(snap shipped.Snapshot) {
-		t.Helper()
-		if err := e.db.InTx(ctx, func(tx meta.Tx) error {
-			if err := s.ApplyShipped(ctx, tx, shipped.Anchors()); err != nil {
-				return err
-			}
-			return s.ApplyRelease(ctx, tx, snap)
-		}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	refresh := func(r shipped.Refreshed, want bool) {
-		t.Helper()
-		if stored, err := s.StoreTrustRoot(ctx, r); err != nil || stored != want {
-			t.Fatalf("the refresh at version %d: stored %v, %v", r.TUFVersion, stored, err)
-		}
-	}
-	entries := func() []journal.Object {
-		t.Helper()
-		var out []journal.Object
-		if err := json.Unmarshal([]byte(e.st.Text(`SELECT COALESCE(jsonb_agg(jsonb_build_object('id', id, 'at', at, 'event', event, 'entry', entry) ORDER BY at, id), '[]')
-			FROM revocation_outbox WHERE event = 'signature.trust_root.updated'`)), &out); err != nil {
-			t.Fatal(err)
-		}
-		return out
-	}
-	// replay applies an entry as `quader backup restore` does, and answers each line's subject and outcome.
-	replay := func(o journal.Object) string {
-		t.Helper()
-		h, ok := journal.HandlerFor(o.Event)
-		if !ok {
-			t.Fatalf("no replay handler for %s", o.Event)
-		}
-		var res journal.Result
-		if err := e.db.InTx(ctx, func(tx meta.Tx) (err error) {
-			res, err = h.Apply(ctx, tx, journal.Env{Now: time.Now()}, o)
-			return err
-		}); err != nil {
-			t.Fatal(err)
-		}
-		out := ""
-		for _, r := range res.Flat() {
-			out += fmt.Sprintf("%s: %s\n", r.Subject, r.Outcome)
-		}
-		return out
-	}
-	// inUse is what the scopes hold: the public root's bytes against want, and whether the anchor npmjs is among the anchors.
-	inUse := func(root []byte, npm bool) {
-		t.Helper()
-		m, err := s.TrustMaterial(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(m.PublicRoot, root) {
-			t.Errorf("the public root in use is %d bytes, want %d", len(m.PublicRoot), len(root))
-		}
-		has := false
-		for _, a := range m.Anchors {
-			has = has || (a.Anchor.Scope == anchors.ScopeShipped && a.Anchor.Key == shipped.KeyNPMJS && a.Anchor.Parsed != nil)
-		}
-		if has != npm {
-			t.Errorf("the anchor npmjs is in use: %v, want %v", has, npm)
-		}
-	}
-	state := func() string {
-		return e.st.Text(`SELECT 'epoch ' || st.anchor_epoch || ', narrowed ' || (SELECT string_agg(a.key, ',' ORDER BY a.key) FILTER (WHERE a.narrowed_epoch = st.anchor_epoch) IS NOT NULL)
-			|| ', jobs ' || (SELECT count(*) FROM job WHERE kind = 'signature-trust-root' AND state = 'queued')
-			FROM signature_settings st CROSS JOIN LATERAL (SELECT * FROM signature_anchors) a GROUP BY st.anchor_epoch`)
-	}
-	restore := func() {
-		e.st.Exec(`DELETE FROM signature_trust_roots`)
-		e.st.Exec(`INSERT INTO signature_trust_roots SELECT * FROM backup_roots`)
-	}
+	e.s = sigstore.New(sigstore.Options{Runner: e.db, Audit: rec})
+	return e
+}
 
-	migrate(rel)
-	refresh(refreshOf(rel.TrustedRoot, rel.NPMKeys, rel.TUFVersion+1), true)
-	if got := entries(); len(got) != 0 {
+// migrate is what quader migrate does with a release's anchors and snapshot.
+func (e rootsEnv) migrate(snap shipped.Snapshot) {
+	e.t.Helper()
+	ctx := context.Background()
+	if err := e.db.InTx(ctx, func(tx meta.Tx) error {
+		if err := e.s.ApplyShipped(ctx, tx, shipped.Anchors()); err != nil {
+			return err
+		}
+		return e.s.ApplyRelease(ctx, tx, snap)
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func (e rootsEnv) refresh(r shipped.Refreshed, want bool) {
+	e.t.Helper()
+	if stored, err := e.s.StoreTrustRoot(context.Background(), r); err != nil || stored != want {
+		e.t.Fatalf("the refresh at version %d: stored %v, %v", r.TUFVersion, stored, err)
+	}
+}
+
+// refused is a refresh that has not reached what the root is held for, the version floor: it changes nothing, the recorded success included.
+func (e rootsEnv) refused(r shipped.Refreshed, floor int64) {
+	e.t.Helper()
+	row := func() string {
+		return e.st.Text(`SELECT concat_ws(' ', anchor_epoch, trust_root_checked_at, trusted_root_held_for, npm_keys_held_for, roots_let_go_at) || ', ' ||
+			(SELECT string_agg(name || ' ' || tuf_version_number, ', ' ORDER BY name) FROM signature_trust_roots) FROM signature_settings`)
+	}
+	before := row()
+	stored, err := e.s.StoreTrustRoot(context.Background(), r)
+	var back *shipped.RollbackError
+	if stored || !errors.As(err, &back) || !back.Held || back.Got != r.TUFVersion || back.Floor != floor {
+		e.t.Fatalf("a refresh at version %d while the root is held for %d: stored %v, %v", r.TUFVersion, floor, stored, err)
+	}
+	if got := row(); got != before {
+		e.t.Errorf("the refused refresh left %s, was %s", got, before)
+	}
+}
+
+// entries are the journaled refreshes in their order.
+func (e rootsEnv) entries() []journal.Object {
+	e.t.Helper()
+	var out []journal.Object
+	if err := json.Unmarshal([]byte(e.st.Text(`SELECT COALESCE(jsonb_agg(jsonb_build_object('id', id, 'at', at, 'event', event, 'entry', entry) ORDER BY at, id), '[]')
+		FROM revocation_outbox WHERE event = 'signature.trust_root.updated'`)), &out); err != nil {
+		e.t.Fatal(err)
+	}
+	return out
+}
+
+// replay applies an entry as `quader backup restore` does, and answers each line's subject and outcome.
+func (e rootsEnv) replay(o journal.Object) string {
+	e.t.Helper()
+	h, ok := journal.HandlerFor(o.Event)
+	if !ok {
+		e.t.Fatalf("no replay handler for %s", o.Event)
+	}
+	ctx := context.Background()
+	var res journal.Result
+	if err := e.db.InTx(ctx, func(tx meta.Tx) (err error) {
+		res, err = h.Apply(ctx, tx, journal.Env{Now: time.Now()}, o)
+		return err
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+	out := ""
+	for _, r := range res.Flat() {
+		out += fmt.Sprintf("%s: %s\n", r.Subject, r.Outcome)
+	}
+	return out
+}
+
+// inUse compares what the scopes hold: the public root's bytes with root, and whether the anchor npmjs is among the anchors with npm.
+func (e rootsEnv) inUse(root []byte, npm bool) {
+	e.t.Helper()
+	m, err := e.s.TrustMaterial(context.Background())
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if !bytes.Equal(m.PublicRoot, root) {
+		e.t.Errorf("the public root in use is %d bytes, want %d", len(m.PublicRoot), len(root))
+	}
+	has := false
+	for _, a := range m.Anchors {
+		has = has || (a.Anchor.Scope == anchors.ScopeShipped && a.Anchor.Key == shipped.KeyNPMJS && a.Anchor.Parsed != nil)
+	}
+	if has != npm {
+		e.t.Errorf("the anchor npmjs is in use: %v, want %v", has, npm)
+	}
+}
+
+func (e rootsEnv) state() string {
+	return e.st.Text(`SELECT 'epoch ' || st.anchor_epoch || ', narrowed ' || (SELECT string_agg(a.key, ',' ORDER BY a.key) FILTER (WHERE a.narrowed_epoch = st.anchor_epoch) IS NOT NULL)
+		|| ', jobs ' || (SELECT count(*) FROM job WHERE kind = 'signature-trust-root' AND state = 'queued')
+		FROM signature_settings st CROSS JOIN LATERAL (SELECT * FROM signature_anchors) a GROUP BY st.anchor_epoch`)
+}
+
+func (e rootsEnv) epoch() int64 { return e.st.Number(`SELECT anchor_epoch FROM signature_settings`) }
+
+// hold is the stored hold: the two versions, and whether a let-go is remembered.
+func (e rootsEnv) hold() string {
+	return e.st.Text(`SELECT trusted_root_held_for || ' ' || npm_keys_held_for || ' ' || (roots_let_go_at IS NOT NULL) FROM signature_settings`)
+}
+
+// backup keeps the stored documents, and restore brings them back.
+func (e rootsEnv) backup() {
+	e.st.Exec(`CREATE TABLE backup_roots AS SELECT * FROM signature_trust_roots`)
+}
+
+func (e rootsEnv) restore() {
+	e.st.Exec(`DELETE FROM signature_trust_roots`)
+	e.st.Exec(`INSERT INTO signature_trust_roots SELECT * FROM backup_roots`)
+}
+
+// TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed: a refresh that takes an entry from the public Sigstore root or from npm's
+// keys is journaled, one that only adds is not. Replayed over the documents in use it changes nothing; replayed over the older ones of a
+// backup it puts the narrowed document out of use, in one transaction with the epoch, the narrowing of the anchors that read it and a
+// queued refresh, and a second pass changes nothing. The scopes then hold no public root, or no anchor npmjs. A refresh below the higher of
+// the two versions held for is refused and changes nothing; one that reaches it brings both back. So does the migration to a release that
+// ships the journaled version or a later one, document by document, not one that ships an earlier one (R-SIG-017, R-SIG-041, Q-SIG-8430,
+// Q-SIG-45710). Integration in process, about a second, the release's two documents.
+func TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed(t *testing.T) {
+	e, rel := newRootsEnv(t), shipped.Release()
+
+	e.migrate(rel)
+	e.refresh(refreshOf(rel.TrustedRoot, rel.NPMKeys, rel.TUFVersion+1), true)
+	if got := e.entries(); len(got) != 0 {
 		t.Fatalf("a refresh that takes nothing away is journaled: %s", got[0].Entry)
 	}
-	e.st.Exec(`CREATE TABLE backup_roots AS SELECT * FROM signature_trust_roots`)
+	e.backup()
 
 	noLog, noKey := dropFirst(t, rel.TrustedRoot, "tlogs"), dropFirst(t, rel.NPMKeys, "keys")
-	refresh(refreshOf(noLog, rel.NPMKeys, rel.TUFVersion+2), true)
-	refresh(refreshOf(noLog, noKey, rel.TUFVersion+3), true)
+	e.refresh(refreshOf(noLog, rel.NPMKeys, rel.TUFVersion+2), true)
+	e.refresh(refreshOf(noLog, noKey, rel.TUFVersion+3), true)
 	if got, want := e.st.Text(`SELECT string_agg(COALESCE(details->>'narrowed', '-'), ' ' ORDER BY occurred_at, id) FROM audit_event WHERE action = 'signature.trust_root.updated'`),
 		`- ["trusted_root.json"] ["registry.npmjs.org/keys.json"]`; got != want {
 		t.Errorf("the events name as narrowed %s, want %s", got, want)
 	}
-	journaled := entries()
+	journaled := e.entries()
 	if len(journaled) != 2 {
 		t.Fatalf("%d refreshes journaled, want the two that took something away", len(journaled))
 	}
-	before := state()
+	before := e.state()
 	for _, o := range journaled {
-		if got := replay(o); bytes.Contains([]byte(got), []byte("suspended")) || state() != before {
-			t.Fatalf("over the documents in use: %s%s, was %s", got, state(), before)
+		if got := e.replay(o); bytes.Contains([]byte(got), []byte("suspended")) || e.state() != before {
+			t.Fatalf("over the documents in use: %s%s, was %s", got, e.state(), before)
 		}
 	}
-	inUse(noLog, true)
+	e.inUse(noLog, true)
 
-	restore()
-	if got, want := replay(journaled[0]), "public Sigstore root: suspended\n"; got != want {
+	e.restore()
+	if got, want := e.replay(journaled[0]), "public Sigstore root: suspended\n"; got != want {
 		t.Fatalf("the first entry over the backup's documents: %q, want %q", got, want)
 	}
-	inUse(nil, true)
-	if got, want := replay(journaled[1]), "npm registry signing keys: suspended\n"; got != want {
+	e.inUse(nil, true)
+	if got, want := e.replay(journaled[1]), "npm registry signing keys: suspended\n"; got != want {
 		t.Fatalf("the second entry: %q, want %q", got, want)
 	}
-	inUse(nil, false)
-	held := state()
+	e.inUse(nil, false)
+	held := e.state()
 	if n := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'signature-trust-root' AND state = 'queued'`); n != 1 {
 		t.Errorf("%d refreshes queued, want one", n)
 	}
@@ -151,45 +203,127 @@ func TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed(t *testing.T) {
 		e.st.Number(`SELECT anchor_epoch FROM signature_settings`)-2); got != "npmjs,sigstore-public" {
 		t.Errorf("narrowed by the replay: %q", got)
 	}
-	set, err := s.Settings(ctx)
+	set, err := e.s.Settings(context.Background())
 	if err != nil || set.TrustRoot.RootHeldFor != rel.TUFVersion+2 || set.TrustRoot.NPMKeysHeldFor != rel.TUFVersion+3 {
 		t.Errorf("the settings say held for %d and %d, %v", set.TrustRoot.RootHeldFor, set.TrustRoot.NPMKeysHeldFor, err)
 	}
 	for _, o := range journaled {
-		replay(o)
+		e.replay(o)
 	}
-	if got := state(); got != held {
+	if got := e.state(); got != held {
 		t.Fatalf("a second pass: %s, was %s", got, held)
 	}
 
-	epoch := func() int64 { return e.st.Number(`SELECT anchor_epoch FROM signature_settings`) }
-	at := epoch()
-	refresh(refreshOf(rel.TrustedRoot, rel.NPMKeys, rel.TUFVersion+1), false)
-	inUse(rel.TrustedRoot, true)
-	if epoch() != at+1 {
-		t.Errorf("the refresh that ended the hold moved the epoch from %d to %d", at, epoch())
+	at := e.epoch()
+	e.refused(refreshOf(rel.TrustedRoot, rel.NPMKeys, rel.TUFVersion+1), rel.TUFVersion+3)
+	e.refused(refreshOf(noLog, rel.NPMKeys, rel.TUFVersion+2), rel.TUFVersion+3)
+	e.inUse(nil, false)
+	e.refresh(refreshOf(noLog, noKey, rel.TUFVersion+3), true)
+	e.inUse(noLog, true)
+	if e.epoch() != at+1 {
+		t.Errorf("the refresh that ended the hold moved the epoch from %d to %d", at, e.epoch())
 	}
-	refresh(refreshOf(rel.TrustedRoot, rel.NPMKeys, rel.TUFVersion+1), false)
-	if epoch() != at+1 {
-		t.Errorf("a refresh without a hold moved the epoch from %d to %d", at+1, epoch())
+	e.refresh(refreshOf(noLog, noKey, rel.TUFVersion+3), false)
+	if e.epoch() != at+1 {
+		t.Errorf("a refresh without a hold moved the epoch from %d to %d", at+1, e.epoch())
 	}
 
-	replay(journaled[0])
-	replay(journaled[1])
+	e.restore()
+	e.replay(journaled[0])
+	e.replay(journaled[1])
 	next := rel
 	next.TrustedRoot, next.NPMKeys, next.TUFVersion = noLog, rel.NPMKeys, rel.TUFVersion+2
-	migrate(rel)
-	inUse(nil, false)
-	migrate(next)
-	inUse(noLog, false)
+	e.migrate(rel)
+	e.inUse(nil, false)
+	e.migrate(next)
+	e.inUse(noLog, false)
 	next.NPMKeys, next.TUFVersion = noKey, rel.TUFVersion+3
-	at = epoch()
-	migrate(next)
-	inUse(noLog, true)
-	if epoch() != at+1 {
-		t.Errorf("the migration that ended the hold moved the epoch from %d to %d", at, epoch())
+	at = e.epoch()
+	e.migrate(next)
+	e.inUse(noLog, true)
+	if e.epoch() != at+1 {
+		t.Errorf("the migration that ended the hold moved the epoch from %d to %d", at, e.epoch())
 	}
 	if codes := e.bad.list(); len(codes) > 0 {
 		t.Errorf("statements failed: %v", codes)
 	}
+}
+
+// TestR_SIG_041_AHoldAfterAChangeOfTheSnapshotsKeys: a hold for a refresh that let the kept snapshot go ends with a refresh that lets the
+// restored one go too and reaches the version, not with one that still serves the metadata of before, whatever its number. A release
+// that lets the restored snapshot go leaves the held version and clears the let-go, so that a refresh that reaches the version ends the hold;
+// where the replay runs after such a release, only a release built later does (R-SIG-041, Q-SIG-45710). Integration in process, about a
+// second, an update repository in memory with documents of a few KB.
+func TestR_SIG_041_AHoldAfterAChangeOfTheSnapshotsKeys(t *testing.T) {
+	e, rel, floor := newRootsEnv(t), shipped.Release(), shipped.ReleaseVersions()
+	noLog := dropFirst(t, rel.TrustedRoot, "tlogs")
+	targets := func(root []byte) map[string][]byte {
+		return map[string][]byte{shipped.TargetTrustedRoot: root, shipped.TargetNPMKeys: rel.NPMKeys}
+	}
+	repo := tuftest.New(t, targets(rel.TrustedRoot))
+	repo.Delegate()
+	start := repo.Root()
+	fetch := func(root []byte, snapshot int64) shipped.Refreshed {
+		t.Helper()
+		repo.PublishAt(targets(root), tuftest.Versions{Snapshot: floor.Snapshot + snapshot, Targets: floor.Targets + 1, NPMRole: floor.NPMRole + 1})
+		r, err := shipped.Refresh(context.Background(), shipped.RefreshOptions{URL: repo.URL, Client: repo.Client(), Root: start})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	version := floor.Snapshot + 5
+	held, free := fmt.Sprintf("%d 0 true", version), "0 0 false"
+	wantHold := func(after, want string) {
+		t.Helper()
+		if got := e.hold(); got != want {
+			t.Fatalf("after %s the hold is %s, want %s", after, got, want)
+		}
+	}
+
+	before := fetch(rel.TrustedRoot, 900)
+	e.migrate(rel)
+	e.st.Exec(`DELETE FROM signature_trust_roots`) // the update repository of the test has a root of its own
+	e.refresh(before, true)
+	e.backup()
+	repo.RotateOnlineKey()
+	after := fetch(noLog, 5)
+	e.refresh(after, true)
+	journaled := e.entries()
+	if len(journaled) != 1 {
+		t.Fatalf("%d refreshes journaled, want one", len(journaled))
+	}
+	restored := func() {
+		t.Helper()
+		e.restore()
+		if got, want := e.replay(journaled[0]), "public Sigstore root: suspended\n"; got != want {
+			t.Fatalf("the replay: %q, want %q", got, want)
+		}
+		wantHold("the replay", held)
+	}
+
+	restored()
+	e.refused(before, version)
+	e.refused(fetch(noLog, 4), version)
+	e.refresh(after, true)
+	wantHold("the refresh that let the restored snapshot go", free)
+
+	// The release's own root is the newest known here, and no snapshot of the test's repository verifies under it.
+	restored()
+	e.migrate(rel)
+	wantHold("a release that let the restored snapshot go", fmt.Sprintf("%d 0 false", version))
+	e.refused(refreshOf(rel.TrustedRoot, rel.NPMKeys, version-1), version)
+	e.refresh(refreshOf(noLog, rel.NPMKeys, version), true)
+	wantHold("the refresh that reached the version", free)
+
+	e.restore()
+	e.migrate(rel)
+	e.replay(journaled[0])
+	wantHold("the replay over the release's documents", held)
+	e.refused(refreshOf(noLog, rel.NPMKeys, version), version)
+	later := rel
+	later.TrustedRoot, later.TUFVersion, later.BuiltAt = noLog, version, time.Now().Add(time.Hour)
+	e.migrate(later)
+	wantHold("a release built later", free)
+	e.inUse(noLog, true)
 }

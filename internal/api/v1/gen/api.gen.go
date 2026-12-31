@@ -31148,7 +31148,7 @@ type SignatureTrustRoot struct {
 	// HeldNpmKeysVersion As `heldRootVersion`, for npm's registry signing keys.
 	HeldNpmKeysVersion *int64 `json:"heldNpmKeysVersion"`
 
-	// HeldRootVersion Set while the public Sigstore root is out of use since a restore (R-SIG-017): the version of the refresh that took something from it after the backup. It ends when a refresh succeeds, or with a release that ships that state; null while the root is in use.
+	// HeldRootVersion Set while the public Sigstore root is out of use since a restore (R-SIG-017): the version of the refresh that took something from it after the backup. It ends when a refresh reaches this version, or with a release that ships that state; null while the root is in use.
 	HeldRootVersion *int64 `json:"heldRootVersion"`
 
 	// LastError The last failure of the task since its last success.

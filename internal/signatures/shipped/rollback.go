@@ -23,6 +23,9 @@ const (
 // roleNPM is the delegated role of the public Sigstore TUF repository that signs npm's keys.
 const roleNPM = "registry.npmjs.org"
 
+// RoleSnapshot is the role whose version orders the documents in use.
+const RoleSnapshot = metadata.SNAPSHOT
+
 // maxMetadata bounds the metadata of a role that is kept: the store's bound of a document.
 const maxMetadata = 1 << 20
 
@@ -64,15 +67,27 @@ func (r Refreshed) Versions() Versions {
 	return Versions{Snapshot: r.TUFVersion, Targets: r.Targets.Version, NPMRole: r.NPMRole.Version}
 }
 
-// RollbackError refuses a refresh that verified an older version of a role than Quader verified before or than the release ships.
+// RollbackError refuses a refresh that verified an older version of a role than Quader verified before or than the release ships, or that
+// has not reached what the public root is held for since a restore (R-SIG-041).
 type RollbackError struct {
 	Role       string
 	Got, Floor int64
 	// Shipped reports that the release's version is the one the refresh went behind.
 	Shipped bool
+	// Held reports that Floor is the snapshot's version the public root is held for since a restore. With Got not below it, the refresh did
+	// not show the change of keys the held version comes after.
+	Held bool
 }
 
 func (e *RollbackError) Error() string {
+	switch {
+	case e.Held && e.Got >= e.Floor:
+		return fmt.Sprintf("the update repository still serves metadata of before a change of its keys, "+
+			"and the public root is held since a restore for a version of after it (%d)", e.Floor)
+	case e.Held:
+		return fmt.Sprintf("the update repository served older metadata (%s version %d) than the public root is held for since a restore (%d)",
+			e.Role, e.Got, e.Floor)
+	}
 	than := "than Quader verified before"
 	if e.Shipped {
 		than = "than this release of Quader ships"

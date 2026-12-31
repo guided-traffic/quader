@@ -13,7 +13,7 @@ import (
 
 // The hold of the public Sigstore root and npm's keys after a restore (R-SIG-017, R-SIG-041, Q-SIG-8430). A refresh that takes something
 // away journals which document it narrowed; where the restored database uses an older one, the replay puts it out of use until a refresh
-// succeeds or a release ships that state.
+// reaches that state (Q-SIG-45710) or a release ships it.
 
 // The task that refreshes the public Sigstore root and npm's keys from the TUF repository (R-SIG-017). Its kind is declared here, because
 // the replay of a restore queues it with the hold; the application registers it with its handler (job.RunTrustRoot).
@@ -29,8 +29,8 @@ const (
 var TrustRootKind = jobs.DeclareKind(KindTrustRoot, jobs.KindSpec{Queue: QueueSignatures, DedupMode: jobs.Exclusive, MaxAttempts: 3})
 
 // TrustRootEntry is the journal entry of signature.trust_root.updated: the TUF version a refresh stored, the digests of the two documents
-// and which of them know less than the ones before, and whether the refresh let a kept version go, after which a lower number is the later
-// state (Q-SIG-4040).
+// and which of them know less than the ones before, and whether the refresh let the kept snapshot go, whatever its number: the numbers of
+// before and after a change of the snapshot's keys do not order (Q-SIG-4040, Q-SIG-45710).
 type TrustRootEntry struct {
 	TUFVersion  int64         `json:"tufVersion"`
 	TrustedRoot TrustRootFile `json:"trustedRoot"`
@@ -44,13 +44,24 @@ type TrustRootFile struct {
 	SHA256   string `json:"sha256"`
 }
 
+// entryOf is the journal entry of a stored refresh that narrowed the root or npm's keys, let the kept snapshot go or, as its event lists,
+// a version of any role; nil for one that took nothing away.
+func entryOf(r shipped.Refreshed, root, npm, snapshotLetGo bool, letGo []shipped.LetGo) *TrustRootEntry {
+	if !root && !npm && !snapshotLetGo && len(letGo) == 0 {
+		return nil
+	}
+	return &TrustRootEntry{
+		TUFVersion: r.TUFVersion, TrustedRoot: trustRootFile(r.TrustedRoot, root), NPMKeys: trustRootFile(r.NPMKeys, npm), LetGo: snapshotLetGo,
+	}
+}
+
 func trustRootFile(doc []byte, narrowed bool) TrustRootFile {
 	sum := sha256.Sum256(doc)
 	return TrustRootFile{Narrowed: narrowed, SHA256: hexOf(sum[:])}
 }
 
 // rootsHold is the hold of the two documents: the TUF version each is out of use for, 0 for none, and when the last replayed refresh that
-// let a version go ran, zero for none: the numbers of the refreshes after it do not order with those before it.
+// let the kept snapshot go ran, zero for none: the numbers of the refreshes after it do not order with those before it.
 type rootsHold struct {
 	root, npm int64
 	letGo     time.Time
@@ -58,6 +69,15 @@ type rootsHold struct {
 
 // active reports whether a document is held.
 func (h rootsHold) active() bool { return h.root > 0 || h.npm > 0 }
+
+// version is the snapshot's version both documents are back in use at, one snapshot's version covering both.
+func (h rootsHold) version() int64 { return max(h.root, h.npm) }
+
+// reachedBy reports whether a refresh at a snapshot version ends the hold: it reaches the version held for, and after a replayed refresh
+// that let the kept snapshot go it let the restored one go too, since the numbers of before and after that do not order (Q-SIG-45710).
+func (h rootsHold) reachedBy(version int64, letGo bool) bool {
+	return !h.active() || version >= h.version() && (letGo || h.letGo.IsZero())
+}
 
 // rootsInUse are the documents a database uses: their digests, their TUF version, and when the release was built whose documents they are,
 // zero for a refresh's.
@@ -92,8 +112,8 @@ type rootsReplay struct {
 
 // decideRoots replays the entry of a refresh, which ran at the time at, over the documents in use and the hold before it. A document the
 // refresh narrowed is held unless the state in use is the entry's or a later one: the same bytes, a release built after the refresh, or a
-// version that reaches the entry's, which a number says only while no refresh between the two let a version go. A hold that is there is
-// raised to a later entry's version and never ended. A refresh that let a version go is remembered also when it narrowed nothing.
+// version that reaches the entry's, which a number says only while no refresh between the two let the kept snapshot go. A hold that is there
+// is raised to a later entry's version and never ended. A refresh that let the snapshot go is remembered also when it narrowed nothing.
 func decideRoots(e TrustRootEntry, at time.Time, use rootsInUse, held rootsHold) rootsReplay {
 	at = at.UTC().Truncate(time.Microsecond) // as the database keeps it, so that a second pass finds its own hold
 	hold := held
@@ -132,7 +152,7 @@ func decideRoots(e TrustRootEntry, at time.Time, use rootsInUse, held rootsHold)
 }
 
 // after is the hold that is left once a release's migration ran and the database uses use: a document stays held while the one in use is
-// older than the version it is held for. After a refresh that let a version go only a release built later says that it is not older.
+// older than the version it is held for. After a refresh that let the kept snapshot go only a release built later says that it is not older.
 func (h rootsHold) after(use rootsInUse) rootsHold {
 	if !h.letGo.IsZero() && !use.built.After(h.letGo) {
 		return h
@@ -144,6 +164,16 @@ func (h rootsHold) after(use rootsInUse) rootsHold {
 		h.npm = 0
 	}
 	if !h.active() {
+		h.letGo = time.Time{}
+	}
+	return h
+}
+
+// afterRelease is what a release's migration leaves of the hold: after, and where the release let the restored snapshot go itself, the
+// versions alone. From there on the numbers order again, so the next refresh or migration that reaches them ends the hold (Q-SIG-45710).
+func (h rootsHold) afterRelease(use rootsInUse, letGo bool) rootsHold {
+	h = h.after(use)
+	if letGo {
 		h.letGo = time.Time{}
 	}
 	return h
