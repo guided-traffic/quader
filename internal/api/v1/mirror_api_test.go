@@ -189,6 +189,14 @@ func (d mirrorDecider) ExposedOn(_ *authz.Index, _ authz.Subject, keys []qname.R
 	return keys
 }
 
+func (d mirrorDecider) CheckOn(idx *authz.Index, sub authz.Subject, in []authz.CheckItem) ([]bool, error) {
+	return askedAsDecided(d.DecideOn, idx, sub, in)
+}
+
+func (d mirrorDecider) MayPopulateOn(ctx context.Context, idx *authz.Index, sub authz.Subject, c authz.Coordinate) authz.Decision {
+	return d.DecideOn(ctx, idx, sub, c)
+}
+
 func (d mirrorDecider) DecideOn(_ context.Context, _ *authz.Index, _ authz.Subject, c authz.Coordinate) authz.Decision {
 	if len(c.Actions) != 1 {
 		return authz.Decision{Outcome: authz.DenyVisible, Reason: "wrong coordinate"}

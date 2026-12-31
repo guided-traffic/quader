@@ -3639,6 +3639,8 @@ Fields of `authz.decision`:
   writes, whatever `authz.audit.reads` says: both refuse a change. A populate refusal that is
   answered from the cache, and a member that virtual resolution skips, are not refusals and record
   nothing (R-AUTHZ-008, R-AUTHZ-009 rule 2).
+- **A question refuses nothing.** A read that asks for `manage` only to choose what it shows asks a question: it records no refusal and
+  counts no decision. An act refused for a right records the refusal of that right once (Q-AUTHZ-52950).
 - **Ownership events.** `authz.ownership.claimed` names the owners the claim recorded and the claim
   ID stored in `package_ownership.claim_event`; `.added` names the owner and its reason
   (`added`, `pre-assigned`); `.removed` and `.released` carry the journal entry of R-AUTHZ-031
@@ -9717,6 +9719,36 @@ Context: some documents count as a download when they are served: the manifest o
 **Applied in the spec:** Q-AUTHZ-172, R-AUTHZ-008; [storage.md](storage.md) R-STOR-015; [api-and-ui.md](api-and-ui.md) R-API-079;
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065; [usage-and-limits.md](usage-and-limits.md) R-LIM-007;
 [formats/oci.md](formats/oci.md) Q-OCI-222, R-OCI-009; [formats/ollama.md](formats/ollama.md) R-OLL-003, R-OLL-016.
+
+### Q-AUTHZ-52950 · A read asks for `manage` as a question, and a refused act records its refusal once
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-MANAGEASK-1) — selected from the options below; it stands
+until the owner objects. **Built:** `Access.Manages`, `Access.Hides` and `Access.Sees` of [access.go](../../internal/api/edge/access.go);
+`Caller.quietly` of [copy_source.go](../../internal/files/copy_source.go);
+`manages`, `mustManage` and `refuseHidden` of [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go); `mayValidate` of
+[authz_api.go](../../internal/api/v1/authz_api.go); `CheckDecisionsAreNoQuestions` of
+[heldquestions.go](../../internal/archtest/heldquestions.go). Tests: `TestR_AUTHZ_029_AReadThatChoosesWhatItShowsRefusesNothing`,
+`TestR_AUTHZ_029_ARefusedActRecordsOneRefusal`, `TestR_AUTHZ_029_TheQuestionAnswersAsTheDecision`,
+`TestR_AUTHZ_029_AReadOfARemotesFilesRefusesNothing`, `TestR_AUTHZ_029_ADecisionIsNeverAskedAsAQuestion`.
+
+Context: many answers show a manager of a repository more than a reader: an address, a count, an action. The reader asked for the answer
+and got it, so nothing was refused. An act admits its caller by one of several rights.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The read asks a question that records nothing; an act asks every right that admits it by questions and decides last (chosen)** | The audit log and `quader_authz_decisions_total` hold what somebody was refused, once and for the right that was missing | An act evaluates a right twice when it is refused |
+| (b) The decision takes a mark "do not record" | One function | A decision with the mark on an act loses the refusal, and nothing shows it |
+| (c) The audit log drops the refusals of `manage` on a read | No change of the callers | It drops the refusals of acts that are answered by a read's route as well |
+
+**Choice:** (a). The question evaluates what the decision evaluates, with the ceiling of the endpoint and the token's scope, after the
+repository was looked up, so the two agree for a repository whoever asks; a caller without a credential is answered no. An act on a row
+or a bulk that only a holder of `manage` is shown answers `404` and records the refusal of `manage`. One hidden because the caller does
+not read its name answers `404` and records nothing, and so does the read of a row, a bulk or a sync the caller is not shown. The files
+service asks by `Caller.quietly`; whether a caller may know the repository of a copy or of the trash is
+[Q-AUTHZ-134](#q-authz-134--a-change-message-starts-a-build-of-its-own-a-capability-probe-records-nothing-the-anonymous-switch-is-read-once).
+The architecture test refuses `Decide(…).Allowed()` and `Decide(…).Outcome` in `internal/api/v1` and `internal/files`.
+
+**Applied in the spec:** R-AUTHZ-029.
 
 ## What this does not cover
 

@@ -80,6 +80,10 @@ func (d ownersDecider) Begin(context.Context, authz.Subject, ...qname.Repo) (*au
 	return nil, d.begin
 }
 
+func (ownersDecider) Know(_ context.Context, idx *authz.Index, _ authz.Subject, _ qname.Repo) (*authz.Index, error) {
+	return idx, nil
+}
+
 func (d ownersDecider) CheckOn(_ *authz.Index, _ authz.Subject, items []authz.CheckItem) ([]bool, error) {
 	if d.ask != nil {
 		return nil, d.ask

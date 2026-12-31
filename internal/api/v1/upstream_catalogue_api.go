@@ -137,7 +137,7 @@ func (s *Server) catalogueCallOf(ctx context.Context, acc *edge.Access, key qnam
 		return catalogueCall{}, err
 	}
 	return catalogueCall{
-		ctx: ctx, key: key, acc: acc, repo: repo, manager: downloadManager(ctx, acc, key), reads: reads, rules: rules,
+		ctx: ctx, key: key, acc: acc, repo: repo, manager: manages(ctx, acc, key), reads: reads, rules: rules,
 		t: catalogue.Target{RepoID: id, Repo: key.String(), Format: repo.Format, Upstream: rs.URL, Evidence: repo.UpstreamEvidence(), Person: callerID(ctx)},
 	}, nil
 }
@@ -302,10 +302,8 @@ func (s *Server) catalogueUpstream(c catalogueCall) any {
 	if name := presetName(c.repo.Format, c.t.Upstream); name != "" {
 		return name
 	}
-	if !c.manager {
-		if cfg, err := s.readsConfig(c.ctx, c.key.Project); err != nil || !cfg {
-			return nil
-		}
+	if !c.manager && !s.readsAddresses(c.ctx, c.key.Project) {
+		return nil
 	}
 	return upstreamName(c.repo.Format, c.t.Upstream)
 }

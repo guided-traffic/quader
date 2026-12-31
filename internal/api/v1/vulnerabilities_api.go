@@ -83,7 +83,7 @@ func (s *Server) vulnRequest(r *http.Request, rep *report.Service) (context.Cont
 		return ctx, nil, report.Caller{}, err
 	}
 	// What a request's examination stored of a remote is the deciders' until an allow, its findings too (remote-curation.md Q-CUR-283).
-	decides := func(id int64) bool { return downloadManager(ctx, acc, sn.Topo.Name(id)) }
+	decides := func(id int64) bool { return manages(ctx, acc, sn.Topo.Name(id)) }
 	return ctx, sn, report.Caller{Reads: rs, VirtualReadable: sn.Topo.IDs(virtuals), Anonymous: acc.Subject.Anonymous, Decides: decides}, nil
 }
 

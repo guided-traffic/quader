@@ -349,6 +349,10 @@ type sigDecider struct {
 	manage map[qname.Repo]bool
 }
 
+func (d sigDecider) CheckOn(idx *authz.Index, sub authz.Subject, in []authz.CheckItem) ([]bool, error) {
+	return askedAsDecided(d.DecideOn, idx, sub, in)
+}
+
 func (d sigDecider) DecideOn(_ context.Context, _ *authz.Index, _ authz.Subject, c authz.Coordinate) authz.Decision {
 	if slices.Equal(c.Actions, []authz.Action{authz.Manage}) && d.manage[c.Repository] {
 		return authz.Decision{Outcome: authz.Allow}

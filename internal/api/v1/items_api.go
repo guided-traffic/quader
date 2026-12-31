@@ -341,5 +341,5 @@ func (s *Server) tellsDownloader(ctx context.Context, acc *edge.Access, it items
 		return true
 	}
 	check, refused := s.checkedPath(ctx, authz.CheckItem{Repository: it.Repository, Path: it.Path, Action: authz.Manage})
-	return !refused && manages(ctx, acc, check)
+	return !refused && acc.Manages(ctx, check)
 }

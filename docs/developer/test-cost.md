@@ -11531,3 +11531,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `rubygemslocal` | a step of `TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove`, on its installation | at most 1.8 s, the host loaded | one gem of 4 KB | about 1 s |
 
 With 25 formats the same: the two steps belong to the two formats that keep a file's companions in its row.
+
+## 681. What a read that asks for `manage` as a question adds (SRF-MANAGEASK-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_AUTHZ_029_AReadThatChoosesWhatItShowsRefusesNothing`, `TestR_AUTHZ_029_ARefusedActRecordsOneRefusal`, `TestR_AUTHZ_029_TheQuestionAnswersAsTheDecision`: tables over the reads, the acts and the callers, on the real decision point | 0.03 s together | a few rows in memory | none measurable |
+| Unit, `internal/files` | `TestR_AUTHZ_029_AReadOfARemotesFilesRefusesNothing` | below 0.01 s | none | none measurable |
+| Unit, `internal/archtest` | `TestR_AUTHZ_029_ADecisionIsNeverAskedAsAQuestion`: on the typed load the other rules share | below 0.1 s beside them, 7 s alone | the sources | none measurable |
+| Integration, area `ociremote` | three requests and one wait more in `TestR_OCI_036_ARemoteListsTheImagesAndTagsItHasCachedAndOnlyToWhoMayReadThem` | about 1 s | none | the leg of the area, about 1 s |
+
+No end-to-end case, and nothing for another format.

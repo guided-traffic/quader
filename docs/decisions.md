@@ -19320,10 +19320,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-215 questions on [spec/authorization.md](spec/authorization.md).
+216 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 215 questions</summary>
+<summary>Q-AUTHZ: 216 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19542,6 +19542,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-25210](spec/authorization.md#q-authz-25210--a-read-scope-states-the-gate-of-every-nested-virtual-repository) | A read scope states the gate of every nested virtual repository | Decided by the development agent on 2026-12-28 | (a) The shape and the compiled rows state the gate: a shut one is `ReadNone` and "no row" | — |
 | [Q-AUTHZ-33690](spec/authorization.md#q-authz-33690--the-removal-of-a-repository-clears-its-ownership-rows-after-the-row-has-gone) | The removal of a repository clears its ownership rows after the row has gone | Decided by the development agent on 2026-12-29 (package SRF-DELETELATEOWNER-1) | (a) An optional hook after the removal of the row, in the form of `MarkHooks`; the ownership rows are cleared there alone | — |
 | [Q-AUTHZ-42960](spec/authorization.md#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item) | A download is counted for a caller who may download the item | Decided by the development agent on 2026-12-30 (package SRF-TAGMANIFESTREAD-1) | (a). | — |
+| [Q-AUTHZ-52950](spec/authorization.md#q-authz-52950--a-read-asks-for-manage-as-a-question-and-a-refused-act-records-its-refusal-once) | A read asks for `manage` as a question, and a refused act records its refusal once | Decided by the development agent on 2026-12-31 (package SRF-MANAGEASK-1) | (a). | — |
 
 </details>
 

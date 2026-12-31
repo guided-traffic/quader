@@ -77,6 +77,13 @@ func (m *manager) Decide(ctx context.Context, c authz.Coordinate) authz.Decision
 	return m.access.Decide(ctx, c)
 }
 
+func (m *manager) PathsAllowed(ctx context.Context, base authz.Coordinate, a authz.Action, paths []string, classify authz.Classifier) ([]bool, error) {
+	if a == authz.Manage {
+		return slices.Repeat([]bool{m.decides}, len(paths)), nil
+	}
+	return m.access.PathsAllowed(ctx, base, a, paths, classify)
+}
+
 // TestR_CUR_015_TheFilesViewWithholdsWhatAnExaminationStored: of a remote, a caller who may not decide its requests is not listed what
 // a request's examination stored and the rules do not deliver (Q-CUR-283): the version's file, the folders of a package withheld whole,
 // and the scope's folder that holds nothing else; a delivered version and a folder that holds one stay. A decider and a system subject

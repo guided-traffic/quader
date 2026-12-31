@@ -24,10 +24,7 @@ import (
 
 // mayKeepInSync is R-CUR-005's "set up, change, pause, resume, run or remove a sync": manage on the repository, or the system role admin.
 func mayKeepInSync(ctx context.Context, acc *edge.Access, key qname.Repo) error {
-	if downloadManager(ctx, acc, key) {
-		return nil
-	}
-	return errs.E(errs.Forbidden, errs.CodeForbidden, "Keeping downloads of "+strconv.Quote(key.String())+" in sync needs manage on it.")
+	return mustManage(ctx, acc, key, errs.E(errs.Forbidden, errs.CodeForbidden, "Keeping downloads of "+strconv.Quote(key.String())+" in sync needs manage on it."))
 }
 
 // SyncBounds are a sync's bounds as the API answers them and as the event of its run names them.
@@ -101,7 +98,7 @@ func (s *Server) ListRemoteDownloadSyncs(w http.ResponseWriter, r *http.Request,
 	}
 	incomplete := false
 	if err == nil {
-		f.Shown, incomplete, err = shownOf(ctx, svc.Reader(), t.ID, t.Reads, downloadManager(ctx, acc, key))
+		f.Shown, incomplete, err = shownOf(ctx, svc.Reader(), t.ID, t.Reads, manages(ctx, acc, key))
 	}
 	var syncs []queue.Sync
 	var last map[string]queue.Bulk

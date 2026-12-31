@@ -118,12 +118,14 @@ func (k *kept) loadExposure(ctx context.Context) {
 	k.exposure = k.s.exposure(ctx, k.c.Access.Index(), k.c.Subject.Endpoint, addressed, k.repo.Name)
 }
 
-// manages reports whether the caller holds manage on the repository, decided once.
+// manages reports whether the caller holds manage on the repository, asked once: a question, which refuses nothing.
 func (k *kept) manages(ctx context.Context) bool {
 	if k.manage == nil {
-		ok := k.c.Access != nil && k.c.Access.Decide(ctx, authz.Coordinate{
-			Repository: k.repo.Name, Kind: authz.KindWrite, Actions: []authz.Action{authz.Manage},
-		}).Allowed()
+		ok := false
+		if k.c.Access != nil {
+			held, err := k.c.quietly(ctx, authz.Coordinate{Repository: k.repo.Name, Kind: authz.KindWrite}, authz.Manage)
+			ok = err == nil && held
+		}
 		k.manage = &ok
 	}
 	return *k.manage

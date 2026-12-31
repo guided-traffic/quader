@@ -965,3 +965,21 @@ func TestR_AUTHZ_016_ARepositoryTheCallerMayNotKnowIsMissing(t *testing.T) {
 		t.Errorf("a repository the caller sees: copy %v, trash %v", copied, trash)
 	}
 }
+
+// TestR_AUTHZ_029_AReadOfARemotesFilesRefusesNothing: a read of a remote's files that keeps something from who does not manage it asks for
+// manage once and records no refusal of it. Unit tier, no data, microseconds.
+func TestR_AUTHZ_029_AReadOfARemotesFilesRefusesNothing(t *testing.T) {
+	remote := repository.Repository{ID: "9", Name: qr("npm-remote"), Class: repository.Remote, Format: "pkgfmt"}
+	svc, err := New(Options{
+		Items: &subtree{}, Formats: &scopedSeam{}, Repos: repos{"npm-remote": remote},
+		Examined: func(context.Context, []int64) (map[int64]rc.Withheld, error) { return nil, nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &rights{access: &access{}, denied: []string{"manage npm-remote"}}
+	k := svc.keptFrom(caller2(r), remote, nil, shows)
+	if k.load(t.Context()) != nil || k.manages(t.Context()) || len(r.records()) != 0 || len(r.quiet) != 1 {
+		t.Errorf("a reader's files of a remote: manages %v, the refusals %q, %d questions, want no refusal and one question", k.manage, r.records(), len(r.quiet))
+	}
+}

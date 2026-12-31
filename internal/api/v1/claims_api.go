@@ -179,10 +179,8 @@ func (s *Server) readsRepositoryConfiguration(ctx context.Context, key qname.Rep
 	if err != nil {
 		return false
 	}
-	if acc != nil {
-		if ok, err := acc.Check([]authz.CheckItem{{Repository: key, Action: authz.Manage}}); err == nil && len(ok) == 1 && ok[0] {
-			return true
-		}
+	if manages(ctx, acc, key) {
+		return true
 	}
 	if cfg, err := s.readsConfig(ctx, key.Project); err == nil && cfg {
 		return true

@@ -117,7 +117,7 @@ func markIncomplete(page map[string]any, incomplete bool) map[string]any {
 // rowHidden reports whether a row is not shown to the caller, who gets the 404 of a row that does not exist: a request's examination, to
 // whoever may not decide (hiddenOrigin), and a row whose name the caller does not read, unless it reads an index.
 func (s *Server) rowHidden(ctx context.Context, acc *edge.Access, t downloadTarget, row queue.Row) bool {
-	if row.Origin == remotecuration.OriginRequest && !downloadManager(ctx, acc, t.Key) {
+	if row.Origin == remotecuration.OriginRequest && !manages(ctx, acc, t.Key) {
 		return true
 	}
 	return !indexRead(row) && !t.Reads.name(ctx, row.Name)
@@ -128,7 +128,7 @@ func indexRead(row queue.Row) bool { return row.Probe != nil && row.Probe.Index 
 
 // bulkHidden is rowHidden of a bulk.
 func bulkHidden(ctx context.Context, acc *edge.Access, t downloadTarget, b queue.Bulk) bool {
-	if b.Origin == remotecuration.OriginRequest && !downloadManager(ctx, acc, t.Key) {
+	if b.Origin == remotecuration.OriginRequest && !manages(ctx, acc, t.Key) {
 		return true
 	}
 	return subjectHidden(ctx, acc, t, b.Level, b.Subject, b.StartedBy)
@@ -139,7 +139,7 @@ func subjectHidden(ctx context.Context, acc *edge.Access, t downloadTarget, leve
 	if level != queue.LevelSection {
 		return !t.Reads.name(ctx, subject)
 	}
-	return !t.Reads.all() && (startedBy == "" || startedBy != callerID(ctx)) && !downloadManager(ctx, acc, t.Key)
+	return !t.Reads.all() && (startedBy == "" || startedBy != callerID(ctx)) && !manages(ctx, acc, t.Key)
 }
 
 // syncHidden is rowHidden of a sync.

@@ -49,7 +49,7 @@ func (s *Server) requestSetup(ctx context.Context, key qname.Repo) (context.Cont
 	if err != nil {
 		return ctx, nil, repository.Repository{}, false, err
 	}
-	return ctx, acc, repo, downloadManager(ctx, acc, key), nil
+	return ctx, acc, repo, manages(ctx, acc, key), nil
 }
 
 // requestTarget is the repository of the entries' views, with its delivery rules: an entry's examination says whether they deliver it.
@@ -272,12 +272,12 @@ func readsSubject(ctx context.Context, acc *edge.Access, key qname.Repo) func(na
 // requestDecider is the setup of an allow, a decline and a discard: what writing a rule needs (R-CUR-005), and the product's rules of a
 // system repository of the project upstream (409 managed_by_product).
 func (s *Server) requestDecider(ctx context.Context, key qname.Repo) (context.Context, *edge.Access, repository.Repository, error) {
-	ctx, acc, repo, manager, err := s.requestSetup(ctx, key)
+	ctx, acc, repo, _, err := s.requestSetup(ctx, key)
 	if err == nil && s.idem == nil {
 		err = unavailable("The requests for an allow")
 	}
-	if err == nil && !manager {
-		err = requestsManagerOnly(key)
+	if err == nil {
+		err = mustManage(ctx, acc, key, requestsManagerOnly(key))
 	}
 	if err == nil {
 		err = productRules(repo)

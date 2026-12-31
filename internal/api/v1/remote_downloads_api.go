@@ -102,10 +102,28 @@ func downloadReader(ctx context.Context, acc *edge.Access, key qname.Repo, listi
 	return acc.Decide(ctx, authz.Coordinate{Repository: key, Kind: authz.KindMetadata, Actions: []authz.Action{authz.Read}, Listing: listing}).Err()
 }
 
-// downloadManager reports whether the caller holds manage on the repository (the roles Maintainer and Owner) or the system role
-// admin (R-CUR-005).
-func downloadManager(ctx context.Context, acc *edge.Access, key qname.Repo) bool {
-	return acc.Decide(ctx, manageCoordinate(key)).Allowed()
+// manages reports whether the caller holds manage on the repository (the roles Maintainer and Owner) or the system role admin
+// (R-CUR-005): the question of a read that chooses what it shows, and of an act that another right admits too. It records nothing
+// (edge.Access.Manages, R-AUTHZ-029).
+func manages(ctx context.Context, acc *edge.Access, key qname.Repo) bool {
+	return acc.Manages(ctx, authz.CheckItem{Repository: key})
+}
+
+// mustManage decides manage on the repository for an act, last among the rights that admit it: nil where the caller holds it, else
+// refusal, which the decision has recorded once (R-AUTHZ-029).
+func mustManage(ctx context.Context, acc *edge.Access, key qname.Repo, refusal error) error {
+	if acc.Decide(ctx, manageCoordinate(key)).Err() != nil {
+		return refusal
+	}
+	return nil
+}
+
+// refuseHidden records the refusal of an act on a row or a bulk the caller is not shown, whose answer is the 404 of one that does not
+// exist: byManage says that the holders of manage alone are shown it, so manage is the right the act needed.
+func refuseHidden(ctx context.Context, acc *edge.Access, key qname.Repo, byManage bool) {
+	if byManage {
+		_ = acc.Decide(ctx, manageCoordinate(key))
+	}
 }
 
 // hiddenOrigin is the origin of the queue's rows and bulks a caller is not shown: a request's examination, to whoever may not decide
@@ -550,27 +568,21 @@ func (s *Server) mayStart(ctx context.Context, acc *edge.Access, t downloadTarge
 	if in.Level == levelIndex {
 		// Read the index (R-DEB-036): whoever may populate the repository, charged as a client's apt update would be; the documents it
 		// stores are no version the rules decide (R-CUR-003).
-		if indexPopulate(ctx, acc, t.Key) || downloadManager(ctx, acc, t.Key) {
+		if indexPopulate(ctx, acc, t.Key) {
 			return true, nil
 		}
-		return false, errs.E(errs.Forbidden, errs.CodePopulateNotPermitted,
-			"You may not fill the cache of "+strconv.Quote(t.Key.String())+": reading the upstream's index needs the right to populate it.")
+		return true, mustManage(ctx, acc, t.Key, errs.E(errs.Forbidden, errs.CodePopulateNotPermitted,
+			"You may not fill the cache of "+strconv.Quote(t.Key.String())+": reading the upstream's index needs the right to populate it."))
 	}
 	if in.Level == string(queue.LevelVersion) && t.Rules.Decide(in.Name, in.Version).Delivered {
 		if downloadPopulate(ctx, acc, t.Key, in.Name, in.Version) {
 			return true, nil
 		}
-		if downloadManager(ctx, acc, t.Key) {
-			return true, nil
-		}
-		return false, errs.E(errs.Forbidden, errs.CodePopulateNotPermitted,
-			"You may not fill the cache of "+strconv.Quote(t.Key.String())+": downloading ahead needs the right to populate it.")
+		return true, mustManage(ctx, acc, t.Key, errs.E(errs.Forbidden, errs.CodePopulateNotPermitted,
+			"You may not fill the cache of "+strconv.Quote(t.Key.String())+": downloading ahead needs the right to populate it."))
 	}
-	if downloadManager(ctx, acc, t.Key) {
-		return in.Level == string(queue.LevelVersion), nil
-	}
-	return false, errs.E(errs.Forbidden, errs.CodeForbidden,
-		"Downloading every version, a sub-section, or a version this repository does not deliver needs manage on "+strconv.Quote(t.Key.String())+".")
+	return in.Level == string(queue.LevelVersion), mustManage(ctx, acc, t.Key, errs.E(errs.Forbidden, errs.CodeForbidden,
+		"Downloading every version, a sub-section, or a version this repository does not deliver needs manage on "+strconv.Quote(t.Key.String())+"."))
 }
 
 // PreviewRemoteDownload implements POST …/downloads/preview (R-CUR-010).
@@ -629,7 +641,7 @@ func (s *Server) previewFailure(ctx context.Context, acc *edge.Access, t downloa
 	if c.Extensions == nil {
 		c.Extensions = map[string]any{}
 	}
-	v := failureView(&f, s.failureReader(ctx, t, downloadManager(ctx, acc, t.Key)), true)
+	v := failureView(&f, s.failureReader(ctx, t, manages(ctx, acc, t.Key)), true)
 	delete(v, "earlier") // a preview is one attempt
 	c.Extensions["failure"] = v
 	return &c
@@ -843,7 +855,7 @@ func (s *Server) starter(ctx context.Context, acc *edge.Access, t downloadTarget
 	if id == "" {
 		return nil
 	}
-	if id != callerID(ctx) && !downloadManager(ctx, acc, t.Key) {
+	if id != callerID(ctx) && !manages(ctx, acc, t.Key) {
 		return map[string]any{"id": nil, "name": nil}
 	}
 	var name any
@@ -859,7 +871,7 @@ func (s *Server) starter(ctx context.Context, acc *edge.Access, t downloadTarget
 // the repository or of the system role admin, and the person who started the row or the bulk. startedBy is empty where no person did
 // (a client's fetch, a probe, a sync).
 func upstreamReader(ctx context.Context, acc *edge.Access, t downloadTarget, startedBy string) bool {
-	return (startedBy != "" && startedBy == callerID(ctx)) || downloadManager(ctx, acc, t.Key)
+	return (startedBy != "" && startedBy == callerID(ctx)) || manages(ctx, acc, t.Key)
 }
 
 // failureReader is what a caller reads of a failure (R-CUR-036): what the upstream wrote (Q-CUR-268), and the addresses Quader asked,
@@ -1083,7 +1095,7 @@ func (s *Server) ListRemoteDownloads(w http.ResponseWriter, r *http.Request, pro
 	f := queue.Filter{RepoID: t.ID, Limit: lq.Limit + 1}
 	manager := false
 	if err == nil {
-		manager = downloadManager(ctx, acc, t.Key)
+		manager = manages(ctx, acc, t.Key)
 		f.State, f.Class, f.Origin, f.BulkID, f.Name = p["state"], p["class"], p["origin"], p["bulk"], p["name"]
 		f.HideOrigin = hiddenOrigin(manager)
 		if lq.After != nil {
@@ -1254,9 +1266,6 @@ func (s *Server) runningProgress(ctx context.Context, rows []queue.Row) map[stri
 // the right a start of that row asks, decided now: who may download the version, for one the rules deliver; manage otherwise (a bulk's
 // versions the rules do not deliver). A cancel only stops work and keeps the starter's path.
 func (s *Server) mayActOnRow(ctx context.Context, acc *edge.Access, t downloadTarget, row queue.Row, retry bool) error {
-	if downloadManager(ctx, acc, t.Key) {
-		return nil
-	}
 	starter := row.StartedBy != "" && row.StartedBy == callerID(ctx)
 	if starter && !retry {
 		return nil
@@ -1267,8 +1276,8 @@ func (s *Server) mayActOnRow(ctx context.Context, acc *edge.Access, t downloadTa
 			return nil
 		}
 	}
-	return errs.E(errs.Forbidden, errs.CodeForbidden, "Only the person who started the download, while they may still start it, or who "+
-		"manages "+strconv.Quote(t.Key.String())+", may change it.")
+	return mustManage(ctx, acc, t.Key, errs.E(errs.Forbidden, errs.CodeForbidden, "Only the person who started the download, while they "+
+		"may still start it, or who manages "+strconv.Quote(t.Key.String())+", may change it."))
 }
 
 // rowAct runs a retry or a cancel of one row in an idempotent operation.
@@ -1284,7 +1293,9 @@ func (s *Server) rowAct(w http.ResponseWriter, r *http.Request, key qname.Repo, 
 		var found bool
 		row, found, err = svc.Reader().GetRow(ctx, id, t.ID)
 		if err == nil && (!found || s.rowHidden(ctx, acc, t, row)) {
-			err = queue.ErrNotFound
+			if err = queue.ErrNotFound; found {
+				refuseHidden(ctx, acc, t.Key, row.Origin == remotecuration.OriginRequest)
+			}
 		}
 	}
 	if err == nil {
@@ -1352,8 +1363,8 @@ func (s *Server) RetryRemoteDownloads(w http.ResponseWriter, r *http.Request, pr
 	if err == nil && s.idem == nil {
 		err = unavailable("The download queue")
 	}
-	if err == nil && !downloadManager(ctx, acc, key) {
-		err = errs.E(errs.Forbidden, errs.CodeForbidden, "Retrying the failed downloads of "+strconv.Quote(key.String())+" needs manage on it.")
+	if err == nil {
+		err = mustManage(ctx, acc, key, errs.E(errs.Forbidden, errs.CodeForbidden, "Retrying the failed downloads of "+strconv.Quote(key.String())+" needs manage on it."))
 	}
 	var in downloadRetryRequest
 	var body []byte
@@ -1427,7 +1438,7 @@ func (s *Server) ListRemoteDownloadBulks(w http.ResponseWriter, r *http.Request,
 	}
 	incomplete := false
 	if err == nil {
-		manager := downloadManager(ctx, acc, key)
+		manager := manages(ctx, acc, key)
 		f.HideOrigin = hiddenOrigin(manager)
 		f.Shown, incomplete, err = shownOf(ctx, svc.Reader(), t.ID, t.Reads, manager)
 	}
@@ -1483,11 +1494,13 @@ func (s *Server) CancelRemoteDownloadBulk(w http.ResponseWriter, r *http.Request
 		var found bool
 		b, _, found, err = svc.Reader().GetBulk(ctx, bulkID, t.ID)
 		if err == nil && (!found || bulkHidden(ctx, acc, t, b)) {
-			err = noBulk()
+			if err = noBulk(); found {
+				refuseHidden(ctx, acc, key, b.Origin == remotecuration.OriginRequest || b.Level == queue.LevelSection)
+			}
 		}
 	}
-	if err == nil && (b.StartedBy == "" || b.StartedBy != callerID(ctx)) && !downloadManager(ctx, acc, key) {
-		err = errs.E(errs.Forbidden, errs.CodeForbidden, "Only the person who started the bulk, or who manages "+strconv.Quote(key.String())+", may cancel it.")
+	if err == nil && (b.StartedBy == "" || b.StartedBy != callerID(ctx)) {
+		err = mustManage(ctx, acc, key, errs.E(errs.Forbidden, errs.CodeForbidden, "Only the person who started the bulk, or who manages "+strconv.Quote(key.String())+", may cancel it."))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.cancelRemoteDownloadBulk"))

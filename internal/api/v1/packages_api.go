@@ -135,7 +135,7 @@ func (s *Server) packageScopes(r *http.Request, ps PackageServices) (context.Con
 	}
 	readable := topo.IDs(virtuals)
 	// What a request's examination stored of a remote is the deciders' until an allow (remote-curation.md Q-CUR-283).
-	decides := func(id int64) bool { return acc != nil && downloadManager(ctx, acc, topo.Name(id)) }
+	decides := func(id int64) bool { return acc != nil && manages(ctx, acc, topo.Name(id)) }
 	uploaders := internalCaller(ctx)
 	return ctx, func(req view.ScopeRequest) (view.Scope, error) {
 		req.Decides, req.Uploaders = decides, uploaders

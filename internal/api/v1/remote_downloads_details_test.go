@@ -140,7 +140,7 @@ func TestR_CUR_036_TheDetailsGoToTheirReaders(t *testing.T) {
 				t.Error("the bulk answers stages")
 			}
 
-			lim := asMap(t, limitView(target, queue.Limit{Failure: *detailedFailure()}, true, s.failureReader(ctx, target, downloadManager(ctx, acc, target.Key)), time.Now()))
+			lim := asMap(t, limitView(target, queue.Limit{Failure: *detailedFailure()}, true, s.failureReader(ctx, target, manages(ctx, acc, target.Key)), time.Now()))
 			limit := asMap(t, lim["failure"])
 			limitAddresses := tc.manage || tc.config
 			checkFailure(t, "the limit", limit, tc.manage, limitAddresses)

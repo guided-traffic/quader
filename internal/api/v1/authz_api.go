@@ -408,21 +408,20 @@ func (s *Server) mayValidate(r *http.Request, projectKey *string) error {
 	if s.o.Access == nil {
 		return errs.E(errs.Forbidden, errs.CodeForbidden, "The operation is not permitted.")
 	}
-	asked := ctx
-	if projectKey != nil {
-		asked = authz.WithRequestProject(ctx, *projectKey)
+	if projectKey == nil {
+		return s.o.Access.Require(ctx, capPoliciesRead)
 	}
-	refusal := s.o.Access.Require(asked, capPoliciesRead)
-	if refusal == nil {
-		return nil
-	}
-	if projectKey == nil || errs.KindOf(refusal) != errs.Forbidden {
-		return refusal
-	}
-	if pa, ok := s.o.Access.(ProjectAccess); ok {
-		if owns, err := pa.Owns(ctx, *projectKey); err == nil && owns {
-			return nil
+	// The ownership is a question, asked where the capability does not admit the caller: only who has neither is refused, once.
+	if held, err := s.holds(ctx, capPoliciesRead); err == nil && !held {
+		if pa, ok := s.o.Access.(ProjectAccess); ok {
+			if owns, err := pa.Owns(ctx, *projectKey); err == nil && owns {
+				return nil
+			}
 		}
+	}
+	refusal := s.o.Access.Require(authz.WithRequestProject(ctx, *projectKey), capPoliciesRead)
+	if refusal == nil || errs.KindOf(refusal) != errs.Forbidden {
+		return refusal
 	}
 	return s.hideProject(r, *projectKey, refusal)
 }

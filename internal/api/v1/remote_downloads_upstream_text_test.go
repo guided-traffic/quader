@@ -55,7 +55,7 @@ func TestR_CUR_012_WhatTheUpstreamWroteGoesToWhoManagesOrStartedIt(t *testing.T)
 			checkFailure(t, "row", s.downloadView(ctx, acc, target, row)["failure"], tc.upstream, tc.upstream)
 			bulk := queue.Bulk{ID: "bulk", Level: "package", Subject: "left-pad", StartedBy: tc.by, Failure: failure()}
 			checkFailure(t, "bulk", s.bulkView(ctx, acc, target, bulk, nil)["failure"], tc.upstream, tc.upstream)
-			lim, _ := limitView(target, queue.Limit{Failure: *failure()}, true, s.failureReader(ctx, target, downloadManager(ctx, acc, target.Key)), time.Now()).(map[string]any)
+			lim, _ := limitView(target, queue.Limit{Failure: *failure()}, true, s.failureReader(ctx, target, manages(ctx, acc, target.Key)), time.Now()).(map[string]any)
 			checkFailure(t, "limit", lim["failure"], tc.manage, tc.manage)
 		})
 	}

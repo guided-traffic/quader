@@ -119,9 +119,35 @@ func (a *Access) Decide(ctx context.Context, c authz.Coordinate) authz.Decision 
 // (403). A repository it hides, one the endpoint does not expose and one that does not exist are the same false. A question: nothing is
 // audited or counted.
 func (a *Access) Sees(ctx context.Context, key qname.Repo) bool {
+	d := a.sight(ctx, key)
+	return d == authz.Allow || d == authz.DenyVisible
+}
+
+// Hides reports whether the decision point hides the repository from the subject: its read is refused with the 404 of a repository that
+// does not exist (R-AUTHZ-016). A caller whom the challenge answers (401) is not one of them. A question, as Sees; it does not apply the
+// refusal of a renewed token whose scope is narrowed, which only a decision gives.
+func (a *Access) Hides(ctx context.Context, key qname.Repo) bool {
+	return a.sight(ctx, key) == authz.DenyHidden
+}
+
+// sight is the outcome of the subject's read of the repository, as a question.
+func (a *Access) sight(ctx context.Context, key qname.Repo) authz.Outcome {
 	// The populate question carries the read refusal as it is, and refuses a read it allows openly at most.
-	d := a.D.MayPopulateOn(ctx, a.Index(), a.Subject, authz.Coordinate{Repository: key, Kind: authz.KindMetadata, Actions: []authz.Action{authz.Read}})
-	return d.Outcome == authz.Allow || d.Outcome == authz.DenyVisible
+	return a.D.MayPopulateOn(ctx, a.Index(), a.Subject, authz.Coordinate{Repository: key, Kind: authz.KindMetadata, Actions: []authz.Action{authz.Read}}).Outcome
+}
+
+// Manages reports whether the subject holds manage at the coordinate, a repository or a package or a path of it, whatever action at
+// names. It answers as Decide would for a repository, and for a path of it; a version is not part of the question, and a package without
+// a path is asked at its document. A caller without a credential is answered no, and so is a question that fails or has no holder. It is
+// the question of a read that only chooses what it shows: it records no authz.denied and counts no decision (R-AUTHZ-029). An act that
+// needs manage decides it.
+func (a *Access) Manages(ctx context.Context, at authz.CheckItem) bool {
+	if a == nil || a.Know(ctx, at.Repository) != nil {
+		return false
+	}
+	at.Action = authz.Manage
+	ok, err := a.Check([]authz.CheckItem{at})
+	return err == nil && len(ok) == 1 && ok[0]
 }
 
 // MayRead reports whether the subject may read what the coordinate names, as Decide of the same coordinate would: for an answer that

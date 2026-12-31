@@ -327,7 +327,7 @@ func (s *Server) requireMirrorReader(ctx context.Context, key qname.Repo) (conte
 // (R-REPO-086, Q-REPO-696): a holder of manage on the repository (its project's Owner and Maintainers included) or of the system
 // role admin, and a holder of repositories:write-config, who may change the remote. A pass has no starter.
 func (s *Server) mirrorUpstreamReader(ctx context.Context, acc *edge.Access, key qname.Repo) (bool, error) {
-	if downloadManager(ctx, acc, key) {
+	if manages(ctx, acc, key) {
 		return true, nil
 	}
 	return s.holds(ctx, capabilityWriteConfig)
@@ -340,13 +340,14 @@ func manageCoordinate(key qname.Repo) authz.Coordinate {
 // hiddenOr turns the refusal of manage into the answer of R-AUTHZ-016: 404 where the caller cannot even read the
 // repository and the repository hides its existence, otherwise the refusal itself. The decision on manage alone cannot say
 // it, because the table of R-AUTHZ-016 answers a refused manage with 403 whatever else the caller holds; the read decides
-// whether the repository is visible. It returns nil for a nil refusal.
+// whether the repository is visible, asked as a question: the refusal is recorded already, for the right the operation needs. It
+// returns nil for a nil refusal.
 func hiddenOr(ctx context.Context, acc *edge.Access, key qname.Repo, refusal error) error {
 	if refusal == nil {
 		return nil
 	}
-	if d := acc.Decide(ctx, authz.Coordinate{Repository: key, Kind: authz.KindMetadata, Actions: []authz.Action{authz.Read}}); d.Outcome == authz.DenyHidden {
-		return d.Err()
+	if acc.Hides(ctx, key) {
+		return authz.NotFound()
 	}
 	return refusal
 }

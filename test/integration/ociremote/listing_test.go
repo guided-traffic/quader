@@ -137,6 +137,24 @@ func TestR_OCI_036_ARemoteListsTheImagesAndTagsItHasCachedAndOnlyToWhoMayReadThe
 		t.Errorf("the tag's file: %v, want the manifest %s", f, alpine)
 	}
 
+	// What the reader opened refused nothing; the deletion it asks for is refused, and that is its one event (authorization.md
+	// R-AUTHZ-029). A replica stores its events in the order they happened, so the deletion's shows that no earlier one is on its way.
+	file := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/" + rAnon + "/items?path=" + url.QueryEscape(files[0].(map[string]any)["path"].(string))
+	if a := e.st.Do(rep, "GET", file, e.reader, nil); a.Status != 200 {
+		t.Fatalf("the reader opens the file: %d %s", a.Status, a.Body)
+	}
+	if a := e.st.Do(rep, "DELETE", file, e.reader, nil); a.Status != 403 {
+		t.Fatalf("the reader deletes the file: %d %s", a.Status, a.Body)
+	}
+	const refusals = `SELECT count(*) FROM audit_event WHERE action = 'authz.denied' AND actor_name = 'reader'`
+	testenv.WaitFor(t, "the event of the refused deletion", 10*time.Second, func() bool {
+		n, err := e.st.TryNumber(refusals + ` AND details ->> 'required_action' = 'delete'`)
+		return err == nil && n > 0
+	})
+	if n := e.st.Number(refusals); n != 1 {
+		t.Errorf("%d refusals of the reader are recorded, want the deletion's alone", n)
+	}
+
 	// A caller whose grant names the image names acme/* lists those and no others; the image it may not read answers like one that does not exist.
 	if names := keysOf(e.listing(rep, narrowTok, rAnon)); !slices.Equal(names, []string{"acme/a"}) {
 		t.Errorf("the caller narrowed to acme/* lists %v", names)

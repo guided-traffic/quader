@@ -72,12 +72,9 @@ func (s *Server) panelReaders(ctx context.Context) panelReader {
 		d, ok := seen[key]
 		if !ok {
 			if actx, acc, err := s.downloadAccess(ctx, key); err == nil {
-				d.manager = downloadManager(actx, acc, key)
+				d.manager = manages(actx, acc, key)
 			}
-			if !d.manager {
-				cfg, err := s.readsConfig(ctx, repo.Project)
-				d.config = err == nil && cfg
-			}
+			d.config = d.manager || s.readsAddresses(ctx, repo.Project)
 			seen[key] = d
 		}
 		upstream := d.manager || (started && by != "" && by == callerID(ctx))

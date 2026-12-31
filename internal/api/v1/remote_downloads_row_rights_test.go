@@ -26,6 +26,27 @@ func (rowRights) Begin(context.Context, authz.Subject, ...qname.Repo) (*authz.In
 	return nil, nil
 }
 
+func (rowRights) Know(_ context.Context, idx *authz.Index, _ authz.Subject, _ qname.Repo) (*authz.Index, error) {
+	return idx, nil
+}
+
+func (d rowRights) CheckOn(idx *authz.Index, sub authz.Subject, in []authz.CheckItem) ([]bool, error) {
+	return askedAsDecided(d.DecideOn, idx, sub, in)
+}
+
+// askedAsDecided answers the questions of a fake as its decisions, the way the engine answers them.
+func askedAsDecided(decide func(context.Context, *authz.Index, authz.Subject, authz.Coordinate) authz.Decision, idx *authz.Index,
+	sub authz.Subject, in []authz.CheckItem,
+) ([]bool, error) {
+	out := make([]bool, len(in))
+	for i, it := range in {
+		out[i] = decide(context.Background(), idx, sub, authz.Coordinate{
+			Repository: it.Repository, Package: it.Package, Path: it.Path, Actions: []authz.Action{it.Action},
+		}).Allowed()
+	}
+	return out, nil
+}
+
 func (d rowRights) DecideOn(_ context.Context, _ *authz.Index, _ authz.Subject, c authz.Coordinate) authz.Decision {
 	if len(c.Actions) == 1 && c.Actions[0] == authz.Manage && d.manage {
 		return authz.Decision{Outcome: authz.Allow}
