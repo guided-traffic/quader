@@ -3635,7 +3635,7 @@ token the job revoked; the file is outside the log. The job's log goes to `.out/
   of `ci-ha` found it on the drained node.
 - **A retry storm keeps a rate limit closed**: sixteen goroutines retrying a 429 once a second spend the address budget (600 a minute) faster than it refills. The single-use test
   paces its exchanges at 200 a minute.
-- **`make versions-check` fails on this machine** for a reason that has nothing to do with these changes: Docker Desktop's buildx is v0.28.0, the pin is v0.38.1 (`tools/versions.env`).
+- **`make versions-check` fails on this machine** for a reason that has nothing to do with these changes: Docker Desktop's buildx is v0.28.0, the pin is v0.39.1 (`tools/versions.env`).
   The pins of the client images pass.
 
 ### Evidence
