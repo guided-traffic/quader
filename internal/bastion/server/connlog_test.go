@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"log"
 	"log/slog"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -79,7 +80,8 @@ func TestR_BAS_042_ABrokenTLSHandshakeIsLoggedAtDebugWithoutTheAddress(t *testin
 }
 
 // TestR_BAS_042_ARefusedClientCertificateIsCountedAndItsLineKeepsItsForm: the listener reads net/http's line for its counter and hands it
-// on, so the Bastion still writes it at DEBUG without the address. One handshake on the loopback without a certificate.
+// on, so the Bastion writes it without the address: a handshake without a certificate at DEBUG, one whose certificate it refuses at WARN
+// with the reason, its own (a name) as Go's (another authority). Three handshakes on the loopback; milliseconds.
 func TestR_BAS_042_ARefusedClientCertificateIsCountedAndItsLineKeepsItsForm(t *testing.T) {
 	var out lockedBuffer
 	reg := prometheus.NewRegistry()
@@ -91,7 +93,7 @@ func TestR_BAS_042_ARefusedClientCertificateIsCountedAndItsLineKeepsItsForm(t *t
 	cert, key := ca.Issue(t, tlstest.Options{}).Files(t, dir, "tls")
 	l, err := httpserver.NewListenerTLS("client", config.ServerTLS{
 		Certificates: []config.TLSCertificate{{CertFile: cert, KeyFile: key}}, ClientCAFile: ca.WriteCA(t, dir, "ca.crt"),
-		ClientAuth: config.ClientAuthRequire, ReloadInterval: time.Hour,
+		ClientAuth: config.ClientAuthRequire, ClientDNSNames: []string{"*.partners.example"}, ReloadInterval: time.Hour,
 	}, tlsfiles.WithMetrics(m))
 	if err != nil {
 		t.Fatal(err)
@@ -109,18 +111,43 @@ func TestR_BAS_042_ARefusedClientCertificateIsCountedAndItsLineKeepsItsForm(t *t
 	go func() { _ = srv.Serve() }()
 	defer func() { _ = srv.Close() }()
 
-	c := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: ca.Pool(), ServerName: "localhost", MinVersion: tls.VersionTLS12}}}
-	if resp, err := c.Get("https://" + srv.Addr().String() + "/"); err == nil {
-		_ = resp.Body.Close()
-		t.Fatal("a client without a certificate was admitted")
-	}
-	deadline := time.Now().Add(5 * time.Second)
-	for !strings.Contains(out.String(), "TLS handshake error") && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
-	if got := out.String(); !strings.Contains(got, `"level":"DEBUG"`) ||
-		!strings.Contains(got, `"detail":"http: TLS handshake error from a client: tls: client didn't provide a certificate"`) {
-		t.Errorf("the line: %s", got)
+	for i, h := range []struct {
+		name, level string
+		leaf        *tlstest.Leaf
+		detail      []string
+	}{
+		{"no certificate", "DEBUG", nil, []string{"tls: client didn't provide a certificate"}},
+		{"another authority", "WARN", tlstest.NewCA(t, "other").Issue(t, tlstest.Options{DNSNames: []string{"a.partners.example"}}), []string{"unknown authority"}},
+		{"another name", "WARN", ca.Issue(t, tlstest.Options{DNSNames: []string{"a.other.example"}, Serial: big.NewInt(0xbeef)}), []string{"a.other.example", "serial beef"}},
+	} {
+		conf := &tls.Config{RootCAs: ca.Pool(), ServerName: "localhost", MinVersion: tls.VersionTLS12}
+		if h.leaf != nil {
+			// Handed over whatever authorities the listener names.
+			conf.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) { return &h.leaf.TLS, nil }
+		}
+		c := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{TLSClientConfig: conf, DisableKeepAlives: true}}
+		if resp, err := c.Get("https://" + srv.Addr().String() + "/"); err == nil {
+			_ = resp.Body.Close()
+			t.Fatalf("%s: the client was admitted", h.name)
+		}
+		var all []string
+		for deadline := time.Now().Add(5 * time.Second); len(all) <= i && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+			all = strings.Split(strings.TrimSpace(out.String()), "\n")
+			if all[0] == "" {
+				all = nil
+			}
+		}
+		if len(all) != i+1 {
+			t.Fatalf("%s: %d lines, want one more than before: %q", h.name, len(all), all)
+		}
+		for _, want := range append(h.detail, `"level":"`+h.level+`"`, `"detail":"http: TLS handshake error from a client: `) {
+			if !strings.Contains(all[i], want) {
+				t.Errorf("%s: the line holds no %q: %s", h.name, want, all[i])
+			}
+		}
+		if strings.Contains(all[i], "127.0.0.1") {
+			t.Errorf("%s: the line names the address: %s", h.name, all[i])
+		}
 	}
 	families, err := reg.Gather()
 	if err != nil {
@@ -134,7 +161,7 @@ func TestR_BAS_042_ARefusedClientCertificateIsCountedAndItsLineKeepsItsForm(t *t
 			}
 		}
 	}
-	if counted[tlsfiles.RefusedNone] != 1 || counted[tlsfiles.RefusedUnknownCA] != 0 {
+	if counted[tlsfiles.RefusedNone] != 1 || counted[tlsfiles.RefusedUnknownCA] != 1 || counted[tlsfiles.RefusedName] != 1 {
 		t.Errorf("counted by reason: %v", counted)
 	}
 }

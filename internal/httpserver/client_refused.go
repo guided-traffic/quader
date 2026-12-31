@@ -113,9 +113,9 @@ func refusals() []struct{ begins, reason string } {
 	}
 }
 
-// refusedReason is the reason of net/http's line about a failed handshake, "http: TLS handshake error from <address>: <reason>"; ""
-// when the line is another one or no client certificate was refused.
-func refusedReason(line string) string {
+// RefusedClientCertificate is the reason (tlsfiles.RefusedNone and its neighbours) why the handshake of net/http's line "http: TLS
+// handshake error from <address>: <text>" failed; "" when the line is another one or no client certificate was refused.
+func RefusedClientCertificate(line string) string {
 	rest, ok := strings.CutPrefix(line, "http: TLS handshake error from ")
 	if !ok {
 		return ""
@@ -137,7 +137,7 @@ type refusalCounter struct {
 }
 
 func (c refusalCounter) Write(p []byte) (int, error) {
-	if reason := refusedReason(string(p)); reason != "" {
+	if reason := RefusedClientCertificate(string(p)); reason != "" {
 		c.count(reason)
 	}
 	c.next.Print(string(p))

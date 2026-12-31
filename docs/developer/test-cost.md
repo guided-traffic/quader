@@ -12595,3 +12595,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/bastionmain/catalogue` | `TestR_BAS_105_ANewAddressOfTheMainInstallationRendersTheCatalogueWhole`: five runs of the builder | under 0.1 s | one package with a README of 70 bytes | none measurable |
 
 With 25 formats the same: the builder knows no format here.
+
+## 779. What the line of a refused client certificate adds (SRF-BASTIONCERTLOG-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/server` | two more handshakes in `TestR_BAS_042_ARefusedClientCertificateIsCountedAndItsLineKeepsItsForm` | under 0.1 s | none | none measurable |
+
+With 25 formats the same: a handshake knows no format.

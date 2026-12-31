@@ -8830,7 +8830,7 @@ Status: **Decided by the development agent** on 2026-12-14, building package SW-
 
 Go's server writes `http: TLS handshake error from <address>: <reason>` for every handshake a client breaks off. An internet-facing
 Bastion met 18 in 26 minutes on two replicas (scanners, a load balancer's probes), each a `WARN` with an address no request line names.
-No metric counts them.
+No metric counts them but the refused client certificates (`quader_tls_client_certificates_refused_total`).
 
 | Option | For | Against |
 |---|---|---|
@@ -8838,8 +8838,9 @@ No metric counts them.
 | (b) The same for every listener of every role, in `httpserver` | One rule | The main installation's mTLS listener of the ClamAV definitions logs a refused client certificate only there ([clamav.md](formats/clamav.md)) |
 | (c) A counter instead of the line | Visible at any level | A metric nobody asked for; the line stays at `DEBUG` for a diagnosis |
 
-**Choice:** (a). **Applied in the spec:** [bastion.md](bastion.md) R-BAS-042. Code: `connLines` of
-[connlog.go](../../internal/bastion/server/connlog.go), `httpserver.ServerConfig.ErrorLog`.
+**Choice:** (a). A client certificate that was presented and refused is no noise, and which one it was stands in the line alone: it stays `WARN`
+(SRF-BASTIONCERTLOG-1). A handshake without a certificate is `DEBUG`. **Applied in the spec:** [bastion.md](bastion.md) R-BAS-042. Code: `connLines` of
+[connlog.go](../../internal/bastion/server/connlog.go), `httpserver.RefusedClientCertificate`, `httpserver.ServerConfig.ErrorLog`.
 
 ### Q-OPS-494 · A bundle drops every profiling label at the writer
 

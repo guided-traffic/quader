@@ -306,12 +306,12 @@ func TestR_ARCH_035_OnlyARefusedClientCertificateIsCounted(t *testing.T) {
 		"http: panic serving 203.0.113.7:51234: client certificate refused, revoked: \n":             "",
 		"http: Accept error: accept tcp: too many open files; retrying in 5ms\n":                     "",
 	} {
-		if got := refusedReason(line); got != want {
+		if got := RefusedClientCertificate(line); got != want {
 			t.Errorf("%q counts as %q, want %q", line, got, want)
 		}
 	}
 	long := (&ClientCertificateRefusal{Reason: tlsfiles.RefusedName, err: errors.New(strings.Repeat("ü", 200))}).Error()
-	if refusedReason(from+"203.0.113.7:1: "+long) != tlsfiles.RefusedName || len(cutText(strings.Repeat("ü", 200))) > maxCertificateText+len("…[truncated]") {
+	if RefusedClientCertificate(from+"203.0.113.7:1: "+long) != tlsfiles.RefusedName || len(cutText(strings.Repeat("ü", 200))) > maxCertificateText+len("…[truncated]") {
 		t.Error("a long text is not cut or not counted")
 	}
 }
