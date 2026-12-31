@@ -260,6 +260,9 @@ ri.SetToken(tokenID, "bearer")                    // the ID, never the token
 ri.SetField("npm-command", value)                 // a field of the protocol: at most 8 per request, 128 bytes each, scrubbed like the path
 ```
 
+The reason of a `401` or `403` comes from the error itself: `Decision.Err` puts it on the error, `errs.ProblemFor` reports it
+(`errs.WithRefusalObserver`). A handler sets nothing.
+
 `SetField` is how a package format adds the access-log fields of its protocol (npm: `npm-command`, `npm-session`, R-NPM-005); a name set twice keeps its first value, and a field
 that was never set is `null`.
 

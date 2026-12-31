@@ -188,6 +188,12 @@ func (c Chain) expectStage(next http.Handler) http.Handler {
 	})
 }
 
+// recordRefusal gives the request record why a 401 or 403 was refused (R-OPS-010). The record's stage lies further in than the stage that
+// installs this, so the record is looked up in the context of the request that is answered.
+func recordRefusal(ctx context.Context, status int, reason string) {
+	observability.RequestInfoFrom(ctx).SetRefusal(status, reason)
+}
+
 // recoverStage is step 1. It also puts the logger in the context, labels the
 // request with its pattern for the outer stages, and applies Connection: close.
 func (c Chain) recoverStage(next http.Handler) http.Handler {
@@ -208,6 +214,7 @@ func (c Chain) recoverStage(next http.Handler) http.Handler {
 		if c.RequestContext != nil {
 			ctx = c.RequestContext(ctx)
 		}
+		ctx = errs.WithRefusalObserver(ctx, recordRefusal)
 		r = r.WithContext(ctx)
 		// Label the request before any stage copies it: stages 2 and 3 read r.Pattern
 		// (the route label), and the mux only sets it on the copy it receives.

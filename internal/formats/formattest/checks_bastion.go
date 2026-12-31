@@ -307,6 +307,29 @@ func (r *run) forwardError() {
 	case strings.Contains(all.String(), errs.ProblemTypePrefix):
 		r.failf("WriteError gives the answer to a forward of a Bastion the problem type %s…, a path of the management API: render the error through errs.ProblemFor, which gives it about:blank (R-BAS-099)", errs.ProblemTypePrefix)
 	}
+	r.refusalReason()
+}
+
+// refusalReason is the duty of WriteError towards the request record (R-OPS-010): the reason of a 401 and of a 403 reaches the request's
+// observer (errs.WithRefusalObserver) and no answer. A format that answers a refusal with another status (the ClamAV definitions' 404 for a
+// 403, R-CLAMAV-005) owes the record nothing for it.
+func (r *run) refusalReason() {
+	const reason = "deny.kit"
+	for _, err := range []*errs.Error{
+		errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "This endpoint requires an authenticated caller.", errs.WithChallenge("Bearer"), errs.WithReason(reason)),
+		errs.E(errs.Forbidden, errs.CodeForbidden, "The action read is not permitted.", errs.WithReason(reason)),
+	} {
+		var got []string
+		ctx := errs.WithRefusalObserver(context.Background(), func(_ context.Context, _ int, why string) { got = append(got, why) })
+		rec := httptest.NewRecorder()
+		r.f.WriteError(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, DefaultBaseURL+"/", nil), err)
+		if (rec.Code == http.StatusUnauthorized || rec.Code == http.StatusForbidden) && !slices.Contains(got, reason) {
+			r.failf("WriteError answers %d and its reason does not reach the request record (%q, want %q): render the error it is given through errs.ProblemFor (R-OPS-010)", rec.Code, got, reason)
+		}
+		if strings.Contains(fmt.Sprint(rec.Header())+rec.Body.String(), reason) {
+			r.failf("WriteError tells the client the reason of a %d, which is for the request record alone (R-OPS-010)", rec.Code)
+		}
+	}
 }
 
 // failureLines is the duty of WriteError towards the log (R-ARCH-023): one line with the cause for a failure, an error, and debug where the

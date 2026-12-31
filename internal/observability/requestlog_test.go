@@ -281,6 +281,19 @@ func TestRequestLogBounds(t *testing.T) {
 		}
 	})
 
+	t.Run("R-OPS-010 deny_reason holds at most 64 bytes of a reason", func(t *testing.T) {
+		var buf bytes.Buffer
+		lg := NewLogging(testLogCfg(), &buf)
+		h := RequestLog(lg.Logger(), NewMetrics("web"))(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			RequestInfoFrom(r.Context()).SetRefusal(http.StatusForbidden, strings.Repeat("r", 200))
+			w.WriteHeader(http.StatusForbidden)
+		}))
+		serve(t, h, httptest.NewRequest(http.MethodGet, "/x", nil))
+		if got, want := decode(t, lines(&buf)[0])["deny_reason"], strings.Repeat("r", 64)+TruncatedMarker; got != want {
+			t.Errorf("deny_reason: %v, want %s", got, want)
+		}
+	})
+
 	t.Run("R-OPS-010 a secret near the end of a long field is scrubbed before the cut", func(t *testing.T) {
 		got := clipField(strings.Repeat("a", 500)+" https://bob:hunter2hunter2@up.example/", MaxUserAgent, defaultScrubber)
 		if strings.Contains(got, "hunter2") || strings.Contains(got, "bob:hunt") {

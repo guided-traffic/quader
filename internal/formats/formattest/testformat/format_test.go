@@ -238,6 +238,7 @@ func TestR_BAS_058_KitCheck19(t *testing.T) {
 		{"a format whose WriteError caps the wait it does not declare (R-BAS-091)", testformat.CapsRetryAfterUndeclared, `wait Retry-After "30" and catalog.Facts.Bastion says 86400`, nil},
 		{"a format that declares a cap its WriteError does not apply (R-BAS-091)", testformat.DeclaresRetryAfterCap, `wait Retry-After "86400" and catalog.Facts.Bastion says 30`, nil},
 		{"a format whose WriteError renders without the request (R-BAS-099)", testformat.IgnoresTheForward, "names the member repository of a remote's failure in the answer to a forward of a Bastion", nil},
+		{"a format whose refusals do not reach the request record (R-OPS-010)", testformat.HidesTheRefusal, "WriteError answers 403 and its reason does not reach the request record", nil},
 		{"a format that declares another error shape than WriteError renders (R-BAS-095), which check 7 reads a placeholder's 404 in, check 17 a gate's refusal of a download and check 27 a refused write", testformat.DeclaresAnotherErrorShape, "which is not the declared error shape npm", []formattest.Check{formattest.CheckHeaders, formattest.CheckMalware, formattest.CheckWriteRefusals}},
 		{"a refusal of a download's checks with a header the format does not declare", testformat.UndeclaredRefusalHeader, "with the header " + testformat.UndeclaredHeader + ", which a Bastion does not pass on", nil},
 		{"a declared read route with a body no route serves (R-BAS-095)", testformat.StaleReadWithBody, `lists POST "/-/search", which matches the example of no route`, nil},

@@ -60,6 +60,35 @@ func BastionForward(ctx context.Context) bool {
 	return readerOf(ctx) == readerForward
 }
 
+// RefusalObserver learns of a 401 or 403 that is rendered for a request: the request's context, the status and why, the error's reason
+// ([WithReason]) or else the problem's code.
+type RefusalObserver func(ctx context.Context, status int, reason string)
+
+type refusalObserverKey struct{}
+
+// WithRefusalObserver puts the observer of the refusals of a request into its context: [ProblemFor] calls it for every problem of the
+// status 401 or 403 it renders, also for one that is no answer of its own, such as an entry of a batch. The chain installs it for the
+// request record (R-OPS-010).
+func WithRefusalObserver(ctx context.Context, o RefusalObserver) context.Context {
+	return context.WithValue(ctx, refusalObserverKey{}, o)
+}
+
+// observeRefusal tells the observer of ctx, if it has one, of e rendered with status.
+func observeRefusal(ctx context.Context, status int, e *Error) {
+	if ctx == nil || status != http.StatusUnauthorized && status != http.StatusForbidden {
+		return
+	}
+	o, _ := ctx.Value(refusalObserverKey{}).(RefusalObserver)
+	if o == nil {
+		return
+	}
+	reason := e.reason
+	if reason == "" {
+		reason = e.Code
+	}
+	o(ctx, status, reason)
+}
+
 func readerOf(ctx context.Context) reader {
 	if ctx == nil {
 		return 0
@@ -217,7 +246,7 @@ func ProblemOf(err error, requestID, instance string) (Problem, *Error) {
 
 // ProblemFor is [ProblemOf] for the answer to r: the instance is the request's path, and the reader the request's context names
 // applies ([WithBastionAnswer], [WithBastionForward]). Every writer of an error answer to a request renders through it, a format's
-// own error shape included (kit check 19).
+// own error shape included (kit check 19). It tells the request's observer why a 401 or 403 was refused ([WithRefusalObserver]).
 func ProblemFor(r *http.Request, err error, requestID string) (Problem, *Error) {
 	instance := ""
 	var ctx context.Context
@@ -228,6 +257,7 @@ func ProblemFor(r *http.Request, err error, requestID string) (Problem, *Error) 
 		}
 	}
 	p, e := ProblemOf(err, requestID, instance)
+	observeRefusal(ctx, p.Status, e)
 	switch readerOf(ctx) {
 	case readerForward:
 		p.RequestID = ""

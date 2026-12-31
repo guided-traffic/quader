@@ -220,6 +220,9 @@ const (
 	// LogsEveryFailure logs a failure at error whoever still waits for the answer, instead of at the level of errs.FailureLevel: the end of
 	// a request whose client left reads as an error, check 19 (architecture.md R-ARCH-023).
 	LogsEveryFailure Defect = "logs-every-failure"
+	// HidesTheRefusal renders a refusal so that the observer of its request does not learn why, and the request record names no reason
+	// (operations-and-observability.md R-OPS-010): check 19.
+	HidesTheRefusal Defect = "hides-the-refusal"
 	// UndeclaredReadWithBody answers a search by POST, a read route that takes a body, without declaring it in
 	// catalog.Facts.Bastion.ReadWithBody, so a Bastion would refuse it as a write: check 19 (bastion.md R-BAS-095).
 	UndeclaredReadWithBody Defect = "undeclared-read-with-body"
@@ -535,7 +538,9 @@ func (f Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	if f.has(string(DropsChallenge)) {
 		if e, ok := errs.As(err); ok && e.Kind == errs.Unauthenticated {
-			http.Error(w, e.Detail, http.StatusUnauthorized)
+			c := *e
+			c.Challenge = ""
+			f.Base.WriteError(w, r, &c)
 			return
 		}
 	}
@@ -547,6 +552,11 @@ func (f Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	if f.has(string(UndeclaredRefusalHeader)) {
 		if e, ok := errs.As(err); ok && e.Kind == errs.Forbidden {
 			w.Header().Set(UndeclaredHeader, "refused")
+		}
+	}
+	if f.has(string(HidesTheRefusal)) {
+		if e, ok := errs.As(err); ok && e.Kind == errs.Forbidden {
+			r = r.WithContext(errs.WithRefusalObserver(r.Context(), nil))
 		}
 	}
 	if f.has(string(IgnoresTheForward)) {

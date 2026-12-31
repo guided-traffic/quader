@@ -23304,10 +23304,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-162 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+163 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 162 questions</summary>
+<summary>Q-OPS: 163 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23473,6 +23473,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-2260](spec/operations-and-observability.md#q-ops-2260--quader-reads-the-newest-released-version-from-its-public-chart-repository-once-a-day) | Quader reads the newest released version from its public chart repository once a day | Decided by the owner on 2026-12-25 | (a). | — |
 | [Q-OPS-5530](spec/operations-and-observability.md#q-ops-5530--a-journal-entry-is-stored-as-its-producer-wrote-it) | A journal entry is stored as its producer wrote it | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-OPS-9800](spec/operations-and-observability.md#q-ops-9800--the-upstream-log-has-no-switch-of-its-own-the-level-of-the-component-governs-it) | The upstream log has no switch of its own, the level of the component governs it | Decided by the development agent on 2026-12-26 | (a) Remove the key and say what governs the log | — |
+| [Q-OPS-20110](spec/operations-and-observability.md#q-ops-20110--the-reason-of-a-401-or-403-comes-from-the-error-and-one-function-reports-it) | The reason of a 401 or 403 comes from the error, and one function reports it | Decided by the development agent on 2026-12-31 | (a) The error carries the reason, and the one function every error answer renders through reports it to the record | — |
 
 </details>
 

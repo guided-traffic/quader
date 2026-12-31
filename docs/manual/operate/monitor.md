@@ -45,8 +45,8 @@ defaults. It has no sign-in; the chart's NetworkPolicy admits it only from the n
 
 ## Metrics
 
-The families are named `quader_*`, beside the Go runtime's. With the Prometheus operator the chart renders a ServiceMonitor
-that scrapes every pod of the ops Service and copies `role` and `pool` onto every series.
+The families are named `quader_*`. With the Prometheus operator the chart renders a ServiceMonitor that scrapes every pod and copies
+`role` and `pool` onto every series.
 
 ```yaml
 metrics:
@@ -80,7 +80,7 @@ Quader writes one JSON object per line to standard output (readable: `log.format
 | `log` | Content |
 |---|---|
 | `app` | start-up, warnings, errors; `component` names the part |
-| `request` | each request (`log.request.enabled`): endpoint, host, method, path, status (`499`: the client ended the request before Quader answered), duration, bytes, principal, token, repository, client address, `trace_id` |
+| `request` | each request (`log.request.enabled`): endpoint, host, method, path, status (`499`: the client ended the request before Quader answered), duration, bytes, principal, token, repository, client address, `trace_id`, and for a refusal why (`deny_reason`, `limiter`) |
 | `upstream` | each request Quader sends |
 | `audit` | a copy of every audit event |
 

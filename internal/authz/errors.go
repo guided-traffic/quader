@@ -2,6 +2,7 @@ package authz
 
 import (
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -103,7 +104,19 @@ func Unauthenticated() *errs.Error {
 //	                     no_deploy_target with Allow for a write the gate let
 //	                     through to a virtual repository without a deploy target
 //	                     (NoDeployTarget, R-REPO-021)
+//
+// A 401 and a 403 carry the decision's reason for the request record (errs.WithReason, R-OPS-010); the answer does not hold it. No
+// other error has one, so a hidden resource's 404 is that of a missing one here too.
 func (d Decision) Err() error {
+	err := d.refusal()
+	if e, ok := errs.As(err); ok && (e.Status() == http.StatusUnauthorized || e.Status() == http.StatusForbidden) {
+		errs.WithReason(d.Reason)(e)
+	}
+	return err
+}
+
+// refusal is Err without the reason: an error of its own for every call.
+func (d Decision) refusal() error {
 	switch d.Outcome {
 	case Allow:
 		return nil

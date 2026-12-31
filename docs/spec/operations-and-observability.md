@@ -2125,7 +2125,7 @@ was committed before the client left stays, with its audit event.
 | `client_cert_issuer` | The issuer of that certificate as an RFC 4514 string of at most 255 bytes; `null` for every other request |
 | `project`, `repo`, `format` | Project key, repository as its qualified name `<projectKey>/<repoKey>`, and format, if the request addressed one; filled for every request on a protocol path ([usage-and-limits.md](usage-and-limits.md) R-LIM-030) |
 | `cache` | `hit`, `miss`, `stale`, `negative_hit` or `null` (remote and virtual reads) |
-| `deny_reason` | Short code for `401`/`403` responses (`no_credentials`, `invalid_token`, `not_permitted`, …), else `null` |
+| `deny_reason` | For a `401` or `403`: why, as a short code. The reason of the permission decision (`deny.no-grant`, `deny.scope`, `deny.unauthenticated`, …, [errors.go](../../internal/authz/errors.go)), else the code of the answer's problem (`invalid_token`, `credentials_required`, `session_required`, …), else `unauthenticated` or `forbidden`. A Bastion's own refusal has the reason of [bastion.md](bastion.md) R-BAS-042, for other statuses too. Else `null` ([Q-OPS-20110](#q-ops-20110--the-reason-of-a-401-or-403-comes-from-the-error-and-one-function-reports-it)) |
 | `limiter` | For a `429`: the name of the rate limiter that refused the request ([architecture.md](architecture.md) R-ARCH-034); else `null` |
 | `limit_mode` | For a `429`: `cluster` (the cluster-wide counter in Valkey), `fallback` (the per-replica share while Valkey is unavailable), `replica` (a limit that protects this replica) or `bastion` (a limit of a Bastion, [bastion.md](bastion.md) R-BAS-035 to R-BAS-037 and R-BAS-096); else `null` |
 | `limits_subject` | The subject a request on a protocol path is charged to ([usage-and-limits.md](usage-and-limits.md) R-LIM-001): `user:<id>`, `technical_token:<id>`, `ci:<issuer>:<project ID>`, `certificate:<subject>`, `anonymous:<prefix>`, `system`; else `null` |
@@ -2145,10 +2145,10 @@ Requests on the operations listener are logged only with `log.request.ops_listen
 and response bodies and headers other than `User-Agent` are never logged (R-OPS-013).
 
 Length limits of the request-log fields and of the matching span attributes: `user_agent` at most 512 bytes,
-`path` (with its query string) at most 2 KiB, `host` at most 255 bytes. A longer value is cut at a UTF-8
+`path` (with its query string) at most 2 KiB, `host` at most 255 bytes, `deny_reason` at most 64 bytes. A longer value is cut at a UTF-8
 boundary and ends with the marker `…[truncated]`. The redaction of [R-OPS-013](#r-ops-013--secret-redaction) runs
 before the cut, so a secret is never cut into a fragment that no pattern recognises. A field that the code
-writes with no limit is outside this rule; the rule covers the three fields above and their spans.
+writes with no limit is outside this rule; the rule covers the four fields above and their spans.
 
 ```yaml
 log:
@@ -9126,6 +9126,34 @@ Context: the configuration had `log.upstream.enabled`, and no code read it: `fal
 | (c) Keep it, documented as without effect | No change of code | A switch that does nothing is the fault itself |
 
 **Choice:** (a). **Rationale:** a switch does what its name says, or it does not exist. **Applied in the spec:** R-OPS-011.
+
+### Q-OPS-20110 · The reason of a 401 or 403 comes from the error, and one function reports it
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-DENYREASON-1) — selected from the options below; it stands until
+the owner objects. Built: `errs.WithReason` ([errs.go](../../internal/errs/errs.go)), `errs.WithRefusalObserver` and `ProblemFor`
+([problem.go](../../internal/errs/problem.go)), `Decision.Err` ([errors.go](../../internal/authz/errors.go)), `recordRefusal`
+([chain.go](../../internal/httpserver/chain.go)), `denyReasonOf` ([requestinfo.go](../../internal/observability/requestinfo.go)). Tests:
+`TestR_OPS_010_ARefusalSaysWhyInTheRequestLog`, `TestR_OPS_010_ADecisionsRefusalCarriesItsReasonForTheRecordAlone`,
+`TestR_BAS_042_TheRequestLogSaysWhyA401Or403WasRefused`, kit check 19 for every format (unit, milliseconds).
+
+Context: R-OPS-010. The permission decision knows why it refuses, the client is told less (R-AUTHZ-016), and the operator reads the record.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The error carries the reason, and the one function every error answer renders through reports it to the record (chosen) | No handler does anything; a new format or endpoint is in it from the start, and the kit holds a format to it | A field on the error that no answer may hold, which the tests of the decision and of the kit check |
+| (b) Every handler sets the reason | No field on the error | One forgotten call is a record without a reason |
+| (c) The record derives it from the status and the problem's code | Nothing to carry | `forbidden` says nothing the status does not |
+
+**Choice:** (a).
+
+- The record takes, in this order: the reason a Bastion's engine set; the reported one, when the answer has the status it was rendered
+  for, so an entry of a batch leaves none on the batch's `200`; for any other `401` or `403` the word of the status, which is also the
+  record of a refusal a Bastion passes on.
+- A resource that answers `404` because the caller may not read it has no reason: its error and its record are those of a missing one
+  (R-AUTHZ-016). The same holds for the ClamAV definitions, whose `403` is a `404` (R-CLAMAV-005).
+- Every value is a constant of the code. No text, name or part of a credential reaches the field.
+
+**Applied in the spec:** R-OPS-010, [bastion.md](bastion.md) R-BAS-042 and R-BAS-058.
 
 ### Q-API-627 · A picture has events of its own for each kind of owner
 

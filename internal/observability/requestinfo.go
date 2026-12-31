@@ -1,7 +1,9 @@
 package observability
 
 import (
+	"cmp"
 	"context"
+	"net/http"
 	"sync"
 )
 
@@ -27,10 +29,12 @@ type requestFacts struct {
 	format        string
 	cache         string
 	denyReason    string
-	limiter       string
-	limitMode     string
-	remoteAddr    string
-	host          string
+	// refused401 and refused403 are the reasons of the last 401 and 403 rendered for the request (SetRefusal).
+	refused401, refused403 string
+	limiter                string
+	limitMode              string
+	remoteAddr             string
+	host                   string
 	// certSerial and certIssuer are the serial and the issuer of a certificate subject's client certificate (R-OPS-010,
 	// formats/clamav.md R-CLAMAV-010); empty for every other request.
 	certSerial, certIssuer string
@@ -127,8 +131,38 @@ func (ri *RequestInfo) AddressedRepo(repo string) {
 // SetCache records the cache outcome: hit, miss, stale or negative_hit.
 func (ri *RequestInfo) SetCache(c string) { ri.set(func(v *requestFacts) { v.cache = c }) }
 
-// SetDenyReason records the short code of a 401 or 403 response.
+// SetDenyReason records why the request was refused, whatever its status: the Bastion's engine names its own refusals so. At the main
+// installation no handler calls it (SetRefusal).
 func (ri *RequestInfo) SetDenyReason(r string) { ri.set(func(v *requestFacts) { v.denyReason = r }) }
+
+// SetRefusal records why a 401 or 403 that was rendered for the request was refused. It is the record's deny_reason only when the answer
+// has that status (denyReasonOf): an entry of a batch is rendered too. The chain calls it (errs.WithRefusalObserver).
+func (ri *RequestInfo) SetRefusal(status int, reason string) {
+	ri.set(func(v *requestFacts) {
+		switch status {
+		case http.StatusUnauthorized:
+			v.refused401 = reason
+		case http.StatusForbidden:
+			v.refused403 = reason
+		}
+	})
+}
+
+// denyReasonOf is the record's deny_reason of an answer with status (R-OPS-010): the reason that was set, else why the 401 or 403
+// rendered with this status was refused, else one word for a 401 or 403 nobody gave a reason (one written by hand, a Bastion's passed-on
+// refusal), else "". The words are the codes of a plain refusal, errs.CodeUnauthenticated and errs.CodeForbidden.
+func (v requestFacts) denyReasonOf(status int) string {
+	if v.denyReason != "" {
+		return v.denyReason
+	}
+	switch status {
+	case http.StatusUnauthorized:
+		return cmp.Or(v.refused401, "unauthenticated")
+	case http.StatusForbidden:
+		return cmp.Or(v.refused403, "forbidden")
+	}
+	return ""
+}
 
 // SetLimit records the limiter and mode of a 429 response.
 func (ri *RequestInfo) SetLimit(limiter, mode string) {

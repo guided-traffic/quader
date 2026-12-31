@@ -11759,3 +11759,17 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Unit, `internal/httpserver` | `TestR_BAS_042_AResolverWithoutAnEndpointNamesTheHostOfTheRequest`: a table over the header families | below 0.01 s | bytes | none measurable |
 
 No integration and no end-to-end case. With 25 formats the same.
+
+## 701. What the reason of a refusal in the request record adds (SRF-DENYREASON-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/httpserver` | `TestR_OPS_010_ARefusalSaysWhyInTheRequestLog`: a table over the answers | below 0.01 s | bytes | none measurable |
+| Unit, `internal/observability` | `TestRequestLogBounds`: one case more | below 0.01 s | bytes | none measurable |
+| Unit, `internal/authz` | `TestR_OPS_010_ADecisionsRefusalCarriesItsReasonForTheRecordAlone`: every outcome of a decision | below 0.01 s | bytes | none measurable |
+| Unit, `internal/bastion/engine` | `TestR_BAS_042_TheRequestLogSaysWhyA401Or403WasRefused`: three requests | 0.01 s | bytes | none measurable |
+| Kit check 19, every format | two calls of `WriteError`; one defect of `testformat` | microseconds a format; the defect as its neighbours | bytes | none measurable |
+
+No integration and no end-to-end case. A further format adds the two calls.

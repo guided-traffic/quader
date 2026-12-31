@@ -27,6 +27,8 @@ const (
 	// MaxExtraField bounds a field a protocol adds with RequestInfo.SetField.
 	MaxExtraField = 128
 	maxMethod     = 32
+	// maxReason bounds deny_reason, whose values are constants of the code (errs.WithReason).
+	maxReason = 64
 	// TruncatedMarker ends a field that was cut.
 	TruncatedMarker = "…[truncated]"
 )
@@ -244,7 +246,7 @@ func (o requestOptions) record(
 		nullable("repo", facts.repo),
 		nullable("format", facts.format),
 		nullable("cache", facts.cache),
-		nullable("deny_reason", facts.denyReason),
+		nullable("deny_reason", clipField(facts.denyReasonOf(status), maxReason, nil)),
 		nullable("limiter", facts.limiter),
 		nullable("limit_mode", facts.limitMode),
 		nullable("delivery", facts.delivery),

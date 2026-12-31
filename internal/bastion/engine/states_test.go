@@ -350,6 +350,57 @@ func TestR_BAS_042_TheRequestLogCarriesTheFieldsOfTheBastionAndNoToken(t *testin
 	}
 }
 
+// observedRefusals gives the requests of h the observer of refusals the client listener's chain installs (httpserver.Chain).
+func observedRefusals(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.ServeHTTP(w, r.WithContext(errs.WithRefusalObserver(r.Context(), func(ctx context.Context, status int, reason string) {
+			observability.RequestInfoFrom(ctx).SetRefusal(status, reason)
+		})))
+	})
+}
+
+// TestR_BAS_042_TheRequestLogSaysWhyA401Or403WasRefused: a refusal the engine names no reason of its own for has its problem's code
+// (the version check without a credential, a kept refusal of the repository); one of the main installation that is passed on has the word
+// of its status and names the main installation's request.
+func TestR_BAS_042_TheRequestLogSaysWhyA401Or403WasRefused(t *testing.T) {
+	s := newSiteHarness(t, options{})
+	s.e.answers.put(context.Background(), answers.Shape, shapeKey(credentialKey(s.none), "web/npm-all"),
+		&answerVal{Answer: answerBase(answers.Shape, s.clock.now(), tokenSubject("none", nil), "web/npm-all"), Read: iface.ReadNone, Status: 401})
+	s.main.doFn = func(mainclient.Forward) (*mainclient.Response, error) {
+		return resp(http.StatusForbidden, marking(iface.ClassPass, "", "web/npm-all", tokenSubject("full", nil)),
+			http.Header{"X-Request-Id": {"main-trace-1"}}, `{"error":"refused"}`), nil
+	}
+	var buf bytes.Buffer
+	h := observability.RequestLog(slog.New(slog.NewJSONHandler(&buf, nil)), observability.NewMetrics("bastion"))(observedRefusals(s.e))
+	for _, c := range []struct {
+		name, path, auth string
+		status           int
+		reason           string
+		mainRequest      any
+	}{
+		{"the version check without a credential", "/v2/", "", 401, "credentials_required", nil},
+		{"a kept refusal", tgz, bearer(s.none), 401, "credentials_required", nil},
+		{"a refusal of the main installation", tgz, bearer(s.full), 403, "forbidden", "main-trace-1"},
+	} {
+		buf.Reset()
+		r := httptest.NewRequest(http.MethodGet, "https://packages.example.com"+c.path, nil)
+		r.RemoteAddr = "203.0.113.7:4711"
+		if c.auth != "" {
+			r.Header.Set("Authorization", c.auth)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		var rec map[string]any
+		if err := json.Unmarshal(buf.Bytes(), &rec); err != nil {
+			t.Fatalf("%s: %v: %s", c.name, err, buf.String())
+		}
+		if w.Code != c.status || rec["deny_reason"] != c.reason || rec["main_request_id"] != c.mainRequest {
+			t.Errorf("%s: %d, deny_reason %v, main_request_id %v; want %d, %s, %v", c.name, w.Code, rec["deny_reason"], rec["main_request_id"],
+				c.status, c.reason, c.mainRequest)
+		}
+	}
+}
+
 func TestR_BAS_042_TheRequestLogNamesTheMainInstallationsRequestIDOfAForward(t *testing.T) {
 	s := newSiteHarness(t, options{})
 	s.site.artifacts[tgz] = payload(100)

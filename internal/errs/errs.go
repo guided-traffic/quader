@@ -172,6 +172,9 @@ type Error struct {
 	installationOnly map[string]bool
 	// shown says that the detail of an Internal error is written for its caller ([WithShownDetail]).
 	shown bool
+	// reason is why a 401 or 403 was refused, as a short code of the code's own ([WithReason]). It is for the request record alone:
+	// ProblemFor hands it to the request's observer ([WithRefusalObserver]) and no answer holds it.
+	reason string
 	// status, when set, replaces the status of the kind. It exists for the one
 	// case the kind cannot express: a 400 that lists the offending member of an
 	// unparsable body (R-API-003).
@@ -340,6 +343,11 @@ func AwaitsScan(err error) bool {
 // WithHeldBack marks the refusal of a stored item that a check of its repository's format has to pass first and that this road cannot
 // have made: the walk of a virtual read goes on past the member ([IsHeldBack]). What a client reads is unchanged.
 func WithHeldBack() Option { return func(e *Error) { e.heldBack = true } }
+
+// WithReason names why a 401 or 403 was refused, for the request record (operations-and-observability.md R-OPS-010): a constant of the
+// code such as a deny.* code of a permission decision, never a text, a name or a part of a credential. No answer holds it. A refusal
+// that answers as if the resource were missing carries none.
+func WithReason(reason string) Option { return func(e *Error) { e.reason = reason } }
 
 // BoundOf finds the first bound mark in the cause chain of err (every *Error and every wrapper, a joined error's branches included);
 // ok is false when no error in it carries one.

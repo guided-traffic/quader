@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -395,6 +398,52 @@ func TestR_AUTHZ_016_DecisionErr(t *testing.T) {
 			t.Fatalf("%q", got)
 		}
 	})
+}
+
+// TestR_OPS_010_ADecisionsRefusalCarriesItsReasonForTheRecordAlone: over every refusal of a decision, a 401 and a 403 tell the request's
+// observer the decision's reason, every other status tells it nothing, and the answer is byte for byte the one without the reason.
+func TestR_OPS_010_ADecisionsRefusalCarriesItsReasonForTheRecordAlone(t *testing.T) {
+	const reason = "deny.test"
+	for _, d := range []Decision{
+		{Outcome: DenyUnauthenticated},
+		{Outcome: DenyVisible, Missing: Deploy, Target: "files-internal/a.zip"},
+		{Outcome: DenyVisible, narrowed: &Narrowing{External: true}},
+		{Outcome: DenyVisible, noTarget: true},
+		{Outcome: DenyHidden},
+		{Outcome: DenyStale},
+		{Outcome: DenyEpochUnknown},
+		{Outcome: 99},
+	} {
+		answer := func(reason string) (int, string, string) {
+			d.Reason = reason
+			var seen string
+			r := httptest.NewRequest(http.MethodGet, "/x", nil)
+			r = r.WithContext(errs.WithRefusalObserver(r.Context(), func(_ context.Context, _ int, why string) { seen = why }))
+			w := httptest.NewRecorder()
+			errs.Write(w, r, d.Err(), "", nil)
+			return w.Code, fmt.Sprint(w.Header()) + w.Body.String(), seen
+		}
+		_, plain, _ := answer("")
+		status, body, seen := answer(reason)
+		want := ""
+		if status == http.StatusUnauthorized || status == http.StatusForbidden {
+			want = reason
+		}
+		if seen != want {
+			t.Errorf("outcome %v: %d told the record %q, want %q", d.Outcome, status, seen, want)
+		}
+		if body != plain {
+			t.Errorf("outcome %v: the reason changes the answer:\n%s\n%s", d.Outcome, body, plain)
+		}
+	}
+	for _, reason := range []string{ReasonEndpointReadOnly, ReasonPopulate, ReasonOwnership} {
+		var seen string
+		r := httptest.NewRequest(http.MethodGet, "/x", nil)
+		r = r.WithContext(errs.WithRefusalObserver(r.Context(), func(_ context.Context, _ int, why string) { seen = why }))
+		if p, _ := errs.ProblemFor(r, Decision{Outcome: DenyVisible, Reason: reason}.Err(), ""); p.Status != http.StatusForbidden || seen != reason {
+			t.Errorf("%s: %d told the record %q", reason, p.Status, seen)
+		}
+	}
 }
 
 // recorder collects the audit events of a test.
