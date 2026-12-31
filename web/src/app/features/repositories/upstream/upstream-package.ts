@@ -21,13 +21,14 @@ import { Switch } from '../../../shared/ui/switch';
 import { TimeAgo } from '../../../shared/ui/time-ago';
 import { CommitTagsSection, commitTagsHeading } from '../../../views/packages/commit-tags-section';
 import { DistTags, tagsByVersion } from '../../../views/packages/dist-tags';
+import { MODEL_FORMAT } from '../../../views/packages/model-commit';
 import { Busy } from '../../../shared/ui/busy';
 import { Tooltip } from '../../../shared/ui/tooltip';
 import { formatWords, modelFacts, sizeCell } from './version-facts';
 import { versionCommands } from '../../packages/package-links';
 import { downloadStateText, failureSentence } from '../downloads/download-words';
 import { FailedIndex, FailedIndexes, failedIndexesOf, firstReadLevel } from './failed-indexes';
-import { UpstreamActions } from './upstream-actions';
+import { UpstreamActions, VersionSubject } from './upstream-actions';
 import { UpstreamDocs } from './upstream-docs';
 import { LIVE_FAST_MS, LIVE_IDLE_MS, live } from '../../../core/live-refresh';
 import {
@@ -42,7 +43,8 @@ import {
 } from './upstream-words';
 import { Loading } from '../../../shared/ui/loading';
 import { NgTemplateOutlet } from '@angular/common';
-import { HashDetails } from '../../../shared/ui/hash-details';
+import { HashDetails, checksumsOf } from '../../../shared/ui/hash-details';
+import { VersionWords, versionWords } from '../../../shared/upstream-downloads/download-subject';
 import { commitTagName, commitTagsOf, imageHashes } from '../../../shared/commit-tag';
 import { TechnicalDetails } from '../../../shared/technical-details';
 import { ValueTextView } from '../../../shared/value-list';
@@ -167,6 +169,9 @@ export class UpstreamPackageView {
   protected readonly commitTag = commitTagName();
   /** A commit tag's hash, and its digest where the upstream tells it, one array per row (imageHashes). */
   protected readonly commitFacts = (v: UpstreamVersion) => imageHashes(v, v.digest);
+  protected readonly checksumsOf = checksumsOf;
+  /** Whether the versions are a model's commits. */
+  protected readonly ofCommits = computed(() => this.actions.format() === MODEL_FORMAT);
   protected readonly commitTagsLabel = computed(() => commitTagsOf(this.name()));
   protected readonly next = signal<string | null>(null);
   protected readonly loading = signal(false);
@@ -664,7 +669,7 @@ export class UpstreamPackageView {
   }
 
   protected runCache(act: CacheAct, v: UpstreamVersion): void {
-    const s = { name: this.name(), version: v.version };
+    const s = this.subjectOf(v);
     if (act === 'discard') void this.actions.discard(s);
     else void this.actions.downloadVersion(s, act === 'download');
   }
@@ -675,7 +680,7 @@ export class UpstreamPackageView {
   }
 
   protected request(v: UpstreamVersion): void {
-    void this.actions.ask({ name: this.name(), version: v.version });
+    void this.actions.ask(this.subjectOf(v));
   }
 
   /** The switch's name for assistive technology: what it delivers ("Deliver lodash 4.17.21"). */
@@ -683,13 +688,29 @@ export class UpstreamPackageView {
     return switchLabel(this.name(), this.versionWords(v));
   }
 
-  /** The version as its row names it, in its acts' names for a screen reader: a commit tag "Commit tag", never its hash (R-UI-283). */
+  /**
+   * A model's commit by the branches and tags of the upstream that name it, else by its date, with its hash (R-UI-283, R-CUR-018); null for
+   * a version that is written as itself. An image's commit tag has a row of its own in the template, with the image's digest.
+   */
+  protected commit(v: UpstreamVersion): VersionWords | null {
+    if (!this.ofCommits()) return null;
+    const refs = (this.tags().get(v.version) ?? []).map((name) => ({ name, kind: 'revision' as const }));
+    const words = versionWords(MODEL_FORMAT, { version: v.version, refs, committedAt: v.published });
+    return words.hash === null ? null : words;
+  }
+
+  /** The version as its row names it, in its acts' names, dialogs and sentences: never by a hash (R-UI-283). */
   protected versionWords(v: UpstreamVersion): string {
-    return v.flags.includes('commit') ? this.commitTag : v.version;
+    return v.flags.includes('commit') ? this.commitTag : (this.commit(v)?.text ?? v.version);
+  }
+
+  /** What an act on the version is about. */
+  private subjectOf(v: UpstreamVersion): VersionSubject {
+    return { name: this.name(), version: v.version, words: this.versionWords(v) };
   }
 
   protected busyVersion(v: UpstreamVersion): boolean {
-    return this.actions.isBusy({ name: this.name(), version: v.version });
+    return this.actions.isBusy(this.subjectOf(v));
   }
 
   /**
@@ -697,7 +718,7 @@ export class UpstreamPackageView {
    * refused write leaves the row, and so the switch, as it was.
    */
   protected async switchVersion(v: UpstreamVersion, on: boolean): Promise<void> {
-    const out = await this.actions.switchVersion({ name: this.name(), version: v.version }, on);
+    const out = await this.actions.switchVersion(this.subjectOf(v), on);
     if (out === null) return;
     this.versions.update((vs) => vs.map((x) => (x.version === v.version ? { ...x, delivery: out.decision } : x)));
   }

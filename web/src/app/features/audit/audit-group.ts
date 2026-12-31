@@ -1,7 +1,7 @@
 import { AuditAct, AuditEvent, AuditGroup } from '../../api/audit-api';
 import { formatSize } from '../packages/format-size';
 import { elapsedText } from '../../shared/duration-text';
-import { isDigest } from '../../shared/upstream-downloads/download-words';
+import { isDigest } from '../../shared/upstream-downloads/download-subject';
 
 /*
  * The words of a row of several events in the audit log (api-and-ui.md R-UI-037, operations-and-observability.md R-OPS-055, R-OPS-056):

@@ -711,7 +711,9 @@ and `commit-name.spec.ts`; the renders `new-huggingface-remote`, `setup-huggingf
 `package-version-huggingface-files`, `package-version-huggingface-held`, `package-version-huggingface-details`,
 `package-version-huggingface-card` and `package-version-huggingface-former` against the seed's stub of the Hub
 ([models.ts](../../../web/e2e/renders/models.ts): a branch that moved and a commit fetched by its hash beside the three named ones). The
-model card on both pages is R-HF-018's (HF-7).
+model card on both pages is R-HF-018's (HF-7). The rows of the download queue and of the running downloads name a commit by the same refs
+and date (`VersionNames` of [version_names.go](../../../internal/formats/huggingface/version_names.go), bounded,
+[api-and-ui.md](../api-and-ui.md) Q-UI-128010).
 
 By the owner's product rules ("simple by default, details on demand", 2026-11-12, [R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 

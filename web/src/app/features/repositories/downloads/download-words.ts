@@ -228,11 +228,6 @@ export function failureLine(f: RemoteDownloadFailure): FailureLine {
   };
 }
 
-/** The subject of a row: the name and the version, or the name alone for a file of no version (an OCI blob). */
-export function downloadSubject(row: Pick<RemoteDownload, 'name' | 'version'>): string {
-  return row.version ? `${row.name} ${row.version}` : row.name;
-}
-
 /**
  * What a failure's sentence reads of it: its class and code, the hosts it names, the wait the upstream asked for, and where the API
  * answers them, the upstream's status, Quader's bound and the preset's name said in place of a withheld address (R-CUR-034, Q-CUR-325).

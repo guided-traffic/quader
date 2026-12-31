@@ -77,8 +77,8 @@ downloads the image. Through a virtual repository, the serving member downloads 
 
 | Part | What it shows |
 |---|---|
-| **All**, **Waiting**, **Running**, **Failed**, **Done**; **Failure** | The rows of a state, or of one kind of failure such as **Repository settings** |
-| A row | Package and version; origin (**You**, a person, **Request**, **Allow**, **Bulk**, **Sync**, **Probe**, **Client** for a client's failed or [refused](../operate/troubleshooting.md#a-remotes-file-is-refused) fetch); **Status**: the state now (**Download in progress…**, the failure, the attempt, **Not retried** and why); **Progress**: a running row's bar and figures, else files and bytes |
+| **All**, **Waiting**, **Running**, **Failed**, **Done**; **Failure** | Rows by state, or by kind of failure such as **Repository settings** |
+| A row | Package and version (a model's branch, tag or date); origin (**You**, a person, **Request**, **Allow**, **Bulk**, **Sync**, **Probe**, **Client** for a client's failed or [refused](../operate/troubleshooting.md#a-remotes-file-is-refused) fetch); **Status** (**Download in progress…**, the failure, the attempt, **Not retried** and why); **Progress**: a running row's bar and figures, else files and bytes |
 | A row opened | The run's stages, the failed one's request and answer folded; the attempts; code, address, trace ID; **Copy report** |
 | **Kept in sync** | Each sync with its range, last and next run; **Run now**, **Edit…**, **Pause**, **Remove…** |
 | **Bulk downloads** | A bulk's **Status**: state (**Finding versions**, **Queued**, **Done**, **Stopped at a bound**, **Cancelled**, **Failed**) and what happens or failed; **Start again**, **Cancel** |

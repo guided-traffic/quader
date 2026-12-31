@@ -1393,10 +1393,14 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   alone).
 - A row's representation: `{"id", "name", "version", "origin", "state", "outcome", "attempts", "maxAttempts", "nextAttemptAt",
   "startedBy": {"id", "name"} | null, "bulk", "request", "files", "stored", "present", "refused", "bytes", "failure", "createdAt",
-  "startedAt", "finishedAt", "delivery", "progress", "mayAct"}` (`delivery` as in R-CUR-009, so an examined row says it is not delivered).
+  "startedAt", "finishedAt", "delivery", "progress", "mayAct", "refs"?, "committedAt"?}` (`delivery` as in R-CUR-009, so an examined row says it is not delivered).
   `mayAct` says whether the caller may do the act the row's state has, a cancel while it waits or runs, a retry once it failed or was
   cancelled, as R-CUR-005 decides that act; false for a done row
-  ([Q-CUR-79730](#q-cur-79730--a-row-says-whether-the-caller-may-act-on-it)). `startedBy` names a
+  ([Q-CUR-79730](#q-cur-79730--a-row-says-whether-the-caller-may-act-on-it)).
+  `refs` (at most three, the kind `former` included) and `committedAt` name a version that is a commit, as the version list names it
+  ([api-and-ui.md](api-and-ui.md) R-API-029, [Q-UI-128010](api-and-ui.md#q-ui-128010--a-downloads-row-names-a-models-commit-by-the-refs-and-the-date-the-api-answers-with-it));
+  absent for every other format and for a commit nothing names. The row an act answers (a start, a retry, a cancel) carries
+  neither. `startedBy` names a
   person to those who may set rules and to that person; to other readers it reads `{"id": null, "name": null}` with `origin`.
   `progress` is a running row's run as it goes, `{"bytes", "resumedBytes", "restarted", "total", "bytesPerSecond", "elapsedSeconds"}`
   (`total` and `bytesPerSecond` `null` while unknown; `resumedBytes`, the part of `bytes` a cut run had staged before; `restarted`, why
@@ -1840,8 +1844,8 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     ([Q-UI-1192](api-and-ui.md#q-ui-1192--an-opened-upstream-package-says-its-state-once-the-row-shows-the-badge-the-head-the-rule)): opened
     in a row, the rule that decided where one did ("Rule: @gitlab/*"), the row's **State** being the badge; looked up by name, its
     description and its state with the rule. Then **Download every version…** at the left and the package's switch at the right (R-CUR-024)
-    for those who decide, **Request every version** for a reader; **Filter versions** (**Filter versions and npm tags** for a package with
-    tags: the filter also finds a version by the name of a tag that points at it, on any page,
+    for those who decide, **Request every version** for a reader; **Filter versions** (**Filter commits** for a model, **Filter versions
+    and npm tags** for a package with tags: the filter also finds a version by the name of a tag that points at it, on any page,
     [Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)) and "Showing 100 of 3,893" with
     **Load more**; per version **Version** (with its flags and the npm tags that name it as badges, `latest` first, at most three and "+N
     more", each saying what it is in its tooltip,
@@ -1882,6 +1886,8 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
   **Cancel bulk**. The tab refreshes every 5 s while something waits or runs and the window is seen, at once when it is seen again
   ([api-and-ui.md](api-and-ui.md) R-UI-213), with **Pause automatic refresh** as the page System status has it; every 30 s otherwise
   ([Q-UI-1102](api-and-ui.md#q-ui-1102--the-tab-downloads-is-live-by-the-shared-poll-5-s-while-something-moves-30-s-otherwise)).
+  A row names its version as the panel **Downloads** does (R-UI-211): a hash stands behind the checksums button. So do the tab
+  **Upstream** and its requests.
   - **A remote that passes artifacts through** ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044) queues nothing: a
     download ahead, a bulk and a sync answer `422 not_applicable`, a probe and a request start no row, and a row that waited when the
     setting changed ends skipped ([Q-REPO-596](repositories-and-proxy.md#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead)).

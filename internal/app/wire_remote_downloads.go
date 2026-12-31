@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formathost"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -467,6 +468,17 @@ func downloadTimeout(ctx context.Context, row queue.Row, jobID string, res queue
 	}
 }
 
+// versionNames asks a format's formats.VersionNamer with the format's bound data port, for the lists of downloads (R-UI-283).
+type versionNames struct{ a *App }
+
+func (n versionNames) VersionNames(ctx context.Context, repo formats.RepoRef, of []formats.NameVersion) (map[formats.NameVersion]formats.VersionName, error) {
+	namer, ports := formats.CapabilitiesFor(repo.Format).VersionNamer, part[formatPortsArea](n.a.parts).bindings
+	if namer == nil || ports == nil {
+		return nil, nil
+	}
+	return namer.VersionNames(ctx, ports, repo, of)
+}
+
 // remoteDownloadsAPI are the services of the download queue's operations (R-CUR-010, R-CUR-012). The decider is the delivery rules'
 // over the replica's snapshot (wire_delivery_rules.go): a download ahead does not depend on the rules (R-CUR-014), only who may start
 // one and each row's delivery do.
@@ -479,6 +491,7 @@ func (a *App) remoteDownloadsAPI() v1.RemoteDownloadsServices {
 	out := v1.RemoteDownloadsServices{
 		Queue: svc, Limits: part[downloadLimitsArea](a.parts).engine, Settings: a.cfg.Proxy.Downloads,
 		Decider: part[deliveryRulesArea](a.parts).decider, Stored: catalogue.Stored{Runner: a.database()}, Describer: proxy.Attempts{},
+		Names: versionNames{a: a},
 	}
 	if eng, err := a.upstreamCatalogue(); err == nil {
 		out.Catalogue = eng

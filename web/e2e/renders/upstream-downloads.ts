@@ -178,7 +178,7 @@ const NAMES: readonly (readonly [format: string, project: string, key: string, n
 /**
  * The last 100 finished downloads: each outcome (completed; the owner's image downloaded ahead, failed with the class network at one of
  * its 23 files; a NuGet package failed with integrity; cancelled; interrupted), durations of 72 s, 0.4 s and 1 h 5 min, a client's pull
- * of an image, a file of no package named by its digest, then completed downloads of every format, older and older.
+ * of an image, a file of no package named by its digest, a model's commit named by its refs, then completed downloads of every format, older and older.
  */
 function hundredFinished(): Finished[] {
   const first: Finished[] = [
@@ -281,7 +281,26 @@ function hundredFinished(): Finished[] {
       origin: 'mirror',
     }),
   ];
-  const rest = Array.from({ length: 93 }, (_, i): Finished => {
+  // A model's commit, named by the branch and the tag that name it, its hash behind the button (R-UI-283).
+  first.push(
+    finished({
+      id: '0193d1b0-0000-7000-8000-000000000008',
+      repository: { project: 'platform', key: 'huggingface-hub', format: 'huggingface' },
+      name: 'acme/support-chat-small',
+      version: '1b2c'.repeat(10),
+      refs: [{ name: 'main', kind: 'branch' }, { name: 'v1.2', kind: 'tag' }],
+      committedAt: ago(86_400),
+      path: `acme/support-chat-small/resolve/${'1b2c'.repeat(10)}/model.safetensors`,
+      parts: 6,
+      bytes: 438_304_768,
+      total: 438_304_768,
+      durationSeconds: 41,
+      bytesPerSecond: 10_690_360,
+      finishedAt: ago(360),
+      by: { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a11', name: 'sam' },
+    }),
+  );
+  const rest = Array.from({ length: 92 }, (_, i): Finished => {
     const [format, project, key, name, version, path] = NAMES[i % NAMES.length]!;
     const bytes = 40_960 + ((i * 7_919_113) % 48_000_000);
     const duration = 0.6 + (i % 9) * 3.7;

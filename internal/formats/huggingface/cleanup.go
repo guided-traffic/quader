@@ -46,7 +46,7 @@ func (Format) CleanupProtected(ctx context.Context, ports formats.DataPorts, rep
 	rqs := make([]rows.RefsQuery, len(models))
 	naming := make(map[string]func(p, variant string) bool, len(models))
 	for i, m := range models {
-		rqs[i] = rows.RefsQuery{Model: m, Info: InfoPath(m), Refs: RefsPath(m), Revisions: RevisionInfoPath(m, "")}
+		rqs[i] = refsQuery(m)
 		naming[m] = namingDocument(m, false)
 	}
 	docs, err := st.RefDocuments(ctx, repo.ID, rqs, func(model, p, variant string) bool { return naming[model](p, variant) })

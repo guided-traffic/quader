@@ -35,8 +35,13 @@ const renamed = failure({
   at: at(-6),
 });
 
-/** One row says that the model has another name, its three others were not tried, and another model's downloads went on. */
+/**
+ * One row says that the model has another name, its three others were not tried, and another model's downloads went on: of a commit that
+ * branches and tags name, of one a branch named before, and of one nothing names, which reads by its date (R-UI-283).
+ */
 function rows(): Row[] {
+  const held = { name: 'acme/ticket-embeddings', origin: 'client', state: 'done', outcome: 'completed', attempts: 1, files: 6, stored: 6, bytes: 438_304_768 } as const;
+  const hash = (four: string): string => four.repeat(10);
   const of = { name: former, origin: 'bulk', bulk: BULK, createdAt: at(-7), finishedAt: at(-6) } as const;
   return [
     row({ id: id(5), name: 'acme/ticket-embeddings', version: names[3]!, origin: 'person', startedBy: priya, state: 'running', attempts: 1, startedAt: at(-2) }),
@@ -45,6 +50,9 @@ function rows(): Row[] {
       row({ ...of, id: id(i + 2), version, state: 'done', outcome: 'skipped', failure: { ...renamed, attempt: 0, file: null } }),
     ),
     row({ id: id(6), name: 'acme/ticket-embeddings', version: names[2]!, origin: 'person', startedBy: priya, state: 'done', outcome: 'completed', attempts: 1, files: 6, stored: 6, bytes: 438_304_768, finishedAt: at(-9) }),
+    row({ ...held, id: id(7), version: hash('1b2c'), refs: [{ name: 'main', kind: 'branch' }, { name: 'v1.2', kind: 'tag' }], committedAt: at(-60 * 24), finishedAt: at(-10) }),
+    row({ ...held, id: id(8), version: hash('2c3d'), refs: [{ name: 'main', kind: 'former' }], committedAt: at(-60 * 24 * 9), finishedAt: at(-11) }),
+    row({ ...held, id: id(9), version: hash('3d4e'), committedAt: at(-60 * 24 * 20), finishedAt: at(-12) }),
   ];
 }
 

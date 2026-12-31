@@ -13,7 +13,9 @@ import { asApiError } from '../../../shared/paged-resource';
 import { QuaderDialog } from '../../../shared/ui/dialog';
 import { formatCount } from '../../../shared/format-count';
 import { Count, CountPill } from '../../../shared/ui/figure';
+import { HashDetails, checksumsOf } from '../../../shared/ui/hash-details';
 import { TimeAgo } from '../../../shared/ui/time-ago';
+import { VersionWords, versionSubject, versionWords } from '../../../shared/upstream-downloads/download-subject';
 import { versionCommands } from '../../packages/package-links';
 import { downloadStateText, failureLine } from '../downloads/download-words';
 import { AllowDialog, AllowDialogData, DeclineDialog, DeclineDialogData } from './request-dialogs';
@@ -35,7 +37,7 @@ const PANEL_PAGE = 20;
  */
 @Component({
   selector: 'quader-delivery-requests-panel',
-  imports: [Busy, CountPill, CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorNotice, RouterLink, TimeAgo],
+  imports: [Busy, CountPill, CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorNotice, HashDetails, RouterLink, TimeAgo],
   template: `
     @if (failure(); as f) {
       <quader-error-notice [error]="f" (retry)="load(true)" />
@@ -58,7 +60,12 @@ const PANEL_PAGE = 20;
                 <p class="request-subject">
                   <span class="subject-name" translate="no">{{ r.name }}</span>
                   @if (r.version) {
-                    &ngsp;<span class="subject-version" translate="no">{{ r.version }}</span>
+                    @let v = words(r.version);
+                    &ngsp;<span class="subject-version" translate="no">{{ v.text }}</span>
+                    @if (v.hash) {
+                      <!-- A hash names nothing (R-UI-283): the version in its words, the hash behind the button. -->
+                      &ngsp;<quader-hash-details [hashes]="[v.hash]" [label]="checksumsOf(r.name)" />
+                    }
                   } @else {
                     &ngsp;<span class="muted" i18n="@@requests.every-version">every version</span>
                   }
@@ -80,7 +87,7 @@ const PANEL_PAGE = 20;
                     @if (r.examined.length > 0) {
                       @for (x of r.examined; track x.version) {
                         <span
-                          ><ng-container i18n="@@requests.examined">Examined <code translate="no">{{ x.version }}</code></ng-container>&ngsp;<a [routerLink]="versionLink(r.name, x.version)" i18n="@@requests.verdicts">Verdicts</a></span
+                          ><ng-container i18n="@@requests.examined">Examined <code translate="no">{{ words(x.version).text }}</code></ng-container>&ngsp;<a [routerLink]="versionLink(r.name, x.version)" i18n="@@requests.verdicts">Verdicts</a></span
                         >
                       }
                     }
@@ -236,6 +243,7 @@ export class DeliveryRequestsPanel {
     return { value: n, tip: n === 1 ? $localize`:@@requests.count.open-one:1\u00a0request waits for an answer` : $localize`:@@requests.count.open:${text}:count:\u00a0requests wait for an answer` };
   });
 
+  protected readonly checksumsOf = checksumsOf;
   protected readonly downloadState = downloadStateText;
   protected readonly refusalText = examinationRefusalText;
 
@@ -290,8 +298,13 @@ export class DeliveryRequestsPanel {
     return failureLine(f).label;
   }
 
+  /** A version in its words, with its hash where it is one (R-UI-283): the requests' answer names no commit, so a model's reads "Commit". */
+  protected words(version: string): VersionWords {
+    return versionWords(this.format(), { version });
+  }
+
   protected subject(r: DeliveryRequest): string {
-    return r.version ? `${r.name} ${r.version}` : r.name;
+    return versionSubject(this.format(), r.name, { version: r.version ?? '' });
   }
 
   protected stateText(state: DeliveryRequestState): string {
@@ -354,7 +367,7 @@ export class DeliveryRequestsPanel {
   }
 
   protected async allow(r: DeliveryRequest): Promise<void> {
-    const ref = this.dialog.open<AllowDialog, AllowDialogData, DeliveryRequestAllow>(AllowDialog, { data: { name: r.name, version: r.version } });
+    const ref = this.dialog.open<AllowDialog, AllowDialogData, DeliveryRequestAllow>(AllowDialog, { data: { name: r.name, version: r.version ? this.words(r.version).text : null } });
     const choice = await firstValueFrom(ref.closed);
     if (!choice) return;
     await this.act(

@@ -162,8 +162,11 @@
 
     <div class="versions-head">
       <div class="filter-field">
-        <!-- A package with npm tags is filtered by them too: typing "next" shows the version "next" names (Q-CUR-182). -->
-        @if (tags().size > 0) {
+        <!-- A package with npm tags is filtered by them too: typing "next" shows the version "next" names (Q-CUR-182). A model's commits
+             are filtered by their branches and tags as well, under the words of the model's page. -->
+        @if (ofCommits()) {
+          <label class="field-label" [attr.for]="'vf-' + name()" i18n="@@pkg.ver.filter-commits">Filter commits</label>
+        } @else if (tags().size > 0) {
           <label class="field-label" [attr.for]="'vf-' + name()" i18n="@@upstream.versions.filter-tags">Filter versions and npm tags</label>
         } @else {
           <label class="field-label" [attr.for]="'vf-' + name()" i18n="@@upstream.versions.filter">Filter versions</label>
@@ -241,6 +244,12 @@
           <!-- A tag that is a hash names nothing (R-UI-283, Q-OCI-356): "Commit tag", the hash behind the button beside it. -->
           <span class="version">{{ commitTag }}</span>
           <quader-hash-details [hashes]="commitFacts(v)" [label]="commitTagsLabel()" />
+        } @else if (commit(v); as c) {
+          <!-- A model's commit reads by the names the upstream gives it, else by its date (R-UI-283); its hash behind the button. -->
+          <span class="version" translate="no">{{ c.text }}</span>
+          @if (c.hash) {
+            <quader-hash-details [hashes]="[c.hash]" [label]="checksumsOf(name())" />
+          }
         } @else {
           <span class="version" translate="no">{{ v.version }}</span>
         }
@@ -256,7 +265,7 @@
         @for (f of formats(v); track f) {
           <span class="badge" translate="no">{{ f }}</span>
         }
-        @if (tags().get(v.version); as named) {
+        @if (!commit(v) && tags().get(v.version); as named) {
           <quader-dist-tags [tags]="named" [package]="name()" />
         }
       </span>

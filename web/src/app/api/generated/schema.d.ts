@@ -31646,6 +31646,18 @@ export interface components {
              *     its files, else the image's digest when it was asked for by digest; empty while none is known.
              */
             version: string;
+            /**
+             * @description What names a version that is a commit, as the version list names it (R-API-029): the branches and tags that resolve to it now, the
+             *     default branch first, else the ref it was stored through, of the kind `former` (formats/huggingface.md R-HF-014); at most
+             *     three. Absent for every other format and for a commit nothing names.
+             */
+            refs?: components["schemas"]["PackageVersionRef"][];
+            /**
+             * Format: date-time
+             * @description When the upstream says a version that is a commit was made (formats/huggingface.md R-HF-014); absent for every other format and
+             *     where the repository has not stored it.
+             */
+            committedAt?: string;
             /** @description The repository path of the unit's first file. */
             path: string;
             /** @description The number of the unit's files read so far. */
@@ -31701,6 +31713,18 @@ export interface components {
             repository: components["schemas"]["UpstreamDownloadRepository"];
             name: string;
             version: string;
+            /**
+             * @description What names a version that is a commit, as the version list names it (R-API-029): the branches and tags that resolve to it now, the
+             *     default branch first, else the ref it was stored through, of the kind `former` (formats/huggingface.md R-HF-014); at most
+             *     three. Absent for every other format and for a commit nothing names.
+             */
+            refs?: components["schemas"]["PackageVersionRef"][];
+            /**
+             * Format: date-time
+             * @description When the upstream says a version that is a commit was made (formats/huggingface.md R-HF-014); absent for every other format and
+             *     where the repository has not stored it.
+             */
+            committedAt?: string;
             /** @description The repository path of the unit's first file. */
             path: string;
             /** @description The number of the unit's files. */
@@ -32045,6 +32069,18 @@ export interface components {
             name: string;
             /** @description The version; empty for a file of no version (an OCI blob) and for a read of the index. */
             version: string;
+            /**
+             * @description What names a version that is a commit, as the version list names it (R-API-029): the branches and tags that resolve to it now, the
+             *     default branch first, else the ref it was stored through, of the kind `former` (formats/huggingface.md R-HF-014); at most
+             *     three. Absent for every other format and for a commit nothing names.
+             */
+            refs?: components["schemas"]["PackageVersionRef"][];
+            /**
+             * Format: date-time
+             * @description When the upstream says a version that is a commit was made (formats/huggingface.md R-HF-014); absent for every other format and
+             *     where the repository has not stored it.
+             */
+            committedAt?: string;
             /**
              * @description Whether the row reads the upstream's index of the level `name` names (Read the index, formats/debian.md R-DEB-036,
              *     Q-CUR-270) instead of a version's files. Its `files` count the level's index files, `stored` those parsed anew, `present`

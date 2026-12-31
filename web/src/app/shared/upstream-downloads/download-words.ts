@@ -4,58 +4,14 @@ import { ValueText } from '../value-list';
 import { formatSize } from '../../features/packages/format-size';
 import { buildLocale } from '../format-count';
 import { elapsedText } from '../duration-text';
-import { fileWords, pathWords } from '../blob-name';
 import { Figure } from '../ui/figure';
 
 /*
- * The words of the downloads panel of the top bar (api-and-ui.md R-UI-210 to R-UI-212). A row is one download: the unit a person asked
+ * The words of the downloads panel of the top bar (api-and-ui.md R-UI-210 to R-UI-212); what a row names is download-subject.ts. A row is one download: the unit a person asked
  * for, an image with every file that belongs to it, a version's package, a queue row's run (operations-and-observability.md R-OPS-049);
  * its files are never listed. The queue's origins and a failure's sentence are the queue's own words (R-CUR-018, R-UI-299), so a row
  * reads the same here and on a repository's tab Downloads.
  */
-
-/** A digest with its algorithm (`sha256:<hex>`): an image asked for by its digest, a file named by its digest. */
-export function isDigest(value: string): boolean {
-  return /^[a-z0-9]+:[0-9a-f]{32,}$/.test(value);
-}
-
-/** What a row names and the hash behind its checksums button. */
-export interface DownloadSubject {
-  /** What stands as the row's name: the package or image, else the file as a person knows it. */
-  readonly name: string;
-  /** What stands muted beside the name: the version or tag, "by digest", or nothing. */
-  readonly detail: string;
-  /** The digest the row was asked for by, or the file is named by, behind the button; null for none (R-UI-283). */
-  readonly digest: string | null;
-}
-
-/**
- * What a row names (R-UI-211, R-UI-283): the name and the version, else the name alone (an image whose tag is not known yet), else the
- * first file of a download of no package by its name. A hash never names the row: an image asked for by its digest reads "by digest"
- * beside its name, a file named by its digest by the image it is part of ("Part of image web/app"); the digest stands behind the
- * row's checksums button.
- */
-export function subjectOf(d: Pick<UpstreamDownload, 'name' | 'version' | 'path'>): DownloadSubject {
-  if (d.name === '') {
-    const last = d.path.split('/').filter((p) => p !== '').pop() ?? d.path;
-    return { name: fileWords(d.path), detail: '', digest: isDigest(last) ? last : null };
-  }
-  if (isDigest(d.version)) return { name: d.name, detail: byDigest(), digest: d.version };
-  return { name: d.name, detail: d.version, digest: null };
-}
-
-/** The words beside an image asked for by its digest, which names no tag. */
-export function byDigest(): string {
-  return $localize`:@@upstream-downloads.by-digest:by digest`;
-}
-
-/** The title of a row's subject: the name with the whole version, the file's path where no digest names it, the row's words else. */
-export function subjectTitle(d: Pick<UpstreamDownload, 'name' | 'version' | 'path'>): string {
-  const s = subjectOf(d);
-  if (s.digest !== null) return s.detail === '' ? s.name : `${s.name} ${s.detail}`;
-  if (d.name === '') return pathWords(d.path);
-  return d.version === '' ? d.name : `${d.name} ${d.version}`;
-}
 
 /** The speed in the unit of the sizes per second (`12.3 MiB/s`); the en dash while the API has none yet (the first second). */
 export function speedText(bytesPerSecond: number | null): string {

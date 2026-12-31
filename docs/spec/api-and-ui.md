@@ -12319,7 +12319,8 @@ while it is hidden, and at once when it is seen again; a failed read keeps the c
 Priority: **P1** · Covers: quader-only
 
 *Built* (T-26 package B): [upstream-downloads-panel.ts](../../web/src/app/shared/upstream-downloads/upstream-downloads-panel.ts) with its
-template, its words in [download-words.ts](../../web/src/app/shared/upstream-downloads/download-words.ts), the drawer's input `width`
+template, its words in [download-words.ts](../../web/src/app/shared/upstream-downloads/download-words.ts), what a row names in
+[download-subject.ts](../../web/src/app/shared/upstream-downloads/download-subject.ts), the drawer's input `width`
 ([drawer.ts](../../web/src/app/shared/ui/drawer.ts)), the times in [duration-text.ts](../../web/src/app/shared/duration-text.ts).
 
 - **The panel** ([Q-UI-1071](#q-ui-1071--the-downloads-open-in-the-drawer-from-the-right)): the button opens Quader's drawer from the
@@ -12345,9 +12346,12 @@ template, its words in [download-words.ts](../../web/src/app/shared/upstream-dow
     itself, R-UI-145) and the version muted beside it. A hash never names the row (R-UI-283): an image pulled by its digest reads
     "by digest" beside its name; an image whose tag is not known yet shows its name alone; a download of no package shows its first
     file by its name, the last path segment, and a file named by its digest by the image it is part of ("Part of image library/redis",
-    "Manifest of image …"). The digest the row was asked for by, or the file is named by, stands behind the row's checksums button
+    "Manifest of image …"); a model's commit reads by the branches and tags that name it now, else by the ref it was stored through
+    ("formerly main"), else by its date, else "Commit" ([Q-UI-1960](#q-ui-1960--a-models-commit-is-named-by-its-refs-then-by-the-ref-it-was-stored-through-then-by-its-date)),
+    as its page names it, at most three names ([Q-UI-128010](#q-ui-128010--a-downloads-row-names-a-models-commit-by-the-refs-and-the-date-the-api-answers-with-it));
+    an image's tag that is a git commit reads "Commit tag". The hash the row was asked for by, or the file is named by, stands behind the row's checksums button
     (`<quader-hash-details>`, "Checksums of <name>"). The row's words are the line's title, with the whole version where it is no
-    digest (the first file's path for a download of no package that no digest names); the filter matches them as well.
+    hash (the first file's path for a download of no package that no digest names); the filter matches them as well.
   - Line 2: one progress bar across the row for the whole download, on every running row (`<quader-progress-bar>` named "Progress of
     <name> <version>", [Q-UI-2522](#q-ui-2522--one-progress-bar-for-a-running-download-moving-without-a-whole-size)). With a total its
     share, value and max in bytes: a queue row's run has the sizes it named (an Ollama model's and an OCI tag's files name theirs,
@@ -15905,6 +15909,7 @@ The audit of 2026-12-11 (the renders of every screen with the check, English):
 | A build by its revision; the analyser's image and database by their digests | `admin-system*`, `failure-system-valkey`, `admin-settings-vulnerabilities*` | by version and date (Q-UI-1969) |
 | An event's and a trace's IDs, a CI provider's client ID, a caller certificate's serial | `admin-audit-event`, `ci-providers`, `admin-usage-caller-certificate` | no hash, marked (Q-UI-1961) |
 | An image's tag that is a git commit: a version of the tab Upstream, an image's leading or other tag, a tag's heading and trail, a package's Latest (audit of 2026-12-19, HASH-TAGS, LATEST-COMMIT) | `repository-oci-upstream-lookup`, `repository-oci-commit-tags`, `package-oci-commit-tags`, `package-oci-commit-tags-only`, `package-oci-branch-commit-tags`, `package-version-oci-commit-tag` | a commit tag, behind **Commit tags** or the button, named "Commit tag" and its time where nothing else names it ([Q-UI-2395](#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag)); Latest the newest other tag ([formats/oci.md](formats/oci.md) Q-OCI-357) |
+| A model's commit in the tab **Downloads**, the panel **Downloads**, the tab **Upstream** and its requests | `remote-downloads-renamed`, `topbar-downloads-panel` | by its refs, its former ref, its date, or "Commit", the hash behind the row's button ([Q-UI-128010](#q-ui-128010--a-downloads-row-names-a-models-commit-by-the-refs-and-the-date-the-api-answers-with-it)) |
 | An image's commit tag in the copy dialog's title and its dry run's line (COPY-NAME, 2026-12-19) | `copy-oci-commit-tag` | the tag's name as its page gives it, the hash behind the line's button (R-UI-013) |
 
 Built (UI-HASH): the check `hashPrimary` of [layout.ts](../../web/e2e/renders/layout.ts), run by [render.spec.ts](../../web/e2e/renders/render.spec.ts);
@@ -50551,3 +50556,39 @@ holds the shared style sheets; a component's own rule with `:has()` loads with t
 [_list-screens.scss](../../web/src/styles/_list-screens.scss), [_shell.scss](../../web/src/styles/_shell.scss),
 [open-has-rule.mjs](../../web/scripts/open-has-rule.mjs). Tests: `lint-rules.test.mjs`,
 [data-table.states.spec.ts](../../web/src/app/shared/ui/data-table.states.spec.ts).
+
+### Q-UI-128010 · A download's row names a model's commit by the refs and the date the API answers with it
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-DOWNLOADCOMMIT-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: a row of the download queue and of the panel **Downloads** holds a version by its name in the protocol, which of a model is a
+commit's hash (R-UI-283). The branches, the tags and the date that name it are in the documents the remote stored
+([formats/huggingface.md](formats/huggingface.md) R-HF-014).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The row reads "Commit", the hash behind its button | Nothing asked of the server | Two commits of one model read alike, in the rows and in the names of their controls |
+| **(b) The API answers `refs` and `committedAt` on a row, as the model's page names the commit (chosen)** | The row says what the page says, also once a branch has moved on | Two statements for each Hugging Face remote on the page at every poll, and a parse of at most 8 MiB |
+| (c) The queue keeps the ref a client asked by | One column, no read of documents | The row says "main" of a commit `main` has left; a request by the commit holds no ref |
+
+**Choice:** (b).
+
+| Case | The row |
+|---|---|
+| Several refs name the commit | at most three: the default branch, then the branches, the tags and the revisions by name; the model's page lists all |
+| A model whose documents pass 8 MiB together, or 1,000 of them | named by what its stored version recorded: the ref it was stored through and its date |
+| The answer of a start, a retry or a cancel | carries neither; the page keeps the names it has read |
+| The top bar's count (`…/summary`) | asks for no name |
+| The tab **Upstream** | reads the names from the upstream's own answer: its branches and tags, else the date; no further request |
+| A request for a commit | "Commit": the list of requests carries no names |
+| A row the reader is not shown | is left out before a name is asked, so no ref tells of it |
+
+**Applied in the spec:** R-UI-211, R-UI-283; [remote-curation.md](remote-curation.md) R-CUR-012, R-CUR-018;
+[operations-and-observability.md](operations-and-observability.md) R-OPS-052. Code: `VersionNamer` of
+[version_names.go](../../internal/formats/version_names.go), Hugging Face's
+[version_names.go](../../internal/formats/huggingface/version_names.go), the rows' members of
+[version_names_api.go](../../internal/api/v1/version_names_api.go), `versionWords` of
+[download-subject.ts](../../web/src/app/shared/upstream-downloads/download-subject.ts). Tests: the cases `TestR_UI_283_…` of the format,
+`TestR_CUR_012_ARowNamesACommitByItsRefsAndItsDate`, `TestR_OPS_052_AListedDownloadNamesACommitAndTheSummaryAsksForNone`, and the cases
+R-UI-283 of `remote-downloads.spec.ts`, `remote-upstream.spec.ts` and `upstream-downloads-panel.spec.ts`.

@@ -69,7 +69,7 @@ export class AskDialog {
 
 export interface AllowDialogData {
   readonly name: string;
-  /** The version the entry asks for; null for the package. */
+  /** The version the entry asks for, in the words of its row (R-UI-283); null for the package. */
   readonly version: string | null;
 }
 

@@ -27,6 +27,25 @@ func (e *tenv) probeRow(repo, model, commit string) (attempts int64, state strin
 	return attempts, state
 }
 
+// rowNamesItsCommit wants the queue's row of a model's commit named by the branch main and its date beside its hash, from the documents the
+// remote stored and the commit's version (R-CUR-012, R-UI-283).
+func (e *tenv) rowNamesItsCommit(r *testenv.Replica, repo, model, commit string) {
+	e.t.Helper()
+	a := e.st.Do(r, http.MethodGet, "/api/v1/projects/"+project+"/repositories/"+repo+"/downloads", e.admin, nil)
+	items, _ := a.JSON(e.t)["items"].([]any)
+	if a.Status != http.StatusOK || len(items) != 1 {
+		e.t.Fatalf("the queue: %d %s", a.Status, a.Body)
+	}
+	row := obj(items[0])
+	refs, _ := row["refs"].([]any)
+	if row["name"] != model || row["version"] != commit || len(refs) != 1 || obj(refs[0])["name"] != "main" || obj(refs[0])["kind"] != "branch" {
+		e.t.Errorf("the row of %s@%s is not named by main: %s", model, commit, a.Body)
+	}
+	if at, _ := row["committedAt"].(string); at == "" {
+		e.t.Errorf("the row has no date of its commit: %s", a.Body)
+	}
+}
+
 // holdsFile reports whether a repository stores a file of a model's commit.
 func (e *tenv) holdsFile(repo, model, commit, p string) bool {
 	e.t.Helper()
@@ -107,6 +126,7 @@ func TestR_HF_018_AModelCardIsHeldWithItsCommit(t *testing.T) {
 		}); n != 0 {
 			t.Errorf("the upstream was asked %d times for a card its listing does not have", n)
 		}
+		e.rowNamesItsCommit(r, repo, hfstub.ModelTiny, c.SHA)
 		id := view.ID("huggingface", hfstub.ModelTiny)
 		if d := e.st.Do(r, http.MethodGet, "/api/v1/packages/"+id+"/versions/"+c.SHA, e.admin, nil); d.Status != http.StatusOK ||
 			d.JSON(t)["hasReadme"] != false {

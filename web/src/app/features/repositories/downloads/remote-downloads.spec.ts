@@ -76,11 +76,12 @@ async function open(
     rows?: (fake: FakeRemoteDownloadsApi) => void;
     upstreamName?: string;
     repository?: string;
+    format?: string;
     capabilities?: readonly string[];
   } = {},
 ) {
   const r = await renderScreen(RemoteDownloads, {
-    inputs: { repository: options.repository ?? 'web/npmjs', ...(options.upstreamName ? { upstreamName: options.upstreamName } : {}) },
+    inputs: { repository: options.repository ?? 'web/npmjs', format: options.format ?? 'npm', ...(options.upstreamName ? { upstreamName: options.upstreamName } : {}) },
     setup: async (get) => {
       const session = get(SessionApi) as FakeSessionApi;
       session.meResult = { capabilities: [...(options.capabilities ?? [])] as never, roles: [] };
@@ -504,6 +505,29 @@ describe('The tab Downloads of a remote repository', () => {
     expect(rowOf(root, 'lodash').querySelector('td.actions button')?.textContent).toContain('Cancel');
     expect(rowOf(root, 'left-pad').querySelector('td.actions button')?.textContent).toContain('Retry');
     for (const name of ['internal-tool', '@acme/a', 'react']) expect(rowOf(root, name).querySelector('td.actions button')).toBeNull();
+  });
+
+  it('R-UI-283 R-CUR-012 a row whose version is a model\'s commit reads by what names the commit; its hash stands behind the checksums button alone', async () => {
+    const [named, moved, bare] = ['1f0c'.repeat(10), '2e1d'.repeat(10), '3d2e'.repeat(10)] as const;
+    const failed = { origin: 'person', mayAct: true, state: 'failed', attempts: 1, failure: downloadFailure() } as const;
+    const { root, fixture } = await open({
+      format: 'huggingface',
+      rows: (f) => {
+        f.rows = [
+          downloadRow({ ...failed, id: 'r-1', name: 'acme/named', version: named, refs: [{ name: 'main', kind: 'branch' }, { name: 'v1.0', kind: 'tag' }] }),
+          downloadRow({ ...failed, id: 'r-2', name: 'acme/moved', version: moved, refs: [{ name: 'main', kind: 'former' }] }),
+          downloadRow({ ...failed, id: 'r-3', name: 'acme/bare', version: bare }),
+        ];
+      },
+    });
+    const subject = (name: string): string => text(rowOf(root, name).querySelector('.subject-version')!);
+    expect(['acme/named', 'acme/moved', 'acme/bare'].map(subject)).toEqual(['main, v1.0', 'formerly main', 'Commit']);
+    // No text, no control's name and no title of the tab holds a hash.
+    const told = [root.textContent ?? '', ...[...root.querySelectorAll('[aria-label], [title]')].flatMap((e) => [e.getAttribute('aria-label') ?? '', e.getAttribute('title') ?? ''])];
+    expect(told.filter((t) => [named, moved, bare].some((h) => t.includes(h.slice(0, 7))))).toEqual([]);
+    rowOf(root, 'acme/named').querySelector<HTMLButtonElement>('quader-hash-details button')!.click();
+    await settle(fixture);
+    expect(text(document.querySelector('.hash-facts')!)).toContain(named);
   });
 
   it('R-CUR-005 R-CUR-012 a failed row of a client offers no Retry to a reader whom the server does not let download its version', async () => {

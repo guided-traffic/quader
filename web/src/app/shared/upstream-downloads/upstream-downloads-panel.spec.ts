@@ -5,9 +5,10 @@ import { BrowserStorage } from '../../core/storage';
 import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { DOWNLOADS_CAPABILITY, UpstreamDownloadsButton } from './upstream-downloads-button';
 import { HIDDEN_BEFORE_KEY } from './upstream-downloads-panel';
-import { subjectOf, subjectTitle } from './download-words';
+import { subjectOf, subjectTitle, versionWords } from './download-subject';
 import { downloadFailure } from '../../api/testing/fakes-remote-downloads';
 import { failureSentence } from '../../features/repositories/downloads/download-words';
+import { formatTime } from '../time-format';
 import { plainText } from '../value-list';
 
 const DIGEST = 'sha256:1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b';
@@ -342,19 +343,36 @@ describe('The Downloads panel: what finished, and Hide all', () => {
 });
 
 describe('The Downloads panel: what a row names', () => {
+  const of = (format: string, d: { name: string; version: string; path: string }) => ({ ...d, repository: { format } });
+  const COMMIT = '4c5d'.repeat(10);
+
   it('R-UI-211 R-UI-283 a row is named by its package and version, an image by digest "by digest", a file of no package by the image it is part of; a hash never', () => {
-    expect(subjectOf({ name: 'left-pad', version: '1.3.0', path: 'left-pad/-/left-pad-1.3.0.tgz' })).toEqual({ name: 'left-pad', detail: '1.3.0', digest: null });
-    expect(subjectOf({ name: 'library/ubuntu', version: DIGEST, path: `library/ubuntu/_manifests/${DIGEST}` })).toEqual({
-      name: 'library/ubuntu',
-      detail: 'by digest',
-      digest: DIGEST,
-    });
-    const blob = { name: '', version: '', path: `library/redis/_blobs/${DIGEST}` };
-    expect(subjectOf(blob)).toEqual({ name: 'Part of image library/redis', detail: '', digest: DIGEST });
+    expect(subjectOf(of('npm', { name: 'left-pad', version: '1.3.0', path: 'left-pad/-/left-pad-1.3.0.tgz' }))).toEqual({ name: 'left-pad', detail: '1.3.0', hash: null });
+    const image = subjectOf(of('oci', { name: 'library/ubuntu', version: DIGEST, path: `library/ubuntu/_manifests/${DIGEST}` }));
+    expect(image).toMatchObject({ name: 'library/ubuntu', detail: 'by digest', hash: { value: DIGEST } });
+    const blob = of('oci', { name: '', version: '', path: `library/redis/_blobs/${DIGEST}` });
+    expect(subjectOf(blob)).toMatchObject({ name: 'Part of image library/redis', detail: '', hash: { value: DIGEST } });
     expect(subjectTitle(blob)).toBe('Part of image library/redis');
     // A file of no package with a name of its own keeps it, and its path is the title.
-    const file = { name: '', version: '', path: 'pool/main/o/openssl/openssl_3.5.4-1_amd64.deb' };
-    expect(subjectOf(file)).toEqual({ name: 'openssl_3.5.4-1_amd64.deb', detail: '', digest: null });
+    const file = of('deb', { name: '', version: '', path: 'pool/main/o/openssl/openssl_3.5.4-1_amd64.deb' });
+    expect(subjectOf(file)).toEqual({ name: 'openssl_3.5.4-1_amd64.deb', detail: '', hash: null });
     expect(subjectTitle(file)).toBe(file.path);
+  });
+
+  it('R-UI-211 R-UI-283 a version that is a commit reads by what names it, with the hash apart; the same digits of another format are its version', () => {
+    const date = '2026-12-03T10:00:00Z';
+    const cases: readonly [format: string, facts: Omit<Parameters<typeof versionWords>[1], 'version'>, text: string][] = [
+      ['huggingface', { refs: [{ name: 'main', kind: 'branch' }, { name: 'v1.0', kind: 'tag' }], committedAt: date }, 'main, v1.0'],
+      ['huggingface', { refs: [{ name: 'main', kind: 'former' }], committedAt: date }, 'formerly main'],
+      ['huggingface', { committedAt: date }, `Commit from ${formatTime(date, { part: 'stamp' })}`],
+      ['huggingface', {}, 'Commit'],
+      ['oci', {}, 'Commit tag'],
+    ];
+    for (const [format, facts, words] of cases) {
+      expect(versionWords(format, { version: COMMIT, ...facts }), `${format} ${words}`).toMatchObject({ text: words, hash: { value: COMMIT } });
+    }
+    expect(versionWords('npm', { version: COMMIT })).toEqual({ text: COMMIT, hash: null });
+    expect(versionWords('huggingface', { version: 'main' })).toEqual({ text: 'main', hash: null });
+    expect(subjectTitle({ ...of('huggingface', { name: 'acme/support-chat', version: COMMIT, path: '' }), refs: [{ name: 'main', kind: 'branch' }] })).toBe('acme/support-chat main');
   });
 });

@@ -25257,10 +25257,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1321 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1322 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1321 questions</summary>
+<summary>Q-UI: 1322 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26585,6 +26585,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-115200](spec/api-and-ui.md#q-ui-115200--an-opened-image-lists-the-images-a-name-names-first-and-a-filtered-row-names-the-tags-that-match) | An opened image lists the images a name names first, and a filtered row names the tags that match | Decided by the development agent on 2026-12-31 | (a) in each. | — |
 | [Q-UI-125540](spec/api-and-ui.md#q-ui-125540--a-manager-who-is-not-told-a-reservations-owners-reads-why-the-names-cannot-be-changed) | A manager who is not told a reservation's owners reads why the names cannot be changed | Decided by the development agent on 2026-12-31 (packages SRF-NAMESWHY-1, SRF-APPLIESCUT-1) | (a). | — |
 | [Q-UI-125575](spec/api-and-ui.md#q-ui-125575--a-shared-style-rule-asks-a-named-part-of-the-page-what-it-holds) | A shared style rule asks a named part of the page what it holds | Decided by the development agent on 2026-12-31 (package SRF-BASTIONPAGEPACE-1) | (b). | — |
+| [Q-UI-128010](spec/api-and-ui.md#q-ui-128010--a-downloads-row-names-a-models-commit-by-the-refs-and-the-date-the-api-answers-with-it) | A download's row names a model's commit by the refs and the date the API answers with it | Decided by the development agent on 2026-12-31 | (b). | — |
 
 </details>
 

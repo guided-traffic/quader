@@ -12,6 +12,39 @@ const (
 	MaxDocumentBytes = 64 << 20
 )
 
+// The bounds of what one call reads to name the commits of a list's rows (R-HF-014, api-and-ui.md R-UI-283), which a screen asks again every
+// few seconds: the documents looked at per model, the largest one read, which is the largest the replica's cache of documents keeps, and
+// the content of all the models of the call, a quarter of that cache.
+const (
+	MaxNameDocuments = 1_000
+	MaxNameDocument  = 1 << 20
+	MaxNameBytes     = 8 << 20
+)
+
+// NameBudget is what is left of MaxNameBytes in one call; its zero value has read nothing.
+type NameBudget struct{ read int64 }
+
+// Admit reports whether the documents of a model, found by their sizes, are read within the bounds, and counts them where they are. The
+// documents of a model name its commits together, so a model is read whole or not at all.
+func (b *NameBudget) Admit(found int, sizes []int64) bool {
+	if found > MaxNameDocuments {
+		return false
+	}
+	read := b.read
+	for _, n := range sizes {
+		if read += n; n > MaxNameDocument || read > MaxNameBytes {
+			return false
+		}
+	}
+	b.read = read
+	return true
+}
+
+// Commit is a commit of a package of a repository, stored or not.
+type Commit struct {
+	Package, ID string
+}
+
 // Document is a metadata document a remote repository stores: its canonical path and variant, when the upstream last confirmed it,
 // and its content.
 type Document struct {

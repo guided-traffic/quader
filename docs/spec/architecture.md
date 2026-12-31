@@ -2952,6 +2952,7 @@ type Capabilities struct {
 	Yanker        Yanker               // nil for a format whose versions are never yanked (api-and-ui.md R-API-085, Q-ARCH-1178, ADR-416)
 	VersionLine   VersionLiner         // nil for a format without a reliable major and minor order (storage.md R-STOR-038, ADR-331)
 	CleanupProtector CleanupProtector  // nil for a format that protects no version from cleanup beyond the core (ADR-331)
+	VersionNamer  VersionNamer         // nil for a format whose versions name themselves (api-and-ui.md R-UI-283, Q-UI-128010)
 	ModuleLayout  ModuleLayouter       // nil for a format whose repositories name no layout of modules (formats/generic.md R-GENERIC-012, ADR-523)
 	DependencyRanges DependencyRanges  // nil for a format whose versions name no dependencies on its own packages (api-and-ui.md R-API-086, Q-API-490, ADR-333)
 	ReferenceReader  ReferenceReader   // nil for a format no other format's document names an artifact of (formats/helm.md R-HELM-022, ADR-938)
@@ -3325,6 +3326,31 @@ type VersionLiner interface {
 // of a remote's stored documents names (ProtectedRef, ADR-499).
 type CleanupProtector interface {
 	CleanupProtected(ctx context.Context, ports DataPorts, repo RepoRef, pkgs []string) (map[string]map[string][]Protection, error)
+}
+
+// VersionNamer is the optional interface of a Format whose version is a hash no person recognises, a commit (api-and-ui.md R-UI-283,
+// Q-UI-128010): VersionNames answers, of the given versions of a repository, what a person knows each by, for a list that holds no version
+// row (the download queue, the running downloads). A version nothing names is absent. The lists are read again every few seconds, so an
+// implementation asks its data port once for all the versions and bounds what one call reads; it never asks the upstream.
+type VersionNamer interface {
+	VersionNames(ctx context.Context, ports DataPorts, repo RepoRef, of []NameVersion) (map[NameVersion]VersionName, error)
+}
+
+// NameVersion is a version of a package, both normalized.
+type NameVersion struct {
+	Name, Version string
+}
+
+// VersionName is what a person knows a version by: at most MaxVersionRefs (3) of its refs, as the version list gives them (R-API-029), and
+// when it was made, zero where the repository has not stored it.
+type VersionName struct {
+	Refs        []VersionRef
+	CommittedAt time.Time
+}
+
+// VersionRef is a name of a version; its kind is branch, tag, revision or former.
+type VersionRef struct {
+	Name, Kind string
 }
 
 // Protection is why a CleanupProtector keeps a version: the kind and the instance a run's report names (`next`; `bookworm/main/amd64`).
@@ -4184,7 +4210,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 84: 44 on the format and 40 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 85: 45 on the format and 40 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from eleven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -4229,6 +4255,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `Yanker` | `Yanker` | a version yanked, its reason changed and unyanked in a local repository; the view reads `ViewData.Yanked` | R-API-085, [Q-ARCH-1178](#q-arch-1178--the-format-contract-gains-a-yank-and-artifacts-named-by-their-document) |
 | `VersionLiner` | `VersionLine` | a version's major, minor and line for the cleanup rules; a format without it answers `NoVersionLine` | R-STOR-038, [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules) |
 | `CleanupProtector` | `CleanupProtector` | the versions a cleanup rule never removes, each with a `Protection` (`ProtectedDistTag`, `ProtectedSuiteNewest`, `ProtectedRef`) | R-STOR-038, ADR-331, [ADR-499](../decisions.md#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
+| `VersionNamer` | `VersionNamer` | the refs and the date a version that is a commit is known by, for the lists that hold no version row: the download queue and the running downloads | R-UI-283, [Q-UI-128010](api-and-ui.md#q-ui-128010--a-downloads-row-names-a-models-commit-by-the-refs-and-the-date-the-api-answers-with-it) |
 | `ModuleLayouter` | `ModuleLayout` | the layout a repository's setting names, by which a format without package names gives the cleanup rules and the latest-version lookup modules and versions (`Module`, `Version`, `VersionLine`, `Folder`); refused on a format with a view | R-GENERIC-012, [ADR-523](../decisions.md#adr-523--a-format-without-package-names-reads-modules-by-a-layout-its-repositorys-setting-names) |
 | `DependencyRanges` | `DependencyRanges` | a dependency's range read as the client does, a `RangeVerdict` (`RangeHolds`, `RangeOutside`, `RangeUnknown`), for "Used by" | R-API-086, [ADR-333](../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range) |
 | `ReferenceReader` | `ReferenceReader` | the text by which another format's document names an artifact of the format, and the name it has in a remote of its registry (a Helm chart's images) | R-HELM-022, [ADR-938](../decisions.md#adr-938--a-format-reads-the-texts-other-formats-documents-name-its-artifacts-by) |

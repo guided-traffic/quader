@@ -45,7 +45,7 @@ R-UI-212), which read the schemas named below through `web/src/app/api/upstream-
 | [internal/fills/metrics.go](../../internal/fills/metrics.go) | The four families of R-OPS-052, the label `repo` capped by R-OPS-007, `Tracker.Forget` |
 | [internal/meta/postgres/migrations/00118_upstream_downloads.sql](../../internal/meta/postgres/migrations/00118_upstream_downloads.sql), [00140_upstream_download_units.sql](../../internal/meta/postgres/migrations/00140_upstream_download_units.sql), [queries/upstream_downloads.sql](../../internal/meta/postgres/queries/upstream_downloads.sql), [tables_upstream_downloads.go](../../internal/meta/postgres/tables_upstream_downloads.go) | The two tables (00140: the unit's key, its files and the failed file), their statements (rows cross as JSON text, so the package needs no driver types; the trim and the read by unit) and their export class |
 | [internal/app/wire_upstream_downloads.go](../../internal/app/wire_upstream_downloads.go) | The area `upstream_downloads`: one tracker and one publisher per process, the store |
-| [internal/api/v1/upstream_downloads_api.go](../../internal/api/v1/upstream_downloads_api.go) | The two handlers over the port `UpstreamDownloadReader`: `fills.Merge`, then the names, `parts` and `failure.path` |
+| [internal/api/v1/upstream_downloads_api.go](../../internal/api/v1/upstream_downloads_api.go) | The two handlers over the port `UpstreamDownloadReader`: `fills.Merge`, then the names, `parts` and `failure.path`; `downloadNamer` asks each listed repository's format once for the names of its versions (`refs`, `committedAt`, Q-UI-128010), the summary for none |
 
 ## The life of one download
 

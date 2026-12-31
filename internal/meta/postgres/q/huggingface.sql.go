@@ -11,6 +11,47 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const huggingFaceCommitAttributes = `-- name: HuggingFaceCommitAttributes :many
+SELECT x.package::text AS package, x.commit_id::text AS commit_id, COALESCE(pv.attributes, '{}'::jsonb)::text AS attributes
+  FROM (SELECT unnest($1::text[]) AS package, unnest($2::text[]) AS commit_id) x
+  JOIN packages p ON p.repo_id = $3::bigint AND p.name = x.package
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = x.commit_id AND pv.trashed_at IS NULL
+`
+
+type HuggingFaceCommitAttributesParams struct {
+	Packages []string
+	Commits  []string
+	RepoID   int64
+}
+
+type HuggingFaceCommitAttributesRow struct {
+	Package    string
+	CommitID   string
+	Attributes string
+}
+
+// The attributes of the given commits (package and commit, by position) that the repository repo_id stores, as the format recorded them:
+// what names a commit of a download's row that no branch or tag names now (R-HF-014). One statement for the rows of a page.
+func (q *Queries) HuggingFaceCommitAttributes(ctx context.Context, arg HuggingFaceCommitAttributesParams) ([]HuggingFaceCommitAttributesRow, error) {
+	rows, err := q.db.Query(ctx, huggingFaceCommitAttributes, arg.Packages, arg.Commits, arg.RepoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HuggingFaceCommitAttributesRow{}
+	for rows.Next() {
+		var i HuggingFaceCommitAttributesRow
+		if err := rows.Scan(&i.Package, &i.CommitID, &i.Attributes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const huggingFaceLatestFacts = `-- name: HuggingFaceLatestFacts :many
 SELECT x.version_id::bigint AS version_id, d.path::text AS path, d.validated_at, d.blob_sha256, d.size::bigint AS size,
        d.newest::text AS newest

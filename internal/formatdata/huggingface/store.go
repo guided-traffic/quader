@@ -34,7 +34,7 @@ const (
 	listingsBytes     = 128 << 20
 	listingsTTL       = time.Hour
 	documentsBytes    = 32 << 20
-	maxCachedDocument = 1 << 20
+	maxCachedDocument = rows.MaxNameDocument
 )
 
 // listing is a cached listing: the format's value and its weight.
@@ -216,13 +216,73 @@ func (s *Store) RefDocuments(ctx context.Context, repoID int64, rqs []rows.RefsQ
 	if len(rqs) == 0 {
 		return nil, nil
 	}
-	p := q.HuggingFaceRefDocumentsParams{RepoID: repoID, MaxRows: rows.MaxDocuments + 1}
+	found, gone, err := s.refDocuments(ctx, repoID, rqs, rows.MaxDocuments+1)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string][]rows.Document, len(found))
+	for _, rq := range rqs {
+		if len(found[rq.Model]) == 0 {
+			continue
+		}
+		docs, err := s.documents(ctx, rq.Info, found[rq.Model], func(path, variant string) bool { return want(rq.Model, path, variant) })
+		if err != nil {
+			return nil, err
+		}
+		for i := range docs {
+			docs[i].GoneAt = gone[docs[i].Path]
+		}
+		out[rq.Model] = docs
+	}
+	return out, nil
+}
+
+// NameDocuments implements the port: the statement of RefDocuments, the content read through the replica's cache of documents within a
+// rows.NameBudget over the call. A model past it, or with a document whose blob cannot be read, is left out.
+func (s *Store) NameDocuments(ctx context.Context, repoID int64, rqs []rows.RefsQuery, want func(model, path, variant string) bool) (map[string][]rows.Document, error) {
+	if s.blobs == nil || len(rqs) == 0 {
+		return nil, nil
+	}
+	found, _, err := s.refDocuments(ctx, repoID, rqs, rows.MaxNameDocuments+1)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string][]rows.Document, len(found))
+	var budget rows.NameBudget
+	for _, rq := range rqs {
+		var kept []q.HuggingFaceStoredDocumentsRow
+		var sizes []int64
+		for _, r := range found[rq.Model] {
+			if want(rq.Model, r.Path, r.Variant) {
+				kept, sizes = append(kept, r), append(sizes, r.Size)
+			}
+		}
+		if len(kept) == 0 || !budget.Admit(len(found[rq.Model]), sizes) {
+			continue
+		}
+		docs, err := s.documents(ctx, rq.Info, kept, func(string, string) bool { return true })
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err == nil {
+			out[rq.Model] = docs
+		}
+	}
+	return out, nil
+}
+
+// refDocuments lists the documents at the paths of rqs in the repository repoID, by model, at most maxRows for each, and when the upstream
+// answered that a path exists no longer, by path; one statement in a transaction of its own.
+func (s *Store) refDocuments(ctx context.Context, repoID int64, rqs []rows.RefsQuery, maxRows int32) (
+	found map[string][]q.HuggingFaceStoredDocumentsRow, gone map[string]time.Time, err error,
+) {
+	p := q.HuggingFaceRefDocumentsParams{RepoID: repoID, MaxRows: maxRows}
 	for _, rq := range rqs {
 		p.Models, p.Infos, p.Refs = append(p.Models, rq.Model), append(p.Infos, rq.Info), append(p.Refs, rq.Refs)
 		p.Lowers, p.Uppers = append(p.Lowers, rq.Revisions), append(p.Uppers, rq.Revisions+string(utf8.MaxRune))
 	}
-	found, gone := map[string][]q.HuggingFaceStoredDocumentsRow{}, map[string]time.Time{}
-	err := s.db.InTx(ctx, func(tx meta.Tx) error {
+	found, gone = map[string][]q.HuggingFaceStoredDocumentsRow{}, map[string]time.Time{}
+	err = s.db.InTx(ctx, func(tx meta.Tx) error {
 		clear(found)
 		clear(gone)
 		qs, err := txQueries(tx)
@@ -241,21 +301,35 @@ func (s *Store) RefDocuments(ctx context.Context, repoID int64, rqs []rows.RefsQ
 		return err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("huggingface: the stored refs of %d models: %w", len(rqs), err)
+		return nil, nil, fmt.Errorf("huggingface: the stored refs of %d models: %w", len(rqs), err)
 	}
-	out := make(map[string][]rows.Document, len(found))
-	for _, rq := range rqs {
-		if len(found[rq.Model]) == 0 {
-			continue
-		}
-		docs, err := s.documents(ctx, rq.Info, found[rq.Model], func(path, variant string) bool { return want(rq.Model, path, variant) })
+	return found, gone, nil
+}
+
+// CommitAttributes implements the port: the attributes of the given commits that the repository stores.
+func (s *Store) CommitAttributes(ctx context.Context, repoID int64, of []rows.Commit) (map[rows.Commit][]byte, error) {
+	if len(of) == 0 {
+		return nil, nil
+	}
+	p := q.HuggingFaceCommitAttributesParams{RepoID: repoID}
+	for _, c := range of {
+		p.Packages, p.Commits = append(p.Packages, c.Package), append(p.Commits, c.ID)
+	}
+	out := make(map[rows.Commit][]byte, len(of))
+	err := s.db.InTx(ctx, func(tx meta.Tx) error {
+		clear(out)
+		qs, err := txQueries(tx)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		for i := range docs {
-			docs[i].GoneAt = gone[docs[i].Path]
+		got, err := qs.HuggingFaceCommitAttributes(ctx, p)
+		for _, r := range got {
+			out[rows.Commit{Package: r.Package, ID: r.CommitID}] = []byte(r.Attributes)
 		}
-		out[rq.Model] = docs
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("huggingface: the attributes of %d commits: %w", len(of), err)
 	}
 	return out, nil
 }

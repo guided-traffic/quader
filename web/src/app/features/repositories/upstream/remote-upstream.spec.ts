@@ -1847,6 +1847,53 @@ describe("An image's tags that are a hash are a detail of the list (R-UI-283, R-
   });
 });
 
+describe("A model's commit is named by its branches and tags, never by its hash (R-UI-283, R-CUR-018)", () => {
+  const head = '6e7f'.repeat(10);
+  const older = '7f80'.repeat(10);
+  /** Every text, control's name and title that holds the hash's first digits. */
+  const hashesIn = (el: HTMLElement): string[] =>
+    [el.textContent ?? '', ...[...el.querySelectorAll('[aria-label], [title]')].flatMap((e) => [e.getAttribute('aria-label') ?? '', e.getAttribute('title') ?? ''])].filter(
+      (t) => t.includes(head.slice(0, 7)) || t.includes(older.slice(0, 7)),
+    );
+
+  it('R-CUR-018 R-UI-283 the versions of a model read by the refs the upstream names them by, else by their date, in the row and in the names of its acts', async () => {
+    const { root } = await open({
+      manage: true,
+      format: 'huggingface',
+      url: '/projects/web/repositories/npmjs/upstream?name=acme%2Fsupport-chat',
+      fake: (c) => {
+        c.packages['acme/support-chat'] = upstreamPackage({
+          name: 'acme/support-chat',
+          tags: { main: head, 'v1.0': head },
+          versions: [upstreamVersion({ version: head }), upstreamVersion({ version: older, published: '2026-10-02T09:00:00Z' })],
+        });
+      },
+    });
+    const names = [...root.querySelectorAll<HTMLElement>('quader-upstream-package tbody tr th .version')].map(text);
+    expect(names[0]).toBe('main, v1.0');
+    expect(names[1]).toMatch(/^Commit from /);
+    expect(text(root.querySelector('quader-upstream-package label[for^="vf-"]')!)).toBe('Filter commits');
+    expect(hashesIn(root.querySelector<HTMLElement>('quader-upstream-package')!)).toEqual([]);
+  });
+
+  it('R-CUR-018 R-UI-283 a request for a commit reads "Commit", its hash behind the button', async () => {
+    const { root, fixture } = await open({
+      manage: true,
+      format: 'huggingface',
+      fake: (_c, requests) => {
+        requests.requests = [deliveryRequest({ name: 'acme/support-chat', version: head, examined: [{ version: head, fetchedAt: '2026-11-24T07:01:00Z', files: 1 }] })];
+      },
+    });
+    const panel = root.querySelector<HTMLElement>('[data-testid="upstream-requests"]')!;
+    expect(text(panel)).toContain('acme/support-chat Commit');
+    expect(text(panel)).toContain('Examined Commit');
+    expect(hashesIn(panel)).toEqual([]);
+    panel.querySelector<HTMLButtonElement>('quader-hash-details button')!.click();
+    await settle(fixture);
+    expect(text(document.querySelector('.hash-facts')!)).toContain(head);
+  });
+});
+
 describe('Read the index of a Debian remote (R-DEB-036)', () => {
   const debCaps = (c: FakeUpstreamCatalogueApi) => {
     c.capsAnswer = catalogueCaps({ search: 'index', levels: ['suite', 'component', 'architecture'], searchHint: 'aptIndex' });

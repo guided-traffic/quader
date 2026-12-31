@@ -39,6 +39,13 @@ type Store interface {
 	// with errs.TooLarge: what names the models' commits by a branch, a tag or a revision, for a cleanup run's protections of a page of
 	// models (R-HF-004, storage.md Q-STOR-829). A port that reads no stored document fails.
 	RefDocuments(ctx context.Context, repoID int64, rqs []rows.RefsQuery, want func(model, path, variant string) bool) (map[string][]rows.Document, error)
+	// NameDocuments reads, in one statement in a transaction of its own, the documents of the remote repository repoID at the paths of
+	// each query that want keeps for its model, by model, within the bounds of a rows.NameBudget over the call: a model past them, and one
+	// with a document that cannot be read, is absent. What names the commits of a list's rows (R-HF-014).
+	NameDocuments(ctx context.Context, repoID int64, rqs []rows.RefsQuery, want func(model, path, variant string) bool) (map[string][]rows.Document, error)
+	// CommitAttributes reads, in one statement, the attributes of the given commits that the repository repoID stores, as OnCommit
+	// recorded them; a commit without a live version row is absent.
+	CommitAttributes(ctx context.Context, repoID int64, of []rows.Commit) (map[rows.Commit][]byte, error)
 	// VersionAttributes reads the attributes of the given versions (their row ids), as OnCommit recorded them; a version without a row
 	// is absent.
 	VersionAttributes(ctx context.Context, versionIDs []int64) (map[int64][]byte, error)

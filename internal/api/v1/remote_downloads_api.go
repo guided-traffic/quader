@@ -57,6 +57,8 @@ type RemoteDownloadsServices struct {
 	Catalogue *catalogue.Engine
 	// Stored reads which versions a repository holds, for the preview's stored count; nil counts none.
 	Stored StoredVersions
+	// Names names the versions of the lists' rows that are commits (R-UI-283); nil names none.
+	Names VersionNames
 	// Describer records a preview's exchanges with the upstream and says its failure in a row's words (proxy.Attempts, R-CUR-036); nil
 	// answers a preview's refusal without the extension failure.
 	Describer queue.Describer
@@ -1138,6 +1140,7 @@ func (s *Server) ListRemoteDownloads(w http.ResponseWriter, r *http.Request, pro
 		return
 	}
 	progress := s.runningProgress(ctx, rows)
+	name := s.rowNamer(ctx, t, rows)
 	items := make([]map[string]any, 0, len(rows))
 	for i, row := range rows {
 		item := s.downloadView(ctx, acc, t, row)
@@ -1147,6 +1150,7 @@ func (s *Server) ListRemoteDownloads(w http.ResponseWriter, r *http.Request, pro
 		if p, ok := progress[row.ID]; ok {
 			item["progress"] = p
 		}
+		name(row, item)
 		items = append(items, item)
 	}
 	writeJSON(w, r, http.StatusOK, markIncomplete(map[string]any{
@@ -1226,7 +1230,29 @@ func (s *Server) downloadDetail(ctx context.Context, acc *edge.Access, t downloa
 	if p, ok := s.runningProgress(ctx, []queue.Row{row})[row.ID]; ok {
 		out["progress"] = p
 	}
+	s.rowNamer(ctx, t, []queue.Row{row})(row, out)
 	return out
+}
+
+// rowNamer names the versions of an answer's rows that are commits (R-CUR-012), read once for all of them after the rows the caller is
+// shown were chosen: the function sets the members refs and committedAt of a row's view, and leaves out what nothing names.
+func (s *Server) rowNamer(ctx context.Context, t downloadTarget, rows []queue.Row) func(queue.Row, map[string]any) {
+	of := make([]formats.NameVersion, 0, len(rows))
+	for _, r := range rows {
+		if r.Version != "" {
+			of = append(of, formats.NameVersion{Name: r.Name, Version: r.Version})
+		}
+	}
+	names := s.versionNames(ctx, formats.RepoRef{ID: t.ID, Name: t.Key, Class: formats.Remote, Format: formats.ID(t.Format)}, of)
+	return func(r queue.Row, view map[string]any) {
+		n := names[formats.NameVersion{Name: r.Name, Version: r.Version}]
+		if refs := versionRefs(n); refs != nil {
+			view["refs"] = refs
+		}
+		if !n.CommittedAt.IsZero() {
+			view["committedAt"] = n.CommittedAt.UTC()
+		}
+	}
 }
 
 // runningProgress is the progress of the running rows among rows (R-CUR-012, Q-CUR-337), by the row's ID: the running download of the

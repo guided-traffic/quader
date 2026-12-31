@@ -182,6 +182,12 @@ for the conditions "not in the current major" and "older patch of an older minor
 both with the one problem text `formats.NoVersionLine`, and `Validate` refuses it on a format without a view. `CleanupProtector.CleanupProtected`
 names, of the packages of a run's page, the versions a rule never removes beyond the core's protections, by package, each with a
 `formats.Protection`, read in one statement (storage.md Q-STOR-829).
+
+A format whose version is a hash no person recognises, a commit, implements `VersionNamer`
+([version_names.go](../../internal/formats/version_names.go), Q-UI-128010): `VersionNames` answers the refs and the date that name each of
+the versions it is asked about, so that the download queue and the running downloads name them as the package's page does. Both lists are
+read again every few seconds: it asks its data port once for all the versions and bounds what one call reads. Hugging Face implements it.
+
 A format without package names may implement `ModuleLayouter` ([modulelayout.go](../../internal/formats/modulelayout.go), ADR-523): its
 `ModuleLayout(config)` returns the layout a repository's setting names, by which a repository's own rules name versions and the
 latest-version lookup ranks a module's (generic's `moduleLayout`, R-GENERIC-012); `Validate` refuses it on a format with a view.

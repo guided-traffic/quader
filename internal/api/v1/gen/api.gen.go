@@ -27797,10 +27797,14 @@ type ReleaseCheckInput struct {
 
 // RemoteDownload A row of a remote repository's download queue (R-CUR-011, R-CUR-012).
 type RemoteDownload struct {
-	Attempts  int                 `json:"attempts"`
-	Bulk      *openapi_types.UUID `json:"bulk"`
-	Bytes     int64               `json:"bytes"`
-	CreatedAt time.Time           `json:"createdAt"`
+	Attempts int                 `json:"attempts"`
+	Bulk     *openapi_types.UUID `json:"bulk"`
+	Bytes    int64               `json:"bytes"`
+
+	// CommittedAt When the upstream says a version that is a commit was made (formats/huggingface.md R-HF-014); absent for every other format and
+	// where the repository has not stored it.
+	CommittedAt *time.Time `json:"committedAt,omitempty"`
+	CreatedAt   time.Time  `json:"createdAt"`
 
 	// Delivery Whether the delivery rules deliver the version (R-CUR-009); a row that fetches what they do not deliver stores it for examination.
 	Delivery RemoteDownloadDelivery `json:"delivery"`
@@ -27840,13 +27844,18 @@ type RemoteDownload struct {
 
 	// Progress The progress of a running row's run, as its replica published it last (Q-CUR-337); null for a row that does not run and
 	// for a run not published yet.
-	Progress  *RemoteDownloadProgress `json:"progress"`
-	Refused   int                     `json:"refused"`
-	Request   *openapi_types.UUID     `json:"request"`
-	StartedAt *time.Time              `json:"startedAt"`
-	StartedBy *RemoteDownloadStarter  `json:"startedBy"`
-	State     RemoteDownloadState     `json:"state"`
-	Stored    int                     `json:"stored"`
+	Progress *RemoteDownloadProgress `json:"progress"`
+
+	// Refs What names a version that is a commit, as the version list names it (R-API-029): the branches and tags that resolve to it now, the
+	// default branch first, else the ref it was stored through, of the kind `former` (formats/huggingface.md R-HF-014); at most
+	// three. Absent for every other format and for a commit nothing names.
+	Refs      *[]PackageVersionRef   `json:"refs,omitempty"`
+	Refused   int                    `json:"refused"`
+	Request   *openapi_types.UUID    `json:"request"`
+	StartedAt *time.Time             `json:"startedAt"`
+	StartedBy *RemoteDownloadStarter `json:"startedBy"`
+	State     RemoteDownloadState    `json:"state"`
+	Stored    int                    `json:"stored"`
 
 	// Version The version; empty for a file of no version (an OCI blob) and for a read of the index.
 	Version string `json:"version"`
@@ -33683,8 +33692,12 @@ type UpstreamDownloadFinished struct {
 	Bytes int64 `json:"bytes"`
 
 	// BytesPerSecond The average, the bytes read from the upstream (`resumedBytes` left out) over the duration; null for a duration of 0.
-	BytesPerSecond  *int64  `json:"bytesPerSecond"`
-	DurationSeconds float64 `json:"durationSeconds"`
+	BytesPerSecond *int64 `json:"bytesPerSecond"`
+
+	// CommittedAt When the upstream says a version that is a commit was made (formats/huggingface.md R-HF-014); absent for every other format and
+	// where the repository has not stored it.
+	CommittedAt     *time.Time `json:"committedAt,omitempty"`
+	DurationSeconds float64    `json:"durationSeconds"`
 
 	// Failure For `failed` the failure in the download queue's list form (remote-curation.md R-CUR-036, Q-CUR-331), its `file` the file
 	// that failed the download, drawn by the queue's line for the caller on its repository: what the upstream wrote to a holder of
@@ -33711,7 +33724,12 @@ type UpstreamDownloadFinished struct {
 	Path        string                       `json:"path"`
 	QueueOrigin *UpstreamDownloadQueueOrigin `json:"queueOrigin"`
 	QueueRow    *openapi_types.UUID          `json:"queueRow"`
-	Replica     string                       `json:"replica"`
+
+	// Refs What names a version that is a commit, as the version list names it (R-API-029): the branches and tags that resolve to it now, the
+	// default branch first, else the ref it was stored through, of the kind `former` (formats/huggingface.md R-HF-014); at most
+	// three. Absent for every other format and for a commit nothing names.
+	Refs    *[]PackageVersionRef `json:"refs,omitempty"`
+	Replica string               `json:"replica"`
 
 	// Repository The remote repository a download fills, resolved by its id at the read.
 	Repository UpstreamDownloadRepository `json:"repository"`
@@ -33782,6 +33800,10 @@ type UpstreamDownloadRunning struct {
 	// BytesPerSecond The bytes read from the upstream in the last 10 s over those 10 s; in the first 10 s the bytes over the time since the begin; null in the first second.
 	BytesPerSecond *int64 `json:"bytesPerSecond"`
 
+	// CommittedAt When the upstream says a version that is a commit was made (formats/huggingface.md R-HF-014); absent for every other format and
+	// where the repository has not stored it.
+	CommittedAt *time.Time `json:"committedAt,omitempty"`
+
 	// ElapsedSeconds The time since the begin at the replica's last publication, plus the age of that publication.
 	ElapsedSeconds float64            `json:"elapsedSeconds"`
 	Id             openapi_types.UUID `json:"id"`
@@ -33803,6 +33825,11 @@ type UpstreamDownloadRunning struct {
 
 	// QueueRow For origin `queue` the row's id; null otherwise.
 	QueueRow *openapi_types.UUID `json:"queueRow"`
+
+	// Refs What names a version that is a commit, as the version list names it (R-API-029): the branches and tags that resolve to it now, the
+	// default branch first, else the ref it was stored through, of the kind `former` (formats/huggingface.md R-HF-014); at most
+	// three. Absent for every other format and for a commit nothing names.
+	Refs *[]PackageVersionRef `json:"refs,omitempty"`
 
 	// Replica The pod name of the replica that reads the unit's files; of the one that began first when several do.
 	Replica string `json:"replica"`

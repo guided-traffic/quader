@@ -12539,3 +12539,14 @@ No end-to-end case: no client does anything different. With 25 formats the same,
 | Web unit | the case of `remote-downloads.spec.ts` on the acts a row offers | below 0.2 s | the fake API, five rows | none measurable |
 
 No integration and no end-to-end case, and nothing for another format.
+
+## 774. What the names of a model's commit on a download's row add (SRF-DOWNLOADCOMMIT-1, 2026-12-31)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | the two cases `TestR_UI_283_…` of `version_names_test.go`: the names as the model's page gives them, the bounds and the number of reads | below 0.1 s | documents of a few hundred bytes in memory; one of the bound's size, allocated once | none measurable |
+| Unit, `internal/api/v1` | `TestR_CUR_012_ARowNamesACommitByItsRefsAndItsDate`, `TestR_OPS_052_AListedDownloadNamesACommitAndTheSummaryAsksForNone` | below 0.1 s | a few rows in memory | none measurable |
+| Integration, `test/integration/huggingfaceremote` | one check in the existing test of the model card: the two statements against the database | two requests | what the test stores already | below 0.1 s of the `integration` leg |
+| Web unit | one case of `remote-downloads.spec.ts`, two of `remote-upstream.spec.ts`, one of `upstream-downloads-panel.spec.ts` | below 0.3 s each | the fake API, a few rows | none measurable |
+
+No end-to-end case, and nothing for another format: a format whose versions name themselves is asked nothing.

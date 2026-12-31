@@ -122,6 +122,11 @@ export function digestFact(value: string): HashFact {
   return { label: $localize`:@@hash.digest:Digest`, value, copyLabel: $localize`:@@hash.copy-digest:Copy digest` };
 }
 
+/** A version that is a commit, by its whole hash (a Hugging Face model's, formats/huggingface.md R-HF-014). */
+export function commitHashFact(value: string): HashFact {
+  return { label: $localize`:@@pkg.commit.hash:Commit hash`, value, copyLabel: $localize`:@@pkg.ver.copy-commit:Copy commit hash` };
+}
+
 /** A file's SHA-256 (the hash every stored file has, R-STOR-020). */
 export function sha256Fact(value: string): HashFact {
   return { label: $localize`:@@hash.sha256:SHA-256`, value, copyLabel: $localize`:@@hash.copy-sha256:Copy SHA-256` };

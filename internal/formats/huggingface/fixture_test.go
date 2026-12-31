@@ -194,6 +194,8 @@ type memStore struct {
 	attrs map[int64][]byte
 	// commits are the commits of the versions of attrs by row id, which LatestFacts reads the newest of.
 	commits map[int64]string
+	// nameReads counts the calls of NameDocuments.
+	nameReads int
 	// loc are the rows of a local repository (fixture_local_test.go).
 	loc *memLocal
 	// bySHA256 counts the calls of LocalFilesBySHA256.
@@ -255,6 +257,37 @@ func (m *memStore) RefDocuments(_ context.Context, _ int64, rqs []rows.RefsQuery
 			at := d.Path == rq.Info || d.Path == rq.Refs || strings.HasPrefix(d.Path, rq.Revisions)
 			if at && d.Variant == "" && want(rq.Model, d.Path, d.Variant) {
 				out[rq.Model] = append(out[rq.Model], d)
+			}
+		}
+	}
+	return out, nil
+}
+
+// NameDocuments reads as RefDocuments does, within the budget of one call.
+func (m *memStore) NameDocuments(ctx context.Context, repoID int64, rqs []rows.RefsQuery, want func(model, path, variant string) bool) (map[string][]rows.Document, error) {
+	got, _ := m.RefDocuments(ctx, repoID, rqs, want)
+	out := map[string][]rows.Document{}
+	var budget rows.NameBudget
+	for _, rq := range rqs {
+		var sizes []int64
+		for _, d := range got[rq.Model] {
+			sizes = append(sizes, int64(len(d.Body)))
+		}
+		if len(sizes) > 0 && budget.Admit(len(sizes), sizes) {
+			out[rq.Model] = got[rq.Model]
+		}
+	}
+	m.nameReads++
+	return out, nil
+}
+
+// CommitAttributes reads attrs by the commits a test names in commits.
+func (m *memStore) CommitAttributes(_ context.Context, _ int64, of []rows.Commit) (map[rows.Commit][]byte, error) {
+	out := map[rows.Commit][]byte{}
+	for id, c := range m.commits {
+		for _, x := range of {
+			if x.ID == c {
+				out[x] = m.attrs[id]
 			}
 		}
 	}

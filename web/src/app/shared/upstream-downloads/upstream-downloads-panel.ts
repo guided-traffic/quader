@@ -17,7 +17,8 @@ import { FormatIconView } from '../format-icon';
 import { valueOf, readAgainWhileFailed } from '../paged-resource';
 import { QuaderDrawer } from '../ui/drawer';
 import { TimeAgo } from '../ui/time-ago';
-import { barText, failureSentenceOf, finishedFigures, originText, outcomeBadge, runningFigures, subjectOf, subjectTitle } from './download-words';
+import { subjectOf, subjectText, subjectTitle } from './download-subject';
+import { barText, failureSentenceOf, finishedFigures, originText, outcomeBadge, runningFigures } from './download-words';
 import { resumeText } from './resume-words';
 import { TransferFigures } from './transfer-figures';
 import { ProgressBar } from '../ui/progress-bar';
@@ -26,7 +27,7 @@ import { limitQueueText } from './limit-words';
 import { Loading } from '../ui/loading';
 import { docHref } from '../../core/help-topics';
 import { VersionText } from '../break-parts';
-import { HashDetails, checksumsOf, digestFact } from '../ui/hash-details';
+import { HashDetails, checksumsOf } from '../ui/hash-details';
 
 /** Where this device keeps the newest end of the finished downloads **Hide all** hid (R-UI-212). */
 export const HIDDEN_BEFORE_KEY = 'quader.upstream-downloads.hidden-before';
@@ -205,7 +206,6 @@ export class UpstreamDownloadsPanel {
 
   protected readonly subjectOf = subjectOf;
   protected readonly subjectTitle = subjectTitle;
-  protected readonly digestFact = digestFact;
   protected readonly checksumsOf = checksumsOf;
   protected readonly originText = originText;
   protected readonly runningFigures = runningFigures;
@@ -216,8 +216,7 @@ export class UpstreamDownloadsPanel {
   protected readonly failureSentence = failureSentenceOf;
 
   protected progressLabel(d: UpstreamDownloadRunning): string {
-    const s = subjectOf(d);
-    const subject = s.detail === '' ? s.name : `${s.name} ${s.detail}`;
+    const subject = subjectText(subjectOf(d));
     return $localize`:@@upstream-downloads.progress:Progress of ${subject}:subject:`;
   }
 

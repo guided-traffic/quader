@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/fills"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration"
@@ -31,7 +32,8 @@ func (s *Server) ListUpstreamDownloads(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeJSON(w, r, http.StatusOK, upstreamDownloadList(v, s.o.UpstreamDownloadInterval, s.panelReaders(r.Context())))
+	ctx := r.Context()
+	writeJSON(w, r, http.StatusOK, upstreamDownloadList(v, s.o.UpstreamDownloadInterval, s.panelReaders(ctx), s.panelNames(ctx)))
 }
 
 // GetUpstreamDownloadSummary implements GET /api/v1/system/upstream-downloads/summary (R-OPS-052): the count of the list's runningCount.
@@ -40,7 +42,7 @@ func (s *Server) GetUpstreamDownloadSummary(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	list := upstreamDownloadList(v, s.o.UpstreamDownloadInterval, func(fills.RepoName, string, bool) failureReader { return failureReader{} })
+	list := upstreamDownloadList(v, s.o.UpstreamDownloadInterval, func(fills.RepoName, string, bool) failureReader { return failureReader{} }, nil)
 	writeJSON(w, r, http.StatusOK, gen.UpstreamDownloadSummary{Running: list.RunningCount, PollSeconds: list.PollSeconds})
 }
 
@@ -87,8 +89,9 @@ func (s *Server) panelReaders(ctx context.Context) panelReader {
 // the one at the write plus the age of the write); a unit whose repository is gone is left out and still counts in runningCount; running
 // units in the order of their begin, finished ones newest first; the queues an upstream's rate limit holds as read, the longest held
 // first, with the upstream's name (remote-curation.md Q-CUR-176). A failure and an upstream's name are what rd lets the caller read of
-// their repository (Q-CUR-325): the preset's name, else the host to whom reads the addresses, else null.
-func upstreamDownloadList(v fills.View, interval time.Duration, rd panelReader) gen.UpstreamDownloadList {
+// their repository (Q-CUR-325): the preset's name, else the host to whom reads the addresses, else null. A version that is a commit
+// carries what nm names it by.
+func upstreamDownloadList(v fills.View, interval time.Duration, rd panelReader, nm downloadNamer) gen.UpstreamDownloadList {
 	if interval <= 0 {
 		interval = 2 * time.Second
 	}
@@ -117,21 +120,73 @@ func upstreamDownloadList(v fills.View, interval time.Duration, rd panelReader) 
 	}
 	units := fills.Merge(v, interval)
 	out.RunningCount = int64(units.RunningCount)
+	names := namesOf(units, v.Repos, nm)
 	for _, u := range units.Running {
 		repo, ok := v.Repos[u.RepoID]
 		if !ok {
 			continue
 		}
-		out.Running = append(out.Running, runningDownload(u, repo, v.Principals))
+		d := runningDownload(u, repo, v.Principals)
+		d.Refs, d.CommittedAt = namedBy(names[u.RepoID][formats.NameVersion{Name: u.Name, Version: u.Version}])
+		out.Running = append(out.Running, d)
 	}
 	for _, f := range units.Finished {
 		repo, ok := v.Repos[f.RepoID]
 		if !ok {
 			continue
 		}
-		out.Finished = append(out.Finished, finishedDownload(f, repo, v.Principals, rd))
+		d := finishedDownload(f, repo, v.Principals, rd)
+		d.Refs, d.CommittedAt = namedBy(names[f.RepoID][formats.NameVersion{Name: f.Name, Version: f.Version}])
+		out.Finished = append(out.Finished, d)
 	}
 	return out
+}
+
+// downloadNamer names the versions of a repository's downloads (R-UI-283); nil names none, as the summary, which every page's top bar asks.
+type downloadNamer func(repo int64, name fills.RepoName, of []formats.NameVersion) map[formats.NameVersion]formats.VersionName
+
+// panelNames is the list's downloadNamer.
+func (s *Server) panelNames(ctx context.Context) downloadNamer {
+	return func(repo int64, name fills.RepoName, of []formats.NameVersion) map[formats.NameVersion]formats.VersionName {
+		key := qname.Repo{Project: name.Project, Key: name.Key}
+		return s.versionNames(ctx, formats.RepoRef{ID: repo, Name: key, Class: formats.Remote, Format: formats.ID(name.Format)}, of)
+	}
+}
+
+// namesOf are the names of the versions of a list's units that are commits, by repository, each repository's in one read; a repository
+// that is gone has none.
+func namesOf(units fills.Units, repos map[int64]fills.RepoName, nm downloadNamer) map[int64]map[formats.NameVersion]formats.VersionName {
+	if nm == nil {
+		return nil
+	}
+	of := map[int64][]formats.NameVersion{}
+	add := func(repo int64, name, version string) {
+		if version != "" {
+			of[repo] = append(of[repo], formats.NameVersion{Name: name, Version: version})
+		}
+	}
+	for _, u := range units.Running {
+		add(u.RepoID, u.Name, u.Version)
+	}
+	for _, f := range units.Finished {
+		add(f.RepoID, f.Name, f.Version)
+	}
+	out := map[int64]map[formats.NameVersion]formats.VersionName{}
+	for id, versions := range of {
+		if repo, ok := repos[id]; ok {
+			out[id] = nm(id, repo, versions)
+		}
+	}
+	return out
+}
+
+// namedBy are the members refs and committedAt of a download whose version has the name n; nil, absent, where it has none.
+func namedBy(n formats.VersionName) (*[]gen.PackageVersionRef, *time.Time) {
+	if n.CommittedAt.IsZero() {
+		return versionRefs(n), nil
+	}
+	at := n.CommittedAt.UTC()
+	return versionRefs(n), &at
 }
 
 func runningDownload(u fills.RunningUnit, repo fills.RepoName, names map[string]string) gen.UpstreamDownloadRunning {

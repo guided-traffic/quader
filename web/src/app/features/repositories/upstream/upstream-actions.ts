@@ -25,11 +25,16 @@ export const SETTLE_MS = 30_000;
 export interface Subject {
   readonly name: string;
   readonly version?: string;
+  /** The version as its row reads it, for the act's dialog and sentence, where that is not `version` itself (a hash, R-UI-283). */
+  readonly words?: string;
 }
 
-/** `name version`, or the name alone. */
+/** The act of one version. */
+export type VersionSubject = Subject & { readonly version: string };
+
+/** `name version` in the words of the version's row, or the name alone. */
 export function subjectText(s: Subject): string {
-  return s.version ? `${s.name} ${s.version}` : s.name;
+  return s.version ? `${s.name} ${s.words ?? s.version}` : s.name;
 }
 
 /**
@@ -85,7 +90,7 @@ export class UpstreamActions {
 
   /** The key under which a subject's call waits. */
   key(s: Subject | string): string {
-    return typeof s === 'string' ? s : subjectText(s);
+    return typeof s === 'string' ? s : s.version ? `${s.name} ${s.version}` : s.name;
   }
 
   isBusy(s: Subject | string): boolean {
@@ -129,7 +134,7 @@ export class UpstreamActions {
   }
 
   /** **Download** or **Download for examination** of one version (R-CUR-010, R-CUR-014): one row of the queue, charged to the caller. */
-  async downloadVersion(s: Required<Subject>, delivered: boolean): Promise<void> {
+  async downloadVersion(s: VersionSubject, delivered: boolean): Promise<void> {
     const out = await this.run(s, () =>
       this.downloads.start(this.repository(), { level: 'version', name: s.name, version: s.version }, newIdempotencyKey()),
     );
@@ -217,7 +222,7 @@ export class UpstreamActions {
    * inherits and removes it where it equals it. The answer is returned, so the row shows it at once (R-UI-213); a refusal is said with
    * every fact it carried (R-UI-216) and the row stays as it was.
    */
-  async switchVersion(s: Required<Subject>, on: boolean): Promise<DeliverySwitchResult | null> {
+  async switchVersion(s: VersionSubject, on: boolean): Promise<DeliverySwitchResult | null> {
     const out = await this.run(s, async () => {
       const answer = await this.rules.switch(this.repository(), { name: s.name, version: s.version, delivered: on, resetVersions: false }, newIdempotencyKey());
       this.remember(this.key(s), answer.decision);

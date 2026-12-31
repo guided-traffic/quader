@@ -43,7 +43,6 @@ import {
 import { formatSize } from '../../packages/format-size';
 import {
   downloadStateText,
-  downloadSubject,
   failureClassText,
   failureSentence,
   queueOriginText,
@@ -53,9 +52,11 @@ import {
   rowStatus,
   versionRangeText,
 } from './download-words';
+import { VersionWords, versionSubject, versionWords } from '../../../shared/upstream-downloads/download-subject';
 import { barText, runningFigures } from '../../../shared/upstream-downloads/download-words';
 import { TransferFigures } from '../../../shared/upstream-downloads/transfer-figures';
 import { ProgressBar } from '../../../shared/ui/progress-bar';
+import { HashDetails, checksumsOf } from '../../../shared/ui/hash-details';
 import { Tooltip } from '../../../shared/ui/tooltip';
 import { FailureToasts } from '../../../shared/failure-dialog';
 import { DOWNLOADS_REFRESH_MS } from './downloads-refresh';
@@ -106,6 +107,7 @@ type FilterState = (typeof FILTER_STATES)[number];
     DownloadLimitNotice,
     DownloadSyncs,
     ErrorNotice,
+    HashDetails,
     MalwareMark,
     NoValue,
     ProgressBar,
@@ -130,6 +132,8 @@ export class RemoteDownloads {
 
   /** The qualified name `<project>/<key>` of the remote repository. */
   readonly repository = input.required<string>();
+  /** The repository's format, by which a row's version is read (R-UI-283). */
+  readonly format = input.required<string>();
   /** The repository holds images: a mark counts an image's parts, not files (R-UI-255). */
   readonly image = input(false);
   /**
@@ -303,7 +307,15 @@ export class RemoteDownloads {
   protected readonly classes = DOWNLOAD_FAILURE_CLASSES;
   protected readonly classText = failureClassText;
   protected readonly stateText = downloadStateText;
-  protected readonly subject = downloadSubject;
+  /** A row's version in its words, with the hash behind the row's button (R-UI-283). */
+  protected version(r: RemoteDownload): VersionWords {
+    return versionWords(this.format(), r);
+  }
+  /** What a row's controls, its sentences and its report name: the name and the version in its words, or the name of a file of no version. */
+  protected subject(r: RemoteDownload): string {
+    return versionSubject(this.format(), r.name, r);
+  }
+  protected readonly checksumsOf = checksumsOf;
   /** A failure in the screen's language, written from its code (Q-CUR-169); the server's English sentence folds under it. */
   protected readonly sentence = failureSentence;
   protected readonly size = formatSize;
@@ -596,7 +608,7 @@ export class RemoteDownloads {
   }
 
   protected openLabel(r: RemoteDownload): string {
-    return $localize`:@@downloads.row.open:Details of ${downloadSubject(r)}:subject:`;
+    return $localize`:@@downloads.row.open:Details of ${this.subject(r)}:subject:`;
   }
 
   /** Who or what put the row into the queue (R-CUR-018); a person's name only to whom the API names it (R-CUR-012). */
@@ -667,7 +679,7 @@ export class RemoteDownloads {
 
   /** The bar's name: what progresses. */
   protected barLabel(r: RemoteDownload): string {
-    const subject = downloadSubject(r);
+    const subject = this.subject(r);
     return $localize`:@@upstream-downloads.progress:Progress of ${subject}:subject:`;
   }
 
@@ -696,11 +708,12 @@ export class RemoteDownloads {
         kind === 'retry'
           ? await this.api.retry(this.repository(), r.id, newIdempotencyKey())
           : await this.api.cancel(this.repository(), r.id, newIdempotencyKey());
-      this.rows.update((rows) => rows.map((x) => (x.id === r.id ? updated : x)));
+      // The act's answer names no commit (R-CUR-012): the row keeps its name until the next read.
+      this.rows.update((rows) => rows.map((x) => (x.id === r.id ? { ...updated, refs: x.refs, committedAt: x.committedAt } : x)));
       this.notifier.status(
         kind === 'retry'
-          ? $localize`:@@downloads.retried:${downloadSubject(r)}:subject: waits for its download again.`
-          : $localize`:@@downloads.cancelled:The download of ${downloadSubject(r)}:subject: is cancelled.`,
+          ? $localize`:@@downloads.retried:${this.subject(r)}:subject: waits for its download again.`
+          : $localize`:@@downloads.cancelled:The download of ${this.subject(r)}:subject: is cancelled.`,
       );
     } catch (e) {
       this.failureToasts.alert(e);

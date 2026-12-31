@@ -1400,6 +1400,10 @@ Priority: **P1** · Covers: quader-only
   sentence the tab **Downloads** says and withholds the address where the queue does (Q-CUR-325).
   Every entry is one download (R-OPS-049), with `parts`, the number of its files; no operation lists the files. A finished download's
   `bytesPerSecond` is its average over the bytes it fetched, null for a duration of 0.
+  On an entry `refs` (at most three, the kind `former` included) and `committedAt` name a version that is a commit, as the version list names it
+  ([api-and-ui.md](api-and-ui.md) R-API-029, [Q-UI-128010](api-and-ui.md#q-ui-128010--a-downloads-row-names-a-models-commit-by-the-refs-and-the-date-the-api-answers-with-it));
+  absent for every other format and for a commit nothing names.
+  The summary carries neither.
 - **`waiting`** ([remote-curation.md](remote-curation.md) R-CUR-011,
   [Q-CUR-176](remote-curation.md#q-cur-176--the-top-bars-panel-lists-the-queues-a-limit-holds-from-the-limits-rows)): the download queues
   an upstream's rate limit holds at the read, the longest held first, at most 100: the repository, its waiting rows, the upstream's name

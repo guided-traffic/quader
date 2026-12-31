@@ -3,7 +3,6 @@ package huggingface
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"slices"
 	"strconv"
 	"strings"
@@ -49,7 +48,7 @@ type screenRef struct {
 // the remote does not store has no declared size and no files.
 func describe(ctx context.Context, st Store, vs []formats.ViewVersion, want formats.ViewFields) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
-	refsOf := map[string]map[string][]map[string]any{}
+	refsOf := map[string]map[string][]formats.VersionRef{}
 	movedTo := map[string]string{} // the current ID of a renamed package, "" for one that did not move
 	ids := make([]int64, 0, len(vs))
 	for _, v := range vs {
@@ -86,13 +85,9 @@ func describe(ctx context.Context, st Store, vs []formats.ViewVersion, want form
 			refs = refsByCommit(rs)
 			refsOf[key] = refs
 		}
-		md := map[string]any{"refs": orEmpty(refs[v.Version])}
 		// A commit no ref names any more is named by the ref it was stored through (Q-HF-42); its date is the upstream's.
-		var a versionAttributes
-		_ = json.Unmarshal(attrs[int64(v.ID)], &a) // attributes that do not parse record nothing
-		if len(refs[v.Version]) == 0 && a.StoredAs != "" {
-			md["refs"] = []map[string]any{{"name": a.StoredAs, "kind": refFormer}}
-		}
+		a := attributesOf(attrs[int64(v.ID)])
+		md := map[string]any{"refs": refList(a.refsOf(refs[v.Version]))}
 		if a.CommittedAt != "" {
 			md["committedAt"] = a.CommittedAt
 		}
@@ -374,31 +369,43 @@ func origin(ctx context.Context, docs []rows.Document, commit string) (versionAt
 		}
 	}
 	a.StoredAs = named.name
-	var dated time.Time
-	atCommit := false
+	a.CommittedAt = commitDates(docs)[commit]
+	return a, nil
+}
+
+// commitDates are the dates of the commits the given documents name, in UTC (RFC 3339), by commit: the lastModified of a stored model info
+// that names the commit, the one asked at the commit first, else the one confirmed last. Each info is read once, whatever the commits.
+func commitDates(docs []rows.Document) map[string]string {
+	type dated struct {
+		confirmed time.Time
+		atCommit  bool
+	}
+	out, from := map[string]string{}, map[string]dated{}
 	for _, d := range docs {
 		s, _ := parseStored(d.Path)
 		if s.kind != kindModelInfo && s.kind != kindRevisionInfo {
 			continue
 		}
 		var mi modelInfo
-		if readInfo(d.Body, &mi) != nil || commitText(mi.SHA) != commit {
+		if readInfo(d.Body, &mi) != nil {
 			continue
 		}
+		commit, ok := CommitOf(mi.SHA)
 		at, err := time.Parse(time.RFC3339, mi.LastModified)
-		if err != nil {
+		if !ok || err != nil {
 			continue
 		}
 		mine := s.commit == commit
-		if (mine && !atCommit) || (mine == atCommit && d.ValidatedAt.After(dated)) || a.CommittedAt == "" {
-			a.CommittedAt, dated, atCommit = at.UTC().Format(time.RFC3339), d.ValidatedAt, atCommit || mine
+		old, named := from[commit]
+		if !named || (mine && !old.atCommit) || (mine == old.atCommit && d.ValidatedAt.After(old.confirmed)) {
+			out[commit], from[commit] = at.UTC().Format(time.RFC3339), dated{confirmed: d.ValidatedAt, atCommit: mine}
 		}
 	}
-	return a, nil
+	return out
 }
 
 // refsByCommit groups the refs by their commit, branches before tags before revisions, each kind by name.
-func refsByCommit(rs []screenRef) map[string][]map[string]any {
+func refsByCommit(rs []screenRef) map[string][]formats.VersionRef {
 	rank := map[string]int{refBranch: 0, refTag: 1, refRevision: 2}
 	slices.SortFunc(rs, func(a, b screenRef) int {
 		if c := cmp.Compare(rank[a.kind], rank[b.kind]); c != 0 {
@@ -406,9 +413,27 @@ func refsByCommit(rs []screenRef) map[string][]map[string]any {
 		}
 		return cmp.Compare(a.name, b.name)
 	})
-	out := map[string][]map[string]any{}
+	out := map[string][]formats.VersionRef{}
 	for _, r := range rs {
-		out[r.commit] = append(out[r.commit], map[string]any{"name": r.name, "kind": r.kind})
+		out[r.commit] = append(out[r.commit], formats.VersionRef{Name: r.name, Kind: r.kind})
+	}
+	return out
+}
+
+// refsOf are the refs a commit reads by (Q-HF-42): those that name it now, else the one it was stored through, which its version recorded
+// and which names another commit since; none for a commit no ref names and none was stored through.
+func (a versionAttributes) refsOf(current []formats.VersionRef) []formats.VersionRef {
+	if len(current) == 0 && a.StoredAs != "" {
+		return []formats.VersionRef{{Name: a.StoredAs, Kind: refFormer}}
+	}
+	return current
+}
+
+// refList are refs as the screens' metadata holds them: a list that encodes as [] when it holds nothing.
+func refList(refs []formats.VersionRef) []map[string]any {
+	out := make([]map[string]any, 0, len(refs))
+	for _, r := range refs {
+		out = append(out, map[string]any{"name": r.Name, "kind": r.Kind})
 	}
 	return out
 }
@@ -506,14 +531,6 @@ func (l *Listing) screenFiles(limit int) (files []map[string]any, count int) {
 		files = append(files, f)
 	}
 	return files, len(es)
-}
-
-// orEmpty is a list that encodes as [] when it holds nothing.
-func orEmpty(refs []map[string]any) []map[string]any {
-	if refs == nil {
-		return []map[string]any{}
-	}
-	return refs
 }
 
 // commitText is a ref's target as the versions name it: in lower case.

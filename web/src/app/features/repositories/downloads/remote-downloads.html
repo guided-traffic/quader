@@ -253,7 +253,13 @@
           <span>
             <span class="subject-name" translate="no">{{ r.name }}</span>
             @if (r.version) {
-              &ngsp;<span class="subject-version" translate="no"><quader-version-text [value]="r.version" /></span>
+              @let v = version(r);
+              @if (v.hash !== null) {
+                <!-- A hash never names the row (R-UI-283): the version in its words, the hash behind the button. -->
+                &ngsp;<span class="subject-version">{{ v.text }}</span>&ngsp;<quader-hash-details [hashes]="[v.hash]" [label]="checksumsOf(r.name)" />
+              } @else {
+                &ngsp;<span class="subject-version" translate="no"><quader-version-text [value]="v.text" /></span>
+              }
             }
             @if (r.index) {
               <!-- A read of the upstream's index of the level the name is (Read the index, R-DEB-036, Q-CUR-270). -->

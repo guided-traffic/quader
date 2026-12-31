@@ -70,6 +70,14 @@ SELECT pv.id, COALESCE(pv.attributes, '{}'::jsonb)::text AS attributes
   FROM package_versions pv
  WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]);
 
+-- name: HuggingFaceCommitAttributes :many
+-- The attributes of the given commits (package and commit, by position) that the repository repo_id stores, as the format recorded them:
+-- what names a commit of a download's row that no branch or tag names now (R-HF-014). One statement for the rows of a page.
+SELECT x.package::text AS package, x.commit_id::text AS commit_id, COALESCE(pv.attributes, '{}'::jsonb)::text AS attributes
+  FROM (SELECT unnest(sqlc.arg(packages)::text[]) AS package, unnest(sqlc.arg(commits)::text[]) AS commit_id) x
+  JOIN packages p ON p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = x.package
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = x.commit_id AND pv.trashed_at IS NULL;
+
 -- name: HuggingFaceLatestFacts :many
 -- What names a model's latest commit (formats/huggingface.md R-HF-014, Q-HF-53), for each given version (by id) and its model's paths
 -- of the documents that name the default branch's commit (the model info, the refs and the model info of revision main): those of them

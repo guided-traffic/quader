@@ -87,6 +87,7 @@ formats.Capabilities: field SourceSpeller SourceSpeller
 formats.Capabilities: field StoredPather StoredPather
 formats.Capabilities: field VersionCopier VersionCopier
 formats.Capabilities: field VersionLine VersionLiner
+formats.Capabilities: field VersionNamer VersionNamer
 formats.Capabilities: field ViewCurrent ViewCurrenter
 formats.Capabilities: field ViewEmbedder ViewEmbedder
 formats.Capabilities: field ViewHolderMarks ViewHolderMarker
@@ -532,6 +533,8 @@ formats.NameQuery: field ViaSettings json.RawMessage
 formats.NameServer: method ServesName(context.Context, Host, NameQuery) (bool, bool, error)
 formats.NameSpeller: method NameSpellings(string, string) (string, string)
 formats.NameSpellingRewriter: method NameSpellingRewrite(string) []catalog.Rewrite
+formats.NameVersion: field Name string
+formats.NameVersion: field Version string
 formats.NamedFile: field Path string
 formats.NamedFile: field SHA256 string
 formats.NewVersion: field Attributes json.RawMessage
@@ -1097,7 +1100,12 @@ formats.VersionLister: method ListedVersions(Path, string, any) (VersionListing,
 formats.VersionListing: field Every bool
 formats.VersionListing: field Packages []ListedPackage
 formats.VersionListing: field Partial bool
+formats.VersionName: field CommittedAt time.Time
+formats.VersionName: field Refs []VersionRef
+formats.VersionNamer: method VersionNames(context.Context, DataPorts, RepoRef, []NameVersion) (map[NameVersion]VersionName, error)
 formats.VersionProber: method VersionProbe(context.Context, discover.Upstream, string, string) (Probe, bool, error)
+formats.VersionRef: field Kind string
+formats.VersionRef: field Name string
 formats.VersionRow: field Attributes json.RawMessage
 formats.VersionRow: field CreatedAt time.Time
 formats.VersionRow: field CreatedBy string
@@ -1331,6 +1339,7 @@ formats.MaxDownloadGrantTTL: value = 24 * time.Hour
 formats.MaxProbeFiles: value = 10_000
 formats.MaxSignaturePublisher: value = 4 << 10
 formats.MaxSignatureRaw: value = 256 << 10
+formats.MaxVersionRefs: value = 3
 formats.MaxYankReason: value = 512
 formats.Merge: value = (repeated, place 1 of its group)
 formats.Metadata: value = (repeated, place 1 of its group)

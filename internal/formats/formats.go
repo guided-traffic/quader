@@ -637,6 +637,9 @@ type Capabilities struct {
 	// CleanupProtector names the versions a cleanup rule never removes beyond the core's protections (ADR-331); nil for a format that
 	// protects none of its own.
 	CleanupProtector CleanupProtector
+	// VersionNamer names a version that is a hash by what a person knows it by, for a list without version rows (R-UI-283); nil for a
+	// format whose versions name themselves.
+	VersionNamer VersionNamer
 	// ModuleLayout reads the layout a repository's setting names, by which the cleanup rules and the latest-version lookup identify
 	// modules in a format without package names (formats/generic.md R-GENERIC-012, ADR-523); nil for a format whose repositories name
 	// none.
@@ -755,6 +758,7 @@ func CapabilitiesOf(f Format) Capabilities {
 	if cp, ok := f.(CleanupProtector); ok {
 		c.CleanupProtector = cp
 	}
+	c.VersionNamer, _ = f.(VersionNamer)
 	if ml, ok := f.(ModuleLayouter); ok {
 		c.ModuleLayout = ml
 	}
