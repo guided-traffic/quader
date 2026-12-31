@@ -92,7 +92,7 @@ func toBastion(b bastionmain.Registration) gen.Bastion {
 		contacts = append(contacts, ct)
 	}
 	out.Tokens, out.Contacts = &tokens, &contacts
-	out.BelowMinimum = belowMinimumOf(b, out.AsOf, true)
+	out.BelowMinimum, out.OverNumber = belowMinimumOf(b, out.AsOf, true), overNumberOf(b, out.AsOf, true)
 	out.Catalogue = catalogueOutcome(b.Catalogue)
 	out.Signs = bastionSigns(b.Signs)
 	for i, st := range b.Status {
@@ -119,7 +119,7 @@ func catalogueOutcome(c *bastionmain.CatalogueOutcome) *gen.BastionCatalogueOutc
 }
 
 // toBastionLimits is a registration as a holder of limits:read without endpoints:read reads it (R-BAS-093): its name, its limits, the
-// state its replicas reported, the Bastion's state and which of its deployments run too few replicas, without a host (R-BAS-133), and none of its tokens, contacts, networks, switches, the replicas'
+// state its replicas reported, the Bastion's state and which of its deployments run too few or too many replicas, without a host (R-BAS-133, R-BAS-137), and none of its tokens, contacts, networks, switches, the replicas'
 // direct reads from the object store or description. Its asOf is the server's time the state was judged at, by which the card judges
 // every other time of the registration, never by the browser's clock (Q-UI-1701).
 func toBastionLimits(b bastionmain.Registration) gen.Bastion {
@@ -127,7 +127,7 @@ func toBastionLimits(b bastionmain.Registration) gen.Bastion {
 	state, running := bastionmain.StateOf(b, now)
 	out := gen.Bastion{
 		Id: uuidOf(b.ID), Name: b.Name, Limits: bastionLimitsRep(b.Limits, b.Preset), Status: make([]gen.BastionReplicaStatus, 0, len(b.Status)),
-		State: gen.BastionState(state), Running: running, AsOf: utc(now), BelowMinimum: belowMinimumOf(b, now, false),
+		State: gen.BastionState(state), Running: running, AsOf: utc(now), BelowMinimum: belowMinimumOf(b, now, false), OverNumber: overNumberOf(b, now, false),
 	}
 	presences := bastionmain.Presences(b, now)
 	behind := bastionmain.Behind(b, presences)
@@ -151,6 +151,20 @@ func belowMinimumOf(b bastionmain.Registration, now time.Time, hosts bool) []gen
 			e.BaseUrl = optString(s.BaseURL)
 		}
 		out = append(out, e)
+	}
+	return out
+}
+
+// overNumberOf is the deployment that runs more replicas than its limits are divided by (R-BAS-137), nil for none; hosts names its base
+// URL, as belowMinimumOf's.
+func overNumberOf(b bastionmain.Registration, now time.Time, hosts bool) *gen.BastionOverNumber {
+	e := bastionmain.OverNumber(b, now)
+	if e == nil {
+		return nil
+	}
+	out := &gen.BastionOverNumber{Running: e.Running, DividedBy: e.DividedBy}
+	if hosts {
+		out.BaseUrl = optString(e.BaseURL)
 	}
 	return out
 }
@@ -305,6 +319,7 @@ type bastionPatchBody struct {
 
 	EarlierReplicas json.RawMessage `json:"earlierReplicas"`
 	BelowMinimum    json.RawMessage `json:"belowMinimum"`
+	OverNumber      json.RawMessage `json:"overNumber"`
 }
 
 // bastionSwitchesPatch is the member switches of a merge patch.

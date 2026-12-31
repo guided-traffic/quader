@@ -343,9 +343,10 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   [bastion-shared-state.ts](../../web/src/app/features/bastions/bastion-shared-state.ts) groups the running replicas' reports by base URL
   (`deploymentStates`) and reads from them the figures (`bastionState`: the shared one, or the highest of one replica, with its place), the
   sentence under **Now** (`stateLines`, drawn by `<quader-bastion-state-lines>` on the card and on **Blocks**), what a replica holds alone
-  (`ownFigures`) and the lines of `belowMinimum`. The open **Replicas** is
+  (`ownFigures`), the lines of `belowMinimum` and the one of `overNumber` (`overNumberLine`, under the sentence of **Now**). The open **Replicas** is
   [bastion-replicas.ts](../../web/src/app/features/bastions/bastion-replicas.ts), its order `outOfStep` and `listOrder` of
-  `bastion-state.ts`. The browser decides none of `presence`, `behind` and `belowMinimum`: the server sends them.
+  `bastion-state.ts`. The browser decides none of `presence`, `behind`,
+  `belowMinimum` and `overNumber`: the server sends them.
 
 ### E13 · Egress addresses on the registration
 

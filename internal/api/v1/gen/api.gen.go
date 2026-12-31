@@ -16841,7 +16841,7 @@ type BannerInputSeverity string
 
 // Bastion A Bastion registration, a principal of the kind `bastion` (R-BAS-004). Every member is present for a caller that holds
 // `endpoints:read`; a caller that reads one registration with `limits:read` alone reads `id`, `name`, `limits`, `status`, `state`,
-// `running`, `belowMinimum` and `asOf`, and every other member is absent (R-BAS-093, R-BAS-133). `asOf` is the server's clock at
+// `running`, `belowMinimum`, `overNumber` and `asOf`, and every other member is absent (R-BAS-093, R-BAS-133). `asOf` is the server's clock at
 // the read, no datum of the registration, and the limits page judges the blocks' times by it.
 type Bastion struct {
 	// AsOf The server's time at which the registration was read and `state` judged (Q-UI-1701). The card judges every time of the
@@ -16893,6 +16893,11 @@ type Bastion struct {
 	// figures are positive integers, never null; a share lies in 0 to 1; a ceiling's burst only with its rate.
 	Limits BastionLimits `json:"limits"`
 	Name   string        `json:"name"`
+
+	// OverNumber The deployment whose replicas count their limits alone and are more than the number they divide them by, so that together they
+	// admit more than set (R-BAS-137); of several the one that exceeds most, null for none. Nothing is said while a running replica
+	// shares its state, nor within ten minutes of a running replica's first contact.
+	OverNumber *BastionOverNumber `json:"overNumber"`
 
 	// Running The requests the replicas that confirm the disable still run (R-BAS-133); 0 while the Bastion is not disabled.
 	Running int64 `json:"running"`
@@ -17553,6 +17558,18 @@ type BastionOperation struct {
 
 // BastionOperationDisabled defines model for BastionOperation.Disabled.
 type BastionOperationDisabled string
+
+// BastionOverNumber A deployment of a Bastion that runs more replicas than its limits are divided by (R-BAS-137).
+type BastionOverNumber struct {
+	// BaseUrl The deployment's base URL; null for a caller that holds `limits:read` alone, and where its replicas report none.
+	BaseUrl *string `json:"baseUrl"`
+
+	// DividedBy The number of replicas each divides the limits by, the largest a running one reports (`bastion.replicas`).
+	DividedBy int `json:"dividedBy"`
+
+	// Running The replicas that run now, each counting alone.
+	Running int `json:"running"`
+}
 
 // BastionPatch The read-only members of `Bastion` are accepted and ignored.
 type BastionPatch struct {

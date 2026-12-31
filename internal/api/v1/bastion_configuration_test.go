@@ -332,6 +332,33 @@ func TestR_BAS_004_AReadRegistrationIsAPatch(t *testing.T) {
 	}
 }
 
+// TestR_BAS_137_TheDocumentNamesADeploymentThatRunsMoreThanItsLimitsAreDividedBy: overNumber holds the running replicas and the number
+// they divide by, with the host for a holder of endpoints:read alone, and is null and never absent for none. Microseconds, four rows in
+// memory.
+func TestR_BAS_137_TheDocumentNamesADeploymentThatRunsMoreThanItsLimitsAreDividedBy(t *testing.T) {
+	const url = "https://eu.example.com"
+	now, reg := time.Now(), bastionmain.Registration{}
+	for _, name := range []string{"a", "b", "c", "d"} {
+		reg.Contacts = append(reg.Contacts, bastionmain.Contact{Replica: name, ContactAt: now, BaseURL: url})
+		reg.Status = append(reg.Status, bastionmain.ReplicaState{Replica: name, ReportedAt: now, Status: iface.ReplicaStatus{
+			Replica: name, SharedState: iface.SharedState{State: iface.SharingPerReplica, Replicas: 3},
+		}})
+	}
+	full, limited := toBastion(reg).OverNumber, toBastionLimits(reg).OverNumber
+	if full == nil || full.Running != 4 || full.DividedBy != 3 || full.BaseUrl == nil || *full.BaseUrl != url {
+		t.Errorf("overNumber: %+v", full)
+	}
+	if limited == nil || limited.Running != 4 || limited.DividedBy != 3 || limited.BaseUrl != nil {
+		t.Errorf("overNumber for a holder of limits:read alone: %+v", limited)
+	}
+	reg.Contacts, reg.Status = reg.Contacts[:3], reg.Status[:3]
+	for _, doc := range []gen.Bastion{toBastion(reg), toBastionLimits(reg)} {
+		if raw, err := json.Marshal(doc); err != nil || !strings.Contains(string(raw), `"overNumber":null`) {
+			t.Errorf("without one: %s %v", raw, err)
+		}
+	}
+}
+
 // TestR_BAS_133_TheDocumentNamesADeploymentThatRunsTooFewReplicas: belowMinimum holds each deployment that runs fewer replicas than its
 // minimum, fixed and scaled, with the host for a holder of endpoints:read alone, and is [] and never null for none; a replica on an
 // older configuration is behind for both readers. Microseconds, 2 rows in memory.

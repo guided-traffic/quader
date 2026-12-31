@@ -12,7 +12,7 @@ import { TabStrip } from '../../shared/ui/tab-strip';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { formatCount } from '../limits/figures';
 import { LimitRules } from '../limits/limit-rules';
-import { bastionState, belowMinimumLines, blockedText, stateLines, unnamedBlocks } from './bastion-shared-state';
+import { bastionState, belowMinimumLines, blockedText, overNumberLine, stateLines, unnamedBlocks } from './bastion-shared-state';
 import { BastionStateLines } from './bastion-state-lines';
 import { ReportedBlock, blockReasonText, judgedAt, reportedBlocks } from './bastion-state';
 
@@ -214,8 +214,8 @@ export class BastionBlocksTab {
   });
   protected readonly lines = computed(() => {
     const b = this.state.bastion();
-    const below = b ? belowMinimumLines(b, this.locale).map((text) => ({ text, warn: true })) : [];
-    return [...stateLines(this.shown()?.deployments ?? []), ...below];
+    const warnings = b ? [overNumberLine(b, this.locale), ...belowMinimumLines(b, this.locale)].filter((t) => t !== '').map((text) => ({ text, warn: true })) : [];
+    return [...stateLines(this.shown()?.deployments ?? []), ...warnings];
   });
   /** The blocks the replicas count together and none of them names: those that set them no longer run. */
   protected readonly more = computed(() => {

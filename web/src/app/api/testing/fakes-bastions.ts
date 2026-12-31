@@ -143,6 +143,7 @@ export function sampleBastion(over: Partial<Bastion> = {}): Bastion {
     ],
     earlierReplicas: null,
     belowMinimum: [],
+    overNumber: null,
     signs: [],
     ...over,
   };

@@ -8545,7 +8545,7 @@
     </unit>
     <unit id="bastion.head-warning.sign-certain">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-fold.ts:47</note>
+        <note category="location">src/app/features/bastions/bastion-fold.ts:48</note>
       </notes>
       <segment>
         <source>Does what no Bastion does</source>
@@ -8553,7 +8553,7 @@
     </unit>
     <unit id="bastion.head-warning.sign-through">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-fold.ts:48</note>
+        <note category="location">src/app/features/bastions/bastion-fold.ts:49</note>
       </notes>
       <segment>
         <source>An attack passes through it</source>
@@ -8561,7 +8561,7 @@
     </unit>
     <unit id="bastion.head-warning.sign-likely">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-fold.ts:49</note>
+        <note category="location">src/app/features/bastions/bastion-fold.ts:50</note>
       </notes>
       <segment>
         <source>Behaves unusually</source>
@@ -8569,7 +8569,7 @@
     </unit>
     <unit id="bastion.head-warning.catalogue">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-fold.ts:69</note>
+        <note category="location">src/app/features/bastions/bastion-fold.ts:70</note>
       </notes>
       <segment>
         <source>Web interface not built</source>
@@ -8577,7 +8577,7 @@
     </unit>
     <unit id="bastion.head-warning.handover">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-fold.ts:72</note>
+        <note category="location">src/app/features/bastions/bastion-fold.ts:73</note>
       </notes>
       <segment>
         <source>Files through the main installation</source>
@@ -8585,7 +8585,7 @@
     </unit>
     <unit id="bastion.head-warning.edge">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-fold.ts:75</note>
+        <note category="location">src/app/features/bastions/bastion-fold.ts:76</note>
       </notes>
       <segment>
         <source>Ingress below the flood figures</source>
@@ -8593,7 +8593,7 @@
     </unit>
     <unit id="bastion.head-warning.egress-unlisted">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-fold.ts:78</note>
+        <note category="location">src/app/features/bastions/bastion-fold.ts:79</note>
       </notes>
       <segment>
         <source>Address not listed</source>
@@ -8601,7 +8601,7 @@
     </unit>
     <unit id="bastion.head-warning.egress-empty">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-fold.ts:80</note>
+        <note category="location">src/app/features/bastions/bastion-fold.ts:81</note>
       </notes>
       <segment>
         <source>No address listed</source>
@@ -8609,7 +8609,7 @@
     </unit>
     <unit id="bastion.head-warning.valkey-refused">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-fold.ts:83</note>
+        <note category="location">src/app/features/bastions/bastion-fold.ts:84</note>
       </notes>
       <segment>
         <source>Valkey of the main installation</source>
@@ -8617,7 +8617,7 @@
     </unit>
     <unit id="bastion.head-warning.versions">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-fold.ts:89</note>
+        <note category="location">src/app/features/bastions/bastion-fold.ts:92</note>
       </notes>
       <segment>
         <source>Different versions</source>
@@ -8625,7 +8625,7 @@
     </unit>
     <unit id="bastion.head-warning.deployment">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-fold.ts:92</note>
+        <note category="location">src/app/features/bastions/bastion-fold.ts:95</note>
       </notes>
       <segment>
         <source>Deployment without contact</source>
@@ -8633,7 +8633,7 @@
     </unit>
     <unit id="bastion.head-warning.token-expired">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-fold.ts:100</note>
+        <note category="location">src/app/features/bastions/bastion-fold.ts:103</note>
       </notes>
       <segment>
         <source>Token expired</source>
@@ -8641,7 +8641,7 @@
     </unit>
     <unit id="bastion.head-warning.token-soon">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-fold.ts:101</note>
+        <note category="location">src/app/features/bastions/bastion-fold.ts:104</note>
       </notes>
       <segment>
         <source>Token expires soon</source>
@@ -9143,7 +9143,7 @@
     <unit id="limits.unlimited">
       <notes>
         <note category="location">src/app/features/bastions/bastion-limit-details.ts:397</note>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:358</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:368</note>
         <note category="location">src/app/features/limits/figure-fields.ts:80,81</note>
         <note category="location">src/app/features/limits/figures.ts:85</note>
         <note category="location">src/app/features/limits/figures.ts:270</note>
@@ -9460,9 +9460,17 @@
         <source>Maximum throughput of <ph id="0" equiv="name" disp="this.bastion().name"/> in MB/s</source>
       </segment>
     </unit>
+    <unit id="bastion.over.help">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:337</note>
+      </notes>
+      <segment>
+        <source>More replicas run than its Helm chart names: set their number there instead of scaling by hand, or give the Bastion a Valkey of its own.</source>
+      </segment>
+    </unit>
     <unit id="bastion.state.meter">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:339</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:349</note>
       </notes>
       <segment>
         <source>Throughput of <ph id="0" equiv="name" disp="this.bastion().name"/> against its maximum</source>
@@ -9470,7 +9478,7 @@
     </unit>
     <unit id="bastion.throughput.invalid">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:365</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:375</note>
       </notes>
       <segment>
         <source>A whole number of MB/s from 1, or empty for unlimited.</source>
@@ -9478,7 +9486,7 @@
     </unit>
     <unit id="bastion.preset.applied">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:392</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:402</note>
       </notes>
       <segment>
         <source>The preset <ph id="0" equiv="preset" disp="presetLabel(preset)"/> applies to <ph id="1" equiv="name" disp="this.bastion().name"/>.</source>
@@ -9486,7 +9494,7 @@
     </unit>
     <unit id="bastion.mode.switched">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:411</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:421</note>
       </notes>
       <segment>
         <source>Mode of <ph id="0" equiv="name" disp="name"/>: <ph id="1" equiv="mode" disp="modeName(result.value.limits.mode)"/>.</source>
@@ -9494,7 +9502,7 @@
     </unit>
     <unit id="bastion.throughput.saved">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:429</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:439</note>
       </notes>
       <segment>
         <source>The maximum throughput of <ph id="0" equiv="name" disp="name"/> is saved.</source>
@@ -10368,6 +10376,14 @@
       </notes>
       <segment>
         <source><ph id="0" equiv="running" disp="running"/> replicas run, at least <ph id="1" equiv="minimum" disp="minimum"/> should.</source>
+      </segment>
+    </unit>
+    <unit id="bastion.over">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-shared-state.ts:382</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="running" disp="running"/> replicas run, the limits are divided by <ph id="1" equiv="divisor" disp="divisor"/>: together they admit more than set.</source>
       </segment>
     </unit>
     <unit id="bastion.sign.forbidden-call">

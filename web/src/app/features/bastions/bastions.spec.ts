@@ -2438,6 +2438,29 @@ describe("Whose a Bastion's state is (R-BAS-137, R-UI-240)", () => {
     expect(fold('partners', reader.root)!.querySelector('a')).toBeNull();
   });
 
+  it('R-UI-240 R-BAS-137 more replicas than the limits are divided by: a warning under Now and in the folded head, by its host with a pair', async () => {
+    const over = { baseUrl: EU, running: 4, dividedBy: 3 };
+    const status = [held(A, 'per_replica'), held(B, 'per_replica')];
+    const { root } = await show([
+      sampleBastion({ status, overNumber: over }),
+      sampleBastion({ id: 'b-2', name: 'pair', status, contacts: pair, overNumber: over }),
+      sampleBastion({ id: 'b-3', name: 'whole', status }),
+    ]);
+    const mark = (name: string): string => text(card(root, name).querySelector('.head [data-testid="bastion-head-warning"]') ?? document.createElement('p'));
+    const line = '4 replicas run, the limits are divided by 3: together they admit more than set';
+    expect(said(root, 'partners')).toEqual(['Each of 2 replicas has its own limits, blocks and cache. Shown: the highest of one replica.', `warning${line}.`]);
+    expect(mark('partners')).toBe(`warning${line}`);
+    expect(said(root, 'pair').at(-1)).toBe(`warningpkgs-eu.example.com: ${line}.`);
+    expect(mark('pair')).toBe(`warningpkgs-eu.example.com: ${line}`);
+    expect(said(root, 'whole')).toHaveLength(1);
+    expect(mark('whole')).toBe('');
+    // What to do stands behind the sign of Now, and only beside the line.
+    const todo = 'set their number there instead of scaling by hand, or give the Bastion a Valkey of its own.';
+    expect(signs(now(root, 'partners'))[0]![1]).toContain(todo);
+    expect(signs(now(root, 'whole'))[0]![1]).not.toContain(todo);
+    expect(await seriousViolations(root)).toEqual([]);
+  });
+
   it('R-UI-240 R-BAS-133 fewer replicas than there should be: a fixed number as a share, a scaled one never as a total, each deployment by its host', async () => {
     const below = (fixed: boolean, running = 1, baseUrl: string | null = EU) => ({ baseUrl, running, minimum: 2, fixed });
     const { root } = await show([

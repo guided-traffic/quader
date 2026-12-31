@@ -122,8 +122,9 @@ describe("A Bastion's limits page (R-UI-241)", () => {
     expect(part(shared, 'bastion-blocks-more')).toEqual(['2 more blocks hold; the replica that set them no longer runs.']);
     expect(await seriousViolations(shared)).toEqual([]);
 
-    const alone = await shown('per_replica');
+    const alone = await shown('per_replica', { overNumber: { baseUrl: null, running: 4, dividedBy: 3 } });
     expect(text(alone.querySelector('.figure')!)).toBe('1 address blocked at one replica');
+    expect(part(alone, 'bastion-state-line').at(-1)).toBe('warning4 replicas run, the limits are divided by 3: together they admit more than set.');
     expect(addresses(alone)).toEqual(['203.0.113.0/32']);
     expect(part(alone, 'bastion-blocks-more')).toEqual([]);
     // Every one named: no line, never a negative one.

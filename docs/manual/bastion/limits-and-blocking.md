@@ -27,7 +27,8 @@ count per address, not per person: list a NAT of many build jobs under **Network
 `edgeLimit.exemptCIDRs`. Keep the edge's figure above the figure with a credential; the card warns otherwise. Another ingress
 controller ignores the edge's annotations; behind a load balancer that hides client addresses, switch on its proxy protocol.
 
-Without a Valkey of its own each replica holds its share: every figure divided by the replicas, or by `autoscaling.maxReplicas`.
+Without a Valkey of its own each replica holds its share: every figure divided by the replicas, or by `autoscaling.maxReplicas`. With
+one, each still holds its part of the slots. Change the number of replicas in the chart, not with `kubectl scale`.
 
 ## The anonymous ceiling
 
@@ -38,8 +39,8 @@ clients and cached content are served. The hour holds about 75 cold `npm ci` of 
 ## Anonymous clients and remote repositories
 
 An anonymous client never makes a remote repository fetch from its upstream: it gets what the remote holds, and a version nobody
-fetched yet answers `403 populate_not_permitted`. Nobody on the internet can spend your quota at Docker Hub through a Bastion. To give
-anonymous visitors new versions, make the remote a [mirror](../administer/remote-repositories.md#mirror) or give the clients a token.
+fetched yet answers `403 populate_not_permitted`. To give anonymous visitors new
+versions, make the remote a [mirror](../administer/remote-repositories.md#mirror) or give the clients a token.
 
 ## The throughput
 
@@ -52,7 +53,7 @@ At the cap running downloads share it. A new download that would wait longer tha
 
 | Part | What it does |
 |---|---|
-| Warnings | An ingress figure below a flood figure; an address the Bastion connects from that is not listed |
+| Warnings | An ingress figure below a flood figure; an unlisted address the Bastion connects from |
 | **Preset** | **Internet** (strict, administrators too; a new registration's), **Partner network** (the installation's profiles), **Internal** (no limits, everything counted). Its dialog names each rule and figure it replaces; **Custom** means one differs |
 | **Mode** | **Enforce**, or **Audit**, which counts and refuses nothing by the limits; flood protection, ceiling, slots and throughput still hold. **Switch to Enforce** first shows what this Bastion's own rules would have limited in the last 24 hours |
 | **Maximum throughput** | MB/s, empty for unlimited, with a bar of the throughput now |
@@ -66,7 +67,7 @@ several groups with rules here gets the most generous of their figures, figure b
 
 A changed rule of this Bastion applies to a client's next request, also a new or deleted rule for a group and a member added to a
 group: the Bastion asks the main installation again for the clients it concerns. A client with a credential that the installation
-blocked, or that reached a request figure there, gets nothing from a Bastion's cache once its answers end, within five minutes by
+blocked, or reached a request figure there, gets nothing from a Bastion's cache once its answers end, within five minutes by
 default (`bastion.answers.period`).
 
 ## Several deployments
@@ -89,7 +90,7 @@ wait in words. On the ClamAV definitions it is `503`. NuGet, Ansible and Conan c
 at a time; the sentence names the whole wait.
 
 A token the installation rejected is refused by the Bastion itself for five minutes by default (`bastion.answers.period`), at
-`docker login` too. If you enable its owner again, it works there after that time at the latest. Meanwhile it counts as one failed
+`docker login` too. If you enable its owner again, it works there by then at the latest. Meanwhile it counts as one failed
 sign-in, however many requests a build sends, so colleagues behind the same address keep signing in. A missing or mistyped token, or
 an account password, does not count.
 With `auth.clients.basic.enabled` off, a Bastion refuses a token sent as a password itself, `401`, from its next handshake on: within a

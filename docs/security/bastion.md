@@ -1688,7 +1688,8 @@ flood or a guesser against several replicas and no Valkey; in the test of 2026-1
 *Narrowed on 2026-11-28 (R-BAS-137):* the setup is visible: each replica's status carries `sharedState`, and the card says under
 **Now** that each replica has its own limits, or warns when the Valkey is unreachable or refused as the main installation's. *Since
 2026-12-30* **Now** shows the highest of one replica and never a sum, and **Replicas** what each holds alone, its share of the throughput
-included.
+included. A deployment scaled by hand above `bastion.replicas` admits more than the configured figure in total; the card and its folded
+head say so 10 minutes later (R-BAS-137, Q-BAS-115930), and nothing prevents it.
 
 *Kept on 2026-12-02 by the development agent (decision #56):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no chart rule
 requires it.

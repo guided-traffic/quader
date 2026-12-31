@@ -51463,9 +51463,9 @@ components:
       description: |
         A Bastion registration, a principal of the kind `bastion` (R-BAS-004). Every member is present for a caller that holds
         `endpoints:read`; a caller that reads one registration with `limits:read` alone reads `id`, `name`, `limits`, `status`, `state`,
-        `running`, `belowMinimum` and `asOf`, and every other member is absent (R-BAS-093, R-BAS-133). `asOf` is the server's clock at
+        `running`, `belowMinimum`, `overNumber` and `asOf`, and every other member is absent (R-BAS-093, R-BAS-133). `asOf` is the server's clock at
         the read, no datum of the registration, and the limits page judges the blocks' times by it.
-      required: [id, name, limits, status, state, running, belowMinimum, asOf]
+      required: [id, name, limits, status, state, running, belowMinimum, overNumber, asOf]
       properties:
         asOf:
           type: string
@@ -51561,6 +51561,14 @@ components:
             replica's first contact or goodbye, nor of a deployment without a running replica.
           items:
             $ref: "#/components/schemas/BastionBelowMinimum"
+        overNumber:
+          description: |
+            The deployment whose replicas count their limits alone and are more than the number they divide them by, so that together they
+            admit more than set (R-BAS-137); of several the one that exceeds most, null for none. Nothing is said while a running replica
+            shares its state, nor within ten minutes of a running replica's first contact.
+          oneOf:
+            - $ref: "#/components/schemas/BastionOverNumber"
+            - type: "null"
         signs:
           type: array
           description: |
@@ -51577,6 +51585,7 @@ components:
         state: connected
         running: 0
         belowMinimum: []
+        overNumber: null
         asOf: "2026-11-02T10:07:12Z"
         declared: null
         switches: {handover: false, gui: true, docs: false, hideRepositories: false}
@@ -51980,6 +51989,23 @@ components:
         fixed:
           type: boolean
           description: Whether the deployment is not scaled, so that `minimum` is the number it should run.
+    BastionOverNumber:
+      type: object
+      additionalProperties: false
+      description: A deployment of a Bastion that runs more replicas than its limits are divided by (R-BAS-137).
+      required: [baseUrl, running, dividedBy]
+      properties:
+        baseUrl:
+          type: [string, "null"]
+          description: The deployment's base URL; null for a caller that holds `limits:read` alone, and where its replicas report none.
+        running:
+          type: integer
+          minimum: 2
+          description: The replicas that run now, each counting alone.
+        dividedBy:
+          type: integer
+          minimum: 1
+          description: The number of replicas each divides the limits by, the largest a running one reports (`bastion.replicas`).
     BastionReplicaStatus:
       type: object
       description: The state a replica reported with its last batch (R-LIM-045), the Bastion's word (H-2282).

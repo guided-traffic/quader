@@ -60,6 +60,26 @@ func TestR_BAS_034_WithoutValkeyTheRateIsDividedByTheReplicas(t *testing.T) {
 	}
 }
 
+// TestR_BAS_137_MoreReplicasThanTheDivisorAdmitMoreThanTheLimit: replicas that count alone each admit their share of a figure, so three
+// divided by three admit the limit and a fourth its share on top (Q-BAS-115930: what the card's line says). Milliseconds, one address.
+func TestR_BAS_137_MoreReplicasThanTheDivisorAdmitMoreThanTheLimit(t *testing.T) {
+	c := newClock() // stands still, so nothing refills
+	for running, want := range map[int]int{3: 30, 4: 40} {
+		ok := 0
+		for range running {
+			replica := NewLocal(3, c.now)
+			for range 100 {
+				if a, _, _ := replica.Limiter.Allow(t.Context(), "bastion.anonymous", "a", Rate{PerSecond: 10, Burst: 30}); a {
+					ok++
+				}
+			}
+		}
+		if ok != want {
+			t.Errorf("%d replicas divided by 3 admit %d of a burst of 30, want %d", running, ok, want)
+		}
+	}
+}
+
 func TestR_BAS_036_AWindowCountsOnlyWithinItsPeriod(t *testing.T) {
 	c := newClock() // 10:00:00, the start of a 10-minute window
 	s := NewLocal(1, c.now)

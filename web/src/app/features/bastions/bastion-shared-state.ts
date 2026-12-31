@@ -366,10 +366,26 @@ export function belowMinimumText(e: BastionView['belowMinimum'][number], several
   return atHost(severalDeployments && e.baseUrl ? hostOf(e.baseUrl) : '', text);
 }
 
+/** Whether the registration has several deployments, whose lines begin with the host. */
+function severalDeployments(bastion: Reported): boolean {
+  return new Set((bastion.contacts ?? []).filter((c) => c.presence !== 'earlier').map((c) => c.baseUrl)).size > 1;
+}
+
+/**
+ * The line of a deployment whose replicas count alone and are more than the number they divide the limits by (R-BAS-137, `overNumber`),
+ * which the main installation decides; '' for none.
+ */
+export function overNumberLine(bastion: Pick<Bastion, 'overNumber'> & Reported, locale: string): string {
+  const e = bastion.overNumber;
+  if (!e) return '';
+  const [running, divisor] = [formatCount(e.running, locale), formatCount(e.dividedBy, locale)];
+  const text = $localize`:@@bastion.over:${running}:running:\u00a0replicas run, the limits are divided by ${divisor}:divisor:: together they admit more than set.`;
+  return atHost(severalDeployments(bastion) && e.baseUrl ? hostOf(e.baseUrl) : '', text);
+}
+
 /** The lines of `belowMinimum`, one per deployment. */
 export function belowMinimumLines(bastion: Pick<Bastion, 'belowMinimum'> & Reported, locale: string): string[] {
-  const urls = new Set((bastion.contacts ?? []).filter((c) => c.presence !== 'earlier').map((c) => c.baseUrl));
-  const several = urls.size > 1 || bastion.belowMinimum.length > 1;
+  const several = severalDeployments(bastion) || bastion.belowMinimum.length > 1;
   return bastion.belowMinimum.map((e) => belowMinimumText(e, several, locale));
 }
 

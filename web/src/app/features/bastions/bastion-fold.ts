@@ -4,7 +4,7 @@ import { DownloadLinkConnection } from '../../api/download-links-api';
 import { BrowserStorage } from '../../core/storage';
 import { SessionStore } from '../../core/session-store';
 import { handoverRows } from './bastion-handover';
-import { belowMinimumLines, deploymentStates, stateLines } from './bastion-shared-state';
+import { belowMinimumLines, deploymentStates, overNumberLine, stateLines } from './bastion-shared-state';
 import { behindText, catalogueNote, contactHealth, edgeBelowFigures, silentText, tokenHealth } from './bastion-state';
 import { unlistedContacts } from './egress';
 
@@ -24,6 +24,7 @@ export interface HeadWarning {
     | 'egress-empty'
     | 'valkey-unavailable'
     | 'valkey-refused'
+    | 'over-number'
     | 'versions'
     | 'deployment'
     | 'silent'
@@ -83,6 +84,8 @@ export function headWarnings(b: Bastion, now: number, connections: readonly Down
     if (l.kind === 'refused') out.push({ kind: 'valkey-refused', text: $localize`:@@bastion.head-warning.valkey-refused:Valkey of the main installation` });
     if (l.kind === 'unavailable') out.push({ kind: 'valkey-unavailable', text: words(l.text) });
   }
+  const over = overNumberLine(b, locale);
+  if (over) out.push({ kind: 'over-number', text: words(over) });
   const contacts = contactHealth(b, now);
   if (contacts.kind === 'current') {
     if (contacts.releases.length > 1) {

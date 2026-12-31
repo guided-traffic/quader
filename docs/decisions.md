@@ -19658,10 +19658,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-554 questions on [spec/bastion.md](spec/bastion.md).
+555 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 554 questions</summary>
+<summary>Q-BAS: 555 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20219,6 +20219,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-115890](spec/bastion.md#q-bas-115890--a-bastion-is-told-whether-a-token-is-accepted-as-a-password-and-refuses-one-by-its-form) | A Bastion is told whether a token is accepted as a password, and refuses one by its form | Decided by the development agent on 2026-12-31 | (c), as `tokenAsPassword`, interface version 41. | — |
 | [Q-BAS-115910](spec/bastion.md#q-bas-115910--the-card-says-which-replicas-use-which-token-while-two-are-valid) | The card says which replicas use which token while two are valid | Decided by the development agent on 2026-12-31 | (a) The card says it, per token, and the question before **Invalidate** names the replicas | — |
 | [Q-BAS-115920](spec/bastion.md#q-bas-115920--a-script-is-shown-as-the-package-carries-it-with-the-main-installations-address-masked) | A script is shown as the package carries it, with the main installation's address masked | Decided by the development agent on 2026-12-31 | (b) No rewrite but a visible mark for an origin of the main installation | — |
+| [Q-BAS-115930](spec/bastion.md#q-bas-115930--a-deployment-that-runs-more-replicas-than-its-limits-are-divided-by-is-named) | A deployment that runs more replicas than its limits are divided by is named | Decided by the development agent on 2026-12-31 | (a), after 10 minutes, so no rollout shows it, and only where every running replica counts alone: of some that do the line of the mixed state speaks already. | — |
 
 </details>
 

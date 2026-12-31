@@ -376,7 +376,7 @@ Priority: **MVP** · Covers: DIST-025
 | Operation | Capability | Answer |
 |---|---|---|
 | `POST /api/v1/bastions` `{"name", "description"}` | `endpoints:write` | `201` with the registration |
-| `GET /api/v1/bastions`, `GET /api/v1/bastions/{name}` | `endpoints:read`; `GET /api/v1/bastions/{name}` also `limits:read`, which reads `id`, `name`, `limits`, `status`, `state`, `running`, `asOf` and `belowMinimum` only (R-BAS-093, R-BAS-133) | name, description, `disabled`, `state` and `running` (R-BAS-133), its tokens (ID, hint, `expiresAt`, `createdAt`, `lastUsedAt`), and the last contact of R-BAS-010: time, client address, Bastion release, interface version, reported base URL, replica; the open `signs` (R-BAS-9350); the read of one is always answered in full, `If-None-Match` is not honoured ([Q-BAS-78242](#q-bas-78242--a-registrations-read-is-always-answered-in-full)) |
+| `GET /api/v1/bastions`, `GET /api/v1/bastions/{name}` | `endpoints:read`; `GET /api/v1/bastions/{name}` also `limits:read`, which reads `id`, `name`, `limits`, `status`, `state`, `running`, `asOf`, `belowMinimum` and `overNumber` only (R-BAS-093, R-BAS-133, R-BAS-137) | name, description, `disabled`, `state` and `running` (R-BAS-133), its tokens (ID, hint, `expiresAt`, `createdAt`, `lastUsedAt`), and the last contact of R-BAS-010: time, client address, Bastion release, interface version, reported base URL, replica; the open `signs` (R-BAS-9350); the read of one is always answered in full, `If-None-Match` is not honoured ([Q-BAS-78242](#q-bas-78242--a-registrations-read-is-always-answered-in-full)) |
 | `PATCH /api/v1/bastions/{name}` `{"description", "disabled"}` | `endpoints:write` | `200`; `disabled` is `soft`, `hard` or `null`, or the member as a read answers it, whose `at` is ignored (R-BAS-133, [Q-BAS-78243](#q-bas-78243--a-change-accepts-the-disable-as-a-read-answers-it)) |
 | `DELETE /api/v1/bastions/{name}` | `endpoints:write` | `204`; revokes its tokens (`token.revoked`, journaled) |
 | `POST /api/v1/bastions/{name}/tokens` `{"description", "ttlSeconds"}` | `endpoints:write`; a session needs a recent authentication ([api-and-ui.md](api-and-ui.md) R-API-007) | `201` with the token secret, once (R-AUTH-022); `409 managed_by_config` for a declared registration (R-BAS-133) |
@@ -1974,6 +1974,8 @@ the registration's ÷ `configuration.deployments`, rounded down and at least 1; 
   document, a refusal) keeps collapsing off for that caller only ([Q-BAS-125](#q-bas-125--a-result-that-depends-on-the-callers-rights-switches-collapsing-off-for-that-caller-only)).
 - `bastion.replicas` is rendered by the chart: `replicaCount`, or `autoscaling.maxReplicas` with autoscaling, so the sum over
   replicas never exceeds the configured budget ([Q-BAS-34](#q-bas-34--without-valkey-budgets-divide-by-the-charts-replica-count)).
+  A Deployment scaled by hand above that number exceeds it: the slots always, since they are divided with Valkey too, the limits where
+  the replicas count alone. The card says the latter (R-BAS-137).
 - `bastion.min_replicas` is rendered beside it: `replicaCount`, or `autoscaling.minReplicas` with autoscaling. It divides nothing. Every
   status reports it, so that the main installation can say when a deployment runs too few replicas (R-BAS-133). 0, the default outside the
   chart, means not known; a value above `bastion.replicas` stops the start.
@@ -2672,6 +2674,19 @@ The main installation stores the status as it came (R-LIM-045) and refuses a sta
 `replicas` below 1, with a minimum above `replicas`, with a negative count or with a count beside another state than `shared` (`422`); a batch without a replica's state carries none. The card reads the reports of the last five minutes of the replicas that run. A
 warning names how many replicas it is, `refused` before `unavailable`.
 
+**More replicas than the limits are divided by** ([Q-BAS-115930](#q-bas-115930--a-deployment-that-runs-more-replicas-than-its-limits-are-divided-by-is-named)). Replicas that count alone
+divide each figure by `replicas`, so a deployment that runs more of them admits more than set. The document names it in `overNumber`,
+`{baseUrl, running, dividedBy}`, `null` for none, and the card warns: "4 replicas run, the limits are divided by 3: together they admit
+more than set." It is said of a deployment when all of this holds:
+
+- every running replica of it reports a `state` other than `shared`, whatever the reason;
+- more of them run than the largest `replicas` one of them reports;
+- each of them made its first contact 10 minutes ago or more, so the extra replica of a rollout never shows it. A first contact that is not
+  known is long ago.
+
+Silent and earlier replicas are not counted. Of several deployments the one that exceeds most is named. `baseUrl` is `null` for a holder of
+`limits:read` alone.
+
 *Built on 2026-11-28 (Bastion Valkey P4):* `iface.SharedState`, `iface.Sharing` and its `Validate` rule in
 [usage.go](../../internal/bastion/iface/usage.go) (`shared.Sharing` is the same type), the member in `status` of
 [status.go](../../internal/bastion/server/status.go), the document's `BastionReplicaStatus.sharedState` in
@@ -2689,13 +2704,17 @@ Acceptance criteria:
   `TestR_BAS_010_ADrainSaysGoodbyeAndNothingFollowsIt` (`internal/bastion/downloads`),
   `TestR_BAS_037_ACountThatIsNotKnownIsNotSaid` (`internal/bastion/shared`), `TestR_BAS_037_ABudgetNotesABlockBeforeItSetsIt`
   (`internal/bastion/budget`), `TestR_BAS_025_TheFewestReplicasAreAtMostTheReplicas` (`internal/config`).
+- Unit, more replicas than the divisor (milliseconds): `TestR_BAS_137_MoreReplicasThanTheDivisorAdmitMoreThanTheLimit`
+  (`internal/bastion/shared`: three divided by three admit the burst, a fourth its share on top),
+  `TestR_BAS_137_MoreReplicasThanTheLimitsAreDividedByAreNamed` (`internal/bastionmain`: a row per condition),
+  `TestR_BAS_137_TheDocumentNamesADeploymentThatRunsMoreThanItsLimitsAreDividedBy` (`internal/api/v1`).
 - Integration (`bastionshared`, [counts_test.go](../../test/integration/bastionshared/counts_test.go), the restricted Valkey user, three
   addresses, 0.1 s): `TestR_BAS_037_TheReplicasCountTheBlocksAndTheLimitedTogether`.
 - Integration, no new case: `TestR_BAS_096_ASubjectOverItsBudgetIsRefusedInItsFormatsShapeAndItsUsageAndStateReachTheMainInstallation`
   (`bastion`) asserts `per_replica` of one replica at the registration, `TestR_LIM_045_ABatchsUsageAndStateAreStored` (`bastionreg`) the
   member through the intake.
 - Vitest ([bastions.spec.ts](../../web/src/app/features/bastions/bastions.spec.ts), "Whose a Bastion's state is (R-BAS-137, R-UI-240)",
-  eighteen cases, about 2 s; R-UI-240 lists them).
+  nineteen cases, about 2 s; R-UI-240 lists them).
 
 ## Abuse protection
 
@@ -21456,6 +21475,23 @@ Context: R-BAS-107, Q-BAS-365. A reader judges by the text what will run on a ma
 stays. The page goes by the count (`masked`), since the mark's words could be the author's; a name, a parameter and an image's command or
 variable show the mark in place. A README, a documentation page and a description are prose with links and keep the rewrite. A bare host name stays (H-2308).
 **Applied in the spec:** R-BAS-106, R-BAS-107, R-BAS-135; [api-and-ui.md](api-and-ui.md) R-UI-221.
+
+### Q-BAS-115930 · A deployment that runs more replicas than its limits are divided by is named
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-BASTIONOVERNUMBER-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-BAS-025, R-BAS-137. Without Valkey a replica divides each figure by the chart's number of replicas, which it reads at its start.
+Autoscaling cannot exceed that number; a scale by hand can, and the replicas do not know of each other. The main installation hears them all.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The main installation says it and the card warns; the limits stay (chosen) | The one place that knows both numbers says what they mean | The limits are exceeded until somebody acts |
+| (b) The main installation sends the number that runs, and the replicas divide by it | The limits hold | Every arrival and every loss moves every limit, and a replica that is cut off divides by an old number |
+| (c) Said in the manual only | Nothing to build | Nobody reads it at the moment it matters |
+
+**Choice:** (a), after 10 minutes, so no rollout shows it, and only where every running replica counts alone: of some that do the line of the
+mixed state speaks already. **Applied in the spec:** R-BAS-025, R-BAS-137; [api-and-ui.md](api-and-ui.md) R-UI-240.
 
 ## What this does not cover
 

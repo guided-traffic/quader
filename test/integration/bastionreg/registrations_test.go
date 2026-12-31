@@ -521,7 +521,7 @@ func TestR_BAS_004_CapabilitiesGateTheOperations(t *testing.T) {
 		}
 		sort.Strings(members)
 		// asOf is the server's clock at the read, no datum of the registration: the limits page judges the blocks' times by it (Q-UI-1701).
-		if strings.Join(members, ",") != "asOf,belowMinimum,id,limits,name,running,state,status" {
+		if strings.Join(members, ",") != "asOf,belowMinimum,id,limits,name,overNumber,running,state,status" {
 			t.Errorf("the members a holder of limits:read reads: %v", members)
 		}
 		if full := r.call("GET", bastions+"/partners", c.auditor, nil).json(t); full["tokens"] == nil || full["contacts"] == nil || full["egress"] == nil {

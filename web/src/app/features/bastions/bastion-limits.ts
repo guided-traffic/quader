@@ -20,7 +20,7 @@ import { stateOfRatio } from '../usage/usage-words';
 import { BastionEgress } from './bastion-egress';
 import { BastionLimitDetails } from './bastion-limit-details';
 import { BastionPresetDialog, PresetDialogData } from './bastion-preset-dialog';
-import { bastionState, blockedText, limitedText, meterText, stateHelp, stateLines, stateParts } from './bastion-shared-state';
+import { bastionState, blockedText, limitedText, meterText, overNumberLine, stateHelp, stateLines, stateParts } from './bastion-shared-state';
 import { BastionStateLines } from './bastion-state-lines';
 import { edgeBelowFigures, judgedAt, megabytesPerSecond } from './bastion-state';
 import { PRESET_NAMES, PresetName, modeName, presetLabel } from './presets';
@@ -325,8 +325,18 @@ export class BastionLimits {
     return s ? stateParts(s, this.locale, this.cap() === null) : [];
   });
   /** Whose the limits, the blocks and the cache are, and what that means behind the row's sign (R-BAS-137, Q-UI-85430). */
-  protected readonly lines = computed(() => stateLines(this.state()?.deployments ?? []));
-  protected readonly nowHelp = computed(() => stateHelp(this.state()));
+  protected readonly lines = computed(() => {
+    const over = this.overNumber();
+    return [...stateLines(this.state()?.deployments ?? []), ...(over ? [{ text: over, warn: true }] : [])];
+  });
+  /** More replicas than the limits are divided by, as the main installation judged it. */
+  private readonly overNumber = computed(() => overNumberLine(this.bastion(), this.locale));
+  protected readonly nowHelp = computed(() => {
+    const help = stateHelp(this.state());
+    return this.overNumber()
+      ? `${help} ${$localize`:@@bastion.over.help:More replicas run than its Helm chart names: set their number there instead of scaling by hand, or give the Bastion a Valkey of its own.`}`
+      : help;
+  });
   protected readonly edge = computed(() => edgeBelowFigures(this.bastion()));
 
   private readonly cap = computed(() => this.bastion().limits.throughput.bytesPerSecond);

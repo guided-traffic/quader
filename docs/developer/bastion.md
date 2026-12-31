@@ -450,6 +450,7 @@ costs the sharing, not correctness. A Valkey that carries the main installation'
 | `operation.disabled` | `disable_confirmed_at`, kept by `BastionStatusUpsert` with the status |
 | `configuration.revision` | `Behind`: lower than the registration's, 180 s after it was raised |
 | `sharedState.minReplicas` | `BelowMinimum`: too few replicas, 10 minutes after the last arrival or goodbye |
+| `sharedState.state`, `sharedState.replicas` | `OverNumber`: replicas that count alone and are more than the number they divide by, 10 minutes after the last arrival |
 | `sharedState.blocked`, `sharedState.limited` | nothing: stored and shown as they came |
 
 **The anonymous ceiling** ([ceiling.go](../../internal/bastion/guard/ceiling.go), R-BAS-094, Q-BAS-445). One key, `anonymous`, for all

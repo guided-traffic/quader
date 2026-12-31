@@ -277,6 +277,50 @@ func BelowMinimum(r Registration, now time.Time) []Shortfall {
 	return out
 }
 
+// Excess is a deployment of a registration whose replicas count their limits alone and are more than the number they divide them by, so
+// that together they admit more than set (R-BAS-137, Q-BAS-115930).
+type Excess struct {
+	BaseURL            string
+	Running, DividedBy int
+}
+
+// OverNumber is the deployment that runs more replicas than its limits are divided by, by the largest number a running one of them
+// reports; of several the one that exceeds most, nil for none. Nothing is said of a deployment with a running replica that shares its
+// state or reports none, nor within [SettledAfter] of a running replica's first contact, as while a rollout adds one. A first contact
+// that is not known is long ago, and a silent or an earlier replica is not counted.
+func OverNumber(r Registration, now time.Time) *Excess {
+	replicas := factsOf(r)
+	presences := presencesOf(replicas, r.Disabled, now)
+	by, unsaid := map[string]*Excess{}, map[string]bool{}
+	for _, f := range replicas {
+		if presences[f.replica] != PresenceRunning {
+			continue
+		}
+		if f.status == nil || f.status.Status.SharedState.State == iface.SharingShared || f.first != nil && now.Sub(*f.first) < SettledAfter {
+			unsaid[f.baseURL] = true
+			continue
+		}
+		e := by[f.baseURL]
+		if e == nil {
+			e = &Excess{BaseURL: f.baseURL}
+			by[f.baseURL] = e
+		}
+		e.Running++
+		e.DividedBy = max(e.DividedBy, f.status.Status.SharedState.Replicas)
+	}
+	var most *Excess
+	for _, url := range slices.Sorted(maps.Keys(by)) {
+		e := by[url]
+		if unsaid[url] || e.DividedBy < 1 || e.Running <= e.DividedBy {
+			continue
+		}
+		if most == nil || e.Running*most.DividedBy > most.Running*e.DividedBy {
+			most = e
+		}
+	}
+	return most
+}
+
 // Earlier are the earlier replicas of a registration ([PresenceEarlier]): how many, and when the first and the last of them was heard.
 type Earlier struct {
 	Count    int

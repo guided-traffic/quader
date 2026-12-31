@@ -13288,7 +13288,8 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   the main installation", "Ingress below the flood figures", "Address not listed", "No address listed", "Different versions",
   "Deployment without contact", "Valkey of the main installation" (Q-UI-1667), "Token expired", "Token expires soon". *Since
   2026-12-30* those of single replicas are counted: "1 of 2 replicas cannot reach Valkey and counts alone", "1 of 3 replicas not heard
-  for 12 minutes", "1 of 3 replicas has an older configuration", "1 of 2 replicas runs" ([Q-UI-85430](#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments), [Q-UI-85440](#q-ui-85440--replicas-lists-what-runs-with-how-a-replica-is-out-of-step-the-earlier-ones-stand-behind-one-closed-line)). A healthy
+  for 12 minutes", "1 of 3 replicas has an older configuration", "1 of 2 replicas runs", "4 replicas run, the limits are divided by 3:
+  together they admit more than set" ([Q-UI-85430](#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments), [Q-UI-85440](#q-ui-85440--replicas-lists-what-runs-with-how-a-replica-is-out-of-step-the-earlier-ones-stand-behind-one-closed-line)). A healthy
   card's head has none, and an open card shows the lines themselves instead. Inside an open card, **Replicas** and **Tokens** still open
   by themselves on a warning. **A sign is named before every other warning** ([Q-UI-94880](#q-ui-94880--a-bastions-signs-stand-first-on-its-card-and-the-acts-that-help-stand-once-under-them)),
   one entry per kind: "Does what no Bastion does" (`certain`, in the error's colour with its sign), "An attack passes through it"
@@ -13358,7 +13359,9 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   | Refused (warning) | "The configured Valkey is the main installation's; this Bastion does not use it." |
   | Two deployments | "2 deployments, each with its own state.", then the sentence of each after its host |
 
-  What it means stands behind the row's sign. A Bastion without Valkey gets no warning for that.
+  What it means stands behind the row's sign. A Bastion without Valkey gets no warning for that. Where its replicas count alone and are
+  more than the number they divide by, a warning stands under the sentence: "4 replicas run, the limits are divided by 3: together they admit
+  more than set.", with a pair after the host; the sign says what to do ([bastion.md](bastion.md) R-BAS-137).
 
   | Figure | Shared | Each replica its own |
   |---|---|---|
@@ -13574,11 +13577,11 @@ Acceptance criteria:
   …", "R-BAS-007 Issue token while there is none, Rotate token once there is one …"; the declared registration's unavailable **Delete**
   and **Rotate token** and the declared token's **Invalidate**; `deployments`, `headHosts`, `hostOf` and the fuller of a pair's two buckets
   as plain unit cases; a pair of deployments grouped and without a warning.
-- Vitest, whose the state is (about 2 s, fixtures of a few hundred bytes): "Whose a Bastion's state is (R-BAS-137, R-UI-240)", eighteen
+- Vitest, whose the state is (about 2 s, fixtures of a few hundred bytes): "Whose a Bastion's state is (R-BAS-137, R-UI-240)", nineteen
   cases: the sentence under **Now** per case of the table, eleven plain unit cases; every open card says it once, its meaning behind the
   sign, a warning only for a Valkey a replica cannot use, axe; the figures of separate, mixed, zero and paired states; a count nobody made
   ("at least", "not known", never 0); the open list's order, words and figures, axe; 34 replicas, 20 shown, **Show all 34**; the earlier
-  replicas' closed line, its rows and its link with and without `audit:read`, axe; fewer replicas than there should be. And "R-UI-240
+  replicas' closed line, its rows and its link with and without `audit:read`, axe; fewer replicas than there should be, and more than the limits are divided by. And "R-UI-240
   without Valkey the meter is the busiest replica's: one of two at its share reads 100 %, not half". The counted warnings stand in the case
   of `headWarnings`.
 - Rendered (rule 11): `admin-bastions`, `admin-bastions-read`, `admin-bastions-limits` in both schemes, at 1,440, 1,024 and 390 px,

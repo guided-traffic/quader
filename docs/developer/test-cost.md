@@ -11217,3 +11217,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | `bastion-version-deb-scripts`, one kind of user, two widths, English and German | 5.0 s and 5.7 s | none, answered in the browser | one leg of `ui-layout` 5 s |
 
 With 25 formats the same: the quoted places are one table for every format.
+
+## 655. What more replicas than the limits are divided by add (SRF-BASTIONOVERNUMBER-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/shared` | `TestR_BAS_137_MoreReplicasThanTheDivisorAdmitMoreThanTheLimit`: 700 requests of one address | under 0.01 s | none | none measurable |
+| Unit, `internal/bastionmain`, `internal/api/v1` | `TestR_BAS_137_MoreReplicasThanTheLimitsAreDividedByAreNamed`: fifteen rows; `TestR_BAS_137_TheDocumentNamesADeploymentThatRunsMoreThanItsLimitsAreDividedBy` | under 0.01 s | literals | none measurable |
+| Web unit, `bastions.spec.ts` | one `R-BAS-137` test of the card and the folded head | 0.5 s | literals | `web` 0.5 s of one worker |
+| Renders | `admin-bastions-sharing`: eleven Bastions instead of ten; `admin-bastion-limits`: one state more, for two kinds of user | about 5 s of 66 s and 2 s of 7 s each [I] | none, answered in the browser | the legs of `ui-layout` that hold the screens about 9 s |
+
+With 25 formats the same: a Bastion's limits know no format.

@@ -140,6 +140,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Rep
         running: 0,
         asOf: at(0),
         belowMinimum: [],
+        overNumber: null,
         declared: null,
         switches: { handover: frankfurtOn, gui: true, docs: true, hideRepositories: false },
         // What the main installation last built for its web interface (R-BAS-104): built a few minutes ago in the walks of the direct
@@ -193,6 +194,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Rep
         running: 0,
         asOf: at(0),
         belowMinimum: [],
+        overNumber: null,
         // Declared in the Helm values (R-BAS-127, Q-UI-1497 to Q-UI-1499): the lock line with the Secret, no Delete, the networks in
         // their fields and the warning of its replica's unlisted address with its Add, unavailable (R-UI-270), the declared token
         // without an expiry and without Revoke beside one issued on the screen.
@@ -222,6 +224,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Rep
         running: 0,
         asOf: at(0),
         belowMinimum: [],
+        overNumber: null,
         declared: null,
         // Registered a moment ago and never contacted: no token, no replica, no report, the web interface off, nothing built (Q-UI-1616:
         // its section in plain view all the same).
@@ -243,6 +246,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Rep
         running: 0,
         asOf: at(0),
         belowMinimum: [],
+        overNumber: null,
         declared: null,
         // Healthy (W-39's 2.2): one replica a minute ago, its address listed, a token a year away, the web interface built, the direct
         // reads off, Internet in Enforce at 200 MB/s: every section closed and one line.
@@ -592,6 +596,7 @@ function healthy(name: string, id: string, contacts: Schema<'BastionContact'>[],
     // The server's time of the read, by which the card judges every time (Q-UI-1701): the browser's, as the fixture's times are.
     asOf: at(0),
     belowMinimum: [],
+    overNumber: null,
     declared: null,
     switches: { handover: false, gui: true, docs: true, hideRepositories: false },
     catalogue: { outcome: 'built', reason: null, checkedAt: at(-1 / 1440), builtAt: at(-3 / 1440) },
@@ -625,7 +630,8 @@ function bucketReport(replica: string, bytesPerSecond: number, operation: Report
  * disabled softly three minutes ago and not confirmed (its replicas silent since before), a warning its badge says; `dmz-cologne`, disabled
  * hard two hours ago and confirmed; `dmz-leipzig`, disabling softly with three downloads still running; `partners`, declared in the Helm
  * configuration, healthy: **Delete** unavailable with its reason; `dmz-dresden`, connected by its status reports beside a handshake 20
- * minutes old, whose one warning is inside: a token that expires in 12 days (Q-UI-1665), its successor beside it.
+ * minutes old, whose warnings are inside (Q-UI-1665): three replicas of limits divided by two, and a token that expires in 12 days, its
+ * successor beside it.
  */
 function stateRegistrations(): Schema<'BastionList'> {
   const soft = (minutes: number): Schema<'BastionDisable'> => ({ mode: 'soft', at: at(-minutes / 1440) });
@@ -672,9 +678,10 @@ function stateRegistrations(): Schema<'BastionList'> {
         declared: { since: at(-2), secretName: 'quader-bastion-token' },
         tokens: [{ ...token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e64', '', 'qdr_bst_Lm4c', 2, 0), expiresAt: null, declared: true }],
       }),
-      // Connected, its one warning inside (Q-UI-1665): its token expires in 12 days, which the folded head names after the badge. Its
+      // Connected, its warnings inside (Q-UI-1665): the folded head names the first and counts its token, which expires in 12 days. Its
       // replica's handshake is 20 minutes old and its status a minute: heard, as the badge says (R-BAS-133), so no line warns of silence.
       // The token is being renewed (R-BAS-007): one replica uses the new one, one the old one, and the one without a handshake since had it.
+      // Its three replicas count alone and divide the limits by two (R-BAS-137): with the tokens' lines, every line a card can say of them.
       healthy(
         'dmz-dresden',
         '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a66',
@@ -684,7 +691,8 @@ function stateRegistrations(): Schema<'BastionList'> {
           contact('quader-bastion-2a4b6c8d7-d5r9t', '192.0.2.76', 'https://packages.dmz-dresden.example.com', 20, { presence: 'running', tokenId: '0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e66' }),
         ],
         {
-          status: ['k3m8w', 'p6t2v', 'd5r9t'].map((r) => bucketReport(`quader-bastion-2a4b6c8d7-${r}`, 2_000_000)),
+          status: ['k3m8w', 'p6t2v', 'd5r9t'].map((r) => bucketReport(`quader-bastion-2a4b6c8d7-${r}`, 2_000_000, undefined, alone(2), 100_000_000)),
+          overNumber: { baseUrl: 'https://packages.dmz-dresden.example.com', running: 3, dividedBy: 2 },
           tokens: [
             token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e67', 'dresden 2027', 'qdr_bst_K2wr', 1, 365),
             token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e66', 'dresden 2026', 'qdr_bst_D7nq', 353, 12),
@@ -697,7 +705,7 @@ function stateRegistrations(): Schema<'BastionList'> {
 
 /**
  * **Admin area › Bastions** with several Bastions (W-41, R-UI-240): the page as it opens, every card folded to its head (Q-UI-1665), the
- * warning states in their badge and `dmz-dresden`'s token about to expire named in its head; `dmz-dresden` opened (`warning-open`), its
+ * warning states in their badge and `dmz-dresden`'s first warning named in its head; `dmz-dresden` opened (`warning-open`), its
  * section **Tokens** open by itself, and the question before **Invalidate** of its old token (`invalidate`), cancelled; `artifacts` opened, the healthy card whose default lines W-41's 3.1 counts; its **Disable…** dialog
  * with the two ways, cancelled; the declared `partners`' **Delete** and its declared token's **Invalidate** tapped, each reason pinned (R-UI-270). Locators are the markup's: the
  * walk renders in German too. The viewer's folds are cleared first, so every run opens on the page's rule. Nothing is saved.
@@ -774,7 +782,8 @@ export async function* bastionStates(page: Page): AsyncGenerator<string> {
  * `dmz-cologne`, one of two cannot reach its Valkey; `dmz-leipzig` given the main installation's Valkey; `dmz-rhine`, a pair of
  * deployments through a Valkey each, whose line says that each holds half (R-BAS-138, Q-UI-1668); `dmz-essen` with one replica;
  * `dmz-bremen` whose Valkey answers no count; `dmz-dortmund` with a replica silent for 12 minutes, one on the version before and one on an
- * older configuration; `dmz-kiel`, one of two replicas left, and 14 earlier ones; `dmz-ulm`, autoscaled, below its minimum.
+ * older configuration; `dmz-kiel`, one of two replicas left, and 14 earlier ones; `dmz-ulm`, autoscaled, below its minimum; `dmz-mainz`,
+ * four replicas without Valkey that divide the limits by three.
  */
 function sharingRegistrations(): Schema<'BastionList'> {
   const id = (n: number): string => `0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a${n}`;
@@ -793,6 +802,7 @@ function sharingRegistrations(): Schema<'BastionList'> {
     bytesPerSecondByClass: { anonymous, signedIn, catalogue: 0 },
   });
   const dortmund = ['b4n7q', 'd5r9t', 'k2m4x', 'p8r3t'].map((s) => pod(77, s));
+  const mainz = ['c3v8z', 'f6w2h', 'k2m4x', 'p8r3t'].map((s) => pod(80, s));
   const earlier = Array.from({ length: 14 }, (_, i) =>
     contact(`quader-bastion-${(0x5f4b9c + i * 4099).toString(16)}-${['h6k2v', 'm8v2j', 'q7w3n', 'x2k4q'][i % 4]}`, '192.0.2.77', url('dmz-kiel'), 300 + i * 620, {
       presence: 'earlier',
@@ -831,6 +841,10 @@ function sharingRegistrations(): Schema<'BastionList'> {
         status: [{ ...bucketReport(pod(79, 'k2m4x'), 8_000_000), sharedState: shared(8) }],
         belowMinimum: [{ baseUrl: url('dmz-ulm'), running: 1, minimum: 2, fixed: false }],
       }),
+      healthy('dmz-mainz', id(80), mainz.map((r) => contact(r, '192.0.2.79', url('dmz-mainz'), 1)), {
+        status: mainz.map((r, i) => report(r, [], { sharedState: alone(3), limited: i, cache: volume(2.1 + i), throughput: reads(4_000_000, 9_000_000, 66_666_666) })),
+        overNumber: { baseUrl: url('dmz-mainz'), running: 4, dividedBy: 3 },
+      }),
     ],
   };
 }
@@ -853,9 +867,9 @@ function deployments(name: string, id: string): Bastion {
 /**
  * **Admin area › Bastions**, whose the state of each Bastion is (R-BAS-137, R-UI-240, Q-UI-85430): every card folded, the heads naming the
  * warnings inside; then `dmz-bonn` opened with its list, whose replicas hold their own figures, and the sign of its **Now** tapped
- * (`help`); then the first five cards opened and `dmz-kiel`'s, its earlier replicas behind their closed line (`open`); then the last five
+ * (`help`); then the first five cards opened and `dmz-kiel`'s, its earlier replicas behind their closed line (`open`); then the last six
  * alone, the sections **Replicas** that warn open by themselves, the earlier ones opened (`replicas`). The cards are pictured in two
- * halves, so no picture is a page of ten open cards. Locators are the markup's: the walk renders in German too. Nothing is saved.
+ * halves, so no picture is a page of eleven open cards. Locators are the markup's: the walk renders in German too. Nothing is saved.
  */
 export async function* bastionSharing(page: Page): AsyncGenerator<string> {
   await clearFolds(page);
@@ -866,7 +880,7 @@ export async function* bastionSharing(page: Page): AsyncGenerator<string> {
   await page.waitForLoadState('networkidle');
   const names = registrations.items.map((b) => b.name);
   await expect(page.locator('main quader-bastion-card')).toHaveCount(names.length);
-  for (const name of ['dmz-cologne', 'dmz-leipzig', 'dmz-dortmund', 'dmz-kiel', 'dmz-ulm']) {
+  for (const name of ['dmz-cologne', 'dmz-leipzig', 'dmz-dortmund', 'dmz-kiel', 'dmz-ulm', 'dmz-mainz']) {
     await expect(cardOf(page, name).locator('[data-testid="bastion-head-warning"]')).toBeVisible();
   }
   for (const name of ['artifacts', 'dmz-bonn', 'dmz-essen']) await expect(cardOf(page, name).locator('[data-testid="bastion-head-warning"]')).toHaveCount(0);
@@ -1147,6 +1161,22 @@ export async function* bastionLimitsPage(page: Page): AsyncGenerator<string> {
   await page.locator('main nav.tab-nav a').nth(1).click();
   await expect(page.locator('main quader-bastion-blocks-tab tbody tr').first()).toBeVisible();
   yield 'blocks';
+  // Without Valkey and with more replicas than the limits are divided by (R-BAS-137): the list says so to who may read it here.
+  const four = ['c3v8z', 'f6w2h', 'k2m4x', 'p8r3t'].map((r) => `quader-bastion-6c9f7d5b8-${r}`);
+  const baseUrl = 'https://packages.dmz-berlin.example.com';
+  await page.route('**/api/v1/bastions/*', (route) =>
+    amend<'Bastion'>(route, (b) => ({
+      ...b,
+      contacts: four.map((r) => contact(r, '192.0.2.80', baseUrl, 1)),
+      // Each replica blocks on its own: three addresses at the first, one at the third.
+      status: four.map((replica, i) => ({ ...b.status[0]!, replica, blocks: b.status[0]!.blocks.slice(0, [3, 0, 1, 0][i]), blocked: [3, 0, 1, 0][i]!, sharedState: alone(3) })),
+      overNumber: { baseUrl, running: 4, dividedBy: 3 },
+    })),
+  );
+  await page.reload();
+  await expect(page.locator('main quader-bastion-blocks-tab tbody tr').first()).toBeVisible();
+  yield 'blocks-over';
+  await page.unroute('**/api/v1/bastions/*');
 }
 
 /** The registrations and the connections' states as the walk wants them, then the page loaded again. */

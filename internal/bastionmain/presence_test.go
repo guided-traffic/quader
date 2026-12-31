@@ -23,6 +23,8 @@ type aReplica struct {
 	// n is the number of replicas its status reports, 0 for no status; min the fewest, 0 for not known.
 	n, min int
 	url    string
+	// alone says that it counts its limits alone.
+	alone bool
 }
 
 // registrationOf builds the registration of the replicas at now.
@@ -43,9 +45,13 @@ func registrationOf(now time.Time, replicas ...aReplica) Registration {
 			if x.min > 0 {
 				least = &x.min
 			}
+			state := iface.SharingShared
+			if x.alone {
+				state = iface.SharingPerReplica
+			}
 			r.Status = append(r.Status, ReplicaState{
 				Replica: x.name, ReportedAt: now.Add(-x.heard),
-				Status: iface.ReplicaStatus{Replica: x.name, SharedState: iface.SharedState{State: iface.SharingShared, Replicas: x.n, MinReplicas: least}},
+				Status: iface.ReplicaStatus{Replica: x.name, SharedState: iface.SharedState{State: state, Replicas: x.n, MinReplicas: least}},
 			})
 		}
 	}
@@ -269,6 +275,60 @@ func TestR_BAS_133_ADeploymentThatRunsTooFewReplicasIsNamed(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			if got := BelowMinimum(registrationOf(now, c.replicas...), now); got == nil || !slices.Equal(got, c.want) {
 				t.Errorf("BelowMinimum = %+v, want %+v", got, c.want)
+			}
+		})
+	}
+}
+
+// TestR_BAS_137_MoreReplicasThanTheLimitsAreDividedByAreNamed: a deployment whose running replicas all count alone and are more than the
+// number they divide by is named, once every one of them made its first contact 10 minutes ago; of several the one that exceeds most.
+// Milliseconds, no data.
+func TestR_BAS_137_MoreReplicasThanTheLimitsAreDividedByAreNamed(t *testing.T) {
+	now := time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
+	const one, two = "https://eu.example.com", "https://us.example.com"
+	run := func(url string, count, divisor int, change ...func(i int, r *aReplica)) []aReplica {
+		var out []aReplica
+		for i := range count {
+			r := aReplica{name: fmt.Sprintf("%s-%d", url, i), url: url, heard: time.Second, first: time.Hour, n: divisor, alone: true}
+			for _, c := range change {
+				c(i, &r)
+			}
+			out = append(out, r)
+		}
+		return out
+	}
+	last := func(f func(r *aReplica)) func(int, *aReplica) {
+		return func(i int, r *aReplica) {
+			if i == 3 {
+				f(r)
+			}
+		}
+	}
+	four := &Excess{BaseURL: one, Running: 4, DividedBy: 3}
+	for _, c := range []struct {
+		name     string
+		replicas []aReplica
+		want     *Excess
+	}{
+		{"no replica", nil, nil},
+		{"three of three", run(one, 3, 3), nil},
+		{"four of three", run(one, 4, 3), four},
+		{"one first heard 9 minutes ago", run(one, 4, 3, last(func(r *aReplica) { r.first = 9 * time.Minute })), nil},
+		{"one first heard 10 minutes ago", run(one, 4, 3, last(func(r *aReplica) { r.first = 10 * time.Minute })), four},
+		{"first contacts not known", run(one, 4, 3, func(_ int, r *aReplica) { r.first = 0 }), four},
+		{"all share", run(one, 4, 3, func(_ int, r *aReplica) { r.alone = false }), nil},
+		{"one shares", run(one, 4, 3, last(func(r *aReplica) { r.alone = false })), nil},
+		{"one without a report", run(one, 4, 3, last(func(r *aReplica) { r.n = 0 })), nil},
+		{"no report", run(one, 4, 0), nil},
+		{"the largest number decides", run(one, 4, 3, last(func(r *aReplica) { r.n = 4 })), nil},
+		{"three run and one is silent", run(one, 4, 3, last(func(r *aReplica) { r.heard = time.Hour })), nil},
+		{"four run and one said goodbye", append(run(one, 4, 3), aReplica{name: "gone", url: one, heard: time.Minute, first: time.Hour, left: time.Minute, n: 3, alone: true}), four},
+		{"two deployments of two, divided by three", append(run(one, 2, 3), run(two, 2, 3)...), nil},
+		{"the one that exceeds most", append(run(one, 4, 3), run(two, 3, 2)...), &Excess{BaseURL: two, Running: 3, DividedBy: 2}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := OverNumber(registrationOf(now, c.replicas...), now); (got == nil) != (c.want == nil) || got != nil && *got != *c.want {
+				t.Errorf("OverNumber = %+v, want %+v", got, c.want)
 			}
 		})
 	}

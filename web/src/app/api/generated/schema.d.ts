@@ -24641,7 +24641,7 @@ export interface components {
         /**
          * @description A Bastion registration, a principal of the kind `bastion` (R-BAS-004). Every member is present for a caller that holds
          *     `endpoints:read`; a caller that reads one registration with `limits:read` alone reads `id`, `name`, `limits`, `status`, `state`,
-         *     `running`, `belowMinimum` and `asOf`, and every other member is absent (R-BAS-093, R-BAS-133). `asOf` is the server's clock at
+         *     `running`, `belowMinimum`, `overNumber` and `asOf`, and every other member is absent (R-BAS-093, R-BAS-133). `asOf` is the server's clock at
          *     the read, no datum of the registration, and the limits page judges the blocks' times by it.
          * @example {
          *       "id": "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a40",
@@ -24651,6 +24651,7 @@ export interface components {
          *       "state": "connected",
          *       "running": 0,
          *       "belowMinimum": [],
+         *       "overNumber": null,
          *       "asOf": "2026-11-02T10:07:12Z",
          *       "declared": null,
          *       "switches": {
@@ -24818,6 +24819,12 @@ export interface components {
              *     replica's first contact or goodbye, nor of a deployment without a running replica.
              */
             belowMinimum: components["schemas"]["BastionBelowMinimum"][];
+            /**
+             * @description The deployment whose replicas count their limits alone and are more than the number they divide them by, so that together they
+             *     admit more than set (R-BAS-137); of several the one that exceeds most, null for none. Nothing is said while a running replica
+             *     shares its state, nor within ten minutes of a running replica's first contact.
+             */
+            overNumber: components["schemas"]["BastionOverNumber"] | null;
             /**
              * @description The open signs (R-BAS-9350): what the main installation saw something do with the Bastion's token that no healthy Bastion
              *     does, or that is unusual for one. The kind `certain` first, then `likely`, then `through`, within a kind the one seen last
@@ -25158,6 +25165,15 @@ export interface components {
             minimum: number;
             /** @description Whether the deployment is not scaled, so that `minimum` is the number it should run. */
             fixed: boolean;
+        };
+        /** @description A deployment of a Bastion that runs more replicas than its limits are divided by (R-BAS-137). */
+        BastionOverNumber: {
+            /** @description The deployment's base URL; null for a caller that holds `limits:read` alone, and where its replicas report none. */
+            baseUrl: string | null;
+            /** @description The replicas that run now, each counting alone. */
+            running: number;
+            /** @description The number of replicas each divides the limits by, the largest a running one reports (`bastion.replicas`). */
+            dividedBy: number;
         };
         /** @description The state a replica reported with its last batch (R-LIM-045), the Bastion's word (H-2282). */
         BastionReplicaStatus: {
