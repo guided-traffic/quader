@@ -63,10 +63,10 @@ The byte bound is the same for every format and is tested once, by the `TestR_RE
 
 ### H-744 · A release that expires during a pass is still planned
 
-The index step judges each release when the pass begins (Q-DEB-93). The names and the plans of the rest of the pass read the rows of
-suites whose release has `verified_by`, without reading the release again, so a release whose `Valid-Until` passes in the middle of a long
-pass keeps being planned until the pass ends. The next pass notes it `release_expired`. A client that reads the mirror refuses the expired
-release itself. Live for every mirror; real for passes longer than the remaining validity of a release.
+The index step judges each release when it lists the indexes and again before it reads each one (Q-DEB-93). The names and the plans of the
+rest of the pass come from the indexes read by then, so a release whose `Valid-Until` passes in the middle of a pass keeps being planned
+until the pass ends. The next pass notes it `release_expired`. A client that reads the mirror refuses the expired release itself. Live for
+every mirror; real for passes longer than the remaining validity of a release.
 
 ### H-4630 · A mirror with a version bound stores its first package after its last index
 

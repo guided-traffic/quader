@@ -330,9 +330,8 @@ asymmetric use).
   publishing it is" (package SRF-OWN-1; R-AUTHZ-018, R-STOR-019, Q-STOR-861, Q-STOR-862, Q-ARCH-1565). The host asks the
   ownership after a format's copy hook whenever a file arrived (`copied`, `internal/formathost/copy.go`), for every format; a
   copy into a package that has versions and no owner needs `manage`; a copy with overwrite that would exchange a published
-  file's provenance, metadata or attestations is refused with 409. The kit's check 27 fails a change that asks no claim. What
-  stays is H-4810 (read, not run): a copy that adds only such a companion to a PyPI file or a gem the target holds stores it
-  without naming it in that file's row; the plan's package SRF-COMPANION-1 takes it.
+  file's provenance, metadata or attestations is refused with 409. The kit's check 27 fails a change that asks no claim. A
+  companion that a copy adds alone is named at the file the target holds since SRF-COMPANION-1 (Q-STOR-90200, chain 81).
 - **Module:** Formats added after the first commit
 - **Location:** 
   - `internal/formats/rubygems/copy.go:164-173` (`joinCopied`: the branch of a version the target holds links the

@@ -292,8 +292,8 @@ from the other module; take over the `quotaProject` -> `svc.Get` trace of the qu
   (package SRL-EXPLAINHIDDEN-1; R-AUTHZ-024, R-EP-014, Q-AUTHZ-472). The endpoint a request comes on decides whether the
   repository exists for the asker, for every caller, administrators included, and for every kind of explanation; an `endpoint`
   named in the question does not lift it. The builder's test compares the whole explanation of a hidden repository with that of
-  a missing one (five kinds of asker, four named endpoints, three questions); two HTTP answers were not compared. What stays is
-  H-4992: inside a repository the endpoint exposes, the explanation names what the endpoint hides in it (SRF-EXPLAINEP-1).
+  a missing one (five kinds of asker, four named endpoints, three questions); two HTTP answers were not compared. The rest,
+  what the explanation says inside a repository the endpoint exposes, is fixed by SRF-EXPLAINEP-1 (Q-AUTHZ-53040, chain 81).
 - **Module:** Authorization core
 - **Location:** `internal/authz/explain_service.go:164-180` (`explainSubject`), `:269-272` (`Subject.explained`),
   `:117` (`readsRepository` on the explained subject), `internal/authz/exposure.go:475-478` (`Admits`)

@@ -16,6 +16,71 @@ long high-availability sets, the upgrade, the Kubernetes versions and every form
 of a push are untouched. After the run the workflow is switched on again and runs once in full; the issues it would confirm, #65 to #82,
 wait for that run. The measurements that need a quiet host wait too, among them the first step of the watching of the Bastions.
 
+## 2026-12-31 · What the decision pipeline decided: the rest of the queue is read, and these rows need no package
+
+Every row of [the queue](plans/security-fixes-plan.md#the-queue) that gets a package has its bundle now
+([the order](open.md#the-bundles-in-the-order-of-their-start)). The rows below were read against the code on 2026-12-31, by reading
+alone. Each holds already or is right as it is, so nothing is built; he can reverse any of them.
+
+- **A cut of an RPM index that fails** is kept for nobody: the next request makes it again, at most three at a time in a replica
+  (SRF-CUTREPEAT-1).
+- **The heading above a list's cards on a narrow screen** carries the help of its column, as decided (Q-UI-2560;
+  SRF-CLEANHEAD-1).
+- **RubyGems:** a remote keeps a file under the name its upstream lists, so another spelling of the platform gets the same
+  answer here as there (Q-GEMS-64; SRF-GEMREMOTESPELLING-1), and its rules are applied to every request, whatever part of the
+  repository its caller may read (SRF-GEMREMOTEFILTER-1).
+- **The check before a file is served** reads its rows together with the file's own for npm, and one row more for Go, by the
+  decision Q-GO-10790 (SRF-SERVEREADS-1).
+- **A CRAN build that finds no memory** says so of the replica and not of one request, so everyone who waited for it gets the
+  same answer and may ask again (SRF-CRANWAITERBUSY-1).
+- **The address of a checksum database** holds its name alone, so a virtual Go repository answers from its first member with
+  that name, and the client checks each answer with its own key (SRF-GOSUMSAMENAME-1).
+- **A layer's row** shows the name its publisher gave it, and the list shows what the layer holds; only reading the layer tells
+  whether the two agree (SRF-ONEFILELAYER-1).
+- **The conditions of a Conan cleanup rule:** the one ticked last stays, and the heading above them says whether the rule
+  selects versions or revisions (SRF-CONANRULEFORM-1).
+- **The `RateLimit` field** keeps to a format's longest wait on every path of a host bound to a repository, since no format that
+  declares one has a path of its own there (SRF-RATELIMITHOST-1).
+- **The claim of an idempotency key** holds the key's row until the request ends, and both statements read one clock, so a
+  stored answer cannot expire between them (SRF-IDEMPOTENTEXPIRED-1).
+- **Only a generic repository can be unlisted,** and that format has no search of its own, so no request meets the difference
+  SRF-SEARCHKINDSHAPE-1 named.
+- **Three rows about tests:** an analyser's run ends only after the watch of its writes has ended (SRF-WRITEWATCHRACE-1); a
+  virtual npm repository hands on its member's files and opens no archive, so the tests of installs through it cover these
+  packages too (SRF-NPMVIRTUAL-1); and the tests that count every audit event send no request that is refused before they count
+  (SRF-AUDITCOUNT-1).
+- **A repository stored before a setting existed** asks for one index too many at its next save, once, and never serves an old
+  one (Q-REPO-45790; SRF-SERVINGDEFAULTS-1).
+- **A save that waits for a lock** keeps the database's words in the log and answers with Quader's own sentence
+  (SRF-BUSYCAUSE-1); where a write and a save of its repository meet in opposite order, the database ends one and it runs again,
+  as documented (SRF-WRITEHOLDSREPO-1), and so do the two changes of a Debian repository that can wait for each other
+  (SRF-DEBFORGETORDER-1).
+- **The count of automatic claims,** at most 10,000 for a repository, reads that repository's own rows and nothing else
+  (SRF-AUTOCLAIMCOUNT-1).
+- **Files fetched in parts:** one whose announced length is above what a caller may have stored at a time is refused before its
+  body, and nothing is remembered of it on purpose (SRF-STAGEDREFUSAL-1). They are counted for each project of a CI job, and
+  fetch slots and spool room for the same caller, on purpose (Q-REPO-38310; SRF-CALLERSHAREKEY-1). A fetch that starts another
+  one counts on the share of the caller who asked for the first (SRF-NESTEDSHARE-1). A file whose known digest does not match is
+  refused, coded or not, and a coded answer is never continued in parts (SRF-STAGEDENCODED-1).
+- **The shadowing check** has a lost index fetched again (SRF-SHADOWLOSTINDEX-1).
+- **Signatures an older release stored** get no path of their own before the first stable release; a changed trust anchor checks
+  the stored ones again, as before (SRF-SIGRECHECK-1). A verifier's own note is a technical detail: it stands in English below
+  **Technical details** and is marked as English (R-UI-214; SRF-VERIFIERNOTEDE-1).
+- **At a Bastion** the documents of its public catalogue are read in batches only (SRF-CATSINGLEREAD-1), and the tests of its
+  token rotation wait for the line of the log (SRF-RELOADLOGORDER-1).
+- **On a host bound to a repository** no document of one repository is confirmed as another's: every validator is made of the
+  document's bytes or of a key that names the repository (SRF-BOUNDVALIDATOR-1).
+- **A request of the system itself** never takes the shape of query that SRF-FIXEDSHAPESYSTEM-1 names; its decisions are made
+  before a scope is read.
+- **NuGet's registration** names a package by one spelling of its ID (SRF-NUGETREGID-1).
+- **A member of a virtual repository whose fetch waits too long in the queue** counts as one that failed, by one rule for every
+  format (SRF-VIRTUALQUEUE-1).
+- **RPM:** a virtual repository writes its index from the packages it read, so text beside them reaches no client
+  (SRF-RPMROOTTEXT-1), and the page of a version reads the record of one package, however many files the version has
+  (SRF-RPMVERSIONFILES-1).
+- **A download under way while a well-known repository is retired** may leave a cached file, which nobody is served there and
+  which ages out like every other (SRF-RETIRELATEFILL-1).
+
 ## 2026-12-31 · What the decision pipeline decided: one more row that needs no package
 
 - **The path a Debian index lists** is held to 1,024 characters with its directory, and so is a path of a Release file; a
