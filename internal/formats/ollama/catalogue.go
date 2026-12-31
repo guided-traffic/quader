@@ -184,7 +184,9 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 		}
 	}
 	l.listed(list.rows)
-	l.complete(ctx, rq.Filter)
+	if err := l.complete(ctx, rq.Filter); err != nil {
+		return discover.PackageInfo{}, err
+	}
 	if len(l.tags) == 0 {
 		return discover.PackageInfo{}, nil
 	}
@@ -231,7 +233,7 @@ func upstreamTag(ctx context.Context, u discover.Upstream, name, tag string) (*M
 	if err != nil || !found {
 		return nil, false, err
 	}
-	fm, err := readFetched(name, doc, "")
+	fm, err := readFetched(ctx, name, doc, "")
 	if err != nil {
 		return nil, false, err
 	}
@@ -250,7 +252,7 @@ func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name
 	if err != nil || !found {
 		return formats.Probe{}, false, err
 	}
-	fm, err := readFetched(n, doc, "")
+	fm, err := readFetched(ctx, n, doc, "")
 	if err != nil {
 		return formats.Probe{}, false, err
 	}

@@ -441,8 +441,8 @@ one transaction for the manifest item, the tag item, the rows and the version.
   (Q-OLL-8). A child is never a version: the list's tag is.
 - **What a push costs** follows the different files it names, not how often it names them: a child named many times is read, checked and
   recorded once ([Q-OLL-83](#q-oll-83--a-model-a-list-names-twice-is-read-and-recorded-once)), and what a list names together is bounded
-  ([Q-OLL-82](#q-oll-82--what-a-model-list-names-together-is-bounded)). Each parse, and the children while the push holds them, are charged to
-  the replica's memory guard first ([Q-ARCH-1080](../architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)).
+  ([Q-OLL-82](#q-oll-82--what-a-model-list-names-together-is-bounded)). Each parse, by its number of
+  values, and the children while the push holds them, are charged to the replica's memory guard first ([Q-ARCH-1080](../architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)).
 - A new tag writes `package.published` with the tag as the version, the name's first with the auto claim's outcome and the
   shadowing check, as R-OCI-034 has it for an image; a moved tag is a write with `overwrite` (R-AUTHZ-029). A manifest pushed by its
   digest gives the name no version (R-OLL-002) and writes no `package.published`.

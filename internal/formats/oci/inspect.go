@@ -16,7 +16,7 @@ import (
 //
 // The push handler parses the manifest itself, before the commit; Inspect is the same parser for an upload that reaches the pipeline
 // another way, and the one the conformance kit and the fuzz target of the format drive.
-func (f *Format) Inspect(_ context.Context, in formats.InspectInput) (*formats.Inspection, error) {
+func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats.Inspection, error) {
 	if !isManifestPath(in.Path.Path) {
 		return nil, nil
 	}
@@ -38,6 +38,11 @@ func (f *Format) Inspect(_ context.Context, in formats.InspectInput) (*formats.I
 		// The pipeline's type is the client's Content-Type; a document that names its own type is read by it.
 		mt = documentMediaType(data)
 	}
+	release, err := chargeParse(ctx, data)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	if _, err := manifest.Parse(data, mt, lim); err != nil {
 		return nil, err
 	}

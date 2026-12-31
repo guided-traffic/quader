@@ -92,11 +92,11 @@ func UnreadCode(err error) (code string, ok bool) {
 	return "", false
 }
 
-// NoRoom reports whether err is a refusal of the replica's, first of all of its memory guard (R-ARCH-028): it says nothing of the file, so
-// it reaches the client as it is and is never read as a refusal of the file, a mark of it or a fact it lacks.
+// NoRoom reports whether err is the refusal of the replica's memory guard, 503 server_busy (R-ARCH-028): it says nothing of the file, so it
+// reaches the client as it is and is never read as a refusal of the file, a mark of it or a fact it lacks.
 func NoRoom(err error) bool {
 	e, ok := errs.As(err)
-	return ok && e.Kind == errs.Unavailable
+	return ok && e.Kind == errs.Unavailable && e.Code == errs.CodeServerBusy
 }
 
 // UploadWouldBeRefused is the refusal of a copy that would bring a file an upload into the target refuses: 422 upload_would_be_refused

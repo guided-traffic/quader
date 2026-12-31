@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
@@ -167,7 +168,11 @@ func (l *tagLookup) held(ctx context.Context, st RemoteStore, repoID int64) erro
 		l.models[cutOf(digest)] = &modelFacts{size: h.ContentSize}
 		if i < maxHeldRead {
 			if doc, found, err := discover.Held(ctx, l.u, TagPath(l.name, h.Tag), ""); err == nil && found && sha256.Sum256(doc) == h.Digest {
-				if fm, err := readFetched(l.name, doc, ""); err == nil {
+				fm, err := readFetched(ctx, l.name, doc, "")
+				if untrusted.NoRoom(err) {
+					return err
+				}
+				if err == nil {
 					l.learn(fm.m)
 				}
 			}
@@ -237,49 +242,65 @@ func (l *tagLookup) shown(filter string) []string {
 	return slices.DeleteFunc(slices.Clone(l.order), func(tag string) bool { return !strings.Contains(tag, f) })
 }
 
-// complete reads what the budget allows of what the lookup does not know yet of the tags shown. Nothing here fails the lookup: a tag that
-// cannot be read keeps what is known of it, and one whose manifest is refused says so.
-func (l *tagLookup) complete(ctx context.Context, filter string) {
+// complete reads what the budget allows of what the lookup does not know yet of the tags shown. A tag that cannot be read keeps what is
+// known of it, and one whose manifest is refused says so. The lookup fails with the memory guard's refusal alone, which says nothing of a
+// tag.
+func (l *tagLookup) complete(ctx context.Context, filter string) error {
 	tags := l.shown(filter)
 	for _, tag := range tags {
 		if cloudNamed(tag) && l.tags[tag].digest == "" && l.model(tag) == nil {
-			l.try(ctx, tag)
+			if err := l.try(ctx, tag); err != nil {
+				return err
+			}
 		}
 	}
-	l.stubs(ctx, tags)
-	l.children(ctx, tags)
+	if err := l.stubs(ctx, tags); err != nil {
+		return err
+	}
+	if err := l.children(ctx, tags); err != nil {
+		return err
+	}
 	for _, tag := range tags {
 		if t := l.tags[tag]; t.digest == "" && l.model(tag) == nil && !t.row.MLX && !cloudNamed(tag) {
-			l.try(ctx, tag)
+			if err := l.try(ctx, tag); err != nil {
+				return err
+			}
 		}
 	}
+	return nil
 }
 
-// try reads a tag within the budget.
-func (l *tagLookup) try(ctx context.Context, tag string) {
+// try reads a tag within the budget; the error is the memory guard's alone.
+func (l *tagLookup) try(ctx context.Context, tag string) error {
 	if !l.spend() {
-		return
+		return nil
 	}
-	if _, err := l.readTag(ctx, tag); err != nil {
-		if why, ok := refusedWhy(err); ok {
-			l.tags[tag].refused = why
-		}
+	_, err := l.readTag(ctx, tag)
+	if untrusted.NoRoom(err) {
+		return err
 	}
+	if why, ok := refusedWhy(err); ok {
+		l.tags[tag].refused = why
+	}
+	return nil
 }
 
 // stubs reads the held tags of a model of no size for the cloud mark: their stored manifest costs no request, their config does.
-func (l *tagLookup) stubs(ctx context.Context, tags []string) {
+func (l *tagLookup) stubs(ctx context.Context, tags []string) error {
 	for _, tag := range tags {
 		t, k := l.tags[tag], l.model(tag)
 		if t.digest != "" && !t.read && k != nil && !k.cloud && k.format == "" && len(k.children) == 0 && k.size <= maxConfigBytes {
-			l.try(ctx, tag)
+			if err := l.try(ctx, tag); err != nil {
+				return err
+			}
 		}
 	}
+	return nil
 }
 
 // children reads the manifests of a list's children whose size nothing told, as Ollama fetches them: as blobs of the name (Q-OLL-8). The
 // registry answers them for the size of the manifest, not of the model.
-func (l *tagLookup) children(ctx context.Context, tags []string) {
+func (l *tagLookup) children(ctx context.Context, tags []string) error {
 	for _, tag := range tags {
 		k := l.model(tag)
 		if k == nil {
@@ -290,17 +311,22 @@ func (l *tagLookup) children(ctx context.Context, tags []string) {
 				continue
 			}
 			if !l.spend() {
-				return
+				return nil
 			}
 			res, err := l.u.Get(ctx, registryURL(l.u.Base(), l.name, "/"+wordBlobs+"/"+c.Digest), "", MaxManifestBytes)
 			if err != nil || res == nil || res.Status != http.StatusOK || sha256.Sum256(res.Body) != c.Sum {
 				continue
 			}
-			if m, err := Parse(res.Body, TypeModel); err == nil {
+			m, err := parseCharged(ctx, res.Body, TypeModel)
+			if untrusted.NoRoom(err) {
+				return err
+			}
+			if err == nil {
 				l.learn(m)
 			}
 		}
 	}
+	return nil
 }
 
 // versions are the facts of every tag, newest first by the format's order of tags (view.go Compare), as the catalogue answers versions.

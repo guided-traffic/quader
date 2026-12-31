@@ -43,18 +43,11 @@ func (f *Format) parseLimits() untrusted.Limits {
 	return untrusted.DefaultLimits().Tighten(f.Descriptor().Limits).Tighten(untrusted.Limits{DocumentBytes: MaxDocumentBytes})
 }
 
-// manifestParseCost is what the parse of a manifest of n bytes allocates, charged to the memory guard before it starts (architecture.md
-// Q-ARCH-1080): 25 times the body, at most 32 MiB. The parse builds a node for every JSON value, so its cost follows the values more than
-// the bytes, and the limit of 100,000 values bounds it. Measured once (Go 1.27.4, 2026-12-03): 99,980 keys in 1.2 MB allocate 25.8 MiB
-// (22.6 times the body), 10,000 descriptors in 2.1 MB 25.5 MiB, 10,000 descriptors at the value limit in 3.9 MB 27.3 MiB, and 100
-// descriptors with long annotations in 3.5 MB 4.2 MiB.
-func manifestParseCost(n int) int64 { return min(25*int64(n), 32<<20) }
-
-// chargeParse charges the parse of a manifest to the request's memory guard (Q-ARCH-1080); release is called when the parse returns,
-// since the tree it built is garbage then and the manifest it returns a small part of it. A charge that finds no room is the request's
-// refusal, 503 with Retry-After.
+// chargeParse charges the parse of a manifest to the request's memory guard, by the values it holds (workmem.JSONCost, Q-ARCH-1080): the
+// parse builds a node for each. release is called when the parse returns, since the tree it built is garbage then and the manifest it
+// returns a small part of it. A charge that finds no room is the request's refusal, 503 with Retry-After.
 func chargeParse(ctx context.Context, data []byte) (release func(), err error) {
-	return workmem.Charge(ctx, manifestParseCost(len(data)))
+	return workmem.Charge(ctx, workmem.JSONCost(data))
 }
 
 // parseCharged parses a manifest under its charge (chargeParse).
@@ -494,7 +487,7 @@ func (f *Format) moveDecision(ctx context.Context, rq *formats.Request, p *pushe
 	if prev == nil {
 		return true, nil, nil
 	}
-	release, err := workmem.Charge(ctx, manifestParseCost(len(prev))+manifestParseCost(len(data)))
+	release, err := workmem.Charge(ctx, workmem.JSONCost(prev)+workmem.JSONCost(data))
 	if err != nil {
 		return false, nil, err
 	}

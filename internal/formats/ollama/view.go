@@ -89,7 +89,10 @@ func storedCloud(ctx context.Context, st Store, v formats.ViewVersion) (bool, er
 	if err != nil || !found || size > MaxManifestBytes {
 		return false, err
 	}
-	m := parseStored(body)
+	m, err := parseStored(ctx, body)
+	if err != nil {
+		return false, err
+	}
 	if m == nil || m.IsList() || len(m.Layers) > 0 || m.Config.Size > maxConfigBytes {
 		return false, nil
 	}

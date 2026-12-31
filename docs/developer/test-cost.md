@@ -11053,3 +11053,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 Gone: the test of `CountTarGz`. The memory of an entry was measured once, at 58,000 to 115,000 names, and is no test; its numbers stand
 beside the constants. No integration and no end-to-end case. A further format has the checks by the kit.
+
+## 641. What the charge of a manifest's values adds (SRF-PARSECHARGE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/workmem` | `TestR_ARCH_005_TheValuesOfADocumentAreCountedAsItsReaderCountsThem`: a table of small documents | below 1 ms | below 1 KB | none measurable |
+| Unit, `internal/formats/oci`, `internal/formats/ollama` | a push, a remote's fetch and a screen are charged by the values, given back, and refused without room | below 0.1 s together | one generated document of 80 KB | none measurable |
+
+What a value costs was measured once and is no test; the number stands beside the constant. No integration and no end-to-end case. A
+further format whose documents are read into nodes takes the same function.

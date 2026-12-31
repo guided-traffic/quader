@@ -3,6 +3,7 @@ package ollama
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -14,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/workmem"
@@ -113,7 +115,7 @@ func TestR_OLL_009_AListReadsAndRecordsEachModelItNamesOnce(t *testing.T) {
 	}
 }
 
-// TestR_OLL_009_APushChargesWhatItReadsToTheMemoryGuard: the parse of the manifest and of each child is charged 25 times its bytes before it
+// TestR_OLL_009_APushChargesWhatItReadsToTheMemoryGuard: the parse of the manifest and of each child is charged by its values before it
 // starts and given back when it ends; twice the bytes of the children stay charged until the request ends, a child named twice once; and a
 // refused charge answers 503 and stores nothing. Milliseconds; two models of three blobs of bytes.
 func TestR_OLL_009_APushChargesWhatItReadsToTheMemoryGuard(t *testing.T) {
@@ -143,14 +145,42 @@ func TestR_OLL_009_APushChargesWhatItReadsToTheMemoryGuard(t *testing.T) {
 		t.Fatalf("the push: %d %s", r.Code, r.Body)
 	}
 	la, lb := int64(len(a)), int64(len(b))
-	if want := []int64{25 * int64(len(list)), 2 * la, 25 * la, 2 * lb, 25 * lb}; !slices.Equal(c.asked, want) {
+	cost := workmem.JSONCost
+	if want := []int64{cost(list), 2 * la, cost(a), 2 * lb, cost(b)}; !slices.Equal(c.asked, want) {
 		t.Errorf("charged %v, want %v", c.asked, want)
 	}
-	if c.held != 0 || c.most < 2*la+2*lb+25*lb {
+	if c.held != 0 || c.most < 2*la+2*lb+cost(b) {
 		t.Errorf("%d bytes held after the request, at most %d during it; want none after, and the children held beside the parse", c.held, c.most)
 	}
-	if got := manifestParseCost(MaxManifestBytes); got != 32<<20 {
-		t.Errorf("the parse of 4 MiB is charged %d bytes, want 32 MiB", got)
+}
+
+// TestR_OLL_004_TheParseOfAManifestIsChargedByItsValues: a member the reader ignores costs what its values do; a manifest a remote fetched
+// and a stored one a screen reads are charged and given back, and a replica without room is told from a manifest the reader does not take.
+// Unit, milliseconds; 80 KB of zeros.
+func TestR_OLL_004_TheParseOfAManifestIsChargedByItsValues(t *testing.T) {
+	const zeros = 40_000
+	body := bytes.Replace(manifestOf(model("a")), []byte("{"), []byte(`{"unknown":[`+strings.Repeat("0,", zeros-1)+`0],`), 1)
+	for what, read := range map[string]func(ctx context.Context) error{
+		"a push": func(ctx context.Context) error { _, err := parseCharged(ctx, body, TypeModel); return err },
+		"a fetch": func(ctx context.Context) error {
+			_, err := (remoteAdapter{}).PrepareFill(ctx, formats.RemoteContext{}, formats.Path{Path: TagPath("team/m", "1")}, TypeModel, bytes.NewReader(body), int64(len(body)))
+			return err
+		},
+		"a screen": func(ctx context.Context) error {
+			m, err := parseStored(ctx, body)
+			if err == nil && m == nil {
+				return errors.New("no manifest")
+			}
+			return err
+		},
+	} {
+		c := &charger{}
+		if err := read(workmem.With(t.Context(), c)); err != nil || len(c.asked) != 1 || c.asked[0] < 300*zeros || c.held != 0 {
+			t.Errorf("%s: charged %v, %d held, %v; want at least %d and none held", what, c.asked, c.held, err, 300*zeros)
+		}
+		if err := read(workmem.With(t.Context(), &charger{refuse: true})); !untrusted.NoRoom(err) {
+			t.Errorf("%s without room: %v, want the guard's refusal", what, err)
+		}
 	}
 }
 

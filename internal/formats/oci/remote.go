@@ -534,13 +534,17 @@ func schemaOne(data []byte) bool {
 }
 
 // readFetched reads a spooled or fetched manifest within the limits of R-OCI-020. Anything the parser refuses is a bad upstream
-// document: 502 with MANIFEST_INVALID in the detail (R-OCI-022), and nothing is stored.
-func (f *Format) readFetched(name string, data []byte) (*fillManifest, error) {
+// document: 502 with MANIFEST_INVALID in the detail (R-OCI-022), and nothing is stored. The memory guard's refusal is Quader's and says
+// nothing of the document (untrusted.NoRoom).
+func (f *Format) readFetched(ctx context.Context, name string, data []byte) (*fillManifest, error) {
 	if schemaOne(data) {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
 			"The upstream served a manifest of "+schema1Words+", which the registry does not serve (MANIFEST_INVALID).", errs.WithOwnRule())
 	}
-	m, err := manifest.Parse(data, fetchedMediaType(data), f.parseLimits())
+	m, err := f.parseCharged(ctx, data, fetchedMediaType(data))
+	if untrusted.NoRoom(err) {
+		return nil, err
+	}
 	if err != nil {
 		return nil, upstreamRefused(err)
 	}
@@ -562,7 +566,7 @@ func readAll(body io.ReaderAt, size int64) ([]byte, error) {
 // PrepareFill checks a fetched metadata document before anything is stored, outside every transaction (R-ARCH-019): a tag's manifest
 // is parsed within the limits of R-OCI-020 and entered under its digest as an alias (R-OCI-022), a tags list is read within its
 // bounds (R-OCI-020). A document that is not what its path promises is a 502 and the previous entry stays.
-func (a remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
+func (a remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	t, err := parseTarget(p)
 	if err != nil {
 		return formats.Prepared{}, err
@@ -573,7 +577,7 @@ func (a remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p
 	}
 	switch t.kind {
 	case dirTags:
-		fm, err := a.f.readFetched(t.name, doc)
+		fm, err := a.f.readFetched(ctx, t.name, doc)
 		if err != nil {
 			return formats.Prepared{}, err
 		}
@@ -671,7 +675,7 @@ func (remoteAdapter) InspectsFill(p formats.Path) bool {
 }
 
 // InspectFill reads a manifest fetched by digest. Its result reaches OnCommit, which records the rows (remoteCommit).
-func (a remoteAdapter) InspectFill(_ context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
+func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	t, err := parseTarget(p)
 	if err != nil {
 		return nil, err
@@ -689,7 +693,7 @@ func (a remoteAdapter) InspectFill(_ context.Context, _ formats.RemoteContext, p
 		}
 		return nil, err
 	}
-	fm, err := a.f.readFetched(t.name, data)
+	fm, err := a.f.readFetched(ctx, t.name, data)
 	if err != nil {
 		return nil, err
 	}

@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
@@ -38,9 +39,10 @@ func probeFiles(name string, m *Manifest) []formats.Path {
 	return out
 }
 
-// probeTag tells the host of the probe of a tag whose manifest the request was answered with. A manifest the reader refuses is no probe.
+// probeTag tells the host of the probe of a tag whose manifest the request was answered with. A manifest the reader refuses is no probe,
+// and one the replica has no room to read now is none yet: the next request asks again.
 func probeTag(ctx context.Context, rq *formats.Request, name, tag string, digest [32]byte, body []byte, mediaType string) {
-	fm, err := readFetched(name, body, mediaType)
+	fm, err := readFetched(ctx, name, body, mediaType)
 	if err != nil {
 		return
 	}
@@ -77,7 +79,10 @@ func (remoteAdapter) ProbeContent(ctx context.Context, u discover.Upstream, p fo
 		if kind == dirBlobs {
 			mt = TypeModel // a list's child is a model (Q-OLL-8)
 		}
-		fm, err := readFetched(name, body, mt)
+		fm, err := readFetched(ctx, name, body, mt)
+		if untrusted.NoRoom(err) {
+			return nil, err
+		}
 		if err != nil {
 			continue
 		}

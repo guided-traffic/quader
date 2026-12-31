@@ -1237,8 +1237,8 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
     `quader_http_memory_slots_in_use` is the charges in the same unit, rounded up.
   - **Work memory is charged before the work** ([Q-ARCH-1080](#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)).
     What a request's own work holds beside its download is charged to its ticket before the work
-    starts and given back when it ends: the parse of an OCI manifest 25 times its body, at most
-    32 MiB ([formats/oci.md](formats/oci.md) R-OCI-020), the decode of an avatar its estimate from
+    starts and given back when it ends: the parse of an OCI or Ollama manifest by its
+    number of values ([formats/oci.md](formats/oci.md) R-OCI-020), the decode of an avatar its estimate from
     the header, at most 40 MiB ([api-and-ui.md](api-and-ui.md) R-API-055). A charge that does not
     fit, or meets a closed heap gate, waits up to 2 s for room, then the request is refused as at
     the door and counted with its reason. A request alone always gets its charge. A charge may name its
@@ -16502,8 +16502,8 @@ method of `Host` would change the frozen contract (R-ARCH-025) for a value the c
 
 | Caller | Charge | Held |
 |---|---|---|
-| OCI push, and a manifest a virtual repository links from a member (`chargeParse` of [handlers_manifest.go](../../internal/formats/oci/handlers_manifest.go)) | 25 times the body, at most 32 MiB | while the parse runs |
-| Ollama push, and each model a pushed list names (`chargeParse` of [references.go](../../internal/formats/ollama/references.go), Q-OLL-82) | the same per manifest; a list's models twice their bytes besides | while the parse runs; the models until the push ends |
+| Every parse of an OCI manifest (`chargeParse` of [handlers_manifest.go](../../internal/formats/oci/handlers_manifest.go)) | 600 bytes for each value and twice the body (`JSONCost` of [jsoncost.go](../../internal/workmem/jsoncost.go), [Q-ARCH-169340](#q-arch-169340--the-parse-of-a-manifest-is-charged-by-its-number-of-values)), at a push, a remote's fetch, the check of an upload and a screen | while the parse runs |
+| Every parse of an Ollama manifest, each model a list names included (`chargeParse` of [references.go](../../internal/formats/ollama/references.go), Q-OLL-82) | the same per manifest; the models of a pushed list twice their bytes besides | while the parse runs; the models until the push ends |
 | Avatar upload (`Process` of [process.go](../../internal/avatar/process.go)) | `decodeCost`, the header's estimate, at most 40 MiB, after the decoding slot; a changed cut the same for the stored source | from before the decode until both PNGs are written |
 | The catalogue reads of a Bastion ([bastion_catalogue_api.go](../../internal/api/v1/bastion_catalogue_api.go), [bastion.md](bastion.md#q-bas-37540--what-the-catalogue-reads-of-one-registration-hold-is-a-share-of-the-replicas-work-memory) Q-BAS-37540) | by the kind of read, in the name of the registration, whose charges hold a quarter of the guard's budget at most (`Ticket.ChargeWorkFor`) | until the answer is written, the decoding of a batch's body until it ends |
 | Every reader of an archive (`Meter` of [tar.go](../../internal/formats/untrusted/tar.go), [zip.go](../../internal/formats/untrusted/zip.go), [Q-ARCH-169330](#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads)) | the names, a fixed amount per entry, a zip's extra fields and comments | a tar until its end or its close, a zip until it is closed |
@@ -16520,10 +16520,9 @@ format's limit of 100,000 values bounds it.
 | 100 descriptors with 7 KB annotations | 3.5 MB | 4.2 MiB | 1.2 | 14 ms |
 | a typical image manifest | 1.1 KB | 12 KiB | 11.4 | 0.05 ms |
 
-So 25 times the body covers a dense manifest of keys, not one of bare values
-([H-4883](../security/ollama-content.md#h-4883--a-manifest-of-bare-values-costs-more-memory-than-its-parse-is-charged)), and 32 MiB covers the largest body at the value limit with its 4 MiB read beside it;
-what the parse returns holds about 2 MiB at the limit. With the defaults a container of 1 GiB (0.8 × 870 MiB with empty caches)
-parses about 21 manifests at that limit at once and admits the rest of its slots for everything else.
+The cost follows the values: 230 to 570 bytes each were measured, so 600 are charged. What the parse returns holds about 2 MiB at the
+limit. With the defaults a container of 1 GiB (0.8 × 870 MiB with empty caches) parses about 11 manifests at the limit of 100,000 values
+at once and admits the rest of its slots for everything else.
 
 ### Q-ARCH-1081 · A client listener holds at most four connections per request of its in-flight limit, and the oldest idle one makes room
 
@@ -22859,6 +22858,31 @@ formats that read a package with a reader of their own, npm and NuGet, which the
 ([H-5274](../security/api-edge.md#h-5274--npms-and-nugets-own-readers-charge-nothing-for-what-they-keep-of-a-packages-entries)).
 **Applied in the spec:** R-ARCH-028, Q-ARCH-1080, [formats/conda.md](formats/conda.md) Q-CONDA-86, [formats/go.md](formats/go.md)
 Q-GO-350, [formats/pypi.md](formats/pypi.md) Q-PYPI-380.
+
+### Q-ARCH-169340 · The parse of a manifest is charged by its number of values
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-PARSECHARGE-1) — selected from the options below; it stands until
+the owner objects. Built: `JSONCost` of [jsoncost.go](../../internal/workmem/jsoncost.go), used by `chargeParse` of OCI and Ollama at every
+parse of a manifest. Tests (unit): `TestR_ARCH_005_TheValuesOfADocumentAreCountedAsItsReaderCountsThem`,
+`TestR_OCI_013_APushChargesTheParseOfItsManifestToTheMemoryGuard`, `TestR_OCI_022_AFetchedManifestIsParsedUnderItsCharge`,
+`TestR_OLL_004_TheParseOfAManifestIsChargedByItsValues`.
+
+Context: the reader of a manifest builds a node for each JSON value, also in a member it ignores. The charge followed the bytes, at pushes
+alone.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Count the values in one pass over the bytes, charge 600 bytes each and twice the body (chosen)** | The charge covers the parse however the document is written; a usual image's manifest costs about 30 KB, as before | One more pass over a document of at most 4 MiB |
+| (b) Refuse a document with too many values for its size | No second pass | Refuses a document for how it is written |
+| (c) Always charge the parse at its limit | One number | The push of a small image takes as much room as that of the largest manifest |
+
+**Choice:** (a). The count ends at 100,000 values, where both readers end. The guard's refusal at a remote's fetch is the replica's own
+`503 server_busy`: the fetch is tried again, and it is no fault of the upstream's. A screen without room says so and does not show the
+model as one without a manifest.
+
+Not charged: the manifest of a signature Quader wrote itself, and the work of a job, which has no request (Q-ARCH-1080).
+**Applied in the spec:** R-ARCH-005, Q-ARCH-1080, [formats/oci.md](formats/oci.md) R-OCI-020, [formats/ollama.md](formats/ollama.md)
+R-OLL-009.
 
 ### Q-ARCH-48830 · A flush of any write-only buffer waits for the one that is writing
 

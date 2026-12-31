@@ -315,8 +315,9 @@ type fillManifest struct {
 }
 
 // readFetched reads a fetched manifest of the type its document names (fetchedType made the answer agree); a document without a
-// mediaType is a list when it names manifests and a model otherwise. What the reader refuses is a bad upstream document.
-func readFetched(name string, data []byte, mediaType string) (*fillManifest, error) {
+// mediaType is a list when it names manifests and a model otherwise. What the reader refuses is a bad upstream document; the
+// memory guard's refusal is Quader's and says nothing of it (untrusted.NoRoom).
+func readFetched(ctx context.Context, name string, data []byte, mediaType string) (*fillManifest, error) {
 	if mediaType == "" {
 		mediaType = documentType(data)
 	}
@@ -326,7 +327,10 @@ func readFetched(name string, data []byte, mediaType string) (*fillManifest, err
 			mediaType = TypeList
 		}
 	}
-	m, err := Parse(data, mediaType)
+	m, err := parseCharged(ctx, data, mediaType)
+	if untrusted.NoRoom(err) {
+		return nil, err
+	}
 	if err != nil {
 		detail := "the reader refused it"
 		if e, ok := errs.As(err); ok && e.Detail != "" {
@@ -339,7 +343,7 @@ func readFetched(name string, data []byte, mediaType string) (*fillManifest, err
 
 // PrepareFill checks a fetched tag document before anything is stored, outside every transaction (R-ARCH-019): the manifest is parsed
 // and entered under its digest as an alias, so that a pull by digest after a pull by tag is answered from the cache.
-func (remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
+func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	t, err := parseTarget(p)
 	if err != nil {
 		return formats.Prepared{}, err
@@ -355,7 +359,7 @@ func (remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p f
 	if err != nil {
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "The fetched manifest cannot be read.", errs.WithCause(err))
 	}
-	fm, err := readFetched(t.name, data, "")
+	fm, err := readFetched(ctx, t.name, data, "")
 	if err != nil {
 		return formats.Prepared{}, err
 	}
@@ -450,7 +454,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	if t.kind == dirBlobs {
 		mt = TypeModel // a child is a model (Q-OLL-8)
 	}
-	fm, err := readFetched(t.name, data, mt)
+	fm, err := readFetched(ctx, t.name, data, mt)
 	if err != nil {
 		return nil, err
 	}

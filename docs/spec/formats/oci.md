@@ -936,8 +936,9 @@ Every manifest, pushed or fetched, is untrusted input (R-ARCH-028):
 - A manifest is read by the manifest parser (`internal/formats/oci/manifest`, Q-OCI-60) within 4 MiB (`Descriptor.MaxDocumentBytes`),
   JSON nesting of 32 levels, at most 10,000 descriptors and 100,000 JSON values, after the scan of `untrusted.CheckJSON`; annotations
   count towards the bytes. A bound that is crossed is 413 `SIZE_INVALID`, a document the parser will not read 400 `MANIFEST_INVALID`.
-- The parse of a pushed manifest, and of one a virtual repository links from a member, is charged to the replica's memory guard before it
-  starts: 25 times the body, at most 32 MiB, what a parse at the limit of 100,000 values allocates (27.3 MiB measured). A charge that finds
+- Every parse of a manifest, at a push, a remote's fetch, the link of a member's manifest and on a screen, is charged to the replica's
+  memory guard before it starts: 600 bytes for each value and twice the body
+  ([Q-ARCH-169340](../architecture.md#q-arch-169340--the-parse-of-a-manifest-is-charged-by-its-number-of-values)). A push that finds
   no room within 2 s is 503 `UNAVAILABLE` with `Retry-After: 1` ([architecture.md](../architecture.md) R-ARCH-005,
   [Q-ARCH-1080](../architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)).
 - Every digest in a descriptor is validated by the grammar of R-OCI-002 before it is used as a path segment; nothing of a

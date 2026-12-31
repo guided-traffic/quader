@@ -9,7 +9,7 @@ import (
 
 // Inspect reads a manifest or a tag item the upload pipeline stores, within the limits of R-OLL-004, and names its package. A blob is
 // opaque bytes and is not read. The push handler has read the manifest already; this is the pipeline's own bound on what it stores.
-func (f *Format) Inspect(_ context.Context, in formats.InspectInput) (*formats.Inspection, error) {
+func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats.Inspection, error) {
 	name, kind, tail, ok := splitLayout(in.Path.Path)
 	if !ok || kind == dirBlobs || tail == "" {
 		return nil, nil
@@ -33,8 +33,10 @@ func (f *Format) Inspect(_ context.Context, in formats.InspectInput) (*formats.I
 	}
 	var first error
 	for _, mt := range types {
-		if _, err := Parse(data, mt); err == nil {
+		if _, err := parseCharged(ctx, data, mt); err == nil {
 			return &formats.Inspection{Package: name}, nil
+		} else if untrusted.NoRoom(err) {
+			return nil, err
 		} else if first == nil {
 			first = err
 		}

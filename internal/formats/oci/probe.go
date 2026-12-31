@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
@@ -32,19 +33,19 @@ func probes() []formats.ProbeRoute {
 // probeTag tells the host of the probe of a tag whose manifest the request was answered with. A manifest the registry does not read is
 // no probe.
 func (f *Format) probeTag(ctx context.Context, rq *formats.Request, name, tag string, digest [32]byte, body []byte) {
-	if p, ok := f.tagProbe(rq, name, tag, digest, body); ok {
+	if p, ok := f.tagProbe(ctx, rq, name, tag, digest, body); ok {
 		rq.Host.Remote().Probed(ctx, rq, p)
 	}
 }
 
 // tagProbe is what a tag names: the manifest under its digest (the fill entered it beside the tag) and what the manifest names, an image's
 // config and layers or an index's blob entries and its manifests of the repository's platforms. ok is false for a manifest the registry
-// does not read.
-func (f *Format) tagProbe(rq *formats.Request, name, tag string, digest [32]byte, body []byte) (p formats.Probe, ok bool) {
+// does not read, and for one the replica has no room to read now: the next request asks again.
+func (f *Format) tagProbe(ctx context.Context, rq *formats.Request, name, tag string, digest [32]byte, body []byte) (p formats.Probe, ok bool) {
 	ref := "sha256:" + hex.EncodeToString(digest[:])
 	b := &itemBuilder{name: name, version: tag, at: map[string]int{}}
 	b.add(ManifestPath(name, ref), int64(len(body)))
-	fm, err := f.readFetched(name, body)
+	fm, err := f.readFetched(ctx, name, body)
 	if err != nil {
 		return p, false
 	}
@@ -77,7 +78,7 @@ func (f *Format) bringHeldTag(ctx context.Context, rq *formats.Request, name, ta
 	if err != nil {
 		return
 	}
-	if p, ok := f.tagProbe(rq, name, tag, doc.Digest, body); ok {
+	if p, ok := f.tagProbe(ctx, rq, name, tag, doc.Digest, body); ok {
 		p.Held = true
 		rq.Host.Remote().Probed(ctx, rq, p)
 	}
@@ -140,7 +141,10 @@ func (a remoteAdapter) ProbeContent(ctx context.Context, u discover.Upstream, p 
 			continue // gone upstream, or too large to read: what it names cannot be found
 		}
 		b.add(path, int64(len(body)))
-		fm, err := a.f.readFetched(name, body)
+		fm, err := a.f.readFetched(ctx, name, body)
+		if untrusted.NoRoom(err) {
+			return nil, err
+		}
 		if err != nil {
 			continue
 		}

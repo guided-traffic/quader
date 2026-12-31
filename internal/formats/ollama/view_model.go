@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // A model on the package screens (formats/ollama.md R-OLL-018, api-and-ui.md R-UI-287, Q-OLL-14): the tag's manifest, its config and its
@@ -136,9 +137,9 @@ func describeTag(ctx context.Context, st Store, v formats.ViewVersion) (formats.
 	if err != nil || !found || size > MaxManifestBytes {
 		return formats.ViewData{}, false, err
 	}
-	m := parseStored(body)
-	if m == nil {
-		return formats.ViewData{}, false, nil
+	m, err := parseStored(ctx, body)
+	if err != nil || m == nil {
+		return formats.ViewData{}, false, err
 	}
 	md := map[string]any{"manifest": viewManifest{Digest: m.Digest, MediaType: m.MediaType, Size: m.Size}}
 	// The manifest's digest names the tag's content: every copy of it names the same config and layers (ADR-805).
@@ -167,14 +168,15 @@ func describeTag(ctx context.Context, st Store, v formats.ViewVersion) (formats.
 }
 
 // parseStored reads a stored manifest as either type: the bytes are the ones a push or a fill stored, so their type is the one the
-// reader takes.
-func parseStored(body []byte) *Manifest {
+// reader takes; nil is a manifest it does not take. The error is the memory guard's alone.
+func parseStored(ctx context.Context, body []byte) (*Manifest, error) {
 	for _, mt := range []string{TypeModel, TypeList} {
-		if m, err := Parse(body, mt); err == nil {
-			return m
+		m, err := parseCharged(ctx, body, mt)
+		if err == nil || untrusted.NoRoom(err) {
+			return m, err
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // describeContent adds the facts of the config and the text layers, each read as far as its bound, and names their paths as the

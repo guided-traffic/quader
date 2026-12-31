@@ -166,14 +166,10 @@ func parseChild(ctx context.Context, held *workmem.Meter, data []byte) (*Manifes
 	return child, nil
 }
 
-// manifestParseCost is what the parse of a manifest of n bytes is charged before it starts, as an OCI manifest's (architecture.md
-// Q-ARCH-1080): 25 times the body, at most 32 MiB.
-func manifestParseCost(n int) int64 { return min(25*int64(n), 32<<20) }
-
-// chargeParse charges the parse of a manifest to the request's memory guard; release is called when the parse returns, since the tree it
-// built is garbage then.
+// chargeParse charges the parse of a manifest to the request's memory guard, by the values it holds, as an OCI manifest's
+// (workmem.JSONCost, architecture.md Q-ARCH-1080); release is called when the parse returns, since the tree it built is garbage then.
 func chargeParse(ctx context.Context, data []byte) (release func(), err error) {
-	return workmem.Charge(ctx, manifestParseCost(len(data)))
+	return workmem.Charge(ctx, workmem.JSONCost(data))
 }
 
 // parseCharged parses a manifest under its charge.

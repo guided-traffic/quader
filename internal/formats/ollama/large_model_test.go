@@ -132,7 +132,7 @@ func TestR_CUR_034_AModelAboveTheLayerBoundIsQuadersBound(t *testing.T) {
 		{"a manifest of 100,001 values", []byte("[" + strings.Repeat("0,", maxValues) + "0]"), errs.Bound{Key: errs.BoundUpstreamDocumentValues, Limit: maxValues, Value: maxValues + 1}},
 		{"a manifest of 4 MiB and a byte", bytes.Repeat([]byte(" "), MaxManifestBytes+1), errs.Bound{Key: errs.BoundModelManifestBytes, Limit: MaxManifestBytes, Value: MaxManifestBytes + 1}},
 	} {
-		_, err := readFetched(name, c.doc, "")
+		_, err := readFetched(t.Context(), name, c.doc, "")
 		if b, ok := errs.BoundOf(err); !ok || b != c.want {
 			t.Errorf("%s: the fill's error %v carries the bound %+v (%t), want %+v", c.what, err, b, ok, c.want)
 		}

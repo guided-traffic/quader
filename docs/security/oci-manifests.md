@@ -45,9 +45,9 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
    R-OCI-020: nesting of 32 levels, 10,000 descriptors, 100,000 JSON values, after `untrusted.CheckJSON`. The parser is strict where a
    second reader could read the document differently (a key twice, a key that differs only in case, a document that is not UTF-8, data
    after the value, a size that is no plain integer, one digest with two sizes). A crafted document is refused here, before any
-   referenced item is looked up. The parse is charged to the replica's memory guard before it starts, 25 times the body and at most
-   32 MiB, so pushes at the limits cannot pass the replica's memory together; one that finds no room within 2 s is 503 `UNAVAILABLE`
-   with `Retry-After: 1`
+   referenced item is looked up. The parse is charged to the replica's memory guard before it starts, by its number of values, so
+   pushes at the limits cannot pass the replica's memory together; one that finds no room within 2 s is 503 `UNAVAILABLE`
+   with `Retry-After: 1`. The parse at a remote's fetch and on a screen is charged the same
    ([Q-ARCH-1080](../spec/architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)).
 5. The digest is the SHA-256 of the received bytes; a push by digest whose digest differs answers `DIGEST_INVALID`.
 6. Every config, layer and index entry must be stored under the same name (`MANIFEST_BLOB_UNKNOWN` otherwise): bytes that another name or
@@ -103,7 +103,8 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
   push and a stored one at the pull, and no request to a URL a descriptor names (`TestProtocol`,
   [foreign_test.go](../../test/integration/oci/foreign_test.go)).
 - [parse_charge_test.go](../../internal/formats/oci/parse_charge_test.go): the parse's charge, and a refused charge that answers 503 and stores
-  nothing (`TestR_OCI_013_APushChargesTheParseOfItsManifestToTheMemoryGuard`).
+  nothing (`TestR_OCI_013_APushChargesTheParseOfItsManifestToTheMemoryGuard`), at a remote's fetch too
+  (`TestR_OCI_022_AFetchedManifestIsParsedUnderItsCharge`).
 - [test/integration/ocilocal](../../test/integration/ocilocal): the push against the sweep on a real database
   (`TestAPushThatCommitsBetweenTheScanAndTheRemovalKeepsItsBlob`).
 

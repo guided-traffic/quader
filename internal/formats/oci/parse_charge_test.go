@@ -1,14 +1,18 @@
 package oci
 
 import (
+	"bytes"
 	"context"
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -34,11 +38,11 @@ func TestR_OCI_013_APushChargesTheParseOfItsManifestToTheMemoryGuard(t *testing.
 	fx := newFixture(t, formattest.HostOptions{})
 	m := imageManifestBytes(fx.blob("app", []byte("{}")), fx.blob("app", []byte("layer")))
 
-	t.Run("the parse is charged 25 times the body before it starts, and given back", func(t *testing.T) {
+	t.Run("the parse is charged by its values before it starts, and given back", func(t *testing.T) {
 		c := &charger{}
 		fx.wantStatus(fx.put("app/manifests/1", m, ctImage, c.into), http.StatusCreated, "")
-		if len(c.asked) != 1 || c.asked[0] != 25*int64(len(m)) || c.released != 1 {
-			t.Fatalf("charged %v, released %d times; want [%d] once", c.asked, c.released, 25*len(m))
+		if len(c.asked) != 1 || c.asked[0] != workmem.JSONCost(m) || c.released != 1 {
+			t.Fatalf("charged %v, released %d times; want [%d] once", c.asked, c.released, workmem.JSONCost(m))
 		}
 	})
 
@@ -54,9 +58,39 @@ func TestR_OCI_013_APushChargesTheParseOfItsManifestToTheMemoryGuard(t *testing.
 		}
 	})
 
-	t.Run("the charge is bounded by the most a parse within the limits allocates", func(t *testing.T) {
-		if got := manifestParseCost(MaxManifestBytes); got != 32<<20 {
-			t.Fatalf("a manifest of 4 MiB is charged %d bytes, want 32 MiB", got)
+	t.Run("a member the reader ignores costs what its values do", func(t *testing.T) {
+		const zeros = 40_000
+		doc := bytes.Replace(m, []byte("{"), []byte(`{"unknown":[`+strings.Repeat("0,", zeros-1)+`0],`), 1)
+		c := &charger{}
+		if _, err := fx.f.parseCharged(workmem.With(t.Context(), c), doc, ctImage); err != nil || len(c.asked) != 1 || c.asked[0] < 300*zeros {
+			t.Fatalf("charged %v, %v; want at least %d", c.asked, err, 300*zeros)
 		}
 	})
+}
+
+// TestR_OCI_022_AFetchedManifestIsParsedUnderItsCharge: a manifest a remote fetches, by tag and by digest, is charged and given back; a
+// replica without room answers its own 503, which is no fault of the upstream's, and a mirror's plan does not leave the tag out for it.
+// Unit, microseconds; a manifest of some hundred bytes.
+func TestR_OCI_022_AFetchedManifestIsParsedUnderItsCharge(t *testing.T) {
+	f := New()
+	a := f.Remote().(remoteAdapter)
+	body := imageManifestBytes(sha([]byte("{}")), sha([]byte("layer")))
+	for what, read := range map[string]func(ctx context.Context) error{
+		"by tag": func(ctx context.Context) error {
+			_, err := a.PrepareFill(ctx, rctx(t, "https://r.example.com/"), formats.Path{Path: TagPath("app", "1")}, ctImage, bytes.NewReader(body), int64(len(body)))
+			return err
+		},
+		"by digest": func(ctx context.Context) error {
+			_, err := a.InspectFill(ctx, rctx(t, "https://r.example.com/"), formats.Path{Path: ManifestPath("app", sha(body))}, spooled(body))
+			return err
+		},
+	} {
+		c := &charger{}
+		if err := read(workmem.With(t.Context(), c)); err != nil || !slices.Equal(c.asked, []int64{workmem.JSONCost(body)}) || c.released != 1 {
+			t.Errorf("%s: charged %v, released %d times, %v", what, c.asked, c.released, err)
+		}
+		if err := read(workmem.With(t.Context(), &charger{refuse: true})); !untrusted.NoRoom(err) {
+			t.Errorf("%s without room: %v, want the guard's refusal", what, err)
+		}
+	}
 }

@@ -77,7 +77,10 @@ func (a remoteAdapter) tagItems(ctx context.Context, u discover.Upstream, name s
 	if !found {
 		return nil, nil, nil
 	}
-	fm, err := a.f.readFetched(name, doc)
+	fm, err := a.f.readFetched(ctx, name, doc)
+	if untrusted.NoRoom(err) {
+		return nil, nil, err
+	}
 	if err != nil {
 		return nil, skipOf(ct.Tag, err), nil
 	}
@@ -148,7 +151,10 @@ func (a remoteAdapter) indexItems(ctx context.Context, u discover.Upstream, b *i
 			b.manifest(d)
 			continue // the child is gone, or too large to read: its blobs cannot be named
 		}
-		child, err := a.f.readFetched(name, body)
+		child, err := a.f.readFetched(ctx, name, body)
+		if untrusted.NoRoom(err) {
+			return err
+		}
 		if err != nil {
 			continue
 		}
