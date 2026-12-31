@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -647,6 +648,33 @@ func TestR_ARCH_028_Check6Bounds(t *testing.T) {
 		_ = rc.Close()
 		if _, err := formattest.SpoolOf(crafted.ZipEntries(3)).ReaderAt(); err != nil {
 			t.Fatal(err)
+		}
+	})
+	// In a synctest bubble the clock moves only while every goroutine waits, so a read of a tiny file ends before a timer could fire.
+	t.Run("R-ARCH-028 the time of a read is up before its first byte, however short the read is", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			o := override{Format: testformat.New(), inspect: func(ctx context.Context, in formats.InspectInput) (*formats.Inspection, error) {
+				ctx, cancel := in.Limits.Context(ctx)
+				defer cancel()
+				if err := untrusted.Ended(ctx); err != nil {
+					return nil, err
+				}
+				return nil, untrusted.Refused("a file that is no package")
+			}}
+			if got := checkMessages(o, fx, formattest.CheckInspect); got != "" {
+				t.Fatalf("got %q", got)
+			}
+		})
+	})
+	t.Run("R-ARCH-028 an Inspect that does not take the time of its limits fails", func(t *testing.T) {
+		o := override{Format: testformat.New(), inspect: func(ctx context.Context, _ formats.InspectInput) (*formats.Inspection, error) {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			return nil, untrusted.Refused("a file that is no package")
+		}}
+		if got := checkMessages(o, fx, formattest.CheckInspect); !strings.Contains(got, "whose time was up failed with") {
+			t.Fatalf("got %q", got)
 		}
 	})
 }

@@ -764,8 +764,9 @@ func (r *run) withoutRoom(what string, charges int, read func(ctx context.Contex
 }
 
 // inspectTime is the last part of check 6: a read whose own time is up is a refusal of the file that names the time, and a read whose
-// request ended is not (R-ARCH-028). It reads the first crafted input within a nanosecond, so a file is refused before a byte of it is
-// decompressed and the part costs a format microseconds.
+// request ended is not (R-ARCH-028). It reads the first crafted input within a nanosecond that has passed before the read begins
+// ([slowParent]), so a file is refused before a byte of it is decompressed, however short its reading is, and the part costs a format
+// microseconds.
 func (r *run) inspectTime(lim untrusted.Limits) {
 	if len(r.fx.Inspect) == 0 {
 		return
@@ -777,7 +778,7 @@ func (r *run) inspectTime(lim untrusted.Limits) {
 	}
 	lim.Deadline = time.Nanosecond
 	in := formats.InspectInput{Path: clean, MediaType: c.MediaType, Body: inputSpool{c.Input}, Limits: lim}
-	_, err = r.f.Inspect(context.Background(), in)
+	_, err = r.f.Inspect(slowParent{context.Background()}, in)
 	b, _ := errs.BoundOf(err)
 	e, ok := errs.As(err)
 	refused := ok && (e.Kind == errs.Invalid || e.Kind == errs.Unprocessable || e.Kind == errs.TooLarge)
@@ -799,6 +800,16 @@ func (r *run) inspectTime(lim untrusted.Limits) {
 	} else if _, unread := untrusted.UnreadCode(err); unread {
 		r.failf("inspect case %q: Inspect refused the file of a request that ended with %v", c.Name, err)
 	}
+}
+
+// slowParent is a context whose deadline is told a nanosecond after it is asked for. [context.WithTimeout] fixes the end of its time, asks
+// the parent for its deadline and then looks whether the end has passed: a child with a time of a nanosecond is ended when it is made, and
+// no timer has to fire while the read runs. A format that does not take the time of its limits makes no such child and is not ended.
+type slowParent struct{ context.Context }
+
+func (p slowParent) Deadline() (time.Time, bool) {
+	time.Sleep(time.Nanosecond)
+	return p.Context.Deadline()
 }
 
 // inspectFill holds the fill hook of a remote adapter (formats.FillInspector) to the bounds of
