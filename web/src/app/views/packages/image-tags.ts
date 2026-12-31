@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SignatureStatus } from '../../api/signatures-api';
 import { commitTagName, splitCommitTags } from '../../shared/commit-tag';
@@ -43,6 +43,9 @@ export function shownTags(aliases: readonly string[], more: boolean, limit: numb
  * A tag that is a hash (a git commit, formats/oci.md Q-OCI-356) names nothing (R-UI-283): the first tag that is a name leads, the commit
  * tags stand with the digest in the card of the row's checksums button (`imageHashes`), and an image tagged only by hashes leads with
  * "Commit tag", its time in the row.
+ *
+ * With the text a list is filtered by (`match`, Q-UI-115200) the row names the leading tag and the other tags that hold the text; the rest
+ * stand behind "+N more", a button that shows them.
  */
 @Component({
   selector: 'quader-image-tags',
@@ -62,6 +65,14 @@ export function shownTags(aliases: readonly string[], more: boolean, limit: numb
       }
       @if (moreText(); as m) {
         <span class="other more" [attr.tabindex]="moreTip() ? 0 : null" [quaderTooltip]="moreTip()">{{ m }}</span>
+      }
+      @if (rest() > 0) {
+        <!-- One button closed and open, so the focus stays on it. -->
+        <span class="other"
+          ><button type="button" class="toggle" [attr.aria-expanded]="open()" (click)="open.set(!open())"
+            >{{ open() ? lessWord : hiddenText(rest()) }}<span class="visually-hidden">: {{ othersLabel() }}</span></button
+          ></span
+        >
       }
     </span>
     <quader-signature-badge [state]="signatures()?.state" [reason]="signatures()?.untrustedReason" [stale]="signatures()?.stale ?? false" />
@@ -86,8 +97,27 @@ export function shownTags(aliases: readonly string[], more: boolean, limit: numb
          shrunk to it, and breaks inside itself (R-UI-171). */
       overflow-wrap: anywhere;
     }
-    .more {
+    .more,
+    .toggle {
       white-space: nowrap;
+    }
+    /* A word, not a control: the tags' size, the link's colour (as the toggle of a row's description). */
+    .toggle {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--quader-link);
+      font: inherit;
+      cursor: pointer;
+    }
+    .toggle:hover {
+      text-decoration: underline;
+    }
+    .toggle:focus-visible {
+      outline: var(--quader-focus-ring);
+      outline-offset: 1px;
+      border-radius: var(--quader-radius-s);
     }
     /* In a block (a stacked list, R-UI-174): the leading tag on its line, the other tags under it, the badge under them. */
     :host-context(.quader-data-table.stacked) .tags {
@@ -114,6 +144,8 @@ export class ImageTags {
   readonly moreTip = input('');
   /** How many other tags the row shows; null for every one. */
   readonly limit = input<number | null>(null);
+  /** The text the list is filtered by: only the other tags that hold it are named at first. Empty for every one, as `limit` says. */
+  readonly match = input('');
   readonly signatures = input<SignatureStatus | null>(null);
 
   /** The image's tags split into the names and the commit tags (Q-OCI-356), the order kept. */
@@ -126,7 +158,24 @@ export class ImageTags {
   /** The leading tag is a long name (a branch's): it wraps where the cell is narrower than it, as the other tags do (Q-UI-1150). */
   protected readonly longLead = computed(() => this.lead().named && this.lead().tag.length > LEAD_ON_ONE_LINE);
   protected readonly commitTag = commitTagName();
-  protected readonly view = computed(() => shownTags(this.split().named.slice(1), this.more(), this.limit()));
+  /** With a text, the image's other names by whether they hold it; null without one. */
+  private readonly matched = computed(() => {
+    const text = this.match().trim().toLowerCase();
+    if (text === '') return null;
+    const others = this.split().named.slice(1);
+    const holds = (t: string): boolean => t.toLowerCase().includes(text);
+    return { holding: others.filter(holds), rest: others.filter((t) => !holds(t)) };
+  });
+  /** The names that do not hold the text are shown too; closed again by the next text. */
+  protected readonly open = linkedSignal({ source: () => this.match().trim(), computation: () => false });
+  /** How many names the button shows or hides. */
+  protected readonly rest = computed(() => this.matched()?.rest.length ?? 0);
+  protected readonly view = computed<ShownTags>(() => {
+    const m = this.matched();
+    if (m === null) return shownTags(this.split().named.slice(1), this.more(), this.limit());
+    const whole = this.open() || m.rest.length === 0;
+    return { shown: whole ? [...m.holding, ...m.rest] : m.holding, hidden: 0, more: whole && this.more() };
+  });
   /** The leading tag as the row writes it. */
   protected readonly leadName = computed(() => (this.lead().named ? this.lead().tag : this.commitTag));
   protected readonly othersLabel = computed(() => $localize`:@@repo.content.other-tags:Other tags of ${this.name()}:name: ${this.leadName()}:tag:`);
@@ -134,6 +183,10 @@ export class ImageTags {
   protected readonly moreText = computed(() => {
     const v = this.view();
     if (v.more) return $localize`:@@pkg.ver.more-tags-unnamed:+ more`;
-    return v.hidden > 0 ? $localize`:@@repo.content.more-tags:+${v.hidden}:count:\u00a0more` : null;
+    return v.hidden > 0 ? this.hiddenText(v.hidden) : null;
   });
+  protected readonly lessWord = $localize`:@@row-description.less:Show less`;
+  protected hiddenText(count: number): string {
+    return $localize`:@@repo.content.more-tags:+${count}:count:\u00a0more`;
+  }
 }

@@ -445,6 +445,42 @@ describe('The package page: its versions (R-UI-110)', () => {
     await expectAccessible(r.root);
   });
 
+  it('R-UI-110 a filtered image names its leading tag and the tags that hold the text; a button shows the others, and the next text closes it', async () => {
+    const r = await open({ format: 'oci' }, (fake) => {
+      ociImagesFixture(fake, [['5.4.7', '5.4', '5', 'latest', 'stable', 'sha-f00cf6c'], ['4.0.0', 'lts-4', 'LTS']]);
+    }, 'team/app');
+    const others = (i: number) => [...rows(r)[i]!.querySelectorAll('.other [translate="no"]')].map((t) => text(t));
+    const button = (i: number) => rows(r)[i]!.querySelector<HTMLButtonElement>('quader-image-tags button');
+    const type = async (value: string) => {
+      filter(r).value = value;
+      filter(r).dispatchEvent(new Event('input'));
+      await settle(r.fixture);
+    };
+    // Without a text every tag stands there, and no button.
+    expect(others(0)).toEqual(['5.4', '5', 'latest', 'stable']);
+    expect(button(0)).toBeNull();
+    await type('lts');
+    expect(versions(r)).toEqual(['4.0.0']);
+    expect([...others(0)].sort()).toEqual(['LTS', 'lts-4']);
+    expect(button(0)).toBeNull();
+    await type('sta');
+    expect(others(0)).toEqual(['stable']);
+    expect(spokenText(button(0)!)).toBe('+3 more: Other tags of team/app 5.4.7');
+    expect(button(0)!.getAttribute('aria-expanded')).toBe('false');
+    button(0)!.focus();
+    button(0)!.click();
+    await settle(r.fixture);
+    expect(others(0)).toEqual(['stable', '5.4', '5', 'latest']);
+    expect(button(0)!.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(button(0));
+    await expectAccessible(r.root);
+    // The leading tag alone holds the text: the others are counted.
+    await type('5.4.7');
+    expect(others(0)).toEqual([]);
+    expect(button(0)!.getAttribute('aria-expanded')).toBe('false');
+    expect(spokenText(button(0)!)).toContain('+4 more');
+  });
+
   describe('An image whose pipeline tags each build with its commit (R-UI-283)', () => {
     const commits = ['076e1794aa2de8bde4445d532c7910cebb94ab6a', '4f2a9c1d3e5b7a90c2d4e6f8a1b3c5d7e9f0a2b4', '5d866c373cfc983c2ec4455f36bc6388f64e9aaa'] as const;
     /** Two builds only their commits name, pushed after three a name names, of which one carries a commit tag too. */
@@ -568,7 +604,16 @@ describe('The package page: its versions (R-UI-110)', () => {
       expect(asked(r)).toEqual(['TAG-149']);
       expect(r.fake.versionFilters.at(-1)).toEqual({ sort: '-version', group: 'content', q: 'TAG-149' });
       expect(versions(r)).toEqual(['2.0.0']);
-      expect(text(rows(r)[0]!.querySelector('.other [translate="no"]')!)).toBe('tag-149');
+      // The server's hundred with the match first: the row names it, the button the others, and after them stands that there are more.
+      const row = (): HTMLElement => rows(r)[0]!.querySelector<HTMLElement>('quader-image-tags')!;
+      const others = () => [...row().querySelectorAll('.other [translate="no"]')].map((t) => text(t));
+      expect(others()).toEqual(['tag-149']);
+      expect(row().querySelector('.more')).toBeNull();
+      expect(text(row().querySelector('button')!)).toContain('+99 more');
+      row().querySelector('button')!.click();
+      await step(0);
+      expect(others()).toHaveLength(100);
+      expect(text(more(r))).toBe('+ more');
       expect(text(r.root.querySelector('.versions-count')!)).toBe('1 of 3 images');
       typed('no-such-tag');
       await step(SEARCH_DEBOUNCE_MS);
@@ -610,6 +655,8 @@ describe('The package page: its versions (R-UI-110)', () => {
       await settle(r.fixture);
       expect(versions(r)).toEqual(['2.0.0']);
       expect(asked(r)).toEqual([]);
+      rows(r)[0]!.querySelector<HTMLButtonElement>('quader-image-tags button')!.click();
+      await settle(r.fixture);
       expect(tip(r)).toContain('Filter tags finds only those named here.');
     });
   });

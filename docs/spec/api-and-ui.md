@@ -2087,7 +2087,8 @@ remain as their owners define them.)
   (two repositories with two manifests under one tag) leads or joins both. Only with `sort=-version` and without `prerelease` (else
   `422` naming `group`); `repository`, `include`, `limit` and `cursor` work as on the plain list, the filter narrowing which repositories'
   versions are grouped. `q` keeps the contents one of whose visible versions holds the text, in any case, also one past the hundred an
-  entry names; its entries name the versions that hold it first ([Q-API-51940](#q-api-51940--the-list-by-content-takes-a-text-one-of-its-tags-holds)). An entry is the leading version's summary (`version`, `prerelease`, `publishedAt`, `sizeBytes`, `sizePartial`,
+  entry names; its entries name the versions that hold it first ([Q-API-51940](#q-api-51940--the-list-by-content-takes-a-text-one-of-its-tags-holds)). `tags=named` keeps the images one of whose tags is a name,
+  `tags=commit` the others, each in the order of the whole list (Q-API-432). An entry is the leading version's summary (`version`, `prerelease`, `publishedAt`, `sizeBytes`, `sizePartial`,
   `signatures`) with the content's `digest` always, `aliases` (the content's other visible versions in the order of the versions, at
   most 100; where it has more, those that are names before those that are a hash), `aliasesMore` (it has more), and the content's `repositories` (every repository that holds one of its versions) and
   `downloadCount` and `lastDownloadedAt` (its manifest by digest once and each version's own file by name, R-API-079). For a format
@@ -5639,6 +5640,8 @@ opened item's versions, the ClamAV databases) are views of `views/repositories/`
   **Pre-release** where it is one, the image's other tags muted after it (at most four, then "+N more"), the signature badge (R-SIG-035),
   the digest (which the list by content always carries), size and pushed (or fetched) time of the leading tag, and **Pull** of the leading
   tag; the tags that are no version (`latest`, `sha-…`) lead an image only when no version tag names it, below the versions by their time.
+  The images a name names come first, then those only commit tags name (Q-UI-2395,
+  [Q-UI-115200](#q-ui-115200--an-opened-image-lists-the-images-a-name-names-first-and-a-filtered-row-names-the-tags-that-match)).
   A page of the list by content may be short or empty with a cursor; the item reads on until it has its ten or the list ends, at most
   eight requests (R-API-010). For an image the link stands where the list goes on or a row leaves a tag out, and the tags stand as
   [Q-UI-1150](#q-ui-1150--an-images-tags-are-one-line-of-facts-after-the-leading-tag-and-a-line-each-in-a-block) says. While a version
@@ -9886,7 +9889,8 @@ owner's reference screen's; its look is Quader's own.
   [Q-UI-1130](#q-ui-1130--an-image-is-one-row-with-its-tags-on-the-opened-item-and-on-the-packages-page)): `group=content`, the leading tag
   as the version with every other tag of the image muted after it ("+ more" where the answer has more than 100, its tooltip saying how to
   find them), the signature badge on the row; the column is headed **Tag**, the field **Filter tags** also matches the other tags, those
-  behind "+ more" included, and the count reads "M of N images".
+  behind "+ more" included, and the count reads "M of N images". With a text the row names the leading tag and the tags that hold the
+  text; the others are behind **+N more**, a button that shows them (Q-UI-115200).
 - **Columns, in the owner's order** ([Q-UI-450](#q-ui-450--a-row-of-the-versions-table-is-the-version-its-size-its-vulnerabilities-and-two-times)):
   **Version** (a link to the version's page, R-UI-111; after it its npm tags as badges, `latest` first and the others by name, at most
   three and "+N more", each saying in its tooltip what it is, the badge and the words of the tab Upstream
@@ -34138,7 +34142,17 @@ tag of the digest left out of the walk but named on that entry.
 `PackageViewImageTags`: of each holder at most 101 ranked versions by key and 101 unranked by time), `aliasesMore`, the image's
 holders as `repositories` and its downloads (`PackageViewImageDownloads`: the files of the package that hold the manifest's bytes, each
 once, a tag item only while its version is visible). Only `sort=-version` and no `prerelease`: another order would need another lead
-than the first in the list, and the package's page sorts and filters in the browser. A format whose versions name no content (every
+than the first in the list, and the package's page sorts and filters in the browser.
+
+*The images by what names them* (2026-12-31, package SRF-REPOIMAGEORDER-1):
+
+| Option | For | Against |
+|---|---|---|
+| (a) `tags=named` and `tags=commit`, two filters of the walk that share no entry and are together the whole list (chosen) | The order stays one keyset walk that a cursor names (Q-API-431); a batch's images are asked for their names by a statement that exists | A screen that wants the names first reads two lists |
+| (b) An order that puts the named images first | One list | A third part of the walk needs a key of its own for every commit tag, kept by every write of a tag |
+
+With `named` an entry names the names first in `aliases`, behind the tags that hold the text of `q`. `422` names `tags` without
+`group=content` and for a format whose versions name no content. A format whose versions name no content (every
 format but OCI today) answers its plain list with empty `aliases`. **Rationale:** grouping is a reading of the same order, so it is
 built on the same walk and needs nothing kept; the bound per request keeps a pathological image from costing one request more than
 its share. The development agent would revisit (b) if the end of a list of commit tags is a measured cost (H-1900). **Applied in the
@@ -46481,6 +46495,7 @@ pullable; what changes is how a screen writes it.
 |---|---|
 | The tab Upstream | the image's versions by name in the table; its commit tags under the disclosure **Commit tags** with their count, each row "Commit tag" with its switch and cache, whose names for a screen reader say "Commit tag" too, the hash behind the button after its size; the disclosure, opened, reads the next pages until its first commit tag (they are the list's last). An image of commit tags alone lists them in the table |
 | A package's page of an image, the Bastion's too | the images a name names in the table; those only commit tags name below them, whatever their times and the sort, under the same disclosure **Commit tags** with the number of those images, closed at first, with **Load more** of its own; it follows the filter and the sort of the table. An image of commit tags alone, and a filter only such images match, lists them in the table |
+| A repository's opened image, the Bastion's too | the same order, ten images, without a disclosure (Q-UI-115200) |
 | An image's row (a package's versions, a repository's opened image, the Bastion's image) | the first tag that is a name leads; the commit tags stand beside the digest in the card of the row's checksums button (Q-UI-1959), which the row's name labels, each whole with its copy action; an image of commit tags alone leads with "Commit tag", its time in the row |
 | A tag's page opened by a commit tag | heading and trail "Commit tag from 19.12.2026 10:00", "Commit tag from today 10:00" (pushed or fetched; the words of [Q-UI-2418](#q-ui-2418--a-commit-tags-name-reads-as-a-sentence-with-todays-word-in-lower-case)), the trail "Commit tag" where the version cannot be read; the commit tags behind the button after the other tags |
 | Latest of a package's lists and head | the newest other tag ([formats/oci.md](formats/oci.md) Q-OCI-357); "Commit tag", its time under it, of an image only commit tags name |
@@ -50443,3 +50458,37 @@ rule: `line-height: 1` gives it in every font.
 **Applied in the spec:** R-UI-175. Code: [_icon-box.scss](../../web/src/styles/_icon-box.scss), taken by
 [_icons.scss](../../web/src/styles/_icons.scss), [_controls.scss](../../web/src/styles/_controls.scss) and
 [docs.scss](../../web/src/docs/docs.scss). Tests: [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts).
+
+### Q-UI-115200 · An opened image lists the images a name names first, and a filtered row names the tags that match
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-REPOIMAGEORDER-1, row SRF-FILTEREDTAGS-1) — selected from the
+options below; it stands until the owner objects. Built: `namedImagesFirst` of [package-reads.ts](../../web/src/app/api/package-reads.ts)
+and of the Bastion's [reads.ts](../../web/src/bastion/data/reads.ts), `match` of
+[image-tags.ts](../../web/src/app/views/packages/image-tags.ts).
+
+Context: an opened image shows ten images and a package's page all of them. The page orders its whole list (Q-UI-2395); a row that is
+filtered has up to a hundred tags beside the one a reader typed.
+
+| Question | Option | For | Against |
+|---|---|---|---|
+| The opened image's order | **(a) The pages of `tags=named`, then those of `tags=commit`, as one list (chosen)** | The page's order, with ten rows read | Two lists behind one cursor |
+| | (b) Read every image and order them in the browser | One list | An image with thousands of tags is read whole for ten rows |
+| A filtered row | **(a) The leading tag, the tags that hold the text, then "+N more" (chosen)** | The row says why it matches; every tag stays one click away | A click for the others |
+| | (b) Every tag, the matching ones marked | Nothing hidden | A hundred tags to look through for one |
+
+**Choice:** (a) in each.
+
+| Case | The opened image, the row |
+|---|---|
+| Three pages of `named` in a row without an entry | goes on with `commit`: an image with very many commit tags costs a bounded number of requests |
+| A Bastion | orders the catalogue's document the same way; the document stays as it is |
+| The leading tag alone holds the text | the leading tag, then **+N more** |
+| The image has more than the hundred tags its entry names | after the click **+ more** stands behind the tags (Q-UI-1150) |
+| No text | every tag, as Q-UI-1150 has it |
+
+**Applied in the spec:** R-UI-052, R-UI-110, Q-UI-2395; the API is Q-API-432. Tests: the cases R-UI-052 of
+[repository-content.spec.ts](../../web/src/app/features/repositories/content/repository-content.spec.ts), R-UI-110 of
+[package-detail.spec.ts](../../web/src/app/features/packages/package-detail.spec.ts),
+[package-reads.spec.ts](../../web/src/app/api/package-reads.spec.ts) and the reads of
+[bastion.spec.ts](../../web/src/bastion/bastion.spec.ts); rendered `repository-oci-commit-tags`,
+`bastion-repository-commit-tags` and `package-oci-tags-beyond`.

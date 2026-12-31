@@ -12081,3 +12081,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Web unit | the cases of `package-version.spec.ts`, `commit-name.spec.ts`, `download-words.spec.ts` and `remote-downloads.spec.ts` | below 0.4 s each, about 2 s together | the fake API | none measurable |
 
 No client and no end-to-end case, and nothing for another format.
+
+## 730. What the order of an opened image and a filtered row add (SRF-REPOIMAGEORDER-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/packages/view` | `TestR_API_029_TheNamedAndTheCommitImagesArePartsOfOneList` | below 0.01 s | four leads in memory | none measurable |
+| Web unit | the cases of `package-reads.spec.ts`, `repository-content.spec.ts`, `package-detail.spec.ts` and `bastion.spec.ts` | below 0.3 s each, below 1 s together | the fake API, answers of a few rows | none measurable |
+| Integration, `test/integration/oci`, `ociremote`, `packages` | two pushes and nine requests in the existing test of the hundred tags; the two parts in the existing test of the list by content; three refusals in the existing table | the test of the hundred tags 1.2 s as a whole; the others one or two requests more | two images of about 1 KiB; the rows the tests write already | below 1 s of the `integration` leg |
+
+No client and no end-to-end case, and nothing for another format.

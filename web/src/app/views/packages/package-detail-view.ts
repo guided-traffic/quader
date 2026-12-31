@@ -302,7 +302,7 @@ export class PackageDetailView {
   });
   /** The text as typed: the table follows at once, the address with it. The server is asked only where `asksServer` says so. */
   protected readonly draft = linkedSignal(() => this.q() ?? '');
-  private readonly text = computed(() => this.draft().trim());
+  protected readonly text = computed(() => this.draft().trim());
   /**
    * The text is searched by the server (Q-UI-51470): an image of the page has more tags than its row names (`aliasesMore`), so the rows
    * cannot tell which image it is a tag of. Every other list holds what it is filtered by, and the browser filters it.

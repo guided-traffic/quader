@@ -20,7 +20,9 @@ import (
 // (PackageViewImageSeen), and the others lead an image. The walk reads at most imageBudget version rows a request: a page may hold fewer
 // entries than its limit, or none, with a cursor that names the walk's position (R-API-010); that bounds the end of a list whose versions
 // lead no image (H-1900). With a text (VersionFilter.Text) a batch's leads are asked for the visible versions of their content that hold
-// it, and those without one lead no entry (imagesHolding, Q-API-51940): the order, the cursor and the budget are the same.
+// it, and those without one lead no entry (imagesHolding, Q-API-51940): the order, the cursor and the budget are the same. With a part
+// (VersionFilter.Tags) the leads are asked the same way for the names of their content, and the images a name names and those only commit
+// tags name are two lists that share no entry (imagesOfPart).
 
 // imageBudget is the scan budget of one request of the list by content: the version rows its walk reads (Q-API-432).
 const imageBudget = 1024
@@ -32,7 +34,8 @@ const maxAliases = 100
 type imageCandidate struct {
 	key    pageKey
 	digest []byte
-	// holding are the versions of the content that hold the text of the list, in the order of the versions; nil without a text.
+	// holding are the versions the entry names first, in the order of the versions: those that hold the text of the list, then with
+	// TagsNamed the names; nil without either.
 	holding []string
 }
 
@@ -47,7 +50,7 @@ func (s *Service) Images(ctx context.Context, sc Scope, format, name string, f V
 	}
 	o := VersionOrder{Sort: "version", Desc: true}
 	if a.Fetch() != FetchDocument {
-		if f.Text != "" {
+		if f.Text != "" || f.Tags != TagsAll {
 			return nil, nil, false, errNoContents
 		}
 		page, found, err := s.Versions(ctx, sc, format, name, f, o, after, limit)
@@ -80,7 +83,7 @@ func (s *Service) Images(ctx context.Context, sc Scope, format, name string, f V
 	if err != nil {
 		return nil, nil, true, err
 	}
-	entries, next, err := s.imageWalk(ctx, w, hs, f.Text, limit)
+	entries, next, err := s.imageWalk(ctx, w, hs, f, limit)
 	if err != nil {
 		return nil, nil, true, err
 	}
@@ -93,8 +96,8 @@ func (s *Service) Images(ctx context.Context, sc Scope, format, name string, f V
 }
 
 // imageWalk walks the order of the versions until the page holds limit entries and one more, the walk ends or it read the budget, and
-// cuts the page at a version's last entry. With a text only the images with a version that holds it are entries.
-func (s *Service) imageWalk(ctx context.Context, w *walk, hs []q.PackageViewHoldersRow, text string, limit int) ([]imageCandidate, []string, error) {
+// cuts the page at a version's last entry. With a text only the images with a version that holds it are entries, with a part only its own.
+func (s *Service) imageWalk(ctx context.Context, w *walk, hs []q.PackageViewHoldersRow, f VersionFilter, limit int) ([]imageCandidate, []string, error) {
 	var entries []imageCandidate
 	var last pageKey
 	ended := false
@@ -118,8 +121,13 @@ func (s *Service) imageWalk(ctx context.Context, w *walk, hs []q.PackageViewHold
 				leads = append(leads, c)
 			}
 		}
-		if text != "" {
-			if leads, err = s.imagesHolding(ctx, w, leads, text); err != nil {
+		if f.Text != "" {
+			if leads, err = s.imagesHolding(ctx, w, leads, f.Text); err != nil {
+				return nil, nil, err
+			}
+		}
+		if f.Tags != TagsAll {
+			if leads, err = s.imagesOfPart(ctx, w, leads, f.Tags); err != nil {
 				return nil, nil, err
 			}
 		}
@@ -227,13 +235,7 @@ func (s *Service) imagesSeen(ctx context.Context, w *walk, cands []imageCandidat
 // imagesHolding keeps the leads whose content a visible version that holds the text names, with those versions: one PackageViewImageTags
 // per holder. A lead without a content is its own only version.
 func (s *Service) imagesHolding(ctx context.Context, w *walk, leads []imageCandidate, text string) ([]imageCandidate, error) {
-	var digests [][]byte
-	for _, c := range leads {
-		if c.digest != nil {
-			digests = append(digests, c.digest)
-		}
-	}
-	found, err := s.imageTags(ctx, w, digests, text, false)
+	found, err := s.imageTags(ctx, w, contentsOf(leads), text, false)
 	if err != nil {
 		return nil, err
 	}
@@ -249,6 +251,43 @@ func (s *Service) imagesHolding(ctx context.Context, w *walk, leads []imageCandi
 		}
 	}
 	return out, nil
+}
+
+// imagesOfPart keeps the leads of one part of the list: one PackageViewImageTags per holder for the names of their contents.
+func (s *Service) imagesOfPart(ctx context.Context, w *walk, leads []imageCandidate, part TagsPart) ([]imageCandidate, error) {
+	names, err := s.imageTags(ctx, w, contentsOf(leads), "", true)
+	if err != nil {
+		return nil, err
+	}
+	return ofPart(leads, names.tags, part), nil
+}
+
+// ofPart keeps the leads whose content has a name (TagsNamed), with the names behind the versions they hold already, or those whose content
+// has none (TagsCommit). names are the names by content; a lead without a content is its own only version and counts as a name.
+func ofPart(leads []imageCandidate, names map[string][]string, part TagsPart) []imageCandidate {
+	var out []imageCandidate
+	for _, c := range leads {
+		its := names[string(c.digest)]
+		if named := c.digest == nil || len(its) > 0; named != (part == TagsNamed) {
+			continue
+		}
+		if part == TagsNamed {
+			c.holding = append(slices.Clone(c.holding), its...)
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// contentsOf are the contents of the leads that have one.
+func contentsOf(leads []imageCandidate) [][]byte {
+	var digests [][]byte
+	for _, c := range leads {
+		if c.digest != nil {
+			digests = append(digests, c.digest)
+		}
+	}
+	return digests
 }
 
 // earlier reports whether x comes before y in the order of the versions, newest first: a ranked version before an unranked one, the

@@ -1,4 +1,4 @@
-import { PageFetcher } from './pagination';
+import { Page, PageFetcher } from './pagination';
 import type { SortKey } from './types';
 import {
   ClientSetup,
@@ -6,6 +6,7 @@ import {
   ContentsQuery,
   ScriptsQuery,
   DocsQuery,
+  ImagesPart,
   LayerFilesQuery,
   PackageDeliveryDecision,
   PackageDependents,
@@ -35,6 +36,56 @@ export const PACKAGE_SORTS = ['name', '-name', 'createdAt', '-createdAt', 'updat
 /** What the columns of such a list sort by. */
 export type PackageSortKey = SortKey<(typeof PACKAGE_SORTS)[number]>;
 
+/** The pages of the named images without an entry, one after another, after which the list goes on with the others (Q-UI-115200). */
+export const EMPTY_NAMED_PAGES = 3;
+
+/** Where the walk of `namedFirst` stands: a part, its cursor, and what it still has to know. */
+interface NamedFirstCursor {
+  readonly part: ImagesPart;
+  readonly cursor: string | null;
+  /** How many pages of `named` in a row had no entry. */
+  readonly empty: number;
+  /** Where `named` was left for `commit`: it is read to its end after it. Null where it ended. */
+  readonly rest: string | null;
+  /** The walk is in that rest: nothing follows it. */
+  readonly last: boolean;
+}
+
+/**
+ * The two parts of an image's list as one: the images a name names, then those only commit tags name (Q-UI-2395, Q-UI-115200). A page is
+ * one page of one part, short where the part ends, with a cursor while the list goes on (R-API-010). An image with very many commit tags
+ * answers pages of `named` without an entry: after `EMPTY_NAMED_PAGES` of them in a row the others come, and what is left of `named`
+ * after them.
+ */
+export function namedFirst<T>(partOf: (part: ImagesPart) => PageFetcher<T>): PageFetcher<T> {
+  const read = { named: partOf('named'), commit: partOf('commit') };
+  const after = async (at: NamedFirstCursor, page: Page<T>, limit: number): Promise<NamedFirstCursor | null> => {
+    const commits: NamedFirstCursor = { part: 'commit', cursor: null, empty: 0, rest: null, last: false };
+    if (at.part === 'commit') {
+      if (page.nextCursor !== null) return { ...at, cursor: page.nextCursor };
+      return at.rest === null ? null : { part: 'named', cursor: at.rest, empty: 0, rest: null, last: true };
+    }
+    if (page.nextCursor !== null) {
+      const empty = page.items.length === 0 ? at.empty + 1 : 0;
+      if (!at.last && empty >= EMPTY_NAMED_PAGES) return { ...commits, rest: page.nextCursor };
+      return { ...at, cursor: page.nextCursor, empty };
+    }
+    if (at.last) return null;
+    // A whole page may be all there is: whether anything follows is asked, so that a list that ended has no cursor.
+    if (page.items.length >= limit) {
+      const first = await read.commit(null, 1);
+      if (first.items.length === 0 && first.nextCursor === null) return null;
+    }
+    return commits;
+  };
+  return async (cursor, limit) => {
+    const at: NamedFirstCursor = cursor === null ? { part: 'named', cursor: null, empty: 0, rest: null, last: false } : (JSON.parse(cursor) as NamedFirstCursor);
+    const page = await read[at.part](at.cursor, limit);
+    const next = await after(at, page, limit);
+    return { items: page.items, nextCursor: next === null ? null : JSON.stringify(next) };
+  };
+}
+
 /**
  * What the views of a package read (R-UI-223): the packages, a package and its versions, a version with its README, documentation and
  * contents, the packages that depend on it, a namespace, and the addresses of what a version's package embeds. The main installation's
@@ -47,6 +98,13 @@ export abstract class PackageReads {
   /** Resolves a format and a name; rejects with 404 when no visible version exists. */
   abstract lookup(format: string, name: string): Promise<PackageSummary>;
   abstract versions(packageId: string, filters?: VersionFilters): PageFetcher<PackageVersionSummary>;
+  /**
+   * An image's list by content (`group=content`) with the images a name names first, then those only commit tags name, each in the
+   * list's order (Q-UI-2395, Q-UI-115200): what a list that shows only its first images reads.
+   */
+  namedImagesFirst(packageId: string, filters: Omit<VersionFilters, 'group' | 'tags'>): PageFetcher<PackageVersionSummary> {
+    return namedFirst((tags) => this.versions(packageId, { ...filters, group: 'content', tags }));
+  }
   /**
    * Whether `versions` takes a text (`q`) for the tags of an image an answer does not name (Q-API-51940). False where the reads come
    * from documents that name at most 100 of them (a Bastion's catalogue, Q-UI-51470).

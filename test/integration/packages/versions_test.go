@@ -66,7 +66,7 @@ func TestR_API_029_VersionList(t *testing.T) {
 		}
 		for _, q := range []string{
 			"group=content&sort=publishedAt", "group=content&sort=version", "group=content&prerelease=true", "group=tags",
-			"q=1.4", "group=content&q=1.4",
+			"q=1.4", "group=content&q=1.4", "tags=named", "group=content&tags=named", "group=content&tags=release",
 		} {
 			if a := e.get(e.tokE, base+"?"+q); a.Status != 422 {
 				t.Errorf("%s: %d, want 422", q, a.Status)

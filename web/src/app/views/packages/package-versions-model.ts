@@ -6,7 +6,7 @@ import { VulnerabilityGrade } from '../../api/vulnerabilities-api';
 import { SortDirection, TableSort, sortValue } from '../../shared/ui/data-table';
 import { gradeRank } from '../../shared/vulnerability/grade-words';
 import type { Arrival } from '../repositories/content-shape';
-import { splitCommitTags } from '../../shared/commit-tag';
+import { hasNamedTag } from '../../shared/commit-tag';
 import { commitKeys } from './commit-name';
 
 /*
@@ -212,7 +212,7 @@ export function splitCommitBuilds(rows: readonly VersionRow[]): { readonly named
   const named: VersionRow[] = [];
   const commits: VersionRow[] = [];
   for (const r of rows) {
-    const byName = r.aliases === null || splitCommitTags([r.version, ...r.aliases]).named.length > 0;
+    const byName = r.aliases === null || hasNamedTag(r);
     (byName ? named : commits).push(r);
   }
   return { named, commits };

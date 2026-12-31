@@ -26,7 +26,7 @@ function tagged(row: Row, text: string): Row {
   return { ...row, aliases: ordered.slice(0, 100), aliasesMore: true };
 }
 
-/** The image's page with its hundred tags and **+ more**, then filtered by a tag the list does not name. */
+/** The image's page with its hundred tags and **+ more**, then filtered by a tag the list does not name, then with the row's others shown. */
 export async function* imageTagBeyond(page: Page): AsyncGenerator<string> {
   await page.route('**/api/v1/packages/*/versions?*', async (route) => {
     const url = new URL(route.request().url());
@@ -45,5 +45,8 @@ export async function* imageTagBeyond(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main .pkg-versions tbody tr')).toHaveCount(1);
   await expect(page.locator('main .versions-count')).toBeVisible();
   yield 'filtered';
+  await page.locator('main .pkg-versions quader-image-tags button').click();
+  await expect(page.locator('main .pkg-versions quader-image-tags button[aria-expanded="true"]')).toBeVisible();
+  yield 'filtered-all';
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }

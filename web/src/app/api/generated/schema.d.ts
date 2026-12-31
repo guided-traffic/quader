@@ -49189,6 +49189,12 @@ export interface operations {
                  *     and for a format whose versions name no content.
                  */
                 q?: string;
+                /**
+                 * @description With `group=content` only: `named` keeps the contents one of whose visible versions is a name (an image one of whose tags is
+                 *     no commit's hash) and names those first in `aliases`, `commit` keeps the others; each part in the order of the whole list
+                 *     (Q-API-432). 422 naming `tags` without `group=content` and for a format whose versions name no content.
+                 */
+                tags?: "named" | "commit";
                 /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */

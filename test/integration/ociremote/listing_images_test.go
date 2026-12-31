@@ -116,6 +116,13 @@ func TestR_API_029_TheListByContentIsTheGroupingOfTheListByTag(t *testing.T) {
 		t.Errorf("%d requests, %d of them short, to the end", requests, short)
 	}
 	t.Logf("the list by content: %d requests to its end, %d short", requests, short)
+	// The two parts of the list (Q-UI-115200): every image here has a name, so they are its named ones in the same order, and no image is
+	// one of commit tags alone.
+	named, _, _ := read(base + "&group=content&tags=named&limit=500")
+	commits, _, _ := read(base + "&group=content&tags=commit&limit=500")
+	if len(commits) != 0 || !slices.EqualFunc(named, images, func(a, b item) bool { return a.Version == b.Version && a.Digest == b.Digest }) {
+		t.Errorf("the parts hold %d and %d images, want the %d of the whole list and none", len(named), len(commits), len(images))
+	}
 
 	// The lead check of one batch: 64 commit tags, each a probe of its version tag's entry.
 	var vs, ds, ks, as []string

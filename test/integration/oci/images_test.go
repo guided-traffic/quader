@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/packages/view"
@@ -59,7 +60,8 @@ func TestR_API_029_AMovedTagMovesBetweenImagesOfTheListByContent(t *testing.T) {
 // TestR_API_029_AnImageIsFoundByATagPastTheHundredItsEntryNames: an entry of the list by content names at most 100 other tags, the names
 // before the tags that are a commit's hash, and q finds an image by any of its tags (Q-API-51940): one manifest with 150 tags is found by
 // the last of them, in any case, and its entry names that tag first; a text no tag holds is an empty page, a cursor belongs to its text.
-// One replica, two pushes of about 1 KiB; the 150 tags are written as version rows, since what a push does to them is another test's.
+// tags=named and tags=commit part the list: every image is in one of them, led and found as in the whole list.
+// One replica, four pushes of about 1 KiB; the 150 tags are written as version rows, since what a push does to them is another test's.
 // About 1 s.
 func TestR_API_029_AnImageIsFoundByATagPastTheHundredItsEntryNames(t *testing.T) {
 	p := newProto(t, protoOptions{replicas: 1})
@@ -124,5 +126,34 @@ func TestR_API_029_AnImageIsFoundByATagPastTheHundredItsEntryNames(t *testing.T)
 	}
 	if a := p.st.Do(p.reps[0], http.MethodGet, path+"&limit=1&q=1&cursor="+url.QueryEscape(*first.Next), p.admin, nil); a.Status != http.StatusBadRequest {
 		t.Errorf("a cursor of another text: %d %s", a.Status, a.Body)
+	}
+	// The two parts of the list (Q-UI-115200): the images a name names, and those only commit tags name, which share no entry.
+	want(t, p.pushImage(p.as("admin"), repoLocal, "app", "main", newImage("branch")), http.StatusCreated, "")
+	want(t, p.pushImage(p.as("admin"), repoLocal, "app", "9c1e4a7b0d", newImage("commit")), http.StatusCreated, "")
+	leads := func(query string) string {
+		t.Helper()
+		var out []string
+		for _, e := range list(query).Items {
+			out = append(out, e.Version)
+		}
+		return strings.Join(out, " ")
+	}
+	for query, wanted := range map[string]string{
+		"": "2.0 1.0 9c1e4a7b0d main", "&tags=named": "2.0 1.0 main", "&tags=commit": "9c1e4a7b0d",
+		"&tags=named&q=sha-0000001": "1.0", "&tags=commit&q=sha-0000001": "",
+	} {
+		if got := leads(query); got != wanted {
+			t.Errorf("%s: %q, want %q", query, got, wanted)
+		}
+	}
+	if got := list("&tags=named&q=sha-0000001").Items; len(got) == 1 && (got[0].Aliases[0] != "sha-0000001" || got[0].Aliases[1] != "Nightly-030") {
+		t.Errorf("the tag that holds the text stands before the names: %v", got[0].Aliases)
+	}
+	first = list("&limit=1&tags=named")
+	if first.Next == nil {
+		t.Fatalf("a page of one of the named: %+v", first)
+	}
+	if a := p.st.Do(p.reps[0], http.MethodGet, path+"&limit=1&tags=commit&cursor="+url.QueryEscape(*first.Next), p.admin, nil); a.Status != http.StatusBadRequest {
+		t.Errorf("a cursor of the other part: %d %s", a.Status, a.Body)
 	}
 }

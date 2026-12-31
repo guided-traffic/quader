@@ -3,6 +3,7 @@ package view
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -73,5 +74,33 @@ func TestR_API_058_AMemberThatNamesWhoUploadedIsReplacedForAnOutsideCaller(t *te
 	}
 	if data.Metadata["earlierBuilds"] != "by priya" {
 		t.Errorf("the format's metadata was changed: %v", data.Metadata)
+	}
+}
+
+// TestR_API_029_TheNamedAndTheCommitImagesArePartsOfOneList: a batch's leads are parted by the names of their contents: every lead is in
+// one part, in the order it had; one without a content counts as a name; of the named ones the names stand behind the versions that hold
+// the text of the list. Unit, microseconds.
+func TestR_API_029_TheNamedAndTheCommitImagesArePartsOfOneList(t *testing.T) {
+	leads := []imageCandidate{
+		{key: pageKey{version: "1.0"}, digest: []byte("a"), holding: []string{"sha-0000001"}},
+		{key: pageKey{version: "9c1e4a7b0d"}, digest: []byte("b")},
+		{key: pageKey{version: "main"}, digest: []byte("c")},
+		{key: pageKey{version: "gone"}},
+	}
+	names := map[string][]string{"a": {"1.0", "latest"}, "c": {"main"}}
+	for part, want := range map[TagsPart][]string{TagsNamed: {"1.0", "main", "gone"}, TagsCommit: {"9c1e4a7b0d"}} {
+		var got []string
+		for _, c := range ofPart(leads, names, part) {
+			got = append(got, c.key.version)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", part, got, want)
+		}
+	}
+	if h := ofPart(leads, names, TagsNamed)[0].holding; !slices.Equal(h, []string{"sha-0000001", "1.0", "latest"}) {
+		t.Errorf("the entry names %v first", h)
+	}
+	if len(leads[0].holding) != 1 {
+		t.Errorf("the batch's lead was changed: %v", leads[0].holding)
 	}
 }

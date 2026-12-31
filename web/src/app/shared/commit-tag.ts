@@ -22,6 +22,11 @@ export function splitCommitTags(tags: readonly string[]): { readonly named: read
   return { named: tags.filter((t) => !isCommitTag(t)), commits: tags.filter(isCommitTag) };
 }
 
+/** Whether a name names an image, by its leading tag and its other tags; one only commit tags name is a build without a name (Q-UI-2395). */
+export function hasNamedTag(row: { readonly version: string; readonly aliases?: readonly string[] | null }): boolean {
+  return splitCommitTags([row.version, ...(row.aliases ?? [])]).named.length > 0;
+}
+
 /** A tag that is a hash as a fact of a detail card (`<quader-hash-details>`), whole, with its copy action. */
 export function commitTagFact(tag: string): HashFact {
   return { label: $localize`:@@hash.commit-tag:Commit tag`, value: tag, copyLabel: $localize`:@@hash.copy-commit-tag:Copy commit tag` };

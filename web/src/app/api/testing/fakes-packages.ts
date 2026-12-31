@@ -40,6 +40,7 @@ import { DocsFixture, commonFixture, docFile, docTree } from './fakes-ansible-do
 import { Page, PageFetcher } from '../pagination';
 import { ApiError } from '../problem';
 import { Repository, refOf } from '../repositories-api';
+import { isCommitTag } from '../../shared/commit-tag';
 import { gradeRank } from '../../shared/vulnerability/grade-words';
 
 /*
@@ -1513,6 +1514,8 @@ export class FakePackagesApi extends PackagesApi {
         // The images one of whose tags holds the text, those tags first (Q-API-51940).
         const holding = others.filter((t) => t.toLowerCase().includes(q));
         if (holding.length === 0 && !lead.version.toLowerCase().includes(q)) return [];
+        // One part of the list (Q-UI-115200): the images a name names, or those only commit tags name.
+        if (filters.tags !== undefined && [lead.version, ...others].every(isCommitTag) !== (filters.tags === 'commit')) return [];
         const named = q === '' ? others : [...holding, ...others.filter((t) => !holding.includes(t))];
         return [{ ...lead, aliases: named.slice(0, 100), aliasesMore: named.length > 100 }];
       });

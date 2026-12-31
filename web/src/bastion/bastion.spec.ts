@@ -120,6 +120,20 @@ describe('The Bastion application (R-UI-228)', () => {
     });
     expect(await page).toEqual({ items: [{ version: '2.0', aliases: ['latest'], repositories: ['acme/images'] }], nextCursor: '1' });
 
+    // A repository's opened image orders the document in one read: the images a name names, then those only commit tags name (Q-UI-115200).
+    const first = reads.namedImagesFirst(ID, { sort: '-version', repository: ['acme/images'] })(null, 2);
+    http.expectOne(`/ui/data/v1/packages/${ID}/images`).flush({
+      items: [
+        { version: '9c1e4a7b0d', repositories: ['acme/images'] },
+        { version: '4f2a9c1d3e', aliases: ['main'], repositories: ['acme/images'] },
+        { version: 'edge', repositories: ['acme/other'] },
+        { version: 'nightly', repositories: ['acme/images'] },
+      ],
+    });
+    const ordered = await first;
+    expect(ordered.items.map((v) => v.version)).toEqual(['4f2a9c1d3e', 'nightly']);
+    expect(ordered.nextCursor).toBe('2');
+
     // A version list narrowed to a repository keeps its versions, page by page.
     const held = reads.versions(ID, { sort: '-version', repository: ['acme/npm-local'] })(null, 100);
     const vreq = http.expectOne((r) => r.url === `/ui/data/v1/packages/${ID}/versions`);

@@ -19793,6 +19793,15 @@ paths:
           schema:
             type: string
             maxLength: 256
+        - name: tags
+          in: query
+          description: |
+            With `group=content` only: `named` keeps the contents one of whose visible versions is a name (an image one of whose tags is
+            no commit's hash) and names those first in `aliases`, `commit` keeps the others; each part in the order of the whole list
+            (Q-API-432). 422 naming `tags` without `group=content` and for a format whose versions name no content.
+          schema:
+            type: string
+            enum: [named, commit]
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:

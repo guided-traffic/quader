@@ -564,6 +564,19 @@ function imageOpened(name: string, closed: boolean): (page: Page) => AsyncGenera
 }
 
 /**
+ * Images tagged by their commits: the one with versions opened, then the one whose branch tag is older than its builds only commit tags
+ * name, which its row lists first (Q-UI-115200).
+ */
+async function* commitImagesOpened(page: Page): AsyncGenerator<string> {
+  yield* imageOpened(commitTagImages.named, true)(page);
+  const row = page.locator('main tbody tr', { has: page.locator('.name-cell a', { hasText: new RegExp(`^${commitTagImages.branched}$`) }) });
+  await row.locator('.name-cell button[aria-controls^="versions-"][aria-expanded="false"]').click();
+  const leads = page.locator('main .collapse-region.open quader-repository-item-versions quader-image-tags .lead');
+  await expect(leads.filter({ hasText: 'main' })).toBeVisible(); // walk-words: the branch's name, not a word of the pages
+  yield 'branch-opened';
+}
+
+/**
  * A page whose image has commit tags (formats/oci.md Q-OCI-356): as it opens, then with the first card of commit tags open, each whole with
  * its copy action (R-UI-283).
  */
@@ -7374,9 +7387,9 @@ export const screens: readonly Screen[] = [
   { id: 'repository-oci-pull', path: `${P}/repositories/images`, kinds: ['plain'], walk: pullPanelWalk, de: true },
   { id: 'repository-oci-signed', path: `${P}/repositories/images`, kinds: ['plain'], walk: imageOpened('portal/web', false), de: true },
   // Images tagged by their commits (formats/oci.md Q-OCI-356): signing/cosign opened, its versions leading and its commit tags behind the
-  // button of each row, a build of commit tags alone named Commit tag; signing/nightly's latest a commit tag, named Commit tag (R-UI-283);
+  // button of each row, a build of commit tags alone named Commit tag, then signing/rekor opened, main first; signing/nightly's latest a commit tag, named Commit tag (R-UI-283);
   // signing/rekor's latest main, older than its builds named by their commit (Q-OCI-357).
-  { id: 'repository-oci-commit-tags', path: `${O}/repositories/${commitTagImages.repo}`, kinds: ['plain'], walk: imageOpened(commitTagImages.named, true), de: true },
+  { id: 'repository-oci-commit-tags', path: `${O}/repositories/${commitTagImages.repo}`, kinds: ['plain'], walk: commitImagesOpened, de: true },
   // A Hugging Face model opened in its row (formats/huggingface.md Q-HF-55, models.ts): its commits newest first by their date, never by
   // their hash, the commit no branch names any more and the one fetched by its hash below main's.
   { id: 'repository-huggingface', path: `${O}/repositories/${hfModel.key}`, kinds: ['plain'], walk: rowOpened, de: true },

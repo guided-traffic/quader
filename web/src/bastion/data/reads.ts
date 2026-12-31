@@ -29,6 +29,7 @@ import {
 import { Child, FileReads, Item } from '../../app/api/file-reads';
 import { Page, PageFetcher } from '../../app/api/pagination';
 import { splitRef } from '../../app/api/refs';
+import { hasNamedTag } from '../../app/shared/commit-tag';
 import { SignatureReads } from '../../app/api/signature-reads';
 import { SignatureFileReport, SignatureRelease, SignatureVersionReport } from '../../app/api/signatures-api';
 import {
@@ -84,6 +85,12 @@ function notHeld(): ApiError {
   return new ApiError(404, null, null, null);
 }
 
+/** The rows a repository the filters name holds; every row without one. */
+function heldBy(items: readonly PackageVersionSummary[], filters: VersionFilters): readonly PackageVersionSummary[] {
+  const held = new Set(filters.repository ?? []);
+  return held.size === 0 ? items : items.filter((v) => v.repositories.some((r) => held.has(r)));
+}
+
 /**
  * The package reads of the Bastion's application (R-UI-228): the catalogue's documents below `/ui/data/v1/`, in the main installation's
  * shapes with the times of their version's state put back (times.ts, Q-UI-1451), so the shared views read them unchanged. What the
@@ -120,21 +127,30 @@ export class BastionPackageReads extends PackageReads {
    * what that repository holds; an image's other tags in a second repository stay named, since a row is one manifest (Q-BAS-501).
    */
   override versions(packageId: string, filters: VersionFilters = {}): PageFetcher<PackageVersionSummary> {
-    const held = filters.repository && filters.repository.length > 0 ? new Set(filters.repository) : null;
-    const keep = (items: readonly PackageVersionSummary[]): readonly PackageVersionSummary[] =>
-      held === null ? items : items.filter((v) => v.repositories.some((r) => held.has(r)));
-    if (filters.group === 'content') {
-      return async (cursor, limit): Promise<Page<PackageVersionSummary>> => {
-        const all = keep((await this.data.get<{ items: readonly PackageVersionSummary[] }>(`${packagePath(packageId)}/images`)).items);
-        const from = cursor === null ? 0 : Number(cursor);
-        const to = from + limit;
-        return { items: all.slice(from, to), nextCursor: to < all.length ? String(to) : null };
-      };
-    }
+    if (filters.group === 'content') return this.imagePages(packageId, filters, (all) => all);
     const pages = this.data.page<PackageVersionSummary>(`${packagePath(packageId)}/versions`);
     return async (cursor, limit) => {
       const page = await pages(cursor, limit);
-      return held === null ? page : { ...page, items: keep(page.items) };
+      return { ...page, items: heldBy(page.items, filters) };
+    };
+  }
+
+  /** The main installation's two parts (Q-UI-115200), ordered here: the document holds every image, so one read answers both. */
+  override namedImagesFirst(packageId: string, filters: VersionFilters): PageFetcher<PackageVersionSummary> {
+    return this.imagePages(packageId, filters, (all) => [...all.filter(hasNamedTag), ...all.filter((v) => !hasNamedTag(v))]);
+  }
+
+  private imagePages(
+    packageId: string,
+    filters: VersionFilters,
+    order: (all: readonly PackageVersionSummary[]) => readonly PackageVersionSummary[],
+  ): PageFetcher<PackageVersionSummary> {
+    return async (cursor, limit): Promise<Page<PackageVersionSummary>> => {
+      const document = await this.data.get<{ items: readonly PackageVersionSummary[] }>(`${packagePath(packageId)}/images`);
+      const all = order(heldBy(document.items, filters));
+      const from = cursor === null ? 0 : Number(cursor);
+      const to = from + limit;
+      return { items: all.slice(from, to), nextCursor: to < all.length ? String(to) : null };
     };
   }
 

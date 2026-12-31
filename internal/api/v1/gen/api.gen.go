@@ -8583,19 +8583,19 @@ func (e RemoteSettingsMode) Valid() bool {
 
 // Defines values for RemoteSettingsOutboundProxyMode.
 const (
-	Default RemoteSettingsOutboundProxyMode = "default"
-	Direct  RemoteSettingsOutboundProxyMode = "direct"
-	Named   RemoteSettingsOutboundProxyMode = "named"
+	RemoteSettingsOutboundProxyModeDefault RemoteSettingsOutboundProxyMode = "default"
+	RemoteSettingsOutboundProxyModeDirect  RemoteSettingsOutboundProxyMode = "direct"
+	RemoteSettingsOutboundProxyModeNamed   RemoteSettingsOutboundProxyMode = "named"
 )
 
 // Valid indicates whether the value is a known member of the RemoteSettingsOutboundProxyMode enum.
 func (e RemoteSettingsOutboundProxyMode) Valid() bool {
 	switch e {
-	case Default:
+	case RemoteSettingsOutboundProxyModeDefault:
 		return true
-	case Direct:
+	case RemoteSettingsOutboundProxyModeDirect:
 		return true
-	case Named:
+	case RemoteSettingsOutboundProxyModeNamed:
 		return true
 	default:
 		return false
@@ -14053,6 +14053,24 @@ const (
 func (e ListPackageVersionsParamsGroup) Valid() bool {
 	switch e {
 	case ListPackageVersionsParamsGroupContent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListPackageVersionsParamsTags.
+const (
+	ListPackageVersionsParamsTagsCommit ListPackageVersionsParamsTags = "commit"
+	ListPackageVersionsParamsTagsNamed  ListPackageVersionsParamsTags = "named"
+)
+
+// Valid indicates whether the value is a known member of the ListPackageVersionsParamsTags enum.
+func (e ListPackageVersionsParamsTags) Valid() bool {
+	switch e {
+	case ListPackageVersionsParamsTagsCommit:
+		return true
+	case ListPackageVersionsParamsTagsNamed:
 		return true
 	default:
 		return false
@@ -37462,6 +37480,11 @@ type ListPackageVersionsParams struct {
 	// and for a format whose versions name no content.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
+	// Tags With `group=content` only: `named` keeps the contents one of whose visible versions is a name (an image one of whose tags is
+	// no commit's hash) and names those first in `aliases`, `commit` keeps the others; each part in the order of the whole list
+	// (Q-API-432). 422 naming `tags` without `group=content` and for a format whose versions name no content.
+	Tags *ListPackageVersionsParamsTags `form:"tags,omitempty" json:"tags,omitempty"`
+
 	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
@@ -37477,6 +37500,9 @@ type ListPackageVersionsParamsSort string
 
 // ListPackageVersionsParamsGroup defines parameters for ListPackageVersions.
 type ListPackageVersionsParamsGroup string
+
+// ListPackageVersionsParamsTags defines parameters for ListPackageVersions.
+type ListPackageVersionsParamsTags string
 
 // GetPackageVersionParams defines parameters for GetPackageVersion.
 type GetPackageVersionParams struct {
@@ -52051,6 +52077,19 @@ func (siw *ServerInterfaceWrapper) ListPackageVersions(w http.ResponseWriter, r 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tags" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tags", r.URL.Query(), &params.Tags, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tags"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tags", Err: err})
 		}
 		return
 	}

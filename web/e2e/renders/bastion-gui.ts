@@ -1,6 +1,6 @@
 import { Page, Route, expect, request } from '@playwright/test';
 import type { BastionProject, BastionState, PublicRepository } from '../../src/bastion/data/answers';
-import { Schema, amendAs, answerAs, problem } from './answer';
+import { Schema, amendAs, answer, answerAs, problem, read } from './answer';
 import { publicGradedPackage, publicMalwarePackage, publicReadmePackage, runtimePublicPackage } from './advisories';
 import { markedNewest, markedVersion } from './malware-marks';
 import { bastionGradeDetails } from './grade-details';
@@ -205,6 +205,30 @@ async function* repositoryOpened(page: Page): AsyncGenerator<string> {
   await page.keyboard.press('Escape');
 }
 
+/**
+ * An image of the Bastion's repository with two newer builds only their commits name, opened: the image a name names stands first
+ * (Q-UI-115200). The two are put into the document's answer in the browser, since the profile's public image carries versions alone.
+ */
+async function* commitBuildsLast(page: Page): AsyncGenerator<string> {
+  await page.route('**/ui/data/v1/packages/*/images', async (route) => {
+    const response = await route.fetch();
+    const body = await read<'PackageVersionList'>(response);
+    const newest = body.items[0]!;
+    const builds = ['e7a9c1b3d5f7091b2d4f6a8c0e2b4d6f8a0c2e4b', '3c5e7a9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c'].map((version, i) => ({
+      ...newest,
+      version,
+      digest: `sha256:${String(i + 1).repeat(64)}`,
+      aliases: [],
+    }));
+    return answer<'PackageVersionList'>(route, { ...body, items: [...builds, ...body.items] }, { response });
+  });
+  await page.locator('main quader-repository-items .name-cell button[aria-controls^="versions-"][aria-expanded="false"]').first().click();
+  await expect(page.locator('main .collapse-region.open quader-repository-item-versions tbody tr').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  yield '';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
 /** The ClamAV definitions' databases (R-UI-194 at the Bastion): the list with the version in use. */
 /**
  * A signed generic file's section Signatures opened (bastion.md R-BAS-103): the signer, the anchor that knows it, what proves
@@ -302,6 +326,7 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-project-repositories', path: `${P}/repositories`, kinds: ['anonymous'], walk: filterRepositories, de: true, tables: 'quader-data-table' },
   // The list of images and npm's are tables from 1,024 px, in German too (the owner's "Paketliste bei 1024 px: Option e").
   { id: 'bastion-repository-images', path: `${P}/repositories/${remoteSource.key}`, kinds: ['anonymous'], walk: repositoryOpened, de: true, tables: repositoryItems },
+  { id: 'bastion-repository-commit-tags', path: `${P}/repositories/${remoteSource.key}`, kinds: ['anonymous'], walk: commitBuildsLast, de: true },
   // A row opened on a page that starts to scroll by it (R-UI-215, the owner's list of 2026-12-02): no column of the list moves.
   { id: 'bastion-repository-images-expand', path: `${P}/repositories/${remoteSource.key}`, kinds: ['anonymous'], walk: expandHoldsColumns('quader-repository-items'), only: [1440, 390] },
   {

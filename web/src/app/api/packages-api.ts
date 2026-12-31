@@ -109,7 +109,15 @@ export interface VersionFilters {
   readonly group?: 'content';
   /** With `group` only: keeps the contents one of whose versions holds the text (an image by any of its tags, Q-API-51940). */
   readonly q?: string;
+  /**
+   * With `group` only: `named` keeps the contents a name names, `commit` those only commit tags name (Q-API-432); together they are the
+   * whole list. `PackageReads.namedImagesFirst` reads the two as one.
+   */
+  readonly tags?: ImagesPart;
 }
+
+/** A part of an image's list by content (Q-UI-115200). */
+export type ImagesPart = 'named' | 'commit';
 
 /** The query of `GET …/docs` (R-ANS-036): the repository to read from (`<projectKey>/<repoKey>`) and the search text. */
 export interface DocsQuery {

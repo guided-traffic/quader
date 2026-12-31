@@ -210,8 +210,10 @@ describe('Repository content page', () => {
     const packages = r.get(PackagesApi) as FakePackagesApi;
     r.root.querySelector<HTMLButtonElement>('.name-cell button[aria-expanded]')!.click();
     await settle(r.fixture);
-    expect(packages.versionFilters.at(-1)).toEqual({ repository: ['web/oci-local'], sort: '-version', group: 'content', include: ['kind'] });
-    expect(packages.versionPages.at(-1)).toEqual({ cursor: null, limit: 10 });
+    // The images a name names are asked first, the others for the rows still missing (Q-UI-115200).
+    const query = { repository: ['web/oci-local'], sort: '-version', group: 'content', include: ['kind'] };
+    expect(packages.versionFilters).toEqual([{ ...query, tags: 'named' }, { ...query, tags: 'commit' }]);
+    expect(packages.versionPages).toEqual([{ cursor: null, limit: 10 }, { cursor: null, limit: 7 }]);
     const opened = r.root.querySelector('quader-repository-item-versions')!;
     const rows = [...opened.querySelectorAll(':scope table > tbody > tr')];
     expect(rows).toHaveLength(3);
@@ -230,6 +232,19 @@ describe('Repository content page', () => {
     // A row leaves a tag out: the link to all of them stands under the three images.
     expect(spokenText(opened.querySelector('.all-versions a')!)).toBe('All 10 tags: team/app');
     await expectAccessible(r.root);
+  });
+
+  it('R-UI-052 an opened image lists the images a name names first: a branch stands above ten newer builds only their commits name', async () => {
+    const r = await open(OCI_REPO, ({ packages }) => {
+      ociImagesFixture(packages, [...Array.from({ length: 10 }, (_, i) => [`${i}c1e4a7b0d`]), ['main', '4f2a9c1d3e'], ['nightly']]);
+    });
+    r.root.querySelector<HTMLButtonElement>('.name-cell button[aria-expanded]')!.click();
+    await settle(r.fixture);
+    const opened = r.root.querySelector('quader-repository-item-versions')!;
+    const leads = [...opened.querySelectorAll(':scope table > tbody > tr')].map((tr) => text(tr.querySelector('th a')!));
+    expect(leads).toEqual(['main', 'nightly', ...Array.from({ length: 8 }, () => 'Commit tag')]);
+    // Two builds are left: the link to all of them stands.
+    expect(opened.querySelector('.all-versions a')).not.toBeNull();
   });
 
   it('R-UI-283 a tag that is a hash names no image: a name leads, the commit tags stand beside the digest, an image of hashes alone reads Commit tag', async () => {
@@ -307,7 +322,8 @@ describe('Repository content page', () => {
       const vulnerabilities = r.get(VulnerabilitiesApi) as FakeVulnerabilitiesApi;
       r.root.querySelector<HTMLButtonElement>('.name-cell button[aria-expanded]')!.click();
       await settle(r.fixture);
-      const reads = () => packages.versionPages.length;
+      // A read is a page of the named images and one of the others (Q-UI-115200).
+      const reads = () => packages.versionPages.length / 2;
       const before = reads();
       vi.advanceTimersByTime(3_000);
       await settle(r.fixture);

@@ -326,14 +326,14 @@ export class RepositoryItemVersions {
       const model = this.model();
       untracked(() => {
         // The newest first by the format's order (R-API-029); an image's list by content, one row per manifest with its digest
-        // (Q-API-432) and its kind, so that a chart's row offers Helm's commands (R-OCI-042). A short or empty page with a cursor is
-        // read on until the ten are there (R-API-010, `PagedList`). A model's ten newest commits by their date, never by their hash: every
+        // (Q-API-432) and its kind, so that a chart's row offers Helm's commands (R-OCI-042), the images a name names before those only
+        // commit tags name (Q-UI-115200). A short or empty page with a cursor is read on until the ten are there (R-API-010,
+        // `PagedList`). A model's ten newest commits by their date, never by their hash: every
         // commit is read and sorted here (formats/huggingface.md Q-HF-55).
-        const fetch = this.api.versions(id, {
-          repository: [repository],
-          sort: '-version',
-          ...(images ? { group: 'content' as const, include: ['kind'] } : model ? { include: ['refs', 'declaredSize'] } : {}),
-        });
+        const query = { repository: [repository], sort: '-version' as const };
+        const fetch = images
+          ? this.api.namedImagesFirst(id, { ...query, include: ['kind'] })
+          : this.api.versions(id, { ...query, ...(model ? { include: ['refs', 'declaredSize'] } : {}) });
         void this.versions.start(model ? newestCommitsFirst(fetch) : fetch);
       });
     });

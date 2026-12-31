@@ -42,8 +42,8 @@ The table lists the versions you may see, highest first. **Filter versions** mat
 | **Last download** | When and how often clients fetched the file (tarball, package, image manifest), not its metadata |
 | **Repositories** | Which hold it, where rows differ |
 
-An image's row shows its tags, highest first, and signature badge. Images with only commit tags stand under
-**Commit tags**.
+An image's row shows its tags, highest first, and signature badge; **Filter tags** leaves those that match, the
+others behind **+N more**. Images with only commit tags stand last, under **Commit tags**.
 
 **Details** at the end name the package's owners in each local repository that checks ownership: only they and whoever
 manages the repository publish its next version. An owner who may publish, or a manager, adds or removes owners; only a manager
@@ -58,7 +58,7 @@ reservation's owners and who may start a new name.
 
 The head holds the version switch and **Install** or **Pull**, or why no client can. Below stand
 the facts (grade, published, size, last download, licences) and declared links. Then come
-the code the package runs when installed or built (nothing is said for Alpine, Conda and RPM), **Deprecated.**,
+the code it runs when installed or built (not for Alpine, Conda and RPM), **Deprecated.**,
 **Blocked in** a repository, or **Malware found in** a file, each with its reason. Its menu offers
 **Copy to…**: a version you could download, into a repository you may deploy to ([formats with **Copy and move**](../reference/formats.md#packages-and-versions)). A copied Go module may carry
 [a note](../formats/go-modules.md#a-versions-page). Copying out of a remote
@@ -87,12 +87,12 @@ versions alone. To keep the upstream's, publish under a name of your own, copy t
 ## The command of a version
 
 1. Select **Install** (**Pull** for an image) in the head, or the terminal sign at a row.
-2. Under **Repository**, choose where to install from; Quader offers only repositories that deliver the version and preselects a virtual
-   one. Under **From**, choose this installation or a Bastion with the repository.
+2. Under **Repository**, choose where to install from; only repositories that deliver the version are offered, a virtual one
+   preselected. Under **From**, choose this installation or a Bastion with the repository.
 3. Choose your client's tab (such as **npm**, **pnpm**, **Yarn Berry**; **.NET CLI**, **Visual Studio**; **Docker**, **Podman**), then
-   copy the command.
+   copy.
 
-The command holds no token: **Set up client**, after the tabs, configures your client
+The command holds no token: **Set up client** configures your client
 ([Set up a client](../formats/client-setup.md)). When a remote's rules do not deliver the version, a note names the
 repository, the reason and its tab **Upstream**.
 

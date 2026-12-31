@@ -290,7 +290,9 @@ generic plan.
    come before its hashes (Q-API-51940). The handler adds the leading version's `signatures`.
 5. With `q` (`VersionFilter.Text`, Q-API-51940) `imagesHolding` asks `PackageViewImageTags` with the text as `needle` (`textfold.Pattern`) for the leads of each
    batch and keeps those with a version that holds it; these stand first in `aliases`. The order, the cursor and the budget stay the same.
-   A format whose versions name no content has no such list (`IsNoContents`, the handler's `422`).
+6. With `tags` (`VersionFilter.Tags`, Q-API-432) `imagesOfPart` asks the same statement with `names_only` for the leads of each batch, and
+   `ofPart` keeps those whose content has a name (`named`, the names then first in `aliases`) or has none (`commit`). A format whose versions
+   name no content has no such list (`IsNoContents`, the handler's `422`).
 
 Tests: `TestR_API_029_TheListByContentGroupsAndCutsAtAVersion` (unit, microseconds), `TestR_API_029_TheListByContentIsTheGroupingOfTheListByTag`
 (area `ociremote`, about 7 s, 2,206 tiny tag entries and 1,103 manifests by SQL: the grouped pages equal the grouping of the per-tag list, the

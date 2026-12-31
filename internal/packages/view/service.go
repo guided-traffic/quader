@@ -591,7 +591,7 @@ func (o Order) ParseAfter(key []string) (*After, error) {
 
 var errBadCursor = errors.New("view: the cursor does not hold the values of the sort")
 
-// errNoContents is a VersionFilter.Text on a format whose versions name no content (Q-API-51940).
+// errNoContents is a VersionFilter.Text or a VersionFilter.Tags on a format whose versions name no content (Q-API-51940).
 var errNoContents = errors.New("view: the versions of the format name no content")
 
 // IsNoContents reports whether err is the refusal of a text for a format whose versions name no content.
@@ -1325,7 +1325,9 @@ func groupRows(rows []q.PackageViewVersionsRow) []versionGroup {
 type VersionFilter struct {
 	// Text keeps, in the list by content, the contents one of whose visible versions holds it in any case (Q-API-51940); folded
 	// (textfold.Fold), "" for every one. The plain list does not read it.
-	Text            string
+	Text string
+	// Tags keeps one part of the list by content, TagsAll the whole (Q-API-432). The plain list does not read it.
+	Tags            TagsPart
 	Prerelease      *bool
 	Repositories    []qname.Repo
 	HasRepositories bool
@@ -1342,6 +1344,17 @@ type VersionFilter struct {
 	// R-GEMS-024).
 	WithPlatforms bool
 }
+
+// TagsPart is a part of the list by content by what names its images: a name a person reads, or commit tags alone, the tags that are a hash
+// (formats/oci.md Q-OCI-356).
+type TagsPart string
+
+// The parts: TagsNamed and TagsCommit share no image and are together the whole list, each in its order.
+const (
+	TagsAll    TagsPart = ""
+	TagsNamed  TagsPart = "named"
+	TagsCommit TagsPart = "commit"
+)
 
 // VersionOrder is the sort of the version list: publishedAt or version.
 type VersionOrder struct {
