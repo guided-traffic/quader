@@ -3346,7 +3346,9 @@ Priority: **MVP** · Covers: quader-only
 
 Acceptance criteria:
 
-- A request through the Bastion and its forward share one trace ID in both request logs; no log line of the e2e run contains a
+- The Bastion's record of a forwarded request names the main installation's trace ID as `main_request_id`; with the Bastion's TCP
+  address in `tracing.trusted_peers` both records have one trace ID
+  ([Q-BAS-126250](#q-bas-126250--the-chart-names-the-trace-trust-of-a-bastion-and-never-fills-it)). No log line of the e2e run contains a
   token secret (scanner pattern of R-AUTH-022 over the collected logs).
 
 ### R-BAS-043 · Startup, readiness and drains
@@ -21496,6 +21498,23 @@ Autoscaling cannot exceed that number; a scale by hand can, and the replicas do 
 
 **Choice:** (a), after 10 minutes, so no rollout shows it, and only where every running replica counts alone: of some that do the line of the
 mixed state speaks already. **Applied in the spec:** R-BAS-025, R-BAS-137; [api-and-ui.md](api-and-ui.md) R-UI-240.
+
+### Q-BAS-126250 · The chart names the trace trust of a Bastion and never fills it
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-TRACEPEERS-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: R-BAS-042, R-OPS-018. One trace ID in both logs needs the Bastion's TCP address in `tracing.trusted_peers` of the main
+installation. The chart knows the addresses of a declared Bastion (`bastions.declared[].egress`), which look like that list.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The chart names the setting in a comment, and the manual says when it helps (chosen) | The operator, who knows what stands between the two, decides; `main_request_id` joins the records without it | One value to set by hand for one ID in both |
+| (b) The chart copies `egress` into the list | Nothing to set | `egress` is compared with the address behind the main installation's proxies, the list with the TCP peer: behind an ingress the copy has no effect, and in a network shared with it a client would choose the trace ID of the main installation's log and audit records |
+| (c) The main installation continues the trace of a request whose Bastion token it recognized | No address at all | The recognition is a later stage of the chain than the trace |
+
+**Choice:** (a). **Applied in the spec:** R-BAS-042; [values.yaml](../../deploy/helm/quader/values.yaml); unit
+`TestR_BAS_042_TheChartPassesTheTracePeersAndNamesNone` (chart), `TestTraceContext`.
 
 ## What this does not cover
 

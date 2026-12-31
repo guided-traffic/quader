@@ -11773,3 +11773,13 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Kit check 19, every format | two calls of `WriteError`; one defect of `testformat` | microseconds a format; the defect as its neighbours | bytes | none measurable |
 
 No integration and no end-to-end case. A further format adds the two calls.
+
+## 702. What the trace peers' chart test adds (SRF-TRACEPEERS-1, 2026-12-31)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Chart, `test/chart` | `TestR_BAS_042_TheChartPassesTheTracePeersAndNamesNone`: three renders | 0.23 s | the chart | the chart leg, below 1 s |
+
+No unit, integration or end-to-end case. With 25 formats the same.

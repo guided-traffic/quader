@@ -516,6 +516,12 @@ config:
     shutdown_drain_delay: 5s            # default; must exceed the edge's endpoint removal time (0.2 to 1.8 s measured for HAProxy Ingress on the CI runners, R-HA-059)
   log:
     level: info
+  # Peers whose trace is continued, so that a Bastion's request and its forward share one trace ID: addresses only the Bastion's pods send
+  # from, where they connect without a proxy between them. A listed peer chooses the trace ID of this installation's log and audit records
+  # of its requests. Never the ingress controller's, an egress or NAT address other workloads share, or the whole pod CIDR (a client's own
+  # trace ID would count). Without it the Bastion's record names the main installation's trace ID as main_request_id.
+  # tracing:
+  #   trusted_peers: []                 # default; example: ["198.51.100.16/28"]
   database:                             # ha-and-helm.md
     host: ""                            # required; example: quader-db-rw.quader.svc
     port: 5432

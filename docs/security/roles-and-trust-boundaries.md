@@ -186,6 +186,9 @@ becomes a span link, so the trace ID the client receives in `X-Request-Id` and t
   the edge for trace context would let every client choose the ID that `X-Request-Id` and the logs carry (the
   rationale in the comment of [config/trace.go](../../internal/config/trace.go)). The decision is
   [spec/operations-and-observability.md](../spec/operations-and-observability.md) Q-OPS-32.
+- A Bastion is no exception: its trace is continued only when its TCP address is listed. The networks of a Bastion's registration
+  (`egress`) are not used for it, since they are compared with the resolved client address and not with the peer
+  ([Q-BAS-126250](../spec/bastion.md#q-bas-126250--the-chart-names-the-trace-trust-of-a-bastion-and-never-fills-it)).
 
 ## Operations listener
 

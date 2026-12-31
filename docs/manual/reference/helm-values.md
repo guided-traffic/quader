@@ -468,6 +468,15 @@ Chart-managed keys (secret file paths, storage.spool.dir) must not be set here. 
 | `config.ui.legal.privacy.en` | `""`; example: "This installation records the address of every request for 30 days …" |
 | `config.ui.legal.privacy.de` | `""`; example: "Diese Installation speichert die Adresse jeder Anfrage 30 Tage …" |
 
+Peers whose trace is continued, so that a Bastion's request and its forward share one trace ID: addresses only the Bastion's pods send from, where they connect without a proxy between them. A listed peer chooses the trace ID of this installation's log and audit records of its requests. Never the ingress controller's, an egress or NAT address other workloads share, or the whole pod CIDR (a client's own trace ID would count). Without it the Bastion's record names the main installation's trace ID as main\_request\_id.
+
+An example of `config.tracing`:
+
+```yaml
+tracing:
+  trusted_peers: []                 # default; example: ["198.51.100.16/28"]
+```
+
 The local administrator's security keys or passkeys: public keys, no Secret. With one or more, the local sign-in needs the password of secrets.breakGlass and an assertion of any one of them, and a key taken out of the list ends the sessions it opened. The page /ui/login/security-key of the installation writes an entry; a key signs in at the host of server.base\_url and the hosts below it only. The default is none: the password alone signs in.
 
 An example of `config.auth.break_glass`:

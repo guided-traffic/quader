@@ -1,6 +1,6 @@
 # Monitor
 
-Watch Quader through its probes, metrics, logs and the System status screen.
+Watch Quader's probes, metrics, logs and System status screen.
 
 ```mermaid
 flowchart TD
@@ -20,8 +20,7 @@ flowchart TD
 ## The ops listener
 
 Every `api`, `packages` and `worker` process serves probes and metrics on port 8081 (`server.ops_listen`), over TLS with the chart's
-defaults. It has no sign-in; the chart's NetworkPolicy admits it only from the namespace `monitoring` and from
-`networkPolicy.probeCIDRs`.
+defaults and without a sign-in. The chart's NetworkPolicy admits only the namespace `monitoring` and `networkPolicy.probeCIDRs`.
 
 | Path | Answer |
 |---|---|
@@ -38,15 +37,15 @@ defaults. It has no sign-in; the chart's NetworkPolicy admits it only from the n
 | `database`, `schema`, `invalidation` | PostgreSQL is unreachable, the schema is behind this version, or the change log cannot be read; after the first readiness an outage within `health.database_outage_grace` only shows as degraded |
 | `tls`, `outbound` | a listener certificate, or a CA file of `proxy.outbound.tls.ca_files`, has not loaded once |
 | `objectStore` | the start check has not passed on a connection without `drain: true`; later only with `health.require_object_store: true`, otherwise a failing connection is degraded (`unavailable: <id>`) |
-| `objectStoreMarker` | a restore replaced this installation: a connection's marker names another incarnation, so it writes and deletes nothing (an upload answers `503`); its start is refused too. Stop it for good; until 10 minutes after, **Resume deletions** is refused (exit `6`) |
+| `objectStoreMarker` | a restore replaced this installation: a connection's marker names another incarnation, so it writes and deletes nothing (uploads answer `503`) and cannot start again. Stop it for good; until 10 minutes after, **Resume deletions** is refused (exit `6`) |
 | `valkey` | never, but for a configuration error at start (`auth_failed`, `config_error`); otherwise degraded with a reason such as `connecting`, `no_sentinel` or `circuit_open` |
 | `draining` | a shutdown has begun |
 | `vulnScannerGrype` or `vulnScannerTrivy`, `malwareScannerClamav`, `malwareUpdaterFreshclam` | on a scanner pod: its certificate or its tool has not loaded (ClamAV: also its first signature database), or it drains. A worker reports a missing scanner as degraded |
 
 ## Metrics
 
-The families are named `quader_*`. With the Prometheus operator the chart renders a ServiceMonitor that scrapes every pod and copies
-`role` and `pool` onto every series.
+The families are named `quader_*`. With the Prometheus operator the chart renders a ServiceMonitor for every pod, with
+`role` and `pool` on every series.
 
 ```yaml
 metrics:
@@ -68,7 +67,7 @@ metrics:
 | TLS | `quader_tls_certificate_expiry_timestamp_seconds`, `quader_tls_reload_errors_total`, `quader_tls_client_certificates_refused_total{listener,reason}` |
 | Spool | `quader_spool_used_bytes`, `quader_spool_free_bytes` |
 | Audit | `quader_audit_events_dropped_total{reason}` |
-| Remote curation | `quader_remote_downloads{repo,state}`, `quader_remote_download_failures_total{repo,class}`, `quader_remote_delivery_requests_open{repo}` (open requests for an allow, set every minute) |
+| Remote curation | `quader_remote_downloads{repo,state}`, `quader_remote_download_failures_total{repo,class}`, `quader_remote_delivery_requests_open{repo}` (open requests for an allow) |
 
 Gauges read from PostgreSQL, such as `quader_jobs_queued`, come from every replica: aggregate with `max`, not `sum`.
 
@@ -84,7 +83,7 @@ Quader writes one JSON object per line to standard output (readable: `log.format
 | `upstream` | each request Quader sends |
 | `audit` | a copy of every audit event |
 
-Only `app` and `upstream` follow `log.level` and `log.levels`; `upstream` has no other switch:
+Only `app` and `upstream` follow `log.level` and `log.levels`:
 
 ```yaml
 log:
@@ -98,16 +97,20 @@ log:
 ```
 
 Tokens, passwords, cookies, URL credentials and the query parameters of `log.request.redact_query_params` are redacted. Probes and
-scrapes are logged only with `log.request.ops_listener: true`. The keys: [`log`](../reference/configuration.md#log). Temporarily:
+scrapes are logged only with `log.request.ops_listener: true`. The keys: [`log`](../reference/configuration.md#log).
 [Raise a log level for a while](troubleshooting.md#raise-a-log-level-for-a-while).
 
 ## Follow one request
 
-Every answer carries `X-Request-Id`; a problem answer repeats it as `requestId`, and the UI shows it as **Request ID**. The same value is
-the `trace_id` of the request's log records, the trace ID of its spans, and the **Trace ID** of its audit events
+Every answer carries `X-Request-Id`; a problem answer repeats it as `requestId`, the UI shows it as **Request ID**. It is the `trace_id`
+of the log records and spans of the request and of a job it started, and the **Trace ID** of its audit events
 (`GET /api/v1/audit/events?traceId=<id>`).
 
-A background job the request started, such as a remote's download, runs in that trace on any replica.
+A request through a Bastion is in both logs, without a setting: `main_request_id` of the Bastion's record is the `trace_id` at the main
+installation. For one trace ID in both, list in `tracing.trusted_peers` there the addresses only the Bastion's pods send from; it
+works only without a proxy between the two. The Bastion then chooses the trace ID of the log and audit records of its requests; it takes
+none from its clients. Never list an ingress controller, an egress gateway or NAT address other workloads share, or a network one of
+them shares with the Bastion: a client could then choose that ID.
 
 ## System status
 
@@ -116,8 +119,8 @@ A background job the request started, such as a remote's download, runs in that 
 
 ![System status: the scanner pods of each kind with their node, state, tool and the advisory database they hold](../shots/system-status.light.webp)
 
-The tabs **Status**, **Jobs** and [Backups](backup-and-restore.md#the-backups-tab) refresh every 15 seconds; **Pause automatic refresh**
-stops that, **Refresh now** reloads.
+The tabs **Status**, **Jobs** and [Backups](backup-and-restore.md#the-backups-tab) refresh every 15 seconds, until **Pause automatic
+refresh**.
 
 | Part | Shows |
 |---|---|
@@ -129,24 +132,22 @@ stops that, **Refresh now** reloads.
 | **Valkey**, **Stored-secret keys** | Mode, primary, Sentinels, disagreement between replicas; [the key ring](key-ring.md): active key ID, compatibility, **Re-encrypt now** |
 | Scheduled tasks, **Recent jobs** | Each task's schedule (UTC), next and last run, **Run now**; the last ten jobs |
 
-A replica that stops shows **draining** and then disappears; one lost without a drain stays **lost** until the task
+A stopping replica shows **draining**, then disappears; one lost without a drain stays **lost** until
 `replica-registry-prune` removes it a day later ([Runbook](runbook.md#without-an-alert)). Without Kubernetes permissions,
 the screen sees no disruption budgets or free nodes.
 
 ### Jobs
 
-The tab **Jobs** lists background jobs newest first with their state (**Queued**, **Running**, **Cancelling**, **Succeeded**,
-**Failed**, **Cancelled**); **Filters** narrows by kind and state. A holder of `settings:write`, or whoever started a job, can
-**Cancel** it; a running job stops at its next checkpoint. The **Result** of a failed job says why, with **Attempt *n* of *m*** and
-**Technical details**, the server's error text cut to 2,000 bytes. Others see only the jobs they started, from a repository screen.
+The tab **Jobs** lists background jobs newest first; **Filters** narrows by kind and state. A holder of `settings:write`, or whoever
+started a job, can **Cancel** it; a running one stops at its next checkpoint. The **Result** of a failed job says why, with **Attempt *n* of *m*** and
+**Technical details**. Others see only their own jobs, from a repository screen.
 
 ## Downloads from upstreams
 
 **Who:** holders of `content:metadata-read` (roles `admin`, `auditor`)
 **Where:** the button **Downloads** in the top bar, and `GET /api/v1/system/upstream-downloads`
 
-The panel lists what remote repositories fetch from upstreams now, and the last 100 ended within seven days (never in a
-backup). The button's number counts the running ones.
+The panel lists what remote repositories fetch now, counted on the button, and the last 100 ended within seven days.
 
 | Counts as one download | Does not count |
 |---|---|
@@ -155,14 +156,14 @@ backup). The button's number counts the running ones.
 | List | Shows |
 |---|---|
 | **Waiting for an upstream** | Repositories whose queue an upstream's rate limit holds, how many wait and until when; **Show in queue** |
-| **Running** | Package and version, progress bar, bytes against size, speed, time running and left, repository, and what caused it (**Client** and who, a queue row, **Mirror pass**, **Vulnerability database**) |
+| **Running** | Package and version, progress, repository and cause (**Client** and who, a queue row, **Mirror pass**, **Vulnerability database**) |
 | **Finished** | Size, duration, average speed, and **Failed** with its class, **Cancelled** or **Interrupted** |
 
-**Continues at** marks a cut download that goes on. Point at a figure for its meaning. **Hide all** hides finished rows on this device.
-Every replica writes its running downloads every `proxy.upstream_downloads.publish_interval`; the upstream's address, headers and the client's address are never kept.
+**Continues at** marks a cut download that goes on. **Hide all** hides finished rows on this device.
+Running downloads are written every `proxy.upstream_downloads.publish_interval`, without addresses or headers.
 
 ## Alerts
 
 With `metrics.prometheusRule.enabled: true` the chart renders one PrometheusRule with every alert of the [Runbook](runbook.md#alerts),
-scoped to the release's namespace. Leave one out by name in `metrics.prometheusRule.disabledAlerts` (an unknown name fails the install);
-append your own in `extraRules`. The values: [Helm values](../reference/helm-values.md#chart-quader).
+for the release's namespace. Leave one out in `metrics.prometheusRule.disabledAlerts` (an unknown name fails the install);
+append your own in `extraRules` ([Helm values](../reference/helm-values.md#chart-quader)).
