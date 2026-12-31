@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -28,12 +29,19 @@ const migrationsDir = "internal/meta/postgres/migrations"
 // oasdiffModule is the Go module of the breaking-change checker; its pin is OASDIFF_VERSION.
 const oasdiffModule = "github.com/oasdiff/oasdiff"
 
+// gitCommand runs git in dir without git's own variables of the caller: under a git hook GIT_DIR names the repository the tests are run
+// from, and git would work there and not in dir.
+func gitCommand(dir string, args ...string) *exec.Cmd {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GIT_") })
+	return cmd
+}
+
 // git runs git in dir and returns its standard output. A failure stops the test with git's own message.
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
-	out, err := cmd.Output()
+	out, err := gitCommand(dir, args...).Output()
 	if err != nil {
 		msg := err.Error()
 		var exit *exec.ExitError

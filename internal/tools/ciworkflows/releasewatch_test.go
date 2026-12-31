@@ -166,7 +166,7 @@ func TestTheWatchFollowsTheReleaseAPushMade(t *testing.T) {
 // from the tag, the commit and the checkout, with no call of GitHub's API (Q-ARCH-1537), and build.yml takes them from it for every
 // image. Unit, about 0.1 s of shell and git, a few hundred bytes.
 func TestAReleasesTagsAndLabelsComeFromTheCheckoutAlone(t *testing.T) {
-	head, err := exec.Command("git", "-C", repoRoot, "log", "-1", "--format=%H").Output()
+	head, err := gitCommand(repoRoot, "log", "-1", "--format=%H").Output()
 	if err != nil {
 		t.Skipf("no git checkout: %v", err)
 	}
@@ -175,7 +175,7 @@ func TestAReleasesTagsAndLabelsComeFromTheCheckoutAlone(t *testing.T) {
 		out := filepath.Join(t.TempDir(), "output")
 		cmd := exec.Command("bash", ".github/scripts/image-meta.sh", "example/app", "app", "An app, with a comma")
 		cmd.Dir = repoRoot
-		cmd.Env = append(os.Environ(), "GITHUB_REF_NAME="+ref, "GITHUB_SHA="+sha, "GITHUB_OUTPUT="+out)
+		cmd.Env = append(withoutGitVariables(), "GITHUB_REF_NAME="+ref, "GITHUB_SHA="+sha, "GITHUB_OUTPUT="+out)
 		if err := cmd.Run(); err != nil {
 			return "", err
 		}

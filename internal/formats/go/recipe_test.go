@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"golang.org/x/mod/module"
@@ -26,7 +27,16 @@ func TestR_GO_006_TheRecipeOfAModuleInAFolderAddsTheRepositorysLicense(t *testin
 	}
 	const mod, v, tag = "git.example.com/acme/repo/lib", "v1.4.0", "lib/v1.4.0"
 	dir := t.TempDir()
-	// The tests' git reads no configuration of the machine (signing, hooks, templates); zip.CreateFromVCS runs git with this environment.
+	// zip.CreateFromVCS runs git with this environment. It holds none of git's own variables: under a git hook GIT_DIR names the repository
+	// the tests are run from, and git would write there. And the tests' git reads no configuration of the machine (signing, hooks, templates).
+	for _, kv := range os.Environ() {
+		if name, _, _ := strings.Cut(kv, "="); strings.HasPrefix(name, "GIT_") {
+			t.Setenv(name, "") // sets it back after the test
+			if err := os.Unsetenv(name); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	t.Setenv("HOME", dir)

@@ -64,9 +64,7 @@ func mainRef(t *testing.T, dir string) string {
 // commands that use them (ancestry, diff --quiet, rev-parse --quiet); any other failure stops the test.
 func gitCode(t *testing.T, dir string, args ...string) (string, int) {
 	t.Helper()
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
-	out, err := cmd.Output()
+	out, err := gitCommand(dir, args...).Output()
 	if err == nil {
 		return string(out), 0
 	}

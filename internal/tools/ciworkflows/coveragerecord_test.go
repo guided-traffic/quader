@@ -173,9 +173,8 @@ func gitIn(t *testing.T, dir string, args ...string) string {
 // gitInput runs git with input on its standard input.
 func gitInput(t *testing.T, dir, input string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t",
+	cmd := gitCommand(dir, args...)
+	cmd.Env = append(cmd.Env, "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t",
 		"GIT_COMMITTER_EMAIL=t@example.com", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
 	cmd.Stdin = strings.NewReader(input)
 	out, err := cmd.CombinedOutput()
@@ -395,9 +394,7 @@ type record struct {
 func branchRecord(t *testing.T, bare string) record {
 	t.Helper()
 	read := func(path string) string {
-		cmd := exec.Command("git", "show", "coverage:"+path)
-		cmd.Dir = bare
-		out, err := cmd.Output()
+		out, err := gitCommand(bare, "show", "coverage:"+path).Output()
 		if err != nil {
 			return ""
 		}
@@ -480,9 +477,7 @@ func TestPublishCoverageRecordFromTheNearestRun(t *testing.T) {
 	t.Run("the remote refuses a tree with a workflow, as GitHub did", func(t *testing.T) {
 		// What the script pushed on 2026-11-23: a new commit with the tree of the record's commit, workflows and all.
 		full := gitIn(t, h.dir, "commit-tree", h.sha["c3"]+"^{tree}", "-p", h.sha["c3"], "-m", "chore(coverage): the whole tree")
-		cmd := exec.Command("git", "push", "origin", full+":refs/heads/coverage")
-		cmd.Dir = h.dir
-		out, err := cmd.CombinedOutput()
+		out, err := gitCommand(h.dir, "push", "origin", full+":refs/heads/coverage").CombinedOutput()
 		if err == nil || !strings.Contains(string(out), "refusing to allow a GitHub App to create or update workflow `.github/workflows/release.yml`") {
 			t.Fatalf("the push of a commit with a workflow file was not refused in GitHub's words (%v):\n%s", err, out)
 		}

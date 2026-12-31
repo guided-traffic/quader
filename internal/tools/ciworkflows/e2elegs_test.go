@@ -36,6 +36,20 @@ func gitEnv(home string) []string {
 	}
 }
 
+// gitCommand runs git in dir without git's own variables of the caller: under a git hook or `git rebase --exec` GIT_DIR names the
+// repository the tests are run from, and git would work there and not in dir.
+func gitCommand(dir string, args ...string) *exec.Cmd {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	cmd.Env = withoutGitVariables()
+	return cmd
+}
+
+// withoutGitVariables is this process's environment without the variables git reads.
+func withoutGitVariables() []string {
+	return slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GIT_") })
+}
+
 type legsRepo struct {
 	dir, home, base string
 	files           map[string]string // the base commit's files, path to content
@@ -658,9 +672,7 @@ func TestE2ELegsEveryPatternMatchesAFile(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not on PATH")
 	}
-	ls := exec.Command("git", "ls-files")
-	ls.Dir = repoRoot
-	raw, err := ls.Output()
+	raw, err := gitCommand(repoRoot, "ls-files").Output()
 	if err != nil {
 		t.Skipf("the tree is not a git checkout: %v", err)
 	}
@@ -787,9 +799,7 @@ func TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not on PATH")
 	}
-	ls := exec.Command("git", "ls-files", "internal/formats", "internal/formatdata", "test", "deploy/dev", "web/e2e/formats")
-	ls.Dir = repoRoot
-	raw, err := ls.Output()
+	raw, err := gitCommand(repoRoot, "ls-files", "internal/formats", "internal/formatdata", "test", "deploy/dev", "web/e2e/formats").Output()
 	if err != nil {
 		t.Skipf("the tree is not a git checkout: %v", err)
 	}

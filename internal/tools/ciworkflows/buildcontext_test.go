@@ -2,7 +2,6 @@ package ciworkflows
 
 import (
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -101,9 +100,7 @@ func leftOut(t *testing.T, patterns, files []string, n contextNeeds) []string {
 // committedFiles are the files of the checkout's index, as the build context of a clean checkout holds them.
 func committedFiles(t *testing.T) []string {
 	t.Helper()
-	cmd := exec.Command("git", "ls-files", "-z")
-	cmd.Dir = repoRoot
-	out, err := cmd.Output()
+	out, err := gitCommand(repoRoot, "ls-files", "-z").Output()
 	if err != nil {
 		t.Fatalf("git ls-files: %v", err)
 	}
