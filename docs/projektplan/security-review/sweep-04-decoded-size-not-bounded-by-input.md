@@ -121,8 +121,8 @@ computed from type sizes, not measured.
   Cargo remote's memory" (package SRF-DECODE-2; R-GEMS-015, R-GEMS-016, Q-ARCH-1588, Q-ARCH-1589). An info file has at most
   100,000 lines, counted before the first is read; the lines are read one at a time, and what is kept of them is charged to the
   replica's memory. Measured by the builder on a crafted file of 1 MiB: 18.9 MB allocated before, 1.06 MB after. The longest
-  list found, `sorbet-static`'s, has 13,704 lines. What a fill hands on after it read the document is still uncharged; the
-  plan's follow-up SRF-FILLCHARGE-1 takes it for every format.
+  list found, `sorbet-static`'s, has 13,704 lines. What a fill hands on after it read the document is charged too since
+  SRF-FILLCHARGE-1, for every format (Q-ARCH-192340, chain 84).
 - **Module:** Sweep: What a foreign document decodes to is not bounded by, or charged for, more than its byte size
 - **Location:** `internal/formats/rubygems/remote.go:267` (the charge `2*size` in `PrepareFill`), `:293`
   (`infoLines`, `strings.Split(string(rest), "\n")` at line 301), `:379` (`BeforeArtifact`, no charge);

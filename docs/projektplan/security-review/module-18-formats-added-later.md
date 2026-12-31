@@ -56,8 +56,8 @@ asymmetric use).
   closed. Measured by the builder on CRAN's files of 2026-12-23: `archive.rds` with 185,695 files holds 25.5 MB at its peak
   instead of 160.3 MB and is charged 30.3 MB, `PACKAGES.gz` 26.7 MB instead of 34.8 MB, charged 43.0 MB; before the fix a stream
   of 141 bytes made the reader hold 168 MB against 3,384 bytes charged. A process without client endpoints has the
-  guard too since SRF-MEM-2 (Q-ARCH-179560, chain 82). What stays: the raw document of up to
-  64 MiB that the catalogue or a mirror holds is not charged (H-1730; SRF-FILLCHARGE-1).
+  guard too since SRF-MEM-2 (Q-ARCH-179560, chain 82). The raw document of up to
+  64 MiB that the catalogue or a mirror holds is charged too since SRF-JOBREADCHARGE-1 (Q-ARCH-192350, chain 84).
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/cran/upstream.go:326` (`readArchiveCost`), `internal/formats/cran/upstream.go:493`
   (`upstreamArchiveOf`), `internal/formats/cran/remote.go:196` and `:199` (`remoteAdapter.PrepareFill`),

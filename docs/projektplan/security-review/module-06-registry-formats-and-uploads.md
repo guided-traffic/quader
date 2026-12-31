@@ -174,8 +174,8 @@ unbounded reads.
   memory. The Xet members leave an info in one copy of its text, so it keeps the upstream's order and its `ETag` changes once.
   Measured by the builder: an info of 1 MB of empty values allocated 55.7 MB and allocates 1.06 MB now, a page of empty objects
   of 1 MB 221 MB and 13 KB; a real info of 1.56 MB holds 57,022 values. That no client depends on the order was read, not run.
-  SRF-HFTREE-1 charges the answer of the `tree` route and collects the refs in one pass. What stays: a stored document read
-  outside a fill is not charged (H-1730; SRF-FILLCHARGE-1).
+  SRF-HFTREE-1 charges the answer of the `tree` route and collects the refs in one pass. A stored document read
+  outside a fill is charged too since SRF-FILLCHARGE-1 (Q-ARCH-192340, chain 84).
 - **Module:** Registry formats and uploads
 - **Location:** `internal/formats/huggingface/handlers.go:237` (`withoutXet`, called by `modelInfo` at `:178`),
   `internal/formats/huggingface/handlers.go:284` (the refs route, `parseRefs`),
