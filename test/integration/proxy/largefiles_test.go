@@ -256,10 +256,11 @@ func TestR_REPO_078_ARangeOfAFileAWorkerDownloadsWaitsForTheDownload(t *testing.
 }
 
 // R-REPO-026 across two replicas (Q-REPO-85320): replica a fetches two files for its clients, a spooled one of 256 KiB and one of a part
-// and 1 KiB that it stages, and the upstream holds the end of each. a says on both flight locks that it goes on. On replica b, while a's
-// fetches are held, a request for a part of the first file is answered from b's own fetch once proxy.fetch_wait_timeout_seconds (1 s here)
-// has ended, and one for the whole second file from b's own fetch beside a's, without a look at the stage a fills: that would last until a
-// renews its claim or gives it back. Both fills of the staged file end, with one item and nothing staged.
+// and 1 KiB that it stages, and the upstream holds the end of each. a says on both flight locks that it goes on, and the case holds them in
+// its place from then on. On replica b, while a's fetches are held, a request for a part of the first file is answered from b's own fetch
+// once proxy.fetch_wait_timeout_seconds (1 s here) has ended, and one for the whole second file from b's own fetch beside a's, without a
+// look at the stage a fills: that would last until a renews its claim or gives it back. Both fills of the staged file end, with one item
+// and nothing staged.
 func TestR_REPO_026_AnotherReplicaFollowsAFetchThatGoesOn(t *testing.T) {
 	const (
 		ranged, whole = "pkg/goeson/-/goeson-1.tgz", "pkg/goeson/-/goeson-2.tgz"
@@ -292,12 +293,8 @@ func TestR_REPO_026_AnotherReplicaFollowsAFetchThatGoesOn(t *testing.T) {
 	}
 	rem := e.remote("goeson", up, fiftyGB)
 	bound := func(p *config.Proxy) { p.FetchWaitTimeoutSeconds = 1 }
-	flights := &watchedFlights{}
-	a := e.newReplica("a", replicaOpts{stager: true, storage: staging, proxy: bound})
-	b := e.newReplica("b", replicaOpts{stager: true, storage: staging, proxy: bound, flights: func(l kv.FlightLock) kv.FlightLock {
-		flights.FlightLock = l
-		return flights
-	}})
+	a := e.newReplica("a", replicaOpts{stager: true, storage: staging, proxy: bound, valkeyCall: patientValkey})
+	b := e.newReplica("b", replicaOpts{stager: true, storage: staging, proxy: bound, valkeyCall: patientValkey})
 	check := func(who string, s served, status int, want []byte) {
 		t.Helper()
 		if s.err != nil || s.status != status || !bytes.Equal(s.body, want) {
@@ -318,6 +315,8 @@ func TestR_REPO_026_AnotherReplicaFollowsAFetchThatGoesOn(t *testing.T) {
 			token, ok := getKey(t, admin, e.lockKey(rem, path, ""))
 			return ok && strings.Contains(token, ".watched")
 		})
+		// From here on the case holds the lock, with that mark: it stands however late a's process comes to renew it.
+		setLock(t, admin, e.lockKey(rem, path, ""), "the-case.lock.watched", time.Minute)
 	}
 	waitFor(t, "replica a's first part to be staged", slotsBound, func() bool { _, received := e.stages(); return received == stagedPart })
 
@@ -331,14 +330,9 @@ func TestR_REPO_026_AnotherReplicaFollowsAFetchThatGoesOn(t *testing.T) {
 		t.Logf("the whole file on replica b took %s", took)
 	}
 	check("the part on replica b, while replica a's fetch is held", <-part, http.StatusPartialContent, body[16:32])
-	if flights.taken.Load() > 0 || b.metric("quader_flight_lock_bypass_total", "reason", "valkey_unavailable") > 0 {
-		// A lock that was not renewed for a second, or a call given up on: b fetched with the lock, or without asking for it.
-		t.Logf("replica b took a flight %d times; %s", flights.taken.Load(), bypasses(b))
-	} else {
-		for _, reason := range []string{"holder_long", "wait_timeout"} {
-			if n := b.metric("quader_flight_lock_bypass_total", "reason", reason); n != 1 {
-				t.Errorf("replica b fetched %v times for %s, want once (%s)", n, reason, bypasses(b))
-			}
+	for _, reason := range []string{"holder_long", "wait_timeout"} {
+		if n := b.metric("quader_flight_lock_bypass_total", "reason", reason); n != 1 {
+			t.Errorf("replica b fetched %v times for %s, want once (%s)", n, reason, bypasses(b))
 		}
 	}
 	select {

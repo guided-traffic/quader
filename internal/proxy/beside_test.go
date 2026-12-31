@@ -156,9 +156,11 @@ func TestR_REPO_026_AHolderSaysWhenItsFetchOutlastsTheWait(t *testing.T) {
 type otherReplica struct {
 	kv.FlightLock
 	marked, background, free atomic.Bool
-	waits, reads             atomic.Int64
-	released                 chan kv.Outcome
-	bound                    chan struct{}
+	// unread: the marks of the lock cannot be read, while the wait for it goes on.
+	unread       atomic.Bool
+	waits, reads atomic.Int64
+	released     chan kv.Outcome
+	bound        chan struct{}
 	// broken, closed: the Valkey between them answers no more.
 	broken chan struct{}
 }
@@ -196,6 +198,9 @@ func (o *otherReplica) Wait(ctx context.Context, _ kv.FlightKey) (kv.Outcome, er
 
 func (o *otherReplica) Marks(context.Context, kv.FlightKey) (kv.Marks, error) {
 	o.reads.Add(1)
+	if o.unread.Load() {
+		return kv.Marks{}, kv.ErrUnavailable
+	}
 	select {
 	case <-o.broken:
 		return kv.Marks{}, kv.ErrUnavailable
@@ -473,7 +478,7 @@ var asking = []struct {
 
 // Whoever does not fetch beside a client's holder that says that it goes on fetches when the bound ends, but for a part far into the file
 // (farpart_test.go). A background fetch that lets a client wait is waited for longer (Q-REPO-734), with a look at the entry each time the
-// bound ends.
+// bound ends; how that wait ends otherwise is TestR_REPO_078_AWaitPastTheBoundEnds.
 func TestR_REPO_026_APartKeepsTheBoundBesideAHolderThatGoesOn(t *testing.T) {
 	for _, c := range asking {
 		t.Run("R-REPO-026 "+c.name+" fetches for itself when the bound ends", func(t *testing.T) {
@@ -540,13 +545,6 @@ func TestR_REPO_026_APartKeepsTheBoundBesideAHolderThatGoesOn(t *testing.T) {
 			w.servedFromTheHolder(t, results)
 		})
 	}
-	t.Run("R-REPO-078 what was stored while that lock stands is served when the bound ends", func(t *testing.T) {
-		w, results := behind(t, false)
-		w.waiting(t, 1)
-		w.storesElsewhere(t)
-		w.other.reachesBound(t)
-		w.servedFromTheHolder(t, results)
-	})
 	t.Run("R-REPO-078 a background holder that failed past the bound lets it take the lock and fetch", func(t *testing.T) {
 		w, results := behind(t, false)
 		w.other.reachesBound(t)

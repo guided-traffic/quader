@@ -18,6 +18,7 @@ import (
 	dto "github.com/prometheus/client_model/go"
 
 	"github.com/guided-traffic/quader/internal/cluster/kv"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/uploads"
@@ -274,6 +275,108 @@ func TestR_REPO_078_AClientWaitsForABackgroundFetchThatIsAlmostDone(t *testing.T
 		}
 		w.ends(t, 1, takeoverFinished, 0)
 	})
+}
+
+// A client that a background fetch of another replica lets wait waits past the bound while that fetch's lock stands (Q-REPO-734). It never
+// waits for more than that: here is how such a wait ends without the holder's release (R-REPO-026 step 4), behind the stand-in for the
+// other replica's lock of beside_test.go. The bound and every look are the case's to let go. Bodies of 80 KiB, milliseconds.
+func TestR_REPO_078_AWaitPastTheBoundEnds(t *testing.T) {
+	// behind is a replica whose requests for the file wait for the background fetch of another one.
+	behind := func(t *testing.T) *besideWorld {
+		t.Helper()
+		w := newBesideWorld(t)
+		w.other.marked.Store(true)
+		w.other.background.Store(true)
+		return w
+	}
+	// renewed is one whose client has waited past the bound once.
+	renewed := func(t *testing.T, ctx context.Context) (*besideWorld, <-chan flightResult) {
+		t.Helper()
+		w := behind(t)
+		results := w.part(ctx)
+		w.other.reachesBound(t)
+		w.waiting(t, 2)
+		return w, results
+	}
+	t.Run("R-REPO-026 with a Valkey that answers no more: it fetches without the lock", func(t *testing.T) {
+		w, results := renewed(t, context.Background())
+		close(w.other.broken)
+		isStored(t, "the answer", results)
+		w.ends(t, 1, bypassValkey)
+	})
+	t.Run("R-REPO-026 with a lock that cannot be read when the bound ends: it fetches", func(t *testing.T) {
+		w, results := renewed(t, context.Background())
+		w.other.unread.Store(true)
+		w.other.reachesBound(t)
+		isStored(t, "the answer", results)
+		w.ends(t, 1, bypassWaitTimeout)
+	})
+	t.Run("R-REPO-026 with a replica that drains, when the bound ends: it fetches once", func(t *testing.T) {
+		w, results := renewed(t, context.Background())
+		w.e.Drain(context.Background())
+		w.other.reachesBound(t)
+		isStored(t, "the answer", results)
+		w.ends(t, 1, bypassWaitTimeout)
+		if n := w.other.waits.Load(); n != 2 {
+			t.Errorf("the replica waited %d times, want no more than the 2 it had begun when it drained", n)
+		}
+	})
+	t.Run("R-REPO-026 with its last client: nothing is sent", func(t *testing.T) {
+		ctx, leave := context.WithCancel(context.Background())
+		w, results := renewed(t, ctx)
+		leave()
+		within(t, "the end of the client that left", 5*time.Second, results)
+		waitFor(t, func() bool { return w.flight() == nil })
+		w.ends(t, 0, "")
+	})
+	t.Run("R-REPO-078 with a client that pre-empts the background request which waits: the client's fetch runs", func(t *testing.T) {
+		w := behind(t)
+		ended, results := w.background(t, "file")
+		w.other.reachesBound(t)
+		w.waiting(t, 2)
+		_, answers := w.client(w.artifact("file"))
+		if sctx := within(t, "the background request's end", 5*time.Second, ended); !errors.Is(context.Cause(sctx), ErrPreempted) {
+			t.Fatalf("the background request ended with %v, want a pre-emption", context.Cause(sctx))
+		}
+		if res := within(t, "the background request's result", 5*time.Second, results); res.usable() {
+			t.Fatalf("the background request's result: %+v, want none", res)
+		}
+		w.waiting(t, 3) // the client waits for the other replica now
+		w.ends(t, 0, "")
+		w.other.released <- kv.OutcomeFailed
+		isStored(t, "the client's answer", answers)
+		w.ends(t, 1, "")
+	})
+
+	for _, c := range []struct {
+		name string
+		now  func(*testing.T, *besideWorld) // what happens while the wait goes on
+		want func(flightResult) bool
+	}{
+		{"what was stored", func(t *testing.T, w *besideWorld) { w.storesElsewhere(t) }, func(r flightResult) bool { return r.negative }},
+		{"the open circuit of the remote", func(_ *testing.T, w *besideWorld) {
+			w.e.state.Set(w.rem.id, &repoState{gone: map[string]string{}, hasOpen: true, openUntil: w.e.now().Add(time.Hour)})
+		}, func(r flightResult) bool {
+			e, ok := errs.As(r.err)
+			return ok && e.Code == errs.CodeUpstreamAssumedOffline
+		}},
+		{"the refusal this replica remembers", func(_ *testing.T, w *besideWorld) {
+			now := w.e.now()
+			w.e.refusals.Set(refusalKeyOf(w.artifact("file")), refusal{
+				err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "refused"), sentAt: now, decidedAt: now, version: w.rem.Repo.Version, holds: true,
+			})
+		}, func(r flightResult) bool { _, held := heldRefusalOf(r.err); return held }},
+	} {
+		t.Run("R-REPO-026 with "+c.name+", when the bound ends: that is the answer", func(t *testing.T) {
+			w, results := renewed(t, context.Background())
+			c.now(t, w)
+			w.other.reachesBound(t)
+			if res := within(t, "the answer", 5*time.Second, results); !c.want(res) {
+				t.Errorf("the answer: %+v", res)
+			}
+			w.ends(t, 0, "")
+		})
+	}
 }
 
 // The pace of a transfer (Q-REPO-731) on a clock of the test: over the last window, never over less than a quarter of a second, so that

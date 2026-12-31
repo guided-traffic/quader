@@ -1067,7 +1067,8 @@ line was out (`ServeRequest` hands the route a writer that tells the host), for 
   without rules and reads through one with rules; an endpoint that brings its own view is refused, and `ServeRequest` panics on a
   request whose endpoint with rules is not the host's. `ForgetRenditions` empties the rendition cache and the reading cache as a replica's are after its
   start;
-- `Readings()` keeps every reading, whatever it weighs ([readings.go](../../internal/formats/formattest/readings.go)): `Held(kind)` says how
+- `Readings()` keeps every reading, whatever it weighs, and reads one once for all who ask meanwhile, as a replica does
+  (`ReadingsInFlight` of [readings.go](../../internal/formats/formattest/readings.go) holds both to one table): `Held(kind)` says how
   many of a kind it holds and what they weigh, `Forget` drops them;
 - `HostOptions.Members` are a virtual repository's members; checks 5 and 21 give the repositories a `Merge` case's parts name;
 - `Fill` commits a file as the engine's fill does, with the origin `fill` and the fill inspection, and runs `OnCommit`; the same content at the

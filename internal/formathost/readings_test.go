@@ -2,15 +2,11 @@ package formathost
 
 import (
 	"context"
-	"errors"
-	"runtime"
-	"sync"
-	"sync/atomic"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/cache"
-	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
 // readingKey is a key of a reading of its own.
@@ -104,95 +100,23 @@ func TestR_ARCH_032_AReadingIsKeptWithinItsBudget(t *testing.T) {
 	}
 }
 
-// TestR_ARCH_033_AReadingInFlightIsReadOnce: loads of one key share one read, its error included, which is not kept; when the request that
-// reads ends first, one that waits reads in its place, whatever error the ended read gave; a read that panics fails those who wait. The
-// order is held by the waiters counted before the read goes on. Microseconds, readings of a word.
+// TestR_ARCH_033_AReadingInFlightIsReadOnce: loads of one key share one read, in a cache with a budget and in one without
+// ([formattest.ReadingsInFlight]). Microseconds, readings of a word.
 func TestR_ARCH_033_AReadingInFlightIsReadOnce(t *testing.T) {
-	type answer struct {
-		v   any
-		err error
-	}
-	// started runs a Load of k whose read answers with end once release is closed, and returns when it reads.
-	started := func(ctx context.Context, rc formats.ReadingCache, k formats.ReadingKey, release <-chan struct{}, end func() (any, error)) <-chan answer {
-		in, out := make(chan struct{}), make(chan answer, 1)
-		go func() {
-			defer func() {
-				if p := recover(); p != nil {
-					out <- answer{v: p}
+	for name, budget := range map[string]int64{"kept": 1_000, "without a budget": 0} {
+		t.Run("R-ARCH-033 "+name, func(t *testing.T) {
+			formattest.ReadingsInFlight(t, budget > 0, func(t *testing.T) (formats.ReadingCache, func(formats.ReadingKey) int) {
+				rc, _ := newReadings(t, budget)
+				f := &rc.(*readings).flights
+				return rc, func(k formats.ReadingKey) int {
+					f.mu.Lock()
+					defer f.mu.Unlock()
+					if fl := f.in[k]; fl != nil {
+						return fl.waiters
+					}
+					return 0
 				}
-			}()
-			v, err := rc.Load(ctx, k, func(context.Context) (any, int64, error) {
-				close(in)
-				<-release
-				v, err := end()
-				return v, 1, err
 			})
-			out <- answer{v, err}
-		}()
-		<-in
-		return out
-	}
-	// waiting starts n Loads of k that wait for the read in flight; own counts the reads they made.
-	waiting := func(t *testing.T, rc formats.ReadingCache, k formats.ReadingKey, n int, own *atomic.Int32) func() []answer {
-		t.Helper()
-		out := make([]answer, n)
-		var wg sync.WaitGroup
-		for i := range n {
-			wg.Go(func() {
-				out[i].v, out[i].err = rc.Load(t.Context(), k, func(context.Context) (any, int64, error) {
-					own.Add(1)
-					return "a waiter's", 1, nil
-				})
-			})
-		}
-		f := &rc.(*readings).flights
-		for {
-			f.mu.Lock()
-			w := f.in[k].waiters
-			f.mu.Unlock()
-			if w == n {
-				break
-			}
-			runtime.Gosched()
-		}
-		return func() []answer { wg.Wait(); return out }
-	}
-	refused := errs.E(errs.Unavailable, errs.CodeUnavailable, "refused")
-	for _, budget := range []int64{0, 1_000} {
-		for _, tc := range []struct {
-			name   string
-			cancel bool
-			end    func() (any, error)
-			want   any
-			err    bool
-			own    int32
-		}{
-			{name: "a reading", end: func() (any, error) { return "the first's", nil }, want: "the first's"},
-			{name: "an error", end: func() (any, error) { return nil, refused }, err: true},
-			{name: "a request that ended", cancel: true, end: func() (any, error) { return nil, errors.New("the read broke off") }, want: "a waiter's", own: 1},
-			{name: "a panic", end: func() (any, error) { panic("broken") }, err: true},
-		} {
-			rc, _ := newReadings(t, budget)
-			k, release := readingKey(tc.name), make(chan struct{})
-			ctx, cancel := context.WithCancel(t.Context())
-			first := started(ctx, rc, k, release, tc.end)
-			var own atomic.Int32
-			answers := waiting(t, rc, k, 4, &own)
-			if tc.cancel {
-				cancel()
-			}
-			close(release)
-			<-first
-			for _, a := range answers() {
-				if a.v != tc.want || (a.err != nil) != tc.err {
-					t.Errorf("budget %d, %s: one who waited got %v, %v", budget, tc.name, a.v, a.err)
-				}
-			}
-			// Without a cache each who waited may find the read before its own ended, and reads itself.
-			if n := own.Load(); n < tc.own || n > tc.own && budget > 0 {
-				t.Errorf("budget %d, %s: those who waited read %d times, want %d", budget, tc.name, n, tc.own)
-			}
-			cancel()
-		}
+		})
 	}
 }

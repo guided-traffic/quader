@@ -4089,8 +4089,8 @@ PostgreSQL advisory lock. The protocol:
      mark of a client's fetch that moves unpaced: a request for an artifact, of the latter only a part that begins at or after
      `storage.uploads.part_size`, waits for it while the key stands with that value. Such a wait ends with the holder's release, with the key, with
      another holder's lock, with what the checks answer at the bound's next end (a stored entry, a negative entry, a remembered refusal,
-     an open circuit), with a Valkey that cannot be asked (the request then fetches), with the replica's drain and with the flight's last
-     client. A document keeps the bound.
+     an open circuit), when the bound ends on a replica that drains or that cannot ask Valkey (the request then fetches), and with the
+     flight's last client. A document keeps the bound.
 5. **Commit and release.** The blob is committed through [storage.md](storage.md); the entry upsert
    runs in one short transaction, the cache-fill transaction, which also writes the populate audit
    event (below). The upsert keeps an entry with a later `fetched_at` unless the format's `OnFill`

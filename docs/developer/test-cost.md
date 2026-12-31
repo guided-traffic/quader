@@ -12421,3 +12421,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/blob` | `TestR_STOR_004_ThePartOfAStagedFillIsHeldOnItsCallersShare` | milliseconds | one body of 2 KiB | none measurable |
 
 No integration and no end-to-end case. With 25 formats nothing grows: the engine is tested once.
+
+## 759. What the ends of a wait for another replica and of a shared reading add (SRF-WAITONTESTS-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_REPO_078_AWaitPastTheBoundEnds`, eight cases, one of them moved from `beside_test.go` | 0.2 s with the race detector | 80 KiB a body, five fetches | none measurable |
+| Unit, `internal/formathost`, `internal/formats/formattest` | the table `ReadingsInFlight`, five cases, run over the replica's cache with and without a budget and over the kit's | under 0.05 s together | readings of a word | none measurable |
+| Integration, `proxy` | `TestR_REPO_026_AnotherReplicaFollowsAFetchThatGoesOn` holds the lock itself and asserts its two counts in every run | 12.6 s for the whole case | as before, and two writes to Valkey | none measurable |
+
+With 25 formats nothing grows: a format's tests use the kit's cache and do not run the table.

@@ -96,8 +96,11 @@ const (
 	waitsForClient
 )
 
-// waitsOn says who answers for the wait of fl when its bound ends, by one read of the lock.
+// waitsOn says who answers for the wait of fl when its bound ends, by one read of the lock. On a replica that drains nobody does.
 func (e *Engine) waitsOn(ctx context.Context, f kv.FlightKey, fl *flight) waitsFor {
+	if e.draining.Load() {
+		return waitsForNobody
+	}
 	m, err := e.o.Flights.Marks(ctx, f)
 	switch {
 	case err != nil:

@@ -70,7 +70,13 @@ func getKey(t *testing.T, c valkey.Client, key string) (string, bool) {
 // expiry.
 func setForeign(t *testing.T, c valkey.Client, key string, ttl time.Duration) {
 	t.Helper()
-	cmd := c.B().Set().Key(key).Value("foreign-holder")
+	setLock(t, c, key, "foreign-holder", ttl)
+}
+
+// setLock is setForeign with the lock's token, whose end carries what its holder says of itself.
+func setLock(t *testing.T, c valkey.Client, key, token string, ttl time.Duration) {
+	t.Helper()
+	cmd := c.B().Set().Key(key).Value(token)
 	var err error
 	if ttl > 0 {
 		err = c.Do(context.Background(), cmd.Px(ttl).Build()).Error()
