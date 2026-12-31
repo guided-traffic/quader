@@ -80,17 +80,19 @@ func TestR_REPO_014_BatchRules(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-048 a batch with a refused entry asks no remote member", func(t *testing.T) {
-		f, ask := batchFailure{member: "updates", total: 3, verb: "changed"}, &shadowAsk{}
-		if got := f.add(0, ask); !errors.Is(got, ask) {
-			t.Fatalf("no entry refused: %v, want the question itself", got)
-		}
-		if err := f.add(1, errs.E(errs.Conflict, errs.CodeAlreadyExists, "the key is taken")); err != nil {
-			t.Fatal(err)
-		}
-		e, _ := errs.As(f.add(2, ask))
-		if e == nil || e.Code != errs.CodeAlreadyExists || len(e.Fields) != 1 || e.Fields[0].Pointer != "/updates/1" {
-			t.Fatalf("an entry refused before: %v, want its refusal", e)
+	t.Run("R-REPO-048 a batch with a refused entry asks no remote member and does not run again", func(t *testing.T) {
+		for _, ask := range []error{&shadowAsk{}, shadowSerial{}} {
+			f := batchFailure{member: "updates", total: 3, verb: "changed"}
+			if got := f.add(0, ask); !errors.Is(got, ask) {
+				t.Fatalf("no entry refused: %v, want %v itself", got, ask)
+			}
+			if err := f.add(1, errs.E(errs.Conflict, errs.CodeAlreadyExists, "the key is taken")); err != nil {
+				t.Fatal(err)
+			}
+			e, _ := errs.As(f.add(2, ask))
+			if e == nil || e.Code != errs.CodeAlreadyExists || len(e.Fields) != 1 || e.Fields[0].Pointer != "/updates/1" {
+				t.Fatalf("an entry refused before %v: %v, want its refusal", ask, e)
+			}
 		}
 	})
 }

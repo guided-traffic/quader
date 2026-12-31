@@ -510,7 +510,7 @@ func (s *Service) upstreamFacts(ctx context.Context, tx meta.Tx, key string) (*U
 func (s *Service) SetUpstreamState(ctx context.Context, c Caller, key string, on bool) (UpstreamItem, error) {
 	var out UpstreamItem
 	err := s.WithShadowing(ctx, c, func(c Caller) error {
-		return s.inUpstreamRow(ctx, key, func(tx meta.Tx) error {
+		return s.inUpstreamRow(ctx, c, key, func(tx meta.Tx) error {
 			write := func() error {
 				var err error
 				out, err = s.setUpstreamStateTx(ctx, tx, c, key, on, "")
@@ -528,7 +528,8 @@ func (s *Service) SetUpstreamState(ctx context.Context, c Caller, key string, on
 // shadowSwitchOn runs write, which switches on the well-known repositories of keys, with the shadowing check of a configuration
 // change around it (R-REPO-048, Q-REPO-502): the repositories come to serve beside the local members of the virtual repositories
 // that list them, so the switch asks as adding a remote member does. One check covers every repository of the write, so a switch
-// of all asks once over every name. Nothing is read when no virtual repository lists one of them.
+// of all asks once over every name. Nothing is read when no virtual repository lists one of them; the
+// routing is read under the lock of virtual membership (heldSerial).
 func (s *Service) shadowSwitchOn(ctx context.Context, tx meta.Tx, c Caller, keys []string, write func() error) error {
 	qs, err := queries(tx)
 	if err != nil {
@@ -553,6 +554,9 @@ func (s *Service) shadowSwitchOn(ctx context.Context, tx meta.Tx, c Caller, keys
 	}
 	if len(ids) == 0 || c.product.on {
 		return write()
+	}
+	if err := heldSerial(tx); err != nil {
+		return err
 	}
 	before, err := s.shadowSnapshot(ctx, qs)
 	if err != nil {
@@ -598,6 +602,9 @@ func (s *Service) setUpstreamStateTx(ctx context.Context, tx meta.Tx, c Caller, 
 // events carry; a system repository is never touched. The shadowing check covers every repository it switches on at once
 // (shadowSwitchOn): the caller runs it under WithShadowing.
 func (s *Service) SwitchOnAllUpstreamTx(ctx context.Context, tx meta.Tx, c Caller) ([]UpstreamItem, string, error) {
+	if err := lockSerial(ctx, tx, c); err != nil {
+		return nil, "", err
+	}
 	keys, err := s.holdUpstreamPresets(ctx, tx, func(f *UpstreamFacts) bool {
 		return f.State != wellknown.StateActive && f.State != wellknown.StateRetired
 	})
@@ -645,9 +652,13 @@ func lockUpstreamRows(ctx context.Context, tx meta.Tx, keys []string) error {
 }
 
 // inUpstreamRow runs fn in a transaction that holds the repository of the project upstream that key names: what fn reads of it stands
-// to the commit. A key without a repository locks nothing, and fn answers it.
-func (s *Service) inUpstreamRow(ctx context.Context, key string, fn func(tx meta.Tx) error) error {
+// to the commit. A key without a repository locks nothing, and fn answers it. The lock of virtual membership comes first where a run of c
+// before learned that it needs it (lockSerial).
+func (s *Service) inUpstreamRow(ctx context.Context, c Caller, key string, fn func(tx meta.Tx) error) error {
 	return s.run.InTx(ctx, func(tx meta.Tx) error {
+		if err := lockSerial(ctx, tx, c); err != nil {
+			return err
+		}
 		if err := lockUpstreamRows(ctx, tx, []string{key}); err != nil {
 			return err
 		}
@@ -702,7 +713,7 @@ func (s *Service) upstreamPresets(ctx context.Context, tx meta.Tx, keep func(*Up
 // c.RaiseGate.
 func (s *Service) SetUpstreamVisibility(ctx context.Context, c Caller, key, level string) (UpstreamItem, error) {
 	var out UpstreamItem
-	err := s.inUpstreamRow(ctx, key, func(tx meta.Tx) error {
+	err := s.inUpstreamRow(ctx, c, key, func(tx meta.Tx) error {
 		var err error
 		out, err = s.setUpstreamVisibilityTx(ctx, tx, c, key, level)
 		return err
@@ -770,7 +781,7 @@ const WarningPublicNotAllowedLowered = "public_not_allowed_lowered"
 // with clients among its changes and the reason clients_on or clients_off, and notifies repo_config.
 func (s *Service) SetUpstreamClients(ctx context.Context, c Caller, key string, enabled bool, level string) (UpstreamItem, error) {
 	var out UpstreamItem
-	err := s.inUpstreamRow(ctx, key, func(tx meta.Tx) error {
+	err := s.inUpstreamRow(ctx, c, key, func(tx meta.Tx) error {
 		f, err := s.upstreamFacts(ctx, tx, key)
 		if err != nil {
 			return err
@@ -851,7 +862,7 @@ type UpstreamAccountInput struct {
 func (s *Service) SetUpstreamAddress(ctx context.Context, c Caller, key string, pre Precondition, in UpstreamAddressInput) (UpstreamItem, error) {
 	var out UpstreamItem
 	err := s.WithShadowing(ctx, c, func(c Caller) error {
-		return s.inUpstreamRow(ctx, key, func(tx meta.Tx) error {
+		return s.inUpstreamRow(ctx, c, key, func(tx meta.Tx) error {
 			decl, ok := wellknown.Lookup(wellknown.Declared(s.cat), key)
 			if !ok {
 				cur, err := s.upstreamItemTx(ctx, tx, key, nil)
@@ -900,7 +911,7 @@ func (s *Service) SetUpstreamAddress(ctx context.Context, c Caller, key string, 
 func (s *Service) ResetUpstreamAddress(ctx context.Context, c Caller, key string, pre Precondition, removeAccount bool) (UpstreamItem, error) {
 	var out UpstreamItem
 	err := s.WithShadowing(ctx, c, func(c Caller) error {
-		return s.inUpstreamRow(ctx, key, func(tx meta.Tx) error {
+		return s.inUpstreamRow(ctx, c, key, func(tx meta.Tx) error {
 			decl, ok := wellknown.Lookup(wellknown.Declared(s.cat), key)
 			if !ok {
 				if _, err := s.upstreamFacts(ctx, tx, key); err != nil {
@@ -1004,7 +1015,7 @@ func keepsStored(raw json.RawMessage) bool {
 // declares is refused with 409 managed_by_config.
 func (s *Service) SetUpstreamAccount(ctx context.Context, c Caller, key string, pre Precondition, in UpstreamAccountInput) (UpstreamItem, error) {
 	var out UpstreamItem
-	err := s.inUpstreamRow(ctx, key, func(tx meta.Tx) error {
+	err := s.inUpstreamRow(ctx, c, key, func(tx meta.Tx) error {
 		if err := s.refuseDeclared(ctx, tx, key); err != nil {
 			return err
 		}
@@ -1027,7 +1038,7 @@ func (s *Service) SetUpstreamAccount(ctx context.Context, c Caller, key string, 
 // RemoveUpstreamAccount removes the stored account; an account the configuration declares is refused with 409 managed_by_config.
 func (s *Service) RemoveUpstreamAccount(ctx context.Context, c Caller, key string, pre Precondition) (UpstreamItem, error) {
 	var out UpstreamItem
-	err := s.inUpstreamRow(ctx, key, func(tx meta.Tx) error {
+	err := s.inUpstreamRow(ctx, c, key, func(tx meta.Tx) error {
 		if err := s.refuseDeclared(ctx, tx, key); err != nil {
 			return err
 		}

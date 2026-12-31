@@ -149,7 +149,7 @@ func (s *Service) BatchUpdateTx(ctx context.Context, tx meta.Tx, c Caller, proje
 			entries = append(entries, batchEntry{key: u.Key, apply: u.Apply})
 		}
 	}
-	held, err := s.lockEntries(ctx, tx, project, entries)
+	held, err := s.lockEntries(ctx, tx, c, project, entries)
 	if err != nil {
 		return nil, err
 	}
@@ -255,7 +255,7 @@ func (s *Service) BatchDeleteTx(ctx context.Context, tx meta.Tx, c Caller, proje
 			entries[i].key = k
 		}
 	}
-	held, err := s.lockEntries(ctx, tx, project, entries)
+	held, err := s.lockEntries(ctx, tx, c, project, entries)
 	if err != nil {
 		return nil, err
 	}
@@ -347,14 +347,16 @@ func (f *batchFailure) base(i int) string {
 
 // add records err as the refusal of entry i. It returns err itself when err is no refusal of an entry ([entryRefusal]), and the
 // refusal at once when it is shadowing_unconfirmed: its confirmation is the caller's way on, and a merged answer would drop it. The
-// question of a shadowing check, asked after an entry was refused, ends the batch with the refusals so far: it cannot succeed, so no
-// remote member is asked for it (R-REPO-048), and the entries behind the asking one are not evaluated.
+// question of a shadowing check, asked after an entry was refused, ends the batch with the refusals so far, and so does a check that needs
+// the batch to run again under the lock of virtual membership (shadowSerial): it cannot succeed, so no remote member is asked for it
+// (R-REPO-048), and the entries behind the asking one are not evaluated.
 func (f *batchFailure) add(i int, err error) error {
 	if err == nil {
 		return nil
 	}
 	var ask *shadowAsk
-	if errors.As(err, &ask) && len(f.byIdx) > 0 {
+	var serial shadowSerial
+	if len(f.byIdx) > 0 && (errors.As(err, &ask) || errors.As(err, &serial)) {
 		return f.err()
 	}
 	e, ok := entryRefusal(err)

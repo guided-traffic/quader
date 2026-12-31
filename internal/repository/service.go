@@ -291,6 +291,8 @@ type Caller struct {
 	shadow map[ShadowKey]ShadowAnswer
 	// shadowLast is set on the last run of the write: it asks nothing more, and an open question is unchecked.
 	shadowLast bool
+	// serial is set on the runs of a write whose shadowing check compares the routing: it takes the lock of virtual membership first.
+	serial bool
 
 	// product is set by this package for a write of the product itself in the project upstream: the reconcile and the
 	// operations of R-REPO-073 (upstream_ops.go). The refusals of R-REPO-069 hold for every other write.
@@ -649,7 +651,7 @@ func (s *Service) updateHeldTx(ctx context.Context, tx meta.Tx, held *heldLocks,
 	if err != nil {
 		return Stored{}, err
 	}
-	row, projectLevel, err := s.lockForWrite(ctx, tx, qs, held, name, pre)
+	row, projectLevel, err := s.lockForWrite(ctx, tx, qs, held, c, name, pre)
 	if err != nil {
 		return Stored{}, err
 	}
@@ -697,7 +699,7 @@ func (s *Service) updateHeldTx(ctx context.Context, tx meta.Tx, held *heldLocks,
 		return s.stored(ctx, qs, row, name.Project, v.warnings) // nothing to write: same version, no event
 	}
 	// The shadowing check compares the routing before the write with the routing after it (R-REPO-048, Q-REPO-502).
-	shadowBase, err := s.shadowBaseline(ctx, qs, c, before.Class, changes, row.ID, !nd.Disabled && anotherAddress(&cur, &nd))
+	shadowBase, err := s.shadowBaseline(ctx, tx, qs, c, before.Class, changes, row.ID, !nd.Disabled && anotherAddress(&cur, &nd))
 	if err != nil {
 		return Stored{}, err
 	}

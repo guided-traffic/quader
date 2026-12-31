@@ -594,7 +594,10 @@ func (s *Service) putClaimsTx(ctx context.Context, tx meta.Tx, c Caller, name qn
 	if err != nil {
 		return ClaimSet{}, err
 	}
-	// The lock of the automatic claims first of the locks, exclusively, in the order the pre-commit step of a first publish takes it (shared,
+	if err := lockSerial(ctx, tx, c); err != nil {
+		return ClaimSet{}, err
+	}
+	// The lock of the automatic claims then, exclusively, in the order the pre-commit step of a first publish takes it (shared,
 	// or exclusively for an auto claim into a virtual member) before the repository row: a manual write and the step of a first
 	// publish then decide one after the other, so neither decides on the other's uncommitted claim (F-108, Q-REPO-285,
 	// Q-REPO-624). The row is taken FOR NO KEY UPDATE: a publish into the repository holds it FOR KEY SHARE until its commit and
@@ -662,7 +665,7 @@ func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 	warnings = append(warnings, owned...)
 	version := row.ClaimsVersion
 	if len(added) > 0 || len(removed) > 0 || res.changes() {
-		base, sc, err := s.claimsBaseline(ctx, qs, row, existing, added, removed)
+		base, sc, err := s.claimsBaseline(ctx, tx, qs, row, existing, added, removed)
 		if err != nil {
 			return ClaimSet{}, err
 		}
@@ -684,8 +687,9 @@ func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 // claimsBaseline is the routing before a write of claims that removes a claim or narrows one from global to members: the names it
 // kept to the repository can fall to another member of a virtual repository (R-REPO-048 "Configuration changes", Q-REPO-502). The
 // scope is the virtual repositories that list the repository and, where a lost claim was global, every virtual repository of the
-// format; of their names, those a lost pattern covers. Nil when nothing is lost or no virtual repository can move.
-func (s *Service) claimsBaseline(ctx context.Context, qs *q.Queries, row q.Repository, existing []q.ListRepositoryClaimsRow,
+// format; of their names, those a lost pattern covers. Nil when nothing is lost or no virtual repository can move. It is read under the
+// lock of virtual membership (heldSerial).
+func (s *Service) claimsBaseline(ctx context.Context, tx meta.Tx, qs *q.Queries, row q.Repository, existing []q.ListRepositoryClaimsRow,
 	added []claimChange, removed []string,
 ) (*shadowBase, shadowScope, error) {
 	scopeOf := make(map[string]string, len(existing))
@@ -709,6 +713,9 @@ func (s *Service) claimsBaseline(ctx context.Context, qs *q.Queries, row q.Repos
 		if err != nil || !member {
 			return nil, shadowScope{}, err
 		}
+	}
+	if err := heldSerial(tx); err != nil {
+		return nil, shadowScope{}, err
 	}
 	snap, err := s.shadowSnapshot(ctx, qs)
 	if err != nil {

@@ -241,9 +241,36 @@ func graphOfRels(rels map[int64]*virtualRel, rows []q.Repository) memberGraph {
 
 // lockMembership takes the configuration lock of virtual membership, pg_advisory_xact_lock(4, 1) (R-REPO-018, R-ARCH-017), before
 // the write locks any repository row, so that two saves of virtual repositories run one after the other and the second checks
-// its cycle and depth against what the first committed (Q-REPO-583).
+// its cycle and depth against what the first committed (Q-REPO-583), and so do two changes whose shadowing check compares the routing
+// (Q-REPO-166360).
 func lockMembership(ctx context.Context, tx meta.Tx) error {
-	return cluster.LockConfigObject(ctx, tx, cluster.ConfigVirtualMembership)
+	if err := cluster.LockConfigObject(ctx, tx, cluster.ConfigVirtualMembership); err != nil {
+		return err
+	}
+	tx.SetValue(membershipKey{}, true)
+	return nil
+}
+
+// membershipKey keys, in a transaction, that it holds the lock of virtual membership. A rollback to a savepoint takes the mark back with
+// the lock.
+type membershipKey struct{}
+
+// lockSerial takes the lock of virtual membership as the first lock of a write whose run before learned that its shadowing check compares
+// the routing (shadowSerial); any other write takes none here.
+func lockSerial(ctx context.Context, tx meta.Tx, c Caller) error {
+	if !c.serial {
+		return nil
+	}
+	return lockMembership(ctx, tx)
+}
+
+// heldSerial reports, to a write whose shadowing check is about to read the routing before it, that it does not hold the lock of virtual
+// membership: shadowSerial, which ends the run. The write may hold a repository's row by now, so the lock is not taken here.
+func heldSerial(tx meta.Tx) error {
+	if tx.Value(membershipKey{}) == nil {
+		return shadowSerial{}
+	}
+	return nil
 }
 
 // lockVirtualSave takes, after the lock of virtual membership and before the row of the virtual repository id, the repository locks
@@ -324,10 +351,14 @@ func lockForCreate(ctx context.Context, tx meta.Tx, qs *q.Queries, project strin
 }
 
 // lockForWrite locks the row of the repository name for an update (lockForUpdate), after the lock of virtual membership and the
-// repository locks of lockVirtualSave when it is a virtual one (Q-REPO-583, Q-REPO-624). The class is read without a lock: it never
-// changes, and a repository deleted and created again as a virtual one between this read and the row's lock takes the locks once the
-// row is locked. held has the locks for an entry of a batch.
-func (s *Service) lockForWrite(ctx context.Context, tx meta.Tx, qs *q.Queries, held *heldLocks, name qname.Repo, pre Precondition) (q.Repository, string, error) {
+// repository locks of lockVirtualSave when it is a virtual one (Q-REPO-583, Q-REPO-624), and after the first of them when a run before
+// learned that the update moves the routing (lockSerial). The class is read without a lock: it never
+// changes. A repository created again as a virtual one between this read and the row's lock runs the write again, whose locks then come
+// before the row. held has the locks for an entry of a batch.
+func (s *Service) lockForWrite(ctx context.Context, tx meta.Tx, qs *q.Queries, held *heldLocks, c Caller, name qname.Repo, pre Precondition) (q.Repository, string, error) {
+	if err := held.lockSerial(ctx, tx, c); err != nil {
+		return q.Repository{}, "", err
+	}
 	ids, err := qs.VirtualRepositoryID(ctx, q.VirtualRepositoryIDParams{Project: name.Project, Key: name.Key})
 	if err != nil {
 		return q.Repository{}, "", err
@@ -345,8 +376,5 @@ func (s *Service) lockForWrite(ctx context.Context, tx meta.Tx, qs *q.Queries, h
 	if err != nil || virtual && row.ID == ids[0] || Class(row.Class) != Virtual {
 		return row, level, err
 	}
-	if err := held.lockMembership(ctx, tx); err != nil {
-		return q.Repository{}, "", err
-	}
-	return row, level, lockVirtualSave(ctx, tx, qs, held, row.ID, servedTogether(name))
+	return q.Repository{}, "", errReplaced()
 }

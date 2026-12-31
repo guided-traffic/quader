@@ -106,21 +106,23 @@ func TestR_REPO_014_TheLockPassOfABatch(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		entries []batchEntry
+		serial  bool
 		want    []string
 	}{
-		{"R-REPO-014 updates of a virtual repository and a member", update("virtual", "member"), saved},
-		{"R-REPO-014 the same entries in the other order take the same locks", update("member", "virtual"), saved},
-		{"R-REPO-014 updates without a virtual repository take neither its lock nor the repository locks", update("alone", "member"), []string{"project", "settings and rows [1 4]"}},
-		{"R-REPO-014 the delete of a repository that a virtual one lists takes the locks of that one's save", remove("alone", "member"), []string{"membership", "repositories [2 7 9]", "project", "settings and rows [1 4]"}},
-		{"R-REPO-014 the delete of a virtual repository reads no member", remove("virtual"), []string{"membership", "repositories [2 7 9]", "project", "settings and rows [2]"}},
-		{"R-REPO-014 a key named twice is one lock", remove("alone", "alone"), []string{"project", "settings and rows [4]"}},
-		{"R-REPO-014 the updates of a local and a remote RPM repository are in the pass", update("rpm-remote", "rpm"), []string{"project", "settings and rows [3 5]"}},
-		{"R-REPO-014 a key without a repository is left out", update("gone", "alone"), []string{"project", "settings and rows [4]"}},
-		{"R-REPO-014 a batch without a repository takes nothing", update("gone"), nil},
+		{"R-REPO-014 updates of a virtual repository and a member", update("virtual", "member"), false, saved},
+		{"R-REPO-014 the same entries in the other order take the same locks", update("member", "virtual"), false, saved},
+		{"R-REPO-014 updates without a virtual repository take neither its lock nor the repository locks", update("alone", "member"), false, []string{"project", "settings and rows [1 4]"}},
+		{"R-REPO-014 the delete of a repository that a virtual one lists takes the locks of that one's save", remove("alone", "member"), false, []string{"membership", "repositories [2 7 9]", "project", "settings and rows [1 4]"}},
+		{"R-REPO-014 the delete of a virtual repository reads no member", remove("virtual"), false, []string{"membership", "repositories [2 7 9]", "project", "settings and rows [2]"}},
+		{"R-REPO-014 a key named twice is one lock", remove("alone", "alone"), false, []string{"project", "settings and rows [4]"}},
+		{"R-REPO-014 the updates of a local and a remote RPM repository are in the pass", update("rpm-remote", "rpm"), false, []string{"project", "settings and rows [3 5]"}},
+		{"R-REPO-014 a key without a repository is left out", update("gone", "alone"), false, []string{"project", "settings and rows [4]"}},
+		{"R-REPO-014 a batch without a repository takes nothing", update("gone"), false, nil},
+		{"R-REPO-048 updates whose shadowing check compares the routing take the lock of virtual membership first", update("alone", "member"), true, []string{"membership", "repositories []", "project", "settings and rows [1 4]"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			st := project()
-			if _, err := lockBatch(ctx, st, tc.entries); err != nil || !slices.Equal(st.log, tc.want) {
+			if _, err := lockBatch(ctx, st, tc.entries, tc.serial); err != nil || !slices.Equal(st.log, tc.want) {
 				t.Errorf("the pass takes %q (%v), want %q", st.log, err, tc.want)
 			}
 		})
@@ -131,7 +133,7 @@ func TestR_REPO_014_TheLockPassOfABatch(t *testing.T) {
 		return ok && errors.Is(err, meta.ErrConcurrentChange) && e.Status() == 503 && e.Code == errs.CodeUnavailable && e.RetryAfter > 0
 	}
 	t.Run("R-REPO-014 an entry is granted what the pass took and runs the batch again for anything else", func(t *testing.T) {
-		held, err := lockBatch(ctx, project(), update("virtual", "member"))
+		held, err := lockBatch(ctx, project(), update("virtual", "member"), false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -139,7 +141,7 @@ func TestR_REPO_014_TheLockPassOfABatch(t *testing.T) {
 		if err := errors.Join(held.lockMembership(ctx, nil), held.lockRepositories(ctx, nil, []int64{9, 2}, ""), held.lockSettings(ctx, nil, 1, "")); err != nil {
 			t.Errorf("a lock the pass took: %v", err)
 		}
-		none, err := lockBatch(ctx, project(), update("alone"))
+		none, err := lockBatch(ctx, project(), update("alone"), false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -156,14 +158,14 @@ func TestR_REPO_014_TheLockPassOfABatch(t *testing.T) {
 	t.Run("R-REPO-014 a repository created again before its row was locked runs the batch again", func(t *testing.T) {
 		st := project()
 		st.replaced = true
-		if _, err := lockBatch(ctx, st, update("alone")); !concurrent(err) {
+		if _, err := lockBatch(ctx, st, update("alone"), false); !concurrent(err) {
 			t.Errorf("the pass answered %v", err)
 		}
 	})
 	t.Run("R-REPO-014 without the project nothing more is locked", func(t *testing.T) {
 		st := project()
 		st.missing = true
-		if held, err := lockBatch(ctx, st, update("alone")); err != nil || held.settings != nil || !slices.Equal(st.log, []string{"project"}) {
+		if held, err := lockBatch(ctx, st, update("alone"), false); err != nil || held.settings != nil || !slices.Equal(st.log, []string{"project"}) {
 			t.Errorf("the pass takes %q (%v)", st.log, err)
 		}
 	})

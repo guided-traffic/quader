@@ -403,15 +403,19 @@ holds the locks of its entries to its end; a batch of updates or deletes takes m
 | What waits for the batch | Where | When |
 |---|---|---|
 | A change of the project (its level, its members, its deletion, a move into or out of it); a change of a repository the batch changes or that a virtual repository it creates or changes lists, and the start of an upload or a download in such a member, its claims and its keys; a first publish into a repository the batch changes or below a virtual one | The batch's project | Every batch |
-| The create, the change and the delete of a virtual repository, and the delete of a repository a virtual one lists | **Every project**: the lock of virtual membership is one for the installation | The batch creates, changes or deletes a virtual repository, or deletes a repository a virtual one lists |
+| The create, the change and the delete of a virtual repository, the delete of a repository a virtual one lists, and a change that is checked for shadowing (a listed member's patterns, switch or address, a claim removed or narrowed, a well-known repository switched on) | **Every project**: the lock of virtual membership is one for the installation | The batch creates, changes or deletes a virtual repository, deletes a repository a virtual one lists, or makes a change that is checked for shadowing |
 | A change of a well-known repository, the start of a download queued in it | The project `upstream` | The batch creates or changes a virtual repository that lists it |
 
 Bounded by: `repositories.batch_limit` entries, and `database.request_statement_timeout` for each statement of the batch; the transaction as
 a whole has no bound. A request that waits ends at its own `database.request_statement_timeout`, or at `database.session.lock_timeout`, with
 503 `change_in_progress` or `repository_busy`, and stores nothing.
 
+A single change that is checked for shadowing holds the lock of virtual membership from its first lock to its commit, as a save of a
+virtual repository does, and so through its own waits for a settings' lock or a row. Every other such change and every save of a virtual
+repository of the installation waits meanwhile, and ends as above. A pull and a publish do not take the lock.
+
 What makes it real: a holder of `repositories:write-config` or an Owner of one project who sends large batches with a virtual repository
-back to back.
+or with changes that are checked for shadowing back to back.
 
 ### H-3556 · A batch-get looks up as many unknown keys as it names
 

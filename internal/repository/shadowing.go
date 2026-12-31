@@ -132,17 +132,40 @@ func (*shadowAsk) Error() string {
 	return "repository: the shadowing check asks the remote members first"
 }
 
+// shadowSerial is the error of a run whose shadowing check has a routing to compare and that does not hold the lock of virtual
+// membership: the transaction rolls back, and the write runs again with that lock as its first (Caller.serial, lockSerial). A write learns
+// that it compares only under its repository's row, and nobody asks for the lock with a row in hand. As shadowAsk it is no errs.Error.
+type shadowSerial struct{}
+
+func (shadowSerial) Error() string {
+	return "repository: the shadowing check compares the routing under the lock of virtual membership"
+}
+
+// runSerial runs one round of a configuration write, a second time with Caller.serial set when its shadowing check compares the routing.
+// The rounds after it keep the mark. A run that has it holds the lock: another shadowSerial is a write that does not take it, and is
+// returned.
+func (c *Caller) runSerial(write func(Caller) error) error {
+	err := write(*c)
+	var serial shadowSerial
+	if c.serial || !errors.As(err, &serial) {
+		return err
+	}
+	c.serial = true
+	return write(*c)
+}
+
 // WithShadowing runs a configuration write until it no longer asks the guard: a run whose shadowing check needs the answers of
 // the remote members returns shadowAsk, the guard is asked here, outside every transaction, and the write runs again with the
-// answers on its caller. The asking of all rounds together ends at shadowAskEnd. The management API runs a create this way inside the
-// transaction of its Idempotency-Key.
+// answers on its caller. The asking of all rounds together ends at shadowAskEnd. A write that compares the routing without the lock of
+// virtual membership runs again with it, which is no round and asks nobody (runSerial). The management API runs a create this way inside
+// the transaction of its Idempotency-Key.
 func (s *Service) WithShadowing(ctx context.Context, c Caller, write func(Caller) error) error {
 	var end time.Time
 	for round := 1; ; round++ {
 		// The last round asks nothing: what is still open counts as unchecked, so a change that keeps meeting new names (other
 		// writes beside it) is answered with them instead of being refused.
 		c.shadowLast = round == maxShadowRounds
-		err := write(c)
+		err := c.runSerial(write)
 		var ask *shadowAsk
 		if !errors.As(err, &ask) {
 			return err
@@ -316,8 +339,9 @@ const (
 // shadowBaseline reads the routing before an update of a repository of class with these changed members; nil when the update
 // cannot move a virtual repository's routing and does not put another upstream behind its local members (readdressed: the update gives a
 // remote that is on after it another address). A write of a well-known registry's address by a person is asked about as another remote's
-// is; the address a release of Quader brings has nobody to ask (Q-REPO-8380).
-func (s *Service) shadowBaseline(ctx context.Context, qs *q.Queries, c Caller, class Class, changes []string, id int64, readdressed bool) (*shadowBase, error) {
+// is; the address a release of Quader brings has nobody to ask (Q-REPO-8380). The routing is read
+// under the lock of virtual membership (heldSerial), so another change that is compared has committed or waits.
+func (s *Service) shadowBaseline(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, class Class, changes []string, id int64, readdressed bool) (*shadowBase, error) {
 	readdressed = readdressed && (!c.product.on || c.product.reason != ReasonCatalog)
 	relevant := readdressed || shadowRelevant(c, class, changes, true)
 	if relevant && class != Virtual {
@@ -329,6 +353,9 @@ func (s *Service) shadowBaseline(ctx context.Context, qs *q.Queries, c Caller, c
 	}
 	if !relevant {
 		return nil, nil
+	}
+	if err := heldSerial(tx); err != nil {
+		return nil, err
 	}
 	snap, err := s.shadowSnapshot(ctx, qs)
 	if err != nil {

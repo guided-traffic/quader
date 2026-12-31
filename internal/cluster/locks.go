@@ -71,7 +71,8 @@ const (
 // (lock_list.go); LockConfigObject accepts no other.
 const (
 	// ConfigVirtualMembership serialises virtual-membership changes: the saves of virtual repositories, whose cycle check and
-	// nesting depth read the whole graph (R-REPO-018). A first publish does not take it; it is ordered with a save by the
+	// nesting depth read the whole graph (R-REPO-018), and every configuration change whose shadowing check compares the routing
+	// (R-REPO-048, Q-REPO-166360). It comes before every row. A first publish does not take it; it is ordered with a save by the
 	// repository locks (LockRepository, Q-REPO-624).
 	ConfigVirtualMembership int32 = 1
 	// ConfigDocuments serialises the apply of configuration documents.

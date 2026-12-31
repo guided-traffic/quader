@@ -683,7 +683,10 @@ The run `remote-cache-cleanup` is not among them: it shares `(9, id)` (Q-ARCH-11
 
 - **Order.** `(9, id)` comes after `(4, 1)`, `(4, 5)` and the repository locks (5), and before any lock of the same repository's row
   stronger than `FOR KEY SHARE`. Several are taken in one call in id order. A transaction that already holds the row more strongly must
-  not ask for it: a save that holds the lock and waits for the row would close the cycle.
+  not ask for it: a save that holds the lock and waits for the row would close the cycle. A configuration change learns under its row
+  whether its shadowing check compares the routing; if it does and does not hold `(4, 1)`, it ends and runs again with that lock taken first
+  (`shadowSerial`, [Q-REPO-166360](../spec/repositories-and-proxy.md#q-repo-166360--changes-that-move-the-routing-run-one-after-the-other)),
+  so nobody asks for it with a row in hand.
 - **Debian and RPM.** A write that adds a file shares `(9, id)` in the stage `StageRepositorySettings`, before it raises a suite or a root,
   and then reads the setting it goes by: Debian the architectures its suites are held to, RPM the folder depth its body cut the root at. A
   depth that changed since the body read it runs the write again (`settleDepth` of [depth.go](../../internal/formatdata/rpm/depth.go)). A
@@ -710,7 +713,8 @@ The run `remote-cache-cleanup` is not among them: it shares `(9, id)` (Q-ARCH-11
   call behind a save, and each save waits for the other step, PostgreSQL's deadlock check decides after `deadlock_timeout`: it lets a step
   pass a save, or it ends one transaction, which the runner runs again.
 - **A batch** of updates or deletes (R-REPO-014) takes the locks of all its entries before the first one runs, in this order: the lock of
-  virtual membership, the repository locks, the project, the settings' locks, the rows in id order (`lockBatch` of
+  virtual membership (also where an entry's shadowing check compares the routing), the repository locks, the project, the settings' locks,
+  the rows in id order (`lockBatch` of
   [batch_locks.go](../../internal/repository/batch_locks.go),
   [Q-REPO-102370](../spec/repositories-and-proxy.md#q-repo-102370--a-batch-takes-the-locks-of-all-its-entries-before-the-first-one-runs)).
   - An entry that would need a lock the batch did not take (a repository deleted and created again, a virtual repository that came to

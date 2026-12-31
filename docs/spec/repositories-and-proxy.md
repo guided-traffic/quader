@@ -668,7 +668,7 @@ Priority: **MVP** · Covers: REPO-054, RMT-002, API-054
 |---|---|
 | Request | `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}` with `Content-Type: application/merge-patch+json` ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396)); or `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}` with a complete document (omitted settings revert to defaults). `If-Match: "<config_version>"` required (428 without it; `If-Match: *` for a deliberate blind write). |
 | Success | 200, new `ETag`, body: the stored document plus `warnings` |
-| Errors | 400; 401; 403; 404; 409 managed by configuration as code ([R-OPS-029](operations-and-observability.md)); 409 `shadowing_unconfirmed` without the confirmation of its names in `confirmShadowing` (R-REPO-048 "Configuration changes"); 412 `precondition_failed` with `currentEtag` ([api-and-ui.md](api-and-ui.md) R-API-009); 422 (R-REPO-008); 428 `precondition_required`; 503 `repository_busy` with `Retry-After` when the writes that decided by the settings did not commit in time ([Q-ARCH-97070](architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)), 503 `change_in_progress` when a change of the project or of another virtual repository did not ([Q-ARCH-48850](architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)) |
+| Errors | 400; 401; 403; 404; 409 managed by configuration as code ([R-OPS-029](operations-and-observability.md)); 409 `shadowing_unconfirmed` without the confirmation of its names in `confirmShadowing` (R-REPO-048 "Configuration changes"); 412 `precondition_failed` with `currentEtag` ([api-and-ui.md](api-and-ui.md) R-API-009); 422 (R-REPO-008); 428 `precondition_required`; 503 `repository_busy` with `Retry-After` when the writes that decided by the settings did not commit in time ([Q-ARCH-97070](architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)), 503 `change_in_progress` when a change of the project or another change of what virtual repositories serve did not ([Q-ARCH-48850](architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)) |
 | Permission | as create (R-REPO-009); the authorization members (`cacheFillAction`, `packageOwnership`, `ownershipDomain`, `hideExistence`) per [R-AUTHZ-012](authorization.md); a session's write that raises a level or widens needs a recent sign-in, 401 `reauthentication_required` ([Q-AUTHZ-1300](authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write)) |
 
 - Merge-patch semantics: arrays (members, patterns, headers, pin rules) are replaced as a whole;
@@ -1128,7 +1128,9 @@ flowchart LR
   of a batch-create are created before its virtual ones. A batch-delete bypasses the trash can as the single delete does (R-REPO-013).
 - **A batch of updates or deletes takes the locks of all its entries before the first one runs**
   ([Q-REPO-102370](#q-repo-102370--a-batch-takes-the-locks-of-all-its-entries-before-the-first-one-runs)), in this order: the lock of
-  virtual membership, the repository locks, the project, the settings' locks, the rows in id order. An entry that would need a lock the
+  virtual membership, the repository locks, the project, the settings' locks, the rows in id order. The first two are taken where an entry
+  is a virtual repository or the delete of one that a virtual repository lists, the first also where the shadowing check of an entry
+  compares the routing (R-REPO-048). An entry that would need a lock the
   batch did not take (a repository deleted and created again, a virtual repository that came to list it meanwhile) runs the batch again,
   up to three times (R-ARCH-019); then the answer is 503 `unavailable` with `Retry-After`, and nothing is stored. An entry takes a few
   rows when its turn comes (the members' rows of a virtual repository); where a batch and another writer then wait for each other, PostgreSQL ends one after `deadlock_timeout` and the runner runs it again.
@@ -1410,7 +1412,8 @@ with the code at the top and `errors[]` at `/virtual/members/<i>` ([Q-API-554](a
   `virtual_too_deep`. A cycle MUST be refused at save time with 422 `virtual_cycle`. Membership
   changes MUST be serialized with the transaction-scoped advisory lock `pg_advisory_xact_lock(4, 1)`
   (category `config`, object type 1 = virtual membership; [architecture.md](architecture.md)
-  R-ARCH-017), so two concurrent updates cannot form a cycle that neither transaction sees. A save that waits too long for another
+  R-ARCH-017), so two concurrent updates cannot form a cycle that neither transaction sees. A change of the routing takes the same lock
+  (R-REPO-048 "Configuration changes"). A save that waits too long for another
   one answers 503 `change_in_progress` with `Retry-After` and stores nothing
   ([Q-ARCH-48850](architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)).
 - A nested virtual repository keeps its rules for its subtree: a request reaches a member only if
@@ -2285,6 +2288,11 @@ sequenceDiagram
   virtual repository of the format, and only at the names a lost pattern covers; a delete looks at the same, for all the repository's
   claims, and at the virtual repositories its detach takes it out of. **Switch all on** asks once, over the names of every
   repository it switches on.
+- Two changes that can move the routing of a virtual repository run one after the other, whichever repositories they change: a change
+  whose check has something to compare holds the lock of virtual membership ([architecture.md](architecture.md) R-ARCH-017) from before its
+  first row to its commit, so the second compares with what the first stored. No remote member is asked under the lock. Names that come
+  up only then are asked about, or listed as unchecked in the last run
+  ([Q-REPO-166360](#q-repo-166360--changes-that-move-the-routing-run-one-after-the-other)).
 - The claims of a repository being deleted stay in routing until the deletion job removes its row (Q-REPO-106), so its `global`
   claims keep protecting their names meanwhile. The shadowing checks count them as gone: the delete's own check, the check of every
   configuration change and the exposure set of a first publish decide on what serves the names once the row is gone, so a name the
@@ -18664,7 +18672,7 @@ a category in one ascending order ([architecture.md](architecture.md) R-ARCH-017
 
 ```mermaid
 flowchart LR
-  R[ids and classes, without a lock] --> M["(4, 1), where an entry is virtual or a delete of a listed one"]
+  R[ids and classes, without a lock] --> M["(4, 1), where an entry is virtual or a delete of a listed one, or moves the routing (Q-REPO-166360)"]
   M --> G["repository locks (5): those, the ones above them, the members the updates add"]
   G --> P[project, shared] --> S["settings (9) of the entries"] --> W[rows, in id order] --> E[the entries, in request order]
 ```
@@ -18858,6 +18866,55 @@ waits in the first case and mends the connection in the second.
 Where two remote members differ, failed is said before late at a publish; a change counts each. No sentence names a remote member or an
 upstream's status, since the reader may not be allowed to read that member. Status, code and `Retry-After` of the answers do not depend on
 the reason, and neither does what a confirmation covers. **Applied in the spec:** R-REPO-048, Q-REPO-8240, Q-REPO-8360.
+
+### Q-REPO-166360 · Changes that move the routing run one after the other
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-SHADOWTWOCHANGES-1) — selected from the options below; it stands
+until the owner objects. **Built:** `shadowSerial` and `runSerial` of [shadowing.go](../../internal/repository/shadowing.go), `lockSerial` and
+`heldSerial` of [effective.go](../../internal/repository/effective.go), the lock pass of
+[batch_locks.go](../../internal/repository/batch_locks.go). Tests: `TestR_REPO_048_AChangeThatComparesTheRoutingRunsAgainUnderTheLock`,
+`TestR_REPO_014_TheLockPassOfABatch` (unit), `TestR_REPO_048_ChangesOfTheRoutingRunOneAfterTheOther`,
+`TestR_REPO_011_WritersAndSavesOfARepositoryNeverWaitInACycle` (integration).
+
+Context: the check of a configuration change compares the routing before it with the routing after it. What a virtual repository serves
+depends on several repositories: itself, its members, and those whose claims decide a name.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each change holds the repositories it writes, and no more | Nothing to build | What a virtual repository serves is decided by more than the repositories one change holds |
+| (b) A change whose check has something to compare takes the lock of virtual membership first (chosen) | The lock that exists for this; the second change compares with what the first stored | Such changes of the whole installation run one after the other |
+| (c) The repository locks of the virtual repositories concerned | Unrelated changes stay apart | A first publish shares those locks, so every such save would wait for publishes |
+
+**Choice:** (b).
+
+```mermaid
+flowchart TB
+  W[the change takes its rows] --> C{its check compares the routing?}
+  C -- no --> S[stored]
+  C -- yes --> H{"holds (4, 1)?"}
+  H -- yes --> K[compare, ask outside the transaction, confirm as before] --> S
+  H -- no --> R["roll back, run again with (4, 1) as the first lock"] --> W
+```
+
+- **Which changes:** an update of a listed member's patterns or switch, or of a listed remote member's address; a write of claims that
+  removes a claim of scope `global` or narrows it to `members`, in any repository, or removes one of scope `members` in a repository that a
+  virtual repository lists; the switch-on of a well-known repository that a virtual repository lists, and **Switch all on** with one among
+  them; the delete of a repository with such claims; a batch with one of these. A save of a virtual repository, and a delete of a virtual or
+  a listed one, hold the lock already and run once.
+- **Which take no lock of it:** a pull, a publish, a save that moves no routing (a description, a retention, a remote's settings beside its
+  address), a change of the patterns, the switch or the address of a repository that no virtual repository lists, a write of claims that
+  only adds, and a write of the product.
+- **The run that learns it needs the lock stores nothing**, asks no remote member and counts as none of the three runs of the asking.
+- **Names that come up only under the lock** were asked of no upstream: the transaction ends, and the lock with it, before they are asked
+  about, and the change runs again. In the last run they are unchecked and listed in the `409`. A confirmation covers what it was given for,
+  so they are asked to be confirmed too.
+- **What waits longer:** the save of a listed repository waits for the writes that are just being committed in it and for no open upload
+  (Q-ARCH-180850), and another change of the routing waits behind it. The wait is bounded as every wait for a lock is, and ends with 503 `change_in_progress`.
+- **A repository created again as a virtual one** while an update waits for it runs the update again, so the lock comes before the row there
+  too (`lockForWrite`).
+
+**Applied in the spec:** R-REPO-014, R-REPO-018, R-REPO-048 "Configuration changes", Q-REPO-102370; [architecture.md](architecture.md)
+R-ARCH-017 and Q-ARCH-97070.
 
 ### Q-REPO-131280 · The format that read the document for a file says that it leaves the version out
 

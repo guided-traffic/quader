@@ -3,6 +3,8 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -64,6 +66,43 @@ func TestR_REPO_048_OneBoundForTheAskingOfAConfigurationChange(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestR_REPO_048_AChangeThatComparesTheRoutingRunsAgainUnderTheLock: a run that compares the routing without the lock of virtual membership
+// is followed by one that takes it first; that is no round of the asking and asks nobody, the rounds after it keep the lock, and a write
+// that never takes it ends (Q-REPO-166360). No database, no data.
+func TestR_REPO_048_AChangeThatComparesTheRoutingRunsAgainUnderTheLock(t *testing.T) {
+	g := &guardStub{}
+	s := &Service{}
+	s.BindShadowGuard(g)
+	t.Run("the change that asks has all its rounds under the lock", func(t *testing.T) {
+		var serial []bool
+		err := s.WithShadowing(t.Context(), Caller{}, func(c Caller) error {
+			serial = append(serial, c.serial)
+			switch {
+			case !c.serial:
+				return fmt.Errorf("the transaction: %w", shadowSerial{})
+			case c.shadowLast:
+				return nil
+			}
+			return &shadowAsk{cands: []ShadowCandidate{{Name: "acme-app"}}}
+		})
+		want := append([]bool{false}, slices.Repeat([]bool{true}, maxShadowRounds)...)
+		if err != nil || !slices.Equal(serial, want) || len(g.ends) != maxShadowRounds-1 {
+			t.Errorf("%v, runs under the lock %v, want %v; the remote members were asked %d times", err, serial, want, len(g.ends))
+		}
+	})
+	t.Run("a write that does not take the lock ends", func(t *testing.T) {
+		g.ends = nil
+		runs := 0
+		err := s.WithShadowing(t.Context(), Caller{}, func(Caller) error { runs++; return shadowSerial{} })
+		if !errors.Is(err, shadowSerial{}) || runs != 2 || len(g.ends) != 0 {
+			t.Errorf("%v after %d runs, %d questions: want the error after the second run", err, runs, len(g.ends))
+		}
+		if _, ok := errs.As(err); ok {
+			t.Error("the error is an answer, which an Idempotency-Key would store")
+		}
+	})
 }
 
 // TestR_REPO_048_TheRefusalCountsTheNamesNoRemoteAnsweredInTime: a late name is an unchecked one, uncheckedLate counts them, and the

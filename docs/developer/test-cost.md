@@ -12224,3 +12224,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `authz` | a subtest of `TestR_AUTHZ_019_OwnerOperations`: two owner changes and two refused ones beside a transaction that removes the repository | 0.1 s | one claimed name with two owners, no content | the integration leg 0.1 s |
 
 With 25 formats the same.
+
+## 742. What the changes of the routing under one lock add (SRF-SHADOWTWOCHANGES-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_048_AChangeThatComparesTheRoutingRunsAgainUnderTheLock`, one row of `TestR_REPO_014_TheLockPassOfABatch`, one case of the batch's refusals | below 0.01 s | none | none |
+| Integration, `repository` | `TestR_REPO_048_ChangesOfTheRoutingRunOneAfterTheOther`: four pairs of changes, a save and a first publish beside them, a repository created again as a virtual one | 1.3 s | rows of twenty repositories, no content | the integration leg 1.3 s |
+| Integration, `repository` | three loops more in `TestR_REPO_011_WritersAndSavesOfARepositoryNeverWaitInACycle`, which runs for a fixed 2 s | none more | a few hundred rows | none |
+
+With 25 formats the same: the lock and the comparison know no format.

@@ -63,8 +63,9 @@ The member editor of the UI (R-UI-022, a tab of the repository screen) patches `
 ## Nested virtual repositories
 
 A virtual member is of the own format (`checkMember`). A save of a virtual repository takes `pg_advisory_xact_lock(4, 1)`
-(`cluster.ConfigVirtualMembership`) before it locks any repository row, so two saves run one after the other (Q-REPO-583). Then, still
-before its row, it takes the repository locks (category 5) of the saved repository and of every virtual repository above it
+(`cluster.ConfigVirtualMembership`) before it locks any repository row, so two saves run one after the other (Q-REPO-583); a change of
+another repository whose shadowing check compares the routing takes the same lock (`lockSerial`, Q-REPO-166360). Then, still
+before its row, a save takes the repository locks (category 5) of the saved repository and of every virtual repository above it
 exclusively (`lockVirtualSave`), and before the members' rows those of the members it adds (`lockAddedMembers`): the step of a first
 publish shares the locks of its repository and of the virtual repositories above it, so it and the save are ordered, and a first
 publish below none of them waits for nothing the save holds (Q-REPO-624). A delete takes the same locks before the repository's row

@@ -34,6 +34,14 @@ func (h *heldLocks) lockMembership(ctx context.Context, tx meta.Tx) error {
 	return nil
 }
 
+// lockSerial is lockSerial for a write that may be an entry of a batch, whose pass took the lock.
+func (h *heldLocks) lockSerial(ctx context.Context, tx meta.Tx, c Caller) error {
+	if h != nil {
+		return nil
+	}
+	return lockSerial(ctx, tx, c)
+}
+
 // lockRepositories takes the repository locks of ids exclusively, for a write that may be an entry of a batch.
 func (h *heldLocks) lockRepositories(ctx context.Context, tx meta.Tx, ids []int64, busy string) error {
 	if h == nil {
@@ -94,14 +102,14 @@ type batchStore interface {
 }
 
 // lockBatch is the lock pass of a batch of updates or deletes: the lock of virtual membership when an entry is a virtual repository or a
-// delete of one that a virtual repository lists; the repository locks of those virtual repositories, of the ones above them and of the
-// members the updates add; the project; the settings' locks and the rows of the entries. An entry whose key names no repository is left
-// out.
+// delete of one that a virtual repository lists, or with serial, when the shadowing check of an entry compares the routing; the repository
+// locks of those virtual repositories, of the ones above them and of the members the updates add; the project; the settings' locks and the
+// rows of the entries. An entry whose key names no repository is left out.
 //
 // What is read before the lock of virtual membership can change until the entry runs, which then finds a lock missing (heldLocks). What is
 // read under it stands to the commit: every change of a member list takes that lock.
-func lockBatch(ctx context.Context, st batchStore, entries []batchEntry) (*heldLocks, error) {
-	held := &heldLocks{}
+func lockBatch(ctx context.Context, st batchStore, entries []batchEntry, serial bool) (*heldLocks, error) {
+	held := &heldLocks{membership: serial}
 	var found []batchEntry // the entries with a repository, by position beside virtual
 	var virtual []int64    // the id of a virtual repository, 0 for another one
 	var keys []string      // the keys of found
@@ -264,11 +272,11 @@ func (b batchTx) lockRows(ctx context.Context, keys []string) ([]int64, error) {
 	return lockRows(ctx, b.tx, b.qs, b.project, keys)
 }
 
-// lockEntries runs the lock pass for the entries of a batch in project.
-func (s *Service) lockEntries(ctx context.Context, tx meta.Tx, project string, entries []batchEntry) (*heldLocks, error) {
+// lockEntries runs the lock pass for the entries of a batch of c in project.
+func (s *Service) lockEntries(ctx context.Context, tx meta.Tx, c Caller, project string, entries []batchEntry) (*heldLocks, error) {
 	qs, err := queries(tx)
 	if err != nil {
 		return nil, err
 	}
-	return lockBatch(ctx, batchTx{s: s, tx: tx, qs: qs, project: project}, entries)
+	return lockBatch(ctx, batchTx{s: s, tx: tx, qs: qs, project: project}, entries, c.serial)
 }

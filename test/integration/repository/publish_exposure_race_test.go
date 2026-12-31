@@ -5,10 +5,14 @@ package repository
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
 	"slices"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
@@ -812,6 +816,230 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 		}
 		if taken != nil {
 			t.Fatalf("the delete holds the repository while it waits for its project: %v", taken)
+		}
+	})
+}
+
+// heldChange is a configuration change under the shadowing check whose transaction stays open once the change went through, so what it
+// stores is committed only when release is called, which returns the change's answer.
+func (r *replica) heldChange(change func(tx meta.Tx, c repository.Caller) error) (release func() error) {
+	r.t.Helper()
+	through, end, answer := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	wentThrough := sync.OnceFunc(func() { close(through) })
+	go func() {
+		answer <- r.svc.WithShadowing(context.Background(), caller, func(c repository.Caller) error {
+			return r.db.InTx(context.Background(), func(tx meta.Tx) error {
+				if err := change(tx, c); err != nil {
+					return err
+				}
+				wentThrough()
+				<-end
+				return nil
+			})
+		})
+	}()
+	release = sync.OnceValue(func() error { close(end); return <-answer })
+	r.t.Cleanup(func() { _ = release() }) // a failure must not leave the transaction open
+	select {
+	case <-through:
+	case err := <-answer:
+		answer <- err
+		r.t.Fatalf("the first change: %v", err)
+	}
+	return release
+}
+
+// TestR_REPO_048_ChangesOfTheRoutingRunOneAfterTheOther: a change whose shadowing check compares the routing waits for the commit of
+// another one, whichever repositories the two change, and compares with what that one stored; one that moves no routing, and a first
+// publish, wait for neither (R-REPO-048 "Configuration changes", R-ARCH-017). Integration tier, under 3 s, a few rows, no content.
+func TestR_REPO_048_ChangesOfTheRoutingRunOneAfterTheOther(t *testing.T) {
+	e := newEnv(t)
+	a := e.newReplica("routing-changes", replicaOpts{poll: 300 * time.Millisecond, catalog: pkgCatalog()})
+	ctx := context.Background()
+	batch := func(patches map[string]string) func(meta.Tx, repository.Caller) error {
+		var updates []repository.BatchUpdate
+		for _, key := range slices.Sorted(maps.Keys(patches)) {
+			updates = append(updates, repository.BatchUpdate{Key: key, Pre: repository.MatchAny(), Apply: mergePatch(patches[key])})
+		}
+		return func(tx meta.Tx, c repository.Caller) error {
+			_, err := a.svc.BatchUpdateTx(ctx, tx, c, "it", updates, repository.BatchConfirm{})
+			return err
+		}
+	}
+	patch := func(key, body string) error {
+		_, err := a.svc.Patch(ctx, caller, qr(key), repository.MatchAny(), mergePatch(body))
+		return err
+	}
+	// membershipWaits counts the changes that wait for the lock of virtual membership (cluster.ConfigVirtualMembership).
+	membershipWaits := func() int64 {
+		return e.scalar(`SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND classid = 4 AND objid = 1 AND NOT granted
+		                    AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`)
+	}
+	// waits runs the change beside the held one: it must wait for the commit of that one. It returns what the change answered then.
+	waits := func(t *testing.T, release func() error, change func() error) error {
+		t.Helper()
+		answer := make(chan error, 1)
+		go func() { answer <- change() }()
+		waitFor(t, "the second change waiting for the first one", 10*time.Second, func() bool {
+			select {
+			case err := <-answer:
+				t.Fatalf("the second change did not wait for the first one: it answered %v, the first one %v", err, release())
+			default:
+			}
+			return membershipWaits() == 1
+		})
+		if err := release(); err != nil {
+			t.Fatalf("the first change: %v", err)
+		}
+		return <-answer
+	}
+	asked := func(t *testing.T, err error, name string) {
+		t.Helper()
+		e, ok := errs.As(err)
+		if !ok || e.Code != errs.CodeShadowingUnconfirmed || !slicesContain(e.Extensions["unchecked"], name) && !slicesContain(e.Extensions["shadowed"], name) {
+			t.Fatalf("the second change answered %v: want 409 shadowing_unconfirmed naming %s", err, name)
+		}
+	}
+	// member creates a local repository with one package.
+	member := func(t *testing.T, key, name, more string) {
+		t.Helper()
+		a := a.at(t)
+		a.mustCreate(key, "local", "pkgfmt", more)
+		e.at(t).exec(`WITH p AS (INSERT INTO packages (repo_id, name, display_name) SELECT id, $2, $2 FROM repositories WHERE key = $1 RETURNING id)
+			INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease) SELECT id, '1.0.0', '1.0.0', '\x01'::bytea, false FROM p`, key, name)
+	}
+
+	t.Run("R-REPO-048 the switch-on of a remote member asks about the name that wider patterns of a local member let in before it, and a save of a description and a first publish do not wait", func(t *testing.T) {
+		e := e.at(t)
+		a := a.at(t)
+		member(t, "two-local", "two-pkg", `"local":{"autoClaim":false},"excludePatterns":["two-pkg"]`)
+		a.mustCreate("two-remote", "remote", "pkgfmt", `"disabled":true`)
+		a.mustCreate("two-v", "virtual", "pkgfmt", `"virtual":{"members":["two-local","two-remote"]}`)
+		a.mustCreate("two-other", "local", "pkgfmt", "")
+		a.mustCreate("two-other-v", "virtual", "pkgfmt", `"virtual":{"members":["two-other"]}`)
+		a.settled(e, "two-local", "two-remote", "two-v", "two-other", "two-other-v")
+		release := a.heldChange(batch(map[string]string{"two-local": `{"excludePatterns":null}`}))
+
+		beside := make(chan error, 1)
+		go func() {
+			if err := patch("two-remote", `{"description":"beside"}`); err != nil {
+				beside <- fmt.Errorf("the save of a description: %w", err)
+				return
+			}
+			open := make(chan struct{})
+			close(open)
+			h := a.holdPublish("two-other", "two-other-pkg", open, nil)
+			<-h.done
+			beside <- h.err
+		}()
+		select {
+		case err := <-beside:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("the save of a description or the first publish waits for a change of the routing")
+		}
+
+		asked(t, waits(t, release, func() error { return patch("two-remote", `{"disabled":false}`) }), "two-pkg")
+	})
+
+	t.Run("R-REPO-048 the switch-on of a well-known repository asks about the name that wider patterns of a local member let in before it", func(t *testing.T) {
+		e := e.at(t)
+		a := a.at(t)
+		a.preset("two-preset")
+		member(t, "two-known", "two-known-pkg", `"local":{"autoClaim":false},"excludePatterns":["two-known-pkg"]`)
+		a.mustCreate("two-known-v", "virtual", "pkgfmt", `"virtual":{"members":["two-known","`+wellknown.ProjectKey+`/two-preset"]}`)
+		a.settled(e, "two-known", "two-known-v")
+		release := a.heldChange(batch(map[string]string{"two-known": `{"excludePatterns":null}`}))
+		asked(t, waits(t, release, func() error {
+			_, err := a.svc.SetUpstreamState(ctx, caller, "two-preset", true)
+			return err
+		}), "two-known-pkg")
+	})
+
+	t.Run("R-REPO-048 the removal of another member's claim asks about the name that wider patterns of a local member let in before it", func(t *testing.T) {
+		a := a.at(t)
+		member(t, "two-claim", "two-claim-pkg", `"local":{"autoClaim":false},"excludePatterns":["two-claim-pkg"]`)
+		a.mustCreate("two-claim-owner", "local", "pkgfmt", "")
+		a.mustCreate("two-claim-remote", "remote", "pkgfmt", "")
+		a.mustCreate("two-claim-v", "virtual", "pkgfmt", `"virtual":{"members":["two-claim","two-claim-owner","two-claim-remote"]}`)
+		put := func(claims ...repository.ClaimEntry) error {
+			_, err := a.svc.PutClaims(ctx, caller, qr("two-claim-owner"), repository.MatchAny(), repository.ClaimInput{Claims: claims}, allowGlobal)
+			return err
+		}
+		if err := put(repository.ClaimEntry{Pattern: "two-claim-pkg"}); err != nil {
+			t.Fatal(err)
+		}
+		release := a.heldChange(batch(map[string]string{"two-claim": `{"excludePatterns":null}`}))
+		asked(t, waits(t, release, func() error { return put() }), "two-claim-pkg")
+	})
+
+	t.Run("R-REPO-014 R-REPO-048 a batch that widens the patterns of two local members asks about their names beside a remote member switched on before it", func(t *testing.T) {
+		a := a.at(t)
+		member(t, "two-batch-a", "two-batch-pkg", `"local":{"autoClaim":false},"excludePatterns":["two-batch-pkg"]`)
+		member(t, "two-batch-b", "two-batch-other", `"local":{"autoClaim":false},"excludePatterns":["two-batch-other"]`)
+		a.mustCreate("two-batch-remote", "remote", "pkgfmt", `"disabled":true`)
+		a.mustCreate("two-batch-v", "virtual", "pkgfmt", `"virtual":{"members":["two-batch-a","two-batch-b","two-batch-remote"]}`)
+		release := a.heldChange(batch(map[string]string{"two-batch-remote": `{"disabled":false}`}))
+		widen := batch(map[string]string{"two-batch-a": `{"excludePatterns":null}`, "two-batch-b": `{"excludePatterns":null}`})
+		asked(t, waits(t, release, func() error {
+			return a.svc.WithShadowing(ctx, caller, func(c repository.Caller) error {
+				return a.db.InTx(ctx, func(tx meta.Tx) error { return widen(tx, c) })
+			})
+		}), "two-batch-pkg")
+	})
+
+	// The save reads the class before it locks the project, which the test holds meanwhile; the lock of virtual membership is held too.
+	t.Run("R-REPO-011 R-REPO-018 a save whose repository is created again as a virtual one while it waits runs again and asks for the lock of virtual membership before its row", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
+		a.mustCreate("two-again", "local", "pkgfmt", "")
+		begin := func(stmt string) pgx.Tx {
+			tx, err := admin(t, e.db).Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
+			if _, err := tx.Exec(ctx, stmt); err != nil {
+				t.Fatal(err)
+			}
+			return tx
+		}
+		membership := begin(`SELECT pg_advisory_xact_lock(4, 1)`)
+		replacing := begin(`SELECT id FROM quader.project WHERE key = 'it' FOR UPDATE`)
+		save := make(chan error, 1)
+		go func() { save <- patch("two-again", `{"description":"again"}`) }()
+		waitFor(t, "the save waiting for the project", 10*time.Second, func() bool {
+			return e.scalar(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) > 0
+		})
+		if _, err := replacing.Exec(ctx, `DELETE FROM quader.repositories WHERE key = 'two-again'`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := replacing.Exec(ctx, `INSERT INTO quader.repositories (key, format, class, config, project_id)
+			SELECT 'two-again', 'pkgfmt', 'virtual', '{}', id FROM quader.project WHERE key = 'it'`); err != nil {
+			t.Fatal(err)
+		}
+		if err := replacing.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, "the save waiting for the lock of virtual membership", 10*time.Second, func() bool { return membershipWaits() == 1 })
+		free := a.db.InTx(ctx, func(tx meta.Tx) error {
+			ptx, _ := postgres.Unwrap(tx)
+			_, err := ptx.Exec(ctx, `SELECT id FROM repositories WHERE key = 'two-again' FOR UPDATE NOWAIT`)
+			return err
+		})
+		if err := membership.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-save; err != nil {
+			t.Fatalf("the save of the repository created again: %v", err)
+		}
+		if free != nil {
+			t.Fatalf("the save holds the repository while it waits for the lock of virtual membership: %v", free)
+		}
+		if n := e.scalar(`SELECT count(*) FROM repositories WHERE key = 'two-again' AND class = 'virtual' AND config->>'description' = 'again'`); n != 1 {
+			t.Fatal("the save did not store its description")
 		}
 	})
 }

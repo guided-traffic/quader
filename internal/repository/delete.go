@@ -100,6 +100,9 @@ func (s *Service) deleteTx(ctx context.Context, tx meta.Tx, held *heldLocks, c C
 	if err != nil {
 		return DeleteResult{}, err
 	}
+	if err := held.lockSerial(ctx, tx, c); err != nil {
+		return DeleteResult{}, err
+	}
 	locked, err := lockForDelete(ctx, tx, qs, held, name)
 	if err != nil {
 		return DeleteResult{}, err
@@ -141,7 +144,7 @@ func (s *Service) deleteLocked(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 	var res DeleteResult
 	if Lifecycle(row.Lifecycle) == Active {
 		// >>> M2 virtual
-		base, sc, err := s.deleteBaseline(ctx, qs, c, row)
+		base, sc, err := s.deleteBaseline(ctx, tx, qs, c, row)
 		if err != nil {
 			return DeleteResult{}, err
 		}
@@ -199,9 +202,9 @@ func (s *Service) deleteLocked(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 // are named in the scope: the detach takes it out of their member lists, so the snapshot after the delete no longer names them.
 // Nil for a write of the product, a repository without claims, or one whose claims are in effect in no virtual repository. A virtual
 // repository holds no claims, but those of its members reach the virtual repositories that list it through it (deleteVirtualBaseline).
-func (s *Service) deleteBaseline(ctx context.Context, qs *q.Queries, c Caller, row q.Repository) (*shadowBase, shadowScope, error) {
+func (s *Service) deleteBaseline(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository) (*shadowBase, shadowScope, error) {
 	if Class(row.Class) == Virtual {
-		return s.deleteVirtualBaseline(ctx, qs, c, row)
+		return s.deleteVirtualBaseline(ctx, tx, qs, c, row)
 	}
 	if c.product.on || Class(row.Class) != Local {
 		return nil, shadowScope{}, nil
@@ -210,7 +213,7 @@ func (s *Service) deleteBaseline(ctx context.Context, qs *q.Queries, c Caller, r
 	if err != nil || len(existing) == 0 {
 		return nil, shadowScope{}, err
 	}
-	base, sc, err := s.claimsBaseline(ctx, qs, row, existing, nil, patternsOf(existing))
+	base, sc, err := s.claimsBaseline(ctx, tx, qs, row, existing, nil, patternsOf(existing))
 	if err != nil || base == nil {
 		return nil, shadowScope{}, err
 	}
@@ -223,12 +226,12 @@ func (s *Service) deleteBaseline(ctx context.Context, qs *q.Queries, c Caller, r
 
 // deleteVirtualBaseline is the routing before the delete of a virtual repository that others list: the detach takes its members out of
 // each of them, as a save of their member lists would, so every name of theirs is compared. Nil for one that no other lists.
-func (s *Service) deleteVirtualBaseline(ctx context.Context, qs *q.Queries, c Caller, row q.Repository) (*shadowBase, shadowScope, error) {
+func (s *Service) deleteVirtualBaseline(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository) (*shadowBase, shadowScope, error) {
 	member, err := qs.RepositoryIsMember(ctx, row.ID)
 	if err != nil || !member {
 		return nil, shadowScope{}, err
 	}
-	base, err := s.shadowBaseline(ctx, qs, c, Virtual, []string{"virtual"}, row.ID, false)
+	base, err := s.shadowBaseline(ctx, tx, qs, c, Virtual, []string{"virtual"}, row.ID, false)
 	if err != nil || base == nil {
 		return nil, shadowScope{}, err
 	}
@@ -247,7 +250,7 @@ func (s *Service) deleteVirtualBaseline(ctx context.Context, qs *q.Queries, c Ca
 func (s *Service) deleteNow(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, project string, detach bool,
 	locked lockedDelete,
 ) error {
-	base, sc, err := s.deleteBaseline(ctx, qs, c, row)
+	base, sc, err := s.deleteBaseline(ctx, tx, qs, c, row)
 	if err != nil {
 		return err
 	}

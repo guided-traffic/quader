@@ -52,7 +52,7 @@ type configObject struct {
 var configObjects = map[int32]configObject{
 	ConfigVirtualMembership: {
 		name: "virtual_membership",
-		busy: "Another virtual repository is being saved or deleted, and these changes are made one after the other",
+		busy: "Another change of what virtual repositories serve is being stored, and these changes are made one after the other",
 	},
 	ConfigDocuments: {name: "config_documents", busy: "A configuration document is being applied"},
 	ConfigBastionRegistrations: {

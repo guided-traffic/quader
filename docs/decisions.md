@@ -23644,10 +23644,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-451 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+452 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 451 questions</summary>
+<summary>Q-REPO: 452 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24102,6 +24102,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-153550](spec/repositories-and-proxy.md#q-repo-153550--an-answer-is-forwarded-only-where-its-own-request-asked-the-upstream) | An answer is forwarded only where its own request asked the upstream | Decided by the development agent on 2026-12-31 | (a) `fwd` where the request's own fetch ran, `hit` otherwise, with `collapsed` where it waited for another one | — |
 | [Q-REPO-153590](spec/repositories-and-proxy.md#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream) | A folder the upstream refuses counts as missing only with a later read of the same upstream | Decided by the development agent on 2026-12-31 (package SRF-SHADOWFORBIDDEN-1) | (a) A directory of which every index is `404`, `410` or `403` is missing if the remote, with the credential it has now, reads an index of this upstream after the directory's last `403` and the index refused last is refused again | — |
 | [Q-REPO-153600](spec/repositories-and-proxy.md#q-repo-153600--a-name-that-is-not-checked-says-whether-its-remote-member-was-late-or-failed) | A name that is not checked says whether its remote member was late or failed | Decided by the development agent on 2026-12-31 (package SRF-SHADOWFORBIDDEN-1) | (b) Late and failed told apart, and "no usable answer in time" where a job reads the index | — |
+| [Q-REPO-166360](spec/repositories-and-proxy.md#q-repo-166360--changes-that-move-the-routing-run-one-after-the-other) | Changes that move the routing run one after the other | Decided by the development agent on 2026-12-31 (package SRF-SHADOWTWOCHANGES-1) | (b) A change whose check has something to compare takes the lock of virtual membership first | — |
 
 </details>
 
