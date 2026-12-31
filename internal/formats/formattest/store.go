@@ -524,6 +524,28 @@ func (w *writer) TrashOrDeleteVersion(_ context.Context, v formats.VersionID, pu
 	return nil
 }
 
+func (w *writer) KeepVersion(_ context.Context, v formats.VersionID) (bool, error) {
+	w.h.mu.Lock()
+	defer w.h.mu.Unlock()
+	rec, ok := w.h.vers[v]
+	if !ok || rec.deleted {
+		return false, nil
+	}
+	live, _ := w.h.filesOf(v)
+	if len(live) == 0 {
+		return false, nil
+	}
+	// A lead that was removed for good is none: the foreign key clears it in the database.
+	if lead, ok := w.h.byID[rec.lead]; ok && (!lead.removed || lead.op != 0) {
+		return true, nil
+	}
+	old := rec.lead
+	rec.lead = w.h.items[live[0]].ref.ID
+	w.tx.undo = append(w.tx.undo, func() { rec.lead = old })
+	w.touch(w.h.pkgByID[rec.pkg])
+	return true, nil
+}
+
 func (w *writer) SetPackageAttributes(_ context.Context, pkg formats.PackageRef, attrs json.RawMessage) error {
 	if err := checkAttrs(attrs); err != nil {
 		return err

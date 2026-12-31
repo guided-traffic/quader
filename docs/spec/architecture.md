@@ -1682,8 +1682,10 @@ package formats
 // question and the host and answers every set the remote has not stored, several for one publish.
 // Version 41 is the kind of a read decision (Q-ARCH-140600): Host.Authorize asks a read as an artifact when its target is a path Classify
 // gives as Content, whatever the kind of the route, unless the route declares Route.ContentAsDocument.
+// Version 42 is what a removal asks of the package writer (formats/rpm.md Q-RPM-70720): PackageWriter.KeepVersion says whether a version
+// one of whose files was removed still holds a file, and gives it a lead where it lost its own.
 // A format declares the literal it was written against.
-const ContractVersion = 41
+const ContractVersion = 42
 
 // The types of other packages under the names a format spells them: one type each, no mirrors
 // (Q-ARCH-188, Q-ARCH-189). A format imports this package and nothing else of the core.
@@ -4693,6 +4695,9 @@ type PackageWriter interface {
 	// NewVersion.Unlisted is a fill's word that the package's document it read leaves the version out: it is stored with R-REPO-079's mark.
 	InsertVersion(ctx context.Context, pkg PackageRef, v NewVersion) (VersionID, error)
 	TrashOrDeleteVersion(ctx context.Context, v VersionID, purge bool) error
+	// KeepVersion is asked of a version one of whose files was removed: true while a live file is linked to it, the first of them by path its
+	// lead where it lost its own (formats/rpm.md Q-RPM-70720).
+	KeepVersion(ctx context.Context, v VersionID) (kept bool, err error)
 	SetPackageAttributes(ctx context.Context, pkg PackageRef, attrs json.RawMessage) error
 	SetVersionAttributes(ctx context.Context, v VersionID, attrs json.RawMessage) error
 	LinkItem(ctx context.Context, it ItemRef, v VersionID, lead bool) error

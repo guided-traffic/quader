@@ -147,19 +147,19 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	return st.QueueDescribe(ctx, tx, c.Repo.ID, name)
 }
 
-// removeCached takes the version of a cached package file out with the file that was its lead (R-API-081): a remote repository lists
-// what it holds. Which package the version belongs to is read from the version, as commitFill recorded it from the file's control data:
-// the file's name may say none, or another (Q-DEB-17230). The file of another architecture that stays loses its link with the version and
-// is listed again when it is fetched again; a file that was linked beside the lead takes nothing with it. The row of each removed file's
-// control paragraph goes with the file (R-DEB-037).
+// removeCached takes the version of a cached package file out with its last file (R-API-081): a remote repository lists what it holds.
+// While another architecture's file is stored the version stays, that file leads it where the lead went, and its relations are those of
+// the files left (R-API-086). Which package the version belongs to is read from the version, as commitFill recorded it from the file's
+// control data: the file's name may say none, or another (Q-DEB-17230). The row of each removed file's control paragraph goes with the
+// file (R-DEB-037).
 func (f *Format) removeCached(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if err := forgetCached(ctx, tx, e); err != nil {
 		return err
 	}
-	removed := map[int64][]int64{} // the version -> its removed files
+	removed := map[int64]bool{} // the versions of the removed files
 	for _, it := range e.Items {
-		if v := int64(it.Version); v != 0 {
-			removed[v] = append(removed[v], it.Item.ID)
+		if it.Version != 0 {
+			removed[int64(it.Version)] = true
 		}
 	}
 	if len(removed) == 0 {
@@ -174,15 +174,16 @@ func (f *Format) removeCached(ctx context.Context, tx formats.Tx, e formats.Item
 		return err
 	}
 	for _, name := range packages {
-		if err := removeVersions(ctx, e, name, removed); err != nil {
+		if err := settleCached(ctx, tx, st, e, name, removed); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// removeVersions takes out the versions of a package of a remote's cache whose lead is among the removed files.
-func removeVersions(ctx context.Context, e formats.ItemsEvent, name string, removed map[int64][]int64) error {
+// settleCached takes out those of the versions of a package of a remote's cache that hold no file any more, and writes the relations of
+// the others again.
+func settleCached(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, name string, versions map[int64]bool) error {
 	pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, name, name)
 	if err != nil {
 		return err
@@ -192,12 +193,20 @@ func removeVersions(ctx context.Context, e formats.ItemsEvent, name string, remo
 		return err
 	}
 	for _, v := range live {
-		// The removal of the item cleared the version's link to it (the foreign key sets lead_item_id to NULL): a version of the
-		// removed file without a lead lost its lead with it.
-		if files, ok := removed[int64(v.ID)]; ok && (v.LeadItem == 0 || slices.Contains(files, v.LeadItem)) {
-			if err := e.Packages.TrashOrDeleteVersion(ctx, v.ID, true); err != nil {
-				return err
-			}
+		if !versions[int64(v.ID)] {
+			continue
+		}
+		kept, err := e.Packages.KeepVersion(ctx, v.ID)
+		if err != nil {
+			return err
+		}
+		if kept {
+			err = st.RewriteDependencies(ctx, tx, int64(v.ID))
+		} else {
+			err = e.Packages.TrashOrDeleteVersion(ctx, v.ID, true)
+		}
+		if err != nil {
+			return err
 		}
 	}
 	_, _, err = e.Packages.BumpRevision(ctx, pkg)

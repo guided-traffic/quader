@@ -191,6 +191,10 @@ func (w *writer) TrashOrDeleteVersion(ctx context.Context, v formats.VersionID, 
 	return w.w.TrashOrDeleteVersion(ctx, int64(v), purge)
 }
 
+func (w *writer) KeepVersion(ctx context.Context, v formats.VersionID) (bool, error) {
+	return w.w.KeepVersion(ctx, int64(v))
+}
+
 func (w *writer) SetDisplayName(ctx context.Context, repo formats.RepoRef, name, displayName string) (bool, error) {
 	if err := w.owns(repo); err != nil {
 		return false, err

@@ -1041,7 +1041,7 @@ production host before an engine is bound). `h.Decisions()` returns the rights d
 line was out (`ServeRequest` hands the route a writer that tells the host), for check 21. It mirrors production where a format can tell the difference:
 
 - the package writer raises `rev_seq` once per package per transaction, however many calls touch it; `EnsureLocked` of a new package starts at 1 and does not bump an
-  existing one; `BumpRevision` is idempotent within the transaction (Q-ARCH-212); it attaches `metadata_changed` once per raised package, `Notify` accepts the areas of
+  existing one; `KeepVersion` leads a version whose lead was removed by the first file left; `BumpRevision` is idempotent within the transaction (Q-ARCH-212); it attaches `metadata_changed` once per raised package, `Notify` accepts the areas of
   `Descriptor.NotifyAreas` only and attaches one (area, payload) once (Q-ARCH-259);
 - the read stores and the writer refuse a repository outside the request's scope with an internal error (Q-ARCH-260);
 - a transaction (`Write`, `Ingest().Commit`, `Remove`, `Restore`, `Seed`) is undone as a whole when its function or a `Before` hook fails: rows and notifications vanish;

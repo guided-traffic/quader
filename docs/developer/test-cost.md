@@ -11634,3 +11634,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `test/integration/login` | one more reading in the case "a wrong verifier spends the code" of `TestR_AUTH_036_TerraformLoginWithAStandardClient`: a transaction that began before the refusal | 0.04 s for the case | one row | none measurable |
 
 With 25 formats the same: a login knows no format.
+
+## 690. What a cached version that outlives its first file adds (SRF-LEADREMOVED-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/deb` | `TestR_API_081_ARemoteListsThePackageFileItCachedAndItsRemovalTakesTheVersion`: the removals of two architectures, one by one and together | below 0.01 s | bytes | none measurable |
+| Unit, `internal/formats/rpm` | `TestR_RPM_016_ACachedVersionGoesWithItsLastFile`: a table of three orders | below 0.01 s | packages of a few hundred bytes | none measurable |
+| Integration, `packages` | `TestR_RPM_016_AVersionStaysWhileALiveFileIsLinkedToIt`: `KeepVersion` on PostgreSQL, without a replica | about 0.1 s beside its stack | one version, four file rows | about 1 s with its database |
+
+No end-to-end case, and nothing for another format.

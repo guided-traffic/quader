@@ -2476,7 +2476,7 @@ Acceptance criteria:
   of the tag lists it. With `downloadOnProbe` on, the `HEAD` lists the tag once its background download stored the content
   (`TestR_REPO_065_…`).
 - Unit (`deb`, `TestR_API_081_…`): a Debian remote that holds only indexes lists nothing; the package file it cached lists its package
-  and version; the removal of the lead takes the version with it.
+  and version; the removal of its last file takes the version with it.
 
 ### R-API-053 · Guides of the formats
 Priority: **MVP** · Covers: quader-only

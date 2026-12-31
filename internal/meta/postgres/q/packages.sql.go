@@ -112,6 +112,41 @@ func (q *Queries) EndUpstreamVersion(ctx context.Context, id int64) error {
 	return err
 }
 
+const firstLiveFileOfVersion = `-- name: FirstLiveFileOfVersion :many
+SELECT i.id, (v.lead_item_id IS NOT NULL)::boolean AS led
+  FROM package_versions v
+  JOIN items i ON i.version_id = v.id AND i.kind = 'file' AND i.trashed_at IS NULL
+ WHERE v.id = $1::bigint
+ ORDER BY i.path
+ LIMIT 1
+`
+
+type FirstLiveFileOfVersionRow struct {
+	ID  int64
+	Led bool
+}
+
+// The first live file of a version by path, and whether the version has a lead item; nothing for a version without a live file.
+func (q *Queries) FirstLiveFileOfVersion(ctx context.Context, versionID int64) ([]FirstLiveFileOfVersionRow, error) {
+	rows, err := q.db.Query(ctx, firstLiveFileOfVersion, versionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FirstLiveFileOfVersionRow{}
+	for rows.Next() {
+		var i FirstLiveFileOfVersionRow
+		if err := rows.Scan(&i.ID, &i.Led); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getItemPackage = `-- name: GetItemPackage :many
 SELECT v.package_id
   FROM items i

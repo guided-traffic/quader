@@ -61,6 +61,8 @@ func (w *fakeWriter) InsertVersion(_ context.Context, _ formats.PackageRef, v fo
 
 func (w *fakeWriter) TrashOrDeleteVersion(context.Context, formats.VersionID, bool) error { return nil }
 
+func (w *fakeWriter) KeepVersion(context.Context, formats.VersionID) (bool, error) { return false, nil }
+
 func (w *fakeWriter) SetPackageAttributes(context.Context, formats.PackageRef, json.RawMessage) error {
 	return nil
 }

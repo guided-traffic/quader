@@ -12046,7 +12046,7 @@ npm, NuGet and Ansible Galaxy write the generic package and version rows in the 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The fill of a pool file writes the generic package and version rows, the package and the version read from the parsed index row of its path (`deb_remote_entries`, R-DEB-022); the first file of a version its lead, another architecture's linked beside it; its removal takes the version with the lead (chosen) | The rows npm writes | The page lists what apt fetched; the downloads count every architecture (`FetchAnyFile`, R-API-079); no row of the local class | A file of a version whose lead was evicted is listed again only when it is fetched again |
+| (a) The fill of a pool file writes the generic package and version rows, the package and the version read from the parsed index row of its path (`deb_remote_entries`, R-DEB-022); the first file of a version its lead, another architecture's linked beside it; the removal of its last file takes the version (chosen) | The rows npm writes | The page lists what apt fetched; the downloads count every architecture (`FetchAnyFile`, R-API-079); no row of the local class | A removal asks which files of the version are left ([Q-RPM-70720](formats/rpm.md#q-rpm-70720--a-cached-version-stays-while-one-of-its-files-is-stored)) |
 | (b) Inspect the fetched `.deb` (a fill hook) | The control paragraph | Independent of the index | The fill waits for the whole file before a byte reaches apt; the index row says the same and was checked against the file's digest |
 | (c) Leave the Debian remote unlisted and say so | No change | — | A remote that lists nothing whatever was fetched: the rule the owner set for every format |
 

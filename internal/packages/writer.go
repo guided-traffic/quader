@@ -283,6 +283,28 @@ func (w *Writer) TrashOrDeleteVersion(ctx context.Context, version int64, purge 
 	return w.touch(ctx, pkgs[0])
 }
 
+// KeepVersion reports whether a version one of whose files was removed holds a live file still. One that does and lost its lead with the
+// removed file gets the first of them by path as its lead.
+func (w *Writer) KeepVersion(ctx context.Context, version int64) (bool, error) {
+	first, err := w.qs.FirstLiveFileOfVersion(ctx, version)
+	if err != nil || len(first) == 0 {
+		return false, err
+	}
+	if first[0].Led {
+		return true, nil
+	}
+	pkgs, err := w.qs.SetLeadItem(ctx, q.SetLeadItemParams{ItemID: first[0].ID, VersionID: version, Document: w.documents})
+	if err != nil {
+		return false, err
+	}
+	for _, p := range pkgs {
+		if err := w.touch(ctx, p); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
 // SetDisplayName gives an existing package of the repository another display name and raises its revision; changed is false for a
 // package that does not exist or has the name already (ansible.md R-ANS-056: a role's owner and name arrive after its package).
 func (w *Writer) SetDisplayName(ctx context.Context, repoID int64, name, displayName string) (bool, error) {

@@ -25,7 +25,8 @@ func (p entryPort) EntryDigest(_ context.Context, _ int64, path string) (rows.En
 // TestR_API_081_ARemoteListsThePackageFileItCachedAndItsRemovalTakesTheVersion: the fill of a pool file of a remote writes the version
 // its parsed index row names, the first file its lead and another architecture's beside it (FetchAnyFile counts both, R-API-079); a
 // source package's file, a file no parsed index lists whose control data the fill did not read and an index get no row (a file it read
-// is listed by its own control data, R-DEB-036); the removal of the lead takes the version with it (R-API-081).
+// is listed by its own control data, R-DEB-036); the version goes with its last file, and where its lead goes first, the other
+// architecture's file leads it, its relations written again from the files left (R-API-081, R-API-086).
 func TestR_API_081_ARemoteListsThePackageFileItCachedAndItsRemovalTakesTheVersion(t *testing.T) {
 	const (
 		amd = "pool/main/h/hello/hello_1.0-1_amd64.deb"
@@ -60,8 +61,7 @@ func TestR_API_081_ARemoteListsThePackageFileItCachedAndItsRemovalTakesTheVersio
 		t.Fatalf("a source package's file made versions %v", vs)
 	}
 
-	lead := fill(amd)
-	fill(arm)
+	lead, second := fill(amd), fill(arm)
 	vs, _, err := h.Packages().Versions(ctx, h.Ref(), "hello")
 	if err != nil || len(vs) != 1 || vs[0].Version != "1.0-1" || vs[0].LeadItem != lead.ID {
 		t.Fatalf("versions = %+v, %v: want 1.0-1 led by the amd64 file", vs, err)
@@ -78,15 +78,38 @@ func TestR_API_081_ARemoteListsThePackageFileItCachedAndItsRemovalTakesTheVersio
 		t.Errorf("recorded the coordinates of %v, want the two files of hello, the amd64 file first", port.Recorded)
 	}
 
-	port.packages[int64(vs[0].ID)] = "hello"
+	version := vs[0].ID
+	port.packages[int64(version)] = "hello"
 	if err := h.Remove(ctx, nil, "delete", amd); err != nil {
 		t.Fatal(err)
 	}
-	if vs, _, _ := h.Packages().Versions(ctx, h.Ref(), "hello"); len(vs) != 0 {
-		t.Fatalf("the version outlived its lead file: %+v", vs)
+	if vs, _, _ := h.Packages().Versions(ctx, h.Ref(), "hello"); len(vs) != 1 || vs[0].ID != version || vs[0].LeadItem != second.ID {
+		t.Fatalf("without its first file the versions are %+v, want 1.0-1 led by the arm64 file", vs)
+	}
+	if !slices.Equal(port.rewritten, []int64{int64(version)}) {
+		t.Errorf("wrote the relations of %v again, want the version that stays", port.rewritten)
 	}
 	// The removal takes the row of the removed file's control paragraph (R-DEB-037).
-	if len(port.Forgotten) != 1 || port.Forgotten[0] != lead.ID {
+	if !slices.Equal(port.Forgotten, []int64{lead.ID}) {
 		t.Errorf("forgot the rows of %v, want the removed file %d", port.Forgotten, lead.ID)
+	}
+	if err := h.Remove(ctx, nil, "delete", arm); err != nil {
+		t.Fatal(err)
+	}
+	if vs, _, _ := h.Packages().Versions(ctx, h.Ref(), "hello"); len(vs) != 0 {
+		t.Fatalf("the version outlived its last file: %+v", vs)
+	}
+
+	fill(amd)
+	fill(arm)
+	if vs, _, _ = h.Packages().Versions(ctx, h.Ref(), "hello"); len(vs) != 1 {
+		t.Fatalf("versions = %+v, want the one fetched again", vs)
+	}
+	port.packages[int64(vs[0].ID)] = "hello"
+	if err := h.Remove(ctx, nil, "delete", amd, arm); err != nil {
+		t.Fatalf("both files in one removal: %v", err)
+	}
+	if vs, _, _ := h.Packages().Versions(ctx, h.Ref(), "hello"); len(vs) != 0 {
+		t.Fatalf("the version outlived both its files: %+v", vs)
 	}
 }

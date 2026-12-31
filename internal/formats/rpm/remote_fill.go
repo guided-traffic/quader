@@ -197,34 +197,33 @@ func (f *Format) fillIdentity(ctx context.Context, tx formats.Tx, c formats.Comm
 	return info.Package, info.Version, unread
 }
 
-// removeCached takes the version of a cached package file out with the file that was its lead (R-API-081): a remote lists what it holds.
-// The version the file belonged to names the package, since the file's name may say another or none. A file of another architecture that
-// stays loses its link with the version and is listed again when it is fetched again.
+// removeCached takes the version of a cached package file out with its last file (R-API-081): a remote lists what it holds. While another
+// architecture's file is stored the version stays, and that file leads it where the lead went. The version the file belonged to names the
+// package, since the file's name may say another or none.
 func (f *Format) removeCached(ctx context.Context, e formats.ItemsEvent) error {
-	raised := map[string]formats.PackageRef{}
+	raised, settled := map[string]formats.PackageRef{}, map[formats.VersionID]bool{0: true}
 	for _, it := range e.Items {
-		if it.Version == 0 {
-			continue
+		if settled[it.Version] {
+			continue // no version, or one another file of the event settled
 		}
+		settled[it.Version] = true
 		pkg, ok, err := e.Packages.LockPackageOf(ctx, it.Version)
 		if err != nil {
 			return err
 		}
 		if !ok {
-			continue // it went with another file of the event
+			continue
 		}
 		raised[pkg.Name] = pkg
-		live, err := e.Packages.Versions(ctx, pkg)
+		kept, err := e.Packages.KeepVersion(ctx, it.Version)
 		if err != nil {
 			return err
 		}
-		for _, v := range live {
-			// The removal of the item cleared the version's link to it: a version of the removed file without a lead lost its lead.
-			if v.ID == it.Version && (v.LeadItem == 0 || v.LeadItem == it.Item.ID) {
-				if err := e.Packages.TrashOrDeleteVersion(ctx, v.ID, true); err != nil {
-					return err
-				}
-			}
+		if kept {
+			continue // what the description job wrote stands per file (R-RPM-026): the removed file took its own along
+		}
+		if err := e.Packages.TrashOrDeleteVersion(ctx, it.Version, true); err != nil {
+			return err
 		}
 	}
 	for _, n := range sortedNames(raised) {

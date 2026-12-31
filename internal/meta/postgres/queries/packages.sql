@@ -193,6 +193,15 @@ UPDATE package_versions
  WHERE id = sqlc.arg(version_id)::bigint
 RETURNING package_id;
 
+-- name: FirstLiveFileOfVersion :many
+-- The first live file of a version by path, and whether the version has a lead item; nothing for a version without a live file.
+SELECT i.id, (v.lead_item_id IS NOT NULL)::boolean AS led
+  FROM package_versions v
+  JOIN items i ON i.version_id = v.id AND i.kind = 'file' AND i.trashed_at IS NULL
+ WHERE v.id = sqlc.arg(version_id)::bigint
+ ORDER BY i.path
+ LIMIT 1;
+
 -- name: DropUnusedPackages :exec
 -- Removes those of the packages that hold no version, live or in the trash can: the rows an act of several packages made before its first
 -- unit and holds since (storage.md R-STOR-019).

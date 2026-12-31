@@ -1276,6 +1276,8 @@ Priority: **P2** · Covers: PKG-DEB-021
 - **The file's own identity.** A binary package file (`.deb`, `.udeb`, `.ddeb`) is read for its control data after the digest check
   and before the commit, while it streams to the client that leads the fetch; its package and version name the file's version row, and
   one that disagrees with the index row of its digest is refused (R-DEB-036).
+- **The version** goes with its last cached file. While another architecture's file is stored it stays, and that file becomes its lead
+  ([Q-RPM-70720](rpm.md#q-rpm-70720--a-cached-version-stays-while-one-of-its-files-is-stored)).
 - When two parsed indexes list different digests for one path, the newest parsed index decides; a stored file is never replaced
   (R-REPO-041, `proxy.upstream_digest_changed`).
 - Patterns and claims apply to the package of the file name (R-DEB-003).

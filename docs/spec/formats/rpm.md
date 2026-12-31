@@ -873,7 +873,8 @@ costs only itself, and a namespace is known by its name, `stream` of [stream.go]
   | Its own header | no row yet, or never; the fill reads the header, and only then | the header's `<EVR>`, spelled as a row's |
   | Its file name | a header Quader does not read | `<version>-<release>` without an epoch; the file is marked `rpm.unread` ([Q-RPM-20110](#q-rpm-20110--a-cached-package-whose-header-does-not-read-is-stored-and-marked)) |
 
-  The version goes with the file that was its lead, whatever the file is named. What can still keep a file name's version: [H-5120](#h-5120--a-cached-package-can-keep-the-version-of-its-file-name).
+  The version goes with its last cached file, whatever the files are named. While another architecture's file is stored it stays, and that
+  file becomes its lead ([Q-RPM-70720](#q-rpm-70720--a-cached-version-stays-while-one-of-its-files-is-stored)). What can still keep a file name's version: [H-5120](#h-5120--a-cached-package-can-keep-the-version-of-its-file-name).
 - **Cost** [I]: Fedora 43's `Everything` tree lists 77,664 packages in a `primary` of 191 MB uncompressed, 16 MB as zstd [V-live]; its
   parse reads those 16 MB once per change of the tree and writes 77,664 rows of about 150 bytes.
 - The catalogue of a remote (the package list before anything is cached, PKG-RPM-014) is those rows, the newest `<EVR>` first; its search
@@ -2629,7 +2630,7 @@ says.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The name and `<EVR>` of the row at the path, else what the file name says; a file neither names is stored without a version; the version goes with its lead file (chosen) | The list shows what dnf installs; no header is read on the client's path | A package fetched before its row is named by its file name |
+| (a) The name and `<EVR>` of the row at the path, else what the file name says; a file neither names is stored without a version; the version goes with its last file (chosen) | The list shows what dnf installs; no header is read on the client's path | A package fetched before its row is named by its file name |
 | (b) Read the package's header at the fill | Exact | A read of every fill on the client's path |
 | (c) No versions for a remote | Nothing to keep | A remote lists nothing it cached |
 
@@ -4953,6 +4954,35 @@ What a cut list shows, measured over the 77,664 packages of one public repositor
 [listed.go](../../../internal/formats/rpm/repodata/listed.go), `RpmDescribe` and `RpmDescribeFrames` of
 [rpm.sql](../../../internal/meta/postgres/queries/rpm.sql), `rpmDependencies` of
 [version-metadata.ts](../../../web/src/app/views/packages/version-metadata.ts).
+
+### Q-RPM-70720 · A cached version stays while one of its files is stored
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-LEADREMOVED-1) — selected from the options below; it stands
+until the owner objects. **Built.** R-RPM-016, [debian.md](debian.md) R-DEB-022, [api-and-ui.md](../api-and-ui.md) R-API-081.
+
+Context: in a remote's cache of RPM or Debian packages a version has a file per architecture, and the first one fetched is its lead. One
+file alone is removed every day: the cleanup of unused cache entries judges each file, and the parse of an index removes one that differs.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The version goes with its last file; where the lead goes first, the next file by path leads it (chosen)** | The list shows what the cache holds; findings, a block and the page stay with a file that is still served; the rule of a local repository | One question to the database per version of a removal |
+| (b) The version goes with its lead | One look at the version's row | A stored file is in no list until somebody fetches it again |
+| (c) The removal of the lead removes the version's other files | The list and the cache agree | Files in use leave the cache |
+
+**Choice:** (a), for both formats; the other formats' cached versions have one file or a rule of their own.
+
+| A removed file | Its version |
+|---|---|
+| any but the last, not the lead | stays as it is |
+| any but the last, the lead | stays; the first of its files by path leads it |
+| the last, or all of them in one removal | goes |
+
+A Debian version that stays has its relations written again from the files left (R-API-086). An RPM version keeps none: what its
+description job writes stands per file and goes with it (R-RPM-026).
+
+**Applied:** `PackageWriter.KeepVersion` of [hooks.go](../../../internal/formats/hooks.go) (contract version 42), `removeCached` of
+[rpm/remote_fill.go](../../../internal/formats/rpm/remote_fill.go) and [deb/hooks.go](../../../internal/formats/deb/hooks.go),
+`FirstLiveFileOfVersion` of [packages.sql](../../../internal/meta/postgres/queries/packages.sql).
 
 ## What this does not cover
 

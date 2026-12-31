@@ -110,6 +110,50 @@ func TestR_RPM_016_ACachedPackageIsNamedByItsRowElseItsHeaderElseItsFileName(t *
 	}
 }
 
+// R-RPM-016 (R-API-081): a cached version goes with its last file. Where its lead goes while another architecture's file is stored, that
+// file leads it; one removal of both files takes it once. Unit, milliseconds, two packages of a few hundred bytes.
+func TestR_RPM_016_ACachedVersionGoesWithItsLastFile(t *testing.T) {
+	const arm, x86 = "Packages/quader-tiny-1.0-1.aarch64.rpm", "Packages/quader-tiny-1.0-1.x86_64.rpm"
+	for _, c := range []struct {
+		name     string
+		removals [][]string
+		leads    []string // the lead after each removal, "" for a version that is gone
+	}{
+		{"the first file, then the other", [][]string{{x86}, {arm}}, []string{arm, ""}},
+		{"the other file, then the first", [][]string{{arm}, {x86}}, []string{x86, ""}},
+		{"both at once", [][]string{{x86, arm}}, []string{""}},
+	} {
+		t.Run("R-RPM-016 "+c.name, func(t *testing.T) {
+			o := hostOptions()
+			o.Class = formats.Remote
+			h := formattest.NewHost(New(), o)
+			fetched(t, h, x86, rpmtest.Build(rpmtest.Spec{Arch: "x86_64"}))
+			fetched(t, h, arm, rpmtest.Build(rpmtest.Spec{Arch: "aarch64"}))
+			lead := func() string {
+				vs := h.StoredVersions()
+				if len(vs) == 0 {
+					return ""
+				}
+				if len(vs) != 1 || vs[0].Version != "1.0-1" {
+					t.Fatalf("stored as %+v, want the one version 1.0-1", vs)
+				}
+				return vs[0].LeadPath
+			}
+			if got := lead(); got != x86 {
+				t.Fatalf("led by %q, want the first file fetched", got)
+			}
+			for i, paths := range c.removals {
+				if err := h.Remove(context.Background(), nil, "delete", paths...); err != nil {
+					t.Fatal(err)
+				}
+				if got := lead(); got != c.leads[i] {
+					t.Errorf("without %v the version's lead is %q, want %q", paths, got, c.leads[i])
+				}
+			}
+		})
+	}
+}
+
 // R-RPM-016 (R-RPM-004): a package has one version whichever names it: its header and the primary's entry of it spell the same one. Unit,
 // milliseconds.
 func TestR_RPM_016_AHeaderAndARowSpellOneVersion(t *testing.T) {

@@ -357,6 +357,9 @@ type PackageWriter interface {
 	// After the hook of a purge the host deletes the trashed versions of the purged items that no item belongs to any more (storage.md
 	// Q-STOR-858).
 	TrashOrDeleteVersion(ctx context.Context, v VersionID, purge bool) error
+	// KeepVersion is asked of a version one of whose files was removed: kept is true while a live file is linked to it. A version
+	// without a lead then gets the first of them by path as its lead. A version that is not kept is TrashOrDeleteVersion's.
+	KeepVersion(ctx context.Context, v VersionID) (kept bool, err error)
 	SetPackageAttributes(ctx context.Context, pkg PackageRef, attrs json.RawMessage) error
 	SetVersionAttributes(ctx context.Context, v VersionID, attrs json.RawMessage) error
 	// LinkItem attaches an item to a version; lead makes it the version's lead item.

@@ -114,8 +114,10 @@ import (
 // question and the host and answers every set the remote has not stored, several for one publish.
 // Version 41 is the kind of a read decision (architecture.md Q-ARCH-140600): [Host.Authorize] asks a read as an artifact when its target is
 // a path the format's Classify gives as Content, whatever the kind of the route, unless the route declares [Route.ContentAsDocument].
+// Version 42 is what a removal asks of the package writer (formats/rpm.md Q-RPM-70720): [PackageWriter.KeepVersion] says whether a version
+// one of whose files was removed still holds a file, and gives it a lead where it lost its own.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 41
+const ContractVersion = 42
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and
