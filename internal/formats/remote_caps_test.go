@@ -36,9 +36,9 @@ func TestR_ARCH_008_RegisterReadsTheOptionalInterfacesOfARemoteAdapter(t *testin
 		d.DownloadUnit = DownloadUnitFile
 		return d
 	}
-	Register(fake{d: remote("probe-caps"), remote: discoveringRemote{}})
-	Register(fake{d: remote("probe-nocaps"), remote: stubRemote{}})
-	Register(fake{d: valid("probe-local")})
+	registerForTest(t, fake{d: remote("probe-caps"), remote: discoveringRemote{}})
+	registerForTest(t, fake{d: remote("probe-nocaps"), remote: stubRemote{}})
+	registerForTest(t, fake{d: valid("probe-local")})
 
 	got := RemoteCapabilities("probe-caps")
 	if got.Discovery == nil || got.Fill == nil {
@@ -94,8 +94,8 @@ func TestRegisterRecordsTheMirrorLister(t *testing.T) {
 	}
 	with := fake{d: remote("probe-mirror"), remote: listingRemote{}}
 	without := fake{d: remote("probe-nomirror"), remote: stubRemote{}}
-	Register(with)
-	Register(without)
+	registerForTest(t, with)
+	registerForTest(t, without)
 	if RemoteCapabilities("probe-mirror").Mirror == nil {
 		t.Fatal("the lister was not recorded")
 	}

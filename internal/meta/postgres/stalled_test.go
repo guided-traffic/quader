@@ -6,6 +6,7 @@ import (
 	"net"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -155,18 +156,18 @@ func TestReadPastTheBoundWithoutADatabase(t *testing.T) {
 	const bound = 200 * time.Millisecond
 
 	t.Run("R-HA-007 R-HA-058 R-ARCH-019 a read held in a pooler's queue past the bound during a switchover is run again and answers when the database is back", func(t *testing.T) {
-		// The pooler has no server for 600 ms (three bounds): every query that arrives meanwhile, the probe's among them, waits
-		// until then, as PgBouncer's queue does while its server logins fail (nightly 47479778912, 8 s behind the poolers).
-		back := time.Now().Add(3 * bound)
-		port, seen := queueBackend(t, func(string) time.Duration { return time.Until(back) }, "SELECT n")
+		// The pooler has no server for 600 ms (three bounds) from the read's first statement on: every query that arrives meanwhile, the
+		// probe's among them, waits until then, as PgBouncer's queue does while its server logins fail (nightly 47479778912, 8 s behind
+		// the poolers).
+		back := sync.OnceValue(func() time.Time { return time.Now().Add(3 * bound) })
+		port, seen := queueBackend(t, func(string) time.Duration { return time.Until(back()) }, "SELECT n")
 		db := queueDB(t, port, 5*time.Second)
 		ctx := meta.WithStatementTimeout(context.Background(), bound)
 		start := time.Now()
 		if err := readOne(db, ctx, "SELECT n FROM one"); err != nil {
 			t.Fatalf("the read failed after %s with %v; the switchover row of the failure table promises a stall within retry.max_elapsed", time.Since(start).Round(time.Millisecond), err)
 		}
-		// Against back itself, not a duration from start: what the set-up above took is part of the wait until back.
-		if early := time.Until(back); early > 50*time.Millisecond {
+		if early := time.Until(back()); early > 50*time.Millisecond {
 			t.Errorf("the read answered %s before the database was back: it was not held", early)
 		}
 		if n := seen.Load(); n < 2 {

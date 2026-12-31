@@ -13034,3 +13034,14 @@ Measured on the development machine (`darwin/arm64`) with the race detector [V].
 | Unit, `internal/bastion/engine` | four tests of [refetch_test.go](../../internal/bastion/engine/refetch_test.go): eight callers of a xorb, of a document as full readers and as anonymous callers, and of a link; ten requests of one caller; a store that loses every object; a waiter's own permission | 0.8 s together | one file of 300 KiB, else bytes | `unit` 0.8 s |
 
 With 25 formats the same: the engine knows no format's client.
+
+## 820. What tests that run twice in one process add (SRF-READBOUNDSETUP-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats` | no new test: a format a test registers leaves the process's registries at its end | the same | none | none |
+| Unit, `internal/meta/postgres` | no new test: `TestReadPastTheBoundWithoutADatabase` counts its bounds from the read's first statement | the same, 0.8 s with the race detector | none | none |
+
+With 25 formats the same: the formats of these tests are their own.

@@ -30,8 +30,8 @@ func TestR_ARCH_008_AnOptionalCapabilityIsFoundOnceAndRecordedAtRegister(t *test
 	if c.ItemsRestorer == nil || c.ItemsRestorer.OnItemsRestored(context.Background(), nil, ItemsEvent{}) == nil {
 		t.Fatalf("capabilities = %+v", c)
 	}
-	Register(r)
-	Register(fake{d: valid("cap-registered-plain")})
+	registerForTest(t, r)
+	registerForTest(t, fake{d: valid("cap-registered-plain")})
 	if CapabilitiesFor("cap-restore").ItemsRestorer == nil {
 		t.Fatal("Register did not record the capability")
 	}
@@ -134,7 +134,7 @@ func TestVulnerabilityAdapterIsFoundRecordedAndReachesTheCatalog(t *testing.T) {
 	if e := CatalogEntry(fake{d: valid("vuln-plain")}); e.Ecosystem != "" {
 		t.Errorf("a format without the adapter has the ecosystem %q", e.Ecosystem)
 	}
-	Register(s)
+	registerForTest(t, s)
 	if CapabilitiesFor("vuln-scanned").Vulnerability == nil || CapabilitiesFor("vuln-unknown").Vulnerability != nil {
 		t.Fatal("Register did not record the capability, or an unregistered format has one")
 	}

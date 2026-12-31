@@ -32,7 +32,7 @@ func TestR_HEX_006_RegisterTakesKeysForRemotesOnlyOfAFormatWithTheClassRemote(t 
 	t.Run("R-HEX-006 Remotes of a format with the class remote registers", func(t *testing.T) {
 		d := withRemote("keys-remotes", Local, Remote)
 		d.SigningKeys = keys(true)
-		Register(fake{d: d, remote: stubRemote{}})
+		registerForTest(t, fake{d: d, remote: stubRemote{}})
 		got, ok := Lookup("keys-remotes")
 		if !ok || got.Descriptor().SigningKeys == nil || !got.Descriptor().SigningKeys.Remotes {
 			t.Fatalf("the registered declaration = %+v", got)
@@ -44,6 +44,6 @@ func TestR_HEX_006_RegisterTakesKeysForRemotesOnlyOfAFormatWithTheClassRemote(t 
 	t.Run("R-HEX-006 Remotes of a format whose only class is remote registers", func(t *testing.T) {
 		d := withRemote("keys-remotes-only", Remote)
 		d.SigningKeys = keys(true)
-		Register(fake{d: d, remote: stubRemote{}})
+		registerForTest(t, fake{d: d, remote: stubRemote{}})
 	})
 }

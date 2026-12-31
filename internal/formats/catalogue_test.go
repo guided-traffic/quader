@@ -79,14 +79,14 @@ func TestR_CUR_007_RegisterRefusesARemoteFormatWithoutACatalogue(t *testing.T) {
 		mustPanic(t, f, "does not implement formats.Catalogue")
 	})
 	t.Run("R-CUR-007 the floor registers, and the canon reaches the catalog", func(t *testing.T) {
-		Register(remote("cat-floor", testCatalogue, anyCanon{}))
+		registerForTest(t, remote("cat-floor", testCatalogue, anyCanon{}))
 		if v, ok := catalog.Default().CanonicalVersion("cat-floor", "1.0"); !ok || v != "1.0" {
 			t.Fatalf("CanonicalVersion = %q, %v", v, ok)
 		}
 	})
 	t.Run("R-CUR-007 CapabilitiesOf finds an adapter's catalogue", func(t *testing.T) {
 		f := remote("cat-full", CatalogueDeclaration{Lookup: true, Search: true, Levels: []string{"scope"}}, anyCanon{})
-		Register(f)
+		registerForTest(t, f)
 		if RemoteCapabilities("cat-full").Catalogue == nil {
 			t.Fatal("RemoteCaps.Catalogue is nil for an adapter that implements Catalogue")
 		}
@@ -113,7 +113,7 @@ func TestR_CUR_007_ARemoteFormatWithoutPackageNamesDeclaresNoCatalogue(t *testin
 		})
 	}
 	t.Run("R-CUR-007 a format without package names that declares none registers", func(t *testing.T) {
-		Register(nameless("path-none", CatalogueDeclaration{}, nil, bareRemote{}))
+		registerForTest(t, nameless("path-none", CatalogueDeclaration{}, nil, bareRemote{}))
 		if RemoteCapabilities("path-none").Catalogue != nil {
 			t.Fatal("RemoteCaps.Catalogue is set for an adapter without it")
 		}

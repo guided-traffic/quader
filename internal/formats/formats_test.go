@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -93,6 +92,28 @@ func route(name, method, tmpl string, examples ...string) Route {
 	return Route{Name: name, Method: method, Template: tmpl, Examples: examples, Action: ActionRead, Kind: Download, Handler: noop}
 }
 
+// registerForTest is [Register] for the length of the test: the format is in the process's registries until t ends, so that the package's
+// tests run in one process as often as asked (-cpu 1,2, -count 2).
+func registerForTest(t testing.TB, f Format) {
+	t.Helper()
+	Register(f)
+	id := f.Descriptor().ID
+	t.Cleanup(func() {
+		formatRegistry.mu.Lock()
+		defer formatRegistry.mu.Unlock()
+		delete(formatRegistry.by, id)
+		delete(formatRegistry.caps, id)
+		// The catalog takes no format out, and its surface is frozen (ADR-141): the process's one becomes a new one without the format.
+		left := catalog.NewRegistry()
+		for _, e := range catalog.Default().List() {
+			if e.ID != id {
+				left.Register(e)
+			}
+		}
+		reflect.ValueOf(catalog.Default()).Elem().Set(reflect.ValueOf(left).Elem())
+	})
+}
+
 func mustPanic(t *testing.T, f Format, want string) {
 	t.Helper()
 	defer func() {
@@ -144,14 +165,14 @@ func TestRegister(t *testing.T) {
 		mustPanic(t, keepsWithoutClosure{fake{d: valid("keepfmt")}}, "no VersionCopier whose closure")
 	})
 	t.Run("R-ARCH-010 a duplicate ID panics, a lookup finds the format", func(t *testing.T) {
-		Register(fake{d: valid("probe-fmt")})
+		registerForTest(t, fake{d: valid("probe-fmt")})
 		if f, ok := Lookup("probe-fmt"); !ok || f.Descriptor().ID != "probe-fmt" {
 			t.Fatal("not found")
 		}
 		mustPanic(t, fake{d: valid("probe-fmt")}, "twice")
 	})
 	t.Run("R-REPO-003 Descriptors lists the registered formats sorted by ID", func(t *testing.T) {
-		Register(fake{d: valid("probe-aaa")})
+		registerForTest(t, fake{d: valid("probe-aaa")})
 		ds := Descriptors()
 		for i := 1; i < len(ds); i++ {
 			if ds[i-1].ID >= ds[i].ID {
@@ -268,7 +289,7 @@ func TestR_OPS_053_RegisterRefusesARemoteFormatThatDoesNotSayWhatADownloadIs(t *
 	t.Run("R-OPS-053 a remote format with one registers", func(t *testing.T) {
 		d := d
 		d.DownloadUnit = DownloadUnitImage
-		Register(fake{d: d, remote: stubRemote{}})
+		registerForTest(t, fake{d: d, remote: stubRemote{}})
 	})
 }
 
@@ -289,7 +310,7 @@ func TestR_ARCH_010_RegisterChecksTheProbeChallengeFact(t *testing.T) {
 		mustPanic(t, fake{d: d, remote: stubRemote{}}, "ProbeChallengeReachable")
 	})
 	t.Run("with all three registers", func(t *testing.T) {
-		Register(fake{d: d, remote: handshakeRemote{}})
+		registerForTest(t, fake{d: d, remote: handshakeRemote{}})
 		if e, ok := catalog.Default().Lookup("probe-chal"); !ok || !e.ProbeChallengeReachable {
 			t.Fatalf("entry = %+v", e)
 		}
@@ -323,7 +344,7 @@ func TestR_REPO_062_RegisterRefusesAPresetURLThatIsNotNormalized(t *testing.T) {
 			catalog.UpstreamPreset{ID: "two", DisplayName: "Two", URL: "https://two.example.com/", Default: true}), "default upstream presets")
 	})
 	t.Run("R-REPO-062 a normalized preset registers", func(t *testing.T) {
-		Register(withPresets("probe-presetok", catalog.UpstreamPreset{ID: "public", DisplayName: "Public", URL: "https://registry.example.com/", Default: true}))
+		registerForTest(t, withPresets("probe-presetok", catalog.UpstreamPreset{ID: "public", DisplayName: "Public", URL: "https://registry.example.com/", Default: true}))
 		if e, ok := catalog.Default().Lookup("probe-presetok"); !ok || len(e.UpstreamPresets) != 1 {
 			t.Fatalf("entry = %+v", e)
 		}
@@ -373,7 +394,7 @@ func TestR_REPO_062_RegisterRefusesAPresetWhoseSectionsNoRepositoryCanStore(t *t
 		t.Errorf("a format whose rules decide names: %v", err)
 	}
 	sections := []string{"sdk/**", "tools/**"}
-	Register(withSections("sec-ok", false, sections...))
+	registerForTest(t, withSections("sec-ok", false, sections...))
 	sections[0] = "changed"
 	if e, ok := catalog.Default().Lookup("sec-ok"); !ok || len(e.UpstreamPresets) != 1 || !slices.Equal(e.UpstreamPresets[0].DeliverOnly, []string{"sdk/**", "tools/**"}) {
 		t.Errorf("entry = %+v", e.UpstreamPresets)
@@ -419,7 +440,7 @@ func TestR_ARCH_010_RegisterChecksTheClassMatrix(t *testing.T) {
 		d.Classes, d.Catalogue, d.VersionCanon = []Class{Local, Remote, Virtual}, testCatalogue, anyCanon{}
 		d.PackageNames, d.Names = true, identity{}
 		d.DownloadUnit = DownloadUnitFile
-		Register(fake{d: d, remote: stubRemote{}, virt: stubVirtual{}})
+		registerForTest(t, fake{d: d, remote: stubRemote{}, virt: stubVirtual{}})
 		e, ok := catalog.Default().Lookup("probe-both")
 		if !ok || !e.Supports(Remote) || !e.Supports(Virtual) {
 			t.Fatalf("catalog entry = %+v", e)
@@ -453,7 +474,7 @@ func TestR_REPO_048_RegisterRefusesAFormatWhoseRemoteCannotAnswerTheShadowingChe
 		"with a package document":   shaped("probe-names-doc", all, "", stubRemote{}),
 		"without the class virtual": shaped("probe-names-novirt", []Class{Local, Remote}, why, stubRemote{}),
 	} {
-		t.Run(name+" registers", func(t *testing.T) { Register(f) })
+		t.Run(name+" registers", func(t *testing.T) { registerForTest(t, f) })
 	}
 }
 
@@ -490,7 +511,7 @@ func TestR_ARCH_005_AFilesFormatsRoutesAreItsRemoteAndVirtualReads(t *testing.T)
 		return r
 	}
 	t.Run("a GET of the classes remote and virtual registers", func(t *testing.T) {
-		Register(files("probe-files", get()))
+		registerForTest(t, files("probe-files", get()))
 		if e, ok := catalog.Default().Lookup("probe-files"); !ok || !e.ServedAtFiles() {
 			t.Fatalf("catalog entry = %+v, %v", e, ok)
 		}
@@ -540,7 +561,7 @@ func TestR_ARCH_010_RegisterChecksTheRoutes(t *testing.T) {
 			return Template("/{scope}/{name}")(p)
 		}
 		plain := route("plain.get", http.MethodGet, "/{package}", "left-pad")
-		Register(withBase("probe-dis", plain, scoped))
+		registerForTest(t, withBase("probe-dis", plain, scoped))
 	})
 	t.Run("an example the route does not match", func(t *testing.T) {
 		mustPanic(t, withBase("probe-ex", route("a.get", http.MethodGet, "/a/{b}", "x/y/z")), "own example")
@@ -568,7 +589,7 @@ func TestR_ARCH_010_RegisterChecksTheRoutes(t *testing.T) {
 		put.Kind = Admin
 		g := withBase("probe-adm", put)
 		g.classify = computed
-		Register(g)
+		registerForTest(t, g)
 	})
 	t.Run("a route of a class the format lacks", func(t *testing.T) {
 		r := route("a.get", http.MethodGet, "/a", "a")
@@ -580,7 +601,7 @@ func TestR_ARCH_010_RegisterChecksTheRoutes(t *testing.T) {
 		r.AuthScheme = "Bearer"
 		mustPanic(t, withBase("probe-scheme", r), "unknown authorization scheme")
 		r.AuthScheme = AuthSchemeBare
-		Register(withBase("probe-bare", r))
+		registerForTest(t, withBase("probe-bare", r))
 	})
 }
 
@@ -868,7 +889,7 @@ func TestR_ARCH_010_RegisterChecksTheDataPort(t *testing.T) {
 func TestR_REPO_003_RegisterFillsTheCatalog(t *testing.T) {
 	d := valid("probe-cat")
 	d.PackageNames, d.PatternSubject, d.Names, d.VersionFetch = true, SubjectName, identity{}, FetchLeadFile
-	Register(fake{d: d, expo: stubExposure{dim: ExposureDimensions{Packages: true, Versions: true}}, view: preView{}})
+	registerForTest(t, fake{d: d, expo: stubExposure{dim: ExposureDimensions{Packages: true, Versions: true}}, view: preView{}})
 	e, ok := catalog.Default().Lookup("probe-cat")
 	if !ok {
 		t.Fatal("Register did not fill catalog.Default")
@@ -1099,20 +1120,16 @@ func TestR_API_079_AFormatWithAPackageViewDeclaresWhatAFetchOfAVersionIs(t *test
 	}
 }
 
-// TestR_ARCH_010_RegisterChecksTheRegistryRootBasePath: the format that declares the registry root has its routes below
-// /v2/{project}/{key}/ and no other, and a format that does not keeps /api/<id>/ (Q-OCI-4).
-var rootOnce sync.Once
-
-// registerRootOnce registers the one probe format that is the registry root of this test binary.
-func registerRootOnce(t *testing.T) {
+// registerRoot registers a probe format that is the registry root, of which a process has one.
+func registerRoot(t *testing.T) {
 	t.Helper()
-	rootOnce.Do(func() {
-		d := valid("probe-rootok")
-		d.RegistryRoot, d.ProtocolBasePath = true, "/v2/{project}/{key}/"
-		Register(fake{d: d, routes: []Route{route("a.get", http.MethodGet, "/a", "a")}})
-	})
+	d := valid("probe-rootok")
+	d.RegistryRoot, d.ProtocolBasePath = true, "/v2/{project}/{key}/"
+	registerForTest(t, fake{d: d, routes: []Route{route("a.get", http.MethodGet, "/a", "a")}})
 }
 
+// TestR_ARCH_010_RegisterChecksTheRegistryRootBasePath: the format that declares the registry root has its routes below
+// /v2/{project}/{key}/ and no other, and a format that does not keeps /api/<id>/ (Q-OCI-4).
 func TestR_ARCH_010_RegisterChecksTheRegistryRootBasePath(t *testing.T) {
 	r := route("a.get", http.MethodGet, "/a", "a")
 	root := func(id, base string) fake {
@@ -1121,7 +1138,7 @@ func TestR_ARCH_010_RegisterChecksTheRegistryRootBasePath(t *testing.T) {
 		return fake{d: d, routes: []Route{r}}
 	}
 	mustPanic(t, root("probe-rootbad", "/api/probe-rootbad/{project}/{key}/"), "not \"/v2/{project}/{key}/\"")
-	registerRootOnce(t)
+	registerRoot(t)
 	if e, ok := catalog.Default().Lookup("probe-rootok"); !ok || !e.RegistryRoot {
 		t.Fatalf("entry = %+v, %v", e, ok)
 	}
@@ -1136,10 +1153,10 @@ func TestR_ARCH_010_RegisterChecksTheRegistryRootBasePath(t *testing.T) {
 // TestRefusalRegistryRendersTheBasePathOfTheFormat: a refusal links to the repository the client addressed with the
 // format's own base path, an /api/<id>/ one or the registry root's.
 func TestRefusalRegistryRendersTheBasePathOfTheFormat(t *testing.T) {
-	registerRootOnce(t)
+	registerRoot(t)
 	d := valid("probe-refapi")
 	d.ProtocolBasePath = "/api/probe-refapi/{project}/{key}/"
-	Register(fake{d: d})
+	registerForTest(t, fake{d: d})
 	name := qr("docker-local")
 	for _, tc := range []struct {
 		r    Refusal
@@ -1193,7 +1210,7 @@ func TestR_ARCH_008_RegisterReadsTheStoodChallengeAndRefusesItWithoutAHandshake(
 	d2.Classes, d2.Catalogue, d2.VersionCanon = []Class{Local, Remote}, testCatalogue, anyCanon{}
 	d2.PackageNames, d2.Names = true, identity{}
 	d2.DownloadUnit = DownloadUnitFile
-	Register(fake{d: d2, remote: stoodAuthRemote{}})
+	registerForTest(t, fake{d: d2, remote: stoodAuthRemote{}})
 	got := RemoteCapabilities("probe-stood2")
 	if got.Stood == nil || got.Auth == nil || !got.Stood.StoodMissing(Path{}, nil) {
 		t.Fatalf("capabilities = %+v, want both", got)
@@ -1202,7 +1219,7 @@ func TestR_ARCH_008_RegisterReadsTheStoodChallengeAndRefusesItWithoutAHandshake(
 	d3.Classes, d3.Catalogue, d3.VersionCanon = []Class{Local, Remote}, testCatalogue, anyCanon{}
 	d3.PackageNames, d3.Names = true, identity{}
 	d3.DownloadUnit = DownloadUnitFile
-	Register(fake{d: d3, remote: authRemote{}})
+	registerForTest(t, fake{d: d3, remote: authRemote{}})
 	if c := RemoteCapabilities("probe-nostood"); c.Stood != nil {
 		t.Errorf("capabilities = %+v, want no stood reader", c)
 	}
@@ -1215,12 +1232,12 @@ func TestR_ARCH_008_RegisterReadsTheHandshakeAndTheRevalidation(t *testing.T) {
 	d.Classes, d.Catalogue, d.VersionCanon = []Class{Local, Remote}, testCatalogue, anyCanon{}
 	d.PackageNames, d.Names = true, identity{}
 	d.DownloadUnit = DownloadUnitFile
-	Register(fake{d: d, remote: authRemote{}})
+	registerForTest(t, fake{d: d, remote: authRemote{}})
 	d2 := valid("probe-noauth")
 	d2.Classes, d2.Catalogue, d2.VersionCanon = []Class{Local, Remote}, testCatalogue, anyCanon{}
 	d2.PackageNames, d2.Names = true, identity{}
 	d2.DownloadUnit = DownloadUnitFile
-	Register(fake{d: d2, remote: stubRemote{}})
+	registerForTest(t, fake{d: d2, remote: stubRemote{}})
 	got := RemoteCapabilities("probe-auth")
 	if got.Auth == nil || got.Revalidate == nil {
 		t.Fatalf("capabilities = %+v, want both", got)
