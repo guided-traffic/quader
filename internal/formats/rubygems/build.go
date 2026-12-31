@@ -77,6 +77,9 @@ type BuildRepo struct {
 	// Nested are the nested virtual repositories the members are reached through, each with its serving version: their patterns, pin rules
 	// and switches decide the routing as well (R-REPO-018).
 	Nested []string
+	// ClaimRepos are the repositories whose claims of either scope decide which member a name comes from, beside the global claims of every
+	// other (R-REPO-023): the repository, the nested ones and every member, one that is switched off too, whose claims stay in effect.
+	ClaimRepos []int64
 	// Rules are a remote repository's delivery rules, nil for none.
 	Rules *rules.Set
 	// Members are the members the build reads (buildMembers).
@@ -93,8 +96,13 @@ type BuildRepo struct {
 // the repository alone. KeepsPackage and Fetch are the caller's to set.
 func BuildRepoOf(rq *formats.Request) BuildRepo {
 	b := BuildRepo{Ref: rq.RepoRef(), Serving: rq.Repo.Serving, Rules: rq.Repo.Delivery(), Members: buildMembers(rq)}
+	b.ClaimRepos = append(b.ClaimRepos, b.Ref.ID)
 	for _, n := range rq.Repo.Nested() {
 		b.Nested = append(b.Nested, n.ID+":"+strconv.FormatInt(n.Serving, 10))
+		b.ClaimRepos = append(b.ClaimRepos, n.NumericID())
+	}
+	for _, m := range rq.Repo.Members() {
+		b.ClaimRepos = append(b.ClaimRepos, m.NumericID())
 	}
 	return b
 }
@@ -259,7 +267,7 @@ func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, whol
 	if err != nil || !ok || !r.serves() {
 		return err
 	}
-	claims, err := st.ClaimsFingerprint(ctx)
+	claims, err := st.ClaimsFingerprint(ctx, r.ClaimRepos)
 	if err != nil {
 		return err
 	}

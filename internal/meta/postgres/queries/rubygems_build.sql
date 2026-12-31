@@ -44,10 +44,15 @@ SELECT COALESCE(GREATEST(0, (EXTRACT(EPOCH FROM (built_at - now())) * 1000000)::
 FROM (SELECT max(built_at) AS built_at FROM rubygems_builds WHERE repo_id = sqlc.arg(repo_id)::bigint) b;
 
 -- name: RubyGemsClaimsFingerprint :one
--- A digest of the claim revisions of the RubyGems repositories: a change of a claim changes which member a virtual repository takes a
--- name from (R-REPO-023, R-GEMS-019).
-SELECT COALESCE(md5(string_agg(id::text || ':' || claims_version::text, ',' ORDER BY id)), '')::text
-  FROM repositories WHERE format = 'rubygems';
+-- A digest of the claim revisions that can change which member a virtual repository takes a name from (R-REPO-023, R-GEMS-019,
+-- Q-GEMS-38880): those of the repositories given, which are the virtual repository, its nested ones and their members, and those of every
+-- RubyGems repository with a global claim. A global claim is a manual one (a check of namespace_claims), so the index of the manual claims
+-- answers and no automatic claim is read.
+SELECT COALESCE(md5(string_agg(r.id::text || ':' || r.claims_version::text, ',' ORDER BY r.id)), '')::text
+  FROM repositories r
+ WHERE r.format = 'rubygems'
+   AND (r.id = ANY(sqlc.arg(repos)::bigint[])
+        OR EXISTS (SELECT 1 FROM namespace_claims c WHERE c.repo_id = r.id AND c.source = 'manual' AND c.scope = 'global'));
 
 -- name: RubyGemsBuildNameMember :many
 -- The member a name of a repository's build was taken from (R-GEMS-019): no row for a name the build does not list.

@@ -217,6 +217,14 @@ func (e *tenv) builtUntil(repo, what string, want ...string) {
 	})
 }
 
+// idle waits until no build of an index waits or runs, for at most 15 s.
+func (e *tenv) idle() {
+	e.t.Helper()
+	testenv.WaitFor(e.t, "the builds of the changes before", 15*time.Second, func() bool {
+		return e.st.Number(`SELECT count(*) FROM job WHERE kind = 'rubygems-index' AND state IN ('queued', 'running')`) == 0
+	})
+}
+
 // manage is a management request of the administrator below a repository's document, which must be answered with status.
 func (e *tenv) manage(method, repo, sub string, wantStatus int, body any, hdr ...string) testenv.Answer {
 	e.t.Helper()

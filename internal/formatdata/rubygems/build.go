@@ -228,10 +228,10 @@ func (s *Store) Reindex(ctx context.Context, tx meta.Tx, repoID int64, by string
 }
 
 // ClaimsFingerprint implements the port.
-func (s *Store) ClaimsFingerprint(ctx context.Context) (string, error) {
+func (s *Store) ClaimsFingerprint(ctx context.Context, repos []int64) (string, error) {
 	var out string
 	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
-		out, err = qs.RubyGemsClaimsFingerprint(ctx)
+		out, err = qs.RubyGemsClaimsFingerprint(ctx, repos)
 		return err
 	})
 	return out, err

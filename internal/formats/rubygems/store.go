@@ -84,8 +84,9 @@ type Store interface {
 	// RequestBuild enqueues the job rubygems-index of a repository for a read that found its members moved on: after the delay that keeps
 	// rubygems.virtual_index_interval since its last build, without delay where now is set.
 	RequestBuild(ctx context.Context, repoID int64, now bool) error
-	// ClaimsFingerprint is a digest of the claims of every RubyGems repository: a change of one changes which member a name comes from.
-	ClaimsFingerprint(ctx context.Context) (string, error)
+	// ClaimsFingerprint is a digest of the claims that can change which member a name comes from: those of the repositories given and the
+	// global ones of every RubyGems repository.
+	ClaimsFingerprint(ctx context.Context, repos []int64) (string, error)
 	// StoredBlob is the blob of the document a remote stores at path, unread; found is false when it stores none.
 	StoredBlob(ctx context.Context, repoID int64, path string) (b rows.Blob, found bool, err error)
 	// OpenBlob opens n bytes of a stored blob from off: the whole blob verified against its digest, a part of it unverified.

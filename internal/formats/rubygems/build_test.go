@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -417,6 +418,27 @@ func TestR_GEMS_019_ABuildKeepsTheMemberOfEachName(t *testing.T) {
 func TestR_GEMS_020_AChangeOfANestedVirtualIsAnotherState(t *testing.T) {
 	if configOf(BuildRepo{Nested: []string{"9:1"}}, "") == configOf(BuildRepo{Nested: []string{"9:2"}}, "") {
 		t.Error("the state is the same after a change of the nested repository")
+	}
+}
+
+// TestR_GEMS_020_TheClaimsOfABuildAreThoseOfItsRepositories: the claims a build's configuration names are those of the virtual repository, of
+// each nested one and of every member, one that is switched off too, since its claims stay in effect.
+func TestR_GEMS_020_TheClaimsOfABuildAreThoseOfItsRepositories(t *testing.T) {
+	repo := func(id, key string, class formats.Class) repository.Repository {
+		return repository.Repository{
+			ID: id, Name: qname.Repo{Project: "it", Key: key}, Class: class, Format: string(ID), Lifecycle: repository.Active,
+		}
+	}
+	off := repo("5", "gems-off", formats.Local)
+	off.Disabled = true
+	nested := repository.Assemble(repo("9", "gems-nested", formats.Virtual), []repository.Repository{off, repo("3", "gems-remote", formats.Remote)}, nil, 0)
+	v := repository.Assemble(repo("1", "gems", formats.Virtual), []repository.Repository{repo("2", "gems-local", formats.Local), nested}, nil, 0)
+	if got, want := BuildRepoOf(&formats.Request{Repo: &v}).ClaimRepos, []int64{1, 9, 2, 5, 3}; !slices.Equal(got, want) {
+		t.Errorf("the claims of the repositories %v, want %v", got, want)
+	}
+	remote := repo("3", "gems-remote", formats.Remote)
+	if got := BuildRepoOf(&formats.Request{Repo: &remote}).ClaimRepos; !slices.Equal(got, []int64{3}) {
+		t.Errorf("the claims of a remote's build are those of %v, want its own", got)
 	}
 }
 

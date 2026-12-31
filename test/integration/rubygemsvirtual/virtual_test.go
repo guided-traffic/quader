@@ -248,6 +248,24 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 		}
 		e.manage(http.MethodPut, "/"+other, "/claims", http.StatusOK, map[string]any{"claims": []any{map[string]any{"pattern": claimed}}}, "If-Match", "*")
 		e.builtUntil(fresh, "the build of a claim", "acme-other "+other, "acme-remote "+remote, "shared "+other)
+		// A claim of a repository that is no member is none of the build's (Q-GEMS-38880), a global one is: the first version of a name in
+		// gems-local takes a claim and leaves the build current for the next read.
+		e.idle()
+		status(t, e.push(local, gemtest.Spec{Name: "acme-elsewhere", Version: "1.0.0"}), http.StatusOK, "the push to a repository that is no member")
+		if n := e.st.Number(`SELECT count(*) FROM namespace_claims WHERE pattern = 'acme-elsewhere' AND source = 'auto'`); n != 1 {
+			t.Fatalf("the push took %d claims, want 1", n)
+		}
+		status(t, e.get(fresh, "versions"), http.StatusOK, "versions after a claim elsewhere")
+		if n := e.st.Number(`SELECT count(*) FROM job j JOIN repositories r ON r.id::text = j.target_key
+			WHERE j.kind = 'rubygems-index' AND j.state IN ('queued', 'running') AND r.key = $1`, fresh); n != 0 {
+			t.Error("a claim of a repository that is no member made the read ask for a build")
+		}
+		own := []any{map[string]any{"pattern": claimed}, map[string]any{"pattern": beside}}
+		global := map[string]any{"pattern": "acme-remote", "scope": "global"}
+		e.manage(http.MethodPut, "/"+local, "/claims", http.StatusOK, map[string]any{"claims": append(slices.Clone(own), global)}, "If-Match", "*")
+		e.builtUntil(fresh, "the build of a global claim elsewhere", "acme-other "+other, "shared "+other)
+		e.manage(http.MethodPut, "/"+local, "/claims", http.StatusOK, map[string]any{"claims": own}, "If-Match", "*")
+		e.builtUntil(fresh, "the build of its withdrawal", "acme-other "+other, "acme-remote "+remote, "shared "+other)
 		e.manage(http.MethodPatch, "/"+fresh, "", http.StatusOK, map[string]any{"virtual": map[string]any{"members": []string{other}}},
 			"Content-Type", "application/merge-patch+json", "If-Match", "*")
 		e.builtUntil(fresh, "the build of a change of the members", "acme-other "+other, "shared "+other)
@@ -268,9 +286,7 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 		age := func(set string) {
 			e.st.Exec(`UPDATE rubygems_builds SET `+set+` WHERE repo_id = (SELECT id FROM repositories WHERE key = $1)`, all)
 		}
-		testenv.WaitFor(t, "the builds of the changes before", 15*time.Second, func() bool {
-			return e.st.Number(`SELECT count(*) FROM job WHERE kind = 'rubygems-index' AND state IN ('queued', 'running')`) == 0
-		})
+		e.idle()
 		age(`fingerprint = 'older', built_at = now()`)
 		status(t, e.get(all, "versions"), http.StatusOK, "versions of an older state")
 		if !waits() || state() != "older" {

@@ -972,7 +972,7 @@ damaged input (SRF-GEMSIDX-1): [build_state.go](../../../internal/formats/rubyge
     that goes online does, and that build fetches its `versions`.
 - **A read finds the rest**: a new version upstream, a file a remote stored, a member that was deleted. It brings the remote members'
   `versions` up to date and compares the build's fingerprint (the repository's, each nested one's and each member's `serving_version` and rules, the
-  format's claims, each member's listed files, stored `versions` and held files) with the members' state. Where they differ it asks for
+  claims of the repositories it is built from and the global ones, each member's listed files, stored `versions` and held files) with the members' state. Where they differ it asks for
   the job, which waits until `rubygems.virtual_index_interval` (default 60 s, 10 s to 1 h) has passed since the last build, and is served
   the last build meanwhile (Q-GEMS-53). A build made before a remote member had `versions` stored is not served while the member has some:
   the read asks for the job at once and waits for it as before a first build, then takes the last build.
@@ -1044,6 +1044,8 @@ Acceptance criteria:
 - Unit (`rubygems`): a reindex's run writes the build anew where a run of the same state does nothing.
 - Unit (`rubygems`): after a member left, was switched off or is being deleted, the build made with it lists none of its gems and its specs
   files are `404`, also after a build that failed; the next build's `versions` holds no line of it. A member that joins appends its lines.
+- Integration (`rubygemsvirtual`): the first version of a new name in a repository that is no member leaves the build current; a global
+  claim elsewhere and its withdrawal are built.
 - Unit (`rubygems`): a remote member without `versions` is asked by the first run, a changed configuration's and a reindex's, and by no run
   after a gem's change.
 - Unit (`rubygems`, `index`): a gem in several pieces reads back whole at the next run and for a filtered caller, whose last line names
@@ -2723,6 +2725,25 @@ pushed gem starts should wait for no upstream.
 
 **Choice:** (a). A read brings the members' `versions` up to date itself and asks for the build at once when one appeared
 (Q-GEMS-19940). **Applied in the spec:** R-GEMS-020.
+
+### Q-GEMS-38880 · A build depends on the claims of its own repositories and the global ones
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMSREADWHOLE-1) — selected from the options below; it stands
+until the owner objects. Built: `ClaimRepos` of [build.go](../../../internal/formats/rubygems/build.go), `RubyGemsClaimsFingerprint` of
+[rubygems_build.sql](../../../internal/meta/postgres/queries/rubygems_build.sql). Tests: unit
+`TestR_GEMS_020_TheClaimsOfABuildAreThoseOfItsRepositories`; integration `rubygemsvirtual`.
+
+Context: a changed configuration makes a run read every remote member whole, since a name no build lists can come back. The first version of
+a new name takes a claim in its repository, so it happens at every new gem.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The digest takes the claims of the repository, its nested ones and every member, and those of each RubyGems repository with a global claim (chosen) | A new gem elsewhere leaves the build current; the claims in effect in the virtual repository are exactly these (R-REPO-023) | Any claim of a repository that also holds a global one still counts |
+| (b) The claims of every RubyGems repository | One number for all | A new name in any repository has every virtual repository, and every remote with rules, built from the beginning |
+| (c) A record of every name a build kept away, so that a changed claim reads those alone | Less to read after a change that does concern the repository | A list as large as the upstream's names, for something that happens now and then |
+
+**Choice:** (a). A member that is switched off counts, since its claims stay in effect. A change of the member list, a pattern, a pin or a
+rule still reads the remote members whole. **Applied in the spec:** R-GEMS-020.
 
 ## What this does not cover
 

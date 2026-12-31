@@ -12336,3 +12336,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/rubygems` | four more runs in `TestR_GEMS_020_AFirstBuildFetchesARemoteMembersVersions`; `TestR_GEMS_020_AMemberThatJoinsAppendsItsLines`; a member being deleted and a build that fails in `TestR_GEMS_020_ABuildIsHandedOutWholeOnlyToWhoReadsEveryMemberOfIt` | 0.05 s together | rows and files of a few hundred bytes | none measurable |
 
 No integration and no end-to-end case, and nothing for another format.
+
+## 751. What the claims a build depends on add (SRF-GEMSREADWHOLE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rubygems` | `TestR_GEMS_020_TheClaimsOfABuildAreThoseOfItsRepositories` | under 0.01 s | literals | none measurable |
+| Integration, `test/integration/rubygemsvirtual` | in the case "each change is built without a request": a push to a repository that is no member, a global claim and its withdrawal | 0.4 s | one gem of 4 KB, rows | 0.4 s in the leg of `integration` that runs the area |
+
+Nothing for another format.

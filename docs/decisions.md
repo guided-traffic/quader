@@ -21387,10 +21387,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-75 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+76 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 75 questions</summary>
+<summary>Q-GEMS: 76 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21469,6 +21469,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-28260](spec/formats/rubygems.md#q-gems-28260--filtered-versions-and-names-are-kept-under-what-the-caller-reads) | Filtered `versions` and `names` are kept under what the caller reads | Decided by the development agent on 2026-12-29 | (a). | — |
 | [Q-GEMS-38490](spec/formats/rubygems.md#q-gems-38490--a-build-writes-its-files-gem-by-gem-and-charges-what-it-holds) | A build writes its files gem by gem and charges what it holds | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-GEMS-38870](spec/formats/rubygems.md#q-gems-38870--a-run-after-a-gems-change-asks-no-remote-member-for-its-versions) | A run after a gem's change asks no remote member for its `versions` | Decided by the development agent on 2026-12-31 | (a) A run asks the members without `versions` only where it has no build of the same configuration: a first build, a reindex, a changed member list, setting, rule or claim | — |
+| [Q-GEMS-38880](spec/formats/rubygems.md#q-gems-38880--a-build-depends-on-the-claims-of-its-own-repositories-and-the-global-ones) | A build depends on the claims of its own repositories and the global ones | Decided by the development agent on 2026-12-31 | (a) The digest takes the claims of the repository, its nested ones and every member, and those of each RubyGems repository with a global claim | — |
 
 </details>
 

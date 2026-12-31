@@ -253,11 +253,11 @@ func currentBuild(ctx context.Context, rq *formats.Request, refresh []*formats.R
 	if err != nil {
 		return rows.Build{}, err
 	}
-	claims, err := st.ClaimsFingerprint(ctx)
+	br := BuildRepoOf(rq)
+	claims, err := st.ClaimsFingerprint(ctx, br.ClaimRepos)
 	if err != nil {
 		return rows.Build{}, err
 	}
-	br := BuildRepoOf(rq)
 	states, err := readStates(ctx, st, br.Members)
 	if err != nil {
 		return rows.Build{}, err

@@ -173,7 +173,7 @@ The migrations [00317_rubygems_builds.sql](../../internal/meta/postgres/migratio
 | Table | Column | What it holds |
 |---|---|---|
 | `rubygems_builds` | `repo_id` | the repository the build is for, one row each |
-| | `fingerprint`, `config`, `members` | the state the build was made from; its repository's and members' `serving_version`, rules and claims, whose change reads every member whole; the members' ids |
+| | `fingerprint`, `config`, `members` | the state the build was made from; its repository's and members' `serving_version` and rules, their claims and the global ones (Q-GEMS-38880), whose change reads every member whole; the members' ids |
 | | `created_at`, `cursors`, `built_at` | the `created_at` of `versions`' header, written anew on the month's first run; per remote member the header, the offset, the version entries counted up to it and the bytes before it; when it was stored |
 | | `failed_fingerprint`, `failure` | the state whose build failed and why, answered `503` at once for that state |
 | `rubygems_build_files` | `repo_id`, `file` | `versions`, `names`, the three specs files and `state`, each a blob by `blob_sha256` and `size` |

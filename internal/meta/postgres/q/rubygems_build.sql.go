@@ -147,14 +147,19 @@ func (q *Queries) RubyGemsBuildNameMember(ctx context.Context, arg RubyGemsBuild
 }
 
 const rubyGemsClaimsFingerprint = `-- name: RubyGemsClaimsFingerprint :one
-SELECT COALESCE(md5(string_agg(id::text || ':' || claims_version::text, ',' ORDER BY id)), '')::text
-  FROM repositories WHERE format = 'rubygems'
+SELECT COALESCE(md5(string_agg(r.id::text || ':' || r.claims_version::text, ',' ORDER BY r.id)), '')::text
+  FROM repositories r
+ WHERE r.format = 'rubygems'
+   AND (r.id = ANY($1::bigint[])
+        OR EXISTS (SELECT 1 FROM namespace_claims c WHERE c.repo_id = r.id AND c.source = 'manual' AND c.scope = 'global'))
 `
 
-// A digest of the claim revisions of the RubyGems repositories: a change of a claim changes which member a virtual repository takes a
-// name from (R-REPO-023, R-GEMS-019).
-func (q *Queries) RubyGemsClaimsFingerprint(ctx context.Context) (string, error) {
-	row := q.db.QueryRow(ctx, rubyGemsClaimsFingerprint)
+// A digest of the claim revisions that can change which member a virtual repository takes a name from (R-REPO-023, R-GEMS-019,
+// Q-GEMS-38880): those of the repositories given, which are the virtual repository, its nested ones and their members, and those of every
+// RubyGems repository with a global claim. A global claim is a manual one (a check of namespace_claims), so the index of the manual claims
+// answers and no automatic claim is read.
+func (q *Queries) RubyGemsClaimsFingerprint(ctx context.Context, repos []int64) (string, error) {
+	row := q.db.QueryRow(ctx, rubyGemsClaimsFingerprint, repos)
 	var column_1 string
 	err := row.Scan(&column_1)
 	return column_1, err

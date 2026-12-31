@@ -469,7 +469,7 @@ func (t *twin) RequestBuild(_ context.Context, repoID int64, _ bool) error {
 	return run(repoID)
 }
 
-func (t *twin) ClaimsFingerprint(context.Context) (string, error) {
+func (t *twin) ClaimsFingerprint(context.Context, []int64) (string, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.claims, nil
