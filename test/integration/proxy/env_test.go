@@ -16,6 +16,7 @@
 package proxy
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -387,9 +388,15 @@ const (
 	vkUnreachable
 )
 
+// patientValkey is a valkey.command_timeout no call of a loaded machine reaches.
+const patientValkey = 30 * time.Second
+
 // replicaOpts describe one in-process replica.
 type replicaOpts struct {
 	valkey valkeyMode
+	// valkeyCall is valkey.command_timeout: the time after which a Valkey call is given up on and counts as Valkey unavailable. Zero is the
+	// default of 500 ms; a test whose subject is what happens when Valkey answers gives [patientValkey].
+	valkeyCall time.Duration
 	// proxy mutates the proxy configuration.
 	proxy func(*config.Proxy)
 	// cluster mutates the cluster configuration.
@@ -520,7 +527,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	if o.cluster != nil {
 		o.cluster(&clu)
 	}
-	r.vk, r.vkReg = e.valkeyClient(name, o.valkey)
+	r.vk, r.vkReg = e.valkeyClient(name, o.valkey, o.valkeyCall)
 	opts := cluster.ChangesOptions{DB: r.db.ControlPool(), Config: clu, WatchdogTimeout: 30 * time.Second, Log: quiet, Metrics: r.reg}
 	if r.changes, err = cluster.NewChanges(opts); err != nil {
 		t.Fatal(err)
@@ -697,8 +704,8 @@ func proxyConfig(t *testing.T) config.Proxy {
 }
 
 // valkeyClient returns a Valkey client of the installation, or one that cannot
-// reach its Sentinels.
-func (e *env) valkeyClient(name string, mode valkeyMode) (*kv.Valkey, *prometheus.Registry) {
+// reach its Sentinels. call is its valkey.command_timeout, zero for the default.
+func (e *env) valkeyClient(name string, mode valkeyMode, call time.Duration) (*kv.Valkey, *prometheus.Registry) {
 	t := e.t
 	t.Helper()
 	v := testenv.ValkeyConfig(t)
@@ -718,7 +725,7 @@ func (e *env) valkeyClient(name string, mode valkeyMode) (*kv.Valkey, *prometheu
 		},
 		TLS:                  config.ValkeyTLS{Mode: "verify-full", CAFile: v.CAFile},
 		ConnectTimeout:       2 * time.Second,
-		CommandTimeout:       500 * time.Millisecond,
+		CommandTimeout:       cmp.Or(call, 500*time.Millisecond),
 		SentinelQueryTimeout: 300 * time.Millisecond,
 		MaxConnLifetime:      30 * time.Minute,
 		HealthCheckInterval:  500 * time.Millisecond,
