@@ -593,7 +593,7 @@ SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS versio
        COALESCE((extract(epoch FROM s.started_at) * 1000000)::bigint, 0)::bigint AS started_us,
        COALESCE(s.error_code, '')::text AS error_code, COALESCE(s.judged, '')::text AS judged,
        COALESCE(s.os_family, '')::text AS os_family, COALESCE(s.os_name, '')::text AS os_name, COALESCE(s.os_eosl, false)::boolean AS os_eosl,
-       COALESCE(s.java_archives, false)::boolean AS java_archives, COALESCE(s.detected, false)::boolean AS detected,
+       COALESCE(s.packages, 0)::int AS packages, COALESCE(s.java_archives, false)::boolean AS java_archives, COALESCE(s.detected, false)::boolean AS detected,
        COALESCE(s.db_digest, '')::text AS db_digest, COALESCE((extract(epoch FROM s.db_built_at) * 1000000)::bigint, 0)::bigint AS db_built_us,
        COALESCE(s.tool_version, '')::text AS tool_version, COALESCE(s.tool, '')::text AS tool,
        (CASE WHEN g.child OR m.digest IS NULL THEN 'image'
@@ -629,6 +629,7 @@ type VulnImageGradeScansRow struct {
 	OsFamily     string
 	OsName       string
 	OsEosl       bool
+	Packages     int32
 	JavaArchives bool
 	Detected     bool
 	DbDigest     string
@@ -669,6 +670,7 @@ func (q *Queries) VulnImageGradeScans(ctx context.Context, arg VulnImageGradeSca
 			&i.OsFamily,
 			&i.OsName,
 			&i.OsEosl,
+			&i.Packages,
 			&i.JavaArchives,
 			&i.Detected,
 			&i.DbDigest,

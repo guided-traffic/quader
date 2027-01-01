@@ -60,7 +60,7 @@ func TestR_VULN_039_AnImageSaysTheStateOfItsScan(t *testing.T) {
 	now := time.Date(2026, 11, 25, 9, 0, 0, 0, time.UTC)
 	at := func(ago time.Duration) *time.Time { t := now.Add(-ago); return &t }
 	const bound = 26 * time.Minute
-	scanned := ImageState{State: store.ImageScanScanned, Kind: store.ImageKindImage, Detected: true}
+	scanned := ImageState{State: store.ImageScanScanned, Kind: store.ImageKindImage, Detected: true, Packages: 14}
 	undetected := ImageState{State: store.ImageScanScanned, Kind: store.ImageKindImage, CreatedAt: at(2 * time.Hour)}
 	queued := ImageState{State: store.ImageScanPending, Kind: store.ImageKindImage, CreatedAt: at(13 * time.Minute)}
 	newer := ImageState{State: store.ImageScanPending, Kind: store.ImageKindImage, CreatedAt: at(2 * time.Minute)}

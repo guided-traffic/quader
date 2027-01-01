@@ -15486,3 +15486,16 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Integration, `ollamaremote` | `TestR_CUR_015_WhatOnlyAWaitingTagHoldsIsTheDecidersAlone` | 3 s | two tags, layers of bytes | the `integration` leg 3 s |
 
 With 25 formats the same: only a format that stores its files under their digest has a statement. No end-to-end case is added.
+
+## 1040. What the grade of an image without a package adds (SRF-NOPACKAGES-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/vuln/report` | `TestR_VULN_039_AnImageWithoutAPackageHasNoGrade`, nine cases | under 0.01 s | rows in memory | none measurable |
+| Unit, `internal/statusbadge` | one state more in the tables of words and pictures | milliseconds | none | none measurable |
+| Web, Vitest | the word, the statement and the sentence in both languages, both notes in the details and on the tab, a receipt's words | under 0.3 s | none | none measurable |
+| Integration, `vulnimage` | six reads more in `TestR_VULN_015_AnIndexAndAnAttestationPassTheGateAndThePlatformImageIsGated` | under 0.5 s | no image more | under 0.5 s |
+
+With 25 formats the same: only images are scanned for packages. No end-to-end case is added.

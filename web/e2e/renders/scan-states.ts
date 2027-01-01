@@ -28,11 +28,15 @@ export const CHECK_STATES = [
   'no_advisory_data',
   'ecosystem_not_imported',
   'no_release',
+  'no_packages',
 ] as const satisfies readonly Schema<'VulnerabilityCheckState'>[];
 
 type Grade = Schema<'VulnerabilityGrade'>;
 
-/** A grade of the answer turned N/A with the state; a time where the state has one, a code where a failed or put-off scan has one. */
+/**
+ * A grade of the answer turned N/A with the state; a time where the state has one (an image without a package was scanned), a code where a
+ * failed or put-off scan has one.
+ */
 function withState(g: Grade, state: (typeof CHECK_STATES)[number], minutes: number): Grade {
   const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
   const code: Partial<Record<string, string>> = { scan_failed: 'timeout', over_limits: 'image_too_large', unreadable: 'layer_format', no_scanner: 'scanner_unavailable' };
@@ -41,7 +45,8 @@ function withState(g: Grade, state: (typeof CHECK_STATES)[number], minutes: numb
     grade: 'N/A',
     open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 },
     fixable: 0,
-    checkedAt: null,
+    checkedAt: state === 'no_packages' ? ago(minutes) : null,
+    ...(state === 'no_packages' ? { noPackages: 'all' as const } : {}),
     state,
     stateSince: state === 'queued' ? ago(minutes) : state === 'scanning' ? ago(1) : null,
     stateCode: code[state] ?? null,

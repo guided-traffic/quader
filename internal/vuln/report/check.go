@@ -178,7 +178,8 @@ func failedRank(c vuln.CheckState) int {
 //   - a manifest whose call runs now (started within bound) makes it scanning;
 //   - a manifest that waits makes it wait for a scanner when none is connected (presence, or the code a row was put off with), else
 //     queued since the earliest of its manifests was queued;
-//   - every manifest scanned makes it checked.
+//   - every manifest scanned makes it checked, or without a package where the scan found none on any of them and the OS is not past its end of
+//     life (Q-VULN-78630).
 //
 // While no database is in use (base CheckNoDatabase) the rows still say what does not wait for one (Q-VULN-298): a failed manifest makes
 // the version failed and a call that runs makes it scanning (the scanner analyses without a database, Q-VULN-168), and another artifact
@@ -235,6 +236,9 @@ func imageCheck(base vuln.CheckState, images []ImageState, presence Presence, no
 	case waiting.State == "":
 		if len(images) == 0 {
 			return Check{State: vuln.CheckQueued}
+		}
+		if noPackages(images) == NoPackagesAll && !atEndOfLife(images) {
+			return Check{State: vuln.CheckNoPackages}
 		}
 		return Check{State: vuln.CheckChecked}
 	case noScanner != "" || presence == PresenceNone:

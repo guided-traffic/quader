@@ -476,7 +476,7 @@ func (s *Images) GradeScans(ctx context.Context, repos []int64, pairs []NameVers
 		for _, r := range rows {
 			m := TagManifest{Name: r.Name, Tag: r.Version, ImageManifest: ImageManifest{
 				RepoID: r.RepoID, Digest: r.Digest, Platform: r.Platform, State: r.State, OSFamily: r.OsFamily, OSName: r.OsName, EOSL: r.OsEosl,
-				JavaArchives: r.JavaArchives, Detected: r.Detected, ErrorCode: r.ErrorCode, Judged: r.Judged, CreatedAt: microTimePtr(r.CreatedUs),
+				Packages: int(r.Packages), JavaArchives: r.JavaArchives, Detected: r.Detected, ErrorCode: r.ErrorCode, Judged: r.Judged, CreatedAt: microTimePtr(r.CreatedUs),
 				StartedAt: microTimePtr(r.StartedUs), Kind: r.Kind,
 				DBDigest: r.DbDigest, DBBuiltAt: microTimePtr(r.DbBuiltUs), ToolVersion: r.ToolVersion, Tool: r.Tool,
 			}}

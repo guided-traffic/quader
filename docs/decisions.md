@@ -26957,10 +26957,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-285 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+286 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 285 questions</summary>
+<summary>Q-VULN: 286 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -27249,6 +27249,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-64180](spec/vulnerability-scanning.md#q-vuln-64180--the-analysers-version-carries-a-fingerprint-of-every-library-that-reads-an-image-and-trivys-the-revision-of-its-settings) | The analyser's version carries a fingerprint of every library that reads an image, and Trivy's the revision of its settings | Decided by the development agent on 2026-12-31 | (b) A fingerprint of a fixed list: the libraries that unpack or parse an image's files | — |
 | [Q-VULN-64190](spec/vulnerability-scanning.md#q-vuln-64190--an-attempt-of-the-evaluation-ends-after-an-hour-and-the-next-one-goes-on) | An attempt of the evaluation ends after an hour, and the next one goes on | Decided by the development agent on 2026-12-31 | (a), `EvaluationTimeout` of [jobs.go](../internal/vuln/jobs.go), on both kinds. | — |
 | [Q-VULN-64580](spec/vulnerability-scanning.md#q-vuln-64580--an-image-passes-the-missing-data-rule-by-a-mark-of-its-detection) | An image passes the missing-data rule by a mark of its detection | Decided by the development agent on 2027-01-01 | (a), migration 00423. | — |
+| [Q-VULN-78630](spec/vulnerability-scanning.md#q-vuln-78630--an-image-without-a-package-has-no-grade) | An image without a package has no grade | Decided by the development agent on 2027-01-01 | (c) N/A with a state of its own where no platform yielded a package, and a note where only some did not | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

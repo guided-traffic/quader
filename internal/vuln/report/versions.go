@@ -104,6 +104,12 @@ func (m ImageState) scanState() string {
 	return m.State
 }
 
+// NoPackages reports whether the manifest's scan finished and found no package, so that nothing was compared with the advisories
+// (Q-VULN-78630). The number of a manifest that is not scanned says nothing.
+func (m ImageState) NoPackages() bool {
+	return m.scanState() == store.ImageScanScanned && m.Packages == 0
+}
+
 func imagesOf(all []store.ImageManifest, repoID int64) []ImageState {
 	out := []ImageState{}
 	for _, m := range all {

@@ -1,5 +1,5 @@
 import { sigstoreEntry } from '../../api/testing/fakes-signatures';
-import { entrySentence, receiptIntegrityWords, unsupportedWords } from './signature-words';
+import { entrySentence, receiptIntegrityWords, receiptVulnerabilityWords, unsupportedWords } from './signature-words';
 
 /** A signature the check did not accept, for one reason of the closed list (R-SIG-006). */
 const refused = (state: 'unsupported' | 'malformed', reason: string | null) =>
@@ -45,5 +45,11 @@ describe('What a signature that was not accepted reads as (R-SIG-009, R-SIG-035)
 
   it('R-SIG-051 a receipt says that a signature was not accepted, without a reason, which its statement does not hold', () => {
     expect(receiptIntegrityWords('unsupported')).toBe('not accepted');
+  });
+
+  it('R-SIG-051 a receipt of an image in which the scan found no package says so, not that nothing was open', () => {
+    const counts = { critical: 0, high: 0, medium: 0, low: 0, unknown: 0 };
+    expect(receiptVulnerabilityWords({ state: 'evaluated', grade: 'N/A', counts })).toBe('No packages found');
+    expect(receiptVulnerabilityWords({ state: 'evaluated', grade: 'S', counts })).toBe('Grade S, no open finding');
   });
 });

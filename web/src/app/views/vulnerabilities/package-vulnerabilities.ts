@@ -82,6 +82,27 @@ export function blockedRepositories(report: VulnerabilityVersionReport | null): 
               </span>
             </p>
           }
+          @if (repo.grade.noPackages && repo.grade.grade !== 'N/A') {
+            <!-- Without a letter the card's sentence says it (Q-VULN-78630). -->
+            <p class="banner-warning" role="note" data-testid="no-packages">
+              <span class="material-icons inline warn" aria-hidden="true">visibility_off</span>
+              @if (repo.grade.noPackages === 'all') {
+                <span>
+                  <strong i18n="@@vuln.no-packages-all">No packages found.</strong>
+                  <ng-container i18n="@@vuln.no-packages-all-reason"
+                    >The scan found no packages in this image; the grade stands for the end of life alone.</ng-container
+                  >
+                </span>
+              } @else {
+                <span>
+                  <strong i18n="@@vuln.no-packages">No packages found on a platform.</strong>
+                  <ng-container i18n="@@vuln.no-packages-reason"
+                    >The scan found no packages in at least one platform of this image; the grade says nothing about it.</ng-container
+                  >
+                </span>
+              }
+            </p>
+          }
           @if (repo.blocked) {
             <p class="banner-warning" role="note">
               <span class="material-icons inline warn" aria-hidden="true">block</span>

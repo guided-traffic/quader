@@ -86,6 +86,7 @@ func TestR_VULN_055_EveryWordIsTheApplications(t *testing.T) {
 		"vuln.check.word.pending":          g.States["pending"],
 		"vuln.check.word.not-checked":      g.States["not_checked"],
 		"vuln.check.word.not-an-image":     g.States["not_an_image"],
+		"vuln.check.word.no-packages":      g.States["no_packages"],
 		"vuln.check.word.not-scanned":      g.States["format_not_scanned"],
 		"sig.badge.verified-public":        rowNamed(looks.Signature, "verified_public").Words,
 		"sig.badge.verified-internal":      rowNamed(looks.Signature, "verified_internal").Words,

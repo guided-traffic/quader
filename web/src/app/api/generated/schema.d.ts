@@ -28470,7 +28470,9 @@ export interface components {
             eosl?: boolean;
             /** @description The image's layers hold Java archives (`*.jar`, `*.war`, `*.ear`, `*.par`), which the analysis does not read (Q-VULN-303, H-810): the findings say nothing about the Java libraries inside them. Absent when they hold none, and before the first detection. */
             javaArchives?: boolean;
-            /** @description The packages the analysis found. None for an image without a known distribution and language packages. */
+            /** @description The manifest is scanned and the analysis found no package in it, so nothing was compared with the advisories (Q-VULN-78630). Absent when it found one, and while the manifest is not scanned. */
+            noPackages?: boolean;
+            /** @description The packages the analysis found. Absent when it found none (`noPackages`) and before the first detection. */
             packages?: number;
             /** @description The analyser's version (Trivy's with the revision of Quader's settings, `0.77.0+settings.1`, or Grype's with the libraries that made the analysis and that revision, `0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.readers.1a2b3c4d.settings.1`, Q-VULN-396, Q-VULN-64180) the scanner's answer stated for the last detection (R-VULN-051); the scanner's own statement, shown for information only (H-2406). Absent before the first detection and for one recorded before the version was. */
             scannerVersion?: string;
@@ -28768,8 +28770,9 @@ export interface components {
          *     A with only Low, None or Unknown (at most 10), B with Medium or more than 10 Low, None or Unknown, C with High, D with 1 to 5
          *     Critical, E with more than 5 Critical; an image whose OS is at its end of life, and a package that cannot run on any supported
          *     release of the runtime it declares, is C at best (`endOfLife`); N/A while the version is not evaluated, which an end of life
-         *     never changes. Where it stands for several repositories it is the worst of their grades, N/A lowest. The words of the grade
-         *     (its text and rule) are the client's.
+         *     never changes, and for an image in which the scan found no package (`no_packages`), unless its operating system is past its
+         *     end of life: then it is C. Where it stands for several repositories
+         *     it is the worst of their grades, N/A lowest. The words of the grade (its text and rule) are the client's.
          */
         VulnerabilityGrade: {
             /** @enum {string} */
@@ -28787,11 +28790,16 @@ export interface components {
             runtimes?: components["schemas"]["VulnerabilityRuntime"][];
             /** @description A manifest of the image holds Java archives (`*.jar`, `*.war`, `*.ear`, `*.par`), which the analysis does not read (Q-VULN-303, H-810): the grade counts only what was read. Absent when none does, and for every other format. */
             javaArchives?: boolean;
+            /**
+             * @description The analysis found no package in `some` or in `all` platforms of the image (Q-VULN-78630). With `some` the grade counts the platforms that yielded one. With `all` it is N/A with the state `no_packages`, or C with the state `checked` where the operating system is past its end of life, which alone the grade then stands for. Absent when every platform yielded one, before every platform is scanned and for every other format.
+             * @enum {string}
+             */
+            noPackages?: "some" | "all";
             /** @description An image's OS as the analyser names it (alpine 3.24.1), the different ones of several platforms joined with ", "; absent for every other format. */
             os?: string;
             /**
              * Format: date-time
-             * @description An image: the oldest scan of its manifests in the repository. Every other format: when the advisory data it was evaluated against was synchronised. null for N/A.
+             * @description An image: the oldest scan of its manifests in the repository. Every other format: when the advisory data it was evaluated against was synchronised. null for N/A, except `no_packages`.
              */
             checkedAt: string | null;
             evaluation: components["schemas"]["VulnerabilityEvaluation"];
@@ -28805,11 +28813,11 @@ export interface components {
             stateCode: string | null;
             /** @description The qualified name of the repository whose grade it is. */
             repository: string;
-            /** @description An image: the unit that scanned the manifest whose scan is `checkedAt`, the one scanned longest ago, `vuln-scanner-grype` or `vuln-scanner-trivy` (R-VULN-051, Q-VULN-290, R-VULN-057). Absent for every other format, whose grade the worker matches against the advisory data of `checkedAt`, which is no scanner, and for N/A. */
+            /** @description An image: the unit that scanned the manifest whose scan is `checkedAt`, the one scanned longest ago, `vuln-scanner-grype` or `vuln-scanner-trivy` (R-VULN-051, Q-VULN-290, R-VULN-057). Absent for every other format, whose grade the worker matches against the advisory data of `checkedAt`, which is no scanner, and for N/A, except `no_packages`. */
             scanner?: string;
             /** @description An image: the analyser's version (Trivy's with the revision of Quader's settings, `0.77.0+settings.1`, or Grype's with the libraries that made the analysis and that revision, `0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.readers.1a2b3c4d.settings.1`, Q-VULN-396, Q-VULN-64180) the scanner stated for that scan, shown for information only (H-2406); absent otherwise and for a scan recorded before the version was. */
             scannerVersion?: string;
-            /** @description An image: the database that scan ran with (R-VULN-051), the database then; `GET /api/v1/vulnerabilities/database` answers today's. Absent for every other format, whose grade is computed from today's advisory data at every read, and for N/A. */
+            /** @description An image: the database that scan ran with (R-VULN-051), the database then; `GET /api/v1/vulnerabilities/database` answers today's. Absent for every other format, whose grade is computed from today's advisory data at every read, and for N/A, except `no_packages`. */
             database?: components["schemas"]["VulnerabilityDatabaseRef"];
         };
         /** @description The end of life that caps a grade at C (R-VULN-038): no more security updates for what the version must run on. */
@@ -28954,14 +28962,15 @@ export interface components {
          *     such as `edge`, or one the advisory data has no entry of, such as `v3.0`, or a package of an RPM remote whose release or path names
          *     no release the advisory data has an entry of: their advisories are matched per release, Q-DEB-149, R-APK-023, Q-APK-11840,
          *     R-RPM-027, Q-RPM-13860),
-         *     `format_not_scanned` (a format without the vulnerability adapter: Ansible Galaxy, generic files), `not_an_image` (an OCI artifact that is no container image, Q-VULN-275). Every state but `checked` has the
-         *     grade N/A. An image's state is read per manifest, so every tag of one image says the same. An anonymous caller is told the public
-         *     form only (Q-VULN-280): `checked`, `format_not_scanned`, `not_an_image`, `pending` (not checked yet: every state that waits, cannot be
+         *     `format_not_scanned` (a format without the vulnerability adapter: Ansible Galaxy, generic files), `not_an_image` (an OCI artifact that is no container image, Q-VULN-275),
+         *     `no_packages` (every platform of the image is scanned and none yielded a package, so there was nothing to compare with the
+         *     advisories; no download is refused for it, Q-VULN-78630). Every state but `checked` has the grade N/A. An image's state is read per manifest, so every tag of one image says the same. An anonymous caller is told the public
+         *     form only (Q-VULN-280): `checked`, `format_not_scanned`, `not_an_image`, `no_packages`, `pending` (not checked yet: every state that waits, cannot be
          *     checked now or failed) or `not_checked` (every state of a setting, of an upstream that is not matched, or of an internal name);
          *     `pending` and `not_checked` are never answered to a caller with a credential.
          * @enum {string}
          */
-        VulnerabilityCheckState: "checked" | "queued" | "scanning" | "no_scanner" | "no_database" | "no_advisory_data" | "scan_failed" | "over_limits" | "unreadable" | "off_installation" | "ecosystem_not_imported" | "off_repository" | "not_matched" | "unknown_upstream" | "internal" | "no_release" | "format_not_scanned" | "not_an_image" | "pending" | "not_checked";
+        VulnerabilityCheckState: "checked" | "queued" | "scanning" | "no_scanner" | "no_database" | "no_advisory_data" | "scan_failed" | "over_limits" | "unreadable" | "off_installation" | "ecosystem_not_imported" | "off_repository" | "not_matched" | "unknown_upstream" | "internal" | "no_release" | "format_not_scanned" | "not_an_image" | "no_packages" | "pending" | "not_checked";
         /** @description A reason why repositories are not covered, with how many it holds (R-VULN-021, Q-VULN-343). */
         VulnerabilityCoverageReason: {
             state: components["schemas"]["VulnerabilityCheckState"];

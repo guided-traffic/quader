@@ -100,7 +100,8 @@ decides the repository's cause from facts `coverage` reads (the format, the inst
 switch, the scope, the data), and `imageCheck` the state of an image's scan per manifest from the rows of `VulnImageGradeScans` and `VulnImageManifests`
 (`detected`, `created_at`, `started_at`, `error_code`, `judged`, and the `kind` of a tag's own manifest). While no database is in use the base is `no_database`, and
 `imageCheck` still reads the rows: a failure says its class, a call that runs `scanning`, another artifact `not_an_image`, and only what
-waits for the database stays `no_database` (Q-VULN-298). Whether a scanner is connected is
+waits for the database stays `no_database` (Q-VULN-298). Every platform scanned and none with a package (`packages` of the rows) is
+`no_packages`, and `gradeIn` gives no letter, unless the OS is past its end of life, which is `checked` and C (Q-VULN-78630). Whether a scanner is connected is
 `Options.Scanners`, the App's `scannerPresence` ([scanner_presence.go](../../internal/app/scanner_presence.go)), asked through
 `presenceOnce` at most once per answer and only for a waiting image. The job marks a batch with `Images.Started` before its calls, and
 every record of a result clears the mark. The screens say the state with `checkWord` and `checkSentence`

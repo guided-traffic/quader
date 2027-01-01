@@ -92,7 +92,7 @@ func everyState() []State {
 	} {
 		out = append(out, Vulnerabilities(g))
 	}
-	for _, st := range []string{"checked", "pending", "not_checked", "not_an_image", "format_not_scanned", "queued", "off_repository"} {
+	for _, st := range []string{"checked", "pending", "not_checked", "not_an_image", "no_packages", "format_not_scanned", "queued", "off_repository"} {
 		out = append(out, Vulnerabilities(Grade{Letter: "N/A", State: st}))
 	}
 	for _, r := range looks.Malware {

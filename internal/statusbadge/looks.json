@@ -21,6 +21,7 @@
    "pending": "Not checked yet",
    "not_checked": "Not checked",
    "not_an_image": "Not an image",
+   "no_packages": "No packages found",
    "format_not_scanned": "Not scanned"
   }
  },

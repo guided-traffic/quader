@@ -256,7 +256,9 @@ func TestR_VULN_034_AnImageIsItsPlatformImagesAndAnAttestationIsNoImageToScan(t 
 // vulnerability_data_missing, told it is not scanned yet, until its detection has finished, and served after; the version view of the tag
 // says the same. A replica whose image scanning is off (R-VULN-044, Q-VULN-344) reads the same image as not covered in the version view and
 // serves its pull, because the report and the gate read the one import of the configuration. A manifest of an attestation's media types
-// whose layer is an archive is an image like any other (R-SIG-063): it is refused until it is scanned. Integration, about 4 s, bytes.
+// whose layer is an archive is an image like any other (R-SIG-063): it is refused until it is scanned. Scanned without a package on any
+// platform the image has no grade (R-VULN-039) and is pulled all the same; on one platform alone, the grade of the other stands.
+// Integration, about 4 s, bytes.
 func TestR_VULN_015_AnIndexAndAnAttestationPassTheGateAndThePlatformImageIsGated(t *testing.T) {
 	s := newSelectionWith(t, `{"vulnerabilities":{"onMissingData":"block"}}`)
 	images, attestations := s.multiPlatform("library/ubuntu")
@@ -307,6 +309,22 @@ func TestR_VULN_015_AnIndexAndAnAttestationPassTheGateAndThePlatformImageIsGated
 	s.scanned("library/ubuntu", images[1])
 	if r := s.versionReport("library/ubuntu", "1.0").Repositories[0]; r.Blocked || r.MissingData != "" {
 		t.Fatalf("the version view with both platform images scanned: %+v", r)
+	}
+	// The packages of the index's two images decide, its attestations have none to count.
+	if g := s.listGrade("library/ubuntu"); g == nil || g.Grade != "S" || g.State != "checked" || g.NoPackages != "" {
+		t.Fatalf("the list with packages on both platforms: %+v", g)
+	}
+	for i, want := range []imageGrade{{Grade: "S", State: "checked", NoPackages: "some"}, {Grade: "N/A", State: "no_packages", NoPackages: "all"}} {
+		s.st.Exec(`UPDATE vuln_image_scan SET packages = 0 WHERE repo_id = $1 AND digest = decode($2, 'hex')`, s.repoID, strings.TrimPrefix(images[i], "sha256:"))
+		r := s.versionReport("library/ubuntu", "1.0").Repositories[0]
+		for where, g := range map[string]*imageGrade{"list": s.listGrade("library/ubuntu"), "version view": &r.Grade} {
+			if g == nil || g.Grade != want.Grade || g.State != want.State || g.NoPackages != want.NoPackages || g.Evaluation != "evaluated" || g.CheckedAt == nil {
+				t.Errorf("no package on %d of two platforms, the %s: %+v, want %s, %s, evaluated", i+1, where, g, want.Grade, want.State)
+			}
+		}
+		if a := pull(images[i], manifestType); r.Blocked || a.Status != http.StatusOK {
+			t.Errorf("the pull of a platform image without a package: %d %s, blocked %t", a.Status, a.Body, r.Blocked)
+		}
 	}
 }
 

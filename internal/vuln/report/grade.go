@@ -158,11 +158,15 @@ type VersionGrade struct {
 	// JavaArchives says that a manifest of the image holds Java archives the analysis did not read (Q-VULN-303): the grade counts only
 	// what was read.
 	JavaArchives bool
+	// NoPackages says, of an image whose every platform is scanned, whether some or all of them yielded no package (Q-VULN-78630); empty:
+	// each yielded one. Where some did the grade says nothing about those; where all did it is N/A, or C for the OS's end of life alone.
+	NoPackages NoPackages
 	// CheckedAt is, for an image, the oldest scan of its manifests, for every other format when the advisory data the evaluation
-	// used was synchronised; nil for N/A.
+	// used was synchronised; nil for a version that is not evaluated.
 	CheckedAt *time.Time
 	// Scan is, for an image, who scanned the manifest whose scan is the oldest (CheckedAt) and against which database (R-VULN-051,
-	// Q-VULN-290); nil for every other format, whose grade the worker matches against the advisory data, and for N/A.
+	// Q-VULN-290); nil for every other format, whose grade the worker matches against the advisory data, and for a
+	// version that is not evaluated.
 	Scan       *ScanFacts
 	Evaluation vuln.Evaluation
 	// Check is the state of the check by its cause (R-VULN-039, Q-VULN-274): checked, or why not and what comes.
@@ -170,6 +174,15 @@ type VersionGrade struct {
 	// Repository is the qualified name of the repository.
 	Repository string
 }
+
+// NoPackages is how many platforms of a scanned image yielded no package.
+type NoPackages string
+
+// The values of NoPackages; empty stands for none.
+const (
+	NoPackagesSome NoPackages = "some"
+	NoPackagesAll  NoPackages = "all"
+)
 
 // ScanFacts are who scanned an image and against which database (R-VULN-051).
 type ScanFacts struct {
@@ -209,12 +222,10 @@ func gradeIn(repository string, evaluation vuln.Evaluation, found tally, images 
 	g := VersionGrade{Evaluation: evaluation, Repository: repository, Runtimes: judged.Verdicts}
 	if images != nil {
 		g.OS = osOf(images)
-		eosl := false
 		for _, m := range images {
-			eosl = eosl || m.EOSL
 			g.JavaArchives = g.JavaArchives || m.JavaArchives
 		}
-		if eosl {
+		if atEndOfLife(images) {
 			g.EndOfLife = &EndOfLife{Kind: EndOfLifeOS, Name: g.OS}
 		}
 	}
@@ -223,10 +234,14 @@ func gradeIn(repository string, evaluation vuln.Evaluation, found tally, images 
 		g.EndOfLife = &EndOfLife{Kind: EndOfLifeRuntime, Name: judged.Names, Since: &since}
 	}
 	evaluated := evaluation == vuln.EvaluationEvaluated
-	g.Grade = GradeOf(open, g.EndOfLife != nil, evaluated)
+	// Where no platform yielded a package nothing was compared with the advisories, so no letter stands for it, unless the OS is past its end
+	// of life, which the scan found without a package (Q-VULN-78630).
+	none := noPackages(images)
+	g.Grade = GradeOf(open, g.EndOfLife != nil, evaluated && (none != NoPackagesAll || g.EndOfLife != nil))
 	if !evaluated {
 		return g
 	}
+	g.NoPackages = none
 	g.Open, g.Fixable = open, found.fixable
 	if images == nil {
 		g.CheckedAt = syncedAt
@@ -242,6 +257,32 @@ func gradeIn(repository string, evaluation vuln.Evaluation, found tally, images 
 		}
 	}
 	return g
+}
+
+// noPackages says of an image whose every platform is scanned whether the scan found no package on some of them or on all. Before every
+// platform is scanned, and for every other format (nil), it says neither.
+func noPackages(images []ImageState) NoPackages {
+	empty := 0
+	for _, m := range images {
+		if m.scanState() != store.ImageScanScanned {
+			return ""
+		}
+		if m.NoPackages() {
+			empty++
+		}
+	}
+	switch empty {
+	case 0:
+		return ""
+	case len(images):
+		return NoPackagesAll
+	}
+	return NoPackagesSome
+}
+
+// atEndOfLife reports whether the OS of one of an image's platforms is past its end of life.
+func atEndOfLife(images []ImageState) bool {
+	return slices.ContainsFunc(images, func(m ImageState) bool { return m.EOSL })
 }
 
 // osOf names the OS of an image's manifests: "alpine 3.24.1", the different ones of several platforms joined with ", ".

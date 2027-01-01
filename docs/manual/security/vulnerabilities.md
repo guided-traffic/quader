@@ -29,11 +29,11 @@ Select **Vulnerabilities** in a project's side bar.
 | Part | What it shows |
 |---|---|
 | Severity bar | The open findings (needs triage, confirmed, blocked) from **Critical** to **Unknown**; each segment filters the list |
-| **Malicious**, **Needs triage**, **Blocked versions** | Counts that filter the list |
+| **Malicious**, **Needs triage**, **Blocked versions** | Filter the list |
 | **About these counts** | Which repositories are scanned, hold only internal names, wait for data or are not covered; *Advisory data not current* when data is stale |
-| Trend | Open findings per day over 30, 90 or 365 days; **Show as table** gives the numbers |
+| Trend | Open findings per day over 30, 90 or 365 days; **Show as table** for the numbers |
 | List | Per finding: severity and status (and [EPSS](vulnerability-sources.md) where on), identifier (**Malicious**, **Known exploited**), package with version and repository, fixed versions, detection time |
-| **Filter findings**, **Filters** | Search name, identifier, summary or CVE; filter by severity, status, repository, format, advisory or alias, fix, block and dates |
+| **Filter findings**, **Filters** | Search name, identifier, summary or CVE; by severity, status, repository, format, advisory or alias, fix, block and dates |
 | **Export CSV** | The current filter's rows, CVEs included; refused above the installation's size bound |
 
 A link keeps filters, sort and the trend's period.
@@ -44,7 +44,7 @@ read every repository.
 
 ## Triage
 
-**Who:** holders of `vulnerabilities:triage` (the roles admin, auditor and security-admin), for findings they may read
+**Who:** holders of `vulnerabilities:triage` (admin, auditor, security-admin), for findings they may read
 
 | The finding is | Actions |
 |---|---|
@@ -63,10 +63,10 @@ earlier status returns: a blocked version is refused again, the finding counts i
 Nobody is told beforehand.
 
 > [!WARNING]
-> **Block downloads** refuses the version with `403` to every client of that repository and of the virtual repositories over it.
+> **Block downloads** refuses the version with `403` to every client of that repository and the virtual repositories over it.
 > A malicious package is blocked without triage; dismissing its finding lifts the block.
 
-Changing a finding changed meanwhile is refused; the page shows the current state.
+Changing a finding changed meanwhile is refused; the page shows its state.
 
 ## Grades
 
@@ -89,22 +89,23 @@ count.
 | **Queued**, **Scanning** | On its own |
 | **No scanner**, **No database**, **No advisory data** | Once an administrator provides it |
 | **Scan failed** | Tried again, or waits for raised limits; the code is under **Technical details** |
-| **Scanning off**, **Not imported**, **Not matched**, **Internal**, **No release**, **Not scanned**, **Not an image** | Never by itself: a setting, or what the artifact is |
+| **Scanning off**, **Not imported**, **Not matched**, **Internal**, **No release**, **Not scanned**, **Not an image**, **No packages found** | Never by itself: a setting, or what the artifact is |
 
-An unchecked format keeps N/A, with **runtime end of life** beside it when its runtime ended: Ansible's `requires_ansible`, Helm's
+**No packages found**: often an image of one program, of which the scan says nothing; **C** past its OS's end of life. It can be pulled.
+
+An unchecked format keeps N/A, with **runtime end of life** beside it once that ended: Ansible's `requires_ansible`, Helm's
 `kubeVersion`, Terraform's `required_version`, Conda's Python. A NuGet target such as `net6.0` whose release ended runs on .NET 10,
 uncapped; its card says so.
 
-An image's details name the scanner and its version, the scan's database and today's, and **How current** it is; of a multi-platform
-image, the platform scanned longest ago decides. A package's grade is computed from today's advisories when shown.
-A version in several repositories shows the worst grade; a package in a list shows its latest version's: check the table
-before pinning.
+An image's details name the scanner, its version, the scan's database and today's, and **How current** it is; of several platforms,
+the one scanned longest ago decides. A package's grade is computed from today's advisories.
+A version in several repositories shows the worst grade, a package in a list its latest version's.
 
 ## A version's tab Vulnerabilities
 
 ![A version's tab Vulnerabilities: the card with the grade, the severity bar and the facts, then the open findings](../shots/vulnerabilities-version.light.webp)
 
-One card per repository you may read that holds it: grade and rule, severity bar, the operating system or the data's
+One card per repository you may read: grade and rule, severity bar, the operating system or the data's
 synchronisation, each declared runtime's end of life (endoflife.date). **Findings in** opens the report for the version. Below: the
 block, its reason, the open findings, worst first.
 
@@ -123,9 +124,9 @@ A blocked image is refused everywhere: pull, **Files**, copy, move.
 
 ## Without signing in
 
-**Who:** visitors who have not signed in, on what is **Public**
+**Who:** visitors, on what is **Public**
 
-A visitor sees every grade and, on a version's tab, its open findings (severity, identifier, aliases, summary, affected packages
-inside an image, fixed versions), at most the worst 1,000 per repository. Never shown: dismissed or resolved findings,
+A visitor sees every grade and, on a version's tab, its open findings (severity, identifier, aliases, summary, an image's affected
+packages, fixed versions), at most the worst 1,000 per repository. Never shown: dismissed or resolved findings,
 statuses, triage, comments, history, why a version is unchecked, anything not **Public**
 ([Visibility levels](../administer/permissions.md#visibility-levels)).

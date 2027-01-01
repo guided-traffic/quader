@@ -407,6 +407,7 @@ type imageGrade struct {
 	CheckedAt  *string `json:"checkedAt"`
 	Evaluation string  `json:"evaluation"`
 	State      string  `json:"state"`
+	NoPackages string  `json:"noPackages"`
 	StateSince *string `json:"stateSince"`
 	Fixable    int64   `json:"fixable"`
 	Open       struct {

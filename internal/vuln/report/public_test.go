@@ -11,7 +11,7 @@ import (
 
 // R-VULN-019, R-VULN-039, Q-VULN-280: an anonymous caller is told whether a version is checked in public words only: checked, not
 // checked yet (every state that waits, cannot be checked now or failed), not checked (a setting, an upstream that is not matched, an
-// internal name), or what the version is (a format that is not scanned, an artifact that is no image). Unit, microseconds.
+// internal name), or what the version is (a format that is not scanned, an artifact that is no image, an image without a package). Unit, microseconds.
 func TestR_VULN_039_AnAnonymousCallerIsToldThePublicStateOfACheck(t *testing.T) {
 	want := map[vuln.CheckState]vuln.CheckState{
 		vuln.CheckChecked:          vuln.CheckChecked,
@@ -31,6 +31,7 @@ func TestR_VULN_039_AnAnonymousCallerIsToldThePublicStateOfACheck(t *testing.T) 
 		vuln.CheckNoRelease:        vuln.CheckNotChecked,
 		vuln.CheckFormatNotScanned: vuln.CheckFormatNotScanned,
 		vuln.CheckNotAnImage:       vuln.CheckNotAnImage,
+		vuln.CheckNoPackages:       vuln.CheckNoPackages,
 		vuln.CheckPending:          vuln.CheckPending,
 		vuln.CheckNotChecked:       vuln.CheckNotChecked,
 	}

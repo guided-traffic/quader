@@ -91,6 +91,55 @@ func TestR_VULN_038_GradesOrderByGradeThenTheirCount(t *testing.T) {
 	}
 }
 
+// TestR_VULN_039_AnImageWithoutAPackageHasNoGrade: a scan compares the packages it finds with the advisories, so an image none of whose
+// platforms yielded one has nothing to compare: N/A with the state no_packages, evaluated all the same, with the day of its scan. Where
+// some platforms yielded packages the letter stands for those and the grade says that a platform yielded none. An OS past
+// its end of life is a result of the scan that needs no package: C, checked. A platform that is not scanned decides the state before it and
+// says nothing of packages.
+func TestR_VULN_039_AnImageWithoutAPackageHasNoGrade(t *testing.T) {
+	at := time.Date(2026, 11, 12, 9, 0, 0, 0, time.UTC)
+	scanned := func(packages int) ImageState {
+		return ImageState{State: store.ImageScanScanned, Detected: true, ScannedAt: &at, Packages: packages, OSFamily: "alpine", OSName: "3.24.1", Tool: "trivy"}
+	}
+	eosl := scanned(0)
+	eosl.EOSL = true
+	for _, tc := range []struct {
+		name       string
+		images     []ImageState
+		grade      Grade
+		state      vuln.CheckState
+		noPackages NoPackages
+	}{
+		{"one platform, no package", []ImageState{scanned(0)}, GradeNA, vuln.CheckNoPackages, NoPackagesAll},
+		{"two platforms, no package", []ImageState{scanned(0), scanned(0)}, GradeNA, vuln.CheckNoPackages, NoPackagesAll},
+		{"one of two without a package", []ImageState{scanned(14), scanned(0)}, GradeS, vuln.CheckChecked, NoPackagesSome},
+		{"packages on every platform", []ImageState{scanned(14), scanned(9)}, GradeS, vuln.CheckChecked, ""},
+		{"an OS at its end of life", []ImageState{eosl}, GradeC, vuln.CheckChecked, NoPackagesAll},
+		{"a failed platform beside it", []ImageState{scanned(0), {State: store.ImageScanFailed}}, GradeNA, vuln.CheckScanFailed, ""},
+		{"a running platform beside it", []ImageState{scanned(0), {State: store.ImageScanPending, StartedAt: &at}}, GradeNA, vuln.CheckScanning, ""},
+		{"a waiting platform beside it", []ImageState{scanned(0), {State: store.ImageScanPending}}, GradeNA, vuln.CheckQueued, ""},
+		{"worked off without a detection", []ImageState{{State: store.ImageScanScanned, ScannedAt: &at}}, GradeNA, vuln.CheckQueued, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			eval := imageEvaluation(vuln.EvaluationEvaluated, tc.images)
+			g := gradeIn("web/images", eval, tally{}, tc.images, runtimeeol.Judgement{}, nil)
+			check := imageCheck(vuln.CheckChecked, tc.images, PresenceUnknown, at, time.Hour)
+			if g.Grade != tc.grade || check.State != tc.state || g.NoPackages != tc.noPackages {
+				t.Errorf("grade %s, state %s, noPackages %q; want %s, %s, %q", g.Grade, check.State, g.NoPackages, tc.grade, tc.state, tc.noPackages)
+			}
+			if tc.state == vuln.CheckNoPackages && (eval != vuln.EvaluationEvaluated || g.CheckedAt == nil || !g.CheckedAt.Equal(at) || g.Scan == nil || g.OS != "alpine 3.24.1") {
+				t.Errorf("%s, the scan's facts are gone: %+v", eval, g)
+			}
+			if tc.images[0].EOSL != (g.EndOfLife != nil) {
+				t.Errorf("end of life = %+v", g.EndOfLife)
+			}
+		})
+	}
+	if got := imageCheck(vuln.CheckNoDatabase, []ImageState{scanned(0)}, PresenceUnknown, at, time.Hour); got.State != vuln.CheckNoDatabase {
+		t.Errorf("while no database is in use = %s", got.State)
+	}
+}
+
 // A version's grade in one repository (R-VULN-039): an image takes the end of life of any of its manifests, its OS and the oldest
 // scan; a package the time of its advisory data; N/A has no counts and no time; several repositories give the worst (Q-VULN-155).
 func TestR_VULN_039_GradeOfAVersionInARepository(t *testing.T) {

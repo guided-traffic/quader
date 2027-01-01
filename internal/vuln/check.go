@@ -60,6 +60,9 @@ const (
 	CheckFormatNotScanned CheckState = "format_not_scanned"
 	// CheckNotAnImage: an OCI artifact that is no container image (a chart, a signature, an attestation), which is never scanned.
 	CheckNotAnImage CheckState = "not_an_image"
+	// CheckNoPackages: an image whose scan finished and found no package on any platform, so that nothing was compared with the
+	// advisories (Q-VULN-78630). The evaluation stays evaluated: no download is refused for it.
+	CheckNoPackages CheckState = "no_packages"
 
 	// The two states an anonymous caller is told instead of the installation's causes (R-VULN-039, Q-VULN-280): never answered to a
 	// caller with a credential.
@@ -75,12 +78,12 @@ const (
 func (c CheckState) Waits() bool { return c == CheckQueued || c == CheckScanning }
 
 // Public is the state as an anonymous caller is told it (R-VULN-039, Q-VULN-280): checked, not checked yet, not checked, or what the
-// version is (a format that is not scanned, an artifact that is no image), never the installation's cause behind it. The owner's
+// version is (a format that is not scanned, an artifact that is no image, an image without a package), never the installation's cause behind it. The owner's
 // decision of 2026-11-26 opens the open findings of public repositories to everyone; what the installation lacks or how a repository is
 // set stays with who signs in.
 func (c CheckState) Public() CheckState {
 	switch c {
-	case CheckChecked, CheckFormatNotScanned, CheckNotAnImage, CheckPending, CheckNotChecked:
+	case CheckChecked, CheckFormatNotScanned, CheckNotAnImage, CheckNoPackages, CheckPending, CheckNotChecked:
 		return c
 	case CheckQueued, CheckScanning, CheckNoScanner, CheckNoDatabase, CheckNoAdvisoryData, CheckScanFailed, CheckOverLimits, CheckUnreadable:
 		return CheckPending

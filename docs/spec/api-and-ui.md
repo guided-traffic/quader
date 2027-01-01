@@ -9368,8 +9368,8 @@ Priority: **P1** · Covers: quader-only
 - **N/A is never said bare** (the owner, 2026-11-25; [Q-UI-1120](#q-ui-1120--na-says-its-state-in-a-word-and-its-sentence-is-the-cells-description)).
   Beside the N/A shield stands the word of the grade's `state` (R-VULN-039), the server's, never a sentence of the server's: "Queued",
   "Scanning", "No scanner", "No database", "No advisory data", "Scan failed", "Scanning off", "Not matched", "Internal", "No release",
-  "Not scanned", "Not an image" (German "Wartet", "Wird geprüft", "Kein Scanner", "Keine Datenbank", "Keine Advisory-Daten",
-  "Prüfung fehlgeschlagen", "Prüfung aus", "Nicht abgeglichen", "Intern", "Kein Release", "Nicht gescannt", "Kein Image";
+  "Not scanned", "Not an image", "No packages found" (German "Wartet", "Wird geprüft", "Kein Scanner", "Keine Datenbank", "Keine Advisory-Daten",
+  "Prüfung fehlgeschlagen", "Prüfung aus", "Nicht abgeglichen", "Intern", "Kein Release", "Nicht gescannt", "Kein Image", "Keine Pakete gefunden";
   [Q-UI-2175](#q-ui-2175--not-scanned-reads-nicht-gescannt-apart-from-unchecked)). The sentence of **Not scanned** (`format_not_scanned`)
   says the reason of the format where the screen knows the format (the owner, 2026-11-25,
   [Q-UI-1244](#q-ui-1244--not-checked-for-vulnerabilities-says-the-reason-of-the-format)): an Ansible collection has no public advisory source that lists it by version, a file has no package
@@ -9406,7 +9406,9 @@ Priority: **P1** · Covers: quader-only
   R-UI-283) and when today's was fetched, and how current the scan is; a package the advisories of which time it was checked against and their
   sources; N/A its sentence and a failed scan's code. An image whose layers hold Java archives says under the counts "Java archives not
   analysed" ([vulnerability-scanning.md](vulnerability-scanning.md#q-vuln-303--an-image-that-holds-java-archives-says-that-they-were-not-analysed)
-  Q-VULN-303). Today's database is one read for every grade of a screen that names one
+  Q-VULN-303), one with a platform without packages "No packages found on a platform", one without any whose OS is past its end of life "No packages
+  found"
+  ([Q-VULN-78630](vulnerability-scanning.md#q-vuln-78630--an-image-without-a-package-has-no-grade)). Today's database is one read for every grade of a screen that names one
   (`VulnerabilityDatabaseStore`, [Q-UI-1536](#q-ui-1536--todays-database-is-read-once-for-every-grade-that-names-one-and-only-while-one-is-shown)).
   On a version's page the details end with the link to the tab of its findings
   ([Q-UI-1538](#q-ui-1538--the-version-pages-grade-opens-its-details-their-last-line-links-to-the-findings)); the card of the tab opens

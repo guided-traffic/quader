@@ -10,6 +10,7 @@ import {
   SignatureUntrustedReason,
 } from '../../api/signatures-api';
 import { malwareStateWord } from '../../shared/malware/malware-words';
+import { checkSummary } from '../../shared/vulnerability/grade-words';
 import { publisherSentence, unknownPublisherState } from './publisher-words';
 
 /**
@@ -414,6 +415,8 @@ export function receiptMalwareWords(state: SignatureReceipt['malware']['state'])
 export function receiptVulnerabilityWords(v: SignatureReceipt['vulnerabilities']): string {
   switch (v.state) {
     case 'evaluated': {
+      // Evaluated without a grade is an image in which the scan found no package (vulnerability-scanning.md Q-VULN-78630).
+      if (v.grade === 'N/A') return checkSummary('no_packages');
       const grade = v.grade ?? 'N/A';
       const c = v.counts;
       const open = c ? c.critical + c.high + c.medium + c.low + c.unknown : 0;

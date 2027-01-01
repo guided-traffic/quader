@@ -539,8 +539,9 @@ Subject: images pulled by the nodes below. Of this list only the comparison in t
 
 ### H-4853 · What the analyser does not find in the files it read
 
-Component: the analyser's reading of a layer's entries. Subject: an image whose package database is not where or how the analyser looks for
-it. Its scan ends without a package, which reads as scanned with no finding. Live with both tools.
-
-What makes it real: a pusher who wants an image to read as clean. An image whose software came without a package database reads the same. No
-rule refuses such an image, because honest images would be held too (derived, not surveyed).
+Component: the analyser's reading of a layer's entries. Subject: an image part of whose software has no package database, or one that is
+not where or how the analyser looks for it. Live with both tools: the scan reports the packages it found, and the grade counts only those.
+An image in which it found none at all says so and has no grade, or C once its OS is past its end of life
+([Q-VULN-78630](../spec/vulnerability-scanning.md#q-vuln-78630--an-image-without-a-package-has-no-grade)). Who can use it: a holder
+of `deploy` on a repository of images, or the upstream of a remote. What makes it real: software in an image that no package database names;
+honest images have it too, so no rule refuses one. What shows it: the number of packages in the API's version report (`packages`).

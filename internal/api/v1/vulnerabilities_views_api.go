@@ -58,6 +58,10 @@ func toGrade(g report.VersionGrade) gen.VulnerabilityGrade {
 	if g.JavaArchives {
 		out.JavaArchives = &g.JavaArchives
 	}
+	if g.NoPackages != "" {
+		none := gen.VulnerabilityGradeNoPackages(g.NoPackages)
+		out.NoPackages = &none
+	}
 	if f := g.Scan; f != nil {
 		out.Scanner, out.ScannerVersion, out.Database = &f.Scanner, optionalText(f.ToolVersion), toDatabaseRef(f.Database)
 	}
@@ -506,6 +510,9 @@ func toImageState(m report.ImageState) gen.VulnerabilityImageState {
 	}
 	if m.JavaArchives {
 		out.JavaArchives = &m.JavaArchives
+	}
+	if none := m.NoPackages(); none {
+		out.NoPackages = &none
 	}
 	if m.Packages > 0 {
 		out.Packages = &m.Packages
