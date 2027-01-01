@@ -11,17 +11,17 @@ package audit
 const EventRegistryTokenDenied = "auth.registry_token.denied" //nolint:gosec // G101: an event name, not a credential
 
 func init() {
-	// reason is the code of the refusal: invalid_token (malformed, unknown, revoked or expired; the event does not say
-	// which, token.rejected does for a revoked or expired one), credentials_required (no credential where the endpoint or
-	// the runtime switch admits no anonymous request) or principal_disabled (the only trail of a disabled owner's token:
-	// token.rejected is not written for it); credential is how it was presented: basic, bearer, form (the password of the
-	// OAuth 2.0 request), none, or unreadable (a header in another scheme). The endpoint is the event's column. No member
-	// holds a secret or a hash.
+	// reason is the code of the refusal: invalid_token (malformed, unknown, revoked or expired; the event does not say which,
+	// token.rejected does for a revoked or expired one), credentials_required (no credential where the endpoint or the runtime
+	// switch admits no anonymous request) or principal_disabled (the only trail of a disabled owner's token: token.rejected is
+	// not written for it); credential is how it was presented: basic, bearer, form (the password of the OAuth 2.0 request),
+	// ollama_key (Ollama's signature), none, or unreadable (a header in another scheme). The endpoint is the event's column.
+	// No member holds a secret or a hash.
 	Register(EventType{
 		Name: EventRegistryTokenDenied, Category: CategoryAuth, Mode: Async,
 		Schema: `{"type":"object","properties":{` +
 			`"reason":{"enum":["invalid_token","credentials_required","principal_disabled"]},` +
-			`"credential":{"enum":["basic","bearer","form","none","unreadable"]},` +
+			`"credential":{"enum":["basic","bearer","form","ollama_key","none","unreadable"]},` +
 			`"count":{"type":"integer"},"repeat_of":{"type":"string"}},` +
 			`"required":["reason","credential"],"additionalProperties":false}`,
 	})

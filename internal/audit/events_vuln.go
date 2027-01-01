@@ -35,7 +35,7 @@ const (
 
 func init() {
 	// finding is the finding's ID, package and version the stored name and version, advisory the canonical identifier; from
-	// and to are statuses; reason is the dismissal reason; bulk is the identifier of the bulk operation that carried the
+	// and to are statuses; reason is the dismissal reason and until the end of a dismissal with one; bulk is the identifier of the bulk operation that carried the
 	// change; block says that the change set or lifted a download block under the repository's current policy (R-VULN-013),
 	// absent when it touched none; cause says which change of the evaluation set the block (detected, kind_changed, redetected,
 	// merged) and is absent for a triager's change (R-VULN-012, Q-VULN-130).
@@ -43,18 +43,18 @@ func init() {
 		Name: EventVulnFindingStatusChanged, Category: CategoryContent, Mode: Transactional, Journal: JournalRevocation, Entry: EntryOptional,
 		Schema: `{"type":"object","properties":{` +
 			`"finding":{"type":"string"},"package":{"type":"string"},"version":{"type":"string"},"advisory":{"type":"string"},` +
-			`"from":{"type":"string"},"to":{"type":"string"},"reason":{"type":"string"},"bulk":{"type":"string"},` +
+			`"from":{"type":"string"},"to":{"type":"string"},"reason":{"type":"string"},"until":{"type":"string"},"bulk":{"type":"string"},` +
 			`"block":{"type":"string","enum":["set","lifted"]},` +
 			`"cause":{"type":"string","enum":["detected","kind_changed","redetected","merged"]}},` +
 			`"required":["finding","package","version","advisory","from","to"],"additionalProperties":false}`,
 	})
 	// change is what moved a dismissed finding to needs_triage (the severity level rose, the kind became malicious, the
-	// advisory became known exploited); block is set when the reopened finding is malicious and blocks again (R-VULN-012).
+	// advisory became known exploited, or the dismissal ended: then from, to and until name its statuses and its end); block is set when the reopened finding is malicious and blocks again (R-VULN-012).
 	Register(EventType{
 		Name: EventVulnFindingReopened, Category: CategoryContent, Mode: Transactional, Journal: JournalRevocation, Entry: EntryOptional,
 		Schema: `{"type":"object","properties":{` +
 			`"finding":{"type":"string"},"advisory":{"type":"string"},"change":{"type":["string","object"]},` +
-			`"block":{"type":"string","enum":["set"]}},` +
+			`"from":{"type":"string"},"to":{"type":"string"},"until":{"type":"string"},"block":{"type":"string","enum":["set"]}},` +
 			`"required":["finding","advisory","change"],"additionalProperties":false}`,
 	})
 	// A download refused, or counted in the mode report (R-VULN-015, R-VULN-016). reason is malicious, triage or

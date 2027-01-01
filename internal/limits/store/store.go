@@ -407,9 +407,11 @@ func (s *Store) CreateRuleTx(ctx context.Context, tx meta.Tx, actor audit.Actor,
 		if err != nil {
 			return err
 		}
-		return s.bastionChanged(ctx, tx, actor, r.Place, map[string]any{
-			"rule": r.ID, "resolveAgain": limits.Outranked(limits.RuleRef{ID: r.ID, Who: r.WhoKind}, place),
-		})
+		what := map[string]any{"rule": r.ID}
+		if again := limits.Outranked(limits.RuleRef{ID: r.ID, Who: r.WhoKind}, place); len(again) > 0 {
+			what["resolveAgain"] = again
+		}
+		return s.bastionChanged(ctx, tx, actor, r.Place, what)
 	}()
 	if postgres.IsState(err, pgUniqueViolation) {
 		return errs.E(errs.Conflict, CodeAssignmentExists, "This place has a rule for this caller already.")
@@ -460,7 +462,9 @@ func (s *Store) UpdateRule(ctx context.Context, actor audit.Actor, r limits.Rule
 			if err != nil {
 				return err
 			}
-			what["resolveAgain"] = limits.Refigured([]string{r.ID}, place)
+			if again := limits.Refigured([]string{r.ID}, place); len(again) > 0 {
+				what["resolveAgain"] = again
+			}
 		}
 		return s.bastionChanged(ctx, tx, actor, r.Place, what)
 	})

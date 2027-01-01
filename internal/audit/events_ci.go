@@ -49,13 +49,15 @@ func init() {
 	// no other claim (R-CI-020); after it the allowlisted claim snapshot. count is the aggregated
 	// number of a denial summary and network the IPv6 /64 it counts for (R-CI-021). detail names a refusal of R-CI-024 (triggering_user_unknown,
 	// triggering_user_inactive, triggering_user_local_administrator, login_provider_gone); triggeringUserBound, serviceAccounts, claimGroups (IDs) and
-	// claimGroupsIgnored (a count) are what the token's derived grants froze (Q-CI-106, Q-CI-107).
+	// claimGroupsIgnored (a count) are what the token's derived grants froze (Q-CI-106, Q-CI-107). package is the one a trusted publishing exchange
+	// bound its token to (formats/npm.md R-NPM-022).
 	exchange := `{"type":"object","properties":{"issuer":{"type":"string"},"reason":{"type":"string"},"detail":{"type":"string"},` +
 		`"iss":{"type":"string"},"kid":{"type":"string"},"tokenId":{"type":"string"},"mappings":{"type":"array","maxItems":1000,"items":{"type":"string"}},` +
 		`"claims":{"type":"object"},"requestedScope":{"type":"string"},"grantedScope":{"type":"string"},"ttlSeconds":{"type":"integer"},` +
 		`"jti":{"type":"string"},"exchangeCount":{"type":"integer"},"count":{"type":"integer"},"network":{"type":"string"},"repeatOf":{"type":"string"},` +
 		`"triggeringUserBound":{"type":"boolean"},"serviceAccounts":{"type":"array","maxItems":1000,"items":{"type":"string"}},` +
-		`"claimGroups":{"type":"array","maxItems":64,"items":{"type":"string"}},"claimGroupsIgnored":{"type":"integer"}}}`
+		`"claimGroups":{"type":"array","maxItems":64,"items":{"type":"string"}},"claimGroupsIgnored":{"type":"integer"},` +
+		`"package":{"type":"object","properties":{"format":{"type":"string"},"name":{"type":"string"},"repository":{"type":"string"}}}}}`
 	Register(EventType{Name: EventCIExchangeSucceeded, Category: CategoryAuth, Mode: Transactional, Schema: exchange})
 	Register(EventType{Name: EventCIExchangeDenied, Category: CategoryAuth, Mode: Async, Schema: exchange})
 	Register(EventType{Name: EventCIExchangeReplayed, Category: CategoryAuth, Mode: Async, Schema: exchange})
@@ -68,10 +70,11 @@ func init() {
 	Register(EventType{Name: EventCITokenRevoked, Category: CategoryToken, Mode: Transactional, Journal: JournalRevocation, Schema: revoked})
 
 	// Issuers and mappings: the full record before and after the change; no secret is in it
-	// (ca_bundle_ref is a reference, R-CI-020). version is the record's version after the change.
+	// (ca_bundle_ref is a reference, R-CI-020). version is the record's version after the change; mappingsDeleted
+	// counts the mappings the deletion of an issuer deleted.
 	record := `{"type":"object","properties":{"name":{"type":"string"},"id":{"type":"string"},"issuer":{"type":"string"},"tier":{"type":"string"},` +
 		`"priority":{"type":"integer"},"project":{"type":"string"},"delegation":{"type":"string"},"version":{"type":"integer"},"source":{"type":"string"},"cascade":{"type":"boolean"},` +
-		`"before":{"type":["object","null"]},"after":{"type":["object","null"]}}}`
+		`"mappingsDeleted":{"type":"integer"},"before":{"type":["object","null"]},"after":{"type":["object","null"]}}}`
 	Register(EventType{Name: EventCIIssuerCreated, Category: CategoryIdentity, Mode: Transactional, Schema: record})
 	Register(EventType{Name: EventCIIssuerEnabled, Category: CategoryIdentity, Mode: Transactional, Schema: record})
 	for _, n := range []string{EventCIIssuerUpdated, EventCIIssuerDisabled, EventCIIssuerDeleted} {

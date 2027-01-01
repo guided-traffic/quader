@@ -23,6 +23,7 @@ its event types here.
 | [dedup.go](../../internal/audit/dedup.go) | deduplication of `authz.denied` and `token.rejected`, the switches for anonymous denials and downloads |
 | [row.go](../../internal/audit/row.go) | `Event` to table row: validation, truncation, UUID and address handling, the error sentinels; every string of the details passes the scrubber (`scrubbed`, `observability.ScrubJSON`) and is cleaned of what the database refuses; a free-text column passes it too (`clipText`), a name only its token rules (`clipName`, Q-OPS-34420; a repository's qualified name and a project's key are stored as they are: `repositoryName`, `projectKey`); a journal entry gets the checks of `object` alone, and `journalEntry` of recorder.go refuses one with such text (Q-ARCH-1596, Q-OPS-5530) |
 | [logcopy.go](../../internal/audit/logcopy.go) | the `log: audit` record |
+| [audittest](../../internal/audit/audittest/schema.go) | `Checker`: the details of an event against its type's schema, for tests. The integration tier sets it for every event a test writes in its own process (`audit.SetDetailsCheck` in [auditdetails.go](../../test/integration/testenv/auditdetails.go)); the product sets none ([archtest](../../internal/archtest/auditdetails.go)) |
 | [store.go](../../internal/audit/store.go) | `Store`: `Query`, `Get`, `Maintain`, `PartitionsReady`, `Prepare`, `SyncRetention`, `CheckExportRange` |
 | [rows.go](../../internal/audit/rows.go) | `Store.Rows` and `Store.GroupItems`: the rows of the screen, one act of several items (a download, a push or a publish, a delete, the data keys, the allowed writes) as one row (R-OPS-055, R-OPS-056); `GroupedEvents`, `ActOf`, `DownloadGap`, `DownloadPreview`, `DownloadReadLimit` |
 | [reads.go](../../internal/audit/reads.go) | `Read`, `ClaimRead`, `ReadWindow`: a read of the trail, its key (the principal, the look — the kind, with the rows and the timeline one look —, the filters, the range at the window's grain) and the claim of its window in `audit_read_mark` ([00179](../../internal/meta/postgres/migrations/00179_audit_read_marks.sql)), Q-OPS-474 |
@@ -334,7 +335,8 @@ the primary key's 303 MB. The measurement is not a test.
 1. Add the name to the domain table of [m1-contracts.md](m1-contracts.md#audit-event-naming) if it is new: `<domain>.<event>` or
    `<domain>.<object>.<event>`, lower snake case, past tense last.
 2. In `internal/audit/events_<area>.go` call `Register` from `init`: category, mode (`Transactional` for state changes, `Async` for
-   access), the webhook flag, the data schema (every array with `maxItems` of at most 1,000). Add `Journal: audit.JournalRevocation` when
+   access), the webhook flag, the data schema (every array with `maxItems` of at most 1,000). A member the schema does not name fails the
+   integration tests of the producer; a schema that means to be open says `"additionalProperties": true`. Add `Journal: audit.JournalRevocation` when
    the event removes access, updates an access-bearing object or withdraws content a restore would revive; leave `Entry` empty for the
    required default.
 3. At the change, call `rec.RecordTx(ctx, tx, audit.Event{...})` inside the transaction function and return its error. Fill the actor

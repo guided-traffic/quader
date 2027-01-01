@@ -21,11 +21,14 @@ const (
 func init() {
 	// A replica reported for the first time, or one of its reported values changed: the release from its
 	// User-Agent, the interface version, the base URL the main installation derived for it and the client
-	// address it came from (the source of the event holds the same address). No value is a secret.
+	// address it came from (the source of the event holds the same address). edgeLimit is the
+	// limit per address of the ingress in front of it and catalogueKept whether it keeps the catalogue, when the
+	// replica reported them. No value is a secret.
 	Register(EventType{
 		Name: EventBastionContact, Category: CategorySystem, Mode: Async,
 		Schema: `{"type":"object","properties":{"replica":{"type":"string"},"release":{"type":"string"},` +
-			`"interfaceVersion":{"type":"integer"},"responseBaseUrl":{"type":"string"},"clientAddress":{"type":"string"}}}`,
+			`"interfaceVersion":{"type":"integer"},"responseBaseUrl":{"type":"string"},"clientAddress":{"type":"string"},` +
+			`"edgeLimit":{"type":"string"},"catalogueKept":{"type":"boolean"}}}`,
 	})
 	// A batch of download events told the main installation that events were lost: count in all, of which
 	// reported by the Bastion since since (a full buffer, a crash, an ephemeral spool), expired (older than

@@ -3,6 +3,8 @@ package audit
 import (
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/internal/audit/audittest"
 )
 
 // TestR_REPO_041_ReplacedEventsNameAReleaseOrAFile: proxy.upstream_replaced takes a release's package, version and announced digest and a
@@ -12,7 +14,6 @@ func TestR_REPO_041_ReplacedEventsNameAReleaseOrAFile(t *testing.T) {
 	if !ok {
 		t.Fatal("the event is not registered")
 	}
-	validate := compileSchema(t, et.Schema)
 	sum := strings.Repeat("a", 64)
 	for what, c := range map[string]struct {
 		doc string
@@ -24,7 +25,7 @@ func TestR_REPO_041_ReplacedEventsNameAReleaseOrAFile(t *testing.T) {
 		"no removed digest": {`{"path":"x"}`, false},
 		"another member":    {`{"path":"x","cachedSha256":"` + sum + `","url":"https://up.example"}`, false},
 	} {
-		if err := validate([]byte(c.doc)); (err == nil) != c.ok {
+		if err := new(audittest.Checker).Check(et.Schema, []byte(c.doc)); (err == nil) != c.ok {
 			t.Errorf("%s: %v, want valid %v", what, err, c.ok)
 		}
 	}

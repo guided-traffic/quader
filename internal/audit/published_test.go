@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/guided-traffic/quader/internal/audit/audittest"
 )
 
 // TestR_OPS_014_PackagePublishedDataIsItsSchema: package.published is written as a Published by every producer, and Published is the
@@ -78,7 +78,7 @@ func TestR_OPS_014_PackagePublishedDataIsItsSchema(t *testing.T) {
 		t.Errorf("PublishedFile requires %q, the schema's file %q", required, file.Required)
 	}
 
-	validate := compileSchema(t, et.Schema)
+	validate := func(details []byte) error { return new(audittest.Checker).Check(et.Schema, details) }
 	full := Published{
 		Package: "github.com/acme/lib", Version: "v1.4.0", Files: []PublishedFile{File("acme/lib/@v/v1.4.0.zip", [32]byte{1}, 812)},
 		Format: "go", Unit: "github.com/acme/lib", CopiedFrom: "acme/go-remote", ZipHash: "h1:abc=", ModHash: "h1:def=", LeftOut: []string{"vendor"},
@@ -133,35 +133,11 @@ func TestR_OCI_012_ADownloadsEventNamesAKnownDelivery(t *testing.T) {
 	if !ok {
 		t.Fatal("artifact.downloaded is not registered")
 	}
-	validate := compileSchema(t, et.Schema)
+	validate := func(details []byte) error { return new(audittest.Checker).Check(et.Schema, details) }
 	for delivery, known := range map[string]bool{"link": true, "handover": true, "mount": true, "copy": false} {
 		err := validate([]byte(`{"path":"app/_blobs/x","sha256":"` + strings.Repeat("ab", 32) + `","size":5,"delivery":"` + delivery + `"}`))
 		if (err == nil) != known {
 			t.Errorf("delivery %s: %v", delivery, err)
 		}
-	}
-}
-
-// compileSchema compiles an event's schema into a validator of its data.
-func compileSchema(t *testing.T, schema string) func([]byte) error {
-	t.Helper()
-	doc, err := jsonschema.UnmarshalJSON(strings.NewReader(schema))
-	if err != nil {
-		t.Fatal(err)
-	}
-	c := jsonschema.NewCompiler()
-	if err := c.AddResource("quader:audit/event", doc); err != nil {
-		t.Fatal(err)
-	}
-	sch, err := c.Compile("quader:audit/event")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return func(raw []byte) error {
-		v, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
-		if err != nil {
-			return err
-		}
-		return sch.Validate(v)
 	}
 }

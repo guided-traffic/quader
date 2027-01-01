@@ -135,7 +135,7 @@ func (m *Manager) createGroup(ctx context.Context, tx meta.Tx, c Caller, in NewG
 	if err := m.record(ctx, tx, audit.Event{
 		Type: audit.EventGroupCreated, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,
 		Subject: audit.Subject{Kind: "group", ID: id, Name: in.Name},
-		Details: details(map[string]any{"origin": origin, "autoJoin": in.AutoJoin, "members": in.Members}),
+		Details: details(map[string]any{"origin": origin, "autoJoin": in.AutoJoin, "members": append([]string{}, in.Members...)}),
 	}); err != nil {
 		return Group{}, err
 	}

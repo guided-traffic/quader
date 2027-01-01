@@ -23,14 +23,14 @@ const (
 
 func init() {
 	// kind is full or incremental, method feed, listing or names (empty when the pass ended before it chose one), outcome one
-	// of the five a pass ends with, job the id of the job; the counts are the pass's.
+	// of the five a pass ends with, job the id of the job; the counts are the pass's, versionsSkipped the versions its plans left out.
 	Register(EventType{
 		Name: EventMirrorPassCompleted, Category: CategoryRepository, Mode: Async,
 		Schema: `{"type":"object","properties":{` +
 			`"kind":{"type":"string","enum":["full","incremental"]},"method":{"type":"string","enum":["","feed","listing","names"]},` +
 			`"outcome":{"type":"string","enum":["complete","partial","bound_reached","offline","stopped"]},` +
 			`"packages":{"type":"integer"},"packagesFailed":{"type":"integer"},"itemsStored":{"type":"integer"},"bytesStored":{"type":"integer"},` +
-			`"discoveryComplete":{"type":"boolean"},"job":{"type":"string"}},` +
+			`"discoveryComplete":{"type":"boolean"},"job":{"type":"string"},"versionsSkipped":{"type":"integer"}},` +
 			`"required":["kind","outcome","packages","packagesFailed","itemsStored","bytesStored","discoveryComplete","job"],"additionalProperties":false}`,
 	})
 	// code is the problem code of the failure, failures the count in a row, nextPassAt the time the next attempt is due.

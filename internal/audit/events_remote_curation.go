@@ -68,7 +68,7 @@ func init() {
 	}
 	Register(EventType{
 		Name: EventRemoteDeliveryRefused, Category: CategoryContent, Mode: Async,
-		Schema: `{"type":"object","properties":{"path":{"type":"string"},"package":{"type":"string"},` + version + `,` +
+		Schema: `{"type":"object","properties":{"path":{"type":"string"},"package":{"type":["string","null"]},` + version + `,` +
 			`"reason":{"type":"string","enum":["blocked","not_allowed","outside_range"]},"kind":{"type":"string","enum":["document","artifact"]}},` +
 			`"required":["path","package","version","reason","kind"],"additionalProperties":false}`,
 	})
@@ -77,7 +77,7 @@ func init() {
 	for _, n := range []string{EventRemoteRequestCreated, EventRemoteRequestAllowed, EventRemoteRequestDeclined, EventRemoteRequestWithdrawn} {
 		Register(EventType{Name: n, Category: CategoryRepository, Mode: Transactional, Webhook: true, Schema: request})
 	}
-	download := `{"type":"object","properties":{"level":{"type":"string","enum":["version","package","section"]},` + subject + `,` +
+	download := `{"type":"object","properties":{"level":{"type":"string","enum":["version","package","section","index"]},` + subject + `,` +
 		version + `,"bounds":{"type":"object"},"bulk":{"type":["string","null"]},"row":{"type":["string","null"]},` +
 		`"sync":{"type":["string","null"]},"count":{"type":"integer","minimum":0}},"additionalProperties":false}`
 	for _, n := range []string{EventRemoteDownloadStarted, EventRemoteDownloadRetried, EventRemoteDownloadCancelled} {

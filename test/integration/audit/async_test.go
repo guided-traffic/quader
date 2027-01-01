@@ -186,7 +186,7 @@ func denial(i int) audit.Event {
 	return audit.Event{
 		Type: "authz.denied", Actor: audit.Actor{Kind: "user", ID: "5f0e1111-2222-4333-8444-555566667777", Name: "ci-reader"},
 		Outcome: audit.Denied, Reason: "no_grant", Repository: "npm-local", Path: "/@acme/ui",
-		Details: json.RawMessage(`{"operation":"npm.publish","required_action":"deploy"}`),
+		Details: json.RawMessage(`{"package":"left-pad","required_action":"deploy"}`),
 	}
 }
 
@@ -221,7 +221,7 @@ func TestR_OPS_015_RepeatedDenialsCollapseIntoTheFirstAndOneSummary(t *testing.T
 	if len(ids) != 2 || details[0]["count"] != float64(1) || details[1]["count"] != float64(9) || details[1]["repeat_of"] != ids[0] {
 		t.Errorf("ids %v details %v", ids, details)
 	}
-	if details[1]["operation"] != "npm.publish" {
+	if details[1]["package"] != "left-pad" {
 		t.Errorf("the summary lost the first event's details: %v", details[1])
 	}
 }

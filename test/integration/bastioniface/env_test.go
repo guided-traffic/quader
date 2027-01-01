@@ -516,7 +516,11 @@ func (e *env) newSite(o siteOpts) *site {
 
 	s.rules = &rulesBox{rules: auth.EndpointRules{
 		Name: "default", Anonymous: o.endpointAnonymous, TokenTypes: []token.Type{token.TypePAT, token.TypeSAT, token.TypeCIT},
+		// As the composition root records it: a request without a credential is no rejected token.
 		Refused: func(r *http.Request, f auth.Refusal) {
+			if f.Reason == auth.RefusedAnonymous {
+				return
+			}
 			d, _ := json.Marshal(map[string]string{"reason": "endpoint_not_accepted", "refusal": f.Reason, "tokenType": string(f.TokenType)})
 			s.rec.Record(r.Context(), audit.Event{
 				Type: audit.EventTokenRejected, Outcome: audit.Failure, Reason: "endpoint_not_accepted", Actor: audit.Actor{Kind: "anonymous"},

@@ -6,8 +6,8 @@ package audit
 //   - system.storage.connection_added: a replica saw a connection for the first time (actor system:replica); the data name
 //     the connection.
 //   - system.storage.connection_forgotten: `quader admin storage forget-connection` gave a connection up (actor
-//     system:admin); the data name it and count the copy and queue rows it deleted and the blobs that had no present copy
-//     elsewhere.
+//     system:admin); the data name it and count the copy and queue rows it deleted, the blobs that had no present copy
+//     elsewhere and the released copies left for the operator (releasedLeft).
 //   - system.storage.connection_drained: the reconciliation found a draining connection without a copy (R-STOR-056; actor
 //     system:worker); the data name it and count the copies the drain deleted.
 //   - system.storage.blob_damaged: a read, the scrub, its recheck or the reconciliation found that no connection holds a blob
@@ -47,7 +47,7 @@ func init() {
 	Register(EventType{
 		Name: EventStorageConnectionForgotten, Category: CategorySystem, Mode: Transactional,
 		Schema: `{"type":"object","properties":{"connection":{"type":"string","maxLength":32},"copies":{"type":"integer"},` +
-			`"queued":{"type":"integer"},"blobsMissing":{"type":"integer"}},` +
+			`"queued":{"type":"integer"},"blobsMissing":{"type":"integer"},"releasedLeft":{"type":"integer"}},` +
 			`"required":["connection","copies","queued","blobsMissing"],"additionalProperties":false}`,
 	})
 	Register(EventType{

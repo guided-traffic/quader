@@ -33,13 +33,17 @@ const (
 	EventArtifactPurged   = "artifact.purged"
 )
 
+// longUnit is the schema of a unit that is a folder (items.FolderUnit) or a package of any format with its version: as long as a path,
+// repository.MaxPathBytes, which this package cannot import.
+const longUnit = `{"type":"string","maxLength":2048}`
+
 func init() {
 	Register(EventType{
 		Name: EventArtifactDeployed, Category: CategoryContent, Mode: Transactional, Webhook: true, Journal: JournalRevocation, Entry: EntryOptional,
 		Schema: `{"type":"object","properties":{` +
 			`"path":{"type":"string"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
 			`"size":{"type":"integer","minimum":0},"overwritten":{"type":"boolean"},` +
-			`"package":{"type":"string"},"version":{"type":"string"},"unit":{"type":"string","maxLength":512},` +
+			`"package":{"type":"string"},"version":{"type":"string"},"unit":` + longUnit + `,` +
 			// The properties the deploy carried (storage.md R-STOR-009), each key with its values; absent for a deploy without any.
 			`"properties":{"type":"object","additionalProperties":{"type":"array","maxItems":1000,"items":{"type":"string"}}},` +
 			`"propertiesTruncated":{"type":"boolean"}},` +
@@ -50,7 +54,7 @@ func init() {
 		Schema: `{"type":"object","properties":{` +
 			`"path":{"type":"string"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
 			`"size":{"type":"integer","minimum":0},` +
-			`"package":{"type":"string"},"version":{"type":"string"},"unit":{"type":"string","maxLength":512},"job":{"type":"string","maxLength":64},` +
+			`"package":{"type":"string"},"version":{"type":"string"},"unit":` + longUnit + `,"job":{"type":"string","maxLength":64},` +
 			// trashed and operation are set for a file that went to the trash can (storage.md R-STOR-022, Q-STOR-748): the id of
 			// the deletion it went in, which restores and removes it; a permanent removal has neither.
 			`"trashed":{"type":"boolean"},"operation":{"type":"string","maxLength":64},` +
@@ -64,7 +68,7 @@ func init() {
 			Schema: `{"type":"object","properties":{` +
 				`"path":{"type":"string"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
 				`"size":{"type":"integer","minimum":0},` +
-				`"package":{"type":"string"},"version":{"type":"string"},"unit":{"type":"string","maxLength":512},"job":{"type":"string","maxLength":64},` +
+				`"package":{"type":"string"},"version":{"type":"string"},"unit":` + longUnit + `,"job":{"type":"string","maxLength":64},` +
 				`"operation":{"type":"string","maxLength":64}},` +
 				`"required":["path","sha256","size","operation"],"additionalProperties":false}`,
 		}

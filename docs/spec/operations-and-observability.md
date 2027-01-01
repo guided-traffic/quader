@@ -2462,7 +2462,8 @@ share a name, or when an array in a data schema has no `maxItems` or one above 1
 fails when an entry declares `journal` with a value other than `revocation` or with an audit mode
 other than `transactional`, when an entry declares `journal_entry` without `journal`, when an
 entry outside the list of shared types in the registry code (`package.published`, `package.deleted`, `package.metadata_changed`, `npm.dist_tag.set`, `artifact.deleted`, `artifact.restored`, `artifact.deployed`, `artifact.copied`, `artifact.moved` and the two finding events of the vulnerability scanning) declares `journal_entry: optional`, or when an event listed in
-R-HA-054 lacks the flag, is optional or is missing from the registry. An integration test writes
+R-HA-054 lacks the flag, is optional or is missing from the registry. Every event an integration test writes validates against its type's
+schema ([Q-OPS-34430](#q-ops-34430--the-tests-hold-every-event-to-its-schema-where-it-becomes-a-row)). An integration test writes
 `token.revoked` without an entry through a test hook and finds the revocation rolled back; an npm
 publish writes `package.published` and no `revocation_outbox` row, and a NuGet push to a local
 repository writes both.
@@ -9221,6 +9222,25 @@ removed. The IDs stay as they are, so a hidden name joins no two subjects that h
 alone, whose names the token rules hide alike, read the same, and the trail's filter by such a name finds neither. A repository's
 qualified name and a project's key are identifiers like the IDs and stay too: the Bastion's feed, the formats and the filters find
 events by them. **Applied in the spec:** R-OPS-013 rule 8.
+
+### Q-OPS-34430 · The tests hold every event to its schema where it becomes a row
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-AUDITSCHEMATEST-1) — selected from the options below; it stands
+until the owner objects. **Built:** `SetDetailsCheck` of [schema.go](../../internal/audit/schema.go), the `Checker` of
+[audittest](../../internal/audit/audittest/schema.go), set by [testenv](../../test/integration/testenv/auditdetails.go). **Tests:**
+`TestR_OPS_014_DetailsAreHeldToTheirSchema`, `TestR_OPS_014_ADetailsCheckRefusesWhatTheSchemaDoesNotName`,
+`TestR_OPS_014_OnlyTestsSetTheCheckOfAnEventsDetails` (unit).
+
+Context: a type publishes the schema of its data, and about forty packages write that data as maps and structs of their own.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One check where every event becomes a row, set by the integration tests alone (chosen)** | Every event those tests write is judged, whichever package writes it; no test per event and none per format | An event no integration test writes, and one a process started from the binary writes, is not judged |
+| (b) The same check in the product | Every event | A short schema would fail the change it records on an installation |
+| (c) A unit test per type | Cheap | A list of documents somebody has to keep beside their producers |
+
+**Choice:** (a). An object of a schema that names its members and says nothing of others counts as closed, so a member the schema forgot is
+found; a schema that means to be open says `"additionalProperties": true`. **Applied in the spec:** R-OPS-014.
 
 ### Q-API-627 · A picture has events of its own for each kind of owner
 

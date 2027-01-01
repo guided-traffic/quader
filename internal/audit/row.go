@@ -122,6 +122,9 @@ func toRow(t EventType, ev Event, id string, at time.Time, replica string) (row,
 	if r.Details = storedtext.JSON(d); len(r.Details) > MaxDocument {
 		return r, fmt.Errorf("%w: %s details: %d bytes exceed the limit of %d once cleaned", ErrInvalidEvent, t.Name, len(r.Details), MaxDocument)
 	}
+	if err := checkDetails(t, r.Details); err != nil {
+		return r, fmt.Errorf("%w: %s details: %w", ErrInvalidEvent, t.Name, err)
+	}
 	return r, nil
 }
 

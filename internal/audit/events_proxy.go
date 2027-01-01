@@ -54,7 +54,7 @@ func init() {
 			`"path":{"type":"string"},` +
 			`"cachedSha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
 			`"announced":{"type":"object","properties":{` +
-			`"sha256":{"type":"string"},"sha512":{"type":"string"},"sha1":{"type":"string"}},"additionalProperties":false},` +
+			`"sha256":{"type":"string"},"sha512":{"type":"string"},"sha1":{"type":"string"},"md5":{"type":"string"}},"additionalProperties":false},` +
 			`"fetchedSha256":{"type":"string","pattern":"^[0-9a-f]{64}$"}},` +
 			`"required":["path","cachedSha256"],"additionalProperties":false}`,
 	})
@@ -69,14 +69,15 @@ func init() {
 			`"cachedLastModified":{"type":"string"},"upstreamLastModified":{"type":"string"}},` +
 			`"required":["path","cachedSha256"],"additionalProperties":false}`,
 	})
+	// computedSha256 is absent where a format's own reader around the body found the mismatch: the event names the path alone.
 	Register(EventType{
 		Name: EventProxyIntegrityMismatch, Category: CategoryRepository, Mode: Async,
 		Schema: `{"type":"object","properties":{` +
 			`"path":{"type":"string"},` +
 			`"announced":{"type":"object","properties":{` +
-			`"sha256":{"type":"string"},"sha512":{"type":"string"},"sha1":{"type":"string"}},"additionalProperties":false},` +
+			`"sha256":{"type":"string"},"sha512":{"type":"string"},"sha1":{"type":"string"},"md5":{"type":"string"}},"additionalProperties":false},` +
 			`"computedSha256":{"type":"string","pattern":"^[0-9a-f]{64}$"}},` +
-			`"required":["path","computedSha256"],"additionalProperties":false}`,
+			`"required":["path"],"additionalProperties":false}`,
 	})
 	Register(EventType{
 		Name: EventProxyTLSUntrusted, Category: CategoryRepository, Mode: Async,
@@ -94,7 +95,7 @@ func init() {
 		Schema: `{"type":"object","properties":{` +
 			`"path":{"type":"string"},"name":{"type":"string"},` +
 			`"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"size":{"type":"integer","minimum":0},` +
-			`"upstreamUrl":{"type":"string"}},` +
+			`"upstreamUrl":{"type":"string"},"linkedFrom":{"type":"string"}},` +
 			`"required":["path","sha256","size","upstreamUrl"],"additionalProperties":false}`,
 	})
 }

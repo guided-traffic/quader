@@ -27,10 +27,10 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `auth.logout` | after the request | `rp_initiated`, `session_id` |
 | `auth.registry_token.denied` | after the request | `count`, `credential`, `reason`, `repeat_of` |
 | `auth.session.ended` | with the change | `count`, `provider`, `reason`, `session_ids`, `withdrawn_count`, `withdrawn_ids` |
-| `ci.exchange.denied` | after the request | `claimGroups`, `claimGroupsIgnored`, `claims`, `count`, `detail`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `network`, `reason`, `repeatOf`, `requestedScope`, `serviceAccounts`, `tokenId`, `triggeringUserBound`, `ttlSeconds` |
-| `ci.exchange.repeated` | after the request | `claimGroups`, `claimGroupsIgnored`, `claims`, `count`, `detail`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `network`, `reason`, `repeatOf`, `requestedScope`, `serviceAccounts`, `tokenId`, `triggeringUserBound`, `ttlSeconds` |
-| `ci.exchange.replayed` | after the request | `claimGroups`, `claimGroupsIgnored`, `claims`, `count`, `detail`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `network`, `reason`, `repeatOf`, `requestedScope`, `serviceAccounts`, `tokenId`, `triggeringUserBound`, `ttlSeconds` |
-| `ci.exchange.succeeded` | with the change | `claimGroups`, `claimGroupsIgnored`, `claims`, `count`, `detail`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `network`, `reason`, `repeatOf`, `requestedScope`, `serviceAccounts`, `tokenId`, `triggeringUserBound`, `ttlSeconds` |
+| `ci.exchange.denied` | after the request | `claimGroups`, `claimGroupsIgnored`, `claims`, `count`, `detail`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `network`, `package`, `reason`, `repeatOf`, `requestedScope`, `serviceAccounts`, `tokenId`, `triggeringUserBound`, `ttlSeconds` |
+| `ci.exchange.repeated` | after the request | `claimGroups`, `claimGroupsIgnored`, `claims`, `count`, `detail`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `network`, `package`, `reason`, `repeatOf`, `requestedScope`, `serviceAccounts`, `tokenId`, `triggeringUserBound`, `ttlSeconds` |
+| `ci.exchange.replayed` | after the request | `claimGroups`, `claimGroupsIgnored`, `claims`, `count`, `detail`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `network`, `package`, `reason`, `repeatOf`, `requestedScope`, `serviceAccounts`, `tokenId`, `triggeringUserBound`, `ttlSeconds` |
+| `ci.exchange.succeeded` | with the change | `claimGroups`, `claimGroupsIgnored`, `claims`, `count`, `detail`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `network`, `package`, `reason`, `repeatOf`, `requestedScope`, `serviceAccounts`, `tokenId`, `triggeringUserBound`, `ttlSeconds` |
 | `ci.keys.refresh_failed` | with the change | `changed`, `errorClass`, `host`, `httpStatus`, `issuer`, `kids`, `trigger` |
 | `ci.keys.refreshed` | with the change | `changed`, `errorClass`, `host`, `httpStatus`, `issuer`, `kids`, `trigger` |
 | `cli_login.approved` | with the change | `client`, `kind`, `registry`, `requestedAddress`, `scope`, `selfRotatable`, `ttlSeconds` |
@@ -63,8 +63,8 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 
 | Event | Recorded | Details |
 |---|---|---|
-| `bastion.configuration.changed` | with the change | `after`, `before`, `parts`, `resolveAgain`, `rule` |
-| `bastion.created` | with the change | `description`, `source` |
+| `bastion.configuration.changed` | with the change | `after`, `before`, `kindRules`, `parts`, `profile`, `resolveAgain`, `rule` |
+| `bastion.created` | with the change | `description`, `egress`, `source` |
 | `bastion.deleted` | with the change | `tokensRevoked` |
 | `bastion.disabled` | with the change | `mode` |
 | `bastion.enabled` | with the change |  |
@@ -72,20 +72,20 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `bastion.handover.enabled` | with the change |  |
 | `bastion.project.allowed` | with the change | `project`, `projectId`, `repositories` |
 | `bastion.project.removed` | with the change | `project`, `projectId`, `repositories` |
-| `bastion.updated` | with the change | `fields`, `reason`, `tokenId` |
+| `bastion.updated` | with the change | `egressAfter`, `egressBefore`, `fields`, `reason`, `reinstated`, `tokenId` |
 | `ci.delegation.created` | with the change | `after`, `before`, `delegate`, `id`, `issuer`, `mappings`, `version` |
 | `ci.delegation.deleted` | with the change | `after`, `before`, `delegate`, `id`, `issuer`, `mappings`, `version` |
 | `ci.delegation.updated` | with the change | `after`, `before`, `delegate`, `id`, `issuer`, `mappings`, `version` |
-| `ci.issuer.created` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.issuer.deleted` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.issuer.disabled` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.issuer.enabled` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.issuer.updated` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.mapping.created` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.mapping.deleted` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.mapping.disabled` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.mapping.enabled` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.mapping.updated` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.issuer.created` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `mappingsDeleted`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.issuer.deleted` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `mappingsDeleted`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.issuer.disabled` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `mappingsDeleted`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.issuer.enabled` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `mappingsDeleted`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.issuer.updated` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `mappingsDeleted`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.mapping.created` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `mappingsDeleted`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.mapping.deleted` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `mappingsDeleted`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.mapping.disabled` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `mappingsDeleted`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.mapping.enabled` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `mappingsDeleted`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.mapping.updated` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `mappingsDeleted`, `name`, `priority`, `project`, `source`, `tier`, `version` |
 | `ci_account.connected` | with the change | `accountId`, `by`, `call`, `count`, `how`, `login`, `object`, `outcome`, `provider`, `providerAccountId`, `status`, `trigger` |
 | `ci_account.disconnected` | with the change | `accountId`, `by`, `call`, `count`, `how`, `login`, `object`, `outcome`, `provider`, `providerAccountId`, `status`, `trigger` |
 | `ci_account.provider_revocation` | after the request | `accountId`, `by`, `call`, `count`, `how`, `login`, `object`, `outcome`, `provider`, `providerAccountId`, `status`, `trigger` |
@@ -116,7 +116,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `user.groups.synced` | with the change | `added`, `externalAdded`, `provider`, `removed` |
 | `user.rename_conflict` | with the change | `source`, `wanted` |
 | `user.renamed` | with the change | `from`, `source`, `to` |
-| `user.updated` | with the change | `fields`, `identitiesAdded`, `source` |
+| `user.updated` | with the change | `fields`, `identitiesAdded`, `originBefore`, `source` |
 
 </details>
 
@@ -127,14 +127,14 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 
 | Event | Recorded | Details |
 |---|---|---|
-| `authz.denied` | after the request | `actions`, `class`, `count`, `credential`, `endpoint`, `epoch`, `format`, `package`, `path`, `permission`, `reason`, `repeat_of`, `replica`, `repository`, `required_action`, `reservation`, `status` |
-| `authz.ownership.added` | with the change | `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation` |
-| `authz.ownership.claimed` | with the change | `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation` |
-| `authz.ownership.released` | with the change | `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation` |
-| `authz.ownership.removed` | with the change | `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation` |
-| `authz.policy.created` | with the change | `after`, `before`, `epoch` |
-| `authz.policy.deleted` | with the change | `after`, `before`, `epoch` |
-| `authz.policy.updated` | with the change | `after`, `before`, `epoch` |
+| `authz.denied` | after the request | `actions`, `class`, `client_cert_serial`, `count`, `credential`, `endpoint`, `epoch`, `format`, `package`, `path`, `permission`, `project`, `reason`, `repeat_of`, `replica`, `repository`, `required_action`, `reservation`, `sources`, `status` |
+| `authz.ownership.added` | with the change | `ciIssuerId`, `ciRepositoryId`, `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation` |
+| `authz.ownership.claimed` | with the change | `ciIssuerId`, `ciRepositoryId`, `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation` |
+| `authz.ownership.released` | with the change | `ciIssuerId`, `ciRepositoryId`, `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation` |
+| `authz.ownership.removed` | with the change | `ciIssuerId`, `ciRepositoryId`, `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation` |
+| `authz.policy.created` | with the change | `after`, `as`, `before`, `epoch`, `project`, `version` |
+| `authz.policy.deleted` | with the change | `after`, `as`, `before`, `epoch`, `project`, `version` |
+| `authz.policy.updated` | with the change | `after`, `as`, `before`, `epoch`, `project`, `version` |
 | `authz.project.avatar_removed` | with the change | `project`, `projectId`, `sha256`, `size` |
 | `authz.project.avatar_set` | with the change | `change`, `project`, `projectId`, `sha256`, `size` |
 | `authz.project.created` | with the change | `after`, `before`, `epoch`, `policiesDeleted`, `project`, `projectId`, `version` |
@@ -144,11 +144,11 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `authz.project.member_removed` | with the change | `after`, `before`, `epoch`, `principal`, `principalId`, `project`, `projectId`, `role` |
 | `authz.project.updated` | with the change | `after`, `before`, `epoch`, `policiesDeleted`, `project`, `projectId`, `version` |
 | `authz.project.visibility_changed` | with the change | `after`, `before`, `epoch`, `lowered`, `project`, `projectId` |
-| `authz.read.allowed` | after the request | `actions`, `credential`, `endpoint`, `epoch`, `package`, `path`, `reason`, `replica`, `repository`, `sources`, `unit` |
+| `authz.read.allowed` | after the request | `actions`, `class`, `client_cert_serial`, `credential`, `endpoint`, `epoch`, `format`, `package`, `path`, `reason`, `replica`, `repository`, `required_action`, `sources`, `status`, `unit` |
 | `authz.role.bound` | with the change | `epoch`, `previousSource`, `principal`, `principalId`, `role`, `source` |
 | `authz.role.unbound` | with the change | `epoch`, `previousSource`, `principal`, `principalId`, `role`, `source` |
 | `authz.settings.changed` | with the change | `after`, `before`, `cause`, `epoch`, `repository`, `repositoryId` |
-| `authz.write.allowed` | with the change | `actions`, `credential`, `endpoint`, `epoch`, `package`, `path`, `reason`, `replica`, `repository`, `sources`, `unit` |
+| `authz.write.allowed` | with the change | `actions`, `class`, `client_cert_serial`, `credential`, `endpoint`, `epoch`, `format`, `package`, `path`, `reason`, `replica`, `repository`, `required_action`, `sources`, `status`, `unit` |
 | `ci.package_ownership.claimed` | with the change | `epoch`, `owner`, `owners`, `package`, `repository`, `tokenId` |
 | `ci.package_ownership.conflict` | after the request | `epoch`, `owner`, `owners`, `package`, `repository`, `tokenId` |
 | `endpoint.exposure.created` | with the change | `after`, `before`, `cause`, `changes`, `endpoint`, `epoch`, `name`, `repository`, `revision` |
@@ -167,7 +167,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `ansible.hub.exchange_failed` | after the request | `reason`, `status` |
 | `deb.upstream_signature_invalid` | after the request | `dir`, `reason` |
 | `mirror.bound_reached` | after the request | `bound`, `limitBytes`, `usedBytes` |
-| `mirror.pass_completed` | after the request | `bytesStored`, `discoveryComplete`, `itemsStored`, `job`, `kind`, `method`, `outcome`, `packages`, `packagesFailed` |
+| `mirror.pass_completed` | after the request | `bytesStored`, `discoveryComplete`, `itemsStored`, `job`, `kind`, `method`, `outcome`, `packages`, `packagesFailed`, `versionsSkipped` |
 | `mirror.pass_failed` | after the request | `code`, `failures`, `job`, `nextPassAt` |
 | `mirror.pass_requested` | with the change | `full`, `job` |
 | `mirror.rate_limited` | after the request | `hinted`, `host`, `reason`, `status`, `waitSeconds` |
@@ -202,7 +202,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `repository.claims_changed` | with the change | `added`, `claimsVersion`, `part`, `parts`, `removed`, `reservations`, `source` |
 | `repository.created` | with the change | `account`, `accountRemoved`, `anotherAddress`, `block`, `bulkId`, `changes`, `class`, `format`, `membersAdded`, `phase`, `project`, `reason`, `upstream`, `weakened` |
 | `repository.deleted` | with the change | `account`, `accountRemoved`, `anotherAddress`, `block`, `bulkId`, `changes`, `class`, `format`, `membersAdded`, `phase`, `project`, `reason`, `upstream`, `weakened` |
-| `repository.disabled` | with the change | `class`, `format`, `project` |
+| `repository.disabled` | with the change | `bulkId`, `class`, `format`, `listedBy`, `listedByCount`, `project`, `reason` |
 | `repository.moved` | with the change | `configVersion`, `epoch`, `from`, `fromId`, `repository`, `repositoryId`, `to`, `toId` |
 | `repository.moved_in` | with the change | `configVersion`, `epoch`, `from`, `fromId`, `repository`, `repositoryId`, `to`, `toId` |
 | `repository.narrowed` | with the change | `class`, `format`, `parts`, `project` |
@@ -278,10 +278,10 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `signature.download_refused` | after the request | `path`, `reason`, `repository`, `sha256` |
 | `signature.invalid` | with the change | `object`, `reason`, `repositories`, `repositoryCount`, `role`, `scheme`, `signer`, `subject`, `subjectName` |
 | `signature.release.granted` | with the change | `reason`, `refusedReason`, `repository`, `sha256` |
-| `signature.release.withdrawn` | with the change | `reason`, `repository`, `sha256` |
+| `signature.release.withdrawn` | with the change | `block`, `cause`, `reason`, `repository`, `sha256` |
 | `vulnerability.download_blocked` | after the request | `advisory`, `enforced`, `missingData`, `package`, `reason`, `scanError`, `stored`, `version` |
-| `vulnerability.finding.reopened` | with the change | `advisory`, `block`, `change`, `finding` |
-| `vulnerability.finding.status_changed` | with the change | `advisory`, `block`, `bulk`, `cause`, `finding`, `from`, `package`, `reason`, `to`, `version` |
+| `vulnerability.finding.reopened` | with the change | `advisory`, `block`, `change`, `finding`, `from`, `to`, `until` |
+| `vulnerability.finding.status_changed` | with the change | `advisory`, `block`, `bulk`, `cause`, `finding`, `from`, `package`, `reason`, `to`, `until`, `version` |
 
 </details>
 
@@ -294,7 +294,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 |---|---|---|
 | `audit.exported` | with the change | `filters`, `format`, `from`, `row`, `to` |
 | `audit.read` | with the change | `event`, `filters`, `from`, `read`, `row`, `to` |
-| `bastion.contact` | after the request | `clientAddress`, `interfaceVersion`, `release`, `replica`, `responseBaseUrl` |
+| `bastion.contact` | after the request | `catalogueKept`, `clientAddress`, `edgeLimit`, `interfaceVersion`, `release`, `replica`, `responseBaseUrl` |
 | `bastion.deployments.changed` | with the change | `after`, `before`, `replica`, `responseBaseUrl` |
 | `bastion.downloads.dropped` | after the request | `count`, `expired`, `invalid`, `replica`, `reported`, `since` |
 | `bastion.sign.closed` | with the change | `count`, `firstAt`, `reason`, `rule` |
@@ -330,7 +330,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `system.storage.blob_damaged` | after the request | `sha256`, `status` |
 | `system.storage.connection_added` | with the change | `connection` |
 | `system.storage.connection_drained` | with the change | `connection`, `copiesDeleted` |
-| `system.storage.connection_forgotten` | with the change | `blobsMissing`, `connection`, `copies`, `queued` |
+| `system.storage.connection_forgotten` | with the change | `blobsMissing`, `connection`, `copies`, `queued`, `releasedLeft` |
 | `system.storage.key_generation_added` | with the change | `connection`, `generation`, `keyId`, `retiredKeyId` |
 | `system.storage.keys_destroyed` | with the change | `backupListing`, `connection`, `exports`, `keyIds`, `retainedHoldingSealed` |
 | `system.storage.keys_exported` | with the change | `connection`, `keyIds`, `keys`, `rootKeyIds` |

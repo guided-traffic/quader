@@ -20,8 +20,9 @@ func init() {
 			`"repository":{"type":"string"},"class":{"type":"string"},"format":{"type":"string"},` +
 			`"package":{"type":"string"},"path":{"type":"string"},"permission":{"type":"string"},` +
 			`"credential":{"type":"string"},"endpoint":{"type":"string"},"replica":{"type":"string"},` +
-			`"epoch":{"type":"integer"},"required_action":{"type":"string"},` +
-			`"reservation":{"type":"string"},` +
+			`"epoch":{"type":"integer"},"required_action":{"type":"string"},"project":{"type":"string"},` +
+			`"sources":{"type":"array","maxItems":1000,"items":{"type":"string"}},` +
+			`"reservation":{"type":"string"},"client_cert_serial":{"type":"string"},` +
 			`"count":{"type":"integer"},"repeat_of":{"type":"string"}}}`,
 	})
 	// An allowed read, written only with authz.audit.reads all (Q-AUTHZ-5). It names its unit as an allowed write does, so that the
@@ -29,24 +30,29 @@ func init() {
 	Register(EventType{
 		Name: "authz.read.allowed", Category: CategoryAuthz, Mode: Async,
 		Schema: `{"type":"object","properties":{` +
-			`"reason":{"type":"string"},"actions":{"type":"array","maxItems":6,"items":{"type":"string"}},` +
-			`"repository":{"type":"string"},"package":{"type":"string"},"path":{"type":"string"},` +
+			`"reason":{"type":"string"},"status":{"type":"integer"},"actions":{"type":"array","maxItems":6,"items":{"type":"string"}},` +
+			`"required_action":{"type":"string"},"repository":{"type":"string"},"class":{"type":"string"},"format":{"type":"string"},` +
+			`"package":{"type":"string"},"path":{"type":"string"},"client_cert_serial":{"type":"string"},` +
 			`"sources":{"type":"array","maxItems":1000,"items":{"type":"string"}},` +
 			`"credential":{"type":"string"},"endpoint":{"type":"string"},"replica":{"type":"string"},"epoch":{"type":"integer"},` +
-			`"unit":{"type":"string","maxLength":512}}}`,
+			`"unit":` + longUnit + `}}`,
 	})
 	// An allowed write or populate, recorded by the writer in the transaction of
 	// the change: if the audit row cannot be written the change fails.
 	Register(EventType{
 		Name: "authz.write.allowed", Category: CategoryAuthz, Mode: Transactional,
 		Schema: `{"type":"object","properties":{` +
-			`"reason":{"type":"string"},"actions":{"type":"array","maxItems":6,"items":{"type":"string"}},` +
-			`"repository":{"type":"string"},"package":{"type":"string"},"path":{"type":"string"},` +
+			`"reason":{"type":"string"},"status":{"type":"integer"},"actions":{"type":"array","maxItems":6,"items":{"type":"string"}},` +
+			`"required_action":{"type":"string"},"repository":{"type":"string"},"class":{"type":"string"},"format":{"type":"string"},` +
+			`"package":{"type":"string"},"path":{"type":"string"},"client_cert_serial":{"type":"string"},` +
 			`"sources":{"type":"array","maxItems":1000,"items":{"type":"string"}},` +
 			`"credential":{"type":"string"},"endpoint":{"type":"string"},"replica":{"type":"string"},"epoch":{"type":"integer"},` +
-			`"unit":{"type":"string","maxLength":512}}}`,
+			`"unit":` + longUnit + `}}`,
 	})
-	policy := `{"type":"object","properties":{"epoch":{"type":"integer"},` +
+	// version is the version of the policy the event leaves behind, project its project; as says that a delegated
+	// manager changed it.
+	policy := `{"type":"object","properties":{"epoch":{"type":"integer"},"version":{"type":"integer"},"project":{"type":"string"},` +
+		`"as":{"type":"string","enum":["delegated-manager"]},` +
 		`"before":{"type":["object","null"]},"after":{"type":["object","null"]}}}`
 	Register(EventType{Name: "authz.policy.created", Category: CategoryAuthz, Mode: Transactional, Schema: policy})
 	Register(EventType{Name: "authz.policy.updated", Category: CategoryAuthz, Mode: Transactional, Journal: JournalRevocation, Schema: policy})
@@ -68,12 +74,12 @@ func init() {
 			`"before":{"type":"object"},"after":{"type":"object"},"epoch":{"type":"integer"},` +
 			`"cause":{"type":"string","enum":["request","project","move"]}}}`,
 	})
+	levels := `{"type":"object","properties":{"defaultLevel":{"type":"string"},"restrictedLevels":{"type":"array","maxItems":3,"items":{"type":"string"}}}}`
 	// The installation's default visibility level and the levels restricted to administrators (R-API-056), before and after. A change
 	// that lowers the default or restricts a level carries the journal entry, so a restore replays it (R-AUTHZ-036, Q-AUTHZ-9160).
 	Register(EventType{
 		Name: EventSettingsVisibilityChanged, Category: CategoryConfig, Mode: Transactional, Journal: JournalRevocation, Entry: EntryOptional,
-		Schema: `{"type":"object","properties":{"before":{"type":"object","properties":{"defaultLevel":{"type":"string"}}},` +
-			`"after":{"type":"object","properties":{"defaultLevel":{"type":"string"}}}}}`,
+		Schema: `{"type":"object","properties":{"before":` + levels + `,"after":` + levels + `}}`,
 	})
 	// >>> M2 ownership
 	// Package ownership (R-AUTHZ-018, R-AUTHZ-019, R-AUTHZ-029), written in the
@@ -86,6 +92,7 @@ func init() {
 		`"repository":{"type":"string"},"domain":{"type":"string"},"format":{"type":"string"},` +
 		`"package":{"type":"string"},"claim":{"type":"string"},"reason":{"type":"string"},` +
 		`"owner":{"type":"string"},"ownerId":{"type":"string"},"reservation":{"type":"string"},` +
+		`"ciIssuerId":{"type":"string"},"ciRepositoryId":{"type":"string"},` +
 		`"owners":{"type":"array","maxItems":1000,"items":{"type":"string"}}}}`
 	Register(EventType{Name: "authz.ownership.claimed", Category: CategoryAuthz, Mode: Transactional, Schema: ownership})
 	Register(EventType{Name: "authz.ownership.added", Category: CategoryAuthz, Mode: Transactional, Schema: ownership})

@@ -23433,10 +23433,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-165 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+166 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 165 questions</summary>
+<summary>Q-OPS: 166 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23605,6 +23605,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-20110](spec/operations-and-observability.md#q-ops-20110--the-reason-of-a-401-or-403-comes-from-the-error-and-one-function-reports-it) | The reason of a 401 or 403 comes from the error, and one function reports it | Decided by the development agent on 2026-12-31 | (a) The error carries the reason, and the one function every error answer renders through reports it to the record | — |
 | [Q-OPS-21280](spec/operations-and-observability.md#q-ops-21280--the-spools-used-bytes-say-what-holds-them-and-the-log-names-who) | The spool's used bytes say what holds them, and the log names who | Decided by the development agent on 2026-12-31 | (a) The gauge by `kind`, four values that always exist; the caller that holds half or more in the warning's log line, by its ID | — |
 | [Q-OPS-34420](spec/operations-and-observability.md#q-ops-34420--a-name-in-an-audit-event-passes-the-token-rules-alone) | A name in an audit event passes the token rules alone | Decided by the development agent on 2027-01-01 | (a). | — |
+| [Q-OPS-34430](spec/operations-and-observability.md#q-ops-34430--the-tests-hold-every-event-to-its-schema-where-it-becomes-a-row) | The tests hold every event to its schema where it becomes a row | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
 

@@ -127,7 +127,9 @@ func init() {
 	Register(EventType{
 		Name: EventSignatureReleaseWithdrawn, Category: CategoryContent, Mode: Transactional, Journal: JournalRevocation,
 		Schema: `{"type":"object","properties":{"repository":{"type":"string"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
-			`"reason":{"type":"string"}},"required":["repository","sha256","reason"],"additionalProperties":false}`,
+			// cause and block name the block of a signer that withdrew the release.
+			`"reason":{"type":"string"},"cause":{"type":"string","enum":["signature.signer.blocked"]},"block":{"type":"string"}},` +
+			`"required":["repository","sha256","reason"],"additionalProperties":false}`,
 	})
 	Register(EventType{
 		Name: EventSignatureAttestationRefused, Category: CategoryContent, Mode: Async,

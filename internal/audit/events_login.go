@@ -69,7 +69,7 @@ func init() {
 		Schema: `{"type":"object","properties":{` +
 			`"session_id":{"type":"string"},"rp_initiated":{"type":"boolean"}},"additionalProperties":false}`,
 	})
-	// A session ended by someone or something other than its user: an
+	// A session ended otherwise than by its own sign-out: its user from another one (logout), an
 	// administrator or quader admin (revoked), the session limit (evicted), a
 	// disabled break-glass account, a password rotation, a login provider removed
 	// from the configuration (provider names it). Idle and absolute expiry
@@ -77,7 +77,7 @@ func init() {
 	Register(EventType{
 		Name: EventAuthSessionEnded, Category: CategoryAuth, Mode: Transactional,
 		Schema: `{"type":"object","properties":{` +
-			`"reason":{"enum":["revoked","evicted","principal_disabled","password_changed"]},` +
+			`"reason":{"enum":["logout","revoked","evicted","principal_disabled","password_changed"]},` +
 			`"session_ids":{"type":"array","items":{"type":"string"},"maxItems":1000},"count":{"type":"integer"},` +
 			`"withdrawn_ids":{"type":"array","items":{"type":"string"},"maxItems":1000},"withdrawn_count":{"type":"integer"},` +
 			`"provider":{"type":"string"}},` +

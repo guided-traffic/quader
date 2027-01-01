@@ -129,7 +129,8 @@ const claimsEventSchema = `{
 
 // EventRepositoryDisabled is an update that set disabled on a repository
 // (R-REPO-004): the repository takes no part in resolution, download or deploy
-// any more, so the event is journaled (R-AUTHZ-031, Q-AUTHZ-238).
+// any more, so the event is journaled (R-AUTHZ-031, Q-AUTHZ-238). reason and bulkId say what switched it off where no person set the
+// field; listedBy names the first virtual repositories that list a well-known one, listedByCount counts all (Q-REPO-383).
 const EventRepositoryDisabled = "repository.disabled"
 
 // EventRepositoryNarrowed is an update that narrowed what a repository serves (R-REPO-061, Q-REPO-245): fewer include
@@ -165,13 +166,15 @@ func init() {
 	Register(EventType{
 		Name: EventRepositoryDisabled, Category: CategoryRepository, Mode: Transactional, Journal: JournalRevocation,
 		Schema: `{"type":"object","properties":{"class":{"type":"string","enum":["local","remote","virtual"]},` +
-			`"format":{"type":"string"},"project":{"type":"string"}},"required":["class","format"],"additionalProperties":false}`,
+			`"format":{"type":"string"},"project":{"type":"string"},"reason":{"type":"string"},"bulkId":{"type":"string"},` +
+			`"listedBy":{"type":"array","maxItems":100,"items":{"type":"string"}},"listedByCount":{"type":"integer"}},` +
+			`"required":["class","format"],"additionalProperties":false}`,
 	})
 	Register(EventType{
 		Name: EventRepositoryNarrowed, Category: CategoryRepository, Mode: Transactional, Journal: JournalRevocation,
 		Schema: `{"type":"object","properties":{"class":{"type":"string","enum":["local","remote","virtual"]},` +
 			`"format":{"type":"string"},"project":{"type":"string"},` +
-			`"parts":{"type":"array","maxItems":16,"items":{"type":"string"}}},` +
+			`"parts":{"type":"array","maxItems":32,"items":{"type":"string"}}},` +
 			`"required":["class","format","parts"],"additionalProperties":false}`,
 	})
 	// >>> M2 virtual

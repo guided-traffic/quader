@@ -14116,3 +14116,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/audit`, `internal/observability` | `TestR_OPS_013_TheColumnsAreScrubbed`, `TestR_OPS_013_ARepositoryKeepsItsNameInTheTrail`; four more cases of `TestR_AUTH_047_ProviderTokensAreScrubbed` | under 0.1 s | kilobytes | none measurable |
 
 With 25 formats the same: a column knows no format.
+
+## 917. What holding every audit event to its schema adds (SRF-AUDITSCHEMATEST-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) beside other builds [V]; the gain of a CI leg is derived.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/audit`, `internal/audit/audittest`, `internal/repository` | `TestR_OPS_014_DetailsAreHeldToTheirSchema`, `TestR_OPS_014_ADetailsCheckRefusesWhatTheSchemaDoesNotName`, `TestR_REPO_061_TheEventTakesEveryPartThatNarrows` | under 0.1 s | bytes | none measurable |
+| Unit, `internal/archtest` | `TestR_OPS_014_OnlyTestsSetTheCheckOfAnEventsDetails`, over the packages the other tests of the package have loaded | under 0.1 s beside them | none | none measurable |
+| Integration, every area | The check of each event a test writes in its own process: all 321 schemas compile in 31 ms, once per test binary and only those it writes; a check is microseconds | under 0.1 s an area | none | under 1 s over all areas |
+
+With 25 formats the same for each area: no format gets a test of its own.
