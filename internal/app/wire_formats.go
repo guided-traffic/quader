@@ -970,6 +970,8 @@ func (a *App) wireFormatHost(_ context.Context, in infra, fm formatsArea, repo r
 		// The CI exchange of a client's trusted publishing, behind a format's own exchange route (formats/vsx.md Q-VSX-105).
 		TrustedPublishing: hostTrustedPublishing{a},
 		Runner:            in.db, Decider: fa.decider, Items: fa.items, Packages: pkgs, Deps: fm.deps, Renditions: rend, Engine: eng.remote(),
+		// A renewal that outlives the screen's request charges what it reads to a ticket of its own (Q-REPO-625).
+		Detach: a.memGuard.Flight,
 		// A write's credential, authenticated again after its body (Q-AUTH-612).
 		Credentials: fa.standing,
 		Resolver:    resolver,

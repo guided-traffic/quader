@@ -1251,7 +1251,8 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
     charged to the fetch and given back when it ends. The charge waits up to 30 s for room. One fetch
     at a time may take more than is free, so that a large index is still read; the replica refuses
     new requests while it does. A fetch without room is `503 server_busy`, or the stored copy where
-    a stale one may answer, and never a failure of the upstream.
+    a stale one may answer, and never a failure of the upstream. The renewal of a remote's page a screen
+    read ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-625) outlives its request too and has such a ticket.
   - **A job has a ticket under the same rule** ([Q-ARCH-179560](#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)).
     A process that runs jobs and serves no client has the guard without the door: its jobs' reading is
     charged, and a job without room within 30 s is tried again.

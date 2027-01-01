@@ -15360,7 +15360,7 @@ the options below; it stands until the owner objects. Built: `RefreshView` and `
 `refreshUpstream` of [packages_refresh.go](../../internal/api/v1/packages_refresh.go), `formats.ViewRefresher` of
 [view_refresh.go](../../internal/formats/view_refresh.go) ([ADR-691](../decisions.md#adr-691--the-format-contract-gains-the-pages-a-remotes-screens-renew)).
 Tests: `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` (unit, `internal/formathost`, one row per format),
-`TestR_REPO_027_AScreensRefreshIsBounded`, `TestR_REPO_027_ARemoteThatDoesNotStoreItsDiscoveryDocumentRenewsNothing` (unit, the same), `TestR_REPO_027_ThePageStateSaysWhetherAScreenRenewsThePage` (unit,
+`TestR_REPO_027_AScreensRefreshIsBounded`, `TestR_ARCH_005_AScreensRenewalIsChargedWhileItReads`, `TestR_REPO_027_ARemoteThatDoesNotStoreItsDiscoveryDocumentRenewsNothing` (unit, the same), `TestR_REPO_027_ThePageStateSaysWhetherAScreenRenewsThePage` (unit,
 `internal/proxy`), and the last subtest of `TestR_REPO_079_AVersionTheUpstreamDroppedCarriesTheFactUntilItIsListedAgain` (integration
 area `npm`, a replica of the role api, a browser's session: one upstream request, the mark read in place; about 1.4 s).
 
@@ -15394,7 +15394,8 @@ asks the upstream for nothing on its own.
 - **Bounds.** One refresh of a page at a time on a replica; none of it again for 30 s after it ended, whatever its outcome, so a screen
   that reads every 3 s, a period of 0 or an upstream that fails costs a request per page and 30 s; at most 32 refreshes per replica, the
   read beyond starts none; none for a remote offline by its mode or the global switch (R-REPO-030, R-REPO-031); a disabled repository
-  none. Each is bounded to 60 s.
+  none. Each is bounded to 60 s. Its reads count against the replica's memory bound on a ticket of its own, one document at a time
+  ([architecture.md](architecture.md) R-ARCH-005 step 4); without room it ends as one whose upstream fails: the screen shows what is stored.
 - **The request.** `Host.BackgroundUpstream` of the remote (Q-REPO-272): a request within the remote's background share that yields to
   a client's fetch of the same remote (R-REPO-055), recorded as the mirror's fill (`system:mirror`, R-REPO-057); it carries no charge of
   the reader.

@@ -113,6 +113,9 @@ type Options struct {
 	// Engine is the remote engine; the host wraps it in the RemoteFetcher the
 	// formats see (remote.go). Remote replaces that wrapper, for a test.
 	Engine RemoteEngine
+	// Detach gives work of the host that outlives its request, the renewal of a remote's page a screen read, its own ticket of the
+	// replica's memory guard, as [proxy.Options.Detach] does for a fetch; nil charges nothing of it.
+	Detach func(context.Context) (_ context.Context, end func())
 	// Remote and Resolver are the engines; nil answers "not supported" (the virtual
 	// engine lands with the virtual class of the first format that has it).
 	Remote   formats.RemoteFetcher

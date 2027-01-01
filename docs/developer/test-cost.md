@@ -14497,3 +14497,13 @@ Measured on the second development machine (`darwin/arm64`) [V]: the area `rubyg
 | Integration, `rubygemsremote` | one case more of `TestR_GEMS_015_ARemoteOfRubygemsOrg` | five requests | two gems of 4 KB | none measurable |
 
 With 25 formats the same: only RubyGems has the line.
+
+## 951. What the charge of a screen's renewal adds (SRF-REFRESHCHARGE-1, 2027-01-01)
+
+Measured [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | `TestR_ARCH_005_AScreensRenewalIsChargedWhileItReads` | under 0.01 s | numbers | none measurable |
+
+With 25 formats the same: every format's renewal runs on the one path.

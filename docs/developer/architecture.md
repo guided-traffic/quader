@@ -268,7 +268,8 @@ in-flight limit and no memory guard, so a probe is never refused because the req
    A released ticket settles nothing. `proxy.Options.Detach` (`MemoryGuard.Flight`) gives a remote's flight a ticket of its own
    ([Q-ARCH-1566](../spec/architecture.md#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory)): no admission charge, settles
    nothing, charges work through `chargeFlight`, which lets one flight at a time (`pass`) go past the free share, and waits up to
-   `FlightWait`, 30 s; `Engine.runFlight` ends it before the waiters read. `jobRunWrap`
+   `FlightWait`, 30 s; `Engine.runFlight` ends it before the waiters read. `formathost.Options.Detach` gives the same to the renewal of a
+   remote's page a screen read ([view_refresh.go](../../internal/formathost/view_refresh.go)). `jobRunWrap`
    ([wire_coordination.go](../../internal/app/wire_coordination.go)) gives every run of a job such a ticket and ends it with the run
    ([Q-ARCH-179560](../spec/architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)). A process with workers and no client endpoint gets its
    guard from `startJobGuard`: charges and heap gate, no door, no liveness watch. Within a run, `workmem.Scope(ctx)` returns a context whose

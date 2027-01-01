@@ -234,7 +234,7 @@ func (b *mirrorHostBuilder) buildHost() error {
 	}
 	o := formathost.Options{
 		Markup: markup,
-		Runner: b.in.db, Decider: b.fa.decider, Items: b.fa.items, Packages: pkgs, Deps: b.fm.deps, Engine: b.engine,
+		Runner: b.in.db, Decider: b.fa.decider, Items: b.fa.items, Packages: pkgs, Deps: b.fm.deps, Engine: b.engine, Detach: a.memGuard.Flight,
 		Vuln: b.vz.hostPorts(), Enforce: b.vz.enforcer, Repos: b.repo.reader, Log: a.log.With("component", "formats"),
 	}
 	if b.forJobs {
@@ -329,6 +329,8 @@ func (b *mirrorHostBuilder) buildEngine() error {
 			BackgroundShare: jobs.NewBackgroundRuns(b.in.db.Main(), a.id.UID, a.log.With("component", "jobs")).Share,
 			Audit:           b.in.rec, Config: backgroundProxyConfig(a.cfg.Proxy), Enforce: b.vz.enforcer, SafetyTTL: a.cfg.Cache.SnapshotSafetyTTL,
 			Metrics: a.tele.metrics.Registry(), Log: a.log.With("component", "proxy"),
+			// A fetch outlives the request or the run that started it (Q-ARCH-1566), here as on a replica that serves clients.
+			Detach:        a.memGuard.Flight,
 			GlobalOffline: a.offlineForMaintenance(b.in), OfflineCut: a.offlineCut(b.in),
 			// The role api built the read-only view of the remote members first; the engine shares its caches, which a process registers
 			// once (remote-curation.md Q-CUR-163).

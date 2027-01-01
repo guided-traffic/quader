@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	gomod "github.com/guided-traffic/quader/internal/formats/go"
 	"github.com/guided-traffic/quader/internal/formats/helm"
 	"github.com/guided-traffic/quader/internal/formats/huggingface"
@@ -28,6 +29,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // pageUpstream is the remote's background upstream of a refresh: it notes every document read through it and answers each with its
@@ -452,6 +454,92 @@ func TestR_REPO_027_AScreensRefreshIsBounded(t *testing.T) {
 		fx.v.wg.Wait()
 		if r := fx.up.reads(); len(r) != 0 {
 			t.Errorf("the upstream was read: %v", r)
+		}
+	})
+}
+
+// holdingRefresher is a format whose page is renewed by page; it names PyPI's page of the package.
+type holdingRefresher struct {
+	formats.ViewRefresher
+	page func(context.Context) error
+}
+
+func (h holdingRefresher) RefreshPage(ctx context.Context, _ formats.PageRefresh) error {
+	return h.page(ctx)
+}
+
+// statingEngine is a remote engine that says a page's state.
+type statingEngine struct{ getEngine }
+
+func (*statingEngine) PageState(context.Context, proxy.Remote, string, string) (stored, current bool, err error) {
+	return false, false, nil
+}
+func (*statingEngine) Offline(proxy.Remote) bool { return false }
+
+// TestR_ARCH_005_AScreensRenewalIsChargedWhileItReads (step 4, Q-REPO-625): what the renewal of a page reads counts against the replica's
+// memory on a ticket of its own, not on the one of the screen's request, which may have ended; of documents read one after the other one
+// counts at a time; the end of the renewal gives everything back. Without room the renewal ends, the page rests for the pause, and the
+// screen is answered as before. Unit tier, milliseconds; a charge is a number.
+func TestR_ARCH_005_AScreensRenewalIsChargedWhileItReads(t *testing.T) {
+	const n, page = 10, "simple/six#"
+	repo := refreshRepo(t, repository.Remote, "pypi")
+	fixture := func(guard *formattest.WorkLedger, read func(context.Context) error) *refreshFixture {
+		fx := newRefreshFixture(holdingRefresher{ViewRefresher: pypiRefresher(), page: read}, nil)
+		fx.set(true, page)
+		fx.v.detach = func(ctx context.Context) (context.Context, func()) { return workmem.Gather(guard.In(ctx)) }
+		return fx
+	}
+	t.Run("on its own ticket, one document at a time, until it ends", func(t *testing.T) {
+		var request, guard formattest.WorkLedger
+		var held []int64
+		fx := fixture(&guard, func(ctx context.Context) error {
+			for range 2 {
+				if err := workmem.Take(ctx, func(ctx context.Context) error { return workmem.Hold(ctx, n) }); err != nil {
+					return err
+				}
+				held = append(held, guard.Held)
+			}
+			err := workmem.Hold(ctx, 1) // what its reader leaves charged
+			held = append(held, guard.Held)
+			return err
+		})
+		if !fx.v.refresh(request.In(t.Context()), repo, "six", "") {
+			t.Fatal("a stale page started no refresh")
+		}
+		fx.v.wg.Wait()
+		if want := []int64{n, n, n + 1}; !slices.Equal(held, want) {
+			t.Errorf("the replica's memory counts %v while the renewal reads, want %v", held, want)
+		}
+		if request.Charged != 0 || guard.Held != 0 {
+			t.Errorf("the screen's request was charged %d and %d stay charged after the renewal, want none", request.Charged, guard.Held)
+		}
+	})
+	t.Run("the ticket is the one the host is given", func(t *testing.T) {
+		h := newTestHost(t, &recordingDecider{})
+		asked := false
+		h.o.Detach = func(ctx context.Context) (context.Context, func()) { asked = true; return ctx, func() {} }
+		m, err := NewMirrorHost(h, &statingEngine{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, end := m.rf.detach(t.Context()); !asked {
+			end()
+			t.Error("the renewals of a mirror host do not ask the host's Detach")
+		}
+	})
+	t.Run("without room it ends and the page rests", func(t *testing.T) {
+		guard, runs := formattest.WorkLedger{Refuse: true}, 0
+		fx := fixture(&guard, func(ctx context.Context) error { runs++; return workmem.Hold(ctx, n) })
+		if !fx.v.refresh(t.Context(), repo, "six", "") {
+			t.Fatal("a stale page started no refresh")
+		}
+		fx.v.wg.Wait()
+		if fx.v.refresh(t.Context(), repo, "six", "") {
+			t.Error("a read right after the refused renewal says one runs")
+		}
+		fx.v.wg.Wait()
+		if runs != 1 || guard.Refused != 1 || guard.Held != 0 {
+			t.Errorf("%d renewals, %d charges refused, %d held; want one renewal, refused once, and nothing held", runs, guard.Refused, guard.Held)
 		}
 	})
 }

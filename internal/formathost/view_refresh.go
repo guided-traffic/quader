@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // A screen's read renews a remote's stale pages of a package (repositories-and-proxy.md R-REPO-027, Q-REPO-625; the owner's answer
@@ -27,7 +28,8 @@ import (
 // Bounds: one refresh of a page at a time on a replica, and none again within refreshPause after it ended, whatever its outcome; a
 // replica runs at most refreshMax at once and starts none beyond; a remote that is offline by its mode or the global switch starts none;
 // a page another replica fills meanwhile is joined through the engine's flight lock (R-REPO-026). Whether the reader may cause it is the
-// caller's question (the populate check of the API, edge.Access.MayPopulateOnView).
+// caller's question (the populate check of the API, edge.Access.MayPopulateOnView). What a refresh reads counts against the replica's
+// memory on a ticket of its own, which ends with it; one without room for its reading ends, as one whose upstream fails (R-ARCH-005 step 4).
 
 const (
 	// refreshTimeout bounds one refresh: a page and, for NuGet, the registration pages it stores that hold versions the remote holds.
@@ -59,8 +61,11 @@ type viewRefresh struct {
 	// upstream is the remote's upstream for background requests (Host.BackgroundUpstream); data the format's bound data port.
 	upstream func(ctx context.Context, repoID int64) (discover.Upstream, error)
 	data     func(formats.ID) any
-	log      *slog.Logger
-	now      func() time.Time
+	// detach gives a refresh its own ticket of the replica's memory guard in place of the screen's request's ([Options.Detach]); nil in
+	// a host without a guard.
+	detach func(context.Context) (_ context.Context, end func())
+	log    *slog.Logger
+	now    func() time.Time
 
 	mu sync.Mutex
 	// runs holds a page while its refresh runs (until zero) and for refreshPause after it ended (until set).
@@ -98,10 +103,11 @@ func newViewRefresh(m *MirrorHost) *viewRefresh {
 		upstream: func(ctx context.Context, repoID int64) (discover.Upstream, error) {
 			return m.h.BackgroundUpstream(ctx, formats.RepoRef{ID: repoID})
 		},
-		data: m.h.FormatData,
-		log:  m.h.o.Log,
-		now:  time.Now,
-		runs: map[pageKey]time.Time{},
+		data:   m.h.FormatData,
+		detach: m.h.o.Detach,
+		log:    m.h.o.Log,
+		now:    time.Now,
+		runs:   map[pageKey]time.Time{},
 	}
 }
 
@@ -217,10 +223,15 @@ func (v *viewRefresh) start(ctx context.Context, k pageKey, repo string, rf form
 	v.n++
 	v.wg.Add(1)
 	v.mu.Unlock()
-	// The request's values (its logger) go with it, its end does not: the screen has its answer before the refresh ends.
+	// The request's values (its logger) go with it, its end and its memory ticket do not: the screen has its answer before the refresh ends.
 	dctx := context.WithoutCancel(ctx)
 	panics.Go(v.log, "the refresh of a remote's page a screen read", func() {
 		defer v.done(k)
+		if v.detach != nil {
+			own, end := v.detach(dctx)
+			defer end()
+			dctx = workmem.WithLast(own) // it reads one document after the other (Q-ARCH-192350)
+		}
 		c, cancel := context.WithTimeout(dctx, refreshTimeout)
 		defer cancel()
 		up, err := v.upstream(c, k.repo)
