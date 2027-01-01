@@ -465,7 +465,7 @@ joiners U+200C and U+200D, the zero-width space U+200B and the byte order mark U
 
 The other characters that are not displayed are admitted as well, in paths, display names, token descriptions and preset labels: the soft
 hyphen U+00AD, the word joiner and the invisible operators U+2060 to U+2064, the line and paragraph separators U+2028 and U+2029, and the tag
-characters U+E0020 to U+E007F. They reorder nothing. They can make two names look alike, as letters of another script can, and a refusal
+characters U+E0020 to U+E007F. They reorder no character of a line; a page shows U+2028 and U+2029 as signs (R-UI-14180). They can make two names look alike, as letters of another script can, and a refusal
 would close nothing: two projects may have the same display name. The key identifies a project, the username a person. A property key
 refuses them all, because it is an identifier with reserved namespaces.
 
@@ -480,7 +480,13 @@ refuses them all, because it is an identifier with reserved namespaces.
 | Property value | admitted; the block **Properties** draws each as a named mark, in the order of the value's characters, and the editor names them under the field. An allowed value of a property set: refused |
 | User display name sent by the identity provider | taken out |
 | Keys, user, group and account names, OCI names and tags, npm dist-tags, NuGet IDs, Ansible and Debian names | cannot hold them (ASCII or letter-only grammars) |
-| Descriptions, administrator notes, package metadata and documentation | admitted: prose in a right-to-left script uses the marks; the screen shows it as text. A rendered document's code and preformatted text lose them ([untrusted-markup.md](untrusted-markup.md#what-it-can-make-a-browser-do)) |
+| Descriptions, administrator notes, package metadata, the paths in an image's layer | admitted: prose in a right-to-left script uses the marks. A page shows each as its sign, `a[RLO]b`; a mark stays in a text of a right-to-left script ([R-UI-14180](../spec/api-and-ui.md#r-ui-14180--no-text-changes-the-order-in-which-a-page-shows-it)). The API and a client's answers keep them |
+| A rendered document (a README, an advisory) | admitted in prose; code and preformatted text lose them ([untrusted-markup.md](untrusted-markup.md#what-it-can-make-a-browser-do)) |
+
+The sign is the web application's. A Bastion's server writes the metadata as it is into the pages it serves
+([render.go](../../internal/bastion/gui/page/render.go)): into the head (the title, the description and the structured data) and into the
+text for readers without scripts. The application sets the title anew and replaces that text when it starts; the description and the
+structured data stay as written.
 
 ### H-4397 · A public Ollama model without `latest` is claimed by the first push of another tag
 

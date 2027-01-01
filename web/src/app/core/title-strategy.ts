@@ -1,6 +1,7 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
+import { shownText } from '../shared/direction-marks';
 
 /**
  * Suffix of every page title (R-UI-003, WCAG 2.4.2): the product's name, not translated. "Quader" unless an application of its own
@@ -9,7 +10,7 @@ import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
  */
 export const TITLE_SUFFIX = new InjectionToken<string>('TITLE_SUFFIX', { providedIn: 'root', factory: () => 'Quader' });
 
-/** "Packages – Quader": the route's `title` plus the product name. */
+/** "Packages – Quader": the route's `title`, as a page shows a text (R-UI-14180), plus the product name. */
 @Injectable({ providedIn: 'root' })
 export class QuaderTitleStrategy extends TitleStrategy {
   private readonly title = inject(Title);
@@ -17,6 +18,6 @@ export class QuaderTitleStrategy extends TitleStrategy {
 
   override updateTitle(snapshot: RouterStateSnapshot): void {
     const own = this.buildTitle(snapshot);
-    this.title.setTitle(own ? `${own} – ${this.suffix}` : this.suffix);
+    this.title.setTitle(shownText(own ? `${own} – ${this.suffix}` : this.suffix));
   }
 }

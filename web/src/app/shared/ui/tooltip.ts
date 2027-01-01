@@ -11,6 +11,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { shownText } from '../direction-marks';
 
 /**
  * The bubble of a tooltip, the reference's (its design system's tooltip, Q-UI-1065): the strong feedback grey of its toast with white
@@ -119,7 +120,7 @@ export class Tooltip implements OnDestroy {
 
   private readonly overlay = inject(Overlay);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly describer = inject(AriaDescriber);
+  private readonly describer = inject(AriaDescriber); // shown-text: the effect below gives it shownText
   private ref: OverlayRef | null = null;
   private placed: MutationObserver | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -143,7 +144,8 @@ export class Tooltip implements OnDestroy {
     // The element is always described by the text (a hidden message the CDK keeps), so a screen reader announces it on
     // focus whether or not the bubble is showing.
     effect(() => {
-      const text = this.quaderTooltip();
+      // The CDK writes the message into the page itself: it is given as the bubble shows it (R-UI-14180).
+      const text = shownText(this.quaderTooltip());
       const el = this.quaderTooltipControl() ?? this.host.nativeElement;
       this.undescribe();
       if (text) {

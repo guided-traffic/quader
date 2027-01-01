@@ -124,6 +124,7 @@ export class PackageReadmeView {
         // label, so a second pass over the same document writes the same.
         const alt = label.dataset['alt'] ?? label.querySelector('.external-image-alt')?.textContent?.trim() ?? '';
         label.dataset['alt'] = alt;
+        // shown-text: a README's prose keeps its marks (Q-UI-3430)
         label.textContent = alt
           ? $localize`:@@pkg.readme.external-image-alt:External image: ${alt}:alt:`
           : $localize`:@@pkg.readme.external-image:External image`;
@@ -211,13 +212,14 @@ function showDestination(a: HTMLAnchorElement, host: string): void {
   const where = document.createElement('span');
   where.className = 'doc-destination-host';
   where.setAttribute('translate', 'no');
-  where.textContent = host;
+  where.textContent = host; // shown-text: the host as an address writes it, ASCII
   const mark = document.createElement('span');
   mark.className = 'material-icons';
   mark.setAttribute('aria-hidden', 'true');
-  mark.textContent = 'open_in_new';
+  mark.textContent = 'open_in_new'; // shown-text: an icon's name
   const words = document.createElement('span');
   words.className = 'visually-hidden';
+  // shown-text: a sentence of its own
   words.textContent = $localize`:@@pkg.meta.external:(opens another site)`;
   unit.append(a, where, mark, words);
 }

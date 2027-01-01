@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Page, expect, test } from '@playwright/test';
-import { LayoutFinding, emptyScroll, findingLine, hashPrimary, headerWords, innerScroll, judge, layoutFindings, loadingPlace, panelOverflow, panelSideways, sidebarScroll, stackedFits } from './layout';
+import { LayoutFinding, directionControl, emptyScroll, findingLine, hashPrimary, headerWords, innerScroll, judge, layoutFindings, loadingPlace, panelOverflow, panelSideways, sidebarScroll, stackedFits } from './layout';
 import { bastionEdge, edge, engine, inShard, locale, manifestDir, outDir, passId } from './paths';
 import { getsOf, trackRequests, watchCalls } from './requests';
 import { awaitAnswersOnUnroute, endScreen } from './routes';
@@ -311,6 +311,8 @@ async function shoot(
     findings = await page.evaluate(layoutFindings);
     // A hash is a detail (R-UI-283): once per picture, over the whole page the window grew to.
     findings.push(...(await page.evaluate(hashPrimary)));
+    // No text turns the order in which the page shows it (R-UI-14180): once per picture, over the whole page.
+    findings.push(...(await page.evaluate(directionControl)));
     debug(`checks: ${Date.now() - t0} ms`);
     // The page scrolls sideways at any width; a region inside it from 1024 px (at a phone's width a code block or a table that
     // cannot stack scrolls in its region by design).

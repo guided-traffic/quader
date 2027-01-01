@@ -17114,6 +17114,39 @@ Acceptance criteria:
 - A click on the backdrop leaves the dialog and its cut as they are; Escape closes it.
 - At 390 by 700 px, in German, for `release-candidates-for-the-customer-portal-frontend`, nothing in the dialog scrolls.
 
+### R-UI-14180 · No text changes the order in which a page shows it
+Priority: **P1** · Covers: quader-only
+
+A description, a maintainer, a dependency or a path is its publisher's text. Some characters are drawn as nothing and show the characters
+around them in another order. A page of the UI and of a Bastion shows such a character as a sign, in every format and every field:
+
+| Character | In a page |
+|---|---|
+| Embeddings, overrides, isolates and their ends (U+202A to U+202E, U+2066 to U+2069) | its short name in brackets: `a[RLO]b` |
+| The marks ALM, LRM and RLM (U+061C, U+200E, U+200F) | kept in a text with a letter or a digit of a right-to-left script, whose prose, dates and numbers need them; else `[RLM]` |
+| The separators of lines and paragraphs (U+2028, U+2029) | `[LSEP]`, `[PSEP]` |
+| Joiners, the zero-width space, every other character | as it is: it reorders nothing ([H-133](../security/repository-model.md#h-133--paths-are-compared-byte-for-byte-without-unicode-normalisation)) |
+
+- **What is a text:** one text of the page or one value of a shown attribute (`title`, `aria-label`, `alt`, `placeholder`), as it is
+  written, and the title of the browser's tab.
+- **The data stay whole.** The API, a link's address, a field, a filter, a copy button and a command have the name itself. A selection with
+  the mouse copies the sign.
+- **Rules of their own:** the prose of a README keeps its marks and its code loses them (R-UI-008); a property's value draws named marks
+  ([Q-STOR-80000](storage.md#q-stor-80000--a-propertys-value-keeps-its-direction-marks-and-the-screens-show-them)); a script and a Debian
+  package's texts come from the server without them and say so (R-UI-221, [R-DEB-039](formats/debian.md)); a Hugging Face file, branch or
+  tag is shown without them ([Q-HF-184](formats/huggingface.md#q-hf-184--a-name-that-comes-in-a-body-keeps-the-rules-of-a-name-in-a-url-an-upstreams-listing-does-not-have-to)).
+- **The checks:** a lint rule finds the ways it lists by which a script writes a text past the renderer: `textContent`, `innerText`,
+  `nodeValue`, a text node, a shown attribute set by `setAttribute`, the tab's title and the CDK's hidden messages
+  ([shown-text-rule.mjs](../../web/scripts/shown-text-rule.mjs)). It does not read a template, a property of an element set by a script
+  (`title`, `alt`) or an attribute a style sheet shows (`content: attr(…)`); such a text takes `shownText` by hand. The render check
+  `direction-control` reads the texts, the `title`, the `aria-label` and the tab's title of every rendered page.
+
+Status: **Built** (SRF-SHOWNTEXTMARKS-1, [Q-UI-141890](#q-ui-141890--the-sign-is-written-where-the-application-writes-a-text),
+[Q-UI-141891](#q-ui-141891--a-zero-width-character-has-no-sign)): `shownText` of
+[direction-marks.ts](../../web/src/app/shared/direction-marks.ts), `provideShownText` of
+[shown-text.ts](../../web/src/app/core/shown-text.ts). Tests: `shown-text.spec.ts`, `direction-marks.spec.ts` (web unit),
+`layout-checks.spec.ts`; the screens `package-version-pypi-turned` and `package-version-oci-layer-files`.
+
 ## Decisions
 
 Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
@@ -50856,3 +50889,37 @@ Context: the built-in rules are stored with six English notes, such as "Signed-i
 [limit-rules.spec.ts](../../web/src/app/features/limits/limit-rules.spec.ts);
 `TestR_UI_179_TheScreensKnowTheShippedNotesOfTheBuiltinRules` holds the six texts to the migrations and to what a new Bastion's rules
 get.
+
+### Q-UI-141890 · The sign is written where the application writes a text
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-SHOWNTEXTMARKS-1) — selected from the options below; it stands until
+the owner objects. R-UI-14180.
+
+Context: every format's texts reach the screens through the same answers and stand in dozens of templates, more with every format.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) In the web, where Angular writes a text into the page: the renderer is wrapped once at start, for its texts and the shown attributes (chosen)** | Every format, field and later format, in both applications; the data stay whole, so links, filters, copy buttons and commands use the real name | A hook into the framework, by its public API; another reader of the API gets the text as it is |
+| (b) In the API's answer | One place on the server, for every reader | It cannot tell a text from a name: a keyword or a dependency without the character is another name, and its link leads elsewhere |
+| (c) `<quader-literal-text>` in every place | Exists | The next place is forgotten, and no test notices |
+
+**Choice:** (a). What an update of Angular could change is held by the unit test, which runs against the installed framework, and by
+the render check in a browser. What writes past the renderer (the tab's title, a tooltip's hidden description) calls `shownText`
+itself. What a Bastion's server writes into a page itself, the head and the text for readers without scripts, is not covered
+([H-133](../security/repository-model.md#h-133--paths-are-compared-byte-for-byte-without-unicode-normalisation)). Names are not
+isolated from their neighbours: a right-to-left letter moves its neighbours with or without a control
+([Q-UI-3430](#q-ui-3430--code-in-a-rendered-document-loses-its-direction-marks)).
+
+### Q-UI-141891 · A zero-width character has no sign
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-SHOWNTEXTMARKS-1) — selected from the options below; it stands until
+the owner objects. R-UI-14180.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Zero-width characters stay as they are (chosen)** | They reorder nothing; Persian, the Indic scripts, Thai, Khmer and emoji need them, and the rule covers every text of the application | Two paths can look alike |
+| (b) A sign for each | Honest for a path | Noise in prose; it closes one of several ways, since letters of two scripts look alike too |
+
+**Choice:** (a), as [H-133](../security/repository-model.md#h-133--paths-are-compared-byte-for-byte-without-unicode-normalisation) admits
+them. ALM, LRM and RLM are kept beside a letter or a digit of a right-to-left script, Persian digits among them: an Arabic date holds them
+between its digits and has no letter. Alone among other characters they move digits, so there they are signed.

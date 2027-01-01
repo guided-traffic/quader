@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,076 specified, 1,132 open. 2,114 spec
-requirements: 1,258 cover catalog features, 856 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,076 specified, 1,132 open. 2,115 spec
+requirements: 1,258 cover catalog features, 857 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>856 requirements</summary>
+<summary>857 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3136,6 +3136,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-UI-299 | A failed download from a remote says why, with its technical details on demand | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-300 | A bare number says what it is | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-301 | The crop dialog | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-UI-14180 | No text changes the order in which a page shows it | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-ARCH-037 | The scan listener of `packages` | P1 | [architecture.md](../spec/architecture.md) |
 | R-ARCH-003 | Go module and package layout | MVP | [architecture.md](../spec/architecture.md) |
 | R-ARCH-004 | Angular workspace layout | MVP | [architecture.md](../spec/architecture.md) |

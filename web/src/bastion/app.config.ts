@@ -5,6 +5,7 @@ import { loadGoneScreen } from '../app/core/gone-script';
 import { DOCS_SERVED } from '../app/core/help-topics';
 import { provideMenuTriggerPress } from '../app/core/menu-trigger-press';
 import { REPOSITORIES_SHOWN } from '../app/core/repositories-shown';
+import { provideShownText } from '../app/core/shown-text';
 import { QuaderTitleStrategy, TITLE_SUFFIX } from '../app/core/title-strategy';
 import { bastionDataInterceptor } from './data/http';
 import { provideBastionReads } from './data/reads';
@@ -22,6 +23,7 @@ export const bastionConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideMenuTriggerPress(),
+    provideShownText(),
     ...provideBastionReads(),
     { provide: REPOSITORIES_SHOWN, useFactory: () => inject(BastionStateStore).repositoriesShown },
     // A Bastion serves no documentation site: a shared view links none (R-UI-050).

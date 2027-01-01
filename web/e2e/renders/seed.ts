@@ -2647,7 +2647,8 @@ export async function seedImageFacts(ctx: APIRequestContext, edge: string, pat: 
     ['src/tokenizer/normalize.py', 2_841],
     ['src/requirements.txt', 188],
     ['src/config/default.yaml', 742],
-    ['src/config/current.yaml', 0, 'default.yaml'],
+    // A direction control in a path and in a link's target (R-UI-14180): the tab shows its sign.
+    ['src/config/\u202ecurrent.yaml', 0, '\u202edefault.yaml'],
   ];
   const reviews = Array.from({ length: 128 }, (_, i): [string, number] => [`data/reviews-train/part-${String(i).padStart(5, '0')}.csv`, 300 + ((i * 37) % 200)]);
   const kitLayers = [

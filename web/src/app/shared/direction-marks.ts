@@ -2,7 +2,8 @@
  * The bidirectional controls: twelve characters that are drawn as nothing and change the order in which the text around them is shown
  * (architecture.md R-ARCH-005; internal/bidi on the server, whose controls.json direction-marks.spec.ts holds this list to). A name is
  * refused with one. A free text keeps it, and where such a text is shown as it is stored, each stands as a mark with its short name
- * (`<quader-literal-text>`, storage.md Q-STOR-80000).
+ * (`<quader-literal-text>`, storage.md Q-STOR-80000). Every other text the application writes goes through `shownText`
+ * (api-and-ui.md R-UI-14180).
  */
 
 /** Each control with the short name the Unicode standard gives it. */
@@ -78,4 +79,30 @@ export function withoutDirectionMarks(text: string): string {
   return partsOf(text)
     .map((p) => (p.mark === null ? p.text : ''))
     .join('');
+}
+
+/** The separators of lines and paragraphs, which order the lines of a text anew in the middle of one value. */
+const SEPARATORS: ReadonlyMap<string, string> = new Map([
+  ['\u2028', 'LSEP'],
+  ['\u2029', 'PSEP'],
+]);
+
+/** The marks (ALM, LRM, RLM): each only stands for a letter of its direction, as prose, dates and numbers of a right-to-left script need. */
+const MARKS = '\u061c\u200e\u200f';
+const SIGNED = new RegExp(`[${MARKS}\u2028-\u202e\u2066-\u2069]`, 'g');
+const SIGNED_BESIDE_RTL = /[\u2028-\u202e\u2066-\u2069]/g;
+
+/** A letter or a digit of a right-to-left script: the blocks Unicode reserves for those scripts. */
+const RTL_CHARACTER = /(?=[\p{L}\p{N}])[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u;
+
+/**
+ * A text as a page shows it (R-UI-14180): each character that would show the others in another order stands as its short name in
+ * brackets, `a[RLO]b`, so a name is never shown as another name. An embedding, an override, an isolate, their ends and a separator of
+ * lines are signed in every text; a mark is kept in a text with a letter or a digit of a right-to-left script. What reorders nothing (a joiner,
+ * a zero-width space) stays.
+ */
+export function shownText(text: string): string {
+  // Nearly every text holds none of them.
+  if (text.search(SIGNED) < 0) return text;
+  return text.replace(RTL_CHARACTER.test(text) ? SIGNED_BESIDE_RTL : SIGNED, (c) => `[${DIRECTION_MARKS.get(c) ?? SEPARATORS.get(c)}]`);
 }

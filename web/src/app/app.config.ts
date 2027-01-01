@@ -18,6 +18,7 @@ import {
 import { loadGoneScreen } from './core/gone-script';
 import { provideMenuTriggerPress } from './core/menu-trigger-press';
 import { withServedBuild } from './core/served-build';
+import { provideShownText } from './core/shown-text';
 import { QuaderTitleStrategy } from './core/title-strategy';
 
 // >>> M1 ui-a
@@ -35,6 +36,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideMenuTriggerPress(),
+    provideShownText(),
     ...provideApiServices(),
     // A screen whose script the server no longer holds is loaded from the server (Q-UI-1370), and so is the next screen once the
     // server serves another build than the window runs (R-UI-213).

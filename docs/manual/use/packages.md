@@ -42,7 +42,7 @@ The table lists the versions you may see, highest first. **Filter versions** mat
 | **Last download** | When and how often clients fetched the file (tarball, package, image manifest), not its metadata |
 | **Repositories** | Which hold it, where rows differ |
 
-An image's row shows its tags, highest first, and signature badge; **Filter tags** leaves those that match, the
+An image's row shows its tags, highest first, and signature badge; **Filter tags** leaves the matching, the
 others behind **+N more**. Images with only commit tags stand last, under **Commit tags**.
 
 **Details** at the end name the package's owners in each local repository that checks ownership: only they and whoever
@@ -57,8 +57,7 @@ reservation's owners and who may start a new name.
 ![An npm version's page: the head with its facts and links, the tabs, the README](../shots/package-version.light.webp)
 
 The head holds the version switch and **Install** or **Pull**, or why no client can. Below stand
-the facts (grade, published, size, last download, licences) and declared links. Then come
-the code it runs when installed, built or applied, **Deprecated.**,
+the facts (grade, published, size, last download, licences), declared links, the code it runs when installed, built or applied, **Deprecated.**,
 **Blocked in** a repository, or **Malware found in** a file, each with its reason. Its menu offers
 **Copy to…**: a version you could download, into a repository you may deploy to ([formats with **Copy and move**](../reference/formats.md#packages-and-versions)). A copied Go module may carry
 [a note](../formats/go-modules.md#a-versions-page). Copying out of a remote
@@ -71,9 +70,10 @@ repeating helps.
 | **Vulnerabilities** | Per repository, the grade card and the open findings, worst first ([Vulnerabilities](../security/vulnerabilities.md)) |
 | **Files** | Each file with size, SHA-256 and SHA-1 behind the fingerprint button, malware scan state and **Download**. **Show files** opens an image's uncompressed tar layer; most are compressed |
 | **Signatures** | Its signatures and whether they verify ([Signatures](../security/signatures.md)) |
-| **Details** | Description, keywords, dependencies, **Used by**, an image's platforms, the format's own facts, authors, and its repositories |
+| **Details** | Description, keywords, dependencies, **Used by**, an image's platforms, the format's own facts, authors, repositories |
 
-A Debian package's changelog, copyright file and paths omit invisible direction marks and say so.
+An invisible mark that would reorder a text shows as a sign, such as `[RLO]`; copy buttons keep it. A Debian package's
+changelog, copyright file and paths omit such marks and say so.
 
 **Used by** ([which formats](../reference/formats.md#packages-and-versions)) lists the packages you may read that depend on it, each by its newest version
 whose range includes this version. Others carry a mark, whose tooltip compares both. **other version**: none of its versions uses this one.
@@ -81,7 +81,7 @@ whose range includes this version. Others carry a mark, whose tooltip compares b
 
 ## Your own version of a copied package
 
-Where a repository holds a name only as copies out of a remote, your first version is the name's first publish: if a remote
+Where a repository holds a name only as copies from a remote, your first version is the name's first publish: if a remote
 beside it serves the name, a manager publishes it or claims the name first. By default the virtual repository then offers the local
 versions alone. To keep the upstream's, publish under a name of your own, copy the versions you need, or
 [pin](../administer/repositories.md#protection-against-dependency-confusion) the name to both members.
@@ -89,14 +89,13 @@ versions alone. To keep the upstream's, publish under a name of your own, copy t
 ## The command of a version
 
 1. Select **Install** (**Pull** for an image) in the head, or the terminal sign at a row.
-2. Under **Repository**, choose where to install from; only repositories that deliver the version are offered, a virtual one
+2. Under **Repository**, choose where to install from: those that deliver the version, a virtual one
    preselected. Under **From**, choose this installation or a Bastion with the repository.
 3. Choose your client's tab (such as **npm**, **pnpm**, **Yarn Berry**; **.NET CLI**, **Visual Studio**; **Docker**, **Podman**), then
    copy.
 
-The command holds no token: **Set up client** configures your client
-([Set up a client](../formats/client-setup.md)). When a remote's rules withhold the version, a note names the
-repository, the reason and its tab **Upstream**.
+The command holds no token: **Set up client** adds it ([how](../formats/client-setup.md)). When a remote's rules withhold the version, a
+note names the repository, reason and tab **Upstream**.
 
 ## Deprecated, yanked and unlisted versions
 

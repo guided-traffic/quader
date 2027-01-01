@@ -7938,6 +7938,8 @@ export const screens: readonly Screen[] = [
     walk: pypiAttestationFile,
   },
   { id: 'package-version-pypi-details', path: `${ver(O, pypiProject, pypiProject.version)}?tab=details`, kinds: ['plain'], de: true },
+  // A version whose texts hold a direction control: each stands as its sign, in the order of its characters (R-UI-14180).
+  { id: 'package-version-pypi-turned', path: `${ver(O, pypiProject, pypiProject.turned)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-pypi-readme', path: `${ver(O, pypiProject, pypiProject.version)}?tab=readme`, kinds: ['plain'] },
   { id: 'package-version-pypi-cached-readme', path: `${ver(P, pypiProject, pypiProject.version)}?tab=readme`, kinds: ['plain'] },
   { id: 'package-pypi-versions', path: pkg(O, pypiProject), kinds: ['plain'], de: true, tables: versionList },

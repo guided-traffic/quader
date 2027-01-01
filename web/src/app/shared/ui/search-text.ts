@@ -139,7 +139,7 @@ export class SearchTextHint {
   );
 
   constructor() {
-    const announcer = inject(LiveAnnouncer);
+    const announcer = inject(LiveAnnouncer); // shown-text: a sentence of its own with a number
     effect(() => {
       if (this.of().cut()) void announcer.announce(untracked(this.sentence), 'polite');
     });

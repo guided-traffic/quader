@@ -6,6 +6,7 @@ import { lowContrast } from './contrast';
 import { expect, test } from './fixture-page';
 import {
   CODE_BLOCK_SCROLL,
+  directionControl,
   hashPrimary,
   headerWords,
   LayoutFinding,
@@ -3542,6 +3543,23 @@ test.describe('one scrollbar per page (R-UI-215)', () => {
     ).toEqual(['scrolls N px of its own although it grows with its lines (N px high)']);
     const grown = await scrolls(page, `<textarea class="area-grow" rows="5" aria-label="Files to download ahead">${entries}</textarea>`);
     expect(grown, describe(grown)).toEqual([]);
+  });
+});
+
+test.describe('no text turns the order in which a page shows it (R-UI-14180)', () => {
+  test('R-UI-14180 a control in a text, a title, a name and the tab is found; its sign, right-to-left prose with marks and a README pass', async ({ page }) => {
+    const measure = async (title: string, body: string): Promise<string[]> => {
+      await page.setContent(`<!doctype html><html lang="en"><head><title>${title}</title></head><body><main>${body}</main></body></html>`);
+      const found = await page.evaluate(directionControl);
+      return found.map((f) => `${f.what}: ${/U\+[0-9A-F]+/.exec(f.detail)?.[0]} x${f.count}`);
+    };
+    expect(
+      await measure(
+        'a\u2067b',
+        '<p class="a">x\u202ey</p><p class="a">x\u202ey</p><p title="x\u2066y">z</p><button aria-label="12\u200f34">z</button><p class="b">\u05d0\u202e\u05d1</p><p class="c">a\u2028b</p>',
+      ),
+    ).toEqual(['main > p.a: U+202E x2', 'main > p.b: U+202E x1', 'main > p.c: U+2028 x1', 'main > p (title): U+2066 x1', 'main > button (aria-label): U+200F x1', "html (the tab's title): U+2067 x1"]);
+    expect(await measure('a[RLI]b', '<p>x[RLO]y</p><p>\u0661\u200f/\u0662</p><p>\u05d0\u200f!</p><p>a\u200bb</p><div class="readme"><p>x\u202ey</p></div>')).toEqual([]);
   });
 });
 

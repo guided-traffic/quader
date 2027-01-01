@@ -104,7 +104,7 @@ export class GuideView {
             if (part === '' || /\s/.test(part) || part.length > TOKEN_MAX) return part;
             const word = document.createElement('span');
             word.className = 'guide-token';
-            word.textContent = part;
+            word.textContent = part; // shown-text: a word of Quader's own guide
             return word;
           }),
         );

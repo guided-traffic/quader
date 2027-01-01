@@ -33,6 +33,7 @@ import { untypedAnswers } from './render-answers-rule.mjs';
 import { englishLocators, pageWords } from './walk-words-rule.mjs';
 import { openHas } from './open-has-rule.mjs';
 import { journeyArtifactFindings } from './journey-artifacts-rule.mjs';
+import { unsignedTexts } from './shown-text-rule.mjs';
 import { componentsOf, failureComponents, narrowFailureDialogs, remOf, sharedWidth } from './dialog-width-rule.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -719,6 +720,35 @@ test('R-UI-214 an allowed binding passes in its own file only', () => {
   const log = '<li><span class="level" translate="no">{{ m.level }}</span>&ngsp;<span lang="en" translate="no">{{ m.message }}</span></li>';
   assert.deepEqual(serverTextFindings('src/app/features/packages/ansible-import-task.ts', log), []);
   assert.deepEqual(serverTextFindings('src/app/features/packages/other.ts', log), [{ line: 1, expression: 'm.message' }]);
+});
+
+test('R-UI-14180 a text written past the renderer fails the rule; shownText, a reason and what shows nothing pass', () => {
+  const bad = [
+    'span.textContent = name;',
+    "el.innerText = alt ?? '';",
+    'node.nodeValue = name;',
+    'doc.createTextNode(name)',
+    'p.insertAdjacentText("beforeend", name)',
+    'document.title = name;',
+    'this.title.setTitle(name);',
+    'inject(Title).setTitle(name);',
+    'private readonly describer = inject(AriaDescriber);',
+    'constructor(private readonly live: LiveAnnouncer) {}',
+    "a.setAttribute('aria-label', name);",
+    'span.textContent = name; // shown-text: own',
+  ];
+  for (const line of bad) assert.deepEqual(unsignedTexts(`const a = 1;\n${line}`), [{ line: 2, text: line }], line);
+  const good = [
+    'span.textContent = shownText(name);',
+    "span.textContent = 'x'; // shown-text: an icon's name",
+    "// shown-text: an icon's name\nspan.textContent = 'x';",
+    "if (span.textContent === name) return;",
+    "const text = cell.textContent?.trim() ?? '';",
+    'this.setTitle(v);',
+    "import { LiveAnnouncer } from '@angular/cdk/a11y';",
+    "a.setAttribute('data-name', name);",
+  ];
+  for (const source of good) assert.deepEqual(unsignedTexts(source), [], source);
 });
 
 test("R-UI-216 a resource's failure made by hand and a read that clears its notice's failure before the answer fail the rule", () => {

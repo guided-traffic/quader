@@ -46,7 +46,8 @@ Take the first of these that fits, in this order:
 
 1. A shared control: `<quader-text-field>`, `<quader-select-field>`, `<quader-checkbox>`, `<quader-switch>`, `<quader-tab-group>`,
    `<quader-data-table>`, `<quader-avatar>`, `QuaderDialog`, the `[quaderTooltip]` directive for a sentence of plain text,
-   `<quader-literal-text>` for a free text shown in the order of its characters (Q-STOR-80000),
+   `<quader-literal-text>` for a free text whose invisible marks are explained one by one (Q-STOR-80000; every other text shows them as
+   `[RLO]` by itself, R-UI-14180),
    `<quader-figure>` and `<quader-count>` for a number that does not say what it is by itself (R-UI-300), the
    `[quaderDetailPopover]` directive on a `<button>` for details on demand in lines (hover, focus and tap, R-UI-256),
    `<quader-help>` for the sentence that explains a setting, a heading or a column behind an info sign, and `<quader-setting>` for

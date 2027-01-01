@@ -14422,3 +14422,16 @@ Measured (`darwin/arm64`) [V].
 | Integration, `nuget` | two requests more in `TestR_NUGET_045_ARemoteOfAV2Upstream` | under 0.1 s | one package of a few hundred bytes | none measurable |
 
 With 25 formats the same: only NuGet has a v2 upstream.
+
+## 945. What the sign of a text that turns its order adds (SRF-SHOWNTEXTMARKS-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | `shown-text.spec.ts`: four cases over one small component; `direction-marks.spec.ts`: the table of the characters | 0.07 s and 7 ms | literals | under a second in `web` |
+| Web scripts | `lint-rules.test.mjs`: one case of the rule `shown-text-rule.mjs` | milliseconds | 20 lines of source | none measurable |
+| Layout checks | one fixture page of `direction-control` | 0.03 s in Chromium, once per engine | under 1 KB | none measurable |
+| Renders | the screen `package-version-pypi-turned`; one walk over the page per light picture | 24 s, all pictures of one language | one wheel of under 1 KB, one path more in a layer | one of the `ui-layout` legs the screen |
+
+With 25 formats the same: the rule stands where a text is written, and no format has a case of its own.

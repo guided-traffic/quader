@@ -67242,7 +67242,7 @@
         <note category="location">src/app/features/system/version-card.html:32,34</note>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:393,395</note>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:408,410</note>
-        <note category="location">src/app/views/packages/package-readme.ts:221</note>
+        <note category="location">src/app/views/packages/package-readme.ts:223</note>
         <note category="location">src/app/views/packages/package-version-view.html:171,173</note>
         <note category="location">src/app/views/packages/version-facts.ts:144,146</note>
         <note category="location">src/app/views/signatures/signature-report.html:130,132</note>
@@ -119168,7 +119168,7 @@
     </unit>
     <unit id="pkg.readme.external-image-alt">
       <notes>
-        <note category="location">src/app/views/packages/package-readme.ts:128</note>
+        <note category="location">src/app/views/packages/package-readme.ts:129</note>
       </notes>
       <segment>
         <source>External image: <ph id="0" equiv="alt" disp="alt"/></source>
@@ -119177,7 +119177,7 @@
     </unit>
     <unit id="pkg.readme.external-image">
       <notes>
-        <note category="location">src/app/views/packages/package-readme.ts:129</note>
+        <note category="location">src/app/views/packages/package-readme.ts:130</note>
       </notes>
       <segment>
         <source>External image</source>

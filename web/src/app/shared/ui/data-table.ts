@@ -505,7 +505,7 @@ export class DataTable<K extends string = string> {
           stamped.replaceChildren(
             ...stampWords().map((w) => {
               const span = document.createElement('span');
-              span.textContent = w;
+              span.textContent = w; // shown-text: a time's own wording
               return span;
             }),
           );
@@ -515,7 +515,7 @@ export class DataTable<K extends string = string> {
           words.replaceChildren(
             ...relativeTimeWords(this.locale).map((w) => {
               const span = document.createElement('span');
-              span.textContent = w;
+              span.textContent = w; // shown-text: a time's own wording
               return span;
             }),
           );
@@ -891,7 +891,7 @@ export class DataTable<K extends string = string> {
       names.replaceChildren(
         ...labels.map((l) => {
           const span = document.createElement('span');
-          span.textContent = l;
+          span.textContent = l; // shown-text: a column's name, Quader's own
           return span;
         }),
       );

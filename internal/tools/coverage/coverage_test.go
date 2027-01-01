@@ -383,8 +383,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 2112 since the main installation notices what no Bastion does (R-BAS-9350, P1).
 		// 2113 since an apk version names and shows the scripts it runs as root (R-APK-11560, P1).
 		// 2114 since a Conda version names and shows the link scripts it runs (R-CONDA-11570, P1).
-		if len(m.Reqs) != 2114 || count[prioMVP] != 755 || count[prioP1] != 863 || count[prioP2] != 495 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2114 (755, 863, 495)",
+		// 2115 since a page shows a direction control of a text as its sign (R-UI-14180, P1).
+		if len(m.Reqs) != 2115 || count[prioMVP] != 755 || count[prioP1] != 864 || count[prioP2] != 495 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2115 (755, 864, 495)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

@@ -13,7 +13,7 @@ export interface LayoutFinding {
    * `empty-cell`, `cell-overflow`, `card-overflow`, `clipped`, `label-cut`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
    * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
    * `name-over`, `column-lines`, `column-side`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `field-apart`, `box-apart`, `hash-primary`,
-   * `sidebar-scroll`, `header-word`, `picture` (render.spec.ts),
+   * `direction-control`, `sidebar-scroll`, `header-word`, `picture` (render.spec.ts),
    * `contrast` (contrast.ts), `press-moved` and `load-moved` (presses.ts).
    */
   readonly check: string;
@@ -3047,6 +3047,37 @@ export function hashPrimary(): LayoutFinding[] {
         count: 1,
       });
   }
+  return [...found.values()];
+}
+
+/**
+ * `direction-control`: a text, a `title` or an `aria-label` that holds a character which shows the others in another order (R-UI-14180;
+ * run in the page once per picture, light scheme): an embedding, an override, an isolate, an end of one or a separator of lines anywhere, a
+ * mark (ALM, LRM, RLM) in a text without a letter or a digit of a right-to-left script, as `shownText` of
+ * src/app/shared/direction-marks.ts writes them. It looks at the built application in a real browser, whatever wrote the text. A README's
+ * prose keeps them (Q-UI-3430).
+ */
+export function directionControl(): LayoutFinding[] {
+  const ALWAYS = /[\u2028-\u202e\u2066-\u2069]/;
+  const MARK = /[\u061c\u200e\u200f]/;
+  const RTL = /(?=[\p{L}\p{N}])[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u;
+  const found = new Map<string, LayoutFinding & { count: number }>();
+  const read = (el: Element, text: string, how: string): void => {
+    const hit = ALWAYS.exec(text) ?? (RTL.test(text) ? null : MARK.exec(text));
+    if (!hit || el.closest('script, style, template, .readme')) return;
+    const classes = Array.from(el.classList).filter((c) => !c.startsWith('ng-')).slice(0, 2);
+    const what = [el.parentElement?.tagName.toLowerCase(), [el.tagName.toLowerCase(), ...classes].join('.')].filter(Boolean).join(' > ') + how;
+    const known = found.get(what);
+    if (known) known.count++;
+    else {
+      const code = `U+${hit[0].codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`;
+      found.set(what, { check: 'direction-control', what, text: text.replace(/\s+/g, ' ').trim().slice(0, 80), detail: `holds ${code}, which shows the text in another order; it stands as its sign (shownText)`, count: 1 });
+    }
+  };
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.parentElement) read(n.parentElement, n.nodeValue ?? '', '');
+  for (const name of ['title', 'aria-label']) for (const el of document.body.querySelectorAll(`[${name}]`)) read(el, el.getAttribute(name) ?? '', ` (${name})`);
+  read(document.documentElement, document.title, " (the tab's title)");
   return [...found.values()];
 }
 

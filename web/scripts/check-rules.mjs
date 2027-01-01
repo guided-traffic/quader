@@ -62,6 +62,8 @@
 //    keys of those sorts and sortValue puts the value together (Q-UI-2611, sort-rule.mjs).
 //  - R-UI-174: a rule of the shared style sheets that asks what an element holds (`:has()`) names the element, never the page's root
 //    (Q-UI-125575, open-has-rule.mjs).
+//  - R-UI-14180: a text written past Angular's renderer (`textContent`, a text node, the tab's title, a hidden message of the CDK) goes
+//    through shownText or says why it needs no sign (shown-text-rule.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -92,6 +94,7 @@ import { looseSorts } from './sort-rule.mjs';
 import { untypedAnswers } from './render-answers-rule.mjs';
 import { englishLocators, pageWords } from './walk-words-rule.mjs';
 import { openHas } from './open-has-rule.mjs';
+import { unsignedTexts } from './shown-text-rule.mjs';
 import { componentsOf, failureComponents, narrowFailureDialogs, sharedWidth } from './dialog-width-rule.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
@@ -288,6 +291,16 @@ for (const file of sources.filter((p) => /\.(ts|html)$/.test(p) && !p.endsWith('
     console.error(
       `R-UI-214: ${rel}:${line}: {{ ${expression} }} shows a server's English sentence; say its code with $localize, or pass a raw text to <quader-technical-details [text]>`,
     );
+  }
+}
+
+// No text changes the order in which a page shows it (R-UI-14180): what the renderer does not write calls shownText or says why not.
+for (const file of sources.filter((p) => p.endsWith('.ts') && !p.endsWith('.spec.ts'))) {
+  const rel = relative(root, file).split(sep).join('/');
+  if (!/^src\/(app|bastion)\//.test(rel) || rel.startsWith('src/app/testing/') || rel === 'src/app/core/shown-text.ts') continue;
+  for (const { line, text } of unsignedTexts(readFileSync(file, 'utf8'))) {
+    failed = true;
+    console.error(`R-UI-14180: ${rel}:${line}: a text written past the renderer; pass it through shownText, or say why it needs no sign in a comment "shown-text: <why>": ${text}`);
   }
 }
 

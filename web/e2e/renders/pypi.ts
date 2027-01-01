@@ -12,13 +12,15 @@ import { expectStatus, patient, tarGz } from './seed';
  *   acme-client 2.1.3   seven wheels for CPython, PyPy and the stable ABI on Linux, macOS and Windows, and the sdist; the CPython 3.13
  *                       wheel has bytes of its own (its WHEEL names its tag), so the attestations of signatures.ts cover it alone
  *   acme-client 2.0.4   one pure wheel, yanked with its reason (R-PYPI-012)
+ *   acme-client 1.9.1   one pure wheel whose summary, keyword, maintainer and dependency each hold a direction control, which its page
+ *                       shows as its sign (R-UI-14180)
  */
 
 /** The repositories of the platform team: the local one the seed uploads to, and a remote of it that fetched the sdist and the yanked wheel. */
 export const pypiRepos = { local: 'pypi-local', cache: 'pypi-docs-cache' } as const;
 
 /** The project as the screens open it. */
-export const pypiProject = { format: 'pypi', name: 'acme-client', repo: pypiRepos.local, version: '2.1.3', yanked: '2.0.4' } as const;
+export const pypiProject = { format: 'pypi', name: 'acme-client', repo: pypiRepos.local, version: '2.1.3', yanked: '2.0.4', turned: '1.9.1' } as const;
 
 /** The reason of the yank: long enough to wrap the banner at 390 px. */
 export const pypiYankReason = 'The wheel of 2.0.4 imports the orders module of the 2025 schema and fails on every call; install 2.1.3 or later.';
@@ -34,17 +36,19 @@ const WHEELS_213 = [
 
 /** The core metadata of a version, as `python -m build` writes it, with a description of reStructuredText. */
 function metadata(version: string): Buffer {
+  const turned = version === pypiProject.turned ? '\u202e' : '';
   return Buffer.from(
     [
       'Metadata-Version: 2.4',
       'Name: acme-client',
       `Version: ${version}`,
-      'Summary: A client of the Acme orders API.',
+      `Summary: A client of the Acme ${turned}orders API.`,
+      ...(turned ? [`Keywords: client,acme ${turned}orders`] : []),
       'Author: Platform Team',
-      'Maintainer: Ada Lovelace',
+      `Maintainer: Ada ${turned}Lovelace`,
       'License-Expression: MIT',
       'Requires-Python: >=3.9',
-      'Requires-Dist: requests>=2.31',
+      `Requires-Dist: requests>=2.31${turned ? `; platform_system != "${turned}Windows"` : ''}`,
       'Requires-Dist: PyYAML>=6.0; extra == "yaml"',
       'Provides-Extra: yaml',
       'Project-URL: Source, https://git.example.invalid/platform/acme-client',
@@ -86,6 +90,7 @@ function files(): [string, Buffer][] {
     [`acme_client-2.1.3-${attestedWheel}.whl`, taggedWheel('2.1.3', attestedWheel)],
     ['acme_client-2.1.3.tar.gz', sdist('2.1.3')],
     ['acme_client-2.0.4-py3-none-any.whl', wheel('2.0.4')],
+    [`acme_client-${pypiProject.turned}-py3-none-any.whl`, wheel(pypiProject.turned)],
   ];
 }
 

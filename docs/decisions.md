@@ -25393,10 +25393,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1332 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1334 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1332 questions</summary>
+<summary>Q-UI: 1334 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26732,6 +26732,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-128490](spec/api-and-ui.md#q-ui-128490--the-local-administrator-is-left-out-where-the-server-refuses-it) | The local administrator is left out where the server refuses it | Decided by the development agent on 2026-12-31 | (a), for the field of a group's members. | — |
 | [Q-UI-128500](spec/api-and-ui.md#q-ui-128500--a-built-in-rules-note-is-known-by-its-text) | A built-in rule's note is known by its text | Decided by the development agent on 2027-01-01 | (a) in each. | — |
 | [Q-UI-128540](spec/api-and-ui.md#q-ui-128540--what-a-virtual-repository-serves-of-its-remote-members-is-filled-from-the-members-and-an-empty-setting-is-said) | What a virtual repository serves of its remote members is filled from the members, and an empty setting is said | Decided by the development agent on 2027-01-01 | (a) The form fills the field with what Quader stores of the chosen members and follows them until the field is edited; an empty setting is one sentence with the way to it | — |
+| [Q-UI-141890](spec/api-and-ui.md#q-ui-141890--the-sign-is-written-where-the-application-writes-a-text) | The sign is written where the application writes a text | Decided by the development agent on 2027-01-01 (package SRF-SHOWNTEXTMARKS-1) | (a). | — |
+| [Q-UI-141891](spec/api-and-ui.md#q-ui-141891--a-zero-width-character-has-no-sign) | A zero-width character has no sign | Decided by the development agent on 2027-01-01 (package SRF-SHOWNTEXTMARKS-1) | (a), as [H-133](security/repository-model.md#h-133--paths-are-compared-byte-for-byte-without-unicode-normalisation) admits them. | — |
 
 </details>
 
