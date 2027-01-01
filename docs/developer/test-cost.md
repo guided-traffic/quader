@@ -14128,3 +14128,9 @@ Measured on the development machine (`darwin/arm64`) beside other builds [V]; th
 | Integration, every area | The check of each event a test writes in its own process: all 321 schemas compile in 31 ms, once per test binary and only those it writes; a check is microseconds | under 0.1 s an area | none | under 1 s over all areas |
 
 With 25 formats the same for each area: no format gets a test of its own.
+
+## 918. What the helper that refuses audit events adds (SRF-AUDITTRIGGER-1, 2027-01-01)
+
+No test is added and no CI leg gains time: `failAudit` of `test/integration/repository` runs the same two statements, and a third at its
+end replaces a function instead of a trigger. Measured once on the development machine (`darwin/arm64`) [V]: 1,868 rounds of refusing and
+lifting beside six writers, without a deadlock. With 25 formats the same: the helper knows no format.

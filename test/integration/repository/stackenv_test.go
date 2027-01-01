@@ -20,11 +20,13 @@ package repository
 
 import (
 	"encoding/json"
+	"errors"
 	"strconv"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -146,16 +148,33 @@ func types(evs []event) []string {
 // change never exists without its audit record (R-OPS-015): the recorder's insert
 // is part of the change's transaction, so a refusal rolls the change back. action
 // limits it to one event type, "" refuses every event. The returned function lifts it.
+//
+// The trigger goes on beside replicas that write events. Creating it locks the table and each partition, so the database may end it
+// for a deadlock with a writer; it is then tried again. Lifting it replaces the function alone, which locks no table: the trigger stays
+// in the test's own database and lets every event pass.
 func (e *stackEnv) failAudit(action string) (lift func()) {
 	e.t.Helper()
 	when := ""
 	if action != "" {
 		when = " WHEN (NEW.action = " + quote(action) + ")"
 	}
-	e.exec(`CREATE OR REPLACE FUNCTION quader.refuse_audit() RETURNS trigger LANGUAGE plpgsql AS
-		$$ BEGIN RAISE EXCEPTION 'audit store unavailable'; END $$`)
-	e.exec("CREATE TRIGGER refuse_audit BEFORE INSERT ON quader.audit_event FOR EACH ROW" + when + " EXECUTE FUNCTION quader.refuse_audit()")
-	return func() { e.exec("DROP TRIGGER IF EXISTS refuse_audit ON quader.audit_event") }
+	answer := func(body string) {
+		e.t.Helper()
+		e.exec("CREATE OR REPLACE FUNCTION quader.refuse_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN " + body + " END $$")
+	}
+	answer("RAISE EXCEPTION 'audit store unavailable';")
+	const trigger = "CREATE OR REPLACE TRIGGER refuse_audit BEFORE INSERT ON quader.audit_event FOR EACH ROW"
+	for try := 1; ; try++ {
+		err := e.stack.TryQuery(trigger+when+" EXECUTE FUNCTION quader.refuse_audit()", func(pgx.Rows) error { return nil })
+		if err == nil {
+			break
+		}
+		var pe *pgconn.PgError
+		if try == 5 || !errors.As(err, &pe) || pe.Code != "40P01" {
+			e.t.Fatalf("the trigger that refuses events, try %d: %v", try, err)
+		}
+	}
+	return func() { e.t.Helper(); answer("RETURN NEW;") }
 }
 
 func quote(s string) string {
