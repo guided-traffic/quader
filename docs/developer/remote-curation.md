@@ -300,11 +300,16 @@ flowchart LR
   E --> I[keptIndex: entries, folded texts]
 ```
 
+A discovery document (Composer's `packages.json`, NuGet's service index) is the one document kept as it came: the engine resolves it
+before it reads any other document (`catalogueUpstream.discovery`) and Composer's `catalogueRoot` reads it for the search, both through
+`discover.KeptBytes` and so under one key in one form. What the document's reader refuses is not kept. NuGet's own read of its service
+index asks `Document`.
+
 | File | What |
 |---|---|
-| [discover/kept.go](../../internal/mirror/discover/kept.go) | `Keeping`, `Keeper`, `KeepRead`, `KeepParse`, `Validators`; `Kept`, which parses `Document` at every call where the upstream keeps nothing (the kit's) |
+| [discover/kept.go](../../internal/mirror/discover/kept.go) | `Keeping`, `Keeper`, `KeepRead`, `KeepParse`, `Validators`; `Kept`, which parses `Document` at every call where the upstream keeps nothing (the kit's); `KeptBytes`, a discovery document as it came |
 | [catalogue/kept.go](../../internal/remotecuration/catalogue/kept.go) | the engine's keeper: the period `cache_ttl`, its own bound `cache_bytes` (a form above a quarter not kept), one read at a time per key, ended also when a format's code panics in it (`end`: who waits looks again); lent through `Lend.Keep` to every call but one `stored` runs for the guard |
-| [formathost/catalogue_upstream.go](../../internal/formathost/catalogue_upstream.go) | `Kept` keyed by repository, upstream and path; `readIf` sends the validators through `proxy.Get` (`IfNoneMatch`, `IfModifiedSince`) and reads a `304` as unchanged |
+| [formathost/catalogue_upstream.go](../../internal/formathost/catalogue_upstream.go) | `Kept` keyed by repository, upstream and path; `readIf` sends the validators through `proxy.Get` (`IfNoneMatch`, `IfModifiedSince`) and reads a `304` as unchanged; `discovery` resolves a discovery document from the call's memo, the stored copy, else the keeper |
 | [helm/catalogue_index.go](../../internal/formats/helm/catalogue_index.go) | `source` (stored rows or the kept index), `keptIndex` (each chart's entries with the fields the catalogue answers, the folded texts `HelmRemoteSearch` matches) |
 
 **How another format uses it:** where its catalogue reads one whole document for every call, parse it once with a `KeepParse` that
@@ -315,6 +320,7 @@ charges the parse through its context (`workmem.Charge`) and returns the form an
 | `TestR_CUR_008_AKeptDocumentIsReadOnceAndRevalidated`, `TestR_CUR_008_ACallTheGuardWithholdsIsLentNoKeptDocument` (`internal/remotecuration/catalogue`) | unit | about 20 ms | documents of a few bytes |
 | `TestR_CUR_008_ADiscoveryRequestCarriesTheValidatorsOfAKeptDocument` (`internal/proxy`) | unit | about 10 ms | a loopback listener, a few bytes |
 | `TestR_CUR_008_AHelmRemoteThatStoresNoIndexKeepsTheUpstreamsIndex`; `TestR_HELM_014_TheSearchFindsChartsByTheWordsOfTheIndex` over both sources (`internal/formats/helm`) | unit | milliseconds | `testdata/prometheus-community-index.yaml`, 10 KB captured 2026-12-19; the test's index of 900 bytes |
+| `TestR_CUR_008_ACatalogueReadResolvesTheDiscoveryDocumentFromTheKeeper` (`internal/formathost`), `TestR_COMPOSER_018_TheCatalogueReadsPackagesJSONOnce` (`internal/formats/composer`) | unit | milliseconds | documents under 1 KB |
 | the subtest "R-CUR-008 the lookups and the search …" of `TestR_HELM_013_ARemoteServesAnUpstreamIndex` (area `helmremote`) | integration | about 2.2 s, 2.1 s of it the period | two charts of about 300 bytes; the stub's index now sends an `ETag` and answers `304` |
 
 What a leg gains: the unit job a few tens of milliseconds; the `helmremote` shard about 2.2 s.

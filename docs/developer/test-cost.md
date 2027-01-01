@@ -15138,3 +15138,5 @@ The bound of an entry is lowered by the tests. Measured on the development machi
 | Unit, `internal/formats/composer` | `TestR_COMPOSER_010_AnEntryTooLongForADocumentIsRefusedAtTheUpload` | under 0.02 s | two archives under 1 KB | none measurable |
 | Unit, `internal/formats/composer` | `TestR_COMPOSER_015_ARemoteReadsWhatALocalRenders` | under 0.1 s | a document of 6 KB | none measurable |
 | Unit, `internal/formats/composer` | `TestR_COMPOSER_013_ACopyOutOfARemoteIsHeldToTheEntrysBound` | 0.01 s | entries of 8 KB | none measurable |
+| Unit, `internal/formats/composer` | `TestR_COMPOSER_018_TheCatalogueReadsPackagesJSONOnce` | under 0.01 s | a document under 1 KB | none measurable |
+| Unit, `internal/formathost` | `TestR_CUR_008_ACatalogueReadResolvesTheDiscoveryDocumentFromTheKeeper` | under 0.05 s | documents under 1 KB | none measurable |

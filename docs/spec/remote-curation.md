@@ -843,7 +843,9 @@ Priority: **P1** · Covers: ART-044
   is kept per replica in the form the format parsed it into, within another `cache_bytes`, a form above a quarter of it not kept; after
   `cache_ttl` it is read again with its `ETag` and `Last-Modified`, and a `304` keeps it for another period. The lookup and the search
   share it; a call the guard withholds is lent none
-  ([Q-CUR-296](#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed)):
+  ([Q-CUR-296](#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed)). A discovery document
+  (Composer's `packages.json`, NuGet's service index) that the remote does not store is kept as it came: the read of any other document
+  resolves it from there. One the format cannot read is not kept:
 
   ```mermaid
   flowchart LR
@@ -907,6 +909,9 @@ Acceptance criteria:
   `TestR_CUR_008_ADiscoveryRequestCarriesTheValidatorsOfAKeptDocument`, a loopback listener): a kept document is read once, sent with its
   validators after the period, kept on `304`, replaced on `200`, forgotten on `404`, not kept above a quarter of the bytes; calls wait for
   a running read; a withheld call is lent no keeper; the discovery request carries `If-None-Match` and `If-Modified-Since`.
+- Unit (`internal/formathost`, `TestR_CUR_008_ACatalogueReadResolvesTheDiscoveryDocumentFromTheKeeper`; `internal/formats/composer`,
+  `TestR_COMPOSER_018_TheCatalogueReadsPackagesJSONOnce`; milliseconds, a fake engine and a fake upstream): a discovery document is asked
+  for once by the reads of other documents and by the format, revalidated after the period, read from the stored copy where there is one.
 - Unit (`internal/repository`, `TestR_CUR_008_TheCatalogueSearchIsGuardedByWhatProtectsANameNotByTheAllowList`, microseconds): in mode
   `onlyAllowed` a term no allow covers is kept from a forwarded search, not from the catalogue's; a blocked term, its stem and a
   globally claimed name are kept from both.

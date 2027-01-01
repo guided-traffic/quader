@@ -54,9 +54,16 @@ var (
 	_ formats.VersionProber = remoteAdapter{}
 )
 
-// catalogueRoot reads the upstream's packages.json through u, which names the search.
+// catalogueRoot reads the upstream's packages.json through u, which names the search: the stored copy, else the catalogue's kept one
+// (discover.KeptBytes), which the engine resolves the address of a package's document from as well.
 func catalogueRoot(ctx context.Context, u discover.Upstream) (*upstreamRoot, error) {
-	doc, found, err := u.Document(ctx, UpstreamDiscoveryPath, "")
+	doc, found, err := discover.Held(ctx, u, UpstreamDiscoveryPath, "")
+	if err == nil && !found {
+		doc, found, err = discover.KeptBytes(ctx, u, UpstreamDiscoveryPath, "", func(_ context.Context, doc []byte) error {
+			_, err := parseRoot(doc)
+			return err
+		})
+	}
 	if err != nil {
 		return nil, err
 	}

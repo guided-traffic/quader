@@ -1,12 +1,17 @@
 package discover
 
-import "context"
+import (
+	"context"
+
+	"github.com/guided-traffic/quader/internal/errs"
+)
 
 // A document the catalogue keeps (remote-curation.md R-CUR-008, Q-CUR-296): an upstream's document that the repository does not store,
 // which a format reads whole for every call (Helm's index.yaml, of megabytes, for one chart's versions or a search over all of them).
-// The catalogue keeps it per replica in the form the format parsed it into, never as bytes and never in the repository's cache, and
-// reads it again only after the catalogue's period, then with the upstream's validators, so an unchanged document costs one request and
-// no body:
+// The catalogue keeps it per replica in the form the format parsed it into, never in the repository's cache. A discovery document alone
+// (Composer's packages.json, NuGet's service index) is kept as it came ([KeptBytes]), so that the engine's resolver and the format read one
+// kept document; the format parses it at each call, it is small. The catalogue reads a document again only after its period, then with the
+// upstream's validators, so an unchanged document costs one request and no body:
 //
 //	Kept(index.yaml) ─▶ kept and checked within the period ─▶ the parsed form, no request
 //	                 ─▶ older, or none kept ─▶ GET with If-None-Match / If-Modified-Since ─▶ 304: the kept form, checked now
@@ -70,6 +75,29 @@ func Kept(ctx context.Context, u Upstream, path, variant string, parse KeepParse
 		return nil, false, err
 	}
 	return v, true, nil
+}
+
+// KeptBytes is the document at path through u's [Keeping], kept as it came. The engine resolves a discovery document (Composer's
+// packages.json, NuGet's service index) from the same kept document before it reads any other, so a format reads one with KeptBytes and
+// nothing else: two forms under one key would hand one reader the other's. check, when set, judges what was read of the upstream before it
+// is kept: a document it refuses is not kept, and its error is the call's.
+func KeptBytes(ctx context.Context, u Upstream, path, variant string, check func(ctx context.Context, doc []byte) error) ([]byte, bool, error) {
+	v, found, err := Kept(ctx, u, path, variant, func(ctx context.Context, doc []byte) (any, int64, error) {
+		if check != nil {
+			if err := check(ctx, doc); err != nil {
+				return nil, 0, err
+			}
+		}
+		return doc, int64(len(doc)), nil
+	})
+	if err != nil || !found {
+		return nil, false, err
+	}
+	doc, ok := v.([]byte)
+	if !ok {
+		return nil, false, errs.E(errs.Internal, errs.CodeInternal, "The catalogue keeps "+path+" in another form than its bytes.")
+	}
+	return doc, true, nil
 }
 
 // A list the catalogue gathers (R-CUR-008, Q-CUR-299): an upstream's list read in many pages (an image's tags), which the repository

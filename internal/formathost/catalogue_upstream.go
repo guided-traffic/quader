@@ -208,31 +208,37 @@ func (c *catalogueUpstream) Document(ctx context.Context, path, variant string) 
 // DatedDocument implements [discover.Dated]: a stored copy past its period, or covered by an invalidation, is served without asking the
 // upstream, so it is not current. What is not stored of a folder the catalogue noted is answered by the note, without a request.
 func (c *catalogueUpstream) DatedDocument(ctx context.Context, path, variant string) (doc []byte, found, current bool, err error) {
+	d, err := c.remember(ctx, path, variant, func(ctx context.Context) ([]byte, bool, error) { return c.read(ctx, path, variant) })
+	return d.doc, d.found, d.current, err
+}
+
+// remember answers a document once for the call: the stored copy, whatever its age, else what unstored reads of the upstream.
+func (c *catalogueUpstream) remember(ctx context.Context, path, variant string, unstored func(ctx context.Context) ([]byte, bool, error)) (memoDocument, error) {
 	key := path + "\x00" + variant
 	c.mu.Lock()
-	if d, ok := c.memo[key]; ok {
-		c.mu.Unlock()
-		return d.doc, d.found, d.current, nil
-	}
+	d, ok := c.memo[key]
 	c.mu.Unlock()
+	if ok {
+		return d, nil
+	}
 	ctx = remembered(context.WithValue(ctx, catalogueFlow{}, true))
 	d, err := c.held(ctx, path, variant)
 	if err != nil {
-		return nil, false, false, err
+		return memoDocument{}, err
 	}
 	if !d.found {
 		if n, ok := c.noteOf(path); ok {
-			return nil, false, false, n.answer()
+			return memoDocument{}, n.answer()
 		}
-		if d.doc, d.found, err = c.read(ctx, path, variant); err != nil {
-			return nil, false, false, err
+		if d.doc, d.found, err = unstored(ctx); err != nil {
+			return memoDocument{}, err
 		}
 		d.current = d.found
 	}
 	c.mu.Lock()
 	c.memo[key] = d
 	c.mu.Unlock()
-	return d.doc, d.found, d.current, nil
+	return d, nil
 }
 
 // remembered is ctx for the read of a document the call remembers: its charge ends with the call, not with the next document (Q-ARCH-192350).
@@ -322,6 +328,22 @@ func (c *catalogueUpstream) Kept(ctx context.Context, path, variant string, pars
 	return c.keep.Keep(ctx, key, read, parse)
 }
 
+// discovery answers the discovery document the addressing of adapter's format follows for the read of another document: what the call has
+// read of it, the stored copy, else the keeper's, kept as its bytes, the one form of a discovery document (discover.KeptBytes), so that a
+// remote that stores none is asked for it once a period. A call without a keeper reads it as it reads every document.
+func (c *catalogueUpstream) discovery(ctx context.Context, path, variant string, adapter proxy.Adapter) ([]byte, bool, error) {
+	if c.keep == nil {
+		return c.Document(ctx, path, variant)
+	}
+	d, err := c.remember(ctx, path, variant, func(ctx context.Context) ([]byte, bool, error) {
+		return discover.KeptBytes(ctx, c, path, variant, func(ctx context.Context, doc []byte) error {
+			_, err := adapter.Discover(ctx, doc)
+			return err
+		})
+	})
+	return d.doc, d.found, err
+}
+
 // evidence is the part of a keeper's key that names the settings the form was checked with, where the format declares them
 // (repository.Repository.UpstreamEvidence, repositories-and-proxy.md Q-REPO-720): a form a fill would no longer accept after a change of the
 // keys is not answered from the keeper either. "" for every other format.
@@ -369,7 +391,9 @@ func (c *catalogueUpstream) ask(ctx context.Context, path, variant string, v dis
 			StatusOnly: statusOnly,
 			Auth:       handshakeOf(caps, &c.pu.repo, c.pu.settings, nil, c.pu.data()),
 			Exchange:   exchangerOf(caps, &c.pu.repo, c.pu.settings),
-		}, c.Document)
+		}, func(ctx context.Context, path, variant string) ([]byte, bool, error) {
+			return c.discovery(ctx, path, variant, preq.Adapter)
+		})
 		return e
 	})
 	if err != nil {

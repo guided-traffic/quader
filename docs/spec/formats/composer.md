@@ -799,6 +799,9 @@ flowchart LR
   next}` [V-live]. A virtual hit (`"virtual": true`, a name others provide) is left out, an abandoned one flagged `deprecated`; a search
   that answers `404`, `405`, `410` or `501` or a host the remote may not reach is `unavailable` with the hint `noSearch`. An upstream
   without `search` searches `none` with the guide `composer` ("A package", `monolog/monolog`). `VersionProbe` names a version's archive.
+  The catalogue reads the upstream's `packages.json` from the stored copy, else through the catalogue's keeper
+  ([R-CUR-008](../remote-curation.md#r-cur-008--the-catalogues-calls-no-cache-fill-a-budget-of-their-own-short-caching-bounds)): once,
+  then again after `cache_ttl` with its validators.
   The lookup takes the name in any case and asks it in lower case, the only spelling Composer asks (R-COMPOSER-003). A version is named
   as Packagist and `composer show` print it, `1.2.0` and `2.x-dev`, and read back in any of Composer's forms
   ([Q-COMPOSER-41](#q-composer-41--a-version-is-named-as-packagist-shows-it)). What a person copies is read as the package it names
