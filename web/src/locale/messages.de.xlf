@@ -58782,9 +58782,27 @@
         <target>Ein Mitglied dieses virtuellen Repositorys ist mit Ihren Berechtigungen nicht lesbar: <ph id="0" equiv="member" disp="detail"/>.</target>
       </segment>
     </unit>
+    <unit id="index-state.reason.spool-busy">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:109</note>
+      </notes>
+      <segment>
+        <source>The server had no temporary room for the index while it was built. Quader tries again a few times. If it stays this way, rebuild the index when fewer uploads run; if that fails too, the index needs more temporary room than the server has, and an operator has to give it more (storage.spool.max_bytes and the volume behind it).</source>
+        <target>Dem Server fehlte beim Bauen des Index temporärer Platz. Quader versucht es noch einige Male. Bleibt es dabei, bauen Sie den Index neu, wenn weniger Uploads laufen; schlägt auch das fehl, braucht der Index mehr temporären Platz, als der Server hat, und ein Betreiber muss ihm mehr geben (storage.spool.max_bytes und das Volume dahinter).</target>
+      </segment>
+    </unit>
+    <unit id="index-state.reason.spool-too-small">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:111</note>
+      </notes>
+      <segment>
+        <source>A file of the index is larger than the server&apos;s whole temporary room, so it cannot be built. An operator has to raise storage.spool.max_bytes; then rebuild the index.</source>
+        <target>Eine Datei des Index ist größer als der gesamte temporäre Platz des Servers, deshalb kann er nicht gebaut werden. Ein Betreiber muss storage.spool.max_bytes anheben; danach bauen Sie den Index neu.</target>
+      </segment>
+    </unit>
     <unit id="index-state.deb.col.end-of-life">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:116</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:121</note>
       </notes>
       <segment>
         <source>End of life</source>
@@ -58793,7 +58811,7 @@
     </unit>
     <unit id="index-state.deb.help.end-of-life">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:117</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:122</note>
       </notes>
       <segment>
         <source>The release of Debian or Ubuntu whose codename the suite&apos;s name is, and whether it is still supported, by the data of endoflife.date. A dash: the name is no codename of a release.</source>
@@ -58802,7 +58820,7 @@
     </unit>
     <unit id="index-state.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:140,141</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:145,146</note>
       </notes>
       <segment>
         <source>Index state</source>
@@ -58811,7 +58829,7 @@
     </unit>
     <unit id="index-state.intro">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:142,146</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:147,151</note>
       </notes>
       <segment>
         <source> The indexes are built from the stored packages a moment after a change. A client that must see an upload at once waits for the change number the upload answered with. </source>
@@ -58820,7 +58838,7 @@
     </unit>
     <unit id="index-state.behind">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:182</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:187</note>
       </notes>
       <segment>
         <source>behind by</source>
@@ -58829,7 +58847,7 @@
     </unit>
     <unit id="index-state.loading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:208,210</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:213,215</note>
       </notes>
       <segment>
         <source>Loading the index state.</source>
@@ -58838,7 +58856,7 @@
     </unit>
     <unit id="index-state.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:249</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:255</note>
         <note category="location">src/app/features/repositories/repository-upstream-index.ts:208</note>
       </notes>
       <segment>
@@ -58848,7 +58866,7 @@
     </unit>
     <unit id="index-state.col.packages">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:252</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:258</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -58857,7 +58875,7 @@
     </unit>
     <unit id="index-state.col.change">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:255</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:261</note>
       </notes>
       <segment>
         <source>Change number</source>
@@ -58866,7 +58884,7 @@
     </unit>
     <unit id="index-state.help.change">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:257</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:263</note>
       </notes>
       <segment>
         <source>The number an upload answered with. It rises with every change of the index&apos;s packages.</source>
@@ -58875,7 +58893,7 @@
     </unit>
     <unit id="index-state.col.published">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:261</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:267</note>
       </notes>
       <segment>
         <source>Published number</source>
@@ -58884,7 +58902,7 @@
     </unit>
     <unit id="index-state.help.published">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:263</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:269</note>
       </notes>
       <segment>
         <source>The change number the published index was built from. It is current when it reaches the change number.</source>
@@ -58893,7 +58911,7 @@
     </unit>
     <unit id="index-state.col.generation">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:265</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:271</note>
       </notes>
       <segment>
         <source>Generation</source>
@@ -58902,7 +58920,7 @@
     </unit>
     <unit id="index-state.col.published-at">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:266</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:272</note>
         <note category="location">src/app/features/repositories/repository-upstream-index.ts:215</note>
       </notes>
       <segment>
@@ -58912,7 +58930,7 @@
     </unit>
     <unit id="index-state.col.signed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:269</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:275</note>
       </notes>
       <segment>
         <source>Signed by</source>
@@ -58921,7 +58939,7 @@
     </unit>
     <unit id="index-state.help.signed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:270</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:276</note>
       </notes>
       <segment>
         <source>The keys that signed the published index. Their fingerprints stand behind the button, to compare with the signing keys.</source>
@@ -58930,7 +58948,7 @@
     </unit>
     <unit id="index-state.signed.one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:307</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:313</note>
       </notes>
       <segment>
         <source>1 key</source>
@@ -58939,7 +58957,7 @@
     </unit>
     <unit id="index-state.signed.other">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:307</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:313</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> keys</source>
@@ -58948,7 +58966,7 @@
     </unit>
     <unit id="index-state.signed.fingerprints-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:315</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:321</note>
       </notes>
       <segment>
         <source>Fingerprints of the keys that signed <ph id="0" equiv="unit" disp="unitName(unit)"/></source>

@@ -73,6 +73,12 @@ describe('Repository index state panel', () => {
     expect(behindBy(unit('s', { changeSeq: 5, publishedSeq: 9, state: 'current' }))).toBe(0);
   });
 
+  it('R-UI-291 R-REPO-081 a build without temporary room says whether waiting or the operator helps', () => {
+    expect(failureReasonText('spool_busy')).toContain('rebuild the index when fewer uploads run');
+    expect(failureReasonText('spool_busy')).toContain('give it more (storage.spool.max_bytes and the volume behind it)');
+    expect(failureReasonText('spool_too_small')).toContain('so it cannot be built. An operator has to raise storage.spool.max_bytes');
+  });
+
   it('R-UI-291 R-VULN-056 a suite names the release its codename names with the verdict in the words of a runtime, a dash for an own name', async () => {
     const current = { changeSeq: 1, publishedSeq: 1, generation: 1, state: 'current' as const };
     const { r } = await render({

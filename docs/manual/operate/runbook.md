@@ -35,7 +35,7 @@ commit answers `503`: repeat it.
 | `QuaderReplicasNotReady` | C | A role or pool has fewer than two available replicas (needs kube-state-metrics) | The pod's events and `/readyz?verbose=1` |
 | `QuaderDatabaseUnreachable` | C | Replicas retry PostgreSQL and answer `503 database_unavailable` | The primary, its Service and the pooler (`kubectl cnpg status`). A PgBouncer pooler needs `server_login_retry` 1 and `server_connect_timeout` 5 ([Configure](configuration.md#behind-a-transaction-mode-pooler)) |
 | `QuaderDatabasePoolSaturated` | W | A replica waits over 100 ms for a request connection | Database CPU; `database.pool.max_conns` within the [budget](maintenance.md#scale-the-roles) |
-| `QuaderControlConnectionWaits` | W | A replica waits over a second for its control connection, which nearly fails its readiness | The pooler endpoint, the database latency |
+| `QuaderControlConnectionWaits` | W | A replica waits over a second for its control connection, nearly failing its readiness | The pooler endpoint, the database latency |
 | `QuaderJobsStuck` | W | A job waited over 15 minutes | A worker (or `worker.pools`) claims the queue in the label `kind`; the Jobs tab |
 | `QuaderLeaseLost` | W | A singleton task lost its lease over three times in 15 minutes | A transaction-mode pooler on the session endpoint, idle timeouts, resets |
 | `QuaderMixedVersions` | W | Two versions run for two hours | Each Deployment's image; a stuck rollout ([Upgrade](upgrades.md)) |
@@ -201,15 +201,15 @@ A certificate refused on a link must list `TLS Web Client Authentication` beside
 |---|---|---|
 | A `503` without `X-Request-Id` | The ingress or a proxy answered: no ready endpoint | The pods, the Service |
 | `kubectl drain` waits on a PodDisruptionBudget | A role's other replica is not ready | Find why; never delete the budget. Check **Not drain-safe** first |
-| A pod `Terminating` past its grace period | The node or kubelet does not act | Force-delete only when the node is gone: `kubectl delete pod <pod> --grace-period=0 --force` |
-| Connection errors on every drain | The drain delay is shorter than the ingress's endpoint removal | Raise `health.shutdown_drain_delay` and the grace period ([drains](maintenance.md#shutdown-and-node-drains)) |
+| A pod `Terminating` past its grace period | The node or kubelet does not act | Only when the node is gone: `kubectl delete pod <pod> --grace-period=0 --force` |
+| Connection errors on every drain | The drain delay is shorter than the ingress's endpoint removal | Raise `health.shutdown_drain_delay` and [the grace period](maintenance.md#shutdown-and-node-drains) |
 | A replica **Lost without draining** | It crashed, was `OOMKilled`, lost its node, or cannot reach PostgreSQL | `kubectl get pod <name>`: gone, nothing to do; alive, its `/readyz?verbose=1` and log; `OOMKilled`, more memory |
-| Uploads answer `503` about the spool, or a pod is `Evicted` | The spool volume is full | `quader_spool_used_bytes{kind}` says what holds it, the log's warning who holds half or more. Raise `spool.sizeLimit` (or the role's); for scanner pods `vulnScanner<Tool>.spool.sizeLimit`, `database.sizeLimit` |
+| Uploads answer `503` about the spool, an index **Failed** without room, or a pod is `Evicted` | The spool volume is full | `quader_spool_used_bytes{kind}` says what holds it, the log who holds half. Raise `spool.sizeLimit` (or the role's), then **Rebuild all indexes**; for scanner pods `vulnScanner<Tool>.spool.sizeLimit`, `database.sizeLimit` |
 | `502 upstream_item_too_large` naming the spool | The file exceeds `storage.spool.max_bytes`; the tab **Downloads** names the value | [Large files](storage.md#large-files) |
 | A new certificate or revocation list in the Secret, the old one used | The kubelet has not synced, or the file does not load | Wait for the sync; the error log. Stored-secret key files need a restart |
 | A revoked client certificate is admitted | Not its issuer's list, or an open connection | The log names the lists loaded |
 | Encrypted reads fail with the reason `destroyed_key` | A replica still configures a connection whose keys were destroyed | Remove the element everywhere; other connections rewrite the copies |
-| A `gc` job counts `refused`, or the log warns of a refused delete | An Object Lock retention or a bucket policy denies it | Grant it or let the retention end; each run retries |
+| A `gc` job counts `refused`, or the log warns of a refused delete | Object Lock or a bucket policy denies it | Grant it or let it end; each run retries |
 | A mirror shows **Waiting** or a pass hangs | A rate limit, or the queue `mirror` is not claimed | **Run a pass now**, **Pause**; cancel a hanging `mirror-pass` job on the Jobs tab |
 
 Failed upgrades: [Upgrade](upgrades.md).

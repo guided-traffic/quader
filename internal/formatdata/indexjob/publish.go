@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/formats/indexbuild"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -80,10 +81,15 @@ func Sleep(ctx context.Context, d time.Duration) error {
 }
 
 // Reason is the reason a unit's failed build is recorded with, for the errors every format shares: interrupted for a build that was
-// cancelled or ran out of time, else build_error.
+// cancelled or ran out of time, [ReasonSpoolTooSmall] and [ReasonSpoolBusy] for one without temporary room, else build_error.
 func Reason(err error) string {
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	switch {
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return "interrupted"
+	case errors.Is(err, blob.ErrBeyondSpool):
+		return ReasonSpoolTooSmall
+	case errors.Is(err, blob.ErrSpoolFull):
+		return ReasonSpoolBusy
 	}
 	return "build_error"
 }

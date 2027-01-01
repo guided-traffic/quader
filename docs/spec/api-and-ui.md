@@ -16540,6 +16540,10 @@ Built (2026-12-22, package INDEX-WAIT-2): `member_withheld` has its sentence, wi
 the index of the member m is built again first, then this one follows by itself. If it stays this way, that member's settings say why under
 Indexes." Test: the case of the member reasons in `repository-index-state.spec.ts`. Rendered: `repository-settings-deb-virtual`, state `index`.
 
+Built (2027-01-01, package SRF-BUILDSPOOLSHARE-1): `spool_busy` and `spool_too_small`
+([Q-REPO-190590](repositories-and-proxy.md#q-repo-190590--an-index-build-without-temporary-room-waits-for-it-one-at-a-time)) have their
+sentences: what the server lacked, and who can help. Test: a case of `repository-index-state.spec.ts`.
+
 Built (2026-12-27, package GAP-30): a Debian remote's list is
 [repository-upstream-index.ts](../../web/src/app/features/repositories/repository-upstream-index.ts), read again every 30 s. Tests:
 `repository-upstream-index.spec.ts` (web unit, 4 cases, about 0.3 s), one case "Indexes" of `repository-detail.spec.ts`. Rendered:

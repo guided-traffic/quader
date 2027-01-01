@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob/indexjobtest"
 	"github.com/guided-traffic/quader/internal/formats/rpm/build"
@@ -314,4 +315,37 @@ func TestR_RPM_012_ABuildHoldsNoList(t *testing.T) {
 	if large-small > 2<<20 {
 		t.Errorf("a build of 5,000 packages holds %d bytes more than one of 500", large-small)
 	}
+}
+
+// TestR_RPM_012_ARootThatFindsNoRoomIsReadAnewAfterTheWait: a build whose lists find no temporary room waits 15 and 30 seconds, reads the
+// root anew each time and publishes what it read last. Unit tier, two packages of a hundred bytes, a sleep that only counts.
+func TestR_RPM_012_ARootThatFindsNoRoomIsReadAnewAfterTheWait(t *testing.T) {
+	rows, _ := packagesOf(2)
+	port := indexjobtest.New(t)
+	port.SpoolErr = func(n int) error {
+		if n <= 2 {
+			return fmt.Errorf("the lists: %w", blob.ErrSpoolFull)
+		}
+		return nil
+	}
+	reads, waits := 0, []time.Duration(nil)
+	x := &Indexer{
+		Store: &Store{o: Options{Keys: newKey(t)}}, Publisher: func() indexjob.Port { return port },
+		Sleep: func(_ context.Context, d time.Duration) error {
+			if d >= 15*time.Second { // a shorter one is the wait for the repomd.xml's second
+				waits = append(waits, d)
+			}
+			return nil
+		},
+	}
+	x.read = func(ctx context.Context, id int64, root string, spools *indexjob.Spools) (rootInput, error) {
+		reads++
+		return rootOf(2, inPages(rows, 2))(ctx, id, root, spools)
+	}
+	repo := buildRepo{ref: items.RepoRef{ID: 1, Name: qname.Repo{Project: "os", Key: "rpm"}, Class: "local"}}
+	published, err := x.buildRoots(t.Context(), repo, []q.RpmDueRootsRow{{Root: "el10", ChangeSeq: 7}}, false)
+	if err != nil || !published || port.Publications != 1 || reads != 3 || !slices.Equal(waits, []time.Duration{15 * time.Second, 30 * time.Second}) {
+		t.Errorf("published %v, %v: %d publications, %d reads, the waits %v", published, err, port.Publications, reads, waits)
+	}
+	port.Empty("a publication after two waits")
 }

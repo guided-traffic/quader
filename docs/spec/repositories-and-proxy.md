@@ -7689,6 +7689,10 @@ flowchart LR
     removals run only inside the job.
   - **The spool** of a build's index files (`indexjob.Spools`, [formats/debian.md](formats/debian.md) Q-DEB-53720, [formats/rpm.md](formats/rpm.md) Q-RPM-51830): a file that grows with
     the repository goes to the replica's spool as it is written and from there to the publication, never whole in memory. Debian and RPM use it.
+  - **A build without temporary room waits** ([Q-REPO-190590](#q-repo-190590--an-index-build-without-temporary-room-waits-for-it-one-at-a-time)): the
+    build gives its files back, waits 15 s, 30 s, 1, 2 and 4 minutes at the most in each attempt of its job and builds again after each wait; one build of a replica waits
+    at a time. Its reason is `spool_busy` when none of them found room, and `spool_too_small`, without a wait, when one file is larger than
+    the whole spool.
   - **The publication** through the item store's port (Q-STOR-182), one transaction per build; RPM publishes each root in a transaction
     of its own ([formats/rpm.md](formats/rpm.md) Q-RPM-47).
   - **The withheld index after a restore** ([Q-ARCH-1534](architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index)): where a restore's replay
@@ -7706,6 +7710,9 @@ Acceptance criteria:
 - Integration: Debian's existing build cases pass unchanged on the shared parts; RPM's `rpmlocal` cases use them. `postgres`,
   `TestR_REPO_081_AFailedFullBuildSaysSo`: a reindex without a key and one whose keys do not read, for a unit without changes of each format;
   a newer build that published meanwhile keeps `current`.
+- Unit (the job's frame, milliseconds, files of 1 KiB): a build that is refused room twice publishes after two waits; one that never gets
+  any ends with `spool_busy` after five, and its job's next unit does not wait again; a second build beside one that waits ends at once; a
+  file larger than the spool ends with `spool_too_small`.
 
 ## Deferred
 
@@ -19231,6 +19238,34 @@ member in that scope (Q-REPO-270). A further suite can hold a package whose name
 
 **Applied in the spec:** R-REPO-048, H-10; [architecture.md](architecture.md) R-ARCH-008, R-ARCH-009;
 [formats/debian.md](formats/debian.md) R-DEB-023, [formats/rpm.md](formats/rpm.md) R-RPM-018.
+
+### Q-REPO-190590 · An index build without temporary room waits for it, one at a time
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-BUILDSPOOLSHARE-1) — selected from the options below; it stands until
+the owner objects. **Built.** R-REPO-081.
+
+Context: the index files of a Debian or an RPM build go into the replica's spool on no caller's share, and the spool can be full.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The build gives its files back, waits and builds again (chosen)** | Room that others hold for minutes does not cost the index | A waiting build holds one slot of the replica's queue `index` |
+| (b) The build's files count on a share | Callers keep the rest | An index larger than the share could never be built |
+| (c) The builds of a replica stand in an order for room | Two builds never refuse each other | An order to keep, for a case nobody measured |
+
+**Choice:** (a).
+
+| Question | Rule |
+|---|---|
+| How long | 15 s, 30 s, 1, 2 and 4 minutes, a new build after each; the units of one attempt of a job share these waits. Then the unit fails, and each further attempt of the job waits anew |
+| How many wait | one build of a replica; a second that finds no room meanwhile fails at once with `spool_busy` and is retried as a job |
+| What a waiting build holds | its slot of the queue; no room in the spool or in the memory guard, no transaction. It reads the unit anew after the wait |
+| The reasons | `spool_busy`: no room, also for an index whose files together are larger than the spool; `spool_too_small`: one file is larger than all of it, which no wait changes |
+
+**Applied:** [room.go](../../internal/formatdata/indexjob/room.go), `Reason` of [publish.go](../../internal/formatdata/indexjob/publish.go), the
+builds of [deb](../../internal/formatdata/deb/build.go) and [rpm](../../internal/formatdata/rpm/build.go) and of their virtual
+repositories, `failureReasonText` of [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts). Tests:
+`TestR_REPO_081_ABuildThatFindsNoRoomWaitsForIt`, `TestR_REPO_081_OneBuildOfAReplicaWaitsForRoom`,
+`TestR_REPO_081_AnIndexLargerThanTheSpoolDoesNotWait`, `TestR_RPM_012_ARootThatFindsNoRoomIsReadAnewAfterTheWait` (unit).
 
 ## What this does not cover
 

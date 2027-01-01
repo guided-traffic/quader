@@ -217,16 +217,24 @@ func (x *Indexer) buildVirtual(ctx context.Context, vr VirtualRepo, args indexjo
 			return err
 		}
 	}
-	byName := map[string]rows.VirtualSuite{}
-	for _, s := range in.Suites {
-		byName[s.Suite.Suite] = s
-	}
 	repo := IndexRepo{Ref: vr.Ref, Project: vr.Project, Key: vr.Key, Settings: vr.Settings}
 	var first error
+	room := indexjob.NewRoom(x.Log, x.sleep)
 	for _, s := range wanted {
-		vs := byName[s]
+		var vs rows.VirtualSuite
 		started := time.Now()
-		outcome, err := x.virtualSuite(ctx, vr, in, vs, args.Full)
+		tried := false
+		outcome, err := room.Build(ctx, func() (string, error) {
+			if tried { // what was read before the wait is old
+				again, err := x.snapshotVirtual(ctx, vr)
+				if err != nil {
+					return indexbuild.OutcomeFailed, err
+				}
+				in = again
+			}
+			tried, vs = true, virtualSuiteOf(in, s)
+			return x.virtualSuite(ctx, vr, in, vs, args.Full)
+		})
 		err = x.endSuite(ctx, repo, vs.Suite, outcome, err, started)
 		var me *memberError
 		if first == nil && !errors.As(err, &me) {
@@ -245,6 +253,16 @@ func (x *Indexer) buildVirtual(ctx context.Context, vr VirtualRepo, args indexjo
 		}
 	}
 	return first
+}
+
+// virtualSuiteOf is the row of a suite as the snapshot read it.
+func virtualSuiteOf(in rows.VirtualInputs, suite string) rows.VirtualSuite {
+	for _, s := range in.Suites {
+		if s.Suite.Suite == suite {
+			return s
+		}
+	}
+	return rows.VirtualSuite{}
 }
 
 // memberInputs reads every member's input of a suite, puts each one's record into curr, and returns the parts and the earliest

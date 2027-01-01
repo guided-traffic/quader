@@ -166,8 +166,9 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) e
 		x.built(repo.Ref.Class, indexbuild.OutcomeUnchanged, time.Now())
 	}
 	var first error
+	room := indexjob.NewRoom(x.Log, x.sleep)
 	for _, suite := range due {
-		if err := x.buildSuite(ctx, repoID, suite, args.Full); err != nil && first == nil {
+		if err := x.buildSuite(ctx, repoID, suite, args.Full, room); err != nil && first == nil {
 			first = err
 		}
 	}
@@ -176,18 +177,26 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) e
 
 // buildSuite reads one suite in a snapshot and publishes it. The repository's settings are read after the snapshot, its signing keys once
 // the suite's index files are written: a change of either raises the suite's change_seq in its own transaction, so a build that read the
-// raised number has read the change too, however long the suites before it took.
-func (x *Indexer) buildSuite(ctx context.Context, repoID int64, suite string, full bool) error {
+// raised number has read the change too, however long the suites before it took. A build that finds no temporary room waits in room and
+// reads the suite anew.
+func (x *Indexer) buildSuite(ctx context.Context, repoID int64, suite string, full bool, room *indexjob.Room) error {
 	started := time.Now()
-	in, due, err := x.snapshotSuite(ctx, repoID, suite, full)
-	if err != nil || !due {
-		return err
+	var repo IndexRepo
+	var in rows.BuildSuite
+	var unread error // what kept the suite from being read, which its row does not record
+	outcome, err := room.Build(ctx, func() (string, error) {
+		var due, found bool
+		if in, due, unread = x.snapshotSuite(ctx, repoID, suite, full); unread != nil || !due {
+			return "", unread
+		}
+		if repo, found, unread = x.Repos.IndexRepo(ctx, repoID); unread != nil || !found {
+			return "", unread
+		}
+		return x.publishSuite(ctx, x.publisher(), repo, in, x.entriesOf(repoID), full)
+	})
+	if unread != nil || outcome == "" {
+		return unread
 	}
-	repo, found, err := x.Repos.IndexRepo(ctx, repoID)
-	if err != nil || !found {
-		return err
-	}
-	outcome, err := x.publishSuite(ctx, x.publisher(), repo, in, x.entriesOf(repoID), full)
 	return x.endSuite(ctx, repo, in.Suite, outcome, err, started)
 }
 

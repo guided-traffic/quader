@@ -6636,8 +6636,10 @@ Component: the job `deb-index` (R-DEB-010, R-DEB-025). Subject: a replica that c
 architecture, component and path of every file of the one suite it builds, the merge of a virtual repository a hash of the name, version
 and architecture of what it kept. It streams its members' indexes; one a remote member offers at its plain path only is a document of at
 most 128 MiB that is held, and charged to the memory guard, while it is merged (Q-DEB-181). The index files a build writes are not in memory: they are in the replica's spool from the first
-index until the publication, counted on no caller's share (`storage.spool.max_principal_percent`) and bounded by the spool's budget alone;
-a spool without room fails the build. Live. What a build holds in memory is bounded: the files of a suite by the bounds of its indexes
+index until the publication, counted on no caller's share (`storage.spool.max_principal_percent`) and bounded by the spool's budget alone.
+A build that finds no room gives its files back and waits, at most 7 min 45 s in each of its job's five attempts, one build of a replica at a
+time, and holds one slot of the replica's queue `index` meanwhile; a second build that finds no room while one waits fails at once
+([Q-REPO-190590](../repositories-and-proxy.md#q-repo-190590--an-index-build-without-temporary-room-waits-for-it-one-at-a-time)). Live. What a build holds in memory is bounded: the files of a suite by the bounds of its indexes
 (R-DEB-009), a member's index by the limits for untrusted content (R-DEB-034).
 
 ### H-620 · A holder of the stored-secret key ring and a database copy can sign for every Debian repository

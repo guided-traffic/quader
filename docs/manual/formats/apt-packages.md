@@ -117,7 +117,7 @@ Quader cannot tell which clients replaced their key file: announce promotions. A
 
 **Who:** the project's Owner, and holders of `repositories:write-config`; **Signing keys** and **Indexes** need manage on the repository
 
-A local or virtual repository is created with a key. **Signing keys** and **Indexes** (with **Rebuild all indexes**) show the keys and each suite's state: **current**, **pending** or **failed** with a reason, like `no_signing_key` after a restore; a failed suite keeps serving its last index. **End of life** says whether its release is supported.
+A local or virtual repository is created with a key. **Signing keys** and **Indexes** (with **Rebuild all indexes**) show the keys and each suite's state: **current**, **pending** or **failed** with a reason, like `no_signing_key` after a restore; a failed suite [keeps serving its last index](../operate/runbook.md#without-an-alert). **End of life** says whether its release is supported.
 
 A remote's **Indexes** list its suites with **End of life**, as a version's **Package details** do.
 

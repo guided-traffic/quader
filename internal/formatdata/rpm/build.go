@@ -245,9 +245,14 @@ func (x *Indexer) buildRoots(ctx context.Context, repo buildRepo, roots []q.RpmD
 		return false, x.failRoots(ctx, repo, roots, err)
 	}
 	var first error
+	room := indexjob.NewRoom(x.Log, x.sleep)
 	for _, d := range roots {
 		started := time.Now()
-		outcome, failedSeq, err := x.buildRoot(ctx, repo, d.Root, full)
+		var failedSeq int64
+		outcome, err := room.Build(ctx, func() (outcome string, err error) {
+			outcome, failedSeq, err = x.buildRoot(ctx, repo, d.Root, full)
+			return outcome, err
+		})
 		if errors.Is(err, errNoSigningKey) {
 			// The key was withdrawn while the root was read: recorded and not retried, as for a repository without one.
 			d.ChangeSeq = max(d.ChangeSeq, failedSeq)

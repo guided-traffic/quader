@@ -13790,3 +13790,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `ansiblevirtual` | `TestR_ANS_022_ARoleOfAnotherQuadersVirtualRepositoryIsServedThroughAMember` | about 0.5 s beside the stack | the same archive | its own area |
 
 With 25 formats the same: Ansible alone has roles with ids.
+
+## 886. What an index build that waits for room adds (SRF-BUILDSPOOLSHARE-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/indexjob`, `internal/formatdata/rpm` | the three cases of `room_test.go`, `TestR_RPM_012_ARootThatFindsNoRoomIsReadAnewAfterTheWait` | under 0.1 s each, the sleep is a stand-in | files of 1 KiB in a spool of the test's folder | none measurable |
+| Web unit | one case of `repository-index-state.spec.ts` | milliseconds | none | none measurable |
+
+With 25 formats the same: the wait is the shared frame's and is tested there once.

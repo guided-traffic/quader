@@ -174,9 +174,10 @@ func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjo
 		lim:  repodata.DefaultLimits(),
 		base: mergeForm + "|" + vr.Fingerprint + "|claims:" + claims,
 	}
+	room := indexjob.NewRoom(x.Log, x.sleep)
 	for _, d := range todo {
 		started := time.Now()
-		outcome, err := vb.root(ctx, repo, d, args.Full)
+		outcome, err := room.Build(ctx, func() (string, error) { return vb.root(ctx, repo, d, args.Full) })
 		if errors.Is(err, errNoSigningKey) {
 			first = cmpOr(first, x.withoutKey(ctx, repo, []q.RpmDueRootsRow{d}))
 			continue

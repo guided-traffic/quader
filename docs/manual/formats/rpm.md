@@ -91,8 +91,8 @@ typed lookup reads them in turn until one lists the package, charged to you; **T
 **Read another root** takes a path like `10/HighAvailability/x86_64/os`.
 
 **Upload package** on a local repository's page asks for the file and folder, offers known ones and refuses one above the
-depth. The settings' **Indexes** list each folder's state and **Rebuild all indexes**; a **Failed** folder keeps serving its last
-index.
+depth. The settings' **Indexes** list each folder's state and **Rebuild all indexes**; a **Failed** folder [keeps serving its last
+index](../operate/runbook.md#without-an-alert).
 
 ## A version's page
 

@@ -104,6 +104,11 @@ export function failureReasonText(reason: string): string {
       return $localize`:@@index-state.reason.too-young:The primary signing key was created later than this server's clock says it is now. Check the server's clock.`;
     case 'deb_members_unreadable':
       return $localize`:@@index-state.reason.unreadable:A member of this virtual repository cannot be read with your permissions: ${detail}:member:.`;
+    // A build that found too little temporary room on its replica (Q-REPO-190590).
+    case 'spool_busy':
+      return $localize`:@@index-state.reason.spool-busy:The server had no temporary room for the index while it was built. Quader tries again a few times. If it stays this way, rebuild the index when fewer uploads run; if that fails too, the index needs more temporary room than the server has, and an operator has to give it more (storage.spool.max_bytes and the volume behind it).`;
+    case 'spool_too_small':
+      return $localize`:@@index-state.reason.spool-too-small:A file of the index is larger than the server's whole temporary room, so it cannot be built. An operator has to raise storage.spool.max_bytes; then rebuild the index.`;
     default:
       return reason;
   }
@@ -220,6 +225,7 @@ export function behindBy(unit: IndexUnit): number {
     .reason {
       margin: var(--quader-space-1) 0 0;
       max-width: 40rem;
+      overflow-wrap: anywhere; /* a setting's key is wider than the card's column on a phone */
     }
     .ended {
       color: var(--quader-status-warn);
