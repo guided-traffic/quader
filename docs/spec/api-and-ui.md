@@ -10979,6 +10979,10 @@ control offers as its title or its tooltip (the project switcher's long name, a 
 (Q-UI-425), a key a list lets break after its hyphens (`th.wrap-name`, Q-UI-303), and the name of a row that stands as a block
 (R-UI-174).
 
+A step of the breadcrumb ends in an ellipsis and says its whole label on hover, on focus and by a tap. A page's title shows at most three
+lines of a name, four on a phone; a longer one opens with **Show the whole name** and can be copied
+([Q-UI-142340](#q-ui-142340--a-very-long-name-is-cut-where-it-is-shown-and-whole-on-demand)).
+
 A value in running text, a host, a repository's key, a digest, a version, a path or a file name, is a `code` the template marks
 `translate="no"`, and breaks at none of its hyphens and dots while it fits on a line of its own: it moves to the next line whole, and
 breaks inside itself only where it is longer than the line ([Q-UI-1213](#q-ui-1213--a-value-in-running-text-is-one-code-that-moves-whole-to-the-next-line-while-it-fits-on-one)).
@@ -47353,6 +47357,35 @@ there are more, their number and the command that names all, `quader backup list
 heading names. A backup recorded as signed whose key is trusted no more reads "Key not trusted" at once; a key trusted
 since then counts from the next run. The replicas know the trusted keys from `backup.signing.trusted_keys`: the chart gives them and the
 backup's Jobs one configuration file.
+
+### Q-UI-142340 · A very long name is cut where it is shown and whole on demand
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-LONGTITLE-1) — it stands until the owner objects. Built:
+[page-header.ts](../../web/src/app/shared/ui/page-header.ts), [breadcrumb-step.ts](../../web/src/app/shared/ui/breadcrumb-step.ts), the
+measure [cut.ts](../../web/src/app/shared/ui/cut.ts). Tests: `page-header.states.spec.ts` (in a browser), `page-header.spec.ts`,
+`breadcrumb-step.spec.ts`; rendered `package-npm-longest-name`, `package-version-longest-name`.
+
+Context: a package's name has up to 1,024 characters and need not hold a mark to break after (R-UI-171). The title breaks it anywhere, the
+breadcrumb stands above it on every page of the package.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A bound where it is shown, the whole on demand (chosen) | The page's content stays in sight; nothing is lost: the whole name is read, opened and copied | One press for a name of more than three lines |
+| (b) The whole name everywhere | Nothing to press | On a phone the longest name takes more than the window's height before the page begins |
+| (c) A shortened name in the middle ("ledger…reader") | Start and end are seen | Reads as another name, and a copied selection is none |
+
+**Choice:** (a).
+
+| Place | Shown | The whole |
+|---|---|---|
+| A step of the breadcrumb before the page's own | one line of at most 32 characters' width, then an ellipsis | the tooltip: on hover, on focus and, where the step is no link, by a tap |
+| The page's own step | one line of the row's width | the same |
+| The title | three lines, four below 600 px | **Show the whole name** opens it in place; **Copy name** beside it |
+
+- Whether a name is cut is measured in the browser, never guessed by its length, so a name that fits has no button and no tooltip.
+- A version after the name is no part of what is cut: it tells two pages of one package apart. It stands on a line of its own under a name
+  that is cut.
+- Assistive technology reads the whole name in the title and in the breadcrumb. The Bastion's pages do the same.
 
 ## What this does not cover
 

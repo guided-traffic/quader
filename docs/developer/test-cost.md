@@ -15009,3 +15009,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Render | `admin-system-backups-signatures`: five states for one kind of user, two widths, two languages | seconds | the seed's rows | the renders' leg |
 
 With 25 formats the same: a backup knows no format.
+
+## 998. What the cut of a very long name adds (SRF-LONGTITLE-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Component states, headless Chromium, `page-header.states.spec.ts` | four states of the header and the breadcrumb at two widths, in two languages | 2.9 s in English, 2.8 s in German | a name of 1,024 characters | about 6 s in the component states' leg |
+| Layout checks on a fixture page, `layout-checks.spec.ts` | one case in three browsers | under 0.1 s each | a name of 360 characters | none measurable |
+| Web unit, `page-header.spec.ts`, `breadcrumb-step.spec.ts` | one case each | milliseconds | none | none measurable |
+| Render | `package-npm-longest-name`, `package-version-longest-name`: two states for one kind of user, two widths | seconds | the seed's package | the renders' leg |
+
+With 25 formats the same: the header and the breadcrumb know no format.

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { expectAccessible, settle } from '../../testing/screen';
 import { EmptyState } from './empty-state';
@@ -86,12 +86,71 @@ describe('Page header and empty state', () => {
     const [named, noun] = [...(fixture.nativeElement as HTMLElement).querySelectorAll('h1')];
     // The accessible name is the heading as written: the places to break are <wbr>, not spaces.
     expect(named!.textContent).toBe('@acme/payments.ledger_tools 1.10.2');
-    const pieces = [...named!.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim() !== '').map((n) => n.textContent);
+    const name = named!.querySelector('.page-header-name')!;
+    const pieces = [...name.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim() !== '').map((n) => n.textContent);
     expect(pieces).toEqual(['@acme/', 'payments.', 'ledger_', 'tools']);
-    expect(named!.querySelectorAll(':scope > wbr').length).toBe(4);
+    expect(name.querySelectorAll(':scope > wbr').length).toBe(4);
     expect(named!.querySelector('quader-version-text')?.textContent).toBe('1.10.2');
     expect(named!.querySelector('quader-version-text wbr')).toBeNull();
     expect(noun!.querySelector('wbr')).toBeNull();
     expect(noun!.textContent).toBe('Members');
+  });
+
+  it('R-UI-171 a name longer than the heading shows offers Show the whole name and its copy action, its version outside the cut; another name starts cut again', async () => {
+    @Component({
+      imports: [PageHeader],
+      template: `<quader-page-header [heading]="name() + ' 1.10.2'" [name]="true" version="1.10.2" />`,
+    })
+    class Long {
+      readonly name = signal('ledger'.repeat(40));
+    }
+    // jsdom lays nothing out: a name of more than 60 characters is higher than its lines once it is clamped.
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('page-header-name') ? this.textContent!.length : 0;
+    });
+    const client = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      if (!this.classList.contains('page-header-name')) return 0;
+      return this.classList.contains('clamped') ? Math.min(60, this.textContent!.length) : this.textContent!.length;
+    });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    try {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({ imports: [Long] }).compileComponents();
+      const fixture = TestBed.createComponent(Long);
+      await settle(fixture);
+      const root = fixture.nativeElement as HTMLElement;
+      const h1 = root.querySelector('h1')!;
+      const name = h1.querySelector('.page-header-name')!;
+      const toggle = () => root.querySelector<HTMLButtonElement>('.page-header-whole button')!;
+      expect(name.classList.contains('clamped')).toBe(true);
+      // The heading is read whole, cut or not.
+      expect(h1.textContent).toBe('ledger'.repeat(40) + ' 1.10.2');
+      expect(name.querySelector('quader-version-text')).toBeNull();
+      expect(toggle().textContent?.trim()).toBe('Show the whole name');
+      expect(toggle().getAttribute('aria-expanded')).toBe('false');
+      expect(toggle().getAttribute('aria-controls')).toBe(name.id);
+      toggle().click();
+      await settle(fixture);
+      expect(name.classList.contains('clamped')).toBe(false);
+      expect(toggle().textContent?.trim()).toBe('Show less');
+      expect(toggle().getAttribute('aria-expanded')).toBe('true');
+      const copy = root.querySelector<HTMLButtonElement>('.page-header-whole quader-copy-button button')!;
+      expect(copy.getAttribute('aria-label')).toBe('Copy name');
+      copy.click();
+      await settle(fixture);
+      expect(writeText).toHaveBeenCalledWith('ledger'.repeat(40));
+      await expectAccessible(root);
+      fixture.componentInstance.name.set('payments'.repeat(40));
+      await settle(fixture);
+      expect(name.classList.contains('clamped')).toBe(true);
+      fixture.componentInstance.name.set('payments');
+      await settle(fixture);
+      expect(root.querySelector('.page-header-whole')).toBeNull();
+      expect(name.classList.contains('cut')).toBe(false);
+    } finally {
+      scroll.mockRestore();
+      client.mockRestore();
+    }
   });
 });

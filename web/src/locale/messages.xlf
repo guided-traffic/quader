@@ -226,8 +226,8 @@
     </unit>
     <unit id="shell.loading">
       <notes>
-        <note category="location">src/app/app.html:315,317</note>
-        <note category="location">src/app/app.html:322,323</note>
+        <note category="location">src/app/app.html:316,318</note>
+        <note category="location">src/app/app.html:323,324</note>
       </notes>
       <segment>
         <source>Loading Quader.</source>
@@ -235,7 +235,7 @@
     </unit>
     <unit id="shell.assistant.loading">
       <notes>
-        <note category="location">src/app/app.html:342,344</note>
+        <note category="location">src/app/app.html:343,345</note>
       </notes>
       <segment>
         <source>Loading the assistant.</source>
@@ -570,7 +570,7 @@
     </unit>
     <unit id="shell.scheme.to-light">
       <notes>
-        <note category="location">src/app/app.ts:229</note>
+        <note category="location">src/app/app.ts:231</note>
       </notes>
       <segment>
         <source>Switch to light mode temporarily (not saved)</source>
@@ -578,7 +578,7 @@
     </unit>
     <unit id="shell.scheme.to-dark">
       <notes>
-        <note category="location">src/app/app.ts:230</note>
+        <note category="location">src/app/app.ts:232</note>
       </notes>
       <segment>
         <source>Switch to dark mode temporarily (not saved)</source>
@@ -91219,7 +91219,7 @@
     <unit id="address.label">
       <notes>
         <note category="location">src/app/shared/address-field.ts:113</note>
-        <note category="location">src/app/shared/ui/page-header.ts:168</note>
+        <note category="location">src/app/shared/ui/page-header.ts:213</note>
       </notes>
       <segment>
         <source>Client address</source>
@@ -91228,7 +91228,7 @@
     <unit id="address.copy">
       <notes>
         <note category="location">src/app/shared/address-field.ts:115</note>
-        <note category="location">src/app/shared/ui/page-header.ts:169</note>
+        <note category="location">src/app/shared/ui/page-header.ts:214</note>
       </notes>
       <segment>
         <source>Copy client address</source>
@@ -99249,6 +99249,30 @@
         <source>None</source>
       </segment>
     </unit>
+    <unit id="page-header.name.whole">
+      <notes>
+        <note category="location">src/app/shared/ui/page-header.ts:239</note>
+      </notes>
+      <segment>
+        <source>Show the whole name</source>
+      </segment>
+    </unit>
+    <unit id="page-header.name.less">
+      <notes>
+        <note category="location">src/app/shared/ui/page-header.ts:240</note>
+      </notes>
+      <segment>
+        <source>Show less</source>
+      </segment>
+    </unit>
+    <unit id="page-header.name.copy">
+      <notes>
+        <note category="location">src/app/shared/ui/page-header.ts:241</note>
+      </notes>
+      <segment>
+        <source>Copy name</source>
+      </segment>
+    </unit>
     <unit id="principal-field.none-member">
       <notes>
         <note category="location">src/app/shared/ui/principal-field.ts:652</note>
@@ -99363,7 +99387,7 @@
     </unit>
     <unit id="row-description.more">
       <notes>
-        <note category="location">src/app/shared/ui/row-description.ts:97</note>
+        <note category="location">src/app/shared/ui/row-description.ts:98</note>
       </notes>
       <segment>
         <source>Show more</source>
@@ -99371,7 +99395,7 @@
     </unit>
     <unit id="row-description.less">
       <notes>
-        <note category="location">src/app/shared/ui/row-description.ts:98</note>
+        <note category="location">src/app/shared/ui/row-description.ts:99</note>
         <note category="location">src/app/views/packages/image-tags.ts:188</note>
       </notes>
       <segment>
@@ -99380,7 +99404,7 @@
     </unit>
     <unit id="row-description.less-name">
       <notes>
-        <note category="location">src/app/shared/ui/row-description.ts:101</note>
+        <note category="location">src/app/shared/ui/row-description.ts:102</note>
       </notes>
       <segment>
         <source>Show less of the description of <ph id="0" equiv="name" disp="this.of()"/></source>
@@ -99388,7 +99412,7 @@
     </unit>
     <unit id="row-description.more-name">
       <notes>
-        <note category="location">src/app/shared/ui/row-description.ts:102</note>
+        <note category="location">src/app/shared/ui/row-description.ts:103</note>
       </notes>
       <segment>
         <source>Show more of the description of <ph id="0" equiv="name" disp="this.of()"/></source>
@@ -114750,7 +114774,7 @@
     </unit>
     <unit id="bastion.stale">
       <notes>
-        <note category="location">src/bastion/app.ts:103,104</note>
+        <note category="location">src/bastion/app.ts:105,106</note>
       </notes>
       <segment>
         <source>This information is from <ph id="0" equiv="INTERPOLATION" disp="{{ confirmedAt() | time }}"/>. Newer information is not available right now.</source>
@@ -114758,7 +114782,7 @@
     </unit>
     <unit id="bastion.not-ready.heading">
       <notes>
-        <note category="location">src/bastion/app.ts:126,127</note>
+        <note category="location">src/bastion/app.ts:124,125</note>
       </notes>
       <segment>
         <source>Not available right now</source>
@@ -114766,7 +114790,7 @@
     </unit>
     <unit id="bastion.not-ready.text">
       <notes>
-        <note category="location">src/bastion/app.ts:127,128</note>
+        <note category="location">src/bastion/app.ts:125,126</note>
       </notes>
       <segment>
         <source>This page is not available right now. Try again in a few minutes.</source>
@@ -114774,7 +114798,7 @@
     </unit>
     <unit id="bastion.not-ready.again">
       <notes>
-        <note category="location">src/bastion/app.ts:128,130</note>
+        <note category="location">src/bastion/app.ts:126,128</note>
       </notes>
       <segment>
         <source>The page tries again by itself.</source>
@@ -114782,7 +114806,7 @@
     </unit>
     <unit id="bastion.loading">
       <notes>
-        <note category="location">src/bastion/app.ts:133,134</note>
+        <note category="location">src/bastion/app.ts:131,132</note>
       </notes>
       <segment>
         <source>Loading.</source>
@@ -114790,7 +114814,7 @@
     </unit>
     <unit id="bastion.language">
       <notes>
-        <note category="location">src/bastion/app.ts:244</note>
+        <note category="location">src/bastion/app.ts:242</note>
       </notes>
       <segment>
         <source>Language: <ph id="0" equiv="language" disp="this.languages.current.name"/></source>
@@ -114798,7 +114822,7 @@
     </unit>
     <unit id="bastion.scheme.to-light">
       <notes>
-        <note category="location">src/bastion/app.ts:248</note>
+        <note category="location">src/bastion/app.ts:246</note>
       </notes>
       <segment>
         <source>Switch to light mode</source>
@@ -114806,7 +114830,7 @@
     </unit>
     <unit id="bastion.scheme.to-dark">
       <notes>
-        <note category="location">src/bastion/app.ts:249</note>
+        <note category="location">src/bastion/app.ts:247</note>
       </notes>
       <segment>
         <source>Switch to dark mode</source>
@@ -114814,7 +114838,7 @@
     </unit>
     <unit id="bastion.as-of">
       <notes>
-        <note category="location">src/bastion/app.ts:255</note>
+        <note category="location">src/bastion/app.ts:253</note>
       </notes>
       <segment>
         <source>As of</source>

@@ -1,8 +1,12 @@
-import { Component, ViewEncapsulation, computed, input } from '@angular/core';
+import { Component, ElementRef, ViewEncapsulation, computed, input, linkedSignal, viewChild } from '@angular/core';
 import { AddressField } from '../address-field';
 import { NAME_MARKS, VersionText, breakParts } from '../break-parts';
+import { CopyButton } from '../copy-button';
 import { formatCount } from '../format-count';
+import { cutText } from './cut';
 import { Count, CountPill, NamedCount } from './figure';
+
+let nextNameId = 1;
 
 /**
  * The header of a page (Q-UI-307, the style guide's anatomy of a page): the object's name as the `<h1>`, one muted sentence,
@@ -15,10 +19,14 @@ import { Count, CountPill, NamedCount } from './figure';
  * row's end and decides itself where it shows. The object's own picture (projected with `picture`, a package's icon, R-NUGET-038) stands
  * before the heading. A name breaks after its marks (`/`, `:`, `.`, `-`, `_`) before it breaks inside a word, and a version after it
  * (`version`) stays whole while it fits (Q-UI-2456).
+ *
+ * A name shows at most three lines, four on a phone (Q-UI-142340). A longer one is cut there with an ellipsis, and under it stand **Show the
+ * whole name**, which opens it in place, and the copy action of the name; its version then stands on a line of its own. Assistive
+ * technology reads the whole name in both states.
  */
 @Component({
   selector: 'quader-page-header',
-  imports: [AddressField, CountPill, VersionText],
+  imports: [AddressField, CopyButton, CountPill, VersionText],
   encapsulation: ViewEncapsulation.None,
   template: `
     <header class="page-header-row">
@@ -26,7 +34,9 @@ import { Count, CountPill, NamedCount } from './figure';
         <div class="page-header-title" [class.with-counts]="counts().length > 0">
           <ng-content select="[picture]" />
           <h1 tabindex="-1" [attr.translate]="name() ? 'no' : null"
-            >@if (name()) {@for (p of named().parts; track $index) {{{ p }}<wbr />}@if (named().version; as v) {&ngsp;<quader-version-text
+            >@if (name()) {<span #nameText class="page-header-name" [id]="nameId" [class.cut]="cut()" [class.clamped]="cut() && !open()"
+                >@for (p of named().parts; track $index) {{{ p }}<wbr />}</span
+              >@if (named().version; as v) {&ngsp;<quader-version-text
                 [value]="v"
               />}} @else {{{ heading() }}}@if (count(); as c) {&ngsp;<quader-count [count]="c" />}</h1
           >
@@ -38,6 +48,14 @@ import { Count, CountPill, NamedCount } from './figure';
             </p>
           }
         </div>
+        @if (cut()) {
+          <div class="page-header-whole" data-testid="whole-name">
+            <button class="btn btn-default btn-sm" type="button" [attr.aria-expanded]="open()" [attr.aria-controls]="nameId" (click)="open.set(!open())">
+              {{ open() ? lessWord : wholeWord }}
+            </button>
+            <quader-copy-button [value]="named().name" [label]="copyNameLabel" [quiet]="true" />
+          </div>
+        }
         @if (description()) {
           <p class="page-header-description" [attr.translate]="descriptionAsWritten() ? 'no' : null">{{ description() }}</p>
         }
@@ -77,6 +95,33 @@ import { Count, CountPill, NamedCount } from './figure';
       margin: 0;
       min-inline-size: 0;
       overflow-wrap: anywhere;
+    }
+
+    /* A name that fits runs on into its version and its count; one that is cut is a block of its own, clamped until it is opened. */
+    quader-page-header .page-header-name.cut {
+      display: block;
+    }
+
+    quader-page-header .page-header-name.clamped {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+    }
+
+    @media (max-width: 599.98px) {
+      quader-page-header .page-header-name.clamped {
+        -webkit-line-clamp: 4;
+        line-clamp: 4;
+      }
+    }
+
+    quader-page-header .page-header-whole {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--quader-space-1);
     }
 
     /* The heading, and before it the object's own picture where it has one (projected with \`picture\`: a package's icon, R-NUGET-038),
@@ -181,6 +226,17 @@ export class PageHeader {
     const h = this.heading();
     const v = this.version() ?? '';
     const tail = v !== '' && h.endsWith(' ' + v);
-    return { parts: breakParts(tail ? h.slice(0, -v.length - 1) : h, NAME_MARKS), version: tail ? v : '' };
+    const name = tail ? h.slice(0, -v.length - 1) : h;
+    return { name, parts: breakParts(name, NAME_MARKS), version: tail ? v : '' };
   });
+
+  protected readonly nameId = `quader-page-name-${nextNameId++}`;
+  private readonly nameText = viewChild<ElementRef<HTMLElement>>('nameText');
+  /** The name has more lines than the heading shows: measured, its lines decided by the heading's width. */
+  protected readonly cut = cutText({ element: this.nameText, text: this.named, box: (el) => el.parentElement ?? el });
+  /** The whole name is shown; another name starts cut again. */
+  protected readonly open = linkedSignal({ source: this.heading, computation: () => false });
+  protected readonly wholeWord = $localize`:@@page-header.name.whole:Show the whole name`;
+  protected readonly lessWord = $localize`:@@page-header.name.less:Show less`;
+  protected readonly copyNameLabel = $localize`:@@page-header.name.copy:Copy name`;
 }

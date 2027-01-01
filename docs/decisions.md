@@ -25424,10 +25424,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1336 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1337 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1336 questions</summary>
+<summary>Q-UI: 1337 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26766,6 +26766,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-141890](spec/api-and-ui.md#q-ui-141890--the-sign-is-written-where-the-application-writes-a-text) | The sign is written where the application writes a text | Decided by the development agent on 2027-01-01 (package SRF-SHOWNTEXTMARKS-1) | (a). | — |
 | [Q-UI-141891](spec/api-and-ui.md#q-ui-141891--a-zero-width-character-has-no-sign) | A zero-width character has no sign | Decided by the development agent on 2027-01-01 (package SRF-SHOWNTEXTMARKS-1) | (a), as [H-133](security/repository-model.md#h-133--paths-are-compared-byte-for-byte-without-unicode-normalisation) admits them. | — |
 | [Q-UI-142330](spec/api-and-ui.md#q-ui-142330--a-stored-backup-reads-signed-only-when-a-trusted-key-signed-it) | A stored backup reads "Signed" only when a trusted key signed it | Decided by the development agent on 2027-01-01 | (a) A column with a word for each state, the refused ones in a warning under the table, a key's ID behind a button | — |
+| [Q-UI-142340](spec/api-and-ui.md#q-ui-142340--a-very-long-name-is-cut-where-it-is-shown-and-whole-on-demand) | A very long name is cut where it is shown and whole on demand | Decided by the development agent on 2027-01-01 | (a) A bound where it is shown, the whole on demand | — |
 | [Q-UI-143050](spec/api-and-ui.md#q-ui-143050--a-snippet-that-is-a-part-of-a-file-is-copied-not-downloaded) | A snippet that is a part of a file is copied, not downloaded | Decided by the development agent on 2027-01-01 (package SRF-SNIPPETPART-1) | (a) The format says per template whether the text is the whole file or a part; a part has **Copy snippet** alone | — |
 
 </details>

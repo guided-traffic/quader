@@ -570,12 +570,33 @@ quader-root {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
+      min-inline-size: 0;
       margin: 0;
       padding: 0;
       list-style: none;
       color: var(--quader-text-muted);
       font-size: var(--quader-text-muted-size);
       line-height: 1rem;
+    }
+
+    // A step stands on one line, at most the row's width; its label ends in an ellipsis where it is longer, and a step before the page's
+    // own is at most 32 characters wide, so a long name leaves the way to it in sight (Q-UI-142340).
+    li {
+      display: flex;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+
+    .breadcrumb-label {
+      display: block;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    li:not(:last-child) .breadcrumb-label {
+      max-inline-size: 32ch;
     }
 
     // The separator ends the step before it, so a wrapped line starts with a step, never with a slash (R-UI-171: "/ Set up client"

@@ -1524,6 +1524,27 @@ test.describe('a control or an icon beside its text (R-UI-170, R-UI-175)', () =>
     ).toHaveLength(1);
   });
 
+  test('R-UI-175 a button wrapped under a name cut to its first lines is not paired with the lines nobody sees; beside them it is', async ({
+    page,
+  }) => {
+    const row = (wrap: string): [string, string] => [
+      `<div class="r"><div class="name">${'ledger'.repeat(60)}</div><button type="button" class="btn">Set up client</button></div>`,
+      `.r { display: flex; flex-wrap: ${wrap}; align-items: center; inline-size: 300px; gap: 8px; line-height: 20px; }
+       .name { display: -webkit-box; flex: 1 1 ${wrap === 'wrap' ? '300px' : '0'}; min-inline-size: 0; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }`,
+    ];
+    const under = await check(page, ...row('wrap'));
+    expect(
+      under.filter((f) => /^(off-line|icon-apart)$/.test(f.check)),
+      describe(under),
+    ).toEqual([]);
+    // Centred on the three lines beside it, the button stands on neither their first nor their last.
+    const beside = await check(page, ...row('nowrap'));
+    expect(
+      beside.filter((f) => /^(off-line|icon-apart)$/.test(f.check)),
+      describe(beside),
+    ).toHaveLength(1);
+  });
+
   test('R-UI-170 an icon on its own line above its key is icon-apart (W-3)', async ({ page }) => {
     const found = await check(
       page,

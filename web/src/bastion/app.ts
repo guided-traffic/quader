@@ -11,6 +11,7 @@ import { ErrorNotice } from '../app/shared/error-notice';
 import { LegalBar } from '../app/shared/legal-bar';
 import { Notices } from '../app/shared/notices';
 import { followsWords, formatTime } from '../app/shared/time-format';
+import { BreadcrumbStep } from '../app/shared/ui/breadcrumb-step';
 import { Loading } from '../app/shared/ui/loading';
 import { BastionLanguages } from './data/languages';
 import { BastionScheme } from './data/scheme';
@@ -27,6 +28,7 @@ import { BastionTrail } from './data/trail';
 @Component({
   selector: 'quader-root',
   imports: [
+    BreadcrumbStep,
     CdkMenu,
     CdkMenuItemRadio,
     CdkMenuTrigger,
@@ -109,11 +111,7 @@ import { BastionTrail } from './data/trail';
             <ol>
               @for (step of trail.steps(); track $index) {
                 <li>
-                  @if (step.commands; as to) {
-                    <a [routerLink]="to" [attr.translate]="step.literal ? 'no' : null">{{ step.label }}</a>
-                  } @else {
-                    <span aria-current="page" [attr.translate]="step.literal ? 'no' : null">{{ step.label }}</span>
-                  }
+                  <quader-breadcrumb-step [label]="step.label" [commands]="step.commands" [literal]="step.literal" [current]="!step.commands" />
                 </li>
               }
             </ol>

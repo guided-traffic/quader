@@ -55,6 +55,7 @@ import { AvatarStore } from './core/avatar-store';
 import { ProjectSwitcher } from './features/projects/project-switcher';
 import type { SearchField } from './features/search/search-field';
 import { UpstreamDownloadsButton } from './shared/upstream-downloads/upstream-downloads-button';
+import { BreadcrumbStep } from './shared/ui/breadcrumb-step';
 import { Loading } from './shared/ui/loading';
 import { LegalFooter } from './shared/legal-footer';
 import { SignedOut } from './shared/signed-out';
@@ -100,6 +101,7 @@ function isBare(route: ActivatedRouteSnapshot | null): boolean {
     QuaderAvatar,
     ProjectSwitcher,
     NgComponentOutlet,
+    BreadcrumbStep,
     UpstreamDownloadsButton,
     Banner,
     ErrorNotice,

@@ -132,7 +132,7 @@ import {
   assistantFillsUser,
 } from './assistant-fills';
 import { assistantSavesIssuer, assistantSavesServiceAccount } from './assistant-saves';
-import { badgeHead, clientHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
+import { badgeHead, clientHead, formsHead, headLoading, longReadmeHead, longestName, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { abandonedSuggestion, deprecatedCollection, deprecatedHit, deprecatedNpm, deprecationActs, deprecationRefused } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import { commitTagCopy, fileMove, folderCopy, goUnverifiedCopy, imageCopy, notDescribedCopy, pypiStaleCopy, versionCopy } from './copies';
@@ -7737,6 +7737,9 @@ export const screens: readonly Screen[] = [
   { id: 'package-npm-many', path: table(P, manyVersionsPackage), kinds: all, de: ['admin'], walk: versionsTable, tables: versionList },
   { id: 'package-npm-graded', path: pkg(P, gradedPackage), kinds: all },
   { id: 'package-npm-long-name', path: pkg(P, longNamePackage), kinds: ['plain'], walk: versionHead, de: true },
+  // A name of 1,024 characters in the title and in the breadcrumb (R-UI-171, Q-UI-142340): the page's own step, and a step before it.
+  { id: 'package-npm-longest-name', path: pkg(P, npmPackage), kinds: ['plain'], walk: longestName, only: narrowAndWide, de: true },
+  { id: 'package-version-longest-name', path: ver(P, npmPackage, '1.1.0'), kinds: ['plain'], walk: longestName, only: narrowAndWide },
   // The newest version with a long README (tables, code, an image); a package of thirty versions, the switch bounded at ten; one of
   // pre-releases only; a version held by three repositories, picked in the panel (answered in the browser, version-heads.ts).
   { id: 'package-npm-long-readme', path: pkg(P, npmPackage), kinds: ['plain'], walk: longReadmeHead, de: true },

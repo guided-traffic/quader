@@ -1,4 +1,5 @@
-import { Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, input, signal, viewChild } from '@angular/core';
+import { cutText } from './cut';
 
 let nextDescriptionId = 1;
 
@@ -8,10 +9,9 @@ let nextDescriptionId = 1;
  * cut a small **Show more** under it that opens the whole text downward, in the same cell (Q-UI-1658, Q-UI-1659). Opened it grows the row's
  * height and never its width: the measure is the same open and closed, so the column's widths do not follow it (Q-UI-1658).
  *
- * Whether it is cut is measured, never guessed by the text's length: the text is laid out clamped and compared with its whole height,
- * again when its width or its text changes. A description that fits shows no toggle. The toggle is a button of its own: it does not
- * open the row's other expander (a package's versions) and is not opened by it, and its accessible name says whose description it
- * opens.
+ * Whether it is cut is measured, never guessed by the text's length (`cutText`). A description that fits shows no toggle. The toggle is
+ * a button of its own: it does not open the row's other expander (a package's versions) and is not opened by it, and its accessible name
+ * says whose description it opens.
  *
  * The look of the text is the place's (a list's `.secondary` under a name, a column's text): the caller puts its class on the element.
  * A list may make it one line without **Show more** (`--quader-description-lines: 1`, `--quader-description-more: none`: the repositories'
@@ -91,8 +91,9 @@ export class RowDescription {
   protected readonly textId = `quader-row-description-${nextDescriptionId++}`;
   /** The whole text is shown. */
   protected readonly open = signal(false);
+  private readonly textRef = viewChild.required<ElementRef<HTMLElement>>('body');
   /** The clamped text holds less than the whole: measured. */
-  protected readonly cut = signal(false);
+  protected readonly cut = cutText({ element: this.textRef, text: this.text });
 
   protected readonly moreWord = $localize`:@@row-description.more:Show more`;
   protected readonly lessWord = $localize`:@@row-description.less:Show less`;
@@ -101,55 +102,6 @@ export class RowDescription {
       ? $localize`:@@row-description.less-name:Show less of the description of ${this.of()}:name:`
       : $localize`:@@row-description.more-name:Show more of the description of ${this.of()}:name:`,
   );
-
-  private readonly textRef = viewChild.required<ElementRef<HTMLElement>>('body');
-
-  constructor() {
-    let resized: ResizeObserver | undefined;
-    let frame = 0;
-    let lastWidth = -1;
-    afterRenderEffect(() => {
-      this.text();
-      const el = this.textRef().nativeElement;
-      untracked(() => this.measure(el));
-      if (!resized && typeof ResizeObserver !== 'undefined') {
-        // Only a change of the width can cut the text or leave it whole; the height changes with opening, which measures nothing new.
-        // The measurement waits for the next frame, so the toggle it adds starts no second round of the page's observers.
-        resized = new ResizeObserver((entries) => {
-          const width = entries[entries.length - 1]?.contentRect.width ?? -1;
-          if (width === lastWidth) return;
-          lastWidth = width;
-          cancelAnimationFrame(frame);
-          frame = requestAnimationFrame(() => this.measure(el));
-        });
-        resized.observe(el);
-      }
-    });
-    // A web font that arrives late changes where the lines break, and where the text's width is its column's, not its 64 characters', it
-    // does so without a change of the width the observer would see: every font that finishes loading measures again, also one whose load
-    // starts after this description was drawn (the `ready` of that moment had resolved already, and the cut stayed the fallback font's).
-    const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
-    const fontsLoaded = () => this.measure(this.textRef().nativeElement);
-    void fonts?.ready.then(fontsLoaded);
-    fonts?.addEventListener?.('loadingdone', fontsLoaded);
-    inject(DestroyRef).onDestroy(() => {
-      resized?.disconnect();
-      fonts?.removeEventListener?.('loadingdone', fontsLoaded);
-      if (frame) cancelAnimationFrame(frame);
-    });
-  }
-
-  /**
-   * Whether the text is cut at two lines: laid out clamped (an opened one for this measurement only, in the same task, so nothing is
-   * painted between) and its whole height compared with the clamped one's.
-   */
-  private measure(el: HTMLElement): void {
-    const opened = !el.classList.contains('clamped');
-    if (opened) el.classList.add('clamped');
-    const cut = el.scrollHeight > el.clientHeight + 1;
-    if (opened) el.classList.remove('clamped');
-    if (cut !== this.cut()) this.cut.set(cut);
-  }
 
   protected flip(event: Event): void {
     // The toggle is the description's alone: a row that opens on a click (a package's versions) is not opened by it.

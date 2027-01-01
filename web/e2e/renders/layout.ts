@@ -263,10 +263,15 @@ export function layoutFindings(): LayoutFinding[] {
       if (!p || p.closest(UNIT) || !shown(p)) return;
       for (let e: Element | null = p; e && e !== node; e = e.parentElement)
         if (positioned(e)) return;
+      // A text cut to its first lines (`-webkit-line-clamp`) still has boxes for the lines nobody sees, under the box that cuts it.
+      let end = Infinity;
+      for (let e: Element | null = p; e; e = e === node ? null : e.parentElement)
+        if (getComputedStyle(e).webkitLineClamp !== 'none')
+          end = Math.min(end, e.getBoundingClientRect().bottom);
       range.selectNodeContents(t);
       const face = getComputedStyle(p).fontFamily;
       for (const r of Array.from(range.getClientRects()))
-        if (r.width > 0.5 && r.height > 0) {
+        if (r.width > 0.5 && r.height > 0 && middle(r) < end) {
           rects.push(r);
           faceOf.set(r, face);
         }

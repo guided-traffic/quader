@@ -1,6 +1,7 @@
 import { Page, Route, expect } from '@playwright/test';
 import { Schema, amend, answer, read } from './answer';
 import { holdCalls } from './routes';
+import { reloadWith } from './reload';
 import { settleAct } from './settle';
 
 /*
@@ -316,4 +317,22 @@ export async function* badgeHead(page: Page): AsyncGenerator<string> {
   await panel.getByRole('tab', { name: 'HTML' }).click();
   yield 'badge-html';
   await page.keyboard.press('Escape');
+}
+
+/** A name of 1,024 characters, the longest a format takes, without a mark to break after. */
+const LONGEST_NAME = 'ledger'.repeat(171).slice(0, 1024);
+
+/**
+ * The package answers a name of 1,024 characters (Q-UI-142340): the title cut with its button and the breadcrumb's step cut; then the whole
+ * name opened in place. The button is found by its place, so the walk runs in German too.
+ */
+export async function* longestName(page: Page): AsyncGenerator<string> {
+  await reloadWith<'PackageSummary'>(page, (url) => url.pathname === '/api/v1/packages/lookup', (body) => ({ ...body, name: LONGEST_NAME }));
+  const toggle = page.getByTestId('whole-name').locator('button[aria-expanded]');
+  await expect(toggle).toBeVisible();
+  yield 'cut';
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await settleAct(page);
+  yield 'whole';
 }
