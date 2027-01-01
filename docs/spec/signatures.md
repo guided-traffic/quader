@@ -1499,7 +1499,7 @@ signatures along.
 
   | Format | When | Requests |
   |---|---|---|
-  | OCI | a top-level manifest (one a tag names, or one a client pulled by digest that no stored index lists) was stored by a fill or a pass | `GET referrers/<digest>`; `HEAD` of `sha256-<hex>.sig` and `sha256-<hex>.att`; `HEAD` of `sha256-<hex>` only when the referrers API answered 404; then `GET` of each signature or attestation manifest found (at most `signatures.remote.max_manifests_per_subject`, default 4, signature types first) and of its layers up to `max_object_size`; never an SBOM's layers; for a Helm chart's manifest, read from the store, the `GET` of its provenance layer of at most 64 KiB ([formats/oci.md](formats/oci.md) R-OCI-060) |
+  | OCI | a top-level manifest (one a tag names, or one a client pulled by digest that no stored index lists) was stored by a fill or a pass; an image, a chart and an index also when they name a `subject`, never what has an attachment's media types (R-SIG-063) or is another artifact that names one | `GET referrers/<digest>`; `HEAD` of `sha256-<hex>.sig` and `sha256-<hex>.att`; `HEAD` of `sha256-<hex>` only when the referrers API answered 404; then `GET` of each signature or attestation manifest found (at most `signatures.remote.max_manifests_per_subject`, default 4, signature types first) and of its layers up to `max_object_size`; never an SBOM's layers; for a Helm chart's manifest, read from the store, the `GET` of its provenance layer of at most 64 KiB ([formats/oci.md](formats/oci.md) R-OCI-060) |
   | npm | a version's tarball was stored and the version names `dist.attestations` | one `GET` of the upstream's attestations for the version; the keys document once per metadata period |
   | PyPI | a wheel or sdist was stored and the project's stored page names a provenance for it ([formats/pypi.md](formats/pypi.md) R-PYPI-029) | one `GET` of the provenance at the address the page's entry names; none for an entry without |
   | NuGet, Debian, Ansible, Terraform | — | none: the signature comes with what is fetched anyway (the package, the release, the version document, a Terraform version's `SHA256SUMS.sig`, which the fill reads to verify the zip, R-TF-016) |
@@ -1508,6 +1508,10 @@ signatures along.
 - **Refresh:** a top-level manifest's signatures are asked for again when a client's revalidation of its tag finds the tag unchanged and the
   last fetch is older than `signatures.remote.refresh_after` (default 24 h), so a signature added upstream after the image was cached
   arrives within a day of use.
+- **What the fetch stores queues no fetch.** The signatures of a manifest that the fetch of another one's signatures stored, a mirror pass's
+  too, are not asked for, so an upstream cannot lengthen a chain of fetches by itself. A client's request for such a manifest by its digest
+  queues their fetch, as does its request for any top-level manifest of the remote for which none was queued yet, before the gate judges
+  the manifest, which then waits for it (R-SIG-067).
 - **A document stored before its file** ([Q-SIG-460](#q-sig-460--a-signature-document-stored-before-its-file-is-detected-again-by-the-run-its-fill-queues)):
   a document that names its file by path (PyPI's provenance, npm's attestations) and that a client read before the file is detected
   against no file and attaches nothing. The run the file's fill queues detects again every document it reads and did not store (current,
@@ -4153,7 +4157,8 @@ line and waits a bounded time.
   ```
 
   The format's data port writes a row for what R-SIG-026's table fetches (an OCI top-level manifest that a fill stored, also the fill of a
-  mirror pass, whose own fetch of the kept tag stores what it finds but does not write the row; an npm tarball whose version names
+  mirror pass, whose own fetch of the kept tag stores what it finds but does not write the row; what the fetch of signatures stored gets its
+  row when a client asks for it by its digest; an npm tarball whose version names
   `dist.attestations`) in the transaction that stored it, and the job `signature-fetch` keeps it. The gate reads the rows of the
   remote and the subject's digest (one subject can have rows under several image names): **fetched** when a row has `fetched_at`, also while
   a refresh has queued it again; **due or running** when no row has `fetched_at` and one has `queued_at`; **failed** when no row has either

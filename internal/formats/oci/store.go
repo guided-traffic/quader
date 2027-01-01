@@ -37,8 +37,8 @@ type Store interface {
 
 	// Manifest reads the row of a manifest; found is false for one that is not recorded.
 	Manifest(ctx context.Context, repoID int64, name string, digest [32]byte) (m rows.Manifest, found bool, err error)
-	// ServeFacts reads the first layer the row of an image manifest records whose media type is one of mediaTypes and whether the
-	// manifest waits for its layers; zero for one that is not recorded. The format asks it for the foreign media types before it serves,
+	// ServeFacts reads the first layer the row of an image manifest records whose media type is one of mediaTypes, whether the
+	// manifest waits for its layers and whether its signatures were never asked for; zero for one that is not recorded. The format asks it for the foreign media types before it serves,
 	// copies or restores a stored manifest (R-OCI-056, Q-OCI-346). With a transaction it reads in it.
 	ServeFacts(ctx context.Context, tx formats.Tx, repoID int64, name string, digest [32]byte, mediaTypes []string) (rows.ServeFacts, error)
 	// WaitingLayers reads the digests of the layers a manifest waits for (rows.Manifest.LayersUnread), in its order; none for a manifest

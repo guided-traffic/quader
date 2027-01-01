@@ -30,13 +30,21 @@ type Layer struct {
 // them, as a registry without the referrers API keeps the tag schema's fallback. It returns the digests of the manifest and of each layer;
 // a subject the stub does not hold is a mistake of the test and panics.
 func (s *Server) PutReferrer(name, subject, artifactType string, layers ...Layer) (manifest string, layerDigests []string) {
+	return s.putReferrer(name, subject, artifactType, MediaOCIEmpty, []byte("{}"), layers)
+}
+
+// PutImageReferrer is PutReferrer for a referrer that is an image: under an image's config, with the artifact type of a tool.
+func (s *Server) PutImageReferrer(name, subject, artifactType string, config []byte, layers ...Layer) (manifest string, layerDigests []string) {
+	return s.putReferrer(name, subject, artifactType, "application/vnd.oci.image.config.v1+json", config, layers)
+}
+
+func (s *Server) putReferrer(name, subject, artifactType, configType string, config []byte, layers []Layer) (manifest string, layerDigests []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r, sub := s.c.repos[name], s.c.manifests[subject]
 	if r == nil || sub == nil || !r.members[subject] {
 		panic("ocistub: PutReferrer of " + subject + ", which " + name + " does not hold")
 	}
-	empty := []byte("{}")
 	descs := make([]Descriptor, 0, len(layers))
 	for _, l := range layers {
 		d := s.c.addBlob(r, l.Data)
@@ -45,7 +53,7 @@ func (s *Server) PutReferrer(name, subject, artifactType string, layers ...Layer
 	}
 	o := s.c.addManifest(r, MediaOCIManifest, imageManifest{
 		SchemaVersion: 2, MediaType: MediaOCIManifest, ArtifactType: artifactType,
-		Config: Descriptor{MediaType: MediaOCIEmpty, Digest: s.c.addBlob(r, empty), Size: int64(len(empty))},
+		Config: Descriptor{MediaType: configType, Digest: s.c.addBlob(r, config), Size: int64(len(config))},
 		Layers: descs, Subject: ptr(sub.descriptor()),
 	})
 	r.referrers[subject] = append(r.referrers[subject], o.digest)

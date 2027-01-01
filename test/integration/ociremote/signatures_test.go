@@ -31,7 +31,7 @@ import (
 // .sig and .att tags by HEAD, and stores the referrers and the .sig manifest, whose signatures the commit hook records at the
 // repository. Without the referrers API the referrers tag is asked by HEAD; a tag the upstream does not have costs no GET. A remote
 // whose detail setting signatures.fetch is false asks nothing, and neither does one that passes artifacts through, which stores no
-// signature (R-REPO-044, Q-REPO-616). Integration, about 4 s, the stub of R-OCI-035, kilobytes.
+// signature (R-REPO-044, Q-REPO-616). What the fetch stores queues no fetch of its own. Integration, about 4 s, the stub of R-OCI-035, kilobytes.
 func TestR_SIG_026_ARemotesSignaturesAreFetchedInTheBackground(t *testing.T) {
 	e := newEnv(t, options{})
 	off := map[string]any{"pattern": ocistub.LoopbackRealmHost, "sendCredentials": false}
@@ -170,7 +170,17 @@ func TestR_SIG_026_ARemotesSignaturesAreFetchedInTheBackground(t *testing.T) {
 	pull("oci-nofetch")
 	pull("oci-pass")
 	// A fetch is queued with the pull that asks for it. The fetch of another image, pulled after these two at a remote whose fetch is on,
-	// is done, and no run is left: whatever the two queued has run.
+	// is done, and no run is left: whatever the two queued has run. The fetch stored a referrer that is an image itself and queued none for
+	// it; the client that asks for that image by its digest does.
+	other, ok := e.stub.Digest("acme/a", "1.0")
+	if !ok {
+		t.Fatal("the stub has no acme/a:1.0")
+	}
+	if err := e.stub.SetMode(ocistub.Mode{Referrers: true}); err != nil {
+		t.Fatal(err)
+	}
+	attached, _ := e.stub.PutImageReferrer("acme/a", other, "application/vnd.example.tool", []byte(`{"architecture":"amd64","os":"linux"}`),
+		ocistub.Layer{MediaType: "application/vnd.oci.image.layer.v1.tar", Data: []byte("a layer")})
 	if a := e.doAs(web, e.admin, "pull", http.MethodGet, rBasic, "acme/a/manifests/1.0"); a.Status != http.StatusOK {
 		t.Fatalf("the pull after them: %d %s", a.Status, a.Body)
 	}
@@ -179,6 +189,16 @@ func TestR_SIG_026_ARemotesSignaturesAreFetchedInTheBackground(t *testing.T) {
 			WHERE r.key = $1 AND f.target LIKE 'acme/a@%' AND f.fetched_at IS NOT NULL`, rBasic) == 1 &&
 			e.st.Number(`SELECT count(*) FROM job WHERE kind = 'signature-fetch' AND state IN ('queued', 'running')`) == 0
 	})
+	if n := e.st.Number(`SELECT count(*) FROM oci_manifests m JOIN repositories r ON r.id = m.repo_id
+		WHERE r.key = $1 AND m.image AND m.digest = decode($2, 'hex')`, rBasic, strings.TrimPrefix(attached, "sha256:")); n != 1 {
+		t.Errorf("%d rows of the image attached to acme/a:1.0, want the fetch to have stored it", n)
+	}
+	if a := e.doAs(web, e.admin, "pull", http.MethodGet, rBasic, "acme/a/manifests/"+attached); a.Status != http.StatusOK {
+		t.Fatalf("the pull of the attached image: %d %s", a.Status, a.Body)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM signature_fetches WHERE target = $1`, "acme/a@"+attached); n != 1 {
+		t.Errorf("%d fetches for the attached image once a client asked for it, want 1", n)
+	}
 	if n := e.stub.Counts().ReferrersRequests("acme/signed") + e.stub.Counts().ManifestHeads("acme/signed", sigTag); n != 0 {
 		t.Errorf("a remote whose fetch is off or that passes artifacts through asked %d signature requests", n)
 	}

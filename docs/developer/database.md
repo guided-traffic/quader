@@ -2502,7 +2502,7 @@ all is an image at once.
 | `OCIPutManifest` | writes the flag; a later commit that read the layers settles a waiting row |
 | `OCILayersWaiting` | a blob's commit asks which manifests wait for it |
 | `OCIWaitingLayers`, `OCISettleLayers` | a request and the job read the layers' digests and record the answer |
-| `OCIServeFacts` | every read of a stored manifest, with the foreign layers' question |
+| `OCIServeFacts` | every read of a stored manifest, with the foreign layers' question and whether a remote's top-level manifest has no row of `signature_fetches` (R-SIG-026) |
 | `OCICopyManifests`, `OCIUnreadAmong` | a copy carries the flag and queues the job |
 
 Expand phase only.

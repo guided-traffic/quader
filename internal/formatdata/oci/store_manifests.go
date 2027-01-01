@@ -280,7 +280,8 @@ func (s *Store) Manifest(ctx context.Context, repoID int64, name string, digest 
 	return out, found, err
 }
 
-// ServeFacts reads the first layer a manifest's row records of one of the media types, and whether the manifest waits for its layers.
+// ServeFacts reads the first layer a manifest's row records of one of the media types, whether the manifest waits for its layers, and whether
+// its signatures were never asked for.
 func (s *Store) ServeFacts(ctx context.Context, tx meta.Tx, repoID int64, name string, digest [32]byte, mediaTypes []string) (rows.ServeFacts, error) {
 	var out rows.ServeFacts
 	err := s.read(ctx, tx, func(qs *q.Queries) error {
@@ -292,7 +293,7 @@ func (s *Store) ServeFacts(ctx context.Context, tx meta.Tx, repoID int64, name s
 		if err != nil {
 			return err
 		}
-		out.LayersUnread = f.LayersUnread
+		out.LayersUnread, out.SignaturesUnasked = f.LayersUnread, f.SignaturesUnasked
 		if f.Digest != "" {
 			out.Layer = &rows.BlobDescriptor{Digest: f.Digest, MediaType: f.MediaType}
 		}

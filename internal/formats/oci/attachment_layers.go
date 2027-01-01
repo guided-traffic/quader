@@ -107,11 +107,28 @@ func settleLayers(ctx context.Context, name string, digest [32]byte) (tried bool
 // layer, and the read of the layers a manifest waits for while the scanning is on. It asks the data port one statement for a manifest that
 // does not wait.
 func readBeforeServe(ctx context.Context, rq *formats.Request, name string, digest [32]byte) error {
-	waits, err := refuseForeignImage(ctx, rq, name, digest)
-	if err != nil || !waits || !rq.Host.Vulnerabilities().Enabled() {
-		return err
+	_, err := readServed(ctx, rq, name, digest)
+	return err
+}
+
+// readServed is readBeforeServe with what the manifest's row said.
+func readServed(ctx context.Context, rq *formats.Request, name string, digest [32]byte) (rows.ServeFacts, error) {
+	facts, err := refuseForeignImage(ctx, rq, name, digest)
+	if err != nil || !facts.LayersUnread || !rq.Host.Vulnerabilities().Enabled() {
+		return facts, err
 	}
 	_, err = settleLayers(ctx, name, digest)
+	return facts, err
+}
+
+// readDigestBeforeServe is readBeforeServe for a manifest a client asks a remote repository for by its digest. One whose signatures were
+// never asked for, as what the fetch of another manifest's signatures stored, has their fetch queued before the signature gate judges it,
+// which then waits for it (R-SIG-026).
+func readDigestBeforeServe(ctx context.Context, rq *formats.Request, name string, digest [32]byte) error {
+	facts, err := readServed(ctx, rq, name, digest)
+	if err == nil && facts.SignaturesUnasked {
+		askSignatures(ctx, rq, name, digest, false)
+	}
 	return err
 }
 

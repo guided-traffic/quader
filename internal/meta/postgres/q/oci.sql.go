@@ -231,7 +231,14 @@ func (q *Queries) OCIReferencedBy(ctx context.Context, arg OCIReferencedByParams
 }
 
 const oCIServeFacts = `-- name: OCIServeFacts :one
-SELECT m.layers_unread, COALESCE(f.digest, '')::text AS digest, COALESCE(f.media_type, '')::text AS media_type
+SELECT m.layers_unread,
+       (NOT m.attachment AND NOT m.layers_unread
+        AND (m.subject IS NULL OR m.image OR m.config_digest IS NOT NULL
+             OR m.media_type IN ('application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json'))
+        AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = m.repo_id AND r.class = 'remote')
+        AND NOT EXISTS (SELECT 1 FROM signature_fetches s WHERE s.repo_id = m.repo_id AND s.target = m.name || '@sha256:' || encode(m.digest, 'hex'))
+        AND NOT EXISTS (SELECT 1 FROM oci_references x WHERE x.repo_id = m.repo_id AND x.name = m.name AND x.target = m.digest))::boolean AS signatures_unasked,
+       COALESCE(f.digest, '')::text AS digest, COALESCE(f.media_type, '')::text AS media_type
 FROM oci_manifests m
 LEFT JOIN LATERAL (
   SELECT l ->> 'digest' AS digest, l ->> 'mediaType' AS media_type
@@ -249,14 +256,16 @@ type OCIServeFactsParams struct {
 }
 
 type OCIServeFactsRow struct {
-	LayersUnread bool
-	Digest       string
-	MediaType    string
+	LayersUnread      bool
+	SignaturesUnasked bool
+	Digest            string
+	MediaType         string
 }
 
 // The first layer an image manifest's row records whose media type is one of the given (R-OCI-056, Q-OCI-346), an empty digest for none: a
-// manifest stored with a foreign layer is served, copied and restored by no path; and whether the manifest waits for its layers
-// (signatures.md R-SIG-063). No row for a manifest that is not recorded.
+// manifest stored with a foreign layer is served, copied and restored by no path; whether the manifest waits for its layers
+// (signatures.md R-SIG-063); and whether it is a remote's top-level manifest whose signatures are fetched (the format's fetchesSignatures,
+// read from the row) and no fetch was ever queued for (R-SIG-026). No row for a manifest that is not recorded.
 func (q *Queries) OCIServeFacts(ctx context.Context, arg OCIServeFactsParams) (OCIServeFactsRow, error) {
 	row := q.db.QueryRow(ctx, oCIServeFacts,
 		arg.MediaTypes,
@@ -265,7 +274,12 @@ func (q *Queries) OCIServeFacts(ctx context.Context, arg OCIServeFactsParams) (O
 		arg.Digest,
 	)
 	var i OCIServeFactsRow
-	err := row.Scan(&i.LayersUnread, &i.Digest, &i.MediaType)
+	err := row.Scan(
+		&i.LayersUnread,
+		&i.SignaturesUnasked,
+		&i.Digest,
+		&i.MediaType,
+	)
 	return i, err
 }
 

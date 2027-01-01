@@ -196,13 +196,28 @@ func (t *twin) ServeFacts(_ context.Context, _ formats.Tx, repo int64, name stri
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	m := t.manifests[mkey{repo, name, d}]
-	out := rows.ServeFacts{LayersUnread: m.LayersUnread}
+	out := rows.ServeFacts{LayersUnread: m.LayersUnread, SignaturesUnasked: t.unasked(mkey{repo, name, d}, m)}
 	for _, l := range layersOf(m) {
 		if out.Layer == nil && slices.Contains(mediaTypes, l.MediaType) {
 			out.Layer = &rows.BlobDescriptor{Digest: l.Digest, MediaType: l.MediaType}
 		}
 	}
 	return out, nil
+}
+
+// unasked is the port's answer whether the signatures of a top-level manifest of a remote were never asked for; the twin of a local
+// repository is not told apart, and no read of one asks.
+func (t *twin) unasked(k mkey, m rows.Manifest) bool {
+	index := m.MediaType == manifest.MediaTypeImageIndex || m.MediaType == manifest.MediaTypeDockerList
+	if m.Digest != k.digest || m.Attachment || m.LayersUnread || m.Subject != nil && !m.Image && !index && m.ConfigDigest == nil {
+		return false
+	}
+	for of, refs := range t.refs {
+		if of.name == k.name && slices.ContainsFunc(refs, func(r rows.Reference) bool { return r.Target == k.digest }) {
+			return false
+		}
+	}
+	return !slices.Contains(t.fetches, SignatureFetchTarget(k.name, digestText(k.digest)))
 }
 
 // layersOf are the layers a row keeps.

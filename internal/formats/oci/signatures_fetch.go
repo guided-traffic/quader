@@ -195,8 +195,15 @@ func sbomType(t string) bool {
 	return false
 }
 
+type storesSignaturesKey struct{}
+
+// storesSignatures reports whether a manifest is stored by the fetch of another one's signatures. Its own are not fetched then, so that an
+// upstream cannot lengthen a chain of fetches; a client that asks for it by its digest queues them (readDigestBeforeServe).
+func storesSignatures(ctx context.Context) bool { return ctx.Value(storesSignaturesKey{}) != nil }
+
 // fetchRefAndLayers stores one signature or attestation manifest and the layers that hold its signature.
 func fetchRefAndLayers(ctx context.Context, u discover.Upstream, name string, r fetchRef) error {
+	ctx = context.WithValue(ctx, storesSignaturesKey{}, true)
 	var (
 		body  []byte
 		found bool
@@ -237,29 +244,13 @@ func fetchRefAndLayers(ctx context.Context, u discover.Upstream, name string, r 
 	return nil
 }
 
-// attachmentManifest reports whether a manifest is a signature or an attestation by R-SIG-023 (a referrer, an artifact of a signature
-// type, cosign's older layout): it is no image whose own signatures are fetched.
-func attachmentManifest(data []byte) bool {
-	var m sigManifest
-	if err := untrusted.UnmarshalJSON(data, untrusted.Limits{JSONDepth: 32, JSONMembers: 100_000}, &m); err != nil {
+// fetchesSignatures reports whether the signatures of a manifest a remote stored are fetched: of an image, a chart or an index, whether or
+// not it names a subject, and of an artifact that names none; not of an attachment by its media types (R-SIG-063), and not of another artifact
+// that a tool attached to an image. The data port reads the same of a row (OCIServeFacts).
+func fetchesSignatures(m *manifest.Manifest) bool {
+	if attachmentTypesOnly(m) {
 		return false
 	}
-	if m.Subject != nil {
-		return true
-	}
-	art := m.ArtifactType
-	if art == "" && m.Config != nil {
-		art = m.Config.MediaType
-	}
-	switch {
-	case art == artifactNotation, art == artifactCosignSig, strings.HasPrefix(art, sigstoreBundlePrefix), sbomType(art):
-		return true
-	}
-	for _, l := range m.Layers {
-		switch {
-		case l.MediaType == layerSimpleSigning, l.MediaType == layerDSSE, strings.HasPrefix(l.MediaType, sigstoreBundlePrefix):
-			return true
-		}
-	}
-	return false
+	return m.Subject == nil || m.Type == manifest.TypeIndex || IsImage(m, manifest.CacheConfigUnread, manifest.LayersUnread) ||
+		m.Config != nil && manifest.ConfigKind(m.Config.MediaType) != ""
 }

@@ -164,7 +164,7 @@ func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w h
 			return cmp.Or(err, errManifestUnknown())
 		}
 		if sum, ok := manifest.ParseDigest(ref); ok {
-			if err := readBeforeServe(ctx, rq, name, sum); err != nil {
+			if err := readDigestBeforeServe(ctx, rq, name, sum); err != nil {
 				return err
 			}
 			if err := heldDigest(ctx, rq, name, sum); err != nil {
@@ -247,12 +247,17 @@ func refreshSignatures(ctx context.Context, rq *formats.Request, name, tag strin
 	if IsAttachmentTag(tag) || !revalidatedUnchanged(doc.Status) {
 		return
 	}
-	if err := queueSignatureFetch(ctx, nil, rq.Host.FormatData(ID), rq.RepoRef().ID, name, doc.Digest, true); err != nil {
+	askSignatures(ctx, rq, name, doc.Digest, true)
+}
+
+// askSignatures queues the fetch of a manifest's signatures for a client's request, which a queue that fails does not fail.
+func askSignatures(ctx context.Context, rq *formats.Request, name string, digest [32]byte, refresh bool) {
+	if err := queueSignatureFetch(ctx, nil, rq.Host.FormatData(ID), rq.RepoRef().ID, name, digest, refresh); err != nil {
 		log := rq.Log
 		if log == nil {
 			log = observability.LoggerFrom(ctx)
 		}
-		log.Warn("signatures: the refresh of an image's signatures could not be queued", "repo", rq.Repo.Name.String(), "name", name, "err", err)
+		log.Warn("signatures: the fetch of an image's signatures could not be queued", "repo", rq.Repo.Name.String(), "name", name, "err", err)
 	}
 }
 

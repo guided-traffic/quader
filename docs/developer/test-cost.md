@@ -14972,3 +14972,13 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Integration, `ocivirtual`, `files` | an index that names an attestation manifest a member holds, in `TestR_OCI_028_ALayerARemoteMemberCachedIsLinkedIntoTheTargetAndNotUploadedAgain`; the `.sig` manifest waits for its layers in `TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures` | under 0.2 s each | bytes | under 0.5 s |
 
 With 25 formats the same: the rule is OCI's. No end-to-end case is added.
+
+## 995. What the fetch of the signatures of an image that names a subject adds (SRF-SUBJECTIMAGESIG-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/oci` | three manifests more in `TestR_SIG_026_AFillOfATopLevelManifestQueuesTheFetch`, `TestR_SIG_026_WhatTheFetchStoresQueuesNoFetch` | under 0.02 s | bytes, in memory | none measurable |
+| Integration, `oci` | `TestR_SIG_026_ARowTellsWhetherItsSignaturesWereAskedFor`, without a replica | under 1 s | sixteen manifest rows | the `integration` leg 1 s |
+| Integration, `ociremote` | a referrer that is an image and one pull in `TestR_SIG_026_ARemotesSignaturesAreFetchedInTheBackground` | under 0.2 s | a layer of bytes | under 0.5 s |
+
+With 25 formats the same: the rule is OCI's.

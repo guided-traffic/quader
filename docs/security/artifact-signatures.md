@@ -467,7 +467,8 @@ is on, the default. The requests
 are system work, charged to no caller and no ceiling
 ([usage-and-limits.md](../spec/usage-and-limits.md) R-LIM-015), bounded by four signature manifests per image and eight layers per manifest,
 and the job's by `signatures.remote.requests_per_hour` per remote on the worker that runs it (600 by default); a mirror's pass asks for the
-signatures of every kept tag in every pass, bounded by the pass's window and slots and not by that hourly budget (Q-SIG-99). An image whose
+signatures of every kept tag in every pass, bounded by the pass's window and slots and not by that hourly budget (Q-SIG-99). What a fetch stores is not asked for its own signatures
+until a client asks for it by its digest, so an upstream does not lengthen a chain of fetches. An image whose
 tags carry no signature costs one referrers request and two `HEAD`s, a Helm chart one more `GET`, of its provenance layer
 ([formats/oci.md](../spec/formats/oci.md) R-OCI-060); against Docker Hub a `GET` of a signature manifest counts as a pull, a
 `HEAD` does not, and whether the referrers request counts is not stated. A generic remote asks only for a file a signature gate would refuse:

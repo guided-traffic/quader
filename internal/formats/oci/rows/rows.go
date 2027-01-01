@@ -108,9 +108,12 @@ type GateFacts struct {
 
 // ServeFacts is what the format asks of a stored manifest before it serves, copies or restores it: the first layer of one of the media
 // types asked for (formats/oci.md R-OCI-056), nil for none, and whether the manifest waits for its layers ([Manifest].LayersUnread).
+// SignaturesUnasked says that it is a remote's top-level manifest whose signatures are fetched and that no fetch of them was ever queued
+// (signatures.md R-SIG-026).
 type ServeFacts struct {
-	Layer        *BlobDescriptor
-	LayersUnread bool
+	Layer             *BlobDescriptor
+	LayersUnread      bool
+	SignaturesUnasked bool
 }
 
 // ManifestInput is a manifest to record in the transaction that writes its item, with the references it names.

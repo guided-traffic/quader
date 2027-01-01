@@ -14,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/chartarchive"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
@@ -224,7 +225,8 @@ func (fillWriter) BumpRevision(context.Context, formats.PackageRef) (formats.Rev
 
 // TestR_SIG_026_AFillOfATopLevelManifestQueuesTheFetch: the fill of a tag's manifest queues the background fetch of its signatures; the
 // fill of an attachment tag and of a signature manifest queues none; a manifest fetched by digest queues it when no stored index lists
-// it. Unit, milliseconds.
+// it. The signatures of an image that names a subject are fetched too, by tag and by digest, those of a report attached to an image
+// are not. Unit, milliseconds.
 func TestR_SIG_026_AFillOfATopLevelManifestQueuesTheFetch(t *testing.T) {
 	a := adapter()
 	tw := newTwin()
@@ -259,6 +261,98 @@ func TestR_SIG_026_AFillOfATopLevelManifestQueuesTheFetch(t *testing.T) {
 	}
 	if n := len(tw.fetches); n != 2 || tw.fetches[1] != SignatureFetchTarget("acme/a", d2) {
 		t.Errorf("queued %v, want the manifest pulled by digest second", tw.fetches)
+	}
+
+	tw.fetches = nil
+	subject := descOf(ctImage, body)
+	withSubject := func(layer string) []byte {
+		return signatureManifest("", descOf(manifest.MediaTypeImageConfig, seedConfig), &subject, nil, descOf("application/vnd.oci.image.layer.v1.tar+gzip", []byte(layer)))
+	}
+	tagged, pulled := withSubject("tagged"), withSubject("pulled")
+	fillTag("2.0", tagged)
+	fillTag("report", signatureManifest("application/vnd.example.report", emptyConfig, &subject, nil, descOf("application/vnd.example.report", []byte("report"))))
+	ins, err = a.InspectFill(context.Background(), rctx(t, "https://registry.example.com/"), formats.Path{Path: ManifestPath("acme/a", sha(pulled))}, spooled(pulled))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := New().remoteCommit(context.Background(), nil, formats.CommitEvent{Repo: repo, Inspection: ins, Packages: fillWriter{}, Data: tw}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{SignatureFetchTarget("acme/a", sha(tagged)), SignatureFetchTarget("acme/a", sha(pulled))}; !reflect.DeepEqual(tw.fetches, want) {
+		t.Errorf("queued for images that name a subject %v, want %v", tw.fetches, want)
+	}
+}
+
+// committingUpstream commits every manifest a fetch stores, as the engine does, in the context of the fetch.
+type committingUpstream struct {
+	*fakeUpstream
+	commit func(ctx context.Context, body []byte)
+}
+
+func (u *committingUpstream) Artifact(ctx context.Context, path string, max int64) ([]byte, bool, error) {
+	b, found, err := u.fakeUpstream.Artifact(ctx, path, max)
+	if found && strings.Contains(path, "/"+dirManifests+"/") {
+		u.commit(ctx, b)
+	}
+	return b, found, err
+}
+
+// TestR_SIG_026_WhatTheFetchStoresQueuesNoFetch: the fetch of an image's signatures stores a referrer that is an image itself, and queues no
+// fetch of that image's signatures, the job's and a mirror pass's alike. A client that asks for it by its digest queues it, once; one that
+// asks for a signature, for a report attached to an image or for a manifest a stored index lists queues none. Unit, milliseconds, bytes.
+func TestR_SIG_026_WhatTheFetchStoresQueuesNoFetch(t *testing.T) {
+	top, d := imageManifest("top", "l")
+	subject := descOf(ctImage, top)
+	layer := descOf("application/vnd.oci.image.layer.v1.tar+gzip", seedLayer)
+	referrer := signatureManifest("application/vnd.example.tool", descOf(manifest.MediaTypeImageConfig, seedConfig), &subject, nil, layer)
+	a := adapter()
+	tw := newTwin()
+	f := newFake(t, "https://registry.example.com/", ``)
+	f.sig = signatureFixture{referrers: referrersAnswer(t, referrer)}.answer
+	f.artifacts[ManifestPath("app", sha(referrer))] = referrer
+	stored := 0
+	u := &committingUpstream{f, func(ctx context.Context, body []byte) {
+		ins, err := a.InspectFill(ctx, rctx(t, "https://registry.example.com/"), formats.Path{Path: ManifestPath("app", sha(body))}, spooled(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		repo := formats.RepoRef{ID: 7, Class: formats.Remote, Format: ID}
+		if err := New().remoteCommit(ctx, nil, formats.CommitEvent{Repo: repo, Inspection: ins, Packages: fillWriter{}, Data: tw}); err != nil {
+			t.Fatal(err)
+		}
+		stored++
+	}}
+	if err := a.FetchSignatures(t.Context(), u, SignatureFetchTarget("app", d)); err != nil {
+		t.Fatal(err)
+	}
+	if err := fetchImageSignatures(t.Context(), u, "app", d, top); err != nil {
+		t.Fatal(err)
+	}
+	if stored != 2 || len(tw.fetches) != 0 {
+		t.Errorf("%d manifests stored, queued %v; want 2 and none", stored, tw.fetches)
+	}
+
+	signature := signatureManifest(artifactNotation, emptyConfig, &subject, nil, descOf(layerJWS, sigEnvelope))
+	report := signatureManifest("application/vnd.example.report", emptyConfig, &subject, nil, descOf("application/vnd.example.report", []byte("report")))
+	child, childDigest := imageManifest("child", "l")
+	index := indexOf(childDigest + " linux/amd64")
+	remote := &formattest.MemRemote{Artifacts: map[string][]byte{}}
+	fx := newFixture(t, formattest.HostOptions{Class: formats.Remote, Remote: remote})
+	for _, m := range []struct {
+		body      []byte
+		mediaType string
+	}{{referrer, ctImage}, {signature, ctImage}, {report, ctImage}, {child, ctImage}, {index, ctIndex}} {
+		remote.Artifacts[ManifestPath("app", sha(m.body))] = m.body
+		in := manifestInput(fx.h.Ref().ID, "app", parsed(t, m.body, m.mediaType), nil, manifest.CacheConfigUnread, manifest.LayersUnread)
+		if err := fx.twin.PutManifest(t.Context(), nil, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, body := range [][]byte{referrer, referrer, signature, report, child} {
+		fx.wantStatus(fx.get("app/manifests/"+sha(body)), http.StatusOK, "")
+	}
+	if want := []string{SignatureFetchTarget("app", sha(referrer))}; !reflect.DeepEqual(fx.twin.fetches, want) {
+		t.Errorf("the client's requests queued %v, want %v", fx.twin.fetches, want)
 	}
 }
 

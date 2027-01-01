@@ -313,7 +313,7 @@ func (f *Format) serveCached(ctx context.Context, mrq *formats.Request, w http.R
 		if err := manifestUndelivered(ctx, mrq, remoteName(mrq, client), digest, rules.KindArtifact); err != nil {
 			return err
 		}
-		if err := readBeforeServe(ctx, mrq, remoteName(mrq, client), sum); err != nil {
+		if err := readDigestBeforeServe(ctx, mrq, remoteName(mrq, client), sum); err != nil {
 			return err
 		}
 		if err := refuseBlockedImage(ctx, mrq, remoteName(mrq, client), sum); err != nil {

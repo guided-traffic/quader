@@ -501,8 +501,8 @@ func (remoteAdapter) SharedSource(ctx context.Context, data any, repo formats.Re
 type fillManifest struct {
 	name string
 	m    *manifest.Manifest
-	// attachment says the manifest is a signature or an attestation by R-SIG-023: no image whose own signatures are fetched.
-	attachment bool
+	// signed says that the manifest's own signatures are fetched (fetchesSignatures).
+	signed bool
 }
 
 // fetchedMediaType is the media type a fetched manifest is read as. Neither PrepareFill nor InspectFill is told the Content-Type of
@@ -548,7 +548,7 @@ func (f *Format) readFetched(ctx context.Context, name string, data []byte) (*fi
 	if err != nil {
 		return nil, upstreamRefused(err)
 	}
-	return &fillManifest{name: name, m: m, attachment: attachmentManifest(data)}, nil
+	return &fillManifest{name: name, m: m, signed: fetchesSignatures(m)}, nil
 }
 
 func readAll(body io.ReaderAt, size int64) ([]byte, error) {
@@ -608,7 +608,7 @@ func (remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillE
 	}
 	// The manifest a tag names is a top-level manifest: its signatures are fetched in the background (signatures.md R-SIG-026). An
 	// attachment tag's manifest is a signature itself.
-	if t, err := parseTarget(ev.Path); err == nil && t.kind == dirTags && !IsAttachmentTag(t.tail) && !fm.attachment {
+	if t, err := parseTarget(ev.Path); err == nil && t.kind == dirTags && !IsAttachmentTag(t.tail) && fm.signed {
 		return formats.FillByFetchTime, queueSignatureFetch(ctx, tx, ev.Data, ev.Repo.ID, fm.name, fm.m.Sum, false)
 	}
 	return formats.FillByFetchTime, nil
@@ -713,7 +713,7 @@ func (f *Format) remoteCommit(ctx context.Context, tx formats.Tx, c formats.Comm
 	if err := recordFilled(ctx, tx, c.Packages, c.Repo, c.Data, fm); err != nil {
 		return err
 	}
-	if fm.attachment {
+	if !fm.signed || storesSignatures(ctx) {
 		return nil
 	}
 	// A manifest a client pulled by digest is top-level when no stored index of the name lists it: its signatures are fetched in the
