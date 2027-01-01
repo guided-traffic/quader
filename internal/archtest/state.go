@@ -64,21 +64,7 @@ func LoadTyped(dir string) ([]*packages.Package, error) {
 				// The loader's own mode for the packages a check reads.
 				return parser.ParseFile(fset, filename, src, parser.AllErrors|parser.ParseComments)
 			}
-			if f, ok := depFiles.Load(filename); ok {
-				return f.(*ast.File), nil
-			}
-			f, err := parser.ParseFile(fset, filename, src, parser.SkipObjectResolution)
-			if f != nil {
-				for _, d := range f.Decls {
-					if fd, ok := d.(*ast.FuncDecl); ok {
-						fd.Body = nil
-					}
-				}
-			}
-			if err == nil {
-				depFiles.Store(filename, f)
-			}
-			return f, err
+			return parseDependency(fset, filename, src)
 		},
 	}
 	pkgs, err := packages.Load(cfg, "./...")
@@ -94,11 +80,42 @@ func LoadTyped(dir string) ([]*packages.Package, error) {
 	if len(bad) > 0 {
 		return nil, fmt.Errorf("loading packages: %s", strings.Join(bad, "; "))
 	}
+	// No check reads the dependencies' syntax or the types of its expressions; what they declare stays in Types.
+	packages.Visit(pkgs, nil, func(p *packages.Package) {
+		if p.Module == nil || !p.Module.Main {
+			p.Syntax, p.TypesInfo = nil, nil
+		}
+	})
 	return pkgs, nil
 }
 
-// loadFset and depFiles are what the loads of LoadTyped share in one process: the module's tree and each fixture module import
-// much of the same standard library, and a file of a dependency parses to the same declarations each time. Every load files its
+// parseDependency parses a file of a dependency without the bodies of its functions, once per process.
+func parseDependency(fset *token.FileSet, filename string, src []byte) (*ast.File, error) {
+	if f, ok := depFiles.Load(filename); ok {
+		return f.(*ast.File), nil
+	}
+	f, err := parseDeclarations(fset, filename, src)
+	if err == nil {
+		depFiles.Store(filename, f)
+	}
+	return f, err
+}
+
+// parseDeclarations parses a file and drops the bodies of its functions.
+func parseDeclarations(fset *token.FileSet, filename string, src []byte) (*ast.File, error) {
+	f, err := parser.ParseFile(fset, filename, src, parser.SkipObjectResolution)
+	if f != nil {
+		for _, d := range f.Decls {
+			if fd, ok := d.(*ast.FuncDecl); ok {
+				fd.Body = nil
+			}
+		}
+	}
+	return f, err
+}
+
+// loadFset and depFiles are what the loads of LoadTyped and LoadTests share in one process: the module's tree and each fixture module
+// import much of the same standard library, and a file of a dependency parses to the same declarations each time. Every load files its
 // sources in the one file set, so the positions of a kept file hold in each load that reads it; nothing changes a kept file.
 var (
 	loadFset = token.NewFileSet()

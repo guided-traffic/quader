@@ -483,6 +483,20 @@ test (or package) in that mode, before and after, three alternating runs each:
 | An input of millions of entries that several checks of the kit read is generated once per test binary; each reader of a generated stream reads the bytes the first one generated | `zipEntries`, `tarGzEntries` of [kit.go](../../internal/formats/formattest/kit.go), `TarGzEntries` of [crafted.go](../../internal/formats/formattest/crafted/crafted.go) | 80 → 56 (`testformat`) |
 | A typed load keeps the dependencies' syntax trees (without function bodies) for the next load of the same test binary, in one file set | `LoadTyped` of [state.go](../../internal/archtest/state.go) | 110 → 101 (package) |
 
+**The unit run's memory.** The CI runner's pod has 10 GiB for everything in it, and a run that passes them ends with its runner, without
+a log. `make test` runs eight packages at a time, so the largest test binaries count together when they meet. Under the race detector a
+byte of the heap costs about one more of shadow memory, which stays resident after a collection. Peak resident memory of a test binary in
+`make test` (the Linux image, arm64, a container of 10 GiB, `GOMAXPROCS=8`, 2027-01-01), before and after:
+
+| Package | GiB | What changed |
+|---|---|---|
+| `internal/archtest` | 7.1 → 4.6 | the load of the test trees stands first and is dropped before the module's typed tree is loaded, which stays; the dependencies' syntax is dropped after the load; the package collects garbage at half of Go's default growth |
+| `internal/formats/formattest/testformat` | 4.0 → 1.4 | the format that breaks the kit's heap bound holds its 640 MiB for one kind of upload, not for every crafted input, and does not write them |
+| `internal/authz` | 2.4 → 1.3 | the typed load of `TestR_VULN_028_CoordinateVersionIsReadByTheExposureOnly` drops the bodies of the dependencies' functions |
+
+The whole run held 8.5 GiB of anonymous memory at its peak before and 7.5 after; its time did not change. A new test that loads the
+module with types belongs in `internal/archtest`, on the tree `realTyped` shares.
+
 Why `internal/api/v1` cost ten minutes in the unit job of Test and Release 44926599027 (2026-11-21, 585 s, from its
 `go test -json` report): its 236 tests ran one after the other, and 47 of them, each 2 s or more, took 517 of the 582 s.
 They waited on parsing the OpenAPI document (1.1 MB of YAML), not on

@@ -26,25 +26,24 @@ var SubtestTrees = []string{"test", "perf"}
 // below keep (directories) keep the bodies of their functions: every other file, the module's own included, is type-checked from its
 // declarations, which is all a check of the test trees needs of it and a fraction of the work.
 func LoadTests(dir, tags string, keep []string, patterns ...string) ([]*packages.Package, error) {
+	deps, err := dependencySources(dir)
+	if err != nil {
+		return nil, err
+	}
 	cfg := &packages.Config{
 		Dir:        dir,
 		Tests:      true,
 		BuildFlags: []string{"-tags=" + tags},
 		Mode:       packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports | packages.NeedModule | packages.NeedDeps,
-		Fset:       token.NewFileSet(),
+		Fset:       loadFset,
 		ParseFile: func(fset *token.FileSet, filename string, src []byte) (*ast.File, error) {
 			if underAnyDir(filename, keep) {
 				return parser.ParseFile(fset, filename, src, parser.AllErrors|parser.ParseComments)
 			}
-			f, err := parser.ParseFile(fset, filename, src, parser.SkipObjectResolution)
-			if f != nil {
-				for _, d := range f.Decls {
-					if fd, ok := d.(*ast.FuncDecl); ok {
-						fd.Body = nil
-					}
-				}
+			if underAnyDir(filename, deps) {
+				return parseDependency(fset, filename, src)
 			}
-			return f, err
+			return parseDeclarations(fset, filename, src)
 		},
 	}
 	pkgs, err := packages.Load(cfg, patterns...)

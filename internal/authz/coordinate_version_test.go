@@ -2,6 +2,8 @@ package authz
 
 import (
 	"go/ast"
+	"go/parser"
+	"go/token"
 	"go/types"
 	"path/filepath"
 	"testing"
@@ -16,7 +18,29 @@ import (
 // reader anywhere else in the package makes a listing of findings decide a package once for versions the decision point may
 // refuse. A new reader has to make VersionIndependent false for the subjects it applies to, and then be added here.
 func TestR_VULN_028_CoordinateVersionIsReadByTheExposureOnly(t *testing.T) {
-	cfg := &packages.Config{Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps}
+	own, err := filepath.Abs(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := &packages.Config{
+		Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps,
+		// The dependencies are type-checked from their declarations: the bodies of their functions, which the check does not read,
+		// held most of the 2.4 GiB this test binary reached under the race detector.
+		ParseFile: func(fset *token.FileSet, name string, src []byte) (*ast.File, error) {
+			if filepath.Dir(name) == own {
+				return parser.ParseFile(fset, name, src, parser.AllErrors|parser.ParseComments)
+			}
+			f, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
+			if f != nil {
+				for _, d := range f.Decls {
+					if fd, ok := d.(*ast.FuncDecl); ok {
+						fd.Body = nil
+					}
+				}
+			}
+			return f, err
+		},
+	}
 	pkgs, err := packages.Load(cfg, ".")
 	if err != nil || len(pkgs) != 1 || len(pkgs[0].Errors) > 0 {
 		t.Fatalf("load the package: %v %v", err, pkgs)

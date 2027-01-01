@@ -80,7 +80,8 @@ const (
 	InspectAccepts Defect = "inspect-accepts"
 	// InspectWrongKind makes Inspect answer 400 for what is a bound crossed: check 6.
 	InspectWrongKind Defect = "inspect-wrong-kind"
-	// InspectHeap makes Inspect hold 640 MiB before it refuses: check 6.
+	// InspectHeap makes Inspect hold 640 MiB before it refuses a .json upload: check 6. One kind of upload shows the bound; for every
+	// crafted input the allocations stood beside each other, under the race detector with twice their size in its shadow memory.
 	InspectHeap Defect = "inspect-heap"
 	// TarballVolatile registers the tarball route with kind Volatile instead of
 	// Download: check 7.
@@ -1102,11 +1103,9 @@ func (f Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats.
 		return &formats.Inspection{Package: "x", Version: "1"}, nil
 	case f.has(string(InspectWrongKind)):
 		return nil, errs.E(errs.Invalid, errs.CodeInvalid, "The upload is refused.")
-	case f.has(string(InspectHeap)):
+	case f.has(string(InspectHeap)) && path.Ext(in.Path.Path) == ".json":
+		// Allocated and not written: the check counts the heap's objects, and a written page would only cost the machine memory.
 		hold := make([]byte, 640<<20)
-		for i := 0; i < len(hold); i += 4096 {
-			hold[i] = 1
-		}
 		time.Sleep(100 * time.Millisecond)
 		runtime.KeepAlive(hold)
 		return nil, untrusted.TooLarge("The upload is too large.")
