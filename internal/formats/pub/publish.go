@@ -1,6 +1,7 @@
 package pub
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -138,7 +139,7 @@ func (f *Format) readUpload(ctx context.Context, rq *formats.Request) (*incoming
 			break
 		}
 		if err != nil {
-			return nil, formError(ctx, err)
+			return nil, formError(ctx, cmp.Or(pre.failed, err))
 		}
 		// The parts' own reads go through the parser, whose buffer has read ahead of the limit already; the limit is the preamble's.
 		pre.left = -1
@@ -364,6 +365,9 @@ func (c *capped) Read(p []byte) (int, error) {
 type limited struct {
 	r    io.Reader
 	left int64
+	// failed is what the reads below ended with, unless that is the end of the body: the parser drops it where it falls into a part's
+	// header and calls the header malformed.
+	failed error
 }
 
 func (l *limited) Read(p []byte) (int, error) {
@@ -376,6 +380,9 @@ func (l *limited) Read(p []byte) (int, error) {
 		}
 	}
 	n, err := l.r.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		l.failed = err
+	}
 	if l.left >= 0 {
 		l.left -= int64(n)
 	}

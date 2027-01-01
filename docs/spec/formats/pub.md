@@ -445,7 +445,8 @@ Status: **Built** (PUB-4: the three requests, [publish.go](../../../internal/for
 [hooks.go](../../../internal/formats/pub/hooks.go), as the acceptance of R-PUB-005 to R-PUB-008 publishes through them; integration
 `publocal`: a publish, its finalize and the `403` of each request without `deploy`; PUB-5: the repeat and every refusal as
 `dart pub publish` sends them, `TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue` of integration `publocal`; the version's
-recorded form, unit `TestR_PUB_009_AVersionIsRecordedInItsCanonicalForm`).
+recorded form, unit `TestR_PUB_009_AVersionIsRecordedInItsCanonicalForm`; a form past the limit, unit
+`TestR_PUB_009_AFormPastTheUploadLimitIs413`).
 
 `dart pub publish` and `flutter pub publish` send three requests [V-doc, V-run]; the upload does the work and the finalize confirms it
 (Q-PUB-8):
@@ -453,7 +454,8 @@ recorded form, unit `TestR_PUB_009_AVersionIsRecordedInItsCanonicalForm`).
 1. **`GET api/packages/versions/new`** checks the credential and `deploy` on the repository (or the deploy target) and answers
    `{"url": "<repo>api/packages/versions/upload", "fields": {}}`.
 2. **`POST api/packages/versions/upload`**, `multipart/form-data` with the part `file`: the archive is spooled while the request streams
-   (`Ingestor.Spool`), above 100 MiB the answer is `413` before more is read; then R-PUB-004's read, the name rules, `deploy` on the name
+   (`Ingestor.Spool`), above 100 MiB the answer is `413` before more is read, and a form longer
+   than the upload limit is answered `413`, wherever in it the limit falls; then R-PUB-004's read, the name rules, `deploy` on the name
    (patterns, claims, R-REPO-048's shadowing check on a name's first publish), R-PUB-010's once-rule and the quota; then the commit. A
    success answers `204` with `Location: <repo>api/packages/versions/finalize/<name>/<version>`, the version in the form the repository
    records (R-PUB-003), as in the finalize's sentence; a refusal the XML of R-PUB-005, which the client prints as "Server error code: …",

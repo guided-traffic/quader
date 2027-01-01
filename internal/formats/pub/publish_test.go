@@ -207,3 +207,27 @@ func TestR_PUB_003_ASecondSpellingOfANameIs409(t *testing.T) {
 		t.Fatalf("%d %s", r.Code, body)
 	}
 }
+
+// TestR_PUB_009_AFormPastTheUploadLimitIs413 sends a form of parts the upload does not take, none of which holds a byte and whose length is not
+// declared: wherever in a part's header the upload limit falls, the answer is 413. Through the test host, a form of 60 KB, milliseconds.
+func TestR_PUB_009_AFormPastTheUploadLimitIs413(t *testing.T) {
+	part := func(name string) string {
+		return "--b\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n\r\n"
+	}
+	for _, first := range []int{1, 16, 24} { // the length of the first part's name moves the limit within a later part's header
+		form := part(strings.Repeat("x", first)) + strings.Repeat(part("x"), 1200) + "--b--\r\n"
+		opts := hostOptions()
+		opts.MaxUpload = 8 << 10
+		r, err := formattest.NewHost(New(), opts).Serve(context.Background(), http.MethodPost, "api/packages/versions/upload", strings.NewReader(form), false,
+			func(r *http.Request) {
+				r.Header.Set("Content-Type", "multipart/form-data; boundary=b")
+				r.ContentLength = -1
+			})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.Code != http.StatusRequestEntityTooLarge || !strings.Contains(r.Body.String(), "larger than the limit") {
+			t.Errorf("a first name of %d bytes: %d %s, want 413", first, r.Code, r.Body)
+		}
+	}
+}

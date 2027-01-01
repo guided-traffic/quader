@@ -13823,3 +13823,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/signatures/scheme/openpgp`, `internal/formats/npm` | rows of `TestR_SIG_031_AnAnsibleCollectionIsCheckedToEveryFile`, `TestR_NPM_007_AnArchiveOfTwoReadingsIsRefused`, `TestR_NPM_007_AnArchiveOfOneReadingIsRead`, `TestR_SIG_084_TheRepositoryIsNormalizedAsNpmWritesIt` and `TestR_NPM_037_CheckReadsWhatTheSearchFindsADocumentBy`, and `TestR_SIG_084_ThePagesLinkTheRepositoryTheCheckReads` | under 0.05 s | archives below 1 KiB | none measurable |
 
 With 25 formats the same: each row is its format's own.
+
+## 889. What a pub and a RubyGems form past the upload limit add (SRF-FORMBOUND-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pub`, `internal/formats/rubygems` | `TestR_PUB_009_AFormPastTheUploadLimitIs413`, `TestR_GEMS_009_AFormPastTheUploadLimitIs413`: three uploads each | 0.01 s each | a form of 60 KB in memory | none measurable |
+
+With 25 formats the same: only a format that reads a form of its own has such a test.

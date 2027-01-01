@@ -490,7 +490,7 @@ Priority: **P2** · Covers: PKG-GEMS-006
 
 Status: **Built** (GEMS-4: [push.go](../../../internal/formats/rubygems/push.go),
 [hooks.go](../../../internal/formats/rubygems/hooks.go), [store.go](../../../internal/formatdata/rubygems/store.go); unit
-`TestR_GEMS_009_TheAttestationsOfAPush`, integration `rubygemslocal`; GEMS-5: the attestations kept beside the `.gem` at
+`TestR_GEMS_009_TheAttestationsOfAPush`, `TestR_GEMS_009_AFormPastTheUploadLimitIs413`, integration `rubygemslocal`; GEMS-5: the attestations kept beside the `.gem` at
 `gems/<full>.gem.attestations.json`, each bundle a `provenance` signature of the `.gem`
 ([signatures.go](../../../internal/formats/rubygems/signatures.go), the kit's signature case); GEMS-9: the virtual's deploy target,
 R-GEMS-021).
@@ -500,6 +500,7 @@ R-GEMS-021).
 - **The body** is the `.gem` with `Content-Type: application/octet-stream`, spooled within the repository's upload bound; or
   `multipart/form-data` with the part `gem` (the `.gem`) and the part `attestations` (a JSON array of Sigstore bundles, at most 16 of
   64 KiB each), which `gem push --attestation` sends [V-doc]. Another content type answers `415` (Q-GEMS-9).
+  A form longer than the upload limit is answered `413`, wherever in it the limit falls.
 - **The checks**, in order, each a refusal of its own: the caller may deploy (`403`); the `.gem` reads by R-GEMS-004 (`422`, the reason);
   the name and version are valid (`422`); the name is free of another spelling (`409`, R-GEMS-003); the version is new or the same bytes
   (R-GEMS-010); the claims and the shadowing check of R-REPO-048 allow the name (`403`); the malware gate (R-MAL-013).
