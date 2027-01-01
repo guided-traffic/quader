@@ -207,6 +207,7 @@ function yankUrl(repository: string, name: string): string {
 @Injectable({ providedIn: 'root', useClass: forwardRef(() => HttpPackagesApi) })
 export abstract class PackagesApi extends PackageReads {
   override readonly searchesTags: boolean = true;
+  override readonly filesOfEveryArchitecture: boolean = true;
   /**
    * Deprecates a version, or a whole package where the format deprecates packages, of a local repository (`<projectKey>/<repoKey>`),
    * or changes the message (R-API-085); answers the deprecation it holds now. The format refuses what its protocol cannot carry (422).

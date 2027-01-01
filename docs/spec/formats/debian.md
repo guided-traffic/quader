@@ -2049,7 +2049,9 @@ they are shown wherever they are present. This revises R-DEB-007, which never re
   a file whose path or link target had one. `q` is compared with the path as it is shown. The maintainer scripts have
   an operation of their own (R-DEB-3980). The repository is chosen
   as the documentation operations choose it (`repository=`; else local before remote; a virtual repository by its members). The
-  reason of a refusal is told only to a caller who reads the repository's configuration.
+  reason of a refusal is told only to a caller who reads the repository's configuration. At a Bastion the page filters and continues the
+  same list in the browser, for the first architecture alone, and names the others
+  ([bastion.md](../bastion.md#q-bas-151330--a-bastion-holds-the-whole-list-of-a-debian-packages-files-and-the-browser-narrows-it) Q-BAS-151330, Q-BAS-151331).
 - **Wiki content.** The changelog and the copyright are the uploader's or the upstream's text: wiki content (R-AUTHZ-034), absent for a
   caller who may read the artifacts and not the wiki; they are shown as text, never as markup, and an address in them is not made a
   link. The file list and the licences are facts of the artifact.

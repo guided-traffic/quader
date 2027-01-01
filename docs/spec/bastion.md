@@ -7705,11 +7705,14 @@ The priority is the one of R-BAS-101 to R-BAS-103.
   list's order, name), the index of every project and, while the repositories are shown, of every repository of the public set, each
   the main installation's answer with the scope (R-BAS-130),
   per package its summary, its versions (a Hugging Face model's commits with their refs, dates and declared sizes, as the main
-  installation's own list asks for them, [Q-HF-91](formats/huggingface.md#q-hf-91--the-bastions-list-of-a-models-commits-carries-their-refs-dates-and-declared-sizes))
+  installation's own list asks for them, [Q-HF-91](formats/huggingface.md#q-hf-91--the-bastions-list-of-a-models-commits-carries-their-refs-dates-and-declared-sizes);
+  a gem's with their platforms, [formats/rubygems.md](formats/rubygems.md) R-GEMS-024)
   and its open findings per version (R-BAS-128), per version the version, its README (`docs` on and a public wiki, R-BAS-124), its open findings, its signatures, the
-  Debian contents (the changelog and the copyright only with `docs` on), the Ansible documentation tree with every entry that has
+  Debian contents with every file the main installation keeps of the list ([Q-BAS-151330](#q-bas-151330--a-bastion-holds-the-whole-list-of-a-debian-packages-files-and-the-browser-narrows-it);
+  the changelog and the copyright only with `docs` on), the Ansible documentation tree with every entry that has
   documentation and every file (`docs` on), the set-up of every client of the format for the version in every public repository that
-  holds it ([Q-BAS-502](#q-bas-502--a-versions-set-up-is-built-in-every-public-repository-that-holds-it)), and its state; per image its
+  holds it ([Q-BAS-502](#q-bas-502--a-versions-set-up-is-built-in-every-public-repository-that-holds-it)), for the name and the kind the
+  version's page asks with (a .NET tool, an Ansible role, a dataset by its Hub ID), and its state; per image its
   list by content and its set-up without a version per holder and client (R-BAS-130); per public repository the set-up of every
   client; per generic repository (a format whose items are paths) every folder's
   listing, every file's description and its set-up per client, and a signed file's report of its signatures (H-2328: a file whose
@@ -7907,7 +7910,11 @@ row of `upstreamUrl` judges the host of what is left.
 The members of a document are written in name order. A Debian package's contents carry no changelog or copyright while `docs` is off. The
 scripts of its package file (`…/scripts` of the main installation, [api-and-ui.md](api-and-ui.md) R-API-029) are the document's member
 `scripts` and stay as the package carries them, without the main installation's origins (R-BAS-107); an RPM, an Alpine or a Conda package's contents are its scripts alone, and a version that runs none has no such document. A document they would take above its bound is kept without them and named in the version's state. The Bastion's page
-offers the one package file the document is about.
+offers the one package file the document is about and names the architectures whose lists it does not hold
+([Q-BAS-151331](#q-bas-151331--a-bastion-holds-the-files-of-one-architecture-and-names-the-others)).
+
+The files of a Debian package are read in pages of 1,000 and joined, the texts with the first page alone. When the package file is read
+again between two pages, the reading starts once more; after that the package keeps the documents it has until the next run.
 
 *Built on 2026-11-26 (W-35's P6):* [prepare.go](../../internal/bastionmain/catalogue/prepare.go).
 
@@ -7922,6 +7929,9 @@ Acceptance criteria:
 - Integration (`bastion`, `markOfAVersion` of `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`): a version's row
   of its package's versions at the Bastion carries its check's set; a rescan moves the row's time and the version's state's at the next
   run, seconds, one npm tarball of bytes.
+- Unit: `TestR_BAS_106_TheContentsHoldEveryFileTheMainInstallationKeeps` (a list of 1,001 names joined from its pages, the texts once; a
+  package file read again between the pages), `TestR_BAS_104_AVersionsSetupIsTheOneItsPageAsksFor`,
+  `TestR_BAS_105_APackageIsRenderedByItsNormalizedName`, milliseconds.
 
 ### R-BAS-107 · Links on the Bastion's base URL and its data path
 Priority: **P1** · Covers: quader-only
@@ -8358,6 +8368,9 @@ repository is not part of the public set: its pages show the letter and the form
 | `projects/<project>/repositories/<key>/badges/<check>.<svg\|json>?package&version` or `?path` | a public package's or file's status badge as the main installation answers it, from the catalogue alone ([api-and-ui.md](api-and-ui.md) R-API-087; added by the status badges' package 2) |
 | every other path of the grammar (R-BAS-103) | the document as the builder stored it, by `Reader.Document`: a package, its open findings per version, an image's list by content, a version, its README, findings, signatures, contents, documentation, a set-up (a package's without a version too), a generic folder or file, a project's or a repository's index while the reader shows it (R-BAS-112), a signature object, `signing/trusted-root.json` and `signing/chain.pem` (the last three as attachments); a page of the catalogue's own index and the catalogue's own `state` are not answered |
 
+- **What the browser narrows.** A document has one form. The application filters and continues a Debian package's files in it
+  (`narrowContents`, by the same fold as the main installation's filter, 200 files a page) and a version's documentation. The packages whose
+  names begin with a text are those of the search for it in the order `relevance`, which the names that begin with it lead.
 - **One spelling.** A path is read segment by segment and written in the grammar's one spelling before it is looked up, so a browser that
   escapes less than the grammar (`+` of a version, `encodeURIComponent`'s `!'()*`) reaches the same document; a decoded `/` in a segment
   stays encoded and is refused.
@@ -8389,6 +8402,9 @@ Acceptance criteria:
   version, the facts of the world's npm repository, the search of that repository (which lists its package) and its page (W-40's P2)
   through the Bastion's client listener, each `200`, and every status line, header and body is scanned for the main
   installation's host, the address the Bastion reaches it at and `/api/v1/` (W-35's B.13).
+- Vitest ([reads.spec.ts](../../web/src/bastion/reads.spec.ts)): `R-BAS-106`, a document's files filtered, continued and without the texts,
+  another architecture not held; `R-BAS-118`, the names that begin with a text; `R-BAS-104`, a dataset's set-up; and
+  `package-version.spec.ts`: the line that names the architecture, milliseconds.
 
 ### R-BAS-119 · The Bastion's bundle is built, checked and embedded beside the main installation's
 Priority: **P1** · Covers: quader-only
@@ -8664,7 +8680,7 @@ The priority is the one of R-BAS-101 to R-BAS-120.
   renders every document again (W-35's D1). A package's fingerprint reads the documentation built for each version (its generator, its
   entries and its bytes), so a rebuild that changes the search words renders the package again; a Terraform version's documentation
   unit reads its provider's set (source, pages, listed and ignored pages, licence and build) and its module's views (Q-BAS-586). The
-  builder's revision is `catalogue/14`; it rises with what the builder makes of an answer, which no stored fact shows, such as a quoted
+  builder's revision is `catalogue/15`; it rises with what the builder makes of an answer, which no stored fact shows, such as a quoted
   text's marks (R-BAS-107).
 
 *Built on 2026-11-26 (W-35's P11):* `publicWiki`, `withoutWiki`, `TreeWithSearchWords` and `SearchWords` of
@@ -8851,7 +8867,8 @@ The priority is the one of R-BAS-116 to R-BAS-126, whose pages these complete.
   version's own report keeps its time in the version's state. The package's fingerprint already reads the findings and the image scans'
   outcome (R-BAS-105), so the document follows a triage or a scan within a run. The Bastion serves it while the package is public
   (R-BAS-112) at `/ui/data/v1/packages/<id>/vulnerabilities`, and `BastionVulnerabilityReads.packageReport` reads it: the versions' table of
-  the shared view gets its column with no change of the view (R-UI-229).
+  the shared view gets its column with no change of the view (R-UI-229). The opened row of one repository shows this grade too, over every
+  public repository that holds the version.
 - **The projects' names** ([Q-BAS-423](#q-bas-423--the-public-set-names-a-project-by-its-key-display-name-and-description)). A project of
   the public set (`iface.CatalogueProject`) is `{key, displayName, description}`, the members the anonymous caller reads of it in
   `GET /api/v1/projects` and nothing else of it (no owner, no member count); the description is `""` for a project without one, and both
@@ -22362,3 +22379,36 @@ memory. Each replica holds a pair that fits, but for up to `metadata_revalidate_
 the new one; the client then refuses the root and its next run succeeds. `routeByPath` sends the two paths to two replicas and makes it
 likelier. With `backend: bucket` the replicas share the pair. What makes it real: a root that is built every few minutes, read through such a
 Bastion by many clients. What closes it: a feed entry for a build, which ends the old pair on every replica within seconds.
+
+### Q-BAS-151330 · A Bastion holds the whole list of a Debian package's files, and the browser narrows it
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-BASTIONCONTENTSQUERY-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-BAS-104, R-BAS-106, R-BAS-118. A version's page filters the files of a Debian package and continues the list. The main
+installation does both in its database; a Bastion serves documents.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The document holds the whole kept list; the browser filters and pages it (chosen) | The way of the documentation tree and of folders; no new address, no interface version | A document of up to about 1.4 MiB raw for each version at the list's bound of 10,000 files, and no bound over the whole catalogue; the page reads the whole document when it opens; up to ten reads for a version |
+| (b) The Bastion's server reads the query | Small answers | It parses the document at every request and needs the whole list all the same |
+| (c) The first 200 files, without a filter | Smallest | A visitor cannot find a file the package has |
+
+**Choice:** (a). The filter folds as the server's does: one table of cases, `internal/textfold/fold.cases.json`, holds both to the same
+answers. **Applied in the spec:** R-BAS-104, R-BAS-106, R-BAS-118, [formats/debian.md](formats/debian.md) R-DEB-039. Code: `debContents` of
+[builder.go](../../internal/bastionmain/catalogue/builder.go), [contents.ts](../../web/src/bastion/data/contents.ts).
+
+### Q-BAS-151331 · A Bastion holds the files of one architecture and names the others
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-BASTIONCONTENTSQUERY-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-BAS-106. A Debian version may have a package file per architecture, each with its own list.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The list of the one package file the document is about, with a line that names its architecture and those without a list here (chosen) | True at a glance; the same package file the scripts are of | A visitor reads the other lists with a client only |
+| (b) A document per architecture | As the main installation | The bytes of Q-BAS-151330 once per architecture, a new path in the grammar, a higher interface version |
+
+**Choice:** (a). The package file is the first by its architecture's name. **Applied in the spec:** R-BAS-106. Code: `notHeld` of
+[deb-contents.ts](../../web/src/app/views/packages/deb-contents.ts).

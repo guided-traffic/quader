@@ -98,6 +98,27 @@ async function* markedScripts(page: Page): AsyncGenerator<string> {
   yield '';
 }
 
+/**
+ * The files of a Debian package at the Bastion (bastion.md Q-BAS-151330): the list with the line that names its architecture, filtered, and
+ * continued past its first page, all in the document the catalogue holds.
+ */
+async function* debFiles(page: Page): AsyncGenerator<string> {
+  const files = page.locator('main quader-deb-files');
+  const filter = async (text: string, count: RegExp): Promise<void> => {
+    await files.locator('input[type=search]').fill(text);
+    await expect(files.locator('.deb-files-count')).toContainText(count);
+  };
+  await expect(files.getByTestId('deb-files-one-architecture')).toContainText(/amd64.*arm64/);
+  yield '';
+  await filter('/relays/', /\b74\b/);
+  await expect(files.locator('tbody tr')).toHaveCount(74);
+  yield 'filtered';
+  await filter('module-', /\b296\b/);
+  await files.locator('.deb-files-more button').click();
+  await expect(files.locator('tbody tr')).toHaveCount(296);
+  yield 'continued';
+}
+
 /** The state answered as the Bastion answers it, with the fields a walk sets: a band above an old page. */
 async function* stale(page: Page): AsyncGenerator<string> {
   const at = new Date(Date.now() - 3 * 3_600_000).toISOString();
@@ -400,6 +421,8 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-version-nuget-readme', path: pkg(factsNugetReadme), kinds: ['anonymous'], expected: lookups, de: true },
   // The Debian package of debdocs.ts, whose file holds a changelog of thirty entries and a copyright.
   { id: 'bastion-version-deb-changelog', path: `${ver(docsDeb, docsDeb.version)}?tab=changelog`, kinds: ['anonymous'], expected: lookups, de: true },
+  // Its files, of its first architecture alone (Q-BAS-151330, Q-BAS-151331).
+  { id: 'bastion-version-deb-files', path: `${ver(docsDeb, docsDeb.version)}?tab=files`, kinds: ['anonymous'], walk: debFiles, only: [1440, 390], expected: lookups, de: true },
   // Its scripts as the package carries them, with the mark in place of the main installation's address (R-BAS-107).
   { id: 'bastion-version-deb-scripts', path: `${ver(docsDeb, docsDeb.version)}?tab=details`, kinds: ['anonymous'], walk: markedScripts, only: [1440, 390], expected: lookups, de: true },
   // A Terraform version's documentation as the catalogue keeps it (Q-BAS-584, Q-BAS-586): the provider's index and one resource's page,

@@ -110,6 +110,11 @@ export abstract class PackageReads {
    * from documents that name at most 100 of them (a Bastion's catalogue, Q-UI-51470).
    */
   abstract readonly searchesTags: boolean;
+  /**
+   * Whether `contents` takes the `architecture` of any package file of a version (R-DEB-039). False where the reads come from documents
+   * that hold the files of one (a Bastion's catalogue, bastion.md Q-BAS-151331).
+   */
+  abstract readonly filesOfEveryArchitecture: boolean;
   abstract version(packageId: string, version: string): Promise<PackageVersion>;
   /** The sanitized README, or `null` when the version has none (404). */
   abstract readme(packageId: string, version: string): Promise<PackageReadme | null>;

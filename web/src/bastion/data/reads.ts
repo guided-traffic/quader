@@ -4,6 +4,7 @@ import { ClientSetupReads, PackageReads } from '../../app/api/package-reads';
 import {
   ClientSetup,
   ClientSetupQuery,
+  ContentsQuery,
   DocsQuery,
   PackageDeliveryDecision,
   PackageDependents,
@@ -49,9 +50,12 @@ import { FormatCatalog, withFormatWords } from '../../app/core/format-names';
 import { SIGNED_IN } from '../../app/core/signed-in';
 import { SystemClients } from '../../app/core/system-clients';
 import { narrowDocTree } from '../../app/views/packages/docs-model';
+import { DATASET_PREFIX, MODEL_FORMAT, hubId, hubKind } from '../../app/views/packages/model-commit';
+import { textFold } from '../../app/shared/text-fold';
 import { seg } from '../../app/api/query';
 import { BastionData, DATA_ROOT } from './http';
 import type { CatalogueFormats } from './answers';
+import { narrowContents } from './contents';
 import { descriptorOf } from './formats';
 import { VersionTimes } from './times';
 
@@ -85,6 +89,12 @@ function notHeld(): ApiError {
   return new ApiError(404, null, null, null);
 }
 
+/** Whether a command that names `name` and `kind` is of the package: a Hugging Face model and a dataset may have one Hub ID. */
+function isAskedFor(p: PackageSummary, name: string, kind: string | null): boolean {
+  if (p.format === MODEL_FORMAT) return hubId(p.format, p.name) === name && hubKind(p.format, p.name) === kind;
+  return p.name === name || p.key === name;
+}
+
 /** The rows a repository the filters name holds; every row without one. */
 function heldBy(items: readonly PackageVersionSummary[], filters: VersionFilters): readonly PackageVersionSummary[] {
   const held = new Set(filters.repository ?? []);
@@ -103,8 +113,27 @@ export class BastionPackageReads extends PackageReads {
   private readonly times = inject(VersionTimes);
   /** The catalogue's document of an image names at most 100 of its other tags, and there is no server to ask for more (Q-UI-51470). */
   override readonly searchesTags = false;
+  /** The catalogue holds the files of a version's first package file alone (bastion.md Q-BAS-151331). */
+  override readonly filesOfEveryArchitecture = false;
 
+  /**
+   * The search of the Bastion's reader. The names that begin with a text (`namePrefix`) are those of its search for the text, which the
+   * order relevance leads with (bastion.md R-BAS-118): a page ends at the first name that does not.
+   */
   override list(filters: PackageFilters): PageFetcher<PackageSummary> {
+    const prefix = filters.namePrefix;
+    if (prefix) {
+      const pages = this.search({ ...filters, q: prefix, sort: 'relevance' });
+      return async (cursor, limit) => {
+        const page = await pages(cursor, limit);
+        const begins = page.items.filter((p) => textFold(p.name).startsWith(textFold(prefix)));
+        return { items: begins.filter((p) => p.name.startsWith(prefix)), nextCursor: begins.length === page.items.length ? page.nextCursor : null };
+      };
+    }
+    return this.search(filters);
+  }
+
+  private search(filters: PackageFilters): PageFetcher<PackageSummary> {
     return this.data.page<PackageSummary>('packages', {
       q: filters.q,
       format: filters.format,
@@ -223,8 +252,15 @@ export class BastionPackageReads extends PackageReads {
     throw notHeld();
   }
 
-  override contents(packageId: string, version: string): Promise<PackageVersionContents> {
-    return this.times.with(packageId, version, 'contents', this.data.get<PackageVersionContents>(`${versionPath(packageId, version)}/contents`));
+  /**
+   * A Debian version's contents, narrowed in the browser from the catalogue's document (contents.ts, bastion.md Q-BAS-151330). The list of
+   * an architecture the document is not about is not held.
+   */
+  override async contents(packageId: string, version: string, query: ContentsQuery = {}): Promise<PackageVersionContents> {
+    const document = this.data.get<PackageVersionContents>(`${versionPath(packageId, version)}/contents`);
+    const held = await this.times.with(packageId, version, 'contents', document);
+    if (query.architecture && query.architecture !== held.architecture) throw notHeld();
+    return narrowContents(held, query);
   }
 
   /**
@@ -267,7 +303,8 @@ export class BastionPackageReads extends PackageReads {
 /**
  * The client set-up of the Bastion's application (R-UI-228): the catalogue's set-up documents, rendered by the main installation on the
  * Bastion's addresses without a credential and without publish lines (R-BAS-104). A version's set-up is named by the package's catalogue
- * ID, which a search of the repository finds by the name the view asks with.
+ * ID, which the repository's packages of the name the view asks with say: the package's name, its key (an Ansible role's `role/<id>`), or a
+ * Hugging Face dataset's Hub ID with the kind dataset.
  */
 @Injectable()
 export class BastionClientSetupReads extends ClientSetupReads {
@@ -287,7 +324,7 @@ export class BastionClientSetupReads extends ClientSetupReads {
     if (query.package) {
       // A version's set-up names it. A package's without a version, the pull by digest, is the catalogue's set-up of the package
       // (`setup/<p>/<r>/<c>/<id>`, R-BAS-130): the repository's would name the snippet's placeholder image (`myapp:1.0@sha256:…`).
-      const id = await this.idOf(repository, query.package);
+      const id = await this.idOf(repository, query.package, query.kind ?? null);
       if (id === null) throw notHeld();
       path += `/${seg(id)}`;
       if (query.version) path += `/${seg(query.version)}`;
@@ -295,13 +332,13 @@ export class BastionClientSetupReads extends ClientSetupReads {
     return this.data.get<ClientSetup>(path);
   }
 
-  private idOf(repository: string, name: string): Promise<string | null> {
-    const key = `${repository}\n${name}`;
+  private idOf(repository: string, name: string, kind: string | null): Promise<string | null> {
+    const key = `${repository}\n${name}\n${kind ?? ''}`;
     let found = this.ids.get(key);
     if (!found) {
       found = this.data
-        .get<{ items: readonly PackageSummary[] }>('packages', { repository: [repository], q: name, limit: 100 })
-        .then((page) => page.items.find((p) => p.name === name || p.key === name)?.id ?? null);
+        .get<{ items: readonly PackageSummary[] }>('packages', { repository: [repository], name: [name, DATASET_PREFIX + name], limit: 100 })
+        .then((page) => page.items.find((p) => isAskedFor(p, name, kind))?.id ?? null);
       found.catch(() => this.ids.delete(key));
       this.ids.set(key, found);
     }
@@ -326,8 +363,8 @@ export class BastionVulnerabilityReads extends VulnerabilityReads {
 
   /**
    * The grade of every version as the catalogue keeps it (`packages/<id>/vulnerabilities`): over every public repository that holds the
-   * version, the worst first, as the main installation answers an anonymous caller; the document has no narrower form, so a repository
-   * named here narrows nothing (no view of the Bastion names one).
+   * version, the worst first, as the main installation answers an anonymous caller; the document has no narrower form, so the opened
+   * row of a repository, which names its own, shows the grade over every public repository that holds the version (R-BAS-128).
    */
   override packageReport(packageId: string): Promise<VulnerabilityPackageReport> {
     return this.data.get<VulnerabilityPackageReport>(`${packagePath(packageId)}/vulnerabilities`);

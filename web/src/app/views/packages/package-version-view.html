@@ -1277,7 +1277,7 @@
                 @if (debContentsFailure(); as f) {
                   <quader-error-notice [error]="f" (retry)="debContentsFailure.retry()" />
                 } @else {
-                  <quader-deb-files [packageId]="d.packageId" [version]="d.version" [contents]="debContentsValue()" />
+                  <quader-deb-files [packageId]="d.packageId" [version]="d.version" [contents]="debContentsValue()" [metadata]="d.metadata" />
                 }
               }
             }

@@ -1890,6 +1890,23 @@ beside it.
 7.6 %, vulnerabilities 5.2 %, version documents 4.9 %, Ansible docs files 3.3 %, everything else under 2 % each. An OCI version with
 many findings is the largest single document (560 KiB raw for 640 findings, about 0.9 KiB per finding).
 
+### The files of a Debian package (derived)
+
+The measured documents above hold at most 200 files each. A version's document holds every file the main installation keeps of the list
+(at most 10,000 files and 1 MiB of names, [Q-BAS-151330](../spec/bastion.md#q-bas-151330--a-bastion-holds-the-whole-list-of-a-debian-packages-files-and-the-browser-narrows-it)).
+Calculated at about 147 bytes a file, raw, without the changelog and the copyright file:
+
+| Files kept | One version | 100 versions |
+|---:|---:|---:|
+| 200 | 29 KiB | 2.9 MiB |
+| 640 | 92 KiB | 9 MiB |
+| 2,000 | 0.28 MiB | 28 MiB |
+| 10,000 | 1.4 MiB | 140 MiB |
+
+The builder reads 1,000 files at a time, so a version takes one read up to 1,000 files and ten at the bound. The catalogue has no bound
+over all its documents. A name of characters JSON writes escaped takes more room. The bound of a document, 16 MiB, holds for every list: a
+document above it is left out and named in the version's state.
+
 ### Dedupe across the versions of one package (measured)
 
 | Kind | Packages of 40+ versions | Documents | Distinct as served | Ratio | Distinct without the time members | Ratio |
@@ -2118,7 +2135,7 @@ Bastion's side (P7) mirrors it through the routes of [bastion_catalogue_api.go](
 
 | File | Responsibility |
 |---|---|
-| [catalogue/builder.go](../../internal/bastionmain/catalogue/builder.go) | `Builder.Run`: per registration the public set, the index, the fingerprints, the units in parallel (four workers), a unit whose malware checks alone changed with what carries them (`renderLists`: its lists, its versions' states, the files whose row moved), one whose versions only have a newer check for vulnerabilities with their states (`renderStates`; `checked` is that part of the fingerprint, `checkStates` renders them after everything else and stops for a run that waits, Q-BAS-44950), the documents of the registration as a whole, the deletion of gone units; `keep` leaves out a document whose path the grammar does not admit, for every kind; drops the catalogue of a registration whose `gui` is off; the sweep |
+| [catalogue/builder.go](../../internal/bastionmain/catalogue/builder.go) | `Builder.Run`: per registration the public set, the index, the fingerprints, the units in parallel (four workers), a unit whose malware checks alone changed with what carries them (`renderLists`: its lists, its versions' states, the files whose row moved), one whose versions only have a newer check for vulnerabilities with their states (`renderStates`; `checked` is that part of the fingerprint, `checkStates` renders them after everything else and stops for a run that waits, Q-BAS-44950), the documents of the registration as a whole, the deletion of gone units; `keep` leaves out a document whose path the grammar does not admit, for every kind; drops the catalogue of a registration whose `gui` is off; the sweep; `debContents` joins the pages of a Debian package's files (Q-BAS-151330), `commandOf` the name and the kind a version's set-up is rendered for |
 | [catalogue/render.go](../../internal/bastionmain/catalogue/render.go) | `Renderer` (the seam the composition root fills), the reads and the lists of the management API |
 | [catalogue/prepare.go](../../internal/bastionmain/catalogue/prepare.go) | `Prepare`: the strip of B.10, the times into the state, the link rewrite of B.13 (a model card's image to its file at the package route, `cardImages`, Q-BAS-568), the quoted places (`cataloguebounds.QuotedText`), whose only change is `mask` (Q-BAS-115920), the signature objects a document names; `PrepareList`: a list's rows keep their check's times, as a generic file's description does (`fileCheckRE` of builder.go) |
 | [catalogue/store.go](../../internal/bastionmain/catalogue/store.go) | `Store` and `Reader` and their PostgreSQL implementation `DB`: the numbering, the reset, the change list, the documents (`Documents` by path for the builder; `Batch` in the order of the paths, cut at a byte bound by the statement, Q-BAS-597; what a read holds is charged by its route, `chargeCatalogue` of [bastion_catalogue_api.go](../../internal/api/v1/bastion_catalogue_api.go), in the registration's name, Q-BAS-37540), the fingerprints' statements (`Facts`: the content, the malware checks and the image scans apart; `AdvisorySyncs`: the last sync per ecosystem) |
@@ -2390,7 +2407,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [bastionmain/catalogue/builder.go](../../internal/bastionmain/catalogue/builder.go) | `publicWiki` (a holder of the public set with a public wiki), `announcesDocs` (the tree is asked for only where the version carries `metadata.docs`, Q-BAS-574), `versionDocs` (the unit `tfdocs/<package>/<version>` of a Terraform version's documentation, rendered by its own fingerprint after the packages by `runUnits`, Q-BAS-586) and `terraformDocs` (a provider's index, which keeps its `builtAt`, and its pages, a module's views, by `metadata.providerDocs` and `metadata.moduleDocs`, Q-BAS-584), `withoutWiki` (`hasReadme` false, no `metadata.docs`, `metadata.providerDocs` or `metadata.moduleDocs`), `searchWords` and `TreeWithSearchWords` (each entry's `searchWords`), `SearchWords` (lower case, sorted, without a word another begins); the salt with `Options.DocsPolicy`; revision `catalogue/14` |
+| [bastionmain/catalogue/builder.go](../../internal/bastionmain/catalogue/builder.go) | `publicWiki` (a holder of the public set with a public wiki), `announcesDocs` (the tree is asked for only where the version carries `metadata.docs`, Q-BAS-574), `versionDocs` (the unit `tfdocs/<package>/<version>` of a Terraform version's documentation, rendered by its own fingerprint after the packages by `runUnits`, Q-BAS-586) and `terraformDocs` (a provider's index, which keeps its `builtAt`, and its pages, a module's views, by `metadata.providerDocs` and `metadata.moduleDocs`, Q-BAS-584), `withoutWiki` (`hasReadme` false, no `metadata.docs`, `metadata.providerDocs` or `metadata.moduleDocs`), `searchWords` and `TreeWithSearchWords` (each entry's `searchWords`), `SearchWords` (lower case, sorted, without a word another begins); the salt with `Options.DocsPolicy`; revision `catalogue/15` |
 | [bastionmain/catalogue/store.go](../../internal/bastionmain/catalogue/store.go) | `DocSearchWords`: the statement `BastionCatalogueDocSearchWords` (the vector's lexemes and the search text's words, one per version, Q-BAS-418); `TerraformDocFacts`: the statement `BastionCatalogueTerraformDocFacts` (per Terraform version its provider set's head and its views' paths and stored sizes, Q-BAS-586) |
 | [app/wire_bastion_catalogue.go](../../internal/app/wire_bastion_catalogue.go) | `docsPolicy`: `readme.Version` and `docgen.MarkupVersion` |
 | [bastion/catalogue/docs.go](../../internal/bastion/catalogue/docs.go) | the index of the documentation (`docsOf`, built in `sync` and `take` from the trees of the index's `latestVersion`, a tree parsed once by its SHA-256; `admit` takes the smallest first up to `gui.docs_index_max_bytes` by the estimate `weigh`, Q-BAS-44960), `SearchDocs` (R-ANS-058's rule and order: the sorted word list's range of the rarest query word, `hitMatches` on its entries, the best

@@ -17,7 +17,8 @@ export const MODEL_FORMAT = 'huggingface';
  * `datasets/` as no model's does; a version's commands name it with this kind and its Hub ID.
  */
 export const DATASET_KIND = 'dataset';
-const DATASET_PREFIX = 'datasets/';
+/** What the package name of a dataset begins with. */
+export const DATASET_PREFIX = 'datasets/';
 
 /** Whether a package is a Hugging Face dataset: a package of the format whose name begins with `datasets/` (Q-HF-145). */
 export function isDataset(format: string | null | undefined, name: string | null | undefined): boolean {

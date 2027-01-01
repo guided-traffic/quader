@@ -1,0 +1,92 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ClientSetupReads, PackageReads } from '../app/api/package-reads';
+import { ContentsQuery, PackageVersionContents } from '../app/api/packages-api';
+import { bastionDataInterceptor } from './data/http';
+import { provideBastionReads } from './data/reads';
+
+// The Bastion's reads that answer a query from a whole document of the catalogue, or ask the catalogue for what the main installation
+// narrows itself (bastion.md R-BAS-104, R-BAS-106, R-BAS-118). Answers of tens of bytes; milliseconds.
+
+const ID = 'pkg_hello';
+const turn = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
+describe('The Bastion answers a query of its views (R-BAS-118)', () => {
+  let http: HttpTestingController;
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(withInterceptors([bastionDataInterceptor])), provideHttpClientTesting(), ...provideBastionReads()],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => http.verify());
+
+  it('R-BAS-106 the files of a Debian package are filtered and continued over the whole list, of the one architecture the catalogue holds', async () => {
+    const paths = ['/usr/bin/hello', '/usr/share/doc/hello/README', '/usr/share/man/HELLO.1', '/etc/hello.conf', '/usr/bin/other'];
+    const held = {
+      state: 'available', repository: 'web/deb', architecture: 'amd64', architectures: ['amd64', 'arm64'],
+      changelog: { file: 'changelog.gz', text: 'c', truncated: false, bidi: 0 },
+      copyright: { text: 'l', truncated: false, bidi: 0, licenses: [] },
+      files: { total: 7, kept: 5, matched: 5, offset: 0, items: paths.map((path) => ({ path, kind: 'file', size: 1 })) },
+    };
+    const reads = TestBed.inject(PackageReads);
+    const ask = async (query?: ContentsQuery): Promise<PackageVersionContents> => {
+      const answer = reads.contents(ID, '1.0', query);
+      answer.catch(() => undefined); // a refusal is the caller's to judge, turns later
+      http.expectOne(`/ui/data/v1/packages/${ID}/versions/1.0/contents`).flush(held);
+      await turn();
+      for (const state of http.match(`/ui/data/v1/packages/${ID}/versions/1.0/state`)) state.flush({});
+      return answer;
+    };
+    const shown = async (query?: ContentsQuery): Promise<unknown[]> => {
+      const { files } = await ask(query);
+      return [files?.total, files?.kept, files?.matched, files?.offset, files?.items.map((f) => paths.indexOf(f.path))];
+    };
+    expect(await shown()).toEqual([7, 5, 5, 0, [0, 1, 2, 3, 4]]);
+    expect(await shown({ offset: 2, limit: 2 })).toEqual([7, 5, 5, 2, [2, 3]]);
+    expect(await shown({ q: ' Hello ' })).toEqual([7, 5, 4, 0, [0, 1, 2, 3]]);
+    expect(await shown({ q: 'hello', offset: 3, limit: 2 })).toEqual([7, 5, 4, 3, [3]]);
+    expect(await shown({ q: 'none' })).toEqual([7, 5, 0, 0, []]);
+
+    // A page of the list alone goes without the texts, and no list stands under another architecture's name.
+    const whole = await ask({ architecture: 'amd64' });
+    expect([whole.changelog?.text, whole.copyright?.text, whole.architectures]).toEqual(['c', 'l', ['amd64']]);
+    const list = await ask({ texts: false });
+    expect([list.changelog, list.copyright]).toEqual([undefined, undefined]);
+    await expect(ask({ architecture: 'arm64' })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('R-BAS-118 the packages whose name begins with a text are the search’s, those alone', async () => {
+    const root = 'example.com/mod';
+    const page = TestBed.inject(PackageReads).list({ project: 'web', format: ['go'], namePrefix: root, sort: 'name' })(null, 4);
+    const req = http.expectOne((r) => r.url === '/ui/data/v1/packages');
+    expect(req.request.params.get('q')).toBe(root);
+    // Names that begin with the text lead this order, so one page holds them.
+    expect(req.request.params.get('sort')).toBe('relevance');
+    req.flush({ items: [root, `${root}/v2`, 'Example.com/mod/v3', `a.example/${root}`].map((name) => ({ id: name, name })), nextCursor: 'more' });
+    const { items, nextCursor } = await page;
+    expect(items.map((p) => p.name)).toEqual([root, `${root}/v2`]);
+    expect(nextCursor).toBeNull();
+  });
+
+  it('R-BAS-104 a set-up is found by the name its command has: a role’s package, a dataset’s Hub ID beside a model of the same ID', async () => {
+    const setups = TestBed.inject(ClientSetupReads);
+    const packages = [
+      { id: 'model', format: 'huggingface', name: 'acme/tickets', key: 'acme/tickets' },
+      { id: 'dataset', format: 'huggingface', name: 'datasets/acme/tickets', key: 'datasets/acme/tickets' },
+      { id: 'role', format: 'ansible', name: 'acme.web', key: 'role/16' },
+    ];
+    for (const [id, name, kind] of [['model', 'acme/tickets'], ['dataset', 'acme/tickets', 'dataset'], ['role', 'role/16']] as const) {
+      const answer = setups.get('web/hub', { client: 'tool', package: name, version: '1', ...(kind ? { kind } : {}) });
+      const req = http.expectOne((r) => r.url === '/ui/data/v1/packages');
+      // The reader of the catalogue answers the packages of these names or keys.
+      const names = req.request.params.getAll('name') ?? [];
+      expect(req.request.params.has('q')).toBe(false);
+      req.flush({ items: packages.filter((p) => names.includes(p.name) || names.includes(p.key)), nextCursor: null });
+      await turn();
+      http.expectOne(`/ui/data/v1/setup/web/hub/tool/${id}/1`).flush({ client: 'tool', snippets: [] });
+      await answer;
+    }
+  });
+});

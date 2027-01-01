@@ -1627,6 +1627,28 @@ describe('The page of a version (R-UI-111)', () => {
       await expectAccessible(r.root);
     });
 
+    it('R-BAS-106 a Bastion names the architecture whose files it lists and those it holds no list of', async () => {
+      const lists = async (named: readonly string[] | undefined, every: boolean): Promise<string | null> => {
+        const r = await deb({ tab: 'files' }, (fake) => {
+          Object.defineProperty(fake, 'filesOfEveryArchitecture', { value: every });
+          const c = [...fake.contentsFixtures.values()][0]!;
+          c.architectures = every ? ['amd64', 'arm64'] : ['amd64'];
+          fake.versionList = fake.versionList.map((v) => ({ ...v, metadata: { ...v.metadata, architectures: named } }));
+        });
+        expect(r.root.querySelector('.deb-files-arch') !== null).toBe(every);
+        const line = r.root.querySelector('[data-testid="deb-files-one-architecture"]');
+        return line && text(line);
+      };
+      expect(await lists(['amd64', 'arm64', 'armhf'], false)).toBe(
+        'Files of the amd64 package. The lists of the other architectures (arm64, armhf) are not held here.',
+      );
+      expect(await lists(['amd64', 'arm64'], false)).toBe('Files of the amd64 package. The list of the other architecture (arm64) is not held here.');
+      expect(await lists(['amd64'], false)).toBeNull();
+      expect(await lists(undefined, false)).toBeNull();
+      // The main installation offers each.
+      expect(await lists(['amd64', 'arm64', 'armhf'], true)).toBeNull();
+    });
+
     it('R-BAS-107 a mark in the changelog or the copyright file is counted above the text', async () => {
       const marked = await deb({ tab: 'changelog' }, (fake) => {
         const c = [...fake.contentsFixtures.values()][0]!;

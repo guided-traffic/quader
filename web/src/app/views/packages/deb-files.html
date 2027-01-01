@@ -3,6 +3,9 @@
   @if (note(); as n) {
     <p class="deb-note" [class.warn]="shown()?.state === 'unavailable'" role="status">{{ n }}</p>
   } @else if (files(); as f) {
+    @if (notHeld().length > 0) {
+      <p class="deb-note" data-testid="deb-files-one-architecture" i18n="@@deb.files.one-architecture">{notHeld().length, plural, =1 {Files of the {{ architecture() }} package. The list of the other architecture ({{ notHeld()[0] }}) is not held here.} other {Files of the {{ architecture() }} package. The lists of the other architectures ({{ notHeld().join(', ') }}) are not held here.}}</p>
+    }
     <div class="deb-files-toolbar">
       <div class="deb-files-filter">
         <input

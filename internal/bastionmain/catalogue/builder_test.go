@@ -75,6 +75,17 @@ type fakeAPI struct {
 	object string
 	// disabled marks the npm repository disabled, as the management API still lists it (R-REPO-004).
 	disabled bool
+	// pathCount is the number of files a Debian package's contents name, rereads how often its package file is read again right after
+	// the first page of them was answered; pages are the queries of the contents' reads, in order.
+	pathCount, rereads int
+	pages              []string
+	// listed, key and kind are the package's name as the lists say it, its normalized one and its versions' metadata.kind, "" for the
+	// fake's own; role is the package name of an Ansible role's facts.
+	listed, key, kind, role string
+	// client gives the scripted format a client.
+	client bool
+	// queries are the raw queries of the reads of the versions' list and of the client set-ups.
+	queries []string
 }
 
 func newFake() *fakeAPI {
@@ -93,6 +104,9 @@ func (f *fakeAPI) Get(_ context.Context, bastion, base, target string) (catalogu
 		return catalogue.Answer{}, err
 	}
 	f.reads[u.Path]++
+	if strings.HasSuffix(u.Path, "/versions") || strings.HasSuffix(u.Path, "/client-setup") {
+		f.queries = append(f.queries, u.RawQuery)
+	}
 	u.Path = copyOf.ReplaceAllString(u.Path, pkgID+"$1")
 	body, ok := f.body(base, u)
 	switch {
@@ -116,7 +130,11 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 	}
 	runs := ""
 	if f.scripted != "" {
-		format, deb = f.scripted, `{"name":"`+f.scripted+`","displayName":"Scripted","clients":[],"upstreamPresets":[]},`
+		clients := ""
+		if f.client {
+			clients = `{"id":"tool","displayName":"Tool"}`
+		}
+		format, deb = f.scripted, `{"name":"`+f.scripted+`","displayName":"Scripted","clients":[`+clients+`],"upstreamPresets":[]},`
 		runs = `"runs":` + f.runs + `,`
 	}
 	if f.deb {
@@ -157,7 +175,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 		if f.gone {
 			return `{"items":[]}`, true
 		}
-		return `{"items":[{"id":"` + pkgID + `","format":"` + format + `","name":"left-pad","latestVersion":"` + f.latest + `","downloadCount":51,
+		return `{"items":[{"id":"` + pkgID + `","format":"` + format + `","name":"` + cmp.Or(f.listed, "left-pad") + `","key":"` + cmp.Or(f.key, "left-pad") + `","latestVersion":"` + f.latest + `","downloadCount":51,
 			"vulnerabilityGrade":{"grade":"B","checkedAt":"` + f.now + `"},
 			"malware":{"state":"clean","scannedAt":"` + f.now + `","database":"27001","databaseBuiltAt":"2026-11-26T07:58:00Z","files":1,
 				"currentFiles":1,"decidedBy":{"sha256":"aa","path":"left-pad/-/left-pad-1.0.0.tgz"},"engine":"1.5.5","age":"current",
@@ -173,7 +191,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 		return `{"items":[{"version":"1.0.0",` + runs + `"downloadCount":3,"lastDownloadedAt":"` + f.now + `","malware":` + unit + `}]}`, true
 	case v:
 		return `{"version":"1.0.0",` + runs + `"repositories":[{"key":"acme/npm-local","class":"local"}],
-			"metadata":{"publisher":"sa:release-bot","earlierBuilds":[{"number":2,"uploader":"carol"}]` + f.quoted + `},
+			"metadata":{"publisher":"sa:release-bot","earlierBuilds":[{"number":2,"uploader":"carol"}]` + f.quoted + f.told() + `},
 			"files":[{"path":"left-pad/-/left-pad-1.0.0.tgz","downloadUrl":"` + base + `/api/npm/acme/npm-local/left-pad/-/left-pad-1.0.0.tgz",
 			"contentUrl":"/api/v1/projects/acme/repositories/npm-local/content/left-pad/-/left-pad-1.0.0.tgz",
 			"upstreamUrl":"https://npm.internal.corp/left-pad.tgz",
@@ -184,9 +202,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 				"decidedBy":{"sha256":"aa","path":"left-pad/-/left-pad-1.0.0.tgz"},"engine":"1.5.5","age":"current","pressure":3,"due":false},
 			"homepage":"` + mainOrigin + `/ui/en/projects/acme"}`, true
 	case v + "/contents":
-		text := cmp.Or(f.text, `"c"`)
-		return `{"state":"available","changelog":{"file":"changelog.gz","text":` + text + `,"truncated":false},
-			"copyright":{"text":` + text + `,"truncated":false,"licenses":[]},"files":{"items":[]}}`, f.deb
+		return f.contents(u.Query()), f.deb
 	case v + "/scripts":
 		if f.scripts != "" {
 			return `{"file":"pool/l/left-pad.deb","state":"read","items":` + f.scripts + `}`, f.deb || f.scripted != ""
@@ -250,6 +266,42 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 				"ci":{"project_path":"acme/web"},"at":"2026-11-01T00:00:00Z"}}`, true
 	}
 	return "", false
+}
+
+// contents answers a page of a Debian package's contents as the main installation does: 200 files without a limit, the changelog and the
+// copyright file unless texts=false.
+func (f *fakeAPI) contents(q url.Values) string {
+	f.pages = append(f.pages, q.Encode())
+	offset, _ := strconv.Atoi(q.Get("offset"))
+	limit, _ := strconv.Atoi(cmp.Or(q.Get("limit"), "200"))
+	items := make([]string, 0, limit)
+	for i := offset; i < min(offset+limit, f.pathCount); i++ {
+		items = append(items, `{"path":"f/`+strconv.Itoa(i)+`","kind":"file","size":1}`)
+	}
+	texts := ""
+	if q.Get("texts") != "false" {
+		text := cmp.Or(f.text, `"c"`)
+		texts = `"changelog":{"file":"changelog.gz","text":` + text + `,"truncated":false},"copyright":{"text":` + text + `,"truncated":false,"licenses":[]},`
+	}
+	n := strconv.Itoa(f.pathCount)
+	out := `{"state":"available","readAt":"2026-11-26T10:00:0` + strconv.Itoa(f.rereads) + `Z",` + texts +
+		`"files":{"total":` + n + `,"kept":` + n + `,"matched":` + n + `,"offset":` + strconv.Itoa(offset) + `,"items":[` + strings.Join(items, ",") + `]}}`
+	if offset == 0 && f.rereads > 0 {
+		f.rereads--
+	}
+	return out
+}
+
+// told is what the version's metadata has of its kind and of a role's package.
+func (f *fakeAPI) told() string {
+	out := ""
+	if f.kind != "" {
+		out += `,"kind":"` + f.kind + `"`
+	}
+	if f.role != "" {
+		out += `,"role":{"packageName":"` + f.role + `"}`
+	}
+	return out
 }
 
 // copyOf matches the path of a copy of the package (copies).
@@ -1002,6 +1054,116 @@ func TestR_BAS_106_ThePackageFilesScriptsTravelInItsContents(t *testing.T) {
 		if len(got.Scripts.Items) != 1 || got.Scripts.Items[0].Text != "echo x" || (got.Changelog != nil) != docs || (got.Copyright != nil) != docs {
 			t.Errorf("docs %t: %s", docs, raw)
 		}
+	}
+}
+
+// TestR_BAS_106_TheContentsHoldEveryFileTheMainInstallationKeeps: a Debian version's contents hold the whole kept list of its files, read
+// in pages and joined, with the changelog and the copyright file read once; a list of one page is one read. A package file read again
+// between two pages starts the reading once more, and one read again during that too leaves the package as the catalogue has it until the
+// next run. Unit, milliseconds, 1,001 short names.
+func TestR_BAS_106_TheContentsHoldEveryFileTheMainInstallationKeeps(t *testing.T) {
+	const path = "packages/" + pkgID + "/versions/1.0.0/contents"
+	type contents struct {
+		ReadAt    string
+		Changelog *struct{ Text string }
+		Scripts   *struct{ File string }
+		Files     struct {
+			Total, Kept, Matched, Offset int
+			Items                        []struct{ Path string }
+		}
+	}
+	first, rest := "limit=1000", "limit=1000&offset=1000&texts=false"
+	for _, c := range []struct {
+		name           string
+		files, rereads int
+		failed, held   int
+		pages          []string
+	}{
+		{"one page", 3, 0, 0, 3, []string{first}},
+		{"two pages", 1001, 0, 0, 1001, []string{first, rest}},
+		{"read again once", 1001, 1, 0, 1001, []string{first, rest, first, rest}},
+		{"read again twice", 1001, 2, 1, 0, []string{first, rest, first, rest}},
+	} {
+		store, api := cataloguetest.New(), newFake()
+		api.deb, api.pathCount, api.rereads = true, c.files, c.rereads
+		b := builder(store, api)
+		if rep := run(t, b, reg(true, true)); rep.Failed != c.failed || !slices.Equal(api.pages, c.pages) {
+			t.Fatalf("%s: failed %d, the reads %q, want %d and %q", c.name, rep.Failed, api.pages, c.failed, c.pages)
+		}
+		var got contents
+		raw, held := store.Raw(regID)[path]
+		if held != (c.held > 0) {
+			t.Fatalf("%s: the contents are held: %t", c.name, held)
+		}
+		if !held {
+			run(t, b, reg(true, true))
+			c.held, raw = c.files, store.Raw(regID)[path]
+		}
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Fatalf("%s: %v: %s", c.name, err, raw)
+		}
+		f := got.Files
+		if f.Total != c.held || f.Kept != c.held || f.Matched != c.held || f.Offset != 0 || len(f.Items) != c.held || f.Items[c.held-1].Path != "f/"+strconv.Itoa(c.held-1) {
+			t.Errorf("%s: %d files of %+v", c.name, len(f.Items), got)
+		}
+		if got.ReadAt != "2026-11-26T10:00:00Z" || got.Changelog == nil || got.Changelog.Text != "c" || got.Scripts == nil {
+			t.Errorf("%s: read at %s, changelog %v, scripts %v", c.name, got.ReadAt, got.Changelog, got.Scripts)
+		}
+	}
+}
+
+// TestR_BAS_104_AVersionsSetupIsTheOneItsPageAsksFor: the builder asks for a version's client set-up by the name and the kind its page
+// asks with, a NuGet tool's `metadata.kind`, a Hugging Face dataset's Hub ID with the kind dataset and an Ansible role's package, and for
+// the versions' platforms, which their list shows. Unit, milliseconds, bytes.
+func TestR_BAS_104_AVersionsSetupIsTheOneItsPageAsksFor(t *testing.T) {
+	for _, c := range []struct{ format, name, kind, role, pkg, want string }{
+		{format: "npm", name: "left-pad", pkg: "left-pad"},
+		{format: "nuget", name: "Acme.Tool", kind: "dotnet-tool", pkg: "Acme.Tool", want: "dotnet-tool"},
+		{format: "huggingface", name: "acme/tiny-llm", pkg: "acme/tiny-llm"},
+		{format: "huggingface", name: "datasets/acme/tickets", pkg: "acme/tickets", want: "dataset"},
+		{format: "ansible", name: "acme.web", role: "role/16", pkg: "role/16"},
+	} {
+		store, api := cataloguetest.New(), newFake()
+		if c.format != "npm" {
+			api.scripted, api.runs, api.client = c.format, `[]`, true
+		}
+		api.listed, api.kind, api.role = c.name, c.kind, c.role
+		run(t, builder(store, api), reg(true, true))
+		var setups, versions []url.Values
+		for _, raw := range api.queries {
+			q, err := url.ParseQuery(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch {
+			case q.Has("version"):
+				setups = append(setups, q)
+			case q.Has("include"):
+				versions = append(versions, q)
+			}
+		}
+		if len(setups) != 1 || setups[0].Get("package") != c.pkg || setups[0].Get("kind") != c.want || setups[0].Has("kind") != (c.want != "") {
+			t.Errorf("%s %s: the version's set-up was asked with %v, want the package %q and the kind %q", c.format, c.name, setups, c.pkg, c.want)
+		}
+		if len(versions) == 0 || !slices.Contains(versions[0]["include"], "platforms") {
+			t.Errorf("%s: the versions were asked with %v, want their platforms", c.format, versions)
+		}
+	}
+}
+
+// TestR_BAS_105_APackageIsRenderedByItsNormalizedName: a package whose shown name differs from its normalized one (a NuGet ID's casing)
+// is rendered again when the facts kept under the normalized name change. Unit, milliseconds, bytes.
+func TestR_BAS_105_APackageIsRenderedByItsNormalizedName(t *testing.T) {
+	store, api := cataloguetest.New(), newFake()
+	api.listed, api.key = "Left.Pad", "left.pad"
+	key := catalogue.PackageKey{Format: "npm", Name: "left.pad"}
+	store.Packages[key] = catalogue.Facts{Content: "f1"}
+	b := builder(store, api)
+	run(t, b, reg(true, true))
+	before := api.reads["/api/v1/packages/"+pkgID]
+	store.Packages[key] = catalogue.Facts{Content: "f2"}
+	if rep := run(t, b, reg(true, true)); rep.Rendered == 0 || api.reads["/api/v1/packages/"+pkgID] == before {
+		t.Errorf("the package's facts changed and it was not rendered again: %+v", rep)
 	}
 }
 

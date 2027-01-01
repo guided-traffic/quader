@@ -2,6 +2,7 @@ package catalogue
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -9,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -16,6 +18,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -36,13 +39,16 @@ const CodeAnonymousRefused = "anonymous_requests_refused"
 
 // revision is the builder's own part of every fingerprint: a change of what the builder makes of an answer (the strip, the paths)
 // raises it, and every registration's catalogue is rendered again at its next run.
-const revision = "catalogue/14"
+const revision = "catalogue/15"
 
 // indexPage is the number of packages of one page of the index (index/<n>).
 const indexPage = 100
 
 // listPage is the page size the builder reads the management API's lists with.
 const listPage = 100
+
+// contentsPage is the page size the builder reads the files of a Debian package with, the largest of the main installation's operation.
+const contentsPage = 1000
 
 // statesFor is how long the versions' states take the times of newer checks for vulnerabilities before a run that waits ends it: a
 // change that hides something waits that long and for the packages in hand, and a catalogue that changes all the time still gets every
@@ -492,8 +498,13 @@ type entry struct {
 	ID     string `json:"id"`
 	Format string `json:"format"`
 	Name   string `json:"name"`
-	raw    []byte // the stripped summary, part of the package's fingerprint
+	// Key is the normalized name, which the store knows the package by: it differs from Name where a format shows another one.
+	Key string `json:"key"`
+	raw []byte // the stripped summary, part of the package's fingerprint
 }
+
+// stored is the name the store keeps the package's facts under.
+func (e entry) stored() string { return cmp.Or(e.Key, e.Name) }
 
 // units renders every unit whose fingerprint changed, the documents of the registration as a whole, and deletes the units that
 // are gone. It answers what is left of the run: the versions' states that take the time of a newer check alone (renderStates).
@@ -535,7 +546,7 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 	var tasks, docTasks, stateTasks []task
 	for _, e := range entries {
 		want[e.ID] = true
-		f := facts[PackageKey{Format: e.Format, Name: e.Name}]
+		f := facts[PackageKey{Format: e.Format, Name: e.stored()}]
 		fp := r.unitPrint(digest(hex.EncodeToString(r.salt), f.Content, string(e.raw)), f.Checks, r.b.checked(e.Format, f, syncs))
 		switch renderOf(kept, e.ID, fp) {
 		case renderLists:
@@ -554,7 +565,7 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 		if e.Format != "terraform" || !r.reg.Docs {
 			continue
 		}
-		for version, content := range tfDocs[e.Name] {
+		for version, content := range tfDocs[e.stored()] {
 			unit := "tfdocs/" + e.ID + "/" + version
 			want[unit] = true
 			fp := r.unitPrint(digest(hex.EncodeToString(r.salt), string(e.raw), content), "", "")
@@ -874,8 +885,16 @@ func (r *run) docWith(ctx context.Context, rw Rewrite, path iface.CataloguePath,
 	if err != nil || !ok {
 		return nil, err
 	}
+	return r.docOf(a, rw, path, target, times, omitted, keep)
+}
+
+// docOf is docWith of the answer a the main installation gave to target.
+func (r *run) docOf(a Answer, rw Rewrite, path iface.CataloguePath, target string, times map[string]any, omitted *[]string,
+	keep func(string) bool,
+) (*rendered, error) {
 	p := Prepared{Body: a.Body}
 	if path.Kind != iface.CatalogueSignatureObject {
+		var err error
 		if p, err = prepare(a.Body, a.ContentType, rw, keep); err != nil {
 			return nil, errRender{target: target, status: a.Status, detail: err.Error()}
 		}
@@ -950,7 +969,7 @@ func (r *run) pkg(ctx context.Context, e entry, repos []repo) ([]rendered, error
 		// name, as the main installation answers a client set-up that names the package and no version.
 		sort.Slice(holders, func(i, j int) bool { return holders[i].name() < holders[j].name() })
 		for _, h := range holders {
-			if err := r.setups(ctx, h, f, e, "", &out); err != nil {
+			if err := r.setups(ctx, h, f, e, "", command{name: e.Name}, &out); err != nil {
 				return nil, err
 			}
 		}
@@ -960,10 +979,10 @@ func (r *run) pkg(ctx context.Context, e entry, repos []repo) ([]rendered, error
 
 // versions renders a package's list of versions, every row with its check's time and set (PrepareList), and answers it with the rows
 // as read; nil when the main installation answers none. The list carries what the main installation's own lists ask for: a model's
-// commits their refs, their date and their declared size (formats/huggingface.md R-HF-014, Q-HF-91), which a format without them answers
-// as none.
+// commits their refs, their date and their declared size (formats/huggingface.md R-HF-014, Q-HF-91), a gem's versions their platforms
+// (formats/rubygems.md R-GEMS-024), which a format without them answers as none.
 func (r *run) versions(ctx context.Context, e entry) (*rendered, []json.RawMessage, error) {
-	items, ok, err := r.rd.list(ctx, "/api/v1/packages/"+esc(e.ID)+"/versions?include=digest&include=kind&include=state&include=refs&include=declaredSize", listPage)
+	items, ok, err := r.rd.list(ctx, "/api/v1/packages/"+esc(e.ID)+"/versions?include=digest&include=kind&include=state&include=refs&include=declaredSize&include=platforms", listPage)
 	if err != nil || !ok {
 		return nil, nil, err
 	}
@@ -1200,9 +1219,9 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 			return nil, nil, err
 		}
 	}
-	holders := r.holders(vd.body, repos)
+	holders, asked := r.holders(vd.body, repos), commandOf(e, vd.body)
 	for _, h := range holders {
-		if err := r.setups(ctx, h, f, e, version, &out); err != nil {
+		if err := r.setups(ctx, h, f, e, version, asked, &out); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -1218,7 +1237,7 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 	return out, holders, nil
 }
 
-// contents renders a package's contents: of a Debian package the file list and the scripts of its package file always, the changelog and the
+// contents renders a package's contents: of a Debian package the whole kept file list and the scripts of its package file always, the changelog and the
 // copyright only while the documentation is on (the plan's section C); of an RPM, an Alpine or a Conda package, whose contents the main
 // installation does not read, the scripts alone. The scripts are the member scripts, the main installation's answer of the first package file (api-and-ui.md
 // R-UI-221); with them above the bound of a document they are left out and named in the state.
@@ -1226,7 +1245,7 @@ func (r *run) contents(ctx context.Context, format string, p iface.CataloguePath
 	d := &rendered{path: p.String(), body: []byte("{}")}
 	if format == "deb" {
 		var err error
-		if d, err = r.doc(ctx, p, vt+"/contents", times, omitted); err != nil || d == nil {
+		if d, err = r.debContents(ctx, p, vt+"/contents", times, omitted); err != nil || d == nil {
 			return err
 		}
 	}
@@ -1255,6 +1274,85 @@ func (r *run) contents(ctx context.Context, format string, p iface.CataloguePath
 	}
 	*out = append(*out, *d)
 	return nil
+}
+
+// debContents renders the contents of a Debian package file with every file the main installation keeps of its list, which the Bastion's
+// page filters and continues in the browser (Q-BAS-151330). The operation answers at most contentsPage files a read: a longer list is read
+// in pages and joined, the changelog and the copyright file with the first page alone. Where the pages are not of one reading of one
+// package file the reading starts once more; after that the package stays as the catalogue has it until the next run.
+func (r *run) debContents(ctx context.Context, p iface.CataloguePath, target string, times map[string]any, omitted *[]string) (*rendered, error) {
+	for range 2 {
+		a, ok, err := r.rd.get(ctx, withQuery(target, "limit", strconv.Itoa(contentsPage)))
+		if err != nil || !ok {
+			return nil, err
+		}
+		whole, err := r.joinFiles(ctx, target, &a)
+		if err != nil {
+			return nil, err
+		}
+		if whole {
+			return r.docOf(a, r.rw, p, target, times, omitted, nil)
+		}
+	}
+	return nil, fmt.Errorf("catalogue: GET %s: the package file was read again between the pages of its files", target)
+}
+
+// fileHead is what two pages of one reading of a package file have in common.
+type fileHead struct {
+	Repository   string `json:"repository"`
+	Architecture string `json:"architecture"`
+	ReadAt       string `json:"readAt"`
+}
+
+// filePage is a page of a package file's list as the main installation answers it.
+type filePage struct {
+	fileHead
+	Files *struct {
+		Total int               `json:"total"`
+		Kept  int               `json:"kept"`
+		Items []json.RawMessage `json:"items"`
+	} `json:"files"`
+}
+
+// joinFiles puts the pages after the first into a, the first page of a package file's contents; false when one is not of a's reading. An
+// answer without a list (a file not read yet) stays as it is.
+func (r *run) joinFiles(ctx context.Context, target string, a *Answer) (bool, error) {
+	var first filePage
+	if err := json.Unmarshal(a.Body, &first); err != nil {
+		return false, errRender{target: target, status: a.Status, detail: err.Error()}
+	}
+	if first.Files == nil || len(first.Files.Items) >= first.Files.Kept {
+		return true, nil
+	}
+	items := first.Files.Items
+	for len(items) < first.Files.Kept {
+		var next filePage
+		at := withQuery(withQuery(target, "limit", strconv.Itoa(contentsPage)), "offset", strconv.Itoa(len(items)))
+		_, ok, err := r.rd.json(ctx, withQuery(at, "texts", "false"), &next)
+		if err != nil {
+			return false, err
+		}
+		if !ok || next.fileHead != first.fileHead || next.Files == nil || next.Files.Total != first.Files.Total || len(next.Files.Items) == 0 {
+			return false, nil
+		}
+		items = append(items, next.Files.Items...)
+	}
+	var doc, files map[string]json.RawMessage
+	if err := json.Unmarshal(a.Body, &doc); err != nil {
+		return false, err
+	}
+	if err := json.Unmarshal(doc["files"], &files); err != nil {
+		return false, err
+	}
+	var err error
+	if files["items"], err = json.Marshal(items); err != nil {
+		return false, err
+	}
+	if doc["files"], err = json.Marshal(files); err != nil {
+		return false, err
+	}
+	a.Body, err = json.Marshal(doc)
+	return err == nil, err
 }
 
 // mayRunScripts reports whether a version's document says that it runs something, or that this is not known: a page asks for no script of
@@ -1496,7 +1594,7 @@ func (r *run) searchWords(ctx context.Context, e entry, version string, d *rende
 	if err := json.Unmarshal(d.body, &head); err != nil || head.Repository == "" {
 		return nil //nolint:nilerr // a tree of another shape names no repository: it is kept without words
 	}
-	words, err := r.b.o.Store.DocSearchWords(ctx, head.Repository, e.Name, version)
+	words, err := r.b.o.Store.DocSearchWords(ctx, head.Repository, e.stored(), version)
 	if err != nil || len(words) == 0 {
 		return err
 	}
@@ -1593,16 +1691,52 @@ func (r *run) holders(versionDoc []byte, repos []repo) []repo {
 	return out
 }
 
+// command is how a version's page asks for its client set-up: the name the clients install the package by and the kind of package.
+type command struct{ name, kind string }
+
+// datasetPrefix begins the package name of a Hugging Face dataset, whose clients know it by its Hub ID with the kind dataset
+// (formats/huggingface.md Q-HF-152).
+const datasetPrefix = "datasets/"
+
+// commandOf reads a version's command from its document, as the web application's versionCommandFacts does
+// (web/src/app/views/packages/version-command.ts): an Ansible role by its package, a dataset by its Hub ID, every other package by its
+// name, with the kind its metadata names (formats.SetupTemplate.Kind).
+func commandOf(e entry, versionDoc []byte) command {
+	out := command{name: e.Name}
+	var v struct {
+		Metadata map[string]json.RawMessage `json:"metadata"`
+	}
+	if json.Unmarshal(versionDoc, &v) == nil {
+		if json.Unmarshal(v.Metadata["kind"], &out.kind) != nil {
+			out.kind = "" // no kind, or one that is no text
+		}
+		var role struct {
+			PackageName string `json:"packageName"`
+		}
+		if e.Format == "ansible" && json.Unmarshal(v.Metadata["role"], &role) == nil && role.PackageName != "" {
+			out.name = role.PackageName
+		}
+	}
+	if id, ok := strings.CutPrefix(e.Name, datasetPrefix); ok && e.Format == "huggingface" {
+		out.name, out.kind = id, cmp.Or(out.kind, "dataset")
+	}
+	return out
+}
+
 // setups renders the set-up of every client of the format for a package in one repository that holds it: for its version, or without
 // one for an empty version (the pull by digest, R-BAS-130). Every public holder has its set-up (Q-BAS-502), so the command through any
-// repository a page offers finds its document; a repository the main installation answers no set-up for has none.
-func (r *run) setups(ctx context.Context, holder repo, f format, e entry, version string, out *[]rendered) error {
+// repository a page offers finds its document; a repository the main installation answers no set-up for has none. asked is the package as the
+// page's command names it.
+func (r *run) setups(ctx context.Context, holder repo, f format, e entry, version string, asked command, out *[]rendered) error {
 	for _, c := range f.Clients {
 		p := iface.CataloguePath{Kind: iface.CatalogueSetup, Project: holder.project, Repository: holder.key, Client: c.ID, SetupPackage: e.ID, SetupVersion: version}
 		target := "/api/v1/projects/" + esc(holder.project) + "/repositories/" + esc(holder.key) + "/client-setup?credentials=none&bastion=" +
-			url.QueryEscape(r.reg.Name) + "&client=" + url.QueryEscape(c.ID) + "&package=" + url.QueryEscape(e.Name)
+			url.QueryEscape(r.reg.Name) + "&client=" + url.QueryEscape(c.ID) + "&package=" + url.QueryEscape(asked.name)
 		if version != "" {
 			target += "&version=" + url.QueryEscape(version)
+		}
+		if asked.kind != "" {
+			target += "&kind=" + url.QueryEscape(asked.kind)
 		}
 		var none []string
 		d, err := r.doc(ctx, p, target, nil, &none)

@@ -19727,10 +19727,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-561 questions on [spec/bastion.md](spec/bastion.md).
+563 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 561 questions</summary>
+<summary>Q-BAS: 563 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20293,6 +20293,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-136530](spec/bastion.md#q-bas-136530--kept-bytes-that-cannot-be-opened-are-fetched-as-a-miss-is-once-for-all-who-wait) | Kept bytes that cannot be opened are fetched as a miss is, once for all who wait | Decided by the development agent on 2026-12-31 | (a) The request takes the shared fetch of a miss, once | — |
 | [Q-BAS-137430](spec/bastion.md#q-bas-137430--a-bastion-finds-a-misspelled-name-by-the-words-of-the-names-it-holds) | A Bastion finds a misspelled name by the words of the names it holds | Decided by the development agent on 2026-12-31 | (a) Each index keeps the distinct words of its names; a search follows the 8 words most like the text by the rule there is in Go | — |
 | [Q-BAS-137440](spec/bastion.md#q-bas-137440--an-address-of-the-main-installation-is-part-of-what-every-document-is-rendered-from) | An address of the main installation is part of what every document is rendered from | Decided by the development agent on 2026-12-31 | (a) The addresses are part of the salt, sorted, each once | — |
+| [Q-BAS-151330](spec/bastion.md#q-bas-151330--a-bastion-holds-the-whole-list-of-a-debian-packages-files-and-the-browser-narrows-it) | A Bastion holds the whole list of a Debian package's files, and the browser narrows it | Decided by the development agent on 2027-01-01 (package SRF-BASTIONCONTENTSQUERY-1) | (a) The document holds the whole kept list; the browser filters and pages it | — |
+| [Q-BAS-151331](spec/bastion.md#q-bas-151331--a-bastion-holds-the-files-of-one-architecture-and-names-the-others) | A Bastion holds the files of one architecture and names the others | Decided by the development agent on 2027-01-01 (package SRF-BASTIONCONTENTSQUERY-1) | (a) The list of the one package file the document is about, with a line that names its architecture and those without a list here | — |
 | [Q-BAS-151980](spec/bastion.md#q-bas-151980--a-formats-constant-routes-travel-in-the-handshakes-format-table-and-a-bastion-answers-them-itself) | A format's constant routes travel in the handshake's format table, and a Bastion answers them itself | Decided by the development agent on 2027-01-01 | (a), interface version 42. | [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
 | [Q-BAS-152060](spec/bastion.md#q-bas-152060--a-contact-from-outside-the-listed-networks-is-shown-as-unlisted-and-counts-as-no-replica) | A contact from outside the listed networks is shown as unlisted and counts as no replica | Decided by the development agent on 2027-01-01 | (a). | — |
 

@@ -186,6 +186,8 @@ export class DebFiles {
   readonly version = input.required<string>();
   /** The version's contents as the page read them: the first page of the first architecture's files. */
   readonly contents = input<PackageVersionContents | null>(null);
+  /** The version's metadata, whose `architectures` names those of all its package files. */
+  readonly metadata = input<Readonly<Record<string, unknown>>>({});
 
   protected readonly draft = signal('');
   /** The page the person asked for: the filter, the architecture and how many entries are shown; null for the page's own first one. */
@@ -228,6 +230,12 @@ export class DebFiles {
   protected readonly items = computed<readonly PackageFileEntry[]>(() => this.files()?.items ?? []);
   protected readonly architectures = computed(() => this.contents()?.architectures ?? []);
   protected readonly architecture = computed(() => this.asked()?.architecture || (this.contents()?.architecture ?? ''));
+  /** The architectures of the version whose files are not held here: a Bastion holds those of one package file (bastion.md Q-BAS-151331). */
+  protected readonly notHeld = computed<readonly string[]>(() => {
+    const all = this.metadata()['architectures'];
+    if (this.api.filesOfEveryArchitecture || !Array.isArray(all)) return [];
+    return all.filter((a): a is string => typeof a === 'string' && a !== this.architecture());
+  });
   protected readonly note = computed(() => {
     const c = this.shown();
     return c ? stateNote(c) : null;

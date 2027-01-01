@@ -14435,3 +14435,15 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 | Renders | the screen `package-version-pypi-turned`; one walk over the page per light picture | 24 s, all pictures of one language | one wheel of under 1 KB, one path more in a layer | one of the `ui-layout` legs the screen |
 
 With 25 formats the same: the rule stands where a text is written, and no format has a case of its own.
+
+## 946. What the whole file list of a Debian package at a Bastion adds (SRF-BASTIONCONTENTSQUERY-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Go unit | `internal/bastionmain/catalogue`: three cases against the fake management API | 0.13 s | 1,001 short names | under a second in `test` |
+| Web unit | `web/src/bastion/reads.spec.ts`: three cases; `package-version.spec.ts`: one case | 0.04 s and a fraction of a second | literals, five files | under a second in `web` |
+| Renders | the screen `bastion-version-deb-files` | 12 s, all pictures of one language | none: the package is the seed's | one of the `ui-layout` legs the screen |
+
+With 25 formats the same: the list of files is Debian's alone, and the name and the kind of a set-up are one function for every format.
