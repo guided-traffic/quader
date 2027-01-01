@@ -125,6 +125,15 @@ func TestR_VULN_039_GradeOfAVersionInARepository(t *testing.T) {
 	if pending.Grade != GradeNA || pending.Evaluation != vuln.EvaluationPendingScan {
 		t.Errorf("a tag still pending = %+v", pending)
 	}
+	// Worked off while the repository's images were not scanned (Q-VULN-64580): it waits for its detection, as the pull's gate says.
+	undetected := []ImageState{{State: store.ImageScanScanned, ScannedAt: &recent}}
+	if got := imageEvaluation(vuln.EvaluationEvaluated, undetected); got != vuln.EvaluationPendingScan {
+		t.Errorf("an image worked off without a detection is %s", got)
+	}
+	undetected[0].Detected = true
+	if got := imageEvaluation(vuln.EvaluationEvaluated, undetected); got != vuln.EvaluationEvaluated {
+		t.Errorf("an image whose detection finished is %s", got)
+	}
 	if w := worst(na, p); w.Repository != "web/npm" {
 		t.Errorf("an evaluated repository wins over one that is not: %+v", w)
 	}

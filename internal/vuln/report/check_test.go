@@ -60,7 +60,8 @@ func TestR_VULN_039_AnImageSaysTheStateOfItsScan(t *testing.T) {
 	now := time.Date(2026, 11, 25, 9, 0, 0, 0, time.UTC)
 	at := func(ago time.Duration) *time.Time { t := now.Add(-ago); return &t }
 	const bound = 26 * time.Minute
-	scanned := ImageState{State: store.ImageScanScanned, Kind: store.ImageKindImage}
+	scanned := ImageState{State: store.ImageScanScanned, Kind: store.ImageKindImage, Detected: true}
+	undetected := ImageState{State: store.ImageScanScanned, Kind: store.ImageKindImage, CreatedAt: at(2 * time.Hour)}
 	queued := ImageState{State: store.ImageScanPending, Kind: store.ImageKindImage, CreatedAt: at(13 * time.Minute)}
 	newer := ImageState{State: store.ImageScanPending, Kind: store.ImageKindImage, CreatedAt: at(2 * time.Minute)}
 	noRow := ImageState{State: store.ImageScanPending, Kind: store.ImageKindImage}
@@ -81,6 +82,8 @@ func TestR_VULN_039_AnImageSaysTheStateOfItsScan(t *testing.T) {
 		want     Check
 	}{
 		{"every manifest scanned", vuln.CheckChecked, []ImageState{scanned, scanned}, PresenceReady, Check{State: vuln.CheckChecked}},
+		{"worked off while the images were not scanned", vuln.CheckChecked, []ImageState{scanned, undetected}, PresenceReady, Check{State: vuln.CheckQueued, Since: undetected.CreatedAt}},
+		{"the same with no scanner connected", vuln.CheckChecked, []ImageState{undetected}, PresenceNone, Check{State: vuln.CheckNoScanner}},
 		{"queued since the earliest manifest", vuln.CheckChecked, []ImageState{scanned, newer, queued}, PresenceReady, Check{State: vuln.CheckQueued, Since: queued.CreatedAt}},
 		{"queued while the replica cannot tell", vuln.CheckChecked, []ImageState{queued}, PresenceUnknown, Check{State: vuln.CheckQueued, Since: queued.CreatedAt}},
 		{"queued before discovery wrote its row", vuln.CheckChecked, []ImageState{noRow}, PresenceReady, Check{State: vuln.CheckQueued}},
@@ -129,7 +132,7 @@ func TestR_VULN_039_TheScannersAreAskedOncePerAnswerAndOnlyForAWaitingImage(t *t
 	c := &countingScanners{p: PresenceNone}
 	o := &presenceOnce{s: c}
 	for _, images := range [][]ImageState{
-		{{State: store.ImageScanScanned}}, {{State: store.ImageScanFailed}}, {{State: store.ImageScanPending, Kind: store.ImageKindOther}},
+		{{State: store.ImageScanScanned, Detected: true}}, {{State: store.ImageScanFailed}}, {{State: store.ImageScanPending, Kind: store.ImageKindOther}},
 	} {
 		if p, _ := o.get(t.Context(), images); p != PresenceUnknown {
 			t.Fatalf("asked for %+v", images)
@@ -137,6 +140,9 @@ func TestR_VULN_039_TheScannersAreAskedOncePerAnswerAndOnlyForAWaitingImage(t *t
 	}
 	if c.n != 0 {
 		t.Fatalf("%d questions without a waiting image", c.n)
+	}
+	if p, _ := (&presenceOnce{s: &countingScanners{p: PresenceNone}}).get(t.Context(), []ImageState{{State: store.ImageScanScanned}}); p != PresenceNone {
+		t.Errorf("an image worked off without a detection waits: presence %v", p)
 	}
 	for range 3 {
 		if p, _ := o.get(t.Context(), []ImageState{{State: store.ImageScanPending}}); p != PresenceNone {

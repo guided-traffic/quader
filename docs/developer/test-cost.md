@@ -13552,3 +13552,12 @@ With 25 formats the same: only images are scanned.
 | Integration, `coordination` | `TestR_ARCH_016_TheWaitingJobGoesOnWhereTheOneItReplacesStopped` | 7.3 s with its stack, about 2 s past the replicas' start | eight jobs without data | the integration leg 7.3 s |
 
 With 25 formats the same: the evaluation is one for all formats.
+
+## 865. What the mark of an image's detection adds (SRF-IMAGEDETECTEDMARK-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/vuln/enforce`, `internal/vuln/report` | cases of `TestR_VULN_016_AnImagesMissingDataRefusalNamesTheStateOfItsScan` and of three tests of R-VULN-039 | below 0.01 s | none | none |
+| Integration, `vulnimage` | `TestR_VULN_015_AnImageIsHeldFromTheSwitchOnToItsDetection` | 2.9 s with its stack | one image of bytes, no scanner | the integration leg 2.9 s |
+
+With 25 formats the same: only images are scanned.

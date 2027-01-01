@@ -165,7 +165,7 @@ func (s *selection) scanRows(name string) []string {
 // scanned records a finished detection of the manifest, as the job's VulnImageScanned does, against the database in use.
 func (s *selection) scanned(name, digest string) {
 	s.t.Helper()
-	s.st.Exec(`UPDATE vuln_image_scan SET state = 'scanned', db_digest = $4, scanned_at = now(), os_family = 'ubuntu', os_name = '26.10', packages = 3
+	s.st.Exec(`UPDATE vuln_image_scan SET state = 'scanned', detected = true, db_digest = $4, scanned_at = now(), os_family = 'ubuntu', os_name = '26.10', packages = 3
 		WHERE repo_id = $1 AND name = $2 AND digest = decode($3, 'hex')`, s.repoID, name, strings.TrimPrefix(digest, "sha256:"), dbDigest(1))
 }
 

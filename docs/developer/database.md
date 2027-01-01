@@ -2720,3 +2720,13 @@ with the entry points in `doc`, the short description and the words the searches
 written with the version's row of `ansible_changelogs` and go with the version. `AnsibleDocsTree`, `AnsibleDocsGetEntry`,
 `AnsibleDocsCandidates`, `AnsibleDocsSearch` and `BastionCatalogueDocSearchWords` join them to the role's row of `ansible_doc_entries`. Export
 class `transient` (R-BAK-004). Expand phase only, nothing is filled: `docgen.Version` was raised, so the task `describe` queues the reindex.
+
+## Whether an image's detection has finished (00423)
+
+[00423_vuln_image_detected](../../internal/meta/postgres/migrations/00423_vuln_image_detected.sql) adds `vuln_image_scan.detected`
+([Q-VULN-64580](../spec/vulnerability-scanning.md#q-vuln-64580--an-image-passes-the-missing-data-rule-by-a-mark-of-its-detection)):
+`VulnImageScanned` sets it for a detection and clears it for a row worked off while the repository's images are not scanned,
+`VulnImageUndetect` clears it where the repository's findings resolve for that reason. `VulnImageVerdict`, `VulnImageManifests` and `VulnImageGradeScans` read it,
+and a change of it makes the image's stored grade due (`package_grade_due_image`, the function of 00194 with that comparison);
+`db_digest` says only what is due. The table stays transient for backups. Expand phase only, nothing is filled: a row stored before the step
+counts as not detected until its next detection.

@@ -137,7 +137,8 @@ func (s *Service) ResolveImageFindings(ctx context.Context, tx meta.Tx, ids []st
 	return s.resolvedEvents(ctx, ev, done, vuln.ResolvedVersionRemoved)
 }
 
-// ResolveImageRepository resolves every open finding of a repository with scanning_disabled (R-VULN-002).
+// ResolveImageRepository resolves every open finding of a repository with scanning_disabled (R-VULN-002), after which no image of it counts
+// as detected: switched on again, each waits for its next detection (R-VULN-015, Q-VULN-64580).
 func (s *Service) ResolveImageRepository(ctx context.Context, tx meta.Tx, repoID int64) error {
 	ev, err := store.EvalOf(tx)
 	if err != nil {
@@ -145,6 +146,13 @@ func (s *Service) ResolveImageRepository(ctx context.Context, tx meta.Tx, repoID
 	}
 	done, err := ev.ResolveRepo(ctx, repoID)
 	if err != nil {
+		return err
+	}
+	images, err := store.ImageTxOf(tx)
+	if err != nil {
+		return err
+	}
+	if err := images.Undetect(ctx, repoID); err != nil {
 		return err
 	}
 	if len(done) > 0 {

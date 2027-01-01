@@ -73,6 +73,11 @@ func TestR_VULN_016_AnImagesMissingDataRefusalNamesTheStateOfItsScan(t *testing.
 			vuln.MissingImageUnreadable, "its content could not be read (layer_format), and the repository refuses unscanned images; ask an administrator",
 		},
 		{
+			"worked off while the images were not scanned", true,
+			store.ImageVerdict{Image: true, ScanState: store.ImageScanScanned},
+			vuln.MissingImageNotScanned, "has not been scanned for vulnerabilities yet",
+		},
+		{
 			"no database", false,
 			store.ImageVerdict{Image: true, ScanState: store.ImageScanPending},
 			vuln.MissingImageDatabase,

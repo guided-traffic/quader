@@ -98,7 +98,7 @@ the cause `imageMissing` reads from its scan rows; it is the cause of a block. W
 is the grade's `state` (R-VULN-039, Q-VULN-274), one derivation in [report/check.go](../../internal/vuln/report/check.go): `coverOf`
 decides the repository's cause from facts `coverage` reads (the format, the installation's switch and import list, the repository's
 switch, the scope, the data), and `imageCheck` the state of an image's scan per manifest from the rows of `VulnImageGradeScans` and `VulnImageManifests`
-(`created_at`, `started_at`, `error_code`, `judged`, and the `kind` of a tag's own manifest). While no database is in use the base is `no_database`, and
+(`detected`, `created_at`, `started_at`, `error_code`, `judged`, and the `kind` of a tag's own manifest). While no database is in use the base is `no_database`, and
 `imageCheck` still reads the rows: a failure says its class, a call that runs `scanning`, another artifact `not_an_image`, and only what
 waits for the database stays `no_database` (Q-VULN-298). Whether a scanner is connected is
 `Options.Scanners`, the App's `scannerPresence` ([scanner_presence.go](../../internal/app/scanner_presence.go)), asked through
@@ -969,7 +969,7 @@ through `evaluate.Service.ApplyImage`, so an image's finding differs from a pack
 `components`. A pull is gated by `enforce.GateImage` through the Host port `RefuseImage` (Q-VULN-138), and a manifest item of `/files/`, a copy
 or a move by `files.Service.vulnOf`, which asks the format for the image of the path (`ImageScanned.ImageManifest`, Q-VULN-16590). Both
 decide in `enforce.DecideImage`, on what `VulnImageVerdict` reads
-in one statement: the blocking finding, whether a detection has finished, the row's state, `error_code` and `judged`, and `image`, the
+in one statement: the blocking finding, whether a detection has finished (`detected`, Q-VULN-64580), the row's state, `error_code` and `judged`, and `image`, the
 discovery's selection applied to the manifest's row (Q-VULN-271). A manifest that is no image to scan (an index, an attestation, a signature)
 is never held by `onMissingData: block`, nor is an image of a repository that is not covered, so `docker pull` gets the index and is gated at
 the platform image it fetches next; a manifest the repository holds no row of (a remote's miss by digest, before the fetch) counts as an image.

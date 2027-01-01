@@ -201,7 +201,7 @@ func imageCheck(base vuln.CheckState, images []ImageState, presence Presence, no
 	var failed, scanning, waiting Check
 	var noScanner string
 	for _, m := range images {
-		switch m.State {
+		switch m.scanState() {
 		case store.ImageScanScanned:
 			continue
 		case store.ImageScanFailed:
@@ -210,7 +210,7 @@ func imageCheck(base vuln.CheckState, images []ImageState, presence Presence, no
 			}
 			continue
 		}
-		// Pending, or no row yet (an index none of whose platforms is stored, or a manifest discovery has not reached).
+		// Pending, no row yet (an index none of whose platforms is stored, or a manifest discovery has not reached), or a row without a detection.
 		if m.StartedAt != nil && (bound <= 0 || now.Sub(*m.StartedAt) < bound) {
 			if scanning.Since == nil || m.StartedAt.Before(*scanning.Since) {
 				scanning = Check{State: vuln.CheckScanning, Since: m.StartedAt}
@@ -247,7 +247,7 @@ func imageCheck(base vuln.CheckState, images []ImageState, presence Presence, no
 // whether a scanner is connected.
 func waitsForScan(images []ImageState) bool {
 	return slices.ContainsFunc(images, func(m ImageState) bool {
-		return m.State != store.ImageScanScanned && m.State != store.ImageScanFailed && m.Kind != store.ImageKindOther
+		return m.scanState() == store.ImageScanPending && m.Kind != store.ImageKindOther
 	})
 }
 

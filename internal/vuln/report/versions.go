@@ -95,6 +95,15 @@ type Database struct {
 	BuiltAt *time.Time
 }
 
+// scanState is the state as what a version says of its scan reads it: a row worked off while the repository's images were not scanned
+// waits for its detection, as a pull of it does (R-VULN-015, Q-VULN-64580).
+func (m ImageState) scanState() string {
+	if m.State == store.ImageScanScanned && !m.Detected {
+		return store.ImageScanPending
+	}
+	return m.State
+}
+
 func imagesOf(all []store.ImageManifest, repoID int64) []ImageState {
 	out := []ImageState{}
 	for _, m := range all {
@@ -193,7 +202,7 @@ func imageEvaluation(base vuln.Evaluation, images []ImageState) vuln.Evaluation 
 	}
 	state := vuln.EvaluationEvaluated
 	for _, m := range images {
-		switch m.State {
+		switch m.scanState() {
 		case store.ImageScanFailed:
 			return vuln.EvaluationScanFailed
 		case store.ImageScanPending:

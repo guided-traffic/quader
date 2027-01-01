@@ -491,7 +491,8 @@ func (s *Images) GradeScans(ctx context.Context, repos []int64, pairs []NameVers
 		for _, r := range rows {
 			m := TagManifest{Name: r.Name, Tag: r.Version, ImageManifest: ImageManifest{
 				RepoID: r.RepoID, Digest: r.Digest, Platform: r.Platform, State: r.State, OSFamily: r.OsFamily, OSName: r.OsName, EOSL: r.OsEosl,
-				JavaArchives: r.JavaArchives, ErrorCode: r.ErrorCode, Judged: r.Judged, CreatedAt: microTimePtr(r.CreatedUs), StartedAt: microTimePtr(r.StartedUs), Kind: r.Kind,
+				JavaArchives: r.JavaArchives, Detected: r.Detected, ErrorCode: r.ErrorCode, Judged: r.Judged, CreatedAt: microTimePtr(r.CreatedUs),
+				StartedAt: microTimePtr(r.StartedUs), Kind: r.Kind,
 				DBDigest: r.DbDigest, DBBuiltAt: microTimePtr(r.DbBuiltUs), ToolVersion: r.ToolVersion, Tool: r.Tool,
 			}}
 			if r.ScannedUs > 0 {
@@ -520,7 +521,7 @@ type ImageAdvisory struct {
 	RecordSHA256 []byte
 }
 
-// ImageApplied is the record of a finished detection.
+// ImageApplied is the record of a finished detection, or with Detected false of a row worked off without one.
 type ImageApplied struct {
 	Name             string
 	RepoID           int64
@@ -528,7 +529,9 @@ type ImageApplied struct {
 	DBDigest         string
 	OSFamily, OSName string
 	EOSL             bool
-	Packages         int
+	// Detected says that the findings are those of a detection (R-VULN-015); false in a repository whose images are not scanned.
+	Detected bool
+	Packages int
 	// JavaArchives is the stored analysis's statement that the layers hold Java archives it skipped (Q-VULN-303).
 	JavaArchives bool
 	// ToolVersion is the analyser's version the scanner's answer stated (R-VULN-051); empty for a row written without a detection.
@@ -611,10 +614,16 @@ func (t *ImageTx) SetComponents(ctx context.Context, repoID int64, name, version
 	return t.qs.VulnImageSetComponents(ctx, q.VulnImageSetComponentsParams{Components: components, RepoID: repoID, Name: name, Version: version, AdvisoryID: advisoryID})
 }
 
-// Scanned records a finished detection.
+// Undetect marks no row of the repository as detected any more, with the resolution of its images' findings.
+func (t *ImageTx) Undetect(ctx context.Context, repoID int64) error {
+	return t.qs.VulnImageUndetect(ctx, repoID)
+}
+
+// Scanned records a finished detection, or that a row was worked off without one.
 func (t *ImageTx) Scanned(ctx context.Context, a ImageApplied) error {
 	return t.qs.VulnImageScanned(ctx, q.VulnImageScannedParams{
 		RepoID: a.RepoID, Name: a.Name, Digest: a.Digest[:], DbDigest: a.DBDigest, OsFamily: a.OSFamily, OsName: a.OSName, OsEosl: a.EOSL,
+		Detected:     a.Detected,
 		Packages:     int32(a.Packages), //nolint:gosec // bounded by the analyser's report
 		JavaArchives: a.JavaArchives,
 		ToolVersion:  a.ToolVersion,

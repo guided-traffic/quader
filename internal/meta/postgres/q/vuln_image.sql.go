@@ -592,7 +592,7 @@ SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS versio
        COALESCE((extract(epoch FROM s.started_at) * 1000000)::bigint, 0)::bigint AS started_us,
        COALESCE(s.error_code, '')::text AS error_code, COALESCE(s.judged, '')::text AS judged,
        COALESCE(s.os_family, '')::text AS os_family, COALESCE(s.os_name, '')::text AS os_name, COALESCE(s.os_eosl, false)::boolean AS os_eosl,
-       COALESCE(s.java_archives, false)::boolean AS java_archives,
+       COALESCE(s.java_archives, false)::boolean AS java_archives, COALESCE(s.detected, false)::boolean AS detected,
        COALESCE(s.db_digest, '')::text AS db_digest, COALESCE((extract(epoch FROM s.db_built_at) * 1000000)::bigint, 0)::bigint AS db_built_us,
        COALESCE(s.tool_version, '')::text AS tool_version, COALESCE(s.tool, '')::text AS tool,
        (CASE WHEN g.child OR m.digest IS NULL THEN 'image'
@@ -629,6 +629,7 @@ type VulnImageGradeScansRow struct {
 	OsName       string
 	OsEosl       bool
 	JavaArchives bool
+	Detected     bool
 	DbDigest     string
 	DbBuiltUs    int64
 	ToolVersion  string
@@ -640,7 +641,7 @@ type VulnImageGradeScansRow struct {
 // its end of life, the database it was scanned against and the analyser's version (R-VULN-051): the scan facts of the grades of R-VULN-038
 // and of the list's grade (R-VULN-039). As VulnImageManifests, for many tags at
 // once: for an index its platform images, the children the repository stores that VulnImageDiscover's selection scans (Q-VULN-269), and
-// the index alone only while no platform image is stored. created_us, started_us, error_code and judged say why a manifest is not scanned
+// the index alone only while no platform image is stored. created_us, started_us, detected, error_code and judged say why a manifest is not scanned
 // (R-VULN-039, Q-VULN-274), and kind what the tag's own manifest is when it stands alone: an image (or one the repository holds no row of
 // yet), an index without a stored platform image, or another artifact (a chart, a signature), which is never scanned (Q-VULN-275).
 func (q *Queries) VulnImageGradeScans(ctx context.Context, arg VulnImageGradeScansParams) ([]VulnImageGradeScansRow, error) {
@@ -668,6 +669,7 @@ func (q *Queries) VulnImageGradeScans(ctx context.Context, arg VulnImageGradeSca
 			&i.OsName,
 			&i.OsEosl,
 			&i.JavaArchives,
+			&i.Detected,
 			&i.DbDigest,
 			&i.DbBuiltUs,
 			&i.ToolVersion,
@@ -813,7 +815,7 @@ SELECT g.repo_id::bigint AS repo_id, ('sha256:' || encode(g.digest, 'hex'))::tex
        COALESCE((extract(epoch FROM s.started_at) * 1000000)::bigint, 0)::bigint AS started_us,
        COALESCE(s.os_family, '')::text AS os_family, COALESCE(s.os_name, '')::text AS os_name, COALESCE(s.os_eosl, false)::boolean AS os_eosl,
        COALESCE(s.packages, 0)::int AS packages, COALESCE(s.java_archives, false)::boolean AS java_archives,
-       (s.db_digest IS NOT NULL)::boolean AS detected, COALESCE(s.judged, '')::text AS judged,
+       COALESCE(s.detected, false)::boolean AS detected, COALESCE(s.judged, '')::text AS judged,
        COALESCE(s.db_digest, '')::text AS db_digest, COALESCE((extract(epoch FROM s.db_built_at) * 1000000)::bigint, 0)::bigint AS db_built_us,
        COALESCE(s.tool_version, '')::text AS tool_version, COALESCE(s.tool, '')::text AS tool,
        (CASE WHEN g.child OR m.digest IS NULL THEN 'image'
@@ -1194,16 +1196,17 @@ func (q *Queries) VulnImageScanStates(ctx context.Context, arg VulnImageScanStat
 
 const vulnImageScanned = `-- name: VulnImageScanned :exec
 UPDATE vuln_image_scan
-   SET state = 'scanned', db_digest = $1::text, scanned_at = now(), attempts = 0, error_code = NULL, error_detail = NULL, judged = NULL,
-       started_at = NULL, tool_version = NULLIF($2::text, ''),
+   SET state = 'scanned', detected = $1::boolean, db_digest = $2::text, scanned_at = now(), attempts = 0, error_code = NULL, error_detail = NULL, judged = NULL,
+       started_at = NULL, tool_version = NULLIF($3::text, ''),
        db_built_at = (SELECT v.watermark FROM vuln_source_state v
-                       WHERE v.source = vuln_image_scan.tool AND v.ecosystem = 'OCI' AND v.etag = $1::text),
-       os_family = NULLIF($3::text, ''), os_name = NULLIF($4::text, ''), os_eosl = $5::boolean,
-       packages = $6::int, java_archives = $7::boolean
- WHERE repo_id = $8::bigint AND name = $9::text AND digest = $10
+                       WHERE v.source = vuln_image_scan.tool AND v.ecosystem = 'OCI' AND v.etag = $2::text),
+       os_family = NULLIF($4::text, ''), os_name = NULLIF($5::text, ''), os_eosl = $6::boolean,
+       packages = $7::int, java_archives = $8::boolean
+ WHERE repo_id = $9::bigint AND name = $10::text AND digest = $11
 `
 
 type VulnImageScannedParams struct {
+	Detected     bool
 	DbDigest     string
 	ToolVersion  string
 	OsFamily     string
@@ -1218,9 +1221,11 @@ type VulnImageScannedParams struct {
 
 // The record of a finished detection, with the facts a grade names (R-VULN-051): the analyser's version the scanner's answer stated, and the
 // build time of the database the detection ran with, the watermark its run recorded beside the digest on the source row (null once the row
-// names another digest).
+// names another digest). detected is false for a row worked off without a detection, in a repository whose images are not scanned: db_digest
+// then says only that the row is not due under this database (Q-VULN-64580).
 func (q *Queries) VulnImageScanned(ctx context.Context, arg VulnImageScannedParams) error {
 	_, err := q.db.Exec(ctx, vulnImageScanned,
+		arg.Detected,
 		arg.DbDigest,
 		arg.ToolVersion,
 		arg.OsFamily,
@@ -1342,6 +1347,17 @@ func (q *Queries) VulnImageUnanalysed(ctx context.Context, arg VulnImageUnanalys
 	return items, nil
 }
 
+const vulnImageUndetect = `-- name: VulnImageUndetect :exec
+UPDATE vuln_image_scan SET detected = false WHERE repo_id = $1::bigint AND detected
+`
+
+// The findings of a repository's images were resolved because they are no longer scanned: none of its rows stands for a finished detection
+// (R-VULN-015, Q-VULN-64580).
+func (q *Queries) VulnImageUndetect(ctx context.Context, repoID int64) error {
+	_, err := q.db.Exec(ctx, vulnImageUndetect, repoID)
+	return err
+}
+
 const vulnImageUpsertAdvisory = `-- name: VulnImageUpsertAdvisory :exec
 INSERT INTO vuln_advisory (ecosystem, id, canonical_id, modified, published, kind, summary, details, severity, severity_source, cvss_version, cvss_vector,
                            cvss_score, "references", cwe_ids, aliases, record_sha256)
@@ -1401,7 +1417,7 @@ func (q *Queries) VulnImageUpsertAdvisory(ctx context.Context, arg VulnImageUpse
 const vulnImageVerdict = `-- name: VulnImageVerdict :one
 SELECT COALESCE(blk.id::text, '')::text AS finding_id, COALESCE(blk.advisory_id, '')::text AS advisory_id,
        COALESCE(blk.kind, '')::text AS kind, COALESCE(blk.status, '')::text AS status, COALESCE(s.state, '')::text AS scan_state,
-       (s.db_digest IS NOT NULL)::boolean AS detected, COALESCE(s.error_code, '')::text AS error_code, COALESCE(s.judged, '')::text AS judged,
+       COALESCE(s.detected, false)::boolean AS detected, COALESCE(s.error_code, '')::text AS error_code, COALESCE(s.judged, '')::text AS judged,
        COALESCE(s.attempts, 0)::int AS attempts, COALESCE(GREATEST(EXTRACT(EPOCH FROM s.not_before - now()), 0), 0)::float8 AS retry_seconds,
        (m.digest IS NULL OR m.image)::boolean AS image
   FROM (SELECT 1) AS one

@@ -119,9 +119,10 @@ SELECT s.repo_id::bigint AS repo_id, s.name::text AS name, s.digest AS digest, s
 -- name: VulnImageScanned :exec
 -- The record of a finished detection, with the facts a grade names (R-VULN-051): the analyser's version the scanner's answer stated, and the
 -- build time of the database the detection ran with, the watermark its run recorded beside the digest on the source row (null once the row
--- names another digest).
+-- names another digest). detected is false for a row worked off without a detection, in a repository whose images are not scanned: db_digest
+-- then says only that the row is not due under this database (Q-VULN-64580).
 UPDATE vuln_image_scan
-   SET state = 'scanned', db_digest = sqlc.arg(db_digest)::text, scanned_at = now(), attempts = 0, error_code = NULL, error_detail = NULL, judged = NULL,
+   SET state = 'scanned', detected = sqlc.arg(detected)::boolean, db_digest = sqlc.arg(db_digest)::text, scanned_at = now(), attempts = 0, error_code = NULL, error_detail = NULL, judged = NULL,
        started_at = NULL, tool_version = NULLIF(sqlc.arg(tool_version)::text, ''),
        db_built_at = (SELECT v.watermark FROM vuln_source_state v
                        WHERE v.source = vuln_image_scan.tool AND v.ecosystem = 'OCI' AND v.etag = sqlc.arg(db_digest)::text),
@@ -192,6 +193,11 @@ SELECT (count(r.target) FILTER (WHERE i.id IS NULL))::int AS missing, EXTRACT(EP
 UPDATE vuln_image_scan
    SET state = 'pending', not_before = now(), attempts = 0, judged = NULL, started_at = NULL
  WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: VulnImageUndetect :exec
+-- The findings of a repository's images were resolved because they are no longer scanned: none of its rows stands for a finished detection
+-- (R-VULN-015, Q-VULN-64580).
+UPDATE vuln_image_scan SET detected = false WHERE repo_id = sqlc.arg(repo_id)::bigint AND detected;
 
 -- name: VulnImageStarted :exec
 -- The rows the job takes for calls to the scanner now (Q-VULN-276): a list says "Scanning" of them until the call's result clears the mark,
@@ -319,7 +325,7 @@ UPDATE vuln_finding SET components = sqlc.arg(components)::jsonb
 -- the text of the refusal. One statement, the finding's unique index and the keys of the scan row and of the manifest row.
 SELECT COALESCE(blk.id::text, '')::text AS finding_id, COALESCE(blk.advisory_id, '')::text AS advisory_id,
        COALESCE(blk.kind, '')::text AS kind, COALESCE(blk.status, '')::text AS status, COALESCE(s.state, '')::text AS scan_state,
-       (s.db_digest IS NOT NULL)::boolean AS detected, COALESCE(s.error_code, '')::text AS error_code, COALESCE(s.judged, '')::text AS judged,
+       COALESCE(s.detected, false)::boolean AS detected, COALESCE(s.error_code, '')::text AS error_code, COALESCE(s.judged, '')::text AS judged,
        COALESCE(s.attempts, 0)::int AS attempts, COALESCE(GREATEST(EXTRACT(EPOCH FROM s.not_before - now()), 0), 0)::float8 AS retry_seconds,
        (m.digest IS NULL OR m.image)::boolean AS image
   FROM (SELECT 1) AS one
@@ -369,7 +375,7 @@ SELECT g.repo_id::bigint AS repo_id, ('sha256:' || encode(g.digest, 'hex'))::tex
        COALESCE((extract(epoch FROM s.started_at) * 1000000)::bigint, 0)::bigint AS started_us,
        COALESCE(s.os_family, '')::text AS os_family, COALESCE(s.os_name, '')::text AS os_name, COALESCE(s.os_eosl, false)::boolean AS os_eosl,
        COALESCE(s.packages, 0)::int AS packages, COALESCE(s.java_archives, false)::boolean AS java_archives,
-       (s.db_digest IS NOT NULL)::boolean AS detected, COALESCE(s.judged, '')::text AS judged,
+       COALESCE(s.detected, false)::boolean AS detected, COALESCE(s.judged, '')::text AS judged,
        COALESCE(s.db_digest, '')::text AS db_digest, COALESCE((extract(epoch FROM s.db_built_at) * 1000000)::bigint, 0)::bigint AS db_built_us,
        COALESCE(s.tool_version, '')::text AS tool_version, COALESCE(s.tool, '')::text AS tool,
        (CASE WHEN g.child OR m.digest IS NULL THEN 'image'
@@ -425,7 +431,7 @@ SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS versio
 -- its end of life, the database it was scanned against and the analyser's version (R-VULN-051): the scan facts of the grades of R-VULN-038
 -- and of the list's grade (R-VULN-039). As VulnImageManifests, for many tags at
 -- once: for an index its platform images, the children the repository stores that VulnImageDiscover's selection scans (Q-VULN-269), and
--- the index alone only while no platform image is stored. created_us, started_us, error_code and judged say why a manifest is not scanned
+-- the index alone only while no platform image is stored. created_us, started_us, detected, error_code and judged say why a manifest is not scanned
 -- (R-VULN-039, Q-VULN-274), and kind what the tag's own manifest is when it stands alone: an image (or one the repository holds no row of
 -- yet), an index without a stored platform image, or another artifact (a chart, a signature), which is never scanned (Q-VULN-275).
 WITH wanted AS (
@@ -458,7 +464,7 @@ SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS versio
        COALESCE((extract(epoch FROM s.started_at) * 1000000)::bigint, 0)::bigint AS started_us,
        COALESCE(s.error_code, '')::text AS error_code, COALESCE(s.judged, '')::text AS judged,
        COALESCE(s.os_family, '')::text AS os_family, COALESCE(s.os_name, '')::text AS os_name, COALESCE(s.os_eosl, false)::boolean AS os_eosl,
-       COALESCE(s.java_archives, false)::boolean AS java_archives,
+       COALESCE(s.java_archives, false)::boolean AS java_archives, COALESCE(s.detected, false)::boolean AS detected,
        COALESCE(s.db_digest, '')::text AS db_digest, COALESCE((extract(epoch FROM s.db_built_at) * 1000000)::bigint, 0)::bigint AS db_built_us,
        COALESCE(s.tool_version, '')::text AS tool_version, COALESCE(s.tool, '')::text AS tool,
        (CASE WHEN g.child OR m.digest IS NULL THEN 'image'

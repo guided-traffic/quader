@@ -618,7 +618,7 @@ func (s *Service) applyDetection(ctx context.Context, tx meta.Tx, ref ImageRef, 
 	}
 	return images.Scanned(ctx, store.ImageApplied{
 		RepoID: ref.RepoID, Name: ref.Name, Digest: ref.Digest, DBDigest: digest, OSFamily: det.OSFamily, OSName: det.OSName, EOSL: det.EOSL,
-		Packages: a.Packages, JavaArchives: a.JavaArchives, ToolVersion: det.Analyser,
+		Detected: scoped, Packages: a.Packages, JavaArchives: a.JavaArchives, ToolVersion: det.Analyser,
 	})
 }
 

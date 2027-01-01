@@ -3972,6 +3972,7 @@ type VulnImageScan struct {
 	FailedAt     pgtype.Timestamptz
 	JavaArchives bool
 	Tool         string
+	Detected     bool
 }
 
 type VulnKev struct {

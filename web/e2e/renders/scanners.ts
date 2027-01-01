@@ -107,8 +107,8 @@ export function resetImageScans(): void {
       'BEGIN;',
       `UPDATE vuln_image_scan SET state = 'pending', not_before = now(), attempts = 0, db_digest = NULL, scanned_at = NULL, error_code = NULL,
          error_detail = NULL, judged = NULL, started_at = NULL, os_family = NULL, os_name = NULL, os_eosl = false, packages = 0,
-         db_built_at = NULL, tool_version = NULL
-       WHERE state <> 'pending' OR db_digest IS NOT NULL OR started_at IS NOT NULL;`,
+         db_built_at = NULL, tool_version = NULL, detected = false
+       WHERE state <> 'pending' OR detected OR db_digest IS NOT NULL OR started_at IS NOT NULL;`,
       `DELETE FROM vuln_source_state WHERE source IN ('grype', 'trivy');`,
       'COMMIT;',
     ].join('\n'),
