@@ -168,7 +168,9 @@ amends H-10, H-49, H-1026, H-2927, H-4393, H-4673, H-4841 and H-5145, gives H-50
 adds H-5277 and H-5278, which left 1,165; chain 84 removes H-1730, narrows H-4137 and, with a new title, H-5231, amends H-14,
 H-526, H-2312, H-2927, H-3555, H-4051 and H-5024 and adds H-5279, which left 1,165; chain 85 removes H-2275, H-3022, H-4113 and
 H-5177, adds H-5280, narrows H-10, H-299, H-743, H-3233, H-4238, H-4537, H-4986 and H-5204, which has a new title, and amends
-H-322, H-539, H-4130, H-5214 and H-5241, which leaves 1,162.
+H-322, H-539, H-4130, H-5214 and H-5241, which left 1,162; chain 86 closes no heading and adds none, narrows or amends H-10,
+H-325, H-625, H-728, H-1039, H-1044, H-4110, H-4238, H-4805, H-4881, H-4955, H-5208, H-5213, H-5231 and H-5232, which leaves
+1,162.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest went into SRF-RANGESTAGED-1, which landed with chain 61, and SRF-RANGEOTHERREPLICA-1 with SRF-HOLDERPACE-1, which
@@ -415,13 +417,13 @@ endpoint's class are written elsewhere; SRF-RATELIMITCLASSES-1 closes it with ch
 **Built otherwise than planned, with chain 61:** GAP-51b closes H-4055, and a record of a classic Conda index that does not read
 costs only itself. Its file name still counts for the repository that lists it, so a virtual repository serves no other member's
 file in its place; an index of which no record reads and one past the bounds of a whole index are still refused (Q-CONDA-36220).
-The count stands in the log alone (SRF-CONDASKIPPEDSHOWN-1 of [the fix run](security-fixes-plan.md#the-queue)). GAP-53a narrows
-H-4044 and H-4113, as planned. The fingerprint of what a caller may read is made with a key of the installation's key ring,
-which the plan did not say: a change of the active key makes each client of a filtered index download it once more
-(Q-ARCH-88660). An index too large to keep is filtered while it is sent, and an unchanged one is answered `304` all the same
-(Q-CONDA-36150). Of the rest of GAP-47, SRF-RANGESTAGED-1 and SRF-WINDOWSHARE-1 landed: a large file that is staged in the
-object store is read from a window of the replica's disk while it arrives (Q-REPO-77140, Q-REPO-77150). They narrow H-2927 and
-H-2928, and H-4632 too, which the plan did not name.
+The count stands in the log, and with chain 86 in the connection test (SRF-CONDASKIPPEDSHOWN-1 of
+[the fix run](security-fixes-plan.md)). GAP-53a narrows H-4044 and H-4113, as planned. The fingerprint of what a caller may read
+is made with a key of the installation's key ring, which the plan did not say: a change of the active key makes each client of a
+filtered index download it once more (Q-ARCH-88660). An index too large to keep is filtered while it is sent, and an unchanged
+one is answered `304` all the same (Q-CONDA-36150). Of the rest of GAP-47, SRF-RANGESTAGED-1 and SRF-WINDOWSHARE-1 landed: a
+large file that is staged in the object store is read from a window of the replica's disk while it arrives (Q-REPO-77140,
+Q-REPO-77150). They narrow H-2927 and H-2928, and H-4632 too, which the plan did not name.
 
 **Built otherwise than planned, with chain 62:** GAP-47 ends with SRF-RANGEOTHERREPLICA-1 and SRF-HOLDERPACE-1. No bytes pass
 from one replica to another. A replica whose fetch takes longer than `proxy.fetch_wait_timeout_seconds` says so, and a request
@@ -497,7 +499,7 @@ H-4973 stays as Q-GEMS-60 decided it: no real gem is known to be refused.
 | [H-4886](../../security/bastion.md#h-4886--the-bastion-tokens-of-several-registrations-add-up-in-a-replicas-work-memory) | PLANNED | SRF-CATSLOW-1 narrowed it with chain 49; what its new title says stays |
 | [H-4983](../../security/connected-accounts.md#h-4983--a-link-in-a-text-a-publisher-wrote-starts-a-connect-from-quaders-own-page) | PLANNED | SRF-READMEAUTH-1 |
 | [H-4986](../../spec/formats/rpm.md#h-4986--a-repository-whose-metadata-name-another-server-is-not-served) | PLANNED in part | SRF-RPMSTAGE-1 shows it in the connection test; the rest is accepted |
-| [H-4805](../../spec/architecture.md#h-4805--no-check-finds-a-write-that-hands-the-database-foreign-text-as-it-came) | PLANNED in part | SRF-TEXT-3; the rest is accepted |
+| [H-4805](../../spec/architecture.md#h-4805--no-check-finds-a-write-that-hands-the-database-foreign-text-as-it-came) | PLANNED in part | SRF-TEXT-3, with chain 86; the rest is accepted |
 | [H-4776](../../security/malware-scanning.md#h-4776--a-burst-of-files-that-need-much-memory-holds-up-the-checks-behind-them), [H-4852](../../security/image-scanning.md#h-4852--a-runtime-that-reads-a-layer-by-a-second-description-or-with-another-reader-runs-what-the-scan-did-not-read), [H-4973](../../spec/formats/rubygems.md#h-4973--a-gem-whose-name-ends-in-a-version-and-a-platform-is-neither-stored-nor-proxied), [H-4981](../../security/command-line-login.md#h-4981--an-approval-given-while-the-approvers-credentials-are-withdrawn-still-mints-its-token), [H-5002](../../spec/formats/rpm.md#h-5002--a-form-of-primary-stored-while-no-snapshot-held-it-is-served-as-stored), [H-5017](../../spec/formats/huggingface.md#h-5017--a-small-shard-can-make-a-replica-write-a-file-of-the-largest-size), [H-5027](../../security/search.md#h-5027--a-long-path-glob-still-costs-up-to-ninety-times-a-usual-one), [H-5035](../../security/data-and-secret-flow.md#h-5035--the-helm-push-plugin-and-four-charts-of-the-dev-profile-are-fetched-without-a-digest-of-the-repositorys-own), [H-5037](../../spec/ci-federation.md#h-5037--an-issuer-created-again-has-forgotten-the-id-tokens-it-exchanged), [H-5045](../../security/repository-model.md#h-5045--a-name-first-published-at-the-bound-of-the-automatic-claims-is-not-claimed), [H-5047](../../security/agent.md#h-5047--what-a-turn-holds-in-memory-is-bounded-and-not-charged-to-the-replicas-memory-guard), [H-5049](../../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated), [H-5052](../../security/api-edge.md#h-5052--a-replay-does-not-ask-again-what-the-operation-asked-inside-its-change), [H-5060](../../spec/formats/ansible.md#h-5060--an-import-task-read-through-a-virtual-repository-asks-no-read-on-the-deployment-target), [H-5064](../../security/audit.md#h-5064--a-download-that-leaves-out-the-first-byte-or-is-cut-writes-no-download-event), [H-5065](../../security/remote-curation.md#h-5065--a-file-whose-name-does-not-carry-its-version-still-tells-a-reader-who-may-not-fill-whether-it-is-stored) | ACCEPT | they stay, each as a limit its page or a decision gives the reason for |
 
 The nine CLOSE headings make eight packages, [GAP-90 to GAP-97](#f--from-the-triage-of-2026-12-26), in this order; all have
