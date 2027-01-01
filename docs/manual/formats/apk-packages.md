@@ -58,24 +58,22 @@ apk add hello=1.0-r0
 - `201` stores a new package, `200` finds the same bytes; other bytes at the same path answer
   `409 apk_package_exists`. Indexes are built a moment later.
 - A directory holds about five times the packages of Alpine's `community`. A full one answers `409 apk_directory_full`: delete packages or
-  use another.
+  use another. A virtual repository answers it for a merged `Packages.adb` over 256 MiB alone: take a member out.
 - A package with a field or dependency over 127 KiB answers `413` with the field's name. Lists may be longer.
 - An upload to a virtual repository goes to its **Deployment target**.
-- A name's first upload, into whichever directory, is compared with every package list the remote members stored, and with those of its own
-  directory and of the directories a remote names ([table](#create-a-repository)). A missing list is fetched first, which can take seconds;
-  a stored one counts at any age.
-- To compare another directory (another architecture's, `edge/testing`), a holder of `repositories:write-config`, not a project's Owner,
-  adds it to the remote's **Directories** under **Advanced settings**. The list replaces the table's. A mirror keeps those of
-  **Mirror › Directories** whole, else what its include patterns name.
+- A name's first upload is compared with every package list the remote members stored, and with those of its own directory and of the
+  directories a remote names ([table](#create-a-repository)). Where a remote names none, Alpine's two default ones are also read for the
+  upload's architecture. A missing list is fetched first, which can take seconds; a stored one counts at any age.
+- To compare another directory (`edge/testing`), a holder of `repositories:write-config`, not a project's Owner, adds it to the remote's
+  **Directories** under **Advanced settings**. The list replaces the table's, and nothing is added for the upload's architecture: name every
+  directory that counts. A mirror keeps those of **Mirror › Directories** whole, else what its include patterns name.
 - An address that ends at a release, or a vendor's tree, has other directories: **Test connection** offers those it finds. Until they are
   named, a first upload is compared with its own directory and the stored lists alone.
-- A virtual repository whose members together list more than one `Packages.adb` holds (256 MiB) answers `409 apk_directory_full` for that
-  file alone: delete packages or take a member out.
 
 | Code | Means |
 |---|---|
 | `shadows_remote_package` | a remote member serves this name: a manager of the repository uploads it first |
-| `shadow_check_unavailable` | Quader could not learn whether a remote member serves this name; the answer says why. Nothing was stored. Upload again after its `Retry-After`, or have a manager upload it. A named directory that keeps failing fails every try: a holder of `repositories:write-config` removes it or adds its key to **Upstream keys** |
+| `shadow_check_unavailable` | Quader could not learn whether a remote member serves this name; the answer says why. Upload again after its `Retry-After`, or have a manager upload it. A directory that keeps failing fails every try: a holder of `repositories:write-config` adds its key to **Upstream keys**, or names the remote's **Directories** without it |
 
 **Upload package** on a local repository's page asks for the `.apk`, the **Directory**, what your hosts' line names after the repository's
 address (`v3.25/main`), and the **Architecture**; both hold your last upload's. A `noarch` package is uploaded into each architecture's
@@ -93,7 +91,7 @@ it read one directory, a search skips those without, until `cache.notFoundTtlSec
 **Test connection** also lists the directories. One **Missing** fails nothing. **Use these directories** takes over those **Found below the
 address**; save the repository. Where no index is found, name the tree's directories, such as `v3.25/main/aarch64`.
 
-The tab **Upstream** of a remote lists its directories, each with **Read the index** until it is read. A lookup you type
+The tab **Upstream** of a remote lists its directories, each with **Read the index**. A lookup you type
 reads them in turn until one lists the package, charged to you; one opened from a link offers a button:
 
 | Remote | Directories, in a lookup's order |
@@ -102,8 +100,7 @@ reads them in turn until one lists the package, charged to you; one opened from 
 | Alpine Linux, another address | `latest-stable/main/x86_64`, `latest-stable/community/x86_64` |
 | OpenWrt | the feeds `base`, `luci`, `packages`, `routing`, `telephony`, `video` of `releases/25.12.6/packages/x86_64`, then `releases/25.12.6/targets/x86/64/packages` |
 
-An unreadable directory is named with the reason; **Try again** reads it. **Read another directory** adds one, such as
-`edge/testing/x86_64`.
+An unreadable directory is named with the reason; **Try again** reads it. **Read another directory** adds one.
 
 ## The repository's settings
 
@@ -127,7 +124,7 @@ The search finds a package by origin and description.
 
 A remote also serves a package whose description or lists are longer than an upload may have, without keeping them. The version's page then
 shows the file, its sizes and checksums and, where it is a package's name, the origin. The file's **Details** say so under
-**Set by Quader**: `apk.unread` with the code an upload would answer. An updated Quader reads it again.
+**Set by Quader**: `apk.unread` with the code an upload would answer.
 
 ## On a customer endpoint
 
@@ -156,4 +153,4 @@ A package is checked against Alpine's advisories by the release its directory na
 Where an upstream's index omits a package's origin, the first download starts once Quader holds the whole file.
 
 Findings, grades and the download block work as for [every format](../security/vulnerabilities.md). The advisories are
-Alpine's SecDB from osv.dev, under CC-BY-SA 4.0 ([Vulnerability sources](../security/vulnerability-sources.md)).
+Alpine's SecDB from osv.dev, CC-BY-SA 4.0 ([Vulnerability sources](../security/vulnerability-sources.md)).

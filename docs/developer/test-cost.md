@@ -15234,3 +15234,8 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Renders, `new-apk-remote-test` | three states as an administrator, two as an Owner; answered in the browser | about 14 s a language | fakes | 28 s in the run of a change to apk's own code and in the nightly |
 
 With 25 formats the same: the engine's candidates are tested once, with a format of the test's own.
+
+## 1016. What comparing a first Alpine upload with its own architecture's lists adds (SRF-APKNAMEDDIRS-1, 2027-01-01)
+
+Unit, `internal/formats/apk`: four rows in the table of `TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead`, milliseconds, no data. No CI
+leg gains time. With 25 formats the same: the rule is apk's own.

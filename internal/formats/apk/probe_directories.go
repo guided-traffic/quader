@@ -50,8 +50,8 @@ func likelyDirs() []string { return []string{"x86_64", "main/x86_64", "community
 // ProbePaths implements [formats.ProbeCandidates].
 func (remoteAdapter) ProbePaths(upstreamURL string, settings json.RawMessage) []string {
 	base := baseOf(upstreamURL)
-	dirs, presetPath := namedDirsOf(settings, base), presetProbe(base)
-	named := len(SettingsOf(settings).Directories) > 0
+	presetPath := presetProbe(base)
+	dirs, named := namedDirsOf(settings, base)
 	var out []string
 	switch {
 	case named:
@@ -105,7 +105,8 @@ func (remoteAdapter) ProbeStageBytes() int64 { return 0 }
 // ProbeStage implements [formats.ProbeStager]. A directory that is not there fails no test: the probe found another.
 func (remoteAdapter) ProbeStage(ctx context.Context, _ string, r formats.ProbeRun) formats.ProbeVerdict {
 	base := baseOf(r.Upstream)
-	dirs, presetPath := namedDirsOf(r.Settings, base), presetProbe(base)
+	presetPath := presetProbe(base)
+	dirs, named := namedDirsOf(r.Settings, base)
 	var v formats.ProbeVerdict
 	for _, d := range dirs[:min(len(dirs), maxProbedDirs)] {
 		state, known := triedState(r.Tried, d)
@@ -121,7 +122,7 @@ func (remoteAdapter) ProbeStage(ctx context.Context, _ string, r formats.ProbeRu
 	if more := len(dirs) - maxProbedDirs; more > 0 {
 		v.Facts = append(v.Facts, formats.ProbeFact{Name: factDirectoriesMore, Value: strconv.Itoa(more)})
 	}
-	if len(SettingsOf(r.Settings).Directories) > 0 || presetPath != "" || len(r.Tried) == 0 {
+	if named || presetPath != "" || len(r.Tried) == 0 {
 		return v
 	}
 	// The answer came from a likely directory: the default ones are missing.

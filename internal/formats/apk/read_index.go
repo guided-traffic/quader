@@ -90,23 +90,25 @@ func (a remoteAdapter) ReadIndex(ctx context.Context, u discover.Upstream, subje
 }
 
 // namedDirs are the directories of the remote of u.
-func namedDirs(u discover.Upstream) []string { return namedDirsOf(u.Settings(), u.Base()) }
+func namedDirs(u discover.Upstream) []string {
+	dirs, _ := namedDirsOf(u.Settings(), u.Base())
+	return dirs
+}
 
 // namedDirsOf are the directories of the tree in effect for a remote with the apk settings and the upstream base, in the order a lookup
 // reads them (Q-CUR-298, Q-CUR-301, Q-APK-108070): apk.directories, the person's choice, else its preset's, else the schema's default,
 // Alpine's. The lookup, the check of a name's first publish (checkedDirs), a mirror without a list of its own and the connection test
-// read this one list.
-func namedDirsOf(settings json.RawMessage, base *url.URL) []string {
-	var dirs []string
+// read this one list. own says that it is the person's.
+func namedDirsOf(settings json.RawMessage, base *url.URL) (dirs []string, own bool) {
 	for _, d := range SettingsOf(settings).Directories {
 		if indexDir(d) && !slices.Contains(dirs, d) {
 			dirs = append(dirs, d)
 		}
 	}
 	if len(dirs) > 0 {
-		return dirs
+		return dirs, true
 	}
-	return presetFacts().DefaultList(settingDirectories, func(preset string) bool { return discover.SameUpstream(base, preset) })
+	return presetFacts().DefaultList(settingDirectories, func(preset string) bool { return discover.SameUpstream(base, preset) }), false
 }
 
 // indexDirs are the directories of the remote as the tab lists them (Q-UI-2394): those it names, in their order, then every other

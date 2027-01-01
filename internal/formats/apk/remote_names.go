@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"slices"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
 )
@@ -81,9 +82,13 @@ func (remoteAdapter) NameIndexes(ctx context.Context, h formats.Host, q formats.
 	return sets, nil
 }
 
-// checkedDirs are the directories a name's first publish is compared with: its own, then the remote's in effect (namedDirsOf), each once.
-// An apk host reads every line of its repositories together, so the directory of a publish does not say where the upstream lists the name
-// (Q-APK-8190). ok is false for a path that is no package file's.
+// defaultArch is the architecture of the default directories (settings.schema.json, presets.go). OpenWrt's feeds name theirs inside the path.
+const defaultArch = "x86_64"
+
+// checkedDirs are the directories a name's first publish is compared with, each once: its own, then the remote's in effect (namedDirsOf),
+// then, where no person named those, the default directories of the publish's architecture. An apk host reads every line of its
+// repositories together, each in the directory of its architecture, so the directory of a publish does not say where the upstream lists
+// the name (Q-APK-8190). A list a person set is taken as it is. ok is false for a path that is no package file's.
 func checkedDirs(q formats.NameQuery) (dirs []string, ok bool) {
 	ap, ok := parsePath(q.Path)
 	if !ok || ap.kind != kindPackage {
@@ -93,10 +98,19 @@ func checkedDirs(q formats.NameQuery) (dirs []string, ok bool) {
 	if err != nil {
 		base = nil // of no preset
 	}
+	named, own := namedDirsOf(q.RemoteSettings, base)
 	dirs = []string{ap.dir}
-	for _, d := range namedDirsOf(q.RemoteSettings, base) {
+	add := func(d string) {
 		if !slices.Contains(dirs, d) {
 			dirs = append(dirs, d)
+		}
+	}
+	for _, d := range named {
+		add(d)
+	}
+	for _, d := range named {
+		if line, of := strings.CutSuffix(d, "/"+defaultArch); of && !own {
+			add(line + "/" + ap.arch)
 		}
 	}
 	return dirs, true

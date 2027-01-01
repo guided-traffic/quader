@@ -61988,8 +61988,8 @@
         <note category="location">src/app/features/repositories/setting-texts.generated.ts:33</note>
       </notes>
       <segment>
-        <source>The directories of the upstream&apos;s tree, one per release, branch and architecture, such as v3.25/main/aarch64: the lookup in the tab Upstream reads them, and the first upload of a package name beside this remote is compared with their package lists. Without an entry the well-known upstream&apos;s own directories are used, or main and community of latest-stable for x86-64.</source>
-        <target>Die Verzeichnisse des Upstream-Baums, eines je Release, Zweig und Architektur, z. B. v3.25/main/aarch64: Das Nachschlagen im Tab Upstream liest sie, und der erste Upload eines Paketnamens neben diesem Remote wird mit ihren Paketlisten verglichen. Ohne Eintrag gelten die eigenen Verzeichnisse des bekannten Upstreams, sonst main und community von latest-stable für x86-64.</target>
+        <source>The directories of the upstream&apos;s tree, one per release, branch and architecture, such as v3.25/main/aarch64: the lookup in the tab Upstream reads them, and the first upload of a package name beside this remote is compared with their package lists. Without an entry the well-known upstream&apos;s own directories are used, or main and community of latest-stable for x86-64, and a first upload is also compared with those two for its own architecture; a list named here is taken as it is.</source>
+        <target>Die Verzeichnisse des Upstream-Baums, eines je Release, Zweig und Architektur, z. B. v3.25/main/aarch64: Das Nachschlagen im Tab Upstream liest sie, und der erste Upload eines Paketnamens neben diesem Remote wird mit ihren Paketlisten verglichen. Ohne Eintrag gelten die Verzeichnisse des bekannten Upstreams, sonst main und community von latest-stable für x86-64; ein erster Upload wird zusätzlich mit diesen beiden für seine eigene Architektur verglichen, eine hier benannte Liste gilt, wie sie ist.</target>
       </segment>
     </unit>
     <unit id="format-setting.apk.mirror.title">

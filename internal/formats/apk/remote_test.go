@@ -400,14 +400,18 @@ func TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex(t *testing.T) {
 }
 
 // TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead: a name's first publish has to have read the upload's own directory and those the
-// remote names (apk.directories, else its preset's, else Alpine's), whichever directory it goes to: NameIndexes names the indexes of
-// each with the first the remote stores, on which the answer rests, the name is open until then and served once any stored index lists it. An offline remote and a
-// question without a path ask for none (R-APK-019, R-REPO-048, Q-APK-8190). Milliseconds, a few rows in memory.
+// remote names (apk.directories, else its preset's, else Alpine's), whichever directory it goes to, and where the remote names none itself
+// the default ones of the upload's architecture too: NameIndexes names the indexes of each with the first the remote stores, on which the
+// answer rests, the name is open until then and served once any stored index lists it. An offline remote and a question without a path ask
+// for none (R-APK-019, R-REPO-048, Q-APK-8190). Milliseconds, a few rows in memory.
 func TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead(t *testing.T) {
 	const (
 		own             = "acme/tools/x86_64"
 		upload          = own + "/mine-1.0-r0.apk"
 		main, community = "latest-stable/main/x86_64", "latest-stable/community/x86_64"
+		arm             = "v3.25/main/aarch64"
+		mainArm         = "latest-stable/main/aarch64"
+		communityArm    = "latest-stable/community/aarch64"
 		alpine, other   = "https://cdn.alpinelinux.org/", "https://apk.example.org/"
 	)
 	ra := remoteAdapter{}
@@ -449,6 +453,7 @@ func TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead(t *testing.T) {
 	const repository = "https://apk.example.org/v3.25/main/"
 	one := json.RawMessage(`{"directories":["x86_64"]}`)
 	none := json.RawMessage(`{"directories":["../x","a//b","-/keys"]}`)
+	edge := json.RawMessage(`{"directories":["edge/testing/x86_64"]}`)
 	kept := json.RawMessage(`{"mirror":{"directories":["edge/testing/x86_64"]}}`)
 	openwrt := []string{
 		own, "releases/25.12.6/packages/x86_64/base", "releases/25.12.6/packages/x86_64/luci", "releases/25.12.6/packages/x86_64/packages",
@@ -466,6 +471,12 @@ func TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead(t *testing.T) {
 		"OpenWrt's feeds":                    {formats.NameQuery{Upstream: "https://downloads.openwrt.org/", Path: upload}, false, openwrt},
 		"an address of no preset":            {formats.NameQuery{Upstream: other, Path: upload}, false, []string{own, main, community}},
 		"a question that names no address":   {formats.NameQuery{Path: upload}, false, []string{own, main, community}},
+		"an upload for another architecture": {formats.NameQuery{Upstream: alpine, Path: arm + "/mine-1.0-r0.apk"}, false, []string{arm, main, community, mainArm, communityArm}},
+		"one for it beside an own list":      {formats.NameQuery{Upstream: alpine, RemoteSettings: edge, Path: arm + "/mine-1.0-r0.apk"}, false, []string{arm, "edge/testing/x86_64"}},
+		"one into a default directory of it": {formats.NameQuery{Upstream: other, Path: mainArm + "/mine-1.0-r0.apk"}, false, []string{mainArm, main, community, communityArm}},
+		"one for it beside OpenWrt's feeds": {
+			formats.NameQuery{Upstream: "https://downloads.openwrt.org/", Path: arm + "/mine-1.0-r0.apk"}, false, append([]string{arm}, openwrt[1:]...),
+		},
 		"an upload into a named directory":   {formats.NameQuery{Upstream: alpine, Path: community + "/mine-1.0-r0.apk"}, false, []string{community, main}},
 		"a remote that is offline":           {formats.NameQuery{Upstream: alpine, Path: upload, Offline: true}, true, nil},
 		"a configuration change, of no path": {formats.NameQuery{Upstream: alpine}, true, nil},

@@ -30,7 +30,7 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     },
     '/apk/directories': {
       title: $localize`:@@format-setting.apk.directories.title:Directories`,
-      description: $localize`:@@format-setting.apk.directories.description:The directories of the upstream's tree, one per release, branch and architecture, such as v3.25/main/aarch64: the lookup in the tab Upstream reads them, and the first upload of a package name beside this remote is compared with their package lists. Without an entry the well-known upstream's own directories are used, or main and community of latest-stable for x86-64.`,
+      description: $localize`:@@format-setting.apk.directories.description:The directories of the upstream's tree, one per release, branch and architecture, such as v3.25/main/aarch64: the lookup in the tab Upstream reads them, and the first upload of a package name beside this remote is compared with their package lists. Without an entry the well-known upstream's own directories are used, or main and community of latest-stable for x86-64, and a first upload is also compared with those two for its own architecture; a list named here is taken as it is.`,
     },
     '/apk/mirror': {
       title: $localize`:@@format-setting.apk.mirror.title:Mirror`,
