@@ -67,6 +67,9 @@ type Options struct {
 	Relations json.RawMessage
 	// Forbidden are subdirs whose indexes are answered 403, as a host answers for a file it does not have.
 	Forbidden []string
+	// After names, by subdir, another one: a request for an index of the first is answered once one for an index of the other came, or
+	// when its client leaves, so a test orders two askings without a clock.
+	After map[string]string
 	// ForbidMissing answers 403 in place of 404 for every path the channel does not have.
 	ForbidMissing bool
 	// Terms is the body of terms.json; nil answers 404.
@@ -77,6 +80,26 @@ type channel struct {
 	specs []condatest.Spec
 	o     Options
 	built *condatest.Channel
+	// came are closed at the first request for an index of a subdir that Options.After waits for.
+	came map[string]chan struct{}
+}
+
+// meets notes the request for an index of the subdir sub and waits for the one it has to come after.
+func (c *channel) meets(ctx context.Context, sub string, mu *sync.Mutex) {
+	mu.Lock()
+	if ch := c.came[sub]; ch != nil {
+		close(ch)
+		c.came[sub] = nil
+	}
+	wait := c.came[c.o.After[sub]]
+	mu.Unlock()
+	if wait == nil { // it waits for none, or that one came
+		return
+	}
+	select {
+	case <-wait:
+	case <-ctx.Done():
+	}
 }
 
 // Server is the stub. Call [New].
@@ -92,8 +115,12 @@ func New() *Server { return &Server{channels: map[string]*channel{}} }
 
 // SetChannel sets a channel's packages and shape; the indexes are built at the next request.
 func (s *Server) SetChannel(name string, o Options, specs ...condatest.Spec) {
+	came := map[string]chan struct{}{}
+	for _, other := range o.After {
+		came[other] = make(chan struct{})
+	}
 	s.mu.Lock()
-	s.channels[name] = &channel{specs: append([]condatest.Spec(nil), specs...), o: o}
+	s.channels[name] = &channel{specs: append([]condatest.Spec(nil), specs...), o: o, came: came}
 	s.mu.Unlock()
 }
 
@@ -200,9 +227,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if sub, _, _ := strings.Cut(rest, "/"); (kind == KindShardIndex || kind == KindRepodata) && slices.Contains(c.o.Forbidden, sub) {
-		http.Error(w, "Access Denied", http.StatusForbidden)
-		return
+	if sub, _, _ := strings.Cut(rest, "/"); kind == KindShardIndex || kind == KindRepodata {
+		c.meets(r.Context(), sub, &s.mu)
+		if slices.Contains(c.o.Forbidden, sub) {
+			http.Error(w, "Access Denied", http.StatusForbidden)
+			return
+		}
 	}
 	body, found := s.lookup(c, built, host, kind, rest)
 	if !found && c.o.ForbidMissing {

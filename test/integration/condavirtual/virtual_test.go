@@ -12,11 +12,11 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/test/condastub"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // The packages: what the stub's channel serves, and what the test publishes into the local member through the virtual repository.
@@ -79,8 +79,8 @@ func path(s condatest.Spec) string {
 //   - The classic index lists the files of the same choice.
 //   - dave, who may deploy and holds no manage: his first publish of acme-other through the virtual repository is refused, the remote
 //     serves the name (R-REPO-048, R-CONDA-016); his first publish of a name no member serves is taken and listed by the next index.
-//   - Beside a channel that answers 403 for a subdir it lacks: eve, who holds no manage, is refused, and a second upload within the time
-//     the answer named makes the remote ask nothing; a holder of manage uploads, and the event says that nothing was found out.
+//   - Beside a channel that answers 403 for a subdir it lacks: two uploads of eve, who holds no manage, that meet are refused after one
+//     question for the subdir; a holder of manage uploads, and the event says that nothing was found out.
 //   - Beside a channel of noarch and linux-64 alone that answers 403 for every other path, whose two indexes a client read through the
 //     remote: eve's first upload of a new name is taken after one more read of a stored index and a second refusal of each
 //     subdir, a name the channel lists is refused, and the next new name asks nothing (Q-REPO-153590).
@@ -99,7 +99,7 @@ func TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember(t *testing.T) 
 		e.st.Policy("conda-gated-deployers", []string{"read", "deploy"}, []string{gatedLocal, gatedAll, sparseLocal, sparseAll}, p)
 		eve = e.st.Token(p, scope.Default())
 	})
-	e.stub.SetChannel(gated, condastub.Options{Forbidden: []string{"osx-arm64"}})
+	e.stub.SetChannel(gated, condastub.Options{Forbidden: []string{"osx-arm64"}, After: map[string]string{"osx-arm64": "freebsd-64"}})
 	e.stub.SetChannel(sparse, condastub.Options{ForbidMissing: true}, upOther, upTool)
 	e.stub.SetChannel(channel, condastub.Options{CDN: true}, upHello10, upHello11, upTool, upBin, upOther, upClaimed, upWin)
 	up := e.stub.Channel(channel)
@@ -283,47 +283,43 @@ func TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember(t *testing.T) 
 		}
 	})
 
-	t.Run("R-REPO-048 a subdir the upstream refuses is not asked for again before the time the answer names", func(t *testing.T) {
+	t.Run("R-REPO-048 a subdir the upstream refuses is asked for once for two uploads that meet, and both answers name the time to wait", func(t *testing.T) {
 		e := e.at(t)
 		mine := condatest.Spec{Name: "acme-gate", Version: "1.0", Build: "py_0", Noarch: "python"}
-		next := condatest.Spec{Name: "acme-gate-tools", Version: "1.0", Build: "py_0", Noarch: "python"}
-		// The first answer names ten seconds, the hold of a subdir that was asked for and not settled, on the wall clock. The hold begins
-		// after start, so an upload that is answered within nine seconds of it met the hold and asked nothing. Only a runner that stalled
-		// longer takes the lenient reading: that upload may have asked for the subdir again, once.
-		start, hold := time.Now(), time.Duration(0)
-		for i, s := range []condatest.Spec{mine, next} {
-			e.stub.Reset()
-			a := e.send(http.MethodPut, gatedAll, path(s), eve, condatest.Build(s))
-			took := time.Since(start)
+		next := condatest.Spec{Name: "acme-gate-tools", Version: "1.0", Build: "h1_0", Subdir: "freebsd-64"}
+		// The stub refuses osx-arm64 once the second upload, the only one that needs freebsd-64, made the remote ask for that subdir: the
+		// second meets the question of the first, or the ten seconds its refusal is held, which outlast the client's own ten.
+		e.stub.Reset()
+		answers := make(chan testenv.Answer, 2)
+		go func() {
+			defer close(answers)
+			answers <- e.send(http.MethodPut, gatedAll, path(mine), eve, condatest.Build(mine))
+		}()
+		second := e.send(http.MethodPut, gatedAll, path(next), eve, condatest.Build(next))
+		first, ok := <-answers
+		if !ok {
+			t.Fatal("the first upload got no answer")
+		}
+		longest := 0
+		for i, a := range []testenv.Answer{first, second} {
 			wait, err := strconv.Atoi(a.Header.Get("Retry-After"))
 			if a.Status != http.StatusServiceUnavailable || a.Code(t) != "shadow_check_unavailable" || err != nil || wait < 1 || wait > 10 {
 				t.Errorf("upload %d: %d Retry-After %q %.300s, want 503 shadow_check_unavailable with 1 to 10", i+1, a.Status, a.Header.Get("Retry-After"), a.Body)
 			}
-			if i == 0 {
-				if wait != 10 {
-					t.Errorf("the first answer names %d s, want the 10 of a subdir that was not settled", wait)
-				}
-				hold = time.Duration(wait) * time.Second
+			longest = max(longest, wait)
+		}
+		if longest != 10 {
+			t.Errorf("the answers name %d s at most, want the 10 of a subdir that was not settled", longest)
+		}
+		counts := e.stub.Counts()
+		for _, subdir := range []string{"osx-arm64", "freebsd-64"} {
+			if n := counts.Requests(http.MethodGet, "/"+gated+"/"+subdir+"/repodata_shards.msgpack.zst"); n != 1 {
+				t.Errorf("%d requests for the shard index of %s, want one", n, subdir)
 			}
-			counts := e.stub.Counts()
-			asked := counts.Requests(http.MethodGet, "/"+gated+"/osx-arm64/repodata_shards.msgpack.zst")
-			if took >= hold-time.Second {
-				t.Logf("upload %d was answered %s after the first one was sent, whose answer names %s: it may have asked again", i+1, took, hold)
-				if asked > 1 {
-					t.Errorf("upload %d: %d requests for the subdir the upstream refuses, want one at most", i+1, asked)
-				}
-				for _, en := range counts.Entries {
-					if n := counts.Requests(en.Method, en.Path); n > 2 {
-						t.Errorf("upload %d: %d requests for %s, want a probe and a fetch at most", i+1, n, en.Path)
-					}
-				}
-				continue
-			}
-			if asked != 1-i {
-				t.Errorf("upload %d: %d requests for the subdir the upstream refuses, want %d", i+1, asked, 1-i)
-			}
-			if n := counts.Total(); i == 1 && n != 0 {
-				t.Errorf("the second upload: %d requests in all, want none", n)
+		}
+		for _, en := range counts.Entries {
+			if n := counts.Requests(en.Method, en.Path); n != 1 {
+				t.Errorf("%d requests for %s, want one for both uploads", n, en.Path)
 			}
 		}
 		if a := e.send(http.MethodPut, gatedAll, path(mine), e.admin, condatest.Build(mine)); a.Status != http.StatusCreated {

@@ -1094,14 +1094,19 @@ func TestR_REPO_048_ChangesOfTheRoutingRunOneAfterTheOther(t *testing.T) {
 // preset declares a preset repository of the format pkgfmt in the project upstream, switched off, as the reconcile does.
 func (r *replica) preset(key string) {
 	r.t.Helper()
-	decl := wellknown.Declaration{
+	r.declared(wellknown.Declaration{
 		Key: key, Format: "pkgfmt", Class: catalog.Remote, Kind: wellknown.KindPreset, DisplayName: key,
 		URL: "https://" + key + ".example.test/", Level: wellknown.PresetLevel,
-	}
+	})
+}
+
+// declared creates a repository of the project upstream as the reconcile does.
+func (r *replica) declared(decl wellknown.Declaration) {
+	r.t.Helper()
 	if err := r.db.InTx(context.Background(), func(tx meta.Tx) error {
 		return r.svc.UpstreamStore(tx).Create(context.Background(), decl)
 	}); err != nil {
-		r.t.Fatalf("preset %s: %v", key, err)
+		r.t.Fatalf("declare %s: %v", decl.Key, err)
 	}
 }
 

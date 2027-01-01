@@ -6,7 +6,9 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"testing"
+	"testing/synctest"
 
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
@@ -87,4 +89,30 @@ func TestR_CONDA_012_TheCountingStubServesAChannel(t *testing.T) {
 	if n := s.Counts().OfKind(KindShardIndex, http.MethodGet); n != 2 {
 		t.Errorf("%d requests of the shard index counted, want 2", n)
 	}
+}
+
+// TestAfterHoldsAnIndexUntilTheOtherSubdirIsAskedFor: an index of a subdir named in Options.After is answered only once an index of the
+// other subdir was asked for, and at once from then on. Milliseconds, no package.
+func TestAfterHoldsAnIndexUntilTheOtherSubdirIsAskedFor(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := New()
+		s.SetChannel("plain", Options{Forbidden: []string{"osx-arm64"}, After: map[string]string{"osx-arm64": "freebsd-64"}})
+		get := func(subdir string) int {
+			w := httptest.NewRecorder()
+			s.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "https://"+Host+"/plain/"+subdir+"/repodata.json", nil))
+			return w.Code
+		}
+		held := make(chan int, 1)
+		go func() { held <- get("osx-arm64") }()
+		synctest.Wait()
+		if code := get("noarch"); code != http.StatusNotFound || len(held) != 0 {
+			t.Errorf("noarch: %d, %d answers for osx-arm64 before freebsd-64 was asked for, want 404 and none", code, len(held))
+		}
+		if code := get("freebsd-64"); code != http.StatusNotFound {
+			t.Errorf("freebsd-64: %d, want 404", code)
+		}
+		if first, again := <-held, get("osx-arm64"); first != http.StatusForbidden || again != http.StatusForbidden {
+			t.Errorf("osx-arm64: %d, then %d, want 403 twice", first, again)
+		}
+	})
 }

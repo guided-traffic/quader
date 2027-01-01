@@ -2,9 +2,12 @@ package files
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
@@ -136,6 +139,9 @@ type trashFake struct {
 	// live is what the repository holds of each package, and claims what each restored unit carried.
 	live   map[string]items.LiveVersions
 	claims map[string]items.RestoreClaim
+	// bad is the Key of a unit whose transaction fails, and tried the units of each restore, failed ones too.
+	bad   string
+	tried [][]string
 }
 
 var _ TrashStore = (*trashFake)(nil)
@@ -154,6 +160,14 @@ func (s *trashFake) PlanTrash(_ context.Context, sel items.TrashSelection) (item
 }
 
 func (s *trashFake) Restore(ctx context.Context, spec items.RestoreSpec) (items.RestoreResult, error) {
+	keys, failed := make([]string, len(spec.Units)), false
+	for i, u := range spec.Units {
+		keys[i], failed = u.Key, failed || s.bad != "" && u.Key == s.bad
+	}
+	s.tried = append(s.tried, keys)
+	if failed {
+		return items.RestoreResult{}, errors.New("the transaction failed")
+	}
 	for _, u := range spec.Units {
 		if _, err := spec.Owners(ctx, nil, u.Repo, pathsOf(u)); err != nil {
 			return items.RestoreResult{}, err
@@ -497,19 +511,46 @@ func TestR_STOR_023_ATrashedFileIsCheckedByItsVersionsPackage(t *testing.T) {
 	}
 }
 
-// TestR_STOR_023_ARestoreJobKeepsARefusedNameRefused: an attempt of the job asks the shadowing check once for a name it refuses, whose
-// entries are in two batches, and skips the later entry with the first answer (Q-STOR-8300); the other name comes back. Unit tier,
-// thirteen files in memory, milliseconds.
+// TestR_STOR_023_ARestoreJobKeepsARefusedNameRefused: an attempt of the job asks the shadowing check once for a name it does not let pass,
+// whose entries are in two batches, and skips the later entry with the first answer, a refusal or an answer that nobody could give
+// (Q-STOR-8300); the other name comes back. Unit tier, two rows of thirteen files in memory, milliseconds.
 func TestR_STOR_023_ARestoreJobKeepsARefusedNameRefused(t *testing.T) {
-	unit := func(key, pkg string, files int, dir string) items.TrashUnit {
-		u := items.TrashUnit{Key: key, Repo: items.RepoRef{ID: 2, Name: qr("open"), Class: "local"}, Operation: "op", Package: pkg}
-		for i := range files {
-			u.Files = append(u.Files, items.TrashFile{ID: int64(i + 1), Path: fmt.Sprintf("%s/%s-%d", dir, pkg, i+1), OwnVersion: true})
-		}
-		return u
+	for name, code := range map[string]string{"lodash": errs.CodeShadowsRemotePackage, "unheard": errs.CodeShadowCheckUnavailable} {
+		t.Run("R-STOR-023 "+code, func(t *testing.T) {
+			unit := func(key, pkg string, files int, dir string) items.TrashUnit {
+				u := items.TrashUnit{Key: key, Repo: items.RepoRef{ID: 2, Name: qr("open"), Class: "local"}, Operation: "op", Package: pkg}
+				for i := range files {
+					u.Files = append(u.Files, items.TrashFile{ID: int64(i + 1), Path: fmt.Sprintf("%s/%s-%d", dir, pkg, i+1), OwnVersion: true})
+				}
+				return u
+			}
+			seam := &shadowSeam{asked: map[string]int{}}
+			st := &trashFake{units: []items.TrashUnit{unit("1", name, 6, "a"), unit("2", name, 6, "c"), unit("3", "vue", 1, "c")}}
+			res, p, err := restoreJob(t, st, seam)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := []string{"a/" + name + "-1", "c/vue-1"}; !slices.Equal(seam.paths, want) {
+				t.Errorf("the check was handed %q, want %q: a name it did not let pass is not asked about again", seam.paths, want)
+			}
+			if len(st.ran) != 1 || st.ran[0].Package != "vue" || res.Restored != 1 || res.Skipped != 12 {
+				t.Errorf("restored %+v, %d files skipped, want vue alone and the twelve files of %s", st.ran, res.Skipped, name)
+			}
+			for _, m := range res.Messages {
+				if m.Code != code {
+					t.Errorf("%s was skipped with %q, want the first answer's %q", m.Path, m.Code, code)
+				}
+			}
+			if p.done != 13 || p.total != 13 {
+				t.Errorf("the attempt ended at %d of %d files, want 13 of 13", p.done, p.total)
+			}
+		})
 	}
-	seam := &shadowSeam{asked: map[string]int{}}
-	st := &trashFake{units: []items.TrashUnit{unit("1", "lodash", 6, "a"), unit("2", "lodash", 6, "c"), unit("3", "vue", 1, "c")}}
+}
+
+// restoreJob runs one attempt of the job that restores the deletion "op" of st, for anna, who may do it.
+func restoreJob(t *testing.T, st *trashFake, seam *shadowSeam) (items.RestoreResult, progressed, error) {
+	t.Helper()
 	svc, _ := heldSource(t, items.Item{ID: 1}, nil, func(r *repository.Repository) { r.Format = "claims" }, false,
 		func(o *Options) { o.Items, o.Formats = st, seam })
 	begin := func(context.Context, authz.Subject, ...qname.Repo) (Access, error) {
@@ -518,21 +559,32 @@ func TestR_STOR_023_ARestoreJobKeepsARefusedNameRefused(t *testing.T) {
 	var p progressed
 	res, err := svc.runRestoreJob(t.Context(), "job", &p, TrashJobArgs{Request: TrashRestoreRequest{Selection: items.TrashSelection{Operation: "op"}}},
 		anna, begin, &standings{})
-	if err != nil {
-		t.Fatal(err)
+	return res, p, err
+}
+
+// TestR_STOR_023_ARestoreJobRestoresAFailedBatchUnitByUnit: a batch whose transaction fails is restored again unit by unit, so the one that
+// cannot come back stays alone in the trash can, the attempt fails with its path and no other's, and its progress counts every file. Unit
+// tier, three units of two files in memory, milliseconds.
+func TestR_STOR_023_ARestoreJobRestoresAFailedBatchUnitByUnit(t *testing.T) {
+	st := &trashFake{bad: "two"}
+	for i, key := range []string{"one", "two", "three"} {
+		st.units = append(st.units, items.TrashUnit{
+			Key: key, Repo: items.RepoRef{ID: 2, Name: qr("open"), Class: "local"}, Operation: "op",
+			Files: []items.TrashFile{{ID: int64(2*i + 1), Path: "a/" + key}, {ID: int64(2*i + 2), Path: "a/" + key + ".sig"}},
+		})
 	}
-	if want := []string{"a/lodash-1", "c/vue-1"}; !slices.Equal(seam.paths, want) {
-		t.Errorf("the check was handed %q, want %q: a name it refused is not asked about again", seam.paths, want)
+	_, p, err := restoreJob(t, st, &shadowSeam{asked: map[string]int{}})
+	if err == nil || jobs.IsPermanent(err) || !strings.Contains(err.Error(), "a/two in "+qr("open").String()+": ") ||
+		strings.Contains(err.Error(), "a/one") || strings.Contains(err.Error(), "a/three") {
+		t.Errorf("the attempt ended with %v, want a failure of a/two alone that another attempt may mend", err)
 	}
-	if len(st.ran) != 1 || st.ran[0].Package != "vue" || res.Restored != 1 || res.Skipped != 12 {
-		t.Errorf("restored %+v, %d files skipped, want vue alone and the twelve files of lodash", st.ran, res.Skipped)
+	if want := [][]string{{"one", "two", "three"}, {"one"}, {"two"}, {"three"}}; !reflect.DeepEqual(st.tried, want) {
+		t.Errorf("the restores were of %q, want %q", st.tried, want)
 	}
-	for _, m := range res.Messages {
-		if m.Code != errs.CodeShadowsRemotePackage {
-			t.Errorf("%s was skipped with %q, want the first answer's %q", m.Path, m.Code, errs.CodeShadowsRemotePackage)
-		}
+	if len(st.ran) != 2 || st.ran[0].Key != "one" || st.ran[1].Key != "three" {
+		t.Errorf("restored %+v, want the units one and three", st.ran)
 	}
-	if p.done != 13 || p.total != 13 {
-		t.Errorf("the attempt ended at %d of %d files, want 13 of 13", p.done, p.total)
+	if p.done != 6 || p.total != 6 {
+		t.Errorf("the attempt ended at %d of %d files, want 6 of 6", p.done, p.total)
 	}
 }

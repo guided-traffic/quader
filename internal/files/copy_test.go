@@ -105,7 +105,7 @@ func TestR_STOR_019_ARefusedItemRefusesItsWholeUnit(t *testing.T) {
 }
 
 // shadowSeam answers the shadowing check by name: "lodash" is served by a remote (refused), "@acme/ui" is served and the caller holds
-// manage (proceeds, shadowing), any other name is clear. It counts the checks.
+// manage (proceeds, shadowing), of "unheard" nobody could say it (refused), any other name is clear. It counts the checks.
 type shadowSeam struct {
 	copySeam
 	asked map[string]int
@@ -120,6 +120,8 @@ func (s *shadowSeam) CopyShadowCheck(_ context.Context, _ repository.Repository,
 	switch name {
 	case "lodash":
 		return ShadowResult{Refusal: errs.E(errs.Forbidden, errs.CodeShadowsRemotePackage, "shadows")}, nil
+	case "unheard":
+		return ShadowResult{Refusal: errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable, "no answer")}, nil
 	case "@acme/ui":
 		return ShadowResult{Proceed: true, Shadowed: []items.ShadowPair{{Virtual: "it/npm-all", Remote: "it/npm-remote"}}}, nil
 	}

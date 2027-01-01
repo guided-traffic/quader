@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -23,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/project"
 	"github.com/guided-traffic/quader/internal/repository"
 	sigstore "github.com/guided-traffic/quader/internal/signatures/store"
+	"github.com/guided-traffic/quader/internal/wellknown"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -245,7 +247,8 @@ func (e *env) settingsLocks(repoKey, mode string, granted bool) int64 {
 // TestR_REPO_011_AChangeWaitsOnlyForWhoDecidedByTheSettings: the save and the delete of a repository do not wait for a write that is open in
 // it, wait for a first publish that decided by its settings, go before the first publishes that come after them, and answer 503
 // repository_busy with Retry-After, never database_timeout, when their wait outlasts the request's statement bound (Q-ARCH-97070). The
-// bound is 500 ms where a wait would show; no pause decides an order. Integration tier, about 2 s, a few rows.
+// bound is 500 ms where a wait would show; no pause decides an order. The same holds for the well-known repositories of the project
+// upstream, whose retirement, return and removal wait for no open write (R-REPO-067). Integration tier, about 2 s, a few rows.
 func TestR_REPO_011_AChangeWaitsOnlyForWhoDecidedByTheSettings(t *testing.T) {
 	e := newEnv(t)
 	a := e.newReplica("busy-repository", replicaOpts{poll: 300 * time.Millisecond, catalog: pkgCatalog()})
@@ -390,6 +393,88 @@ func TestR_REPO_011_AChangeWaitsOnlyForWhoDecidedByTheSettings(t *testing.T) {
 		}
 		if n := stored(e, "busy-again", fmt.Sprintf(`lifecycle = 'deleting' AND id <> %d`, old)); attempts != 2 || n != 1 {
 			t.Fatalf("%d attempts, %d of the new repository marked: want two attempts and the new one marked", attempts, n)
+		}
+	})
+
+	t.Run("R-REPO-067 a change of two well-known repositories that waited while one was deleted and created again changes the new one", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
+		a.preset("known-a")
+		a.preset("known-b")
+		old := e.scalar(`SELECT id FROM repositories WHERE key = 'known-b'`)
+		tx, err := admin(t, e.db).Begin(patient)
+		if err != nil {
+			t.Fatal(err)
+		}
+		replaced := sync.OnceValue(func() error { return tx.Commit(patient) })
+		t.Cleanup(func() { _ = replaced() })
+		if _, err := tx.Exec(patient, `SELECT pg_advisory_xact_lock(9, $1::int)`, old); err != nil {
+			t.Fatal(err)
+		}
+		attempts := 0
+		done := make(chan error, 1)
+		go func() {
+			done <- a.db.InTx(patient, func(tx meta.Tx) error {
+				attempts++
+				_, _, err := a.svc.SetAllUpstreamVisibilityTx(patient, tx, caller, "private")
+				return err
+			})
+		}()
+		waitFor(t, "the change waiting for the settings of the second one", 4*time.Second, func() bool {
+			return e.settingsLocks("known-b", "ExclusiveLock", false) == 1
+		})
+		var config string
+		if _, err := tx.Exec(patient, `DELETE FROM quader.upstream_repository WHERE repository_id = $1`, old); err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.QueryRow(patient, `DELETE FROM quader.repositories WHERE id = $1 RETURNING config::text`, old).Scan(&config); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(patient, `WITH r AS (
+				INSERT INTO quader.repositories (key, format, class, config, project_id, visibility_artifacts, visibility_wiki)
+				VALUES ('known-b', 'pkgfmt', 'remote', $1::text::jsonb, $2::uuid, 'internal', 'internal') RETURNING id)
+			INSERT INTO quader.upstream_repository (repository_id, kind) SELECT id, 'preset' FROM r`, config, wellknown.ProjectID); err != nil {
+			t.Fatal(err)
+		}
+		if err := replaced(); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-done; err != nil {
+			t.Fatalf("the change of both: %v", err)
+		}
+		kept, again := stored(e, "known-a", `visibility_artifacts = 'private'`), stored(e, "known-b", fmt.Sprintf(`visibility_artifacts = 'private' AND id <> %d`, old))
+		if attempts != 2 || kept != 1 || again != 1 {
+			t.Fatalf("%d attempts, %d and %d of the repositories private: want two attempts, and the first and the new second one private", attempts, kept, again)
+		}
+	})
+
+	t.Run("R-REPO-067 a well-known repository is retired, declared again and removed while a write is open in it", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
+		a.preset("known-open")
+		a.declared(wellknown.Declaration{Key: "known-system", Format: "pkgfmt", Class: catalog.Local, Kind: wellknown.KindSystem, DisplayName: "known-system", Private: true, Level: "private"})
+		state := func(key, where string) int64 {
+			return e.scalar(`SELECT count(*) FROM repositories r JOIN upstream_repository u ON u.repository_id = r.id WHERE r.key = $1 AND `+where, key)
+		}
+		for _, c := range []struct {
+			what, key, holds string
+			change           func(wellknown.Store) error
+		}{
+			{"the retirement", "known-open", `u.retired_at IS NOT NULL`, func(s wellknown.Store) error { return s.Retire(bounded, "known-open") }},
+			{"the return", "known-open", `u.retired_at IS NULL`, func(s wellknown.Store) error { return s.Unretire(bounded, "known-open") }},
+			{"the removal", "known-system", `r.lifecycle = 'deleting'`, func(s wellknown.Store) error { return s.Remove(bounded, "known-system") }},
+		} {
+			commit := e.writeOpen(t, c.key)
+			if err := a.db.InTx(bounded, func(tx meta.Tx) error { return c.change(a.svc.UpstreamStore(tx)) }); err != nil {
+				t.Errorf("%s beside an open write: %v", c.what, err)
+			}
+			if state(c.key, c.holds) != 1 {
+				t.Errorf("%s answered without an error and is not stored while the write is open", c.what)
+			}
+			commit()
+		}
+		if n := e.scalar(`SELECT count(*) FROM packages p JOIN repositories r ON r.id = p.repo_id WHERE r.key IN ('known-open', 'known-system')`); n != 3 {
+			t.Errorf("%d of the three writes are stored", n)
 		}
 	})
 

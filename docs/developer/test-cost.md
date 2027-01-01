@@ -16086,3 +16086,16 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Integration, `apkvirtual` | one query in the case of a change that is not confirmed | none measurable | no more than it has | none measurable |
 
 With 25 formats the same: one place records the fill of every format's index.
+
+## 1090. What the cases of a well-known repository beside an open write and of a restore's job add (SRF-SAVEGATETESTS-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V]; the two cases of `repository` from their waits [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/files` | a failed batch restored unit by unit, a name without an answer that is not asked about again | under 0.1 s | entries in memory | none measurable |
+| Unit, `test/condastub` | the answer the stub holds until another subdir is asked for | under 0.1 s | none | none measurable |
+| Integration, `repository` | two cases of `TestR_REPO_011_AChangeWaitsOnlyForWhoDecidedByTheSettings` | 1 s | four rows | the `integration` leg 1 s |
+| Integration, `condavirtual` | the subtest of a refused subdir: two uploads at a time in place of two in a row | none more | two packages under 1 KB | none measurable |
+
+With 25 formats the same: a well-known repository and the restore's job are every format's.

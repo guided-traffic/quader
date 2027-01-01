@@ -325,6 +325,9 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	reg.Register(repository.DeleteKind, func(ctx context.Context, run *jobs.Run) error {
 		return r.svc.RunDeleteJob(ctx, run)
 	})
+	reg.Register(repository.UpstreamPurgeKind, func(ctx context.Context, run *jobs.Run) error {
+		return r.svc.RunUpstreamPurgeJob(ctx, run.Args, run)
+	})
 	r.queue = jobs.NewQueue(jobs.QueueOptions{DB: r.db.Main(), Registry: reg, Signals: r.signals, Log: quiet})
 	if o.role == "worker" {
 		reg.Freeze()
