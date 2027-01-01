@@ -86034,8 +86034,8 @@
         <note category="location">src/app/features/setup/clients.ts:330</note>
       </notes>
       <segment>
-        <source>Save in your home directory: pnpm reads a token variable only there.</source>
-        <target>In Ihrem Home-Verzeichnis speichern: pnpm liest eine Token-Variable nur dort.</target>
+        <source>Add to the `.npmrc` in your home directory: pnpm reads a token variable only there.</source>
+        <target>Zur `.npmrc` in Ihrem Home-Verzeichnis hinzufügen: pnpm liest eine Token-Variable nur dort.</target>
       </segment>
     </unit>
     <unit id="setup.caption.scoped">

@@ -41,6 +41,8 @@ function bound(body: Schema<'ClientSetup'>): Schema<'ClientSetup'> {
     id,
     tab,
     fileName,
+    // Both files the snippets name, main.tf and versions.tf, take a part (internal/formats/terraform/setup.go).
+    partOfFile: fileName !== null,
     language,
     content,
     marks,

@@ -76,7 +76,7 @@ roles:
   ansible-galaxy collection publish ` + exampleArchive + ` --server quader
 `
 	return []formats.SetupTemplate{
-		{ID: "ansible-galaxy.ansible-cfg.configure", Client: ClientGalaxy, Section: "configure", Lang: "ini", File: "ansible.cfg", Template: cfg},
+		{ID: "ansible-galaxy.ansible-cfg.configure", Client: ClientGalaxy, Section: "configure", Lang: "ini", File: "ansible.cfg", FileIs: formats.FileWhole, Template: cfg},
 		{ID: "ansible-galaxy.token-env.configure", Client: ClientGalaxy, Section: "configure", Lang: "shell", Template: envShell},
 		{ID: "ansible-galaxy.token-env-powershell.configure", Client: ClientGalaxy, Section: "configure", Lang: "powershell", Template: envPS},
 		{ID: "ansible-galaxy.token-env-cmd.configure", Client: ClientGalaxy, Section: "configure", Lang: "cmd", Template: envCmd},
@@ -87,7 +87,7 @@ roles:
 			Template: "ansible-galaxy collection install " + formats.SetupPackageRef + "\n", VersionSpec: ":" + formats.SetupVersionRef,
 		},
 		{
-			ID: "ansible-galaxy.requirements.install", Client: ClientGalaxy, Section: "install", Lang: "yaml", File: "requirements.yml",
+			ID: "ansible-galaxy.requirements.install", Client: ClientGalaxy, Section: "install", Lang: "yaml", File: "requirements.yml", FileIs: formats.FileWhole,
 			Template: requirements, VersionSpec: "\n    version: \"" + formats.SetupVersionRef + "\"",
 		},
 		// A role a remote read (R-ANS-056): its package "role/<id>" is written by its display name "<owner>.<name>", the name
@@ -98,7 +98,7 @@ roles:
 			PackageExample: roleExample,
 		},
 		{
-			ID: "ansible-galaxy.role-requirements.install", Client: ClientGalaxy, Section: "install", Lang: "yaml", File: "requirements.yml",
+			ID: "ansible-galaxy.role-requirements.install", Client: ClientGalaxy, Section: "install", Lang: "yaml", File: "requirements.yml", FileIs: formats.FileWhole,
 			Packages: RolePrefix, Template: roleRequirements, VersionSpec: "\n    version: \"" + formats.SetupVersionRef + "\"",
 			PackageExample: roleExample,
 		},

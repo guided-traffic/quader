@@ -72,7 +72,7 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 	writable, remote := []formats.Class{formats.Local, formats.Virtual}, []formats.Class{formats.Remote}
 	install := func(id, client, file, tpl, example string, classes []formats.Class) formats.SetupTemplate {
 		return formats.SetupTemplate{
-			ID: id, Client: client, Section: "install", Lang: "text", File: file, Template: tpl, PackageExample: example, Classes: classes,
+			ID: id, Client: client, Section: "install", Lang: "text", File: file, FileIs: formats.FilePart, Template: tpl, PackageExample: example, Classes: classes,
 		}
 	}
 	mixDep := `{:` + formats.SetupPackageRef + `, "~> ` + formats.SetupVersionRef + `"}` + "\n"
@@ -85,7 +85,7 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 		{ID: "mix.publish", Client: ClientMix, Section: "publish", Lang: "shell", Template: publish, Classes: writable},
 		{ID: "rebar3.env.configure", Client: ClientRebar3, Section: "configure", Lang: "shell", Template: export},
 		{
-			ID: "rebar3.config.configure", Client: ClientRebar3, Section: "configure", Lang: "text", File: "~/.config/rebar3/rebar.config",
+			ID: "rebar3.config.configure", Client: ClientRebar3, Section: "configure", Lang: "text", File: "~/.config/rebar3/rebar.config", FileIs: formats.FilePart,
 			Template: rebar3, Examples: []string{keyExample},
 		},
 		install("rebar3.install", ClientRebar3, "rebar.config", rebarDep, setupExample, writable),

@@ -85,14 +85,14 @@ poetry publish -r quader
 	writable := []formats.Class{formats.Local, formats.Virtual}
 	const exact = "==" + formats.SetupVersionRef
 	return []formats.SetupTemplate{
-		{ID: "pip.pipconf.configure", Client: ClientPip, Section: "configure", Lang: "ini", File: "pip.conf", Template: pipConf},
+		{ID: "pip.pipconf.configure", Client: ClientPip, Section: "configure", Lang: "ini", File: "pip.conf", FileIs: formats.FileWhole, Template: pipConf},
 		{ID: "pip.netrc.configure", Client: ClientPip, Section: "configure", Lang: "shell", Template: netrc},
 		{ID: "pip.install", Client: ClientPip, Section: "install", Lang: "shell", Template: "pip install " + formats.SetupPackageRef + "\n", VersionSpec: exact},
-		{ID: "pip.pypirc.publish", Client: ClientPip, Section: "publish", Lang: "ini", File: "~/.pypirc", Template: pypirc},
+		{ID: "pip.pypirc.publish", Client: ClientPip, Section: "publish", Lang: "ini", File: "~/.pypirc", FileIs: formats.FileWhole, Template: pypirc},
 		{ID: "pip.twine.publish", Client: ClientPip, Section: "publish", Lang: "shell", Template: twine, Examples: []string{exampleDist}},
 
-		{ID: "uv.pyproject.configure", Client: ClientUV, Section: "configure", Lang: "ini", File: "pyproject.toml", Template: uvIndex(true), Classes: writable},
-		{ID: "uv.pyproject-read.configure", Client: ClientUV, Section: "configure", Lang: "ini", File: "pyproject.toml", Template: uvIndex(false), Classes: []formats.Class{formats.Remote}},
+		{ID: "uv.pyproject.configure", Client: ClientUV, Section: "configure", Lang: "ini", File: "pyproject.toml", FileIs: formats.FilePart, Template: uvIndex(true), Classes: writable},
+		{ID: "uv.pyproject-read.configure", Client: ClientUV, Section: "configure", Lang: "ini", File: "pyproject.toml", FileIs: formats.FilePart, Template: uvIndex(false), Classes: []formats.Class{formats.Remote}},
 		{ID: "uv.token-env.configure", Client: ClientUV, Section: "configure", Lang: "shell", Template: uvEnv},
 		{ID: "uv.install", Client: ClientUV, Section: "install", Lang: "shell", Template: "uv add " + formats.SetupPackageRef + "\n", VersionSpec: exact},
 		{ID: "uv.publish", Client: ClientUV, Section: "publish", Lang: "shell", Template: uvPublishCmd},

@@ -22,7 +22,6 @@
     - text: ": every crate Cargo would fetch from crates.io comes through this repository."
   - figure "File ~/.cargo/config.toml":
     - text: ~/.cargo/config.toml
-    - button "Download ~/.cargo/config.toml": Download
     - button "Copy snippet"
     - text: "[registries.crates] index = \"sparse+https://localhost:<port>/api/cargo/platform/crates/\" credential-provider = \"cargo:token\" [source.crates-io] replace-with = \"crates\""
   - paragraph:
@@ -49,7 +48,6 @@
     - text: then cannot reach crates.io by mistake.
   - figure "File Cargo.toml":
     - text: Cargo.toml
-    - button "Download Cargo.toml": Download
     - button "Copy snippet"
     - text: "[package] publish = [\"crates\"]"
   - paragraph: Packages the crate and publishes it here; the index lists the version at once.

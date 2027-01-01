@@ -315,6 +315,7 @@ formats.ExposureQuery: field View ExposureView
 formats.ExposureView: method Package(string) bool
 formats.ExposureView: method Version(string, string) bool
 formats.FactsGate: method BeforeArtifactWith(context.Context, Host, *Request, Path, ServeFacts) (Digests, ServeFacts, error)
+formats.FileContent: type string
 formats.FileHandover: method Remote(context.Context, *Request, string) (*url.URL, error)
 formats.FileHandover: method ServeFile(http.ResponseWriter, *Request, string, string) error
 formats.FileNamer: method FileNames(context.Context, DataPorts, []FileRef) (map[FileRef]string, error)
@@ -961,6 +962,7 @@ formats.SetupTemplate: field Classes []Class
 formats.SetupTemplate: field Client string
 formats.SetupTemplate: field Examples []string
 formats.SetupTemplate: field File string
+formats.SetupTemplate: field FileIs FileContent
 formats.SetupTemplate: field ID string
 formats.SetupTemplate: field InString bool
 formats.SetupTemplate: field Kind string
@@ -1328,6 +1330,8 @@ formats.FetchDocument: value = (repeated, place 3 of its group)
 formats.FetchLeadFile: value = (repeated, place 1 of its group)
 formats.FetchLeadName: value = (repeated, place 4 of its group)
 formats.FetchUndeclared: value VersionFetch = iota (place 0 of its group)
+formats.FilePart: value FileContent = "part"
+formats.FileWhole: value FileContent = "whole"
 formats.FillByFetchTime: value FillDecision = iota (place 0 of its group)
 formats.FillKeepStored: value = (repeated, place 1 of its group)
 formats.FillReplaceStored: value = (repeated, place 2 of its group)

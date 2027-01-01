@@ -14901,3 +14901,13 @@ With 25 formats the same: a new leg's Helm step is held by the same test.
 | Unit, `internal/tools/ciworkflows` | `TestR_HA_047_AMovingTagStaysOnTheNewestReleaseOfItsRange` (seven runs of the script with a stub of git), one expression more in `TestR_HA_047_EveryTagOfTheReleaseIsAskedForFirst` | 0.2 s | lines of text | none measurable |
 
 With 25 formats the same: the images are the release's. Each image's tagging asks the repository for its tags once.
+
+## 989. What the word on a snippet's file adds (SRF-SNIPPETPART-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/formattest` | two templates more in the cases of kit check 8 | 0.3 s | two lines of text | under 1 s in the job of the unit tests |
+| Unit, `internal/api/v1` | `TestR_API_030_ASnippetSaysWhetherItIsAPartOfItsFile` | under 0.01 s | three templates of one line | none measurable |
+| Unit, `web` | one case of `client-setup.spec.ts` | 0.1 s | the fake's answers | none measurable |
+
+With 25 formats: one word per template that names a file, which check 8 asks for. No client and no end-to-end case.

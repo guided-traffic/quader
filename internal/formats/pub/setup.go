@@ -55,9 +55,9 @@ func clientTemplates(client string) []formats.SetupTemplate {
 	return []formats.SetupTemplate{
 		{ID: client + ".env.configure", Client: client, Section: "configure", Lang: "shell", Classes: throughQuader, Template: "export PUB_HOSTED_URL={{shell .RegistryURL}}\n"},
 		{ID: client + ".env-powershell.configure", Client: client, Section: "configure", Lang: "powershell", Classes: throughQuader, Template: "$env:PUB_HOSTED_URL = \"{{.RegistryURL}}\"\n"},
-		{ID: client + ".hosted-local.configure", Client: client, Section: "configure", Lang: "yaml", File: pubspecFile, Classes: local, Template: hosted, Examples: hostedExamples},
+		{ID: client + ".hosted-local.configure", Client: client, Section: "configure", Lang: "yaml", File: pubspecFile, FileIs: formats.FilePart, Classes: local, Template: hosted, Examples: hostedExamples},
 		{ID: client + ".token.configure", Client: client, Section: "configure", Lang: "shell", Template: "{{if .RequiresAuth}}" + tokenAdd + "{{end}}"},
-		{ID: client + ".hosted.configure", Client: client, Section: "configure", Lang: "yaml", File: pubspecFile, Classes: throughQuader, Template: hosted, Examples: hostedExamples},
+		{ID: client + ".hosted.configure", Client: client, Section: "configure", Lang: "yaml", File: pubspecFile, FileIs: formats.FilePart, Classes: throughQuader, Template: hosted, Examples: hostedExamples},
 		{
 			ID: client + ".install", Client: client, Section: "install", Lang: "shell", Classes: throughQuader,
 			Template: client + " pub add " + formats.SetupPackageRef + "\n", VersionSpec: ":" + formats.SetupVersionRef,
@@ -67,7 +67,7 @@ func clientTemplates(client string) []formats.SetupTemplate {
 			ID: client + ".local.install", Client: client, Section: "install", Lang: "shell", InString: true, Classes: local, PackageExample: examplePackage,
 			Template: client + ` pub add "` + formats.SetupPackageRef + ":{hosted: {{.RegistryURL}}, version: " + formats.SetupVersionRef + "}\"\n",
 		},
-		{ID: client + ".pubspec.publish", Client: client, Section: "publish", Lang: "yaml", File: pubspecFile, Classes: writable, Template: "publish_to: {{.RegistryURL}}\n"},
+		{ID: client + ".pubspec.publish", Client: client, Section: "publish", Lang: "yaml", File: pubspecFile, FileIs: formats.FilePart, Classes: writable, Template: "publish_to: {{.RegistryURL}}\n"},
 		{
 			// A repository open to anonymous readers got no token among the configure snippets; a publish always needs one.
 			ID: client + ".publish", Client: client, Section: "publish", Lang: "shell", Classes: writable,

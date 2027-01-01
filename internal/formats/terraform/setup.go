@@ -200,15 +200,15 @@ func (Format) SetupTemplates() []formats.SetupTemplate {
 				Template: mirrorTemplate(c.rc),
 			},
 			formats.SetupTemplate{
-				ID: c.client + ".module.install", Client: c.client, Section: "install", Lang: "text", File: "main.tf", Classes: local,
+				ID: c.client + ".module.install", Client: c.client, Section: "install", Lang: "text", File: "main.tf", FileIs: formats.FilePart, Classes: local,
 				Template: moduleBlock, PackageExample: exampleModule,
 			},
 			formats.SetupTemplate{
-				ID: c.client + ".provider.install", Client: c.client, Section: "install", Lang: "text", File: "versions.tf", Classes: local,
+				ID: c.client + ".provider.install", Client: c.client, Section: "install", Lang: "text", File: "versions.tf", FileIs: formats.FilePart, Classes: local,
 				Template: providerBlock, PackageExample: exampleProvider,
 			},
 			formats.SetupTemplate{
-				ID: c.client + ".mirror-provider.install", Client: c.client, Section: "install", Lang: "text", File: "versions.tf",
+				ID: c.client + ".mirror-provider.install", Client: c.client, Section: "install", Lang: "text", File: "versions.tf", FileIs: formats.FilePart,
 				Classes: mirror, Template: mirrorProviderBlock, PackageExample: exampleMirrorProvider,
 			},
 			formats.SetupTemplate{
@@ -226,7 +226,7 @@ func (Format) SetupTemplates() []formats.SetupTemplate {
 			// The install of one provider version, which its page asks for by the kind its details name (rows.KindProvider): the
 			// requirement alone. A module version's page names the kind module, which no template has, and gets the module call above.
 			formats.SetupTemplate{
-				ID: c.client + ".required-providers.install", Client: c.client, Section: "install", Lang: "text", File: "versions.tf",
+				ID: c.client + ".required-providers.install", Client: c.client, Section: "install", Lang: "text", File: "versions.tf", FileIs: formats.FilePart,
 				Kind: rows.KindProvider, Classes: local, Template: providerBlock, PackageExample: exampleProvider,
 			},
 			formats.SetupTemplate{
@@ -234,7 +234,7 @@ func (Format) SetupTemplates() []formats.SetupTemplate {
 				Classes: local, Template: unboundTemplate,
 			},
 			formats.SetupTemplate{
-				ID: c.client + ".mirror-required-providers.install", Client: c.client, Section: "install", Lang: "text", File: "versions.tf",
+				ID: c.client + ".mirror-required-providers.install", Client: c.client, Section: "install", Lang: "text", File: "versions.tf", FileIs: formats.FilePart,
 				Kind: rows.KindProvider, Classes: remote, Template: mirrorProviderBlock, PackageExample: exampleMirrorProvider,
 			},
 			formats.SetupTemplate{

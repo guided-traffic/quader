@@ -25419,10 +25419,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1334 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1335 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1334 questions</summary>
+<summary>Q-UI: 1335 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26760,6 +26760,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-128540](spec/api-and-ui.md#q-ui-128540--what-a-virtual-repository-serves-of-its-remote-members-is-filled-from-the-members-and-an-empty-setting-is-said) | What a virtual repository serves of its remote members is filled from the members, and an empty setting is said | Decided by the development agent on 2027-01-01 | (a) The form fills the field with what Quader stores of the chosen members and follows them until the field is edited; an empty setting is one sentence with the way to it | — |
 | [Q-UI-141890](spec/api-and-ui.md#q-ui-141890--the-sign-is-written-where-the-application-writes-a-text) | The sign is written where the application writes a text | Decided by the development agent on 2027-01-01 (package SRF-SHOWNTEXTMARKS-1) | (a). | — |
 | [Q-UI-141891](spec/api-and-ui.md#q-ui-141891--a-zero-width-character-has-no-sign) | A zero-width character has no sign | Decided by the development agent on 2027-01-01 (package SRF-SHOWNTEXTMARKS-1) | (a), as [H-133](security/repository-model.md#h-133--paths-are-compared-byte-for-byte-without-unicode-normalisation) admits them. | — |
+| [Q-UI-143050](spec/api-and-ui.md#q-ui-143050--a-snippet-that-is-a-part-of-a-file-is-copied-not-downloaded) | A snippet that is a part of a file is copied, not downloaded | Decided by the development agent on 2027-01-01 (package SRF-SNIPPETPART-1) | (a) The format says per template whether the text is the whole file or a part; a part has **Copy snippet** alone | — |
 
 </details>
 

@@ -46,8 +46,8 @@ export function withVerify(body: Schema<'ClientSetup'>): Schema<'ClientSetup'> {
   const marks: Snippet['marks'] = image
     ? [{ text: 'myapp', kind: 'value' }, { text: '<digest>', kind: 'value' }]
     : [{ text: '${QUADER_TOKEN}', kind: 'token' }, { text: '<file>', kind: 'value' }, { text: '<path>', kind: 'value' }];
-  const verify: Snippet = { id: `${client}.verify.attestation`, tab: 'verify', fileName: null, language: 'shell', content: lines.join('\n') + '\n', marks };
+  const verify: Snippet = { id: `${client}.verify.attestation`, tab: 'verify', fileName: null, partOfFile: false, language: 'shell', content: lines.join('\n') + '\n', marks };
   const audit: Snippet[] =
-    client === 'npm' ? [{ id: 'npm.verify.signatures', tab: 'verify', fileName: null, language: 'shell', content: 'npm audit signatures\n', marks: [] }] : [];
+    client === 'npm' ? [{ id: 'npm.verify.signatures', tab: 'verify', fileName: null, partOfFile: false, language: 'shell', content: 'npm audit signatures\n', marks: [] }] : [];
   return { ...body, snippets: [...body.snippets, ...audit, verify] };
 }

@@ -1788,18 +1788,28 @@ export function marksOf(id: string, content: string): ClientSnippet['marks'] {
     .sort((a, b) => content.indexOf(a.text) - content.indexOf(b.text));
 }
 
-/** Every snippet of a fake answer gets the language and the marks the server sends, and the answer its caller's name. */
+/** The snippets of the fakes that are a part of the file they name (`FileIs` of the server's templates); every other file is whole. */
+const PARTS_OF_A_FILE: readonly string[] = [
+  'yarn.publish',
+  'dart.publish.pubspec',
+  'dotnet.configure.paket',
+  'visual-studio.install.cpm',
+  'ovsx.publish.github-actions',
+  'ovsx.publish.gitlab-ci',
+];
+
+/** Every snippet of a fake answer gets the language, the marks and the word on its file the server sends, and the answer its caller's name. */
 export function finishSetup(answer: RawSetup, visitor = false): ClientSetup {
   return {
     ...answer,
     username: visitor ? null : 'alice',
     host: null,
-    snippets: answer.snippets.map((sn) => ({ ...sn, language: SNIPPET_LANGUAGES[sn.id] ?? sn.language, marks: marksOf(sn.id, sn.content) })),
+    snippets: answer.snippets.map((sn) => ({ ...sn, language: SNIPPET_LANGUAGES[sn.id] ?? sn.language, partOfFile: PARTS_OF_A_FILE.includes(sn.id), marks: marksOf(sn.id, sn.content) })),
   };
 }
 
 /** A snippet and an answer as the builders below write them; `finishSetup` adds what the server derives. */
-type RawSnippet = Omit<ClientSnippet, 'marks'>;
+type RawSnippet = Omit<ClientSnippet, 'marks' | 'partOfFile'>;
 type RawSetup = Omit<ClientSetup, 'snippets' | 'host' | 'username'> & { snippets: RawSnippet[] };
 
 /**

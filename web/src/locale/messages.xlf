@@ -76599,7 +76599,7 @@
         <note category="location">src/app/features/setup/clients.ts:330</note>
       </notes>
       <segment>
-        <source>Save in your home directory: pnpm reads a token variable only there.</source>
+        <source>Add to the `.npmrc` in your home directory: pnpm reads a token variable only there.</source>
       </segment>
     </unit>
     <unit id="setup.caption.scoped">

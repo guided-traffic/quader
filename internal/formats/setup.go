@@ -20,6 +20,16 @@ type Client struct {
 	Versions []string
 }
 
+// FileContent says what a snippet is of the file it names ([SetupTemplate.FileIs]); "" stands on a command.
+type FileContent string
+
+const (
+	// FileWhole is a text that, saved under the file's name, is a file the client reads as it is.
+	FileWhole FileContent = "whole"
+	// FilePart is a text for a file the reader's project or home has already, or one that is no valid file alone.
+	FilePart FileContent = "part"
+)
+
 // SetupTemplate is one client setup snippet (api-and-ui.md R-API-030).
 type SetupTemplate struct {
 	// ID is stable: "npm.npmrc.configure".
@@ -40,6 +50,9 @@ type SetupTemplate struct {
 	InString bool
 	// File is the target file when the snippet is file content: ".npmrc".
 	File string
+	// FileIs says whether the snippet is the whole file File names or a part that the reader adds to it (api-and-ui.md R-UI-121): a part
+	// is copied, a whole file can be downloaded too. It is set exactly where File is (kit check 8).
+	FileIs FileContent
 	// Template is text/template over [SetupData]; it never receives a token
 	// (R-API-030). The functions shell, powershell, cmd and xml quote a value for a
 	// command of that shell and for an XML text or attribute (R-API-030); a value of

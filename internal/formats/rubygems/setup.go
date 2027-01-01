@@ -61,8 +61,8 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 	throughQuader := []formats.Class{formats.Remote, formats.Virtual}
 	const version = " --version " + formats.SetupVersionRef
 	return []formats.SetupTemplate{
-		{ID: "bundler.gemfile.configure", Client: ClientBundler, Section: "configure", Lang: "text", File: "Gemfile", Template: "source \"{{.RegistryURL}}\"\n", Classes: throughQuader},
-		{ID: "bundler.gemfile-local.configure", Client: ClientBundler, Section: "configure", Lang: "text", File: "Gemfile", Template: localGemfile, Classes: local, Examples: []string{exampleGem}},
+		{ID: "bundler.gemfile.configure", Client: ClientBundler, Section: "configure", Lang: "text", File: "Gemfile", FileIs: formats.FilePart, Template: "source \"{{.RegistryURL}}\"\n", Classes: throughQuader},
+		{ID: "bundler.gemfile-local.configure", Client: ClientBundler, Section: "configure", Lang: "text", File: "Gemfile", FileIs: formats.FilePart, Template: localGemfile, Classes: local, Examples: []string{exampleGem}},
 		{ID: "bundler.mirror.configure", Client: ClientBundler, Section: "configure", Lang: "shell", Template: mirror, Classes: throughQuader},
 		{ID: "bundler.config.configure", Client: ClientBundler, Section: "configure", Lang: "shell", Template: bundleConfig},
 		{ID: "bundler.env.configure", Client: ClientBundler, Section: "configure", Lang: "shell", Template: bundleEnv},
@@ -77,7 +77,7 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 			Template: gemSources + "gem sources --remove " + rubygemsOrg + "/\n",
 		},
 		{ID: "gem.install", Client: ClientGem, Section: "install", Lang: "shell", Template: "gem install " + formats.SetupPackageRef + "\n", VersionSpec: version},
-		{ID: "gem.gemspec.publish", Client: ClientGem, Section: "publish", Lang: "text", File: exampleGemspec, Template: gemspec, Classes: writable},
+		{ID: "gem.gemspec.publish", Client: ClientGem, Section: "publish", Lang: "text", File: exampleGemspec, FileIs: formats.FilePart, Template: gemspec, Classes: writable},
 		{ID: "gem.publish", Client: ClientGem, Section: "publish", Lang: "shell", Template: push, Classes: writable, Examples: []string{exampleGemFile}},
 	}
 }

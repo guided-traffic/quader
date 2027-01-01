@@ -80,18 +80,18 @@ printf 'machine %s login ` + loginUser + ` password %s\n' {{shell (hostname .Reg
 	}{
 		{
 			ClientR, `Rscript -e 'remotes::install_version("` + formats.SetupPackageRef + `")'` + "\n", `", "` + formats.SetupVersionRef,
-			[]formats.SetupTemplate{{ID: "r.rprofile.configure", Lang: "text", File: "~/.Rprofile", Template: repos}},
+			[]formats.SetupTemplate{{ID: "r.rprofile.configure", Lang: "text", File: "~/.Rprofile", FileIs: formats.FilePart, Template: repos}},
 		},
 		{
 			ClientRenv, `Rscript -e 'renv::install("` + formats.SetupPackageRef + `")'` + "\n", "",
 			[]formats.SetupTemplate{
-				{ID: "renv.renviron.configure", Lang: "text", File: "~/.Renviron", Template: renviron},
-				{ID: "renv.rprofile.configure", Lang: "text", File: ".Rprofile", Template: repos},
+				{ID: "renv.renviron.configure", Lang: "text", File: "~/.Renviron", FileIs: formats.FilePart, Template: renviron},
+				{ID: "renv.rprofile.configure", Lang: "text", File: ".Rprofile", FileIs: formats.FilePart, Template: repos},
 			},
 		},
 		{
 			ClientPak, `Rscript -e 'pak::pkg_install("` + formats.SetupPackageRef + `")'` + "\n", "",
-			[]formats.SetupTemplate{{ID: "pak.rprofile.configure", Lang: "text", File: "~/.Rprofile", Template: pakRepos}},
+			[]formats.SetupTemplate{{ID: "pak.rprofile.configure", Lang: "text", File: "~/.Rprofile", FileIs: formats.FilePart, Template: pakRepos}},
 		},
 	} {
 		out = append(out, formats.SetupTemplate{ID: c.client + ".netrc.configure", Client: c.client, Section: "configure", Lang: "shell", Template: netrc})

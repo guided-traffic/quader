@@ -45,8 +45,8 @@ export class SetupSnippet {
   readonly explanation = input<string | null>(null);
   /** A second sentence, for a target that needs one (a Bastion); a name between backticks is code, as in the first. */
   readonly note = input<string | null>(null);
-  /** Whether a file snippet offers **Download**. */
-  readonly downloadable = input(true);
+  /** Whether a file snippet offers **Download**: a whole file does, a part of one is copied (Q-UI-143050). */
+  readonly downloadable = input.required<boolean>();
 
   /** The sentence in its parts: a name between backticks is code (`.npmrc`), the rest text. */
   protected readonly captionParts = computed(() => this.explanation()?.split('`') ?? null);

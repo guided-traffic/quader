@@ -38,13 +38,13 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 {{end}}npmAuthToken: "${QUADER_TOKEN}"
 {{end}}`
 	return []formats.SetupTemplate{
-		{ID: "npm.npmrc.configure", Client: "npm", Section: "configure", Lang: "ini", File: ".npmrc", Template: npm},
-		{ID: "pnpm.npmrc.configure", Client: "pnpm", Section: "configure", Lang: "ini", File: "~/.npmrc", Template: npmrc},
-		{ID: "yarn.yarnrc.configure", Client: "yarn", Section: "configure", Lang: "yaml", File: ".yarnrc.yml", Template: yarn},
-		{ID: "yarn-classic.npmrc.configure", Client: "yarn-classic", Section: "configure", Lang: "ini", File: ".npmrc", Template: yarnClassic},
+		{ID: "npm.npmrc.configure", Client: "npm", Section: "configure", Lang: "ini", File: ".npmrc", FileIs: formats.FileWhole, Template: npm},
+		{ID: "pnpm.npmrc.configure", Client: "pnpm", Section: "configure", Lang: "ini", File: "~/.npmrc", FileIs: formats.FilePart, Template: npmrc},
+		{ID: "yarn.yarnrc.configure", Client: "yarn", Section: "configure", Lang: "yaml", File: ".yarnrc.yml", FileIs: formats.FileWhole, Template: yarn},
+		{ID: "yarn-classic.npmrc.configure", Client: "yarn-classic", Section: "configure", Lang: "ini", File: ".npmrc", FileIs: formats.FileWhole, Template: yarnClassic},
 		{ID: "npm.publish", Client: "npm", Section: "publish", Lang: "shell", Template: "npm publish --registry {{shell .RegistryURL}}\n"},
 		{ID: "pnpm.publish", Client: "pnpm", Section: "publish", Lang: "shell", Template: "pnpm publish --registry {{shell .RegistryURL}}\n"},
-		{ID: "yarn.publish", Client: "yarn", Section: "publish", Lang: "yaml", File: ".yarnrc.yml", Template: "npmPublishRegistry: \"{{.RegistryURL}}\"\n"},
+		{ID: "yarn.publish", Client: "yarn", Section: "publish", Lang: "yaml", File: ".yarnrc.yml", FileIs: formats.FilePart, Template: "npmPublishRegistry: \"{{.RegistryURL}}\"\n"},
 		{ID: "yarn-classic.publish", Client: "yarn-classic", Section: "publish", Lang: "shell", Template: "yarn publish --registry {{shell .RegistryURL}}\n"},
 		{ID: "npm.install", Client: "npm", Section: "install", Lang: "shell", Template: "npm install <package>\n"},
 		{ID: "pnpm.install", Client: "pnpm", Section: "install", Lang: "shell", Template: "pnpm add <package>\n"},

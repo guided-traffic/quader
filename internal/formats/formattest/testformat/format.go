@@ -1057,7 +1057,7 @@ func (f Format) SetupTemplates() []formats.SetupTemplate {
 		configure += "//{{.Repository}}/:_authToken=changeme\n"
 	}
 	ts := []formats.SetupTemplate{
-		{ID: "tf.rc.configure", Client: "tf", Section: "configure", Lang: "ini", File: ".tfrc", Template: configure},
+		{ID: "tf.rc.configure", Client: "tf", Section: "configure", Lang: "ini", File: ".tfrc", FileIs: formats.FileWhole, Template: configure},
 		{ID: "tf.publish", Client: "tf", Section: "publish", Lang: "shell", Template: "tf publish --registry {{.RegistryURL}}\n"},
 	}
 	if !f.has(string(NoInstallTemplate)) {

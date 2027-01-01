@@ -322,6 +322,8 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 			"is used twice":           append(append([]formats.SetupTemplate(nil), base...), tpl("tf.install", "tf", "x")),
 			"has language":            append(append([]formats.SetupTemplate(nil), base...), formats.SetupTemplate{ID: "x4", Client: "tf", Section: "install", Lang: "perl", Template: "x"}),
 			"has section":             append(append([]formats.SetupTemplate(nil), base...), formats.SetupTemplate{ID: "x5", Client: "tf", Section: "other", Lang: "shell", Template: "x"}),
+			"does not say whether":    append(append([]formats.SetupTemplate(nil), base...), formats.SetupTemplate{ID: "x6", Client: "tf", Section: "install", Lang: "ini", File: "tf.ini", Template: "x"}),
+			"names no file":           append(append([]formats.SetupTemplate(nil), base...), formats.SetupTemplate{ID: "x7", Client: "tf", Section: "install", Lang: "shell", FileIs: formats.FilePart, Template: "x"}),
 			"a client of the format ": append(append([]formats.SetupTemplate(nil), base...), tpl("", "tf", "x")),
 		}
 		for want, ts := range cases {

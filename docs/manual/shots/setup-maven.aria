@@ -52,7 +52,6 @@
     - text: .
   - figure "File pom.xml":
     - text: pom.xml
-    - button "Download pom.xml": Download
     - button "Copy snippet"
     - text: <distributionManagement> <repository> <id>quader</id> <url>https://localhost:<port>/api/maven/platform/maven-local/</url> </repository> <snapshotRepository> <id>quader</id> <url>https://localhost:<port>/api/maven/platform/maven-local/</url> </snapshotRepository> </distributionManagement>
 - region "Guide":

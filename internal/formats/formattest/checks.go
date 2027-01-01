@@ -1172,6 +1172,7 @@ func (r *run) setup() {
 		case !slices.Contains([]string{"shell", "powershell", "cmd", "ini", "xml", "yaml", "python", "text"}, t.Lang):
 			r.failf("setup template %q has language %q", t.ID, t.Lang)
 		}
+		r.fileIs(t)
 		r.versionSpec(t)
 		ids[t.ID] = true
 		r.setupForm(t.ID, t.Template, data)
@@ -1226,6 +1227,17 @@ func (r *run) setupForm(id, form string, data formats.SetupData) {
 	}
 	if m := tokenText.FindString(text); m != "" {
 		r.failf("setup template %q spells a credential (%q): a template never receives a token, the user supplies it", id, m)
+	}
+}
+
+// fileIs is the rule of SetupTemplate.FileIs: a template that names a file says whether its text is the whole file or a part of it, and a
+// command says neither.
+func (r *run) fileIs(t formats.SetupTemplate) {
+	switch {
+	case t.File == "" && t.FileIs != "":
+		r.failf("setup template %q names no file and says %q of it", t.ID, t.FileIs)
+	case t.File != "" && t.FileIs != formats.FileWhole && t.FileIs != formats.FilePart:
+		r.failf("setup template %q names the file %s and does not say whether its text is the whole file or a part of it (FileIs %q)", t.ID, t.File, t.FileIs)
 	}
 }
 

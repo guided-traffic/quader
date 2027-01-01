@@ -43,7 +43,6 @@
     - text: files.
   - figure "File main.tf":
     - text: main.tf
-    - button "Download main.tf": Download
     - button "Copy snippet"
     - text: "module \"network\" { source = \"tf.nordwind-logistik.de/acme/network/aws\" version = \"1.2.0\" }"
   - paragraph:
@@ -52,7 +51,6 @@
     - text: files.
   - figure "File versions.tf":
     - text: versions.tf
-    - button "Download versions.tf": Download
     - button "Copy snippet"
     - text: "terraform { required_providers { inventory = { source = \"tf.nordwind-logistik.de/acme/inventory\" version = \"0.3.0\" } } }"
   - paragraph:

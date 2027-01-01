@@ -23733,6 +23733,8 @@ export interface components {
             tab: "configure" | "install" | "publish" | "verify";
             /** @description The file the snippet belongs in (`.npmrc`, `.yarnrc.yml`); null for a command. */
             fileName: string | null;
+            /** @description The content is a part of the file `fileName` names, to be added to it. False for a whole file and for a command. */
+            partOfFile: boolean;
             /**
              * @description The syntax of the content: a file's format (`python` a Python script), or the command line a command is written for
              *     (`shell` is a POSIX shell, `powershell` PowerShell, `cmd` the Windows command prompt).
@@ -50298,6 +50300,7 @@ export interface operations {
                      *           "id": "npm.configure.npmrc",
                      *           "tab": "configure",
                      *           "fileName": ".npmrc",
+                     *           "partOfFile": false,
                      *           "language": "ini",
                      *           "content": "registry=https://quader.example.com/api/npm/web/npm-all/\n//quader.example.com/api/npm/web/npm-all/:_authToken={{token}}\n",
                      *           "marks": [
@@ -50311,6 +50314,7 @@ export interface operations {
                      *           "id": "npm.install",
                      *           "tab": "install",
                      *           "fileName": null,
+                     *           "partOfFile": false,
                      *           "language": "shell",
                      *           "content": "npm install @team-a/ui@1.4.0",
                      *           "marks": []
@@ -50371,6 +50375,7 @@ export interface operations {
                      *           "id": "npm.configure.npmrc",
                      *           "tab": "configure",
                      *           "fileName": ".npmrc",
+                     *           "partOfFile": false,
                      *           "language": "ini",
                      *           "content": "registry=https://quader.example.com/api/npm/web/npm-all/\n//quader.example.com/api/npm/web/npm-all/:_authToken=${QUADER_TOKEN}\n",
                      *           "marks": [

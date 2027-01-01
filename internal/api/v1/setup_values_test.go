@@ -209,6 +209,29 @@ func TestR_API_030_ADisplayNameThatIsNotPlainLeavesTheExample(t *testing.T) {
 	}
 }
 
+// TestR_API_030_ASnippetSaysWhetherItIsAPartOfItsFile: the answer hands on what the template says of its file, and a command is no part
+// of one.
+func TestR_API_030_ASnippetSaysWhetherItIsAPartOfItsFile(t *testing.T) {
+	for _, c := range []struct {
+		lang, file string
+		is         formats.FileContent
+		part       bool
+	}{
+		{"xml", "settings.xml", formats.FileWhole, false},
+		{"text", "Gemfile", formats.FilePart, true},
+		{"shell", "", "", false},
+	} {
+		tpl := formats.SetupTemplate{ID: "x.configure", Client: "x", Section: "configure", Lang: c.lang, File: c.file, FileIs: c.is, Template: "x\n"}
+		ss, err := renderSnippets(installOf(tpl, "", ""))
+		if err != nil || len(ss) != 1 {
+			t.Fatalf("%q: %v %+v", c.file, err, ss)
+		}
+		if got := clientSnippet(ss[0]); got.PartOfFile != c.part || (got.FileName == nil) != (c.file == "") {
+			t.Errorf("%q, %q: %+v", c.file, c.is, got)
+		}
+	}
+}
+
 // TestR_API_030_AWrittenValueIsNotReadAgain: the placeholders of an install template are replaced in one pass, so a package that holds
 // the text of another placeholder keeps it inside its own quotes.
 func TestR_API_030_AWrittenValueIsNotReadAgain(t *testing.T) {

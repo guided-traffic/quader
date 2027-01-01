@@ -47,14 +47,14 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 	throughQuader := []formats.Class{formats.Remote, formats.Virtual}
 	const config = "~/.cargo/config.toml"
 	return []formats.SetupTemplate{
-		{ID: "cargo.config.configure", Client: ClientCargo, Section: "configure", Lang: "ini", File: config, Template: registry, Classes: local},
-		{ID: "cargo.config-replace.configure", Client: ClientCargo, Section: "configure", Lang: "ini", File: config, Template: replace, Classes: throughQuader},
+		{ID: "cargo.config.configure", Client: ClientCargo, Section: "configure", Lang: "ini", File: config, FileIs: formats.FilePart, Template: registry, Classes: local},
+		{ID: "cargo.config-replace.configure", Client: ClientCargo, Section: "configure", Lang: "ini", File: config, FileIs: formats.FilePart, Template: replace, Classes: throughQuader},
 		{ID: "cargo.login.configure", Client: ClientCargo, Section: "configure", Lang: "shell", Template: configLogin},
 		// The organization's crates name the registry, so Cargo.lock and the line Quader stores name it too (H-4060); crates.io's crates
 		// through a remote need no flag, as the replacement serves them.
 		{ID: "cargo.install", Client: ClientCargo, Section: "install", Lang: "shell", Template: "cargo add " + formats.SetupPackageRef + " --registry " + registryName + "\n", Classes: writable},
 		{ID: "cargo.remote.install", Client: ClientCargo, Section: "install", Lang: "shell", Template: "cargo add " + formats.SetupPackageRef + "\n", Classes: []formats.Class{formats.Remote}},
-		{ID: "cargo.cargotoml.publish", Client: ClientCargo, Section: "publish", Lang: "ini", File: "Cargo.toml", Template: "[package]\npublish = [\"" + registryName + "\"]\n", Classes: writable},
+		{ID: "cargo.cargotoml.publish", Client: ClientCargo, Section: "publish", Lang: "ini", File: "Cargo.toml", FileIs: formats.FilePart, Template: "[package]\npublish = [\"" + registryName + "\"]\n", Classes: writable},
 		{ID: "cargo.publish", Client: ClientCargo, Section: "publish", Lang: "shell", Template: publish, Classes: writable},
 	}
 }

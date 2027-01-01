@@ -24,10 +24,10 @@ type Step = 'configure' | 'install' | 'publish' | 'verify';
         @let words = textOf(sn);
         @if (words?.fold; as fold) {
           <quader-disclosure class="second-way" [inline]="true" [heading]="fold">
-            <quader-setup-snippet [snippet]="sn" [explanation]="words?.caption ?? null" [note]="note()(sn)" />
+            <quader-setup-snippet [snippet]="sn" [explanation]="words?.caption ?? null" [note]="note()(sn)" [downloadable]="!sn.partOfFile" />
           </quader-disclosure>
         } @else {
-          <quader-setup-snippet [snippet]="sn" [explanation]="words?.caption ?? null" [note]="note()(sn)" />
+          <quader-setup-snippet [snippet]="sn" [explanation]="words?.caption ?? null" [note]="note()(sn)" [downloadable]="!sn.partOfFile" />
         }
       }
     </ng-template>

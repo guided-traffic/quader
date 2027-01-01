@@ -2197,7 +2197,7 @@ naming the clients the format serves, Q-UI-77),
 them), `scope` (an npm scope, or the suite of an APT source; adds the scoped variant), `root` (the folder the configure snippets' address names, for a format
 whose clients read a repository at a folder, [Q-API-609](#q-api-609--the-client-setup-takes-the-folder-a-client-reads)). The answer holds `repository`, `format`,
 `client`, `credentials`, `registryUrl`, `endpointPath`, `username`, `publishTarget`, `tokenTtlSeconds`, for such a format `root` and
-`roots` (the folder named and the folders offered), and `snippets` of `{id, tab, fileName, language, content, marks}`, `tab` being `configure`, `install` or `publish`
+`roots` (the folder named and the folders offered), and `snippets` of `{id, tab, fileName, partOfFile, language, content, marks}`, `tab` being `configure`, `install` or `publish`
 (Q-API-160), or `verify`, the checks of Quader's own signatures while the installation has a signing identity
 ([signatures.md](signatures.md) R-SIG-055, [Q-SIG-71](signatures.md#q-sig-71--the-client-setup-gains-a-tab-verify-while-an-identity-is-current)), `language` the syntax of the content (`ini`, `yaml`, `json`, `xml`, `python`, `text` for a file; `shell`, `powershell` or
 `cmd` for the command line a command is written for, [Q-UI-801](#q-ui-801--a-snippets-window-is-an-editor-for-a-file-and-a-terminal-for-a-command-coloured-by-its-language)). This page owns the endpoint; the format registry of R-ARCH-010 in
@@ -2244,6 +2244,8 @@ on:
   form in which the version follows the package (default `@<version>`, dotnet ` --version <version>`; Q-API-188). Its
   language, and `InString` for a shell template with quotes of its own, fix how the API writes the package and the version (the table
   below; Q-API-189, Q-API-634, Q-API-636).
+- `partOfFile` says that the content is a part of the file `fileName` names, to be added to it; it is false for a whole file and for a
+  command ([Q-UI-143050](#q-ui-143050--a-snippet-that-is-a-part-of-a-file-is-copied-not-downloaded)).
 - `marks` names the parts of a snippet that are the reader's, each `{text, kind}` by its literal text, in the order they
   first stand in it ([ADR-208](../decisions.md#adr-208--a-setup-snippet-names-the-parts-that-are-the-readers-and-a-template-declares-its-examples),
   [Q-UI-802](#q-ui-802--the-server-names-the-readers-parts-of-a-snippet-and-an-image-has-one-word)): `token` is where the credential goes, the
@@ -6123,8 +6125,8 @@ Priority: **MVP** · Covers: UI-021, UI-022, UI-023
 - The browser replaces `{{token}}` in the component only; the composed text is never stored in a service, browser storage or
   the URL and is discarded when the route is left (R-UI-043).
 - Each snippet is a window (R-UI-121, [Q-UI-801](#q-ui-801--a-snippets-window-is-an-editor-for-a-file-and-a-terminal-for-a-command-coloured-by-its-language)):
-  a file is an editor window whose tab names the file and whose bar has **Download**, through a Blob URL that is revoked right
-  after the click, and the copy button; a command is a terminal window with the copy button. The copy button copies the snippet
+  a file is an editor window whose tab names the file and whose bar has the copy button and, where the snippet is the whole file,
+  **Download**, through a Blob URL that is revoked right after the click; a command is a terminal window with the copy button. The copy button copies the snippet
   unchanged.
 - For npm, the Publish step also holds the GitLab CI snippet in its two labelled variants (R-UI-017), for who may publish.
 - *Amended on 2026-11-27 (W-41's D2):* where the repository is distributed through a Bastion that has an address and is not disabled,
@@ -10106,8 +10108,9 @@ The owner chose the design on 2026-11-20 (W-27, [Q-UI-800](#q-ui-800--set-up-cli
   snippet that only works with a credential (the pull secret,
   the token variable in PowerShell and cmd, the `~/.netrc` line) is not shown to an anonymous visitor.
 - **A snippet is a window** ([Q-UI-801](#q-ui-801--a-snippets-window-is-an-editor-for-a-file-and-a-terminal-for-a-command-coloured-by-its-language)):
-  a file (its `fileName`) is an editor window, its tab the file's name, its lines numbered, **Download** and the copy button in its
-  bar; a command is a terminal window, its tab the command line (`shell`, `PowerShell`, `cmd`), each command after its prompt (`$`,
+  a file (its `fileName`) is an editor window, its tab the file's name, its lines numbered, the copy button in its
+  bar, and **Download** beside it when the snippet is the whole file (`partOfFile` false,
+  [Q-UI-143050](#q-ui-143050--a-snippet-that-is-a-part-of-a-file-is-copied-not-downloaded)); a command is a terminal window, its tab the command line (`shell`, `PowerShell`, `cmd`), each command after its prompt (`$`,
   `PS>`, `>`), none on a line that continues the one before, a here-document or a block (`name() {` to `}`, and `name() (` to `)`, a
   function whose body is a subshell, Q-GENERIC-13; a shell's loop or condition from its line that ends with `do` or `then` to `done` or
   `fi`, the Terraform provider's publish). The window is light in the light scheme
@@ -10136,8 +10139,8 @@ Acceptance criteria:
 
 - Unit tests (`client-setup.spec.ts`): the steps are Configure, Install, Publish in that order, each with its snippets; the
   explanation follows the last step; no contents box stands above the page; the npm configure snippet says "Save as `.npmrc` in your
-  project." and the install command nothing; a file is an editor window with its name, **Download** and **Copy snippet**, a command a
-  terminal window without **Download**; the pull secret of OCI is a closed fold **For a Kubernetes cluster**.
+  project." and the install command nothing; a whole file is an editor window with its name, **Download** and **Copy snippet**, a part of a file
+  one without **Download**, a command a terminal window without **Download**; the pull secret of OCI is a closed fold **For a Kubernetes cluster**.
 - Unit tests (`code-window.spec.ts`, `code-syntax.spec.ts`): the window's text is the snippet's exactly and the copy button copies
   it; the marks are laid over the colours wherever their text stands; a terminal prompts a command once; the wrap rule keeps a
   flag, a mark and a token's reference whole and breaks an address after its slashes, and an XML element's text after its tag;
@@ -47227,6 +47230,29 @@ character's boundary. The search is not cut, so a list may show a package for a 
 
 **Applied:** `listed` of [service.go](../../internal/packages/view/service.go). Tests: `TestR_API_029_AListCarriesAShortDescription` (unit) and
 `TestR_API_029_ListFiltersAndSorts` (integration area `packages`).
+
+### Q-UI-143050 · A snippet that is a part of a file is copied, not downloaded
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-SNIPPETPART-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: a snippet with a file name is an editor window. Some are the whole file (an `.npmrc`, Maven's `settings.xml`), others lines for
+a file the reader has already (a `Gemfile`, a `pom.xml`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format says per template whether the text is the whole file or a part; a part has **Copy snippet** alone (chosen) | Only the format knows, and a new format has to say it | One member of the template and one of the API |
+| (b) The web derives it from the caption | No member of the API | A wording decides a button |
+| (c) No snippet can be downloaded | One rule | A whole `.npmrc` or `settings.xml` is saved with one click |
+
+**Choice:** (a). A text is the whole file where, saved under the name, it is a file the client reads as it is and nothing else is needed. It is
+a part where it belongs into a file the reader's project or home has already, or is no valid file alone: a workflow that names no
+trigger, a job of a pipeline, a user's own `~/.npmrc`. An addition to the format contract: `ContractVersion` stays 46 (R-ARCH-025).
+
+**Applied in the spec:** R-UI-121, R-API-030; [architecture.md](architecture.md) R-ARCH-008, R-ARCH-010 check 8. Code: `FileIs` of
+[setup.go](../../internal/formats/setup.go), [setup-steps.ts](../../web/src/app/views/setup/setup-steps.ts). Tests:
+`TestR_API_030_ASnippetSaysWhetherItIsAPartOfItsFile`, the kit's check 8,
+[client-setup.spec.ts](../../web/src/app/features/setup/client-setup.spec.ts).
 
 ### Q-UI-128540 · What a virtual repository serves of its remote members is filled from the members, and an empty setting is said
 

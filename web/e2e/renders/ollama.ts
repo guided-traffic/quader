@@ -277,7 +277,7 @@ type Snippet = Schema<'ClientSnippet'>;
 
 /** The setup's answer as the API writes it for a bound host (internal/formats/ollama/setup.go): the server's key, the pull, the push. */
 function bound(body: Schema<'ClientSetup'>): Schema<'ClientSetup'> {
-  const snippet = (id: string, tab: Snippet['tab'], content: string, marks: Snippet['marks']): Snippet => ({ id, tab, fileName: null, language: 'shell', content, marks });
+  const snippet = (id: string, tab: Snippet['tab'], content: string, marks: Snippet['marks']): Snippet => ({ id, tab, fileName: null, partOfFile: false, language: 'shell', content, marks });
   return {
     ...body,
     snippets: [

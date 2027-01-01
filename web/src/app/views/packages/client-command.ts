@@ -253,7 +253,7 @@ export class ClientCommand {
   protected readonly forms = computed(() => (this.snippetId() ? [] : this.installs().map((s) => ({ id: s.id, label: installFormLabel(s.id) ?? s.id }))));
   protected readonly snippet = computed<ClientSnippet | null>(() => {
     const written = this.content();
-    if (written) return { id: 'written', tab: this.tab(), language: written.language, fileName: written.fileName, content: written.text, marks: [] };
+    if (written) return { id: 'written', tab: this.tab(), language: written.language, fileName: written.fileName, partOfFile: written.fileName !== null, content: written.text, marks: [] };
     const id = this.snippetId();
     if (id) return this.shown()?.snippets.find((s) => s.id === id) ?? null;
     const all = this.installs();

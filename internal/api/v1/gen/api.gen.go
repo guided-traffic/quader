@@ -20197,8 +20197,11 @@ type ClientSnippet struct {
 	// Marks The parts of `content` that are the reader's, each by its literal text, in the order they first stand in it
 	// (R-API-030): the reference to the token in the spelling of the credential mode, and the placeholders and
 	// examples the reader replaces with their own values. A screen marks every place a text stands in the content.
-	Marks []SnippetMark    `json:"marks"`
-	Tab   ClientSnippetTab `json:"tab"`
+	Marks []SnippetMark `json:"marks"`
+
+	// PartOfFile The content is a part of the file `fileName` names, to be added to it. False for a whole file and for a command.
+	PartOfFile bool             `json:"partOfFile"`
+	Tab        ClientSnippetTab `json:"tab"`
 }
 
 // ClientSnippetLanguage The syntax of the content: a file's format (`python` a Python script), or the command line a command is written for

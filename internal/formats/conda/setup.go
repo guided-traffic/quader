@@ -112,10 +112,11 @@ EOF
 	var out []formats.SetupTemplate
 	for _, c := range []struct {
 		client, install, config, file string
+		fileIs                        formats.FileContent
 	}{
-		{ClientConda, "conda install " + formats.SetupPackageRef + "\n", condarc, "~/.condarc"},
-		{ClientMamba, "mamba install " + formats.SetupPackageRef + "\n", mambarc, "~/.condarc"},
-		{ClientPixi, "pixi add " + formats.SetupPackageRef + "\n", manifest, "pixi.toml"},
+		{ClientConda, "conda install " + formats.SetupPackageRef + "\n", condarc, "~/.condarc", formats.FileWhole},
+		{ClientMamba, "mamba install " + formats.SetupPackageRef + "\n", mambarc, "~/.condarc", formats.FileWhole},
+		{ClientPixi, "pixi add " + formats.SetupPackageRef + "\n", manifest, "pixi.toml", formats.FilePart},
 	} {
 		lang := "yaml"
 		if c.client == ClientPixi {
@@ -123,11 +124,11 @@ EOF
 		}
 		out = append(out,
 			formats.SetupTemplate{ID: c.client + ".netrc.configure", Client: c.client, Section: "configure", Lang: "shell", Template: netrc},
-			formats.SetupTemplate{ID: c.client + ".channels.configure", Client: c.client, Section: "configure", Lang: lang, File: c.file, Template: c.config},
+			formats.SetupTemplate{ID: c.client + ".channels.configure", Client: c.client, Section: "configure", Lang: lang, File: c.file, FileIs: c.fileIs, Template: c.config},
 		)
 		if c.client == ClientPixi {
 			out = append(out, formats.SetupTemplate{
-				ID: "pixi.mirrors.configure", Client: c.client, Section: "configure", Lang: "ini", File: "~/.pixi/config.toml", Template: mirrors,
+				ID: "pixi.mirrors.configure", Client: c.client, Section: "configure", Lang: "ini", File: "~/.pixi/config.toml", FileIs: formats.FilePart, Template: mirrors,
 			})
 		}
 		out = append(out,

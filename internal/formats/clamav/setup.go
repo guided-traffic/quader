@@ -16,7 +16,7 @@ func (Format) SetupTemplates() []formats.SetupTemplate {
 {{else}}PrivateMirror {{trimslash .RegistryURL}}
 {{end}}`
 	return []formats.SetupTemplate{
-		{ID: "freshclam.conf.configure", Client: ClientFreshclam, Section: "configure", Lang: "ini", File: "/etc/clamav/freshclam.conf", Template: configure},
+		{ID: "freshclam.conf.configure", Client: ClientFreshclam, Section: "configure", Lang: "ini", File: "/etc/clamav/freshclam.conf", FileIs: formats.FilePart, Template: configure},
 		{ID: "freshclam.install", Client: ClientFreshclam, Section: "install", Lang: "shell", Template: "freshclam\n"},
 	}
 }

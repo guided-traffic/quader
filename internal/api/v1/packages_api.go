@@ -1431,7 +1431,8 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 func clientSnippet(sn snippet) gen.ClientSnippet {
 	cs := gen.ClientSnippet{
 		Id: sn.ID, Tab: gen.ClientSnippetTab(sn.Tab), Language: gen.ClientSnippetLanguage(sn.Language), Content: sn.Content,
-		Marks: make([]gen.SnippetMark, 0, len(sn.Marks)),
+		PartOfFile: sn.PartOfFile,
+		Marks:      make([]gen.SnippetMark, 0, len(sn.Marks)),
 	}
 	for _, m := range sn.Marks {
 		cs.Marks = append(cs.Marks, gen.SnippetMark{Text: m.Text, Kind: gen.SnippetMarkKind(m.Kind)})

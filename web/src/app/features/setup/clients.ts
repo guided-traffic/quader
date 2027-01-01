@@ -327,7 +327,7 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'yarn-classic.configure.npmrc':
       return text($localize`:@@setup.caption.npmrc:Save as \`.npmrc\` in your project.`);
     case 'pnpm.configure.npmrc':
-      return text($localize`:@@setup.caption.npmrc-home:Save in your home directory: pnpm reads a token variable only there.`);
+      return text($localize`:@@setup.caption.npmrc-home:Add to the \`.npmrc\` in your home directory: pnpm reads a token variable only there.`);
     case 'npm.configure.npmrc-scoped':
     case 'pnpm.configure.npmrc-scoped':
     case 'yarn-classic.configure.npmrc-scoped':

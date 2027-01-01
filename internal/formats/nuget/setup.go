@@ -93,12 +93,12 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 	return append([]formats.SetupTemplate{
 		{ID: "dotnet.shell.configure", Client: ClientDotnet, Section: "configure", Lang: "shell", Template: dotnetShell},
 		{ID: "dotnet.powershell.configure", Client: ClientDotnet, Section: "configure", Lang: "powershell", Template: dotnetPS},
-		{ID: "dotnet.nugetconfig.configure", Client: ClientDotnet, Section: "configure", Lang: "xml", File: "nuget.config", Template: nugetConfig},
-		{ID: "dotnet.paket.configure", Client: ClientDotnet, Section: "configure", Lang: "text", File: "paket.dependencies", Template: paketDeps},
+		{ID: "dotnet.nugetconfig.configure", Client: ClientDotnet, Section: "configure", Lang: "xml", File: "nuget.config", FileIs: formats.FileWhole, Template: nugetConfig},
+		{ID: "dotnet.paket.configure", Client: ClientDotnet, Section: "configure", Lang: "text", File: "paket.dependencies", FileIs: formats.FilePart, Template: paketDeps},
 		{ID: "nuget.cmd.configure", Client: ClientNuGet, Section: "configure", Lang: "cmd", Template: nugetCmd},
 		{ID: "nuget.powershell.configure", Client: ClientNuGet, Section: "configure", Lang: "powershell", Template: nugetPS},
-		{ID: "nuget.nugetconfig.configure", Client: ClientNuGet, Section: "configure", Lang: "xml", File: "nuget.config", Template: nugetConfig},
-		{ID: "visual-studio.nugetconfig.configure", Client: ClientVisualStudio, Section: "configure", Lang: "xml", File: "nuget.config", Template: nugetConfig},
+		{ID: "nuget.nugetconfig.configure", Client: ClientNuGet, Section: "configure", Lang: "xml", File: "nuget.config", FileIs: formats.FileWhole, Template: nugetConfig},
+		{ID: "visual-studio.nugetconfig.configure", Client: ClientVisualStudio, Section: "configure", Lang: "xml", File: "nuget.config", FileIs: formats.FileWhole, Template: nugetConfig},
 
 		// The install forms of R-NUGET-037, nuget.org's, by the client that runs them, the first of a client and a kind its default.
 		// A library (no kind): the .NET CLI, then Paket, a script or a notebook, a file-based app and a Cake script, all run beside the
@@ -118,7 +118,7 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 		// Central Package Management: the version in Directory.Packages.props, the reference without one in the project file, which the
 		// second line names as a comment (one snippet is one file's).
 		{
-			ID: "visual-studio.cpm.install", Client: ClientVisualStudio, Section: "install", Lang: "xml", File: "Directory.Packages.props",
+			ID: "visual-studio.cpm.install", Client: ClientVisualStudio, Section: "install", Lang: "xml", File: "Directory.Packages.props", FileIs: formats.FilePart,
 			Template: "<PackageVersion Include=\"<package>\" Version=\"<version>\" />\n" +
 				"<!-- In the project file: <PackageReference Include=\"<package>\" /> -->\n",
 		},

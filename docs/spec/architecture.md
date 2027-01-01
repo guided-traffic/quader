@@ -3671,6 +3671,9 @@ func (k RouteKind) WrapsContent() bool
 // and the package writer of a Host call it with the context ServeRoute gave the handler.
 func RepositoryAllowed(ctx context.Context, repo RepoRef) error
 
+// FileContent says what a snippet is of the file it names (SetupTemplate.FileIs): FileWhole ("whole") or FilePart ("part"), "" on a command.
+type FileContent string
+
 type SetupTemplate struct {
 	ID       string // stable, e.g. "npm.npmrc.configure"
 	Client   string // "npm", "pnpm", "yarn", "dotnet", "nuget"
@@ -3681,6 +3684,9 @@ type SetupTemplate struct {
 	// (api-and-ui.md Q-API-634).
 	InString bool
 	File     string // target file when the snippet is file content, e.g. ".npmrc"
+	// FileIs says whether the snippet is the whole file File names (FileWhole) or a part that the reader adds to it (FilePart); set exactly
+	// where File is (api-and-ui.md R-UI-121, Q-UI-143050). An addition: the version stays.
+	FileIs   FileContent
 	Template string // text/template over SetupData, which has no credential field (api-and-ui.md R-API-030)
 	// VersionSpec is how an install template attaches the version after the package when the request names one,
 	// SetupVersionRef standing for it: "" is "@<version>" (npm), " --version <version>" is dotnet (Q-API-188). A template that writes
@@ -4988,7 +4994,8 @@ own tests:
    R-AUTH-002): a client authenticates only when it is challenged, so this holds the challenge of every format with routes
    once, without a client of the format.
 8. Every client in `Descriptor().Clients` has `configure` and `install` templates. No template
-   contains a token placeholder that the server would fill. Every example a template declares (`Examples`) stands in its text,
+   contains a token placeholder that the server would fill. A template that names a file (`File`) says whether its text is the
+   whole file or a part of it (`FileIs`), and a command says neither. Every example a template declares (`Examples`) stands in its text,
    a `WildcardNameTemplate` belongs to an install template that saves a download under its name and passes the same checks,
    and a `PackageExample` belongs to an install template that places the package, as `InString` does to one of the language `shell`
    ([ADR-208](../decisions.md#adr-208--a-setup-snippet-names-the-parts-that-are-the-readers-and-a-template-declares-its-examples)). The format's guide (`Guide()`, Q-ARCH-236)

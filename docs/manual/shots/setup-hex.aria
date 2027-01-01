@@ -45,7 +45,6 @@
     - text: .
   - figure "File mix.exs":
     - text: mix.exs
-    - button "Download mix.exs": Download
     - button "Copy snippet"
     - text: "{:acme_hello, \"~> <version>\"}"
 - region "Publish":

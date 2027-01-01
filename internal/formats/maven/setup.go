@@ -180,20 +180,20 @@ publishing {
 }
 `
 	return []formats.SetupTemplate{
-		{ID: "maven.settings.configure", Client: ClientMaven, Section: "configure", Lang: "xml", File: "settings.xml", Template: settingsHead + settingsProfile, Classes: local},
-		{ID: "maven.settings-mirror.configure", Client: ClientMaven, Section: "configure", Lang: "xml", File: "settings.xml", Template: settingsHead + settingsMirror + settingsProfile, Classes: reading},
+		{ID: "maven.settings.configure", Client: ClientMaven, Section: "configure", Lang: "xml", File: "settings.xml", FileIs: formats.FileWhole, Template: settingsHead + settingsProfile, Classes: local},
+		{ID: "maven.settings-mirror.configure", Client: ClientMaven, Section: "configure", Lang: "xml", File: "settings.xml", FileIs: formats.FileWhole, Template: settingsHead + settingsMirror + settingsProfile, Classes: reading},
 		{ID: "maven.install", Client: ClientMaven, Section: "install", Lang: "shell", Template: install, PackageExample: exampleArtifact},
-		{ID: "maven.pom.publish", Client: ClientMaven, Section: "publish", Lang: "xml", File: "pom.xml", Template: distributionManagement, Classes: writable},
+		{ID: "maven.pom.publish", Client: ClientMaven, Section: "publish", Lang: "xml", File: "pom.xml", FileIs: formats.FilePart, Template: distributionManagement, Classes: writable},
 
 		{ID: "gradle.properties.configure", Client: ClientGradle, Section: "configure", Lang: "shell", Template: gradleProperties},
-		{ID: "gradle.repositories.configure", Client: ClientGradle, Section: "configure", Lang: "text", File: "build.gradle", Template: "repositories {\n" + gradleRepository("    ") + "}\n"},
-		{ID: "gradle.install", Client: ClientGradle, Section: "install", Lang: "text", File: "build.gradle", Template: gradleInstall, PackageExample: exampleArtifact},
-		{ID: "gradle.publishing.publish", Client: ClientGradle, Section: "publish", Lang: "text", File: "build.gradle", Template: gradlePublish, Classes: writable},
+		{ID: "gradle.repositories.configure", Client: ClientGradle, Section: "configure", Lang: "text", File: "build.gradle", FileIs: formats.FilePart, Template: "repositories {\n" + gradleRepository("    ") + "}\n"},
+		{ID: "gradle.install", Client: ClientGradle, Section: "install", Lang: "text", File: "build.gradle", FileIs: formats.FilePart, Template: gradleInstall, PackageExample: exampleArtifact},
+		{ID: "gradle.publishing.publish", Client: ClientGradle, Section: "publish", Lang: "text", File: "build.gradle", FileIs: formats.FilePart, Template: gradlePublish, Classes: writable},
 
 		{ID: "sbt.credentials.configure", Client: ClientSbt, Section: "configure", Lang: "shell", Template: sbtCredentials},
 		{ID: "sbt.repositories.configure", Client: ClientSbt, Section: "configure", Lang: "shell", Template: sbtRepositories, Classes: reading},
-		{ID: "sbt.resolvers.configure", Client: ClientSbt, Section: "configure", Lang: "text", File: "build.sbt", Template: `resolvers += "` + credentialID + `" at "{{.RegistryURL}}"` + "\n", Classes: local},
-		{ID: "sbt.install", Client: ClientSbt, Section: "install", Lang: "text", File: "build.sbt", Template: sbtInstall, PackageExample: exampleArtifact},
-		{ID: "sbt.publish", Client: ClientSbt, Section: "publish", Lang: "text", File: "build.sbt", Template: `publishTo := Some("` + credentialID + `" at "{{.RegistryURL}}")` + "\n", Classes: writable},
+		{ID: "sbt.resolvers.configure", Client: ClientSbt, Section: "configure", Lang: "text", File: "build.sbt", FileIs: formats.FilePart, Template: `resolvers += "` + credentialID + `" at "{{.RegistryURL}}"` + "\n", Classes: local},
+		{ID: "sbt.install", Client: ClientSbt, Section: "install", Lang: "text", File: "build.sbt", FileIs: formats.FilePart, Template: sbtInstall, PackageExample: exampleArtifact},
+		{ID: "sbt.publish", Client: ClientSbt, Section: "publish", Lang: "text", File: "build.sbt", FileIs: formats.FilePart, Template: `publishTo := Some("` + credentialID + `" at "{{.RegistryURL}}")` + "\n", Classes: writable},
 	}
 }

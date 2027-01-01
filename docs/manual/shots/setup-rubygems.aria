@@ -26,7 +26,6 @@
     - text: ": Bundler takes every gem through this repository."
   - figure "File Gemfile":
     - text: Gemfile
-    - button "Download Gemfile": Download
     - button "Copy snippet"
     - text: source "https://localhost:<port>/api/rubygems/platform/gems/"
   - button "As the mirror of rubygems.org"

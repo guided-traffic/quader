@@ -91,7 +91,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
 | [virtual.go](../../internal/formats/virtual.go) | `VirtualAdapter` (with `ArtifactPrefix`, Q-ARCH-272), `MemberDocument`, `Resolver` (with `Plan`, `KeepsAway` and `ReadScope` for a format that fans out over the members, Q-ARCH-271) and their types; `ReadSet`, a caller's read of a repository as a value (Q-ARCH-80570), and `ReadScope.Seal` for a format's own marks (Q-ARCH-88660) |
 | [exposure.go](../../internal/formats/exposure.go) | `ExposureAdapter` (the version syntax and the dimensions), `ExposureView` (`Package`, `Version`) |
 | [inpackage.go](../../internal/formats/inpackage.go) | `inPackage`, the test of a path pattern inside a package that `CatalogEntry` derives into `catalog.Entry.InPackage` from the format's `Classify` and `PackageDocumentPath` (Q-AUTHZ-255) |
-| [setup.go](../../internal/formats/setup.go) | `Client`, `SetupTemplate` (with `VersionSpec` and `InString`), `SetupData`, the four spellings of the token reference (`SetupTokenRef`, `SetupTokenRefWin`, `SetupTokenRefPS`, `SetupTokenRefProp`) and `SetupPackageRef` with its parts `SetupPackageHeadRef` and `SetupPackageLeafRef` (before and after the name's last `/` or `:`), `SetupVersionRef` |
+| [setup.go](../../internal/formats/setup.go) | `Client`, `SetupTemplate` (with `VersionSpec`, `InString` and `FileIs`), `SetupData`, the four spellings of the token reference (`SetupTokenRef`, `SetupTokenRefWin`, `SetupTokenRefPS`, `SetupTokenRefProp`) and `SetupPackageRef` with its parts `SetupPackageHeadRef` and `SetupPackageLeafRef` (before and after the name's last `/` or `:`), `SetupVersionRef` |
 | [guide.go](../../internal/formats/guide.go) | `GuideSection`, `GuideData`, the topics (`GuideTopics`, `RequiredGuideTopics`), `GuideRepositoryPlaceholder`, `ExecuteGuide` (the one parser the API and the kit use), `AppliesTo` |
 | [decision.go](../../internal/formats/decision.go) | `DecisionKind`, the request kind a decision is asked with, `ReadsContent`, whether a request reads stored content, `NeedsArtifactRead`, whether what a request is handed needs a decision first (Q-ARCH-149870), and the declaration `ContentAsDocument` (Q-ARCH-140600) |
 | [serve.go](../../internal/formats/serve.go) | `ServeMode`, `ServeRoute`, `ServeConstant`, `RouteKind.WrapsContent`, `Base` |
@@ -1557,6 +1557,7 @@ and writes its row there.
    **Held:** `TestR_ARCH_010_PerClassFormatEnums`, then `generate-check`.
 6. Write the conformance test with the kit (`formattest.Run`), the fixture of the format and its fuzz targets ([Conformance kit](#conformance-kit)), and the integration tests against the real stack.
    A format with clients writes its setup templates and its guide ([The guide of a format](#the-guide-of-a-format)) in the same change: check 8 fails without them.
+   A template with a `File` says whether it is the whole file or a part of it (`FileIs`).
    An install template places `<package>` and `<version>` without quotes, as a word of its command: the API quotes them. A shell template that
    must write them inside quotes of its own (`Rscript -e '…("<package>")'`) sets `InString`, and one of a build file, a script or a directive
    (`text`, `python`, `yaml`, `ini`) is a string without it: the API writes plain values there and refuses any other

@@ -421,6 +421,14 @@ describe('Set up client', () => {
     expect(cli.querySelector('button.download')).toBeNull();
   });
 
+  it('R-UI-121 a whole file has Download and Copy snippet, a part of a file Copy snippet alone', async () => {
+    const r = await open({ project: 'web', key: 'npm-all', client: 'yarn' });
+    const acts = (step: string) =>
+      [...r.root.querySelectorAll(`section[aria-labelledby="step-${step}"] quader-code-window.editor .bar button`)].map((b) => b.getAttribute('aria-label'));
+    expect(acts('configure')).toEqual(['Download .yarnrc.yml', 'Copy snippet']);
+    expect(acts('publish')).toEqual(['Copy snippet']);
+  });
+
   it('R-UI-016 R-UI-043 a download goes through a Blob URL that is revoked right after the click', async () => {
     const created: Blob[] = [];
     const revoked: string[] = [];

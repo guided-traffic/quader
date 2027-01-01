@@ -29,14 +29,14 @@ func (Format) SetupTemplates() []formats.SetupTemplate {
 	// comment, not passed.
 	llamaInstall, llamaVersion := "llama-cli -hf "+formats.SetupPackageRef+"\n", "  # llama.cpp loads what main names now, not "+formats.SetupVersionRef
 	install := func(id, client, template, version, kind string, classes []formats.Class, example string) formats.SetupTemplate {
-		lang, file := "shell", ""
+		lang, file, fileIs := "shell", "", formats.FileContent("")
 		if client == ClientDatasets {
 			// Lines of Python with the ID and the revision inside its strings, which take plain values only (api-and-ui.md R-API-030; an ID
 			// and a commit are): a script's file, which the web shows as a file in Python's colours, not as a command after a shell's prompt.
-			lang, file = "python", exampleLoadScript
+			lang, file, fileIs = "python", exampleLoadScript, formats.FileWhole
 		}
 		return formats.SetupTemplate{
-			ID: id, Client: client, Section: "install", Lang: lang, File: file, Classes: classes, Kind: kind,
+			ID: id, Client: client, Section: "install", Lang: lang, File: file, FileIs: fileIs, Classes: classes, Kind: kind,
 			Template: template, VersionSpec: version, PackageExample: example,
 		}
 	}
@@ -66,7 +66,7 @@ func (Format) SetupTemplates() []formats.SetupTemplate {
 		// nothing where it did (the API leaves an empty snippet out), then the upload in Python.
 		{ID: "datasets.token.publish", Client: ClientDatasets, Section: "publish", Lang: "shell", Classes: writable, Template: uploadToken},
 		{
-			ID: "datasets.publish", Client: ClientDatasets, Section: "publish", Lang: "python", File: examplePushScript, Classes: writable,
+			ID: "datasets.publish", Client: ClientDatasets, Section: "publish", Lang: "python", File: examplePushScript, FileIs: formats.FileWhole, Classes: writable,
 			Template: "from datasets import load_dataset\ndataset = load_dataset(\"csv\", data_files=\"" + exampleDataFile + "\")\n" +
 				"dataset.push_to_hub(\"" + exampleDataset + "\")\n",
 			Examples: []string{exampleDataFile, exampleDataset},

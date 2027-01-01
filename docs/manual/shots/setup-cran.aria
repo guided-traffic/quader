@@ -35,7 +35,6 @@
     - text: ": R reads every package from this repository, named CRAN."
   - figure "File ~/.Rprofile":
     - text: ~/.Rprofile
-    - button "Download ~/.Rprofile": Download
     - button "Copy snippet"
     - text: options(repos = c(CRAN = "https://localhost:<port>/api/cran/platform/cran-all"), netrc = path.expand("~/.netrc"))
 - region "Install":

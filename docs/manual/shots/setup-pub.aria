@@ -51,7 +51,6 @@
     - text: ": it is then published here and never to pub.dev."
   - figure "File pubspec.yaml":
     - text: pubspec.yaml
-    - button "Download pubspec.yaml": Download
     - button "Copy snippet"
     - text: "publish_to: https://localhost:<port>/api/pub/platform/dart/"
   - paragraph:

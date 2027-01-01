@@ -99,19 +99,19 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 				"export VSCODE_GALLERY_CONTROL_URL={{shell " + setupControl + "}}\n",
 		},
 		{
-			ID: "vscodium.product.configure", Client: ClientVSCodium, Section: "configure", Lang: "text", File: "product.json",
+			ID: "vscodium.product.configure", Client: ClientVSCodium, Section: "configure", Lang: "text", File: "product.json", FileIs: formats.FileWhole,
 			Template: "{\n  \"extensionsGallery\": " + galleryJSON("    ", "") + "  }\n}\n",
 		},
 		{ID: "vscodium.install", Client: ClientVSCodium, Section: "install", Lang: "shell", Template: "codium --install-extension " + formats.SetupPackageRef + "\n"},
 		{ID: "code-server.env.configure", Client: ClientCodeServer, Section: "configure", Lang: "shell", Template: codeServer},
 		{ID: "code-server.install", Client: ClientCodeServer, Section: "install", Lang: "shell", Template: "code-server --install-extension " + formats.SetupPackageRef + "\n"},
 		{
-			ID: "kiro.policy.configure", Client: ClientKiro, Section: "configure", Lang: "text", File: "/etc/kiro/policy.json",
+			ID: "kiro.policy.configure", Client: ClientKiro, Section: "configure", Lang: "text", File: "/etc/kiro/policy.json", FileIs: formats.FileWhole,
 			Template: "{\n  \"ExtensionGalleryServiceUrl\": \"{{" + setupGallery + "}}\"\n}\n",
 		},
 		{ID: "kiro.install", Client: ClientKiro, Section: "install", Lang: "text", Template: formats.SetupPackageRef + "\n"},
 		{
-			ID: "devin-desktop.settings.configure", Client: ClientDevin, Section: "configure", Lang: "text", File: "settings.json",
+			ID: "devin-desktop.settings.configure", Client: ClientDevin, Section: "configure", Lang: "text", File: "settings.json", FileIs: formats.FilePart,
 			Template: "\"devin.marketplaceExtensionGalleryServiceURL\": \"{{" + setupGallery + "}}\",\n" +
 				"\"devin.marketplaceGalleryItemURL\": \"{{" + setupItem + "}}\"\n",
 		},
@@ -133,7 +133,7 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 			// ovsx asks GitHub for an ID token of OVSX_OIDC_AUDIENCE, posts it to the repository's exchange and publishes with the token
 			// it gets [V-doc] trusted-publishing.ts, oidc.ts; the audience is named, because the constant api/version names none (Q-VSX-111)
 			// and ovsx then asks for the registry URL, which no issuer's default allows.
-			ID: "ovsx.github-actions.publish", Client: ClientOVSX, Section: "publish", Lang: "yaml", File: ".github/workflows/publish.yml",
+			ID: "ovsx.github-actions.publish", Client: ClientOVSX, Section: "publish", Lang: "yaml", File: ".github/workflows/publish.yml", FileIs: formats.FilePart,
 			Classes: []formats.Class{formats.Local, formats.Virtual},
 			Template: "{{if .CIAudience}}" + `jobs:
   publish:
@@ -151,7 +151,7 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 		},
 		{
 			// GitLab puts the ID token of id_tokens into the variable it names; ovsx reads OVSX_ID_TOKEN [V-doc] util.ts, oidc.ts.
-			ID: "ovsx.gitlab-ci.publish", Client: ClientOVSX, Section: "publish", Lang: "yaml", File: ".gitlab-ci.yml",
+			ID: "ovsx.gitlab-ci.publish", Client: ClientOVSX, Section: "publish", Lang: "yaml", File: ".gitlab-ci.yml", FileIs: formats.FilePart,
 			Classes: []formats.Class{formats.Local, formats.Virtual},
 			Template: "{{if .CIAudience}}" + `publish-extension:
   image: node:24-bookworm

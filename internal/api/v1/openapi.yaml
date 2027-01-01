@@ -20794,6 +20794,7 @@ paths:
                   - id: npm.configure.npmrc
                     tab: configure
                     fileName: .npmrc
+                    partOfFile: false
                     language: ini
                     content: "registry=https://quader.example.com/api/npm/web/npm-all/\n//quader.example.com/api/npm/web/npm-all/:_authToken={{token}}\n"
                     marks:
@@ -20801,6 +20802,7 @@ paths:
                   - id: npm.install
                     tab: install
                     fileName: null
+                    partOfFile: false
                     language: shell
                     content: npm install @team-a/ui@1.4.0
                     marks: []
@@ -20887,6 +20889,7 @@ paths:
                   - id: npm.configure.npmrc
                     tab: configure
                     fileName: .npmrc
+                    partOfFile: false
                     language: ini
                     content: "registry=https://quader.example.com/api/npm/web/npm-all/\n//quader.example.com/api/npm/web/npm-all/:_authToken=${QUADER_TOKEN}\n"
                     marks:
@@ -49988,7 +49991,7 @@ components:
         (`<client>.<tab>.<name>`, for example `npm.configure.npmrc`); the text is the UI's. The tab `verify` is answered while a
         signing identity is current, for every format whose artifacts Quader attests (R-SIG-055, Q-SIG-71): `<client>.verify.attestation`,
         the download of the trusted root and the cosign command that verifies Quader's receipt attestation.
-      required: [id, tab, fileName, language, content, marks]
+      required: [id, tab, fileName, partOfFile, language, content, marks]
       properties:
         id:
           type: string
@@ -49999,6 +50002,9 @@ components:
         fileName:
           type: [string, "null"]
           description: The file the snippet belongs in (`.npmrc`, `.yarnrc.yml`); null for a command.
+        partOfFile:
+          type: boolean
+          description: The content is a part of the file `fileName` names, to be added to it. False for a whole file and for a command.
         language:
           type: string
           enum: [ini, yaml, json, shell, powershell, cmd, xml, python, text]

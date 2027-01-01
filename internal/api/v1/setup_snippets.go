@@ -80,8 +80,10 @@ type snippet struct {
 	ID       string
 	Tab      string
 	FileName string
-	Language string
-	Content  string
+	// PartOfFile says that Content is added to the file FileName names and is not the whole of it.
+	PartOfFile bool
+	Language   string
+	Content    string
 	// Marks are the parts of Content that are the reader's (R-API-030): the
 	// reference to the token, and the placeholders and examples the reader replaces.
 	Marks []snippetMark
@@ -205,7 +207,7 @@ func renderSnippets(in setupInput) ([]snippet, error) {
 			if strings.TrimSpace(content) == "" {
 				continue
 			}
-			s := snippet{ID: snippetID(t, scope != ""), Tab: t.Section, FileName: t.File, Language: t.Lang, Content: content}
+			s := snippet{ID: snippetID(t, scope != ""), Tab: t.Section, FileName: t.File, PartOfFile: t.FileIs == formats.FilePart, Language: t.Lang, Content: content}
 			s.Marks = snippetMarks(content, t, in)
 			out = append(out, s)
 		}
