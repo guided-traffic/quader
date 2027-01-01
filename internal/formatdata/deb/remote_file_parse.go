@@ -47,6 +47,9 @@ func (s remoteStore) FileParses(ctx context.Context, sc rows.FileScope) ([]rows.
 	return out, nil
 }
 
+// Offline reports whether the installation asks no upstream now ([Options.Offline]).
+func (s remoteStore) Offline() bool { return s.o.Offline != nil && s.o.Offline() }
+
 // QueueParses enqueues deb-remote-parse for the indexes of the repository in one transaction. The run reads the release again when its
 // document is gone (usableRelease) and fetches the index through the background path, as for a client's fetch of the index. The enqueue
 // keeps the run time of a parse that waits for its retry (EnqueueSpec.KeepRetry, Q-DEB-163): one that another replica queued and that

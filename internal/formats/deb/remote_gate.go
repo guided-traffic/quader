@@ -18,6 +18,9 @@ const archSource = "source"
 // checksumRequire is the value of remote.integrity.checksumPolicy that refuses a file nothing announces a digest for (R-REPO-041).
 const checksumRequire = "require"
 
+// availabilityOffline is the value of remote.availability.mode of a remote that asks its upstream nothing (R-REPO-030).
+const availabilityOffline = "offline"
+
 // AddressedByDigest says that a by-hash file is named by its digest, so the engine checks the digest BeforeArtifact announces for it
 // whatever the checksum policy says (R-DEB-021).
 func (a remoteAdapter) AddressedByDigest(p formats.Path) bool {
@@ -70,7 +73,7 @@ func (a remoteAdapter) BeforeArtifactWith(ctx context.Context, h formats.Host, r
 		if err != nil {
 			return formats.Digests{}, have, err
 		}
-		if sc, ok := fileScopeOf(repo.ID, p.Path); !found && ok && awaitsParse(ctx, h, rq, p) {
+		if sc, ok := fileScopeOf(repo.ID, p.Path); !found && ok && awaitsParse(ctx, h, st, rq, p) {
 			// No row lists the file, as after the cache cleanup took its index's rows (Q-STOR-788): the parse of the indexes that could
 			// list it runs first, and their rows decide (Q-DEB-160).
 			a.f.parseIndexesOf(ctx, a.f.replicaOf(h), st, sc, notFoundPeriod(rq))
@@ -82,15 +85,15 @@ func (a remoteAdapter) BeforeArtifactWith(ctx context.Context, h formats.Host, r
 		if e.Architecture != archSource {
 			facts.Package = e.Package // no rule reaches a source package's files (R-DEB-036)
 		}
+		// A request that fills nothing is no unverified fill: a read of the stored file, whose facts came with the item, and one that may not
+		// make the remote ask its upstream.
+		if s, ok := rq.Repo.Remote(); !found && ok && s.Integrity.ChecksumPolicy == checksumVerifyIfAvailable && mayAsk(ctx, h, st, rq, p) {
+			a.f.replicaOf(h).met.unverifiedFill(repo.Name.String())
+		}
 	}
 	current := formats.ServeFacts{Key: key, DebRemote: facts}
 	if facts.Known {
 		return formats.Digests{SHA256: facts.SHA256[:]}, current, nil
-	}
-	// A request that fills nothing is no unverified fill: a read of the stored file, whose facts came with the item, and one that may not
-	// make the remote ask its upstream.
-	if st, ok := rq.Repo.Remote(); ok && st.Integrity.ChecksumPolicy == checksumVerifyIfAvailable && !have.For(key) && h.Remote().MayAsk(ctx, rq, p) {
-		a.f.replicaOf(h).met.unverifiedFill(repo.Name.String())
 	}
 	return formats.Digests{}, current, nil
 }

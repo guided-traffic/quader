@@ -48,6 +48,8 @@ type Options struct {
 	// Replay says that the store works in a restore's replay: a file that leaves a suite then withholds the suite's index files until the
 	// next build (indexjob.Raiser.Left, Q-ARCH-1534).
 	Replay bool
+	// Offline reports whether the installation asks no upstream now, as the remote engine decides it (R-REPO-031, R-OPS-024); nil is never.
+	Offline func() bool
 	// Log receives what a mirror pass's index step logs (a release no key verifies); nil discards it. The replica's logger, so the
 	// line carries the replica's fields.
 	Log *slog.Logger

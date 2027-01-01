@@ -114,7 +114,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 		return formatPortsArea{}, err
 	}
 	ports, keys, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, formatConfigs{
-		Deb: a.cfg.Deb, OCI: a.cfg.OCI, Apk: a.cfg.Apk, RPM: a.cfg.RPM, NPM: a.cfg.NPM.Publish, Registry: ocis,
+		Deb: a.cfg.Deb, OCI: a.cfg.OCI, Apk: a.cfg.Apk, RPM: a.cfg.RPM, NPM: a.cfg.NPM.Publish, Registry: ocis, Offline: a.offlineForMaintenance(in),
 	}, a.signaturePorts(), a.log, in.caches)
 	if err != nil {
 		return formatPortsArea{}, err
@@ -507,6 +507,9 @@ type formatConfigs struct {
 	// Registry reads the host of a chart's dependency against the installation's endpoints (R-API-086); nil in a command that stores no
 	// chart and in a restore, whose charts the task describe reads.
 	Registry ocidata.Registry
+	// Offline says that the installation asks no upstream now, as the remote engine reads it (offlineForMaintenance); nil in a command and in
+	// a restore, which serve no client.
+	Offline func() bool
 	// Replay says that the ports serve a restore: what a storage hook takes out then is missing from indexes built before the backup.
 	Replay bool
 }
@@ -574,7 +577,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	debOpts := debdata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Keys: custody, IndexDelay: debCfg.IndexDelay, Log: log.With("component", "deb-mirror"),
-		Blobs: debBlobs(blobs), Replay: cfg.Replay,
+		Blobs: debBlobs(blobs), Replay: cfg.Replay, Offline: cfg.Offline,
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	}
 	// The index build's queue: a replica's, the replay's (jobs.DeclaredQueue, Q-ARCH-1512), or the removal of cached files', which refuses.

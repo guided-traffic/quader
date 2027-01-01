@@ -77,6 +77,9 @@ type RemoteStore interface {
 	// QueueParses enqueues deb-remote-parse for the indexes of the repository. The run fetches a release whose document is gone and the
 	// index through the background path (R-DEB-023).
 	QueueParses(ctx context.Context, repoID int64, list []rows.IndexParse) error
+	// Offline reports whether the installation asks no upstream now: its offline mode (R-REPO-031), or read-only maintenance without cache
+	// filling (R-OPS-024).
+	Offline() bool
 	// EnsureParsed enqueues the release fetch and the parse of every index of a scope that is not settled, through the background
 	// path (R-DEB-023, Q-DEB-41), and reports whether any was enqueued.
 	EnsureParsed(ctx context.Context, q rows.NameScope) (enqueued bool, err error)

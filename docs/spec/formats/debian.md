@@ -1292,7 +1292,7 @@ Priority: **P2** · Covers: PKG-DEB-021
   gates of one component and architecture in a replica wait on one loop. A file whose name does not say its package could be listed by the
   indexes of every component, of the architecture its name ends with, else of every architecture; one below `dists/` by those of every
   component, as its path names none, and so do the files of another Quader (`pool/<x>/<source>/<file>`, `members/<member tag>/…`). The gate does so only for a request that may make the remote ask its upstream (no view of the
-  cache, no `only-if-cached`, a caller who may fill the cache: R-AUTHZ-008, R-EP-019), and under another policy too
+  cache, no `only-if-cached`, a caller who may fill the cache: R-AUTHZ-008, R-EP-019, a remote that is not offline: R-DEB-023), and under another policy too
   where the remote has delivery rules, which need the rows ([Q-DEB-160](#q-deb-160--the-gate-of-a-package-file-whose-index-rows-are-gone-parses-its-indexes-and-waits-10-seconds)). A release
   whose document went is fetched again by that parse; a parse that fails ends the wait
   ([Q-DEB-161](#q-deb-161--a-release-or-an-index-that-is-gone-is-fetched-again-by-the-parse)). A scope whose parse ran to its end is
@@ -1498,6 +1498,9 @@ CREATE INDEX deb_remote_coordinates_suite ON deb_remote_coordinates (repo_id, su
   | a parsed row, or a package file, of the name | served |
   | an index without rows, or one whose parse runs | undetermined until the parse, which needs no upstream |
   | neither, in every suite | not served; nothing is fetched |
+
+  A download waits for none of them: an offline remote answers from its stored rows and waits for no parse
+  ([Q-DEB-76760](#q-deb-76760--the-gate-of-an-offline-remotes-package-file-waits-for-no-parse)).
 - The rows are cache rows: a restore without remote caches deletes them, and the rows of `deb_remote_files` with them, with the cache
   (R-BAK-008).
 - **Where the jobs run.** `deb-remote-parse` and the remote's `deb-index` job run on the roles that claim jobs; a parse reads the
@@ -6695,6 +6698,24 @@ still holds the old `Release`. It counts to the 64 suites, because a restore is 
 `RecordGeneration` of [build_store.go](../../../internal/formatdata/deb/build_store.go), `leaveRow` of
 [local_store.go](../../../internal/formatdata/deb/local_store.go). Test:
 `TestR_DEB_014_ARestoredFileIsListedWhereItWasAfterARecalculation` (integration, `deblocal`).
+
+### Q-DEB-76760 · The gate of an offline remote's package file waits for no parse
+
+Status: **Decided by the development agent** on 2027-01-01 (SRF-DEBOFFLINEPARSE-1) — selected from the options below; it stands until the
+owner objects. **Built.** R-DEB-022, R-DEB-023, Q-DEB-160.
+
+Context: the gate of Q-DEB-160 waits for the parse whose rows verify a file that is about to be fetched. An offline remote, by
+`remote.availability.mode` or by the installation's switch, fetches none.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The gate asks for no parse while the remote is offline, decided as the remote engine decides it (chosen) | The answer comes from what is stored, at once; no job for a file that is not fetched | The data port says whether the installation is offline |
+| (b) The gate queues the parse and answers at once | Rows come sooner | The fill of an index queues its parse already, and a name check that needs one queues it (Q-DEB-300) |
+| (c) `RemoteFetcher.MayAsk` answers no for an offline remote | One place | Other formats list what an offline remote stores by it, with another meaning |
+
+**Choice:** (a). A request an offline remote answers counts as no unverified fill. **Applied:** `mayAsk` of
+[remote_reparse.go](../../../internal/formats/deb/remote_reparse.go), `Options.Offline` of
+[port.go](../../../internal/formatdata/deb/port.go). Test: `TestR_DEB_022_ARequestThatMayNotAskTheUpstreamQueuesNoParse` (unit).
 
 ## What this does not cover
 

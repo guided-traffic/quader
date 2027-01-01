@@ -30,6 +30,8 @@ type twinStore struct {
 	rewritten []int64
 	// full is what IndexTakes answers.
 	full error
+	// offline is what Offline answers.
+	offline bool
 	// Events are the recorded events in the order they were written: the audit event type and its path.
 	Events []string
 	// Changed are the entries of deb.coordinates.changed, which the replay after a restore reads (R-DEB-032).
@@ -147,6 +149,9 @@ func (t *twinStore) FileParses(context.Context, rows.FileScope) ([]rows.IndexPar
 
 // QueueParses queues nothing.
 func (t *twinStore) QueueParses(context.Context, int64, []rows.IndexParse) error { return nil }
+
+// Offline is what the test set.
+func (t *twinStore) Offline() bool { return t.offline }
 
 func newTwin() *twinStore {
 	return &twinStore{binaries: map[int64]*rows.Binary{}, seqs: map[string]int64{}, entries: map[string]rows.Entry{}, packages: map[int64]string{}}

@@ -1,6 +1,7 @@
 package deb
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"slices"
@@ -254,7 +255,8 @@ func TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes(t *tes
 
 // TestR_DEB_022_ARequestThatMayNotAskTheUpstreamQueuesNoParse: the gate of a package file no row lists queues the parse of its indexes and
 // waits for it only when the request may make the remote ask its upstream (Q-DEB-160); one that may not is answered at once, without a
-// digest, whether the policy or the delivery rules need the rows. An unverified fill is counted for a request that fills the file, and
+// digest, whether the policy or the delivery rules need the rows, and so is one of an offline remote, offline by its own mode or the
+// installation's, which waits for no parse (R-DEB-023). An unverified fill is counted for a request that fills the file, and
 // not for one that may not nor for a read of the stored file. Unit tier against the twin, no data, about 0.3 s.
 func TestR_DEB_022_ARequestThatMayNotAskTheUpstreamQueuesNoParse(t *testing.T) {
 	ctx := context.Background()
@@ -279,6 +281,8 @@ func TestR_DEB_022_ARequestThatMayNotAskTheUpstreamQueuesNoParse(t *testing.T) {
 		rules        *formattest.DeliveryRules
 		mayNot       bool
 		stored       bool // the gate is handed the facts read with the stored file
+		mode         string
+		offline      bool // the installation asks no upstream
 		queued       int32
 		counted      float64
 	}{
@@ -289,14 +293,20 @@ func TestR_DEB_022_ARequestThatMayNotAskTheUpstreamQueuesNoParse(t *testing.T) {
 		{name: "it may, under delivery rules", policy: "pass-through", rules: block, queued: 1},
 		{name: "it may not, under delivery rules", policy: "pass-through", rules: block, mayNot: true},
 		{name: "the file is stored", policy: checksumVerifyIfAvailable, stored: true},
+		{name: "the remote is online", policy: checksumVerifyIfAvailable, mode: "online", queued: 1, counted: 1},
+		{name: "the remote is offline", policy: checksumVerifyIfAvailable, mode: "offline"},
+		{name: "the remote is offline, under require", policy: checksumRequire, mode: "offline"},
+		{name: "the remote is offline, under delivery rules", policy: "pass-through", rules: block, mode: "offline"},
+		{name: "the installation is offline", policy: checksumVerifyIfAvailable, offline: true},
 	} {
 		t.Run("R-DEB-022 "+c.name, func(t *testing.T) {
 			port := &reparsePort{twinPort: twinPort{twinStore: newTwin()}, delay: 10 * time.Millisecond}
+			port.offline = c.offline
 			f := New()
 			h := formattest.NewHost(f, formattest.HostOptions{
 				Class: formats.Remote, RemoteURL: "https://deb.example/debian/", Remote: &formattest.MemRemote{MayNotFill: c.mayNot},
 				Resolver: noShadow{}, Delivery: c.rules, Data: port,
-				Document: map[string]any{"integrity": map[string]any{"checksumPolicy": c.policy}},
+				Document: map[string]any{"integrity": map[string]any{"checksumPolicy": c.policy}, "availability": map[string]any{"mode": cmp.Or(c.mode, "online")}},
 			})
 			met := observability.NewMetrics("web")
 			f.replicaOf(h).met = newMetrics(met)

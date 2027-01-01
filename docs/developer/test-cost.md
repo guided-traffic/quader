@@ -13873,3 +13873,11 @@ With 25 formats the same: only Debian lists a file in suites.
 | Integration, `deblocal` | `TestR_DEB_014_ARestoredFileIsListedWhereItWasAfterARecalculation` | about 6.5 s | one package of a few hundred bytes, two index generations | its run time on the leg of `deblocal` |
 
 With 25 formats the same: only Debian lists a file in suites.
+
+## 894. What an offline Debian remote's gate adds (SRF-DEBOFFLINEPARSE-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/deb` | five cases of `TestR_DEB_022_ARequestThatMayNotAskTheUpstreamQueuesNoParse` | about 0.1 s | none | `unit`: about 0.1 s |
+
+With 25 formats the same: only Debian's gate waits for a parse.

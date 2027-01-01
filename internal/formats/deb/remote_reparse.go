@@ -80,16 +80,23 @@ func notFoundPeriod(rq *formats.Request) time.Duration {
 }
 
 // awaitsParse reports whether the gate waits for the parse of a file's indexes: its policy compares a digest or its delivery rules decide
-// it by what the rows name (R-DEB-036), the request may make the remote ask its upstream (RemoteFetcher.MayAsk), as the parse does, and
-// the file is not cached. A cached file is served as it is: nothing is verified.
-func awaitsParse(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) bool {
-	st, ok := rq.Repo.Remote()
-	verifies := st.Integrity.ChecksumPolicy == checksumVerifyIfAvailable || st.Integrity.ChecksumPolicy == checksumRequire
-	if !ok || !verifies && formats.Delivery(rq) == nil || !h.Remote().MayAsk(ctx, rq, p) {
+// it by what the rows name (R-DEB-036), the request may make the remote ask its upstream (mayAsk), as the parse does, and the file is not
+// cached. A cached file is served as it is: nothing is verified. An offline remote answers from the rows it has (R-DEB-023).
+func awaitsParse(ctx context.Context, h formats.Host, st RemoteStore, rq *formats.Request, p formats.Path) bool {
+	s, ok := rq.Repo.Remote()
+	verifies := s.Integrity.ChecksumPolicy == checksumVerifyIfAvailable || s.Integrity.ChecksumPolicy == checksumRequire
+	if !ok || !verifies && formats.Delivery(rq) == nil || !mayAsk(ctx, h, st, rq, p) {
 		return false
 	}
 	_, cached, err := h.Remote().Cached(ctx, rq, p)
 	return err == nil && !cached
+}
+
+// mayAsk reports whether the request may make the remote ask its upstream (RemoteFetcher.MayAsk) and the remote is not offline, by its own
+// mode or the installation's, as the remote engine decides it (R-REPO-030, R-REPO-031).
+func mayAsk(ctx context.Context, h formats.Host, st RemoteStore, rq *formats.Request, p formats.Path) bool {
+	s, ok := rq.Repo.Remote()
+	return ok && s.Availability.Mode != availabilityOffline && !st.Offline() && h.Remote().MayAsk(ctx, rq, p)
 }
 
 // parseIndexesOf enqueues the parse of the indexes that could list the file of the scope and waits until no such parse has yet to run
