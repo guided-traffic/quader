@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/outbound"
 )
@@ -38,7 +39,9 @@ func checkClientCertificate(ctx context.Context, qs *q.Queries, v *validation, d
 		return nil //nolint:nilerr // a section that does not read is refused by its validation
 	}
 	name := *s.ClientCertificate
-	rows, err := qs.ShareClientCertificate(ctx, name)
+	rows, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForClientCertificate, "The client certificate is being changed or deleted"), func() ([]q.ShareClientCertificateRow, error) {
+		return qs.ShareClientCertificate(ctx, name)
+	})
 	if err != nil {
 		return err
 	}
@@ -71,7 +74,9 @@ func checkOutboundProxy(ctx context.Context, qs *q.Queries, v *validation, d *Do
 		return nil //nolint:nilerr // a section that does not read is refused by its validation
 	}
 	name := *s.OutboundProxy.Name
-	rows, err := qs.ShareOutboundProxy(ctx, name)
+	rows, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForOutboundProxy, "The outbound proxy is being changed or deleted"), func() ([]string, error) {
+		return qs.ShareOutboundProxy(ctx, name)
+	})
 	if err != nil {
 		return err
 	}

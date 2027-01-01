@@ -27445,7 +27445,7 @@ type Problem struct {
 	// of a Bastion (bastion.md R-BAS-099).
 	Type string `json:"type"`
 
-	// WaitedFor Extension of `change_in_progress`: what the change waited for, for example `project`, `endpoint_rules`, `virtual_membership` or `auto_claims`; more values may follow (Q-ARCH-48850).
+	// WaitedFor Extension of `change_in_progress`: what the change waited for, for example `project`, `endpoint_rules`, `virtual_membership`, `auto_claims`, or the kind of a setting, a rule, a key or a registration such as `signature_settings`; more values may follow (Q-ARCH-48850, Q-ARCH-219790).
 	WaitedFor *string `json:"waitedFor,omitempty"`
 }
 
@@ -28359,7 +28359,7 @@ type RemoteDownloadPreviewProblem struct {
 	// of a Bastion (bastion.md R-BAS-099).
 	Type string `json:"type"`
 
-	// WaitedFor Extension of `change_in_progress`: what the change waited for, for example `project`, `endpoint_rules`, `virtual_membership` or `auto_claims`; more values may follow (Q-ARCH-48850).
+	// WaitedFor Extension of `change_in_progress`: what the change waited for, for example `project`, `endpoint_rules`, `virtual_membership`, `auto_claims`, or the kind of a setting, a rule, a key or a registration such as `signature_settings`; more values may follow (Q-ARCH-48850, Q-ARCH-219790).
 	WaitedFor *string `json:"waitedFor,omitempty"`
 }
 

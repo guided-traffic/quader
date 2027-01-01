@@ -157,7 +157,9 @@ func recordOf(rows []q.AvatarRowsRow) (Record, error) {
 
 // locked reads the picture with both rows locked, the source's first, in the transaction of a change.
 func locked(ctx context.Context, qs *q.Queries, k q.AvatarRowsParams) (Record, error) {
-	rows, err := qs.AvatarRowsLocked(ctx, q.AvatarRowsLockedParams(k))
+	rows, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForAvatar, "The picture is being changed"), func() ([]q.AvatarRowsLockedRow, error) {
+		return qs.AvatarRowsLocked(ctx, q.AvatarRowsLockedParams(k))
+	})
 	if err != nil {
 		return Record{}, err
 	}

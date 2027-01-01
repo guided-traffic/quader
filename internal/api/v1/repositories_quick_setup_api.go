@@ -42,7 +42,10 @@ func (s *Server) QuickSetupRepositories(w http.ResponseWriter, r *http.Request, 
 	var in quickSetupBody
 	var raw []byte
 	if err == nil {
-		raw, err = s.readBatch(w, r, &in)
+		raw, err = ReadBody(w, r, MediaJSON, int64(s.o.API.Config.MaxConfigurationBodyBytes))
+	}
+	if err == nil {
+		err = StrictUnmarshal(raw, &in)
 	}
 	var cfg bool
 	if err == nil {

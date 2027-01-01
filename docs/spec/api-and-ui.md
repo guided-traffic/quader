@@ -567,7 +567,7 @@ one violation. The pages name an entry by its rule: the `reason` of an `invalid_
 | 502 | `upstream_error` | A synchronous action that calls an upstream or issuer failed |
 | 503 | `unavailable` | A dependency is unreachable or maintenance mode refuses the write; `Retry-After` set. An unavailable Valkey never causes it: every use of Valkey has a fallback ([architecture.md](architecture.md) R-ARCH-031) |
 | 503 | `handler_timeout` | A synchronous handler did not answer within `api.handler_timeout` (R-API-017) |
-| 503 | `change_in_progress` | A change waited too long for another one that is not one repository's own; the member `waitedFor` names it; nothing was changed; `Retry-After` set ([Q-ARCH-48850](architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)) |
+| 503 | `change_in_progress` | A change waited too long for another one that is not one repository's own; the member `waitedFor` names its kind; nothing was changed; `Retry-After` set ([Q-ARCH-48850](architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes), [Q-ARCH-219790](architecture.md#q-arch-219790--a-change-of-a-setting-that-waits-says-which-kind-of-thing-is-being-changed)) |
 | 503 | `repository_busy` | A request waited too long for a repository, or for one served together with it: a change for the writes that were just being stored in it, a write or a change for another change of it; nothing was stored; `Retry-After` set (R-REPO-011, [Q-ARCH-97070](architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)) |
 | 503 | `authz_stale` | The replica could not confirm a grant index that is current, or at least as new as `Quader-Authz-Min-Epoch`, within the wait of [authorization.md](authorization.md) R-AUTHZ-028; the request was refused and changed nothing; `Retry-After` set (R-AUTHZ-016, R-AUTHZ-032) |
 
@@ -1105,6 +1105,8 @@ Priority: **MVP** · Covers: quader-only
   `413 payload_too_large`, decided before the body is decoded. The operations whose lists may hold more have a bound of their own:
   250,000 for a property set and for a repository's claims, 1,600,000 for a batch of repositories (100 entries, the default of
   `repositories.batch_limit`, each of the largest document), and for a Bastion's batch what its events and rows hold at their most.
+  The `413` of a batch of repositories names its
+  bound and says that fewer entries help (R-REPO-014).
   `TestR_API_017_NoOperationTakesALargerDocumentThanItsBound` counts the largest document of every operation by the `maxItems` of its
   lists; a list that only its handler bounds counts as one element, and the batches have a test each.
 - Every string member of a request body carries a bound in the document: `maxLength`, an `enum` or `const`, a `pattern` anchored at

@@ -270,7 +270,7 @@ func (s *Service) Delete(ctx context.Context, actor audit.Actor, name string, re
 		if err != nil {
 			return err
 		}
-		if _, err := qs.PropertySetNamesLocked(ctx, []string{name}); err != nil {
+		if _, err := lockSets(ctx, qs, []string{name}); err != nil {
 			return err
 		}
 		repos, err := qs.PropertySetRepositories(ctx, name)
@@ -297,6 +297,12 @@ func (s *Service) Delete(ctx context.Context, actor audit.Actor, name string, re
 	})
 }
 
+// lockSets locks the sets of names that exist, for the change of their revision.
+func lockSets(ctx context.Context, qs *q.Queries, names []string) ([]string, error) {
+	return postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForPropertySet, "A property set or the repositories it is assigned to are being changed"),
+		func() ([]string, error) { return qs.PropertySetNamesLocked(ctx, names) })
+}
+
 // AssignRepository replaces the sets a repository has (the repository's settings, `manage` on it): each set it adds or removes
 // takes a new revision and records property_set.repositories_changed. A name no set has is a 422.
 func (s *Service) AssignRepository(ctx context.Context, actor audit.Actor, repoID int64, repoName string, names []string) ([]Set, error) {
@@ -313,7 +319,7 @@ func (s *Service) AssignRepository(ctx context.Context, actor audit.Actor, repoI
 		if err != nil {
 			return err
 		}
-		found, err := qs.PropertySetNamesLocked(ctx, slices.Concat(names, have))
+		found, err := lockSets(ctx, qs, slices.Concat(names, have))
 		if err != nil {
 			return err
 		}

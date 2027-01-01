@@ -79,7 +79,9 @@ func (t *pgTx) LockSync(ctx context.Context, repoID int64, id string) (Sync, boo
 	if !validID(id) {
 		return Sync{}, false, nil
 	}
-	return firstSync(t.qs.RemoteDownloadSyncLock(ctx, q.RemoteDownloadSyncLockParams{ID: id, RepoID: repoID}))
+	return firstSync(postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForDownloadSync, "The sync is being changed or started"), func() ([]string, error) {
+		return t.qs.RemoteDownloadSyncLock(ctx, q.RemoteDownloadSyncLockParams{ID: id, RepoID: repoID})
+	}))
 }
 
 func (t *pgTx) LockDueSync(ctx context.Context, id string, now time.Time) (Sync, bool, error) {

@@ -110,7 +110,9 @@ func keysEvent(name string, actor audit.Actor, is Issuer, details map[string]any
 // only then. The transaction touches the key row alone (the caller of a create has just inserted the
 // issuer row itself).
 func (s *Service) storeKeysTx(ctx context.Context, tx meta.Tx, qs *q.Queries, is Issuer, res *fetched, trigger RefreshTrigger, actor audit.Actor) (bool, error) {
-	lock, err := qs.CiKeysLock(ctx, q.CiKeysLockParams{IssuerID: is.ID, Jwks: string(res.Stored)})
+	lock, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForCIIssuerKeys, "The signing keys of the CI issuer are being stored"), func() ([]q.CiKeysLockRow, error) {
+		return qs.CiKeysLock(ctx, q.CiKeysLockParams{IssuerID: is.ID, Jwks: string(res.Stored)})
+	})
 	if err != nil {
 		return false, err
 	}

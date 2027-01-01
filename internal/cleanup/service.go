@@ -345,7 +345,9 @@ func (s *Service) startIfDue(ctx context.Context, tx meta.Tx, qs *q.Queries, r *
 
 // lockRule locks a rule and checks the expected revision (errs.AnyRevision for none) and that no run of it is open.
 func (s *Service) lockRule(ctx context.Context, qs *q.Queries, id string, expected int64, needIdle bool) (Rule, error) {
-	docs, err := qs.CleanupRuleLock(ctx, id)
+	docs, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForCleanupRule, "The cleanup rule is being changed, or a run of it is starting"), func() ([]string, error) {
+		return qs.CleanupRuleLock(ctx, id)
+	})
 	if err != nil {
 		return Rule{}, err
 	}
@@ -466,7 +468,7 @@ func (s *Service) DisableAll(ctx context.Context, c Caller) (Disabled, error) {
 		if d.Rules, err = qs.CleanupRulesDisableAll(ctx, q.CleanupRulesDisableAllParams{Actor: c.PrincipalID, NowUs: s.o.Now().UnixMicro()}); err != nil {
 			return err
 		}
-		if _, err := qs.CleanupGateLock(ctx); err != nil {
+		if err := lockGate(ctx, qs); err != nil {
 			return err
 		}
 		ids, err := qs.CleanupRunsOpen(ctx)
@@ -532,10 +534,18 @@ func isQueueFull(err error) bool {
 	return ok && e.Code == errs.CodeCleanupQueueFull
 }
 
+// lockGate takes the gate's lock for a request (R-STOR-040).
+func lockGate(ctx context.Context, qs *q.Queries) error {
+	return postgres.ChangeWait(postgres.WaitedForCleanupRuns, "Cleanup runs are being started or ended").Take(ctx, func() error {
+		_, err := qs.CleanupGateLock(ctx)
+		return err
+	})
+}
+
 // enqueueRun queues a run of the rule while its project has a waiting place (the instance-wide rules share places of their own) and
 // starts the waiting runs a slot is free for, all under the gate's lock (R-STOR-040).
 func (s *Service) enqueueRun(ctx context.Context, tx meta.Tx, qs *q.Queries, r Rule, kind, trigger string, c Caller) (Run, error) {
-	if _, err := qs.CleanupGateLock(ctx); err != nil {
+	if err := lockGate(ctx, qs); err != nil {
 		return Run{}, err
 	}
 	places, err := qs.CleanupRunsWaiting(ctx, r.RepoID)

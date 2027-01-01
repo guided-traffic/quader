@@ -220,7 +220,9 @@ func (s *Store) Update(ctx context.Context, actor audit.Actor, revision int64, p
 		if err != nil {
 			return err
 		}
-		row, err := qs.AgentSettingsForUpdate(ctx)
+		row, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForAgentSettings, "The assistant's settings are being changed"), func() (q.AgentSettingsForUpdateRow, error) {
+			return qs.AgentSettingsForUpdate(ctx)
+		})
 		if err != nil {
 			return err
 		}

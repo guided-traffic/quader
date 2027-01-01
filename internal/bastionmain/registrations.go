@@ -587,7 +587,7 @@ func (r *Registrations) Update(ctx context.Context, c principal.Caller, name str
 	var out Registration
 	err := r.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs := principal.Queries(tx)
-		rows, err := qs.BastionLock(ctx, name)
+		rows, err := lockRegistration(ctx, qs, name)
 		if err != nil {
 			return err
 		}
@@ -856,7 +856,7 @@ func (r *Registrations) notifyEgress(tx meta.Tx, id string) error {
 func (r *Registrations) Delete(ctx context.Context, c principal.Caller, name string) error {
 	err := r.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs := principal.Queries(tx)
-		rows, err := qs.BastionLock(ctx, name)
+		rows, err := lockRegistration(ctx, qs, name)
 		if err != nil {
 			return err
 		}

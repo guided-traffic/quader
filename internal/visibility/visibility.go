@@ -347,7 +347,9 @@ func (s *Service) Update(ctx context.Context, c Caller, expected int64, p Patch)
 		if err != nil {
 			return err
 		}
-		rows, err := qs.VisibilityDefaultLock(ctx)
+		rows, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForVisibilityDefault, "The visibility settings are being changed"), func() ([]q.VisibilityDefaultLockRow, error) {
+			return qs.VisibilityDefaultLock(ctx)
+		})
 		if err != nil {
 			return err
 		}

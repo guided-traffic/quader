@@ -170,7 +170,9 @@ func (s *Store) Delete(ctx context.Context, actor audit.Actor, name string) erro
 		if err != nil {
 			return err
 		}
-		rows, err := qs.ClientCertificateForUpdate(ctx, name)
+		rows, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForClientCertificate, "The client certificate is being changed, or a repository that names it is being saved"), func() ([]string, error) {
+			return qs.ClientCertificateForUpdate(ctx, name)
+		})
 		if err != nil {
 			return err
 		}

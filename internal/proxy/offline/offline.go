@@ -337,7 +337,9 @@ func (s *Switch) Set(ctx context.Context, actor audit.Actor, source audit.Source
 		if err != nil {
 			return err
 		}
-		cur, err := qs.ProxyOfflineSwitchForUpdate(ctx)
+		cur, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForOfflineSwitch, "The global offline switch is being changed"), func() (q.ProxyOfflineSwitchForUpdateRow, error) {
+			return qs.ProxyOfflineSwitchForUpdate(ctx)
+		})
 		if err != nil {
 			return err
 		}

@@ -80,7 +80,9 @@ func allowedBastions(ctx context.Context, qs *q.Queries, projectID string, refs 
 	if len(names) == 0 {
 		return ids, nil
 	}
-	rows, err := qs.RepositoryBastionsAllowed(ctx, q.RepositoryBastionsAllowedParams{ProjectID: projectID, Names: names})
+	rows, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForBastion, "The projects of a Bastion are being changed"), func() ([]q.RepositoryBastionsAllowedRow, error) {
+		return qs.RepositoryBastionsAllowed(ctx, q.RepositoryBastionsAllowedParams{ProjectID: projectID, Names: names})
+	})
 	if err != nil {
 		return nil, err
 	}

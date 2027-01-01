@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// TestR_ARCH_019_EveryWaitForARowSaysWhatIsBusy: a statement that only locks rows runs through LockWait.Take or postgres.TakeRows, or its
+// TestR_ARCH_019_EveryWaitForARowSaysWhatIsBusy: a statement that only locks rows or a table runs through LockWait.Take or postgres.TakeRows, or its
 // function stands in unwordedWaits with the reason. The fixture has both ways, a bare call, a method value, a listed use, a stale entry and
 // the statements the rule leaves alone. The typed load of the module is shared with the other checks of the package; the fixture's is
 // milliseconds.
@@ -28,7 +28,8 @@ func TestR_ARCH_019_EveryWaitForARowSaysWhatIsBusy(t *testing.T) {
 		}
 		slices.Sort(got)
 		if want := []string{
-			"R-ARCH-019 internal/store/store.go LockRow", "R-ARCH-019 internal/store/store.go ShareRow", "R-ARCH-019 store.gone LockRow",
+			"R-ARCH-019 internal/store/store.go LockRow", "R-ARCH-019 internal/store/store.go LockWriters", "R-ARCH-019 internal/store/store.go ShareRow",
+			"R-ARCH-019 store.gone LockRow",
 		}; !slices.Equal(got, want) {
 			t.Errorf("violations %q, want %q", got, want)
 		}

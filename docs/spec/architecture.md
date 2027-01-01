@@ -17630,7 +17630,7 @@ Every statement that only locks rows is worded, or stands with its reason in `un
 | A lock the transaction took before it orders the two | that lock's words |
 | A row of one account's sign-in, sessions or tokens, so that a locked account answers like any other | `database_timeout` |
 | A write of one package or file, whose other statements wait at the same rows | `database_timeout` |
-| Another change of the same setting, registration, rule or key | `database_timeout` |
+| The token exchange, whose answers have the reasons of R-CI-008 | `temporarily_unavailable`, the reason `database_unavailable` |
 
 | Code | `waitedFor` | What was waited for |
 |---|---|---|
@@ -17641,7 +17641,8 @@ Every statement that only locks rows is worded, or stands with its reason in `un
 | `change_in_progress` | `virtual_membership`, `auto_claims`, `config_documents`, `bastion_registrations` | the configuration lock of that name |
 | `change_in_progress` | `deb_coordinates`, `deb_remote_directory`, `go_module_fold` | another write of the same Debian index or Go module path |
 | `change_in_progress` | `account` | a change of the user, the service account or the group |
-| `change_in_progress` | `bastion` | a change or the removal of the Bastion's registration |
+| `change_in_progress` | `bastion` | a change or the removal of the Bastion's registration, of its signs or of the projects it may distribute |
+| `change_in_progress` | the kind of a setting, a rule, a key or a registration ([Q-ARCH-219790](#q-arch-219790--a-change-of-a-setting-that-waits-says-which-kind-of-thing-is-being-changed)) | another change of it |
 | `repository_busy` | none | the row of a repository in the save of a virtual one that resolves it (the member is not named), the start of an upload, a cached document or release of a remote, and the repository's keys |
 
 The advisory locks word their wait in [locks.go](../../internal/cluster/locks.go): a configuration lock without its clause cannot be taken.
@@ -17652,6 +17653,39 @@ R-REPO-009, R-REPO-011, R-REPO-013, R-REPO-018, R-REPO-023, R-REPO-060, R-EP-016
 `TestR_ARCH_019_EveryAdvisoryLockWordsItsWait`, `TestR_ARCH_019_EveryWaitForARowSaysWhatIsBusy` (unit); `TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor` (area `repository`),
 `TestR_ARCH_019_AGrantThatWaitsForAChangeOfWhatItNamesSaysSo` (area `authz`), a case of `TestR_EP_016_EndpointAndExposureAPI` (area
 `endpoints`); `problem-messages.spec.ts`.
+
+### Q-ARCH-219790 · A change of a setting that waits says which kind of thing is being changed
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-SETTINGSWAITS-1) — selected from the options below; it stands
+until the owner objects. Code: the constants `WaitedFor…` of [lockwait.go](../../internal/meta/postgres/lockwait.go), each used where its
+statement runs. Tests: `TestR_ARCH_019_EveryWaitForARowSaysWhatIsBusy` (unit, holds every statement that only locks rows or a table to it),
+a case of `TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor` (area `repository`).
+
+Context: the row of a setting, a rule, a trust anchor, a CI issuer or a registration is held only by another change of the same thing or by
+what goes by it. `database_timeout` names two causes, a slow database and another change; for these rows only the second can be meant.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The words of Q-ARCH-48850 for each kind of thing (chosen) | The answer says what to wait for; no code and no screen of its own | A name per kind |
+| (b) One wait, "another change", for all | One name | Says nothing an administrator can look for |
+| (c) `database_timeout` | Nothing to write | Sends an administrator to a database that is well |
+
+**Choice:** (a). `waitedFor` is the kind and never a key:
+
+| What is being changed | `waitedFor` |
+|---|---|
+| A setting of the installation | `agent_settings`, `download_link_settings`, `offline_switch`, `registry_presets`, `signature_settings`, `storage_settings`, `visibility_default` |
+| A thing an administrator defines | `bastion`, `client_certificate`, `outbound_proxy`, `policy`, `property_set`, `signing_identities`, `trust_anchor` |
+| The CI federation | `ci_delegation`, `ci_issuer`, `ci_issuer_keys`, `ci_mapping` |
+| A repository's own | `cleanup_rule`, `delivery_request`, `delivery_rule`, `download_sync`, `repository_keys` |
+| Else | `avatar`, `cleanup_runs`, `vuln_finding` |
+
+**Rationale:** the clause is the beginning of the answer's sentence, so it names nothing the caller may not read: no key, no project and no
+repository. Only the Bastion's own change says its name, which the caller sent. A policy's and a property set's clause speak of "a policy" and "a
+property set", because a mapping or a repository can have one its manager did not choose.
+
+The token exchange keeps its own answer: its caller is a job, which repeats the request after `Retry-After`, and it is not told that an
+issuer is being changed. A statement that also works keeps `database_timeout`.
 
 ### Q-ARCH-97070 · The settings of a repository have a lock of their own
 

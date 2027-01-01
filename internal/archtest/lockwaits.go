@@ -23,13 +23,15 @@ type unwordedWait struct{ reason, by string }
 var (
 	// lockClause is a row lock of a statement with what it does when another transaction holds the row.
 	lockClause = regexp.MustCompile(`\bFOR\s+(?:NO\s+KEY\s+UPDATE|KEY\s+SHARE|UPDATE|SHARE)\b(?:\s+OF\s+\w+(?:\s*,\s*\w+)*)?(\s+(?:NOWAIT|SKIP\s+LOCKED)\b)?`)
+	// tableLock is the statement that locks a table whole; it writes nothing.
+	tableLock = regexp.MustCompile(`(?m)^\s*LOCK\s+TABLE\b`)
 	// sqlWrite is a word of a statement that writes, once its lock clauses are gone.
 	sqlWrite = regexp.MustCompile(`\b(?:INSERT|UPDATE|DELETE|MERGE)\b`)
 	// sqlQuoted is a string literal.
 	sqlQuoted = regexp.MustCompile(`'[^']*'`)
 )
 
-// lockOnlyStatements are the named statements of the queries tree below root that lock rows, wait for them and write nothing.
+// lockOnlyStatements are the named statements of the queries tree below root that lock rows or a table, wait for it and write nothing.
 func lockOnlyStatements(root string) (map[string]bool, error) {
 	files, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(keysetQueries), "*.sql"))
 	if err != nil {
@@ -56,9 +58,12 @@ func lockOnlyStatements(root string) (map[string]bool, error) {
 	return out, nil
 }
 
-// onlyLocks reports whether the statement takes a row lock it waits for and writes nothing.
+// onlyLocks reports whether the statement takes a lock of rows or of a table it waits for and writes nothing.
 func onlyLocks(sql string) bool {
 	sql = strings.ToUpper(sqlQuoted.ReplaceAllString(stripSQLComments(sql), "''"))
+	if tableLock.MatchString(sql) {
+		return !strings.Contains(sql, "NOWAIT")
+	}
 	waits := slices.ContainsFunc(lockClause.FindAllStringSubmatch(sql, -1), func(m []string) bool { return m[1] == "" })
 	return waits && !sqlWrite.MatchString(lockClause.ReplaceAllString(sql, ""))
 }

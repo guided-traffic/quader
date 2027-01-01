@@ -13,3 +13,6 @@ WITH gone AS (SELECT id FROM rows FOR UPDATE) DELETE FROM rows USING gone WHERE 
 
 -- name: ReadRow :many
 SELECT id FROM rows;
+
+-- name: LockWriters :exec
+LOCK TABLE rows IN SHARE ROW EXCLUSIVE MODE;

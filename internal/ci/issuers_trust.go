@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -153,7 +154,7 @@ func mappingActions(ctx context.Context, qs *q.Queries, ms []Mapping, lock bool)
 		locked = append(locked, m.GroupIDs...)
 	}
 	if lock {
-		if _, err := qs.CiPrincipalsLock(ctx, locked); err != nil {
+		if _, err := postgres.TakeRows(ctx, waitMappingPrincipals, func() ([]string, error) { return qs.CiPrincipalsLock(ctx, locked) }); err != nil {
 			return nil, err
 		}
 	}

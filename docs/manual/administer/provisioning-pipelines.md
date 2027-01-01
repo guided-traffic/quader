@@ -94,7 +94,8 @@ stays disabled through the next apply.
 ## Several repositories in one request
 
 Five operations of the [Management API](../reference/api.md#repositories) act on many repositories of one project, each entry as
-its single call with the same permission and audit event. At most `repositories.batch_limit` entries (100 by default).
+its single call with the same permission and audit event. At most `repositories.batch_limit` entries (100 by default)
+in a body of at most `api.max_configuration_body_bytes` (4 MiB by default); past the latter the answer is `413`, and fewer entries help.
 
 | Operation | Outcome |
 |---|---|

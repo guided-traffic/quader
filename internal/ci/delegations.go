@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/reason"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -153,10 +154,15 @@ func delegationByID(ctx context.Context, qs *q.Queries, issuer, id string) (Dele
 	return toDelegation(q.CiDelegationListRow(rows[0])), true, nil
 }
 
+// waitDelegation is the wait for a delegation's row.
+var waitDelegation = postgres.ChangeWait(postgres.WaitedForCIDelegation, "The delegation is being changed, or a mapping of it is being saved")
+
 // delegationShareTx reads the delegation of a delegated mapping's save FOR SHARE, in the save's transaction under the
 // issuer's lock; a delegation of another issuer, or none, is 404.
 func delegationShareTx(ctx context.Context, qs *q.Queries, is Issuer, id string) (Delegation, error) {
-	ids, err := qs.CiDelegationShare(ctx, q.CiDelegationShareParams{ID: id, IssuerID: is.ID})
+	ids, err := postgres.TakeRows(ctx, waitDelegation, func() ([]string, error) {
+		return qs.CiDelegationShare(ctx, q.CiDelegationShareParams{ID: id, IssuerID: is.ID})
+	})
 	if err != nil {
 		return Delegation{}, err
 	}
@@ -397,7 +403,9 @@ func lockDelegation(ctx context.Context, qs *q.Queries, issuer, id string, expec
 	if err != nil {
 		return Issuer{}, Delegation{}, err
 	}
-	rows, err := qs.CiDelegationLock(ctx, q.CiDelegationLockParams{ID: id, IssuerID: is.ID})
+	rows, err := postgres.TakeRows(ctx, waitDelegation, func() ([]q.CiDelegationLockRow, error) {
+		return qs.CiDelegationLock(ctx, q.CiDelegationLockParams{ID: id, IssuerID: is.ID})
+	})
 	if err != nil {
 		return Issuer{}, Delegation{}, err
 	}

@@ -212,7 +212,7 @@ func (s *Service) Update(ctx context.Context, actor Subject, name string, expect
 		if err != nil {
 			return err
 		}
-		if err := qs.AuthzLockPolicy(ctx, name); err != nil {
+		if err := postgres.PolicyWait().Take(ctx, func() error { return qs.AuthzLockPolicy(ctx, name) }); err != nil {
 			return err
 		}
 		current, err := s.load(ctx, qs, name)
@@ -385,7 +385,7 @@ func (s *Service) Delete(ctx context.Context, actor Subject, name string, expect
 		if err != nil {
 			return err
 		}
-		if err := qs.AuthzLockPolicy(ctx, name); err != nil {
+		if err := postgres.PolicyWait().Take(ctx, func() error { return qs.AuthzLockPolicy(ctx, name) }); err != nil {
 			return err
 		}
 		current, err := s.load(ctx, qs, name)

@@ -92,7 +92,8 @@ func (p pgRows) now(ctx context.Context) (time.Time, error) {
 
 func (p pgRows) keys(ctx context.Context, repoID int64, lock bool) (keySet, error) {
 	if lock {
-		if err := p.qs.RepoKeysLock(ctx, repoID); err != nil {
+		wait := postgres.ChangeWait(postgres.WaitedForRepositoryKeys, "The signing keys of the repository are being changed")
+		if err := wait.Take(ctx, func() error { return p.qs.RepoKeysLock(ctx, repoID) }); err != nil {
 			return nil, err
 		}
 	}

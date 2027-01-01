@@ -758,9 +758,10 @@ The run `remote-cache-cleanup` is not among them: it shares `(9, id)` (Q-ARCH-11
   `database.session.lock_timeout`, and answers `503 repository_busy`, also to a writer that waited for a save. A job's wait ends at
   the session's `lock_timeout` and has the same code.
 - **The rule for every lock of an order** ([Q-ARCH-48850](../spec/architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)):
-  a statement that only takes a lock runs through `LockWait.Take` or `postgres.TakeRows`
-  ([lockwait.go](../../internal/meta/postgres/lockwait.go)), with `RepositoryWait`, `ProjectWait`, `AccountWait` or `ChangeWait` and a
-  clause that says what is being changed. `TestR_ARCH_019_EveryWaitForARowSaysWhatIsBusy` fails for one that does not, unless its function
+  a statement that only takes a lock, of rows or of a table, runs through `LockWait.Take` or `postgres.TakeRows`
+  ([lockwait.go](../../internal/meta/postgres/lockwait.go)), with `RepositoryWait`, `ProjectWait`, `AccountWait`, `PolicyWait` or `ChangeWait` and a
+  clause that says what is being changed. `ChangeWait` takes the kind of the thing, a constant `WaitedFor…` of the same file: a new kind gets
+  one there and its row in [Q-ARCH-219790](../spec/architecture.md#q-arch-219790--a-change-of-a-setting-that-waits-says-which-kind-of-thing-is-being-changed). `TestR_ARCH_019_EveryWaitForARowSaysWhatIsBusy` fails for one that does not, unless its function
   stands in `unwordedWaits` ([lockwaits_list.go](../../internal/archtest/lockwaits_list.go)) with the reason. A statement that also works does not: its end is `database_timeout`. The clause names nothing the caller may not
   read. The repository's locks are in [busy.go](../../internal/repository/busy.go); the advisory locks word their own
   ([coordination.md](coordination.md#leases-and-lock-categories)).

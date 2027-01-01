@@ -36399,7 +36399,7 @@ components:
           description: "Extension of `precondition_failed`: the current ETag of the resource (R-API-012)."
         waitedFor:
           type: string
-          description: "Extension of `change_in_progress`: what the change waited for, for example `project`, `endpoint_rules`, `virtual_membership` or `auto_claims`; more values may follow (Q-ARCH-48850)."
+          description: "Extension of `change_in_progress`: what the change waited for, for example `project`, `endpoint_rules`, `virtual_membership`, `auto_claims`, or the kind of a setting, a rule, a key or a registration such as `signature_settings`; more values may follow (Q-ARCH-48850, Q-ARCH-219790)."
           example: virtual_membership
         job:
           $ref: "#/components/schemas/JobReference"

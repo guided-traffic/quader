@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/hostpattern"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -207,7 +208,9 @@ func (s *Service) SetRegistryPresets(ctx context.Context, c Caller, expected int
 		if err != nil {
 			return err
 		}
-		rows, err := qs.RegistryPresetsLock(ctx)
+		rows, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForRegistryPresets, "The registry presets are being changed"), func() ([]q.RegistryPresetsLockRow, error) {
+			return qs.RegistryPresetsLock(ctx)
+		})
 		if err != nil {
 			return err
 		}

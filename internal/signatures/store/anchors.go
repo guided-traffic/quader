@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
@@ -212,7 +213,7 @@ func createdEvent(actor audit.Actor, a signatures.AnchorRecord) audit.Event {
 // projectAnchorsOn answers Forbidden (project_anchors_disabled) while the switch is off (R-SIG-019); it locks the settings row, so a
 // switch turned off meanwhile waits for the write.
 func projectAnchorsOn(ctx context.Context, qs *q.Queries) error {
-	st, err := qs.SignatureLockSettings(ctx)
+	st, err := lockSettings(ctx, qs)
 	if err != nil {
 		return err
 	}
@@ -346,7 +347,9 @@ type anchorRow struct {
 }
 
 func lockAnchor(ctx context.Context, qs *q.Queries, id int64) (anchorRow, error) {
-	rows, err := qs.SignatureAnchorLock(ctx, id)
+	rows, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForTrustAnchor, "The trust anchor is being changed"), func() ([]q.SignatureAnchorLockRow, error) {
+		return qs.SignatureAnchorLock(ctx, id)
+	})
 	if err != nil {
 		return anchorRow{}, err
 	}

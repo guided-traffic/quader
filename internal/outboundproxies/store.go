@@ -181,10 +181,10 @@ func (s *Store) Update(ctx context.Context, actor audit.Actor, name string, revi
 		if err != nil {
 			return err
 		}
-		if err := qs.LockOutboundProxyWriters(ctx); err != nil {
+		if err := waitProxy.Take(ctx, func() error { return qs.LockOutboundProxyWriters(ctx) }); err != nil {
 			return err
 		}
-		rows, err := qs.OutboundProxyForUpdate(ctx, name)
+		rows, err := postgres.TakeRows(ctx, waitProxy, func() ([]q.OutboundProxyForUpdateRow, error) { return qs.OutboundProxyForUpdate(ctx, name) })
 		if err != nil {
 			return err
 		}
@@ -294,10 +294,10 @@ func (s *Store) Delete(ctx context.Context, actor audit.Actor, name string, revi
 		if err != nil {
 			return err
 		}
-		if err := qs.LockOutboundProxyWriters(ctx); err != nil {
+		if err := waitProxy.Take(ctx, func() error { return qs.LockOutboundProxyWriters(ctx) }); err != nil {
 			return err
 		}
-		rows, err := qs.OutboundProxyForUpdate(ctx, name)
+		rows, err := postgres.TakeRows(ctx, waitProxy, func() ([]q.OutboundProxyForUpdateRow, error) { return qs.OutboundProxyForUpdate(ctx, name) })
 		if err != nil {
 			return err
 		}
@@ -325,9 +325,13 @@ func (s *Store) Delete(ctx context.Context, actor audit.Actor, name string, revi
 	})
 }
 
+// waitProxy is the wait of a write of the definitions: for another write, which the writers' lock orders, or for a repository's that names
+// the proxy.
+var waitProxy = postgres.ChangeWait(postgres.WaitedForOutboundProxy, "An outbound proxy is being changed, or a repository that names it is being saved")
+
 // lockAndCheckDefaults takes the writers' lock and refuses a scope another definition is the default for.
 func (s *Store) lockAndCheckDefaults(ctx context.Context, qs *q.Queries, def definition) error {
-	if err := qs.LockOutboundProxyWriters(ctx); err != nil {
+	if err := waitProxy.Take(ctx, func() error { return qs.LockOutboundProxyWriters(ctx) }); err != nil {
 		return err
 	}
 	return s.checkDefaults(ctx, qs, def)

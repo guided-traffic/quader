@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -101,7 +102,7 @@ func (s *MappingService) resolveGrants(ctx context.Context, qs *q.Queries, tr ti
 	slices.Sort(names)
 	names = slices.Compact(names)
 	if len(names) > 0 {
-		rows, err := qs.CiPoliciesLock(ctx, names)
+		rows, err := postgres.TakeRows(ctx, postgres.PolicyWait(), func() ([]q.CiPoliciesLockRow, error) { return qs.CiPoliciesLock(ctx, names) })
 		if err != nil {
 			return rg, nil, err
 		}
@@ -215,6 +216,9 @@ func resolveServiceAccounts(ctx context.Context, qs *q.Queries, names []string) 
 	return ids, fields, nil
 }
 
+// waitMappingPrincipals is the wait for the rows of mappings and of the groups they list.
+var waitMappingPrincipals = postgres.ChangeWait(postgres.WaitedForCIMapping, "A CI mapping, a group it lists or a policy for one of them is being changed")
+
 // lockPrincipals locks the principal rows of a mapping ("" for one that is created) and of its groups, so that a
 // policy write that adds or widens an entry of one of them waits for the caller's transaction or the caller for it
 // (CiPrincipalsLock).
@@ -226,7 +230,7 @@ func lockPrincipals(ctx context.Context, qs *q.Queries, principalID string, grou
 	if len(ids) == 0 {
 		return nil
 	}
-	_, err := qs.CiPrincipalsLock(ctx, ids)
+	_, err := postgres.TakeRows(ctx, waitMappingPrincipals, func() ([]string, error) { return qs.CiPrincipalsLock(ctx, ids) })
 	return err
 }
 

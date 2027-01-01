@@ -45,6 +45,12 @@ func inState(keys []keyState, state string) (keyState, bool) {
 	return keyState{}, false
 }
 
+// lockKeys locks the repository's keys that are not retired, for a change of their states. A publish that signs with them shares the rows.
+func lockKeys(ctx context.Context, qs *q.Queries, repoID int64) ([]q.TerraformLockKeysRow, error) {
+	return postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForRepositoryKeys, "The signing keys of the repository are being changed or a provider is being published with them"),
+		func() ([]q.TerraformLockKeysRow, error) { return qs.TerraformLockKeys(ctx, repoID) })
+}
+
 // planNext checks that a next key may be added: the repository has its primary key and no next key yet.
 func planNext(keys []keyState) error {
 	if _, ok := inState(keys, rows.KeyPrimary); !ok {
@@ -160,7 +166,7 @@ func (s *Store) CreateNext(ctx context.Context, in NewKey) (rows.SigningKey, err
 		if err != nil {
 			return err
 		}
-		locked, err := qs.TerraformLockKeys(ctx, in.RepoID)
+		locked, err := lockKeys(ctx, qs, in.RepoID)
 		if err != nil {
 			return err
 		}
@@ -226,7 +232,7 @@ func (s *Store) Promote(ctx context.Context, repoID int64, actor string) (rows.S
 		if err != nil {
 			return err
 		}
-		locked, err := qs.TerraformLockKeys(ctx, repoID)
+		locked, err := lockKeys(ctx, qs, repoID)
 		if err != nil {
 			return err
 		}
@@ -275,7 +281,7 @@ func (s *Store) RetireNext(ctx context.Context, repoID int64, fingerprint, actor
 		if err != nil {
 			return err
 		}
-		locked, err := qs.TerraformLockKeys(ctx, repoID)
+		locked, err := lockKeys(ctx, qs, repoID)
 		if err != nil {
 			return err
 		}

@@ -48,10 +48,21 @@ type distributionTarget struct {
 	projectDisplayName string
 }
 
+// registrationWait is the wait for the row of the registration name, which another change of it or its removal holds.
+func registrationWait(name string) postgres.LockWait {
+	return postgres.ChangeWait(postgres.WaitedForBastion, "The Bastion "+name+" is being changed or removed")
+}
+
+// lockRegistration locks the registration name for a change of a request.
+func lockRegistration(ctx context.Context, qs *q.Queries, name string) ([]q.BastionLockRow, error) {
+	return postgres.TakeRows(ctx, registrationWait(name), func() ([]q.BastionLockRow, error) { return qs.BastionLock(ctx, name) })
+}
+
 // lockTarget reads the registration and the project of an allow or a removal in tx: 404 for either that does not exist.
 func lockTarget(ctx context.Context, qs *q.Queries, name, project string) (distributionTarget, error) {
-	regs, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForBastion, "The Bastion "+name+" is being changed or removed"),
-		func() ([]q.BastionDistributionShareRow, error) { return qs.BastionDistributionShare(ctx, name) })
+	regs, err := postgres.TakeRows(ctx, registrationWait(name), func() ([]q.BastionDistributionShareRow, error) {
+		return qs.BastionDistributionShare(ctx, name)
+	})
 	if err != nil {
 		return distributionTarget{}, err
 	}

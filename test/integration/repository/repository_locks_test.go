@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -21,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/project"
 	"github.com/guided-traffic/quader/internal/repository"
+	sigstore "github.com/guided-traffic/quader/internal/signatures/store"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -536,7 +538,7 @@ func TestR_REPO_011_WritersAndSavesOfARepositoryNeverWaitInACycle(t *testing.T) 
 
 // TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor: a change that cannot take a lock of Quader's own order within the request's
 // statement bound (500 ms here) answers what it waited for, 503 with Retry-After, never database_timeout, stores nothing, and passes
-// once the lock is free. Each lock is held by a second connection, so no pause decides an order. Integration tier, about 5 s, a few
+// once the lock is free. Each lock is held by a second connection, so no pause decides an order. Integration tier, about 6 s, a few
 // rows.
 func TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor(t *testing.T) {
 	e := newEnv(t)
@@ -556,6 +558,11 @@ func TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor(t *testing.T) {
 		}
 	}
 	policies := authz.NewService(authz.ServiceOptions{DB: a.db, Changes: a.changes, Recorder: a.rec})
+	signatures := sigstore.New(sigstore.Options{Runner: a.db, Audit: a.rec})
+	stored, err := signatures.Settings(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
 	moves := project.New(project.Options{DB: a.db, Changes: a.changes, Policies: policies, Recorder: a.rec})
 	const row = `SELECT 1 FROM quader.repositories WHERE key = $1 FOR UPDATE`
 	local := e.scalar(`SELECT id FROM repositories WHERE key = 'wait-local'`)
@@ -629,6 +636,13 @@ func TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor(t *testing.T) {
 			inTx(func(tx meta.Tx) error {
 				return cluster.LockRepositoryKey(bounded, tx, cluster.LockDebCoordinates, local, false)
 			}), "change_in_progress", "deb_coordinates", "Another package or index of the same Debian repository is being stored",
+		},
+		{
+			"R-SIG-019 a save of the signature settings, for another one", `SELECT 1 FROM quader.signature_settings WHERE id FOR UPDATE`, nil,
+			func() error {
+				_, err := signatures.UpdateSettings(bounded, audit.Actor{Kind: "system", Name: "test"}, !stored.ProjectAnchors, stored.Version)
+				return err
+			}, "change_in_progress", "signature_settings", "The signature settings or trust anchors are being changed",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

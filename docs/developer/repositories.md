@@ -346,7 +346,7 @@ name-pattern table of R-AUTHZ-005 through it.
 | Key | Default | Meaning |
 |---|---|---|
 | `repositories.lookup_wait` | `5s` | how long a lookup of a key that PostgreSQL knows and the snapshot does not waits for the change-log poll before it answers 503 |
-| `repositories.batch_limit` | `100` | the most entries of one batch operation (R-REPO-014), 1 to 1000 |
+| `repositories.batch_limit` | `100` | the most entries of one batch operation (R-REPO-014), 1 to 1000; the body's own bound, `api.max_configuration_body_bytes`, does not follow it |
 | `repositories.max_virtual_members` | `100` | the most members one virtual repository lists (R-REPO-017) |
 | `repositories.upstream_accounts` | `{}` | the accounts of the repositories of the project `upstream` by key: `auth_mode` (`basic` by default, or `bearer`), `username_file` (basic only), `password_file`, `secret_name`; rendered by the chart from `secrets.upstreamAccounts` (R-REPO-077, R-HA-073) |
 | `cache.snapshot_safety_ttl`, `cache.unknown_repo_keys` | existing | the snapshot's age bound; the size of the negative cache of unknown keys |

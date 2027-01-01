@@ -282,8 +282,10 @@ func (s *Store) PutTx(ctx context.Context, tx meta.Tx, t Target, c Caller, in In
 		if err != nil {
 			return err
 		}
-		have, err := qs.DeliveryRuleBySubject(ctx, q.DeliveryRuleBySubjectParams{
-			RepoID: t.ID, Kind: string(r.Kind), Pattern: r.Pattern, Name: r.Name, Version: r.Version,
+		have, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForDeliveryRule, "The rule for the same package or pattern is being changed"), func() ([]q.DeliveryRuleBySubjectRow, error) {
+			return qs.DeliveryRuleBySubject(ctx, q.DeliveryRuleBySubjectParams{
+				RepoID: t.ID, Kind: string(r.Kind), Pattern: r.Pattern, Name: r.Name, Version: r.Version,
+			})
 		})
 		if err != nil {
 			return err

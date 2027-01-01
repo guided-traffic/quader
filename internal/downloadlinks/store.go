@@ -97,7 +97,9 @@ type Entry struct {
 // validated next (Validate). A write that changes nothing records nothing and keeps the revision. It returns the row as stored.
 func (s *Store) Update(ctx context.Context, actor audit.Actor, next Settings, version int64) (Settings, error) {
 	err := s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
-		r, err := qs.DownloadLinkSettingsForUpdate(ctx)
+		r, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForDownloadLinkSettings, "The download link settings are being changed"), func() (q.DownloadLinkSettingsForUpdateRow, error) {
+			return qs.DownloadLinkSettingsForUpdate(ctx)
+		})
 		if err != nil {
 			return err
 		}

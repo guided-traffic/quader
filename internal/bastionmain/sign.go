@@ -250,18 +250,26 @@ func (s *Signs) Acknowledge(ctx context.Context, c principal.Caller, name string
 	}
 	err := s.db.InTx(ctx, func(tx meta.Tx) error {
 		qs := principal.Queries(tx)
-		regs, err := qs.BastionLock(ctx, name)
+		regs, err := lockRegistration(ctx, qs, name)
 		if err != nil {
 			return err
 		}
 		if len(regs) == 0 {
 			return notFound()
 		}
-		opened, err := qs.BastionSignOpened(ctx, q.BastionSignOpenedParams{BastionID: regs[0].ID, Rule: string(rule)})
+		var opened []time.Time
+		wait := postgres.ChangeWait(postgres.WaitedForBastion, "A sign on the Bastion is being recorded or closed")
+		err = wait.Take(ctx, func() error {
+			rows, err := qs.BastionSignOpened(ctx, q.BastionSignOpenedParams{BastionID: regs[0].ID, Rule: string(rule)})
+			for _, r := range rows {
+				opened = append(opened, r.Time)
+			}
+			return err
+		})
 		if err != nil || len(opened) == 0 {
 			return err
 		}
-		if !opened[0].Time.Equal(firstAt) {
+		if !opened[0].Equal(firstAt) {
 			return errs.E(errs.Conflict, errs.CodeSignReopened,
 				"The open sign on the Bastion has another opening than firstAt names: it was closed and opened again since it was read, or firstAt was not sent as it was read. "+
 					"Nothing was closed; read the registration again and send its firstAt unchanged.")
@@ -270,7 +278,7 @@ func (s *Signs) Acknowledge(ctx context.Context, c principal.Caller, name string
 		if err != nil {
 			return err
 		}
-		return s.closed(ctx, tx, c.Actor, c.Source, regs[0].ID, name, rule, count, opened[0].Time, SignAcknowledged)
+		return s.closed(ctx, tx, c.Actor, c.Source, regs[0].ID, name, rule, count, opened[0], SignAcknowledged)
 	})
 	return principal.DBErr("bastion.sign.acknowledge", err)
 }

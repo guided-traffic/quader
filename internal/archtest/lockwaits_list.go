@@ -1,13 +1,14 @@
 package archtest
 
-// Why a statement that only locks rows runs without the words of a wait. A wait of the last two kinds that runs out on a request answers
-// database_timeout, whose sentence names both causes.
+// Why a statement that only locks rows runs without the words of a wait. A wait of an account's row or of a content row that runs out on a
+// request answers database_timeout, whose sentence names both causes.
 const (
 	waitNoRequest = "no request waits for it"
 	waitAccount   = "a row of one account's sign-in, sessions or tokens"
 	waitOrdered   = "a lock before it orders the two"
 	waitContent   = "a write of one package or file, whose other statements wait at the same rows"
-	waitSetting   = "another change of the same thing"
+	waitExchange  = "the token exchange, whose answers have reasons of their own"
+	waitUnsaid    = "its caller answers with the error before it, never with this one"
 )
 
 // unwordedWaits is every use of a statement that only locks rows outside LockWait.Take and postgres.TakeRows: the statement, the reason and
@@ -20,10 +21,15 @@ func unwordedWaits() map[string][]unwordedWait {
 		"AwaitJobEnqueuers":                {{waitNoRequest, "jobs.Worker.awaitEnqueuers"}},
 		"BastionBoundHostsLock":            {{waitNoRequest, "bastionmain.RecordBoundHosts"}},
 		"BastionEndpointAccessLock":        {{waitNoRequest, "bastionmain.EndpointAccessRecord.Start, bastionmain.EndpointAccessRecord.Stop"}},
+		"BastionLock":                      {{waitNoRequest, "bastionmain.Registrations.applyOne"}},
+		"BastionSignLock":                  {{waitNoRequest, "bastionmain.Signs.Raise"}},
+		"CiIssuerLock":                     {{waitNoRequest, "ci.Service.applyOne, ci.Service.removeOne"}},
+		"CleanupGateLock":                  {{waitNoRequest, "cleanup.Service.finish, cleanup.Service.lost, cleanup.Service.startQueued"}},
 		"CleanupPackageLock":               {{waitNoRequest, "cleanup.executor.removeIn"}},
 		"ClientCertificateSealedAfter":     {{waitNoRequest, "clientcerts.Reseal"}},
 		"ConanSweepLockFiles":              {{waitNoRequest, "conan.unfinishedLocked"}},
 		"ConanSweepLockRevision":           {{waitNoRequest, "conan.unfinishedLocked"}},
+		"DeliveryRuleBySubject":            {{waitNoRequest, "repository.replayer.deliveryRules, repository.replayer.narrowRange, repository.replayer.removeAllow"}},
 		"EndpointsLockRule":                {{waitNoRequest, "authz.exposureReplay.apply"}},
 		"FileLinksSealedAfter":             {{waitNoRequest, "filelinks.Reseal"}},
 		"HoldRetiredUpstreamRepository":    {{waitNoRequest, "repository.Service.whileRetired"}},
@@ -58,14 +64,17 @@ func unwordedWaits() map[string][]unwordedWait {
 		"RepoKeysSealedAfter":              {{waitNoRequest, "repokeys.Reseal"}},
 		"SessionDataKeysSealedAfter":       {{waitNoRequest, "keys.PG.SessionKeysAfter"}},
 		"SignatureAnchorLockShipped":       {{waitNoRequest, "store.replayShippedSwitch"}},
+		"SignatureAnchorLock":              {{waitNoRequest, "store.replayAnchorUpdated"}},
 		"SignatureAnchorsOfScope":          {{waitNoRequest, "store.declaredRows"}},
 		"SignatureHoldEpoch":               {{waitNoRequest, "store.Store.HoldEpoch"}},
 		"SignatureLockState":               {{waitNoRequest, "store.Store.KeysInForce, store.Store.WriteCheck"}},
 		"SignatureRootsHeldLock":           {{waitNoRequest, "store.lockHold"}},
+		"SigningLockIdentities":            {{waitNoRequest, "store.replayWithdrawal"}},
 		"SigningNPMLockPackage":            {{waitNoRequest, "npmsign.Signer.Sign"}},
 		"SigningNPMProvenancePackages":     {{waitNoRequest, "npmsign.Provenance.Follow"}},
 		"SigningSealedKeysAfter":           {{waitNoRequest, "key.Reseal"}},
 		"StorageKeysSealedAfter":           {{waitNoRequest, "keys.PG.SealedAfter"}},
+		"VisibilityDefaultLock":            {{waitNoRequest, "visibility.replaySettings"}},
 		"VulnStateLock":                    {{waitNoRequest, "store.Sync.Lock"}},
 
 		// The rows of one account's sign-in, sessions and tokens. The answer does not tell a locked account from another one.
@@ -131,45 +140,12 @@ func unwordedWaits() map[string][]unwordedWait {
 		"SigningLockCurrentShared":          {{waitContent, "store.HoldCurrent"}},
 		"TerraformShareSigners":             {{waitNoRequest, "terraform.Store.reindexKeys, terraform.Store.ResignStep"}, {waitContent, "terraform.Store.PutSignatures"}},
 
-		// A row that only another change of the same thing holds, an administrator's as a rule.
-		"AgentSettingsForUpdate":        {{waitSetting, "agent.Store.Update"}},
-		"AuthzLockPolicy":               {{waitSetting, "authz.Service.Delete, authz.Service.Update"}},
-		"AvatarRowsLocked":              {{waitSetting, "avatar.locked"}},
-		"BastionLock":                   {{waitNoRequest, "bastionmain.Registrations.applyOne"}, {waitSetting, "bastionmain.Registrations.Delete, bastionmain.Registrations.Update, bastionmain.Signs.Acknowledge"}},
-		"BastionSignLock":               {{waitSetting, "bastionmain.Signs.Raise"}},
-		"BastionSignOpened":             {{waitSetting, "bastionmain.Signs.Acknowledge"}},
-		"BastionUsageReportStored":      {{waitSetting, "bastionmain.Intake.storedBatch"}},
-		"CiDelegationLock":              {{waitSetting, "ci.lockDelegation"}},
-		"CiDelegationShare":             {{waitSetting, "ci.delegationShareTx"}},
-		"CiIssuerByIDShare":             {{waitSetting, "ci.Service.LockShareTx"}},
-		"CiIssuerLock":                  {{waitNoRequest, "ci.Service.applyOne, ci.Service.removeOne"}, {waitSetting, "ci.lockIssuer"}},
-		"CiKeysLock":                    {{waitSetting, "ci.Service.storeKeysTx"}},
-		"CiMappingsOfIssuerIDShare":     {{waitSetting, "ci.MappingService.SetTx"}},
-		"CiPoliciesLock":                {{waitSetting, "ci.MappingService.resolveGrants"}},
-		"CiPrincipalsLock":              {{waitSetting, "ci.lockPrincipals, ci.mappingActions"}},
-		"CleanupGateLock":               {{waitNoRequest, "cleanup.Service.finish, cleanup.Service.lost, cleanup.Service.startQueued"}, {waitSetting, "cleanup.Service.DisableAll, cleanup.Service.enqueueRun"}},
-		"CleanupRuleLock":               {{waitSetting, "cleanup.Service.lockRule"}},
-		"ClientCertificateForUpdate":    {{waitSetting, "clientcerts.Store.Delete"}},
-		"DeliveryRequestLock":           {{waitSetting, "requests.locked"}},
-		"DeliveryRequestOpenLock":       {{waitSetting, "requests.Service.openEntry"}},
-		"DeliveryRuleBySubject":         {{waitNoRequest, "repository.replayer.deliveryRules, repository.replayer.narrowRange, repository.replayer.removeAllow"}, {waitSetting, "store.Store.PutTx"}},
-		"DownloadLinkSettingsForUpdate": {{waitSetting, "downloadlinks.Store.Update"}},
-		"OutboundProxyForUpdate":        {{waitSetting, "outboundproxies.Store.Delete, outboundproxies.Store.Update"}},
-		"PropertySetNamesLocked":        {{waitSetting, "sets.Service.AssignRepository, sets.Service.Delete"}},
-		"ProxyOfflineSwitchForUpdate":   {{waitSetting, "offline.Switch.Set"}},
-		"RegistryPresetsLock":           {{waitSetting, "repository.Service.SetRegistryPresets"}},
-		"RemoteDownloadSyncLock":        {{waitSetting, "queue.pgTx.LockSync"}},
-		"RepoKeysLock":                  {{waitSetting, "repokeys.pgRows.keys"}},
-		"RepositoryBastionsAllowed":     {{waitSetting, "repository.allowedBastions"}},
-		"ShareClientCertificate":        {{waitSetting, "repository.checkClientCertificate"}},
-		"ShareOutboundProxy":            {{waitSetting, "repository.checkOutboundProxy"}},
-		"SignatureAnchorLock":           {{waitNoRequest, "store.replayAnchorUpdated"}, {waitSetting, "store.lockAnchor"}},
-		"SignatureLockSettings":         {{waitSetting, "store.projectAnchorsOn, store.Store.UpdateSettings"}},
-		"SigningLockIdentities":         {{waitNoRequest, "store.replayWithdrawal"}, {waitSetting, "store.lockAll"}},
-		"SigningLockSettings":           {{waitSetting, "store.lockAll"}},
-		"StorageSettingsLock":           {{waitSetting, "items.Store.SetStorageSettings"}},
-		"TerraformLockKeys":             {{waitSetting, "terraform.Store.CreateNext, terraform.Store.Promote, terraform.Store.RetireNext"}},
-		"VisibilityDefaultLock":         {{waitNoRequest, "visibility.replaySettings"}, {waitSetting, "visibility.Service.Update"}},
-		"VulnFindingsLock":              {{waitSetting, "store.API.Lock"}},
+		// The token exchange answers with the reasons of R-CI-008: a wait for a row that runs out is its database_unavailable, for a job that
+		// repeats the request, and its caller is not told that an issuer is being changed.
+		"CiIssuerByIDShare":         {{waitExchange, "ci.Service.LockShareTx"}},
+		"CiMappingsOfIssuerIDShare": {{waitExchange, "ci.MappingService.SetTx"}},
+
+		// Whether a delivery whose commit had no answer stored its batch: a wait that runs out leaves the commit's error as the answer.
+		"BastionUsageReportStored": {{waitUnsaid, "bastionmain.Intake.storedBatch"}},
 	}
 }

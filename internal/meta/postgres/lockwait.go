@@ -24,6 +24,33 @@ const (
 	WaitedForOCISettings   = "oci_settings"
 	WaitedForAccount       = "account"
 	WaitedForBastion       = "bastion"
+
+	// A setting, a rule, a key or a registration, each named by its kind and never by its key (Q-ARCH-219790).
+	WaitedForAgentSettings        = "agent_settings"
+	WaitedForAvatar               = "avatar"
+	WaitedForCIDelegation         = "ci_delegation"
+	WaitedForCIIssuer             = "ci_issuer"
+	WaitedForCIIssuerKeys         = "ci_issuer_keys"
+	WaitedForCIMapping            = "ci_mapping"
+	WaitedForCleanupRule          = "cleanup_rule"
+	WaitedForCleanupRuns          = "cleanup_runs"
+	WaitedForClientCertificate    = "client_certificate"
+	WaitedForDeliveryRequest      = "delivery_request"
+	WaitedForDeliveryRule         = "delivery_rule"
+	WaitedForDownloadLinkSettings = "download_link_settings"
+	WaitedForDownloadSync         = "download_sync"
+	WaitedForOfflineSwitch        = "offline_switch"
+	WaitedForOutboundProxy        = "outbound_proxy"
+	WaitedForPolicy               = "policy"
+	WaitedForPropertySet          = "property_set"
+	WaitedForRegistryPresets      = "registry_presets"
+	WaitedForRepositoryKeys       = "repository_keys"
+	WaitedForSignatureSettings    = "signature_settings"
+	WaitedForSigningIdentities    = "signing_identities"
+	WaitedForStorageSettings      = "storage_settings"
+	WaitedForTrustAnchor          = "trust_anchor"
+	WaitedForVisibilityDefault    = "visibility_default"
+	WaitedForVulnFinding          = "vuln_finding"
 )
 
 // RepositoryWait is the wait for a repository's own row, or for the repository locks of what is served together with it: 503
@@ -49,6 +76,10 @@ func AccountWait() LockWait {
 	return ChangeWait(WaitedForAccount, "The account or group is being changed")
 }
 
+// PolicyWait is the wait for the rows of policies, which another change of one of them holds. It names none: a write reaches them before
+// it knows whether the caller may read them.
+func PolicyWait() LockWait { return ChangeWait(WaitedForPolicy, "A policy is being changed") }
+
 // Take runs lock, which takes the locks w names and does nothing else, and answers a wait that ran out with w's words.
 // Every other error is returned as it is. A wait is worded once: an answer of a Take inside lock is returned unchanged.
 func (w LockWait) Take(ctx context.Context, lock func() error) error {
@@ -60,8 +91,8 @@ func (w LockWait) Take(ctx context.Context, lock func() error) error {
 	return w.busy(err, time.Since(start))
 }
 
-// TakeRows is [LockWait.Take] for a statement that returns the rows it locked.
-func TakeRows[T any](ctx context.Context, w LockWait, lock func() ([]T, error)) (rows []T, err error) {
+// TakeRows is [LockWait.Take] for a statement that returns what it locked: its rows, or the one row of a table that has one.
+func TakeRows[T any](ctx context.Context, w LockWait, lock func() (T, error)) (rows T, err error) {
 	err = w.Take(ctx, func() error {
 		rows, err = lock()
 		return err

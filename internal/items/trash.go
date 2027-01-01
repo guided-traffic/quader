@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -97,7 +98,9 @@ func (s *Store) SetStorageSettings(ctx context.Context, w StorageSettingsWrite) 
 		if err != nil {
 			return err
 		}
-		row, err := qs.StorageSettingsLock(ctx)
+		row, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForStorageSettings, "The storage settings are being changed"), func() (q.StorageSettingsLockRow, error) {
+			return qs.StorageSettingsLock(ctx)
+		})
 		if err != nil {
 			return err
 		}

@@ -82,4 +82,7 @@ func TestR_ARCH_019_OnlyALockWaitThatRanOutIsBusy(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0] != 7 {
 		t.Errorf("TakeRows returned %v, %v: want the rows of the lock", rows, err)
 	}
+	if row, err := TakeRows(request, PolicyWait(), func() (string, error) { return "the one row", nil }); err != nil || row != "the one row" {
+		t.Errorf("TakeRows returned %q, %v: want the one row of the lock", row, err)
+	}
 }

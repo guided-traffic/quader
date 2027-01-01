@@ -401,10 +401,15 @@ func (s *Service) AskTx(ctx context.Context, tx meta.Tx, t Target, c Caller, sub
 	return out, nil
 }
 
+// waitRequest is the wait for the row of a request entry.
+var waitRequest = postgres.ChangeWait(postgres.WaitedForDeliveryRequest, "The request is being changed or decided")
+
 // openEntry is the subject's open entry, opened when there is none.
 func (s *Service) openEntry(ctx context.Context, qs *q.Queries, repoID int64, name, version string) (Entry, error) {
 	for range 2 {
-		e, found, err := firstEntry(qs.DeliveryRequestOpenLock(ctx, q.DeliveryRequestOpenLockParams{RepoID: repoID, Name: name, Version: version}))
+		e, found, err := firstEntry(postgres.TakeRows(ctx, waitRequest, func() ([]string, error) {
+			return qs.DeliveryRequestOpenLock(ctx, q.DeliveryRequestOpenLockParams{RepoID: repoID, Name: name, Version: version})
+		}))
 		if err != nil || found {
 			return e, err
 		}
@@ -480,7 +485,9 @@ func locked(ctx context.Context, qs *q.Queries, repoID int64, id string) (Entry,
 	if _, err := uuid.Parse(id); err != nil {
 		return Entry{}, notFound()
 	}
-	e, found, err := firstEntry(qs.DeliveryRequestLock(ctx, q.DeliveryRequestLockParams{RepoID: repoID, ID: id}))
+	e, found, err := firstEntry(postgres.TakeRows(ctx, waitRequest, func() ([]string, error) {
+		return qs.DeliveryRequestLock(ctx, q.DeliveryRequestLockParams{RepoID: repoID, ID: id})
+	}))
 	if err != nil {
 		return Entry{}, err
 	}

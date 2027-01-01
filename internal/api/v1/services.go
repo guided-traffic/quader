@@ -100,7 +100,7 @@ func readOptionalBody(w http.ResponseWriter, r *http.Request, limit int64) ([]by
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			return nil, errs.E(errs.TooLarge, errs.CodeTooLarge, "The request body is too large.")
+			return nil, errs.E(errs.TooLarge, errs.CodeTooLarge, "The request body is too large.", errs.WithCause(err))
 		}
 		return nil, errs.E(errs.Invalid, errs.CodeInvalid, "The request body could not be read.", errs.WithCause(err))
 	}

@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"maps"
 	"net/http"
 	"reflect"
@@ -76,11 +77,27 @@ type batchDeleteResult struct {
 
 // readBatch reads the body of a batch operation strictly into dst, bounded by api.max_configuration_body_bytes as a whole.
 func (s *Server) readBatch(w http.ResponseWriter, r *http.Request, dst any) ([]byte, error) {
-	raw, err := ReadBody(w, r, MediaJSON, int64(s.o.API.Config.MaxConfigurationBodyBytes))
+	raw, err := readBatchBody(w, r, int64(s.o.API.Config.MaxConfigurationBodyBytes))
 	if err != nil {
 		return nil, err
 	}
 	return raw, StrictUnmarshal(raw, dst)
+}
+
+// readBatchBody is [ReadBody] for a batch. Neither bound of the body, its bytes or its values, follows repositories.batch_limit, so the 413
+// of either names the bound and says that fewer entries help.
+func readBatchBody(w http.ResponseWriter, r *http.Request, limit int64) ([]byte, error) {
+	raw, err := ReadBody(w, r, MediaJSON, limit)
+	e, ok := errs.As(err)
+	if !ok || e.Code != errs.CodeTooLarge {
+		return raw, err
+	}
+	bound := strings.TrimSuffix(e.Detail, ".")
+	if errors.As(err, new(*http.MaxBytesError)) {
+		bound = "The request body is larger than " + errs.SizeText(limit) + " (api.max_configuration_body_bytes)"
+	}
+	return nil, errs.E(errs.TooLarge, errs.CodeTooLarge, bound+", the most of one batch, whatever number of entries repositories.batch_limit allows. "+
+		"Nothing was done; send fewer entries in one request.")
 }
 
 // BatchCreateRepositories implements POST /api/v1/projects/{projectKey}/repositories/batch-create (R-REPO-014).

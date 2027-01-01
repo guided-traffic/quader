@@ -14755,3 +14755,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Web unit | one assertion of a case of `download-words.spec.ts` | under 1 ms | none | none measurable |
 
 With 25 formats the same: the sentence is one format's.
+
+## 975. What the words of a setting's wait add (SRF-SETTINGSWAITS-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/archtest`, `internal/meta/postgres` | a statement more in the fixture of the lock check, one assertion | none measurable | none | none measurable |
+| Unit, `internal/api/v1` | the `413` of a batch, two cases | 0.1 s | 2 KiB; 3.2 MB in memory for the bound of the values | 0.1 s |
+| Integration, `repository` | one case of `TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor`, of the 500 ms its statement may wait | 0.6 s | none | its own area, 0.6 s |
+
+With 25 formats the same: one case stands for every kind of thing, and the check of the tree holds the others.

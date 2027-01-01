@@ -975,7 +975,9 @@ func (a *API) Lock(ctx context.Context, tx meta.Tx, sc Scope, ids []string) ([]L
 	if err != nil {
 		return nil, err
 	}
-	rows, err := qs.VulnFindingsLock(ctx, q.VulnFindingsLockParams{Ids: uuidTexts(ids), Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages), WithheldRows: nn(sc.WithheldRows), WithheldPackages: nn(sc.WithheldPackages)})
+	rows, err := postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForVulnFinding, "One of the findings is being changed"), func() ([]q.VulnFindingsLockRow, error) {
+		return qs.VulnFindingsLock(ctx, q.VulnFindingsLockParams{Ids: uuidTexts(ids), Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages), WithheldRows: nn(sc.WithheldRows), WithheldPackages: nn(sc.WithheldPackages)})
+	})
 	if err != nil {
 		return nil, err
 	}

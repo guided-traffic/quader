@@ -7,3 +7,4 @@ func (*Queries) ShareRow() ([]int64, error)        { return nil, nil }
 func (*Queries) NextRow() ([]int64, error)         { return nil, nil }
 func (*Queries) RemoveRow() ([]int64, error)       { return nil, nil }
 func (*Queries) ReadRow() ([]int64, error)         { return nil, nil }
+func (*Queries) LockWriters() error                { return nil }

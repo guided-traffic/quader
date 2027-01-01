@@ -208,10 +208,15 @@ func (l locked) inState(state string) (signing.Identity, bool) {
 }
 
 func lockAll(ctx context.Context, qs *q.Queries) (locked, error) {
-	if err := qs.SigningLockSettings(ctx); err != nil {
-		return locked{}, err
-	}
-	if _, err := qs.SigningLockIdentities(ctx); err != nil {
+	wait := postgres.ChangeWait(postgres.WaitedForSigningIdentities, "The signing identities are being changed")
+	err := wait.Take(ctx, func() error {
+		if err := qs.SigningLockSettings(ctx); err != nil {
+			return err
+		}
+		_, err := qs.SigningLockIdentities(ctx)
+		return err
+	})
+	if err != nil {
 		return locked{}, err
 	}
 	nowText, err := qs.SigningNow(ctx)

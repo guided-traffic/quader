@@ -6,6 +6,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
@@ -62,12 +63,18 @@ func settingsOf(r q.SignatureSettingsRow, storedInUse bool) signatures.Settings 
 	return out
 }
 
+// lockSettings locks the row of the switch, which a write of the switch and every write of a project's anchor hold.
+func lockSettings(ctx context.Context, qs *q.Queries) (q.SignatureLockSettingsRow, error) {
+	return postgres.TakeRows(ctx, postgres.ChangeWait(postgres.WaitedForSignatureSettings, "The signature settings or trust anchors are being changed"),
+		func() (q.SignatureLockSettingsRow, error) { return qs.SignatureLockSettings(ctx) })
+}
+
 // UpdateSettings changes the switch under the row's version (R-SIG-019): a version that is not the row's any more is errs.Stale. A
 // change of the value records signature.settings.changed (journaled when it was switched off, Q-SIG-42), raises the anchor epoch,
 // announces the change area and wakes the trust job, which drops or computes the project rows (R-SIG-012).
 func (s *Store) UpdateSettings(ctx context.Context, actor audit.Actor, projectAnchors bool, version int64) (signatures.Settings, error) {
 	err := s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
-		cur, err := qs.SignatureLockSettings(ctx)
+		cur, err := lockSettings(ctx, qs)
 		if err != nil {
 			return err
 		}

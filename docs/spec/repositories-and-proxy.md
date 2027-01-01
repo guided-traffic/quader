@@ -1157,7 +1157,9 @@ flowchart LR
   overwrite whatever is stored, so a blind write is an explicit choice. An entry without it fails the batch with 428
   `precondition_required` naming its index; a stale value fails it with 412.
 - The batch size is limited by `repositories.batch_limit`; larger batches answer 400
-  `batch_too_large`. The whole body is bounded by `api.max_configuration_body_bytes`. A refused create or update entry fails the
+  `batch_too_large`. The whole body is bounded by `api.max_configuration_body_bytes` and by its number of values
+  ([api-and-ui.md](api-and-ui.md) R-API-017); neither follows `repositories.batch_limit`, so the `413` of a larger one names the bound and says
+  that fewer entries help. A refused create or update entry fails the
   batch with the status and code of the first refused entry, `errors` pointing into every refused entry
   ([api-and-ui.md](api-and-ui.md) Q-API-542). A batch with a refused entry asks no remote member and answers no
   `shadowing_unconfirmed` (R-REPO-048,

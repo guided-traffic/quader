@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -209,10 +210,14 @@ func (s *Service) createConflict(ctx context.Context, qs *q.Queries, is Issuer) 
 	return errs.E(errs.Conflict, errs.CodeAlreadyExists, "A CI issuer with this name or issuer URL exists.")
 }
 
+// waitIssuer is the wait for an issuer's row. A change of the issuer or of one of its mappings holds it, and every token exchange shares it;
+// the clause says neither, since a project's Owner may wait for an issuer whose use is not theirs to know.
+var waitIssuer = postgres.ChangeWait(postgres.WaitedForCIIssuer, "The CI issuer or one of its mappings is held by another request")
+
 // lockIssuer takes the issuer row FOR UPDATE by name and checks the caller's version; it returns the
 // locked row.
 func lockIssuer(ctx context.Context, qs *q.Queries, name string, expected int64) (q.CiIssuerLockRow, error) {
-	rows, err := qs.CiIssuerLock(ctx, name)
+	rows, err := postgres.TakeRows(ctx, waitIssuer, func() ([]q.CiIssuerLockRow, error) { return qs.CiIssuerLock(ctx, name) })
 	if err != nil {
 		return q.CiIssuerLockRow{}, err
 	}

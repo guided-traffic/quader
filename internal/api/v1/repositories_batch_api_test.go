@@ -1,6 +1,9 @@
 package v1
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -70,4 +73,36 @@ func TestR_REPO_014_BatchBodies(t *testing.T) {
 			t.Fatalf("refused %+v", refused)
 		}
 	})
+}
+
+// TestR_REPO_014_ABatchPastItsBodysBoundSaysWhatHelps: the 413 of a batch names the bound of the body, by its bytes or by its values, and
+// says that fewer entries help, because repositories.batch_limit may allow more entries than the body holds. Unit, milliseconds; the
+// largest body is the 1.6 million zeros of the values' bound.
+func TestR_REPO_014_ABatchPastItsBodysBoundSaysWhatHelps(t *testing.T) {
+	const pattern = "POST /api/v1/projects/{projectKey}/repositories/batch-create"
+	for _, c := range []struct {
+		name, body string
+		limit      int64
+		says       string
+	}{
+		{
+			"its bytes", `{"repositories":["` + strings.Repeat("a", 2<<10) + `"]}`, 2 << 10,
+			"The request body is larger than 2 KiB (api.max_configuration_body_bytes), the most of one batch, whatever number of entries " +
+				"repositories.batch_limit allows. Nothing was done; send fewer entries in one request.",
+		},
+		{
+			"its values", `{"repositories":` + zeros(repositoryBatchValues) + `}`, 8 << 20,
+			"The request body holds more than 1,600,000 values, the most of one batch, whatever number of entries repositories.batch_limit allows. " +
+				"Nothing was done; send fewer entries in one request.",
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(c.body))
+			r.Header.Set("Content-Type", MediaJSON)
+			_, err := readBatchBody(httptest.NewRecorder(), withBodyBounds(r, testDocument(t).ops[pattern]), c.limit)
+			if e := asProblem(t, err); e.Status() != http.StatusRequestEntityTooLarge || e.Code != errs.CodeTooLarge || e.Detail != c.says {
+				t.Fatalf("%d %s %q", e.Status(), e.Code, e.Detail)
+			}
+		})
+	}
 }

@@ -28,6 +28,9 @@ func (s *Store) Free() {
 // Bare takes a lock without words.
 func (s *Store) Bare() ([]int64, error) { return s.qs.LockRow(1) }
 
+// Table locks a table without words.
+func (s *Store) Table() error { return s.qs.LockWriters() }
+
 // value hands the statement on.
 func value(qs *q.Queries) func() ([]int64, error) { return qs.ShareRow }
 
