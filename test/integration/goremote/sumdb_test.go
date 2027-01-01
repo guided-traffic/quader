@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/gostub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/stubkit"
@@ -129,6 +130,12 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 		}
 		if n := e.lookups(gostub.Summed, "v1.0.0"); n != 1 {
 			t.Errorf("the version was looked up %d times, want once for its zip and its .mod", n)
+		}
+		// The version's page names the database, not the key the remote names it by (R-GO-019).
+		a := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+view.ID("go", gostub.Summed)+"/versions/v1.0.0", e.admin, nil)
+		md, _ := a.JSON(t)["metadata"].(map[string]any)
+		if got, _ := md["checksumDatabase"].(map[string]any); a.Status != http.StatusOK || len(got) != 2 || got["state"] != "verified" || got["name"] != gostub.SumHost {
+			t.Errorf("the version's details: %d, the checksum database %v, want it verified by %s", a.Status, md["checksumDatabase"], gostub.SumHost)
 		}
 	})
 

@@ -648,7 +648,9 @@ flowchart LR
   `proxy.integrity_mismatch`. The zip streams to the client that leads the fetch and is checked before its last 64 KiB go out (Q-GO-46).
 - **The state** of every stored version (`Verified`, `Not in the checksum database`, `Not checked`) is a row of `gomod_sumdb_records`:
   `verified` with the two lines or `notInDatabase`, written by a lookup and replaced by the next, or `notChecked`, written in the fill's
-  transaction where the version has no record. The version's details carry it as `checksumDatabase` (R-GO-019), a local version none.
+  transaction where the version has no record. The version's details carry it as `checksumDatabase`, with the state and the
+  database's name ([Q-GO-36620](#q-go-36620--a-versions-details-name-the-checksum-database-and-never-its-key)); a local version has it when a
+  copy brought the record.
 
 Acceptance criteria:
 
@@ -922,7 +924,7 @@ the class virtual ([repository-create.ts](../../../web/src/app/features/reposito
 `withPresetDefaults`, web unit `repository-create.spec.ts`); the version page's block **Module**, the requirements and the retraction's
 link ([go-facts.ts](../../../web/src/app/views/packages/go-facts.ts), web unit `go-facts.spec.ts`); a module's other major versions
 ([package-detail-view.ts](../../../web/src/app/views/packages/package-detail-view.ts), web unit `package-detail.spec.ts`); renders `go-*`,
-`new-go-*` and `setup-go-*`. The version's **Download** is the platform's **Files** tab.
+`new-go-*` and `setup-go-*`; the checksum database's name, unit `TestR_GO_019_TheDetailsNameTheDatabaseOfTheState`. The version's **Download** is the platform's **Files** tab.
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -932,7 +934,7 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   (the preset's value in the field), **Private module paths**, periods, mirror, delivery and notes stay in the details.
 - **A version's page** shows **Module** (path, version, published, Go version of the `go` line, toolchain), **Requires** (each required
   module and version, indirect ones marked, linked to its page where the repository holds it), the README first where there is one,
-  **Checksum database** (the state of R-GO-012), **Download** of the zip; a retracted version carries the mark and its rationale, a
+  **Checksum database** (the state of R-GO-012, which names the database: `Verified by sum.golang.org`), **Download** of the zip; a retracted version carries the mark and its rationale, a
   deprecated module the banner (R-GO-009). The `h1:` lines stand in the version's details with a copy action, never as a column or a
   title (R-UI-283). A module's page names the module's other major versions the repository holds (`…/v2`, `…/v3`).
 - Package lists, the search and the suggestions find modules by path and by the README's title (R-API-062).
@@ -940,7 +942,7 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 
 Acceptance criteria:
 
-- Renders `go-*` (both schemes, 390, 1,024 and 1,440 px): a version with README, twelve requirements and the state `Verified`; a retracted
+- Renders `go-*` (both schemes, 390, 1,024 and 1,440 px): a version with README, twelve requirements and the state `Verified by sum.golang.org`; a retracted
   version; a deprecated module; the three creation flows; the connection test's hint.
 
 ## Scanning, exposure, signatures and the Bastion
@@ -2291,6 +2293,23 @@ Ed25519 and ML-DSA-44 keys: the first takes 44 characters in base64, the second 
 **Applied in the spec:** R-GO-012. Code: [settings.schema.json](../../../internal/formats/go/settings.schema.json), `databaseOf` of
 [settings.go](../../../internal/formats/go/settings.go), migration
 [00424](../../../internal/meta/postgres/migrations/00424_sumdb_key_bound.sql).
+
+### Q-GO-36620 · A version's details name the checksum database, and never its key
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-GOSUMPAGE-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a remote's managers choose the checksum database, and a copy carries its record into a local repository. What **Verified** is
+worth is the database's word, so the reader of the page needs to know whose it is.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The member `checksumDatabase` is an object of the state and the database's name (chosen)** | One member, one sentence on the page: `Verified by sum.golang.org` | Two databases of one name read the same |
+| (b) The identity of the record, a key where the database is named by one | Tells two keys of one name apart | A key names nothing to a reader (R-UI-283) |
+| (c) A second member beside the state | The state stays a text | Two members that say one thing together |
+
+**Choice:** (a). A version that is not checked names no database. **Applied in the spec:** R-GO-012, R-GO-019. Code: `sumView` of
+[view.go](../../../internal/formats/go/view.go), `checksumRecord` of [go-facts.ts](../../../web/src/app/views/packages/go-facts.ts).
 
 ## What this does not cover
 

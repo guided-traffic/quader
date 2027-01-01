@@ -58,7 +58,7 @@ database, whatever `GOSUMDB` and `GONOSUMDB` say. A local repository passes no d
 | Tab | What it shows |
 |---|---|
 | **README** | the module's README, read from its zip |
-| **Details** | the module path, the go and toolchain lines of its `go.mod`, the state against the checksum database (a remote's version, and a copy of a **Verified** one), the two `go.sum` lines with a copy button, and its requirements, the indirect ones marked |
+| **Details** | the module path, the go and toolchain lines of its `go.mod`, which checksum database has verified the files (a remote's version, and a copy of a **Verified** one), the two `go.sum` lines with a copy button, and its requirements, the indirect ones marked |
 | **Files** | the zip and its `go.mod` |
 
 A module's page names its other major versions the project holds (`…/v2`, `…/v3`). A version a later `go.mod` retracts carries
@@ -67,8 +67,8 @@ A module's page names its other major versions the project holds (`…/v2`, `…
 
 | Checksum database | Means |
 |---|---|
-| **Verified** | the zip's and the `go.mod`'s hashes are those the signed log of the remote's **Checksum database** records; in a local repository, that of the remote the version was copied from. A database named by its key is one the remote's managers chose |
-| **Not in the checksum database** | the database does not know the version; the remote stored it as the upstream sent it |
+| **Verified by** a database, such as sum.golang.org | the zip's and the `go.mod`'s hashes are those the signed log of this database records: the remote's **Checksum database**, in a local repository that of the remote the version was copied from. Any other database than sum.golang.org is one the remote's managers chose |
+| **Not in** a database | the database does not know the version; the remote stored it as the upstream sent it |
 | **Not checked** | the remote checks no database for this module (**Private module paths**, or no database set) |
 
 **Copy to…** also takes a version that is not **Verified**, and says so under the version in the dry run and after the copy. Virtual
@@ -84,7 +84,7 @@ A virtual repository sends a module's checks to the database its remote names. A
 another database) stays private there; copy the version again out of a remote that names the same one.
 
 When the **Checksum database** or the remote's checksum policy changes, the remote looks each stored version up again the next time it
-is fetched; a version the database contradicts is then refused. A version **Not in the checksum database** is asked again once the
+is fetched; a version the database contradicts is then refused. A version **Not in** the database is asked again once the
 remote's **Negative cache period** (600 seconds) has passed.
 
 With the checksum policy `require`, a stored version is handed out only once it is **Verified**. That holds for the go command, for a

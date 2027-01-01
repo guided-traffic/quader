@@ -21614,10 +21614,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-62 questions on [spec/formats/go.md](spec/formats/go.md).
+63 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 62 questions</summary>
+<summary>Q-GO: 63 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21683,6 +21683,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-23373](spec/formats/go.md#q-go-23373--the-note-asks-for-any-databases-record-the-relay-for-its-own) | The note asks for any database's record, the relay for its own | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-GO-34070](spec/formats/go.md#q-go-34070--the-answer-of-a-publish-names-three-of-the-folders-it-left-out) | The answer of a publish names three of the folders it left out | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-GO-36600](spec/formats/go.md#q-go-36600--the-setting-of-a-checksum-database-holds-2600-characters) | The setting of a checksum database holds 2,600 characters | Decided by the development agent on 2027-01-01 | (a). | — |
+| [Q-GO-36620](spec/formats/go.md#q-go-36620--a-versions-details-name-the-checksum-database-and-never-its-key) | A version's details name the checksum database, and never its key | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
 

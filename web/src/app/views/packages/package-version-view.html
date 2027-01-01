@@ -1483,7 +1483,7 @@
                     }
                     @if (g.checksumDatabase; as st) {
                       <dt i18n="@@pkg.go.sumdb">Checksum database</dt>
-                      <dd data-testid="go-sumdb">{{ goStateText(st) }}<span class="muted">&ngsp;· {{ goStateHint(st) }}</span></dd>
+                      <dd data-testid="go-sumdb">{{ goStateText(st) }}<span class="muted">&ngsp;· {{ goStateHint(st.state) }}</span></dd>
                     }
                     @if (g.sumLines !== '') {
                       <dt translate="no">go.sum</dt>

@@ -11,13 +11,15 @@ SELECT pv.id, COALESCE(pv.attributes, '{}'::jsonb)::text AS attributes
 
 -- name: GomodViewVersions :many
 -- What the screens show of the given versions: the facts of the go.mod, of the module's README its file's name, whether it was cut
--- and, when asked, its text, and a remote's record of the version in its checksum database (R-GO-012), '' while there is none.
+-- and, when asked, its text, and the version's record of a checksum database (R-GO-012): its state and the database's identity, '' while
+-- there is none.
 SELECT pv.id,
        COALESCE(pv.attributes, '{}'::jsonb)::text AS facts,
        COALESCE(g.readme_name, '')::text AS readme_name,
        COALESCE(g.readme_cut, false)::boolean AS readme_cut,
        (CASE WHEN sqlc.arg(with_readme)::boolean THEN COALESCE(g.readme, ''::bytea) ELSE ''::bytea END)::bytea AS readme,
-       COALESCE(s.state, '')::text AS sumdb_state
+       COALESCE(s.state, '')::text AS sumdb_state,
+       COALESCE(s.database, '')::text AS sumdb_database
   FROM package_versions pv
   JOIN packages p ON p.id = pv.package_id
   LEFT JOIN gomod_versions g ON g.repo_id = p.repo_id AND g.module = p.name COLLATE "C" AND g.version = pv.version COLLATE "C"

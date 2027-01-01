@@ -198,11 +198,13 @@ func (e *goEnv) hashesOf(t testing.TB, module, v string) goHashes {
 					Zip string `json:"zip"`
 					Mod string `json:"mod"`
 				} `json:"hashes"`
-				SumDB string `json:"checksumDatabase"`
+				SumDB struct {
+					State string `json:"state"`
+				} `json:"checksumDatabase"`
 			} `json:"metadata"`
 		}
 		r.JSON(t, &pv)
-		h = goHashes{Zip: pv.Metadata.Hashes.Zip, Mod: pv.Metadata.Hashes.Mod, SumDB: pv.Metadata.SumDB}
+		h = goHashes{Zip: pv.Metadata.Hashes.Zip, Mod: pv.Metadata.Hashes.Mod, SumDB: pv.Metadata.SumDB.State}
 		return h.Zip != ""
 	})
 	return h

@@ -6,8 +6,11 @@ import { DependencyEntry, DependencyGroup } from './version-metadata';
  * and the two `go.sum` lines, which are details (R-UI-283): they stand in the details with a copy action, never as a title or a column.
  */
 
-/** The state of a remote's version against the checksum database (R-GO-012); a local version has none. */
+/** The state of a version against the checksum database (R-GO-012); a local version has one only where a copy brought it. */
 export type ChecksumState = 'verified' | 'notInDatabase' | 'notChecked';
+
+/** The state with the name of the database that gave it; a version that is not checked names none. */
+export type ChecksumRecord = { readonly state: 'verified' | 'notInDatabase'; readonly name: string } | { readonly state: 'notChecked' };
 
 /** The block **Module** of a version. */
 export interface GoModule {
@@ -19,13 +22,21 @@ export interface GoModule {
   readonly toolchain: string;
   /** The version whose go.mod retracts this one (R-GO-009), "" for none. */
   readonly retractedBy: string;
-  readonly checksumDatabase: ChecksumState | null;
+  readonly checksumDatabase: ChecksumRecord | null;
   /** The two lines `go.sum` records of the version, "" when the server sent no hashes. */
   readonly sumLines: string;
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const rec = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+
+/** The member `checksumDatabase` of a version's metadata; null for a version without one, and for one of another form. */
+function checksumRecord(v: unknown): ChecksumRecord | null {
+  const state = str(rec(v)['state']);
+  const name = str(rec(v)['name']);
+  if (state === 'notChecked') return { state };
+  return (state === 'verified' || state === 'notInDatabase') && name !== '' ? { state, name } : null;
+}
 
 /** The module of a version's metadata; null for metadata that is no Go module's. */
 export function goModule(m: Record<string, unknown>): GoModule | null {
@@ -37,14 +48,13 @@ export function goModule(m: Record<string, unknown>): GoModule | null {
   const hashes = rec(m['hashes']);
   const zip = str(hashes['zip']);
   const gomod = str(hashes['mod']);
-  const state = str(m['checksumDatabase']);
   return {
     path,
     version,
     go: str(mod['go']),
     toolchain: str(mod['toolchain']),
     retractedBy: str(m['retractedBy']),
-    checksumDatabase: state === 'verified' || state === 'notInDatabase' || state === 'notChecked' ? state : null,
+    checksumDatabase: checksumRecord(m['checksumDatabase']),
     sumLines: zip !== '' && gomod !== '' ? `${path} ${version} ${zip}\n${path} ${version}/go.mod ${gomod}` : '',
   };
 }
@@ -65,13 +75,13 @@ export function goRequires(m: Record<string, unknown>): DependencyGroup[] {
   return entries.length > 0 ? [{ label: 'require', entries, text: null }] : [];
 }
 
-/** The words of a state against the checksum database (R-GO-012). */
-export function checksumStateText(state: ChecksumState): string {
-  switch (state) {
+/** The words of a state against the checksum database, which name the database (R-GO-012). */
+export function checksumStateText(r: ChecksumRecord): string {
+  switch (r.state) {
     case 'verified':
-      return $localize`:@@pkg.go.sumdb.verified:Verified`;
+      return $localize`:@@pkg.go.sumdb.verified:Verified by ${r.name}:name:`;
     case 'notInDatabase':
-      return $localize`:@@pkg.go.sumdb.absent:Not in the checksum database`;
+      return $localize`:@@pkg.go.sumdb.absent:Not in ${r.name}:name:`;
     case 'notChecked':
       return $localize`:@@pkg.go.sumdb.unchecked:Not checked`;
   }
@@ -81,9 +91,9 @@ export function checksumStateText(state: ChecksumState): string {
 export function checksumStateHint(state: ChecksumState): string {
   switch (state) {
     case 'verified':
-      return $localize`:@@pkg.go.sumdb.verified-hint:The files' hashes are the ones the checksum database's signed log records for this version.`;
+      return $localize`:@@pkg.go.sumdb.verified-hint:The files' hashes are the ones this database's signed log records for the version.`;
     case 'notInDatabase':
-      return $localize`:@@pkg.go.sumdb.absent-hint:The checksum database does not know this version; it was stored as the upstream sent it.`;
+      return $localize`:@@pkg.go.sumdb.absent-hint:This database does not know the version; it was stored as the upstream sent it.`;
     case 'notChecked':
       return $localize`:@@pkg.go.sumdb.unchecked-hint:The remote checks no checksum database for this module, so the version was stored as the upstream sent it.`;
   }

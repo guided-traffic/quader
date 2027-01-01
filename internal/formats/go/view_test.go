@@ -41,6 +41,28 @@ func describe(t *testing.T, h *formattest.Host, module string, want formats.View
 	return out
 }
 
+// TestR_GO_019_TheDetailsNameTheDatabaseOfTheState: the state against the checksum database carries the database's name, also where the
+// record names the database by its key, which the details do not show; a version looked up nowhere has the state alone, and one without a
+// record no member. Microseconds, strings.
+func TestR_GO_019_TheDetailsNameTheDatabaseOfTheState(t *testing.T) {
+	for _, c := range []struct {
+		state, database string
+		want            any
+	}{
+		{rows.SumVerified, "sum.golang.org", sumView{State: "verified", Name: "sum.golang.org"}},
+		{rows.SumVerified, sumKey(t, "sum.example.com"), sumView{State: "verified", Name: "sum.example.com"}},
+		{rows.SumAbsent, sumKey(t, "sum.example.com"), sumView{State: "notInDatabase", Name: "sum.example.com"}},
+		{rows.SumUnchecked, "", sumView{State: "notChecked"}},
+		{"", "", nil},
+	} {
+		var d formats.ViewData
+		describeVersion(&d, rows.ViewVersion{Facts: []byte(`{"module":"m","version":"v1.0.0"}`), SumDB: c.state, SumDatabase: c.database}, mark{}, formats.ViewDetails)
+		if got := d.Metadata[memberSumDB]; got != c.want {
+			t.Errorf("%q by %q: %+v, want %+v", c.state, c.database, got, c.want)
+		}
+	}
+}
+
 // TestR_GO_009_TheNewestVersionMarksRetractedVersionsAndTheDeprecatedModule: the go.mod of a module's newest version decides (Q-GO-21,
 // Q-GO-29): a version it retracts carries the mark with the rationale and the version that retracts it, every version the deprecation of
 // the module with its text; a newest version the caller may not read decides nothing, and the newest one it may read decides instead; a

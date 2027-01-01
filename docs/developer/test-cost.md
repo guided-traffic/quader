@@ -13572,3 +13572,15 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `goremote` | a step of `TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt`, whose database now has an ML-DSA-44 key | the step 0.04 s | one record and one tree head of 2.6 KB | below 0.1 s in the area's leg |
 
 With 25 formats the same: only Go has a checksum database.
+
+## 867. What the checksum database's name on a Go version's page adds (SRF-GOSUMPAGE-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/go` | `TestR_GO_019_TheDetailsNameTheDatabaseOfTheState` | under 0.01 s | strings | none measurable |
+| Unit of the web, `go-facts.spec.ts` | one case more | milliseconds | strings | none measurable |
+| Integration, `goremote` | one read of a version's details in a step that stored it | within the step's 0.46 s | none | none measurable |
+
+With 25 formats the same: only Go has a checksum database.

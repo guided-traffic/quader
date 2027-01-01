@@ -1471,11 +1471,11 @@ async function* mavenUpload(page: Page): AsyncGenerator<string> {
 /**
  * A Go module version the remote checked against the checksum database (formats/go.md R-GO-012, R-GO-019): the seed's remote keeps the
  * team's modules from the public database, so its version is `Not checked`; the version's read is answered in the browser with the state
- * `Verified`, as a module of a public path stands.
+ * `Verified by sum.golang.org`, as a module of a public path stands.
  */
 async function* goVerified(page: Page): AsyncGenerator<string> {
   const details = `**/api/v1/packages/*/versions/${goModule.version}`;
-  await page.route(details, (route) => amend<'PackageVersion'>(route, (body) => ({ ...body, metadata: { ...body.metadata, checksumDatabase: 'verified' } })));
+  await page.route(details, (route) => amend<'PackageVersion'>(route, (body) => ({ ...body, metadata: { ...body.metadata, checksumDatabase: { state: 'verified', name: 'sum.golang.org' } } })));
   await page.reload();
   await expect(page.locator('main [data-testid="go-sumdb"]')).toBeVisible();
   yield '';

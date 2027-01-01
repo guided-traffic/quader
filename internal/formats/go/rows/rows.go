@@ -107,8 +107,9 @@ type ViewVersion struct {
 	Facts []byte
 	// Readme is the module's README: Text only when the caller asked for it, Name and Cut always; zero for a version without a row.
 	Readme Readme
-	// SumDB is the version's state against the checksum database (R-GO-012) as the store keeps it, "" while it keeps none.
-	SumDB string
+	// SumDB is the version's state against the checksum database (R-GO-012) as the store keeps it, "" while it keeps none; SumDatabase
+	// is the identity of that database (SumRecord.Database), "" for none.
+	SumDB, SumDatabase string
 }
 
 // Mark is what decides the marks of a module's versions on the screens (R-GO-009, Q-GO-21): a stored version with the retractions and

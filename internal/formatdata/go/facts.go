@@ -75,7 +75,7 @@ func (s *Store) ViewVersions(ctx context.Context, versionIDs []int64, readme boo
 		for _, r := range rs {
 			out[r.ID] = rows.ViewVersion{
 				VersionID: r.ID, Facts: []byte(r.Facts), Readme: rows.Readme{Name: r.ReadmeName, Text: r.Readme, Cut: r.ReadmeCut},
-				SumDB: r.SumdbState,
+				SumDB: r.SumdbState, SumDatabase: r.SumdbDatabase,
 			}
 		}
 		return err

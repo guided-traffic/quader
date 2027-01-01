@@ -103822,7 +103822,7 @@
     </unit>
     <unit id="pkg.go.indirect">
       <notes>
-        <note category="location">src/app/views/packages/go-facts.ts:58</note>
+        <note category="location">src/app/views/packages/go-facts.ts:68</note>
       </notes>
       <segment>
         <source>indirect</source>
@@ -103830,23 +103830,23 @@
     </unit>
     <unit id="pkg.go.sumdb.verified">
       <notes>
-        <note category="location">src/app/views/packages/go-facts.ts:72</note>
+        <note category="location">src/app/views/packages/go-facts.ts:82</note>
       </notes>
       <segment>
-        <source>Verified</source>
+        <source>Verified by <ph id="0" equiv="name" disp="r.name"/></source>
       </segment>
     </unit>
     <unit id="pkg.go.sumdb.absent">
       <notes>
-        <note category="location">src/app/views/packages/go-facts.ts:74</note>
+        <note category="location">src/app/views/packages/go-facts.ts:84</note>
       </notes>
       <segment>
-        <source>Not in the checksum database</source>
+        <source>Not in <ph id="0" equiv="name" disp="r.name"/></source>
       </segment>
     </unit>
     <unit id="pkg.go.sumdb.unchecked">
       <notes>
-        <note category="location">src/app/views/packages/go-facts.ts:76</note>
+        <note category="location">src/app/views/packages/go-facts.ts:86</note>
       </notes>
       <segment>
         <source>Not checked</source>
@@ -103854,23 +103854,23 @@
     </unit>
     <unit id="pkg.go.sumdb.verified-hint">
       <notes>
-        <note category="location">src/app/views/packages/go-facts.ts:84</note>
+        <note category="location">src/app/views/packages/go-facts.ts:94</note>
       </notes>
       <segment>
-        <source>The files&apos; hashes are the ones the checksum database&apos;s signed log records for this version.</source>
+        <source>The files&apos; hashes are the ones this database&apos;s signed log records for the version.</source>
       </segment>
     </unit>
     <unit id="pkg.go.sumdb.absent-hint">
       <notes>
-        <note category="location">src/app/views/packages/go-facts.ts:86</note>
+        <note category="location">src/app/views/packages/go-facts.ts:96</note>
       </notes>
       <segment>
-        <source>The checksum database does not know this version; it was stored as the upstream sent it.</source>
+        <source>This database does not know the version; it was stored as the upstream sent it.</source>
       </segment>
     </unit>
     <unit id="pkg.go.sumdb.unchecked-hint">
       <notes>
-        <note category="location">src/app/views/packages/go-facts.ts:88</note>
+        <note category="location">src/app/views/packages/go-facts.ts:98</note>
       </notes>
       <segment>
         <source>The remote checks no checksum database for this module, so the version was stored as the upstream sent it.</source>

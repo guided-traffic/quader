@@ -1,4 +1,4 @@
-import { checksumStateText, goModule, goRequires, majorRoot, otherMajors } from './go-facts';
+import { checksumStateHint, checksumStateText, goModule, goRequires, majorRoot, otherMajors } from './go-facts';
 import { dependencyNames } from './version-metadata';
 
 /** A remote's version as the format's view sends it (formats/go.md R-GO-019, internal/formats/go/view.go). */
@@ -10,7 +10,7 @@ const metadata = {
     { path: 'github.com/google/uuid', version: 'v1.6.0', indirect: true },
   ],
   hashes: { zip: 'h1:zipZIPzip=', mod: 'h1:modMODmod=' },
-  checksumDatabase: 'verified',
+  checksumDatabase: { state: 'verified', name: 'sum.golang.org' },
   retractedBy: 'v1.5.0',
 };
 
@@ -22,10 +22,19 @@ describe('A Go module version shows its module, its requirements and the checksu
       go: '1.22',
       toolchain: 'go1.23.4',
       retractedBy: 'v1.5.0',
-      checksumDatabase: 'verified',
+      checksumDatabase: { state: 'verified', name: 'sum.golang.org' },
       sumLines: 'git.example.com/acme/lib v1.4.0 h1:zipZIPzip=\ngit.example.com/acme/lib v1.4.0/go.mod h1:modMODmod=',
     });
-    expect(checksumStateText('notInDatabase')).toBe('Not in the checksum database');
+  });
+
+  it('R-GO-019 names the database that verified a version or lacks it, and none for a version that was not checked', () => {
+    expect(checksumStateText({ state: 'verified', name: 'sum.golang.org' })).toBe('Verified by sum.golang.org');
+    expect(checksumStateText({ state: 'notInDatabase', name: 'sum.example.com' })).toBe('Not in sum.example.com');
+    expect(checksumStateText({ state: 'notChecked' })).toBe('Not checked');
+    expect(checksumStateHint('notInDatabase')).toBe('This database does not know the version; it was stored as the upstream sent it.');
+    const read = (checksumDatabase: unknown) => goModule({ ...metadata, checksumDatabase })?.checksumDatabase;
+    expect(read({ state: 'notChecked' })).toEqual({ state: 'notChecked' });
+    for (const other of ['verified', { state: 'bogus', name: 'x' }, { state: 'verified' }, null]) expect(read(other)).toBeNull();
   });
 
   it('R-GO-019 shows no block for another kind, and no state or hashes where the server sends none', () => {
@@ -33,7 +42,6 @@ describe('A Go module version shows its module, its requirements and the checksu
     const local = goModule({ kind: 'go-module', module: { path: 'git.example.com/acme/lib', version: 'v1.0.0' }, requires: [] });
     expect(local?.checksumDatabase).toBeNull();
     expect(local?.sumLines).toBe('');
-    expect(goModule({ kind: 'go-module', module: { path: 'x', version: 'v1.0.0' }, checksumDatabase: 'bogus' })?.checksumDatabase).toBeNull();
   });
 
   it('R-GO-019 lists the require lines as the one block of dependencies, an indirect one marked, every path a name to link', () => {

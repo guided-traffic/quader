@@ -101,8 +101,9 @@ flowchart LR
 | [exposure.go](../../internal/formats/go/exposure.go) | `Exposure()`: module paths, versions and a range of `>`, `>=`, `<`, `<=`, `=` joined by single spaces, at most 256 bytes (R-GO-021); `RepositoryPaths` is relay.go's `ofRepository`, so an endpoint's rules and the grants decide `supported`, `latest` and the tiles on the repository (Q-EP-118, Q-AUTHZ-460) |
 | [formatdata/go/facts.go](../../internal/formatdata/go/facts.go), [queries/gomod_view.sql](../../internal/meta/postgres/queries/gomod_view.sql) | The port's reads and writes of the above: the dependency rows (`// indirect` is the kind `indirect`), the view's statements, the deprecated versions, `DependencySource` for the task describe |
 
-The state against the checksum database (`checksumDatabase` of a version's details) is the remote's record of the version
-(`GomodViewVersions` joins `gomod_sumdb_records`); a local version has one only where a copy brought it.
+The state against the checksum database (`checksumDatabase` of a version's details: `state`, and the database's `name` where one was
+asked) is the remote's record of the version (`GomodViewVersions` joins `gomod_sumdb_records`); a local version has one only where a copy
+brought it. A database named by its key is shown by the name in it (`databaseName`, Q-GO-36620).
 
 ## The remote class
 

@@ -16,7 +16,8 @@ import (
 //	         R-GO-009): a deprecation of the whole module with the `Deprecated:` text, a retraction as the version's yank with its rationale
 //	         (Q-GO-29)
 //	details  + kind "go-module", module (path, version, go, toolchain), requires, hashes (the two h1: lines of go.sum, a detail by
-//	         R-UI-283), retractedBy, checksumDatabase (R-GO-012's state where the store keeps one), readmeCut; whether there is a README
+//	         R-UI-283), retractedBy, checksumDatabase (R-GO-012's state and the database's name, where the store keeps a record),
+//	         readmeCut; whether there is a README
 //	readme   + the README's text and its file's name
 
 // Facts is the part of the data port (Store) the screens and the dependencies read and write (R-GO-019, R-GO-020).
@@ -155,6 +156,13 @@ type hashesView struct {
 	Mod string `json:"mod"`
 }
 
+// sumView is the member checksumDatabase: the version's state (R-GO-012) and the name of the database that gave it, "" for a version
+// looked up in none. The name only: a database named by its key is that key in the store (Q-GO-23370), and no reader recognises a key.
+type sumView struct {
+	State string `json:"state"`
+	Name  string `json:"name,omitempty"`
+}
+
 // describeVersion adds the details of a version from its facts and its README; facts that are no go.mod's add nothing.
 func describeVersion(d *formats.ViewData, r rows.ViewVersion, m mark, want formats.ViewFields) {
 	var fx rows.Facts
@@ -175,7 +183,7 @@ func describeVersion(d *formats.ViewData, r rows.ViewVersion, m mark, want forma
 		md[memberRetractedBy] = m.retractedBy
 	}
 	if r.SumDB != "" {
-		md[memberSumDB] = r.SumDB
+		md[memberSumDB] = sumView{State: r.SumDB, Name: databaseName(r.SumDatabase)}
 	}
 	if r.Readme.Cut {
 		md[memberReadmeCut] = true
