@@ -14389,3 +14389,13 @@ Measured (`darwin/arm64`) [V].
 | Integration, `nuget` | a second replica and one request more in `TestR_NUGET_024_TheEmbeddedFilesThroughTheDataPort` | about 1 s | none | the `integration` leg about 1 s |
 
 With 25 formats the same: the limits are NuGet's own.
+
+## 942. What the shared order of an ID's advisories adds (SRF-NUGETVULNPREPARE-1, 2027-01-01)
+
+Measured (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/nuget` | `TestR_VULN_032_TheAdvisoriesOfAnIDShareTheOrderOfTheirLists`: comparisons counted for one advisory and for three | 0.01 s | 50 versions of a few bytes, built in the test | none measurable |
+
+No answer changes, so the other formats' existing tests hold theirs. With 25 formats the same.

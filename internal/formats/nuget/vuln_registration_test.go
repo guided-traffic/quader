@@ -1,6 +1,7 @@
 package nuget
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -160,5 +161,44 @@ func TestR_VULN_032_ARefusedCallerAsksForNoCopies(t *testing.T) {
 				t.Errorf("%s, %s: a refused caller got %v, %v after %d reads of the copies, want 404 after none", class, path, r, err, len(data.copiesAsked))
 			}
 		}
+	}
+}
+
+// countingOrder counts the comparisons of NuGet's order.
+type countingOrder struct {
+	*Format
+	compared *int
+}
+
+func (c countingOrder) CompareVersions(a, b string) (int, error) {
+	*c.compared++
+	return c.Format.CompareVersions(a, b)
+}
+
+// TestR_VULN_032_TheAdvisoriesOfAnIDShareTheOrderOfTheirLists: advisories of one ID that list the same versions put them in order once,
+// so a further one costs a registration no more than the reading of each of its versions. In process, a millisecond.
+func TestR_VULN_032_TheAdvisoriesOfAnIDShareTheOrderOfTheirLists(t *testing.T) {
+	const versions = 50
+	var listed []string
+	for i := range versions {
+		listed = append(listed, fmt.Sprintf("1.%d.0", i*7%versions))
+	}
+	compared := func(advisories int) int {
+		var found []advisory.Advisory
+		for i := range advisories {
+			found = append(found, nugetAdvisory(fmt.Sprintf("GHSA-aaaa-bbbb-%04d", i), advisory.SeverityHigh, advisory.KindVulnerability,
+				advisory.Affected{Name: "acme.widgets", Versions: listed}))
+		}
+		n := 0
+		list := regAdvisories(countingOrder{New(), &n}, "acme.widgets", found)
+		for i := range versions {
+			if got := affecting(list, fmt.Sprintf("1.%d.1", i)); len(got) != 0 {
+				t.Fatalf("1.%d.1 has the advisories %v, want none", i, got)
+			}
+		}
+		return n
+	}
+	if one, three := compared(1), compared(3); three > one+2*versions {
+		t.Errorf("three advisories with one list cost %d comparisons, one costs %d", three, one)
 	}
 }

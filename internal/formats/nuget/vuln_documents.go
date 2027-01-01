@@ -302,8 +302,7 @@ func copiesOnPage(ctx context.Context, rq *formats.Request, line []byte) (map[st
 	out := map[string][]string{}
 	for name, versions := range held {
 		hit := map[string]bool{}
-		for _, e := range claimed[name] {
-			m := match.Prepare((*Format)(nil), e)
+		for _, m := range match.PrepareAll((*Format)(nil), claimed[name]) {
 			for _, v := range versions {
 				hit[v] = hit[v] || m.Affects(v).Affected
 			}

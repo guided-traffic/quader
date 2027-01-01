@@ -138,16 +138,7 @@ func (v *regVulns) byVersion(ctx context.Context, vs []rows.RegistrationVersion)
 	if err != nil {
 		return nil, err
 	}
-	var list []regAdvisory
-	for _, a := range found[v.lowerID] {
-		p := regAdvisory{vuln: regVuln{AdvisoryURL: advisory.URLOf(a.CanonicalID, a.Aliases), Severity: strconv.Itoa(nugetSeverity(a))}}
-		for _, e := range a.Affected {
-			if e.Name == v.lowerID {
-				p.entries = append(p.entries, match.Prepare((*Format)(nil), e))
-			}
-		}
-		list = append(list, p)
-	}
+	list := regAdvisories((*Format)(nil), v.lowerID, found[v.lowerID])
 	for _, rv := range vs {
 		if v.internal && !slices.Contains(v.copies, rv.LowerVersion) {
 			continue
@@ -163,6 +154,23 @@ func (v *regVulns) byVersion(ctx context.Context, vs []rows.RegistrationVersion)
 		out[rv.LowerVersion] = b
 	}
 	return out, nil
+}
+
+// regAdvisories prepares the entries of the ID in the advisories, those of all of them together.
+func regAdvisories(ad match.Adapter, lowerID string, found []advisory.Advisory) []regAdvisory {
+	list, entries := make([]regAdvisory, len(found)), make([][]advisory.Affected, len(found))
+	for i, a := range found {
+		list[i].vuln = regVuln{AdvisoryURL: advisory.URLOf(a.CanonicalID, a.Aliases), Severity: strconv.Itoa(nugetSeverity(a))}
+		for _, e := range a.Affected {
+			if e.Name == lowerID {
+				entries[i] = append(entries[i], e)
+			}
+		}
+	}
+	for i, prepared := range match.PrepareGroups(ad, entries) {
+		list[i].entries = prepared
+	}
+	return list
 }
 
 // affecting lists the advisories one of whose entries affects the version, one per address with the highest severity, ordered by

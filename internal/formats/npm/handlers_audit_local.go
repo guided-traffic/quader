@@ -321,12 +321,14 @@ func renderLocalAudit(ctx context.Context, body, copies map[string][]string, ask
 			requested = body[n]
 		}
 		versions := requestedVersions(requested)
-		for _, g := range groupAdvisories(found[n]) {
-			// The ranges of an entry are normalized and sorted once, not once per requested version.
-			prepared := make([]*match.Entry, len(g.entries))
-			for i, e := range g.entries {
-				prepared[i] = match.Prepare(vulnAdapter, e)
-			}
+		groups := groupAdvisories(found[n])
+		entries := make([][]advisory.Affected, len(groups))
+		for i, g := range groups {
+			entries[i] = g.entries
+		}
+		// The ranges and the lists of the name's entries are sorted once, not once per advisory and requested version.
+		prepared := match.PrepareGroups(vulnAdapter, entries)
+		for at, g := range groups {
 			var affected []requestedVersion
 			for i, v := range versions {
 				if i%256 == 0 {
@@ -334,7 +336,7 @@ func renderLocalAudit(ctx context.Context, body, copies map[string][]string, ask
 						return nil, err
 					}
 				}
-				for _, e := range prepared {
+				for _, e := range prepared[at] {
 					if e.Affects(v.canonical).Affected {
 						affected = append(affected, v)
 						break

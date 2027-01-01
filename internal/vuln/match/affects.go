@@ -54,6 +54,17 @@ func PrepareAll(a Adapter, entries []advisory.Affected) []*Entry {
 	return out
 }
 
+// PrepareGroups is PrepareAll for entries of one name that a document tells apart, such as those of each of its advisories: one result
+// for each group, in the order of its entries.
+func PrepareGroups(a Adapter, groups [][]advisory.Affected) [][]*Entry {
+	all := PrepareAll(a, slices.Concat(groups...))
+	out := make([][]*Entry, len(groups))
+	for i, g := range groups {
+		out[i], all = all[:len(g):len(g)], all[len(g):]
+	}
+	return out
+}
+
 func prepareRanges(a Adapter, e advisory.Affected) *Entry {
 	p := &Entry{a: a, every: e.EveryVersion, versions: e.Versions}
 	if p.every {

@@ -80,8 +80,8 @@ func (f *Format) advise(ctx context.Context, rq *formats.Request, msg *registry.
 	if err != nil {
 		return err
 	}
-	for _, g := range groupAdvisories(found[msg.Name]) {
-		affects := g.prepare(f, msg.Name, copies[msg.Name])
+	groups := groupAdvisories(found[msg.Name])
+	for j, affects := range prepareGroups(f, msg.Name, copies[msg.Name], groups) {
 		at, hit := uint32(len(msg.Advisories)), false //nolint:gosec // G115: at most vuln/store's 50,000 rows
 		for i := range msg.Releases {
 			if affects(msg.Releases[i].Version) {
@@ -90,7 +90,7 @@ func (f *Format) advise(ctx context.Context, rq *formats.Request, msg *registry.
 			}
 		}
 		if hit {
-			msg.Advisories = append(msg.Advisories, renderAdvisory(msg.Name, g))
+			msg.Advisories = append(msg.Advisories, renderAdvisory(msg.Name, groups[j]))
 		}
 	}
 	return nil
@@ -108,11 +108,7 @@ func (f *Format) withAdvisories(ctx context.Context, rq *formats.Request, msg *r
 	}
 	for i := range msg.Packages {
 		p := &msg.Packages[i]
-		groups := groupAdvisories(found[p.Name])
-		affects := make([]func(string) bool, len(groups))
-		for j, g := range groups {
-			affects[j] = g.prepare(f, p.Name, copies[p.Name])
-		}
+		affects := prepareGroups(f, p.Name, copies[p.Name], groupAdvisories(found[p.Name]))
 		for j, v := range p.Versions {
 			if slices.ContainsFunc(affects, func(a func(string) bool) bool { return a(v) }) {
 				p.WithAdvisories = append(p.WithAdvisories, int32(j)) //nolint:gosec // G115: a package's releases, far below 2^31
@@ -178,23 +174,29 @@ func groupAdvisories(list []advisory.Advisory) []advisoryGroup {
 	return out
 }
 
-// prepare returns the group's answer to "does it affect this version of the package": any entry of the name in any of its records, and
-// where only is not empty (advisoriesOf, copies) none but its versions.
-func (g advisoryGroup) prepare(a match.Adapter, name string, only []string) func(version string) bool {
-	var entries []*match.Entry
-	for _, r := range g {
-		for _, e := range r.Affected {
-			if e.Name == name {
-				entries = append(entries, match.Prepare(a, e))
+// prepareGroups returns each group's answer to "does it affect this version of the package": any entry of the name in any of its records,
+// and where only is not empty (advisoriesOf, copies) none but its versions.
+func prepareGroups(a match.Adapter, name string, only []string, groups []advisoryGroup) []func(version string) bool {
+	entries := make([][]advisory.Affected, len(groups))
+	for i, g := range groups {
+		for _, r := range g {
+			for _, e := range r.Affected {
+				if e.Name == name {
+					entries[i] = append(entries[i], e)
+				}
 			}
 		}
 	}
-	return func(v string) bool {
-		if len(only) > 0 && !slices.Contains(only, v) {
-			return false
+	out := make([]func(string) bool, len(groups))
+	for i, prepared := range match.PrepareGroups(a, entries) {
+		out[i] = func(v string) bool {
+			if len(only) > 0 && !slices.Contains(only, v) {
+				return false
+			}
+			return slices.ContainsFunc(prepared, func(e *match.Entry) bool { return e.Affects(v).Affected })
 		}
-		return slices.ContainsFunc(entries, func(e *match.Entry) bool { return e.Affects(v).Affected })
 	}
+	return out
 }
 
 // severityOf is one of Quader's levels as Hex's AdvisorySeverity, nil for a level the record leaves unknown.

@@ -260,10 +260,15 @@ func renderAdvisories(repoURL string, ask []string, copies map[string][]string, 
 	out := map[string][]composerAdvisory{}
 	for _, n := range ask {
 		var list []composerAdvisory
-		for _, g := range groupAdvisories(found[n]) {
+		groups := groupAdvisories(found[n])
+		var ofCopies []string
+		if of, claimed := copies[n]; claimed {
+			ofCopies = affectedCopies(groups, of)
+		}
+		for i, g := range groups {
 			text := ""
-			if of, claimed := copies[n]; claimed {
-				text = affectedCopies(g.entries, of)
+			if ofCopies != nil {
+				text = ofCopies[i]
 			} else {
 				text = affectedVersions(g.entries)
 			}
@@ -405,23 +410,27 @@ func affectedVersions(entries []advisory.Affected) string {
 	return strings.Join(parts, " || ")
 }
 
-// affectedCopies writes those of the versions the entries affect as ==V, joined by " || "; "" for none. One Composer's parser would refuse
-// is left out, as in affectedVersions.
-func affectedCopies(entries []advisory.Affected, versions []string) string {
-	prepared := make([]*match.Entry, len(entries))
-	for i, e := range entries {
-		prepared[i] = match.Prepare((*Format)(nil), e)
+// affectedCopies writes for each advisory of a name those of the versions it affects as ==V, joined by " || "; "" for none. One Composer's
+// parser would refuse is left out, as in affectedVersions.
+func affectedCopies(groups []advisoryGroup, versions []string) []string {
+	entries := make([][]advisory.Affected, len(groups))
+	for i, g := range groups {
+		entries[i] = g.entries
 	}
-	var parts []string
-	for _, v := range versions {
-		if !slices.ContainsFunc(prepared, func(e *match.Entry) bool { return e.Affects(v).Affected }) {
-			continue
+	out := make([]string, len(groups))
+	for i, prepared := range match.PrepareGroups((*Format)(nil), entries) {
+		var parts []string
+		for _, v := range versions {
+			if !slices.ContainsFunc(prepared, func(e *match.Entry) bool { return e.Affects(v).Affected }) {
+				continue
+			}
+			if _, err := semver.ParseConstraints("==" + v); err == nil {
+				parts = append(parts, "=="+v)
+			}
 		}
-		if _, err := semver.ParseConstraints("==" + v); err == nil {
-			parts = append(parts, "=="+v)
-		}
+		out[i] = strings.Join(parts, " || ")
 	}
-	return strings.Join(parts, " || ")
+	return out
 }
 
 // zeroVersion is the introduced event's "0", which sorts before every version (R-VULN-009).
