@@ -1051,7 +1051,9 @@ Priority: **P2** · Covers: PKG-DEB-021
   ([H-5126](../../security/deb-remote.md#h-5126--a-remote-that-takes-releases-past-their-valid-until-does-not-notice-one-held-back-or-replayed)).
   Switching it off enqueues the remote's `deb-index` job, which judges the stored releases' dates: one that has passed or cannot be read loses its
   `verified_by`, and its directory answers 502 until a release verifies (R-DEB-020). A release within its date stays as it is
-  ([Q-DEB-91000](#q-deb-91000--switching-acceptexpiredreleases-off-leaves-the-mark-to-the-stored-releases-within-their-date)).
+  ([Q-DEB-91000](#q-deb-91000--switching-acceptexpiredreleases-off-leaves-the-mark-to-the-stored-releases-within-their-date)). When that job
+  ends without having done so, `deb-index-refresh` asks for it again within a minute, until one ends well
+  ([Q-DEB-105950](#q-deb-105950--the-periodic-task-asks-again-for-a-judgement-of-the-dates-that-no-run-finished)).
 - **No rollback below a verified release** (`OnFill`, Q-DEB-35, Q-DEB-42): `deb_remote_floors` holds the newest
   `Date` of any release that was ever verified for the directory, and the address it was fetched from, `remote.url`. The floor only
   rises; it stays when `verified_by` is cleared (R-DEB-020), when keys, credentials, headers or extra hosts change, and
@@ -6846,7 +6848,7 @@ A release whose date the job cannot read loses its mark as well, by the digest i
 | reads, and its `Valid-Until` has not passed or it has none | leaves the mark |
 | reads, and its `Valid-Until` has passed | takes the mark |
 | cannot be read: the cache holds the document no more, or other bytes than the recorded ones; the text does not read; the repository is disabled, so that the engine refuses every read | takes the mark; the next verification or fetch judges the release |
-| the read fails otherwise, for the store or the database | fails and is attempted again; the mark stays until then, so that an outage withdraws nothing |
+| the read fails otherwise, for the store or the database | fails and is attempted again (after the last attempt by Q-DEB-105950); the mark stays until then, so that an outage withdraws nothing |
 
 Enabling a remote that has keys enqueues the job, which verifies the releases without a mark from the stored bytes: a suite within its date is
 served again without a request to the upstream. It does not judge the dates of the others, since that would end at the enable a release whose
@@ -6875,6 +6877,30 @@ build reads the members, the settings and the claims that route a name from the 
 
 **Choice:** (a), one function for every format whose build routes names. A replica that cannot read the change log fails the run, and the job
 tries again. **Applied in the spec:** R-DEB-026.
+
+### Q-DEB-105950 · The periodic task asks again for a judgement of the dates that no run finished
+
+Status: **Decided by the development agent** on 2027-01-01 (SRF-DATESRETRY-1) — selected from the options below; it stands until the
+owner objects. **Built.** R-DEB-019, R-DEB-021.
+
+Context: the `deb-index` job that judges the stored releases' dates (Q-DEB-91000) is asked for by an argument of its own. It can end without
+having done so: its five attempts are used up, a job without the argument waits behind a failed attempt and replaces it, its lease runs out,
+it is cancelled.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `deb-index-refresh` asks again for each remote that refuses passed releases and whose last job with the argument ended failed or cancelled (chosen) | One rule for every end; the job's row is the record, so no state beside it | The judgement comes with the next run of the task, a minute at most by default |
+| (b) The queue hands the arguments of a replaced job to the one that waits | Nothing is asked twice | Three statements of the queue change for every kind, and used-up attempts stay without an answer |
+| (c) A column of the remote says that its releases are to be judged | Independent of the jobs' retention | A migration and a second place that says what is queued |
+| (d) The task judges the dates of every remote at every run | No record is needed | A release whose date passes while it is stored would lose its mark (Q-DEB-91000) |
+
+**Choice:** (a). The task reads the jobs that ended since it last succeeded, not the history of the queue. An outage of the store or of the
+database still takes no mark: the job fails and is asked for again until it reads. A remote that takes passed releases again is left alone. A
+run that judged the dates and failed at a later step is asked for again and judges by the time of the new run: a release whose date passed
+in between loses its mark then.
+**Applied:** `DebRemoteDatesUnjudged` of [deb_remote.sql](../../../internal/meta/postgres/queries/deb_remote.sql), `RemoteJobs.Refresh` of
+[refresh_remote.go](../../../internal/formatdata/deb/refresh_remote.go). Test: `TestR_DEB_019_TheRequestToJudgeDatesOutlivesItsJob`
+(integration `debremote`).
 
 ## What this does not cover
 

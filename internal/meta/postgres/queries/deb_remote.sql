@@ -483,6 +483,22 @@ SELECT i.path
 -- Remote repositories with replaced releases whose files are past deb.by_hash_keep, for the periodic task.
 SELECT DISTINCT repo_id FROM deb_remote_files WHERE NOT current AND superseded_at < sqlc.arg(before)::text::timestamptz;
 
+-- name: DebRemoteDatesUnjudged :many
+-- Remote repositories that refuse releases past their Valid-Until and whose last job asked to judge the stored ones (indexjob.Args.Dates)
+-- ended failed or cancelled, for the periodic task, which asks again (Q-DEB-105950). Only jobs that ended since the task last succeeded
+-- are read, by job_finished: an earlier run asked for the others. The five minutes before it cover an end that committed after that run
+-- read. No job with the request was created after it, so that a second one is never asked for.
+SELECT r.id
+  FROM job j
+  JOIN repositories r ON r.id::text = j.target_key
+ WHERE j.finished_at > COALESCE((SELECT max(t.scheduled_for) FROM job t
+                                  WHERE t.task = sqlc.arg(task)::text AND t.state = 'succeeded'), '-infinity'::timestamptz) - interval '5 minutes'
+   AND j.kind = sqlc.arg(kind)::text AND j.state IN ('failed', 'cancelled') AND j.args @> '{"dates": true}'
+   AND r.format = 'deb' AND r.class = 'remote' AND NOT COALESCE((r.config -> 'deb' ->> 'acceptExpiredReleases')::boolean, false)
+   AND NOT EXISTS (SELECT 1 FROM job n
+                    WHERE n.kind = j.kind AND n.target_key = j.target_key AND n.args @> '{"dates": true}' AND n.created_at > j.created_at)
+ ORDER BY r.id;
+
 -- name: DebRemoteRepoMeta :one
 -- The class, format, key and configuration document of a repository, for the jobs.
 SELECT r.class::text AS class, r.format::text AS format, r.config AS config, r.key::text AS key, p.key::text AS project

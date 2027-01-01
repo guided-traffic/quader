@@ -15584,3 +15584,13 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `rpmremote` | one subtest: a remote, two primaries of three packages, a root marked as one with more names | 0.1 s | two documents of 6 KB | the area's shard as much |
 
 With 25 formats the same: the names are RPM's.
+
+## 1048. What the repeated request to judge a Debian remote's dates adds (SRF-DATESRETRY-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `debremote` | `TestR_DEB_019_TheRequestToJudgeDatesOutlivesItsJob`: two remotes, one release each, no wait for a retry | 0.9 s past the stack | releases of 6.5 KB | the area's shard as much |
+
+With 25 formats the same: the dates are Debian's.

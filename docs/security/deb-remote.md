@@ -121,9 +121,10 @@ Until that first release, an older signed release of the new address is taken, a
   `deb.acceptExpiredReleases`, off by default and set by whoever may write the repository's settings, takes a release past its `Valid-Until`;
   its signature is still checked ([Q-DEB-23060](../spec/formats/debian.md#q-deb-23060--a-remote-of-an-archive-takes-releases-past-their-valid-until-by-a-setting-of-its-own),
   [H-5126](#h-5126--a-remote-that-takes-releases-past-their-valid-until-does-not-notice-one-held-back-or-replayed)).
-  Switching it off queues the remote's job, which judges the dates of the stored releases; once it has run, a directory whose release is past
-  its date, or whose stored release cannot be read, answers `502` until a release verifies. A virtual repository that merged such a release
-  keeps its last index and fails its builds until then, with `member_expired` where the date has passed ([Q-DEB-91000](../spec/formats/debian.md#q-deb-91000--switching-acceptexpiredreleases-off-leaves-the-mark-to-the-stored-releases-within-their-date)).
+  Switching it off queues the remote's job, which judges the dates of the stored releases and is queued again until it has.
+  Until a run has ended well, the stored releases are served as before, one past its date included; once it has run, a directory whose
+  release is past its date, or whose stored release cannot be read, answers `502` until a release verifies. A
+  virtual repository that merged such a release keeps its last index and fails its builds until then, with `member_expired` where the date has passed ([Q-DEB-91000](../spec/formats/debian.md#q-deb-91000--switching-acceptexpiredreleases-off-leaves-the-mark-to-the-stored-releases-within-their-date)).
   The preset of Debian's archive has both on. A release held back or replayed on the way is not noticed there; the signature is still
   checked, by keys no other preset carries
   ([Q-DEB-105280](../spec/formats/debian.md#q-deb-105280--the-archives-of-old-debian-and-ubuntu-releases-are-presets)).

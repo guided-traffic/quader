@@ -392,6 +392,48 @@ func (q *Queries) DebRemoteCovering(ctx context.Context, arg DebRemoteCoveringPa
 	return items, nil
 }
 
+const debRemoteDatesUnjudged = `-- name: DebRemoteDatesUnjudged :many
+SELECT r.id
+  FROM job j
+  JOIN repositories r ON r.id::text = j.target_key
+ WHERE j.finished_at > COALESCE((SELECT max(t.scheduled_for) FROM job t
+                                  WHERE t.task = $1::text AND t.state = 'succeeded'), '-infinity'::timestamptz) - interval '5 minutes'
+   AND j.kind = $2::text AND j.state IN ('failed', 'cancelled') AND j.args @> '{"dates": true}'
+   AND r.format = 'deb' AND r.class = 'remote' AND NOT COALESCE((r.config -> 'deb' ->> 'acceptExpiredReleases')::boolean, false)
+   AND NOT EXISTS (SELECT 1 FROM job n
+                    WHERE n.kind = j.kind AND n.target_key = j.target_key AND n.args @> '{"dates": true}' AND n.created_at > j.created_at)
+ ORDER BY r.id
+`
+
+type DebRemoteDatesUnjudgedParams struct {
+	Task string
+	Kind string
+}
+
+// Remote repositories that refuse releases past their Valid-Until and whose last job asked to judge the stored ones (indexjob.Args.Dates)
+// ended failed or cancelled, for the periodic task, which asks again (Q-DEB-105950). Only jobs that ended since the task last succeeded
+// are read, by job_finished: an earlier run asked for the others. The five minutes before it cover an end that committed after that run
+// read. No job with the request was created after it, so that a second one is never asked for.
+func (q *Queries) DebRemoteDatesUnjudged(ctx context.Context, arg DebRemoteDatesUnjudgedParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, debRemoteDatesUnjudged, arg.Task, arg.Kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debRemoteDeleteAbsent = `-- name: DebRemoteDeleteAbsent :exec
 DELETE FROM deb_remote_releases WHERE repo_id = $1::bigint AND dir = $2::text AND document = 'absent'
 `

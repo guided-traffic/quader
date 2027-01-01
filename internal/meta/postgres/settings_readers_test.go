@@ -79,6 +79,7 @@ var settingsReaders = map[string][]reading{
 	"DebAddIndexSums":            {{afterLock, "Raiser.GoesBy, for applySums"}},
 	"DebRepositoryOf":            {{job, "deb-index"}},
 	"DebVirtualsDue":             {{job, "deb-index-refresh"}},
+	"DebRemoteDatesUnjudged":     {{job, "deb-index-refresh"}},
 	"DebRemoteUpstreamShared":    {{rowShare, "RecordVerified, Unverify, UpstreamNow"}},
 	"DebRemoteRepoMeta":          {{job, "deb-index, deb-remote-parse"}, {serving, "ServesName, a mirror's pass and a read of an index"}},
 	"RpmDepth":                   {{afterLock, "Store.moveRows; Raiser.GoesBy, for settleDepth, which reads again what heldDepth read in the body"}},

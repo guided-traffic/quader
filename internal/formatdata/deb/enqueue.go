@@ -23,7 +23,8 @@ func (s *Store) EnqueueBuild(ctx context.Context, tx meta.Tx, repoID int64, dela
 }
 
 // EnqueueReleaseDates enqueues, in the transaction of the update that switches deb.acceptExpiredReleases off, the run of the remote's job that
-// judges the dates of its verified releases again (RemoteJobs.RunIndex, Q-DEB-91000). Without a queue it does nothing.
+// judges the dates of its verified releases again (RemoteJobs.RunIndex, Q-DEB-91000), and in the periodic task's when that run ended without
+// having done so (RemoteJobs.Refresh, Q-DEB-105950). Without a queue it does nothing.
 func (s *Store) EnqueueReleaseDates(ctx context.Context, tx meta.Tx, repoID int64) error {
 	if s.o.Jobs == nil {
 		return nil
