@@ -22,11 +22,17 @@ SELECT r.*
    FOR NO KEY UPDATE OF r;
 
 -- name: ListRepositoryClaims :many
--- The claims of a repository; without include_auto the manual ones alone, which are at most a tenth of what a full repository holds
--- (Q-REPO-747).
+-- Every claim of a repository, the automatic ones included. Who needs the manual ones takes ListManualClaims.
 SELECT pattern, source, scope, created_at, reserved
   FROM namespace_claims
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND (sqlc.arg(include_auto)::boolean OR source = 'manual')
+ WHERE repo_id = sqlc.arg(repo_id)::bigint
+ ORDER BY pattern COLLATE "C";
+
+-- name: ListManualClaims :many
+-- The manual claims of a repository, which namespace_claims_manual (00396) finds without a visit to its automatic ones (Q-REPO-747).
+SELECT pattern, source, scope, created_at, reserved
+  FROM namespace_claims
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND source = 'manual'
  ORDER BY pattern COLLATE "C";
 
 -- name: CountRepositoryClaims :one

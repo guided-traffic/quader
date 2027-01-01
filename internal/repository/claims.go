@@ -404,7 +404,7 @@ func (s *Service) Claims(ctx context.Context, name qname.Repo, includeAuto bool)
 
 // claimSetOf reads the claims of a repository with the owners of the reservations, and the number of the automatic claims.
 func claimSetOf(ctx context.Context, qs *q.Queries, repoID int64, includeAuto bool) (ClaimSet, error) {
-	claims, err := qs.ListRepositoryClaims(ctx, q.ListRepositoryClaimsParams{RepoID: repoID, IncludeAuto: includeAuto})
+	claims, err := storedClaims(ctx, qs, repoID, includeAuto)
 	if err != nil {
 		return ClaimSet{}, err
 	}
@@ -417,6 +417,22 @@ func claimSetOf(ctx context.Context, qs *q.Queries, repoID int64, includeAuto bo
 		return ClaimSet{}, err
 	}
 	return ClaimSet{Claims: toClaims(claims, owners), Auto: auto}, nil
+}
+
+// storedClaims are the claims of a repository in the order of their patterns; without includeAuto the manual ones alone.
+func storedClaims(ctx context.Context, qs *q.Queries, repoID int64, includeAuto bool) ([]q.ListRepositoryClaimsRow, error) {
+	if includeAuto {
+		return qs.ListRepositoryClaims(ctx, repoID)
+	}
+	manual, err := qs.ListManualClaims(ctx, repoID)
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]q.ListRepositoryClaimsRow, len(manual))
+	for i, m := range manual {
+		rows[i] = q.ListRepositoryClaimsRow(m)
+	}
+	return rows, nil
 }
 
 // toClaims is the claims as the API shows them; owners are the owners of the reservations by pattern (storedReservations).
@@ -626,7 +642,7 @@ func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 	want wantClaims, resolve OwnerResolver, guard GlobalGuard,
 ) (ClaimSet, error) {
 	v := &validation{}
-	existing, err := qs.ListRepositoryClaims(ctx, q.ListRepositoryClaimsParams{RepoID: row.ID, IncludeAuto: true})
+	existing, err := qs.ListRepositoryClaims(ctx, row.ID)
 	if err != nil {
 		return ClaimSet{}, err
 	}
@@ -907,7 +923,7 @@ func warnClaimsOverlap(ctx context.Context, qs *q.Queries, v *validation, id int
 	if nd.Class != Local || !cur.Disabled || nd.Disabled {
 		return nil
 	}
-	stored, err := qs.ListRepositoryClaims(ctx, q.ListRepositoryClaimsParams{RepoID: id, IncludeAuto: false})
+	stored, err := qs.ListManualClaims(ctx, id)
 	if err != nil || len(stored) == 0 {
 		return err
 	}

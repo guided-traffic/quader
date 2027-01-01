@@ -14669,3 +14669,13 @@ With 25 formats the same: one search over the templates.
 | Web unit | in the existing case of the withheld Owners (`projects.spec.ts`): the hint, and a project with an Owner | 0.05 s [V] | literals | none measurable |
 
 With 25 formats the same: a project has no format.
+
+## 967. What a first publish that asks for its names' claims adds (SRF-CLAIMLISTINDEX-1, 2027-01-01)
+
+Measured [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `repository` | one case more of `TestR_REPO_048_FirstPublishMeetsAConfigurationChange`: names covered by an automatic claim, by a manual prefix, by a claim of the same transaction and by none | 0.2 s | three repositories, four names | 0.2 s in `integration` |
+
+With 25 formats the same: claims are the repository's, whatever its format.

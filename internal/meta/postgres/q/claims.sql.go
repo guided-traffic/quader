@@ -588,6 +588,48 @@ func (q *Queries) ListHeldPackageNames(ctx context.Context, repoID int64) ([]str
 	return items, nil
 }
 
+const listManualClaims = `-- name: ListManualClaims :many
+SELECT pattern, source, scope, created_at, reserved
+  FROM namespace_claims
+ WHERE repo_id = $1::bigint AND source = 'manual'
+ ORDER BY pattern COLLATE "C"
+`
+
+type ListManualClaimsRow struct {
+	Pattern   string
+	Source    string
+	Scope     string
+	CreatedAt pgtype.Timestamptz
+	Reserved  bool
+}
+
+// The manual claims of a repository, which namespace_claims_manual (00396) finds without a visit to its automatic ones (Q-REPO-747).
+func (q *Queries) ListManualClaims(ctx context.Context, repoID int64) ([]ListManualClaimsRow, error) {
+	rows, err := q.db.Query(ctx, listManualClaims, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListManualClaimsRow{}
+	for rows.Next() {
+		var i ListManualClaimsRow
+		if err := rows.Scan(
+			&i.Pattern,
+			&i.Source,
+			&i.Scope,
+			&i.CreatedAt,
+			&i.Reserved,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNamespaceClaims = `-- name: ListNamespaceClaims :many
 
 SELECT c.repo_id, r.format, c.pattern, c.source, c.scope
@@ -788,14 +830,9 @@ func (q *Queries) ListOtherClaimsOfName(ctx context.Context, arg ListOtherClaims
 const listRepositoryClaims = `-- name: ListRepositoryClaims :many
 SELECT pattern, source, scope, created_at, reserved
   FROM namespace_claims
- WHERE repo_id = $1::bigint AND ($2::boolean OR source = 'manual')
+ WHERE repo_id = $1::bigint
  ORDER BY pattern COLLATE "C"
 `
-
-type ListRepositoryClaimsParams struct {
-	RepoID      int64
-	IncludeAuto bool
-}
 
 type ListRepositoryClaimsRow struct {
 	Pattern   string
@@ -805,10 +842,9 @@ type ListRepositoryClaimsRow struct {
 	Reserved  bool
 }
 
-// The claims of a repository; without include_auto the manual ones alone, which are at most a tenth of what a full repository holds
-// (Q-REPO-747).
-func (q *Queries) ListRepositoryClaims(ctx context.Context, arg ListRepositoryClaimsParams) ([]ListRepositoryClaimsRow, error) {
-	rows, err := q.db.Query(ctx, listRepositoryClaims, arg.RepoID, arg.IncludeAuto)
+// Every claim of a repository, the automatic ones included. Who needs the manual ones takes ListManualClaims.
+func (q *Queries) ListRepositoryClaims(ctx context.Context, repoID int64) ([]ListRepositoryClaimsRow, error) {
+	rows, err := q.db.Query(ctx, listRepositoryClaims, repoID)
 	if err != nil {
 		return nil, err
 	}

@@ -1481,7 +1481,6 @@ func confirmChecks(ctx context.Context, tx meta.Tx, local Repository, ec *exposu
 	committed := &committedExposure{
 		tx: tx, qs: qs, local: local.rid, own: held.ConfigVersion, memberships: memberships, owners: claimOwners(bases...),
 	}
-	var own *patSet[struct{}]
 	for _, c := range ec.checks {
 		ok, err := committed.confirms(ctx, c.basis)
 		if err != nil {
@@ -1490,19 +1489,14 @@ func confirmChecks(ctx context.Context, tx meta.Tx, local Repository, ec *exposu
 		if ok {
 			continue
 		}
-		if own == nil {
-			rows, err := qs.ListRepositoryClaims(ctx, q.ListRepositoryClaimsParams{RepoID: local.rid, IncludeAuto: true})
-			if err != nil {
-				return err
-			}
-			own = &patSet[struct{}]{}
-			for _, pattern := range append(patternsOf(rows), pending...) {
-				if p, err := ParseClaimPattern(pattern); err == nil {
-					own.add(p, struct{}{})
-				}
-			}
+		if slices.Contains(pending, exactClaim(c.norm)) { // the transaction writes the claim of the name at this commit
+			continue
 		}
-		if len(own.matches(c.norm)) == 0 {
+		own, err := qs.AutoClaimState(ctx, q.AutoClaimStateParams{RepoID: local.rid, Pattern: exactClaim(c.norm)})
+		if err != nil {
+			return err
+		}
+		if !ownStateCovers(c.norm, own) {
 			return errExposureChanged()
 		}
 	}

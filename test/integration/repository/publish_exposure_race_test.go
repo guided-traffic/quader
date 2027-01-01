@@ -483,6 +483,53 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 		}
 	})
 
+	// What approves a name whose check no longer holds is a claim of the repository that covers it at the commit: a first publish's exact
+	// claim, a prefix claimed by hand, and a claim the same transaction writes after the step.
+	t.Run("R-REPO-048 a first copy whose virtual repository gains a remote member before the commit commits only while a claim of the repository covers the name", func(t *testing.T) {
+		e := e.at(t)
+		a := a.at(t)
+		a.mustCreate("cfg-cov-local", "local", "pkgfmt", "")
+		a.mustCreate("cfg-cov-remote", "remote", "pkgfmt", "")
+		a.mustCreate("cfg-cov-v", "virtual", "pkgfmt", `"virtual":{"members":["cfg-cov-local"]}`)
+		a.settled(e, "cfg-cov-local", "cfg-cov-remote", "cfg-cov-v")
+		repo, err := a.reader.ByName(ctx, qr("cfg-cov-local"))
+		must(t, err)
+		const auto, pending, other = "cfg-cov-auto", "cfg-cov-pending", "cfg-cov-other"
+		stale := map[string]repository.ShadowBasis{}
+		for _, name := range []string{auto, "cfg-cov-by/hand", pending, other} {
+			stale[name] = a.publishChecked(repo, name)
+		}
+		claim := func(ctx context.Context, tx meta.Tx, name string, origin repository.NameOrigin, checked repository.ShadowBasis, want bool) error {
+			res, err := a.routing.AutoClaim(ctx, tx, repo, name, origin, caller, checked)
+			if err == nil && res.Created != want {
+				err = fmt.Errorf("the auto claim of %s: %s, want created %v", name, res, want)
+			}
+			return err
+		}
+		must(t, a.db.InTx(ctx, func(tx meta.Tx) error { return claim(ctx, tx, auto, repository.OwnName, stale[auto], true) }))
+		must(t, claims("cfg-cov-local", "cfg-cov-by/*")())
+		must(t, patch("cfg-cov-v", `{"virtual":{"members":["cfg-cov-local","cfg-cov-remote"]}}`)())
+		a.settled(e, "cfg-cov-v")
+		fresh := a.publishChecked(repo, pending) // the claim's own publish is checked on the new configuration
+
+		err = a.db.InTx(ctx, func(tx meta.Tx) error {
+			for _, name := range []string{auto, "cfg-cov-by/hand"} {
+				if err := claim(ctx, tx, name, repository.FetchedName, stale[name], false); err != nil {
+					return err
+				}
+			}
+			if err := claim(ctx, tx, pending, repository.OwnName, fresh, true); err != nil {
+				return err
+			}
+			return claim(ctx, tx, pending, repository.FetchedName, stale[pending], false)
+		})
+		if err != nil {
+			t.Fatalf("the copies of names the repository's claims cover: %v", err)
+		}
+		err = a.db.InTx(ctx, func(tx meta.Tx) error { return claim(ctx, tx, other, repository.FetchedName, stale[other], false) })
+		refused(t, &heldPublish{err: err, attempts: 1}, "cfg-cov-local", other)
+	})
+
 	// The step shares the configuration lock of the claims, which every write of claims takes exclusively first (Q-REPO-624): the
 	// removal of the claim that approved the publish waits for the commit and then sees the name.
 	t.Run("R-REPO-048 a write of the repository's own claims that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
