@@ -487,10 +487,8 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 		return Stored{}, err
 	}
 	// >>> M2 virtual
-	if rel != nil && len(rel.pins) > 0 {
-		if err := s.notifyPins(tx, out.Repository); err != nil {
-			return Stored{}, err
-		}
+	if err := s.virtualSaved(ctx, tx, rows[0], out.Repository, rel != nil && len(rel.pins) > 0, rel, nil); err != nil {
+		return Stored{}, err
 	}
 	// <<< M2 virtual
 	return out, nil
@@ -748,16 +746,14 @@ func (s *Service) updateHeldTx(ctx context.Context, tx meta.Tx, held *heldLocks,
 	if err := s.recordTerms(ctx, tx, qs, c, &out, terms); err != nil {
 		return Stored{}, err
 	}
-	// >>> M2 virtual
-	if pinsChanged {
-		if err := s.notifyPins(tx, out.Repository); err != nil {
-			return Stored{}, err
-		}
-	}
-	// <<< M2 virtual
 	if err := s.updatedHooks(ctx, tx, qs, c, row, before, out.Repository); err != nil {
 		return Stored{}, err
 	}
+	// >>> M2 virtual
+	if err := s.virtualSaved(ctx, tx, row, out.Repository, pinsChanged, rel, curRel); err != nil {
+		return Stored{}, err
+	}
+	// <<< M2 virtual
 	return out, nil
 }
 

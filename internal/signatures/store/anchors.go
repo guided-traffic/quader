@@ -366,6 +366,31 @@ func (s *Store) recheckRefuted(ctx context.Context, qs refutedRechecker, tx meta
 	return s.o.Wake(ctx, tx)
 }
 
+// RecheckAddedMembers makes due again, in tx, the signatures a named key refuted that project starts to reach because its virtual
+// repository now lists members, repositories of the project upstream it did not list before, and that a public key of the project's anchors
+// may have made (R-SIG-016, Q-SIG-95520), and wakes the job signature-verify in it when it made any due. The caller has written the members
+// and takes no further lock: a check's write holds its package rows before the signature's. It answers how many it made due.
+func (s *Store) RecheckAddedMembers(ctx context.Context, tx meta.Tx, project string, virtualID int64, members []int64) (int64, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return 0, err
+	}
+	var on bool
+	if err := postgres.RepositoryWait("The trust anchors or the public Sigstore root are being changed").Take(ctx, func() (err error) {
+		on, err = qs.SignatureHoldProjectAnchors(ctx)
+		return err
+	}); err != nil || !on {
+		return 0, err
+	}
+	n, err := qs.SignatureRecheckMismatchMembers(ctx, q.SignatureRecheckMismatchMembersParams{
+		Project: project, UpstreamKey: wellknown.ProjectKey, VirtualID: virtualID, MemberIds: members,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("make the signatures of a virtual repository's new members due: %w", err)
+	}
+	return n, s.wakeFor(ctx, tx, n)
+}
+
 // anchorRow is an anchor as a change reads it.
 type anchorRow struct {
 	ID        int64

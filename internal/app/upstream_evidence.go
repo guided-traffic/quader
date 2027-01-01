@@ -57,6 +57,15 @@ func upstreamKeysChanged(st *sigstore.Store) func(context.Context, meta.Tx, int6
 	}
 }
 
+// upstreamMembersAdded is OnUpstreamMembersAdded of a repository service (signatures.md R-SIG-016, Q-SIG-95520): the save's transaction
+// makes due the signatures a named key refuted that the project starts to reach by the new members of its virtual repository.
+func upstreamMembersAdded(st *sigstore.Store) func(context.Context, meta.Tx, string, int64, []int64) error {
+	return func(ctx context.Context, tx meta.Tx, project string, virtualID int64, members []int64) error {
+		_, err := st.RecheckAddedMembers(ctx, tx, project, virtualID, members)
+		return err
+	}
+}
+
 // dropsDocuments reports whether a change of a remote's upstream drops its stored metadata documents.
 func dropsDocuments(r repository.Repository, change repository.UpstreamChange) bool {
 	return change.Evidence || change.Address && formats.RemoteCapabilities(formats.ID(r.Format)).Names != nil

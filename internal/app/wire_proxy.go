@@ -45,10 +45,12 @@ func (a *App) wireProxy(ctx context.Context, in infra, repo repositoryArea, inv 
 	if err != nil {
 		return proxyArea{}, err
 	}
+	sigs := sigstore.New(a.signaturePorts().storeOptions(in.db))
 	repo.service.Bind(repository.RemoteDeps{
 		Ring: in.ring, Prober: clients,
-		OnUpstreamChanged:     upstreamChanged(inv.svc, func() (remotecache.Documents, error) { return a.DocumentRows(), nil }),
-		OnUpstreamKeysChanged: upstreamKeysChanged(sigstore.New(a.signaturePorts().storeOptions(in.db))),
+		OnUpstreamChanged:      upstreamChanged(inv.svc, func() (remotecache.Documents, error) { return a.DocumentRows(), nil }),
+		OnUpstreamKeysChanged:  upstreamKeysChanged(sigs),
+		OnUpstreamMembersAdded: upstreamMembersAdded(sigs),
 	})
 	check := clients.SecretCheck(upstream.SecretCheckOptions{Repos: repo.snapshot, Metrics: a.tele.metrics.Registry(), Replica: a.id.Instance})
 	a.tele.metrics.Repos().OnForget(check.Forget)

@@ -1055,6 +1055,20 @@ func (q *Queries) SignatureHoldEpoch(ctx context.Context) (int64, error) {
 	return anchor_epoch, err
 }
 
+const signatureHoldProjectAnchors = `-- name: SignatureHoldProjectAnchors :one
+SELECT project_anchors FROM signature_settings WHERE id FOR SHARE
+`
+
+// The switch of project anchors, its row held FOR SHARE to the end of the transaction: a write that adds a project's anchor or turns the
+// switch takes the row before it asks which signatures the project reaches, so it committed before and is read here, or waits and reads
+// the members this transaction wrote (Q-SIG-95520).
+func (q *Queries) SignatureHoldProjectAnchors(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, signatureHoldProjectAnchors)
+	var project_anchors bool
+	err := row.Scan(&project_anchors)
+	return project_anchors, err
+}
+
 const signatureInvalidDetails = `-- name: SignatureInvalidDetails :one
 SELECT s.object_sha256, s.subject_sha256, COALESCE(s.subject_name, '')::text AS subject_name, o.scheme, s.role,
        COALESCE(s.reason, '')::text AS reason, s.signer,
@@ -1487,6 +1501,57 @@ type SignatureRecheckMismatchAttachedParams struct {
 // has written its verdict or reads the new attachment.
 func (q *Queries) SignatureRecheckMismatchAttached(ctx context.Context, arg SignatureRecheckMismatchAttachedParams) (int64, error) {
 	result, err := q.db.Exec(ctx, signatureRecheckMismatchAttached, arg.SignatureIds, arg.RepoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const signatureRecheckMismatchMembers = `-- name: SignatureRecheckMismatchMembers :execrows
+WITH held AS (
+     SELECT s.id, s.due
+       FROM signatures s
+      WHERE (s.due OR (s.state = 'invalid' AND s.reason = 'signature_mismatch'))
+        AND EXISTS (SELECT 1 FROM signature_anchors k
+                     WHERE k.scope = 'project' AND k.kind = 'public-key' AND k.enabled AND k.project_id::text = $1::text)
+        AND s.id IN (SELECT a.signature_id FROM signature_attachments a WHERE a.repo_id = ANY($2::bigint[]))
+        AND EXISTS (SELECT 1 FROM signature_objects o WHERE o.sha256 = s.object_sha256 AND o.scheme = 'sigstore-bundle')
+        AND NOT EXISTS (SELECT 1 FROM signature_attachments a
+                          JOIN repositories r ON r.id = a.repo_id
+                         WHERE a.signature_id = s.id AND r.project_id::text = $1::text)
+        AND NOT EXISTS (SELECT 1 FROM signature_attachments a
+                          JOIN repositories m ON m.id = a.repo_id
+                          JOIN project up ON up.id = m.project_id AND up.key = $3::text
+                          JOIN virtual_members vm ON vm.member_id = m.id
+                          JOIN repositories v ON v.id = vm.virtual_id
+                         WHERE a.signature_id = s.id AND v.project_id::text = $1::text
+                           AND NOT (vm.virtual_id = $4::bigint AND vm.member_id = ANY($2::bigint[])))
+      ORDER BY s.id
+        FOR NO KEY UPDATE OF s)
+UPDATE signatures u SET due = true, priority = 3, attempts = 0, not_before = now()
+  FROM held
+ WHERE u.id = held.id AND NOT held.due
+`
+
+type SignatureRecheckMismatchMembersParams struct {
+	Project     string
+	MemberIds   []int64
+	UpstreamKey string
+	VirtualID   int64
+}
+
+// The signatures of the scheme sigstore-bundle a named key refuted that a project starts to reach because its virtual repository lists
+// further repositories of the project upstream (member_ids, already written), due again at discovery's priority where the project holds a
+// public-key anchor that is switched on (R-SIG-016, Q-SIG-95520). One the project reaches by a repository of its own or by another
+// membership was asked about its keys before. A row that is due is locked and left as it is: a verdict written meanwhile is judged here
+// once it has committed (held reads the row as it is then), and one written later waits and reads the new members (SignatureReachingProjects).
+func (q *Queries) SignatureRecheckMismatchMembers(ctx context.Context, arg SignatureRecheckMismatchMembersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, signatureRecheckMismatchMembers,
+		arg.Project,
+		arg.MemberIds,
+		arg.UpstreamKey,
+		arg.VirtualID,
+	)
 	if err != nil {
 		return 0, err
 	}

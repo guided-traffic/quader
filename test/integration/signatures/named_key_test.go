@@ -110,11 +110,39 @@ func TestR_SIG_012_AProjectsKeyThatMadeASignatureWinsOverTheKeyItNames(t *testin
 	}
 }
 
+// TestR_SIG_016_AVirtualThatListsAnUpstreamAsksItsProjectsKeys: a signature a named key refuted, attached in a repository of the project
+// upstream, is checked again and valid once a virtual repository of a project that holds the key that made it is created with that
+// repository as a member, through the API and the jobs of the server. Integration, about 1 s beside the stack's start, a file and a bundle
+// of a few hundred bytes.
+func TestR_SIG_016_AVirtualThatListsAnUpstreamAsksItsProjectsKeys(t *testing.T) {
+	e := newTrustEnv(t)
+	signer, named := newSigningKey(t), newSigningKey(t)
+	file := []byte("tool")
+	settings := e.call("GET", "/api/v1/signatures/settings", e.tokRita, nil, http.StatusOK)
+	e.call("PATCH", "/api/v1/signatures/settings", e.tokRita, map[string]bool{"projectAnchors": true}, http.StatusOK, "If-Match", settings.Header.Get("ETag"))
+	e.call("POST", "/api/v1/signatures/anchors", e.tokRita, named.anchor("named-key"), http.StatusCreated)
+	e.call("POST", "/api/v1/projects/web/signatures/anchors", e.tokOwen, signer.anchor("signing-key"), http.StatusCreated)
+	e.put(e.tokRita, "ops/files/tool.bin", file)
+	e.put(e.tokRita, "ops/files/tool.bin.sigstore.json", signer.bundle(t, file, named))
+	const states = `SELECT COALESCE(string_agg(state || ' ' || due, ','), '') FROM signatures`
+	e.waitFor("the verdict under the named key", states, "invalid false")
+	// What a fill of the remote attaches, without an upstream to fetch from.
+	e.st.Exec(`WITH r AS (INSERT INTO repositories (key, class, format, config, project_id)
+			SELECT 'mirror', 'remote', 'generic', '{}', id FROM project WHERE key = 'upstream' RETURNING id),
+		u AS (INSERT INTO upstream_repository (repository_id, kind) SELECT id, 'preset' FROM r)
+		INSERT INTO signature_attachments (signature_id, repo_id, source, location) SELECT s.id, r.id, 'sibling', 'tool.bin.sigstore.json' FROM signatures s, r`)
+	e.call("POST", "/api/v1/projects/web/repositories", e.tokOwen, map[string]any{
+		"key": "all", "class": "virtual", "format": "generic", "virtual": map[string]any{"members": []string{"upstream/mirror"}},
+	}, http.StatusCreated)
+	e.waitFor("the verdict by the key of the virtual repository's project", states, "valid false")
+}
+
 // TestR_SIG_016_WhichRefutedSignaturesAPublicKeyAnchorAsksAgain: of the signatures a named key refuted, a project's public-key anchor that
 // is created, switched on or given another material makes due those of the scheme sigstore-bundle its project reaches, by a repository of
 // its own or through a virtual one that lists an upstream's, and the switch of project anchors turned on does so for every project that
-// holds such an anchor; an anchor of the installation asks for all. Nothing else is asked: no other reason, no anchor that is off or of
-// another kind, and a row that is due keeps its attempts. A first attachment in a repository, by a detector's batch or by a copy, asks
+// holds such an anchor; an anchor of the installation asks for all. A further member of a virtual repository asks for what its project starts
+// to reach by it, ordered with a verdict being written and with a new anchor. Nothing else is asked: no other reason, no anchor that is off
+// or of another kind, and a row that is due keeps its attempts. A first attachment in a repository, by a detector's batch or by a copy, asks
 // again, a second one does not, and a copy is ordered with a verdict being written: it takes a signature before its trust row, as a check
 // does. Integration in process, under a second beside the stack's start, seven rows of bytes.
 func TestR_SIG_016_WhichRefutedSignaturesAPublicKeyAnchorAsksAgain(t *testing.T) {
@@ -207,6 +235,26 @@ func TestR_SIG_016_WhichRefutedSignaturesAPublicKeyAnchorAsksAgain(t *testing.T)
 			t.Fatal(err)
 		}
 	}
+	// member lists a repository in a virtual one as a save does, and hands it to the store.
+	e.st.Repository("web/more", "virtual", "generic", `{}`)
+	e.st.RepositoryIn("ops", "ops-all", "virtual", "generic", `{}`)
+	list := func(tx meta.Tx, inProject, virtual, key string) error {
+		if err := exec(tx, `INSERT INTO virtual_members (virtual_id, position, member_id)
+			SELECT $1, (SELECT count(*) FROM virtual_members WHERE virtual_id = $1), $2`, repo(virtual), repo(key)); err != nil {
+			return err
+		}
+		_, err := e.s.RecheckAddedMembers(ctx, tx, project(inProject), repo(virtual), []int64{repo(key)})
+		return err
+	}
+	member := func(inProject, virtual, key string) {
+		t.Helper()
+		if err := e.db.InTx(ctx, func(tx meta.Tx) error { return list(tx, inProject, virtual, key) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	unlist := func() {
+		e.st.Exec(`DELETE FROM virtual_members WHERE NOT (virtual_id = $1 AND member_id = $2)`, repo("all"), repo("mirror"))
+	}
 	projectAnchors(true)
 	var inWeb, inInstallation int64
 	title := "Another title"
@@ -234,7 +282,12 @@ func TestR_SIG_016_WhichRefutedSignaturesAPublicKeyAnchorAsksAgain(t *testing.T)
 		{"a public-key anchor of web created", func() {
 			create(signatures.AnchorInput{ProjectID: project("web"), Key: "on", Kind: anchors.KindPublicKey, Material: newSigningKey(t).material(t)})
 		}, "listed own"},
+		{"a further member that attaches what web reaches by another virtual repository", func() { member("web", "more", "mirror") }, ""},
+		{"a further member that attaches what web does not reach", func() { member("web", "all", "unlisted") }, "unlisted"},
+		{"the same member of a second virtual repository", func() { member("web", "more", "unlisted"); unlist() }, ""},
+		{"a further member of a project without an anchor", func() { member("ops", "ops-all", "unlisted"); unlist() }, ""},
 		{"project anchors switched off", func() { projectAnchors(false) }, ""},
+		{"a further member while project anchors are off", func() { member("web", "all", "unlisted"); unlist() }, ""},
 		{"project anchors switched on", func() { projectAnchors(true) }, "listed own"},
 		{"an anchor of the installation that is off", func() {
 			inInstallation = create(signatures.AnchorInput{Key: "installation", Kind: anchors.KindPublicKey, Material: newSigningKey(t).material(t), Enabled: &off})
@@ -253,6 +306,47 @@ func TestR_SIG_016_WhichRefutedSignaturesAPublicKeyAnchorAsksAgain(t *testing.T)
 			t.Errorf("%s: asked again %q, want %q", c.name, asked(), c.want)
 		}
 	}
+
+	// A check that writes the verdict while a save lists the member: the save waits for the row and asks again.
+	rest()
+	unlisted, done := sha256.Sum256([]byte("unlisted")), make(chan error, 1)
+	e.st.Exec(`UPDATE signatures SET due = true WHERE object_sha256 = $1`, unlisted[:])
+	if err := e.db.InTx(ctx, func(tx meta.Tx) error {
+		if err := exec(tx, `UPDATE signatures SET due = false WHERE object_sha256 = $1`, unlisted[:]); err != nil {
+			return err
+		}
+		go func() { done <- e.db.InTx(ctx, func(tx meta.Tx) error { return list(tx, "web", "all", "unlisted") }) }()
+		e.waitLocked(1)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil || asked() != "unlisted" {
+		t.Errorf("a member listed beside a verdict: %v, asked again %q, want %q", err, asked(), "unlisted")
+	}
+	unlist()
+	// A project's first public-key anchor beside a save that lists a member: the anchor waits for the save and asks what it lists.
+	rest()
+	if err := e.db.InTx(ctx, func(tx meta.Tx) error {
+		if err := list(tx, "ops", "ops-all", "unlisted"); err != nil {
+			return err
+		}
+		key := newSigningKey(t).material(t)
+		go func() {
+			_, err := e.s.CreateAnchor(ctx, admin, signatures.AnchorInput{
+				Scope: anchors.ScopeProject, ProjectID: project("ops"), Key: "first", Title: "first", Kind: anchors.KindPublicKey, Material: key,
+			})
+			done <- err
+		}()
+		e.waitLocked(1)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil || asked() != "ops own unlisted" {
+		t.Errorf("an anchor beside a listed member: %v, asked again %q, want %q", err, asked(), "ops own unlisted")
+	}
+	unlist()
 
 	// A copy's own statements, whose sources are items: every signature of files hangs on one.
 	item := e.st.Number(`WITH b AS (INSERT INTO blobs (sha256, sha1, md5, sha512, size)
@@ -280,7 +374,6 @@ func TestR_SIG_016_WhichRefutedSignaturesAPublicKeyAnchorAsksAgain(t *testing.T)
 	// A check that writes the verdict while the copy runs: the copy waits for the row and asks again.
 	rest()
 	waiting := sha256.Sum256([]byte("waiting"))
-	done := make(chan error, 1)
 	if err := e.db.InTx(ctx, func(tx meta.Tx) error {
 		if err := exec(tx, `UPDATE signatures SET due = false WHERE object_sha256 = $1`, waiting[:]); err != nil {
 			return err

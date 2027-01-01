@@ -441,6 +441,35 @@ func (s *Service) saveVirtual(ctx context.Context, tx meta.Tx, qs *q.Queries, ro
 	return pinsChanged, s.reevaluateReach(ctx, tx, qs, reach)
 }
 
+// virtualSaved is the last step of a save: it tells the replicas of changed pin rules and calls the hook of further members of upstream.
+func (s *Service) virtualSaved(ctx context.Context, tx meta.Tx, row q.Repository, saved Repository, pinsChanged bool, rel, old *virtualRel) error {
+	if pinsChanged {
+		if err := s.notifyPins(tx, saved); err != nil {
+			return err
+		}
+	}
+	return s.upstreamMembersAdded(ctx, tx, row, rel, old)
+}
+
+// upstreamMembersAdded calls the hook of further members of the project upstream inside the transaction of a save, as its last step; rel
+// and old are the relational parts after and before it, nil for a repository that is not virtual and for none.
+func (s *Service) upstreamMembersAdded(ctx context.Context, tx meta.Tx, row q.Repository, rel, old *virtualRel) error {
+	hook := s.remoteDeps().OnUpstreamMembersAdded
+	if hook == nil || rel == nil {
+		return nil
+	}
+	var added []int64
+	for _, m := range rel.members {
+		if isUpstreamRef(m.key) && (old == nil || !slices.ContainsFunc(old.members, func(o relRef) bool { return o.id == m.id })) {
+			added = append(added, m.id)
+		}
+	}
+	if len(added) == 0 {
+		return nil
+	}
+	return hook(ctx, tx, row.ProjectID.String(), row.ID, added)
+}
+
 // notifyPins tells the replicas that pin rules changed. They are part of the
 // repository snapshot, which the repo_config change of the update drops; the
 // area claims carries them as well (R-REPO-023), so that everything that routes

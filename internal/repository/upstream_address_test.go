@@ -3,9 +3,11 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
 // TestR_REPO_011_AnUpdateSaysWhetherTheAddressChanged (Q-REPO-85600): the hook of a changed upstream learns whether remote.url is another
@@ -77,6 +79,41 @@ func TestR_SIG_006_AnUpdateSaysWhetherTheUpstreamKeysChanged(t *testing.T) {
 		}
 		if (got == nil) != (c.want == nil) || got != nil && *got != *c.want {
 			t.Errorf("%s: the hook learned %+v, want %+v", name, got, c.want)
+		}
+	}
+}
+
+// TestR_SIG_016_ASaveSaysWhichUpstreamMembersItAdds (Q-SIG-95520): the hook of further members learns the repositories of the project
+// upstream a save lists and the stored document did not, and runs for nothing else. Unit tier, milliseconds.
+func TestR_SIG_016_ASaveSaysWhichUpstreamMembersItAdds(t *testing.T) {
+	list := func(refs ...relRef) *virtualRel { return &virtualRel{members: refs} }
+	local, hub, quay := relRef{1, "files"}, relRef{2, "upstream/hub"}, relRef{3, "upstream/quay"}
+	for name, c := range map[string]struct {
+		rel, old *virtualRel
+		want     []int64
+	}{
+		"a new virtual repository":      {list(local, hub, quay), nil, []int64{2, 3}},
+		"one more member":               {list(quay, hub), list(hub), []int64{3}},
+		"another order":                 {list(quay, hub), list(hub, quay), nil},
+		"a member taken out":            {list(hub), list(hub, quay), nil},
+		"a member of the project":       {list(hub, local), list(hub), nil},
+		"no virtual repository":         {nil, nil, nil},
+		"a member another one replaces": {list(quay), list(hub), []int64{3}},
+	} {
+		s := &Service{}
+		var got []int64
+		s.Bind(RemoteDeps{OnUpstreamMembersAdded: func(_ context.Context, _ meta.Tx, _ string, virtualID int64, members []int64) error {
+			if virtualID != 9 || len(members) == 0 {
+				t.Errorf("%s: the hook ran for %d with %v", name, virtualID, members)
+			}
+			got = members
+			return nil
+		}})
+		if err := s.upstreamMembersAdded(t.Context(), nil, q.Repository{ID: 9}, c.rel, c.old); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: the hook learned %v, want %v", name, got, c.want)
 		}
 	}
 }

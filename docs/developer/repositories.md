@@ -237,7 +237,7 @@ The `remote` section of a remote repository (R-REPO-024) is validated in the sam
   settings again, because PostgreSQL's `jsonb` reorders members and a document that is sent back must be byte-equal to the stored one.
 - **Read model.** `toRepository` parses the stored section into `Repository.remote`; `Repository.Remote()` returns it. A section that
   does not load disables the repository, like an undecodable `config`.
-- **Seams.** `Service.Bind(RemoteDeps{Ring, Prober, OnUpstreamChanged, OnUpstreamKeysChanged})` is called by `wireProxy`. Without `Ring` an inline secret
+- **Seams.** `Service.Bind(RemoteDeps{Ring, Prober, OnUpstreamChanged, OnUpstreamKeysChanged, OnUpstreamMembersAdded})` is called by `wireProxy`. Without `Ring` an inline secret
   answers 503; without `Prober` the upstream test does. `OnUpstreamChanged` runs in the update's transaction when `url`, `extraHosts`,
   `authMode`, `username`, `clientCertificate`, `headers` or a secret changed (R-REPO-011), with the caller of the update. `wireProxy` binds it
   to `invalidation.Service.InvalidateTx`, which records the invalidation of scope `all` and an empty prefix, its change-log row and its audit
@@ -249,7 +249,9 @@ The `remote` section of a remote repository (R-REPO-024) is validated in the sam
   (`mirror.Readdress`, Q-REPO-131350). The drop runs in the update's transaction, which holds the lock
   of the repository's settings until every row of the index is deleted: a fill of an index waits for it.
   `OnUpstreamKeysChanged` runs beside it when `upstreamKeys` of the format's member changed, and has the signatures the remote attaches
-  checked again ([signatures.md](signatures.md), Q-SIG-80720).
+  checked again ([signatures.md](signatures.md), Q-SIG-80720). `OnUpstreamMembersAdded` is the last step of a save that lists further
+  repositories of the project `upstream` in a virtual one (`upstreamMembersAdded`), and has the signatures of them checked again that a key
+  of the virtual repository's project may have made ([signatures.md](signatures.md), Q-SIG-95520).
   `quader migrate` binds the same hook over format hooks of its own session (`migrationDocuments`); composing them
   binds none of the process's hooks (Q-ARCH-1497).
 - **Upstream test.** `UpstreamTest(ctx, name)` reads the saved repository from PostgreSQL and hands it to the prober;

@@ -125,6 +125,10 @@ type RemoteDeps struct {
 	// attaches that the keys may decide otherwise are checked again (signatures.md R-SIG-006). emptied says that the update left no key. It
 	// is no part of OnUpstreamChanged, which invalidates what is stored of the upstream. Nil does nothing.
 	OnUpstreamKeysChanged func(ctx context.Context, tx meta.Tx, repoID int64, emptied bool) error
+	// OnUpstreamMembersAdded runs at the end of the transaction that created a virtual repository of project (its ID) or changed its members,
+	// when it now lists repositories of the project upstream it did not list before: the signatures the project starts to reach by them that
+	// its anchors may decide otherwise are checked again (signatures.md R-SIG-016). Nil does nothing.
+	OnUpstreamMembersAdded func(ctx context.Context, tx meta.Tx, project string, virtualID int64, members []int64) error
 }
 
 // UpstreamChange is what an update changed of a remote's upstream, beside what

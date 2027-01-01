@@ -687,6 +687,42 @@ UPDATE signatures s SET due = true, priority = 3, attempts = 0, not_before = now
    AND EXISTS (SELECT 1 FROM signature_objects o WHERE o.sha256 = s.object_sha256 AND o.scheme = 'sigstore-bundle')
    AND NOT EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = sqlc.arg(repo_id)::bigint);
 
+-- name: SignatureHoldProjectAnchors :one
+-- The switch of project anchors, its row held FOR SHARE to the end of the transaction: a write that adds a project's anchor or turns the
+-- switch takes the row before it asks which signatures the project reaches, so it committed before and is read here, or waits and reads
+-- the members this transaction wrote (Q-SIG-95520).
+SELECT project_anchors FROM signature_settings WHERE id FOR SHARE;
+
+-- name: SignatureRecheckMismatchMembers :execrows
+-- The signatures of the scheme sigstore-bundle a named key refuted that a project starts to reach because its virtual repository lists
+-- further repositories of the project upstream (member_ids, already written), due again at discovery's priority where the project holds a
+-- public-key anchor that is switched on (R-SIG-016, Q-SIG-95520). One the project reaches by a repository of its own or by another
+-- membership was asked about its keys before. A row that is due is locked and left as it is: a verdict written meanwhile is judged here
+-- once it has committed (held reads the row as it is then), and one written later waits and reads the new members (SignatureReachingProjects).
+WITH held AS (
+     SELECT s.id, s.due
+       FROM signatures s
+      WHERE (s.due OR (s.state = 'invalid' AND s.reason = 'signature_mismatch'))
+        AND EXISTS (SELECT 1 FROM signature_anchors k
+                     WHERE k.scope = 'project' AND k.kind = 'public-key' AND k.enabled AND k.project_id::text = sqlc.arg(project)::text)
+        AND s.id IN (SELECT a.signature_id FROM signature_attachments a WHERE a.repo_id = ANY(sqlc.arg(member_ids)::bigint[]))
+        AND EXISTS (SELECT 1 FROM signature_objects o WHERE o.sha256 = s.object_sha256 AND o.scheme = 'sigstore-bundle')
+        AND NOT EXISTS (SELECT 1 FROM signature_attachments a
+                          JOIN repositories r ON r.id = a.repo_id
+                         WHERE a.signature_id = s.id AND r.project_id::text = sqlc.arg(project)::text)
+        AND NOT EXISTS (SELECT 1 FROM signature_attachments a
+                          JOIN repositories m ON m.id = a.repo_id
+                          JOIN project up ON up.id = m.project_id AND up.key = sqlc.arg(upstream_key)::text
+                          JOIN virtual_members vm ON vm.member_id = m.id
+                          JOIN repositories v ON v.id = vm.virtual_id
+                         WHERE a.signature_id = s.id AND v.project_id::text = sqlc.arg(project)::text
+                           AND NOT (vm.virtual_id = sqlc.arg(virtual_id)::bigint AND vm.member_id = ANY(sqlc.arg(member_ids)::bigint[])))
+      ORDER BY s.id
+        FOR NO KEY UPDATE OF s)
+UPDATE signatures u SET due = true, priority = 3, attempts = 0, not_before = now()
+  FROM held
+ WHERE u.id = held.id AND NOT held.due;
+
 -- name: SignatureRecheckVSXKey :execrows
 -- The no_key signatures of openvsx-ed25519 a VS Code extension remote attaches whose .vsix names the key the remote has just stored
 -- (formats/vsx.md R-VSX-015, Q-VSX-70): pure Ed25519 keeps no digest for the trust step, so the signature is checked again with its

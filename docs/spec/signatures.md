@@ -1039,7 +1039,9 @@ Priority: **P1** · Covers: quader-only
 - **What a new public key does to stored verdicts:** a public-key anchor that is created, switched on or given another material asks again
   for the signatures that are `invalid` with `signature_mismatch`: one of the installation for all (`SignatureRecheckInvalid`), one of a
   project for those of the scheme `sigstore-bundle` its project reaches (`SignatureRecheckMismatch`), and switching project anchors on for
-  those of every project that holds one. The check runs as above ([Q-SIG-95520](#q-sig-95520--a-hint-orders-the-keys-and-never-decides-alone)).
+  those of every project that holds one. So does a virtual repository of a project that holds one, when it is created with repositories of the
+  project `upstream` as members or gets further ones, for those signatures of the new members the project did not reach before
+  (`SignatureRecheckMismatchMembers`). The check runs as above ([Q-SIG-95520](#q-sig-95520--a-hint-orders-the-keys-and-never-decides-alone)).
 
 Acceptance criteria: those of R-SIG-012 and R-SIG-019; this one adds the unit test of the precedence table (`internal/signatures/trust`,
 milliseconds), and:
@@ -1052,8 +1054,11 @@ milliseconds), and:
 - Unit (`internal/signatures/store`, `TestR_SIG_016_AnInvalidVerdictMadeDueAgainWakesTheCheck`, milliseconds): a write that made a
   verdict due wakes the job `signature-verify`, one that made none wakes nothing.
 - Integration in process (area `signatures`, `TestR_SIG_016_WhichRefutedSignaturesAPublicKeyAnchorAsksAgain`, about 1 s, seven rows): which
-  signatures each write of a public-key anchor, the switch, a first attachment and a copy make due, and that a copy is ordered with a
-  verdict being written.
+  signatures each write of a public-key anchor, the switch, a further member of a virtual repository, a first attachment and a copy make due,
+  and that a copy and a further member are ordered with a verdict being written, and a further member with a new anchor.
+- Integration (area `signatures`, `TestR_SIG_016_AVirtualThatListsAnUpstreamAsksItsProjectsKeys`, about 2 s): a virtual repository created
+  through the API with a repository of `upstream` has the signature its project's key made `valid`. Unit (`internal/repository`,
+  `TestR_SIG_016_ASaveSaysWhichUpstreamMembersItAdds`, milliseconds): which members of a save count.
 - Integration (area `signatures`, `TestR_SIG_012_AProjectsKeyThatMadeASignatureWinsOverTheKeyItNames`, about 2 s): an Owner's anchor of the
   key that made a signature makes it `valid`, trusted in the Owner's project alone, with one `signature.invalid` in all.
 - Integration (area `signatures`, `TestR_SIG_011_…`, a second more): with the uploads' checks done, removing an administrator's anchor
@@ -10783,13 +10788,13 @@ can verify it stand in the installation's anchors, in a project's and with a rem
    verifies. A project's refuting key leaves its project's row `untrusted` alone. Evidence above its bound is not kept, so such a signature
    is `invalid` at once.
 4. Such an `invalid` is not final: a public-key anchor that is created, switched on or given another material makes it due (R-SIG-016), and
-   so does an attachment that lets a further project reach it (R-SIG-012).
+   so does an attachment, or a member of a virtual repository (R-SIG-016), that lets a further project reach it (R-SIG-012).
 
 For OpenPGP and npm's registry signature the name still says which keys are asked: these formats find a key by its name. The order of the scopes is the same for every scheme: a key of a project that reaches the signature and verifies it wins
 over a key of the installation that refutes it. The named key's identifier stays among the signature's `key_ids` beside the one of the key
 that verified it, so a block of either matches. **Applied in the spec:** R-SIG-006, R-SIG-012, R-SIG-016, R-SIG-039; Q-SIG-8751, Q-SIG-14380. Code: `checkKeySignature` of
 [integrity.go](../../internal/signatures/scheme/sigstore/integrity.go), `publicKeyKnows` of [trust.go](../../internal/signatures/trust/trust.go),
-`decide` of [job/trust.go](../../internal/signatures/job/trust.go), `recheckRefuted` of [anchors.go](../../internal/signatures/store/anchors.go).
+`decide` of [job/trust.go](../../internal/signatures/job/trust.go), `recheckRefuted` and `RecheckAddedMembers` of [anchors.go](../../internal/signatures/store/anchors.go).
 
 ### Q-SIG-96210 · Under an image's config the bytes of the layers tell an attachment
 
