@@ -13900,3 +13900,11 @@ With 25 formats the same: only Terraform fetches from a location its upstream na
 | Integration, `files` | `TestR_STOR_022_APermanentRemovalTakesThePackageBeforeItsItems` | about 2 s with its fixture | one image: a manifest and two blobs of a few hundred bytes | about 2 s in `integration` |
 
 With 25 formats the same: the item store calls one hook, whatever the format.
+
+## 897. What a stored package file without a version adds (SRF-DEBUNREADVER-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `debremote` | one subtest of `TestR_DEB_036_TheCatalogueSearchesTheIndexesTheRemoteParsed`: one remote, five requests of one stored file under four sets of rules | about 0.5 s | one file of ten bytes | about 0.5 s in `integration` |
+
+With 25 formats the same: only Debian lists a file whose name lacks a part of its version.

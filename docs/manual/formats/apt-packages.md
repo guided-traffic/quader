@@ -75,7 +75,7 @@ APT checks every index's signature, so the class decides whom clients trust.
 | A version the upstream dropped | downloadable by its pool path while cached, not listed | listed while a remote member holds its file |
 | A version the delivery rules refuse | listed; its download fails with `403`, no reason | not listed |
 
-Rules decide a file by its package, whatever its name; where only allowed packages pass, one of unknown package is refused.
+Rules decide a file by its package, whatever its name; where only allowed packages pass, one of unknown package is refused. A file Quader cannot read and no index lists has no version: its package's version rules refuse it.
 
 A reader who may not fill a remote member (`remote.cacheFillAction: deploy`, or an endpoint without cache fill) gets an index of what it has cached, signed with the same key. A virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Point clients at a remote to mirror an archive without a key exchange; at a virtual repository when builds must keep what upstream removed or the remote has delivery rules ([Curating a remote repository](../security/remote-curation.md)). Through a Bastion snippets name its address, and `./` sources work.
 
@@ -142,13 +142,13 @@ gpg --no-default-keyring --keyring /usr/share/keyrings/example-archive-keyring.g
 
 **Test connection** checks the release of the first mirror suite, else the preset's, with the keys; for another archive name a suite under **Try a suite**. Without valid keys it offers those Quader ships that verify the release: **Use these keys**, then save.
 
-A new file with one valid key replaces the stored ones; archives often republish expired keys.
+A new file with one valid key replaces the stored ones.
 
 ![Settings of a Debian remote: Upstream keys, each named by user ID and created date with its end, Remove the keys, Replace the keys](../shots/deb-remote-keys.light.webp)
 
-Each key shows its end. Compare its fingerprint with the archive's, and add the next key beside the old one before that end: a release no key verifies answers `502`.
+Each key shows its end. Compare its fingerprint with the archive's, and add the next key beside the old one before then: a release no key verifies answers `502`.
 
-In the mode [**Mirror**](../administer/remote-repositories.md#mirror) a remote copies the named suites, components and architectures (`dep11`, `cnf` included), so `apt-get` works while the archive is away. `Contents`, installer indexes and `.udeb` files stay pull-through. The page names what a pass left out and why; stored packages stay. A mirror of `deb.debian.org` needs patterns starting with a literal part, or a storage limit. Timings are keys of [`deb`](../reference/configuration.md#deb).
+In the mode [**Mirror**](../administer/remote-repositories.md#mirror) a remote copies the named suites, components and architectures (`dep11`, `cnf` included). `Contents`, installer indexes and `.udeb` files stay pull-through. The page names what a pass left out and why; stored packages stay. A mirror of `deb.debian.org` needs patterns starting with a literal part, or a storage limit. Timings: [`deb`](../reference/configuration.md#deb).
 
 After a restore, files deleted since lie in the trash can, their suites answer `503` until reindexed, and keys retired since stay withheld ([Backup and restore](../operate/backup-and-restore.md)).
 

@@ -47,13 +47,16 @@ func (a *tinyArchive) requests(p string) int {
 	return a.seen[p]
 }
 
-// newTinyArchive builds the archive of the files listed (path to package) in dists/edge's Packages of main, and the files beside.
+// newTinyArchive builds the archive of the files listed (path to package) in dists/edge's Packages of main, and the files beside; a listed
+// path named there too has the bytes given, and the index lists those.
 func newTinyArchive(t *testing.T, listed map[string]debgen.Spec, beside map[string][]byte) *tinyArchive {
 	t.Helper()
 	a := &tinyArchive{files: map[string][]byte{}, seen: map[string]int{}}
 	var index strings.Builder
 	for p, spec := range listed {
-		a.files[p] = buildDeb(t, spec)
+		if a.files[p] = beside[p]; a.files[p] == nil {
+			a.files[p] = buildDeb(t, spec)
+		}
 		index.WriteString("Package: " + spec.Package + "\nVersion: " + spec.Version + "\nArchitecture: " + spec.Architecture + "\nFilename: " + p +
 			"\nSize: " + strconv.Itoa(len(a.files[p])) + "\nSHA256: " + sum(a.files[p]) + "\nDescription: a test package\n\n")
 	}
@@ -100,6 +103,15 @@ func buildDeb(t *testing.T, spec debgen.Spec) []byte {
 // rows.
 func (e *denv) tinyRemote(key string, a *tinyArchive, mode string, rule testenv.Rule) {
 	e.t.Helper()
+	e.createTiny(key, a, mode)
+	e.st.MustPutDeliveryRule(e.r, e.admin, key, rule)
+	e.st.WaitDelivered(e.t, e.r, e.admin, key, rule.Name, "", rule.Effect == "allow")
+	e.readTiny(key)
+}
+
+// createTiny creates a remote of the archive without a rule.
+func (e *denv) createTiny(key string, a *tinyArchive, mode string) {
+	e.t.Helper()
 	srv := httptest.NewServer(a)
 	e.t.Cleanup(srv.Close)
 	st, _, raw := e.api(http.MethodPost, reposPath, map[string]any{
@@ -109,8 +121,11 @@ func (e *denv) tinyRemote(key string, a *tinyArchive, mode string, rule testenv.
 	if st != http.StatusCreated {
 		e.t.Fatalf("create %s: %d %s", key, st, raw)
 	}
-	e.st.MustPutDeliveryRule(e.r, e.admin, key, rule)
-	e.st.WaitDelivered(e.t, e.r, e.admin, key, rule.Name, "", rule.Effect == "allow")
+}
+
+// readTiny reads the release and the index of a remote of a tiny archive and waits for the rows.
+func (e *denv) readTiny(key string) {
+	e.t.Helper()
 	for _, p := range []string{"dists/edge/InRelease", "dists/edge/" + packages} {
 		if r := e.get(key, p); r.Status != http.StatusOK {
 			e.t.Fatalf("%s: %s: %d %s", key, p, r.Status, r.Body)
@@ -191,6 +206,51 @@ func namesDecided(t *testing.T, e *denv) {
 	check("deb-allowed", allowed, listed, http.StatusOK, 1)
 	check("deb-allowed", allowed, other, http.StatusForbidden, 0)
 	check("deb-allowed", allowed, old, http.StatusForbidden, 0)
+}
+
+// unreadDecided: a stored package file whose control data Quader cannot read and that no index lists has no version, whatever its name says.
+// It is delivered by the decision of the package its name says, and refused with 404 while a rule names a version of that package; once an
+// index lists its path, the version listed there decides it, with its epoch (R-DEB-036, R-DEB-037). One remote of a test's installation, one
+// file of a few bytes, fetched once.
+func unreadDecided(t *testing.T, e *denv) {
+	t.Helper()
+	const key, path = "deb-unread", "pool/main/h/hello/hello_2.0_amd64.deb"
+	a := newTinyArchive(t, map[string]debgen.Spec{path: debgen.Hello("hello", "1:2.0", "amd64")}, map[string][]byte{path: []byte("no package")})
+	e.createTiny(key, a, "allExceptBlocked")
+	check := func(what string, status int) {
+		t.Helper()
+		r := e.get(key, path)
+		if r.Status != status || a.requests(path) != 1 {
+			t.Errorf("%s: %d after %d requests, want %d after one: %.300s", what, r.Status, a.requests(path), status, r.Body)
+		}
+		if status != http.StatusOK && r.Header.Get("Cache-Control") != "no-store" {
+			t.Errorf("%s: Cache-Control %q, want no-store", what, r.Header.Get("Cache-Control"))
+		}
+	}
+	// under runs the check while the rule stands.
+	under := func(rule testenv.Rule, check func()) {
+		t.Helper()
+		id := e.st.MustPutDeliveryRule(e.r, e.admin, key, rule)
+		e.st.WaitDelivered(t, e.r, e.admin, key, rule.Name, rule.Version, false)
+		check()
+		if r := e.st.Do(e.r, http.MethodDelete, reposPath+"/"+key+"/delivery-rules/"+id, e.admin, nil); r.Status != http.StatusNoContent {
+			t.Fatalf("remove the rule %+v: %d %s", rule, r.Status, r.Body)
+		}
+		e.st.WaitDelivered(t, e.r, e.admin, key, rule.Name, rule.Version, true)
+	}
+
+	check("no rule of its package", http.StatusOK)
+	if n := e.st.Number(`SELECT count(*) FROM items i JOIN item_properties p ON p.item_id = i.id
+		WHERE i.repo_id = $1 AND i.path = $2 AND i.version_id IS NULL AND p.key = 'deb.unread'`, e.repoID(key), path); n != 1 {
+		t.Errorf("%d stored files with the mark and without a version, want the one fetched", n)
+	}
+	under(testenv.PackageRule("hello", "block"), func() { check("a block of its package", http.StatusForbidden) })
+	under(testenv.VersionRule("hello", "1:2.0", "block"), func() {
+		check("a block of a version of its package", http.StatusNotFound)
+		e.readTiny(key)
+		check("a block of the version an index lists it under", http.StatusForbidden)
+	})
+	under(testenv.VersionRule("hello", "1:5.0", "block"), func() { check("a block of another version than the one listed", http.StatusOK) })
 }
 
 // versionsGo: the version of each cached file (path to package) leaves the remote's list with the file, though the file's name does not say

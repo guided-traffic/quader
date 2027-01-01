@@ -1917,8 +1917,9 @@ regularly carries is shown wherever it is present
   A file whose control data Quader refuses (one an upload would be refused for, R-DEB-007), or whose stored object is lost, gets the
   paragraph its parsed index row gives (`Package`, `Version`, the architecture of the index, else of the file name, and the short
   description), so no file is tried again for ever; its page shows no `Maintainer`, `Depends` or `Homepage`, which the row does
-  not keep. The fill marked such a file with the property `deb.unread`, the code of the upload's refusal, listed or not, and no copy takes it into a local repository
-  ([Q-DEB-1170](#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote)). When another release reads the stored file again and takes it ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)), the
+  not keep. A file whose control data Quader could not read and that no index lists belongs to the package of its file name and to no
+  version: the version in a file name has no epoch and is not taken for one. The fill marks every file it could not read with the property
+  `deb.unread`, the code of the upload's refusal, listed or not, and no copy takes it into a local repository ([Q-DEB-1170](#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote)). When another release reads the stored file again and takes it ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)), the
   row is written anew from its own control data. The description reads the file under the bounds of an upload. A file whose stored object is
   lost keeps the description of its index row, and its contents read `no_content`
   ([Q-DEB-73930](#q-deb-73930--a-cached-file-is-described-under-the-uploads-bounds-and-once-where-its-stored-object-is-lost)). Only a blob
@@ -2572,11 +2573,13 @@ answers what `apt search` answers.
   `deb_remote`, the gate's `EntryDigest`). Before the fetch the package's decision alone is asked; the version's after the gate read
   it, before the upstream is asked. A file not stored that no parsed index lists, whose package the rules decide by version (a version
   rule, a range), answers 404 with `Cache-Control: no-store` until the index that lists it is read; one whose package they decide
-  whole is decided so. A discard, a decline and the retention take a version's files by the same spelling.
+  whole is decided so. A stored file whose control data Quader could not read and that no index lists is decided the same way, until an
+  index that lists it is read. A discard, a decline and the retention take a version's files by the same spelling.
 - **The index and the file agree.** An honest archive's index copies `Package` and `Version` from the file's control data. A file whose
   control data names another package or version than the parsed index row that lists its digest is not the file the signed index
   describes: the fill answers 502 `upstream_package_mismatch` and stores nothing (a leader whose transfer streamed is cut before its
-  last bytes). A file whose control data Quader's reader refuses is stored as it came, under its index row's version.
+  last bytes). A file whose control data Quader's reader refuses is stored as it came, under its index row's version, and under none while
+  no index lists it ([H-5283](../../security/deb-remote.md#h-5283--a-cached-package-that-nothing-names-has-no-version)).
 - **Documents** (Q-CUR-9): a Debian remote passes its upstream's `InRelease`, `Release` and indexes through byte for byte (R-DEB-019), so
   a client that uses it directly lists every package and is refused the files the rules refuse, with the status line `403 Forbidden`
   only (apt shows no body). The filtered view is a virtual repository over the remote: its merge (R-DEB-025) leaves out the rows that its
