@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"strconv"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -21,8 +20,8 @@ import (
 // fetch into the reader a remote reads with, and nothing of it is held.
 //
 //	repodata.json.zst, where the upstream has none or refuses it repodata.json
-//	every record read, or the end of the stage's time near ─▶ passes with the counts
-//	no record reads, no index, another answer              ─▶ ReasonClassicIndexUnreadable
+//	every record read, or the time of the request at its end ─▶ passes with the counts
+//	no record reads, no index, another answer                ─▶ ReasonClassicIndexUnreadable
 
 // ReasonClassicIndexUnreadable is a channel whose clients read noarch's classic index, and a remote does not.
 const ReasonClassicIndexUnreadable = "conda_classic_index_unreadable"
@@ -34,9 +33,6 @@ const (
 	FactRecordsLeftOut = "recordsLeftOut"
 	FactFirstLeftOut   = "firstLeftOut"
 )
-
-// classicCountSlack is how long before the end of the stage's time the count stops, so that what it read is told.
-const classicCountSlack = time.Second
 
 // errCounted ends the fetch of an index the reader is done with.
 var errCounted = errors.New("conda: the reader of the index is done")
@@ -51,17 +47,11 @@ type classicCount struct {
 
 // probeClassic adds to v what noarch's classic index holds, or fails it.
 func probeClassic(ctx context.Context, r formats.ProbeRun, v formats.ProbeVerdict) formats.ProbeVerdict {
-	timed := ctx
-	if end, ok := ctx.Deadline(); ok {
-		var cancel context.CancelFunc
-		timed, cancel = context.WithDeadline(ctx, end.Add(-classicCountSlack))
-		defer cancel()
-	}
-	a, n, err := countClassic(timed, r, FileRepodataZst)
+	a, n, err := countClassic(ctx, r, FileRepodataZst)
 	if absent := a.Status == http.StatusNotFound || a.Status == http.StatusGone; absent || errs.ForbidsPath(a.Status, a.Header) {
-		a, n, err = countClassic(timed, r, FileRepodata)
+		a, n, err = countClassic(ctx, r, FileRepodata)
 	}
-	late := ctx.Err() == nil && (errors.Is(err, context.DeadlineExceeded) || errors.Is(n.err, context.DeadlineExceeded))
+	late := errors.Is(err, context.DeadlineExceeded) || errors.Is(n.err, context.DeadlineExceeded) // the time of the request ended
 	switch {
 	case a.Status != 0 && (a.Status < http.StatusOK || a.Status >= http.StatusMultipleChoices):
 		v.Code, v.Message = ReasonClassicIndexUnreadable, a.Address+" answered "+strconv.Itoa(a.Status)+

@@ -835,7 +835,7 @@ the hint, [probe_hint.go](../../../internal/formats/conda/probe_hint.go), unit `
 [probe_stage.go](../../../internal/formats/conda/probe_stage.go), unit `TestR_CONDA_016_TheTestReadsWhereAChannelKeepsItsShards` and
 `TestR_CONDA_016_TheStageIndexFailsAsAFillWould`, and its count of a classic index,
 [probe_classic.go](../../../internal/formats/conda/probe_classic.go), unit `TestR_CONDA_016_TheStageCountsTheRecordsOfAClassicIndex` and
-`TestR_CONDA_016_ACountTheStagesTimeEndsSaysAtLeast`; the shadowing check,
+`TestR_CONDA_016_ACountItsTimeEndsSaysAtLeast`; the shadowing check,
 [shadow.go](../../../internal/formats/conda/shadow.go), unit `TestR_CONDA_016_TheShadowingCheckReadsTheStoredIndexes` and
 `TestR_CONDA_016_AFirstPublishHasEverySubdirRead`, `TestR_CONDA_016_ALostIndexIsAskedOfTheUpstreamAgain`, integration `condaremote`; the refusal of a first publish through a virtual
 repository, integration `condavirtual` (CONDA-10)).
@@ -3778,8 +3778,8 @@ missing may have no access to the log.
 
 **Choice:** (a). The index streams into the reader: nothing of it is held beyond a record. `repodata.json.zst` is asked first, `repodata.json`
 where the upstream has none or refuses it, as a remote does. The stage passes with records left out, since the others are served; an index
-with records of which none reads fails it, as a remote refuses that index. The count stops a second before the stage's time ends and
-then says "at least".
+with records of which none reads fails it, as a remote refuses that index. Where the time of the request ends before the index has
+arrived whole, the stage passes with the records read until then and says "at least".
 
 **Applied in the spec:** R-CONDA-016, Q-CONDA-36220, repositories-and-proxy.md R-REPO-024.
 

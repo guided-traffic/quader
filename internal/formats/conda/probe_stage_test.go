@@ -5,11 +5,11 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strings"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -180,35 +180,43 @@ func TestR_CONDA_016_AReplicaWithoutRoomSaysNothingOfAClassicIndex(t *testing.T)
 	}
 }
 
-// TestR_CONDA_016_ACountTheStagesTimeEndsSaysAtLeast: an index that has not arrived whole when the stage's time nears its end passes with
-// the records read until then, told as at least so many. No network and no wait; two records of a few bytes.
-func TestR_CONDA_016_ACountTheStagesTimeEndsSaysAtLeast(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-		defer cancel()
-		v := remoteAdapter{}.ProbeStage(ctx, StageIndex, formats.ProbeRun{
-			Answer: formats.ProbeAnswer{Address: "https://conda.example.com/c/" + noarch + "/" + FileRepodata, Status: http.StatusOK},
-			Fetch: func(ctx context.Context, rel string, w io.Writer) (formats.ProbeAnswer, error) {
-				a := formats.ProbeAnswer{Address: "https://conda.example.com/c/" + rel, Status: http.StatusOK}
-				if rel != noarch+"/"+FileRepodata {
-					a.Status = http.StatusNotFound
-					return a, nil
-				}
-				if _, err := io.WriteString(w, `{"packages":{"a-1-0.tar.bz2":7,"b-1-0.tar.bz2":{"name":"b"},`); err != nil {
-					return a, err
-				}
-				<-ctx.Done()
-				return a, ctx.Err()
-			},
-		})
-		want := []formats.ProbeFact{
-			{Name: "shardIndex", Value: "none"},
-			{Name: FactRecordsAtLeast, Value: "1"},
-			{Name: FactRecordsLeftOut, Value: "1"},
-			{Name: FactFirstLeftOut, Value: `the record of "a-1-0.tar.bz2" is not a JSON object`},
+// TestR_CONDA_016_ACountItsTimeEndsSaysAtLeast: an index that has not arrived whole when the time of its request ends passes with the
+// records read until then, told as at least so many. A server on loopback and the client's own time; 0.1 s, two records of a few bytes.
+func TestR_CONDA_016_ACountItsTimeEndsSaysAtLeast(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/"+noarch+"/"+FileRepodata {
+			http.NotFound(w, r)
+			return
 		}
-		if v.Err != nil || v.Code != "" || !slices.Equal(v.Facts, want) || ctx.Err() != nil {
-			t.Errorf("%q (%v) with %v, want it passed with %v before the stage's time ended", v.Code, v.Err, v.Facts, want)
-		}
+		_, _ = io.WriteString(w, `{"packages":{"a-1-0.tar.bz2":7,"b-1-0.tar.bz2":{"name":"b"},`)
+		_ = http.NewResponseController(w).Flush()
+		<-r.Context().Done()
+	}))
+	t.Cleanup(srv.Close)
+	client := &http.Client{Timeout: 100 * time.Millisecond}
+	v := remoteAdapter{}.ProbeStage(t.Context(), StageIndex, formats.ProbeRun{
+		Answer: formats.ProbeAnswer{Address: srv.URL + "/" + noarch + "/" + FileRepodata, Status: http.StatusOK},
+		Fetch: func(ctx context.Context, rel string, w io.Writer) (formats.ProbeAnswer, error) {
+			req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/"+rel, nil)
+			if err != nil {
+				return formats.ProbeAnswer{}, err
+			}
+			resp, err := client.Do(req)
+			if err != nil {
+				return formats.ProbeAnswer{}, err
+			}
+			defer func() { _ = resp.Body.Close() }()
+			_, err = io.Copy(w, resp.Body)
+			return formats.ProbeAnswer{Address: req.URL.String(), Status: resp.StatusCode}, err
+		},
 	})
+	want := []formats.ProbeFact{
+		{Name: "shardIndex", Value: "none"},
+		{Name: FactRecordsAtLeast, Value: "1"},
+		{Name: FactRecordsLeftOut, Value: "1"},
+		{Name: FactFirstLeftOut, Value: `the record of "a-1-0.tar.bz2" is not a JSON object`},
+	}
+	if v.Err != nil || v.Code != "" || !slices.Equal(v.Facts, want) {
+		t.Errorf("%q (%v) with %v, want it passed with %v", v.Code, v.Err, v.Facts, want)
+	}
 }

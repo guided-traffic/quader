@@ -13449,7 +13449,7 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/formats/conda` | `TestR_CONDA_016_TheStageCountsTheRecordsOfAClassicIndex` (eight channels), `TestR_CONDA_016_ACountTheStagesTimeEndsSaysAtLeast` (the 30 s of a stage in a bubble) | under 0.01 s | at most three records of a few bytes | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_016_TheStageCountsTheRecordsOfAClassicIndex` (eight channels), `TestR_CONDA_016_ACountItsTimeEndsSaysAtLeast` (a server on loopback and a client whose time ends) | 0.1 s | at most three records of a few bytes | none measurable |
 | Renders, `new-conda-remote` | one state more, `test-left-out` | about 1 s | answered by the route | about 1 s in one leg of `ui-layout` |
 
 With 25 formats the same: the stage is Conda's alone.
