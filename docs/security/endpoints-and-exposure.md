@@ -307,7 +307,7 @@ Stage: the answer of a virtual repository's route on an endpoint with rules when
 
 Live wherever a virtual repository with a remote member is addressed through an endpoint with rules. The detail names only
 the addressed repository, but the kind and the code stay (`502 upstream_error`, `504 upstream_timeout`, `503
-upstream_assumed_offline` with `Retry-After`), so a consumer learns that the repository it was given resolves through an upstream
+upstream_assumed_offline` or `upstream_pause` with `Retry-After`), so a consumer learns that the repository it was given resolves through an upstream
 and when that upstream is failing. It learns no member name, no upstream host and nothing of the content; the `Cache-Status` of
 the answer, which told the same and more, is removed on such an endpoint (Q-EP-60). Subject: the topology of
 the addressed virtual repository. What makes it real: a deployment whose consumers must not know that a repository proxies a public

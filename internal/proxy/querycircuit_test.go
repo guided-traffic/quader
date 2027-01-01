@@ -130,8 +130,8 @@ func TestR_ARCH_013_AFailingSearchHostOpensTheCircuitOfTheSearchesAlone(t *testi
 	if n := w.run.n.Load(); n != 0 {
 		t.Fatalf("the failed searches opened %d transactions: the repository's circuit was written", n)
 	}
-	if open, _, err := w.e.circuitPeek(context.Background(), w.rem); err != nil || open {
-		t.Fatalf("the repository's circuit: open %v, %v", open, err)
+	if circuit, err := w.e.circuitPeek(context.Background(), w.rem); err != nil || circuit.open {
+		t.Fatalf("the repository's circuit: %+v, %v", circuit, err)
 	}
 }
 
@@ -141,9 +141,9 @@ func TestR_REPO_029_TheCircuitOfTheQueriesCountsDistinctURLs(t *testing.T) {
 	rem.Settings.Availability = repository.Availability{FailureThreshold: 3, CircuitOpenSeconds: 60}
 	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
 	admitted := func(c *queryCircuits) bool {
-		open, _, release := c.admit(rem, now)
+		hold, release := c.admit(rem, now)
 		release()
-		return !open
+		return !hold.open
 	}
 	t.Run("one URL counts once until a success; a 429 opens at once for its Retry-After", func(t *testing.T) {
 		var c queryCircuits
@@ -176,12 +176,12 @@ func TestR_REPO_029_TheCircuitOfTheQueriesCountsDistinctURLs(t *testing.T) {
 			c.failure(rem, k, 0, now)
 		}
 		now = now.Add(61 * time.Second)
-		open, _, release := c.admit(rem, now)
-		if open {
+		hold, release := c.admit(rem, now)
+		if hold.open {
 			t.Fatal("the half-open circuit admitted no probe")
 		}
-		if again, retry, _ := c.admit(rem, now); !again || retry != time.Second {
-			t.Fatalf("a second query during the probe: open %v, retry %s", again, retry)
+		if again, _ := c.admit(rem, now); !again.open || again.retryAfter != time.Second || again.paused {
+			t.Fatalf("a second query during the probe: %+v", again)
 		}
 		if d := c.failure(rem, 0, 0, now); d != time.Minute {
 			t.Fatalf("the probe failed on a URL that had failed before: open for %s, want a minute", d)

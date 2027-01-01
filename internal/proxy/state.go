@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/panics"
@@ -39,6 +40,8 @@ type repoState struct {
 	// openUntil is the end of the open period on this replica's clock. The database
 	// reports the time that is left, so the two clocks never have to agree.
 	openUntil time.Time
+	// paused: the circuit was opened by a 429, so the upstream asked for a pause and did not fail (Q-REPO-219730).
+	paused bool
 	// gone maps the path of each document marked gone to its mark.
 	gone map[string]goneMark
 }
@@ -52,6 +55,19 @@ func (s *repoState) open(now time.Time) bool { return s.hasOpen && now.Before(s.
 // halfOpen reports a circuit whose period has passed without a success: the next
 // request that gets the probe slot asks the upstream (R-REPO-029).
 func (s *repoState) halfOpen(now time.Time) bool { return s.hasOpen && !now.Before(s.openUntil) }
+
+// hold is the circuit as a request finds it at now.
+func (s *repoState) hold(now time.Time) circuitHold {
+	if !s.open(now) {
+		return circuitHold{}
+	}
+	return circuitHold{open: true, retryAfter: s.openUntil.Sub(now), paused: s.paused}
+}
+
+// probed is a half-open circuit for a request that finds another one probing.
+func (s *repoState) probed() circuitHold {
+	return circuitHold{open: true, retryAfter: time.Second, paused: s.paused}
+}
 
 // stateOf returns the state of a repository, loading it on a miss under the fill
 // rule of R-ARCH-018.
@@ -88,6 +104,7 @@ func (e *Engine) loadState(ctx context.Context, repoID int64) (*repoState, error
 		c := circuit[0]
 		st.failures, st.hasOpen = int(c.ConsecutiveFailures), c.HasOpenUntil
 		st.openUntil = e.now().Add(time.Duration(c.OpenRemainingUs) * time.Microsecond)
+		st.paused = c.LastFailure == errs.CodeUpstreamRateLimited
 	}
 	for _, r := range rows {
 		st.gone[r.Path] = goneMark{variant: r.Variant, address: r.GoneRemoteUrl}
@@ -176,13 +193,18 @@ func (e *Engine) notifyState(tx meta.Tx, repoID int64) error {
 	return e.o.Changes.Notify(tx, cluster.AreaUpstreamState, statePayloadVersion, statePayload{Repo: repoID})
 }
 
-// admit decides step 7 for a request that would ask the upstream. open is true
-// while no request may; probe is true when this call took the replica's one probe
-// slot of a half-open circuit and the caller must give it back with the returned
-// release.
-type admission struct {
+// circuitHold is the circuit as a request finds it: open while no request may go to the upstream, for how long, and whether the upstream
+// asked for it with a 429 (paused) or failures opened it (R-REPO-029).
+type circuitHold struct {
 	open       bool
 	retryAfter time.Duration
+	paused     bool
+}
+
+// admission decides step 7 for a request that would ask the upstream: the circuit is open, or this request may go. probe is true when this
+// call took the replica's one probe slot of a half-open circuit and the caller must give it back with the returned release.
+type admission struct {
+	circuitHold
 	// probe: this request is the probe of a half-open circuit.
 	probe   bool
 	release func()
@@ -191,22 +213,19 @@ type admission struct {
 // circuitPeek answers whether the circuit is open without claiming the probe slot:
 // step 7 of R-REPO-025 for a request that may still be answered from the negative
 // cache or refused for lack of the populate right.
-func (e *Engine) circuitPeek(ctx context.Context, rem Remote) (open bool, retryAfter time.Duration, err error) {
+func (e *Engine) circuitPeek(ctx context.Context, rem Remote) (circuitHold, error) {
 	if rem.Settings.Availability.CircuitOpenSeconds == 0 {
-		return false, 0, nil
+		return circuitHold{}, nil
 	}
 	st, err := e.stateOf(ctx, rem)
 	if err != nil {
-		return false, 0, err
+		return circuitHold{}, err
 	}
 	now := e.now()
-	switch {
-	case st.open(now):
-		return true, st.openUntil.Sub(now), nil
-	case st.halfOpen(now) && e.probing(rem.id).Load():
-		return true, time.Second, nil // another request of this replica is probing
+	if st.halfOpen(now) && e.probing(rem.id).Load() {
+		return st.probed(), nil // another request of this replica is probing
 	}
-	return false, 0, nil
+	return st.hold(now), nil
 }
 
 // probing returns the flag of the repository's probe slot.
@@ -236,11 +255,11 @@ func (e *Engine) circuitAdmit(ctx context.Context, rem Remote) (admission, error
 	now := e.now()
 	switch {
 	case st.open(now):
-		return admission{open: true, retryAfter: st.openUntil.Sub(now)}, nil
+		return admission{circuitHold: st.hold(now)}, nil
 	case st.halfOpen(now):
 		flag := e.probing(rem.id)
 		if !flag.CompareAndSwap(false, true) {
-			return admission{open: true, retryAfter: time.Second}, nil
+			return admission{circuitHold: st.probed()}, nil
 		}
 		return admission{probe: true, release: func() { flag.Store(false) }}, nil
 	}
@@ -355,12 +374,16 @@ func (e *Engine) circuitFailure(ctx context.Context, rem Remote, why string, key
 		e.reloadAsync(rem.id)
 	case row.Opened:
 		st := &repoState{
-			failures: int(row.ConsecutiveFailures), hasOpen: true, gone: gone,
+			failures: int(row.ConsecutiveFailures), hasOpen: true, gone: gone, paused: why == errs.CodeUpstreamRateLimited,
 			openUntil: e.now().Add(time.Duration(row.OpenRemainingUs) * time.Microsecond),
 		}
 		e.state.Set(rem.id, st)
 		e.publishUp(rem.id, st)
-		e.log.Warn("the upstream of a remote repository is assumed offline", "repo", rem.Repo.Name,
+		said := "the upstream of a remote repository is assumed offline"
+		if st.paused {
+			said = "the upstream of a remote repository asked for a pause; nothing is sent to it until then"
+		}
+		e.log.Warn(said, "repo", rem.Repo.Name,
 			"failures", row.ConsecutiveFailures, "open_for", time.Duration(row.OpenRemainingUs)*time.Microsecond)
 	}
 }

@@ -135,7 +135,7 @@ func TestCircuit(t *testing.T) {
 	t.Run("R-REPO-029 a 429 with Retry-After opens the circuit at once", func(t *testing.T) {
 		e := newEnv(t)
 		up := e.upstream()
-		up.Set("/pkg/busy", proxytest.Route{Status: http.StatusTooManyRequests, Header: map[string]string{"Retry-After": "2"}})
+		up.Set("/pkg/busy", proxytest.Route{Status: http.StatusTooManyRequests, Header: map[string]string{"Retry-After": "4"}})
 		rem := e.remote("circuit-429", up)
 		a := e.newReplica("a", replicaOpts{})
 		s := a.metadata(rem, "pkg/busy")
@@ -144,10 +144,12 @@ func TestCircuit(t *testing.T) {
 		}
 		waitFor(t, "the circuit to open", slotsBound, func() bool { return a.metric("quader_remote_upstream_up", "repo", "circuit-429") == 0 })
 		before := up.Total()
-		if s := a.metadata(rem, "pkg/other"); s.status != 503 || up.Total() != before {
-			t.Fatalf("%d, %d requests", s.status, up.Total()-before)
+		for _, r := range []*replica{a, e.newReplica("b", replicaOpts{})} { // b reads the circuit and its reason from PostgreSQL
+			if s := r.metadata(rem, "pkg/other"); s.status != 503 || !strings.Contains(string(s.body), "upstream_pause") || up.Total() != before {
+				t.Fatalf("%s: %d %s, %d requests", r.name, s.status, s.body, up.Total()-before)
+			}
 		}
-		waitFor(t, "the Retry-After (2 s, not the 300 s period) to pass", slotsBound, func() bool {
+		waitFor(t, "the Retry-After (4 s, not the 300 s period) to pass", slotsBound, func() bool {
 			up.Set("/pkg/other", proxytest.Route{Body: []byte("{}"), Type: "application/json"})
 			return a.metadata(rem, "pkg/other").status == 200
 		})

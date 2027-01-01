@@ -706,7 +706,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 503 Service Unavailable
 
 <details>
-<summary>27 codes</summary>
+<summary>28 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -732,8 +732,9 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `sync_interrupted` | **Sync run interrupted.** The sync run stopped before it ended, for a reason other than a drain, a cancel or a lost lease, such as the timeout of its job. The records written before the stop stay; the next run of the ecosystem finishes their alias groups. |
 | `sync_lease_lost` | **Sync lease lost.** The worker that ran the sync lost the lease of its job (it could not renew it in time, or the job was ended without it) and stopped the run. The records written before the stop stay; the next run of the ecosystem finishes their alias groups. |
 | `unavailable` | **Service unavailable.** A dependency is temporarily unavailable, other changes of the same data were being stored at the same time and this change was not stored, or a remote repository the request needs was changed or deleted while the request ran; retry after the Retry-After period. |
-| `upstream_assumed_offline` | **Upstream assumed offline.** Failures of distinct paths in a row, or a 429, opened the circuit of the remote repository's upstream (for a search: the circuit of its searches), and the answer is not cached. A request that Quader itself ended is no such failure. Retry-After says when the next probe may close it. |
+| `upstream_assumed_offline` | **Upstream assumed offline.** Failures of distinct paths in a row opened the circuit of the remote repository's upstream (for a search: the circuit of its searches), and the answer is not cached. A request that Quader itself ended is no such failure. Retry-After says when the next probe may close it. |
 | `upstream_paced` | **Upstream pace.** The remote repository sends its upstream at most limits.maxUpstreamRequestsPerMinute requests a minute, together with the remotes of the same upstream host, and the request would have waited longer than proxy.queue\_timeout\_seconds for its turn. Nothing was fetched and the upstream was not asked; what is stored is served. Retry-After says when its turn comes. The repository's administrator sets the number. |
+| `upstream_pause` | **Upstream asked for a pause.** The upstream answered 429 before, so Quader sends it nothing until Retry-After has passed; a stored copy is still served. |
 | `upstream_rate_limited` | **Upstream rate limiting Quader.** The upstream answered 429. Retry-After says how long it asked Quader to wait; a stored copy, if any, is served instead of this error. |
 | `vulnerability_data_unavailable` | **Advisory data not imported.** Quader's advisory data for the ecosystem is not imported yet, so the audit has nothing to answer from; retry after the Retry-After period. |
 | `worker_lost` | **Sync worker lost.** The worker that ran the sync died during the run (killed for its memory, lost with its node), and its job was ended once its lease ran out. The records written before that stay; the next run of the ecosystem finishes their alias groups. Look at the restarts of the worker pods and at their memory. |

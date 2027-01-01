@@ -585,7 +585,7 @@ func TestPrefixEnd(t *testing.T) {
 
 func TestWithStatusKeepsTheError(t *testing.T) {
 	t.Run("R-REPO-047 an error answer carries the Cache-Status header and keeps its code", func(t *testing.T) {
-		orig := assumedOffline(time.Minute)
+		orig := circuitHold{retryAfter: time.Minute}.miss()
 		err := withStatus(orig, CacheStatus{Forwarded: "uri-miss", FwdStatus: 503})
 		rec := httptest.NewRecorder()
 		errs.Write(rec, httptest.NewRequest("GET", "/", nil), err, "id", nil)

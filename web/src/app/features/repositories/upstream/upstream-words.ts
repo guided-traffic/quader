@@ -538,8 +538,8 @@ export function clockAfter(seconds: number, now: number = Date.now()): string {
 }
 
 /**
- * The catalogue's own states in the tab's words (R-CUR-018): the upstream assumed offline until the circuit's next probe, the offline
- * mode, the budget used up with its wait, an answer above the bound, a call the upstream does not answer; null for any other
+ * The catalogue's own states in the tab's words (R-CUR-018): the upstream assumed offline until the circuit's next probe, the
+ * pause it asked for, the offline mode, the budget used up with its wait, an answer above the bound, a call the upstream does not answer; null for any other
  * failure, which the shared notice says with **Retry**.
  */
 export function catalogueState(error: ApiError, what: 'package' | 'list' = 'list'): string | null {
@@ -549,6 +549,10 @@ export function catalogueState(error: ApiError, what: 'package' | 'list' = 'list
       return wait !== null && wait > 1
         ? $localize`:@@upstream.state.offline-until:The upstream is assumed offline until ${clockAfter(wait)}:time:; Quader retries then.`
         : $localize`:@@upstream.state.offline-retry:The upstream is busy with a client's fetch or assumed offline; try again in a moment.`;
+    case 'upstream_pause':
+      return wait !== null && wait > 1
+        ? $localize`:@@upstream.state.pause-until:The upstream asked Quader to wait; Quader sends it nothing until ${clockAfter(wait)}:time:.`
+        : $localize`:@@upstream.state.pause:The upstream asked Quader to wait; try again in a moment.`;
     case 'offline':
       return $localize`:@@upstream.state.offline-mode:This repository is in offline mode: it asks its upstream nothing.`;
     case 'catalogue_budget_exhausted':

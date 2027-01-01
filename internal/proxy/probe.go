@@ -36,12 +36,12 @@ func (e *Engine) Probe(ctx context.Context, rem Remote, path string, a Adapter) 
 	if e.offline(rem) {
 		return ProbeResult{Outcome: NotServed}, nil
 	}
-	open, retry, err := e.circuitPeek(ctx, rem)
+	circuit, err := e.circuitPeek(ctx, rem)
 	if err != nil {
 		return ProbeResult{}, err
 	}
-	if open {
-		return ProbeResult{Outcome: Undetermined, RetryAfter: retry, Why: WhyLate}, nil
+	if circuit.open {
+		return ProbeResult{Outcome: Undetermined, RetryAfter: circuit.retryAfter, Why: WhyLate}, nil
 	}
 	f := &fetcher{
 		e: e, rq: Request{Remote: rem, Path: path, Kind: Metadata, Adapter: a, Caller: CallerFacts{Principal: "system"}},
@@ -160,7 +160,7 @@ func WhyOf(err error) ProbeWhy {
 		return WhyFailed
 	}
 	switch ee.Code {
-	case errs.CodeUpstreamAssumedOffline, errs.CodeUpstreamRateLimited, errs.CodeUpstreamPaced, errs.CodeFetchQueueTimeout:
+	case errs.CodeUpstreamAssumedOffline, errs.CodeUpstreamPause, errs.CodeUpstreamRateLimited, errs.CodeUpstreamPaced, errs.CodeFetchQueueTimeout:
 		return WhyLate
 	}
 	return 0

@@ -1516,7 +1516,7 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
    refusal by its rules, or of an item its cache holds and may not have checked for the caller (`403 populate_not_permitted`,
    [Q-GO-5321](formats/go.md#q-go-5321--a-stored-version-the-request-may-not-have-checked-is-403-populate_not_permitted)), is the answer
    instead of `404`, because "not found" would hide the act that changes it (Q-CUR-8); a transient failure is a `502` or `504`, or a `503` with
-   `upstream_assumed_offline`, `upstream_rate_limited`, `fetch_queue_timeout`, `content_unavailable` or `unavailable`. The rule holds in
+   `upstream_assumed_offline`, `upstream_pause`, `upstream_rate_limited`, `fetch_queue_timeout`, `content_unavailable` or `unavailable`. The rule holds in
    tier (b) too, where a member's format can fail its check of a stored item; tier (c) does not ask that member again
    ([Q-REPO-24640](#q-repo-24640--a-member-whose-check-of-a-stored-item-fails-is-passed-over-as-one-whose-fetch-fails)). Every other
    answer of a member, a gate's pending answer and a refusal written later included, ends the walk with that answer
@@ -3846,8 +3846,8 @@ execute these steps in order:
    ([R-OPS-024](operations-and-observability.md)) → serve an existing entry as stale, otherwise 404
    `not_cached_offline`. R offline by its own mode: an artifact R holds under another path the format names is linked and served first
    (as at step 10, after steps 8 and 9; [formats/oci.md](formats/oci.md) Q-OCI-280); never under the global switch.
-7. R's circuit open (R-REPO-029) → serve an existing entry as stale, otherwise 503
-   `upstream_assumed_offline` with `Retry-After`; an artifact R holds under another path the format names is linked and served first,
+7. R's circuit open (R-REPO-029) → serve an existing entry as stale. Otherwise a circuit a `429` opened answers `503 upstream_pause`
+   with the time that is left; one that failures opened answers `503 upstream_assumed_offline`. An artifact R holds under another path the format names is linked and served first,
    as at step 6.
 8. A valid negative entry (R-REPO-028; the replica's L1 first, then Valkey) → 404, its
    `Cache-Status: quader; hit; detail=negative` in the log only (R-REPO-047). While Valkey is unavailable, only the L1 answers.
@@ -4627,6 +4627,9 @@ flowchart LR
     `circuitOpenSeconds: 0` disables the circuit.
 - Any success resets the counter and empties the set of failed paths, so a flaky link cannot keep a repository
   offline. The catalog's ten background retries with growing pauses are replaced by this threshold and probe.
+- **The circuit says what opened it** ([Q-REPO-219730](#q-repo-219730--a-circuit-a-429-opened-says-that-the-upstream-asked-for-a-pause)). A circuit a `429` opened answers `503 upstream_pause` with the time that is left; one that failures
+  opened answers `503 upstream_assumed_offline`. A stored document past its period, the download queue, a copy and the catalogue name the
+  same reason.
 - The background requests of a mirror (R-REPO-053) neither count toward the circuit nor reset it, and never probe; they
   only read it and wait while it is open (R-REPO-054, Q-REPO-139). The table above classifies client requests.
 - Pass-through queries (a forwarded search, R-ARCH-013 step 6) neither count toward this circuit nor reset or probe it; they
@@ -19481,6 +19484,25 @@ A change of the account, the headers or the certificate is no other address: the
 
 **Applied in the spec:** R-REPO-011, R-REPO-027, R-REPO-029, R-REPO-043; [formats/npm.md](formats/npm.md) R-NPM-024;
 [formats/ansible.md](formats/ansible.md) Q-ANS-30180; [formats/huggingface.md](formats/huggingface.md) Q-HF-15490; H-5218.
+
+### Q-REPO-219730 · A circuit a `429` opened says that the upstream asked for a pause
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-BUSYTEXT-1) — selected from the options below; it stands until the
+owner objects. Code: `circuitHold` of [state.go](../../internal/proxy/state.go). Tests: `TestR_REPO_029_AfterA429TheUpstreamIsNotCalledOffline`,
+`TestR_REPO_029_AFileDuringThePauseIsAnsweredWithItsReason`, and the circuit's case in the integration area `proxy`.
+
+Context: a `429` opens the circuit at once, failures open it at the threshold (R-REPO-029). Who meets it, a client, the catalogue, a copy
+or the download queue, has to do something else in each case: wait the time the upstream named, or look at an upstream that fails.
+`remote_upstream_state.last_failure` holds the code of the failure that opened the circuit.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A code of its own, `503 upstream_pause` with `Retry-After`, class `circuit_open`, read from `last_failure` (chosen) | Every place that knows the open circuit knows both codes | The answer names the cause and the time; no column, no second state | One code more |
+| (b) `upstream_rate_limited` also while the circuit is open | One code for the `429` and for what follows | No new code | The code means an answer of the upstream: the queue would take a request that was not sent for a new limit, and three formats answer it `429` |
+| (c) One code, another sentence | The detail alone tells the two apart | The smallest change | A screen and a script read the code, never the sentence |
+
+Choice: (a). Rationale: the two cases differ in what helps, so the code says which one it is. A probe that fails after the pause opens the
+circuit again under its own failure, and the code follows. The circuit of the pass-through queries answers by the same rule.
 
 ## What this does not cover
 

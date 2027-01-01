@@ -108,7 +108,7 @@ func TestR_CUR_011_ARowThatRanBeforeTheLimitDoesNotEndIt(t *testing.T) {
 	if l, found, _ := f.svc.Limit(context.Background(), 1); !found || !l.Holds(f.now) {
 		t.Fatalf("a row that ran before the limit ended it: %+v", l)
 	}
-	// A client's pre-emption shares the class and is no limit.
+	// A client's pre-emption is Quader's own and no limit.
 	f.now = f.now.Add(time.Hour)
 	f.dispatch()
 	cur := f.store.byID(a.ID)
@@ -116,7 +116,7 @@ func TestR_CUR_011_ARowThatRanBeforeTheLimitDoesNotEndIt(t *testing.T) {
 		t.Fatalf("a is %s after the limit", cur.State)
 	}
 	s := f.finish(cur, Result{Failed: true, Failure: &remotecuration.Failure{
-		Class: remotecuration.ClassUpstreamRateLimited, Step: remotecuration.StepRequest, Code: "preempted",
+		Class: remotecuration.ClassInternal, Step: remotecuration.StepRequest, Code: remotecuration.CodePreempted,
 	}})
 	if s.Limited {
 		t.Fatal("a pre-emption holds the queue")

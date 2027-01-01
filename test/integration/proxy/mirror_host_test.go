@@ -187,7 +187,7 @@ func TestR_REPO_057_AFillOfTheMirrorWritesThePopulateEventWithTheSystemAsActorAn
 		before := up.Total()
 		_, err := mh.Fill(ctx, rem.Repo, pass, discover.Item{Path: "pkg/b/-/b-1.tgz"})
 		var w *mirror.WaitError
-		if !errors.As(err, &w) || w.Reason != mirror.WaitCircuitOpen || w.After < time.Second || w.After > 5*time.Second {
+		if !errors.As(err, &w) || w.Reason != mirror.WaitUpstreamPause || w.After < time.Second || w.After > 5*time.Second {
 			t.Fatalf("%v", err)
 		}
 		if up.Total() != before {

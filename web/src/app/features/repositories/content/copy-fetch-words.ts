@@ -39,6 +39,10 @@ function ownSentence(f: CopyFetchFailure): string | null {
       return $localize`:@@copy.fetch.paced:The source's settings limit how many requests a minute it sends, and none was free in time.`;
     case 'upstream_assumed_offline':
       return $localize`:@@copy.fetch.circuit:Requests of the source failed several times in a row, so Quader sends none for a while.`;
+    case 'upstream_pause':
+      return $localize`:@@copy.fetch.pause:The upstream asked Quader to wait before it asks again, so nothing was sent.`;
+    case 'preempted':
+      return $localize`:@@copy.fetch.preempted:Downloads of clients went first, so this request had no turn.`;
     case 'upstream_rate_limited':
       return $localize`:@@copy.fetch.rate-limited:The upstream limits how often Quader may ask it.`;
     case 'upstream_timeout':

@@ -776,8 +776,10 @@ const (
 // outbound client's refusals (tls_untrusted, too_many_redirects, insecure_redirect)
 // are the ones the upstream test reports.
 const (
-	CodeNotCachedOffline           = "not_cached_offline"
-	CodeUpstreamAssumedOffline     = "upstream_assumed_offline"
+	CodeNotCachedOffline       = "not_cached_offline"
+	CodeUpstreamAssumedOffline = "upstream_assumed_offline"
+	// CodeUpstreamPause: a 429 opened the circuit; until the upstream's Retry-After has passed nothing is sent (R-REPO-029, Q-REPO-219730).
+	CodeUpstreamPause              = "upstream_pause"
 	CodeUpstreamRateLimited        = "upstream_rate_limited"
 	CodeUpstreamAuthFailed         = "upstream_auth_failed"
 	CodeUpstreamError              = "upstream_error"
@@ -1899,7 +1901,8 @@ var registry = []CodeInfo{
 	//
 	// >>> M2 proxy
 	{CodeNotCachedOffline, NotFound, "Not cached while offline", "The remote repository is offline (its own mode or the global switch) and the path is not in its cache; Quader sends no request. A 404, not a 5xx, because the operator decided the item is not available here."},
-	{CodeUpstreamAssumedOffline, Unavailable, "Upstream assumed offline", "Failures of distinct paths in a row, or a 429, opened the circuit of the remote repository's upstream (for a search: the circuit of its searches), and the answer is not cached. A request that Quader itself ended is no such failure. Retry-After says when the next probe may close it."},
+	{CodeUpstreamAssumedOffline, Unavailable, "Upstream assumed offline", "Failures of distinct paths in a row opened the circuit of the remote repository's upstream (for a search: the circuit of its searches), and the answer is not cached. A request that Quader itself ended is no such failure. Retry-After says when the next probe may close it."},
+	{CodeUpstreamPause, Unavailable, "Upstream asked for a pause", "The upstream answered 429 before, so Quader sends it nothing until Retry-After has passed; a stored copy is still served."},
 	{CodeUpstreamRateLimited, Unavailable, "Upstream rate limiting Quader", "The upstream answered 429. Retry-After says how long it asked Quader to wait; a stored copy, if any, is served instead of this error."},
 	{CodeUpstreamAuthFailed, UpstreamFailed, "Upstream authentication failed", "The upstream answered 401 or 403 to the remote repository's credentials. The status is never forwarded; the repository's administrator checks the credential."},
 	{CodeUpstreamError, UpstreamFailed, "Upstream error", "The upstream answered 500, 502, 503 or 504. A stored copy, if any, is served instead of this error."},

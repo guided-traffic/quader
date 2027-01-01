@@ -29,22 +29,22 @@ func TestMapBackground(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-054 R-REPO-052 R-REPO-3270 a pace without a turn, an open circuit, a refused spool admission and a full memory are a *mirror.WaitError with the engine's wait", func(t *testing.T) {
-		for reason, after := range map[string]time.Duration{proxy.WaitCircuitOpen: 3 * time.Second, proxy.WaitSpoolBusy: 5 * time.Second, proxy.WaitServerBusy: 5 * time.Second, proxy.WaitPace: 4 * time.Second} {
+		for reason, after := range map[string]time.Duration{proxy.WaitCircuitOpen: 3 * time.Second, proxy.WaitUpstreamPause: 2 * time.Second, proxy.WaitSpoolBusy: 5 * time.Second, proxy.WaitServerBusy: 5 * time.Second, proxy.WaitPace: 4 * time.Second} {
 			var w *mirror.WaitError
 			err := mapBackground(&proxy.BackgroundWait{Reason: reason, After: after})
 			if !errors.As(err, &w) || w.Reason != reason || w.After != after {
 				t.Fatalf("%s: %v", reason, err)
 			}
 		}
-		if mirror.WaitCircuitOpen != proxy.WaitCircuitOpen || mirror.WaitSpoolBusy != proxy.WaitSpoolBusy || mirror.WaitServerBusy != proxy.WaitServerBusy ||
+		if mirror.WaitCircuitOpen != proxy.WaitCircuitOpen || mirror.WaitUpstreamPause != proxy.WaitUpstreamPause || mirror.WaitSpoolBusy != proxy.WaitSpoolBusy || mirror.WaitServerBusy != proxy.WaitServerBusy ||
 			mirror.WaitPace != proxy.WaitPace {
 			t.Fatal("the reasons of the engine and of the seam differ")
 		}
 	})
-	t.Run("R-ARCH-005 the catalogue calls an open circuit the upstream's and a replica without room its own", func(t *testing.T) {
+	t.Run("R-ARCH-005 the catalogue calls an open circuit and a pause the upstream's and a replica without room its own", func(t *testing.T) {
 		for reason, code := range map[string]string{
 			proxy.WaitCircuitOpen: errs.CodeUpstreamAssumedOffline, proxy.WaitSpoolBusy: errs.CodeServerBusy, proxy.WaitServerBusy: errs.CodeServerBusy,
-			proxy.WaitPace: errs.CodeCatalogueBudgetExhausted,
+			proxy.WaitPace: errs.CodeCatalogueBudgetExhausted, proxy.WaitUpstreamPause: errs.CodeUpstreamPause,
 		} {
 			ee, ok := errs.As(catalogueError(repository.Repository{}, &proxy.BackgroundWait{Reason: reason, After: 5 * time.Second}))
 			if !ok || ee.Code != code || ee.RetryAfter != 5*time.Second {

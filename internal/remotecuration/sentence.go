@@ -19,7 +19,7 @@ func (f Failure) Sentence(where, engine string) string {
 	}
 	switch f.Recourse(false) {
 	case RetryMayPass:
-		if f.Class != ClassUpstreamRateLimited && f.Class != ClassCircuitOpen && f.Class != ClassStorage && !f.Bound.ofTime() {
+		if f.Class != ClassUpstreamRateLimited && f.Class != ClassCircuitOpen && f.Class != ClassStorage && !f.Bound.ofTime() && !f.saysNext() {
 			s += " A later attempt may succeed."
 		}
 	case RetryRepeats:
@@ -29,6 +29,9 @@ func (f Failure) Sentence(where, engine string) string {
 	}
 	return s
 }
+
+// saysNext: the first sentence of f says already what the next attempt does.
+func (f Failure) saysNext() bool { return f.Code == errs.CodeServerBusy || f.Code == CodePreempted }
 
 // What is the first sentence of [Failure.Sentence] alone, with "the upstream" in the place of its host: what failed and whose it was,
 // without the engine's words and without what follows, for a reader who is told no address (a copy's result, storage.md Q-STOR-21860).
@@ -81,6 +84,9 @@ func (f Failure) classSentence(where string) string {
 	case ClassGateRefused:
 		return "A gate of Quader refused the file before it was fetched."
 	case ClassCircuitOpen:
+		if f.Code == errs.CodeUpstreamPause {
+			return "The upstream asked Quader to wait before it asks again, so nothing was sent; the next attempt waits that long."
+		}
 		return "Quader holds the upstream as unavailable for now (its circuit is open or the repository is offline); the next attempt waits for it."
 	case ClassBound:
 		if f.Code == errs.CodeUpstreamPaced {
@@ -96,6 +102,13 @@ func (f Failure) classSentence(where string) string {
 		return "Quader stopped the download at a bound of its own."
 	case ClassStorage:
 		return "Quader could not store the file."
+	case ClassInternal:
+		switch f.Code {
+		case errs.CodeServerBusy:
+			return "This server had no memory free to read the file, so nothing was stored. Nothing is wrong with the upstream; the next attempt waits for room."
+		case CodePreempted:
+			return "A client's fetch took the repository's background slot; the next attempt goes on."
+		}
 	}
 	return "The download failed inside Quader at the step " + string(f.Step) + "."
 }

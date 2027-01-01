@@ -146,7 +146,7 @@ func queryWeight(k queryKey, v *queryEntry) int64 {
 //     ([DiscoveryRefused]).
 //   - Otherwise the request takes a fetch slot of the repository's query share, is refused while
 //     the repository's circuit or the circuit of its queries is open (503
-//     upstream_assumed_offline) and is sent through the repository's client. Identical queries
+//     upstream_assumed_offline, or upstream_pause after a 429) and is sent through the repository's client. Identical queries
 //     of the replica wait for one contact. A 2xx answer counts toward the queries' circuit as a
 //     success, a failure as a fetch's does toward the repository's; neither moves the repository's
 //     circuit (Q-REPO-498). A 404 or 410 is a missing resource that counts for nothing, and no
@@ -315,19 +315,19 @@ func (e *Engine) queryFetch(ctx context.Context, rq QueryRequest, cl *upstream.C
 	f.wait, f.hasWait = hold.wait, true
 	// The repository's circuit is read and never probed: while it is open the upstream is assumed offline for a query too. The
 	// query's own circuit decides the rest (Q-REPO-498).
-	open, retry, err := e.circuitPeek(ctx, rem)
+	circuit, err := e.circuitPeek(ctx, rem)
 	if err != nil {
 		fetch.NotSent(ctx)
 		return nil, err
 	}
-	if !open {
+	if !circuit.open {
 		var release func()
-		open, retry, release = e.qcircuit.admit(rem, e.now())
+		circuit, release = e.qcircuit.admit(rem, e.now())
 		defer release()
 	}
-	if open {
+	if circuit.open {
 		fetch.NotSent(ctx)
-		return nil, assumedOffline(retry)
+		return nil, circuit.miss()
 	}
 
 	out := req.Clone(ctx)

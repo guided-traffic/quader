@@ -28135,7 +28135,7 @@ type RemoteDownloadFailure struct {
 	Class RemoteDownloadFailureClass `json:"class"`
 
 	// Code The engine's error code (`internal/errs/codes.go`), or a code of the queue's own: `download_timeout`, `circuit_open`,
-	// `spool_busy`, `preempted`, and for a bulk `catalogue_not_offered`, `catalogue_unavailable`, `bulk_max_versions`,
+	// `spool_busy`, `preempted`, `upstream_pause` (the upstream asked for a pause, so nothing was sent, R-REPO-029), and for a bulk `catalogue_not_offered`, `catalogue_unavailable`, `bulk_max_versions`,
 	// `bulk_max_bytes`, `bulk_stored_bytes`, `bulk_quota` (the project holds its storage quota), `bulk_capacity` (the
 	// installation's storage reached its warning level) and `bulk_tags_unlisted` (nobody has looked the Ollama model up yet, so the
 	// run took only the tags the repository holds and `latest`, formats/ollama.md Q-OLL-75) (R-CUR-011, Q-CUR-169, storage.md

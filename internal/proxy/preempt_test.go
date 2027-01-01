@@ -549,7 +549,7 @@ func TestBackgroundClassification(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-054 the outcomes of a background request are its own: a client that joined the flight finds the result empty", func(t *testing.T) {
-		for _, err := range []error{ErrPreempted, circuitWait(time.Second), &BackgroundWait{Reason: WaitSpoolBusy, After: 5 * time.Second}, &upstream.RateLimitError{}} {
+		for _, err := range []error{ErrPreempted, circuitHold{retryAfter: time.Second}.wait(), &BackgroundWait{Reason: WaitSpoolBusy, After: 5 * time.Second}, &upstream.RateLimitError{}} {
 			r := resultOf(err)
 			if r.err != nil || r.own == nil || r.usable() {
 				t.Errorf("%v: %+v", err, r)
@@ -561,16 +561,16 @@ func TestBackgroundClassification(t *testing.T) {
 	})
 	t.Run("R-REPO-054 the wait for an open circuit lasts until its next state change, at least 1 s and at most 5 s", func(t *testing.T) {
 		for in, want := range map[time.Duration]time.Duration{0: time.Second, 300 * time.Millisecond: time.Second, 3 * time.Second: 3 * time.Second, 290 * time.Second: 5 * time.Second} {
-			w := circuitWait(in)
+			w := circuitHold{retryAfter: in}.wait()
 			if w.After != want || w.Reason != WaitCircuitOpen {
-				t.Errorf("circuitWait(%v) = %+v, want %v", in, w, want)
+				t.Errorf("the wait of %v is %+v, want %v", in, w, want)
 			}
 		}
 		var w *BackgroundWait
-		if !errors.As(circuitOpenError(Request{Priority: PriorityBackground}, time.Minute), &w) {
+		if !errors.As(circuitHold{retryAfter: time.Minute}.refusal(Request{Priority: PriorityBackground}), &w) {
 			t.Error("a background request that finds the circuit open gets no BackgroundWait")
 		}
-		if ee, ok := errs.As(circuitOpenError(Request{}, time.Minute)); !ok || ee.Code != errs.CodeUpstreamAssumedOffline {
+		if ee, ok := errs.As(circuitHold{retryAfter: time.Minute}.refusal(Request{})); !ok || ee.Code != errs.CodeUpstreamAssumedOffline {
 			t.Error("a client's answer to an open circuit changed")
 		}
 	})

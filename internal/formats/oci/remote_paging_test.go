@@ -188,15 +188,19 @@ func TestOfflineTheStoredWindowAnswersAndReferrersAre404(t *testing.T) {
 	}
 	pf.wantStatus(pf.get("app/referrers/"+sha([]byte("x"))), http.StatusNotFound, "NAME_UNKNOWN")
 
-	// The circuit open is the same answer.
-	m.Queries = func(context.Context, *formats.Request, formats.Query) (*formats.QueryResult, error) {
-		return nil, errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline, "open", errs.WithRetryAfter(30))
+	// The circuit open, after failures or for a pause the upstream asked for, is the same answer.
+	for _, code := range []string{errs.CodeUpstreamAssumedOffline, errs.CodeUpstreamPause} {
+		m.Queries = func(context.Context, *formats.Request, formats.Query) (*formats.QueryResult, error) {
+			return nil, errs.E(errs.Unavailable, code, "open", errs.WithRetryAfter(30))
+		}
+		if tags, _ = pf.list("cut/tags/list?n=2&last=b"); strings.Join(tags, ",") != "c" {
+			t.Errorf("%s: %v, want the stored tags", code, tags)
+		}
+		if tags, _ = pf.list("cut/tags/list?n=5&last=c"); len(tags) != 0 {
+			t.Errorf("%s: %v", code, tags)
+		}
+		pf.wantStatus(pf.get("app/referrers/"+sha([]byte("x"))), http.StatusNotFound, "NAME_UNKNOWN")
 	}
-	tags, _ = pf.list("cut/tags/list?n=5&last=c")
-	if len(tags) != 0 {
-		t.Errorf("circuit open: %v", tags)
-	}
-	pf.wantStatus(pf.get("app/referrers/"+sha([]byte("x"))), http.StatusNotFound, "NAME_UNKNOWN")
 }
 
 // failingMetadata is a remote whose upstream fails every document request.

@@ -33,6 +33,8 @@ var ErrPreempted = errors.New("proxy: the background fetch was pre-empted by a c
 const (
 	// WaitCircuitOpen: the circuit of the repository is open (R-REPO-029, R-REPO-054): nothing was sent.
 	WaitCircuitOpen = "circuit_open"
+	// WaitUpstreamPause: the circuit is open because the upstream answered 429 and asked for a pause (R-REPO-029): nothing was sent.
+	WaitUpstreamPause = errs.CodeUpstreamPause
 	// WaitSpoolBusy: the spool refused admission (R-STOR-004, R-REPO-052): nothing was stored.
 	WaitSpoolBusy = "spool_busy"
 	// WaitServerBusy: the read of the fetched content found no room in the replica's memory (architecture.md Q-ARCH-1566): nothing was
@@ -52,7 +54,7 @@ const circuitWaitMax = 5 * time.Second
 // repeated after a wait: the circuit is open (the request reads it and never probes), the remote's pace has no turn to spare, the
 // spool refused admission, or the replica's memory had no room.
 type BackgroundWait struct {
-	// Reason is [WaitCircuitOpen], [WaitSpoolBusy], [WaitServerBusy] or [WaitPace].
+	// Reason is [WaitCircuitOpen], [WaitUpstreamPause], [WaitSpoolBusy], [WaitServerBusy] or [WaitPace].
 	Reason string
 	// After is how long to wait before the request is repeated.
 	After time.Duration
@@ -62,19 +64,23 @@ func (e *BackgroundWait) Error() string {
 	return "proxy: the background request waits (" + e.Reason + ") for " + e.After.String()
 }
 
-// circuitWait is the wait for an open circuit that stays open for retry: until its next state change, at most
-// [circuitWaitMax], at least a second.
-func circuitWait(retry time.Duration) *BackgroundWait {
-	return &BackgroundWait{Reason: WaitCircuitOpen, After: min(max(retry, time.Second), circuitWaitMax)}
+// wait is the wait of a background request for an open circuit: until its next state change, at most [circuitWaitMax], at least a
+// second.
+func (c circuitHold) wait() *BackgroundWait {
+	reason := WaitCircuitOpen
+	if c.paused {
+		reason = WaitUpstreamPause
+	}
+	return &BackgroundWait{Reason: reason, After: min(max(c.retryAfter, time.Second), circuitWaitMax)}
 }
 
-// circuitOpenError is the error of a request that finds the circuit open (R-REPO-025 step 7): a client is told that the
-// upstream is assumed offline, a background request is told to wait.
-func circuitOpenError(rq Request, retry time.Duration) error {
+// refusal is the error of a request that finds the circuit open (R-REPO-025 step 7): a client is told that the upstream is assumed
+// offline, or that it asked for a pause; a background request is told to wait.
+func (c circuitHold) refusal(rq Request) error {
 	if rq.Priority == PriorityBackground {
-		return circuitWait(retry)
+		return c.wait()
 	}
-	return assumedOffline(retry)
+	return c.miss()
 }
 
 // backgroundOutcome reports whether err is an outcome only a background request understands.

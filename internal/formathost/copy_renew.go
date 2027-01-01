@@ -99,6 +99,8 @@ func ownWait(repo string, err error) error {
 			errs.WithRetryAfter(w.After))
 	case proxy.WaitCircuitOpen:
 		return errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline, "Quader holds the upstream as unavailable for now, after repeated failures.")
+	case proxy.WaitUpstreamPause:
+		return errs.E(errs.Unavailable, errs.CodeUpstreamPause, "The upstream asked Quader to wait before it asks again. Nothing was sent.")
 	}
 	return errs.E(errs.Unavailable, errs.CodeServerBusy, "This replica had no room for the answer in the time a copy waits.")
 }

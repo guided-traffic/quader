@@ -56,8 +56,11 @@ func TestR_STOR_019_ADocumentAnsweredWithoutItsRenewalSaysWhy(t *testing.T) {
 		})
 	}
 	t.Run("a circuit that is open", func(t *testing.T) {
-		if ee, ok := errs.As(circuitStale(7 * time.Second)); !ok || ee.RetryAfter != 7*time.Second || strings.Contains(ee.Detail, "cache") {
-			t.Errorf("%+v", ee)
+		for paused, code := range map[bool]string{false: errs.CodeUpstreamAssumedOffline, true: errs.CodeUpstreamPause} {
+			ee, ok := errs.As(circuitHold{retryAfter: 7 * time.Second, paused: paused}.stale())
+			if !ok || ee.Code != code || ee.RetryAfter != 7*time.Second || strings.Contains(ee.Detail, "cache") {
+				t.Errorf("paused %v: %+v, want %s", paused, ee, code)
+			}
 		}
 	})
 	t.Run("a store that takes nothing", func(t *testing.T) {

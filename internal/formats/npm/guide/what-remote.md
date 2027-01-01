@@ -11,7 +11,7 @@ The repository is read-only: `npm publish`, dist-tag changes and unpublish answe
 
 ### While the upstream is down
 
-Quader serves what it has: a package document past its period is served as it was fetched last, and cached tarballs are served. What was never cached cannot be: the request answers `502` (`upstream_unreachable`, `upstream_error`) or `504` (`upstream_timeout`), and after repeated failures `503` `upstream_assumed_offline` until Quader has reached the upstream again. A remote repository that an administrator switched offline serves its cache only and answers `404` `not_cached_offline` for everything else.
+Quader serves what it has: a package document past its period is served as it was fetched last, and cached tarballs are served. What was never cached cannot be: the request answers `502` (`upstream_unreachable`, `upstream_error`) or `504` (`upstream_timeout`), and after repeated failures `503` `upstream_assumed_offline` until Quader has reached the upstream again. While the upstream asked Quader to wait, it answers `503` `upstream_pause`. A remote repository that an administrator switched offline serves its cache only and answers `404` `not_cached_offline` for everything else.
 
 ### Versions the upstream removes
 

@@ -153,6 +153,14 @@ func TestR_STOR_019_ACopysFailedFetchSaysWhoseItWasAndWhetherACopyCanHelp(t *tes
 			remotecuration.ClassInternal, remotecuration.SideQuader, remotecuration.StepRequest, errs.CodeUnavailable, 0, 5, may, "Copy it again in 5 s.",
 		},
 		{
+			"no memory free to read it", &proxy.BackgroundWait{Reason: proxy.WaitServerBusy, After: 5 * time.Second},
+			remotecuration.ClassInternal, remotecuration.SideQuader, remotecuration.StepParse, errs.CodeServerBusy, 0, 5, may, "This server had no memory free to read the file.",
+		},
+		{
+			"a client's download took the turn", proxy.ErrPreempted,
+			remotecuration.ClassInternal, remotecuration.SideQuader, remotecuration.StepRequest, remotecuration.CodePreempted, 0, 0, may, "Clients' downloads took the turn of the copy's request. " + again,
+		},
+		{
 			"an internal error", errs.E(errs.Internal, errs.CodeInternal, "relation held does not exist"),
 			remotecuration.ClassInternal, remotecuration.SideQuader, remotecuration.StepRequest, errs.CodeInternal, 0, 0, may, "The fetch failed inside Quader; an administrator finds why in the server's log by the trace ID. " + again,
 		},

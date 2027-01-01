@@ -20960,10 +20960,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-213 questions on [spec/remote-curation.md](spec/remote-curation.md).
+214 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 213 questions</summary>
+<summary>Q-CUR: 214 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21180,6 +21180,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-79730](spec/remote-curation.md#q-cur-79730--a-row-says-whether-the-caller-may-act-on-it) | A row says whether the caller may act on it | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-CUR-92810](spec/remote-curation.md#q-cur-92810--a-version-counts-as-stored-in-whatever-spelling-the-repository-holds-it) | A version counts as stored in whatever spelling the repository holds it | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-CUR-93310](spec/remote-curation.md#q-cur-93310--whether-every-reader-may-be-told-a-files-address-is-decided-at-the-fetch-and-stored-with-the-file) | Whether every reader may be told a file's address is decided at the fetch and stored with the file | Decided by the development agent on 2027-01-01 | (a). | — |
+| [Q-CUR-94100](spec/remote-curation.md#q-cur-94100--a-download-quader-held-back-itself-says-so) | A download Quader held back itself says so | Decided by the development agent on 2027-01-01 | (a) `preempted` and `server_busy` are `internal`, `upstream_pause` is `circuit_open`, each with a sentence of its own | — |
 
 </details>
 
@@ -23783,10 +23784,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-463 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+464 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 463 questions</summary>
+<summary>Q-REPO: 464 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24253,6 +24254,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-206350](spec/repositories-and-proxy.md#q-repo-206350--a-suite-or-a-root-recorded-as-missing-carries-the-time-its-404-was-asked) | A suite or a root recorded as missing carries the time its `404` was asked | Decided by the development agent on 2027-01-01 (package SRF-ABSENTASKTIME-1) | (a) The engine's `404` says when the upstream was asked, a negative entry's its own time; the record carries it | — |
 | [Q-REPO-206360](spec/repositories-and-proxy.md#q-repo-206360--what-an-invalidation-covers-of-a-document-the-upstream-deleted-is-the-mark) | What an invalidation covers of a document the upstream deleted is the mark | Decided by the development agent on 2027-01-01 (package SRF-GONEVOIDED-1) | (a) For a marked document the time that counts is the mark's: an invalidation newer than it has the document asked for again, and the next `404` gives the mark its own time | — |
 | [Q-REPO-206370](spec/repositories-and-proxy.md#q-repo-206370--a-cached-document-carries-the-address-it-was-asked-at) | A cached document carries the address it was asked at | Decided by the development agent on 2027-01-01 (package SRF-ADDRREVALIDATE-1) | (a) The entry names its address; another one counts as expired | — |
+| [Q-REPO-219730](spec/repositories-and-proxy.md#q-repo-219730--a-circuit-a-429-opened-says-that-the-upstream-asked-for-a-pause) | A circuit a `429` opened says that the upstream asked for a pause | Decided by the development agent on 2027-01-01 | (a) A code of its own, `503 upstream_pause` with `Retry-After`, class `circuit_open`, read from `last_failure` | — |
 
 </details>
 

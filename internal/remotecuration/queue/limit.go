@@ -37,8 +37,8 @@ type Limit struct {
 // Holds reports whether the limit keeps every row of its repository from starting at now.
 func (l Limit) Holds(now time.Time) bool { return l.Until.After(now) }
 
-// isLimit reports whether a failure is an upstream's rate-limit answer: the class upstream_rate_limited with the engine's code, not
-// a client's pre-emption, which shares the class.
+// isLimit reports whether a failure is an upstream's rate-limit answer: the class upstream_rate_limited with the engine's code. A
+// request that was never sent (a pause the upstream asked for, a client's pre-emption) is none.
 func isLimit(f *remotecuration.Failure) bool {
 	return f != nil && f.Class == remotecuration.ClassUpstreamRateLimited && f.Code == errs.CodeUpstreamRateLimited
 }

@@ -578,13 +578,13 @@ func upstreamFailed(err error) bool {
 }
 
 // unreachable reports whether an answer of the engine says the upstream cannot be asked now and the stored copy is to answer:
-// the repository is offline (or the installation is), the caller may not fill it, or the circuit is open.
+// the repository is offline (or the installation is), the caller may not fill it, or the circuit is open, after failures or for a pause the upstream asked for.
 func unreachable(err error) bool {
 	if errors.Is(err, formats.ErrOffline) {
 		return true
 	}
 	e, ok := errs.As(err)
-	return ok && e.Code == errs.CodeUpstreamAssumedOffline
+	return ok && (e.Code == errs.CodeUpstreamAssumedOffline || e.Code == errs.CodeUpstreamPause)
 }
 
 // readableMask decides one listing-form check for the tags of a name of a remote repository, and leaves out the tags its delivery rules

@@ -1426,6 +1426,9 @@ describe('The tab Upstream of a remote repository', () => {
     const offline = await open({ fake: (c) => (c.capsError = new ApiError(503, { code: 'upstream_assumed_offline', detail: 'x' }, 'rid', 600)) });
     expect(text(offline.root.querySelector('[data-testid="upstream-state"]')!)).toContain(`The upstream is assumed offline until ${clockAfter(600)}; Quader retries then.`);
     expect(offline.root.querySelector('quader-error-notice')).toBeNull();
+    expect(catalogueState(new ApiError(503, { code: 'upstream_pause', detail: 'x' }, 'rid', 600))).toBe(
+      `The upstream asked Quader to wait; Quader sends it nothing until ${clockAfter(600)}.`,
+    );
     const budget = new ApiError(429, { code: 'catalogue_budget_exhausted', detail: 'x' }, 'rid', 40);
     expect(catalogueState(budget)).toBe("The upstream catalogue's budget is used up; try again in 40\u00a0s.");
     const big = new ApiError(502, { code: 'catalogue_answer_too_large', detail: 'x' }, 'rid');

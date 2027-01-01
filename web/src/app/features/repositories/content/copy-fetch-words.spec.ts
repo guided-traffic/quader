@@ -27,6 +27,8 @@ const FAILURES: readonly CopyFetchFailure[] = [
   failure({ class: 'network', side: 'connection', step: 'request', code: 'upstream_timeout' }, 'may_pass'),
   failure({ class: 'tls', side: 'connection', step: 'tls', code: 'tls_untrusted' }),
   failure({ class: 'circuit_open', step: 'request', code: 'upstream_assumed_offline', retryAfter: 20 }, 'may_pass'),
+  failure({ class: 'circuit_open', step: 'request', code: 'upstream_pause', retryAfter: 20 }, 'may_pass'),
+  failure({ class: 'internal', step: 'request', code: 'preempted' }, 'may_pass'),
   failure({ class: 'bound', step: 'body', code: 'upstream_item_too_large', bound: { key: 'provenance_bytes', limit: 10, value: 20, raisedBy: 'nobody' } }),
   failure({ class: 'bound', step: 'body', code: 'upstream_item_too_large' }),
   failure({ class: 'storage', step: 'store', code: 'quota_exceeded' }),

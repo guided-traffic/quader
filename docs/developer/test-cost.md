@@ -14720,3 +14720,16 @@ With 25 formats the same: an endpoint's configuration knows no format.
 
 One web unit case more in `property-rules.spec.ts`, milliseconds, five texts made in the test; no CI leg gains a measurable time. With 25
 formats the same.
+
+## 972. What the words of a wait inside Quader add (SRF-BUSYTEXT-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | the three cases of `pause_test.go` | under 0.1 s together | one loopback answer without a body | none measurable |
+| Unit, `internal/formathost`, `internal/formats/oci` | a row each in the cases of a copy's refusal, of the catalogue's answer and of the stored tags | milliseconds | none | none measurable |
+| Integration, `proxy` | a second replica in the circuit's case of a `429`, and a pause two seconds longer | about 2 s | none | its own area, about 2 s |
+| Web unit | one case of `download-words.spec.ts` | milliseconds | none | none measurable |
+
+With 25 formats the same: the circuit is the engine's.

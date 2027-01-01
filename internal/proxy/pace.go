@@ -169,7 +169,7 @@ func (f *fetcher) takeTurn(ctx context.Context, u *url.URL) error {
 	}
 	st, err := e.stateOf(ctx, rem)
 	if now := e.now(); err == nil && st.open(now) {
-		return &unsentError{circuitOpenError(f.rq, st.openUntil.Sub(now))}
+		return &unsentError{st.hold(now).refusal(f.rq)}
 	}
 	return nil // a state that cannot be read now was read when the fetch began
 }

@@ -254,10 +254,10 @@ func (f *fetcher) run(ctx context.Context) flightResult {
 	f.cl = cl
 	if rq.background() {
 		// A pass reads the circuit and waits while it is open; it takes no slot for that (R-REPO-054).
-		if open, retry, err := e.circuitPeek(ctx, rem); err != nil {
+		if circuit, err := e.circuitPeek(ctx, rem); err != nil {
 			return flightResult{err: err}
-		} else if open {
-			return flightResult{own: circuitWait(retry)}
+		} else if circuit.open {
+			return flightResult{own: circuit.wait()}
 		}
 	}
 	if rq.slot == nil {
@@ -302,12 +302,12 @@ func (f *fetcher) inSlot(ctx context.Context) flightResult {
 	rem := rq.Remote
 	if rq.background() {
 		// No probe and no claim on the half-open circuit: the request reads the circuit and waits (R-REPO-054, Q-REPO-139).
-		open, retry, err := e.circuitPeek(ctx, rem)
+		circuit, err := e.circuitPeek(ctx, rem)
 		if err != nil {
 			return flightResult{err: err}
 		}
-		if open {
-			return flightResult{own: circuitWait(retry)}
+		if circuit.open {
+			return flightResult{own: circuit.wait()}
 		}
 	} else {
 		adm, err := e.circuitAdmit(ctx, rem)
@@ -317,7 +317,7 @@ func (f *fetcher) inSlot(ctx context.Context) flightResult {
 		}
 		if adm.open {
 			f.admitted.NotSent(ctx) // the open circuit answers: nothing was sent (R-LIM-022)
-			return flightResult{err: assumedOffline(adm.retryAfter)}
+			return flightResult{err: adm.miss()}
 		}
 		defer adm.release()
 	}

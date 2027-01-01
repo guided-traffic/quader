@@ -122,7 +122,7 @@ var ErrRepositoryChanged = errors.New("mirror: the repository was changed; it is
 type WaitError struct {
 	// After is how long the engine waits before it repeats the request.
 	After time.Duration
-	// Reason is circuit_open, spool_busy, server_busy or upstream_pace.
+	// Reason is circuit_open, upstream_pause, spool_busy, server_busy or upstream_pace.
 	Reason string
 }
 
@@ -147,10 +147,11 @@ func waitOf(err error) (after time.Duration, ok bool) {
 
 // The reasons of a WaitError.
 const (
-	WaitCircuitOpen = "circuit_open"
-	WaitSpoolBusy   = "spool_busy"
-	WaitServerBusy  = "server_busy"
-	WaitPace        = "upstream_pace"
+	WaitCircuitOpen   = "circuit_open"
+	WaitUpstreamPause = "upstream_pause"
+	WaitSpoolBusy     = "spool_busy"
+	WaitServerBusy    = "server_busy"
+	WaitPace          = "upstream_pace"
 )
 
 // RefusedError says that a background fill cannot store the artifact, and will not until something outside the pass

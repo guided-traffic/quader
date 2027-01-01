@@ -404,7 +404,7 @@ func (c *catalogueUpstream) Artifact(context.Context, string, int64) ([]byte, bo
 }
 
 // catalogueError turns the outcomes of a background request into the catalogue's answers: an open circuit is 503
-// upstream_assumed_offline, a replica without room 503 server_busy, a pre-emption by a client's fetch 503 with a short Retry-After, the
+// upstream_assumed_offline, a pause the upstream asked for 503 upstream_pause, a replica without room 503 server_busy, a pre-emption by a client's fetch 503 with a short Retry-After, the
 // offline mode 409 offline. A rate limit stays the typed error, which the engine answers 429; anything else stays as it is.
 func catalogueError(repo repository.Repository, err error) error {
 	if err == nil {
@@ -428,18 +428,21 @@ func catalogueError(repo repository.Repository, err error) error {
 	return err
 }
 
-// catalogueWait is the catalogue's answer where the engine told its request to wait: an open circuit is the upstream's, a full spool and a
+// catalogueWait is the catalogue's answer where the engine told its request to wait: an open circuit and a pause are the upstream's, a full spool and a
 // full memory are this replica's own (architecture.md Q-ARCH-1566), and a pace without a turn is a spent budget (R-REPO-3270).
 func catalogueWait(repo repository.Repository, reason string, after time.Duration) error {
 	retry := errs.WithRetryAfter(max(after, time.Second))
-	if reason == proxy.WaitPace {
+	switch reason {
+	case proxy.WaitPace:
 		return errs.E(errs.RateLimited, errs.CodeCatalogueBudgetExhausted, paceSentence(repo), retry)
+	case proxy.WaitUpstreamPause:
+		return errs.E(errs.Unavailable, errs.CodeUpstreamPause,
+			"The upstream of "+repo.Name.String()+" asked Quader to wait before it asks again; the catalogue sends nothing until then.", retry)
+	case proxy.WaitCircuitOpen:
+		return errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline,
+			"The upstream of "+repo.Name.String()+" is assumed to be offline after repeated failures; the catalogue sends nothing until the circuit closes.", retry)
 	}
-	if reason != proxy.WaitCircuitOpen {
-		return errs.E(errs.Unavailable, errs.CodeServerBusy, "This replica has no room to read an answer of the upstream right now; try again.", retry)
-	}
-	return errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline,
-		"The upstream of "+repo.Name.String()+" is assumed to be offline after repeated failures; the catalogue sends nothing until the circuit closes.", retry)
+	return errs.E(errs.Unavailable, errs.CodeServerBusy, "This replica has no room to read an answer of the upstream right now; try again.", retry)
 }
 
 // paceSentence is the catalogue's refusal where the remote's pace has no turn to spare (R-REPO-3270).

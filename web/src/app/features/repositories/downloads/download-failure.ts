@@ -16,7 +16,7 @@ import {
   attemptLines,
   downloadReport,
   downloadStageRows,
-  failureClassText,
+  failureLabel,
   failureSideText,
   failureStepText,
   followText,
@@ -83,7 +83,7 @@ export class DownloadFailure {
   protected readonly exchanged = computed(() =>
     this.composed() ? (this.failure().exchanges ?? []).length > 0 : (this.failure().stages ?? []).some((s) => s.exchange !== null),
   );
-  protected readonly classText = failureClassText;
+  protected readonly label = failureLabel;
   protected readonly stepText = failureStepText;
   protected readonly sideText = failureSideText;
   protected readonly status = exchangeStatus;

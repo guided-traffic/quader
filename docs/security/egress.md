@@ -297,7 +297,7 @@ every hop, as for every request of a remote.
 
 The other rules of a background request, which are security relevant because they decide what a pass can do to clients: its outcomes
 never move or reset the circuit that turns clients away ([R-REPO-054](../spec/repositories-and-proxy.md)), so an upstream that
-throttles the pass cannot make clients see `upstream_assumed_offline`; the populate event of what it stores names the system as actor
+throttles the pass cannot make clients see `upstream_assumed_offline` or `upstream_pause`; the populate event of what it stores names the system as actor
 and `mirror` as reason ([R-REPO-057](../spec/repositories-and-proxy.md)); and the body of a request that names no bound is read up to
 32 MiB ([Q-REPO-152](../spec/repositories-and-proxy.md#q-repo-152--the-body-of-a-discovery-request-that-names-no-bound-is-read-up-to-32-mib)).
 

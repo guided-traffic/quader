@@ -1211,7 +1211,7 @@ Virtual resolution follows R-REPO-019 with these format rules (Q-OCI-18):
   for a Docker Hub remote and two for every other member ([Q-OCI-29060](#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides)). The walk goes on only at an answer it names ([Q-OCI-245](#q-oci-245--the-walk-goes-on-only-at-a-miss-or-a-failure-it-names)).
   A member that does not have the item (`404`), that the caller may not read in (`403 forbidden`), or whose cache the caller may not fill
   (`403 populate_not_permitted`), is a miss and the walk goes on; a member that cannot be asked (`502`, `504`, `503` with
-  `upstream_assumed_offline`, `upstream_rate_limited` or `unavailable`) or whose stored object is lost (`content_unavailable`) is
+  `upstream_assumed_offline`, `upstream_pause`, `upstream_rate_limited` or `unavailable`) or whose stored object is lost (`content_unavailable`) is
   remembered, and its failure is the answer only when no member serves the item (`404` would be a false statement about an item that may
   exist). Every other answer of a member ends the walk with that answer: a block (`403` with `vulnerability_blocked`,
   `vulnerability_data_missing`, `malware_found` or `malware_not_checked`), a pending malware verdict (`503 malware_check_pending`), the
@@ -5356,7 +5356,7 @@ caller" (a miss) and which say "this member could not be asked" (a failure); the
   R-REPO-019 step 4; R-OCI-027 names "a member the caller may not read in" as a miss); `403 populate_not_permitted`, the caller may not
   fill the member's cache (R-AUTHZ-008).
 - A failure: the member's upstream could not be used (`502` and `504`, every code of R-REPO-029), it is assumed offline
-  (`upstream_assumed_offline`) or rate limits Quader (`upstream_rate_limited`), every fetch slot stayed busy (`fetch_queue_timeout`), the
+  (`upstream_assumed_offline`), asked for a pause (`upstream_pause`) or rate limits Quader (`upstream_rate_limited`), every fetch slot stayed busy (`fetch_queue_timeout`), the
   member is offline (OCI), its stored object is lost (`content_unavailable`, Q-REPO-205), or a dependency answers `503 unavailable`
   (R-REPO-019 step 7).
 
@@ -5770,7 +5770,7 @@ setting, no migration.
 
 **Amended on 2026-12-03 (decision #105b, under D11: a remote serves what it holds while its upstream is down):** the link is also made
 when the upstream cannot be asked. A client's miss on a remote that is offline or whose circuit is open is linked and served the same way,
-instead of `404 not_cached_offline` or `503 upstream_assumed_offline`, after the checks a fill passes first (the negative entry, the
+instead of `404 not_cached_offline` or the open circuit's `503`, after the checks a fill passes first (the negative entry, the
 populate check, the vulnerability gate); the requested name's own recorded manifest must still name the digest, so another digest is
 refused as before. The global offline switch links nothing, since read-only maintenance without cache filling raises it and a link writes
 an item (R-OPS-024). A `HEAD` of a blob that is not cached and a mirror's pass are unchanged (`linkOrRefuse` in

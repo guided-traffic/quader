@@ -1152,7 +1152,8 @@ By the owner's "simple by default, details on demand" (api-and-ui.md R-UI-067):
   [setup.go](../../../internal/formats/generic/setup.go), `TestR_GENERIC_031_TheFlutterLine`). Per class:
   - remote: Install with curl, wget and PowerShell; no Publish (a remote takes no write); the guide's sections say that the first fetch
     reaches the upstream, whether a stored file follows its upstream (`generic.followChanges`), and the codes
-    `403 not_allowed_in_repository`, `502 upstream_content_type_blocked`, `502 upstream_item_too_large`, `503 upstream_assumed_offline`. The
+    `403 not_allowed_in_repository`, `502 upstream_content_type_blocked`, `502 upstream_item_too_large`, `503 upstream_assumed_offline`,
+    `503 upstream_pause`. The
     guide says whether a stored file follows to every reader of the repository, also to one who does not read its configuration
     (R-REPO-010): it says what that reader's own download does;
   - virtual: Install, and Publish only with a deploy target and for a caller with `deploy` on it; the guide says which member answered

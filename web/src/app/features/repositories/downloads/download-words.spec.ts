@@ -11,6 +11,7 @@ import {
   downloadStageRows,
   failedRequestStage,
   failureFacts,
+  failureLabel,
   failureLine,
   failureSentence,
   followText,
@@ -46,6 +47,20 @@ function says(over: Partial<RemoteDownloadFailure>): string {
       }),
     ),
   );
+}
+
+/** The German sentences of a failure, as the application loads them. */
+function germanUnits(): Record<string, string> {
+  const xml = (s: string): string =>
+    s
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&amp;/g, '&');
+  const unit = /<unit id="(downloads\.(?:why|bound)\.[^"]+|downloads\.class\.(?:circuit-open|pause|held-back)|failure\.seconds)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
+  const ph = (s: string): string => s.replace(/<ph id="\d+" equiv="([^"]+)"[^>]*\/>/g, '{$$$1}');
+  return Object.fromEntries([...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]));
 }
 
 describe('The sentence of a download failure', () => {
@@ -181,9 +196,7 @@ describe('The sentence of a download failure', () => {
       'busy with the repository',
     );
     expect(says({ class: 'bound', code: 'upstream_paced' })).toContain('how many requests a minute it sends its upstream');
-    expect(says({ class: 'upstream_rate_limited', code: 'preempted' })).toContain(
-      "A client's fetch took",
-    );
+    expect(says({ class: 'internal', code: 'preempted' })).toContain("A client's fetch took");
     expect(
       says({ class: 'upstream_rate_limited', code: 'upstream_rate_limited', retryAfter: 240 }),
     ).toContain('asked to wait 240\u00a0s');
@@ -225,6 +238,41 @@ describe('The sentence of a download failure', () => {
       expect(s.length, c).toBeGreaterThan(20);
       expect(s, c).not.toContain(DETAIL);
     }
+  });
+
+  it('R-CUR-034 every wait inside Quader has a sentence of its own, in both languages, and none sends the reader to the log', () => {
+    const waits = [
+      { class: 'circuit_open', code: 'circuit_open' },
+      { class: 'circuit_open', code: 'upstream_pause' },
+      { class: 'bound', code: 'upstream_paced' },
+      { class: 'storage', code: 'spool_busy' },
+      { class: 'internal', code: 'server_busy' },
+      { class: 'internal', code: 'preempted' },
+      { class: 'upstream_rate_limited', code: 'upstream_rate_limited' },
+    ] as const;
+    for (const language of ['en', 'de']) {
+      if (language === 'de') loadTranslations(germanUnits());
+      const said = waits.map((w) => says(w));
+      expect(new Set(said).size, language).toBe(waits.length);
+      for (const s of said) expect(s).not.toMatch(/server's log|Log des Servers|\{\$/);
+      // The class beside the sentence says the same: no offline upstream and no internal error.
+      expect([waits[0], waits[1], waits[4], waits[5]].map((w) => failureLabel(w)), language).toEqual(
+        language === 'en'
+          ? ['Upstream assumed offline', 'Pause the upstream asked for', 'Held back by Quader', 'Held back by Quader']
+          : ['Upstream gilt als offline', 'Vom Upstream erbetene Pause', 'Von Quader zurückgehalten', 'Von Quader zurückgehalten'],
+      );
+      expect(says({ class: 'internal', code: 'server_busy' })).toBe(
+        language === 'en'
+          ? 'This server had no memory free to read the file, so nothing was stored. Nothing is wrong with the upstream; the next attempt waits for room.'
+          : 'Dieser Server hatte keinen Speicher frei, um die Datei zu lesen; es wurde nichts gespeichert. Am Upstream liegt es nicht; der nächste Versuch wartet, bis Platz ist.',
+      );
+      expect(says({ class: 'circuit_open', code: 'upstream_pause' })).toBe(
+        language === 'en'
+          ? 'The upstream asked Quader to wait before it asks again, so nothing was sent; the next attempt waits that long.'
+          : 'Der Upstream hat Quader gebeten, mit der nächsten Anfrage zu warten; es wurde nichts gesendet. Der nächste Versuch wartet so lange.',
+      );
+    }
+    clearTranslations();
   });
 
   it("R-CUR-034 the two new classes and Quader's bounds say whose the failure is and whether another attempt helps", () => {
@@ -858,19 +906,8 @@ describe('The sentence of a download failure', () => {
   });
 
   it('R-CUR-018 the German build says the sentence in German, with the host in its place', () => {
-    const xml = (s: string): string =>
-      s
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&quot;/g, '"')
-        .replace(/&apos;/g, "'")
-        .replace(/&amp;/g, '&');
-    const unit = /<unit id="(downloads\.(?:why|bound)\.[^"]+|failure\.seconds)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
-    const ph = (s: string): string => s.replace(/<ph id="\d+" equiv="([^"]+)"[^>]*\/>/g, '{$$$1}');
-    const translations = Object.fromEntries(
-      [...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]),
-    );
-    expect(Object.keys(translations)).toHaveLength(105 + BOUND_KEYS.length);
+    const translations = germanUnits();
+    expect(Object.keys(translations)).toHaveLength(110 + BOUND_KEYS.length);
     const english = BOUND_KEYS.map((k) => boundWords(k));
     loadTranslations(translations);
     try {

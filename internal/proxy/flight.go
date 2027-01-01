@@ -689,15 +689,12 @@ func (e *Engine) recheck(ctx context.Context, rq Request, st *reqState) (res fli
 			return flightResult{doc: e.document(en, hitStatus(en.TTL))}, true, nil
 		}
 	}
-	open, retry, err := e.circuitPeek(ctx, rem)
+	circuit, err := e.circuitPeek(ctx, rem)
 	if err != nil {
 		return flightResult{}, false, err
 	}
-	if open {
-		if rq.background() {
-			return flightResult{own: circuitWait(retry)}, true, nil
-		}
-		return flightResult{err: assumedOffline(retry)}, true, nil
+	if circuit.open {
+		return resultOf(circuit.refusal(rq)), true, nil
 	}
 	if v, hit := e.neg.lookup(ctx, rem, rq.Path, rq.Variant); hit {
 		return flightResult{negative: true, askedAt: v.sentAt}, true, nil

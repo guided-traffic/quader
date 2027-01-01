@@ -51,7 +51,7 @@ it from then on. Once an hour, when the file is read, it asks the server whether
 | 404 | `not_cached_offline` | The repository is offline and has not stored the file |
 | 502 | `upstream_error`, `upstream_moved`, `upstream_content_type_blocked`, `upstream_item_too_large` | The server answered with an error, a redirect that changed meanwhile, a refused content type, or a file larger than the limit |
 | 502 | `egress_denied` | The address is in a range the remote may not reach |
-| 503 | `upstream_assumed_offline` | The server failed repeatedly; `Retry-After` says when it is asked again |
+| 503 | `upstream_assumed_offline`, `upstream_pause` | The server failed repeatedly, or asked Quader to wait; wait `Retry-After` |
 
 ### The Flutter SDK's downloads
 

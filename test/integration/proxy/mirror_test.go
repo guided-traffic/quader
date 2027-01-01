@@ -280,15 +280,15 @@ func TestR_REPO_054_ABackgroundRequestNeitherMovesNorResetsTheCircuit(t *testing
 		before := up.Total()
 		_, err := r.fill(rem, "pkg/fine/-/f-1.tgz", 2)
 		var w *proxy.BackgroundWait
-		if !errors.As(err, &w) || w.Reason != proxy.WaitCircuitOpen || w.After < time.Second || w.After > 5*time.Second {
+		if !errors.As(err, &w) || w.Reason != proxy.WaitUpstreamPause || w.After < time.Second || w.After > 5*time.Second {
 			t.Fatalf("%v", err)
 		}
 		doc := r.bg(rem, "pkg/fine", proxy.Metadata, 2, "job-1")
-		if _, err := r.engine.Metadata(context.Background(), doc); !errors.As(err, &w) || w.Reason != proxy.WaitCircuitOpen {
+		if _, err := r.engine.Metadata(context.Background(), doc); !errors.As(err, &w) || w.Reason != proxy.WaitUpstreamPause {
 			t.Fatalf("a document: %v", err)
 		}
 		u, _ := url.Parse(up.URL + "/pkg/fine/-/f-1.tgz")
-		if _, err := r.engine.Get(context.Background(), proxy.Get{Remote: rem, URL: u, Ceiling: 2, JobID: "job-1"}); !errors.As(err, &w) || w.Reason != proxy.WaitCircuitOpen {
+		if _, err := r.engine.Get(context.Background(), proxy.Get{Remote: rem, URL: u, Ceiling: 2, JobID: "job-1"}); !errors.As(err, &w) || w.Reason != proxy.WaitUpstreamPause {
 			t.Fatalf("a Get: %v", err)
 		}
 		if up.Total() != before {

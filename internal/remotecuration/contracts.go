@@ -260,10 +260,14 @@ type Retry struct {
 // CodeDownloadTimeout is the code of an attempt that ran out of the job's time (R-CUR-011).
 const CodeDownloadTimeout = "download_timeout"
 
+// CodePreempted is the code of an attempt that a client's fetch ended, which took the repository's background slot (R-REPO-055): Quader's
+// own doing, class internal (Q-CUR-94100).
+const CodePreempted = "preempted"
+
 // Recourse is whether another attempt can end otherwise than f (R-CUR-034, Q-CUR-312): RetryMayPass where the upstream failed or no
-// answer came (upstream_error, network, circuit_open, storage but quota_exceeded, internal, a rate limit that is not the
-// upstream's limit of the queue: a pre-empted attempt, a turn of the remote's pace that did not come, and a file the reader did not get through in its time, which a less
-// busy replica may), RetryProgress for a download_timeout of an attempt that stored something
+// answer came (upstream_error, network, circuit_open, storage but quota_exceeded, internal with a pre-empted attempt, a rate limit that
+// is not the upstream's limit of the queue, a turn of the remote's pace that did not come, and a file the reader did not get through in
+// its time, which a less busy replica may), RetryProgress for a download_timeout of an attempt that stored something
 // (progress), and RetryRepeats for every other failure. The caller decides from it with the row's attempts and the queue's limit.
 func (f Failure) Recourse(progress bool) RetryReason {
 	switch f.Class {

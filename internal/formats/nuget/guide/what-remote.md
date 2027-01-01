@@ -12,7 +12,7 @@ The repository is read-only: `dotnet nuget push`, `nuget push`, delete and relis
 
 ### While the upstream is down
 
-Quader serves what it has: documents past their period and cached packages. What was never cached cannot be served: the request answers `502` (`upstream_unreachable`, `upstream_error`) or `504` (`upstream_timeout`), and after repeated failures `503` `upstream_assumed_offline` until Quader has reached the upstream again. A remote repository an administrator switched offline serves its cache only and answers `404` `not_cached_offline` for the rest.
+Quader serves what it has: documents past their period and cached packages. What was never cached cannot be served: the request answers `502` (`upstream_unreachable`, `upstream_error`) or `504` (`upstream_timeout`), and after repeated failures `503` `upstream_assumed_offline` until Quader has reached the upstream again. While the upstream asked Quader to wait, it answers `503` `upstream_pause`. A remote repository an administrator switched offline serves its cache only and answers `404` `not_cached_offline` for the rest.
 
 ### When the upstream removes an ID or a version
 

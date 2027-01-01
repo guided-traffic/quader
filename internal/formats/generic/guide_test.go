@@ -263,7 +263,7 @@ func TestR_GENERIC_031_TheGuidePerClass(t *testing.T) {
 	remote := renderGuide(t, classData(formats.Remote, "generic-remote", false, false, ""))
 	virtual := renderGuide(t, classData(formats.Virtual, "generic-all", false, false, "generic-local"))
 	readOnly := renderGuide(t, classData(formats.Virtual, "generic-all", false, false, ""))
-	upstream := []string{"403 not_allowed_in_repository", "502 upstream_content_type_blocked", "502 upstream_item_too_large", "503 upstream_assumed_offline"}
+	upstream := []string{"403 not_allowed_in_repository", "502 upstream_content_type_blocked", "502 upstream_item_too_large", "503 upstream_assumed_offline", "503 upstream_pause"}
 	for _, want := range upstream {
 		if !strings.Contains(codes(remote), want) || strings.Contains(codes(local), want) || strings.Contains(codes(virtual), want) {
 			t.Errorf("%s: remote %v, local %v, virtual %v", want, strings.Contains(codes(remote), want), strings.Contains(codes(local), want), strings.Contains(codes(virtual), want))

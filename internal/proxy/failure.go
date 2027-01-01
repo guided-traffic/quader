@@ -368,13 +368,15 @@ func byCode(f *remotecuration.Failure, ee *errs.Error, exchanged bool, last Answ
 	}
 }
 
-// describeWait is the failure of an attempt that waited instead of failing: the circuit, the remote's pace, the spool or the replica's
+// describeWait is the failure of an attempt that waited instead of failing: the circuit, the pause the upstream asked for, the remote's pace, the spool or the replica's
 // memory, the upstream's rate limit, a client's pre-emption. ok is false for any other error.
 func describeWait(f remotecuration.Failure, err error) (remotecuration.Failure, bool) {
 	var wait *BackgroundWait
 	if errors.As(err, &wait) {
 		f.Class, f.Step, f.Code, f.RetryAfter = remotecuration.ClassCircuitOpen, remotecuration.StepRequest, "circuit_open", int(wait.After/time.Second)
 		switch wait.Reason {
+		case WaitUpstreamPause:
+			f.Code = errs.CodeUpstreamPause
 		case WaitSpoolBusy:
 			f.Class, f.Step, f.Code = remotecuration.ClassStorage, remotecuration.StepStore, "spool_busy"
 		case WaitServerBusy:
@@ -403,9 +405,9 @@ func describeWait(f remotecuration.Failure, err error) (remotecuration.Failure, 
 		return f, true
 	}
 	if errors.Is(err, ErrPreempted) {
-		f.Class, f.Step, f.Code = remotecuration.ClassUpstreamRateLimited, remotecuration.StepRequest, "preempted"
+		f.Class, f.Step, f.Code = remotecuration.ClassInternal, remotecuration.StepRequest, remotecuration.CodePreempted
 		f = sided(f)
-		f.Detail = "A client's fetch took the repository's background slot; the next attempt goes on."
+		f.Detail = describeDetail(f, "")
 		return f, true
 	}
 	return f, false
@@ -573,6 +575,7 @@ func codeRows() map[string]codeRow {
 
 		errs.CodeNotCachedOffline:       {class: remotecuration.ClassCircuitOpen, step: remotecuration.StepRequest},
 		errs.CodeUpstreamAssumedOffline: {class: remotecuration.ClassCircuitOpen, step: remotecuration.StepRequest},
+		errs.CodeUpstreamPause:          {class: remotecuration.ClassCircuitOpen, step: remotecuration.StepRequest},
 		errs.CodeNotCachedOnlyIfCached:  {class: remotecuration.ClassCircuitOpen, step: remotecuration.StepRequest},
 	}
 }

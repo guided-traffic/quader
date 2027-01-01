@@ -5617,7 +5617,7 @@ fixes their order and the components involved.
 | Refresh times out or fails | Serve the stored copy as stale | `200`, `Cache-Status` stale |
 | Negative entry | No upstream call | `404` |
 | Repository or system offline, nothing stored | No upstream call | `404` `not_cached_offline` |
-| Assumed-offline circuit open, nothing stored | No upstream call | `503` `upstream_assumed_offline` with `Retry-After` |
+| Assumed-offline circuit open, nothing stored | No upstream call | `503` `upstream_assumed_offline`, after a `429` `503` `upstream_pause`, with `Retry-After` |
 | Caller may read but not populate | No upstream call ([authorization.md](authorization.md)) | `403` `populate_not_permitted` or stored content |
 | Miss | Collapse, fetch, verify, store, serve (below) | `200` |
 | Upstream `401`/`403` | Never forwarded as `401`/`403` | `502` `upstream_auth_failed` |

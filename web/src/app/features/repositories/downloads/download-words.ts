@@ -165,6 +165,22 @@ export function failureClassText(c: RemoteDownloadFailureClass): string {
   }
 }
 
+/**
+ * The class of one failure in words (Q-CUR-94100): `failureClassText`, but for the three waits Quader makes itself, whose class holds
+ * other failures too: an upstream that asked for a pause is not offline, and a download held back for memory or a client is no error.
+ */
+export function failureLabel(f: Pick<RemoteDownloadFailure, 'class' | 'code'>): string {
+  switch (f.code) {
+    case 'upstream_pause':
+      return $localize`:@@downloads.class.pause:Pause the upstream asked for`;
+    case 'server_busy':
+    case 'preempted':
+      return $localize`:@@downloads.class.held-back:Held back by Quader`;
+    default:
+      return failureClassText(f.class);
+  }
+}
+
 /** The step a failure happened in, in words (R-CUR-011); the value itself stands beside it for a script's filter. */
 export function failureStepText(step: RemoteDownloadFailureStep): string {
   switch (step) {
@@ -221,7 +237,7 @@ export interface FailureLine {
 
 export function failureLine(f: RemoteDownloadFailure): FailureLine {
   return {
-    label: failureClassText(f.class),
+    label: failureLabel(f),
     status: f.status ? `HTTP ${f.status}` : null,
     code: f.code,
     host: failureHost(f.address ?? null) ?? f.upstreamName ?? null,
@@ -741,13 +757,17 @@ export function limitSentence(code: string): string | null {
   }
 }
 
-/** Quader's own state: offline, a full spool, a pre-empted run, the database, a change of the settings. */
+/** Quader's own state: offline, a pause the upstream asked for, a full spool, a full memory, a pre-empted run, the database, a change of the settings. */
 export function serviceSentence(code: string): string | null {
   switch (code) {
     case 'not_cached_offline':
       return $localize`:@@downloads.why.offline:The repository is offline and the file is not in its cache, so Quader sent no request.`;
     case 'upstream_paced':
       return $localize`:@@downloads.why.paced:The repository's settings limit how many requests a minute it sends its upstream, and none was free; the next attempt waits for its turn.`;
+    case 'upstream_pause':
+      return $localize`:@@downloads.why.pause:The upstream asked Quader to wait before it asks again, so nothing was sent; the next attempt waits that long.`;
+    case 'server_busy':
+      return $localize`:@@downloads.why.server-busy:This server had no memory free to read the file, so nothing was stored. Nothing is wrong with the upstream; the next attempt waits for room.`;
     case 'spool_busy':
       return $localize`:@@downloads.why.spool-busy:The space for downloads in progress is full; the next attempt waits for room.`;
     case 'preempted':
@@ -1350,11 +1370,11 @@ export function attemptStart(a: Pick<RemoteDownloadFailure, 'continuedFrom' | 'r
 /** The failure's attempt and the attempts before it, newest first (R-CUR-035); a client's fetches are told apart by their times (Q-CUR-321). */
 export function attemptLines(f: RemoteDownloadFailure, client: boolean): readonly AttemptLine[] {
   const line = (
-    a: Pick<RemoteDownloadFailure, 'attempt' | 'at' | 'class' | 'status' | 'continuedFrom' | 'restarted'>,
+    a: Pick<RemoteDownloadFailure, 'attempt' | 'at' | 'class' | 'code' | 'status' | 'continuedFrom' | 'restarted'>,
   ): AttemptLine => ({
     attempt: client || a.attempt <= 0 ? null : a.attempt,
     at: a.at,
-    classText: failureClassText(a.class),
+    classText: failureLabel(a),
     status: a.status ? exchangeStatus(a.status) : null,
     start: attemptStart(a),
   });
@@ -1443,7 +1463,7 @@ export function failureFacts(f: RemoteDownloadFailure): readonly (readonly [stri
   const w = DOWNLOAD_DETAIL_WORDS;
   const out: (readonly [string, string])[] = [
     [w.code, f.code],
-    [w.class, `${failureClassText(f.class)} (${f.class})`],
+    [w.class, `${failureLabel(f)} (${f.class})`],
     [w.step, `${failureStepText(f.step)} (${f.step})`],
     [w.side, `${failureSideText(f.side)} (${f.side})`],
   ];

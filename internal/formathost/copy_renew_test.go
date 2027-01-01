@@ -100,6 +100,11 @@ func TestR_STOR_019_ADocumentACopyCouldNotRenewSaysWhoseFailureItWas(t *testing.
 			"Quader holds the upstream as unavailable for now, after repeated failures." + again,
 		},
 		{
+			"a pause the upstream asked for", failsWith(&proxy.BackgroundWait{Reason: proxy.WaitUpstreamPause, After: time.Minute}),
+			remotecuration.ClassCircuitOpen, remotecuration.SideQuader, errs.CodeUpstreamPause, 0, remotecuration.RetryMayPass,
+			"The upstream asked Quader to wait before it asks again. Nothing was sent." + again,
+		},
+		{
 			"the remote's pace", failsWith(&proxy.BackgroundWait{Reason: proxy.WaitPace, After: time.Minute}),
 			remotecuration.ClassBound, remotecuration.SideQuader, errs.CodeUpstreamPaced, 60, remotecuration.RetryMayPass, "none was free in time. Copy it again in 60 s.",
 		},

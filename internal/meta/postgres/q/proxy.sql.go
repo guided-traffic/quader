@@ -190,7 +190,8 @@ func (q *Queries) ProxyCircuitFailure(ctx context.Context, arg ProxyCircuitFailu
 const proxyCircuitLoad = `-- name: ProxyCircuitLoad :many
 SELECT consecutive_failures,
        (open_until IS NOT NULL)::boolean AS has_open_until,
-       COALESCE(GREATEST((extract(epoch FROM (open_until - clock_timestamp())) * 1000000)::bigint, 0), 0)::bigint AS open_remaining_us
+       COALESCE(GREATEST((extract(epoch FROM (open_until - clock_timestamp())) * 1000000)::bigint, 0), 0)::bigint AS open_remaining_us,
+       COALESCE(last_failure, '')::text AS last_failure
   FROM remote_upstream_state
  WHERE repo_id = $1::bigint
 `
@@ -199,11 +200,13 @@ type ProxyCircuitLoadRow struct {
 	ConsecutiveFailures int32
 	HasOpenUntil        bool
 	OpenRemainingUs     int64
+	LastFailure         string
 }
 
 // The state of a repository's circuit. open_remaining_us is how long it stays open
 // on the database clock (0 when closed or past), so a replica converts it to its own
-// clock without trusting the two to agree.
+// clock without trusting the two to agree. last_failure is the code of the failure that
+// opened it: a 429 is a pause the upstream asked for (Q-REPO-219730).
 func (q *Queries) ProxyCircuitLoad(ctx context.Context, repoID int64) ([]ProxyCircuitLoadRow, error) {
 	rows, err := q.db.Query(ctx, proxyCircuitLoad, repoID)
 	if err != nil {
@@ -213,7 +216,12 @@ func (q *Queries) ProxyCircuitLoad(ctx context.Context, repoID int64) ([]ProxyCi
 	items := []ProxyCircuitLoadRow{}
 	for rows.Next() {
 		var i ProxyCircuitLoadRow
-		if err := rows.Scan(&i.ConsecutiveFailures, &i.HasOpenUntil, &i.OpenRemainingUs); err != nil {
+		if err := rows.Scan(
+			&i.ConsecutiveFailures,
+			&i.HasOpenUntil,
+			&i.OpenRemainingUs,
+			&i.LastFailure,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

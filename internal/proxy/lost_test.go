@@ -125,7 +125,7 @@ func TestR_REPO_025_ALostItemIsAMissAndItsAnswerIs503(t *testing.T) {
 	})
 
 	t.Run("a client that cannot fill a lost item gets 503 content_unavailable with the cause's Retry-After, or 30 s", func(t *testing.T) {
-		e := lostContent(context.Background(), "missing", "the upstream is assumed to be offline", assumedOffline(42*time.Second))
+		e := lostContent(context.Background(), "missing", "the upstream is assumed to be offline", circuitHold{retryAfter: 42 * time.Second}.miss())
 		if e.Status() != 503 || e.Code != errs.CodeContentUnavailable || e.RetryAfter != 42*time.Second {
 			t.Fatalf("%d %s %s", e.Status(), e.Code, e.RetryAfter)
 		}

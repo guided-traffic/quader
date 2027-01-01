@@ -50,7 +50,7 @@ func TestR_OCI_027_OnlyANamedMissLetsTheWalkGoOn(t *testing.T) {
 	}
 	for _, failure := range []*errs.Error{
 		errs.E(errs.UpstreamFailed, errs.CodeUpstreamUnreachable, "unreachable"), errs.E(errs.UpstreamTimeout, errs.CodeUpstreamTimeout, "slow"),
-		errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline, "circuit open"), errs.E(errs.Unavailable, errs.CodeUpstreamRateLimited, "429"),
+		errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline, "circuit open"), errs.E(errs.Unavailable, errs.CodeUpstreamPause, "pause"), errs.E(errs.Unavailable, errs.CodeUpstreamRateLimited, "429"),
 		errs.E(errs.Unavailable, errs.CodeContentUnavailable, "object lost"), errs.E(errs.Unavailable, errs.CodeUnavailable, "down"),
 		errs.E(errs.Unavailable, errs.CodeFetchQueueTimeout, "every fetch slot busy"),
 	} {

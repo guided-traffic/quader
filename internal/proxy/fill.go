@@ -51,12 +51,12 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 	if e.offline(rem) {
 		return FillOutcome{}, offlineMiss(rem)
 	}
-	open, retry, err := e.circuitPeek(ctx, rem)
+	circuit, err := e.circuitPeek(ctx, rem)
 	if err != nil {
 		return FillOutcome{}, err
 	}
-	if open {
-		return FillOutcome{}, circuitWait(retry)
+	if circuit.open {
+		return FillOutcome{}, circuit.wait()
 	}
 	if _, hit := e.neg.lookup(ctx, rem, rq.Path, rq.Variant); hit {
 		return FillOutcome{}, errs.UpstreamMissing()
@@ -86,8 +86,8 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 		// The flight was a client's (this request fetched nothing itself) and failed with the client's classification (R-REPO-029): a 429 would be an item failure
 		// here, with no wait and no halving. The circuit says what happened to the upstream; when it is closed the pass fetches
 		// once for itself (Q-REPO-180).
-		if open, retry, perr := e.circuitPeek(ctx, rem); perr == nil && open {
-			return FillOutcome{}, circuitWait(retry)
+		if circuit, perr := e.circuitPeek(ctx, rem); perr == nil && circuit.open {
+			return FillOutcome{}, circuit.wait()
 		}
 		st = &reqState{role: roleLeader, lost: lost}
 		res, end = e.collapse(sctx, rq, st)

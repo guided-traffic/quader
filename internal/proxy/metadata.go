@@ -130,17 +130,17 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 		return nil, lostOr(ctx, rq, damage, rem.Repo.Name.String()+" is offline", offlineMiss(rem))
 	}
 	// Step 7: the circuit.
-	open, retry, err := e.circuitPeek(ctx, rem)
+	circuit, err := e.circuitPeek(ctx, rem)
 	if err != nil {
 		return nil, err
 	}
-	if open {
+	if circuit.open {
 		if found && e.mayServeStale(rem, en) {
-			AttemptLogOf(ctx).unrenewed(circuitStale(retry))
+			AttemptLogOf(ctx).unrenewed(circuit.stale())
 			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
 			return e.storedDocument(rq, restoredAt, en, servedStale()), nil
 		}
-		return nil, withStatus(lostOr(ctx, rq, damage, "the upstream is assumed to be offline", circuitOpenError(rq, retry)), CacheStatus{})
+		return nil, withStatus(lostOr(ctx, rq, damage, circuit.why(), circuit.refusal(rq)), CacheStatus{})
 	}
 	// The stored copy that the answer may fall back on reads its bytes for the request as it came: the request the flight
 	// runs holds the pass's slot, which is released when this function returns.

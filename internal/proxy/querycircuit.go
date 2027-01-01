@@ -28,6 +28,8 @@ type queryCircuit struct {
 	failed []int64
 	// openUntil is the end of the open period; zero while the circuit was never opened since the last success.
 	openUntil time.Time
+	// paused: a 429 opened it, whose Retry-After is the pause the upstream asked for.
+	paused bool
 	// probing: a query of the half-open circuit is out; the others answer as while open.
 	probing bool
 }
@@ -35,26 +37,26 @@ type queryCircuit struct {
 // maxFailedKeys bounds the keys a circuit remembers, at the largest failureThreshold.
 const maxFailedKeys = 100
 
-// admit decides a query: open refuses it for retryAfter; otherwise release must be called when the query ends. A half-open circuit
-// admits one query as its probe and refuses the others until that one ends.
-func (c *queryCircuits) admit(rem Remote, now time.Time) (open bool, retryAfter time.Duration, release func()) {
+// admit decides a query: an open hold refuses it; otherwise release must be called when the query ends. A half-open circuit admits one
+// query as its probe and refuses the others until that one ends.
+func (c *queryCircuits) admit(rem Remote, now time.Time) (hold circuitHold, release func()) {
 	none := func() {}
 	if rem.Settings.Availability.CircuitOpenSeconds == 0 {
-		return false, 0, none
+		return circuitHold{}, none
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	qc := c.m[rem.id]
 	switch {
 	case qc == nil || qc.openUntil.IsZero():
-		return false, 0, none
+		return circuitHold{}, none
 	case now.Before(qc.openUntil):
-		return true, qc.openUntil.Sub(now), none
+		return circuitHold{open: true, retryAfter: qc.openUntil.Sub(now), paused: qc.paused}, none
 	case qc.probing:
-		return true, time.Second, none
+		return circuitHold{open: true, retryAfter: time.Second, paused: qc.paused}, none
 	}
 	qc.probing = true
-	return false, 0, func() {
+	return circuitHold{}, func() {
 		c.mu.Lock()
 		qc.probing = false
 		c.mu.Unlock()
@@ -96,7 +98,7 @@ func (c *queryCircuits) failure(rem Remote, key int64, retryAfter time.Duration,
 	if force {
 		openFor = min(openFor, max(time.Second, retryAfter))
 	}
-	qc.openUntil = now.Add(openFor)
+	qc.openUntil, qc.paused = now.Add(openFor), force
 	return openFor
 }
 

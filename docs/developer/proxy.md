@@ -92,7 +92,7 @@ repository's and the installation's limit applies (`sizeLimit` in [limit.go](../
 (`Engine.Query` in [query.go](../../internal/proxy/query.go), R-ARCH-013 step 6, Q-ARCH-270). The format's `RemoteAdapter.UpstreamQuery` builds the upstream
 request and `AcceptResponse` checks the response; the engine owns everything else. Unlike `Exchange` it takes a fetch slot of the repository's query
 share (`acquireQuery`, a quarter of the share), is refused while the repository's circuit or the queries' own circuit is open (503
-`upstream_assumed_offline`), and counts a 2xx and a transport or 5xx failure toward the queries' circuit only ([querycircuit.go](../../internal/proxy/querycircuit.go),
+`upstream_assumed_offline`, or `upstream_pause` after a 429), and counts a 2xx and a transport or 5xx failure toward the queries' circuit only ([querycircuit.go](../../internal/proxy/querycircuit.go),
 Q-REPO-498); the URL
 must be on the upstream's host or an `extraHosts` entry (`Allowed`), and an egress or TLS refusal is the same security event. A 404 or 410 is `errs.NotFound`
 and writes no negative entry. Without a current copy, a repository that may not contact its upstream (offline, `proxy.global_offline`, the cache view,

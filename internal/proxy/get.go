@@ -93,12 +93,12 @@ func (e *Engine) Get(ctx context.Context, g Get) (*GetResult, error) {
 	if e.offline(rem) {
 		return nil, offlineMiss(rem)
 	}
-	open, retry, err := e.circuitPeek(ctx, rem)
+	circuit, err := e.circuitPeek(ctx, rem)
 	if err != nil {
 		return nil, err
 	}
-	if open {
-		return nil, circuitWait(retry)
+	if circuit.open {
+		return nil, circuit.wait()
 	}
 	budget := rem.Settings.Limits.MaxConcurrentFetches
 	ceiling := g.Ceiling

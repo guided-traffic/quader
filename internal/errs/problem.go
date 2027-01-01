@@ -119,7 +119,7 @@ const (
 func neutralDetail(code string) (string, bool) {
 	switch code {
 	case CodeUpstreamFailed, CodeUpstreamTimeout, CodeEgressDenied, CodeUpstreamSecretUnavailable, CodeSourceNetworkUnavailable,
-		CodeForeignHostDenied, CodeNotCachedOffline, CodeUpstreamAssumedOffline, CodeUpstreamRateLimited, CodeUpstreamAuthFailed,
+		CodeForeignHostDenied, CodeNotCachedOffline, CodeUpstreamAssumedOffline, CodeUpstreamPause, CodeUpstreamRateLimited, CodeUpstreamAuthFailed,
 		CodeUpstreamError, CodeUpstreamUnreachable, CodeUpstreamUnexpectedStatus, CodeUpstreamItemTooLarge,
 		CodeUpstreamIntegrityMismatch, CodeUpstreamDigestMissing, CodeUpstreamContentTypeBlocked, CodeTLSUntrusted,
 		CodeTooManyRedirects, CodeInsecureRedirect, CodeContentUnavailable, CodeUpstreamLoop:

@@ -55,7 +55,7 @@ A request for an artifact passes these checks in this order before anything is s
 | gone | the package is marked gone upstream and the entry is not stored (a stored document of it is served as stored) | `404`; the mark heals when the package document has no valid negative entry and the upstream serves it again (`goneGate`) |
 | 5 | the cache view `<key>~cache`, or `Cache-Control: only-if-cached` | the stored entry, else `404`, or `504 not_cached_only_if_cached` |
 | 6 | `availability.mode: offline`, or the global offline mode | the stored entry (an expired document as stale), else `404 not_cached_offline` |
-| 7 | the circuit is open | a stored document as stale within `cache.maxStaleSeconds`, else `503 upstream_assumed_offline` with `Retry-After` |
+| 7 | the circuit is open | a stored document as stale within `cache.maxStaleSeconds`, else `503 upstream_assumed_offline`, or `503 upstream_pause` after a `429`, with `Retry-After` |
 | 8 | a valid negative entry | `404`; its `Cache-Status: quader; hit; detail=negative` goes to the log only, as every `404`'s ([Q-ARCH-1254](../spec/architecture.md#q-arch-1254--no-404-carries-cache-status)) |
 | 9 | the populate check ([R-AUTHZ-008](../spec/authorization.md#r-authz-008--remote-repositories-who-may-populate-the-cache)) | a stored document as stale, else `403 populate_not_permitted`, audited as `deny.populate`; no negative entry is written |
 | scan | the version the path maps to is blocked (R-VULN-015, `Enforce.GateMiss`) | the refusal of the scanning; nothing is fetched. A provisional answer, and a block on a version only an RPM's file name says, let the fetch run and hold its body until the stored file is judged |
@@ -414,8 +414,8 @@ and `proxy.tls_untrusted` (of the outbound proxy's certificate with `via: outbou
   ([querycircuit.go](../../internal/proxy/querycircuit.go)). They read the repository's circuit and never move it, so a search host that fails
   or rate-limits degrades search, which answers from the cache, and not the downloads
   (`TestR_ARCH_013_AFailingSearchHostOpensTheCircuitOfTheSearchesAlone`).
-- **While it is open** an uncached path answers `503 upstream_assumed_offline` with `Retry-After`, and a stored document is served stale within
-  `cache.maxStaleSeconds`.
+- **While it is open** an uncached path answers `503 upstream_assumed_offline`, or `503 upstream_pause` after a `429`, with `Retry-After`; a
+  stored document is served stale within `cache.maxStaleSeconds`.
 - **Offline.** With `availability.mode: offline` or the global offline mode, no request of the repository reaches its upstream, the format's
   exchanges included (`ErrOffline`): stored entries are served whatever their age, an uncached path answers `404 not_cached_offline`
   ([engine.go](../../internal/proxy/engine.go) `offline`). The global mode is on when `proxy.global_offline` is true or the runtime

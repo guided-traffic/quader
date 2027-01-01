@@ -497,15 +497,19 @@ func offlineMiss(rem Remote) error {
 		rem.Repo.Name.String()+" is offline and the item is not in its cache.")
 }
 
-// offlineStale and circuitStale are why a stored document past its period was not renewed where nothing was asked ([AttemptLog.Unrenewed]):
-// the words of offlineMiss and assumedOffline say that nothing is stored.
+// offlineStale and [circuitHold.stale] are why a stored document past its period was not renewed where nothing was asked ([AttemptLog.Unrenewed]):
+// the words of offlineMiss and [circuitHold.miss] say that nothing is stored.
 func offlineStale(rem Remote) error {
 	return errs.E(errs.NotFound, errs.CodeNotCachedOffline, rem.Repo.Name.String()+" is offline.")
 }
 
-func circuitStale(retry time.Duration) error {
+func (c circuitHold) stale() error {
+	retry := errs.WithRetryAfter(max(c.retryAfter, time.Second))
+	if c.paused {
+		return errs.E(errs.Unavailable, errs.CodeUpstreamPause, "The upstream asked Quader to wait before it asks again. Nothing was sent.", retry)
+	}
 	return errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline,
-		"Quader holds the upstream as unavailable for now, after repeated failures.", errs.WithRetryAfter(max(retry, time.Second)))
+		"Quader holds the upstream as unavailable for now, after repeated failures.", retry)
 }
 
 // errOfflineCut is the cause of a fetch the global offline switch cut (Q-REPO-606): its upstream exchange ended when the switch took
@@ -523,9 +527,23 @@ func offlineCut(rem Remote) error {
 // isOfflineCut reports whether err is the answer of a fetch the global offline switch cut.
 func isOfflineCut(err error) bool { return errors.Is(err, errOfflineCut) }
 
-func assumedOffline(retry time.Duration) *errs.Error {
+// miss is the answer of a client's request that finds the circuit open and nothing stored (R-REPO-029, Q-REPO-219730).
+func (c circuitHold) miss() *errs.Error {
+	retry := errs.WithRetryAfter(max(c.retryAfter, time.Second))
+	if c.paused {
+		return errs.E(errs.Unavailable, errs.CodeUpstreamPause,
+			"The upstream asked Quader to wait before it asks again, and the item is not cached. Nothing was sent.", retry)
+	}
 	return errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline,
-		"The upstream is assumed to be offline after repeated failures and the item is not cached.", errs.WithRetryAfter(max(retry, time.Second)))
+		"The upstream is assumed to be offline after repeated failures and the item is not cached.", retry)
+}
+
+// why says why a lost item is not fetched again while the circuit is open.
+func (c circuitHold) why() string {
+	if c.paused {
+		return "the upstream asked Quader to wait before it asks again"
+	}
+	return "the upstream is assumed to be offline"
 }
 
 // withStatus adds the Cache-Status header to the answer of an error (R-REPO-047:
@@ -744,12 +762,12 @@ type Peek struct {
 // Peek reads the three facts. It writes nothing and asks nobody.
 func (e *Engine) Peek(ctx context.Context, rem Remote, path, variant string) (Peek, error) {
 	out := Peek{Offline: e.offline(rem)}
-	open, retry, err := e.circuitPeek(ctx, rem)
+	circuit, err := e.circuitPeek(ctx, rem)
 	if err != nil {
 		return Peek{}, err
 	}
-	if open {
-		out.CircuitOpenFor = retry
+	if circuit.open {
+		out.CircuitOpenFor = circuit.retryAfter
 	}
 	_, out.Negative = e.neg.lookup(ctx, rem, path, variant)
 	return out, nil

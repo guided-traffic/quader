@@ -234,12 +234,12 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 	if e.offline(rem) {
 		return lostContent(ctx, damage, rem.Repo.Name.String()+" is offline", nil)
 	}
-	open, retry, err := e.circuitPeek(ctx, rem)
+	circuit, err := e.circuitPeek(ctx, rem)
 	if err != nil {
 		return err
 	}
-	if open {
-		return lostContent(ctx, damage, "the upstream is assumed to be offline", assumedOffline(retry))
+	if circuit.open {
+		return lostContent(ctx, damage, circuit.why(), circuit.miss())
 	}
 	if _, hit := e.neg.lookup(ctx, rem, rq.Path, rq.Variant); hit {
 		return lostContent(ctx, damage, "the upstream does not have it", nil)

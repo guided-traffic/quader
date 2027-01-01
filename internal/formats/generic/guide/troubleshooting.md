@@ -32,7 +32,8 @@ Every error answer below `/files/` is a JSON problem (`application/problem+json`
 | 502 | `upstream_content_type_blocked` | The upstream answered with a media type the repository does not take, such as an HTML page where a file was expected | Check that the path names a file of the upstream, not a page about it |
 | 502 | `upstream_item_too_large` | The file is larger than the repository's artifact limit, so it was not fetched | Ask whoever manages the repository about the limit |
 | 502 | `egress_denied` | The upstream's address is one the repository may not reach, such as a private address an administrator did not allow for it | Ask an administrator |
-| 503 | `upstream_assumed_offline` | The upstream failed several times in a row, so Quader does not ask it for a while and serves only what it stored | Retry after the period of `Retry-After` |{{end}}
+| 503 | `upstream_assumed_offline` | The upstream failed several times in a row, so Quader does not ask it for a while and serves only what it stored | Retry after the period of `Retry-After` |
+| 503 | `upstream_pause` | The upstream asked Quader to wait before it asks again, and the file is not stored | Retry after the period of `Retry-After` |{{end}}
 | 503 | `unavailable` | The replica has no room to take the upload now, or concurrent requests are changing the same path | Retry after the period of `Retry-After` |
 | 503 | `content_unavailable` | The stored object of the file is missing; when it failed Quader's verification instead, the status is `500` | Retry later; tell an administrator when it persists |
 | 503 | `object_store_unavailable` | Quader cannot reach its object store | Retry later |

@@ -150,7 +150,15 @@ func copyFetchWords(d remotecuration.Failure, err error, upstream string) string
 	case !untold:
 		return told
 	}
-	switch d.Class { // the classes whose sentence speaks of the download queue's next attempt, which a copy has none of
+	switch d.Code { // the sentences that speak of the download queue's next attempt, which a copy has none of: by code, then by class
+	case errs.CodeServerBusy:
+		return "This server had no memory free to read the file."
+	case remotecuration.CodePreempted:
+		return "Clients' downloads took the turn of the copy's request."
+	case errs.CodeUpstreamPause:
+		return "The upstream asked Quader to wait before it asks again. Nothing was sent."
+	}
+	switch d.Class {
 	case remotecuration.ClassInternal:
 		return "The fetch failed inside Quader; an administrator finds why in the server's log by the trace ID."
 	case remotecuration.ClassUpstreamRateLimited:
