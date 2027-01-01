@@ -14745,3 +14745,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Web unit | two cases of `download-words.spec.ts`, one of the panel, a row more in the tab's case | milliseconds | none | none measurable |
 
 With 25 formats the same: the pace is the engine's and the attempts the queue's.
+
+## 974. What the sentence of a refused Alpine package adds (SRF-APKMISMATCHWORDS-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | one assertion of a case of `download-words.spec.ts` | under 1 ms | none | none measurable |
+
+With 25 formats the same: the sentence is one format's.

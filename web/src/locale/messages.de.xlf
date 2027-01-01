@@ -51882,8 +51882,8 @@
         <note category="location">src/app/features/repositories/downloads/download-words.ts:733</note>
       </notes>
       <segment>
-        <source>The package does not match the checksum the upstream&apos;s signed index lists for it, so it was not stored.</source>
-        <target>Das Paket passt nicht zu der Prüfsumme, die der signierte Index des Upstreams für es nennt; es wurde nicht gespeichert.</target>
+        <source>The file the upstream sent is not the package its signed index lists, or Quader cannot read it as an Alpine package, so it was not stored. The technical details say what differs.</source>
+        <target>Die Datei des Upstreams ist nicht das Paket, das sein signierter Index nennt, oder Quader kann sie nicht als Alpine-Paket lesen; deshalb wurde sie nicht gespeichert. Die technischen Details sagen, was abweicht.</target>
       </segment>
     </unit>
     <unit id="downloads.why.too-large">

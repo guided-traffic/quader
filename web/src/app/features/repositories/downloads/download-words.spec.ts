@@ -210,12 +210,13 @@ describe('The sentence of a download failure', () => {
     expect(says({ class: 'integrity', code: 'deb_upstream_signature_invalid' })).toContain(
       "No key of the repository's upstream keys verifies the upstream's release",
     );
-    // An apk index no upstream key verifies, and a package that does not match its signed index, are not "the digest the upstream announced" (R-APK-015, R-APK-016).
+    // An apk index no upstream key verifies, and a package its signed index does not list, are not "the digest the upstream announced" (R-APK-015, R-APK-016).
     expect(says({ class: 'integrity', code: 'apk_upstream_signature_invalid' })).toContain(
       "verifies the upstream's index",
     );
-    expect(says({ class: 'integrity', code: 'apk_identity_mismatch' })).toContain(
-      "the upstream's signed index lists",
+    // The three causes of a refused apk package: another package than its name or its index says, or none Quader reads (R-APK-016).
+    expect(says({ class: 'integrity', code: 'apk_identity_mismatch' })).toBe(
+      'The file the upstream sent is not the package its signed index lists, or Quader cannot read it as an Alpine package, so it was not stored. The technical details say what differs.',
     );
     // An RPM repomd.xml no upstream key verifies is the whole root's metadata, not one file (R-RPM-017).
     expect(says({ class: 'integrity', code: 'rpm_upstream_signature_invalid' })).toContain(

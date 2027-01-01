@@ -46207,7 +46207,7 @@
         <note category="location">src/app/features/repositories/downloads/download-words.ts:733</note>
       </notes>
       <segment>
-        <source>The package does not match the checksum the upstream&apos;s signed index lists for it, so it was not stored.</source>
+        <source>The file the upstream sent is not the package its signed index lists, or Quader cannot read it as an Alpine package, so it was not stored. The technical details say what differs.</source>
       </segment>
     </unit>
     <unit id="downloads.why.too-large">

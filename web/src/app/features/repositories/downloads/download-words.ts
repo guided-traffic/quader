@@ -730,7 +730,7 @@ export function contentSentence(code: string): string | null {
     case 'hex_upstream_unverified':
       return $localize`:@@downloads.why.hex-unverified:The upstream's Hex registry did not pass the check of its signature, its keys or its freshness, so nothing of it was stored. A Maintainer or Owner can check the upstream keys in the repository's settings.`;
     case 'apk_identity_mismatch':
-      return $localize`:@@downloads.why.apk-identity:The package does not match the checksum the upstream's signed index lists for it, so it was not stored.`;
+      return $localize`:@@downloads.why.apk-identity:The file the upstream sent is not the package its signed index lists, or Quader cannot read it as an Alpine package, so it was not stored. The technical details say what differs.`;
     default:
       return null;
   }
